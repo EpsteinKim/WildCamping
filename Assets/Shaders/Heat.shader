@@ -231,7 +231,7 @@ Shader "WildCamping/Heat"
     // Variant
     //-------------------------------------------------------------------------------------
 
-    #pragma shader_feature_local_fragment _ _CHARRED _ROASTED
+    #pragma shader_feature_local_fragment _ _CHARRED _ROASTED _BROTH
     #pragma shader_feature_local _DEPTHOFFSET_ON
     #pragma shader_feature_local _DOUBLESIDED_ON
     #pragma shader_feature_local _ _VERTEX_DISPLACEMENT _PIXEL_DISPLACEMENT

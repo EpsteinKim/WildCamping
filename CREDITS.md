@@ -89,3 +89,10 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 수첩의 물고기 그림: 위의 물고기 스캔 세 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.
 
 비: 빗줄기, 튀는 물방울, 물 위의 고리, 비 장막, 무지개, 웅덩이 모양, 잎에서 떨어지는 물소리(Rain/drip)는 직접 만들었다. 호수 물 셰이더(RainLake.shadergraph)는 Unity HDRP 패키지의 예제 RainOcean을 Tools/make_lake_shader.py로 고친 것이다, Unity Companion License.
+
+야영지에서 하는 일(채집, 냄비, 차, 장작): Tools/make_camplife.py로 줄이고 거리별 모델을 더했다.
+- "Boletus Edulis" by armand_81, https://sketchfab.com/3d-models/5b44bf5273414a8193df3033c9cddb5e, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced. (그물버섯 한 쌍, 반드시 표시)
+- "Boletus edulis mushroom" by JevinJones, https://sketchfab.com/3d-models/d4ce6c6ce6e5449485936f9efb46a97c, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, recoloured. (그물버섯 하나, 반드시 표시)
+- "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush. (빌베리 덤불, 반드시 표시)
+- 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
+- 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.

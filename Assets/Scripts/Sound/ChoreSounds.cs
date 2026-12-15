@@ -1,0 +1,75 @@
+using UnityEngine;
+
+/// Gathering, the pot, the flask, sleeping, chopping and the lantern, from the events of the Chores.
+/// There are no recordings of boiling, pouring and chopping yet; the nearest ones stand in at another pitch.
+public class ChoreSounds : MonoBehaviour
+{
+    public GameObject player;
+    public AudioClip bubbling;
+    public AudioClip[] leaves, needles, snaps, picks, knocks, plops, pours, sips, cloths, clicks, rustles;
+
+    AudioSource pot;
+    Transform eye;
+    Pot kettle;
+    float boil, boilNow;
+
+    Vector3 Hand => eye.position + eye.forward * 0.5f + Vector3.down * 0.2f;
+    void Near(AudioClip[] takes, float volume, float pitch = 1) => Voices.Play(takes, Hand, volume, 1.2f, pitch, 0.07f);
+
+    void Start()
+    {
+        eye = player.GetComponentInChildren<Camera>().transform;
+        pot = Voices.Source("Boiling", transform, bubbling, 1.2f);
+
+        var forage = player.GetComponent<Forage>();
+        forage.Touched += (food, at) => Voices.Play(food == Food.Mushroom ? needles : food == Food.Twigs ? snaps : leaves, at, 0.45f, 1.2f, food == Food.Mushroom ? 1.2f : 1.35f, 0.1f);
+        forage.Picked += (food, at) => Near(cloths, 0.25f, 1.5f);
+        var pouch = player.GetComponent<Pouch>();
+        pouch.Opened += open => Near(cloths, 0.3f, open ? 1.4f : 1.2f);
+        pouch.Ate += _ => Near(sips, 0.25f, 1.3f);
+
+        var k = player.GetComponent<Kettle>();
+        kettle = k.pot;
+        kettle.Bubbling += level => boil = level;
+        k.Took += () => Near(clicks, 0.5f, 0.8f);
+        k.SetDown += () => Near(clicks, 0.6f, 0.65f);
+        k.Notched += () => Near(picks, 0.4f, 1.3f);
+        k.Filled += () => { Near(pours, 0.7f, 0.8f); Near(plops, 0.5f, 0.8f); };
+        k.Poured += () => Near(pours, 0.6f, 1.1f);
+        k.Dropped += () => Voices.Play(plops, kettle.transform.position, 0.45f, 1.5f, 1.2f, 0.1f);
+        k.Stirred += () => Voices.Play(picks, kettle.transform.position, 0.12f, 1.2f, 1.7f, 0.12f);
+        k.Ladled += () => Near(plops, 0.35f, 1.4f);
+        k.Sipped += () => Near(sips, 0.2f, 0.8f);
+
+        var f = player.GetComponent<Flask>();
+        f.Took += () => Near(clicks, 0.4f, 1.1f);
+        f.Opened += () => Near(clicks, 0.35f, 1.5f);
+        f.PutAway += () => Near(clicks, 0.3f, 1.3f);
+        f.Filled += () => Near(plops, 0.4f, 0.9f);
+        f.Poured += () => Near(pours, 0.3f, 1.6f);
+        f.Sipped += () => Near(sips, 0.15f, 0.7f);
+
+        var s = player.GetComponent<Sleeper>();
+        s.Lay += down => Near(rustles, 0.5f, down ? 0.9f : 1.1f);
+
+        var c = player.GetComponent<Chopper>();
+        c.Set += () => Near(knocks, 0.35f, 1.1f);
+        c.Stuck += blow => Near(knocks, 0.5f + 0.4f * blow, 1.25f);
+        c.Missed += () => Near(knocks, 0.6f, 0.8f);
+        c.Split += () => { Near(knocks, 1, 1.05f); Near(snaps, 0.7f, 0.6f); };
+        c.Stacked += () => Voices.Play(knocks, c.woodpile.position, 0.5f, 2, 1, 0.1f);
+
+        var l = player.GetComponent<Lantern>();
+        l.Took += () => Near(clicks, 0.4f, 1.2f);
+        l.SetDown += () => Near(clicks, 0.45f, 0.9f);
+        l.Lit += on => Near(clicks, 0.3f, on ? 1.7f : 1.5f);
+    }
+
+    void Update()
+    {
+        boilNow = Mathf.Lerp(boilNow, boil, 1 - Mathf.Exp(-2 * Time.deltaTime));
+        pot.transform.position = kettle.transform.position;
+        pot.pitch = Mathf.Lerp(0.42f, 0.6f, boilNow);
+        Voices.Run(pot, boilNow < 0.02f ? 0 : SoundLevels.Effects * Mathf.Lerp(0.08f, 0.55f, boilNow));
+    }
+}

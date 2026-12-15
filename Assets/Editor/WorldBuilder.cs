@@ -50,6 +50,7 @@ public static class WorldBuilder
         BodyBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
         SoundBuilder.Add(player, ground);
+        CampLifeBuilder.Add(player, ground);
         DayBuilder.Add(player, ground);
         RainBuilder.Add(player, ground);
         FrameBuilder.Add(player, ground);

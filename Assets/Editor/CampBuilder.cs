@@ -10,9 +10,9 @@ public static class CampBuilder
 {
     const string Art = "Assets/Art/Camp/", World = "Assets/World/camp_";
 
-    static Terrain land;
-    static Transform camp;
-    static Vector3 hearth;
+    internal static Terrain land;
+    internal static Transform camp;
+    internal static Vector3 hearth;
     static readonly Dictionary<string, Material> skins = new();
 
     public static void Add(GameObject player, Terrain ground)
@@ -49,10 +49,10 @@ public static class CampBuilder
 
     // --- placing
 
-    static Vector3 OnGround(Vector3 p) => new(p.x, land.SampleHeight(p) + land.transform.position.y, p.z);
+    internal static Vector3 OnGround(Vector3 p) => new(p.x, land.SampleHeight(p) + land.transform.position.y, p.z);
 
     /// Upright things lean with the ground by `follow` (0 to 1).
-    static Quaternion Tilt(Vector3 p, float yaw, float follow)
+    internal static Quaternion Tilt(Vector3 p, float yaw, float follow)
     {
         var q = land.transform.InverseTransformPoint(p);
         var up = land.terrainData.GetInterpolatedNormal(q.x / land.terrainData.size.x, q.z / land.terrainData.size.z);
@@ -60,7 +60,7 @@ public static class CampBuilder
     }
 
     /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).
-    static Transform Prop(string name, float away, float bearing, float yaw, float sink = 0, float follow = 1)
+    internal static Transform Prop(string name, float away, float bearing, float yaw, float sink = 0, float follow = 1)
     {
         var t = ((GameObject)PrefabUtility.InstantiatePrefab(Model(name))).transform;
         t.SetParent(camp);
@@ -181,7 +181,7 @@ public static class CampBuilder
         return fire;
     }
 
-    static ParticleSystem Particles(string name, Transform parent, float life, float rise, float from, float to, float wide, bool spark = false)
+    internal static ParticleSystem Particles(string name, Transform parent, float life, float rise, float from, float to, float wide, bool spark = false)
     {
         var ps = new GameObject(name).AddComponent<ParticleSystem>();
         ps.transform.SetParent(parent, false);
@@ -294,11 +294,15 @@ public static class CampBuilder
         // The sitting log's twin, upright and mostly underground.
         var block = Prop("seat", 2.7f, -30, 0);
         var foot = block.position;
+        block.name = "Chopping block";
+        block.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
         block.SetPositionAndRotation(foot + Vector3.down * 0.42f, Tilt(foot, 40, 0.5f) * Quaternion.Euler(90, 0, 0));
         Physics.SyncTransforms();
         Physics.Raycast(foot + Vector3.up * 2, Vector3.down, out var top, 3);
         var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
         hatchet.SetParent(camp);
+        hatchet.localScale = Vector3.one * 1.35f; // the scan is of a very small one
+        hatchet.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
         hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(118, 0, 0);
         var edge = Edge(hatchet);
         hatchet.position += top.point + Vector3.down * 0.022f - edge;
@@ -314,29 +318,34 @@ public static class CampBuilder
 
     // --- assets
 
-    static GameObject Model(string name)
+    internal static GameObject Model(string name, bool solid = true)
     {
         string path = World + name + ".prefab";
         if (skins.ContainsKey(path)) return AssetDatabase.LoadAssetAtPath<GameObject>(path);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var looks = model.GetComponentsInChildren<MeshRenderer>();
         var lods = new LOD[looks.Length];
-        float[] until = { 0.3f, 0.08f, name is "tarp" ? 0.004f : 0.012f };
+        // What is looked for on the forest floor has to be seen before one stands on it.
+        bool wild = name.StartsWith("porcini") || name.StartsWith("garlic_") || name.StartsWith("bilberr");
+        float[] until = wild ? new[] { 0.16f, 0.05f, 0.006f } : new[] { 0.3f, 0.08f, name is "tarp" or "crane" ? 0.004f : 0.012f };
         Mesh hull = null;
         foreach (var r in looks)
         {
-            int level = r.name[^1] - '0';
-            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(m.name)).ToArray();
-            lods[level] = new LOD(until[level], new Renderer[] { r });
+            int level = looks.Length == 1 ? 0 : r.name[^1] - '0'; // a lone mesh is named after its file
+            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : m.name)).ToArray();
+            lods[level] = new LOD(level == looks.Length - 1 ? until[2] : until[level], new Renderer[] { r });
             if (level == looks.Length - 1) hull = r.GetComponent<MeshFilter>().sharedMesh;
         }
         if (!model.TryGetComponent<LODGroup>(out var group)) group = model.AddComponent<LODGroup>();
         group.SetLODs(lods);
         group.fadeMode = LODFadeMode.CrossFade;
         group.RecalculateBounds();
-        var solid = model.AddComponent<MeshCollider>();
-        solid.sharedMesh = hull;
-        solid.convex = name != "tarp";
+        if (solid)
+        {
+            var shell = model.AddComponent<MeshCollider>();
+            shell.sharedMesh = hull;
+            shell.convex = name != "tarp";
+        }
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, path);
         Object.DestroyImmediate(model);
         skins[path] = null;
@@ -361,11 +370,36 @@ public static class CampBuilder
             "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
             "rope" => Skin(name, null, new Color(0.5f, 0.44f, 0.32f), 0.1f),
             "glass" => Glass(),
+            "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
+            "porcini" => Skin(name, name, white, 0.35f),
+            "bolete" => Skin(name, name, white, 0.5f),
+            "flesh" => Skin(name, null, new Color(0.72f, 0.6f, 0.42f), 0.5f),
+            "capskin" => Skin(name, null, new Color(0.2f, 0.085f, 0.03f), 0.6f),
+            "steak" => Skin(name, name, white, 0.35f),
+            "berry" => Skin(name, null, new Color(0.03f, 0.042f, 0.12f), 0.3f),
+            "cut" => Skin(name, "garlic", new Color(0.8f, 0.74f, 0.6f), 0.4f, cloth: true),
+            "linen" => Skin(name, "cloth", new Color(0.62f, 0.55f, 0.43f), 0.1f, cloth: true),
+            "broth" => Skin(name, null, white, 0.9f, heat: "_BROTH"),
+            "bilberry" => Plant(name, "bilberry_d.png", "bilberry_n.jpg", new Color(0.5f, 0.52f, 0.36f)),
+            "garlic" => Plant(name, "garlic_d.jpg", "garlic_n.jpg", new Color(0.72f, 0.72f, 0.55f)),
+            "stalk" => Plant(name, null, null, new Color(0.2f, 0.34f, 0.09f)),
+            "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
+            "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
             _ => Skin(name, name, white, 1),
         };
     }
 
-    static Material Asset(string name, string shader)
+    /// Sways in the wind and bends away from the feet, as the grass does.
+    static Material Plant(string name, string picture, string normal, Color tint)
+    {
+        if (skins.TryGetValue(name, out var made)) return made;
+        var m = Forest.Surface("camp_" + name, picture, normal, true, Art);
+        m.SetColor("_BaseColor", tint);
+        m.EnableKeyword("_SOFT_PLANT");
+        return skins[name] = m;
+    }
+
+    internal static Material Asset(string name, string shader)
     {
         string path = World + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -375,13 +409,14 @@ public static class CampBuilder
         return m;
     }
 
-    static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false)
+    internal static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false, float metal = 0)
     {
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Asset(name, "HDRP/Lit");
         bool cut = picture == "lantern";
         m.SetColor("_BaseColor", tint);
         m.SetFloat("_Smoothness", smoothness);
+        m.SetFloat("_Metallic", metal);
         if (picture != null)
         {
             m.SetTexture("_BaseColorMap", Picture(picture + (cut ? "_d.png" : "_d.jpg"), false, true));

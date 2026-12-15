@@ -38,9 +38,12 @@ public class FireSim
     {
         if (Lit || Logs.Count == 0) return false;
         Lit = true;
-        Kindling = 1;
+        Kindling = Mathf.Max(Kindling, 0.35f); // without twigs, what bark and splinters lie around
         return true;
     }
+
+    /// Dry twigs under the logs, before lighting or onto the coals.
+    public void Lay() => Kindling = 1;
 
     public void Tick(float dt)
     {

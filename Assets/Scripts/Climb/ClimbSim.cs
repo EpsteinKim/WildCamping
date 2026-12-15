@@ -67,6 +67,9 @@ public class ClimbSim
     public Hold PitonSpot { get; private set; }
     public Vector3 LimbAt(int i) => Vector3.Lerp(Limbs[i].Before, Limbs[i].At, blend);
 
+    /// 0 to 1: warm hands recover faster.
+    public float Warm;
+
     Vector3 hips, before, speed, mantleFrom, mantleTo;
     float blend, ahead, breath, off, clock, calm, rising;
     ClimbInput input;
@@ -157,7 +160,7 @@ public class ClimbSim
     }
 
     /// Strength comes back while standing somewhere safe.
-    public void Rest(float dt) { foreach (var l in Limbs) l.Strength = Mathf.Min(1, l.Strength + dt / 18); Effort = Mathf.MoveTowards(Effort, 0, dt / 6); }
+    public void Rest(float dt) { foreach (var l in Limbs) l.Strength = Mathf.Min(1, l.Strength + dt / 18 * (1 + Warm)); Effort = Mathf.MoveTowards(Effort, 0, dt / 6); }
 
     void Step()
     {
@@ -488,7 +491,7 @@ public class ClimbSim
                 float bent = 1.5f - 0.8f * Mathf.InverseLerp(0.4f, ArmReach * 0.97f, Vector3.Distance(Shoulder(i, hips), l.At));
                 float ease = 0.24f;
                 if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 15 * H;
-                else l.Strength += (1 - l.Strain / ease) * 0.09f * H;
+                else l.Strength += (1 - l.Strain / ease) * 0.09f * (1 + Warm) * H;
                 l.Strength = Mathf.Clamp01(l.Strength);
                 hardest = Mathf.Max(hardest, l.Strain * 0.8f, 0.9f * (1 - l.Strength));
                 if (l.On) hands++;
@@ -695,7 +698,7 @@ public class ClimbSim
         Sweep();
         MoveLimbs();
         Effort = Mathf.MoveTowards(Effort, State == ClimbState.OnRope ? 0.15f : 1, H / (State == ClimbState.OnRope ? 6 : 0.5f));
-        foreach (var l in Limbs) if (State == ClimbState.OnRope) l.Strength = Mathf.Min(1, l.Strength + H / 20);
+        foreach (var l in Limbs) if (State == ClimbState.OnRope) l.Strength = Mathf.Min(1, l.Strength + H / 20 * (1 + Warm));
     }
 
     void Sweep()

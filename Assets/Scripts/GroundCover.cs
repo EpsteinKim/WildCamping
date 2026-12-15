@@ -12,7 +12,7 @@ public class GroundCover : MonoBehaviour
     public Plant[] plants;
 
     const float Cell = 8, Spacing = 1.15f, Reach = 55;
-    static readonly float[] LodEnds = { 9, 22, Reach };
+    static readonly float[] LodEnds = { 6, 16, Reach };
     static readonly int WalkerId = Shader.PropertyToID("_Walker");
 
     class Patch { public Matrix4x4[][] at; public Bounds bounds; }

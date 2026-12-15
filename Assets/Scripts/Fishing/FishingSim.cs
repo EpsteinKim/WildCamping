@@ -254,7 +254,7 @@ public class FishingSim
                 Stamina = Mathf.Clamp01(Stamina + h * (slack ? 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / 15));
                 slackTime = slack ? slackTime + h : 0;
                 if (slackTime > SlackLimit && Stamina > 0.1f) Leave(FishingEvent.ThrewHook);
-                else if (Stamina <= 0.1f && Vector3.Distance(tip, fish.At) < LandingReach)
+                else if (Stamina <= 0.1f && Near(tip, fish.At))
                 {
                     Fish = FishState.Landed;
                     Happened?.Invoke(FishingEvent.Landed);
@@ -271,6 +271,13 @@ public class FishingSim
         var thrust = Vector3.ClampMagnitude(heading + Vector3.up * rise, 1) * (effort * strength * wet);
         fish.Velocity += (thrust / mass + Vector3.down * (Gravity * (1 - wet))) * h;
         Resist(ref fish.Velocity, mass, 0.2f * mass * wet, strength / (FishSpeed * FishSpeed) * wet, h);
+    }
+
+    /// A tired fish at the feet can be lifted out, however high the rod is held.
+    static bool Near(Vector3 tip, Vector3 fish)
+    {
+        var gap = tip - fish;
+        return new Vector2(gap.x, gap.z).magnitude < LandingReach && gap.y < LandingReach * 2;
     }
 
     void Leave(FishingEvent why)

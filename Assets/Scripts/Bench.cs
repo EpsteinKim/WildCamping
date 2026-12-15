@@ -28,6 +28,7 @@ public static class Bench
             if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
+            if (Has("-no-angler")) GetComponentInParent<Angler>().enabled = false;
             bool timings = !Has("-no-timing");
             GetComponentInParent<Walker>().enabled = false;
             var cam = GetComponent<Camera>();
@@ -47,7 +48,7 @@ public static class Bench
             foreach (var (name, x, z, up, yaw, pitch) in new[]
             {
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
-                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
+                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
             })
             {
                 var p = new Vector3(x, 0, z);
@@ -90,7 +91,7 @@ public static class Bench
             while (angler.ground.SampleHeight(body.position) + Landscape.Bottom > 0.25f) body.position += Vector3.left * 0.5f;
             body.position = new Vector3(body.position.x, angler.ground.SampleHeight(body.position) + Landscape.Bottom, body.position.z);
             yield return new WaitForSeconds(2);
-            float start = Time.time, biteAt = 0;
+            float start = Time.time, biteAt = 0, told = 0;
             string last = "";
             var taken = new System.Collections.Generic.HashSet<string>();
             void Once(string name) { if (taken.Add(name)) Save(rt, "fish-" + name); }
@@ -99,12 +100,13 @@ public static class Bench
             {
                 var sim = angler.Sim;
                 string now = sim.Fish + " / " + angler.Note;
-                if (now != last) report.WriteLine($"{Time.time - start,6:0.0}s {now}  line {sim.LineLength:0.0} m, tension {sim.Tension:0.0} N, float {Vector3.Distance(sim.FloatPosition, body.position):0.0} m away");
+                if (now != last || sim.Fish == FishState.Hooked && Time.time - told > 5) { told = Time.time; report.WriteLine($"{Time.time - start,6:0.0}s {now}  line {sim.LineLength:0.0} m, tension {sim.Tension:0.0} N, float {Vector3.Distance(sim.FloatPosition, body.position):0.0} m away, depth there {-angler.ground.SampleHeight(sim.FloatPosition) - Landscape.Bottom:0.0} m, stamina {sim.Stamina:0.00}"); }
                 last = now;
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
+                    angler.Reel = false;
                     angler.Hold = true;
-                    yield return new WaitForSeconds(0.9f);
+                    yield return new WaitForSeconds(1.1f);
                     Once("1-load");
                     angler.Hold = false;
                     yield return new WaitForSeconds(0.45f);

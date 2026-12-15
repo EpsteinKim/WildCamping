@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// What the player does in camp with one key: light and feed the fire, roast a fish on a stick, eat it, sit, light the lantern.
+[DefaultExecutionOrder(60)]
+public class Camper : MonoBehaviour
+{
+    public Campfire fire;
+    public Terrain ground;
+    public Transform woodpile;
+    public GameObject stickShape;
+    public Mesh fishShape;
+    public Material fishSkin;
+    public ParticleSystem steam;
+
+    /// For sound. Sizzle gives 0..1 every time the level moves; Sat gives true on sitting down, false on getting up.
+    public event Action Turned, TookLog;
+    public event Action<float> Sizzle;
+    public event Action<Doneness> Ate;
+    public event Action<bool> Sat;
+
+    /// Puts a caught fish into the bag; it can then be roasted at a burning fire.
+    public void GiveFish(float kg)
+    {
+        bag.Enqueue(kg);
+        Say("물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
+    }
+
+    public int FishInBag => bag.Count;
+    public CookingSim Cooking { get; private set; }
+    public bool Seated => seat;
+
+    const float Standing = 1.65f, Sitting = 0.74f, SitSeconds = 1.5f, MealSeconds = 4.2f, StickLength = 1.15f, Arm = 2.7f;
+
+    readonly Queue<float> bag = new();
+    readonly RaycastHit[] hits = new RaycastHit[8];
+    Transform eye, log, stick, fish;
+    Walker walker;
+    Angler angler;
+    CharacterController body;
+    MaterialPropertyBlock block;
+    CampSpot seat;
+    Vector3 stoodAt, satAt;
+    Vector3 seatedEye;
+    float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    bool sitting, turning;
+    Quaternion hand;
+    Vector3 logFrom;
+    Quaternion logTurn;
+
+    void Start() => Begin();
+
+    public void Begin()
+    {
+        eye = GetComponentInChildren<Camera>().transform;
+        walker = GetComponent<Walker>();
+        angler = GetComponent<Angler>();
+        body = GetComponent<CharacterController>();
+        block = new MaterialPropertyBlock();
+    }
+
+    void LateUpdate()
+    {
+        var keys = Keyboard.current;
+        var mouse = Mouse.current;
+        if (keys == null || mouse == null) return;
+        bool free = Cursor.lockState == CursorLockMode.Locked;
+        bool leave = keys.wKey.isPressed || keys.aKey.isPressed || keys.sKey.isPressed || keys.dKey.isPressed;
+        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && keys.eKey.wasPressedThisFrame, free && mouse.leftButton.isPressed, free ? Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) : 0, leave);
+    }
+
+    /// One frame. `push` is one notch of the wheel: away from the body or towards it.
+    public void Tick(float dt, bool use, bool turn, float push, bool leave)
+    {
+        Restock();
+        Settle(dt, leave);
+
+        var spot = Looked();
+        string offer = Offer(spot);
+        if (offer != "") Hint.Offer(offer);
+        if (use && meal < 0 && sit is 0 or 1) Use(spot);
+
+        if (log) Carry(dt);
+        if (Cooking != null) Roast(dt, turn, push);
+        else Hiss(0);
+        if (angler && angler.enabled != (!log && Cooking == null)) angler.enabled = !angler.enabled;
+    }
+
+    /// What lies in the middle of the view within arm's reach. A thick ray, so a thin edge is enough.
+    CampSpot Looked()
+    {
+        int n = Physics.SphereCastNonAlloc(eye.position, 0.07f, eye.forward, hits, Arm, ~0, QueryTriggerInteraction.Ignore);
+        CampSpot best = null;
+        float near = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            if (hits[i].collider == body || hits[i].distance >= near) continue;
+            near = hits[i].distance;
+            best = hits[i].collider.GetComponentInParent<CampSpot>();
+        }
+        return best && best == seat ? null : best;
+    }
+
+    string Offer(CampSpot spot)
+    {
+        if (meal >= 0 || sit is > 0 and < 1) return "";
+        var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
+        if (Cooking != null) return holdAge < 9 ? "왼쪽 버튼을 누르면 꼬치가 돌고, 휠로 멀리 또는 가까이 댑니다" : kind == CampSpot.Kind.Fire ? "" : "E  먹기";
+        if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
+        return kind switch
+        {
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? "E  불 붙이기" : "장작이 없습니다. 장작더미에서 가져오세요",
+            CampSpot.Kind.Fire when bag.Count > 0 => "E  물고기 굽기",
+            CampSpot.Kind.Wood => Pile() ? "E  장작 들기" : "",
+            CampSpot.Kind.Seat => "E  앉기",
+            CampSpot.Kind.Lantern => spot.GetComponentInChildren<Light>(true).enabled ? "E  등불 끄기" : "E  등불 켜기",
+            _ => seat ? "E  일어나기" : "",
+        };
+    }
+
+    void Use(CampSpot spot)
+    {
+        var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
+        if (Cooking != null)
+        {
+            // Not while the fish is in the fire's reach: a stray press should not end the roast.
+            if (kind != CampSpot.Kind.Fire) { meal = 0; holdAge = 99; }
+        }
+        else if (log)
+        {
+            if (kind == CampSpot.Kind.Fire) { if (fire.Feed(log)) log = null; }
+            else PutBack();
+        }
+        else if (kind == CampSpot.Kind.Fire && !fire.Sim.Lit) fire.Light();
+        else if (kind == CampSpot.Kind.Fire && bag.Count > 0) TakeStick(bag.Dequeue());
+        else if (kind == CampSpot.Kind.Wood && Pile()) TakeLog(Pile());
+        else if (kind == CampSpot.Kind.Seat) SitDown(spot);
+        else if (kind == CampSpot.Kind.Lantern) foreach (var part in spot.GetComponentsInChildren<Light>(true)) { part.enabled = !part.enabled; part.transform.GetChild(0).gameObject.SetActive(part.enabled); }
+        else if (seat) sitting = false;
+    }
+
+    // --- wood
+
+    /// The last log still lying on the pile; the pile is laid from the bottom up.
+    Transform Pile()
+    {
+        for (int i = woodpile.childCount - 1; i >= 0; i--) if (woodpile.GetChild(i).gameObject.activeSelf) return woodpile.GetChild(i);
+        return null;
+    }
+
+    void TakeLog(Transform from)
+    {
+        log = Instantiate(from.gameObject, from.position, from.rotation).transform;
+        foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
+        from.gameObject.SetActive(false);
+        log.SetParent(eye, true);
+        (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
+        TookLog?.Invoke();
+    }
+
+    void PutBack()
+    {
+        for (int i = 0; i < woodpile.childCount; i++)
+            if (!woodpile.GetChild(i).gameObject.activeSelf) { woodpile.GetChild(i).gameObject.SetActive(true); break; }
+        Discard(log.gameObject);
+        log = null;
+    }
+
+    void Carry(float dt)
+    {
+        holdAge += dt;
+        float t = Mathf.SmoothStep(0, 1, holdAge / 0.45f);
+        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.16f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.5f), t);
+        log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(8, 68, 20), t);
+    }
+
+    // shortcut: the pile fills up again while the player is far away; replace it when wood can be gathered in the forest.
+    void Restock()
+    {
+        if ((transform.position - woodpile.position).sqrMagnitude < 90 * 90 || log) return;
+        foreach (Transform piece in woodpile) piece.gameObject.SetActive(true);
+    }
+
+    // --- roasting
+
+    void TakeStick(float kg)
+    {
+        Cooking = new CookingSim(kg);
+        stick = Instantiate(stickShape).transform;
+        foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
+        fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
+        fish.GetComponent<MeshFilter>().sharedMesh = fishShape;
+        fish.GetComponent<MeshRenderer>().sharedMaterial = fishSkin;
+        hand = eye.rotation * Quaternion.Euler(50, 0, 0);
+        // Start with the fish over the fire when it is looked at.
+        float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
+        (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
+    }
+
+    void Roast(float dt, bool turn, float push)
+    {
+        holdAge += dt;
+        if (turn && !turning && meal < 0) Turned?.Invoke();
+        turning = turn;
+        spinSpeed += ((turn && meal < 0 ? 130 : 0) - spinSpeed) * (1 - Mathf.Exp(-7 * dt));
+        spin += spinSpeed * dt;
+        reach = Mathf.Clamp(reach + push * 0.05f, 0.7f, 1.8f);
+
+        var box = fishShape.bounds;
+        float size = Mathf.Pow(Cooking.Kg, 1 / 3f) * 0.44f / box.size.z; // a 1 kg trout is about 44 cm
+        float length = box.size.z * size, along = StickLength - length * 0.5f - 0.05f;
+
+        // The stick comes in from low on the right, so that a whole flank of the fish faces the player.
+        var aim = eye.position + eye.forward * reach;
+        var grip = aim + eye.TransformDirection(new Vector3(0.72f, -0.28f, -0.62f)) * along;
+        // Never through the logs or the ground.
+        var off = aim - fire.transform.position;
+        float clear = box.size.y * size * 0.5f + 0.03f, floor = new Vector2(off.x, off.z).magnitude < 0.55f ? fire.transform.position.y + fire.Top + clear : ground.SampleHeight(aim) + ground.transform.position.y + clear;
+        aim.y = Mathf.Max(aim.y, floor);
+        if (meal >= 0)
+        {
+            // Up to the mouth, three bites out of sight below the chin, and down again.
+            meal += dt;
+            float near = Mathf.SmoothStep(0, 1, meal / 0.9f);
+            float chew = Mathf.Sin(Mathf.Clamp01((meal - 0.9f) / 2.4f) * Mathf.PI * 3);
+            grip = Vector3.Lerp(grip, eye.TransformPoint(0.75f, -0.42f, 0.3f), near);
+            aim = Vector3.Lerp(aim, eye.TransformPoint(-0.02f, -0.27f + 0.05f * chew * chew, 0.27f), near);
+            if (meal > 0.9f + 0.8f) fish.gameObject.SetActive(false);
+        }
+        hand = Quaternion.Slerp(hand, Quaternion.LookRotation(aim - grip), 1 - Mathf.Exp(-9 * dt));
+        var at = aim - hand * Vector3.forward * along;
+        stick.SetPositionAndRotation(at, hand * Quaternion.Euler(0, 0, spin) * Quaternion.Euler(0, 180, 0)); // the model points along -z
+        fish.localScale = Vector3.one * size;
+        fish.rotation = stick.rotation;
+        fish.position = at + hand * Vector3.forward * along - fish.rotation * box.center * size;
+
+        var middle = at + hand * Vector3.forward * along;
+        // Flanks face the fish's own -x and +x.
+        Vector3 left = fish.rotation * Vector3.left, from = middle - fire.Coals;
+        float half = box.extents.x * size;
+        bool cooking = meal < 0;
+        Cooking.Tick(dt, cooking ? fire.Sim.HeatAt(from + left * half, left) : 0, cooking ? fire.Sim.HeatAt(from - left * half, -left) : 0);
+
+        block.SetVector("_Left", new Vector4(Cooking.Left.Wet, Cooking.Left.Cooked, Cooking.Left.Brown));
+        block.SetVector("_Right", new Vector4(Cooking.Right.Wet, Cooking.Right.Cooked, Cooking.Right.Brown));
+        block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));
+        block.SetVector("_High", box.max);
+        fish.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+
+        steam.transform.position = middle + Vector3.up * half;
+        var rate = steam.emission;
+        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 : 0;
+        var look = steam.main;
+        float grey = Mathf.Lerp(0.9f, 0.45f, Cooking.Smoke);
+        look.startColor = new Color(grey, grey, grey, 0.3f * Cooking.Steam + 0.4f * Cooking.Smoke);
+        Hiss(cooking ? Cooking.Sizzle : 0);
+
+        if (meal >= MealSeconds) Finish();
+    }
+
+    void Finish()
+    {
+        var (l, r, done) = (Cooking.Left.Is, Cooking.Right.Is, Cooking.Is);
+        Say(done == Doneness.Right ? "껍질은 바삭하고 속살은 촉촉하다. 몸이 따뜻해진다"
+            : l != r && done == Doneness.Burnt ? "한쪽이 새까맣게 탔다. 입안이 쓰다"
+            : done == Doneness.Burnt ? "겉이 온통 탔다. 숯을 씹는 것 같다"
+            : l != r ? "한쪽은 잘 익었는데 다른 쪽은 아직 물컹하다" : "거의 날것이다. 비리고 차갑다");
+        var rate = steam.emission;
+        rate.rateOverTime = 0;
+        Discard(stick.gameObject);
+        Discard(fish.gameObject);
+        Cooking = null;
+        meal = -1;
+        Hiss(0);
+        Ate?.Invoke(done);
+    }
+
+    void Hiss(float level)
+    {
+        if (Mathf.Abs(level - sizzle) > 0.01f || level == 0 && sizzle > 0) Sizzle?.Invoke(sizzle = level);
+    }
+
+    // --- sitting
+
+    void SitDown(CampSpot spot)
+    {
+        if (seat) return;
+        seat = spot;
+        sitting = true;
+        stoodAt = transform.position;
+        var top = spot.transform.TransformPoint(spot.top);
+        satAt = new Vector3(top.x, ground.SampleHeight(top) + ground.transform.position.y, top.z);
+        seatedEye = Vector3.up * (top.y + Sitting - satAt.y);
+        walker.Seated = true;
+        body.enabled = false;
+        // Turn towards the fire while going down.
+        var look = fire.transform.position + Vector3.up * 0.35f - (satAt + seatedEye);
+        turnTo = Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg);
+        pitchTo = Mathf.DeltaAngle(eye.localEulerAngles.x, -Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg);
+        Sat?.Invoke(true);
+    }
+
+    void Settle(float dt, bool leave)
+    {
+        if (!seat) return;
+        if (leave && sit == 1) sitting = false;
+        if (!sitting && sit == 1) Sat?.Invoke(false);
+        float before = Mathf.SmoothStep(0, 1, sit);
+        sit = Mathf.MoveTowards(sit, sitting ? 1 : 0, dt / SitSeconds);
+        float now = Mathf.SmoothStep(0, 1, sit);
+        // Only the change is added, so the mouse stays free throughout.
+        if (sitting)
+        {
+            transform.Rotate(0, turnTo * (now - before), 0);
+            walker.Pitch += pitchTo * (now - before);
+        }
+        // Over the seat first, then down; the reverse on getting up.
+        transform.position = Vector3.Lerp(stoodAt, satAt, Mathf.SmoothStep(0, 1, sit * 1.35f));
+        eye.localPosition = Vector3.Lerp(Vector3.up * Standing, seatedEye, Mathf.SmoothStep(0, 1, (sit - 0.2f) / 0.8f));
+        if (sit > 0) return;
+        seat = null;
+        body.enabled = true;
+        walker.Seated = false;
+    }
+
+    static void Discard(GameObject what)
+    {
+        if (Application.isPlaying) Destroy(what); else DestroyImmediate(what);
+    }
+
+    void Say(string text) => Hint.Say(text);
+}

@@ -1,26 +1,140 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
-/// Turns the terrain's tree list into objects, because the GPU can batch and occlusion-cull those but not terrain trees.
-/// The terrain keeps the list for placement and trunk collision.
+/// Draws the terrain's tree list: real objects near the camera, one merged mesh of cards per cell further away.
+/// The GPU drawer walks its whole list whenever any renderer in the game changes, so that list has to stay short.
 public class Trees : MonoBehaviour
 {
     public Terrain ground;
     public GameObject[] looks;
+    /// For each look that is a tree: its card, and the same card without wind for the merged cells.
+    public Mesh[] cards;
+    public Material[] farSkins;
 
-    void Awake() => Spawn();
+    const float Cell = 64, Near = 330, Keep = 370;
+    const int PerFrame = 40;
 
+    class Patch
+    {
+        public readonly List<int> trees = new();
+        public GameObject far, near;
+        public int made;
+        public Vector2 mid;
+    }
+
+    readonly Dictionary<Vector2Int, Patch> patches = new();
+    TreeInstance[] trees;
+    Vector3 origin, size;
+
+    void Awake() => Build();
+
+    void Update() => Follow(Camera.main.transform.position, PerFrame);
+
+    /// For pictures in the editor: everything around the camera at once.
     public void Spawn()
+    {
+        if (patches.Count == 0) Build();
+        Follow(Camera.main.transform.position, int.MaxValue);
+    }
+
+    void Build()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var data = ground.terrainData;
-        var origin = ground.transform.position;
-        var trees = data.treeInstances;
-        foreach (var t in trees)
+        origin = ground.transform.position;
+        size = data.size;
+        trees = data.treeInstances;
+        for (int i = 0; i < trees.Length; i++)
         {
-            var tree = Instantiate(looks[t.prototypeIndex], origin + Vector3.Scale(t.position, data.size),
-                Quaternion.Euler(0, t.rotation * Mathf.Rad2Deg, 0), transform);
-            tree.transform.localScale = new Vector3(t.widthScale, t.heightScale, t.widthScale);
+            var key = new Vector2Int((int)(trees[i].position.x * size.x / Cell), (int)(trees[i].position.z * size.z / Cell));
+            if (!patches.TryGetValue(key, out var patch))
+                patches[key] = patch = new Patch { mid = new Vector2(origin.x + (key.x + 0.5f) * Cell, origin.z + (key.y + 0.5f) * Cell) };
+            patch.trees.Add(i);
         }
-        Debug.Log($"{trees.Length} trees in {watch.ElapsedMilliseconds} ms");
+
+        var shapes = System.Array.ConvertAll(cards, c => (points: c.vertices, normals: c.normals, uvs: c.uv, faces: c.triangles));
+        foreach (var patch in patches.Values) patch.far = Merge(patch, shapes);
+        Debug.Log($"{trees.Length} trees in {patches.Count} cells, {watch.ElapsedMilliseconds} ms");
+    }
+
+    GameObject Merge(Patch patch, (Vector3[] points, Vector3[] normals, Vector2[] uvs, int[] faces)[] shapes)
+    {
+        var middle = new Vector3(patch.mid.x, 0, patch.mid.y);
+        var points = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var faces = new List<int>[shapes.Length];
+        for (int k = 0; k < shapes.Length; k++)
+        {
+            faces[k] = new List<int>();
+            foreach (int i in patch.trees)
+            {
+                var t = trees[i];
+                if (t.prototypeIndex != k) continue;
+                Place(t, out var at, out var turn, out var scale);
+                int first = points.Count;
+                foreach (var p in shapes[k].points) points.Add(at - middle + turn * Vector3.Scale(p, scale));
+                foreach (var n in shapes[k].normals) normals.Add(turn * n);
+                uvs.AddRange(shapes[k].uvs);
+                foreach (int f in shapes[k].faces) faces[k].Add(first + f);
+            }
+        }
+        if (points.Count == 0) return null;
+
+        var mesh = new Mesh { name = "Far trees", subMeshCount = shapes.Length };
+        mesh.SetVertices(points);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, uvs);
+        for (int k = 0; k < shapes.Length; k++) mesh.SetTriangles(faces[k], k);
+        mesh.UploadMeshData(true);
+        var go = new GameObject("Far trees", typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(transform, false);
+        go.transform.position = middle;
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterials = farSkins;
+        r.shadowCastingMode = ShadowCastingMode.Off; // whole cells in the shadow maps cost 6 ms
+        return go;
+    }
+
+    void Place(TreeInstance t, out Vector3 at, out Quaternion turn, out Vector3 scale)
+    {
+        at = origin + Vector3.Scale(t.position, size);
+        turn = Quaternion.Euler(0, t.rotation * Mathf.Rad2Deg, 0);
+        scale = new Vector3(t.widthScale, t.heightScale, t.widthScale);
+    }
+
+    void Follow(Vector3 eye, int budget)
+    {
+        foreach (var patch in patches.Values)
+        {
+            float away = Vector2.Distance(patch.mid, new Vector2(eye.x, eye.z));
+            if (away > Keep && patch.near)
+            {
+                if (patch.far) patch.far.SetActive(true);
+                if (Application.isPlaying) Destroy(patch.near); else DestroyImmediate(patch.near);
+                patch.near = null;
+                patch.made = 0;
+            }
+            if (away > Near || patch.made == patch.trees.Count) continue;
+
+            // Grown out of sight a few at a time, then swapped with the merged cell in one go.
+            if (!patch.near)
+            {
+                patch.near = new GameObject("Near trees");
+                patch.near.transform.SetParent(transform, false);
+                patch.near.SetActive(false);
+            }
+            for (; budget > 0 && patch.made < patch.trees.Count; budget--, patch.made++)
+            {
+                var t = trees[patch.trees[patch.made]];
+                Place(t, out var at, out var turn, out var scale);
+                Instantiate(looks[t.prototypeIndex], at, turn, patch.near.transform).transform.localScale = scale;
+            }
+            if (patch.made < patch.trees.Count) continue;
+            patch.near.SetActive(true);
+            if (patch.far) patch.far.SetActive(false);
+        }
     }
 }

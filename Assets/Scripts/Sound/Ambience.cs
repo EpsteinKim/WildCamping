@@ -1,0 +1,191 @@
+using System;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+/// What the place itself sounds like: lake, wind in the trees and on the heights, birds, insects, owl and loon.
+public class Ambience : MonoBehaviour
+{
+    public Terrain ground;
+    public AudioClip treesSoft, treesStrong, windOpen, windHigh, lakeCalm, lakeWaves, crickets;
+    public AudioClip[] birds, owls, loons;
+
+    /// The hour of the day, 0..24. The day clock sets this: Ambience.Hour = () => clock.Hour;
+    public static Func<float> Hour = () => 18.5f;
+
+    /// 1 between two hours, rising and falling over `ramp` hours inside them. Works across midnight.
+    public static float Between(float from, float to, float ramp)
+    {
+        float since = Mathf.Repeat(Hour() - from, 24), length = Mathf.Repeat(to - from, 24);
+        return since < length ? Mathf.Clamp01(Mathf.Min(since, length - since) / ramp) : 0;
+    }
+
+    /// Metres to the water's edge, negative on the lake, and the nearest point of that edge.
+    public static float Shore(Vector3 at, out Vector3 edge)
+    {
+        const float step = 4;
+        float s = Landscape.ShoreDistance(at.x, at.z);
+        // ShoreDistance is stretched; its slope turns it into metres.
+        var slope = new Vector2(Landscape.ShoreDistance(at.x + step, at.z) - s, Landscape.ShoreDistance(at.x, at.z + step) - s) / step;
+        float steep = Mathf.Max(slope.magnitude, 0.3f), metres = s / steep;
+        edge = new Vector3(at.x - slope.x / steep * metres, 0, at.z - slope.y / steep * metres);
+        return metres;
+    }
+
+    const int Sides = 4, Swarms = 4;
+    const float Reach = 18;
+
+    /// Sings a few songs from one perch, then is quiet and moves on.
+    class Singer
+    {
+        public AudioClip[] songs;
+        public Func<float> awake; // 0..1 by the hour
+        public Vector2 pause, rest, away;
+        public int most;
+        public float volume, near, high;
+        public bool onLake;
+        public float wait;
+        public int left;
+        public Vector3 perch;
+    }
+
+    Transform ear;
+    Woods woods;
+    AudioSource open, high, calm, waves;
+    readonly AudioSource[] soft = new AudioSource[Sides], strong = new AudioSource[Sides], swarms = new AudioSource[Swarms];
+    readonly float[] dense = new float[Sides];
+    Singer[] singers;
+    float rough = 0.5f, bare, moved;
+
+    void Start()
+    {
+        ear = Camera.main.transform;
+        woods = new Woods(ground);
+        open = Voices.Source("Open wind", transform, windOpen, 0);
+        high = Voices.Source("High wind", transform, windHigh, 0);
+        calm = Voices.Source("Lapping", transform, lakeCalm, 7);
+        waves = Voices.Source("Waves", transform, lakeWaves, 7);
+        for (int i = 0; i < Sides; i++)
+        {
+            // Always the same short way off, so distance must not change them.
+            soft[i] = Voices.Source("Trees " + i, transform, treesSoft, Reach * 2);
+            strong[i] = Voices.Source("Trees in a gust " + i, transform, treesStrong, Reach * 2);
+            soft[i].spread = strong[i].spread = 80;
+        }
+        for (int i = 0; i < Swarms; i++)
+        {
+            swarms[i] = Voices.Source("Crickets " + i, transform, crickets, 9);
+            swarms[i].pitch = 0.68f + 0.07f * i;
+            swarms[i].transform.position = Vector3.down * 1000; // too far, so it is placed when first needed
+        }
+
+        singers = new Singer[8];
+        for (int i = 0; i < 6; i++)
+        {
+            float shy = i / 6f; // fewer sing outside the dawn chorus
+            singers[i] = new Singer
+            {
+                songs = birds, awake = () => Mathf.Clamp01(Mathf.Max(Between(4, 9, 1), 0.35f * Between(8, 18, 1), 0.5f * Between(17, 20.5f, 1)) - shy * 0.6f),
+                pause = new Vector2(2.5f, 8), rest = new Vector2(6, 40), away = new Vector2(14, 75), most = 8, volume = 0.75f, near = 20, high = 9,
+            };
+        }
+        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 60, high = 11 };
+        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
+        foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
+    }
+
+    void Update()
+    {
+        var here = ear.position;
+        float dt = Mathf.Min(Time.deltaTime, 0.1f), level = SoundLevels.Ambience, force = Wind.Force / Wind.Speed, gust = Wind.Gust(here) * force;
+        // Walking out of a wood takes a moment; arriving from far away (waking up elsewhere) does not.
+        float ease = Time.frameCount < 5 || (here - transform.position).sqrMagnitude > 900 ? 1 : 1 - Mathf.Exp(-1.5f * dt);
+        transform.position = here;
+
+        float around = 0;
+        for (int i = 0; i < Sides; i++)
+        {
+            // A source on each side, each with the gust that is there now: a gust is heard coming across the wood.
+            var at = here + Quaternion.Euler(0, i * 360f / Sides + 45, 0) * Vector3.forward * Reach;
+            dense[i] = Mathf.Lerp(dense[i], woods.Density(at), ease);
+            around += dense[i] / Sides;
+            float blow = Wind.Gust(at) * force, loud = Mathf.Sqrt(dense[i]) * level;
+            soft[i].transform.position = strong[i].transform.position = at + Vector3.up * 7;
+            Voices.Run(soft[i], loud * Mathf.Clamp01(0.15f + 0.85f * blow) * 0.9f);
+            Voices.Run(strong[i], loud * Mathf.Pow(Mathf.Clamp01((blow - 0.35f) / 0.6f), 1.5f));
+        }
+
+        if ((moved -= dt) < 0 || ease == 1) { moved = 0.5f; bare = Bareness(here); }
+        Voices.Run(open, level * (0.15f + 0.75f * gust) * (1 - 0.75f * around) * (1 - 0.6f * bare));
+        high.pitch = 0.92f + 0.16f * gust;
+        Voices.Run(high, level * bare * (0.2f + 0.75f * gust) * (1 - 0.5f * around));
+
+        float shore = Shore(here, out var edge);
+        rough = Mathf.Lerp(rough, Wind.Gust(edge) * force, 1 - Mathf.Exp(-0.25f * dt));
+        calm.transform.position = waves.transform.position = edge;
+        // Close by the water is all along the shore; from afar it is one direction. On the lake it is all around.
+        calm.spread = waves.spread = Mathf.Lerp(170, 30, shore / 70);
+        float choppy = Mathf.SmoothStep(0, 1, (rough - 0.3f) / 0.5f);
+        Voices.Run(calm, level * Mathf.Lerp(1, 0.6f, choppy));
+        Voices.Run(waves, level * Mathf.Lerp(0.15f, 1, choppy));
+
+        Insects(here, dt, level);
+        foreach (var s in singers) Sing(s, here, edge, shore, dt);
+    }
+
+    /// 0 down in the valley, 1 on high or exposed ground.
+    float Bareness(Vector3 here)
+    {
+        float below = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            var p = here + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 130;
+            below += Mathf.Max(0, ground.SampleHeight(p) + ground.transform.position.y) / 8;
+        }
+        return Mathf.Clamp01(Mathf.Max(Mathf.InverseLerp(160, 480, here.y), Mathf.InverseLerp(12, 60, here.y - below)));
+    }
+
+    void Insects(Vector3 here, float dt, float level)
+    {
+        // Too cold for them high up.
+        float night = Between(19.5f, 5, 1.5f) * Mathf.InverseLerp(380, 200, here.y) * level * 0.4f;
+        foreach (var s in swarms)
+        {
+            bool far = (s.transform.position - here).sqrMagnitude > 45 * 45;
+            float volume = Mathf.MoveTowards(s.volume, far ? 0 : night, dt * 0.1f);
+            Voices.Run(s, volume);
+            if (!far || volume > 0 || night == 0) continue;
+            if (!woods.Tree(here, 7, 32, out var at))
+            {
+                at = here + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(8, 30);
+                at.y = ground.SampleHeight(at) + ground.transform.position.y;
+                if (at.y < 1) continue; // none on the water; try again next frame
+            }
+            s.transform.position = at + Vector3.up * 0.5f;
+        }
+    }
+
+    void Sing(Singer s, Vector3 here, Vector3 edge, float shore, float dt)
+    {
+        float awake = s.awake();
+        if (awake <= 0 || (s.wait -= dt * Mathf.Max(awake, 0.15f)) > 0) return;
+        bool far = (s.perch - here).sqrMagnitude > s.away.y * s.away.y * 2;
+        if (s.left <= 0 || far)
+        {
+            s.left = Random.Range(2, s.most + 1);
+            s.wait = 5;
+            if (s.onLake)
+            {
+                if (shore > 350) return;
+                var out_ = new Vector3(-edge.x, 0, -edge.z).normalized; // the lake lies around the origin
+                s.perch = edge + Quaternion.Euler(0, Random.Range(-50, 50), 0) * out_ * Random.Range(s.away.x, s.away.y);
+                if (Landscape.ShoreDistance(s.perch.x, s.perch.z) > -10) { s.left = 0; return; }
+            }
+            else if (woods.Tree(here, s.away.x, s.away.y, out var tree)) s.perch = tree + Vector3.up * (s.high * Random.Range(0.6f, 1.2f));
+            else { s.left = 0; return; }
+        }
+        Voices.Play(s.songs, s.perch, s.volume * Random.Range(0.7f, 1), s.near, 1, 0.03f, ambience: true);
+        s.left--;
+        var gap = s.left > 0 ? s.pause : s.rest;
+        s.wait = Random.Range(gap.x, gap.y);
+    }
+}

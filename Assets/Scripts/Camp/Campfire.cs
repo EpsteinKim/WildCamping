@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// Shows a FireSim: flame, sparks, smoke, light, charring logs and the glowing bed under them.
+public class Campfire : MonoBehaviour
+{
+    public GameObject[] logShapes;
+    public Renderer flame;
+    public Renderer[] bed, kindling;
+    public ParticleSystem sparks, smoke;
+    public Light glow;
+    public Texture3D grain;
+
+    /// For sound. Crackle gives 0..1 every time the level moves.
+    public event Action Ignited, LogLanded, WentOut;
+    public event Action<float> Crackle;
+
+    public readonly FireSim Sim = new();
+    /// Height of the stacked wood above the fire's base.
+    public float Top { get; private set; } = 0.2f;
+    /// Where heat is measured from.
+    public Vector3 Coals => transform.position + Vector3.up * 0.1f;
+
+    const int Laid = 4;
+    const float Candela = 750;
+    static readonly int BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
+        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth");
+
+    class Wood
+    {
+        public FireSim.Log log;
+        public Transform body;
+        public Renderer[] looks;
+        public int place;
+        public float seed, air; // air: seconds until it lands
+        public Vector3 from;
+        public Quaternion turned;
+    }
+
+    readonly List<Wood> woods = new();
+    MaterialPropertyBlock block;
+    Light sun;
+    Vector3 twig;
+    int placed;
+    float clock, crackle;
+
+    void Start() => Begin();
+
+    public void Begin()
+    {
+        block = new MaterialPropertyBlock();
+        sun = RenderSettings.sun;
+        if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
+        twig = kindling[0].transform.localScale;
+        Shader.SetGlobalTexture(GrainId, grain);
+        for (int i = 0; i < Laid; i++) Lay(null);
+        Tick(0);
+    }
+
+    void Update() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
+
+    public bool Light()
+    {
+        if (!Sim.Light()) return false;
+        Ignited?.Invoke();
+        return true;
+    }
+
+    /// Takes over a log from the hand; it swings over and settles on the stack. False when the fire is full.
+    public bool Feed(Transform held) => Lay(held);
+
+    bool Lay(Transform held)
+    {
+        if (!Sim.Add()) return false;
+        var body = held ? held : Instantiate(logShapes[placed % logShapes.Length]).transform;
+        body.SetParent(transform, true);
+        // In the fire only looks count: the fire has its own collider.
+        foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;
+        var wood = new Wood { log = Sim.Logs[^1], body = body, looks = body.GetComponentsInChildren<Renderer>(), place = placed, seed = placed * 1.37f % 5 + 0.3f, air = held ? 0.55f : 0, from = body.localPosition, turned = body.localRotation };
+        woods.Add(wood);
+        placed++;
+        if (!held) (wood.body.localPosition, wood.body.localRotation) = Rest(wood);
+        return true;
+    }
+
+    static float Thick(Wood w) => 0.1f * Mathf.Lerp(1, 0.4f, w.log.Burnt);
+
+    /// Logs lie crosswise in pairs; each pair rests on what is left of the pairs below.
+    (Vector3, Quaternion) Rest(Wood wood)
+    {
+        int level = wood.place / 2, seen = -1;
+        float height = 0.085f, under = 0;
+        foreach (var w in woods)
+        {
+            if (w.place / 2 >= level) break;
+            if (w.place / 2 != seen) { height += under; under = 0; seen = w.place / 2; }
+            under = Mathf.Max(under, Thick(w));
+        }
+        float side = wood.place % 2 == 0 ? -1 : 1, turn = level % 2 * 90 + 25 + Mathf.Sin(wood.seed * 7) * 11;
+        var across = Quaternion.Euler(0, turn, 0);
+        return (across * new Vector3(side * (0.095f + 0.02f * Mathf.Sin(wood.seed * 3)), 0, 0.02f * Mathf.Sin(wood.seed * 5)) + Vector3.up * (height + under), across * Quaternion.Euler(0, side > 0 ? 0 : 180, 40 + 50 * Mathf.Sin(wood.seed * 11)));
+    }
+
+    public void Tick(float dt)
+    {
+        clock += dt;
+        bool was = Sim.Lit;
+        Sim.Tick(dt);
+        if (was && !Sim.Lit) WentOut?.Invoke();
+        float flames = Sim.Flame, coals = Sim.Coals;
+
+        Top = 0.12f;
+        for (int i = woods.Count - 1; i >= 0; i--)
+        {
+            var w = woods[i];
+            if (w.log.Burnt >= 1) { Discard(w.body.gameObject); woods.RemoveAt(i); continue; }
+            var (at, turn) = Rest(w);
+            if (w.air > 0)
+            {
+                w.air = Mathf.Max(0, w.air - dt);
+                float t = Mathf.SmoothStep(0, 1, 1 - w.air / 0.55f);
+                w.body.localPosition = Vector3.Lerp(w.from, at, t) + Vector3.up * (0.9f * t * (1 - t));
+                w.body.localRotation = Quaternion.Slerp(w.turned, turn, t);
+                if (w.air == 0) { LogLanded?.Invoke(); if (flames + coals > 0.1f) sparks.Emit(14); }
+            }
+            else
+            {
+                float settle = 1 - Mathf.Exp(-3 * dt);
+                w.body.localPosition = Vector3.Lerp(w.body.localPosition, at, settle);
+                w.body.localRotation = Quaternion.Slerp(w.body.localRotation, turn, settle);
+            }
+            float left = Mathf.Lerp(1, 0.4f, w.log.Burnt) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
+            w.body.localScale = new Vector3(left, left, Mathf.Lerp(1, 0.7f, w.log.Burnt));
+            Top = Mathf.Max(Top, at.y + Thick(w) * 0.6f);
+            Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
+        }
+        Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);
+        Paint(kindling, 1 - Sim.Kindling, Sim.Lit ? Sim.Kindling : 0, 2);
+        foreach (var k in kindling) k.transform.localScale = twig * Mathf.Clamp01(Sim.Kindling * 5);
+
+        var wind = Shader.GetGlobalVector(WindId);
+        float gust = Mathf.PerlinNoise(clock * 0.35f, 3.3f) * 0.7f + Mathf.PerlinNoise(clock * 1.1f, 8.1f) * 0.3f;
+        // Trees and the ground slow the air down here.
+        var breeze = new Vector3(wind.x, 0, wind.y) * (wind.z * (0.12f + 0.4f * gust));
+
+        Shader.SetGlobalFloat(TimeId, clock);
+        flame.GetPropertyBlock(block);
+        block.SetVector(FireId, new Vector4(flames, coals, breeze.x * 0.24f, breeze.z * 0.24f));
+        block.SetVector(BoxId, flame.transform.lossyScale);
+        flame.SetPropertyBlock(block);
+        flame.enabled = flames + coals > 0.02f;
+
+        float flicker = 0.72f + 0.38f * Mathf.PerlinNoise(clock * 5.3f, 0.5f) + 0.18f * (Mathf.PerlinNoise(clock * 13, 4.5f) - 0.5f);
+        float candela = Candela * (flames * flicker + coals * 0.12f);
+        glow.enabled = candela > 2;
+        glow.intensity = candela;
+        glow.colorTemperature = Mathf.Lerp(1600, 2350, flames);
+        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Top + 0.22f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+
+        var drift = new Vector3(breeze.x, 0, breeze.z);
+        Blow(smoke, drift, 1);
+        Blow(sparks, drift, 0.7f);
+        var rate = smoke.emission;
+        // A fresh log and a dying flame smoke the most.
+        float raw = 0;
+        foreach (var w in woods) if (w.log.Caught is > 0.02f and < 0.9f) raw += 0.5f;
+        rate.rateOverTime = Sim.Lit ? 20 + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) : 0;
+        var look = smoke.main;
+        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2));
+        smoke.transform.localPosition = new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f);
+        var fly = sparks.emission;
+        fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
+
+        LightSmoke(candela);
+
+        float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
+        if (Mathf.Abs(level - crackle) > 0.01f || level == 0 && crackle > 0) Crackle?.Invoke(crackle = level);
+    }
+
+    void Paint(Renderer[] looks, float burnt, float glowing, float seed, float loose = 0)
+    {
+        block.Clear();
+        block.SetVector(BurnId, new Vector4(burnt, glowing, seed, loose));
+        foreach (var r in looks) r.SetPropertyBlock(block);
+    }
+
+    static void Blow(ParticleSystem what, Vector3 drift, float share)
+    {
+        var v = what.velocityOverLifetime;
+        // Still air in the hot column, the full breeze once the smoke has risen out of it.
+        v.x = new ParticleSystem.MinMaxCurve(drift.x * share * 2, AnimationCurve.EaseInOut(0, 0.25f, 0.5f, 1));
+        v.z = new ParticleSystem.MinMaxCurve(drift.z * share * 2, AnimationCurve.EaseInOut(0, 0.25f, 0.5f, 1));
+        v.y = new ParticleSystem.MinMaxCurve(0, AnimationCurve.Constant(0, 1, 1));
+    }
+
+    void LightSmoke(float candela)
+    {
+        Shader.SetGlobalVector(HearthId, (Vector4)glow.transform.position + new Vector4(0, 0, 0, candela));
+        if (!sun) return;
+        // shortcut: a rough air-mass fade stands in for HDRP's atmosphere and nothing shades the smoke; sample the real sun in the shader if that shows.
+        var way = -sun.transform.forward;
+        float thick = 1 / (Mathf.Max(way.y, 0) + 0.06f), up = Mathf.Clamp01(way.y * 12 + 0.2f);
+        var tint = sun.useColorTemperature ? Mathf.CorrelatedColorTemperatureToRGB(sun.colorTemperature) : Color.white;
+        float light = sun.isActiveAndEnabled ? sun.intensity * up / Mathf.PI : 0;
+        Shader.SetGlobalVector(SunId, new Vector4(tint.r * Mathf.Exp(-0.05f * thick), tint.g * Mathf.Exp(-0.11f * thick), tint.b * Mathf.Exp(-0.24f * thick)) * light);
+        Shader.SetGlobalVector(WayId, way);
+    }
+
+    static void Discard(GameObject what)
+    {
+        if (Application.isPlaying) Destroy(what); else DestroyImmediate(what);
+    }
+}

@@ -12,10 +12,26 @@ public class Walker : MonoBehaviour
     float pitch, fall;
     Vector3 move;
 
-    void Start()
+    /// While seated the view stays free but the legs do nothing.
+    [System.NonSerialized] public bool Seated;
+    public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -85, 85); }
+
+    void Awake()
     {
         body = GetComponent<CharacterController>();
         eye = GetComponentInChildren<Camera>().transform;
+    }
+
+    /// Climbing and falls switch this off and on; carry on from where they left the view, standing still.
+    void OnEnable()
+    {
+        pitch = Mathf.DeltaAngle(0, eye.localEulerAngles.x);
+        fall = 0;
+        move = Vector3.zero;
+    }
+
+    void Start()
+    {
         Cursor.lockState = CursorLockMode.Locked;
         // Uncapped, frames pile up on the GPU and arrive unevenly (3 to 60 ms); capped they are all 17 ms.
         QualitySettings.vSyncCount = 0;
@@ -35,8 +51,9 @@ public class Walker : MonoBehaviour
             var look = mouse.delta.ReadValue() * 0.08f;
             transform.Rotate(0, look.x, 0);
             pitch = Mathf.Clamp(pitch - look.y, -85, 85);
-            eye.localRotation = Quaternion.Euler(pitch, 0, 0);
         }
+        eye.localRotation = Quaternion.Euler(pitch, 0, 0);
+        if (Seated) { move = Vector3.zero; return; }
 
         float Axis(Key plus, Key minus) => (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
         var want = transform.rotation * Vector3.ClampMagnitude(new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.W, Key.S)), 1);

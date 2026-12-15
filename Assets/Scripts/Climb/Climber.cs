@@ -97,7 +97,7 @@ public class Climber : MonoBehaviour
         {
             Sim.Rest(dt);
             Settle(dt);
-            near = active && walker.enabled && !walker.HandsFull && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
+            near = active && walker.enabled && !walker.HandsFull && !walker.Seated && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
             if (near) Hint.Offer("E  바위 잡기");
             if (near && keys.eKey.wasPressedThisFrame) Take();
             return;

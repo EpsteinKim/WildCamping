@@ -80,6 +80,14 @@ public class Fish : MonoBehaviour
         hanging = false;
     }
 
+    /// Held upright in the water with the snout at `at`, looking along `way`: it breathes and lets its tail play.
+    public void Rest(Vector3 at, Vector3 way, float dt)
+    {
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(way), 1 - Mathf.Exp(-6 * dt));
+        (lastAt, moved) = (at, true);
+        Swim(at, 0, dt);
+    }
+
     /// Out of the water, hanging by the mouth at `at`, one flank towards `viewer`. It flaps in bursts that get weaker and rarer.
     public void Hang(Vector3 at, Vector3 viewer, float dt)
     {

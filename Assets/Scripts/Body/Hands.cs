@@ -1,13 +1,13 @@
 using UnityEngine;
 
 /// The player's two arms. On the wall they follow Climber.Hands; with the rod out, the right hand holds it and the left one
-/// turns the reel, helps with the cast, or holds the line over a landed fish. Otherwise they are out of sight.
+/// turns the reel, helps with the cast, holds the line over a landed fish, or lies under one that is let go. Otherwise they are out of sight.
 [DefaultExecutionOrder(61)]
 public class Hands : MonoBehaviour
 {
     public Arm left, right;
 
-    enum Job { Crank, Butt, Line }
+    enum Job { Crank, Butt, Line, Water }
     const float Crossing = 0.32f; // seconds for the left hand to go from one thing to the next
 
     readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), now = new(), from = new(), holding = new();
@@ -24,7 +24,7 @@ public class Hands : MonoBehaviour
     public void Setup()
     {
         arms = new[] { Instantiate(left), Instantiate(right) };
-        foreach (var a in arms) a.gameObject.SetActive(false);
+        foreach (var a in arms) { Bounce.On(a); a.gameObject.SetActive(false); }
         angler = GetComponent<Angler>();
         climber = GetComponent<Climber>();
         eye = GetComponentInChildren<Camera>().transform;
@@ -46,7 +46,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += ((1 - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : Job.Crank;
+        var want = angler.Kneeling ? Job.Water : angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -61,6 +61,7 @@ public class Hands : MonoBehaviour
         var made = new HandPose();
         if (job == Job.Crank) { Place(target, rod, made); made.Wrist = knob.position + rod.rotation * target.Wrist; }
         else if (job == Job.Butt) Place(target, rod, made);
+        else if (job == Job.Water) Under(made);
         else { Place(target, eye, made); made.Wrist = angler.Mouth + Vector3.up * 0.05f + eye.rotation * target.Wrist; }
         // Blend in the view's own space: turning the head must not drag the hand behind.
         float t = Mathf.SmoothStep(0, 1, crossed), open = Mathf.Sin(t * Mathf.PI);
@@ -74,6 +75,18 @@ public class Hands : MonoBehaviour
         Copy(now.Bend, made.Bend);
         Reach(made, -1);
         arms[0].Pose(made);
+    }
+
+    /// The open palm under the belly, fingers ahead and a little up the far side. Letting go, it draws back a little and flattens.
+    void Under(HandPose to)
+    {
+        var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        float open = angler.Opened;
+        to.Rotation = Quaternion.LookRotation(level * new Vector3(0.45f, 0.1f, 0.9f), level * new Vector3(-0.35f, -1, -0.25f));
+        to.Wrist = angler.Cradle + level * new Vector3(0, 0, -0.04f * open) - to.Rotation * new Vector3(0, -0.012f - angler.Girth, 0.085f);
+        to.Thumb = new Vector3(0.75f, -0.35f, 0.75f);
+        float curl = Mathf.Lerp(1, 0.25f, open);
+        for (int f = 0; f < 5; f++) (to.Bend[f, 0], to.Bend[f, 1], to.Bend[f, 2]) = f == 0 ? (4 * curl, 14 * curl, 10 * curl) : ((10 + 3 * f) * curl, 20 * curl, 12 * curl);
     }
 
     /// Shoulder and elbow. The shoulders stay with the body when the head looks down, and lean after a hand that goes too far.

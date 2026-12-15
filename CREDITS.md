@@ -1,5 +1,8 @@
 # 에셋 출처
 
+게임 안 크레딧 화면(만든 것들)의 글은 Assets/Art/Frame/Resources/credits.txt에 있다. 여기에 CC BY 항목이나 글꼴을 더하면 그 파일에도 같은 글을 넣는다. CreditsCheck가 비교하고, 빠진 것이 있으면 빌드가 멈춘다.
+CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC BY 0.0 (라이선스 링크). Modified: 바꾼 것.` 모양으로 쓴다.
+
 바닥 재질: Poly Haven (polyhaven.com), CC0
 - grass: rocky_terrain_02 / forest: forest_leaves_03 / rock: rock_boulder_dry / cliff: lichen_rock / pebble: ganges_river_pebbles / snow: snow_02
 
@@ -45,16 +48,16 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).
 - 물속 걷기 녹음(Kunkel Lake): 올린 사람이 녹음한 사람이 아니어서 권리가 분명하지 않다.
 
-동물: 아래 원본을 Tools/make_wildlife.py로 줄이고, 뼈대와 거리별 모델, 털 질감, 눈을 더했다. 원본은 Objaverse(huggingface.co/datasets/allenai/objaverse)에 올라온 Sketchfab 공개 모델이다.
+동물: 아래 원본을 Tools/make_wildlife.py로 줄이고, 뼈대와 거리별 모델, 털 질감, 눈을 더했다. CC BY 4.0인 것은 게임 안 크레딧 화면에 아래 글을 그대로 넣어야 한다. 원본은 Objaverse(huggingface.co/datasets/allenai/objaverse)에 올라온 Sketchfab 공개 모델이다.
 - 작은 새의 몸: "Emberiza calandra", Digital Archive of Natural History, CC0 (sketchfab.com/3d-models/aa7963bd254b41bea5784066f47c0bf6)
 - 맹금: "Rough-legged buzzard", Virtual Museums of Małopolska, CC0 (e440e7d726f3411aa81ae37b10357124)
-- 사슴: "deer_full body", zcxsad1, CC BY 4.0 (2205809f7e61444db62640b2d02c89f3)
-- 까마귀와 아비의 날개: "Crow", Alexei Ostapenko, CC BY 4.0 (d5a9b0df4da3493688b63ce42c8a83e2)
-- 작은 새의 날개와 날갯짓: "Dove Bird Rigged", FourthGreen, CC BY 4.0 (6b91be2a28fb4404a2d57d5ca98bd4dc)
-- 토끼: "Rabbit Rigged", FourthGreen, CC BY 4.0 (e7213589744d436b9d96e2dbb31198a5)
-- 아비의 몸: "Common Loon", Innovation Studio(Carnegie Museum of Natural History 교육 소장품), CC BY 4.0 (24374cff63c345cba6fff9e80feb2c17)
-- 실잠자리: "Dragonfly", 7SkyArtist, CC BY 4.0 (3cbbe9177ae24f1a8ca953ca7eb8bb86)
-- 물고기 떼: "ヤチウグイ Yachi Swamp Minnow", ffish.asia / floraZia.com, CC BY 4.0 (139f0262fd324edc8fcedfd0d94f01e8)
+- "deer_full body" by zcxsad1, https://sketchfab.com/3d-models/2205809f7e61444db62640b2d02c89f3, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, fur and eyes added. (사슴)
+- "Crow" by Alexei Ostapenko, https://sketchfab.com/3d-models/d5a9b0df4da3493688b63ce42c8a83e2, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, brightened, wings also used for the loon. (까마귀와 아비의 날개)
+- "Dove Bird Rigged" by FourthGreen, https://sketchfab.com/3d-models/6b91be2a28fb4404a2d57d5ca98bd4dc, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: wings and wing beat fitted to another bird. (작은 새의 날개와 날갯짓)
+- "Rabbit Rigged" by FourthGreen, https://sketchfab.com/3d-models/e7213589744d436b9d96e2dbb31198a5, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, recoloured, fur and eyes added. (토끼)
+- "Common Loon" by Innovation Studio, https://sketchfab.com/3d-models/24374cff63c345cba6fff9e80feb2c17, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, wings of another bird added. (아비의 몸, Carnegie Museum of Natural History 교육 소장품)
+- "Dragonfly" by 7SkyArtist, https://sketchfab.com/3d-models/3cbbe9177ae24f1a8ca953ca7eb8bb86, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, resized, rigged. (실잠자리)
+- "ヤチウグイ Yachi Swamp Minnow" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/139f0262fd324edc8fcedfd0d94f01e8, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged. (물고기 떼)
 - 나방, 하루살이, 물결 고리는 직접 만들었다.
 
 글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.
@@ -68,9 +71,11 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 ## 물고기 (반드시 표시, CC BY 4.0)
 Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈대를 넣었다. Sketchfab에 공개된 스캔을 Objaverse(huggingface.co/datasets/allenai/objaverse)에서 로그인 없이 받았다. 게임 안 크레딧 화면에는 아래 글을 그대로 넣어야 한다.
 - "ビワマス Biwa Masu Salmon, Oncorhynchus masou ssp." by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/126ba459d6dd4d2db660882a3c68a17b, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged, repainted as a rainbow trout. (Fish/trout)
-- "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0. Modified: retopologised, rigged. (Fish/minnow)
-- "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0. Modified: retopologised, rigged. (Fish/char)
+- "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/minnow)
+- "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/char)
 
 ## 손
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
 - 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
+
+수첩의 물고기 그림: 위의 물고기 스캔 세 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.

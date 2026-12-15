@@ -123,6 +123,10 @@ public static class BodyCheck
             s.BakeMesh(mesh, true);
             copy.GetComponent<MeshFilter>().sharedMesh = mesh;
             copy.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
+            var look = new MaterialPropertyBlock();
+            s.GetPropertyBlock(look);
+            copy.GetComponent<MeshRenderer>().SetPropertyBlock(look);
+            copy.GetComponent<MeshRenderer>().lightProbeUsage = s.lightProbeUsage;
             copy.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
             copy.transform.localScale = s.transform.lossyScale;
             stiff.Add(copy);

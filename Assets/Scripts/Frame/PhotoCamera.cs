@@ -44,12 +44,12 @@ public class PhotoCamera : MonoBehaviour
         Photos.Register();
     }
 
-    /// Nothing else in the hands, and both feet on the ground or seated.
-    bool Free()
+    /// Nothing else in the hands, and both feet on the ground or seated. The journal and the notebook ask this too.
+    public bool Free()
     {
-        if (!walker.enabled) return false;
+        if (!walker.enabled || walker.HandsFull && !Busy) return false;
         if (TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return false;
-        return !TryGetComponent<Angler>(out var angler) || angler.Sim == null || angler.Sim.Fish == FishState.None;
+        return !TryGetComponent<Angler>(out var angler) || angler.Sim == null || angler.Sim.Fish == FishState.None && !angler.Kneeling;
     }
 
     void Update()

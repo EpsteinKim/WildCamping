@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones.
+/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way.
 public class Journal : MonoBehaviour
 {
     /// One per Place, in the same order, then the empty last page.
@@ -16,7 +16,7 @@ public class Journal : MonoBehaviour
     /// All seven found: the empty last page can be shown and filled.
     public static bool Complete => kept.Count == Last;
 
-    const int Last = 7;
+    const int Last = 7, Book = 8;
     const float Reach = 2.2f, Lift = 0.55f;
     static readonly SortedSet<int> kept = new();
     static readonly int Glow = Shader.PropertyToID("_EmissiveColor");
@@ -25,6 +25,7 @@ public class Journal : MonoBehaviour
     readonly Queue<int> next = new();
     Transform eye, sheet;
     Walker walker;
+    Notebook notebook;
     MaterialPropertyBlock block;
     Vector3 from;
     Quaternion fromTurn;
@@ -38,6 +39,7 @@ public class Journal : MonoBehaviour
     {
         eye = GetComponentInChildren<Camera>().transform;
         walker = GetComponent<Walker>();
+        notebook = GetComponent<Notebook>();
         block = new MaterialPropertyBlock();
         Save.Part("journal", () => kept.ToList(), list =>
         {
@@ -51,7 +53,8 @@ public class Journal : MonoBehaviour
         var keys = Keyboard.current;
         if (keys == null || Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || walker.HandsFull || walker.Seated ? -1 : Nearest();
-        if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
+        if (sheet && notebook && sheet == notebook.Body) { if (lift == 1 && Hint.First("close")) Hint.Say("N  덮기"); }
+        else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
         else if (near >= 0) Hint.Offer("E 읽기");
         if (keys.eKey.wasPressedThisFrame)
         {
@@ -61,13 +64,25 @@ public class Journal : MonoBehaviour
         else if (keys.jKey.wasPressedThisFrame)
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (kept.Count > 0 && !walker.HandsFull)
+            else if (kept.Count > 0 && Free())
             {
                 foreach (int page in kept) next.Enqueue(page);
                 if (Complete) next.Enqueue(Last);
                 Turn();
             }
         }
+        else if (keys.nKey.wasPressedThisFrame)
+        {
+            if (sheet) { next.Clear(); Turn(); }
+            else if (Free()) { next.Enqueue(Book); Turn(); }
+        }
+    }
+
+    bool Free()
+    {
+        bool free = !walker.HandsFull && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
+        if (!free) Hint.Say("지금은 손이 비어 있지 않습니다");
+        return free;
     }
 
     int Nearest()
@@ -102,12 +117,13 @@ public class Journal : MonoBehaviour
         if (!next.TryDequeue(out int page))
         {
             walker.HandsFull = false;
-            if (was && kept.Count == 1) Hint.Say("J 모은 일지 보기");
+            if (was && kept.Count > 0) Hint.Once("journal", "J  모은 일지 보기");
             return;
         }
         walker.HandsFull = true;
-        sheet = pages[page].transform;
-        if (page == Last) GetComponent<LastPage>().Fill(pages[page]);
+        var shown = page == Book ? notebook.Open() : pages[page];
+        sheet = shown.transform;
+        if (page == Last) GetComponent<LastPage>().Fill(shown);
         // A page taken from the world rises from where it lay; a kept one comes up from the chest.
         bool lay = sheet.gameObject.activeSelf && !sheet.IsChildOf(eye);
         sheet.SetParent(eye, true);
@@ -118,7 +134,7 @@ public class Journal : MonoBehaviour
         lift = 0;
         // Paper in the hand never falls fully dark, so it can be read at dusk.
         block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
-        pages[page].SetPropertyBlock(block);
+        shown.SetPropertyBlock(block);
     }
 
     static readonly Quaternion Upright = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0);

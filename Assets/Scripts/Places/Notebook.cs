@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+/// The player's own notebook of fish: one drawing for each kind that was landed, with what was noted about it. A kind not met yet is an empty outline.
+/// Journal lifts it to the eyes.
+[RequireComponent(typeof(LastPage))]
+public class Notebook : MonoBehaviour
+{
+    static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Old };
+    static readonly float[] Long = { 560, 800, 680, 860 }; // of the drawings; small fish are drawn small
+
+    /// In the order of Kinds.
+    public Texture2D[] drawings, outlines;
+    public Material leaf, cover;
+
+    const float Tall = 0.262f, Page = Tall * LastPage.Wide / LastPage.High, Edge = 0.006f;
+
+    Renderer book;
+    RenderTexture spread;
+
+    public Transform Body => book ? book.transform : null;
+
+    /// The open book, filled in.
+    public Renderer Open()
+    {
+        if (!book)
+        {
+            spread = LastPage.Blank(LastPage.Wide * 2);
+            book = Part("Notebook", Bent(Page, Tall, 0), leaf, null);
+            book.material.SetTexture("_BaseColorMap", spread);
+            book.material.SetTexture("_EmissiveColorMap", spread);
+            Bounce.On(Part("Cover", Bent(Page + Edge, Tall + Edge * 2, 0.004f), cover, book.transform));
+            book.gameObject.SetActive(false);
+        }
+        StopAllCoroutines();
+        StartCoroutine(GetComponent<LastPage>().Print(spread, Draw));
+        return book;
+    }
+
+    static Renderer Part(string name, Mesh mesh, Material skin, Transform parent)
+    {
+        var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = skin;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return r;
+    }
+
+    /// Two pages that rise from the fold and fall to the outer edge, lying like the sheets of the journal: face up, the top towards -z, the left towards +x.
+    static Mesh Bent(float page, float tall, float below)
+    {
+        const int n = 40;
+        var points = new Vector3[(n + 1) * 2];
+        var uvs = new Vector2[points.Length];
+        var tris = new List<int>();
+        for (int i = 0; i <= n; i++)
+        {
+            float u = i / (float)n, side = Mathf.Abs(u * 2 - 1), rise = 0.011f * Mathf.Sin(Mathf.PI * Mathf.Pow(side, 0.45f)) - below;
+            for (int j = 0; j < 2; j++)
+            {
+                points[i * 2 + j] = new Vector3((0.5f - u) * 2 * page, rise, (0.5f - j) * tall);
+                uvs[i * 2 + j] = new Vector2(u, j);
+            }
+            if (i < n) tris.AddRange(new[] { i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3 });
+        }
+        var mesh = new Mesh { vertices = points, uv = uvs, triangles = tris.ToArray() };
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        return mesh;
+    }
+
+    void Draw(UnityEngine.UIElements.VisualElement root)
+    {
+        var paper = GetComponent<LastPage>();
+        var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
+        for (int k = 0; k < Kinds.Length; k++)
+        {
+            var met = Angler.Catches.Where(c => c.kind == Kinds[k]).ToList();
+            var page = sheets[k / 2];
+            float top = 55 + k % 2 * 695, high = Long[k] / 2, left = k % 2 == 0 ? 90 : 954 - Long[k];
+            var picture = LastPage.Box(page, left, top + 150 - high / 2, Long[k], high);
+            picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
+            if (met.Count == 0) continue;
+            float y = top + 285;
+            y += paper.Write(page, 100, y, 850, Kinds[k], 92) - 30;
+            foreach (var line in Notes(met)) y += paper.Write(page, 100, y, 850, line, 58) - 18;
+        }
+    }
+
+    public static IEnumerable<string> Notes(List<Catch> met)
+    {
+        int free = met.Count(c => c.released);
+        yield return met.Count == 1 ? $"한 마리, {Angler.Weight(met[0].kg)}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(met.Max(c => c.kg))}.";
+        // Where it was met most; more would not fit under the drawing.
+        var places = met.Select(c => c.where).Where(w => !string.IsNullOrEmpty(w)).GroupBy(w => w).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToArray();
+        yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
+        if (free > 0) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";
+    }
+
+    static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";
+
+    static readonly (string name, int from, int to)[] Parts = { ("새벽", 4, 8), ("아침", 8, 11), ("낮", 11, 17), ("저녁", 17, 21), ("밤", 21, 24), ("한밤", 0, 4) };
+
+    static string Hours(List<Catch> met) => string.Join(", ", Parts.OrderByDescending(p => met.Count(c => c.hours % 24 >= p.from && c.hours % 24 < p.to)).Take(2).Select(p =>
+    {
+        var hours = met.Select(c => (int)(c.hours % 24)).Where(h => h >= p.from && h < p.to).ToArray();
+        static int Clock(int h) => (h + 11) % 12 + 1;
+        return hours.Length == 0 ? null : hours.Min() == hours.Max() ? $"{p.name} {Clock(hours[0])}시" : $"{p.name} {Clock(hours.Min())}시부터 {Clock(hours.Max())}시";
+    }).Where(t => t != null)) + " 무렵";
+}

@@ -84,7 +84,7 @@ public class Prints : MonoBehaviour
         (at, way, slide, lift) = (Photos.All.Count - 1, 0, 0, 0);
         Put(top, at);
         Put(under, at - 1);
-        Hint.Say(Photos.All.Count > 1 ? "왼쪽 / 오른쪽 버튼으로 넘기고, P로 넣습니다" : "P로 넣습니다");
+        if (Hint.First(Photos.All.Count > 1 ? "leaf" : "prints")) Hint.Say(Photos.All.Count > 1 ? "왼쪽 / 오른쪽 버튼으로 넘기고, P로 넣습니다" : "P로 넣습니다");
     }
 
     public void PutAway()

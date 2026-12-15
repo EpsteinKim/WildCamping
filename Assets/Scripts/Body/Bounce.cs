@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// Sunlight that comes back from the lit shore, wood and water to the things near the eye.
+/// The ambient light of the scene knows only the sky over a flat dark earth. Against a low sun everything that faces the player is turned to the
+/// other half, where in truth the sunlit trees and slopes behind the player shine, so hands, fish and rod went black. This adds that half for them alone.
+/// Works only with Light Probe Groups chosen in HDRP.asset: with adaptive probe volumes all things share one ambient light. No probes are baked either way.
+/// It is a share of the sun's own light: nothing remains of it at night.
+[DefaultExecutionOrder(90)]
+public class Bounce : MonoBehaviour
+{
+    public Light sun;
+    /// Things that stand about the camp. They must not be given a property block by anything else.
+    public Renderer[] props;
+
+    const float Pace = 0.25f; // seconds between updates; the sun moves slowly
+
+    static readonly List<Renderer> held = new();
+    static bool fresh;
+
+    MaterialPropertyBlock block;
+    float wait;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Forget() => held.Clear();
+
+    /// For everything made while playing that is held before the eye.
+    public static void On(Component thing)
+    {
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer) held.Add(r);
+        fresh = true;
+    }
+
+    void OnDisable() { foreach (var r in All()) r.lightProbeUsage = LightProbeUsage.BlendProbes; fresh = true; }
+
+    void LateUpdate()
+    {
+        if ((wait -= Time.deltaTime) > 0 && !fresh) return;
+        wait = Pace;
+        Refresh();
+    }
+
+    IEnumerable<Renderer> All()
+    {
+        held.RemoveAll(r => !r);
+        foreach (var r in held) yield return r;
+        foreach (var r in props) if (r) yield return r;
+    }
+
+    public void Refresh()
+    {
+        fresh = false;
+        block ??= new MaterialPropertyBlock();
+        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity, Nearness());
+        foreach (var r in All())
+        {
+            r.GetPropertyBlock(block);
+            Write(block, light);
+            r.SetPropertyBlock(block);
+            r.lightProbeUsage = LightProbeUsage.CustomProvided;
+        }
+    }
+
+    // MaterialPropertyBlock.CopySHCoefficientArraysFrom writes arrays for instanced drawing, which a single renderer does not read.
+    static readonly int[] A = { Shader.PropertyToID("unity_SHAr"), Shader.PropertyToID("unity_SHAg"), Shader.PropertyToID("unity_SHAb") }, B = { Shader.PropertyToID("unity_SHBr"), Shader.PropertyToID("unity_SHBg"), Shader.PropertyToID("unity_SHBb") };
+    static readonly int C = Shader.PropertyToID("unity_SHC");
+
+    public static void Write(MaterialPropertyBlock to, SphericalHarmonicsL2 l)
+    {
+        for (int c = 0; c < 3; c++)
+        {
+            to.SetVector(A[c], new Vector4(l[c, 3], l[c, 1], l[c, 2], l[c, 0] - l[c, 6]));
+            to.SetVector(B[c], new Vector4(l[c, 4], l[c, 5], l[c, 6] * 3, l[c, 7]));
+        }
+        to.SetVector(C, new Vector4(l[0, 8], l[1, 8], l[2, 8], 1));
+    }
+
+    float Nearness() => transform.position.y > 12 ? 0 : Mathf.InverseLerp(60, 10, Ambience.Shore(transform.position, out _));
+
+    /// `lake` is 1 at the water and 0 far from it.
+    public static SphericalHarmonicsL2 Returned(Vector3 toSun, float lux, float lake)
+    {
+        var sum = new SphericalHarmonicsL2();
+        float high = Mathf.Max(0, toSun.y);
+        if (high <= 0) return sum;
+        // What the air leaves of the sun: it crosses some 38 times as much of it at the horizon as overhead.
+        float degrees = Mathf.Asin(high) * Mathf.Rad2Deg, air = 1 / (high + 0.15f * Mathf.Pow(degrees + 3.885f, -1.253f));
+        var light = new Color(Mathf.Exp(-0.15f * air), Mathf.Exp(-0.22f * air), Mathf.Exp(-0.36f * air)) * (lux / Mathf.PI);
+        var level = new Vector3(toSun.x, 0, toSun.z).normalized;
+        // Upright things take a low sun full on, the ground a high one. The slopes of the basin and the wood fill what is seen that way to well above
+        // the eye, and light goes to and fro between them more than once.
+        var earth = new Color(0.2f, 0.17f, 0.12f) * (1.15f * (0.65f * Mathf.Sqrt(1 - high * high) + 0.35f * high));
+        sum.AddDirectionalLight(Vector3.Slerp(Vector3.up * 0.7f - level, Vector3.down, high).normalized, light * earth, 1);
+        // The lake is a rough mirror: the lower the sun, the more of it comes back from below.
+        float mirror = 0.02f + 0.98f * Mathf.Pow(1 - high, 5);
+        sum.AddDirectionalLight(new Vector3(toSun.x, -high, toSun.z), light * (0.5f * mirror * lake), 1);
+        return sum;
+    }
+}

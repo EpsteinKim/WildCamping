@@ -32,7 +32,7 @@ public class Page
     float repeat;
     KeyControl held; // pressed while this page was open; a key still down from walking does not count
 
-    public Page(VisualElement root, string heading, List<Line> lines, Action back, string style = "", string note = null)
+    public Page(VisualElement root, string heading, List<Line> lines, Action back, string style = "", string note = null, string body = null)
     {
         (this.root, this.lines, this.back) = (root, lines, back);
         root.Clear();
@@ -42,6 +42,12 @@ public class Page
         var column = Add(sheet, "column");
         Write(column, "heading", heading);
         if (note != null) Write(column, "note", note);
+        if (body != null)
+        {
+            // Plain text to read; a line that starts with # is a heading in it.
+            var text = Add(column, "body");
+            foreach (var part in body.Trim().Split('\n')) Write(text, part.StartsWith("# ") ? "part" : part == "" ? "space" : "text", part.TrimStart('#', ' '));
+        }
         foreach (var line in lines)
         {
             line.row = Add(column, line.gap ? "line gap" : "line");

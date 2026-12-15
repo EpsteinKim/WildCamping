@@ -205,6 +205,7 @@ public static class WallBuilder
             var p = Vector3.Scale(t.position, data.size) + origin;
             int i = Mathf.RoundToInt((p.x + half) / cell) - x0, j = Mathf.RoundToInt((p.z + half) / cell) - z0;
             if (i < 3 || j < 3 || i >= w - 3 || j >= d - 3) return true;
+            if (t.prototypeIndex >= 3 && data.GetSteepness(t.position.x, t.position.z) > GroundBuilder.StonesUpTo) return false; // steeper than before the cuts
             for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) if (walked[j + b, i + a] > 0) return false;
             return true;
         }).ToArray(), true);

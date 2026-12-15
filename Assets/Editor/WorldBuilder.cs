@@ -66,6 +66,7 @@ public static class WorldBuilder
         }
         var s = asset.currentPlatformRenderPipelineSettings;
         s.supportWater = true;
+        s.waterScriptInteractionsMode = WaterScriptInteractionsMode.CPUSimulation;
         s.supportVolumetricClouds = true;
         s.supportVolumetrics = true;
         s.supportSSR = true;
@@ -290,7 +291,35 @@ public static class WorldBuilder
         view.allowDynamicResolution = true;
         eye.AddComponent<AudioListener>();
         player.AddComponent<Walker>();
+        Tackle(player, ground);
         return p;
+    }
+
+    static void Tackle(GameObject player, Terrain ground)
+    {
+        Material Skin(string name, Color colour, float smoothness, float metal = 0)
+        {
+            string path = World + "tackle_" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
+            m.SetColor("_BaseColor", colour);
+            m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", metal);
+            HDMaterial.ValidateMaterial(m);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+        var angler = player.AddComponent<Angler>();
+        angler.ground = ground;
+        angler.water = Object.FindAnyObjectByType<WaterSurface>();
+        angler.rodSkin = Skin("rod", new Color(0.035f, 0.045f, 0.04f), 0.75f);
+        angler.corkSkin = Skin("cork", new Color(0.5f, 0.34f, 0.2f), 0.15f);
+        angler.lineSkin = Skin("line", new Color(0.75f, 0.78f, 0.75f), 0.6f);
+        angler.redSkin = Skin("red", new Color(0.7f, 0.05f, 0.02f), 0.8f);
+        angler.whiteSkin = Skin("white", new Color(0.85f, 0.84f, 0.8f), 0.8f);
+        angler.fishSkin = Skin("fish", new Color(0.36f, 0.4f, 0.36f), 0.75f, 0.35f);
+        angler.fishShape = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Fish/fish.fbx").OfType<Mesh>().First();
+        Debug.Log("FISH " + angler.fishShape.bounds + " verts " + angler.fishShape.vertexCount);
     }
 
     /// Renders fixed viewpoints to Logs/shots so the look can be checked without opening the editor.

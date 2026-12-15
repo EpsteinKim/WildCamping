@@ -49,6 +49,11 @@
 - 예외: 끼임, 맵 밖, 물속, 경사, 낮은 프레임에서도 망가지지 않는다.
 - 확인: 직접 실행해 화면을 보고, 어색하면 고친 뒤 보고한다.
 
+## 나눠 만들 때의 약속
+- 기능마다 폴더 하나: Assets/Scripts/<기능>/, 장면에 넣는 코드는 Assets/Editor/<기능>Builder.cs의 `public static void Add(GameObject player, Terrain ground)`.
+- WorldBuilder.Build는 주 세션만 고친다. 각 기능은 Add를 한 줄로 부르면 들어가야 한다.
+- 공유하는 것: 바람은 Wind, 지형 높이는 Landscape, 걷기는 Walker, 낚시는 Angler.
+
 ## 순서
 1. [됨] 지형, 호수, 하늘. 걷기는 코드만 있고 아직 직접 걸어 보지 않았다
 2. [진행 중] 숲, 풀, 바위. 하나의 바람 값이 나무, 풀, 물결, 구름, 연기, 소리를 함께 움직인다

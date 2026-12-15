@@ -27,6 +27,7 @@ public static class Bench
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
             if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
+            GetComponentInParent<Angler>().bot = true;
             bool timings = !Has("-no-timing");
             GetComponentInParent<Walker>().enabled = false;
             var cam = GetComponent<Camera>();
@@ -34,6 +35,14 @@ public static class Bench
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             var home = transform.position;
             var report = new StringWriter();
+
+            if (Has("-fish"))
+            {
+                yield return Fish(rt, report);
+                File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
+                Application.Quit();
+                yield break;
+            }
 
             foreach (var (name, x, z, up, yaw, pitch) in new[]
             {
@@ -67,6 +76,54 @@ public static class Bench
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
             File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// Plays one whole catch the way a careful player would.
+        IEnumerator Fish(RenderTexture rt, StringWriter report)
+        {
+            var angler = GetComponentInParent<Angler>();
+            var body = angler.transform;
+            angler.bot = true;
+            transform.localRotation = Quaternion.Euler(4, 0, 0);
+            // Walk to the water's edge.
+            GetComponentInParent<CharacterController>().enabled = false;
+            while (angler.ground.SampleHeight(body.position) + Landscape.Bottom > 0.25f) body.position += Vector3.left * 0.5f;
+            body.position = new Vector3(body.position.x, angler.ground.SampleHeight(body.position) + Landscape.Bottom, body.position.z);
+            yield return new WaitForSeconds(2);
+            float start = Time.time, biteAt = 0;
+            string last = "";
+            var taken = new System.Collections.Generic.HashSet<string>();
+            void Once(string name) { if (taken.Add(name)) Save(rt, "fish-" + name); }
+            Once("0-ready");
+            while (Time.time - start < 240 && angler.Sim.Fish != FishState.Landed)
+            {
+                var sim = angler.Sim;
+                string now = sim.Fish + " / " + angler.Note;
+                if (now != last) report.WriteLine($"{Time.time - start,6:0.0}s {now}  line {sim.LineLength:0.0} m, tension {sim.Tension:0.0} N, float {Vector3.Distance(sim.FloatPosition, body.position):0.0} m away");
+                last = now;
+                if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
+                {
+                    angler.Hold = true;
+                    yield return new WaitForSeconds(0.9f);
+                    Once("1-load");
+                    angler.Hold = false;
+                    yield return new WaitForSeconds(0.45f);
+                    Once("2-flight");
+                    yield return new WaitForSeconds(4);
+                    Once("3-waiting");
+                }
+                if (sim.Fish == FishState.Taking)
+                {
+                    if (biteAt == 0) biteAt = Time.time;
+                    if (Time.time - biteAt > 0.4f) { Once("4-bite"); angler.Hold = true; yield return null; angler.Hold = false; biteAt = 0; }
+                }
+                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || angler.Note.StartsWith("너무 얕");
+                if (sim.Fish == FishState.Hooked && sim.Tension > 5) Once("5-fight");
+                yield return null;
+            }
+            report.WriteLine($"{Time.time - start,6:0.0}s end: {angler.Sim.Fish}, {angler.CaughtKg:0.00} kg");
+            yield return new WaitForSeconds(0.6f);
+            Once("6-landed");
         }
 
         void Save(RenderTexture rt, string name)

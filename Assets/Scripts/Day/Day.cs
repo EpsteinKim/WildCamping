@@ -1,0 +1,134 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// The turning sky: sun, moon, stars, mist, clouds, wind strength and exposure, all following one clock.
+[DefaultExecutionOrder(-50)]
+public class Day : MonoBehaviour
+{
+    /// Real minutes in one day, and the hour the game starts at.
+    public const float Minutes = 40, Start = 17.7f;
+
+    // With these the sun stands at Start exactly where the evening scene was built.
+    const float Latitude = 42, SunTilt = 14.55f, MoonTilt = -8;
+    // The moon runs ahead of midnight so that its path of light lies on the lake, seen from the camp, in the small hours.
+    const float MoonSouth = 22.6f;
+    const float Moonlight = 1; // lux
+    // Below this altitude the sun reaches neither the peaks nor the clouds, so the moon can take over the shadows unseen.
+    const float Handover = -3;
+
+    public Light sun, moon;
+    public LocalVolumetricFog wisps;
+
+    /// 0 to 24.
+    public static float Hour => (float)(clock % 24);
+    public static bool IsNight { get; private set; }
+    public static bool Skipping => skipLeft > 0;
+    public static event Action Sunrise, Sunset;
+
+    static double clock = Start, skipFrom, skipTo; // hours since the first midnight
+    static float skipLeft, skipSeconds;
+
+    static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
+
+    Wind wind;
+    PhysicallyBasedSky sky;
+    VolumetricClouds clouds;
+    Fog fog;
+    Exposure exposure;
+    float clearView, hazeTop, skyPeriod, brightness, darkest;
+
+    /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
+    public static void SkipTo(float hour, float seconds = 8)
+    {
+        skipFrom = clock;
+        skipTo = clock + Mathf.Repeat(hour - Hour, 24);
+        skipLeft = skipSeconds = Mathf.Max(seconds, 0.01f);
+    }
+
+    /// How far the sky has turned since noon.
+    public static Quaternion Turn(double hour) => Quaternion.AngleAxis((float)((hour - 12) % 24) * 15, Pole);
+
+    static Vector3 South(float tilt) => new(0, Mathf.Cos((Latitude - tilt) * Mathf.Deg2Rad), -Mathf.Sin((Latitude - tilt) * Mathf.Deg2Rad));
+
+    public static Vector3 ToSun(double hour) => Turn(hour) * South(SunTilt);
+    static Vector3 ToMoon(double hour) => Turn(hour - MoonSouth + 12) * South(MoonTilt);
+
+    static float Altitude(Vector3 to) => Mathf.Asin(to.y) * Mathf.Rad2Deg;
+    static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
+
+    void Awake()
+    {
+        skipLeft = 0;
+        Show(Start);
+    }
+
+    void Update()
+    {
+        double now = clock + Time.deltaTime * 24 / (Minutes * 60);
+        if (Skipping)
+        {
+            skipLeft -= Time.deltaTime;
+            now = skipFrom + (skipTo - skipFrom) * Mathf.SmoothStep(1, 0, skipLeft / skipSeconds);
+        }
+        bool night = IsNight;
+        Show(now);
+        if (IsNight != night) (IsNight ? Sunset : Sunrise)?.Invoke();
+    }
+
+    /// Sets everything to a moment, given in hours since the first midnight.
+    public void Show(double hours)
+    {
+        if (!wind) Find();
+        clock = hours;
+        float hour = Hour;
+        Vector3 toSun = ToSun(clock), toMoon = ToMoon(clock);
+        float height = Altitude(toSun);
+        IsNight = height < 0;
+
+        bool moonLeads = height < Handover;
+        sun.transform.rotation = Quaternion.LookRotation(-toSun);
+        sun.gameObject.SetActive(height > -19); // the end of twilight
+        sun.shadows = moonLeads ? LightShadows.None : LightShadows.Soft;
+        moon.transform.rotation = Quaternion.LookRotation(-toMoon, Pole);
+        moon.gameObject.SetActive(height < 5 && toMoon.y > -0.02f);
+        moon.intensity = Moonlight * Ease(5, -6, height);
+        moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
+        sky.spaceRotation.value = Turn(clock).eulerAngles;
+        sky.updatePeriod.value = Skipping ? 0 : skyPeriod;
+
+        float dark = Ease(2, -10, height);
+        exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
+        exposure.compensation.value = Mathf.Lerp(brightness, -1.3f, dark);
+
+        // Mist gathers before dawn in a thin layer over the water and burns off once the sun is well up.
+        float mist = Ease(2.5f, 4.6f, hour) * (1 - Ease(6, 8.2f, hour));
+        fog.meanFreePath.value = clearView * Mathf.Pow(350 / clearView, mist);
+        fog.maximumHeight.value = Mathf.Lerp(hazeTop, 90, mist);
+        wisps.gameObject.SetActive(mist > 0.02f);
+        wisps.parameters.meanFreePath = 60 / Mathf.Max(mist, 0.02f);
+
+        // Cover drifts over hours between nearly clear and broken cloud.
+        clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
+
+        // Calm before dawn, strongest in mid afternoon, never quite steady.
+        float daily = 3.78f + 1.82f * Mathf.Cos((hour - 14.5f) * 15 * Mathf.Deg2Rad);
+        wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)));
+    }
+
+    void Find()
+    {
+        wind = FindAnyObjectByType<Wind>();
+        var profile = wind.GetComponent<Volume>().profile;
+        profile.TryGet(out sky);
+        profile.TryGet(out clouds);
+        profile.TryGet(out fog);
+        profile.TryGet(out exposure);
+        clearView = fog.meanFreePath.value;
+        hazeTop = fog.maximumHeight.value;
+        skyPeriod = sky.updatePeriod.value;
+        brightness = exposure.compensation.value;
+        darkest = exposure.limitMin.value;
+    }
+}

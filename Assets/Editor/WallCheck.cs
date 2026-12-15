@@ -141,7 +141,7 @@ public static class WallCheck
                         if ((int)(time * 30) % 30 == 0) { crags.Wake(p); Physics.SyncTransforms(); }
                         fall = body.isGrounded ? -2 : fall - 9.81f / 30;
                         var before = p;
-                        body.Move((to.normalized * 3.2f + Vector3.up * fall) / 30);
+                        body.Move((to.normalized * 2.4f + Vector3.up * fall) / 30);
                         time += 1 / 30f;
                         var step = player.transform.position - before;
                         steepest = Mathf.Max(steepest, Mathf.Atan2(step.y, new Vector2(step.x, step.z).magnitude) * Mathf.Rad2Deg);
@@ -260,7 +260,8 @@ public static class WallCheck
         for (int i = 0; i < 75; i++)
         {
             stone.Lay(1 / 30f);
-            if (i is 26 or 71) Body("summit-stone-" + i);
+            if (i is 26 or 50 or 71) Body("summit-stone-" + i);
+            if (i == 50) Debug.Log($"STONE {stone.stone.GetComponentInChildren<Renderer>().bounds.size} at {cam.transform.InverseTransformPoint(stone.stone.position)} from the eye");
         }
         Debug.Log("SUMMIT SEEN");
     }
@@ -303,5 +304,41 @@ public static class WallCheck
             Debug.Log($"ROPE {name} {(up ? "up" : "not up")}: {through} of {pieces} stretches of rope touch rock, up to {turns} turns over edges");
         }
         Debug.Log("ROPE HOLDS");
+    }
+
+    /// The whole safer line, twenty times: each climber does every pitch in turn. Who finds no way on for a quarter of an hour goes down to the ledge
+    /// and tries again, up to three times; a death ends his day.
+    public static void Line()
+    {
+        Open();
+        Physics.SyncTransforms();
+        var crags = Object.FindAnyObjectByType<Crags>();
+        int top = 0, runs = 20;
+        var times = new System.Collections.Generic.List<float>();
+        for (int seed = 0; seed < runs; seed++)
+        {
+            float time = 0;
+            int falls = 0, tries = 0;
+            string end = "";
+            foreach (var p in WallBuilder.Pitches.Where(p => !p.bold))
+            {
+                crags.Wake(p.foot);
+                Physics.SyncTransforms();
+                bool up = false, dead = false;
+                for (int k = 0; k < 3 && !up && !dead; k++, tries++)
+                {
+                    var bot = new WallBot(1000 + seed * 101 + k * 7 + System.Array.IndexOf(WallBuilder.Pitches, p) * 13);
+                    up = bot.Climb(p);
+                    dead = bot.sim.State == ClimbState.Dead;
+                    time += bot.time;
+                    falls += bot.falls;
+                }
+                if (!up) { end = $"{(dead ? "died on" : "beaten by")} {p.name}"; break; }
+            }
+            if (end == "") { top++; times.Add(time); }
+            Debug.Log($"WALLLINE {seed}: {(end == "" ? "summit" : end)}, {time / 60:0} min of climbing, {tries} starts, {falls} falls into the rope");
+        }
+        times.Sort();
+        Debug.Log($"WALL LINED {top} of {runs}" + (top > 0 ? $", {times[0] / 60:0} to {times[^1] / 60:0} min, half under {times[top / 2] / 60:0}" : ""));
     }
 }

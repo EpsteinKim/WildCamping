@@ -62,8 +62,8 @@ public static class WallBuilder
         new[] { W(45, 521, 1661.5f, 2.8f), W(54.9f, 521, 1661.9f, 2.8f), W(64.9f, 521, 1662.1f, 2.8f), W(74.8f, 521, 1662.9f, 2.8f), W(84.7f, 521, 1664.1f, 2.8f) },
         new[] { W(84.7f, 521, 1664.1f, 2.2f), W(88.1f, 521, 1664.0f, 2.2f), W(92.3f, 523.4f, 1664, 2.2f), W(96.7f, 526, 1664.6f, 2.2f), W(100, 526, 1665.1f, 2.2f) },
         new[] { W(99.9f, 542, 1673.4f), W(96.6f, 542, 1674), W(89.4f, 547, 1675.2f), W(82.1f, 552, 1675.2f), W(78.7f, 552, 1675.2f) },
-        new[] { W(76.6f, 567, 1683.4f), W(79.6f, 567, 1685), W(86.6f, 572, 1688.8f), W(97, 579, 1692.5f), W(105.5f, 584.3f, 1693.4f), W(106.9f, 584.4f, 1693.6f), W(107.3f, 584.4f, 1695), W(107.5f, 585, 1696), W(107.9f, 585, 1697.4f), W(106.5f, 585, 1697.8f), W(99, 589.8f, 1699.9f), W(90.0f, 595.6f, 1701.7f), W(82.4f, 600.5f, 1700.7f), W(80.9f, 602, 1702.7f), W(80, 602.1f, 1703.9f), W(81.2f, 602.1f, 1704.8f), W(88.3f, 607.5f, 1709.8f), W(96.4f, 613.9f, 1715.9f), W(104.7f, 619.6f, 1719.5f), W(112.8f, 625.1f, 1722.5f), W(113.3f, 626.6f, 1725), W(113.6f, 626.6f, 1726.5f), W(112.1f, 626.6f, 1726.7f), W(104.1f, 631.7f, 1727.9f), W(94.8f, 637.6f, 1727.4f), W(85.6f, 643.4f, 1726.5f), W(84, 644.9f, 1728.4f), W(83.0f, 645, 1729.5f), W(84.4f, 645, 1730.1f), W(93.2f, 650.9f, 1733.5f), W(100.8f, 658.3f, 1742.6f), W(106.6f, 665.8f, 1752.9f), W(112.7f, 672, 1760.6f), W(113.7f, 672, 1761.8f), W(112.6f, 672, 1762.8f), W(111.8f, 672.6f, 1763.5f), W(110.7f, 672.6f, 1764.5f), W(109.4f, 672.6f, 1763.8f), W(106.9f, 674.4f, 1762.3f), W(102.8f, 677.2f, 1760.8f), W(101.2f, 678.6f, 1759.2f), W(100.1f, 678.7f, 1758.1f), W(98.7f, 678.7f, 1758.7f), W(97.8f, 679.3f, 1759.1f), W(96.4f, 679.3f, 1759.7f), W(97.4f, 679.3f, 1760.9f), W(100.2f, 682, 1764.2f), W(103.8f, 685.7f, 1768.8f), W(108, 689, 1772) },
-        new[] { W(108, 689, 1772, 3), W(110.3f, 693.8f, 1779.3f, 3), W(112.8f, 698.5f, 1786.2f, 3), W(115.0f, 703.4f, 1793.6f, 3), W(106.4f, 716.1f, 1811.8f, 3), W(98.8f, 728.1f, 1829.2f, 3), W(96.4f, 735.4f, 1840.5f, 3), W(93.5f, 739.3f, 1845.9f, 3), W(79.9f, 748.9f, 1852.7f, 3), W(69.4f, 757.0f, 1860.2f, 3), W(62.9f, 763.5f, 1868, 3), W(60.0f, 766.9f, 1872.5f, 3), W(57.1f, 770.3f, 1877.1f, 3), W(54.2f, 773.7f, 1881.6f, 3), W(53, 775, 1883.3f, 3), W(51.1f, 775, 1886.1f, 3) },
+        new[] { W(76.6f, 567, 1683.4f), W(79.6f, 567, 1685), W(86.7f, 572.3f, 1689), W(97.2f, 579.7f, 1692.8f), W(105.7f, 585.3f, 1693.9f), W(107.2f, 585.3f, 1694.0f), W(107.6f, 585.3f, 1695.5f), W(107.9f, 585.9f, 1696.5f), W(108.2f, 586.0f, 1697.9f), W(106.8f, 586.0f, 1698.4f), W(99, 591.2f, 1700.7f), W(89.6f, 597.5f, 1702.5f), W(81.8f, 602.6f, 1701.4f), W(80.4f, 604.2f, 1703.4f), W(79.5f, 604.2f, 1704.6f), W(80.7f, 604.2f, 1705.5f), W(88.0f, 610.3f, 1711.2f), W(96.2f, 617.3f, 1718), W(104.8f, 623.6f, 1722.2f), W(113.3f, 629.6f, 1725.8f), W(113.7f, 631.2f, 1728.3f), W(113.9f, 631.2f, 1729.8f), W(112.4f, 631.2f, 1730), W(105.8f, 635.5f, 1730.8f), W(97.9f, 640.8f, 1730), W(90.3f, 645.8f, 1728.6f), W(82.5f, 650.9f, 1727.7f), W(80.9f, 652.6f, 1729.6f), W(79.9f, 652.6f, 1730.8f), W(81.3f, 652.6f, 1731.3f), W(89.2f, 658, 1734.1f), W(97.3f, 666.1f, 1743.4f), W(101.5f, 674, 1754.7f), W(105.4f, 681.9f, 1766.2f), W(110, 689, 1776) },
+        new[] { W(110, 689, 1776, 3), W(112.9f, 692.3f, 1780.1f, 3), W(115.5f, 695.7f, 1784.9f, 3), W(117.7f, 699.4f, 1790.1f, 3), W(109.9f, 711.6f, 1807.3f, 3), W(100.4f, 724.9f, 1825.6f, 3), W(97.2f, 733.7f, 1838.9f, 3), W(93.6f, 738.4f, 1845.3f, 3), W(80.8f, 747.9f, 1852.5f, 3), W(70.0f, 756.4f, 1860.1f, 3), W(63.1f, 763.2f, 1868, 3), W(60.2f, 766.7f, 1872.6f, 3), W(57.2f, 770.2f, 1877.1f, 3), W(54.2f, 773.6f, 1881.6f, 3), W(53, 775, 1883.3f, 3), W(51.1f, 775, 1886.1f, 3) },
         new[] { W(42.1f, 794, 1885.4f), W(42.8f, 794, 1888.7f), W(44, 797.8f, 1894.0f), W(48, 803.7f, 1901.5f), W(51.7f, 806.9f, 1904.4f), W(54.4f, 807, 1906.4f) },
         new[] { W(47.9f, 825, 1912.8f), W(45.5f, 825, 1910.4f), W(40.6f, 829, 1905.5f), W(32.9f, 834.9f, 1898.7f), W(28.8f, 839.0f, 1893), W(26.9f, 839, 1890.2f) },
         new[] { W(18.5f, 857, 1893, 2.2f), W(21, 857, 1895.4f, 2.2f), W(25.6f, 860.1f, 1899.7f, 2.2f), W(31.2f, 864.1f, 1905.7f, 2.2f), W(32.2f, 864.1f, 1906.8f, 2.2f), W(31.6f, 864.1f, 1908.2f, 2.2f), W(29.7f, 866.3f, 1912.3f, 2.2f), W(21.2f, 873, 1923.1f, 2.2f), W(14, 877, 1927, 2.2f) },
@@ -145,6 +145,8 @@ public static class WallBuilder
                     apart = Mathf.Min(apart, (q - along * Mathf.Clamp01(Vector2.Dot(q, along) / Mathf.Max(0.01f, along.sqrMagnitude))).sqrMagnitude);
                 }
                 float y = Mathf.Lerp(mean, h[j, i] * Landscape.Height + Landscape.Bottom, Soft(9, 24, Mathf.Sqrt(apart)));
+                // The cairn, the pages and the blocks at both ends already stand on their ground.
+                float own = Mathf.Max(1 - Soft(6, 11, Vector2.Distance(new Vector2(x, z), Sites.Summit)), 1 - Soft(17, 22, Vector2.Distance(new Vector2(x, z), Sites.Foot))), old = h[j, i];
                 // Behind a face the ground follows the same lean, hidden under the rock in the middle and covering its ragged sides.
                 float behind = 0;
                 foreach (var p in Pitches)
@@ -182,8 +184,8 @@ public static class WallBuilder
                 y = near <= 0 ? flat / share : Mathf.Max(Mathf.Min(y, most), Mathf.Min(least, most));
                 if (near <= 0.5f) y += (Mathf.PerlinNoise(x / 2.7f, z / 2.7f) - 0.5f) * 0.09f;
                 walked[j, i] = Mathf.Clamp01(1 - near / 1.5f);
-                loose[j, i] = near > 0.8f && near < 26 && behind < 0.1f;
-                h[j, i] = (y - Landscape.Bottom) / Landscape.Height;
+                loose[j, i] = near > 0.8f && near < 26 && behind < 0.1f && own == 0;
+                h[j, i] = Mathf.Lerp((y - Landscape.Bottom) / Landscape.Height, old, own);
             }
         });
         // The grid cannot follow the edges of a steep cut and makes flutes of them; a little weathering takes those away.
@@ -333,19 +335,16 @@ public static class WallBuilder
             }
     }
 
-    /// Whoever was here before set up a few stones where each pitch begins.
+    /// Whoever was here before set up a few stones where the way leaves the foot of the wall and where each pitch begins.
     static void Waymarks(Transform root)
     {
-        foreach (var p in Pitches)
-        {
-            if (p.bold) continue;
-            var at = p.At(p.wide / 2 - 5.2f, 0, 1.1f);
-            for (int k = 0, n = 4; k < n; k++)
+        Vector3 start = Ways[0][0], on = Ways[0][1];
+        foreach (var at in Pitches.Where(p => !p.bold).Select(p => p.At(p.wide / 2 - 5.2f, 0, 1.1f)).Append(start + Vector3.Cross(Vector3.up, (on - start).normalized) * 1.6f))
+            for (int k = 0; k < 4; k++)
             {
                 var s = Stone(root, at, 0.17f - 0.032f * k, 6 + rng.Next(7), false);
                 s.transform.SetPositionAndRotation(On(at, 0.115f * k - 0.012f * k * k), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
             }
-        }
     }
 
     public static readonly (string name, Vector3 at, float yaw)[] Camps =
@@ -409,6 +408,10 @@ public static class WallBuilder
         var out_ = Vector3.ProjectOnPlane(top - foot, Vector3.up).normalized;
         mine.stone = Stone(root, top + out_ * 1f + Vector3.Cross(Vector3.up, out_) * -0.75f, 0.11f, 7, false).transform;
         mine.stone.name = "My stone";
+        // As large as a hand can hold from above.
+        var size = mine.stone.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
+        mine.stone.localScale = Vector3.one * (0.15f / Mathf.Max(size.x, size.y, size.z));
+        mine.stone.position = On(mine.stone.position, 0.02f);
         mine.place = new Pose(top + Vector3.down * 0.005f, Quaternion.Euler(3, 130, -4));
         mine.hand = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Hands/arm_R.prefab").GetComponent<Arm>();
         mine.sounds = Clips("Camp/log_");

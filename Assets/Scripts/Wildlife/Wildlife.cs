@@ -33,7 +33,7 @@ public class Wildlife : MonoBehaviour
     public float Now { get; private set; }
     public Vector3 Feet => walker.position;
     public Vector3 Breeze { get; private set; }
-    public Woods Woods { get; private set; }
+    public Thicket Woods { get; private set; }
 
     readonly List<Creature> all = new();
     readonly Plane[] view = new Plane[6];
@@ -52,7 +52,7 @@ public class Wildlife : MonoBehaviour
         angler = walker.GetComponent<Angler>();
         foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         last = Feet;
-        Woods = new Woods(ground);
+        Woods = new Thicket(ground);
         all.AddRange(new Creature[] { new Rings(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Midges(), new Damselfly(), new Moths() });
         foreach (var c in all) c.Join(this);
     }
@@ -145,7 +145,7 @@ public abstract class Creature
 }
 
 /// The terrain's trees and rocks, found by place.
-public class Woods
+public class Thicket
 {
     const int Cell = 16;
     readonly TreeInstance[] trees;
@@ -153,7 +153,7 @@ public class Woods
     readonly int across;
     readonly Vector3 origin, size;
 
-    public Woods(Terrain ground)
+    public Thicket(Terrain ground)
     {
         var data = ground.terrainData;
         trees = data.treeInstances; size = data.size; origin = ground.transform.position;

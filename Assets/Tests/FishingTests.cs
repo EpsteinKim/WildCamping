@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+public class FishingTests
+{
+    static readonly Vector3 Tip = new Vector3(0, 2.5f, 0);
+
+    /// An angler at a given frame rate who only decides at moments that 30 and 120 fps share.
+    class Angler
+    {
+        public readonly FishingSim Sim;
+        public readonly List<(FishingEvent what, float when)> Log = new List<(FishingEvent, float)>();
+        public Func<float, Vector3> Rod = _ => Tip;
+        public Func<float, float> Water = _ => 0;
+        public Action EachFrame = () => { };
+        public float Reel;
+        readonly int fps;
+        int frame;
+        Vector3 lastFloat, lastHook, lastFish;
+
+        public float Now => frame / (float)fps;
+
+        public Angler(int fps, int seed = 1)
+        {
+            this.fps = fps;
+            Sim = new FishingSim(Tip, 0, seed);
+            Sim.Happened += e => Log.Add((e, Now));
+        }
+
+        public bool Saw(FishingEvent e) => Log.Any(x => x.what == e);
+
+        public void Run(float seconds, Func<bool> until = null)
+        {
+            for (int end = frame + Mathf.RoundToInt(seconds * fps); frame < end;)
+            {
+                if (frame % (fps / 30) == 0 && until != null && until()) return;
+                frame++;
+                Sim.Tick(1f / fps, Rod(Now), Water(Now), Reel);
+                CheckSane();
+                EachFrame();
+            }
+        }
+
+        void CheckSane()
+        {
+            float length = 0;
+            for (int i = 1; i < Sim.Line.Length; i++) length += Vector3.Distance(Sim.Line[i - 1], Sim.Line[i]);
+            float limit = Sim.LineLength * (1 + Sim.BreakingLoad / 130);
+            Assert.That(length, Is.LessThanOrEqualTo(limit + 0.002f), $"line too long at {Now}");
+            foreach (var p in Sim.Line.Append(Sim.FloatPosition).Append(Sim.HookPosition).Append(Sim.FishPosition))
+                Assert.That(p.magnitude, Is.LessThan(200), $"flew off at {Now}"); // also fails on NaN
+            Assert.That(Sim.Tension, Is.InRange(0, Sim.BreakingLoad));
+
+            // Nothing may jump: the cast, at about 16 m/s, is the fastest thing here.
+            float most = 20f / fps;
+            if (frame > 1)
+            {
+                Assert.That(Vector3.Distance(Sim.FloatPosition, lastFloat), Is.LessThan(most), $"float jumped at {Now}");
+                Assert.That(Vector3.Distance(Sim.HookPosition, lastHook), Is.LessThan(most), $"hook jumped at {Now}");
+                if (lastFish != Vector3.zero) Assert.That(Vector3.Distance(Sim.FishPosition, lastFish), Is.LessThan(most / 4), $"fish jumped at {Now}");
+            }
+            (lastFloat, lastHook, lastFish) = (Sim.FloatPosition, Sim.HookPosition, Sim.FishPosition);
+        }
+
+        public void CastAndSettle()
+        {
+            Run(1);
+            Assert.That(Sim.Cast(new Vector3(2, 8, 13)));
+            Run(8);
+            Assert.That(Saw(FishingEvent.Splash));
+        }
+
+        public void Bite(float weight = 1.2f, float strength = 12)
+        {
+            CastAndSettle();
+            Assert.That(Sim.SendFish(Sim.HookPosition + new Vector3(2, -0.5f, 2), weight, strength));
+            Run(40, () => Saw(FishingEvent.Take));
+            Assert.That(Saw(FishingEvent.Take));
+        }
+
+        public void Hook(float weight = 1.2f, float strength = 12)
+        {
+            Bite(weight, strength);
+            Run(0.4f);
+            Sim.Strike();
+            Assert.That(Sim.Fish, Is.EqualTo(FishState.Hooked));
+        }
+
+        public string Summary => $"t={Now:F2} {Sim.Fish} line={Sim.LineLength:F2} tension={Sim.Tension:F2} stamina={Sim.Stamina:F2} float={Sim.FloatPosition} fish={Sim.FishPosition} | "
+            + string.Join(", ", Log.Select(x => $"{x.what}@{x.when:F2}"));
+    }
+
+    static Angler FullRun(int fps, int seed, bool sway)
+    {
+        var a = new Angler(fps, seed);
+        if (sway)
+        {
+            a.Rod = t => Tip + new Vector3(Mathf.Sin(t * 1.3f), Mathf.Sin(t * 2.1f) * 0.3f, 0) * 0.5f;
+            a.Water = t => Mathf.Sin(t * 1.7f) * 0.05f;
+        }
+        a.Hook();
+        a.Reel = 0.8f;
+        a.Run(120, () => a.Sim.Fish != FishState.Hooked);
+        TestContext.WriteLine($"{fps} fps seed {seed}: {a.Summary}");
+        return a;
+    }
+
+    [Test]
+    public void CastToLanded([Values(1, 2, 3, 4, 5)] int seed)
+    {
+        var a = FullRun(60, seed, true);
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed));
+        Assert.That(Vector3.Distance(a.Sim.FishPosition, a.Sim.Line[0]), Is.LessThan(3.1f));
+        a.Reel = 0;
+        a.Run(5);
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed));
+    }
+
+    [Test]
+    public void SameAt30And120Fps([Values(1, 2, 3)] int seed, [Values] bool sway)
+    {
+        Angler slow = FullRun(30, seed, sway), fast = FullRun(120, seed, sway);
+        Assert.That(fast.Log.Select(x => x.what), Is.EqualTo(slow.Log.Select(x => x.what)));
+        for (int i = 0; i < slow.Log.Count; i++) Assert.That(fast.Log[i].when, Is.EqualTo(slow.Log[i].when).Within(0.1f));
+        // A swaying rod is sampled at different moments, so only its outcome can match that closely.
+        float tolerance = sway ? 0.1f : 0.001f;
+        Assert.That(Vector3.Distance(fast.Sim.FishPosition, slow.Sim.FishPosition), Is.LessThan(tolerance));
+        Assert.That(Vector3.Distance(fast.Sim.FloatPosition, slow.Sim.FloatPosition), Is.LessThan(tolerance));
+        Assert.That(fast.Sim.LineLength, Is.EqualTo(slow.Sim.LineLength).Within(tolerance));
+    }
+
+    [Test]
+    public void FloatSettlesAtItsDraught()
+    {
+        var a = new Angler(60);
+        a.CastAndSettle();
+        // Archimedes: 12 g on a float that displaces 19.6 g when fully under.
+        float expected = FishingSim.FloatHeight * (0.5f - 0.012f / 0.0196f);
+        float low = 1, high = -1;
+        a.EachFrame = () => { low = Mathf.Min(low, a.Sim.FloatPosition.y); high = Mathf.Max(high, a.Sim.FloatPosition.y); };
+        a.Run(3);
+        TestContext.WriteLine($"expected {expected}, {low}..{high}, {a.Summary}");
+        Assert.That(low, Is.EqualTo(expected).Within(0.003f));
+        Assert.That(high, Is.EqualTo(expected).Within(0.003f));
+        Assert.That(a.Sim.HookPosition.y, Is.EqualTo(expected - FishingSim.Leader).Within(0.01f));
+
+        a.Water = _ => 0.3f;
+        a.Run(5);
+        Assert.That(a.Sim.FloatPosition.y, Is.EqualTo(0.3f + expected).Within(0.003f));
+    }
+
+    [Test]
+    public void LineLiesStill()
+    {
+        var a = new Angler(60);
+        a.CastAndSettle();
+        a.Run(10);
+        Vector3[] start = a.Sim.Line.ToArray(), last = start.ToArray();
+        var travel = new float[last.Length];
+        a.EachFrame = () =>
+        {
+            for (int i = 0; i < last.Length; i++) travel[i] += Vector3.Distance(last[i], a.Sim.Line[i]);
+            a.Sim.Line.CopyTo(last, 0);
+        };
+        a.Run(3);
+        // A line may still be sliding slowly into place; going back and forth is what would show as shivering.
+        float shiver = 0;
+        for (int i = 0; i < last.Length; i++) shiver = Mathf.Max(shiver, (travel[i] - Vector3.Distance(start[i], last[i])) / 180);
+        TestContext.WriteLine($"slides {travel.Max() / 3 * 1000} mm/s, shivers {shiver * 1000} mm per frame");
+        Assert.That(travel.Max() / 3, Is.LessThan(0.05f));
+        Assert.That(shiver, Is.LessThan(0.0002f));
+    }
+
+    [Test]
+    public void FightPullsSmoothly()
+    {
+        var a = new Angler(120);
+        a.Hook();
+        a.Reel = 0.8f;
+        float last = a.Sim.Tension, change = 0, floatShake = 0;
+        string at = "";
+        Vector3 was = a.Sim.FloatPosition, step = Vector3.zero;
+        a.EachFrame = () =>
+        {
+            change = Mathf.Max(change, Mathf.Abs(a.Sim.Tension - last));
+            var now = a.Sim.FloatPosition - was;
+            if (a.Now > 20 && (now - step).magnitude > floatShake) { floatShake = (now - step).magnitude; at = a.Summary; }
+            (last, was, step) = (a.Sim.Tension, a.Sim.FloatPosition, now);
+        };
+        a.Run(20);
+        TestContext.WriteLine($"tension changes by at most {change} N, float step by {floatShake * 1000} mm, per 120 fps frame; {at}");
+        Assert.That(change, Is.LessThan(2));
+        Assert.That(floatShake, Is.LessThan(0.005f));
+    }
+
+    [Test]
+    public void FloatTellsNibbleFromTake([Values(1, 2, 3, 4, 5)] int seed)
+    {
+        var a = new Angler(60, seed);
+        float rest = FishingSim.FloatHeight * (0.5f - 0.012f / 0.0196f), lowest = 1;
+        a.EachFrame = () => { if (a.Sim.Fish == FishState.Nibbling) lowest = Mathf.Min(lowest, a.Sim.FloatPosition.y); };
+        a.Bite();
+        TestContext.WriteLine($"nibble dip {rest - lowest}");
+        Assert.That(rest - lowest, Is.GreaterThan(0.01f), "a nibble must show");
+        Assert.That(lowest + FishingSim.FloatHeight / 2, Is.GreaterThan(0), "a nibble must not sink the float");
+
+        a.Run(0.5f);
+        TestContext.WriteLine($"take after 0.5 s {a.Sim.FloatPosition.y}");
+        Assert.That(a.Sim.FloatPosition.y + FishingSim.FloatHeight / 2, Is.LessThan(-0.03f), "a take must sink it");
+    }
+
+    [Test]
+    public void StrikeTooEarly()
+    {
+        var a = new Angler(60);
+        a.CastAndSettle();
+        a.Sim.SendFish(a.Sim.HookPosition + Vector3.right * 2, 1, 10);
+        a.Run(40, () => a.Saw(FishingEvent.Nibble));
+        a.Sim.Strike();
+        a.Run(10);
+        Assert.That(a.Log.Last().what, Is.EqualTo(FishingEvent.Spooked));
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.None));
+    }
+
+    [Test]
+    public void StrikeInTime()
+    {
+        var a = new Angler(60);
+        a.Hook();
+        Assert.That(a.Log.Last().what, Is.EqualTo(FishingEvent.Hooked));
+    }
+
+    [Test]
+    public void StrikeTooLate()
+    {
+        var a = new Angler(60);
+        a.Bite();
+        a.Run(1.6f);
+        a.Sim.Strike();
+        a.Run(10);
+        Assert.That(a.Log.Last().what, Is.EqualTo(FishingEvent.SpatHook));
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.None));
+        Assert.That(a.Sim.FloatPosition.y, Is.EqualTo(0).Within(0.03f), "the float comes back up");
+    }
+
+    [Test]
+    public void LineBreaksOnOverload()
+    {
+        var a = new Angler(60);
+        a.Hook(6, 60);
+        a.Sim.Drag = 100;
+        a.Run(30, () => a.Sim.LineBroken);
+        Assert.That(a.Log.Last().what, Is.EqualTo(FishingEvent.LineBroke));
+        Assert.That(a.Sim.Tension, Is.Zero);
+        a.Run(10);
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.None));
+        Assert.That(a.Sim.Cast(Vector3.up), Is.False);
+    }
+
+    [Test]
+    public void DragSavesTheLine()
+    {
+        var a = new Angler(60);
+        a.Hook(6, 60);
+        float before = a.Sim.LineLength, most = 0;
+        a.EachFrame = () => most = Mathf.Max(most, a.Sim.Tension);
+        a.Run(5);
+        Assert.That(a.Sim.LineBroken, Is.False);
+        Assert.That(most, Is.EqualTo(a.Sim.Drag).Within(0.01f));
+        Assert.That(a.Sim.LineLength, Is.GreaterThan(before + 1));
+    }
+
+    [Test]
+    public void SlackLineLosesTheFish()
+    {
+        var a = new Angler(60);
+        a.Hook();
+        a.Reel = -5;
+        a.Run(10, () => a.Sim.Fish != FishState.Hooked);
+        Assert.That(a.Log.Last().what, Is.EqualTo(FishingEvent.ThrewHook));
+    }
+
+    [Test]
+    public void ReelsTheFloatBackIn()
+    {
+        var a = new Angler(60);
+        a.CastAndSettle();
+        a.Reel = 1.5f;
+        a.Run(40);
+        Assert.That(a.Sim.LineLength, Is.EqualTo(0.5f).Within(0.01f));
+        Assert.That(Vector3.Distance(a.Sim.FloatPosition, Tip), Is.LessThan(0.52f));
+        Assert.That(a.Sim.Cast(new Vector3(0, 8, 13)));
+    }
+
+    [Test]
+    public void SurvivesAbuse([Values(0, 1, 2, 3, 4, 5, 6, 7)] int seed)
+    {
+        var random = new System.Random(seed);
+        float Any(float size) => (float)(random.NextDouble() * 2 - 1) * size;
+        var sim = new FishingSim(Tip, 0, seed) { Drag = seed % 2 == 0 ? 8 : 1000, BreakingLoad = seed % 4 == 3 ? 1e6f : 20 };
+        var tip = Tip;
+        for (int i = 0; i < 6000; i++)
+        {
+            if (random.Next(20) == 0) tip = Tip + new Vector3(Any(10), Any(3), Any(10));
+            if (random.Next(50) == 0) sim.Strike();
+            if (random.Next(50) == 0) sim.Cast(new Vector3(Any(500), Any(500), Any(500)));
+            if (random.Next(50) == 0) sim.SendFish(sim.HookPosition + Vector3.one * Any(1), Any(30), Any(400));
+            bool bad = random.Next(100) == 0;
+            sim.Tick(bad ? Any(3) : (float)random.NextDouble() * 0.05f, bad ? Vector3.one * float.NaN : tip, bad ? float.PositiveInfinity : Any(0.3f), bad ? float.NaN : Any(30));
+            foreach (var p in sim.Line.Append(sim.FloatPosition).Append(sim.HookPosition).Append(sim.FishPosition))
+                Assert.That(p.magnitude, Is.LessThan(1000), $"tick {i}");
+            Assert.That(sim.Tension, Is.InRange(0, sim.BreakingLoad));
+        }
+    }
+}

@@ -66,6 +66,18 @@ public class Angler : MonoBehaviour
         NewRig();
     }
 
+    // Disabled while the hands hold something else: the rod goes out of sight.
+    void OnEnable() => Stow(true);
+    void OnDisable() => Stow(false);
+
+    void Stow(bool inHand)
+    {
+        if (!rod || !fish) return;
+        if (!inHand) fish.gameObject.SetActive(false);
+        foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
+        held = true; load = -1; // the button that is down now belongs to the other thing
+    }
+
     static Transform Part(string name, Mesh mesh, Material skin, Transform parent)
     {
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
@@ -129,7 +141,7 @@ public class Angler : MonoBehaviour
         noteAge += dt;
 
         bool ready = Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0;
-        if (pressed && Sim.Fish == FishState.Landed) { NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }

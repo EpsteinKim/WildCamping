@@ -144,7 +144,7 @@ public static class CampLifePlay
             yield return Press(Key.E); yield return Wait(0.8f);
             var shore = home;
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
-            while (ground.SampleHeight(shore) + ground.transform.position.y > 0.03f) shore.x -= 0.25f;
+            while (ground.SampleHeight(shore) + ground.transform.position.y > -0.08f) shore.x -= 0.25f;
             yield return Go(shore, new Vector3(shore.x - 1.2f, 0, shore.z));
             yield return Shot("pot-in-hand");
             yield return Press(Key.E); yield return Wait(0.65f); yield return Shot("filling"); yield return Wait(1.8f);

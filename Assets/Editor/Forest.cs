@@ -64,6 +64,15 @@ public static class Forest
         var forest = new GameObject("Forest").AddComponent<Trees>();
         forest.ground = ground;
         forest.looks = kinds.ConvertAll(k => AssetDatabase.LoadAssetAtPath<GameObject>(World + k.prefab.name + "_look.prefab")).ToArray();
+        var firs = new[] { "fir_a", "fir_b", "fir_c" };
+        forest.cards = System.Array.ConvertAll(firs, f =>
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(Art + f + ".fbx");
+            if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
+            return System.Array.Find(AssetDatabase.LoadAssetAtPath<GameObject>(Art + f + ".fbx").GetComponentsInChildren<MeshFilter>(), m => m.name.EndsWith("LOD3")).sharedMesh;
+        });
+        // Merged cells have no root per tree for the wind to bend around; at 300 m the sway is not visible.
+        forest.farSkins = System.Array.ConvertAll(firs, f => Surface(f + "_far", f + "_card.png", null, true, Art, "HDRP/Lit"));
         Debug.Log("TREES " + trees.Count);
 
         var cover = new GameObject("Ground cover").AddComponent<GroundCover>();

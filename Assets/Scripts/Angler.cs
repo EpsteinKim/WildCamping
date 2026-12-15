@@ -62,11 +62,6 @@ public class Angler : MonoBehaviour
         line.sharedMaterial = lineSkin;
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.numCapVertices = 0;
-        // The bending mesh would make the GPU drawer re-sort the whole forest every frame; a property block opts out of it.
-        var alone = new MaterialPropertyBlock();
-        alone.SetFloat("_Alone", 1);
-        foreach (var part in new[] { rod, bobber, fish })
-            foreach (var r in part.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(alone);
         lastTip = tip = PoseRod(0);
         NewRig();
         Say(Note);

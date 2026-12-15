@@ -66,7 +66,7 @@ public static class WorldBuilder
         }
         var s = asset.currentPlatformRenderPipelineSettings;
         s.supportWater = true;
-        s.waterScriptInteractionsMode = WaterScriptInteractionsMode.CPUSimulation;
+        s.waterScriptInteractionsMode = WaterScriptInteractionsMode.GPUReadback;
         s.supportVolumetricClouds = true;
         s.supportVolumetrics = true;
         s.supportSSR = true;

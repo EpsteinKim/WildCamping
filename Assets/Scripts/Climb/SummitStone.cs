@@ -1,0 +1,120 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// The cairn on the summit. Whoever comes up lays one stone on it, once; it stays there for good.
+public class SummitStone : MonoBehaviour
+{
+    public Transform player, stone; // the stone lies beside the cairn until it is laid
+    public Pose place;              // where it belongs on top
+    public Arm hand;
+    public AudioClip[] sounds;
+
+    public static bool Laid { get; private set; }
+
+    const float Reach = 2.6f, Seconds = 3.4f;
+
+    Pose ground;
+    Arm arm;
+    readonly HandPose pose = new();
+    Transform eye;
+    Walker walker;
+    float t = -1;
+    bool put;
+
+    void Start()
+    {
+        ground = new Pose(stone.position, stone.rotation);
+        eye = player.GetComponentInChildren<Camera>().transform;
+        walker = player.GetComponent<Walker>();
+        Save.Part("cairn", () => Laid, laid =>
+        {
+            Laid = laid;
+            var at = laid ? place : ground;
+            stone.SetPositionAndRotation(at.position, at.rotation);
+        });
+    }
+
+    void LateUpdate()
+    {
+        if (t >= 0) { Lay(Time.deltaTime); return; }
+        if (Laid || (player.position - transform.position).sqrMagnitude > Reach * Reach || walker.HandsFull || walker.Seated || !walker.enabled) return;
+        // The page that lies here also answers to E; it wins when it is looked at.
+        var to = place.position - eye.position;
+        if (Vector3.Dot(to.normalized, eye.forward) < 0.8f) return;
+        Hint.Offer("E  돌 하나 얹기");
+        if (Cursor.lockState != CursorLockMode.Locked || Keyboard.current?.eKey.wasPressedThisFrame != true) return;
+        Begin();
+    }
+
+    public void Begin()
+    {
+        t = 0;
+        put = false;
+        walker.HandsFull = walker.Seated = true; // feet stand still meanwhile
+        arm = Instantiate(hand);
+    }
+
+    static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
+
+    /// Down to the stone, up before the chest, over to the top of the cairn, let go, and away.
+    public void Lay(float dt)
+    {
+        t += dt;
+        float u = t / Seconds;
+        var chest = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.1f, -0.26f, 0.46f);
+        var away = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.32f, -0.6f, 0.2f);
+        // The eyes are 1.65 m up and the arm is short, so the body bends down and reaches over: the view goes along.
+        float bend = Ease(0, 0.22f, u) * (1 - Ease(0.3f, 0.5f, u)), lean = Ease(0.5f, 0.7f, u) * (1 - Ease(0.82f, 1, u));
+        var level = Quaternion.Inverse(player.rotation);
+        eye.localPosition = Vector3.up * 1.65f + level * (Near(ground.position) * bend + Near(place.position) * lean) * Settings.HeadMovement;
+
+        if (u > 0.24f && u < 0.78f)
+        {
+            var a = u < 0.5f ? ground : new Pose(chest, Quaternion.Slerp(ground.rotation, place.rotation, 0.5f));
+            var b = u < 0.5f ? new Pose(chest, Quaternion.Slerp(ground.rotation, place.rotation, 0.5f)) : place;
+            float k = u < 0.5f ? Ease(0.24f, 0.46f, u) : Ease(0.52f, 0.74f, u);
+            var lift = Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.07f);
+            stone.SetPositionAndRotation(Vector3.Lerp(a.position, b.position, k) + lift, Quaternion.Slerp(a.rotation, b.rotation, k));
+        }
+        if (u >= 0.76f && !put)
+        {
+            put = true;
+            stone.SetPositionAndRotation(place.position, place.rotation);
+            Voices.Play(sounds, place.position, 0.7f, 1.5f);
+        }
+
+        // The hand lies over the stone from above and behind, fingers down its far side.
+        const float size = 0.062f;
+        var facing = Quaternion.LookRotation(Quaternion.Euler(0, eye.eulerAngles.y - 25, 0) * Vector3.forward + Vector3.down * 0.35f);
+        float open = 1 - Ease(0.18f, 0.24f, u) + Ease(0.76f, 0.82f, u);
+        var held = stone.position + Vector3.up * 0.01f;
+        var hold = u < 0.24f ? Vector3.Lerp(away, held, Ease(0, 0.22f, u)) : u < 0.8f ? held : Vector3.Lerp(held, away, Ease(0.8f, 1, u));
+        pose.Rotation = facing;
+        pose.Wrist = hold - facing * new Vector3(0, -size - 0.012f, 0.085f);
+        for (int f = 0; f < 5; f++) HandShape.Wrap(pose, 1, f, new HandShape.Bar { At = hold, Along = facing * Vector3.right, Radius = size, Half = 0.02f });
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) pose.Bend[f, j] = Mathf.Lerp(pose.Bend[f, j], HandShape.Loose(f, j, 1), open);
+        pose.Shoulder = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.2f, -0.28f, -0.02f);
+        var arm_ = pose.Wrist - pose.Shoulder;
+        float most = HandShape.UpperArm + HandShape.Forearm - 0.01f;
+        if (arm_.magnitude > most) pose.Shoulder = pose.Wrist - arm_.normalized * most;
+        pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, player.right * 1.2f + Vector3.down);
+        arm.Pose(pose);
+
+        if (u < 1) return;
+        t = -1;
+        eye.localPosition = Vector3.up * 1.65f;
+        if (Application.isPlaying) Destroy(arm.gameObject); else DestroyImmediate(arm.gameObject);
+        walker.HandsFull = walker.Seated = false;
+        Laid = true;
+        Save.Write();
+        Hint.Say("앞서 온 사람들의 돌 위에 하나를 얹었다");
+        if (Music.Now) Music.Now.Ask(Mood.View);
+    }
+
+    /// How far the eyes have to move for the arm to reach a place.
+    Vector3 Near(Vector3 at)
+    {
+        var to = at + Vector3.up * 0.12f - (player.position + Vector3.up * 1.65f);
+        return to.normalized * Mathf.Max(0, to.magnitude - 0.62f);
+    }
+}

@@ -119,7 +119,7 @@ public static class Forest
         return prefab;
     }
 
-    static Material Surface(string name, string colour, string normal, bool leaf, string art = Art, string shader = "WildCamping/Foliage")
+    public static Material Surface(string name, string colour, string normal, bool leaf, string art = Art, string shader = "WildCamping/Foliage")
     {
         string path = World + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);

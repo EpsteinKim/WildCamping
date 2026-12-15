@@ -1,0 +1,794 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Dresses the places to find. WorldBuilder must have run Sites.Shape on the heights before making the terrain.
+public static class PlacesBuilder
+{
+    const string Art = "Assets/Art/Places/", World = "Assets/World/";
+    const int Grass = 0, Litter = 1, Rock = 2, Pebble = 3;
+
+    static Terrain ground;
+    static Transform root;
+    static float[,,] paint;
+    static List<TreeInstance> trees;
+    static System.Random rng;
+
+    static float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
+    static float Y(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;
+    static Vector3 On(Vector2 p, float up = 0) => new(p.x, Y(p.x, p.y) + up, p.y);
+
+    public static void Add(GameObject player, Terrain terrain)
+    {
+        ground = terrain;
+        rng = new System.Random(17);
+        root = new GameObject("Places").transform;
+        var data = ground.terrainData;
+        if (Y(Sites.Pond.x, Sites.Pond.y) > Sites.PondLevel - 2) throw new System.Exception("Sites.Shape was not applied to the heights");
+        paint = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
+        trees = data.treeInstances.ToList();
+
+        var camp = new Vector2(player.transform.position.x, player.transform.position.z);
+        var sheets = new Renderer[8];
+        for (int i = 0; i < 8; i++)
+        {
+            var skin = Skin("page_" + i, $"page_{i}_d.jpg", null, 0.12f);
+            skin.SetFloat("_DoubleSidedEnable", 1);
+            skin.SetTexture("_EmissiveColorMap", skin.GetTexture("_BaseColorMap"));
+            skin.SetFloat("_EmissiveExposureWeight", 0);
+            HDMaterial.ValidateMaterial(skin);
+            skin.EnableKeyword("_EMISSIVE_COLOR_MAP");
+            var sheet = Model("page", (_, _) => skin);
+            sheet.name = "Page " + (i + 1);
+            sheets[i] = sheet.GetComponentInChildren<Renderer>();
+            // The renderer itself is what Journal moves, so it must be the object.
+            sheets[i].transform.SetParent(root, true);
+            if (sheet != sheets[i].gameObject) Object.DestroyImmediate(sheet);
+        }
+        sheets[7].gameObject.SetActive(false);
+        void Page(Place place, Vector3 at, float yaw, Vector3 up) =>
+            sheets[(int)place].transform.SetPositionAndRotation(at + up * 0.006f, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, yaw, 0));
+
+        var log = Trails(camp);
+        Camp(camp, Page);
+        Bay(Page);
+        Pass(Page);
+        var lamp = Hut(Page, camp);
+        Pond(Page);
+        Foot(Page);
+        Summit(Page);
+
+        data.SetAlphamaps(0, 0, paint);
+        data.SetTreeInstances(trees.ToArray(), true);
+
+        var places = root.gameObject.AddComponent<Places>();
+        places.player = player.transform;
+        var hutWake = On(Sites.Hut + (camp - Sites.Hut).normalized * 3.4f, 0.1f);
+        Places.Spot Spot(Place p, Vector3 at, float reach, bool rest = false, Vector3 wake = default) => new()
+        {
+            place = p, at = at, reach = reach, camp = rest, wake = new Pose(wake, Quaternion.LookRotation(Vector3.ProjectOnPlane(-wake, Vector3.up))), // facing the lake
+        };
+        places.spots = new[]
+        {
+            Spot(Place.Camp, On(camp), 25, true, player.transform.position), Spot(Place.Bay, On(Sites.Bay), 62),
+            Spot(Place.Pass, On(Sites.Pass), 34, true, On(Sites.Pass + new Vector2(0.6f, -0.8f), 0.1f)), Spot(Place.Pond, On(Sites.Pond, 3), 32),
+            Spot(Place.Shelter, On(Sites.Hut), 16, true, hutWake), Spot(Place.Wall, On(Sites.Foot), 24), Spot(Place.Summit, On(Sites.Summit), 14),
+        };
+        var journal = player.AddComponent<Journal>();
+        journal.pages = sheets;
+        Debug.Log("PLACES ADDED " + log);
+    }
+
+    // ---------------------------------------------------------------- the places
+
+    delegate void PutPage(Place place, Vector3 at, float yaw, Vector3 up);
+
+    static void Camp(Vector2 camp, PutPage page)
+    {
+        // A flat rock by the water, the first sheet under a pebble.
+        var at = camp + new Vector2(1.2f, 4.6f);
+        var seat = Stone("rock_9", at, 40, 0.5f);
+        page(Place.Camp, Top(seat, at), 70, Vector3.up);
+        Weight(Top(seat, at), 0.05f);
+    }
+
+    static void Bay(PutPage page)
+    {
+        Clear(Sites.Bay, 60, y => y < 3);
+        // The drowned firs: seventeen, as the journal counts them.
+        int stand = 0;
+        var put = new List<Vector2>();
+        while (stand < 17)
+        {
+            var p = Sites.Bay + new Vector2(R(-44, 40), R(-44, 14));
+            float y = Y(p.x, p.y);
+            if (y > -0.9f || y < -5 || put.Any(q => (q - p).magnitude < 5.5f)) continue;
+            put.Add(p);
+            float tall = R(0.8f, 1.5f), girth = R(1.8f, 2.6f);
+            var tree = Model("dead_fir_" + stand % 3, Bare);
+            tree.transform.SetPositionAndRotation(new Vector3(p.x, y - 0.35f, p.y), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)) * (stand % 6 == 5 ? Quaternion.Euler(17, 0, 0) : Quaternion.identity));
+            tree.transform.localScale = new Vector3(girth, tall, girth);
+            Lods(tree, 0.5f, 0.2f, 0.004f);
+            var trunk = tree.AddComponent<CapsuleCollider>();
+            trunk.radius = 0.16f; trunk.height = 10; trunk.center = Vector3.up * 5;
+            stand++;
+        }
+        // Trunks that came down: in the shallows, and one washed ashore.
+        foreach (var (x, z, yaw, roll, up) in new[] { (1004f, 378f, 25f, 4f, 0.35f), (966f, 381f, -50f, -6f, 0.3f), (1019f, 352f, 80f, 8f, 0.3f), (1001f, 388.5f, 70f, 0f, 0.3f) })
+        {
+            var snag = Model("snag", (n, _) => Skin("snag", "snag_d.jpg", "snag_n.jpg", 0.25f));
+            snag.transform.SetPositionAndRotation(new Vector3(x, Mathf.Max(-0.25f, Y(x, z)) + up, z), Quaternion.Euler(0, yaw, roll));
+            snag.transform.localScale = Vector3.one * R(1.1f, 1.6f);
+            Lods(snag, 0.4f, 0.12f, 0.008f);
+            snag.AddComponent<MeshCollider>().sharedMesh = Part(snag, "LOD1");
+        }
+        var at = new Vector2(1010, 392);
+        var seat = Stone("rock_2", at, 20, 0.5f);
+        page(Place.Bay, Top(seat, at), 200, Vector3.up);
+        Weight(Top(seat, at), 0.045f);
+    }
+
+    static void Pass(PutPage page)
+    {
+        Clear(Sites.BentTree, 48);
+        OpenView();
+        Clear(Sites.Pass, 20);
+        var tree = Model("bent_tree", (n, _) =>
+        {
+            // Bleached trunk and lighter needles, so that it stands out against the dark wall behind.
+            if (n != "twig") return Forest.Surface("bent_bark", "Places/deadwood_d.jpg", "Trees/bark_n.jpg", false, "Assets/Art/");
+            var needles = Forest.Surface("bent_twig", "Trees/twig_d.png", "Trees/twig_n.jpg", true, "Assets/Art/");
+            needles.SetColor("_BaseColor", new Color(1, 0.98f, 0.8f));
+            return needles;
+        });
+        tree.transform.SetPositionAndRotation(On(Sites.BentTree, -0.25f), Quaternion.Euler(0, 180 - Wind.Heading, 0)); // leans with the wind
+        tree.transform.localScale = Vector3.one * 1.8f;
+        Lods(tree, 0.45f, 0.18f, 0.004f);
+        var trunk = tree.AddComponent<CapsuleCollider>();
+        trunk.radius = 0.3f; trunk.height = 4; trunk.center = Vector3.up * 1.8f;
+
+        var wall = Model("windbreak", Stones);
+        wall.transform.SetPositionAndRotation(On(Sites.Pass, -0.04f), Quaternion.Euler(0, 180 - Wind.Heading, 0)); // open on the side away from the wind
+        Lods(wall, 0.5f, 0.15f, 0.015f);
+        wall.AddComponent<MeshCollider>().sharedMesh = Part(wall, "LOD1");
+        Tint(Sites.Pass, 1.9f, Litter, 0.85f);
+        var fire = Sites.Pass + new Vector2(2.9f, 0.5f);
+        var ring = Model("firering", (n, _) => n == "stone" ? Stones(n, null) : n == "ash" ? Plain("ash", new Color(0.3f, 0.29f, 0.28f), 0.05f) : Plain("char", new Color(0.025f, 0.023f, 0.022f), 0.2f));
+        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Quaternion.identity);
+        Lods(ring, 0.3f, 0.1f, 0.02f);
+        Tint(fire, 1.4f, Pebble, 0.8f);
+        Stone("dead_tree_trunk", fire + new Vector2(0.3f, 1.7f), 8, 0.85f);
+        // The sheet lies inside the wall, out of the wind.
+        var at = Sites.Pass + new Vector2(-0.9f, 0.5f);
+        var seat = Stone("rock_9", at, 70, 0.3f);
+        page(Place.Pass, Top(seat, at), 110, Vector3.up);
+        Weight(Top(seat, at), 0.05f);
+        for (int i = 0; i < 9; i++)
+        {
+            float a = R(0, 6.28f), d = R(7, 24);
+            Stone("rock_" + rng.Next(13), Sites.Pass + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d, R(0, 360), R(0.3f, 1.1f));
+        }
+    }
+
+    /// Takes out the firs that would hide the water from the knoll.
+    static void OpenView()
+    {
+        var eye = On(Sites.BentTree, 1.65f);
+        var way = -Sites.BentTree.normalized;
+        trees.RemoveAll(t =>
+        {
+            var p = At(t); var from = Flat(p) - Sites.BentTree; float away = from.magnitude;
+            return away < 260 && Vector2.Dot(from / away, way) > 0.55f && p.y + 15 * t.heightScale > eye.y * (1 - away / 620);
+        });
+    }
+
+    static GameObject Hut(PutPage page, Vector2 camp)
+    {
+        Clear(Sites.Hut, 11);
+        // Nothing may stand between the lamp and the eastern shore.
+        var way = (camp - Sites.Hut).normalized;
+        float lampHeight = Y(Sites.Hut.x, Sites.Hut.y) + 2.6f, drop = lampHeight / (camp - Sites.Hut).magnitude;
+        trees.RemoveAll(t =>
+        {
+            var p = At(t); var from = new Vector2(p.x, p.z) - Sites.Hut;
+            float along = Vector2.Dot(from, way), aside = Mathf.Abs(Vector2.Dot(from, new Vector2(-way.y, way.x)));
+            return along > 0 && along < 500 && aside < 4 + along * 0.03f && p.y + 18 * t.heightScale > lampHeight - along * drop - 1.5f;
+        });
+
+        var hut = Model("hut", (n, _) => n switch
+        {
+            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
+            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
+            "blanket" => Plain("blanket", new Color(0.16f, 0.045f, 0.035f), 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
+            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
+        });
+        hut.name = "Hut";
+        hut.transform.SetPositionAndRotation(On(Sites.Hut), Quaternion.LookRotation(new Vector3(way.x, 0, way.y)));
+        var solid = hut.GetComponentsInChildren<MeshFilter>().First(f => f.name == "hut_COL");
+        solid.gameObject.AddComponent<MeshCollider>().sharedMesh = solid.sharedMesh;
+        Object.DestroyImmediate(solid.GetComponent<MeshRenderer>());
+        var shell = hut.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "hut");
+        var things = hut.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "hut_things");
+        var group = things.gameObject.AddComponent<LODGroup>();
+        group.SetLODs(new[] { new LOD(0.035f, new Renderer[] { things }) });
+        group.RecalculateBounds();
+        Tint(Sites.Hut, 2.2f, Litter, 1, true);
+        Tint(Sites.Hut + way * 3.4f, 2.2f, Litter, 0.8f);
+
+        // Underpinning and roof stones.
+        for (int i = 0; i < 7; i++) Stone("rock_" + (6 + i), Flat(hut.transform.TransformPoint(R(-1.9f, 1.9f), 0, i < 4 ? -1.5f : 1.45f)), R(0, 360), R(0.16f, 0.26f));
+        foreach (var (x, z) in new[] { (-1.1f, -1.2f), (-1.5f, 0.3f), (1.2f, 0.9f), (1.45f, -0.6f) })
+        {
+            var s = Stone("rock_" + (6 + rng.Next(7)), Sites.Hut, R(0, 360), 0.17f);
+            s.transform.position = hut.transform.TransformPoint(x, 3.07f - Mathf.Abs(x) * 0.571f, z);
+            s.transform.rotation = hut.transform.rotation * Quaternion.Euler(0, 0, -Mathf.Sign(x) * 29.7f) * Quaternion.Euler(0, R(0, 360), 0);
+        }
+        // The page lies on the table, beside the empty tin.
+        page(Place.Shelter, hut.transform.TransformPoint(1.2f, 0.945f, 1.1f), hut.transform.eulerAngles.y + 172, Vector3.up);
+
+        var lantern = Model("lantern", (_, _) =>
+        {
+            var m = Skin("lantern", "lantern_d.png", "lantern_n.jpg", 0.45f);
+            m.SetFloat("_Metallic", 0.7f); m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); m.SetFloat("_DoubleSidedEnable", 1);
+            HDMaterial.ValidateMaterial(m);
+            return m;
+        });
+        lantern.transform.SetParent(hut.transform, false);
+        lantern.transform.localPosition = new Vector3(0, 2.42f, 2.08f);
+        lantern.transform.localScale = Vector3.one * 1.25f;
+        var hook = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Object.DestroyImmediate(hook.GetComponent<Collider>());
+        hook.name = "Wire"; hook.GetComponent<MeshRenderer>().sharedMaterial = Plain("iron", default, 0);
+        hook.transform.SetParent(hut.transform, false);
+        hook.transform.localPosition = new Vector3(0, 2.63f, 2.08f); hook.transform.localScale = new Vector3(0.006f, 0.22f, 0.006f);
+
+        var burn = lantern.AddComponent<Lamp>();
+        burn.sun = GameObject.Find("Sun").GetComponent<Light>();
+        var light = new GameObject("Flame");
+        light.transform.SetParent(lantern.transform, false);
+        light.transform.localPosition = new Vector3(0, -0.19f, 0);
+        var hd = light.AddHDLight(LightType.Point);
+        burn.flame = light.GetComponent<Light>();
+        burn.flame.lightUnit = LightUnit.Candela;
+        burn.flame.intensity = 90;
+        burn.flame.range = 14;
+        burn.flame.useColorTemperature = true;
+        burn.flame.colorTemperature = 2000;
+        burn.flame.shadows = LightShadows.Soft;
+        hd.SetShadowResolutionOverride(true);
+        hd.SetShadowResolution(256);
+        hd.shadowUpdateMode = ShadowUpdateMode.OnEnable; // nothing around it moves
+        hd.fadeDistance = 220;
+        hd.shadowFadeDistance = 45;
+        hd.shadowNearPlane = 0.13f; // beyond its own cage
+        burn.wick = Shape(PrimitiveType.Sphere, light.transform, new Vector3(0.011f, 0.028f, 0.011f), Plain("flame", Color.black, 0));
+        burn.halo = Shape(PrimitiveType.Quad, light.transform, Vector3.one, Glow());
+        burn.halo.transform.SetParent(hut.transform, true);
+        burn.wick.enabled = burn.halo.enabled = burn.flame.enabled = false;
+        shell.name = "Shell";
+        return lantern;
+    }
+
+    static Material Glow()
+    {
+        var glow = AssetDatabase.LoadAssetAtPath<Material>(World + "glow.mat");
+        if (!glow) AssetDatabase.CreateAsset(glow = new Material(Shader.Find("HDRP/Unlit")), World + "glow.mat");
+        glow.SetTexture("_UnlitColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "glow_d.png"));
+        glow.SetFloat("_SurfaceType", 1);
+        glow.SetFloat("_BlendMode", 1);
+        glow.SetFloat("_EnableFogOnTransparent", 0);
+        HDMaterial.ValidateMaterial(glow);
+        return glow;
+    }
+
+    static void Pond(PutPage page)
+    {
+        Clear(Sites.Pond, 34);
+        Clear(Sites.Pond + new Vector2(-60, -15), 48); // the spill is seen from below
+        for (int z = -18; z <= 18; z += 2)
+            for (int x = -32; x <= 30; x += 2)
+                if (new Vector2(x / (Sites.PondLong + 2), z / (Sites.PondWide + 2)).magnitude < 1) Tint(Sites.Pond + new Vector2(x, z), 1.5f, z > 2 ? Rock : Pebble, 0.9f);
+
+        var water = new GameObject("Mirror pond").AddComponent<WaterSurface>();
+        water.transform.SetParent(root, false);
+        water.transform.position = new Vector3(Sites.Pond.x - 2, Sites.PondLevel, Sites.Pond.y);
+        water.transform.localScale = new Vector3(Sites.PondLong * 2 + 9, 1, Sites.PondWide * 2 + 5);
+        water.surfaceType = WaterSurfaceType.Pool;
+        water.geometryType = WaterGeometryType.Quad;
+        water.scriptInteractions = true;
+        water.ripplesWindSpeed = 0.6f; // sheltered: it keeps the wall upside down
+        water.ripplesChaos = 1;
+        water.refractionColor = new Color(0.2f, 0.5f, 0.45f).linear;
+        water.scatteringColor = new Color(0.01f, 0.09f, 0.09f).linear;
+        water.maxRefractionDistance = 0.4f;
+        water.absorptionDistance = 5;
+        water.caustics = false;
+
+        // Rocks crowd the rim and frame the cleft; some stand in the water.
+        for (int i = 0; i < 46; i++)
+        {
+            float a = i * 0.1366f * 1.0f + R(-0.05f, 0.05f), out_ = R(1.0f, 1.28f);
+            var p = Sites.Pond + new Vector2(Mathf.Cos(a) * Sites.PondLong, Mathf.Sin(a) * Sites.PondWide) * out_;
+            if ((p - Sites.Sill).magnitude < 4) continue; // the spill stays open
+            bool front = p.y < Sites.Pond.y && p.x < Sites.Pond.x;
+            Stone("rock_" + rng.Next(13), p, R(0, 360), front ? R(0.25f, 0.7f) : R(0.5f, 1.9f));
+        }
+        foreach (var (x, z, s) in new[] { (13f, 4f, 1.1f), (17f, -2f, 0.7f), (-8f, 7.5f, 0.9f) }) Stone("rock_" + rng.Next(6), Sites.Pond + new Vector2(x, z), R(0, 360), s);
+        var at = Sites.Pond + new Vector2(-17, -9.8f);
+        var seat = Stone("rock_4", at, 20, 0.55f);
+        page(Place.Pond, Top(seat, at), 15, Vector3.up);
+        Weight(Top(seat, at), 0.05f);
+        Spill();
+    }
+
+    /// The overflow: a thin wet ribbon that follows the steepest way down. From below it is the glint that gives the pond away.
+    static void Spill()
+    {
+        var p = Sites.Sill;
+        var line = new List<Vector2>();
+        var way = Sites.SpillWay;
+        for (int i = 0; i < 150; i++)
+        {
+            if (i > 20 && Y(p.x, p.y) > Y(line[^1].x, line[^1].y) + 0.15f) break; // water does not climb
+            line.Add(p);
+            if (i % 2 == 0) Tint(p, 1.4f, Rock, 0.9f);
+            var fall = new Vector2(Y(p.x - 1.5f, p.y) - Y(p.x + 1.5f, p.y), Y(p.x, p.y - 1.5f) - Y(p.x, p.y + 1.5f));
+            way = (way * 0.75f + fall.normalized * 0.25f + new Vector2(0, Mathf.PerlinNoise(i * 0.13f, 3) - 0.5f) * 0.12f).normalized;
+            p += way * 0.6f;
+        }
+        const int wide = 5;
+        var verts = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+        for (int i = 0; i < line.Count; i++)
+        {
+            var d = (line[Mathf.Min(i + 1, line.Count - 1)] - line[Mathf.Max(i - 1, 0)]).normalized;
+            float half = Mathf.Lerp(0.3f, 0.75f, Mathf.Min(1, i / 40f)) * (0.5f + 1.1f * Mathf.PerlinNoise(i * 0.17f, 9)) * Mathf.Min(1, (line.Count - i) / 25f);
+            for (int s = 0; s < wide; s++)
+            {
+                float t = s / (wide - 1f) * 2 - 1;
+                var q = line[i] + new Vector2(-d.y, d.x) * t * half;
+                float y = Y(q.x, q.y) + 0.05f * (1 - t * t) - 0.015f;
+                verts.Add(new Vector3(q.x, i < 7 ? Mathf.Max(y, Mathf.Min(Sites.PondLevel - 0.02f, y + 0.1f)) : y, q.y));
+                uv.Add(new Vector2(t * half * 0.4f, -i * 0.24f));
+                if (i == 0 || s == 0) continue;
+                int a = i * wide + s;
+                tris.AddRange(new[] { a, a - 1, a - wide, a - 1, a - wide - 1, a - wide });
+            }
+        }
+        var mesh = new Mesh { name = "Spill", vertices = verts.ToArray(), uv = uv.ToArray(), triangles = tris.ToArray() };
+        mesh.RecalculateNormals();
+        if (mesh.normals[verts.Count / 2].y < 0) { mesh.triangles = mesh.triangles.Reverse().ToArray(); mesh.RecalculateNormals(); }
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, World + "Spill.asset");
+        var wet = Skin("spill", null, "Ground/rock_n.jpg", 0.94f);
+        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.5f));
+        wet.SetFloat("_NormalScale", 0.9f);
+        wet.SetFloat("_SurfaceType", 1);
+        HDMaterial.ValidateMaterial(wet);
+        var go = new GameObject("Spill", typeof(MeshFilter), typeof(MeshRenderer), typeof(Trickle));
+        go.transform.SetParent(root, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        go.GetComponent<MeshRenderer>().sharedMaterial = wet;
+        go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        for (int i = 4; i < line.Count; i += 5)
+        {
+            var d = (line[i] - line[i - 1]).normalized; float side = i % 2 == 0 ? 1 : -1;
+            Stone("rock_" + rng.Next(13), line[i] + new Vector2(-d.y, d.x) * side * R(0.6f, 2.2f), R(0, 360), R(0.2f, 0.9f));
+        }
+        var trickle = go.GetComponent<Trickle>();
+        trickle.sun = GameObject.Find("Sun").GetComponent<Light>();
+        trickle.sparks = new Renderer[8];
+        for (int i = 0; i < 8; i++)
+        {
+            trickle.sparks[i] = Shape(PrimitiveType.Quad, go.transform, Vector3.one, Glow());
+            trickle.sparks[i].name = "Spark";
+            trickle.sparks[i].transform.position = On(line[3 + i * Mathf.Min(7, (line.Count - 4) / 8)], 1.1f);
+            trickle.sparks[i].enabled = false;
+        }
+    }
+
+    static void Foot(PutPage page)
+    {
+        Clear(Sites.Foot, 16);
+        // Blocks that fell from the wall, the largest with a dry place to sit.
+        foreach (var (x, z, s) in new[] { (-5f, 3.5f, 3.6f), (5.5f, 5f, 2.8f), (-9f, -4f, 1.9f), (9f, -2f, 1.5f), (2.5f, 7.5f, 2.2f), (-2f, 9f, 4.2f), (13f, 6f, 3.2f), (-14f, 5f, 2.6f) })
+            Stone("rock_" + rng.Next(6), Sites.Foot + new Vector2(x, z), R(0, 360), s * 1.5f);
+        for (int i = 0; i < 40; i++) Stone("rock_" + rng.Next(13), Sites.Foot + new Vector2(R(-17, 17), R(-7, 13)), R(0, 360), 0.15f + Mathf.Pow(R(0, 1), 3) * 0.9f);
+        var at = Sites.Foot + new Vector2(-1.2f, 1.3f);
+        var seat = Stone("rock_5", at, 30, 0.45f);
+        page(Place.Wall, Top(seat, at), 350, Vector3.up);
+        Weight(Top(seat, at), 0.055f);
+        Tint(Sites.Foot, 2.5f, Pebble, 0.6f);
+    }
+
+    static void Summit(PutPage page)
+    {
+        var cairn = Model("cairn", Stones);
+        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.05f), Quaternion.Euler(0, 30, 0));
+                Lods(cairn, 0.4f, 0.1f, 0.0015f);
+        cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
+        var at = Sites.Summit + new Vector2(0.5f, -2.3f);
+        var seat = Stone("rock_8", at, 10, 0.3f);
+        page(Place.Summit, Top(seat, at), 5, Vector3.up);
+        Weight(Top(seat, at), 0.06f);
+        var tin = Model("can", (n, _) => Skin("can_rusted", "can_rusted_d.jpg", "can_rusted_n.jpg", 0.3f));
+        tin.transform.SetPositionAndRotation(On(at + new Vector2(0.45f, 0.1f)), Quaternion.Euler(0, 50, 0));
+    }
+
+    // ---------------------------------------------------------------- building blocks
+
+    static Material Bare(string name, Material _) => Skin("deadwood", "deadwood_d.jpg", "Trees/bark_n.jpg", 0.1f);
+    static Material Stones(string name, Material _) => Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+
+    static Material Skin(string name, string colour, string normal, float smoothness)
+    {
+        // Pictures are in this feature's folder unless the name starts in another one.
+        string From(string file) => file == null ? null : file.Contains('/') ? file : "Places/" + file;
+        var m = colour == null ? Plain(name, Color.white, smoothness) : Forest.Surface(name, From(colour), From(normal), false, "Assets/Art/", "HDRP/Lit");
+        if (colour == null) m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/" + From(normal)));
+        m.SetFloat("_Smoothness", smoothness);
+        HDMaterial.ValidateMaterial(m);
+        return m;
+    }
+
+    static Material Plain(string name, Color colour, float smoothness)
+    {
+        string path = World + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
+        else if (colour == default) return m;
+        m.SetColor("_BaseColor", colour);
+        m.SetFloat("_Smoothness", smoothness);
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static GameObject Model(string name, System.Func<string, Material, Material> skin)
+    {
+        var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"), root);
+        go.name = name;
+        // Unity adds LODs by itself for names ending in _LODn; ours are set in Lods.
+        if (go.TryGetComponent<LODGroup>(out var auto)) Object.DestroyImmediate(auto);
+        foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => skin(m.name.Split('.')[0].Replace(" (Instance)", ""), m)).ToArray();
+        return go;
+    }
+
+    static void Lods(GameObject go, params float[] until)
+    {
+        var parts = go.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray();
+        var group = go.AddComponent<LODGroup>();
+        group.SetLODs(parts.Select((r, i) => new LOD(until[i], new Renderer[] { r })).ToArray());
+        group.fadeMode = LODFadeMode.CrossFade;
+        group.RecalculateBounds();
+    }
+
+    static Mesh Part(GameObject go, string end) => go.GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith(end)).sharedMesh;
+
+    static Renderer Shape(PrimitiveType type, Transform parent, Vector3 size, Material skin)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localScale = size;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = skin;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        return r;
+    }
+
+    /// One of the forest's rocks or dead wood, set on the ground and tilted with it.
+    static GameObject Stone(string name, Vector2 at, float yaw, float size)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + name + "_look.prefab"), root);
+        var data = ground.terrainData;
+        var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
+        go.transform.SetPositionAndRotation(On(at), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.7f) * Quaternion.Euler(0, yaw, 0));
+        go.transform.localScale = Vector3.one * size;
+        return go;
+    }
+
+    /// The highest point of a stone above a spot on the map.
+    static Vector3 Top(GameObject stone, Vector2 at)
+    {
+        Physics.SyncTransforms();
+        var from = On(at, 20);
+        var top = On(at, 0.1f);
+        // Highest under any part of the sheet, so that no corner sinks into the stone.
+        for (int i = 0; i < 25; i++)
+            if (stone.GetComponent<Collider>().Raycast(new Ray(from + new Vector3(i % 5 - 2, 0, i / 5 - 2) * 0.05f, Vector3.down), out var hit, 40)) top.y = Mathf.Max(top.y, hit.point.y);
+        return top;
+    }
+
+    /// A pebble that keeps a page from blowing away, near its upper edge.
+    static void Weight(Vector3 page, float size)
+    {
+        var pebble = Stone("rock_" + (6 + rng.Next(7)), Flat(page), R(0, 360), size);
+        pebble.transform.position = page + new Vector3(0.035f, 0.012f, 0.05f);
+        Object.DestroyImmediate(pebble.GetComponent<Collider>());
+    }
+
+    static Vector2 Flat(Vector3 p) => new(p.x, p.z);
+    static Vector3 At(TreeInstance t) => Vector3.Scale(t.position, ground.terrainData.size) + ground.transform.position;
+
+    static void Clear(Vector2 at, float reach, System.Func<float, bool> where = null) =>
+        trees.RemoveAll(t => { var p = At(t); return (Flat(p) - at).sqrMagnitude < reach * reach && (where == null || where(p.y)); });
+
+    /// Blends a ground layer in; `bare` also takes the grass away entirely.
+    static void Tint(Vector2 at, float reach, int layer, float strength, bool bare = false)
+    {
+        int res = paint.GetLength(0), layers = paint.GetLength(2);
+        float cell = Landscape.Size / res, half = Landscape.Size / 2;
+        for (int z = Mathf.FloorToInt((at.y - reach + half) / cell); z <= (at.y + reach + half) / cell; z++)
+            for (int x = Mathf.FloorToInt((at.x - reach + half) / cell); x <= (at.x + reach + half) / cell; x++)
+            {
+                var d = new Vector2((x + 0.5f) * cell - half, (z + 0.5f) * cell - half) - at;
+                float k = strength * Mathf.Clamp01(1.4f - d.magnitude / reach);
+                if (k <= paint[z, x, layer]) continue;
+                float keep = (1 - k) / Mathf.Max(1e-4f, 1 - paint[z, x, layer]);
+                for (int l = 0; l < layers; l++) paint[z, x, l] = l == layer ? k : paint[z, x, l] * keep;
+                if (bare && k > 0.5f) for (int l = 0; l < layers; l++) paint[z, x, l] = l == Pebble ? 1 : 0;
+            }
+    }
+
+    // ---------------------------------------------------------------- walking
+
+    /// Cheapest ways from one point over ground a walker can climb. Returns, per height sample, the sample before it (-1: not reached).
+    static int[] Ways(float[,] h, Vector2 start, float limit, out float[] slope)
+    {
+        int n = h.GetLength(0);
+        float cell = Landscape.Size / (n - 1), up = Landscape.Height;
+        var steep = slope = new float[n * n];
+        System.Threading.Tasks.Parallel.For(1, n - 1, z =>
+        {
+            for (int x = 1; x < n - 1; x++)
+                steep[z * n + x] = Mathf.Atan(new Vector2(h[z, x + 1] - h[z, x - 1], h[z + 1, x] - h[z - 1, x]).magnitude * up / (2 * cell)) * Mathf.Rad2Deg;
+        });
+        var cost = new float[n * n]; var before = new int[n * n];
+        System.Array.Fill(cost, float.MaxValue); System.Array.Fill(before, -1);
+        var open = new SortedSet<(float cost, int at)>();
+        int s = Sample(start, n);
+        cost[s] = 0; before[s] = s; open.Add((0, s));
+        int edge = Mathf.CeilToInt(30 / cell);
+        float wade = (-0.5f - Landscape.Bottom) / up;
+        while (open.Count > 0)
+        {
+            var first = open.Min; open.Remove(first);
+            int at = first.at, z0 = at / n, x0 = at % n;
+            for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int x = x0 + dx, z = z0 + dz, to = z * n + x;
+                    if (to == at || x < edge || z < edge || x >= n - edge || z >= n - edge || steep[to] > limit || h[z, x] < wade) continue;
+                    float step = cell * (dx != 0 && dz != 0 ? 1.4142f : 1), grade = Mathf.Abs(h[z, x] - h[z0, x0]) * up / step, tilt = steep[to] / 30;
+                    float c = first.cost + step * (1 + 24 * grade * grade + tilt * tilt * tilt);
+                    if (c >= cost[to]) continue;
+                    if (cost[to] < float.MaxValue) open.Remove((cost[to], to));
+                    cost[to] = c; before[to] = at; open.Add((c, to));
+                }
+        }
+        return before;
+    }
+
+    static int Sample(Vector2 p, int n)
+    {
+        float cell = Landscape.Size / (n - 1), half = Landscape.Size / 2;
+        return Mathf.RoundToInt((p.y + half) / cell) * n + Mathf.RoundToInt((p.x + half) / cell);
+    }
+
+    static List<Vector2> Trace(int[] before, Vector2 to, int n)
+    {
+        var line = new List<Vector2>();
+        float cell = Landscape.Size / (n - 1), half = Landscape.Size / 2;
+        for (int at = Sample(to, n); before[at] >= 0; at = before[at])
+        {
+            line.Add(new Vector2(at % n * cell - half, at / n * cell - half));
+            if (before[at] == at) break;
+        }
+        return line;
+    }
+
+    /// Faint paths along the cheapest ways on foot, and a map of them in Logs/places-map.png.
+    static string Trails(Vector2 camp)
+    {
+        var data = ground.terrainData;
+        int n = data.heightmapResolution;
+        var h = data.GetHeights(0, 0, n, n);
+        var before = Ways(h, camp, 50, out var slope);
+        var goals = new (string name, Vector2 at, Color colour, bool walk)[]
+        {
+            ("bay", new Vector2(1008, 396), new Color(0.3f, 0.9f, 1), true), ("pass", Sites.Pass + new Vector2(3.5f, -2), new Color(1, 0.85f, 0.2f), true),
+            ("hut", Sites.Hut + (camp - Sites.Hut).normalized * 3.5f, new Color(1, 0.5f, 0.15f), true), ("pond", Sites.Pond + new Vector2(-19, -13), new Color(0.5f, 0.6f, 1), true),
+            ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f), false), ("summit", Sites.Summit, Color.red, false),
+        };
+        var map = new Color[n * n];
+        for (int i = 0; i < map.Length; i++)
+        {
+            int z = Mathf.Clamp(i / n, 1, n - 2), x = Mathf.Clamp(i % n, 1, n - 2);
+            float y = h[z, x] * Landscape.Height + Landscape.Bottom, gx = (h[z, x + 1] - h[z, x - 1]) * Landscape.Height / 4, gz = (h[z + 1, x] - h[z - 1, x]) * Landscape.Height / 4;
+            float lit = Mathf.Clamp01((gx * 0.55f - gz * 0.55f + 0.65f) / Mathf.Sqrt(gx * gx + gz * gz + 1));
+            var c = y < 0 ? new Color(0.2f, 0.36f, 0.48f) : (before[i] < 0 ? new Color(0.5f, 0.3f, 0.26f) : new Color(0.52f, 0.6f, 0.4f)) * (0.35f + lit);
+            map[i] = new Color(c.r, c.g, c.b, 1);
+        }
+        void Dot(Vector2 p, int r, Color c)
+        {
+            int at = Sample(p, n);
+            for (int z = -r; z <= r; z++) for (int x = -r; x <= r; x++) if (x * x + z * z <= r * r) map[Mathf.Clamp(at + z * n + x, 0, map.Length - 1)] = c;
+        }
+        var log = new StringWriter();
+        var worn = new HashSet<Vector2>();
+        foreach (var (name, at, colour, walk) in goals)
+        {
+            var line = Trace(before, at, n);
+            float length = 0;
+            for (int i = 1; i < line.Count; i++) length += (line[i] - line[i - 1]).magnitude;
+            log.Write(line.Count > 1 ? $"| {name} {length:0} m, steepest {line.Max(p => slope[Sample(p, n)]):0} deg " : $"| {name} not on foot ");
+            if (walk && line.Count < 2) throw new System.Exception(name + " cannot be reached on foot");
+            foreach (var p in line) Dot(p, 3, colour);
+            // Worn only here and there: feet spread where the ground is easy.
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (!worn.Add(line[i])) continue;
+                var p = Vector2.zero; int k = 0;
+                for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j];
+                p /= k;
+                float use = Mathf.PerlinNoise(p.x / 37 + 80, p.y / 37 + 20);
+                Tint(p, 1.5f, Pebble, Mathf.Lerp(0.25f, 0.85f, use));
+                Clear(p, 1.7f);
+            }
+        }
+        foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
+        Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
+        var image = new Texture2D(n, n);
+        image.SetPixels(map);
+        Directory.CreateDirectory("Logs");
+        File.WriteAllBytes("Logs/places-map.png", image.EncodeToPNG());
+        Object.DestroyImmediate(image);
+        return log.ToString();
+    }
+
+    // ---------------------------------------------------------------- trying it out
+
+    /// Builds the world and these places the way WorldBuilder will once it calls Sites.Shape and Add itself.
+    public static void Try()
+    {
+        WorldBuilder.Build();
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        var data = ground.terrainData;
+        var h = data.GetHeights(0, 0, data.heightmapResolution, data.heightmapResolution);
+        Sites.Shape(h);
+        data.SetHeights(0, 0, h);
+        var brush = typeof(WorldBuilder).GetMethod("Paint", BindingFlags.NonPublic | BindingFlags.Static);
+        data.SetAlphamaps(0, 0, (float[,,])brush.Invoke(null, new object[] { h, Landscape.Size, data.alphamapResolution, data.alphamapLayers }));
+        Object.DestroyImmediate(GameObject.Find("Forest"));
+        Object.DestroyImmediate(GameObject.Find("Ground cover"));
+        var player = GameObject.Find("Player");
+        Forest.Plant(ground, player.transform.position);
+        Add(player, ground);
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+        AssetDatabase.SaveAssets();
+        Debug.Log("PLACES TRIED");
+    }
+
+    /// Renders every place from eye height and from where it is first seen, to Logs/places.
+    public static void Shoot()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        var cam = Camera.main;
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
+        var sun = GameObject.Find("Sun");
+        var lamp = Object.FindAnyObjectByType<Lamp>();
+        var trickle = Object.FindAnyObjectByType<Trickle>();
+        Directory.CreateDirectory("Logs/places");
+        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        cam.targetTexture = rt;
+        var camp = GameObject.Find("Player").transform.position;
+        float night = 0;
+        void Shot(string name, Vector3 from, Vector3 to, float lens = 65)
+        {
+            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+            cam.fieldOfView = lens;
+            for (int i = 0; i < 32; i++)
+            {
+                lamp.Show(night, from, i * 0.02f);
+                trickle.Sparkle(from, 2 + i * 0.02f);
+                grow.Invoke(cover, null);
+                cam.Render();
+            }
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+            File.WriteAllBytes("Logs/places/" + name + ".png", image.EncodeToPNG());
+        }
+        Vector3 Eye(float x, float z) => On(new Vector2(x, z), 1.65f);
+        var hut = GameObject.Find("Hut").transform;
+        Vector3 Sheet(int i) => GameObject.Find("Page " + (i + 1)).transform.position;
+
+        Shot("0-camp-page", Sheet(0) + new Vector3(0.9f, 1.1f, -1.1f), Sheet(0));
+        Shot("1-bay-far", Eye(camp.x + 2, camp.z + 40), On(Sites.Bay, 5));
+        Shot("1-bay", Eye(1013, 394), new Vector3(975, 2, 345));
+        Shot("1-bay-low", Eye(1034, 345), new Vector3(960, 3, 362));
+        Shot("2-pass-far", Eye(1108, 924), On(Sites.BentTree, 5));
+        Shot("2-pass-from-shore", Eye(camp.x + 45, camp.z + 190), On(Sites.BentTree, 5), 30);
+        Shot("2-pass-camp", On(Sites.Pass + new Vector2(8, 5), 1.65f), On(Sites.Pass + new Vector2(0, -2), 0.6f));
+        Shot("2-pass-view", On(Sites.BentTree + new Vector2(-1, -3), 1.65f), new Vector3(100, 0, 150));
+        Shot("2-pass-tree", On(Sites.BentTree + new Vector2(14, -20), 1.65f), On(Sites.BentTree, 9));
+        Shot("3-pond-far", Eye(122, 1332), On(Sites.Pond + new Vector2(-40, -20)), 40);
+        Shot("3-pond", On(Sites.Pond + new Vector2(-25, -5), 1.9f), On(Sites.Pond + new Vector2(12, 4), 5));
+        Shot("3-pond-spill", Eye(448, 1446), On(Sites.Pond + new Vector2(-26, 0)));
+        Shot("3-pond-above", On(Sites.Pond + new Vector2(22, 26), 1.65f), On(Sites.Pond + new Vector2(-8, -3)));
+        Shot("4-hut-far", Eye(154, 1296), hut.position + Vector3.up);
+        Shot("4-hut", hut.TransformPoint(3.6f, 1.75f, 7.5f), hut.TransformPoint(0, 1.5f, 0));
+        Shot("4-hut-inside", hut.TransformPoint(-0.5f, 1.8f, 1.1f), hut.TransformPoint(0.7f, 0.75f, -0.9f));
+        Shot("4-hut-table", hut.TransformPoint(0.2f, 1.8f, 0.1f), Sheet(4));
+        Shot("5-foot-far", Eye(150, 1330), On(Sites.Foot, 60));
+        Shot("5-foot", On(Sites.Foot + new Vector2(1, -5), 1.65f), On(Sites.Foot, 12));
+        Shot("6-summit", On(Sites.Summit + new Vector2(2.5f, 4.2f), 1.65f), On(Sites.Summit, 1.2f));
+        Shot("6-summit-page", Sheet(6) + new Vector3(0.6f, 1.2f, -0.9f), Sheet(6));
+        Shot("6-summit-far", Eye(-8, 1192), On(Sites.Summit), 30);
+        // A page in the hand.
+        var held = GameObject.Find("Page 5").transform;
+        var (at, turn) = (held.position, held.rotation);
+        var eye = hut.TransformPoint(0.2f, 1.8f, -0.1f);
+        cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(hut.TransformPoint(0.9f, 1.1f, 2) - eye));
+        held.SetPositionAndRotation(cam.transform.TransformPoint(0, -0.012f, 0.27f), cam.transform.rotation * Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0));
+        Shot("7-reading", eye, hut.TransformPoint(0.9f, 1.1f, 2));
+        held.SetPositionAndRotation(at, turn);
+        // After sunset.
+        night = 1;
+        sun.transform.rotation = Quaternion.Euler(-9, 98, 0);
+        Shot("8-night-hut", hut.TransformPoint(3.6f, 1.75f, 7.5f), hut.TransformPoint(0, 1.5f, 0));
+        Shot("8-night-from-camp", camp + new Vector3(0, 1.65f, 0), hut.position);
+        Shot("8-night-from-camp-zoom", camp + new Vector3(0, 1.65f, 0), hut.position, 12);
+        Debug.Log("PLACES SHOT");
+    }
+
+    /// Walks the saved scene's player to every place and picks up every page, without play mode.
+    public static void Check()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        void Call(object on, string method) => on.GetType().GetMethod(method, hidden).Invoke(on, null);
+        void Must(bool ok, string what) { if (!ok) throw new System.Exception("CHECK FAILED: " + what); }
+        var places = Object.FindAnyObjectByType<Places>();
+        var journal = Object.FindAnyObjectByType<Journal>();
+        var found = new List<Place>();
+        Places.Found += found.Add;
+        Call(places, "Awake");
+        Call(journal, "Start");
+        var home = Places.LastCamp.position;
+        for (int round = 0; round < 2; round++)
+            foreach (var s in places.spots)
+            {
+                places.player.position = s.at;
+                Call(places, "Update");
+                Must(Places.Has(s.place) && (!s.camp || Places.LastCamp.position == s.wake.position), s.place + " not remembered");
+            }
+        Must(found.Count == 7 && found.Distinct().Count() == 7, "each place is found once");
+        Must((Places.LastCamp.position - home).magnitude > 500, "the last camp moved");
+        foreach (var s in places.spots)
+            Must((journal.pages[(int)s.place].bounds.center - s.at).magnitude < s.reach, $"page of {s.place} lies at its place");
+        for (int i = 0; i < 7; i++)
+        {
+            Must(!Journal.Complete, "complete too early");
+            journal.Take(i);
+            Must(Journal.Has((Place)i) && journal.pages[i].gameObject.activeSelf, "page " + i + " in hand");
+            Call(journal, "Turn");
+            Must(!journal.pages[i].gameObject.activeSelf && journal.pages[7].gameObject.activeSelf == (i == 6), "page " + i + " put away, the empty one only after the last");
+        }
+        Call(journal, "Turn");
+        Must(Journal.Complete && !journal.pages[7].gameObject.activeSelf, "the empty page is put away");
+        Debug.Log("PLACES CHECKED");
+    }
+}

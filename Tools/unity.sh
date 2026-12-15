@@ -14,6 +14,14 @@ while :; do
 done
 trap "rm -rf $lock" EXIT INT TERM
 log=$PWD/Logs/$1.log; rm -f $log
+# An editor script that renders in a loop can eat all memory; stop it before the Mac starts swapping.
+( while sleep 5; do
+    for p in $(pgrep -f "Unity.app/Contents/MacOS/Unity -batchmode -quit -projectPath $PWD -execute"); do
+      mb=$(top -l 1 -pid $p -stats mem | tail -1 | sed -E 's/([0-9]+)G.*/\1 1024/;s/([0-9]+)M.*/\1 1/' | awk '{print $1*$2}')
+      (( ${mb:-0} > 12000 )) && { echo "STOPPED: Unity used ${mb} MB. Render fewer frames per run."; kill $p; }
+    done
+  done ) & guard=$!
+trap "kill $guard 2>/dev/null; rm -rf $lock" EXIT INT TERM
 open -g -j -n -W -a /Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app --args -batchmode -quit -projectPath "$PWD" -executeMethod $1 -logFile $log
 grep -E "error CS|Exception:|$2" $log | sort -u | head -30
 grep -q "$2" $log

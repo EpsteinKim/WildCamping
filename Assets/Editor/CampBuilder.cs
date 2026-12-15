@@ -29,7 +29,9 @@ public static class CampBuilder
         Seat(Prop("seat", 1.75f, -105, 8, -0.15f), new Vector3(0, 0.2f, 0));
         var tent = Prop("tarp", 4.1f, 40, 62, 0, 0);
         var bag = Prop("bag", 0, 0, 0, 0, 0.5f);
-        bag.SetPositionAndRotation(OnGround(tent.position) + Vector3.up * 0.015f, Tilt(tent.position, tent.eulerAngles.y + 180, 1));
+        // The feet look out of the open end and the pillow lies just under its edge: sky and lake to see, and dry in the rain.
+        var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
+        bag.SetPositionAndRotation(bed + Vector3.up * 0.015f, Tilt(bed, tent.eulerAngles.y + 180, 1));
         Prop("thermos", 1.3f, 14, 200);
         Prop("pot", 0.98f, 62, 30);
         Lantern(Prop("lantern", 1.62f, 22, 70));

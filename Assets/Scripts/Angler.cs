@@ -65,8 +65,8 @@ public class Angler : MonoBehaviour
     WaterSearchParameters search;
     WaterSearchResult found;
     WaterSurface last;
-    bool held, deep, thrown, splashed;
-    float lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
+    bool held, deep, thrown, splashed, mayRelease;
+    float idle, lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
 
     Walker walker;
@@ -189,6 +189,7 @@ public class Angler : MonoBehaviour
                 CaughtKg = kg;
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = Where() });
                 over = 1e9f;
+                mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}");
                 break;
             case FishingEvent.Spooked: Say("너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
@@ -228,14 +229,15 @@ public class Angler : MonoBehaviour
         if (Sim.Fish == FishState.Landed && !Kneeling)
         {
             bool near = lift > 0.7f && Bank(out bank);
-            Hint.Offer(near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : "왼쪽 버튼  챙기기");
+            Hint.Offer(near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && letGo) Kneel();
-            else if (!near && lift == 1) Hint.Once("release", "물에 발을 담그고 서면 놓아줄 수도 있습니다");
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
         bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling;
-        if (ready && clock > 2 && !bot && GroundAt(transform.position + transform.forward * 9) < Surface(transform.position).transform.position.y - 0.3f) Hint.Once("cast", "왼쪽 버튼을 눌렀다 놓으면 낚싯줄을 던집니다");
+        // Told to one who stands at the water with the rod and does not know what to do with it.
+        idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Surface(transform.position).transform.position.y - 0.02f ? idle + dt : 0;
+        if (idle > 3 && !bot) Hint.Once("cast", "왼쪽 버튼을 눌렀다 놓으면 낚싯줄을 던집니다");
         if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);

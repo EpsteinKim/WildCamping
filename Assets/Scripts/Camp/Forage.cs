@@ -27,7 +27,7 @@ public class Forage : Chore
     }
 
     const int Cell = 32, Side = (int)(Landscape.Size / Cell);
-    const float Reach = 60, Arm = 2.5f, Long = 2.9f;
+    const float Reach = 60, Arm = 2.5f, Loose = 1.6f, Long = 3.35f; // Loose: when it comes off
 
     [Serializable] struct Taken { public long key; public double until; }
 
@@ -41,7 +41,7 @@ public class Forage : Chore
     Grip grip;
     HandHold onFind;
     Vector2Int here = new(int.MinValue, 0);
-    float t, yaw, pitch, yawTo, pitchTo, crouch;
+    float t, yaw, pitch, yawTo, pitchTo, crouch, ahead;
     bool loose, put;
     Vector3 lean;
 
@@ -225,15 +225,19 @@ public class Forage : Chore
         picking = looked;
         looked = null;
         (t, loose, put) = (0, false, false);
-        onFind = new HandHold(picking.body, picking.food == Food.Mushroom ? new Vector3(0, 0.03f, 0) : picking.body.InverseTransformPoint(picking.at), Vector3.up, new Vector3(1, 0.3f, 0), 0.014f, 0.03f);
+        // From the player's side, whichever way it grows.
+        var back = picking.body.InverseTransformDirection(Quaternion.Euler(0, Mathf.Atan2(picking.at.x - eye.position.x, picking.at.z - eye.position.z) * Mathf.Rad2Deg, 0) * new Vector3(1, 0.3f, 0));
+        onFind = new HandHold(picking.body, picking.food == Food.Mushroom ? new Vector3(0, 0.042f, 0) : picking.body.InverseTransformPoint(picking.at), Vector3.up, back, picking.food == Food.Mushroom ? 0.018f * picking.body.lossyScale.x : 0.014f, 0.03f) { Closed = 0 };
         walker.Seated = true; // the feet stay while bending down
         var to = picking.at - eye.position;
         float flat = new Vector2(to.x, to.z).magnitude;
-        crouch = Mathf.Clamp(to.magnitude - 0.52f, 0.1f, 1.15f);
+        // Down and forward until the arm reaches it.
+        crouch = Mathf.Clamp(-to.y - 0.45f, 0.1f, 1.2f);
+        ahead = Mathf.Clamp(flat - 0.42f, 0.1f, 1.1f);
         lean = eye.localPosition;
         (yaw, pitch) = (transform.eulerAngles.y, walker.Pitch);
         yawTo = yaw + Mathf.DeltaAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
-        pitchTo = Mathf.Atan2(-to.y - crouch, flat) * Mathf.Rad2Deg;
+        pitchTo = Mathf.Atan2(-to.y - crouch, Mathf.Max(flat - ahead, 0.1f)) * Mathf.Rad2Deg;
     }
 
     public override void Tick(float dt, Press press)
@@ -245,17 +249,18 @@ public class Forage : Chore
         // Only what is added each frame, so that the mouse stays free.
         transform.Rotate(0, Mathf.DeltaAngle(yaw, yawTo) * (turn - last), 0);
         walker.Pitch += (pitchTo - pitch) * (turn - last);
-        eye.localPosition = lean + new Vector3(0, -crouch, 0.2f) * down;
+        eye.localPosition = lean + new Vector3(0, -crouch, ahead) * down;
 
         // It is worked loose: mushrooms turned, bushes and leaves pulled.
-        if (t < 1.2f && t > 0.55f)
+        onFind.Closed = Mathf.InverseLerp(0.35f, 1.05f, t);
+        if (t < Loose + 0.05f && t > 1)
         {
-            float w = Mathf.Sin((t - 0.55f) * 19) * (1 - Ease(0.9f, 1.2f, t));
-            float w0 = before < 0.55f ? 0 : Mathf.Sin((before - 0.55f) * 19) * (1 - Ease(0.9f, 1.2f, before));
+            float w = Mathf.Sin((t - 1) * 19) * (1 - Ease(Loose - 0.25f, Loose + 0.05f, t));
+            float w0 = before < 1 ? 0 : Mathf.Sin((before - 1) * 19) * (1 - Ease(Loose - 0.25f, Loose + 0.05f, before));
             picking.body.Rotate(picking.food == Food.Mushroom ? new Vector3(1.5f, 16, 0) * (w - w0) : new Vector3(3.5f, 0, 2.5f) * (w - w0), Space.Self);
-            if (before <= 0.55f) Touched?.Invoke(picking.food, picking.at);
+            if (before <= 1) Touched?.Invoke(picking.food, picking.at);
         }
-        if (!loose && t >= 1.15f)
+        if (!loose && t >= Loose)
         {
             loose = true;
             if (picking.food is Food.Mushroom) { inHand = picking.body; inHand.SetParent(null, true); }
@@ -276,9 +281,9 @@ public class Forage : Chore
         if (loose)
         {
             // Looked at from all sides, then into the pouch at the left hip.
-            if (!put && t > 2.2f) { put = true; grip.Again(); Picked?.Invoke(picking.food, inHand.position); }
+            if (!put && t > Loose + 1.05f) { put = true; grip.Again(); Picked?.Invoke(picking.food, inHand.position); }
             bool upright = picking.food == Food.Mushroom;
-            float show = (t - 1.15f) * 30;
+            float show = (t - Loose) * 30;
             var lie = picking.food switch { Food.Mushroom => Quaternion.Euler(-14, show, 8), Food.Garlic => Quaternion.Euler(52, 192 + show * 0.2f, 0), Food.Twigs => Quaternion.Euler(-12, 62 + show * 0.2f, 0), _ => Quaternion.Euler(-28, show * 0.3f, 0) };
             grip.Hold(dt, put ? new Vector3(-0.22f, -0.6f, 0.2f) : new Vector3(0.02f, upright ? -0.14f : -0.09f, 0.36f), lie);
         }

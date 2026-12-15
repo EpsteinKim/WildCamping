@@ -95,23 +95,37 @@ Shader "WildCamping/Veil"
                 UNITY_BRANCH if (_Spell.w > 0.01)
                 {
                     // The layer is thin and lies on the ground, so half of the steps crowd in front of the eye and half in front of what is seen.
-                    const int half_ = 9;
-                    float end = min(len, 2600), mid = end * 0.5, steam = 0;
+                    // Nothing is jittered, because grain in so faint a thing stays visible: what falls off with height is summed exactly along each
+                    // step, and shapes smaller than a step blur into their mean.
+                    const int half_ = 10;
+                    const float Falls = 26;
+                    float end = min(len, 4500), mid = end * 0.5, steam = 0;
                     float first = min(12, mid * 0.5), last = min(3, mid * 0.5);
                     float2 grow = pow(mid / float2(first, last), 1.0 / half_);
+                    float3 drift = float3(-_Wind.x * 0.5, -0.5, -_Wind.y * 0.5) * _FireTime;
+                    float thin_ = lerp(0.76, 0.6, _Spell.w); // the shreds shrink as they thin
+                    float start = 0, above = eye.y - Land(eye.xz);
                     for (int i = 0; i < half_ * 2; i++)
                     {
                         bool behind = i >= half_;
-                        float g = behind ? grow.y : grow.x, a = (behind ? last : first) * pow(g, i % half_), s = a * lerp(1, g, noise), wide = a * (g - 1);
-                        if (behind) s = end - s;
-                        float3 p = eye + v * s;
-                        float land = Land(p.xz), high = p.y - land;
-                        if (land < 1.5 || high > 110) continue;
-                        float3 q = p + float3(-_Wind.x, -0.9, -_Wind.y) * _FireTime * float3(0.5, 1, 0.5);
-                        float puff = Grain(q / float3(230, 110, 230)) * 0.65 + Grain(q / float3(71, 40, 71)) * 0.35;
-                        steam += smoothstep(0.5, 0.78, puff + 0.12 * exp(-max(high, 0) / 12)) * exp(-max(high, 0) / 34) * wide;
+                        float stop = i == half_ * 2 - 1 ? end : behind ? end - last * pow(grow.y, half_ * 2 - 2 - i) : first * pow(grow.x, i + 1);
+                        float3 p = eye + v * stop;
+                        float land = Land(p.xz), high = p.y - land, wide = stop - start;
+                        float3 q = eye + v * (start + stop) * 0.5 + drift;
+                        start = stop;
+                        float low = max(min(above, high), 0), top = max(max(above, high), 0);
+                        above = high;
+                        // Out of the woods: up to the tree line, and not over the water.
+                        float wood = smoothstep(1, 5, land) * (1 - smoothstep(330, 470, land));
+                        if (wood == 0 || low > 110) continue;
+                        float layer = top - low > 0.5 ? (exp(-low / Falls) - exp(-top / Falls)) * Falls / (top - low) : exp(-low / Falls);
+                        float3 seen = saturate(1.4 - wide / float3(230, 80, 30));
+                        float puff = 0.5 + dot(float3(Grain(q / float3(260, 130, 260)), Grain(q / float3(83, 47, 83)), Grain(q / float3(29, 19, 29))) - 0.5, float3(0.58, 0.3, 0.12) * seen);
+                        // A blurred puff never reaches the edge of a shred, so it counts by the share of shreds in it.
+                        float shred = lerp(0.12 * _Spell.w, smoothstep(thin_, thin_ + 0.24, puff + 0.1 * exp(-low / 9)), seen.x);
+                        steam += shred * layer * wood * wide;
                     }
-                    float a = 1 - exp(-steam * _Spell.w / 95);
+                    float a = 1 - exp(-steam * _Spell.w / 85);
                     float3 white = up * 0.75 + down * 0.35 + _SunLight.rgb * (0.16 + 0.8 * pow(saturate(ahead * 0.5 + 0.5), 5));
                     sum = float4(white * a + sum.rgb * (1 - a), a + sum.a * (1 - a));
                 }

@@ -154,6 +154,7 @@ public abstract class Creature
 public class Thicket
 {
     const int Cell = 16;
+    readonly TerrainData land;
     readonly TreeInstance[] trees;
     readonly int[] first, order;
     readonly int across;
@@ -162,7 +163,7 @@ public class Thicket
     public Thicket(Terrain ground)
     {
         var data = ground.terrainData;
-        trees = data.treeInstances; size = data.size; origin = ground.transform.position;
+        land = data; trees = data.treeInstances; size = data.size; origin = ground.transform.position;
         across = Mathf.CeilToInt(size.x / Cell);
         first = new int[across * across + 1];
         order = new int[trees.Length];
@@ -180,7 +181,8 @@ public class Thicket
     public Vector3 Spot(int i, Vector3 local)
     {
         var t = trees[i];
-        return At(i) + Quaternion.Euler(0, t.rotation * Mathf.Rad2Deg, 0) * Vector3.Scale(local, new Vector3(t.widthScale, t.heightScale, t.widthScale));
+        var stand = Trees.Stand(land, origin, t);
+        return stand.position + stand.rotation * Vector3.Scale(local, new Vector3(t.widthScale, t.heightScale, t.widthScale));
     }
 
     public void Near(Vector3 p, float reach, List<int> into)

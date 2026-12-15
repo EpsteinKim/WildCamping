@@ -314,7 +314,7 @@ public static class CampLifeCheck
         var day = Object.FindAnyObjectByType<Day>();
         var sleeper = player.GetComponent<Sleeper>();
         var bag = sleeper.bag.position;
-        Stand(bag + (Hearth - bag).normalized * 2.6f, bag + (Hearth - bag).normalized * 0.6f + Vector3.up * 0.1f);
+        Stand(bag + (Hearth - bag).normalized * 1.5f, bag + (Hearth - bag).normalized * 0.4f + Vector3.up * 0.1f);
         Play(0.1f); Shot("bed", 30);
         Play(3.2f, use: true);
         Debug.Log($"LIFE lying at {eye.position - bag}, pitch {walker.Pitch}");

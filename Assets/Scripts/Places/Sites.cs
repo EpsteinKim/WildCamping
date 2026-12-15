@@ -6,7 +6,7 @@ public static class Sites
 {
     public static readonly Vector2 Bay = new(985, 362), Pass = new(985, 1092), BentTree = new(1000, 1058), Pond = new(505, 1474),
         Hut = new(180, 1254), Foot = new(40, 1478), Summit = new(-112, 1808);
-    public const float PondLevel = 380, PondLong = 24, PondWide = 11;
+    public const float PondLevel = 380, PondLong = 24, PondWide = 11, PondReach = 95;
     /// Where the pond runs over, and which way: down the open south-west slope, in sight of the hut's meadow.
     public static readonly Vector2 Sill = Pond + new Vector2(-20.5f, -5.7f), SpillWay = new Vector2(-44, -26).normalized;
 
@@ -26,9 +26,9 @@ public static class Sites
         Flatten(h, Foot, 3, 5);
 
         // A basin in the cleft behind the knoll: steep banks to the wall, a low sill to the south-west where it spills.
-        Each(h, Pond, 60, (dx, dz, y) =>
+        Each(h, Pond, PondReach, (dx, dz, y) =>
         {
-            float d = new Vector2(dx / PondLong, dz / PondWide).magnitude, outside = (d - 1) * PondWide;
+            float natural = y, d = new Vector2(dx / PondLong, dz / PondWide).magnitude, outside = (d - 1) * PondWide;
             if (d < 1) y = PondLevel - 0.15f - 3.2f * Mathf.Pow(1 - d * d, 0.7f);
             else
             {
@@ -38,13 +38,32 @@ public static class Sites
             var from = Pond + new Vector2(dx, dz) - Sill;
             float along = Vector2.Dot(from, SpillWay), aside = Mathf.Abs(from.x * SpillWay.y - from.y * SpillWay.x);
             if (along > -4 && along < 14 && aside < 2.2f) y = Mathf.Min(y, PondLevel - 0.12f - Mathf.Max(0, along - 1) * 0.3f);
-            return y;
+            // Runs out into the slopes around it instead of ending in a step.
+            return Mathf.Lerp(y, natural, Mathf.SmoothStep(0, 1, (new Vector2(dx, dz).magnitude - 48) / (PondReach - 48)));
         });
+        // The creases where the banks meet the old slopes would show the height grid as teeth against the sky. Water, rim and spillway stay as they are.
+        for (int pass = 0; pass < 6; pass++)
+        {
+            var was = (float[,])h.Clone();
+            float At(float x, float z) => was[Index(Pond.y + z, h), Index(Pond.x + x, h)] * Landscape.Height + Landscape.Bottom;
+            Each(h, Pond, PondReach + 12, (dx, dz, y) =>
+            {
+                float outside = (new Vector2(dx / PondLong, dz / PondWide).magnitude - 1) * PondWide, far = new Vector2(dx, dz).magnitude;
+                var from = Pond + new Vector2(dx, dz) - Sill;
+                float along = Vector2.Dot(from, SpillWay), aside = Mathf.Abs(from.x * SpillWay.y - from.y * SpillWay.x);
+                float keep = Mathf.Max(1 - Mathf.Clamp01((outside - 4) / 5), along > -6 ? 1 - Mathf.Clamp01((aside - 5) / 6) : 0, Mathf.Clamp01((far - PondReach) / 12));
+                const float c = 2; // the grid's step
+                float mean = (At(dx - c, dz) + At(dx + c, dz) + At(dx, dz - c) + At(dx, dz + c)) / 8 + (At(dx - c, dz - c) + At(dx + c, dz - c) + At(dx - c, dz + c) + At(dx + c, dz + c)) / 16 + y / 4;
+                return Mathf.Lerp(mean, y, keep);
+            });
+        }
 
         // The highest point within reach must be this one: its neighbour at the map's edge is 77 m higher.
         Each(h, Summit, 235, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (235 * 235f); return y + 90 * k * k; });
         Flatten(h, Summit, 3.5f, 5);
     }
+
+    static int Index(float world, float[,] h) => Mathf.Clamp(Mathf.RoundToInt((world + Landscape.Size / 2) / (Landscape.Size / (h.GetLength(0) - 1))), 0, h.GetLength(0) - 1);
 
     static void Flatten(float[,] h, Vector2 at, float flat, float blend)
     {

@@ -9,8 +9,8 @@ using UnityEngine.InputSystem.LowLevel;
 using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 
 /// `-campcheck <folder> <stage>`: plays the camp's chores in a built game with a made-up keyboard and mouse, writes pictures and a report there, then quits.
-/// Stage 1 does everything and saves, stage 2 continues that save. Nothing touches the player's own save.
-public static class CampLifePlay
+/// Stage 1 does everything and saves, stage 2 continues that save; the named stages are in PolishPlay.cs. Nothing touches the player's own save.
+public static partial class CampLifePlay
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Begin()
@@ -24,7 +24,7 @@ public static class CampLifePlay
         (runner.folder, runner.stage) = (args[at + 1], args[at + 2]);
     }
 
-    class Runner : MonoBehaviour
+    partial class Runner : MonoBehaviour
     {
         public string folder, stage;
         readonly StringWriter report = new();
@@ -93,7 +93,7 @@ public static class CampLifePlay
             Log($"{Time.unscaledDeltaTime * 1000:0} ms a frame");
             yield return Press(Key.Enter); // new journey, or continue
             yield return new WaitForSecondsRealtime(8);
-            yield return stage == "1" ? First() : Second();
+            yield return stage switch { "1" => First(), "2" => Second(), _ => Polish() };
             Application.Quit();
         }
 
@@ -204,7 +204,7 @@ public static class CampLifePlay
             var sleeper = On<Sleeper>();
             var bag = sleeper.bag.position;
             var way = (hearth - bag).normalized;
-            yield return Go(bag + way * 2.6f, bag + way * 0.6f + Vector3.up * 0.1f);
+            yield return Go(bag + way * 1.5f, bag + way * 0.4f + Vector3.up * 0.1f);
             yield return Press(Key.E); yield return Wait(3);
             yield return Shot("lying");
             yield return Press(Key.E); yield return Wait(1.2f); yield return Shot("eyes-closing"); yield return Wait(7);

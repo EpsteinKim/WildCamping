@@ -1,7 +1,8 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
-/// Lying in the sleeping bag: looking up, choosing when to wake, closing the eyes.
+/// Lying in the sleeping bag: looking about, rolling over, choosing when to wake, closing the eyes.
 public class Sleeper : Chore
 {
     public Transform bag;
@@ -17,7 +18,7 @@ public class Sleeper : Chore
     enum Act { None, Down, Lie, Shut, Sleep, Open, Up }
 
     Act act;
-    float t, hours, yaw, pitch;
+    float t, hours, yaw, pitch, rolling, told;
     int wake;
     Vector3 stood, eyeStood, lies;
     Lids lids;
@@ -26,7 +27,8 @@ public class Sleeper : Chore
 
     public override string Offer(CampSpot spot) => act switch
     {
-        Act.Lie => $"{Wakes[wake].when}에 깨기   E  눈 감기   휠  다른 때   W  일어나기",
+        // Out of the way of the sky after a while; any key or the wheel brings it back.
+        Act.Lie when told > 0 => $"{Wakes[wake].when}에 깨기   E  눈 감기   휠  다른 때   A D  돌아눕기   W  일어나기",
         Act.None when Is(spot, CampSpot.Kind.Bed) && !camper.Seated => "E  눕기",
         _ => "",
     };
@@ -35,10 +37,10 @@ public class Sleeper : Chore
     {
         if (act == Act.Lie) { Go(Act.Shut); return; }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Bed) || camper.Seated) return;
+        walker.Seated = true;
         Go(Act.Down);
         (stood, eyeStood, yaw, pitch) = (transform.position, eye.localPosition, transform.eulerAngles.y, walker.Pitch);
         lies = bag.TransformPoint(pillow);
-        walker.Seated = true;
         GetComponent<CharacterController>().enabled = false;
         Next();
         Lay?.Invoke(true);
@@ -70,9 +72,9 @@ public class Sleeper : Chore
                 float k = Mathf.SmoothStep(0, 1, t / long_), last = Mathf.SmoothStep(0, 1, before / long_);
                 if (act == Act.Down)
                 {
-                    // Sits first, then leans back and looks out of the open end, up to the ridge.
+                    // Sits first, then leans back and looks out of the open end, over the lake to the sky.
                     transform.Rotate(0, Mathf.DeltaAngle(yaw, Mathf.Atan2(bag.position.x - lies.x, bag.position.z - lies.z) * Mathf.Rad2Deg) * (k - last), 0);
-                    walker.Pitch += (-14 - pitch) * (k - last);
+                    walker.Pitch += (-16 - pitch) * (k - last);
                 }
                 else walker.Pitch += 12 * (k - last);
                 float way = act == Act.Down ? t / long_ : 1 - t / long_;
@@ -80,14 +82,17 @@ public class Sleeper : Chore
                 transform.position = Vector3.Lerp(stood, foot, Mathf.SmoothStep(0, 1, way * 1.1f));
                 eye.localPosition = Vector3.Lerp(eyeStood, Vector3.up * (lies.y - foot.y), Mathf.SmoothStep(0, 1, way * 1.25f - 0.12f));
                 if (t < long_) return;
-                if (act == Act.Down) { Go(Act.Lie); return; }
+                if (act == Act.Down) { Go(Act.Lie); told = 9; return; }
                 GetComponent<CharacterController>().enabled = true;
                 walker.Seated = false;
                 act = Act.None;
                 break;
             case Act.Lie:
                 if (Mathf.Abs(press.push) > 0.5f) wake = (wake + (press.push > 0 ? 1 : Wakes.Length - 1)) % Wakes.Length;
-                if (press.leave) { Go(Act.Up); Lay?.Invoke(false); }
+                told = press.push != 0 || press.roll != 0 || Keyboard.current?.anyKey.wasPressedThisFrame == true ? Mathf.Max(told, 5) : told - dt;
+                rolling = Mathf.Lerp(rolling, press.roll * 75, 1 - Mathf.Exp(-5 * dt));
+                transform.Rotate(0, rolling * dt, 0);
+                if (press.leave && press.roll == 0) { Go(Act.Up); rolling = 0; Lay?.Invoke(false); }
                 break;
             case Act.Shut:
                 // Heavy lids: down, a little up again, and shut.
@@ -114,6 +119,7 @@ public class Sleeper : Chore
                 Shut(1 - Mathf.Max(0.35f * Ease(0.2f, 0.8f, t) * (1 - Ease(0.9f, 1.2f, t)), Ease(1.5f, 2.9f, t)));
                 if (t < 3) break;
                 Go(Act.Lie);
+                told = 9;
                 Next();
                 Frame.RestHere();
                 break;

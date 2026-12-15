@@ -179,7 +179,7 @@ public class ClimbSim
 
     void Aim()
     {
-        if (input.Let) { Fall(); return; }
+        if (input.Let) { if (!StepOff()) Fall(); return; } // a fall that starts with the feet in the ground goes through it
         for (int i = 0; i < 4; i++)
         {
             var l = Limbs[i];

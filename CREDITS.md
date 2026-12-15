@@ -56,3 +56,5 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - 실잠자리: "Dragonfly", 7SkyArtist, CC BY 4.0 (3cbbe9177ae24f1a8ca953ca7eb8bb86)
 - 물고기 떼: "ヤチウグイ Yachi Swamp Minnow", ffish.asia / floraZia.com, CC BY 4.0 (139f0262fd324edc8fcedfd0d94f01e8)
 - 나방, 하루살이, 물결 고리는 직접 만들었다.
+
+글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.

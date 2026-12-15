@@ -1,0 +1,394 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
+
+/// Everything around the game: title, pause, settings, and when to save. It alone owns the cursor:
+/// other code reads Cursor.lockState == Locked as "the player's hands are on the controls", and does nothing while Time.timeScale is 0.
+[DefaultExecutionOrder(-100)]
+public class Frame : MonoBehaviour
+{
+    public GameObject player;
+    public UIDocument sheet;
+    public Trees trees;
+    public Terrain ground;
+
+    enum Phase { Between, Title, Play, Pause }
+
+    [Serializable] struct Stand { public Vector3 at, camp; public float yaw, pitch, campYaw; }
+
+    static Frame self;
+    static bool anew; // the scene was loaded again for a new journey
+
+    Phase phase;
+    Page page;
+    VisualElement words, black;
+    Walker walker;
+    Falls falls;
+    CharacterController body;
+    PhotoCamera photos;
+    Camera cam;
+    Transform eye;
+    Vector3 eyeRest;
+    List<MonoBehaviour> asleep = new();
+    Volume soft;
+    Pose safe; // where the player last stood on firm ground
+    float hush, age, sized;
+    Vector2Int size;
+    int fades;
+    bool silent, scripted;
+
+    void Awake()
+    {
+        self = this;
+        walker = player.GetComponent<Walker>();
+        falls = player.GetComponent<Falls>();
+        body = player.GetComponent<CharacterController>();
+        photos = player.GetComponent<PhotoCamera>();
+        cam = player.GetComponentInChildren<Camera>();
+        eye = cam.transform;
+        eyeRest = eye.localPosition;
+        safe = new Pose(player.transform.position, player.transform.rotation);
+        size = new Vector2Int(cam.pixelWidth, cam.pixelHeight);
+
+        soft = new GameObject("Softness").AddComponent<Volume>();
+        soft.priority = 20;
+        soft.weight = 0;
+        var blur = soft.profile.Add<DepthOfField>();
+        blur.focusMode.Override(DepthOfFieldMode.Manual);
+        blur.nearFocusStart.Override(0);
+        blur.nearFocusEnd.Override(0);
+        blur.farFocusStart.Override(0);
+        blur.farFocusEnd.Override(5);
+        var colour = soft.profile.Add<ColorAdjustments>();
+        colour.saturation.Override(-22);
+
+        // Measuring runs play at once, with the settings as shipped, and leave no trace.
+        scripted = Environment.GetCommandLineArgs().Any(a => a is "-bench" or "-soundcheck");
+        if (!scripted) Settings.Load();
+        Settings.Apply();
+        if (scripted) { phase = Phase.Play; return; }
+        Rest(true);
+        Show();
+        black.style.opacity = 1;
+    }
+
+    IEnumerator Start()
+    {
+        yield return null; // until every part has started
+        if (player.TryGetComponent<Camper>(out var camper)) camper.Sat += down => { if (down) RestHere(); };
+        if (scripted) yield break;
+        Save.Part("player", Give, Take);
+        if (anew)
+        {
+            anew = false;
+            Rest(false);
+            yield return null;
+            Save.Restart();
+            yield return Arrive();
+            yield break;
+        }
+        eye.SetPositionAndRotation(TitleView(0, out var turn), turn);
+        trees.Spawn();
+        phase = Phase.Title;
+        Title();
+        yield return Fade(0, 2.5f);
+    }
+
+    void OnDestroy() => Time.timeScale = 1;
+
+    void OnApplicationQuit()
+    {
+        if (scripted) return;
+        Save.Write();
+        Settings.Remember();
+    }
+
+    // --- what it keeps
+
+    Stand Give()
+    {
+        bool dying = falls.Darkness > 0;
+        var at = dying ? new Pose(falls.Camp, Quaternion.Euler(0, falls.CampYaw, 0)) : safe;
+        return new Stand { at = at.position, yaw = phase == Phase.Title || dying ? at.rotation.eulerAngles.y : player.transform.eulerAngles.y, pitch = dying ? 0 : walker.Pitch, camp = falls.Camp, campYaw = falls.CampYaw };
+    }
+
+    void Take(Stand s)
+    {
+        Vector3 Firm(Vector3 p)
+        {
+            if (!float.IsFinite(p.x + p.y + p.z)) return safe.position;
+            float edge = Landscape.Size / 2 - 30;
+            p = new Vector3(Mathf.Clamp(p.x, -edge, edge), p.y, Mathf.Clamp(p.z, -edge, edge));
+            p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
+            return p;
+        }
+        falls.Camp = Firm(s.camp);
+        falls.CampYaw = s.campYaw;
+        safe = new Pose(Firm(s.at), Quaternion.Euler(0, s.yaw, 0));
+        body.enabled = false; // it would undo the move
+        player.transform.SetPositionAndRotation(safe.position + Vector3.up * 0.05f, safe.rotation);
+        body.enabled = true;
+        walker.Pitch = s.pitch;
+        eye.SetLocalPositionAndRotation(eyeRest, Quaternion.Euler(walker.Pitch, 0, 0));
+    }
+
+    /// Resting at a camp: the player wakes here from now on, and the journey is saved. Sitting down does it; sleeping should call it too.
+    public static void RestHere()
+    {
+        if (!self || self.phase != Phase.Play || self.scripted) return;
+        self.falls.Camp = self.safe.position;
+        self.falls.CampYaw = self.player.transform.eulerAngles.y;
+        Hint.Say(Save.Write() ? "여기까지 적어 두었습니다" : "적어 두지 못했습니다. 저장 공간을 확인해 주세요");
+    }
+
+    // --- every frame
+
+    void Update()
+    {
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+        Measure(dt);
+        Quieten(dt);
+        var keys = Keyboard.current;
+        var mouse = Mouse.current;
+        if (phase == Phase.Title)
+        {
+            age += dt;
+            eye.SetPositionAndRotation(TitleView(age, out var turn), turn);
+        }
+        if (phase == Phase.Play)
+        {
+            if (walker.enabled && !walker.Seated && body.isGrounded) safe = new Pose(player.transform.position, player.transform.rotation);
+            // Only once everything that closed the menu is let go, so that the same press does not also cast a line.
+            bool held = mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed) || keys != null && (keys.enterKey.isPressed || keys.spaceKey.isPressed || keys.escapeKey.isPressed);
+            if (Cursor.lockState != CursorLockMode.Locked && !held) Cursor.lockState = CursorLockMode.Locked;
+            if (keys == null || !keys.escapeKey.wasPressedThisFrame || falls.Darkness > 0) return;
+            if (photos && photos.Busy) photos.PutAway();
+            else Pause();
+            return; // the same press would close the page again
+        }
+        else if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
+        page?.Tick();
+    }
+
+    void Measure(float dt)
+    {
+        var now = new Vector2Int(cam.pixelWidth, cam.pixelHeight);
+        if (now != size) { size = now; sized = 0.3f; }
+        else if (sized > 0 && (sized -= dt) <= 0) Settings.Fit(now.x, now.y);
+    }
+
+    void Quieten(float dt)
+    {
+        float target = silent ? 1 : 0;
+        soft.weight = Mathf.MoveTowards(soft.weight, phase == Phase.Pause ? 1 : 0, dt / 0.35f);
+        if (hush == target) return;
+        hush = Mathf.MoveTowards(hush, target, dt / 0.35f);
+        AudioListener.volume = Settings.Now.master * (1 - hush);
+        AudioListener.pause = hush == 1;
+    }
+
+    /// Behind the camp, drifting sideways so slowly that only the near things tell.
+    Vector3 TitleView(float t, out Quaternion turn)
+    {
+        var start = falls.Camp;
+        var p = start + new Vector3(9.5f, 0, 6.2f + 1.6f * Mathf.Sin(t * Mathf.PI * 2 / 90));
+        p.y = ground.SampleHeight(p) + ground.transform.position.y + 1.9f;
+        turn = Quaternion.LookRotation(start + new Vector3(-14, 1.5f, -8 + Mathf.Sin(t * Mathf.PI * 2 / 140)) - p);
+        return p;
+    }
+
+    /// Everything on the player that moves it or listens to keys sleeps during the title. Falls stays awake: it knows the camp.
+    void Rest(bool rest)
+    {
+        if (rest) asleep = player.GetComponents<MonoBehaviour>().Where(b => b.enabled && b != falls).ToList();
+        foreach (var b in asleep) b.enabled = !rest;
+    }
+
+    // --- coming and going
+
+    void Enter(Func<bool> load) => StartCoroutine(Go(load));
+
+    IEnumerator Go(Func<bool> load)
+    {
+        phase = Phase.Between;
+        Close();
+        yield return Fade(1, 0.9f);
+        if (!load())
+        {
+            phase = Phase.Title;
+            Title("적어 둔 것을 읽지 못했습니다. 원본은 따로 남겨 두었습니다");
+            yield return Fade(0, 0.9f);
+            yield break;
+        }
+        eye.SetLocalPositionAndRotation(eyeRest, Quaternion.Euler(walker.Pitch, 0, 0));
+        Rest(false);
+        yield return Arrive();
+    }
+
+    IEnumerator Arrive()
+    {
+        trees.Spawn();
+        yield return new WaitForSecondsRealtime(0.5f);
+        phase = Phase.Play;
+        yield return Fade(0, 2.2f);
+        if (page == null) Hide(); // it may have been paused meanwhile
+    }
+
+    void Pause()
+    {
+        phase = Phase.Pause;
+        silent = true;
+        Time.timeScale = 0;
+        Cursor.lockState = CursorLockMode.None;
+        Show();
+        fades++;
+        black.style.opacity = 0;
+        PauseWords();
+    }
+
+    void Resume()
+    {
+        phase = Phase.Play;
+        silent = false;
+        Time.timeScale = 1;
+        Close();
+        Hide();
+    }
+
+    IEnumerator Anew()
+    {
+        phase = Phase.Between;
+        Close();
+        yield return Fade(1, 0.9f);
+        Save.Write();
+        Save.Close();
+        anew = true;
+        silent = false;
+        AudioListener.pause = false;
+        Time.timeScale = 1;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    /// A newer fade takes over from one still running.
+    IEnumerator Fade(float to, float seconds)
+    {
+        int mine = ++fades;
+        float from = black.style.opacity.value;
+        for (float t = 0; t < 1; t += Time.unscaledDeltaTime / seconds)
+        {
+            black.style.opacity = Mathf.Lerp(from, to, Mathf.SmoothStep(0, 1, t));
+            yield return null;
+            if (mine != fades) yield break;
+        }
+        black.style.opacity = to;
+    }
+
+    // --- pages
+
+    /// The panel exists only while something is on it.
+    void Show()
+    {
+        if (sheet.gameObject.activeSelf) return;
+        sheet.gameObject.SetActive(true);
+        sheet.rootVisualElement.StretchToParentSize();
+        words = Page.Add(sheet.rootVisualElement, "all");
+        black = Page.Add(sheet.rootVisualElement, "all black");
+    }
+
+    void Hide() => sheet.gameObject.SetActive(false);
+
+    void Close() { page = null; words.Clear(); }
+
+    void Title(string note = null)
+    {
+        bool readable = Save.Exists && note == null;
+        page = new Page(words, "WildCamping", new()
+        {
+            new() { name = "이어하기", off = !readable, choose = () => Enter(Save.Continue) },
+            new() { name = "새로 시작", choose = () => { if (Save.Exists) Ask(() => Enter(Begin), () => Title(note)); else Enter(Begin); } },
+            new() { name = "설정", choose = () => Adjust(() => Title(note)) },
+        }, null, "title", note);
+    }
+
+    static bool Begin() { Save.Restart(); return true; }
+
+    void PauseWords()
+    {
+        silent = true;
+        page = new Page(words, "쉬어 가기", new()
+        {
+            new() { name = "이어하기", choose = Resume },
+            new() { name = "새로 시작", choose = () => Ask(() => StartCoroutine(Anew()), PauseWords) },
+            new() { name = "설정", choose = () => Adjust(PauseWords) },
+            new() { name = "나가기", choose = Application.Quit },
+        }, Resume, "title");
+    }
+
+    void Ask(Action yes, Action no) => page = new Page(words, "새로 시작", new()
+    {
+        new() { name = "그대로 둔다", choose = no },
+        new() { name = "처음부터 시작한다", choose = yes },
+    }, no, "title", "지금까지의 여행을 접고 첫날로 돌아갑니다");
+
+    void Adjust(Action back, int from = 0)
+    {
+        silent = false; // so that the volumes can be heard while they are set
+        var v = Settings.Now;
+        Page.Line Slide(string name, Func<float> get, Action<float> set, float low, float high, Func<float, string> text, bool gap = false) => new()
+        {
+            name = name, gap = gap, level = () => Mathf.InverseLerp(low, high, get()), value = () => text(get()),
+            slide = x => { set(Mathf.Lerp(low, high, x)); Settings.Apply(); },
+        };
+        Page.Line Choice(string name, Action<int> turn, Func<string> text, bool gap = false) => new() { name = name, gap = gap, value = text, turn = d => { turn(d); Settings.Apply(); } };
+        string Percent(float x) => $"{x * 100:0}";
+        int[] limits = { 30, 60, 120 };
+        bool full = Settings.FullScreen; // the window follows a frame later
+        void Leave() { Settings.Remember(); back(); }
+        page = new Page(words, "설정", new()
+        {
+            Slide("마우스 감도", () => v.sensitivity, x => v.sensitivity = x, 0.2f, 2.2f, x => $"{x:0.0}"),
+            Choice("위아래 반전", _ => v.invertY = !v.invertY, () => v.invertY ? "켬" : "끔"),
+            Slide("시야각", () => v.fieldOfView, x => v.fieldOfView = Mathf.Round(x), 50, 85, x => $"{x:0}"),
+            Slide("머리 흔들림", () => v.headMovement, x => v.headMovement = x, 0, 1, Percent),
+            Slide("전체 소리", () => v.master, x => v.master = x, 0, 1, Percent, true),
+            Slide("음악", () => v.music, x => v.music = x, 0, 1, Percent),
+            Slide("자연의 소리", () => v.ambience, x => v.ambience = x, 0, 1, Percent),
+            Slide("효과음", () => v.effects, x => v.effects = x, 0, 1, Percent),
+            Choice("화질", d => v.quality = (v.quality + d + 3) % 3, () => new[] { "가볍게", "보통", "곱게" }[v.quality], true),
+            Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 3) % 3], () => v.frameLimit.ToString()),
+            Choice("화면", _ => Settings.FullScreen = full = !full, () => full ? "전체 화면" : "창"),
+            new() { name = "조작 안내", gap = true, choose = () => Keys(() => Adjust(back)) },
+            new() { name = "돌아가기", choose = Leave },
+        }, Leave, "wide");
+    }
+
+    void Keys(Action back)
+    {
+        static Page.Line Key(string name, string keys, bool gap = false) => new() { name = name, value = () => keys, off = true, gap = gap };
+        page = new Page(words, "조작 안내", new()
+        {
+            Key("걷기 / 달리기", "W A S D / Shift"),
+            Key("뛰기", "Space"),
+            Key("앉기, 불, 요리, 바위 잡기", "E"),
+            Key("던지기, 채기", "왼쪽 버튼", true),
+            Key("줄 감기", "오른쪽 버튼"),
+            Key("꼬치 돌리기 / 멀고 가깝게", "왼쪽 버튼 / 휠"),
+            Key("바위에서 손 옮기기", "왼쪽, 오른쪽 버튼", true),
+            Key("바위에서 발 옮기기", "Shift 와 버튼"),
+            Key("피톤 박기 / 손 놓기", "F / Space"),
+            Key("사진기", "C", true),
+            Key("찍기 / 초점 / 당겨 보기", "왼쪽 / 오른쪽 버튼 / 휠"),
+            Key("찍은 사진 보기", "P"),
+            Key("멈춤", "Esc"),
+            new() { name = "돌아가기", choose = back, gap = true },
+        }, back, "wide keys");
+    }
+}

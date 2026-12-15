@@ -6,6 +6,7 @@ public class Hint : MonoBehaviour
     static Hint self;
     string note = "", offer = "";
     float noteAge = 99, offerAge = 99;
+    GUIStyle style;
 
     static Hint Self => self ? self : self = new GameObject("Hint").AddComponent<Hint>();
 
@@ -17,6 +18,7 @@ public class Hint : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0) return;
         noteAge += Time.unscaledDeltaTime;
         offerAge += Time.unscaledDeltaTime;
         if (noteAge > 6 && offerAge > 0.3f) enabled = false;
@@ -24,19 +26,24 @@ public class Hint : MonoBehaviour
 
     void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint) return;
+        if (Event.current.type != EventType.Repaint || Time.timeScale == 0) return;
+        style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = Resources.Load<Font>("GowunBatang") };
+        style.fontSize = Screen.height / 38;
         Line(offer, Mathf.Clamp01(1 - offerAge * 4), 0.74f);
         Line(note, Mathf.Clamp01(6 - noteAge), 0.82f);
     }
 
-    static void Line(string text, float alpha, float height)
+    void Line(string text, float alpha, float height)
     {
         if (alpha <= 0) return;
-        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Screen.height / 42 };
         var at = new Rect(0, Screen.height * height, Screen.width, Screen.height * 0.06f);
-        GUI.color = new Color(0, 0, 0, alpha * 0.6f);
-        GUI.Label(new Rect(at.x + 1, at.y + 2, at.width, at.height), text, style);
-        GUI.color = new Color(1, 1, 1, alpha * 0.9f);
+        // Dark on every side, so the thin strokes hold on sunlit pebbles too.
+        float edge = Screen.height / 720f;
+        GUI.color = new Color(0.03f, 0.025f, 0.02f, alpha * 0.4f);
+        for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+                GUI.Label(new Rect(at.x + x * edge, at.y + (y + 0.5f) * edge, at.width, at.height), text, style);
+        GUI.color = new Color(1, 0.98f, 0.94f, alpha);
         GUI.Label(at, text, style);
     }
 }

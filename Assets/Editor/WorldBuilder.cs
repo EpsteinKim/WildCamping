@@ -46,6 +46,7 @@ public static class WorldBuilder
         ClimbBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
         SoundBuilder.Add(player, ground);
+        FrameBuilder.Add(player, ground);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

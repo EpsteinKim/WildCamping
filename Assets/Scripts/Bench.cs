@@ -33,6 +33,7 @@ public static class Bench
             GetComponentInParent<Walker>().enabled = false;
             var cam = GetComponent<Camera>();
             var rt = cam.targetTexture = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Settings.Fit(rt.width, rt.height);
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             var home = transform.position;
             var report = new StringWriter();

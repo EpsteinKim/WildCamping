@@ -6,12 +6,14 @@ public class Lantern : Chore
 {
     public Transform lantern;
     public Light flame;
+    /// In the hand this lights the way, forwards and down; the flame's own light would burn out the arm right above it.
+    public Light beam;
 
     /// For sound: taken up, put down, and the flame lit or put out.
     public event Action Took, SetDown;
     public event Action<bool> Lit;
 
-    const float Standing = 14, Carried = 34; // candela; held high it has to show the way
+    const float Standing = 14, Carried = 0.25f; // candela
 
     [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit; }
 
@@ -46,7 +48,8 @@ public class Lantern : Chore
         flame.enabled = on;
         flame.transform.GetChild(0).gameObject.SetActive(on);
         flame.intensity = carried ? Carried : Standing;
-        flame.range = carried ? 14 : 7;
+        flame.range = carried ? 1.5f : 7;
+        beam.enabled = on && carried;
     }
 
     void Drop(Pose at)

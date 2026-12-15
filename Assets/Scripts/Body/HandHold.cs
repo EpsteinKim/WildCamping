@@ -26,8 +26,8 @@ public class HandHold
         }
         pose.Rotation = Quaternion.LookRotation(index, Vector3.down);
         pose.Wrist = at - pose.Rotation * new Vector3(0, -HandShape.PalmThick - 0.004f, 0.07f);
-        for (int f = 1; f < 5; f++) (pose.Bend[f, 0], pose.Bend[f, 1], pose.Bend[f, 2]) = (8 + f, 12, 8);
-        (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (4, 10, 8);
+        for (int f = 1; f < 5; f++) (pose.Bend[f, 0], pose.Bend[f, 1], pose.Bend[f, 2]) = (-3, -1, 0);
+        (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (-6, 0, 0);
         return pose;
     }
 }

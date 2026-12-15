@@ -161,6 +161,7 @@ public class Flask : Chore
         var sim = camper.kettle.pot.Sim;
         var over = camper.kettle.pot.transform.TransformPoint(0, camper.kettle.pot.Level + 0.02f, 0);
         float down = Ease(0.35f, 0.9f, t) * (1 - Ease(1.6f, 2.1f, t));
+        camper.kettle.Lean(Ease(0.1f, 0.8f, t) * (1 - Ease(1.8f, 2.6f, t)));
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         if (t < 2.1f)
         {

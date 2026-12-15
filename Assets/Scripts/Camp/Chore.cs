@@ -33,12 +33,23 @@ public abstract class Chore : MonoBehaviour
     protected static bool Is(CampSpot spot, CampSpot.Kind kind) => spot && spot.kind == kind;
     protected static float Ease(float from, float to, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, t));
 
+    static readonly RaycastHit[] hits = new RaycastHit[8];
+
+    /// The nearest thing in the way that is not the player's own body, which the eyes sit at the edge of.
+    bool Cast(Vector3 from, Vector3 way, float far, out RaycastHit nearest)
+    {
+        nearest = default;
+        float least = float.MaxValue;
+        for (int i = Physics.RaycastNonAlloc(from, way, hits, far, ~0, QueryTriggerInteraction.Ignore) - 1; i >= 0; i--)
+            if (hits[i].distance < least && hits[i].transform != transform) (nearest, least) = (hits[i], hits[i].distance);
+        return least < float.MaxValue;
+    }
+
     /// Where a thing can be put down: the ground looked at within reach, or else right before the feet.
     protected bool Floor(out Vector3 at, out Vector3 up)
     {
-        var ray = new Ray(eye.position, eye.forward);
-        bool hit = Physics.Raycast(ray, out var spot, 2.3f, ~0, QueryTriggerInteraction.Ignore) && spot.normal.y > 0.8f;
-        if (!hit) hit = Physics.Raycast(eye.position + transform.forward * 0.8f, Vector3.down, out spot, 2.6f, ~0, QueryTriggerInteraction.Ignore) && spot.normal.y > 0.8f;
+        bool hit = Cast(eye.position, eye.forward, 2.3f, out var spot) && spot.normal.y > 0.8f
+            || Cast(eye.position + transform.forward * 0.8f, Vector3.down, 2.6f, out spot) && spot.normal.y > 0.8f;
         (at, up) = (spot.point, spot.normal);
         return hit && at.y > 0.02f && (at - camper.fire.transform.position).sqrMagnitude > 0.65f * 0.65f;
     }

@@ -225,11 +225,11 @@ public class Forage : Chore
         picking = looked;
         looked = null;
         (t, loose, put) = (0, false, false);
-        onFind = new HandHold(picking.body, picking.body.InverseTransformPoint(picking.at), Vector3.up, new Vector3(1, 0.3f, 0), 0.014f, 0.03f);
+        onFind = new HandHold(picking.body, picking.food == Food.Mushroom ? new Vector3(0, 0.03f, 0) : picking.body.InverseTransformPoint(picking.at), Vector3.up, new Vector3(1, 0.3f, 0), 0.014f, 0.03f);
         walker.Seated = true; // the feet stay while bending down
         var to = picking.at - eye.position;
         float flat = new Vector2(to.x, to.z).magnitude;
-        crouch = Mathf.Clamp(to.magnitude - 0.8f, 0.1f, 0.95f);
+        crouch = Mathf.Clamp(to.magnitude - 0.52f, 0.1f, 1.15f);
         lean = eye.localPosition;
         (yaw, pitch) = (transform.eulerAngles.y, walker.Pitch);
         yawTo = yaw + Mathf.DeltaAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
@@ -245,7 +245,7 @@ public class Forage : Chore
         // Only what is added each frame, so that the mouse stays free.
         transform.Rotate(0, Mathf.DeltaAngle(yaw, yawTo) * (turn - last), 0);
         walker.Pitch += (pitchTo - pitch) * (turn - last);
-        eye.localPosition = lean + new Vector3(0, -crouch, 0.12f) * down;
+        eye.localPosition = lean + new Vector3(0, -crouch, 0.2f) * down;
 
         // It is worked loose: mushrooms turned, bushes and leaves pulled.
         if (t < 1.2f && t > 0.55f)
@@ -267,7 +267,7 @@ public class Forage : Chore
             grip = new Grip(inHand, eye, 0.55f);
             onFind = picking.food switch
             {
-                Food.Berries => new HandHold(inHand, new Vector3(0, -0.001f, 0), Vector3.forward),
+                Food.Berries => new HandHold(inHand, new Vector3(0, 0.002f, 0.012f), Vector3.forward),
                 Food.Garlic => new HandHold(inHand, new Vector3(0, 0.004f, 0.085f), Vector3.back, new Vector3(1, 0.3f, 0), 0.01f, 0.03f),
                 Food.Twigs => new HandHold(inHand, new Vector3(0, 0.012f, 0), Vector3.back, new Vector3(0.3f, 1, 0), 0.024f),
                 _ => onFind,

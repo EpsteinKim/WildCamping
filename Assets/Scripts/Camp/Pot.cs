@@ -33,7 +33,7 @@ public class Pot : MonoBehaviour
     Pose stood, from;
     Vector4 shownBroth, shownBoil;
     float moving = 1, spin, turned, steaming, sound, bailTurn = 104, height, shownLevel = -1;
-    int notch = 2, shownPieces = -1;
+    int notch = 3, shownPieces = -1;
     Collider solid;
     bool settled;
 

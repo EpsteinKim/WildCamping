@@ -71,9 +71,10 @@ public static class CampLifePlay
         {
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             to.y = ground.SampleHeight(to) + ground.transform.position.y + 0.05f;
-            On<CharacterController>().enabled = false;
+            On<Walker>().enabled = On<CharacterController>().enabled = false; // or Falls takes it for a drop
             player.transform.position = to;
-            On<CharacterController>().enabled = true;
+            yield return Wait(0.1f);
+            On<Walker>().enabled = On<CharacterController>().enabled = true;
             yield return Wait(0.4f);
             Look(look);
             yield return Wait(0.3f);
@@ -122,10 +123,10 @@ public static class CampLifePlay
                 yield return Wait(1.5f);
                 yield return Shot("find-" + food);
                 yield return Press(Key.E);
-                yield return Wait(1.6f);
+                yield return Wait(0.6f); yield return Shot("reach-" + food); yield return Wait(1);
                 yield return Shot("pick-" + food);
-                yield return Wait(1.8f);
-                Expect(pouch.Has(food) && On<Walker>().enabled && !On<Walker>().Seated, "picked " + food);
+                yield return Wait(2.5f);
+                Expect(pouch.Has(food) && On<Walker>().enabled && !On<Walker>().Seated, $"picked {food}: there {pouch.Has(food)}, walking {On<Walker>().enabled}, held still {On<Walker>().Seated}");
             }
             yield return Press(Key.Tab); yield return Wait(1);
             yield return Wheel(1); yield return Wait(0.4f);
@@ -143,8 +144,8 @@ public static class CampLifePlay
             yield return Press(Key.E); yield return Wait(0.8f);
             var shore = home;
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
-            while (ground.SampleHeight(shore) + ground.transform.position.y > -0.1f) shore.x -= 0.25f;
-            yield return Go(shore, new Vector3(shore.x - 1.4f, 0, shore.z));
+            while (ground.SampleHeight(shore) + ground.transform.position.y > 0.03f) shore.x -= 0.25f;
+            yield return Go(shore, new Vector3(shore.x - 1.2f, 0, shore.z));
             yield return Shot("pot-in-hand");
             yield return Press(Key.E); yield return Wait(0.65f); yield return Shot("filling"); yield return Wait(1.8f);
             Expect(pot.Sim.water > 0.95f, $"water {pot.Sim.water:0.00}");
@@ -159,7 +160,7 @@ public static class CampLifePlay
             for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(0.3f); }
             yield return Press(Key.Tab); yield return Wait(0.7f);
             Expect(pot.Sim.pieces.Count == 3, $"in the pot: {string.Join(", ", pot.Sim.pieces.Select(p => p.food))}");
-            yield return Wait(50); pot.Pass(60);
+            yield return Wait(50); yield return Wheel(-1); yield return Wait(1); pot.Pass(150);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.5f);
             left = true; Send(); yield return Wait(1.4f); yield return Shot("stirring"); left = false; Send(); yield return Wait(0.6f);
             Log($"{pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}");
@@ -167,7 +168,7 @@ public static class CampLifePlay
             Look(hearth + new Vector3(-20, 1, -4)); yield return Wait(0.4f);
             yield return Shot("bowl");
             for (int i = 0; i < 4; i++) { yield return Hold(0.1f); yield return Wait(0.5f); if (i == 1) yield return Shot("eating"); yield return Wait(1.3f); }
-            yield return Wait(0.5f); yield return Shot("eaten");
+            yield return Wait(1.2f); yield return Shot("eaten");
             Expect(Warmth.Level > 0.5f && On<Camper>().HandsFree, $"warmth {Warmth.Level:0.00}");
 
             // Tea.
@@ -222,7 +223,7 @@ public static class CampLifePlay
             down.Add(Key.W); Send(); yield return Wait(1.2f); yield return Shot("lantern-walking"); down.Clear(); Send(); yield return Wait(1);
             Look(Eye.position + player.transform.forward * 2 + Vector3.down * 1.8f); yield return Wait(0.2f);
             yield return Press(Key.E); yield return Wait(1.5f); yield return Shot("lantern-down");
-            Expect(!lantern.Busy, "put down");
+            Expect(!lantern.Busy && Mathf.Abs(lantern.lantern.position.y - ground.SampleHeight(lantern.lantern.position) - ground.transform.position.y) < 0.05f, "put down on the ground");
             Save.Write();
             Log($"left: lantern {lantern.lantern.position}, pot hung {pot.Hung} water {pot.Sim.water:0.00}, pile {Pile()}, flask taken {!flask.standing.activeSelf}");
         }

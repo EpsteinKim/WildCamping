@@ -34,7 +34,7 @@ public class Pouch : Chore
     {
         base.Begin(owner);
         cloth.gameObject.SetActive(false);
-        onCloth = new HandHold(cloth, new Vector3(0, -0.004f, 0), Vector3.forward);
+        onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
     }
 
     void Start() => Save.Part("pouch", () => things.ConvertAll(f => (int)f), list =>
@@ -103,7 +103,7 @@ public class Pouch : Chore
         }
         if (!open) return;
         // Tilted a little towards the eyes, so that nothing hides behind the first row.
-        held.Hold(dt, new Vector3(0, -0.235f, 0.4f), Quaternion.Euler(-24, 0, 0), 0.75f);
+        held.Hold(dt, new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
         if (things.Count > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : things.Count - 1)) % things.Count;
         for (int i = 0; i < lying.Count; i++)
         {

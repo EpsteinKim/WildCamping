@@ -40,20 +40,19 @@ public class Kettle : Chore
         block = new MaterialPropertyBlock();
         onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f);
         onBowl = new HandHold(bowl, new Vector3(0, 0.036f, 0), Vector3.up, Vector3.left, 0.056f, 0.03f);
-        onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.007f);
+        onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.back, new Vector3(1, 0.2f, 0), 0.007f);
         Show(bowl, false); Show(spoon, false); Show(stream, false);
         Show(bowlBroth.transform, false);
     }
 
     static void Show(Transform what, bool on) { if (what.gameObject.activeSelf != on) what.gameObject.SetActive(on); }
 
-    /// The lake within reach of the pot, deep enough to dip it.
+    /// The lake within arm's reach of one who bends down, deep enough to dip the pot.
     bool Lake()
     {
-        var look = eye.forward;
-        if (look.y > -0.12f) return false;
-        shore = eye.position + look * (eye.position.y / -look.y);
-        return eye.position.y > 0.2f && (shore - eye.position).magnitude < 2.9f && camper.ground.SampleHeight(shore) + camper.ground.transform.position.y < -0.05f;
+        if (eye.forward.y > -0.12f || transform.position.y > 0.45f) return false;
+        shore = transform.position + transform.forward * 0.85f;
+        return camper.ground.SampleHeight(shore) + camper.ground.transform.position.y < -0.03f;
     }
 
     public override string Offer(CampSpot spot)
@@ -141,7 +140,9 @@ public class Kettle : Chore
         bool here = Is(press.spot, CampSpot.Kind.Pot);
         if (here && pot.Hung && Mathf.Abs(press.push) > 0.5f && pot.Shift(press.push > 0 ? 1 : -1)) Notched?.Invoke();
         bool stirring = here && press.hold && pot.Sim.water > 0.05f && pot.Sim.temperature > 40;
+        float stirred = stir;
         stir = Mathf.MoveTowards(stir, stirring ? 1 : 0, dt / 0.35f);
+        if (stir > 0 || stirred > 0) Lean(Mathf.SmoothStep(0, 1, stir));
         if (stir <= 0) { Show(spoon, false); return; }
         Show(spoon, true);
         spoon.localScale = Vector3.one;
@@ -167,6 +168,20 @@ public class Kettle : Chore
         spoon.SetPositionAndRotation(Vector3.Lerp(hand + Vector3.down * 0.5f, scoop, there), Quaternion.LookRotation(-along, Vector3.up) * Quaternion.Euler(tip));
     }
 
+    /// Leans forward and down until the eyes are at a height, so that the arm can reach.
+    void Bend(float how, float height, float ahead = 0.35f)
+    {
+        if (camper.Seated) return;
+        eye.localPosition = Vector3.Lerp(Vector3.up * Camper.Standing, new Vector3(0, Mathf.Min(Camper.Standing, height - transform.position.y), ahead), how);
+    }
+
+    /// The height from which the hand stirs comfortably.
+    float OverPot => pot.transform.position.y + 0.68f;
+    float ToPot { get { var to = pot.transform.position - transform.position; to.y = 0; return Mathf.Clamp(to.magnitude - 0.55f, 0, 0.75f); } }
+
+    /// Bends over the hanging pot, `how` far from 0 to 1.
+    public void Lean(float how) => Bend(how, OverPot, ToPot);
+
     // --- water
 
     void Fill(float dt)
@@ -176,11 +191,10 @@ public class Kettle : Chore
         var home = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.02f, -0.43f, 0.47f);
         var dip = new Vector3(shore.x, -0.07f, shore.z);
         pot.transform.SetPositionAndRotation(Vector3.Lerp(home, dip, down), Quaternion.Euler(0, eye.eulerAngles.y, 0) * Quaternion.Euler(62 * tilt, 0, 0));
-        // Bending down to it.
-        eye.localPosition = Vector3.up * (Camper.Standing - 0.5f * down);
+        Bend(down, transform.position.y + Camper.Standing - 0.9f);
         if (!done && t > 0.7f) { done = true; pot.Sim.Fill(); Filled?.Invoke(); }
         if (t < long_) return;
-        eye.localPosition = Vector3.up * Camper.Standing;
+        Bend(0, 0);
         held.Again();
         act = Act.Carry;
     }
@@ -229,12 +243,13 @@ public class Kettle : Chore
             Show(spoon, true);
             spoon.localScale = Vector3.one;
             round += dt;
+            Lean(Ease(0, 0.5f, t) * (1 - Ease(1.7f, 2.4f, t)));
             float into = Ease(0, 0.5f, t), over = Ease(1, 1.6f, t);
             var dip = InPot() + Vector3.up * (0.12f * (1 - Ease(0.4f, 0.7f, t)));
             var carry = Vector3.Lerp(dip, inBowl + Vector3.up * 0.05f, over) + Vector3.up * (0.14f * over * (1 - over) * 4);
             Spoon(carry, into, new Vector3(0, 0, 70 * Ease(1.6f, 1.85f, t) * (1 - Ease(2, 2.3f, t))));
             if (!done && t > 1.75f) { done = true; Serve(); }
-            if (t > 2.4f) Go(Act.Eat);
+            if (t > 2.4f) { Bend(0, 0); Go(Act.Eat); }
             return;
         }
         spoon.localScale = Vector3.one * 0.62f; // eaten with a smaller one than it is stirred with

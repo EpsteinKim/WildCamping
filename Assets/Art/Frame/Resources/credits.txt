@@ -1,0 +1,82 @@
+# 물고기와 손
+"ビワマス Biwa Masu Salmon, Oncorhynchus masou ssp." by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/126ba459d6dd4d2db660882a3c68a17b, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged, repainted as a rainbow trout.
+
+"オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged.
+
+"ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged.
+
+"Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo.
+
+"Boletus Edulis" by armand_81, https://sketchfab.com/3d-models/5b44bf5273414a8193df3033c9cddb5e, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced.
+
+"Boletus edulis mushroom" by JevinJones, https://sketchfab.com/3d-models/d4ce6c6ce6e5449485936f9efb46a97c, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, recoloured.
+
+"Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush.
+
+수첩의 물고기 그림도 이 물고기 스캔으로 그렸습니다.
+---
+# 동물
+"deer_full body" by zcxsad1, https://sketchfab.com/3d-models/2205809f7e61444db62640b2d02c89f3, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, fur and eyes added.
+
+"Crow" by Alexei Ostapenko, https://sketchfab.com/3d-models/d5a9b0df4da3493688b63ce42c8a83e2, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, brightened, wings also used for the loon.
+
+"Dove Bird Rigged" by FourthGreen, https://sketchfab.com/3d-models/6b91be2a28fb4404a2d57d5ca98bd4dc, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: wings and wing beat fitted to another bird.
+
+"Rabbit Rigged" by FourthGreen, https://sketchfab.com/3d-models/e7213589744d436b9d96e2dbb31198a5, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, recoloured, fur and eyes added.
+---
+# 동물과 물소리
+"Common Loon" by Innovation Studio, https://sketchfab.com/3d-models/24374cff63c345cba6fff9e80feb2c17, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, wings of another bird added.
+
+"Dragonfly" by 7SkyArtist, https://sketchfab.com/3d-models/3cbbe9177ae24f1a8ca953ca7eb8bb86, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, resized, rigged.
+
+"ヤチウグイ Yachi Swamp Minnow" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/139f0262fd324edc8fcedfd0d94f01e8, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged.
+
+"Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed.
+---
+# 글꼴
+고운바탕 (Gowun Batang)
+Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang)
+
+나눔손글씨 펜 (Nanum Pen Script)
+Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com)
+
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org)
+
+# 달
+달 표면 사진: Unity High Definition Render Pipeline, Unity Companion License
+
+# 도움 받은 소리
+National Park Service: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone). 미국 퍼블릭 도메인
+---
+# 고맙습니다
+아래 분들은 대가도 조건도 없이 내놓았습니다 (CC0, Public Domain).
+
+땅, 바위, 나무, 풀, 야영 도구, 오두막, 소매 천: Poly Haven (https://polyhaven.com)
+
+작은 새의 몸 "Emberiza calandra": Digital Archive of Natural History
+맹금 "Rough-legged buzzard": Virtual Museums of Małopolska
+
+# 음악
+Meadow Thoughts: Écrivain
+Morning Sky: Centurion_of_war
+Snowfall: Kistol
+Contemplation: Joth
+A Small Fire Will Do: Trex0n
+Beautiful Forest: nene
+Derrière les nuages: Monplaisir
+---
+# 고맙습니다, 소리
+Fantozzi's Footsteps: Fantozzi
+40 CC0 water / splash / slime SFX: rubberduck
+Pine forest in the wind, Wind in pine forest: Bojan Marusic
+Sound of Wind on top of the Canigou Mountain: David Lagarde
+Lithuania, lake Tauragnas, waves: alas23/sala
+Small waves on the lake: Flavien Gillié
+Night crickets only, 944 fireplace hiss and crackling: Piotrek Zyla
+tawny owl singing: jeff42
+The sound of footsteps crushing fallen leaves: isyizhou
+Walking on pebbles and rocks: anguscarlyle
+WALKING ON THE SNOW: sonoquilibrium
+Bacon frying: joshvandreumel
+
+OpenGameArt.org, archive.org, radio aporee, Sketchfab, Objaverse에 올리고 지켜 온 분들께도 고맙습니다.

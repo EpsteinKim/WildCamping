@@ -18,8 +18,20 @@
 .wide .line { height: 52px; font-size: 30px; }
 .wide .gap { margin-top: 22px; }
 .keys .line { height: 47px; font-size: 28px; }
+.sheet.credits { width: 1800px; } /* the paper is solid to two thirds of its width */
+.credits .column { width: 1010px; top: 64px; justify-content: flex-start; }
+.credits .body { height: 790px; }
+.credits .text { font-size: 21px; white-space: normal; margin-bottom: 3px; }
+.credits .space { height: 13px; }
+.credits .part { font-size: 27px; color: rgb(110, 84, 56); margin-bottom: 10px; }
 .off { color: rgb(142, 130, 112); }
-.keys .off { color: rgb(38, 32, 26); }
+.keys .sheet.credits { width: 1800px; } /* the paper is solid to two thirds of its width */
+.credits .column { width: 1010px; top: 64px; justify-content: flex-start; }
+.credits .body { height: 790px; }
+.credits .text { font-size: 21px; white-space: normal; margin-bottom: 3px; }
+.credits .space { height: 13px; }
+.credits .part { font-size: 27px; color: rgb(110, 84, 56); margin-bottom: 10px; }
+.off { color: rgb(38, 32, 26); }
 .stroke { position: absolute; left: 0; width: 50px; height: 12px; background-image: url("stroke.png"); -unity-background-image-tint-color: rgb(38, 32, 26); -unity-background-scale-mode: stretch-to-fill; opacity: 0; translate: -14px 0; transition-property: opacity, translate; transition-duration: 0.16s; }
 .chosen .stroke { opacity: 1; translate: 0 0; }
 .wide .name { width: 330px; }

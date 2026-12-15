@@ -95,6 +95,14 @@ public static class FrameCheck
             On<CharacterController>().enabled = true;
         }
 
+        static VisualElement Root => GameObject.Find("Sheet").GetComponent<UIDocument>().rootVisualElement;
+
+        IEnumerator PointAt(string word)
+        {
+            var spot = Root.Query<Label>().Where(l => l.text == word).First().worldBound.center * (Screen.height / 1080f);
+            pointer = new Vector2(spot.x, Screen.height - spot.y); Send(); yield return Wait(0.1f);
+        }
+
         void ExpectPaused(string where) => Expect(Time.timeScale == 0 && Cursor.lockState == CursorLockMode.None && AudioListener.pause, $"paused {where}: time {Time.timeScale}, cursor {Cursor.lockState}, sound stopped {AudioListener.pause}");
         void ExpectPlaying(string where) => Expect(Time.timeScale == 1 && Cursor.lockState == CursorLockMode.Locked && !AudioListener.pause && GameObject.Find("Sheet") == null, $"playing {where}: time {Time.timeScale}, cursor {Cursor.lockState}, sound stopped {AudioListener.pause}, sheet there {GameObject.Find("Sheet") != null}");
 
@@ -118,7 +126,7 @@ public static class FrameCheck
             Log($"{Screen.width} x {Screen.height}, rendering {Percentage:0}%");
             foreach (var (w, h) in new[] { (1920, 1080), (2560, 1440), (3024, 1964), (5120, 2880) })
                 Log($"{w} x {h}: " + string.Join(", ", Enumerable.Range(0, 3).Select(q => { float p = Settings.Percentage(w, h, q); return $"{p:0.0}% = {w * h * p * p / 1e10:0.00} Mpx"; })));
-            yield return stage == "1" ? First() : stage == "2" ? Second() : Third();
+            yield return stage == "1" ? First() : stage == "2" ? Second() : stage == "3" ? Third() : Fourth();
             Application.Quit();
         }
 
@@ -304,12 +312,6 @@ public static class FrameCheck
 
             // The mouse.
             yield return Press(Key.Escape); yield return Wait(0.6f);
-            IEnumerator PointAt(string word)
-            {
-                var row = GameObject.Find("Sheet").GetComponent<UIDocument>().rootVisualElement.Query<Label>().Where(l => l.text == word).First();
-                var spot = row.worldBound.center * (Screen.height / 1080f);
-                pointer = new Vector2(spot.x, Screen.height - spot.y); Send(); yield return Wait(0.1f);
-            }
             yield return PointAt("설정"); yield return Click(); yield return Wait(0.3f);
             yield return PointAt("음악");
             pointer.x = Screen.height / 1080f * (120 + 330 + 75); Send(); yield return Wait(0.1f); yield return Click();
@@ -334,6 +336,143 @@ public static class FrameCheck
             yield return Press(Key.DownArrow, Key.DownArrow, Key.Enter); yield return Wait(0.5f);
             yield return Shot("41-settings-large");
             Expect(File.ReadAllText(slot) == before, "the title leaves the save alone");
+        }
+
+        IEnumerator Credits(string name, int pages)
+        {
+            for (int i = 1; i <= pages; i++)
+            {
+                yield return Wait(0.3f);
+                yield return Shot($"{name}-{i}");
+                var body = Root.Q(className: "body");
+                float end = body.Children().Last().worldBound.yMax, room = body.worldBound.yMax, side = body.Children().Max(l => l.worldBound.xMax);
+                Expect(Root.Query<Label>().Where(l => l.text == $"{i} / {pages}").First() != null && end <= room && side <= body.worldBound.xMax + 1, $"credits page {i}: text ends at {end:0} of {room:0}");
+                if (i % 2 == 0) yield return Press(Key.RightArrow); else { yield return PointAt("다음 장"); yield return Click(); }
+            }
+        }
+
+        static readonly System.Reflection.BindingFlags Inside = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+
+        /// Puts a tired fish on the hook in front of the player.
+        IEnumerator Land(string kind, int model, float kg)
+        {
+            var angler = On<Angler>();
+            object Field(string name) => typeof(Angler).GetField(name, Inside).GetValue(angler);
+            void Put(string name, object value) => typeof(Angler).GetField(name, Inside).SetValue(angler, value);
+            Put("kind", kind); Put("kg", kg); Put("fish", ((global::Fish[])Field("shoal"))[model]);
+            var sim = angler.Sim;
+            typeof(FishingSim).GetField("fish", Inside).SetValue(sim, Activator.CreateInstance(typeof(FishingSim).GetField("fish", Inside).FieldType));
+            var body = typeof(FishingSim).GetField("fish", Inside).GetValue(sim);
+            var at = Player.transform.position + Player.transform.forward * 2.2f;
+            body.GetType().GetField("At").SetValue(body, at); body.GetType().GetField("Before").SetValue(body, at);
+            typeof(FishingSim).GetField("fish", Inside).SetValue(sim, body);
+            typeof(FishingSim).GetField("mass", Inside).SetValue(sim, kg);
+            typeof(FishingSim).GetProperty("Fish").SetValue(sim, FishState.Landed);
+            typeof(Angler).GetMethod("On", Inside).Invoke(angler, new object[] { FishingEvent.Landed });
+            yield return Wait(2.2f);
+        }
+
+        /// Credits, notebook, letting go, light against the sun, first-time words. On a large screen only the pages.
+        IEnumerator Fourth()
+        {
+            yield return Wait(10);
+            yield return Shot("50-title");
+            yield return PointAt("만든 것들"); yield return Click();
+            yield return Credits("51-credits", 6);
+            yield return PointAt("돌아가기"); yield return Click(); yield return Wait(0.3f);
+            yield return PointAt("새로 시작"); yield return Click();
+            while (Cursor.lockState != CursorLockMode.Locked) yield return null;
+            var home = Player.transform.position;
+            yield return Wait(4);
+            yield return Shot("52-first-words");
+            yield return Press(Key.N); yield return Wait(1.2f);
+            yield return Shot("53-notebook-empty");
+            yield return Press(Key.N);
+
+            var day = FindAnyObjectByType<Day>();
+            var angler = On<Angler>();
+            var bounce = On<Bounce>();
+            var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+            var edge = home;
+            while (ground.SampleHeight(edge) + ground.transform.position.y > -0.16f) edge.x -= 0.1f;
+            var probe = new Color[2]; RenderSettings.ambientProbe.Evaluate(new[] { Vector3.up, Vector3.right }, probe); Log($"ambient light: from above {probe[0]}, from behind the player {probe[1]}");
+            Bounce.Returned(-bounce.sun.transform.forward, bounce.sun.intensity, 1).Evaluate(new[] { Vector3.up, Vector3.right }, probe); Log($"returned light: from above {probe[0]}, from behind the player {probe[1]}");
+            void Face(float pitch) { Player.transform.rotation = Quaternion.Euler(0, -90, 0); On<Walker>().Pitch = pitch; }
+
+            if (Screen.height < 2000)
+            {
+                Stand(edge); Face(4); yield return Wait(1);
+                yield return Land("무지개송어", 0, 1.4f);
+                yield return Shot("60-sun-after");
+                bounce.enabled = false; yield return Wait(0.7f); yield return Shot("60-sun-before"); bounce.enabled = true; yield return Wait(0.5f);
+                StartCoroutine(Click(true));
+                yield return Wait(0.8f); yield return Shot("61-let-go-1");
+                Expect(angler.Kneeling && On<Walker>().Seated, "kneeling");
+                Hint.Say(""); yield return Press(Key.N, Key.C); Hint.Say(""); Expect(angler.Kneeling && !On<PhotoCamera>().Busy && !On<Walker>().HandsFull, "nothing else is taken out while kneeling");
+                yield return Wait(0.5f); yield return Shot("61-let-go-2");
+                yield return Wait(1.3f); yield return Shot("61-let-go-3");
+                float till = (float)typeof(Angler).GetField("letting", Inside).GetValue(angler);
+                yield return Wait(Mathf.Max(0, 4.15f - till)); yield return Shot("61-let-go-4");
+                yield return Wait(0.25f); yield return Shot("61-let-go-5");
+                yield return Wait(0.5f); yield return Shot("61-let-go-6");
+                while (angler.Kneeling) yield return null;
+                Expect( !On<Walker>().Seated && Angler.Catches[^1].released && Mathf.Abs(Eye.localPosition.y - 1.65f) < 0.01f, $"stands again, {Angler.Catches[^1].kind} let go at {Angler.Catches[^1].where}");
+                yield return Shot("61-let-go-7");
+
+                Stand(home); Face(4); yield return Wait(0.5f);
+                yield return Land("피라미", 1, 0.06f);
+                yield return Shot("62-away-from-water");
+                yield return Click(true); yield return Wait(0.3f);
+                Expect(!angler.Kneeling && angler.Sim.Fish == FishState.Landed, "no letting go away from the water");
+                yield return Click(); yield return Wait(0.3f);
+                Expect(angler.Sim.Fish == FishState.None && !Angler.Catches[^1].released && On<Camper>().FishInBag == 1, "kept");
+
+                // The things of the camp, from inland against the sun.
+                var fire = FindAnyObjectByType<Campfire>().transform.position;
+                Stand(fire + new Vector3(4.5f, 0, 1.5f)); Look(fire + Vector3.up * 0.4f); yield return Wait(1.5f);
+                yield return Shot("63-camp-after");
+                bounce.enabled = false; yield return Wait(0.7f); yield return Shot("63-camp-before"); bounce.enabled = true;
+
+                day.Show(24 + 5.7); Stand(edge); Face(4); yield return Wait(2);
+                yield return Land(Angler.Old, 2, 4.7f);
+                yield return Shot("64-old-1");
+                StartCoroutine(Click(true)); yield return Wait(4.5f); yield return Shot("64-old-2");
+                yield return Wait(6.7f); yield return Shot("64-old-3");
+                yield return Wait(1.8f); yield return Shot("64-old-4");
+                while (angler.Kneeling) yield return null;
+
+                day.Show(24 + 23.5); Face(4); yield return Wait(3);
+                yield return Land("무지개송어", 0, 2.1f);
+                yield return Shot("65-night-after");
+                bounce.enabled = false; yield return Wait(0.7f); yield return Shot("65-night-before"); bounce.enabled = true;
+                yield return Click();
+                day.Show(24 + 11); yield return Wait(2);
+                yield return Land("무지개송어", 0, 0.8f); yield return Shot("66-noon"); yield return Click();
+            }
+            else Angler.Catches.AddRange(new[] { new Catch { kind = "무지개송어", kg = 1.4f, hours = 18.2, where = "동쪽 물가" }, new Catch { kind = "피라미", kg = 0.06f, hours = 11, where = "잠긴 나무 만", released = true } });
+            Stand(home); Face(0); yield return Wait(1);
+            yield return Press(Key.N); yield return Wait(1.4f);
+            yield return Shot("70-notebook");
+            yield return Press(Key.E); yield return Wait(0.3f);
+            Expect(!On<Walker>().HandsFull, "notebook put away");
+
+            yield return Press(Key.Escape); yield return Wait(0.6f);
+            yield return PointAt("설정"); yield return Click(); yield return Wait(0.3f);
+            yield return Shot("71-settings");
+            yield return PointAt("조작 안내"); yield return Click(); yield return Wait(0.3f);
+            yield return Shot("72-keys");
+            yield return Press(Key.Escape);
+            yield return PointAt("만든 것들"); yield return Click(); yield return Wait(0.3f);
+            yield return Press(Key.Escape, Key.Escape, Key.Escape); yield return Wait(0.6f);
+            ExpectPlaying("after credits, settings and pause");
+
+            Save.Write();
+            Expect(!Hint.First("walk") && Hint.First("check"), "the first words were said");
+            Save.Continue(); yield return null;
+            Expect(!Hint.First("walk") && Hint.First("check"), "and are not said again after loading");
+            if (Screen.height < 2000) Expect(Angler.Catches.Count(c => c.released) == 2, "released fish are remembered after loading");
+            Save.Restart(); yield return null;
+            Expect(Hint.First("walk"), "a new journey says them again");
         }
     }
 }

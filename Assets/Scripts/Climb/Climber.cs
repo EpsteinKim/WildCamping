@@ -1,0 +1,330 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// Climbing for the player: keys, view, arm poses, pitons and rope. What happens on the wall is decided in ClimbSim.
+/// E takes hold of rock or steps off. Left and right button move that hand, with Shift that foot. WASD shifts the weight, W at an edge climbs over.
+/// F held drives a piton, Space lets go.
+[DefaultExecutionOrder(60)]
+public class Climber : MonoBehaviour
+{
+    public Material rope;
+    public GameObject piton, carabiner;
+
+    /// Set by the automatic climb, which then calls Tick itself.
+    [System.NonSerialized] public bool bot;
+    public ClimbSim Sim { get; private set; }
+    public bool Climbing { get; private set; }
+    /// Left and right arm, for whatever draws them.
+    public readonly HandPose[] Hands = { new(), new() };
+
+    const float EyeHeight = 1.65f;
+
+    readonly HandPose[] grips = { new(), new() };
+    readonly Vector3[] gripped = new Vector3[2];
+    readonly float[] closed = new float[2];
+    readonly List<Transform> placed = new();
+    static readonly RaycastHit[] none = new RaycastHit[1];
+
+    Transform eye, held;
+    CharacterController body;
+    Walker walker;
+    Falls falls;
+    MonoBehaviour angler;
+    LineRenderer line;
+    Vector3 ease, sway;
+    float yaw, pitch, roll, shown, clock;
+    bool near, told;
+    string note = "";
+
+    void Start() => Setup();
+
+    public void Setup()
+    {
+        eye = GetComponentInChildren<Camera>().transform;
+        body = GetComponent<CharacterController>();
+        walker = GetComponent<Walker>();
+        falls = GetComponent<Falls>();
+        angler = GetComponent<Angler>();
+        Sim = new ClimbSim();
+        Sim.Happened += On;
+        line = new GameObject("Climbing rope").AddComponent<LineRenderer>();
+        line.sharedMaterial = rope;
+        line.startWidth = line.endWidth = 0.0095f;
+        line.numCornerVertices = 3;
+        line.enabled = false;
+        held = Make(piton);
+        held.gameObject.SetActive(false);
+    }
+
+    static Transform Make(GameObject model)
+    {
+        var go = Instantiate(model);
+        go.name = model.name;
+        return go.transform;
+    }
+
+    void On(ClimbEvent e, Vector3 at, float strength)
+    {
+        if (e == ClimbEvent.PitonSet)
+        {
+            var p = Make(piton);
+            p.SetPositionAndRotation(at + Sim.Out * 0.012f, Quaternion.LookRotation(Vector3.up, Sim.Out));
+            var c = Make(carabiner);
+            c.SetPositionAndRotation(at + Sim.Out * 0.03f, Quaternion.LookRotation(Sim.Right, Vector3.up));
+            c.SetParent(p, true);
+            placed.Add(p);
+        }
+        if (e == ClimbEvent.PitonRipped && placed.Count > 0)
+        {
+            var p = placed[^1];
+            placed.RemoveAt(placed.Count - 1);
+            if (Application.isPlaying) Destroy(p.gameObject); else DestroyImmediate(p.gameObject);
+        }
+        if (e == ClimbEvent.Bump) sway += Vector3.ClampMagnitude(eye.InverseTransformVector(Sim.Out), 1) * Mathf.Min(0.05f, strength * 0.01f);
+        if (e == ClimbEvent.RopeCaught) Say("W 줄을 타고 오르기  /  S 내려가기  /  E 바위 잡기");
+    }
+
+    void Say(string text) { note = text; shown = 6; }
+
+    void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        shown -= dt;
+        var keys = Keyboard.current;
+        var mouse = Mouse.current;
+        if (bot || keys == null || mouse == null) return;
+        bool active = Cursor.lockState == CursorLockMode.Locked && !falls.Busy;
+        if (!Climbing)
+        {
+            Sim.Rest(dt);
+            Settle(dt);
+            near = active && walker.enabled && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
+            if (near && keys.eKey.wasPressedThisFrame) Take();
+            return;
+        }
+        if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+        else if (mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
+        ClimbInput input = default;
+        if (active)
+        {
+            Turn(mouse.delta.ReadValue() * 0.08f);
+            bool use = keys.eKey.wasPressedThisFrame, hand = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
+            if (Sim.State == ClimbState.OnRope && (use || hand) && !Sim.StepOff()) Regrab();
+            else if (use) Sim.StepOff();
+            float Axis(Key plus, Key minus) => (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
+            input = new ClimbInput
+            {
+                Left = mouse.leftButton.isPressed, Right = mouse.rightButton.isPressed, Feet = keys.leftShiftKey.isPressed, Piton = keys.fKey.isPressed,
+                Let = keys.spaceKey.wasPressedThisFrame, Lean = Axis(Key.D, Key.A), Rise = Axis(Key.W, Key.S),
+            };
+        }
+        Tick(dt, input);
+    }
+
+    public void Turn(Vector2 look)
+    {
+        yaw = Mathf.Clamp(yaw + look.x, -120, 120);
+        pitch = Mathf.Clamp(pitch - look.y, -85, 85);
+    }
+
+    void LookAlong(Vector3 forward)
+    {
+        yaw = Mathf.DeltaAngle(Quaternion.LookRotation(-Sim.Out).eulerAngles.y, Quaternion.LookRotation(forward).eulerAngles.y);
+        pitch = -Mathf.Asin(Mathf.Clamp(forward.y, -1, 1)) * Mathf.Rad2Deg;
+    }
+
+    /// From standing to the wall. False when there is nothing to hold.
+    public bool Take()
+    {
+        var from = eye.position;
+        var look = eye.forward;
+        if (!Sim.Begin(transform.position + Vector3.up * ClimbSim.Stand, from, look)) { Say("여기는 잡을 데가 없다"); return false; }
+        Climbing = true;
+        near = false;
+        walker.enabled = false;
+        body.enabled = false;
+        Tackle(false);
+        LookAlong(look);
+        roll = 0;
+        ease = from - EyeAt();
+        foreach (var g in Hands) g.Wrist = from - Vector3.up * 0.5f;
+        if (!told) Say("왼쪽 / 오른쪽 버튼을 누른 채 바라보고, 놓으면 그 손으로 잡습니다");
+        told = true;
+        return true;
+    }
+
+    public void Regrab() { if (!Sim.Begin(Sim.Hips, eye.position, eye.forward)) Say("손이 닿는 홀드가 없다"); }
+
+    /// Fishing uses the same buttons, so the rod is put away on the wall.
+    void Tackle(bool out_)
+    {
+        if (angler) angler.enabled = out_;
+        foreach (Transform t in eye) if (t.name == "Rod") t.gameObject.SetActive(out_);
+        foreach (var name in new[] { "Line", "Float" })
+            if (GameObject.Find(name) is { } part && part.TryGetComponent<Renderer>(out var r)) r.enabled = out_;
+            else if (GameObject.Find(name) is { } group) foreach (var piece in group.GetComponentsInChildren<Renderer>()) piece.enabled = out_;
+    }
+
+    Vector3 EyeAt() => Sim.Hips + Vector3.up * ClimbSim.EyeUp;
+
+    public void Tick(float dt, ClimbInput input)
+    {
+        if (!Climbing) { Settle(dt); return; }
+        clock += dt;
+        input.Eye = eye.position;
+        input.Look = eye.forward;
+        Sim.Tick(dt, input);
+        if (Sim.State is ClimbState.Standing or ClimbState.Dead) { Leave(); return; }
+
+        // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
+        float tremble = 0;
+        for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
+        float breath = Mathf.Sin(Sim.BreathPhase * Mathf.PI * 2);
+        sway = Vector3.Lerp(sway, Vector3.zero, 1 - Mathf.Exp(-7 * dt));
+        roll = Mathf.Lerp(roll, -input.Lean * 2.5f - Vector3.Dot(Sim.Velocity, Sim.Right) * 2, 1 - Mathf.Exp(-5 * dt));
+        ease *= Mathf.Exp(-9 * dt);
+        var facing = Quaternion.LookRotation(-Sim.Out);
+        transform.SetPositionAndRotation(Sim.Hips - Vector3.up * ClimbSim.Stand, facing * Quaternion.Euler(0, yaw, 0));
+        eye.position = EyeAt() + ease + Vector3.up * (breath * Mathf.Lerp(0.003f, 0.012f, Sim.Effort)) + transform.rotation * (sway + Shake(7, tremble * 0.0015f));
+        eye.localRotation = Quaternion.Euler(pitch + breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll);
+        for (int i = 0; i < 2; i++) Arm(i, dt);
+        Rope();
+    }
+
+    float Tremble(int hand)
+    {
+        var l = Sim.Limbs[hand];
+        return l.On ? Mathf.Clamp01(Mathf.InverseLerp(0.55f, 1.1f, l.Strain) * 0.6f + Mathf.InverseLerp(0.55f, 0.1f, l.Strength) * 0.6f + l.Slip * 0.4f) : 0;
+    }
+
+    /// Muscle tremor, about nine a second. Smooth noise of time, so it looks the same at any frame rate.
+    Vector3 Shake(float seed, float size) => new Vector3(Mathf.PerlinNoise(clock * 18, seed) - 0.5f, Mathf.PerlinNoise(clock * 18, seed + 9) - 0.5f, Mathf.PerlinNoise(clock * 18, seed + 21) - 0.5f) * (2 * size);
+
+    void Arm(int i, float dt)
+    {
+        var limb = Sim.Limbs[i];
+        var pose = Hands[i];
+        int side = i == 0 ? -1 : 1;
+        bool driving = i == Sim.PitonHand, roped = Sim.State == ClimbState.OnRope, fist = driving || roped;
+        var at = Sim.LimbAt(i);
+        pose.Shoulder = Sim.Shoulder(i, Sim.Hips) - Sim.Out * 0.02f;
+
+        bool onto = limb.On || limb.State == LimbState.Closing;
+        if (onto && gripped[i] != limb.Hold.Point)
+        {
+            gripped[i] = limb.Hold.Point;
+            HandShape.Grip(grips[i], side, limb.Hold, pose.Shoulder);
+        }
+        // How much the hand has taken the shape of the hold: opens on the way, closes on arrival.
+        float left = onto ? Vector3.Distance(at, limb.Hold.Point) : 1;
+        float target = limb.On ? 1 : onto ? Mathf.InverseLerp(0.1f, 0.01f, left) : 0;
+        closed[i] = Mathf.MoveTowards(closed[i], target, dt * 9);
+        float shaped = closed[i] * closed[i] * (3 - 2 * closed[i]);
+
+        // Off the rock the hand follows the forearm, palm to the wall.
+        var reach = (at - pose.Shoulder).normalized;
+        var palm = Vector3.ProjectOnPlane(Sim.Out, reach);
+        var along = limb.State == LimbState.Free ? Vector3.Lerp(reach, -Sim.Out, 0.35f) : Vector3.Lerp(reach, Vector3.up - Sim.Out * 0.3f, 0.45f);
+        var free = Quaternion.LookRotation(along, palm.sqrMagnitude > 0.01f ? Sim.Out + Sim.Right * (side * 0.4f) : Vector3.up);
+        if (driving) free = Quaternion.LookRotation(Sim.Right * (-side * 0.55f) + Vector3.up * 0.8f, Sim.Out + Sim.Right * (side * 0.25f));
+        if (roped) free = Quaternion.LookRotation(-Sim.Right * side - Sim.Out * 0.5f, Vector3.up * -0.1f + Sim.Right * side + Sim.Out * 0.6f);
+        var grip = grips[i];
+        var wristFree = driving ? at + Vector3.down * 0.045f - free * new Vector3(0, -0.03f, 0.075f) : roped ? at - free * new Vector3(0, -0.028f, 0.095f) : at - free * new Vector3(0, 0, 0.15f);
+        // In the last centimetres it is the gripping pose, moved by what is left of the way.
+        bool known = onto || shaped > 0;
+        var wristGrip = grip.Wrist + (at - gripped[i]);
+        float blend = known ? Mathf.Max(shaped, onto ? Mathf.InverseLerp(0.3f, 0.03f, left) : 0) : 0;
+        var turn = known ? Quaternion.Slerp(free, grip.Rotation, blend) : free;
+        var wrist = known ? Vector3.Lerp(wristFree, wristGrip, blend) : wristFree;
+        float ready = limb.State == LimbState.Free ? 0 : 1;
+        for (int f = 0; f < 5; f++)
+            for (int j = 0; j < 3; j++)
+            {
+                float loose = fist ? (f == 0 ? 20 : j == 2 ? 50 : 72) : HandShape.Loose(f, j, ready);
+                pose.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(pose.Bend[f, j], loose, 1 - Mathf.Exp(-14 * dt)), grip.Bend[f, j], shaped);
+            }
+        if (shaped < 0.999f) { pose.Wrist = wrist; pose.Rotation = turn; }
+        else { pose.Wrist = wristGrip; pose.Rotation = grip.Rotation; }
+
+        // The shoulder goes along with a long reach; the tremor shows in the arm, the fingers stay on the rock.
+        var arm = pose.Wrist - pose.Shoulder;
+        float length = arm.magnitude, full = HandShape.UpperArm + HandShape.Forearm - 0.005f;
+        if (length > full * 0.85f) pose.Shoulder += arm / length * Mathf.Max(length - full, Mathf.Min(0.05f, length - full * 0.85f));
+        float shake = Tremble(i);
+        var hint = Vector3.down * 0.8f + Sim.Right * (side * 0.55f) + Sim.Out * 0.45f;
+        pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint + Shake(i * 40 + 3, shake * 0.16f));
+        if (!limb.On) pose.Wrist += Shake(i * 40, shake * 0.004f);
+
+        if (i == 0 || driving) held.gameObject.SetActive(Sim.PitonHand >= 0);
+        if (driving)
+        {
+            float deep = Vector3.Dot(at - Sim.PitonSpot.Point, Sim.Out);
+            held.SetPositionAndRotation(Sim.PitonSpot.Point + Sim.Out * (limb.Time < 0.4f ? Mathf.Max(deep - 0.02f, 0.1f) : Mathf.Lerp(0.1f, 0.012f, Sim.PitonDepth)) + (at - Sim.PitonSpot.Point - Sim.Out * deep), Quaternion.LookRotation(Vector3.up, Sim.Out));
+        }
+    }
+
+    readonly List<Vector3> path = new();
+
+    void Rope()
+    {
+        line.enabled = Sim.Pitons.Count > 0;
+        if (!line.enabled) return;
+        path.Clear();
+        foreach (var p in Sim.Pitons) path.Add(p.Point + p.Out * 0.02f + Vector3.down * 0.085f);
+        Vector3 from = path[^1], to = Sim.Hips - Sim.Out * 0.13f + Vector3.up * 0.04f;
+        float straight = Vector3.Distance(from, to), slack = Sim.RopeTension > 0 ? 0 : Mathf.Max(0, Sim.RopeLength - straight);
+        // A shallow hanging curve with this much spare length.
+        float sag = Mathf.Sqrt(0.375f * straight * Mathf.Min(slack, 1.5f));
+        for (int i = 1; i <= 18; i++)
+        {
+            float t = i / 18f;
+            var p = Vector3.Lerp(from, to, t) + Vector3.down * (sag * 4 * t * (1 - t));
+            if (i < 17 && Physics.Raycast(p + Sim.Out * 0.5f, -Sim.Out, out var wall, 0.5f, ~0, QueryTriggerInteraction.Ignore)) p = wall.point + Sim.Out * 0.008f;
+            path.Add(p);
+        }
+        line.positionCount = path.Count;
+        for (int i = 0; i < path.Count; i++) line.SetPosition(i, path[i]);
+    }
+
+    void Leave()
+    {
+        Climbing = false;
+        bool dead = Sim.State == ClimbState.Dead;
+        var seen = eye.position;
+        var look = eye.forward;
+        line.enabled = false;
+        held.gameObject.SetActive(false);
+        transform.SetPositionAndRotation(dead ? Sim.Hips - Vector3.up * ClimbSim.Stand : Sim.StandAt + Vector3.up * 0.05f, Quaternion.LookRotation(Holds.Flat(look, -Sim.Out)));
+        eye.localPosition = Vector3.up * EyeHeight;
+        eye.localRotation = Quaternion.Euler(pitch, 0, 0);
+        ease = dead ? Vector3.zero : transform.InverseTransformVector(seen - eye.position);
+        body.enabled = !dead;
+        Tackle(true);
+        if (dead) { falls.Die(); return; }
+        walker.enabled = true;
+        falls.Land(Sim.Drop);
+    }
+
+    /// After stepping off, the view glides from where it was to standing height.
+    void Settle(float dt)
+    {
+        if (ease == Vector3.zero || falls.Busy) { ease = Vector3.zero; return; }
+        ease *= Mathf.Exp(-6 * dt);
+        if (ease.sqrMagnitude < 1e-7f) ease = Vector3.zero;
+        eye.localPosition = Vector3.up * EyeHeight + ease;
+    }
+
+    void OnGUI()
+    {
+        float alpha = near ? 0.9f : Mathf.Clamp01(shown) * 0.9f;
+        if (alpha <= 0 || falls.Darkness > 0) return;
+        string text = near ? "E 바위 잡기" : note;
+        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Screen.height / 42 };
+        var at = new Rect(0, Screen.height * 0.76f, Screen.width, Screen.height * 0.06f);
+        GUI.color = new Color(0, 0, 0, alpha * 0.6f);
+        GUI.Label(new Rect(at.x + 1, at.y + 2, at.width, at.height), text, style);
+        GUI.color = new Color(1, 1, 1, alpha);
+        GUI.Label(at, text, style);
+    }
+}

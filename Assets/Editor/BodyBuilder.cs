@@ -36,14 +36,20 @@ public static class BodyBuilder
         importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
 
-        var skin = Lit(FishArt + name + ".mat");
-        skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
-        skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
-        skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
-        skin.SetFloat("_NormalScale", 1.3f);
-        // Water on the skin: a thin clear layer over the scales.
-        skin.SetFloat("_CoatMask", 0.5f);
-        Done(skin);
+        var skins = new[] { Lit(FishArt + name + ".mat"), Lit(FishArt + name + "_fins.mat") };
+        foreach (var skin in skins)
+        {
+            skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
+            skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
+            skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
+            skin.SetFloat("_NormalScale", 1.3f);
+            // Water on the skin: a thin clear layer over the scales.
+            skin.SetFloat("_CoatMask", 0.5f);
+        }
+        skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins
+        skins[1].SetFloat("_Thickness", 0.35f);
+        HDMaterial.SetDiffusionProfile(skins[1], Forest.Leaves);
+        foreach (var skin in skins) Done(skin);
 
         var root = new GameObject(name);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(FishArt + name + ".fbx"));
@@ -52,7 +58,7 @@ public static class BodyBuilder
         foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
         var lods = model.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).ToArray();
         float[] until = { 0.2f, 0.06f, 0.006f };
-        foreach (var r in lods) { r.sharedMaterial = skin; r.quality = SkinQuality.Bone2; r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
+        foreach (var r in lods) { r.sharedMaterials = skins; r.quality = SkinQuality.Bone2; r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
         var group = root.AddComponent<LODGroup>();
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();
@@ -72,6 +78,7 @@ public static class BodyBuilder
         var to = copy.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
         mesh.vertices = mesh.vertices.Select(to.MultiplyPoint3x4).ToArray();
         mesh.normals = mesh.normals.Select(n => to.MultiplyVector(n).normalized).ToArray();
+        mesh.triangles = mesh.triangles; // one material
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();
         Object.DestroyImmediate(copy.gameObject);

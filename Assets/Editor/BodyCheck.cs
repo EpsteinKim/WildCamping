@@ -32,7 +32,9 @@ public static class BodyCheck
         var angler = player.GetComponent<Angler>();
         angler.bot = true;
         Call(angler, "Start");
+        player.transform.rotation = Quaternion.Euler(0, 60, 0);
         Fish(angler);
+        player.transform.rotation = Quaternion.Euler(0, -90, 0);
         Catch(angler);
         Debug.Log("BODY CHECKED");
     }
@@ -46,7 +48,6 @@ public static class BodyCheck
         foreach (var name in new[] { "trout", "minnow", "char" })
         {
             var fish = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{name}.prefab"));
-            fish.Bind();
             fish.Weigh(1);
             var at = eye.position + eye.forward * 0.62f + eye.right * 0.2f;
             for (int i = 0; i < 90; i++) fish.Swim(at + eye.right * ((i - 89) * 0.012f) + Vector3.up * 0.02f, k == 0 ? 0 : 0.6f, 1 / 60f);
@@ -65,22 +66,30 @@ public static class BodyCheck
     {
         const float dt = 1 / 60f;
         float time = 0, bite = 0, landed = 0;
-        int part = 0;
+        var seen = new System.Collections.Generic.HashSet<string>();
+        void Once(string name) { if (seen.Add(name)) Shot(name); }
         void Step(float seconds) { for (float t = 0; t < seconds; t += dt, time += dt) angler.Tick(dt); }
-        Step(1); Shot("rod-0-ready");
-        angler.Hold = true; Step(0.9f); Shot("rod-1-loaded");
-        angler.Hold = false; Step(0.12f); Shot("rod-2-throw"); Step(0.3f); Shot("rod-3-followed"); Step(5); Shot("rod-4-waiting");
-        while (time < 300 && landed < 12)
+        Step(1);
+        Once("rod-0-ready");
+        while (time < 400 && landed < 12)
         {
             var sim = angler.Sim;
-            if (sim.Fish == FishState.Taking && (bite += dt) > 0.4f) { angler.Hold = true; Step(dt); angler.Hold = false; Step(0.08f); Shot("rod-5-strike"); bite = -9; }
+            if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
+            {
+                angler.Reel = false;
+                angler.Hold = true; Step(1.1f); Once("rod-1-loaded");
+                angler.Hold = false; Step(0.12f); Once("rod-2-throw"); Step(0.3f); Once("rod-3-followed"); Step(4); Once("rod-4-waiting");
+            }
+            if (sim.Fish == FishState.Taking && (bite += dt) > 0.4f) { angler.Hold = true; Step(dt); angler.Hold = false; Step(0.08f); Once("rod-5-strike"); bite = 0; }
             angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || angler.Note.StartsWith("너무 얕");
-            if (sim.Fish == FishState.Hooked && sim.Tension > 5 && part == 0) { part = 1; Shot("rod-6-fight"); }
-            if (sim.Fish == FishState.Hooked && angler.Reel && sim.Stamina < 0.6f && part == 1) { part = 2; Shot("rod-7-reeling"); }
+            if (sim.Fish == FishState.Hooked && sim.Tension > 5) Once("rod-6-fight");
+            if (sim.Fish == FishState.Hooked && angler.Reel && sim.Stamina < 0.6f) Once("rod-7-reeling");
             if (sim.Fish == FishState.Landed)
             {
                 landed += dt;
-                foreach (var (at, n) in new[] { (0.45f, 0), (1.4f, 1), (1.6f, 2), (4, 3), (11.5f, 4) }) if (landed >= at && landed < at + dt) Shot($"rod-8-landed-{n}");
+                // Turn away from the low sun, so that it falls on the fish.
+                if (landed > 1.6f && landed < 3) angler.transform.Rotate(0, dt * 100, 0);
+                foreach (var (at, n) in new[] { (0.45f, 0), (1.4f, 1), (2.6f, 2), (4, 3), (11.5f, 4) }) if (landed >= at) Once($"rod-8-landed-{n}");
             }
             Step(dt);
         }

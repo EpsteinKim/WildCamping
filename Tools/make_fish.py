@@ -212,8 +212,10 @@ for name in args[2:] or FISH:
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
     grey = c.mean(-1); silver = body * ramp(grey, .22, .6) * (1 - spots) * {'trout': .5, 'minnow': .55, 'char': .15}[name]
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
-    m = bpy.data.materials.new(name)
-    for o in lod: o.data.materials.clear(); o.data.materials.append(m)
+    for o in lod:  # the fins get their own material, because light shines through them
+        o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name)); o.data.materials.append(bpy.data.materials.get(name + '_fins') or bpy.data.materials.new(name + '_fins'))
+        mid = np.empty(len(o.data.polygons) * 3, np.float32); o.data.polygons.foreach_get('center', mid); w, s, h = mid.reshape(-1, 3).T; lo, hi, wide = (np.interp(s, shape[0], x) for x in shape[1:])
+        tall = (h - lo) / (hi - lo); fin = (tall > 1.04) | (tall < -.06) | (s > .9) | (np.abs(w) > wide * 1.25); o.data.polygons.foreach_set('material_index', fin.astype(np.int32))
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), .66 + .14 * body - .10 * ramp(grey, .5, .05) + .16 * wet], -1))
     a = rig(lod, name, p); bpy.data.objects.remove(high)

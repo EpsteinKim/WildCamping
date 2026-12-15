@@ -24,9 +24,7 @@ public class Fish : MonoBehaviour
     /// 1 when just lifted out, 0 when it has given up.
     public float Life { get; private set; } = 1;
 
-    void Awake() => Bind();
-
-    public void Bind()
+    void Bind()
     {
         if (head) return;
         foreach (var t in GetComponentsInChildren<Transform>())
@@ -48,6 +46,7 @@ public class Fish : MonoBehaviour
 
     public void Weigh(float kg)
     {
+        Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
         (Life, hanging, moved) = (1, false, false);
     }

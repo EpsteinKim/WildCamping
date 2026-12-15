@@ -143,6 +143,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 79afa77d6fc774d2a9c89d3d3e9b384f, type: 2}
+    - target: {fileID: -4050249620892157452, guid: 4dcd9e77283f34757983ae529346ba4f, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0e5e64da247554800a5053fbd28f8896, type: 2}
     - target: {fileID: 919132149155446097, guid: 4dcd9e77283f34757983ae529346ba4f, type: 3}
       propertyPath: m_Name
       value: trout
@@ -167,6 +171,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 79afa77d6fc774d2a9c89d3d3e9b384f, type: 2}
+    - target: {fileID: 2473163101819562390, guid: 4dcd9e77283f34757983ae529346ba4f, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0e5e64da247554800a5053fbd28f8896, type: 2}
     - target: {fileID: 2659682584790529542, guid: 4dcd9e77283f34757983ae529346ba4f, type: 3}
       propertyPath: m_Quality
       value: 2
@@ -187,6 +195,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 79afa77d6fc774d2a9c89d3d3e9b384f, type: 2}
+    - target: {fileID: 2659682584790529542, guid: 4dcd9e77283f34757983ae529346ba4f, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0e5e64da247554800a5053fbd28f8896, type: 2}
     m_RemovedComponents:
     - {fileID: 4742473837712756890, guid: 4dcd9e77283f34757983ae529346ba4f, type: 3}
     m_RemovedGameObjects: []

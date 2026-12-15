@@ -12,10 +12,22 @@ public class Walker : MonoBehaviour
     float pitch, fall;
     Vector3 move;
 
-    void Start()
+    void Awake()
     {
         body = GetComponent<CharacterController>();
         eye = GetComponentInChildren<Camera>().transform;
+    }
+
+    /// Climbing and falls switch this off and on; carry on from where they left the view, standing still.
+    void OnEnable()
+    {
+        pitch = Mathf.DeltaAngle(0, eye.localEulerAngles.x);
+        fall = 0;
+        move = Vector3.zero;
+    }
+
+    void Start()
+    {
         Cursor.lockState = CursorLockMode.Locked;
         // Uncapped, frames pile up on the GPU and arrive unevenly (3 to 60 ms); capped they are all 17 ms.
         QualitySettings.vSyncCount = 0;

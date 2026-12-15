@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -37,7 +38,8 @@ public static class WorldBuilder
         Lake();
         Sun();
         Sky();
-        Viewer(ground);
+        var camp = Viewer(ground);
+        Forest.Plant(ground, camp);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -162,7 +164,9 @@ public static class WorldBuilder
         water.surfaceType = WaterSurfaceType.OceanSeaLake;
         water.geometryType = WaterGeometryType.Infinite;
         water.scriptInteractions = true;
-        water.largeWindSpeed = 7;
+        water.largeWindSpeed = Wind.Speed * 1.4f;
+        water.largeOrientationValue = Wind.Heading;
+        water.ripplesMotionMode = WaterPropertyOverrideMode.Inherit;
         water.largeChaos = 0.9f;
         water.ripplesWindSpeed = 4;
         water.refractionColor = new Color(0.12f, 0.42f, 0.4f).linear;
@@ -205,6 +209,8 @@ public static class WorldBuilder
         var env = Add<VisualEnvironment>();
         env.skyType.Override(SkySettings.GetUniqueID<PhysicallyBasedSky>());
         env.skyAmbientMode.Override(SkyAmbientMode.Dynamic);
+        env.windOrientation.Override(Wind.Heading);
+        env.windSpeed.Override(Wind.Speed * 3.6f * 3); // km/h, faster aloft
         Add<PhysicallyBasedSky>();
 
         var fog = Add<Fog>();
@@ -222,6 +228,7 @@ public static class WorldBuilder
         clouds.cloudPreset = VolumetricClouds.CloudPresets.Sparse;
         clouds.bottomAltitude.Override(2200);
 
+        Add<DiffusionProfileList>().diffusionProfiles.Override(new[] { Forest.Leaves });
         Add<WaterRendering>().enable.Override(true);
         Add<ScreenSpaceReflection>().enabled.Override(true);
         Add<ScreenSpaceAmbientOcclusion>().intensity.Override(1);
@@ -241,9 +248,10 @@ public static class WorldBuilder
         var volume = new GameObject("Sky and weather").AddComponent<Volume>();
         volume.isGlobal = true;
         volume.sharedProfile = profile;
+        volume.gameObject.AddComponent<Wind>();
     }
 
-    static void Viewer(Terrain ground)
+    static Vector3 Viewer(Terrain ground)
     {
         // Walk west from the eastern hills until just above the waterline.
         var p = new Vector3(1500, 0, 60);
@@ -266,6 +274,7 @@ public static class WorldBuilder
         eye.AddComponent<HDAdditionalCameraData>().antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
         eye.AddComponent<AudioListener>();
         player.AddComponent<Walker>();
+        return p;
     }
 
     /// Renders fixed viewpoints to Logs/shots so the look can be checked without opening the editor.
@@ -294,6 +303,23 @@ public static class WorldBuilder
         Shot("3-overlook");
         cam.transform.SetPositionAndRotation(new Vector3(0, 3200, -3000), Quaternion.Euler(48, 0, 0));
         Shot("4-aerial");
+        // Inside the densest wood within reach of the shore.
+        var trees = ground.terrainData.treeInstances;
+        var best = Vector3.zero;
+        int most = 0;
+        for (int i = 0; i < trees.Length; i += 97)
+        {
+            var at = Vector3.Scale(trees[i].position, ground.terrainData.size) + ground.transform.position;
+            if (at.y > 60 || new Vector2(at.x, at.z).magnitude > 1500) continue;
+            int near = trees.Count(t => (t.position - trees[i].position).sqrMagnitude < 1e-4f);
+            if (near > most) { most = near; best = at; }
+        }
+        var floor = best + new Vector3(2.5f, 0, 2.5f);
+        floor.y = ground.SampleHeight(floor) + Landscape.Bottom + 1.65f;
+        cam.transform.SetPositionAndRotation(floor, Quaternion.Euler(-6, -80, 0));
+        Shot("5-wood");
+        System.Threading.Thread.Sleep(1500);
+        Shot("6-wood-later");
         Debug.Log("SHOTS DONE");
     }
 }

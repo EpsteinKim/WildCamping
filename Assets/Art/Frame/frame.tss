@@ -1,0 +1,47 @@
+:root { -unity-font: url("Resources/GowunBatang.ttf"); font-size: 34px; color: rgb(38, 32, 26); }
+
+.all { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.black { background-color: rgb(6, 5, 4); opacity: 0; }
+
+/* a sheet of paper laid on the left of the world */
+.sheet { position: absolute; left: 0; top: 0; bottom: 0; width: 900px; }
+.sheet.wide { width: 1290px; }
+.paper { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-image: url("paper.png"); -unity-background-scale-mode: stretch-to-fill; }
+.night { -unity-background-image-tint-color: rgb(216, 209, 199); } /* easier on eyes used to the dark */
+.column { position: absolute; left: 150px; top: 0; bottom: 0; width: 720px; justify-content: center; }
+.wide .column { width: 800px; left: 120px; }
+.heading { font-size: 82px; margin-bottom: 58px; letter-spacing: 2px; }
+.wide .heading { font-size: 54px; margin-bottom: 26px; }
+.note { font-size: 26px; color: rgb(84, 73, 60); margin-top: -34px; margin-bottom: 44px; }
+
+.line { flex-direction: row; align-items: center; height: 68px; margin-left: -64px; padding-left: 64px; }
+.wide .line { height: 52px; font-size: 30px; }
+.wide .gap { margin-top: 22px; }
+.keys .line { height: 47px; font-size: 28px; }
+.off { color: rgb(142, 130, 112); }
+.keys .off { color: rgb(38, 32, 26); }
+.stroke { position: absolute; left: 0; width: 50px; height: 12px; background-image: url("stroke.png"); -unity-background-image-tint-color: rgb(38, 32, 26); -unity-background-scale-mode: stretch-to-fill; opacity: 0; translate: -14px 0; transition-property: opacity, translate; transition-duration: 0.16s; }
+.chosen .stroke { opacity: 1; translate: 0 0; }
+.wide .name { width: 330px; }
+.keys .name { width: 400px; }
+.value { margin-left: 0; }
+.keys .value { color: rgb(84, 73, 60); }
+.track { width: 300px; height: 100%; }
+.beside { margin-left: 34px; }
+.rule { position: absolute; left: 0; right: 0; top: 50%; height: 2px; translate: 0 -1px; background-color: rgb(122, 109, 91); }
+.dot { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 8px; translate: -8px -8px; background-color: rgb(38, 32, 26); }
+
+/* the viewfinder */
+.finder { flex-direction: row; color: rgb(214, 205, 188); font-size: 24px; }
+.side { flex-grow: 1; background-color: rgb(9, 8, 7); }
+.middle { flex-shrink: 0; }
+.lid { height: 8%; background-color: rgb(9, 8, 7); flex-direction: row; justify-content: space-between; align-items: center; padding-left: 6px; padding-right: 6px; }
+.window { flex-grow: 1; }
+.corner { position: absolute; width: 34px; height: 34px; border-color: rgba(255, 250, 240, 0.75); }
+.top { top: 34px; border-top-width: 2px; }
+.bottom { bottom: 34px; border-bottom-width: 2px; }
+.left { left: 34px; border-left-width: 2px; }
+.right { right: 34px; border-right-width: 2px; }
+.mark { position: absolute; left: 50%; top: 50%; width: 64px; height: 44px; translate: -50% -50%; border-width: 2px; border-radius: 4px; border-color: rgba(255, 250, 240, 0.6); transition-property: scale, border-color; transition-duration: 0.14s; }
+.mark.focusing { scale: 0.72 0.72; border-color: rgb(255, 250, 240); }
+.shutter { background-color: rgb(4, 4, 3); }

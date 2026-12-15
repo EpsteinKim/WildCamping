@@ -3,6 +3,8 @@
 
 // xy: direction on the ground, z: speed in m/s. Set by Wind.cs.
 float4 _Wind;
+// Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
+float4 _Walker;
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -28,6 +30,24 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float3 arm = here - root;
     float own = WindHash(root.xz) * 6.283, force = _Wind.z / 8;
     float gust = Gust(root.xz, time);
+
+#ifdef _SOFT_PLANT
+    // Grass and ferns: lie down in gusts, part around the walker, sink into the ground far away.
+    float tall = max(arm.y, 0);
+    float shiver = sin(time * 4.1 + dot(here.xz, float2(3.1, 2.3))) * 0.5 + sin(time * 7.3 + dot(here.xz, float2(5.3, 6.1))) * 0.25;
+    float press = force * (0.12 + 0.75 * gust * gust + 0.16 * shiver * (0.3 + gust));
+    float3 push = float3(_Wind.x * press, 0, _Wind.y * press);
+    float2 away = here.xz - _Walker.xz;
+    float apart = length(away), near = saturate(1 - apart / 0.7) * step(abs(root.y - _Walker.y), 1.5);
+    push.xz += away / max(apart, 0.05) * near * near * 1.6;
+    float bend = length(push.xz);
+    here.xz += push.xz * tall / (1 + bend * 0.6);
+    here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;
+    float gone = saturate((distance(root.xz, _WorldSpaceCameraPos.xz) / _Walker.w - 0.6) / 0.4);
+    here.y -= (tall + 0.05) * gone;
+    input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here));
+    return input;
+#endif
 
     // The whole plant leans with the gust and swings back at its own pace; the root stays put.
     float height = max(arm.y, 0), reach = height * height / (height + 12);

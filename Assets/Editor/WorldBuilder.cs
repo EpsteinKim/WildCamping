@@ -73,6 +73,14 @@ public static class WorldBuilder
         s.supportSSAO = true;
         s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
         s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;
+        // Draw at three quarters of the resolution and rebuild the rest from previous frames.
+        s.dynamicResolutionSettings.enabled = true;
+        s.dynamicResolutionSettings.dynResType = DynamicResolutionType.Hardware;
+        s.dynamicResolutionSettings.useMipBias = true;
+        s.dynamicResolutionSettings.upsampleFilter = DynamicResUpscaleFilter.TAAU;
+        s.dynamicResolutionSettings.advancedUpscalersByPriority = new System.Collections.Generic.List<AdvancedUpscalers> { AdvancedUpscalers.STP };
+        s.dynamicResolutionSettings.forceResolution = true;
+        s.dynamicResolutionSettings.forcedPercentage = 75;
         asset.currentPlatformRenderPipelineSettings = s;
         EditorUtility.SetDirty(asset);
         var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
@@ -277,7 +285,9 @@ public static class WorldBuilder
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 20000;
         cam.fieldOfView = 65;
-        eye.AddComponent<HDAdditionalCameraData>().antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+        var view = eye.AddComponent<HDAdditionalCameraData>();
+        view.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+        view.allowDynamicResolution = true;
         eye.AddComponent<AudioListener>();
         player.AddComponent<Walker>();
         return p;

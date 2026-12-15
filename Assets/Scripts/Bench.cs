@@ -29,15 +29,15 @@ public static class Bench
             var home = transform.position;
             var report = new StringWriter();
 
-            foreach (var (name, x, z, up, yaw) in new[]
+            foreach (var (name, x, z, up, yaw, pitch) in new[]
             {
-                ("shore", home.x, home.z, 1.65f, -90f), ("to-wood", home.x, home.z, 1.65f, 60f),
-                ("wood", home.x + 130, home.z + 75, 1.65f, -60f), ("overlook", 1300f, 900f, 40f, 237f),
+                ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
+                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
             })
             {
                 var p = new Vector3(x, 0, z);
                 p.y = ground.SampleHeight(p) + Landscape.Bottom + up;
-                transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
+                transform.SetPositionAndRotation(p, Quaternion.Euler(pitch, yaw, 0));
                 for (int i = 0; i < 200; i++) yield return null;
                 var ms = new float[400];
                 var gpu = new double[400];

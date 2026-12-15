@@ -94,15 +94,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: a5adb20a85d8c4b18810df495cd3d1f7, type: 3}
       propertyPath: m_LODs.Array.data[0].screenRelativeHeight
-      value: 0.6
+      value: 0.75
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: a5adb20a85d8c4b18810df495cd3d1f7, type: 3}
       propertyPath: m_LODs.Array.data[1].screenRelativeHeight
-      value: 0.21
+      value: 0.28
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: a5adb20a85d8c4b18810df495cd3d1f7, type: 3}
       propertyPath: m_LODs.Array.data[2].screenRelativeHeight
-      value: 0.09
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: a5adb20a85d8c4b18810df495cd3d1f7, type: 3}
       propertyPath: m_LODs.Array.data[3].screenRelativeHeight

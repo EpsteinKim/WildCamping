@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// Grass and ferns around the camera only. The ground paint decides what grows; each cell always regrows the same.
+public class GroundCover : MonoBehaviour
+{
+    [System.Serializable] public class Surfaces { public int lod; public Material[] list; }
+    [System.Serializable] public class Plant { public Mesh[] lods; public List<Surfaces> surfaces = new(); }
+
+    public Terrain ground;
+    public Plant[] plants;
+
+    const float Cell = 8, Spacing = 1.15f, Reach = 55;
+    static readonly float[] LodEnds = { 9, 22, Reach };
+    static readonly int WalkerId = Shader.PropertyToID("_Walker");
+
+    class Patch { public Matrix4x4[][] at; public Bounds bounds; }
+
+    readonly Dictionary<Vector2Int, Patch> cells = new();
+    readonly List<Vector2Int> old = new();
+    readonly Plane[] frustum = new Plane[6];
+    Matrix4x4[][] batch;
+    int[] count;
+    Camera eye;
+    Transform walker;
+
+    void Start()
+    {
+        eye = Camera.main;
+        walker = eye.transform.root;
+        batch = new Matrix4x4[plants.Length * 3][];
+        count = new int[batch.Length];
+        for (int i = 0; i < batch.Length; i++) batch[i] = new Matrix4x4[1023];
+    }
+
+    void LateUpdate()
+    {
+        var p = eye.transform.position;
+        var feet = walker.position;
+        Shader.SetGlobalVector(WalkerId, new Vector4(feet.x, feet.y, feet.z, Reach));
+        GeometryUtility.CalculateFrustumPlanes(eye, frustum);
+        var here = new Vector2Int(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
+        int far = Mathf.CeilToInt(Reach / Cell), grown = 0;
+        for (int z = -far; z <= far; z++)
+            for (int x = -far; x <= far; x++)
+            {
+                var key = here + new Vector2Int(x, z);
+                var mid = new Vector2((key.x + 0.5f) * Cell, (key.y + 0.5f) * Cell);
+                float away = Mathf.Max(0, Vector2.Distance(mid, new Vector2(p.x, p.z)) - Cell * 0.5f);
+                if (away > Reach) continue;
+                if (!cells.TryGetValue(key, out var patch))
+                {
+                    // Spread new growth over frames, except right at the feet.
+                    if (grown > 6 && away > 20) continue;
+                    cells[key] = patch = Grow(key);
+                    grown++;
+                }
+                if (patch == null || !GeometryUtility.TestPlanesAABB(frustum, patch.bounds)) continue;
+                int lod = away < LodEnds[0] ? 0 : away < LodEnds[1] ? 1 : 2;
+                for (int k = 0; k < plants.Length; k++) Queue(k, lod, patch.at[k]);
+            }
+        for (int i = 0; i < batch.Length; i++) Draw(i);
+
+        old.Clear();
+        foreach (var key in cells.Keys) if (Mathf.Max(Mathf.Abs(key.x - here.x), Mathf.Abs(key.y - here.y)) > far + 2) old.Add(key);
+        foreach (var key in old) cells.Remove(key);
+    }
+
+    void Queue(int plant, int lod, Matrix4x4[] at)
+    {
+        int slot = plant * 3 + lod;
+        if (count[slot] + at.Length > 1023) Draw(slot);
+        System.Array.Copy(at, 0, batch[slot], count[slot], at.Length);
+        count[slot] += at.Length;
+    }
+
+    void Draw(int slot)
+    {
+        if (count[slot] == 0) return;
+        var plant = plants[slot / 3];
+        var mesh = plant.lods[slot % 3];
+        var surfaces = plant.surfaces[slot % 3].list;
+        for (int i = 0; i < surfaces.Length; i++)
+            Graphics.RenderMeshInstanced(new RenderParams(surfaces[i])
+            {
+                worldBounds = new Bounds(eye.transform.position, Vector3.one * Reach * 2.5f),
+                shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true,
+            }, mesh, i, batch[slot], count[slot]);
+        count[slot] = 0;
+    }
+
+    Patch Grow(Vector2Int key)
+    {
+        var data = ground.terrainData;
+        var origin = ground.transform.position;
+        var rng = new System.Random(key.x * 73856093 ^ key.y * 19349663);
+        float R() => (float)rng.NextDouble();
+        var lists = new List<Matrix4x4>[plants.Length];
+        for (int i = 0; i < lists.Length; i++) lists[i] = new();
+        float low = float.MaxValue, high = float.MinValue;
+        int across = Mathf.RoundToInt(Cell / Spacing), res = data.alphamapResolution;
+        float u0 = (key.x * Cell - origin.x) / data.size.x, v0 = (key.y * Cell - origin.z) / data.size.z, span = Cell / data.size.x;
+        if (u0 < 0 || v0 < 0 || u0 + span >= 1 || v0 + span >= 1) return null;
+        int px = (int)(u0 * res), pz = (int)(v0 * res), wide = Mathf.Min(Mathf.CeilToInt(span * res) + 1, res - Mathf.Max(px, pz));
+        var paint = data.GetAlphamaps(px, pz, wide, wide); // layers: grass, forest, rock, pebble, snow, cliff
+        for (int j = 0; j < across; j++)
+            for (int i = 0; i < across; i++)
+            {
+                float s = (i + R()) / across, t = (j + R()) / across, u = u0 + s * span, v = v0 + t * span;
+                int a = Mathf.Min((int)(s * (wide - 1)), wide - 1), b = Mathf.Min((int)(t * (wide - 1)), wide - 1);
+                float grass = paint[b, a, 0], forest = paint[b, a, 1], roll = R(), pick = R(), turn = R() * 360, size = 0.75f + R() * 0.6f;
+                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * 0.95f + forest * 0.35f ? (int)(pick * 2.999f) : -1;
+                var up = data.GetInterpolatedNormal(u, v);
+                if (kind < 0 || up.y < 0.8f) continue;
+                float y = data.GetInterpolatedHeight(u, v) + origin.y;
+                low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+                lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z),
+                    Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), new Vector3(size, size * (0.8f + pick * 0.5f), size)));
+            }
+        if (low > high) return null;
+        var bounds = new Bounds();
+        bounds.SetMinMax(new Vector3(key.x * Cell - 1, low - 1, key.y * Cell - 1), new Vector3((key.x + 1) * Cell + 1, high + 1.5f, (key.y + 1) * Cell + 1));
+        return new Patch { at = System.Array.ConvertAll(lists, l => l.ToArray()), bounds = bounds };
+    }
+}

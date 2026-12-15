@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Rebuild the world and render the check views into Logs/shots. ./shoot.sh -s skips the rebuild.
+# Rebuild the world and render the check views into Logs/shots. ./shoot.sh -s skips the rebuild, -b only rebuilds.
 # Unity starts through `open -g -j` so it stays hidden and never takes focus. `open` hides the exit code, so the log decides.
 cd "${0:a:h}"; mkdir -p Logs
 U=/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app
@@ -10,4 +10,4 @@ run() {
   grep -q "$2" $log
 }
 [[ $1 == -s ]] || run WorldBuilder.Build 'WORLD BUILT' || exit 1
-run WorldBuilder.Shoot 'SHOTS DONE'
+[[ $1 == -b ]] || run WorldBuilder.Shoot 'SHOTS DONE'

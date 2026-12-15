@@ -14,21 +14,25 @@ public static class GroundCheck
     public static void FarNoon() => Run("noon", High, true);
     public static void FarEvening() => Run("evening", Low, true);
 
-    /// Rebuilds the world with this look and saves it.
-    public static void Build()
-    {
-        WorldBuilder.Build();
-        GroundBuilder.Add(GameObject.Find("Player"), GameObject.Find("Ground").GetComponent<Terrain>());
-        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
-        Debug.Log("GROUND BUILT");
-    }
+    /// The same noon under the air and exposure proposed for the day cycle.
+    public static void AirNoon() => Run("air-noon", High, false, true);
+    public static void AirFarNoon() => Run("air-noon", High, true, true);
 
-    static void Run(string time, Quaternion sun, bool far)
+    static void Run(string time, Quaternion sun, bool far, bool air = false)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         GameObject.Find("Sun").transform.rotation = sun;
-        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
+        var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
+        profile.TryGet(out Exposure exposure);
+        if (air)
+        {
+            profile.TryGet(out Fog fog);
+            exposure.compensation.Override(1.1f);
+            fog.meanFreePath.Override(9000);
+            fog.maximumHeight.Override(900);
+            fog.albedo.Override(new Color(0.72f, 0.84f, 1));
+        }
         exposure.adaptationMode.Override(AdaptationMode.Fixed);
         Views(ground, time, far);
         Debug.Log("GROUND SHOTS DONE");
@@ -61,6 +65,11 @@ public static class GroundCheck
             Shot("summit-lake", -96, 1792, 40, 14, 170);
             Shot("edge-east", 1500, 300, 120, 2, 80);
             Shot("walls", 500, 900, 20, -8, 350);
+            float tallest = float.MinValue;
+            for (float z = -2040; z <= 2040; z += 2)
+                for (float x = -2040; x <= 2040; x += 2)
+                    if ((new Vector2(x, z) - Sites.Summit).magnitude > 60) tallest = Mathf.Max(tallest, Y(x, z));
+            Debug.Log($"GROUND HEIGHTS summit {Y(Sites.Summit.x, Sites.Summit.y)}, next {tallest}");
             return;
         }
 
@@ -68,22 +77,11 @@ public static class GroundCheck
         Shot("forest-edge", camp.x + 60, camp.z + 20, 1.65f, -2, 75);
         Shot("overlook", 1300, 900, 40, 3, 237);
 
-        // The foot of the tallest wall that can be reached on foot, 5 m away from it.
-        Vector3 wall = default, up = default;
-        float steepest = 0;
-        for (float z = -1800; z < 1800; z += 8)
-            for (float x = -1800; x < 1800; x += 8)
-            {
-                float y = Y(x, z);
-                if (y < 60 || y > 330) continue;
-                var rise = new Vector3(Y(x + 8, z) - Y(x - 8, z), 0, Y(x, z + 8) - Y(x, z - 8));
-                if (rise.magnitude > steepest) { steepest = rise.magnitude; wall = new Vector3(x, 0, z); up = rise.normalized; }
-            }
-        while (Y(wall.x, wall.z) - Y(wall.x - up.x * 3, wall.z - up.z * 3) > 2.4f) wall -= up;
-        Debug.Log($"GROUND VIEWS wall foot {wall} at {Y(wall.x, wall.z)} m, uphill {up}, {steepest} m up in 16 m");
-        wall -= up * 5;
+        // 5 m from the foot of the tallest wall that can be reached on foot.
+        var up = new Vector3(-0.55f, 0, 0.84f);
+        var wall = new Vector3(1163.64f, 0, 1705.45f) - up * 5;
         float yaw = Mathf.Atan2(up.x, up.z) * Mathf.Rad2Deg;
-        Shot("wall", wall.x, wall.z, 1.65f, -12, yaw + 15);
+        Shot("wall", wall.x, wall.z, 1.65f, -32, yaw + 15);
         Shot("wall-60m", wall.x - up.x * 55, wall.z - up.z * 55, 3, -15, yaw);
     }
 }

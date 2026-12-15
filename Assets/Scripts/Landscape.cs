@@ -78,7 +78,21 @@ public static class Landscape
         Crags(h, size, drops / 2, seed + 1);
     }
 
-    /// Sharp ridges, ribs and broken cliff bands. Only above about 300 m, so that paths and places below stay where they are.
+    /// 0 around the places to find and the ways between them, 1 where the rock may change freely.
+    static float Apart(float x, float z)
+    {
+        float apart = 1;
+        void Keep(Vector2 a, Vector2 b)
+        {
+            var p = new Vector2(x, z);
+            float along = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max((b - a).sqrMagnitude, 1));
+            apart = Mathf.Min(apart, Mathf.SmoothStep(0, 1, ((p - Vector2.Lerp(a, b, along)).magnitude - 70) / 90));
+        }
+        Keep(Sites.Pass, Sites.BentTree); Keep(Sites.Hut, Sites.Foot); Keep(Sites.Hut, Sites.Pond);
+        return apart;
+    }
+
+    /// Sharp ridges, ribs and broken cliff bands, on steep rock and crests above about 300 m only, so that paths and places stay where they are.
     static void Crags(float[,] h, float size, int drops, int seed)
     {
         int n = h.GetLength(0);
@@ -90,21 +104,25 @@ public static class Landscape
             for (int x = 0; x < n; x++)
             {
                 float px = x * cell - size / 2, pz = z * cell - size / 2, y = h[z, x] * Height + Bottom;
-                float free = high[z, x] = Mathf.SmoothStep(0, 1, (y - 300) / 130);
-                if (free == 0) continue;
+                float free = Mathf.SmoothStep(0, 1, (y - 300) / 130);
+                high[z, x] = 0;
+                if (free == 0 || (free *= Apart(px, pz)) == 0) continue;
                 float gx = wide[z, Mathf.Min(x + 1, n - 1)] - wide[z, Mathf.Max(x - 1, 0)], gz = wide[Mathf.Min(z + 1, n - 1), x] - wide[Mathf.Max(z - 1, 0), x];
                 float steep = Mathf.SmoothStep(0, 1, (Mathf.Sqrt(gx * gx + gz * gz) * Height / (2 * cell) - 0.35f) / 0.6f);
 
-                float crest = y - (wide[z, x] * Height + Bottom);
+                float crest = y - (wide[z, x] * Height + Bottom), top = Mathf.SmoothStep(0, 1, (crest - 4) / 12);
+                free *= Mathf.Max(steep, top);
+                high[z, x] = free;
                 y += Mathf.Clamp(crest * 0.9f, -8, 30) * free;
-                y += (Ridges(px + Fbm(px, pz, 300, 2) * 70, pz, 260, 5) - 0.45f) * Mathf.Lerp(26, 95, steep) * free;
+                y += (Ridges(px + Fbm(px, pz, 300, 2) * 70, pz, 260, 5) - 0.45f) * Mathf.Lerp(30, 80, steep) * free;
 
                 // Hard beds stand as walls between softer ones that weather back to ledges.
                 float bedHeight = 62, dip = px * 0.13f + pz * 0.06f + Fbm(px + 900, pz, 420, 4) * 90;
                 float bed = (y + dip) / bedHeight, f = bed - Mathf.Floor(bed);
                 float stepped = (Mathf.Floor(bed) + Mathf.SmoothStep(0, 1, (f - 0.3f) / 0.4f)) * bedHeight - dip;
                 float hard = Mathf.SmoothStep(0, 1, (Fbm(px - 3000, pz + 800, 700, 3) + 0.25f) / 0.4f);
-                y = Mathf.Lerp(y, stepped, 0.75f * hard * steep * free);
+                y = Mathf.Lerp(y, stepped, 0.75f * hard * steep * (1 - top) * free);
+                if (size == Size && y > 1105) y = 1105 + (y - 1105) * 0.3f; // the summit stays the highest
                 h[z, x] = Mathf.Clamp01((y - Bottom) / Height);
             }
         });

@@ -82,6 +82,18 @@ Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 }
 
 float Grey(float3 c) { return dot(c, float3(0.3, 0.59, 0.11)); }
+
+#ifdef ENABLE_TERRAIN_PERPIXEL_NORMAL
+// The sampler only knows 256 steps between two samples, which shows as stripes on walls.
+float Tall(float2 at)
+{
+    int2 i = (int2)floor(at), most = (int2)(1 / _TerrainHeightmapRecipSize.xy) - 1;
+    float2 f = at - i;
+    #define TALL(x, y) UnpackHeightmap(_TerrainHeightmapTexture.Load(int3(clamp(i + int2(x, y), 0, most), 0)))
+    return lerp(lerp(TALL(0, 0), TALL(1, 0), f.x), lerp(TALL(0, 1), TALL(1, 1), f.x), f.y);
+}
+#endif
+
 float4 Cloud(float2 uv) { return SAMPLE_TEXTURE2D(_GroundNoise, s_trilinear_repeat_sampler, uv); }
 
 void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
@@ -90,7 +102,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     PackageTerrainLitShade(uv, surface);
 #else
     float2 texel = (uv / _TerrainHeightmapRecipSize.zw + 0.5) * _TerrainHeightmapRecipSize.xy;
-    float tall = UnpackHeightmap(SAMPLE_TEXTURE2D_LOD(_TerrainHeightmapTexture, s_linear_clamp_sampler, texel, 0));
+    float tall = Tall(uv / _TerrainHeightmapRecipSize.zw);
     float3 n = normalize(SAMPLE_TEXTURE2D(_TerrainNormalmapTexture, sampler_TerrainNormalmapTexture, texel).rgb * 2 - 1);
     float3 p = GetAbsolutePositionWS(TransformObjectToWorld(float3(uv.x / _TerrainHeightmapRecipSize.z * _TerrainHeightmapScale.x,
         tall * _TerrainHeightmapScale.y, uv.y / _TerrainHeightmapRecipSize.w * _TerrainHeightmapScale.z)));
@@ -114,13 +126,13 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     UNITY_BRANCH if (w[0] > 0.01)
     {
-        looks[0] = Flat(_Splat0, _Normal0, _Mask0, 6, min(soilLevel, 2), bent, dx, dy);
-        looks[0].colour *= _DiffuseRemapScale0.rgb * lerp(float3(1.25, 1.02, 0.72), float3(0.72, 0.9, 0.66), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
+        looks[0] = Flat(_Splat0, _Normal0, _Mask0, 6, min(soilLevel, 1), bent, dx, dy);
+        looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.7) * _DiffuseRemapScale0.rgb * lerp(float3(1.12, 1.04, 0.84), float3(0.72, 0.92, 0.66), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
-        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 4, min(soilLevel, 2), bent, dx, dy);
-        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(0.7, 1.15, near.g);
+        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 4, 0, bent, dx, dy);
+        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.62, 0.72, 0.5), float3(1, 0.95, 0.85), near.g);
     }
     UNITY_BRANCH if (w[2] > 0.01)
     {
@@ -129,11 +141,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[3] > 0.01)
     {
-        looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 2), bent, dx, dy);
+        looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
         // River pebbles at the lake, broken grey rock higher up.
         float scree = saturate((p.y - 6) / 20);
         float grey = Grey(looks[3].colour);
-        looks[3].colour = lerp(looks[3].colour, grey * float3(0.8, 0.77, 0.73), scree) * _DiffuseRemapScale3.rgb;
+        looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb;
     }
     UNITY_BRANCH if (w[4] > 0.01)
     {
@@ -163,7 +175,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     k.colour = 0; k.slope = 0; k.mask = 0;
     for (int j = 0; j < 5; j++)
     {
-        float b = max(0, v[j] - top + 0.14) * step(0.01, w[j]);
+        float b = max(0, v[j] - top + 0.07) * step(0.01, w[j]);
         k.colour += looks[j].colour * b; k.slope += looks[j].slope * b; k.mask += looks[j].mask * b;
         total += b;
     }

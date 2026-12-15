@@ -29,6 +29,43 @@ public static class GroundBuilder
         Debug.Log("GROUND DRESSED");
     }
 
+    /// Call after every builder that changes heights. Doubles the height grid: rounds the waterline and the high rock, and leaves the ground between exactly as it was.
+    public static void Refine(Terrain ground)
+    {
+        var data = ground.terrainData;
+        int n = data.heightmapResolution, m = (n - 1) * 2 + 1;
+        float cell = data.size.x / (m - 1);
+        var h = data.GetHeights(0, 0, n, n);
+        var fine = new float[m, m];
+        // Through the samples in one direction, half way: a curve or a straight line.
+        static float Curve(float a, float b, float c, float d) => (9 * (b + c) - a - d) / 16;
+        Parallel.For(0, m, j =>
+        {
+            for (int i = 0; i < m; i++)
+            {
+                int x = i / 2, z = j / 2;
+                float At(int dx, int dz) => h[Mathf.Clamp(z + dz, 0, n - 1), Mathf.Clamp(x + dx, 0, n - 1)];
+                bool ox = i % 2 == 1, oz = j % 2 == 1;
+                float Row(int dz) => ox ? Curve(At(-1, dz), At(0, dz), At(1, dz), At(2, dz)) : At(0, dz);
+                float straight = ox && oz ? (At(0, 0) + At(1, 0) + At(0, 1) + At(1, 1)) / 4 : ox ? (At(0, 0) + At(1, 0)) / 2 : oz ? (At(0, 0) + At(0, 1)) / 2 : At(0, 0);
+                float round = oz ? Curve(Row(-1), Row(0), Row(1), Row(2)) : Row(0);
+                float y = straight * Landscape.Height + Landscape.Bottom, px = i * cell, pz = j * cell;
+                float shore = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(y) - 1) / 1.5f), high = Mathf.SmoothStep(0, 1, (y - 480) / 80);
+                y = Mathf.Lerp(straight, round, Mathf.Max(shore, high)) * Landscape.Height + Landscape.Bottom;
+                // Small coves and bars along the waterline.
+                y += shore * ((Mathf.PerlinNoise(px / 6.3f + 40, pz / 6.3f + 40) - 0.5f) * 0.22f + (Mathf.PerlinNoise(px / 2.3f + 90, pz / 2.3f + 90) - 0.5f) * 0.08f);
+                fine[j, i] = (y - Landscape.Bottom) / Landscape.Height;
+            }
+        });
+        var size = data.size;
+        data.heightmapResolution = m;
+        data.size = size; // the resolution changes it
+        data.SetHeights(0, 0, fine);
+        data.SetTreeInstances(data.treeInstances, true);
+        AssetDatabase.SaveAssets();
+        Debug.Log("GROUND REFINED");
+    }
+
     static void Mask(TerrainLayer layer)
     {
         string name = layer.name;

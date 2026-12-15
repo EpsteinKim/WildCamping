@@ -31,6 +31,7 @@ public class Climber : MonoBehaviour
     Walker walker;
     Falls falls;
     MonoBehaviour angler;
+    Camper camper;
     LineRenderer line;
     Vector3 ease, sway;
     float yaw, pitch, roll, clock;
@@ -45,6 +46,7 @@ public class Climber : MonoBehaviour
         walker = GetComponent<Walker>();
         falls = GetComponent<Falls>();
         angler = GetComponent<Angler>();
+        camper = GetComponent<Camper>();
         Sim = new ClimbSim();
         Sim.Happened += On;
         line = new GameObject("Climbing rope").AddComponent<LineRenderer>();
@@ -93,11 +95,12 @@ public class Climber : MonoBehaviour
         var mouse = Mouse.current;
         if (bot || keys == null || mouse == null || Time.timeScale == 0) return;
         bool active = Cursor.lockState == CursorLockMode.Locked && !falls.Busy;
+        Sim.Warm = Warmth.Level;
         if (!Climbing)
         {
             Sim.Rest(dt);
             Settle(dt);
-            near = active && walker.enabled && !walker.HandsFull && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
+            near = active && walker.enabled && !walker.Seated && !walker.HandsFull && (!camper || camper.HandsFree) && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider && !none[0].collider.GetComponentInParent<CampSpot>();
             if (near) Hint.Offer("E  바위 잡기");
             if (near && keys.eKey.wasPressedThisFrame) Take();
             return;
@@ -194,7 +197,7 @@ public class Climber : MonoBehaviour
     float Tremble(int hand)
     {
         var l = Sim.Limbs[hand];
-        return l.On ? Mathf.Clamp01(Mathf.InverseLerp(0.55f, 1.1f, l.Strain) * 0.6f + Mathf.InverseLerp(0.55f, 0.1f, l.Strength) * 0.6f + l.Slip * 0.4f) : 0;
+        return l.On ? Mathf.Clamp01(Mathf.InverseLerp(0.55f, 1.1f, l.Strain) * 0.6f + Mathf.InverseLerp(0.55f, 0.1f, l.Strength) * 0.6f + l.Slip * 0.4f) * (1 - 0.6f * Sim.Warm) : 0;
     }
 
     /// Muscle tremor, about nine a second. Smooth noise of time, so it looks the same at any frame rate.

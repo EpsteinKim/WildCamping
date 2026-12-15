@@ -58,3 +58,10 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - 나방, 하루살이, 물결 고리는 직접 만들었다.
 
 글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.
+
+야영지에서 하는 일(채집, 냄비, 차, 장작): Tools/make_camplife.py로 줄이고 거리별 모델을 더했다.
+- 그물버섯 한 쌍: "Boletus Edulis", armand_81, CC BY 4.0 (sketchfab.com/3d-models/5b44bf5273414a8193df3033c9cddb5e, Objaverse에서 받음)
+- 그물버섯 하나: "Boletus edulis mushroom", JevinJones, CC BY 4.0 (d4ce6c6ce6e5449485936f9efb46a97c, Objaverse). 색을 갈색으로 고쳤다.
+- 빌베리 덤불: "Blueberry", rufusrockwell, CC BY 4.0 (2d6ec794ac5c45939a7f23cb9d219e10, Objaverse). 줄기를 낮게 모아 덤불로 만들었다.
+- 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
+- 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.

@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// Splitting a log on the block. Hold left to raise the hatchet, let go to bring it down where one looks.
+public class Chopper : Chore
+{
+    public Transform hatchet, block, rounds, woodpile;
+    public GameObject round, half;
+    public Pouch pouch;
+    /// The cutting edge in the hatchet's own space, and the way its handle leans while it stands in the block, in degrees.
+    public Vector3 edge;
+    public float handle;
+
+    /// For sound: wood stood on the block, a blow that stuck with its strength, the log falling apart, wood carried to the pile.
+    public event Action Set, Split, Stacked, Missed;
+    public event Action<float> Stuck;
+
+    enum Act { None, Ready, Strike, Bite, Fallen, Stack }
+
+    static readonly Vector3 Butt = new(0, -0.035f, 0); // where the hand holds the handle
+    const float Tall = 0.34f, Wide = 0.105f;
+
+    Act act;
+    Pose rest; // in the block, where it always stands
+    CharacterController body;
+    Transform log;
+    readonly List<Rigidbody> halves = new();
+    readonly List<(Transform body, Vector3 from, Quaternion turn, Transform slot)> flying = new();
+    Vector3 top, aim;
+    float t, raise, power, cracked, fetched;
+    float miss, bent;
+
+    public override bool Busy => act is Act.Ready or Act.Strike or Act.Bite;
+    public override bool Wants(CampSpot spot) => Busy;
+
+    public override void Begin(Camper owner)
+    {
+        base.Begin(owner);
+        body = GetComponent<CharacterController>();
+        rest = new Pose(hatchet.position, hatchet.rotation);
+        var box = block.GetComponentInChildren<Renderer>().bounds;
+        top = new Vector3(box.center.x, box.max.y, box.center.z);
+        if (Physics.Raycast(top + Vector3.up * 0.5f, Vector3.down, out var hit, 1.5f, ~0, QueryTriggerInteraction.Ignore) && hit.collider.transform.IsChildOf(block)) top = hit.point;
+    }
+
+    void Start()
+    {
+        int Standing(Transform of) { int n = 0; foreach (Transform t in of) if (t.gameObject.activeSelf) n++; return n; }
+        void Leave(Transform of, int n) { for (int i = 0; i < of.childCount; i++) of.GetChild(i).gameObject.SetActive(i < n); }
+        Save.Part("firewood", () => new Vector2Int(Standing(woodpile), Standing(rounds)), n => { Leave(woodpile, n.x); Leave(rounds, n.y); });
+    }
+
+    Transform Next(Transform of, bool standing)
+    {
+        if (standing) { for (int i = of.childCount - 1; i >= 0; i--) if (of.GetChild(i).gameObject.activeSelf) return of.GetChild(i); }
+        else for (int i = 0; i < of.childCount; i++) if (!of.GetChild(i).gameObject.activeSelf) return of.GetChild(i);
+        return null;
+    }
+
+    public override string Offer(CampSpot spot)
+    {
+        if (act == Act.Ready) return raise > 0 ? "" : "왼쪽 버튼을 눌러 들고, 통나무를 보며 놓습니다   E  그만두기";
+        if (Busy || !Is(spot, CampSpot.Kind.Block) || camper.Seated) return "";
+        if (act == Act.Fallen) return "E  장작 쌓기";
+        if (act == Act.Stack) return "";
+        return Next(rounds, true) ? "E  통나무 쪼개기" : "쪼갤 통나무가 없습니다";
+    }
+
+    public override void Use(CampSpot spot)
+    {
+        if (act == Act.Ready) { if (raise <= 0) Quit(); return; }
+        if (Busy || !Is(spot, CampSpot.Kind.Block)) return;
+        if (act == Act.Fallen) { Stack(); return; }
+        var from = act == Act.None ? Next(rounds, true) : null;
+        if (!from) return;
+        from.gameObject.SetActive(false);
+        log = Instantiate(round, top + Vector3.up * Tall / 2, Quaternion.Euler(90, transform.eulerAngles.y, 0)).transform;
+        foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
+        (act, t, raise, cracked, fetched) = (Act.Ready, 0, 0, 0, 0);
+        foreach (var c in hatchet.GetComponentsInChildren<Collider>()) c.enabled = false;
+        Set?.Invoke();
+    }
+
+    /// Back into the block with the hatchet, and the log back to the others.
+    void Quit()
+    {
+        Next(rounds, false)?.gameObject.SetActive(true);
+        Pot.Discard(log.gameObject);
+        Lodge();
+        act = Act.None;
+    }
+
+    void Lodge()
+    {
+        hatchet.SetPositionAndRotation(rest.position, rest.rotation);
+        foreach (var c in hatchet.GetComponentsInChildren<Collider>()) c.enabled = true;
+    }
+
+    /// Half a step to where the arm reaches the log.
+    void Approach(float dt)
+    {
+        var to = top - transform.position;
+        to.y = 0;
+        float off = to.magnitude - 0.82f;
+        if (t < 0.8f && Mathf.Abs(off) > 0.02f) body.Move(to.normalized * Mathf.Clamp(off, -1.6f * dt, 1.6f * dt));
+    }
+
+    Vector3 LogTop => top + Vector3.up * Tall;
+
+    public override void Tick(float dt, Press press)
+    {
+        t += dt;
+        Fly(dt);
+        if (!Busy) { if (act == Act.Fallen && (transform.position - top).sqrMagnitude > 400) Stack(); return; }
+        if (act == Act.Ready)
+        {
+            if (press.leave && raise <= 0 && (transform.position - top).sqrMagnitude > 9) { Quit(); return; }
+            bool ready = t > 0.5f;
+            // Where the line of sight meets the top of the log.
+            var look = eye.forward;
+            aim = look.y < -0.05f ? eye.position + look * ((eye.position.y - LogTop.y) / -look.y) : LogTop + transform.forward;
+            miss = new Vector2(aim.x - LogTop.x, aim.z - LogTop.z).magnitude;
+            if (miss > 0.5f) aim = LogTop + (aim - LogTop).normalized * 0.5f;
+            if (press.hold && ready) raise = Mathf.Min(1, raise + dt / 0.75f);
+            else if (raise > 0) { power = raise; raise = 0; act = Act.Strike; t = 0; }
+            fetched = Mathf.Min(1, fetched + dt / 0.5f);
+            Approach(dt);
+            Swing(Mathf.SmoothStep(0, 1, raise), 0);
+            Bend(-raise * 5, dt);
+            return;
+        }
+        if (act == Act.Strike)
+        {
+            float long_ = Mathf.Lerp(0.3f, 0.17f, power), k = Mathf.Clamp01(t / long_);
+            Swing(power, k * k);
+            Bend(Mathf.Lerp(-5, 5, k), dt);
+            if (k < 1) return;
+            Hit();
+            return;
+        }
+        // Stuck fast; worked loose again.
+        float wiggle = t > 0.45f && t < 0.9f ? Mathf.Sin(t * 42) * 2.5f : 0;
+        Swing(0, 1 - Ease(0.9f, 1.3f, t), wiggle);
+        Bend(0, dt);
+        if (t > 1.3f) (act, t) = (Act.Ready, 0.5f);
+    }
+
+    void Hit()
+    {
+        (act, t) = (Act.Bite, 0);
+        if (miss > Wide + 0.02f) { Missed?.Invoke(); return; }
+        float blow = Mathf.Pow(power, 1.4f) * (1 - 0.65f * Mathf.InverseLerp(0.025f, Wide, miss));
+        cracked += blow;
+        if (blow < 0.72f && cracked < 1.1f) { Stuck?.Invoke(blow); return; }
+        // Apart along the way it was struck.
+        var across = Quaternion.Euler(0, transform.eulerAngles.y, 0) * Vector3.right;
+        Pot.Discard(log.gameObject);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            var piece = Instantiate(half).transform;
+            // The half's own middle tells which way its bark looks.
+            float bark = Mathf.Sign(piece.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.center.x);
+            piece.SetPositionAndRotation(top + Vector3.up * (Tall / 2 + 0.004f) + across * (side * 0.004f), Quaternion.LookRotation(Vector3.up, Vector3.Cross(Vector3.up, across * side * bark)));
+            var body = piece.gameObject.AddComponent<Rigidbody>();
+            body.mass = 2.2f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.linearVelocity = across * (side * Mathf.Lerp(0.8f, 1.7f, blow)) + Vector3.up * 0.5f;
+            body.angularVelocity = Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), 0, -side * Mathf.Lerp(2.5f, 5, blow));
+            halves.Add(body);
+        }
+        foreach (var body in halves) foreach (var other in halves) if (body != other) Physics.IgnoreCollision(body.GetComponentInChildren<Collider>(), other.GetComponentInChildren<Collider>());
+        Lodge();
+        act = Act.Fallen;
+        if (!pouch.Has(Food.Twigs)) { pouch.Put(Food.Twigs); Hint.Say("쪼개고 남은 부스러기를 불쏘시개로 챙겼습니다"); }
+        Split?.Invoke();
+    }
+
+    /// Ready before the chest, lifted over the head by `lift`, or with its edge in the wood where one looks by `down`.
+    void Swing(float lift, float down, float shake = 0)
+    {
+        float yaw = transform.eulerAngles.y;
+        var level = Quaternion.Euler(0, yaw, 0);
+        var right = level * Vector3.right;
+        // In the standing hatchet the handle leans one way; turn that towards the player.
+        var struck = Quaternion.Euler(0, yaw + 180 - handle, 0) * rest.rotation;
+        float size = hatchet.lossyScale.x;
+        var contact = miss > Wide + 0.02f ? new Vector3(aim.x, top.y, aim.z) : new Vector3(aim.x, LogTop.y, aim.z);
+        var hold = struck * (Butt * size);
+        var hit = contact + Vector3.down * 0.03f - struck * (edge * size) + hold;
+        var view = Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, yaw, 0);
+        var hand = eye.position + view * Vector3.Lerp(new Vector3(0.2f, -0.3f, 0.44f), new Vector3(0.13f, 0.1f, 0.2f), lift);
+        hand = Vector3.Lerp(hand, hit, down) + (level * Vector3.forward + Vector3.up) * (0.5f * down * (1 - down));
+        var turn = Quaternion.AngleAxis(Mathf.Lerp(Mathf.Lerp(-78, -150, lift), 0, down) + shake, right) * struck;
+        float taken = act == Act.Ready ? Mathf.SmoothStep(0, 1, fetched) : 1;
+        hatchet.SetPositionAndRotation(Vector3.Lerp(rest.position, hand - turn * (Butt * size), taken), Quaternion.Slerp(rest.rotation, turn, taken));
+    }
+
+    void Bend(float to, float dt)
+    {
+        float now = Mathf.Lerp(bent, to * Settings.HeadMovement, 1 - Mathf.Exp(-14 * dt));
+        walker.Pitch += now - bent;
+        bent = now;
+    }
+
+    // --- to the pile
+
+    void Stack()
+    {
+        foreach (var body in halves)
+        {
+            body.isKinematic = true;
+            Transform slot = null;
+            for (int i = 0; i < woodpile.childCount && !slot; i++) if (!woodpile.GetChild(i).gameObject.activeSelf && !flying.Exists(f => f.slot == woodpile.GetChild(i))) slot = woodpile.GetChild(i);
+            if (slot) flying.Add((body.transform, body.position, body.rotation, slot)); else Pot.Discard(body.gameObject); // the pile is full
+        }
+        halves.Clear();
+        (act, t) = (Act.Stack, 0);
+    }
+
+    void Fly(float dt)
+    {
+        if (act != Act.Stack) return;
+        for (int i = flying.Count - 1; i >= 0; i--)
+        {
+            var (body, from, turn, slot) = flying[i];
+            float k = Mathf.SmoothStep(0, 1, (t - i * 0.25f) / 0.7f);
+            body.SetPositionAndRotation(Vector3.Lerp(from, slot.position, k) + Vector3.up * (1.6f * k * (1 - k)), Quaternion.Slerp(turn, slot.rotation, k));
+            if (k < 1) continue;
+            slot.gameObject.SetActive(true);
+            Pot.Discard(body.gameObject);
+            flying.RemoveAt(i);
+            Stacked?.Invoke();
+        }
+        if (flying.Count == 0) act = Act.None;
+    }
+
+    /// New rounds lie there when the player has been away for long.
+    void Update()
+    {
+        if (act == Act.None && (transform.position - top).sqrMagnitude > 90 * 90) foreach (Transform r in rounds) if (!r.gameObject.activeSelf) r.gameObject.SetActive(true);
+    }
+}

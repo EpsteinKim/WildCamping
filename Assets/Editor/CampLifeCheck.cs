@@ -1,0 +1,329 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// Plays the camp's chores by hand without play mode and renders them to Logs/camplife. Prepare once, then any of the others.
+public static class CampLifeCheck
+{
+    const string ScenePath = "Assets/Scenes/CampLife.unity", BasePath = "Assets/Scenes/CampBase.unity"; // not committed
+
+    static GameObject player;
+    static Terrain ground;
+    static Camera cam;
+    static Transform eye;
+    static Camper camper;
+    static Walker walker;
+    static Campfire fire;
+    static Pot pot;
+    static RenderTexture rt;
+    static Texture2D image;
+    static ParticleSystem[] all;
+    static Vector3 Hearth => fire.transform.position;
+
+    public static void Prepare()
+    {
+        WorldBuilder.Build();
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), BasePath, true);
+        Dress();
+    }
+
+    /// Only this feature again, on the world Prepare made.
+    public static void Dress()
+    {
+        EditorSceneManager.OpenScene(BasePath);
+        player = GameObject.Find("Player");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        if (!Object.FindAnyObjectByType<Day>()) DayBuilder.Add(player, ground);
+        if (!player.GetComponent<Kettle>()) CampLifeBuilder.Add(player, ground);
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath, true);
+        AssetDatabase.SaveAssets();
+        Debug.Log("CAMPLIFE PREPARED");
+    }
+
+    /// A player of that scene for Tools/check_camp.sh.
+    public static void BuildPlay()
+    {
+        PlayerSettings.runInBackground = true;
+        var result = BuildPipeline.BuildPlayer(new[] { ScenePath }, "Builds/CampLife.app", BuildTarget.StandaloneOSX, BuildOptions.None).summary;
+        Debug.Log(result.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "CAMP PLAYER BUILT" : "PLAYER FAILED");
+    }
+
+    static void Open()
+    {
+        foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
+            try { m.Invoke(Activator.CreateInstance(m.DeclaringType), null); Debug.Log("LIFE ok " + m.Name); } catch (Exception e) { Debug.Log("LIFE FAIL " + m.Name + " " + e.InnerException?.Message.Replace('\n', ' ')); }
+        EditorSceneManager.OpenScene(ScenePath);
+        player = GameObject.Find("Player");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        cam = Camera.main;
+        eye = cam.transform;
+        camper = player.GetComponent<Camper>();
+        walker = player.GetComponent<Walker>();
+        fire = Object.FindAnyObjectByType<Campfire>();
+        pot = Object.FindAnyObjectByType<Pot>();
+        Object.DestroyImmediate(player.GetComponent<Angler>());
+        typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Physics.SyncTransforms();
+        fire.Begin();
+        pot.Begin();
+        camper.Begin();
+        all = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include);
+        Directory.CreateDirectory("Logs/camplife");
+        rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        cam.targetTexture = rt;
+    }
+
+    static string offer = "";
+
+    static void Play(float seconds, bool use = false, bool hold = false, float push = 0, bool leave = false, bool tab = false, bool thermos = false)
+    {
+        const float dt = 1 / 30f;
+        for (float t = 0; t < seconds; t += dt)
+        {
+            fire.Tick(dt);
+            pot.Tick(dt);
+            eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+            camper.Tick(dt, use, hold, push, leave, tab, thermos);
+            use = tab = thermos = false; push = 0;
+            eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+            Physics.simulationMode = SimulationMode.Script;
+            Physics.Simulate(dt);
+            Physics.simulationMode = SimulationMode.FixedUpdate; // it is a project setting and would be kept
+            foreach (var p in all) if (p.gameObject.activeInHierarchy) p.Simulate(dt, true, false);
+        }
+        var hint = Object.FindAnyObjectByType<Hint>();
+        string Of(string field) => hint ? (string)typeof(Hint).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(hint) : "";
+        if (Of("offer") + " | " + Of("note") != offer) Debug.Log($"LIFE [{offer = Of("offer") + " | " + Of("note")}]");
+        if (hint) Object.DestroyImmediate(hint.gameObject);
+    }
+
+    static void Look(Vector3 at)
+    {
+        var d = at - eye.position;
+        player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
+        walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+        eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+        Physics.SyncTransforms();
+    }
+
+    static void Stand(Vector3 p, Vector3 at)
+    {
+        p.y = ground.SampleHeight(p) + ground.transform.position.y;
+        player.transform.position = p;
+        Look(at);
+    }
+
+    static void Shot(string name, int frames = 24, float lens = 65)
+    {
+        cam.fieldOfView = lens;
+        var feet = player.transform.position;
+        Shader.SetGlobalVector("_Walker", new Vector4(feet.x, feet.y, feet.z, 55)); // GroundCover does this in the game
+        for (int i = 0; i < frames; i++)
+        {
+            if (i % 10 == 0) ((UnityEngine.Rendering.HighDefinition.HDRenderPipeline)UnityEngine.Rendering.RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+            cam.Render();
+            if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+        }
+        RenderTexture.active = rt;
+        image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+        File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
+    }
+
+    static void Burn()
+    {
+        fire.Light();
+        Play(60);
+    }
+
+    // --- the runs
+
+    public static void Sizes()
+    {
+        foreach (var path in Directory.GetFiles("Assets/World", "camp_*.prefab"))
+        {
+            var g = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var r = g.GetComponentsInChildren<MeshFilter>()[0];
+            Debug.Log($"LIFE {g.name} root scale {g.transform.localScale} child {r.name} {r.transform.lossyScale} {r.transform.localEulerAngles} mesh {r.sharedMesh.bounds}");
+        }
+    }
+
+    public static void Finds()
+    {
+        Open();
+        var forage = player.GetComponent<Forage>();
+        // How many there are along a walk inland, and one of each kind close up.
+        var seen = new System.Collections.Generic.Dictionary<Food, Vector3>();
+        var counts = new int[5];
+        int stops = 0;
+        for (int ring = 0; ring < 3; ring++)
+            for (int i = 0; i < 12; i++)
+            {
+                var p = Hearth + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (90 + ring * 170);
+                p.y = ground.SampleHeight(p) + ground.transform.position.y;
+                if (p.y < 1) continue;
+                stops++;
+                player.transform.position = p;
+                forage.Follow(int.MaxValue);
+                foreach (var f in forage.Around) { counts[(int)f.food]++; if (!seen.TryGetValue(f.food, out var was) || (was - Hearth).sqrMagnitude > (f.at - Hearth).sqrMagnitude) seen[f.food] = f.at; }
+            }
+        Debug.Log($"LIFE finds per 25 cells of 32 m at {stops} places: mushroom {counts[0] / (float)stops:0.0} berries {counts[1] / (float)stops:0.0} garlic {counts[2] / (float)stops:0.0} twigs {counts[3] / (float)stops:0.0}");
+        foreach (var (food, at) in seen)
+        {
+            Debug.Log($"LIFE {food} at {at}, {(at - Hearth).magnitude:0} m from camp");
+            Stand(at + new Vector3(-0.9f, 0, -0.9f), at);
+            forage.Follow(int.MaxValue);
+            Object.FindAnyObjectByType<Trees>().Spawn();
+            Play(0.1f);
+            Shot("find-" + food, 30);
+        }
+        Debug.Log("LIFE DONE");
+    }
+
+    public static void Picking()
+    {
+        Open();
+        var forage = player.GetComponent<Forage>();
+        Vector3 Nearest(Food food)
+        {
+            for (int ring = 1; ring < 12; ring++)
+                for (int i = 0; i < 12; i++)
+                {
+                    var p = Hearth + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (ring * 60);
+                    p.y = ground.SampleHeight(p) + ground.transform.position.y;
+                    if (p.y < 1) continue;
+                    player.transform.position = p;
+                    forage.Follow(int.MaxValue);
+                    foreach (var f in forage.Around) if (f.food == food) return f.at;
+                }
+            throw new Exception("none");
+        }
+        foreach (var food in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs })
+        {
+            var at = Nearest(food);
+            Stand(at + new Vector3(-0.9f, 0, -0.9f), at);
+            Object.FindAnyObjectByType<Trees>().Spawn();
+            Play(0.1f);
+            Play(1.9f, use: true);
+            Shot("pick-" + food, 20, 45);
+            Play(1.5f);
+        }
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var f in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Mushroom, Food.Twigs }) pouch.Put(f);
+        Look(eye.position + new Vector3(1, -0.45f, 1));
+        Play(1.2f, tab: true);
+        Shot("pouch", 20);
+        Debug.Log("LIFE DONE");
+    }
+
+    public static void Cooking()
+    {
+        Open();
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var f in new[] { Food.Mushroom, Food.Garlic, Food.Mushroom }) pouch.Put(f);
+        camper.GiveFish(0.7f);
+        Burn();
+        Stand(pot.transform.position + new Vector3(0.3f, 0, 1.1f), pot.transform.position + Vector3.up * 0.06f);
+        Play(0.1f); Play(0.8f, use: true);
+        // To the lake.
+        var shore = Hearth;
+        while (ground.SampleHeight(shore) + ground.transform.position.y > 0) shore.x -= 0.25f;
+        Stand(shore, new Vector3(shore.x - 1.8f, 0, shore.z));
+        Play(0.5f); Play(0.8f, use: true); Debug.Log($"LIFE pot {pot.transform.position - eye.position} pitch {walker.Pitch}"); Shot("fill", 20); Play(2);
+        Debug.Log($"LIFE water {pot.Sim.water}");
+        Stand(Hearth + new Vector3(-0.95f, 0, -1.0f), Hearth + Vector3.up * 0.3f);
+        Play(0.6f); Play(1, use: true);
+        Look(pot.transform.position + Vector3.up * 0.08f);
+        Play(1); Shot("hung", 24, 32);
+        Play(0.1f, push: -1); Play(0.5f);
+        Look(pot.transform.position + Vector3.up * 0.1f);
+        Play(0.8f, use: true); // the fish
+        Play(0.9f, tab: true);
+        for (int i = 0; i < 3; i++) { Look(pot.transform.position + Vector3.up * 0.08f); Play(0.5f, use: true); }
+        Play(0.8f, tab: true);
+        Debug.Log($"LIFE {pot.Sim.temperature:0} C, pieces {pot.Sim.pieces.Count}");
+        Play(150);
+        Debug.Log($"LIFE {pot.Sim.temperature:0} C boil {pot.Sim.Boil:0.00} {pot.Sim.Colour} {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.0")))}");
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
+        Play(1.2f, hold: true); Shot("stir", 24, 32);
+        Play(1.2f); Play(1.3f, use: true); Shot("ladle", 20, 45);
+        Play(1.5f); Look(Hearth + new Vector3(2, 0.4f, 1)); Play(0.5f); Shot("bowl", 20, 40);
+        for (int i = 0; i < 4; i++) { Play(0.1f, hold: true); Play(1.7f); }
+        Play(1);
+        Debug.Log($"LIFE warmth {Warmth.Level:0.00}, left in the pot {pot.Sim.water:0.00}, pieces {pot.Sim.pieces.Count}");
+        Debug.Log("LIFE DONE");
+    }
+
+    public static void Tea()
+    {
+        Open();
+        var pouch = player.GetComponent<Pouch>();
+        pouch.Put(Food.Berries);
+        Burn();
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Berries); Play(170);
+        Debug.Log($"LIFE tea {pot.Sim.temperature:0} C boil {pot.Sim.Boil:0.00} {pot.Sim.Colour}");
+        var stand = GameObject.Find("camp_thermos").transform.position;
+        Stand(stand + new Vector3(0.9f, 0, 0.8f), stand + Vector3.up * 0.12f);
+        Play(0.1f); Play(0.2f, use: true);
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
+        Play(0.2f); Shot("tea-pot", 24);
+        Play(1.2f, thermos: true); Shot("tea-fill", 20, 40); Play(2);
+        Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, 5, -20)); walker.Pitch = 12;
+        Play(1.65f, thermos: true); Shot("tea-pour", 20);
+        Play(2.2f); Shot("tea-cup", 20);
+        Play(0.1f, hold: true); Play(0.7f); Shot("tea-drink", 20);
+        Play(1); for (int i = 0; i < 2; i++) { Play(0.1f, hold: true); Play(1.8f); }
+        Debug.Log($"LIFE warmth {Warmth.Level:0.00}");
+        Debug.Log("LIFE DONE");
+    }
+
+    public static void Chop()
+    {
+        Open();
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
+        Play(0.1f); Shot("block", 30, 18);
+        Play(1.2f, use: true); Look(top + Vector3.up * 0.34f); Play(0.5f); Shot("chop-ready", 20);
+        Play(0.9f, hold: true); Shot("chop-raised", 6);
+        float pitch = walker.Pitch;
+        Look(top + Vector3.up * 0.34f);
+        Play(0.12f); Shot("chop-strike", 16); Play(0.3f); Shot("chop-split", 16);
+        Play(2); Shot("chop-fallen", 16);
+        var pile = GameObject.Find("Woodpile").transform;
+        int Count() => pile.Cast<Transform>().Count(t => t.gameObject.activeSelf);
+        int before = Count();
+        Look(top); Play(0.1f); Play(2.2f, use: true);
+        Debug.Log($"LIFE pile {before} -> {Count()}");
+        Debug.Log("LIFE DONE");
+    }
+
+    public static void Night()
+    {
+        Open();
+        var day = Object.FindAnyObjectByType<Day>();
+        var sleeper = player.GetComponent<Sleeper>();
+        var bag = sleeper.bag.position;
+        Stand(bag + (Hearth - bag).normalized * 2.6f, bag + (Hearth - bag).normalized * 0.6f + Vector3.up * 0.1f);
+        Play(0.1f); Shot("bed", 30);
+        Play(3.2f, use: true);
+        Debug.Log($"LIFE lying at {eye.position - bag}, pitch {walker.Pitch}");
+        Shot("lying", 24);
+        Play(2.8f, leave: true);
+        day.Show(22.5);
+        Burn();
+        var stand = GameObject.Find("camp_lantern").transform.position;
+        Stand(stand + new Vector3(-0.9f, 0, -0.6f), stand + Vector3.up * 0.15f);
+        Play(0.1f); Play(1.2f, use: true);
+        Stand(Hearth + new Vector3(7, 0, 3), Hearth + new Vector3(20, 1.5f, 6));
+        Play(1); var lit = player.GetComponent<Lantern>().flame; Debug.Log($"LIFE lamp {lit.enabled} {lit.intensity} {lit.range} {lit.transform.position - eye.position}");
+        Shot("lantern", 80); Look(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.3f, -0.2f, 0.62f)); Shot("lantern-close", 10, 30);
+        Debug.Log("LIFE DONE");
+    }
+}

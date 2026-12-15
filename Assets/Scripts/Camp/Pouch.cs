@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// What was found, carried in a linen cloth. Tab opens it in the hand and everything lies there to be seen; the wheel picks one out.
+public class Pouch : Chore
+{
+    public const int Most = 12;
+
+    public Transform cloth;
+    /// How each Food lies on the cloth.
+    public GameObject[] shapes;
+
+    /// For sound.
+    public event Action<bool> Opened;
+    public event Action<Food> Ate;
+
+    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지" };
+
+    readonly List<Food> things = new();
+    readonly List<Transform> lying = new();
+    Grip held;
+    bool open;
+    float closing;
+    int chosen;
+
+    public override bool Busy => open || closing > 0;
+    public bool Full => things.Count >= Most;
+    public bool Has(Food food) => things.Contains(food);
+    public static string Name(Food food) => Names[(int)food];
+
+    public override void Begin(Camper owner)
+    {
+        base.Begin(owner);
+        cloth.gameObject.SetActive(false);
+    }
+
+    void Start() => Save.Part("pouch", () => things.ConvertAll(f => (int)f), list =>
+    {
+        things.Clear();
+        foreach (int f in list) if (f >= 0 && f < Names.Length && things.Count < Most) things.Add((Food)f);
+    });
+
+    public void Put(Food food) { if (!Full) things.Add(food); }
+
+    /// Takes one of these out. False when there is none.
+    public bool Spend(Food food)
+    {
+        int i = things.LastIndexOf(food);
+        if (i < 0) return false;
+        things.RemoveAt(i);
+        if (open) Lay();
+        return true;
+    }
+
+    bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] != Food.Twigs;
+    bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs;
+
+    public override string Offer(CampSpot spot)
+    {
+        if (!open) return "";
+        if (things.Count == 0) return "비어 있습니다   Tab  접기";
+        string name = Name(things[chosen]);
+        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
+        if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
+        return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+    }
+
+    public override void Use(CampSpot spot)
+    {
+        if (!open || things.Count == 0 || !held.There) return;
+        var food = things[chosen];
+        if (CanBoil(spot)) { if (!camper.kettle.Drop(food)) { if (camper.kettle.pot.Sim.water >= 0.1f) Hint.Say("냄비가 가득 찼습니다"); return; } }
+        else if (CanBurn(spot)) camper.fire.Sim.Lay();
+        else if (food == Food.Berries) { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); }
+        else return;
+        things.RemoveAt(chosen);
+        Lay();
+    }
+
+    public override void Tick(float dt, Press press)
+    {
+        if (press.pouch && closing <= 0 && (open || camper.HandsFree))
+        {
+            open = !open;
+            Opened?.Invoke(open);
+            if (open)
+            {
+                cloth.gameObject.SetActive(true);
+                cloth.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, -0.75f, 0.25f);
+                held = new Grip(cloth, eye, 0.6f);
+                Lay();
+            }
+            else { closing = 0.4f; held.Again(); }
+        }
+        if (closing > 0)
+        {
+            held.Hold(dt, new Vector3(-0.35f, -0.75f, 0.2f), Quaternion.identity, 1);
+            if ((closing -= dt) <= 0) cloth.gameObject.SetActive(false);
+        }
+        if (!open) return;
+        // Tilted a little towards the eyes, so that nothing hides behind the first row.
+        held.Hold(dt, new Vector3(0, -0.235f, 0.4f), Quaternion.Euler(-24, 0, 0), 0.75f);
+        if (things.Count > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : things.Count - 1)) % things.Count;
+        for (int i = 0; i < lying.Count; i++)
+        {
+            var at = Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
+            if ((lying[i].localPosition - at).sqrMagnitude > 1e-9f) lying[i].localPosition = Vector3.Lerp(lying[i].localPosition, at, 1 - Mathf.Exp(-12 * dt));
+        }
+    }
+
+    /// Laid out from the middle; a full cloth piles up a little.
+    Vector3 Place(int i)
+    {
+        float a = i * 2.4f + 0.6f, r = 0.036f * Mathf.Sqrt(i + 0.35f * Mathf.Min(1, things.Count - 1));
+        return new Vector3(Mathf.Cos(a) * r, (things[i] == Food.Mushroom ? 0.024f : 0.003f) + 0.0022f * i, Mathf.Sin(a) * r);
+    }
+
+    void Lay()
+    {
+        foreach (var t in lying) Pot.Discard(t.gameObject);
+        lying.Clear();
+        chosen = Mathf.Clamp(chosen, 0, Mathf.Max(0, things.Count - 1));
+        for (int i = 0; i < things.Count; i++)
+        {
+            var t = Instantiate(shapes[(int)things[i]], cloth).transform;
+            float turn = i * 137 + 20;
+            // Mushrooms lie on their side.
+            t.localRotation = things[i] == Food.Mushroom ? Quaternion.Euler(0, turn, 0) * Quaternion.Euler(84, 0, 0) : Quaternion.Euler(0, turn, 0);
+            t.localScale = Vector3.one * (things[i] == Food.Mushroom ? 0.72f : 0.85f);
+            t.localPosition = Place(i);
+            lying.Add(t);
+        }
+    }
+}

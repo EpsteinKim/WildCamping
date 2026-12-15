@@ -1,0 +1,79 @@
+using UnityEngine;
+
+/// One thing the hands can do. Camper asks each in turn; the one that is busy has the hands to itself.
+public abstract class Chore : MonoBehaviour
+{
+    public struct Press
+    {
+        public CampSpot spot; // what is looked at within reach
+        public bool hold, leave, pouch, flask;
+        public float push;
+    }
+
+    protected Camper camper;
+    protected Walker walker;
+    protected Transform eye;
+
+    public virtual void Begin(Camper owner)
+    {
+        camper = owner;
+        walker = GetComponent<Walker>();
+        eye = GetComponentInChildren<Camera>().transform;
+    }
+
+    /// Something is in the hands.
+    public virtual bool Busy => false;
+    /// The left button means something here, so the rod must be away.
+    public virtual bool Wants(CampSpot spot) => Busy;
+    /// What E would do, or "" for nothing.
+    public abstract string Offer(CampSpot spot);
+    public abstract void Use(CampSpot spot);
+    public abstract void Tick(float dt, Press press);
+
+    protected static bool Is(CampSpot spot, CampSpot.Kind kind) => spot && spot.kind == kind;
+    protected static float Ease(float from, float to, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, t));
+
+    /// Where a thing can be put down: the ground looked at within reach, or else right before the feet.
+    protected bool Floor(out Vector3 at, out Vector3 up)
+    {
+        var ray = new Ray(eye.position, eye.forward);
+        bool hit = Physics.Raycast(ray, out var spot, 2.3f, ~0, QueryTriggerInteraction.Ignore) && spot.normal.y > 0.8f;
+        if (!hit) hit = Physics.Raycast(eye.position + transform.forward * 0.8f, Vector3.down, out spot, 2.6f, ~0, QueryTriggerInteraction.Ignore) && spot.normal.y > 0.8f;
+        (at, up) = (spot.point, spot.normal);
+        return hit && at.y > 0.02f && (at - camper.fire.transform.position).sqrMagnitude > 0.65f * 0.65f;
+    }
+}
+
+/// Holds a thing before the eyes. It comes there from where it lay, and shivers a little in cold hands.
+public class Grip
+{
+    public readonly Transform thing;
+    readonly Transform eye;
+    readonly float seconds;
+    Vector3 from;
+    Quaternion turned;
+    float t;
+
+    public Grip(Transform thing, Transform eye, float seconds = 0.5f)
+    {
+        (this.thing, this.eye, this.seconds) = (thing, eye, seconds);
+        Again();
+    }
+
+    /// Starts the way over from where it is now.
+    public void Again() => (from, turned, t) = (thing.position, thing.rotation, 0);
+
+    public bool There => t >= 1;
+
+    /// `upright` 0 turns with the view, 1 stays level as a full cup does.
+    public void Hold(float dt, Vector3 at, Quaternion turn, float upright = 0)
+    {
+        t = Mathf.Min(1, t + dt / seconds);
+        var view = eye.eulerAngles;
+        var frame = Quaternion.Euler(Mathf.DeltaAngle(0, view.x) * (1 - upright), view.y, 0);
+        float now = Time.time * 14, shiver = 0.0035f * Warmth.Shiver;
+        at += new Vector3(Mathf.PerlinNoise(now, 3) - 0.5f, Mathf.PerlinNoise(now, 17) - 0.5f, Mathf.PerlinNoise(now, 31) - 0.5f) * shiver + Vector3.up * (0.003f * Mathf.Sin(Time.time * 1.7f));
+        float k = Mathf.SmoothStep(0, 1, t);
+        thing.SetPositionAndRotation(Vector3.Lerp(from, eye.position + frame * at, k), Quaternion.Slerp(turned, frame * turn, k));
+    }
+}

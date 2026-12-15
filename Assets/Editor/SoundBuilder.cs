@@ -102,14 +102,14 @@ public static class SoundBuilder
         importer.SaveAndReimport();
     }
 
-    static AudioClip Clip(string name)
+    internal static AudioClip Clip(string name)
     {
         foreach (var end in new[] { ".wav", ".ogg" })
             if (AssetDatabase.LoadAssetAtPath<AudioClip>(Audio + name + end) is { } clip) return clip;
         throw new FileNotFoundException(Audio + name);
     }
 
-    static AudioClip[] Takes(string name)
+    internal static AudioClip[] Takes(string name)
     {
         var takes = AssetDatabase.FindAssets("t:AudioClip", new[] { Path.GetDirectoryName(Audio + name) }).Select(AssetDatabase.GUIDToAssetPath)
             .Where(p => p.StartsWith(Audio + name + "_")).OrderBy(p => p, StringComparer.Ordinal).Select(AssetDatabase.LoadAssetAtPath<AudioClip>).ToArray();

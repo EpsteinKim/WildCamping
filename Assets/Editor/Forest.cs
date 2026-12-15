@@ -128,13 +128,13 @@ public static class Forest
         return prefab;
     }
 
-    static Material Surface(string name, string colour, string normal, bool leaf, string art = Art, string shader = "WildCamping/Foliage")
+    internal static Material Surface(string name, string colour, string normal, bool leaf, string art = Art, string shader = "WildCamping/Foliage")
     {
         string path = World + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
         m.shader = Shader.Find("HDRP/Lit");
-        m.SetTexture("_BaseColorMap", Picture(art + colour, false, leaf));
+        if (colour != null) m.SetTexture("_BaseColorMap", Picture(art + colour, false, leaf));
         if (normal != null) m.SetTexture("_NormalMap", Picture(art + normal, true, false));
         m.SetFloat("_Smoothness", normal == null ? 0 : 0.2f);
         m.enableInstancing = true;

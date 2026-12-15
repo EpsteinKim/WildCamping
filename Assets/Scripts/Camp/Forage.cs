@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+/// Mushrooms, bilberries, wild garlic and dry twigs where they would grow, and picking them.
+/// Each piece of forest always has the same ones; what was picked comes back after a day or more.
+public class Forage : Chore
+{
+    public Terrain ground;
+    public Pouch pouch;
+    /// What stands in the forest, by kind. Bilberry bushes and their berries are separate, so that a picked bush stays.
+    public GameObject[] mushrooms, garlics, twigs;
+    public GameObject bush, berries;
+
+    /// For sound: what is being loosened, and what went into the pouch.
+    public event Action<Food, Vector3> Touched, Picked;
+
+    public class Find
+    {
+        public Food food;
+        public long key;
+        public Vector3 at;      // the middle of what is picked
+        public float wide;      // how near the view has to pass it
+        public Transform body;  // what shakes
+        public Transform[] gone; // what is missing after picking
+    }
+
+    const int Cell = 32, Side = (int)(Landscape.Size / Cell);
+    const float Reach = 60, Arm = 2.5f, Long = 2.9f;
+
+    [Serializable] struct Taken { public long key; public double until; }
+
+    readonly Dictionary<Vector2Int, (GameObject root, List<Find> finds)> cells = new();
+    readonly Dictionary<long, double> taken = new();
+    readonly List<int> near = new();
+    readonly List<Vector2Int> old = new();
+    Thicket trees;
+    Find looked, picking;
+    Transform inHand;
+    Grip grip;
+    Vector2Int here = new(int.MinValue, 0);
+    float t, yaw, pitch, yawTo, pitchTo, crouch;
+    bool loose, put;
+    Vector3 lean;
+
+    public IEnumerable<Find> Around => cells.Values.SelectMany(c => c.finds);
+    public override bool Busy => picking != null;
+
+    void Start() => Save.Part("picked", () => taken.Select(p => new Taken { key = p.Key, until = p.Value }).ToList(), list =>
+    {
+        taken.Clear();
+        foreach (var p in list) if (p.until > Save.Clock()) taken[p.key] = p.until;
+        foreach (var c in cells.Values) Pot.Discard(c.root);
+        cells.Clear();
+        here = new(int.MinValue, 0);
+    });
+
+    void Update() { if (Time.timeScale > 0 && eye) Follow(2); }
+
+    /// Grows the forest floor around the player, a few cells at a time, and drops what is far behind.
+    public void Follow(int budget)
+    {
+        var p = transform.position;
+        var now = new Vector2Int(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
+        if (now == here) return;
+        trees ??= FindAnyObjectByType<Wildlife>()?.Woods ?? new Thicket(ground);
+        int far = Mathf.CeilToInt(Reach / Cell);
+        for (int z = -far; z <= far; z++)
+            for (int x = -far; x <= far; x++)
+            {
+                var key = now + new Vector2Int(x, z);
+                if (cells.ContainsKey(key)) continue;
+                if (budget-- <= 0) return;
+                cells[key] = Grow(key);
+            }
+        here = now;
+        old.Clear();
+        foreach (var key in cells.Keys) if (Mathf.Max(Mathf.Abs(key.x - now.x), Mathf.Abs(key.y - now.y)) > far + 1) old.Add(key);
+        foreach (var key in old) { Pot.Discard(cells[key].root); cells.Remove(key); }
+    }
+
+    (GameObject, List<Find>) Grow(Vector2Int key)
+    {
+        var finds = new List<Find>();
+        var root = new GameObject("Forest floor");
+        if (Mathf.Abs(key.x + 0.5f) * 2 >= Side - 2 || Mathf.Abs(key.y + 0.5f) * 2 >= Side - 2) return (root, finds);
+        var data = ground.terrainData;
+        var origin = ground.transform.position;
+        var rng = new System.Random(key.x * 73856093 ^ key.y * 19349663 ^ 5);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        int res = data.alphamapResolution, wide = Cell * res / (int)Landscape.Size;
+        int px = (int)((key.x * Cell - origin.x) / data.size.x * res), pz = (int)((key.y * Cell - origin.z) / data.size.z * res);
+        var paint = data.GetAlphamaps(px, pz, wide, wide); // layers: grass, forest, rock, pebble, snow, cliff
+        var full = new bool[4];
+        for (int i = 0; i < 40; i++)
+        {
+            // Every number is drawn whether it is needed or not, so that one find cannot move the others.
+            float u = R(0, 1), v = R(0, 1), luck = R(0, 1), turn = R(0, 360), size = R(0.8f, 1.2f);
+            int shape = rng.Next(1000), seed = rng.Next();
+            var at = new Vector3((key.x + u) * Cell, 0, (key.y + v) * Cell);
+            float grass = paint[(int)(v * wide), (int)(u * wide), 0], forest = paint[(int)(v * wide), (int)(u * wide), 1];
+            if (grass + forest < 0.6f || (at - camper.fire.transform.position).sqrMagnitude < 14 * 14) continue;
+            at.y = Height(at);
+            var up = Up(at);
+            trees.Near(at, 9, near);
+            int firs = 0, close = -1;
+            float gap = 99;
+            foreach (int k in near)
+            {
+                float d = Flat(trees.At(k), at);
+                if (d < (trees.IsTree(k) ? 0.45f : 1.6f)) { firs = -1; break; } // inside a trunk or a rock
+                if (!trees.IsTree(k)) continue;
+                firs++;
+                if (d < gap) (gap, close) = (d, k);
+            }
+            if (firs < 1) continue;
+            // Porcini in the needles near a trunk, garlic in damp deep shade low down, bilberry where light falls between trees higher up.
+            Food food;
+            if (forest > 0.5f && gap is > 0.9f and < 3.5f && up.y > 0.88f && at.y is > 3 and < 420 && luck < 0.06f) food = Food.Mushroom;
+            else if (firs >= 5 && up.y > 0.94f && forest > 0.3f && at.y is > 1.6f and < 26 && luck < 0.07f) food = Food.Garlic;
+            else if (firs <= 4 && gap > 2 && up.y > 0.8f && at.y is > 12 and < 450 && luck < 0.11f) food = Food.Berries;
+            else if (gap < 2.4f && up.y > 0.85f && luck is > 0.9f and < 0.96f) food = Food.Twigs;
+            else continue;
+            if (full[(int)food]) continue; // one of a kind in a cell
+            full[(int)food] = true;
+            finds.Add(Make(food, ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | (long)i, at, up, turn, size, shape, seed, root.transform));
+        }
+        return (root, finds);
+    }
+
+    float Height(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+    Vector3 Up(Vector3 p)
+    {
+        var q = p - ground.transform.position;
+        return ground.terrainData.GetInterpolatedNormal(q.x / ground.terrainData.size.x, q.z / ground.terrainData.size.z);
+    }
+
+    Find Make(Food food, long key, Vector3 at, Vector3 up, float turn, float size, int shape, int seed, Transform root)
+    {
+        var find = new Find { food = food, key = key };
+        var rng = new System.Random(seed);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        Transform Set(GameObject what, Vector3 place, float yaw, float scale, float sink, float follow)
+        {
+            var t = Instantiate(what, root).transform;
+            place.y = Height(place) - sink;
+            t.SetPositionAndRotation(place, Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, Up(place)), follow) * Quaternion.Euler(0, yaw, 0));
+            t.localScale = Vector3.one * scale;
+            return t;
+        }
+        Vector3 Beside(float far) => at + Quaternion.Euler(0, R(0, 360), 0) * Vector3.forward * far;
+        switch (food)
+        {
+            case Food.Mushroom:
+                find.body = Set(mushrooms[shape % mushrooms.Length], at, turn, size * 1.25f, 0.012f, 0.35f);
+                find.gone = new[] { find.body };
+                (find.at, find.wide) = (at + up * 0.09f, 0.15f);
+                // Sometimes a little one beside it that is left to grow.
+                if (shape % 3 == 0) Set(mushrooms[1], Beside(R(0.14f, 0.3f)), R(0, 360), size * 0.6f, 0.008f, 0.35f);
+                break;
+            case Food.Berries:
+                for (int i = 0, n = 5 + shape % 4; i < n; i++) Set(bush, Beside(R(0.28f, 0.85f)), R(0, 360), R(0.6f, 1), 0.05f, 0.8f);
+                find.body = Set(bush, at, turn, size, 0.02f, 0.8f);
+                var fruit = Instantiate(berries, find.body).transform;
+                find.gone = new[] { fruit };
+                (find.at, find.wide) = (at + up * 0.18f * size, 0.26f);
+                break;
+            case Food.Garlic:
+                for (int i = 0, n = 7 + shape % 6; i < n; i++) Set(garlics[i % garlics.Length], Beside(0.24f + R(0, 1) * 0.95f), R(0, 360), R(0.75f, 1.15f), 0.005f, 0.6f);
+                find.body = Set(garlics[1], at, turn, size, 0.005f, 0.6f);
+                find.gone = new[] { find.body };
+                (find.at, find.wide) = (at + up * 0.1f, 0.24f);
+                break;
+            default:
+                find.body = Set(twigs[shape % twigs.Length], at, turn, size * 0.62f, -0.03f, 1);
+                var second = Set(twigs[(shape + 1) % twigs.Length], at, turn + R(40, 80), size * 0.5f, -0.05f, 1);
+                find.gone = new[] { find.body, second };
+                (find.at, find.wide) = (at + up * 0.05f, 0.24f);
+                break;
+        }
+        if (taken.TryGetValue(key, out double until))
+        {
+            if (until > Save.Clock()) { foreach (var g in find.gone) g.gameObject.SetActive(false); find.food = (Food)(-1); }
+            else taken.Remove(key);
+        }
+        return find;
+    }
+
+    // --- picking
+
+    /// Nearest to the middle of the view among what can be reached.
+    Find Look()
+    {
+        Find best = null;
+        float least = 1;
+        foreach (var (_, finds) in cells.Values)
+            foreach (var f in finds)
+            {
+                if (f.food < 0) continue;
+                var to = f.at - eye.position;
+                float along = Vector3.Dot(to, eye.forward);
+                if (along < 0.2f || to.sqrMagnitude > Arm * Arm) continue;
+                float off = (to - eye.forward * along).magnitude / f.wide;
+                if (off < least) (least, best) = (off, f);
+            }
+        return best;
+    }
+
+    public override string Offer(CampSpot spot)
+    {
+        if (picking != null) return "";
+        looked = spot || camper.Seated || !walker.enabled ? null : Look();
+        if (looked == null) return "";
+        if (pouch.Full) return "주머니가 가득 찼습니다   Tab  펴 보기";
+        return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", _ => "E  마른 가지 줍기" };
+    }
+
+    public override void Use(CampSpot spot)
+    {
+        if (looked == null || pouch.Full) return;
+        picking = looked;
+        looked = null;
+        (t, loose, put) = (0, false, false);
+        walker.Seated = true; // the feet stay while bending down
+        var to = picking.at - eye.position;
+        float flat = new Vector2(to.x, to.z).magnitude;
+        crouch = Mathf.Clamp(to.magnitude - 0.8f, 0.1f, 0.95f);
+        lean = eye.localPosition;
+        (yaw, pitch) = (transform.eulerAngles.y, walker.Pitch);
+        yawTo = yaw + Mathf.DeltaAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+        pitchTo = Mathf.Atan2(-to.y - crouch, flat) * Mathf.Rad2Deg;
+    }
+
+    public override void Tick(float dt, Press press)
+    {
+        if (picking == null) return;
+        float before = t;
+        t += dt;
+        float down = Ease(0, 0.65f, t) * (1 - Ease(Long - 0.95f, Long, t)), turn = Ease(0, 0.6f, t), last = Ease(0, 0.6f, before);
+        // Only what is added each frame, so that the mouse stays free.
+        transform.Rotate(0, Mathf.DeltaAngle(yaw, yawTo) * (turn - last), 0);
+        walker.Pitch += (pitchTo - pitch) * (turn - last);
+        eye.localPosition = lean + new Vector3(0, -crouch, 0.12f) * down;
+
+        // It is worked loose: mushrooms turned, bushes and leaves pulled.
+        if (t < 1.2f && t > 0.55f)
+        {
+            float w = Mathf.Sin((t - 0.55f) * 19) * (1 - Ease(0.9f, 1.2f, t));
+            float w0 = before < 0.55f ? 0 : Mathf.Sin((before - 0.55f) * 19) * (1 - Ease(0.9f, 1.2f, before));
+            picking.body.Rotate(picking.food == Food.Mushroom ? new Vector3(1.5f, 16, 0) * (w - w0) : new Vector3(3.5f, 0, 2.5f) * (w - w0), Space.Self);
+            if (before <= 0.55f) Touched?.Invoke(picking.food, picking.at);
+        }
+        if (!loose && t >= 1.15f)
+        {
+            loose = true;
+            if (picking.food is Food.Mushroom) { inHand = picking.body; inHand.SetParent(null, true); }
+            else
+            {
+                inHand = Instantiate(pouch.shapes[(int)picking.food], picking.at, Quaternion.Euler(0, yawTo, 0)).transform;
+                foreach (var g in picking.gone) g.gameObject.SetActive(false);
+            }
+            grip = new Grip(inHand, eye, 0.55f);
+        }
+        if (loose)
+        {
+            // Looked at from all sides, then into the pouch at the left hip.
+            if (!put && t > 2.2f) { put = true; grip.Again(); Picked?.Invoke(picking.food, inHand.position); }
+            bool upright = picking.food == Food.Mushroom;
+            float show = (t - 1.15f) * 75;
+            var lie = picking.food switch { Food.Mushroom => Quaternion.Euler(-14, show, 8), Food.Garlic => Quaternion.Euler(52, 192 + show * 0.2f, 0), Food.Twigs => Quaternion.Euler(-12, 62 + show * 0.2f, 0), _ => Quaternion.Euler(-28, show * 0.3f, 0) };
+            grip.Hold(dt, put ? new Vector3(-0.22f, -0.6f, 0.2f) : new Vector3(0.02f, upright ? -0.14f : -0.09f, 0.36f), lie);
+        }
+        if (t < Long) return;
+        Pot.Discard(inHand.gameObject);
+        pouch.Put(picking.food);
+        taken[picking.key] = Save.Clock() + 26 + picking.key % 37; // hours
+        picking.food = (Food)(-1);
+        picking = null;
+        eye.localPosition = lean;
+        walker.Seated = false;
+    }
+}

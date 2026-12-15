@@ -56,14 +56,26 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 69bc110fea32440978773c9f955fa975, type: 2}
+    - target: {fileID: 2576169467884418538, guid: 9bf26862c004a4108bd4fa354333ffe5, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 50eec06532ed2428bb1c581057d67f10, type: 2}
     - target: {fileID: 3027161607947958897, guid: 9bf26862c004a4108bd4fa354333ffe5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 69bc110fea32440978773c9f955fa975, type: 2}
+    - target: {fileID: 3027161607947958897, guid: 9bf26862c004a4108bd4fa354333ffe5, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 50eec06532ed2428bb1c581057d67f10, type: 2}
     - target: {fileID: 3949876773183520138, guid: 9bf26862c004a4108bd4fa354333ffe5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 69bc110fea32440978773c9f955fa975, type: 2}
+    - target: {fileID: 3949876773183520138, guid: 9bf26862c004a4108bd4fa354333ffe5, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 50eec06532ed2428bb1c581057d67f10, type: 2}
     - target: {fileID: 4742473837712756890, guid: 9bf26862c004a4108bd4fa354333ffe5, type: 3}
       propertyPath: m_FadeMode
       value: 1

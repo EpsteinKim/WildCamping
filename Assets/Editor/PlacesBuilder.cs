@@ -117,9 +117,9 @@ public static class PlacesBuilder
 
     static void Camp(Vector2 camp, PutPage page)
     {
-        // A flat rock by the water, the first sheet under a pebble.
-        var at = camp + new Vector2(1.2f, 4.6f);
-        var seat = Stone("rock_9", at, 40, 0.5f);
+        // A flat rock beside the fire, the first sheet under a pebble. It stands well clear of the white pebbles, where the sheet alone was lost among them.
+        var at = camp + new Vector2(1.0f, 4.7f);
+        var seat = Stone("rock_9", at, 40, 0.85f);
         page(Place.Camp, Top(seat, at), 70, Vector3.up);
         Weight(Top(seat, at), 0.05f);
     }

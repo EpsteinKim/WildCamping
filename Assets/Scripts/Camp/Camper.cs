@@ -38,7 +38,7 @@ public class Camper : MonoBehaviour
     public bool HandsFree => !log && Cooking == null && !Busy;
 
     public const float Standing = 1.65f;
-    const float Sitting = 0.74f, SitSeconds = 1.5f, MealSeconds = 4.2f, StickLength = 1.15f, Arm = 2.7f;
+    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, MealSeconds = 4.4f, StickLength = 1.15f, Arm = 2.7f;
 
     readonly Queue<float> bag = new();
     Chore[] chores = Array.Empty<Chore>();
@@ -264,13 +264,14 @@ public class Camper : MonoBehaviour
         }
         if (meal >= 0)
         {
-            // Up to the mouth, three bites out of sight below the chin, and down again.
+            // Held low and out of the view, and brought up to the mouth for three bites.
             meal += dt;
-            float near = Mathf.SmoothStep(0, 1, meal / 0.9f);
-            float chew = Mathf.Sin(Mathf.Clamp01((meal - 0.9f) / 2.4f) * Mathf.PI * 3);
-            grip = Vector3.Lerp(grip, eye.TransformPoint(0.75f, -0.42f, 0.3f), near);
-            aim = Vector3.Lerp(aim, eye.TransformPoint(-0.02f, -0.27f + 0.05f * chew * chew, 0.27f), near);
-            if (meal > 0.9f + 0.8f) fish.gameObject.SetActive(false);
+            float low = Mathf.SmoothStep(0, 1, meal / 0.6f), bite = Mathf.Clamp(meal - 0.6f, 0, 3 * BiteSeconds - 0.001f) / BiteSeconds;
+            float up = Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2);
+            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.75f, 0.35f), new Vector3(0.72f, -0.42f, 0.32f), up)), low);
+            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.06f, -0.5f, 0.42f), new Vector3(0.05f, -0.165f, 0.35f), up)), low);
+            Nod(up);
+            if (bite > 2.5f) fish.gameObject.SetActive(false);
         }
         hand = Quaternion.Slerp(hand, Quaternion.LookRotation(aim - grip), 1 - Mathf.Exp(-9 * dt));
         var at = aim - hand * Vector3.forward * along;
@@ -304,6 +305,9 @@ public class Camper : MonoBehaviour
 
         if (meal >= MealSeconds) Finish();
     }
+
+    /// The head comes a little towards what is eaten. Walker sets the view anew every frame, so nothing of it stays.
+    public void Nod(float how) => eye.localRotation *= Quaternion.Euler(2.2f * how * Settings.HeadMovement, 0, 0);
 
     void Finish()
     {

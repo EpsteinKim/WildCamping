@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// Short words on screen for every feature. Draws only while there is something to read, because an idle OnGUI still costs each frame.
@@ -8,6 +9,9 @@ public class Hint : MonoBehaviour
     float noteAge = 99, offerAge = 99;
     GUIStyle style;
 
+    static readonly Queue<string> waiting = new();
+    static List<string> told = new(); // the first-time words this journey has had, by key
+
     static Hint Self => self ? self : self = new GameObject("Hint").AddComponent<Hint>();
 
     /// Something happened: shown for a few seconds.
@@ -16,11 +20,25 @@ public class Hint : MonoBehaviour
     /// What a key would do right now: call every frame it applies.
     public static void Offer(string text) { Self.offer = text; Self.offerAge = 0; Self.enabled = true; }
 
+    /// True the first time in the life of a save, for words that explain something.
+    public static bool First(string key)
+    {
+        if (told.Contains(key)) return false;
+        told.Add(key);
+        return true;
+    }
+
+    /// Explains something once in the life of a save, as soon as no other words are on screen.
+    public static void Once(string key, string text) { if (First(key)) { waiting.Enqueue(text); Self.enabled = true; } }
+
+    public static void Register() => Save.Part("hints", () => told, list => { told = list ?? new(); waiting.Clear(); });
+
     void Update()
     {
         if (Time.timeScale == 0) return;
         noteAge += Time.unscaledDeltaTime;
         offerAge += Time.unscaledDeltaTime;
+        if (noteAge > 6 && waiting.TryDequeue(out var text)) Say(text);
         if (noteAge > 6 && offerAge > 0.3f) enabled = false;
     }
 

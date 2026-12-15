@@ -87,7 +87,28 @@ public static class PlacesBuilder
         last.paper = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Places/page_7_d.jpg");
         last.hand = AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/Places/NanumPen.ttf");
         last.panel = FrameBuilder.Panel();
+        Notes(player);
         Debug.Log("PLACES ADDED " + log);
+    }
+
+    static void Notes(GameObject player)
+    {
+        Texture2D Drawing(string name)
+        {
+            string path = $"Assets/Art/Fish/drawing_{name}.png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            (importer.alphaIsTransparency, importer.mipmapEnabled, importer.npotScale, importer.wrapMode) = (true, true, TextureImporterNPOTScale.None, TextureWrapMode.Clamp);
+            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        var book = player.AddComponent<Notebook>();
+        var names = new[] { "minnow", "trout", "char", "old_char" };
+        book.drawings = names.Select(Drawing).ToArray();
+        book.outlines = names.Select(n => Drawing(n + "_outline")).ToArray();
+        book.leaf = AssetDatabase.LoadAssetAtPath<Material>(World + "page_7.mat");
+        book.cover = Plain("notebook_cover", new Color(0.32f, 0.18f, 0.095f), 0.35f);
+        book.cover.SetFloat("_DoubleSidedEnable", 1);
+        HDMaterial.ValidateMaterial(book.cover);
     }
 
     // ---------------------------------------------------------------- the places

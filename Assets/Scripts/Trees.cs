@@ -94,7 +94,7 @@ public class Trees : MonoBehaviour
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.GetComponent<MeshRenderer>();
         r.sharedMaterials = farSkins;
-        r.shadowCastingMode = ShadowCastingMode.TwoSided;
+        r.shadowCastingMode = ShadowCastingMode.Off; // whole cells in the shadow maps cost 6 ms
         return go;
     }
 

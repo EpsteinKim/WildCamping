@@ -77,14 +77,14 @@ public static class WorldBuilder
         s.supportSSAO = true;
         s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
         s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;
-        // Draw at three quarters of the resolution and rebuild the rest from previous frames.
+        // Draw at two thirds of the resolution and rebuild the rest from previous frames.
         s.dynamicResolutionSettings.enabled = true;
         s.dynamicResolutionSettings.dynResType = DynamicResolutionType.Software;
         s.dynamicResolutionSettings.useMipBias = true;
         s.dynamicResolutionSettings.upsampleFilter = DynamicResUpscaleFilter.TAAU;
         s.dynamicResolutionSettings.advancedUpscalersByPriority = new System.Collections.Generic.List<AdvancedUpscalers> { AdvancedUpscalers.STP };
         s.dynamicResolutionSettings.forceResolution = true;
-        s.dynamicResolutionSettings.forcedPercentage = 75;
+        s.dynamicResolutionSettings.forcedPercentage = 67;
         asset.currentPlatformRenderPipelineSettings = s;
         EditorUtility.SetDirty(asset);
         var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());

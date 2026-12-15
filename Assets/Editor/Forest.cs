@@ -171,7 +171,7 @@ public static class Forest
     {
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = { 0.75f, 0.28f, 0.12f, 0.002f };
+        float[] until = { 1.1f, 0.42f, 0.17f, 0.002f };
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {
             var mats = r.sharedMaterials;

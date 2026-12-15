@@ -1,10 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// How the fire burns, apart from how it looks. Flame and Coals are 0 (none) to about 1 (three logs' worth).
 public class FireSim
 {
-    public class Log
+    [Serializable] public class Log
     {
         /// Caught: 0 not burning to 1 fully alight. Burnt: 0 fresh to 1 gone.
         public float Caught, Burnt;
@@ -26,6 +28,19 @@ public class FireSim
     public float Quenched => Rain * Mathf.Lerp(0.5f, 0.2f, (alight - 1) / 3);
 
     float left, alight;
+
+    /// All of it, for the save.
+    [Serializable] public struct State { public List<Log> logs; public bool lit; public float flame, coals, kindling; }
+
+    public State Keep() => new() { logs = Logs.Select(l => new Log { Caught = l.Caught, Burnt = l.Burnt }).ToList(), lit = Lit, flame = Flame, coals = Coals, kindling = Kindling };
+
+    public void Restore(State s)
+    {
+        static float Share(float x, float most = 1) => float.IsFinite(x) ? Mathf.Clamp(x, 0, most) : 0;
+        Logs.Clear();
+        foreach (var l in (s.logs ?? new()).Take(Most)) if (l.Burnt < 1) Logs.Add(new Log { Caught = Share(l.Caught), Burnt = Share(l.Burnt) });
+        (Lit, Flame, Coals, Kindling, left) = (s.lit, Share(s.flame, 1.4f), Share(s.coals, 1.2f), Share(s.kindling), 0);
+    }
 
     public bool Add()
     {

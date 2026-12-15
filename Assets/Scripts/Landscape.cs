@@ -39,7 +39,7 @@ public static class Landscape
     public static float HeightAt(float x, float z)
     {
         float s = ShoreDistance(x, z);
-        if (s < 0) return Mathf.Lerp(0, -38, Mathf.SmoothStep(0, 1, -s / 120)) + s * 0.07f;
+        if (s < 0) return Mathf.Lerp(0, -38, Mathf.SmoothStep(0, 1, -s / 120)) + s * 0.1f;
 
         float bank = 2.2f * (1 - Mathf.Exp(-s / 9));
         float meadow = bank + s * 0.03f + Fbm(x, z, 260, 5) * 34 * Mathf.SmoothStep(0, 1, s / 350);

@@ -1,0 +1,426 @@
+"""Makes Assets/Audio from the recordings in Sources/audio (see its manifest.md) and a few CC0 pieces of music.
+
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
+
+Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, walking, fishing, camp, music).
+"""
+import os, subprocess, sys, urllib.request, wave
+import aud
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAIN = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")[0][9:]
+SRC = os.path.join(MAIN, "Sources/audio/")
+CC0 = os.path.join(ROOT, "Sources/music_cc0/")  # downloaded once, not in git
+OUT = os.path.join(ROOT, "Assets/Audio/")
+ONLY = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+SR = 48000
+rng = np.random.default_rng(5)
+db = lambda g: 20 * np.log10(np.maximum(g, 1e-9))
+gain = lambda d: 10 ** (d / 20)
+
+
+# --- reading and writing
+
+def load(path, start=0, end=None, mono=True):
+    """Seconds start..end at 48 kHz, as (samples,) or (samples, 2)."""
+    s = aud.Sound.file(path)
+    rate = int(s.specs[0])
+    x = s.data().astype("f8")[int(start * rate):None if end is None else int(end * rate)]
+    # Two spaced microphones summed would comb; one of them is as good.
+    x = x[:, :1] if mono else x if x.shape[1] == 2 else np.repeat(x, 2, 1)
+    if rate != SR:
+        n = round(len(x) * SR / rate)
+        X = np.fft.rfft(x, axis=0)
+        Y = np.zeros((n // 2 + 1, x.shape[1]), complex)
+        k = min(len(X), len(Y))
+        Y[:k] = X[:k]
+        x = np.fft.irfft(Y, n, axis=0) * (n / len(x))
+    return x[:, 0] if mono else x
+
+
+table = []
+
+def save(name, x, level, loop=False, music=False):
+    """level: wanted loudness. Peaks are held under -1 dBFS by turning down, never by clipping."""
+    x = x * gain(level - loudness(x))
+    x = x * min(1, gain(-1) / np.abs(x).max())
+    path = OUT + name + (".ogg" if music else ".wav")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if music:
+        aud.Sound.buffer(x.astype("f4"), SR).write(path, aud.RATE_48000, aud.CHANNELS_STEREO, aud.FORMAT_FLOAT32, aud.CONTAINER_OGG, aud.CODEC_VORBIS, 224000)
+    else:
+        noise = (rng.random(x.shape) - rng.random(x.shape)) / 32768
+        with wave.open(path, "wb") as f:
+            f.setnchannels(1 if x.ndim == 1 else x.shape[1]); f.setsampwidth(2); f.setframerate(SR)
+            f.writeframes((np.clip(x + noise, -1, 1) * 32767).round().astype("<i2").tobytes())
+    edge = x if x.ndim == 1 else x[:, 0]
+    seam = abs(edge[0] - edge[-1]) / (np.percentile(np.abs(np.diff(edge)), 99) + 1e-9)
+    join = db(rms(edge[:SR // 10])) - db(rms(edge[-SR // 10:]))
+    table.append((name, len(x) / SR, loudness(x), db(np.abs(x).max()), os.path.getsize(path) / 1e6, f"seam {seam:.2f} of p99 step, {join:+.1f} dB" if loop else f"ends {db(np.abs(edge[:20]).max()):.0f}/{db(np.abs(edge[-20:]).max()):.0f} dB"))
+
+
+# --- tools
+
+def rms(x): return np.sqrt((x ** 2).mean())
+
+def shape(x, curve):
+    """Zero-phase filter: curve(frequencies) gives the gain."""
+    pad = min(len(x), SR // 2)
+    y = np.concatenate([x, np.zeros((pad,) + x.shape[1:])])
+    g = curve(np.maximum(np.fft.rfftfreq(len(y), 1 / SR), 1e-3))
+    return np.fft.irfft(np.fft.rfft(y, axis=0) * (g if x.ndim == 1 else g[:, None]), len(y), axis=0)[:len(x)]
+
+def band(x, low=0, high=0, steep=4):
+    return shape(x, lambda f: (1 / np.sqrt(1 + (low / f) ** (2 * steep)) if low else 1) * (1 / np.sqrt(1 + (f / high) ** (2 * steep)) if high else 1))
+
+def tilt(x, at, below, above):
+    """Shelves: `below` dB under the frequency, `above` dB over it."""
+    return shape(x, lambda f: gain(below + (above - below) / (1 + (at / f) ** 2)))
+
+def loudness(x):
+    """Integrated LUFS (BS.1770) for long sounds; for short ones the loudest tenth of a second with the same weighting."""
+    y = shape(x, lambda f: (1 + 0.585 / (1 + (1500 / f) ** 4)) / np.sqrt(1 + (38 / f) ** 4))
+    y = y[:, None] if y.ndim == 1 else y
+    power = (y ** 2).sum(1) * (2 if x.ndim == 1 else 1)  # a mono file plays from both sides
+    def blocks(size, hop): c = np.concatenate([[0], np.cumsum(power)]); i = np.arange(0, max(1, len(power) - size + 1), hop); return (c[np.minimum(i + size, len(power))] - c[i]) / size
+    if len(x) < 3 * SR: return -0.691 + 10 * np.log10(blocks(SR // 10, SR // 100).max() + 1e-12)
+    b = blocks(int(0.4 * SR), SR // 10)
+    b = b[b > 1e-7]
+    return -0.691 + 10 * np.log10(b[b > b.mean() * 0.1].mean())
+
+def envelope(x, seconds):
+    n = max(1, int(seconds * SR))
+    c = np.cumsum(np.concatenate([np.zeros(n), x ** 2 if x.ndim == 1 else (x ** 2).mean(1), np.zeros(n)]))
+    return np.sqrt(np.maximum(c[n:] - c[:-n], 0)[n // 2:n // 2 + len(x)] / n)
+
+def flatten(x, amount, seconds=2.5):
+    """Takes out the recording's own slow swells: in the game the gusts do that."""
+    e = envelope(x, seconds) + 1e-6
+    g = (np.median(e) / e) ** amount
+    return x * (g if x.ndim == 1 else g[:, None])
+
+def tame(x, over=11):
+    """Single knocks far above the rest would force the whole bed down; they are turned down on their own."""
+    e = envelope(x, 0.006)
+    e = np.maximum.reduce([np.roll(e, k * 96) for k in range(-4, 5)])
+    g = np.minimum(1, rms(x) * gain(over - 3) / (e + 1e-9))
+    g = np.convolve(g, np.ones(480) / 480, "same")
+    return x * g
+
+def looped(x, fade=4):
+    """The end fades into the beginning; the two are unrelated noise, so equal power."""
+    n = int(fade * SR)
+    t = np.linspace(0, np.pi / 2, n)
+    t = t if x.ndim == 1 else t[:, None]
+    y = x[:-n].copy()
+    y[:n] = x[:n] * np.sin(t) + x[-n:] * np.cos(t)
+    return y
+
+def edges(x, rise=0.003, fall=0.05):
+    x = x.copy()
+    a, b = max(2, int(rise * SR)), max(2, int(fall * SR))
+    up, down = np.sin(np.linspace(0, np.pi / 2, a)) ** 2, np.cos(np.linspace(0, np.pi / 2, b)) ** 2
+    x[:a] *= up if x.ndim == 1 else up[:, None]
+    x[-b:] *= down if x.ndim == 1 else down[:, None]
+    return x
+
+def denoise(x, floor=0.12, strength=2.0, quiet=20):
+    """Takes the steady background out: what a frequency holds in its quietest frames is turned down wherever it stands alone."""
+    N, H = 2048, 512
+    w = np.hanning(N + 1)[:-1]
+    x_ = np.concatenate([np.zeros(N), x, np.zeros(2 * N)])
+    at = np.arange(0, len(x_) - N, H)
+    S = np.fft.rfft(np.stack([x_[i:i + N] for i in at]) * w, axis=1)
+    P = np.abs(S) ** 2
+    still = np.percentile(P[(P.sum(1) > 1e-9)], quiet, axis=0) * 1.6
+    g = np.sqrt(np.clip(1 - strength * still / (P + 1e-12), floor ** 2, 1))
+    k = np.ones(3) / 3
+    g = np.apply_along_axis(np.convolve, 0, g, k, "same")
+    y = np.zeros(len(x_))
+    for i, f in zip(at, np.fft.irfft(S * g, N, axis=1) * w): y[i:i + N] += f
+    return y[N:N + len(x)] / 1.5
+
+def events(x, low, high, above, join, least, most):
+    """Spans that stand `above` dB over the background in a band, loudest first against it. Gaps under `join` s do not split."""
+    e = envelope(band(x, low, high), 0.03)[::480]
+    still = np.percentile(e, 25)
+    on = np.flatnonzero(e > still * gain(above))
+    if not len(on): return []
+    cut = np.flatnonzero(np.diff(on) > join * 100)
+    spans = zip(on[np.concatenate([[0], cut + 1])], on[np.concatenate([cut, [len(on) - 1]])])
+    found = [(e[a:b + 1].max() / still, a / 100, b / 100) for a, b in spans if least <= (b - a) / 100 <= most]
+    return sorted(found, reverse=True)
+
+def calls(name, path, count, low, high, level, above=14, join=0.7, least=0.4, most=7, start=0, end=None, order=0):
+    raw = load(path, start, end)
+    found = sorted(events(raw, low, high, above, join, least, most)[:count], key=lambda f: f[1])
+    clean = denoise(band(raw, low * 0.7, high * 1.6))
+    for i, (snr, a, b) in enumerate(found):
+        print(f"  {name}_{i + order}: {start + a:.1f}..{start + b:.1f} s, {db(snr):.0f} dB over the background, tone {tonal(clean[int(a * SR):int(b * SR)]):.0f} dB")
+        save(f"{name}_{i + order}", edges(clean[max(0, int((a - 0.12) * SR)):int((b + 0.35) * SR)], 0.06, 0.3), level)
+
+def tonal(x):
+    """How far single frequencies stick out, in dB: high for voices and birds, low for stones and leaves."""
+    P = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 17)) ** 2
+    lo, hi = int(250 * (1 << 17) / SR), int(6000 * (1 << 17) / SR)
+    wide = np.convolve(P, np.ones(1601) / 1601, "same")[lo:hi]
+    fine = np.convolve(P, np.ones(81) / 81, "same")[lo:hi]
+    return 10 * np.log10((fine / wide).max())
+
+def steps(name, path, count, low, level, start=0, end=None, gap=0.6):
+    """Cuts a walk into single steps and keeps the cleanest of the typical ones."""
+    raw = load(path, start, end)
+    x = denoise(band(raw, low), 0.1)
+    e = envelope(x, 0.025)[::240]  # 5 ms apart
+    still, n = np.percentile(e, 15), int(gap * 200)
+    peaks = [i for i in range(n, len(e) - n) if e[i] == e[i - n:i + n + 1].max() and e[i] > still * gain(12)]
+    found = []
+    for k, p in enumerate(peaks):
+        a = p
+        while a > p - 50 and e[a] > max(e[p] * 0.06, still * 1.5): a -= 1
+        stop = min(p + 140, (peaks[k + 1] - 14) if k + 1 < len(peaks) else len(e) - 1)
+        b = p + 20
+        while b < stop and e[b] > max(e[p] * 0.05, still * 1.5): b += 1
+        one = raw[a * 240:b * 240]
+        if (b - a) < 60 or np.abs(one).max() > 0.97 or tonal(one) > 14: continue  # whole, not clipped, nobody talking over it
+        before, after = e[max(0, a - 4):a + 1].mean(), e[b - 4:b + 1].mean()
+        found.append((db(e[p]), -(before + after) / e[p], a, b))
+    middle = np.median([f[0] for f in found])
+    best = sorted([f for f in found if abs(f[0] - middle) < 7], key=lambda f: -f[1])[:count]
+    print(f"  {name}: {len(peaks)} steps heard, {len(found)} whole, {len(best)} kept")
+    assert len(best) == count, name
+    made = [edges(x[a * 240:b * 240], 0.004, 0.1) for _, _, a, b in sorted(best, key=lambda f: f[2])]
+    for i, s in enumerate(made): save(f"{name}_{i}", s, level)
+    return made
+
+
+# --- made from nothing
+
+def silence(seconds): return np.zeros(int(seconds * SR))
+
+def put(into, sound, at, level=1.0, wrap=False):
+    i = int(at * SR)
+    if wrap: into[(i + np.arange(len(sound))) % len(into)] += sound * level
+    else: n = min(len(sound), len(into) - i); into[i:i + n] += sound[:n] * level
+    return into
+
+def noise(seconds, low, high, steep=3):
+    """Noise that meets itself at the ends, so it also loops."""
+    n = int(seconds * SR)
+    f = np.maximum(np.fft.rfftfreq(n, 1 / SR), 1e-3)
+    g = 1 / np.sqrt(1 + (low / f) ** (2 * steep)) / np.sqrt(1 + (f / high) ** (2 * steep))
+    x = np.fft.irfft(np.fft.rfft(rng.standard_normal(n)) * g, n)
+    return x / rms(x)
+
+def ring(freqs, decays, amps, seconds):
+    """A struck body: a few damped resonances."""
+    t = np.arange(int(seconds * SR)) / SR
+    return sum(a * np.sin(2 * np.pi * f * t + rng.random() * 0.6) * np.exp(-t / d) for f, d, a in zip(freqs, decays, amps))
+
+def wood(size=1.0, seconds=0.5, bright=1.0):
+    f = np.array([1, 2.3, 3.9, 6.1, 9.2]) * 150 / size * rng.uniform(0.94, 1.06, 5)
+    x = ring(f, np.array([0.06, 0.045, 0.03, 0.018, 0.01]) * size ** 0.5, np.array([1, 0.8, 0.5, 0.35 * bright, 0.25 * bright]), seconds)
+    hit = noise(seconds, 200, 4500) * np.exp(-np.arange(int(seconds * SR)) / SR / 0.006) * 0.35 * bright
+    return edges(x + hit, 0.0006, 0.05)
+
+def pop(hard):
+    """One snap of burning wood: a crack a few thousandths of a second long in a small resonant splinter."""
+    f = rng.uniform(900, 3800)
+    x = ring([f, f * 1.7, f * 2.9], [0.0035, 0.0025, 0.0012], [1, 0.7, 0.6], 0.12)
+    x += noise(0.12, 600, 14000) * np.exp(-np.arange(int(0.12 * SR)) / SR / rng.uniform(0.001, 0.004)) * 0.6
+    if hard: x += ring([rng.uniform(170, 320)], [0.02], [0.8], 0.12)
+    return edges(x, 0.0002, 0.04)
+
+def bubble(f, rise, decay, seconds=0.25):
+    """A drop in water: the trapped bubble rings and its pitch climbs as it nears the surface."""
+    t = np.arange(int(seconds * SR)) / SR
+    return edges(np.sin(2 * np.pi * np.cumsum(f * (1 + rise * t / decay)) / SR) * np.exp(-t / decay), 0.001, 0.03)
+
+def sweep(points, width, seconds):
+    """Noise whose pitch and strength follow (time 0..1, Hz, strength) points: air and cloth."""
+    n, H = int(seconds * SR), 256
+    out, w = np.zeros(n + 2048), np.hanning(1024)
+    at, hz, amp = zip(*points)
+    f = np.maximum(np.fft.rfftfreq(1024, 1 / SR), 1)
+    for i in range(0, n - 256, H):
+        u = i / n
+        g = np.exp(-(np.log2(f / np.interp(u, at, hz)) / width) ** 2)
+        out[i:i + 1024] += np.fft.irfft(np.fft.rfft(rng.standard_normal(1024)) * g) * w * np.interp(u, at, amp)
+    return edges(out[:n], 0.01, 0.04)
+
+def creak(seconds, start, stop, body):
+    """Stick and slip: a run of tiny jerks, each ringing the wood."""
+    x, t = silence(seconds + 0.2), 0.0
+    while t < seconds:
+        u = t / seconds
+        put(x, ring(np.array(body) * rng.uniform(0.98, 1.02), [0.012, 0.008, 0.005], [1, 0.6, 0.4], 0.08), t, np.sin(np.pi * u) * rng.uniform(0.6, 1))
+        t += 1 / np.interp(u, [0, 1], [start, stop]) * rng.uniform(0.85, 1.15)
+    return edges(x, 0.005, 0.05)
+
+def crunch(seconds, count, low, high):
+    x = silence(seconds + 0.1)
+    for _ in range(count): put(x, noise(0.03, low, high) * np.exp(-np.arange(int(0.03 * SR)) / SR / rng.uniform(0.0015, 0.006)), rng.beta(1.6, 2.4) * seconds, rng.random() ** 2 + 0.1)
+    return edges(x, 0.002, 0.05)
+
+def clicks(count, seconds, sharp, body, pairs):
+    """A pawl running over a gear, as a loop: pitch in the game is the speed of the line."""
+    x = silence(seconds)
+    for i in range(count):
+        for lag, share in ((0, 1), (0.006, 0.45)) if pairs else ((0, 1),):
+            tick = ring(np.array(body) * rng.uniform(0.985, 1.015), np.array([0.004, 0.0025, 0.0015]) * sharp, [1, 0.8, 0.7], 0.04)
+            put(x, edges(tick, 0.0002, 0.01), (i + rng.uniform(-0.04, 0.04)) * seconds / count + lag, share * rng.uniform(0.75, 1), wrap=True)
+    return x
+
+
+# --- the set. One function for each group of files.
+
+def beds():
+    a = SRC + "ambience/"
+    pine = load(a + "conifer_pine-forest-wind.mp3", 72, 166)
+    save("Ambience/trees_soft", looped(flatten(band(pine, 170), 0.8)), -23, loop=True)
+    bora = load(a + "conifer_pine-forest-bora-strong.mp3", 196, 284)
+    save("Ambience/trees_strong", looped(flatten(band(bora, 130), 0.8)), -23, loop=True)
+    open_ = load(a + "wind_light-gem-lake.mp3", 28, 94, mono=False)
+    save("Ambience/wind_open", looped(flatten(band(open_, 140), 0.7)), -23, loop=True)
+    top = load(a + "wind_summit-canigou.wav", 36, 110, mono=False)
+    # Below 90 Hz is the air hitting the microphone, not the mountain.
+    save("Ambience/wind_high", looped(flatten(tilt(band(top, 90), 500, 0, 9), 0.5)), -23, loop=True)
+    calm = load(a + "lake_waves-tauragnas.wav", 14, 112)
+    save("Ambience/lake_calm", looped(flatten(tame(band(calm, 130)), 0.35, 8)), -23, loop=True)
+    waves = load(a + "lake_small-waves-butgenbach.wav", 14, 86)
+    save("Ambience/lake_waves", looped(flatten(tame(band(waves, 110)), 0.35, 8)), -23, loop=True)
+    save("Ambience/crickets", looped(band(load(a + "night_crickets-krakow.wav", 5, 69), 1500), 3), -26, loop=True)
+
+def wildlife():
+    a = SRC + "ambience/"
+    calls("Ambience/bird", a + "dawn_big-meadows.mp3", 9, 1800, 7500, -20, above=16, start=120, end=780)
+    calls("Ambience/bird", a + "dawn_finch-lake-morning.mp3", 6, 1800, 7500, -20, above=16, start=60, end=960, order=9)
+    calls("Ambience/owl", a + "night_tawny-owl-colombier.wav", 6, 500, 1800, -20, above=18, join=1.5)
+    calls("Ambience/loon", SRC + "oneshot/loon_call.mp3", 5, 550, 2200, -20, above=14, join=0.8, least=1)
+
+def walking():
+    o = SRC + "oneshot/"
+    leaves = steps("Steps/forest", o + "walk_leaves-carrara.wav", 12, 120, -22, 12, 176)
+    gravel = steps("Steps/pebble", o + "walk_rock-pebbles-tromso.wav", 12, 250, -21, 12, 230)
+    steps("Steps/snow", o + "walk_snow-woods-hameln.wav", 12, 120, -22, 0, 150)
+    # The grass walk in Sources is only 3 dB over its own background, so single steps with a little rustle stand in for it.
+    turf = [load(o + f"steps/grass-sand_fantozzi-{n}.flac") for n in ("L1", "R1", "L2", "R2", "L3", "R3")]
+    for i in range(10):
+        t, l = turf[i % 6], band(leaves[(i * 7) % 12], 700)
+        x = put(put(silence(0.6), tilt(t / np.abs(t).max(), 1500, 0, -4), 0), l / np.abs(l).max(), 0.01 * (i % 3), 0.22)
+        save(f"Steps/grass_{i}", edges(band(x, 70), 0.001, 0.12), -22)
+    rock = [load(o + f"steps/rock_fantozzi-{n}.flac") for n in ("L1", "R1", "L2", "R2", "L3", "R3")]
+    for i, r in enumerate(rock): save(f"Steps/rock_{i}", edges(band(r, 70), 0.001, 0.06), -22)
+    for i in range(8):
+        # Steep rock: the same hard sole, with loose grit running away under it.
+        r, g = rock[(i * 5 + 2) % 6], band(gravel[(i * 5) % 12], 900)
+        x = put(put(silence(0.75), tilt(r / np.abs(r).max(), 900, -3, 2), 0), g / np.abs(g).max(), 0.03 + 0.02 * (i % 3), 0.4)
+        save(f"Steps/cliff_{i}", edges(x, 0.001, 0.15), -22)
+    feet = [load(o + f"steps/water_yofrankie-{s}.flac") for s in "lr"]
+    for i, n in enumerate((2, 3, 6, 8, 12, 13, 14, 15)):
+        w = load(o + f"splash/splash_{n:02}.ogg")
+        x = put(put(silence(0.85), feet[i % 2] / np.abs(feet[i % 2]).max(), 0, 0.8), w / np.abs(w).max(), 0.02 * (i % 4), 0.45)
+        save(f"Steps/water_{i}", edges(band(x, 90), 0.002, 0.15), -20)
+
+def fishing():
+    o = SRC + "oneshot/splash/splash_"
+    for i in range(3):
+        x = sweep([(0, 500, 0), (0.14, 1500 + 250 * i, 1), (0.26, 900, 0.25), (0.4, 2600, 0.1), (1, 3600, 0)], 0.8, 1.1)
+        save(f"Fishing/cast_{i}", x, -22)
+    for i, n in enumerate((9, 10, 6)): save(f"Fishing/plop_{i}", edges(band(load(o + f"{n:02}.ogg"), 150), 0.001, 0.08), -23)
+    for i in range(4):
+        x = put(put(silence(0.4), bubble(rng.uniform(650, 1000), 0.25, 0.028), 0), bubble(rng.uniform(1100, 1700), 0.3, 0.014), rng.uniform(0.03, 0.08), 0.5)
+        save(f"Fishing/nibble_{i}", edges(put(x, noise(0.1, 1500, 7000) * np.exp(-np.arange(int(0.1 * SR)) / SR / 0.012), 0, 0.05), 0.001, 0.1), -22)
+    for i, n in enumerate((13, 8)):
+        w = band(load(o + f"{n:02}.ogg"), 120, 3000)
+        x = put(silence(0.9), w / np.abs(w).max(), 0.03, 0.8)
+        for k in range(6): put(x, bubble(rng.uniform(220, 520), 0.5, 0.04), 0.02 + 0.06 * k + rng.uniform(0, 0.03), 0.5 * 0.8 ** k)
+        save(f"Fishing/take_{i}", edges(x, 0.002, 0.2), -20)
+    for i, n in enumerate((1, 7, 5)): save(f"Fishing/thrash_{i}", edges(band(load(o + f"{n:02}.ogg"), 90), 0.001, 0.2), -19)
+    for i, n in enumerate((4, 11)):
+        x = put(silence(2.4), load(o + f"{n:02}.ogg"), 0)
+        t = 0.5
+        while t < 1.9:  # the tail beats on the way up
+            slap = load(o + f"{int(rng.choice([9, 10, 14, 15])):02}.ogg")
+            put(x, band(slap, 200) / np.abs(slap).max() * 0.35, t, 1.2 - t / 2)
+            t += rng.uniform(0.09, 0.24)
+        save(f"Fishing/land_{i}", edges(x, 0.002, 0.3), -19)
+    body = noise(1, 300, 2200) * 0.012 * (1 + 0.5 * np.sin(2 * np.pi * 2 * np.arange(SR) / SR))
+    save("Fishing/reel", clicks(16, 1, 1, (2100, 3900, 6300), True) * 0.35 + body, -24, loop=True)
+    save("Fishing/drag", clicks(40, 1, 1.5, (1700, 3300, 5200), False) * 0.35 + noise(1, 900, 6000) * 0.02, -22, loop=True)
+    # A loaded line sings in the wind and the blank groans; both loop because the noise is circular.
+    t = np.arange(6 * SR) / SR
+    sing = sum(a * noise(6, f * 0.985, f * 1.015, 8) for f, a in ((740, 1), (1115, 0.55), (1490, 0.3))) * (0.7 + 0.3 * np.sin(2 * np.pi * t / 3))
+    x = sing * 0.1 + noise(6, 120, 420) * 0.05
+    for k in range(7): put(x, creak(rng.uniform(0.25, 0.5), 38, 70, (310, 690, 1250)), 0.85 * k + rng.uniform(0, 0.3), 0.3, wrap=True)
+    save("Fishing/strain", x, -22, loop=True)
+    x = put(silence(0.9), ring([1900, 3100, 5300], [0.004, 0.003, 0.002], [1, 0.8, 0.8], 0.1), 0, 1.2)
+    n = np.arange(int(0.5 * SR)) / SR
+    put(x, np.sin(2 * np.pi * np.cumsum(620 * np.exp(-n * 5)) / SR) * np.exp(-n / 0.07), 0.003, 0.5)
+    put(x, sweep([(0, 3500, 0.6), (0.3, 1800, 1), (1, 900, 0)], 0.7, 0.4), 0.03, 0.25)
+    save("Fishing/snap", edges(x, 0.0003, 0.2), -18)
+    x = put(silence(0.6), np.sin(2 * np.pi * np.cumsum(300 * np.exp(-n * 4)) / SR) * np.exp(-n / 0.06), 0, 0.5)
+    save("Fishing/slack", edges(put(x, sweep([(0, 1500, 1), (1, 700, 0)], 0.7, 0.3), 0, 0.3), 0.001, 0.1), -26)
+
+def camp():
+    fire = load(SRC + "ambience/fire_crackle-klodzko.wav", 5, 79)
+    save("Camp/fire", looped(flatten(tame(tilt(band(fire, 100), 700, -9, 2), 9), 0.4)), -22, loop=True)
+    for i in range(10): save(f"Camp/pop_{i}", pop(i % 3 == 0), -24)
+    x = put(silence(2.6), sweep([(0, 4200, 0.2), (0.3, 5200, 1), (0.7, 3800, 0.6), (1, 3000, 0)], 0.6, 0.35), 0, 0.5)
+    put(x, sweep([(0, 260, 0), (0.2, 420, 1), (0.5, 320, 0.5), (1, 260, 0)], 0.9, 2), 0.3, 1)
+    for _ in range(22): put(x, pop(False), 0.5 + 1.9 * rng.random(), 0.5 * rng.random() ** 2)
+    save("Camp/ignite", edges(x, 0.01, 0.5), -22)
+    for i in range(3):
+        x = put(put(silence(0.9), wood(1.3, bright=0.7), 0), wood(0.95), rng.uniform(0.09, 0.15), 0.45)
+        put(x, wood(1.1, bright=0.5), rng.uniform(0.24, 0.3), 0.2)
+        for _ in range(9): put(x, pop(False), 0.05 + 0.6 * rng.random(), 0.25 * rng.random())
+        save(f"Camp/log_{i}", edges(x, 0.0006, 0.2), -20)
+        x = put(silence(0.7), sweep([(0, 1400, 0), (0.4, 2000, 1), (1, 1200, 0)], 0.9, 0.25), 0, 0.3)
+        save(f"Camp/pick_{i}", edges(put(put(x, wood(0.8), 0.12, 0.8), wood(0.7), rng.uniform(0.2, 0.28), 0.4), 0.002, 0.1), -23)
+        save(f"Camp/turn_{i}", creak(0.32, 45, 80 + 10 * i, (420, 930, 1700)), -29)
+        x = put(silence(0.9), crunch(0.28, 60, 900, 9000), 0)
+        put(put(x, crunch(0.2, 34, 700, 6000), 0.36, 0.5), crunch(0.16, 22, 500, 4500), 0.62, 0.3)
+        save(f"Camp/bite_{i}", tilt(x, 1200, 4, -3), -25)
+    for i in range(2):
+        x = put(silence(1), sweep([(0, 900, 0), (0.25, 1700, 1), (0.5, 1000, 0.4), (0.7, 1500, 0.6), (1, 800, 0)], 1.1, 0.8), 0, 0.6)
+        save(f"Camp/sit_{i}", edges(put(x, creak(0.3, 30, 48, (260, 560, 1100)), 0.4, 0.3), 0.01, 0.15), -27)
+    x = sweep([(0, 5000, 0.2), (0.05, 5200, 1), (0.3, 4200, 0.5), (1, 3000, 0)], 1, 3.2)
+    for _ in range(14): put(x, pop(False), 2.4 * rng.random() ** 2, 0.2 * rng.random())
+    save("Camp/out", edges(x, 0.02, 0.8), -26)
+    pan = load(SRC + "oneshot/cook_bacon-frying.mp3", 5, 47)
+    save("Camp/sizzle", looped(band(pan, 350), 3), -24, loop=True)
+
+MUSIC = {
+    "dawn_meadow-thoughts": "https://opengameart.org/sites/default/files/Meadow%20Thoughts.ogg",
+    "dusk_morning-sky-piano": "https://opengameart.org/sites/default/files/morning_2d.1_piano.flac",
+    "dusk_snowfall": "https://opengameart.org/sites/default/files/Snowfall_0.ogg",
+    "fire_contemplation": "https://opengameart.org/sites/default/files/Contemplation.mp3",
+    "view_beautiful-forest": "https://opengameart.org/sites/default/files/beautiful_forest_16bit_44.1khz_1.wav",
+    "view_derriere-les-nuages": "https://archive.org/download/Monplaisir-Rose/Monplaisir_-_01_-_Derrire_les_nuages.mp3",
+}
+
+def music():
+    os.makedirs(CC0, exist_ok=True)
+    for name, url in MUSIC.items():
+        path = CC0 + name + os.path.splitext(url)[1]
+        if not os.path.exists(path):
+            urllib.request.urlretrieve(url, path + ".part")
+            os.rename(path + ".part", path)
+        x = load(path, mono=False)
+        heard = np.flatnonzero(envelope(x, 0.05) > gain(-60))
+        save("Music/" + name, edges(band(x[heard[0]:heard[-1]], 25), 2, 8 if name != "dusk_snowfall" else 3), -20, music=True)
+    # A one-minute loop, so three rounds make a piece; the rounds join sample to sample as its author made them.
+    x = load(SRC + "music/fire_a-small-fire-will-do.wav", mono=False)
+    save("Music/fire_a-small-fire", edges(np.concatenate([x, x, x]), 4, 14), -20, music=True)
+
+
+for group in (beds, wildlife, walking, fishing, camp, music):
+    if not ONLY or group.__name__ in ONLY:
+        print(group.__name__)
+        rng = np.random.default_rng(5)  # the same files whether one group is made or all
+        group()
+print(f"\n{'file':34} {'s':>6} {'LUFS':>6} {'peak':>6} {'MB':>6}")
+for n, s, l, p, m, j in table: print(f"{n:34} {s:6.2f} {l:6.1f} {p:6.1f} {m:6.2f}  {j}")
+print(f"AUDIO MADE {len(table)} files, {sum(t[4] for t in table):.0f} MB")

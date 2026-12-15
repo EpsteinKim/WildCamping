@@ -35,7 +35,7 @@ public class Climber : MonoBehaviour
     LineRenderer line;
     Vector3 ease, sway;
     float yaw, pitch, roll, clock;
-    bool near, told, tired;
+    bool near, told;
     float haul;
 
     void Start()
@@ -116,8 +116,8 @@ public class Climber : MonoBehaviour
         {
             Sim.Rest(dt);
             Settle(dt);
-            if (active && walker.enabled && !walker.HandsFull) Haul(dt, keys.fKey.isPressed);
-            near = active && walker.enabled && !walker.HandsFull && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
+            if (active && walker.enabled && !walker.HandsFull && !walker.Seated) Haul(dt, keys.fKey.isPressed);
+            near = active && walker.enabled && !walker.HandsFull && !walker.Seated && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
             if (near) Hint.Offer("E  바위 잡기");
             if (near && keys.eKey.wasPressedThisFrame) Take();
             return;
@@ -214,11 +214,7 @@ public class Climber : MonoBehaviour
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
-        if (!tired && Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f)
-        {
-            tired = true;
-            Say("팔이 떨린다. 두 손으로 좋은 홀드를 잡고 가만히 매달리면 힘이 돌아온다");
-        }
+        if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.Once("tired", "팔이 떨린다. 두 손으로 좋은 홀드를 잡고 가만히 매달리면 힘이 돌아온다");
         float breath = Mathf.Sin(Sim.BreathPhase * Mathf.PI * 2);
         sway = Vector3.Lerp(sway, Vector3.zero, 1 - Mathf.Exp(-7 * dt));
         roll = Mathf.Lerp(roll, -input.Lean * 2.5f - Vector3.Dot(Sim.Velocity, Sim.Right) * 2, 1 - Mathf.Exp(-5 * dt));

@@ -74,6 +74,11 @@ public static class WallBuilder
         var crags = root.gameObject.AddComponent<Crags>();
         crags.player = player.transform;
         crags.faces = Pitches.Select(p => Face(p, root)).ToArray();
+        Rubble(root);
+        Waymarks(root);
+        foreach (var (_, at, yaw) in Camps) Bivouac(root, at, yaw);
+        Summit(root, player);
+        Air(player, root);
         Debug.Log("WALL ADDED"); // whoever builds the world saves it; saving here would keep the cuts of a mere trial
     }
 
@@ -227,5 +232,179 @@ public static class WallBuilder
         EditorUtility.SetDirty(m);
         AssetDatabase.SaveAssetIfDirty(m);
         return m;
+    }
+
+    // ---- what stands on it ----
+
+    static readonly System.Random rng = new(23);
+    static float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
+    static Vector3 On(Vector3 p, float up = 0) => new(p.x, Y(p.x, p.z) + up, p.z);
+
+    static GameObject Stone(Transform root, Vector3 at, float size, int kind = -1, bool solid = true)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{World}rock_{(kind < 0 ? rng.Next(13) : kind)}_look.prefab"), root);
+        go.transform.SetPositionAndRotation(On(at), Quaternion.Euler(R(-12, 12), R(0, 360), R(-12, 12)));
+        go.transform.localScale = Vector3.one * size;
+        if (!solid) foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        return go;
+    }
+
+    /// Rubble where the ledges meet the wall above them, out of the way of the feet.
+    static void Rubble(Transform root)
+    {
+        foreach (var way in Ways)
+            for (int i = 1; i < way.Length; i++)
+            {
+                Vector3 a = way[i - 1], b = way[i], along = b - a;
+                along.y = 0;
+                float length = along.magnitude;
+                along /= length;
+                var side = Vector3.Cross(Vector3.up, along);
+                for (float t = R(1, 5); t < length; t += R(2.5f, 7))
+                {
+                    var mid = Vector3.Lerp(a, b, t / length);
+                    float half = Mathf.Lerp(way[i - 1].w, way[i].w, t / length);
+                    // The uphill side.
+                    var up = Y(mid.x + side.x * (half + 2), mid.z + side.z * (half + 2)) > Y(mid.x - side.x * (half + 2), mid.z - side.z * (half + 2)) ? side : -side;
+                    var at = mid + up * (half + R(0.1f, 0.5f));
+                    if (Pitches.Any(p => Vector3.ProjectOnPlane(at - p.foot, Vector3.up).magnitude < p.wide / 2 && Mathf.Abs(at.y - p.foot.y) < p.high + 3)) continue;
+                    float size = 0.18f + Mathf.Pow(R(0, 1), 2.5f) * 0.75f;
+                    Stone(root, On(at, -0.12f * size), size);
+                }
+            }
+    }
+
+    /// Whoever was here before set up a few stones where each pitch begins.
+    static void Waymarks(Transform root)
+    {
+        foreach (var p in Pitches)
+        {
+            if (p.bold) continue;
+            var at = p.At(p.wide / 2 - 5.2f, 0, 1.1f);
+            for (int k = 0, n = 4; k < n; k++)
+            {
+                var s = Stone(root, at, 0.17f - 0.032f * k, 6 + rng.Next(7), false);
+                s.transform.SetPositionAndRotation(On(at, 0.115f * k - 0.012f * k * k), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
+            }
+        }
+    }
+
+    public static readonly (string name, Vector3 at, float yaw)[] Camps =
+    {
+        ("low", new Vector3(58, 528, 1661.2f), 185), ("shoulder", new Vector3(13, 877, 1927.5f), 60), ("summit", new Vector3(-70.8f, 1141, 1816.5f), 95),
+    };
+
+    /// A low wall against the wind, a bag, and a stone to sit on with the view ahead.
+    static void Bivouac(Transform root, Vector3 at, float yaw)
+    {
+        var turn = Quaternion.Euler(0, yaw, 0); // the way one looks
+        GameObject Put(string asset, Vector3 off, float spin, float size = 1)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(asset), root);
+            go.transform.SetPositionAndRotation(On(at + turn * off, 0.01f), turn * Quaternion.Euler(0, spin, 0));
+            go.transform.localScale = Vector3.one * size;
+            return go;
+        }
+        Put(World + "camp_bag.prefab", new Vector3(-1.9f, 0, -0.5f), 90);
+        Put(World + "camp_thermos.prefab", new Vector3(0.75f, 0, 0.1f), 40);
+        var seat = Stone(root, at + turn * new Vector3(0.2f, 0, -0.2f), 0.42f, 9);
+        seat.transform.rotation = turn;
+        Physics.SyncTransforms();
+        float top = On(at).y + 0.3f;
+        if (seat.GetComponent<Collider>().Raycast(new Ray(seat.transform.position + Vector3.up * 3, Vector3.down), out var hit, 5)) top = hit.point.y;
+        var spot = seat.AddComponent<CampSpot>();
+        spot.kind = CampSpot.Kind.Seat;
+        spot.top = seat.transform.InverseTransformPoint(new Vector3(seat.transform.position.x, top, seat.transform.position.z));
+        for (int i = 0; i < 9; i++) Stone(root, at + turn * new Vector3(-3 + i * 0.42f, 0, -1.35f + R(-0.1f, 0.1f)), R(0.22f, 0.34f), 6 + rng.Next(7));
+        for (int i = 0; i < 5; i++)
+        {
+            var s = Stone(root, at + turn * new Vector3(-2.8f + i * 0.5f, 0, -1.38f), R(0.18f, 0.26f), 6 + rng.Next(7));
+            s.transform.position += Vector3.up * 0.2f;
+        }
+    }
+
+    static void Summit(Transform root, GameObject player)
+    {
+        var cairn = GameObject.Find("cairn");
+        var top = cairn.transform.position + Vector3.up;
+        Physics.SyncTransforms();
+        for (float a = 0; a < 0.12f; a += 0.03f)
+            for (int k = 0; k < 8; k++)
+                if (cairn.GetComponent<Collider>().Raycast(new Ray(cairn.transform.position + Quaternion.Euler(0, k * 45, 0) * Vector3.forward * a + Vector3.up * 6, Vector3.down), out var hit, 7) && hit.point.y > top.y) top = hit.point;
+        var mine = cairn.AddComponent<SummitStone>();
+        mine.player = player.transform;
+        mine.stone = Stone(root, new Vector3(Sites.Summit.x + 1.15f, 0, Sites.Summit.y - 0.75f), 0.11f, 7, false).transform;
+        mine.stone.name = "My stone";
+        mine.place = new Pose(top + Vector3.down * 0.005f, Quaternion.Euler(3, 130, -4));
+        mine.hand = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Hands/arm_R.prefab").GetComponent<Arm>();
+        mine.sounds = Clips("Camp/log_");
+    }
+
+    static AudioClip[] Clips(string start) =>
+        AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio" }).Select(AssetDatabase.GUIDToAssetPath).Where(p => p.StartsWith("Assets/Audio/" + start)).OrderBy(p => p).Select(AssetDatabase.LoadAssetAtPath<AudioClip>).ToArray();
+
+    static void Air(GameObject player, Transform root)
+    {
+        var heights = player.AddComponent<Heights>();
+        heights.howl = Clips("Ambience/wind_high")[0];
+        heights.drift = Flakes("Blown snow", root, 2.2f, 1, 260);
+        heights.breath = Flakes("Breath", root, 1.6f, 0.17f, 90);
+        var climber = player.GetComponent<Climber>();
+        climber.touches = Clips("Steps/cliff_");
+        climber.strikes = Clips("Camp/pick_");
+
+        // A bank of cloud hangs on the mountain below its last third; one climbs out of it into the light.
+        foreach (var (at, size, thick) in new[] { (new Vector3(-60, 985, 1860), new Vector3(330, 46, 300), 34f), (new Vector3(30, 905, 1985), new Vector3(420, 40, 170), 60f), (new Vector3(120, 800, 1700), new Vector3(300, 34, 260), 90f) })
+        {
+            var fog = new GameObject("Cloud").AddComponent<LocalVolumetricFog>();
+            fog.transform.SetParent(root, false);
+            fog.transform.position = at;
+            fog.parameters.size = size;
+            fog.parameters.meanFreePath = thick;
+            fog.parameters.albedo = Color.white;
+            fog.parameters.volumeMask = AssetDatabase.LoadAssetAtPath<Texture3D>(World + "Mist.asset");
+            fog.parameters.textureTiling = new Vector3(size.x / 130, 1, size.z / 130);
+            float a = Wind.Heading * Mathf.Deg2Rad;
+            fog.parameters.textureScrollingSpeed = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.2f / 130;
+            fog.parameters.positiveFade = fog.parameters.negativeFade = new Vector3(0.25f, 0.4f, 0.25f);
+            fog.parameters.distanceFadeStart = 220;
+            fog.parameters.distanceFadeEnd = 300;
+        }
+    }
+
+    static ParticleSystem Flakes(string name, Transform root, float life, float size, int most)
+    {
+        var ps = new GameObject(name).AddComponent<ParticleSystem>();
+        ps.transform.SetParent(root, false);
+        var main = ps.main;
+        main.startLifetime = life;
+        main.startSize = size;
+        main.startSpeed = 0;
+        main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = most;
+        var rate = ps.emission;
+        rate.rateOverTime = 0;
+        var grow = ps.sizeOverLifetime;
+        grow.enabled = true;
+        grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 0.3f, 1, 1.5f));
+        var slow = ps.limitVelocityOverLifetime;
+        slow.enabled = name == "Breath";
+        slow.limit = 0.15f;
+        slow.dampen = 0.06f;
+        var curl = ps.noise;
+        curl.enabled = true;
+        curl.strength = name == "Breath" ? 0.08f : 0.7f;
+        curl.frequency = 0.6f;
+        var fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.15f), new GradientAlphaKey(0.4f, 0.55f), new GradientAlphaKey(0, 1) });
+        var colour = ps.colorOverLifetime;
+        colour.enabled = true;
+        colour.color = fade;
+        var look = ps.GetComponent<ParticleSystemRenderer>();
+        look.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(World + "camp_smoke.mat");
+        look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        look.maxParticleSize = 2;
+        return ps;
     }
 }

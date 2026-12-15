@@ -86,6 +86,7 @@ public class Frame : MonoBehaviour
         if (player.TryGetComponent<Camper>(out var camper)) camper.Sat += down => { if (down) RestHere(); };
         if (scripted) yield break;
         Save.Part("player", Give, Take);
+        Hint.Register();
         if (anew)
         {
             anew = false;
@@ -243,6 +244,7 @@ public class Frame : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.5f);
         phase = Phase.Play;
         yield return Fade(0, 2.2f);
+        Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
         if (page == null) Hide(); // it may have been paused meanwhile
     }
 
@@ -319,6 +321,7 @@ public class Frame : MonoBehaviour
             new() { name = "이어하기", off = !readable, choose = () => Enter(Save.Continue) },
             new() { name = "새로 시작", choose = () => { if (Save.Exists) Ask(() => Enter(Begin), () => Title(note)); else Enter(Begin); } },
             new() { name = "설정", choose = () => Adjust(() => Title(note)) },
+            new() { name = "만든 것들", choose = () => Credits(() => Title(note)) },
         }, null, "title", note);
     }
 
@@ -342,7 +345,7 @@ public class Frame : MonoBehaviour
         new() { name = "처음부터 시작한다", choose = yes },
     }, no, "title", "지금까지의 여행을 접고 첫날로 돌아갑니다");
 
-    void Adjust(Action back, int from = 0)
+    void Adjust(Action back)
     {
         silent = false; // so that the volumes can be heard while they are set
         var v = Settings.Now;
@@ -370,8 +373,20 @@ public class Frame : MonoBehaviour
             Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 3) % 3], () => v.frameLimit.ToString()),
             Choice("화면", _ => Settings.FullScreen = full = !full, () => full ? "전체 화면" : "창"),
             new() { name = "조작 안내", gap = true, choose = () => Keys(() => Adjust(back)) },
+            new() { name = "만든 것들", choose = () => Credits(() => Adjust(back)) },
             new() { name = "돌아가기", choose = Leave },
         }, Leave, "wide");
+    }
+
+    /// Who made what is in the game. The text is Assets/Art/Frame/Resources/credits.txt, with --- between its pages.
+    void Credits(Action back, int at = 0)
+    {
+        var all = Resources.Load<TextAsset>("credits").text.Split("\n---\n");
+        page = new Page(words, "만든 것들", new()
+        {
+            new() { name = "다음 장", value = () => $"{at + 1} / {all.Length}", turn = d => Credits(back, (at + d + all.Length) % all.Length) },
+            new() { name = "돌아가기", choose = back },
+        }, back, "wide credits", null, all[at]);
     }
 
     void Keys(Action back)
@@ -384,13 +399,14 @@ public class Frame : MonoBehaviour
             Key("앉기, 불, 요리, 바위 잡기", "E"),
             Key("던지기, 채기", "왼쪽 버튼", true),
             Key("줄 감기", "오른쪽 버튼"),
+            Key("물고기 챙기기 / 놓아주기", "왼쪽 / 오른쪽 버튼"),
             Key("꼬치 돌리기 / 멀고 가깝게", "왼쪽 버튼 / 휠"),
             Key("바위에서 손 옮기기", "왼쪽, 오른쪽 버튼", true),
             Key("바위에서 발 옮기기", "Shift 와 버튼"),
             Key("피톤 박기 / 손 놓기", "F / Space"),
             Key("사진기", "C", true),
             Key("찍기 / 초점 / 당겨 보기", "왼쪽 / 오른쪽 버튼 / 휠"),
-            Key("찍은 사진 보기", "P"),
+            Key("찍은 사진 / 일지 / 수첩 보기", "P / J / N"),
             Key("멈춤", "Esc"),
             new() { name = "돌아가기", choose = back, gap = true },
         }, back, "wide keys");

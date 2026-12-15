@@ -16,6 +16,12 @@ public static class BodyBuilder
         angler.handle = Handle();
         var hands = player.AddComponent<Hands>();
         (hands.left, hands.right) = (ArmPrefab("arm_L", -1), ArmPrefab("arm_R", 1));
+        var bounce = player.AddComponent<Bounce>();
+        bounce.sun = GameObject.Find("Sun").GetComponent<Light>();
+        // Only what stands still: things that are lit, burnt or picked up change their looks by themselves.
+        string[] moving = { "Campfire", "Woodpile", "pot", "thermos", "lantern", "cup", "kettle" };
+        var camp = GameObject.Find("Camp");
+        bounce.props = camp ? camp.GetComponentsInChildren<MeshRenderer>().Where(r => !r.GetComponentsInParent<Transform>().Any(t => moving.Any(m => t.name.IndexOf(m, System.StringComparison.OrdinalIgnoreCase) >= 0))).ToArray() : new Renderer[0];
         if (player.TryGetComponent<Camper>(out var camper))
         {
             camper.fishShape = Still(trout, "trout");

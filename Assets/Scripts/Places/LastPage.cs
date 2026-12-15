@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
@@ -10,7 +11,7 @@ public class LastPage : MonoBehaviour
     public Font hand;
     public Texture2D paper;
 
-    const int Wide = 1024, High = 1453; // of the sheet; the paper picture itself is stored square
+    public const int Wide = 1024, High = 1453; // of the sheet; the paper picture itself is stored square
 
     RenderTexture sheet;
 
@@ -22,49 +23,68 @@ public class LastPage : MonoBehaviour
 
     IEnumerator Draw(Renderer page)
     {
-        if (!sheet) sheet = new RenderTexture(Wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
+        if (!sheet) sheet = Blank(Wide);
         page.material.SetTexture("_BaseColorMap", sheet);
         page.material.SetTexture("_EmissiveColorMap", sheet);
-
-        var own = Instantiate(panel);
-        own.targetTexture = sheet;
-        own.scaleMode = PanelScaleMode.ConstantPixelSize;
-        own.scale = 1;
-        own.clearColor = true;
-        var document = new GameObject("Last page").AddComponent<UIDocument>();
-        document.panelSettings = own;
-        var root = document.rootVisualElement;
-        root.style.width = Wide;
-        root.style.height = High;
-        root.style.backgroundImage = paper;
-        root.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
 
         // The first, the last and one from between: the journey rather than its latest minutes.
         var all = Photos.All;
         var picks = all.Count <= 3 ? all.ToArray() : new[] { all[0], all[all.Count / 2], all[^1] };
         var pictures = picks.Select(p => (p.hours, look: Photos.Load(p))).Where(p => p.look).ToArray();
-        (float x, float y, float turn)[] places = { (96, 120, -3), (500, 190, 2.5f), (120, 535, 1.5f) };
-        for (int i = 0; i < pictures.Length; i++)
+        yield return Print(sheet, root =>
         {
-            var print = Box(root, places[i].x, places[i].y, 430, 316);
-            print.style.backgroundColor = new Color(0.93f, 0.92f, 0.88f);
-            print.style.rotate = new Rotate(places[i].turn);
-            var look = Box(print, 14, 14, 402, 252);
-            look.style.backgroundImage = pictures[i].look;
-            look.style.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
-            Write(print, 14, 264, 402, Photos.When(pictures[i].hours), 40);
-        }
+            Sheet(root, 0, false);
+            (float x, float y, float turn)[] places = { (96, 120, -3), (500, 190, 2.5f), (120, 535, 1.5f) };
+            for (int i = 0; i < pictures.Length; i++)
+            {
+                var print = Box(root, places[i].x, places[i].y, 430, 316);
+                print.style.backgroundColor = new Color(0.93f, 0.92f, 0.88f);
+                print.style.rotate = new Rotate(places[i].turn);
+                var look = Box(print, 14, 14, 402, 252);
+                look.style.backgroundImage = pictures[i].look;
+                look.style.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
+                Write(print, 14, 264, 402, Photos.When(pictures[i].hours), 40);
+            }
 
-        float y = pictures.Length == 0 ? 170 : pictures.Length < 3 ? 600 : 910;
-        foreach (var line in Words(pictures.Length)) y += Write(root, 118, y, 800, line, 64);
+            float y = pictures.Length == 0 ? 170 : pictures.Length < 3 ? 600 : 910;
+            foreach (var line in Words(pictures.Length)) y += Write(root, 118, y, 800, line, 64);
+        });
+        foreach (var p in pictures) Destroy(p.look);
+    }
 
+    public static RenderTexture Blank(int wide) => new(wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
+
+    /// Draws once into `onto`, which is one or more sheets wide.
+    public IEnumerator Print(RenderTexture onto, Action<VisualElement> draw)
+    {
+        var own = Instantiate(panel);
+        own.targetTexture = onto;
+        own.scaleMode = PanelScaleMode.ConstantPixelSize;
+        own.scale = 1;
+        own.clearColor = true;
+        var document = new GameObject("Handwriting").AddComponent<UIDocument>();
+        document.panelSettings = own;
+        var root = document.rootVisualElement;
+        root.style.width = onto.width;
+        root.style.height = High;
+        draw(root);
         yield return null;
         yield return null;
         yield return null;
         // The picture stays in the texture; nothing has to run for it any more.
         Destroy(document.gameObject);
         Destroy(own);
-        foreach (var p in pictures) Destroy(p.look);
+    }
+
+    /// The empty paper, `turned` round for the other side of a spread, so that its stains do not repeat.
+    public VisualElement Sheet(VisualElement parent, float x, bool turned)
+    {
+        var page = Box(parent, x, 0, Wide, High);
+        var back = Box(page, 0, 0, Wide, High);
+        back.style.backgroundImage = paper;
+        back.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
+        if (turned) back.style.rotate = new Rotate(180);
+        return page;
     }
 
     static string[] Words(int photos)
@@ -75,7 +95,7 @@ public class LastPage : MonoBehaviour
         if (fish.Count > 0)
         {
             var best = fish.OrderByDescending(f => f.kg).First();
-            caught = fish.Count == 1 ? $"한 마리를 낚았다. {best.kind}, {best.kg:0.0}kg." : $"모두 {fish.Count}마리를 낚았다. 가장 큰 것은 {(int)(best.hours / 24) + 1}일째의 {best.kind}, {best.kg:0.0}kg.";
+            caught = fish.Count == 1 ? $"한 마리를 낚았다. {best.kind}, {Angler.Weight(best.kg)}." : $"모두 {fish.Count}마리를 낚았다. 가장 큰 것은 {(int)(best.hours / 24) + 1}일째의 {best.kind}, {Angler.Weight(best.kg)}.";
         }
         return new[]
         {
@@ -85,7 +105,7 @@ public class LastPage : MonoBehaviour
         };
     }
 
-    static VisualElement Box(VisualElement parent, float x, float y, float wide, float high)
+    public static VisualElement Box(VisualElement parent, float x, float y, float wide, float high)
     {
         var e = new VisualElement();
         e.style.position = Position.Absolute;
@@ -95,7 +115,7 @@ public class LastPage : MonoBehaviour
     }
 
     /// Returns the height the lines take.
-    float Write(VisualElement parent, float x, float y, float wide, string text, int size)
+    public float Write(VisualElement parent, float x, float y, float wide, string text, int size)
     {
         // A Korean letter of this hand is about 0.72 of its size wide, a space a third.
         float length = text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f) * size;

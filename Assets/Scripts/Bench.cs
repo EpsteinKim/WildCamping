@@ -26,6 +26,7 @@ public static class Bench
             bool Has(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
             if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
+            if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
             if (Has("-no-angler")) GetComponentInParent<Angler>().enabled = false;

@@ -11,8 +11,11 @@ for n in 1 2; do
   until mkdir $lock 2>/dev/null; do kill -0 "$(cat $lock/pid 2>/dev/null || echo $$)" 2>/dev/null || rm -rf $lock; sleep 2; done
   echo $$ > $lock/pid
 done
+# Test players of other checkouts do not take turns; wait for them, and say so when one starts in the middle.
+while pgrep -f 'worktrees/.*/Builds/.*app/Contents/MacOS' >/dev/null; do sleep 2; done
 trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT INT TERM
 open -g -j -n -a "$PWD/Builds/WildCamping.app" --args -bench $B -logFile $PWD/Logs/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
-for i in {1..330}; do [[ -f $B/bench.txt ]] && break; sleep 1; done
+for i in {1..330}; do [[ -f $B/bench.txt ]] && break; pgrep -f "worktrees/.*/Builds/.*app/Contents/MacOS" >/dev/null && crowd=1; sleep 1; done
+[[ -n $crowd ]] && echo "DISTURBED: another game was running"
 while pgrep -f "$PWD/Builds/WildCamping.app" >/dev/null; do sleep 0.5; done
 cat $B/bench.txt || { echo 'NO RESULT'; tail -20 Logs/player.log; pkill -f "$PWD/Builds/WildCamping.app"; exit 1 }

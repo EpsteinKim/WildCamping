@@ -10,6 +10,7 @@ public static class BodyCheck
 {
     static Camera cam;
     static RenderTexture rt;
+    static Hands hands;
 
     public static void Run()
     {
@@ -32,6 +33,8 @@ public static class BodyCheck
         var angler = player.GetComponent<Angler>();
         angler.bot = true;
         Call(angler, "Start");
+        hands = player.GetComponent<Hands>();
+        hands.Setup();
         player.transform.rotation = Quaternion.Euler(0, 60, 0);
         Fish(angler);
         player.transform.rotation = Quaternion.Euler(0, -90, 0);
@@ -68,9 +71,13 @@ public static class BodyCheck
         float time = 0, bite = 0, landed = 0;
         var seen = new System.Collections.Generic.HashSet<string>();
         void Once(string name) { if (seen.Add(name)) Shot(name); }
-        void Step(float seconds) { for (float t = 0; t < seconds; t += dt, time += dt) angler.Tick(dt); }
+        void Step(float seconds) { for (float t = 0; t < seconds; t += dt, time += dt) { angler.Tick(dt); hands.Draw(dt); } }
         Step(1);
         Once("rod-0-ready");
+        var eye = cam.transform;
+        Vector3 grip = angler.Rod.TransformPoint(0, -0.03f, 0.14f);
+        foreach (var (name, at) in new[] { ("a-above", new Vector3(0.02f, 0.28f, -0.12f)), ("b-left", new Vector3(-0.34f, 0.05f, 0.05f)), ("c-right", new Vector3(0.32f, 0.06f, 0.02f)), ("d-front", new Vector3(-0.1f, 0, 0.36f)), ("e-below", new Vector3(-0.15f, -0.2f, 0.12f)) })
+            Shot("grip-" + name, grip + eye.TransformDirection(at), grip);
         while (time < 400 && landed < 12)
         {
             var sim = angler.Sim;
@@ -100,8 +107,10 @@ public static class BodyCheck
     {
         var t = cam.transform;
         var (p, r) = (t.position, t.rotation);
+        var held = new System.Collections.Generic.List<Transform>();
+        foreach (Transform child in t) held.Add(child);
+        foreach (var child in held) child.SetParent(null, true); // the rod stays where it is
         if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to.Value - from.Value, Vector3.ProjectOnPlane(Vector3.up, to.Value - from.Value).sqrMagnitude > 1e-4f ? Vector3.up : r * Vector3.forward));
-        float near = cam.nearClipPlane;
         cam.targetTexture = rt;
         for (int i = 0; i < 24; i++) cam.Render();
         RenderTexture.active = rt;
@@ -111,6 +120,6 @@ public static class BodyCheck
         Object.DestroyImmediate(image);
         RenderTexture.active = null;
         t.SetPositionAndRotation(p, r);
-        cam.nearClipPlane = near;
+        foreach (var child in held) child.SetParent(t, true);
     }
 }

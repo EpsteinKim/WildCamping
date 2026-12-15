@@ -29,7 +29,7 @@ def blur(a, r):
         a = (np.take(c, range(2 * r + 1, c.shape[ax]), ax) - np.take(c, range(0, c.shape[ax] - 2 * r - 1), ax)) / (2 * r + 1)
     return a.astype(np.float32)
 def export(name, objs):
-    only(*objs); bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)
+    only(*objs); bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE', 'EMPTY'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)
     print('HANDS', name, [(o.name, sum(len(f.vertices) - 2 for f in o.data.polygons)) for o in objs if o.type == 'MESH'])
 def material(name): return bpy.data.materials.get(name) or bpy.data.materials.new(name)
 def mesh(name, v, f, mat, uv=None):
@@ -89,6 +89,13 @@ h = h * (1 - nails * .85); gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)), (np.
 creases = np.clip((blur(grey, 10) - grey) * 6, 0, 1)
 save('skin_m', np.stack([np.zeros_like(h), 1 - creases * .5, np.zeros_like(h), np.clip(.40 + pores * .25 + (grey - blur(grey, 10)) * .6 + nails * .3, 0, 1)], -1), 'PNG')
 for a, b in (('Diffuse', 'cloth_d'), ('nor_gl', 'cloth_n')): save(b, read(bpy.data.images.load(f'{cloth}/{a}.jpg'))[..., :3])
+
+# Cork: pale brown grain with dark pits drawn out round the handle, and the joints between its rings.
+def noise(n, w, seed): r = np.random.default_rng(seed).random((n, n), np.float32); r = np.tile(r, (2, 2)); r = blur(r, w)[n // 2:n // 2 + n, n // 2:n // 2 + n]; r -= r.mean(); return r / r.std()
+fine, broad, pits = noise(1024, 2, 1), noise(1024, 14, 2), noise(1024, 3, 4) + .6 * noise(1024, 7, 5)
+hole = ramp(pits, 1.75, 2.3); ring = np.exp(-(((np.arange(1024) * 8 / 1024) % 1 - .5) / .012) ** 2)[:, None] * np.ones((1, 1024), np.float32)
+tone = np.array((.60, .42, .255))[None, None] * (1 + .07 * fine + .07 * broad)[..., None]; save('cork_d', tone * (1 - .62 * hole)[..., None] * (1 - .3 * ring)[..., None])
+h = .012 * fine - .16 * hole - .05 * ring; k = np.stack([(np.roll(h, 1, 1) - np.roll(h, -1, 1)) * 6, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 6, np.ones_like(h)], -1); save('cork_n', k / np.linalg.norm(k, axis=-1, keepdims=True) * .5 + .5)
 
 # ---- sleeve: a tube from the shoulder to the cuff, with folds that gather above the cuff and at the elbow
 def sleeve():
@@ -157,7 +164,7 @@ def lathe(name, prof, mat, sides=32, axis='y', at=(0, 0, 0)):
     v, uv = [], []
     for l, r in prof:
         for s in range(sides + 1):
-            a = s / sides * 2 * math.pi; q = (math.cos(a) * r, -l, math.sin(a) * r) if axis == 'y' else (l, math.cos(a) * r, math.sin(a) * r); v.append(np.add(q, at)); uv.append((s / sides, l * 10))
+            a = s / sides * 2 * math.pi; q = (math.cos(a) * r, -l, math.sin(a) * r) if axis == 'y' else (l, math.cos(a) * r, math.sin(a) * r); v.append(np.add(q, at)); uv.append((s / sides * 1.4, l * 12))
     f = grid(len(prof), sides); return mesh(name, v, f if axis == 'x' else f, mat, uv)
 def rounded(l0, l1, r, b=.002): return [(l0, r * .3), (l0, r - b), (l0 + b * .3, r - b * .3), (l0 + b, r), (l1 - b, r), (l1 - b * .3, r - b * .3), (l1, r - b), (l1, r * .3)]
 def tube(name, pts, r, mat, sides=10):
@@ -185,5 +192,6 @@ rotor = join('rotor', [lathe('r', [(.1675, .009), (.168, .0205), (.171, .0222), 
 spool = join('spool', [lathe('s', [(.184, .008), (.184, .019), (.186, .0198), (.1875, .0185), (.1885, .0165)], 'metal', 40, 'y', (0, 0, Z)), lathe('s', [(.1885, .0168)] + [(.1885 + k * .00125, .0171 + (k % 2) * .0003) for k in range(1, 14)] + [(.206, .0168)], 'line', 40, 'y', (0, 0, Z)), lathe('s', [(.2055, .0165), (.207, .0195), (.209, .0198), (.2105, .0175), (.2105, .0115), (.212, .0112), (.2185, .0108), (.2195, .0095), (.2195, 0)], 'metal', 40, 'y', (0, 0, Z))], (0, 0, Z))
 # The crank sits on the left of the angler; game x is -X here.
 ax = .0235; crank = join('crank', [lathe('k', rounded(ax, ax + .008, .006, .001), 'metal', 20, 'x', (0, -.145, Z)), tube('k', [(ax + .007, -.145, Z), (ax + .011, -.145, Z - .012), (ax + .0125, -.145, Z - .03), (ax + .0125, -.145, Z - .046)], [.0042, .0034, .003, .004], 'metal', 12), lathe('k', [(ax + .011, .002), (ax + .015, .0042), (ax + .017, .0068), (ax + .023, .0092), (ax + .031, .0096), (ax + .038, .0082), (ax + .0405, .0055), (ax + .041, 0)], 'rubber', 24, 'x', (0, -.145, Z - .046))], (0, -.145, Z))
-export('rod', [handle, reel, rotor, spool, crank])
+knob = bpy.data.objects.new('knob', None); scene.collection.objects.link(knob); knob.parent = crank; knob.location = (ax + .026, 0, -.046)
+export('rod', [handle, reel, rotor, spool, crank, knob])
 if os.environ.get('KEEP'): bpy.ops.wm.save_as_mainfile(filepath=f"{os.environ['KEEP']}/rod.blend")

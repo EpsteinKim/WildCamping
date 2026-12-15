@@ -10,6 +10,7 @@ public class Angler : MonoBehaviour
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin, fishSkin;
     public Mesh fishShape;
     public Fish trout;
+    public GameObject handle;
     public Terrain ground;
     public WaterSurface water;
 
@@ -19,16 +20,22 @@ public class Angler : MonoBehaviour
     public string Note { get; private set; } = "왼쪽 버튼을 눌렀다 놓으면 던집니다";
     public float CaughtKg { get; private set; }
 
+    /// For the hands.
+    public Transform Rod => rod;
+    public bool Casting => load > 0 || follow > 0;
+    public float Lifted => lift;
+    public Vector3 Mouth => fish.transform.position;
+
     /// For sound: a cast left the rod, with 0..1 of full power.
     public event System.Action<float> Threw;
     /// Line speed of the turning reel in m/s.
     public const float Winding = 0.95f;
 
     const float RodLength = 2.6f, FullLoad = 1.1f;
-    static readonly Vector3 HangAt = new(-0.1f, 0.2f, 0.78f);
+    static readonly Vector3 HangAt = new(-0.1f, 0.13f, 0.6f);
     const int Rings = 30, Sides = 8;
 
-    Transform eye, rod, bobber;
+    Transform eye, rod, bobber, crank, rotor, spool;
     Fish fish;
     Mesh blank;
     readonly Vector3[] verts = new Vector3[Rings * Sides];
@@ -36,7 +43,7 @@ public class Angler : MonoBehaviour
     WaterSearchParameters search;
     WaterSearchResult found;
     bool held, deep, thrown, splashed;
-    float lift, load, swing, swingSpeed, wait, over, kg, waterAt;
+    float lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
 
     void Start()
@@ -56,9 +63,12 @@ public class Angler : MonoBehaviour
         blank.vertices = verts;
         blank.triangles = tris;
         Part("Blank", blank, rodSkin, rod);
-        Shape(PrimitiveType.Cylinder, corkSkin, rod, new Vector3(0, 0, 0.12f), new Vector3(0.03f, 0.19f, 0.03f), 90);
-        Shape(PrimitiveType.Cylinder, rodSkin, rod, new Vector3(0, -0.055f, 0.2f), new Vector3(0.055f, 0.018f, 0.055f), 0).Rotate(0, 0, 90);
-        Shape(PrimitiveType.Cylinder, rodSkin, rod, new Vector3(0, -0.02f, 0.2f), new Vector3(0.012f, 0.03f, 0.012f), 0);
+        foreach (var t in Instantiate(handle, rod).GetComponentsInChildren<Transform>())
+        {
+            if (t.name == "crank") crank = t;
+            if (t.name == "rotor") rotor = t;
+            if (t.name == "spool") spool = t;
+        }
 
         bobber = new GameObject("Float").transform;
         Shape(PrimitiveType.Sphere, whiteSkin, bobber, new Vector3(0, -0.012f, 0), new Vector3(0.05f, 0.075f, 0.05f), 0);
@@ -176,7 +186,9 @@ public class Angler : MonoBehaviour
             swingSpeed += 900 * power;
             if (thrown) Threw?.Invoke(power);
         }
-        if (released) load = 0;
+        if (released) { if (load > 0.12f && ready) follow = 0.55f; load = 0; }
+        follow -= dt;
+        clock += dt;
 
         // Bend follows the pull of the line and the whip of the tip, smoothed so rod and line cannot feed each other.
         var straight = PoseRod(swing);
@@ -190,9 +202,22 @@ public class Angler : MonoBehaviour
 
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
-        Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0);
+        float reel = !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0;
+        Sim.Tick(dt, tip, waterAt, reel);
+        Turn(reel == Winding ? Winding : 0, dt);
         if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
         Show(dt);
+    }
+
+    /// One turn of the crank takes in 70 cm and turns the rotor five times. A running fish pulls the spool round backwards.
+    void Turn(float speed, float dt)
+    {
+        winding = Mathf.Lerp(winding, speed / 0.7f, 1 - Mathf.Exp(-9 * dt));
+        crank.RotateAround(crank.position, rod.right, winding * 360 * dt);
+        rotor.RotateAround(rotor.position, rod.forward, winding * 5 * 360 * dt);
+        float paid = Sim.LineLength - lastLength;
+        lastLength = Sim.LineLength;
+        if (paid > 0 && Sim.Fish == FishState.Hooked) spool.RotateAround(spool.position, rod.forward, -paid / 0.11f * 360);
     }
 
     void Send()
@@ -221,7 +246,13 @@ public class Angler : MonoBehaviour
     /// Puts the grip in the hand and returns where an unbent tip would be.
     Vector3 PoseRod(float angle)
     {
-        rod.SetLocalPositionAndRotation(new Vector3(0.26f, -0.3f + angle * 0.001f, 0.42f), Quaternion.Euler(-32 + angle, -5, 0));
+        // Back over the shoulder for the cast, out after the throw, and towards a pull; never quite still.
+        float back = Mathf.Clamp01(-angle / 70), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
+        var at = new Vector3(0.2f, -0.31f, 0.36f) + new Vector3(0.05f, 0.17f, -0.1f) * back + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
+        var lean = Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f);
+        float Drift(float seed) => Mathf.PerlinNoise(clock * 0.45f, seed) - 0.5f;
+        float strain = Mathf.Clamp01(Sim == null ? 0 : Sim.Tension / 20), shake = (Mathf.PerlinNoise(clock * 13, 7) - 0.5f) * strain;
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), Quaternion.Euler(-32 + angle + Drift(3) * 1.6f + shake * 1.5f, -5 + Drift(4) * 1.6f, 0));
         return rod.TransformPoint(0, 0, RodLength);
     }
 

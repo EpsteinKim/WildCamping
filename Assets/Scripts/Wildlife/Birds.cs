@@ -109,7 +109,7 @@ public class Flock : Creature
             if (b.Struck && Flat(b.Place, w.Feet) < 70) Wildlife.Say(WildSound.CrowWings, b.Place, 0.3f);
             if (Flat(b.Place, w.Feet) < 380) gone = false;
         }
-        if ((call -= dt) < 0) { call = Random.Range(1.5f, 7f); Wildlife.Say(WildSound.CrowCall, birds[Random.Range(0, birds.Count)].Place, 0.8f); }
+        if ((call -= dt) < 0) { call = Random.Range(4f, 12f); Wildlife.Say(WildSound.CrowCall, birds[Random.Range(0, birds.Count)].Place, 0.8f); }
         if (!gone) return;
         foreach (var b in birds) b.Away();
         birds.Clear();
@@ -171,7 +171,7 @@ public class Raptor : Creature
         bird.Extra[tail] = Quaternion.Euler(-3, 0, bird.Bank * -0.35f + 10 * Wave(11, w.Now * 0.8f));
         bird.Extra[head] = Quaternion.Euler(12 + 8 * Wave(13, w.Now * 0.3f), 28 * Wave(17, w.Now * 0.25f), -bird.Bank * 0.6f);
         bird.Pose(dt);
-        if ((call -= dt) < 0) { call = Random.Range(25f, 70f); Wildlife.Say(WildSound.RaptorCall, bird.Place, 0.9f); }
+        if ((call -= dt) < 0) { call = Random.Range(40f, 110f); Wildlife.Say(WildSound.RaptorCall, bird.Place, 0.9f); }
         hourWait += dt;
         if (Flat(bird.Place, w.Feet) < 450 && day || w.InView(bird.Place, 3) && Flat(bird.Place, w.Feet) < 900) return;
         bird.Away(); bird = null;

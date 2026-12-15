@@ -30,6 +30,8 @@ public static class SoundBuilder
 
         var animals = place.gameObject.AddComponent<AnimalSounds>();
         animals.loons = place.loons;
+        animals.crows = Takes("Ambience/crow");
+        animals.raptors = Takes("Ambience/raptor");
         animals.wings = Takes("Fishing/cast");
         animals.splashes = Takes("Fishing/plop");
         animals.rises = Takes("Fishing/nibble");

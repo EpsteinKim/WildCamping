@@ -41,6 +41,8 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - anguscarlyle: Walking on pebbles and rocks (aporee_65137_75231). (Steps/pebble, cliff)
 - sonoquilibrium: WALKING ON THE SNOW (aporee_52977_60541). (Steps/snow)
 - joshvandreumel: Bacon frying (aporee_30568_35167). (Camp/sizzle)
+- Giovanni Raciti: Ticino River Park, Pavia, Italy, approaching crows nearby the river (aporee_15133_17657). (Ambience/crow)
+- Peter Cusack: Chediston, East Suffolk, a plaintive buzzard cries close by (aporee_68716_81478). (Ambience/raptor)
 
 - 비 (Assets/Audio/Rain, 모두 radio aporee / archive.org):
   - alas23/sala: Sirutėnai, Lithuania, rain on leaves (aporee_66409_76780) → leaves; Pačkėnai, Lithuania, rain in the forest (aporee_47589_54069) → open; Omiš, Croatia, narrow street, rain (aporee_61325_70532) → stone; Pavyžintys, Lithuania, more rain and thunder (aporee_64314_74209) → thunder_4

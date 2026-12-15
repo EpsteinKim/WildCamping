@@ -22,6 +22,7 @@ public static class WorldBuilder
 
         var heights = Landscape.Build(2049, Landscape.Size);
         Landscape.Erode(heights, Landscape.Size, 900_000, 7);
+        Sites.Shape(heights);
         var ground = MakeTerrain("Ground", heights, Landscape.Size, 2048, layers);
         ground.heightmapPixelError = 3;
 
@@ -42,6 +43,7 @@ public static class WorldBuilder
         var camp = Viewer(ground);
         Forest.Plant(ground, camp);
         var player = GameObject.Find("Player");
+        PlacesBuilder.Add(player, ground);
         CampBuilder.Add(player, ground);
         ClimbBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
@@ -317,7 +319,7 @@ public static class WorldBuilder
         }
         var angler = player.AddComponent<Angler>();
         angler.ground = ground;
-        angler.water = Object.FindAnyObjectByType<WaterSurface>();
+        angler.water = GameObject.Find("Lake").GetComponent<WaterSurface>();
         angler.rodSkin = Skin("rod", new Color(0.035f, 0.045f, 0.04f), 0.75f);
         angler.corkSkin = Skin("cork", new Color(0.5f, 0.34f, 0.2f), 0.15f);
         angler.lineSkin = Skin("line", new Color(0.75f, 0.78f, 0.75f), 0.6f);

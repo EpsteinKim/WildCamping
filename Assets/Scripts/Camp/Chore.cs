@@ -7,7 +7,7 @@ public abstract class Chore : MonoBehaviour
     {
         public CampSpot spot; // what is looked at within reach
         public bool hold, leave, pouch, flask;
-        public float push;
+        public float push, roll; // roll: -1 over to the left, 1 to the right
     }
 
     protected Camper camper;

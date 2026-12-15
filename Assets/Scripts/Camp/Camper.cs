@@ -89,11 +89,12 @@ public class Camper : MonoBehaviour
         if (keys == null || mouse == null || Time.timeScale == 0) return;
         bool free = Cursor.lockState == CursorLockMode.Locked;
         bool leave = free && (keys.wKey.isPressed || keys.aKey.isPressed || keys.sKey.isPressed || keys.dKey.isPressed);
-        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && keys.eKey.wasPressedThisFrame, free && mouse.leftButton.isPressed, free ? Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) : 0, leave, free && keys.tabKey.wasPressedThisFrame, free && keys.tKey.wasPressedThisFrame);
+        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && keys.eKey.wasPressedThisFrame, free && mouse.leftButton.isPressed, free ? Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) : 0, leave, free && keys.tabKey.wasPressedThisFrame, free && keys.tKey.wasPressedThisFrame,
+            free ? (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0) : 0);
     }
 
     /// One frame. `push` is one notch of the wheel: away from the body or towards it.
-    public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false)
+    public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false, float roll = 0)
     {
         Settle(dt, leave);
         Held[0] = Held[1] = null;
@@ -113,7 +114,7 @@ public class Camper : MonoBehaviour
         if (flask && HandsFree) offer += flask.Aside(spot);
         if (offer != "") Hint.Offer(offer);
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
-        foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push });
+        foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
         if (log) Carry(dt);
         if (Cooking != null) Roast(dt, turn, push);

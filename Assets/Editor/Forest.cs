@@ -16,6 +16,7 @@ public static class Forest
     {
         var bark = Surface("bark", "bark_d.jpg", "bark_n.jpg", false);
         var twig = Surface("twig", "twig_d.png", "twig_n.jpg", true);
+        twig.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.72f)); // the scan is too lime in backlight
         var kinds = new List<TreePrototype>();
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c" })
             kinds.Add(new TreePrototype { prefab = Tree(name, bark, twig, Surface(name + "_card", name + "_card.png", null, true)) });

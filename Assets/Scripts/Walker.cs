@@ -17,6 +17,9 @@ public class Walker : MonoBehaviour
         body = GetComponent<CharacterController>();
         eye = GetComponentInChildren<Camera>().transform;
         Cursor.lockState = CursorLockMode.Locked;
+        // Uncapped, frames pile up on the GPU and arrive unevenly (3 to 60 ms); capped they are all 17 ms.
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 60;
     }
 
     void Update()

@@ -392,7 +392,7 @@ MonoBehaviour:
       fsrSharpness: 0.92
       maxPercentage: 100
       minPercentage: 100
-      dynResType: 1
+      dynResType: 0
       upsampleFilter: 5
       forceResolution: 1
       forcedPercentage: 75

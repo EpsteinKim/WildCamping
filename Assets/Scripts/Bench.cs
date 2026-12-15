@@ -22,6 +22,12 @@ public static class Bench
         {
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
+            // Switches for finding what a slowdown comes from.
+            bool Has(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
+            Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
+            if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
+            if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
+            bool timings = !Has("-no-timing");
             GetComponentInParent<Walker>().enabled = false;
             var cam = GetComponent<Camera>();
             var rt = cam.targetTexture = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -44,13 +50,14 @@ public static class Bench
                 var timing = new FrameTiming[1];
                 for (int i = 0; i < ms.Length; i++)
                 {
-                    FrameTimingManager.CaptureFrameTimings();
+                    if (timings) FrameTimingManager.CaptureFrameTimings();
                     yield return null;
                     ms[i] = Time.unscaledDeltaTime * 1000;
-                    if (FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu[i] = timing[0].gpuFrameTime;
+                    if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu[i] = timing[0].gpuFrameTime;
                 }
+                var run = string.Join(" ", ms.Skip(200).Take(24).Select(m => m.ToString("0")));
                 System.Array.Sort(ms);
-                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms");
+                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms  | {run}");
                 for (int shot = 0; shot < 2; shot++)
                 {
                     Save(rt, $"{name}-{shot}");

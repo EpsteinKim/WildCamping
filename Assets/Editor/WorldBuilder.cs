@@ -75,7 +75,7 @@ public static class WorldBuilder
         s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;
         // Draw at three quarters of the resolution and rebuild the rest from previous frames.
         s.dynamicResolutionSettings.enabled = true;
-        s.dynamicResolutionSettings.dynResType = DynamicResolutionType.Hardware;
+        s.dynamicResolutionSettings.dynResType = DynamicResolutionType.Software;
         s.dynamicResolutionSettings.useMipBias = true;
         s.dynamicResolutionSettings.upsampleFilter = DynamicResUpscaleFilter.TAAU;
         s.dynamicResolutionSettings.advancedUpscalersByPriority = new System.Collections.Generic.List<AdvancedUpscalers> { AdvancedUpscalers.STP };

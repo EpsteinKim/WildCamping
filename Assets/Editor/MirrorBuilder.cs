@@ -1,0 +1,88 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Gives the lake and the pond a picture of what stands around them, for where the screen does not show it.
+public static class MirrorBuilder
+{
+    /// After DayBuilder.Add, whose settings for screen-space reflection this builds on.
+    public static void Add(GameObject player, Terrain ground)
+    {
+        // HDRP's water lifts the direction in which it looks up the sky by 11 degrees; ours does not, or no picture could line up.
+        var global = new SerializedObject(AssetDatabase.LoadMainAssetAtPath("Assets/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset"));
+        var part = global.GetIterator();
+        while (part.Next(true) && part.name != "m_WaterLightingCS") { }
+        part.objectReferenceValue = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Shaders/WaterLighting.compute");
+        global.ApplyModifiedPropertiesWithoutUndo();
+
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().sharedProfile.TryGet(out ScreenSpaceReflection screen);
+        // Every midge and the rod cost a ray some steps on its way; 32 were not enough to get past them.
+        screen.quality.Override(3);
+        var hidden = new SerializedObject(screen);
+        hidden.FindProperty("m_RayMaxIterations.m_OverrideState").boolValue = true;
+        hidden.FindProperty("m_RayMaxIterations.m_Value").intValue = 128;
+        hidden.ApplyModifiedPropertiesWithoutUndo();
+        screen.screenFadeDistance.Override(0.08f);
+        EditorUtility.SetDirty(screen);
+
+        var angler = player.GetComponent<Angler>();
+        AfterWater(angler.rodSkin);
+        foreach (var r in angler.handle.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) AfterWater(m);
+        foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) })
+        {
+            var go = new GameObject(water.name + " mirror", typeof(ReflectionProbe), typeof(HDAdditionalReflectionData));
+            var probe = go.GetComponent<HDAdditionalReflectionData>();
+            probe.influenceVolume.shape = InfluenceShape.Box;
+            probe.influenceVolume.boxSize = new Vector3(reach, 10, reach);
+            probe.influenceVolume.boxBlendDistancePositive = Vector3.up * (Mirror.Above * 0.75f);
+            ref var s = ref probe.settingsRaw;
+            (s.mode, s.realtimeMode, s.timeSlicing) = (ProbeSettings.Mode.Realtime, ProbeSettings.RealtimeMode.OnDemand, true);
+            s.proxySettings.useInfluenceVolumeAsProxyVolume = false; // as if all stood infinitely far
+            s.cubeResolution.useOverride = true;
+            s.cubeResolution.@override = CubeReflectionResolution.CubeReflectionResolution1024;
+            s.lighting.fadeDistance = 100000;
+            // The rod, the hands and the grass at the feet move; leave them to the screen.
+            s.cameraSettings.frustum.nearClipPlaneRaw = 8;
+            s.cameraSettings.frustum.farClipPlaneRaw = 20000;
+            s.cameraSettings.customRenderingSettings = true;
+            void Set(FrameSettingsField field, bool on)
+            {
+                probe.frameSettingsOverrideMask.mask[(uint)field] = true;
+                probe.frameSettings.SetEnabled(field, on);
+            }
+            foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.TransparentObjects, FrameSettingsField.Decals, FrameSettingsField.SubsurfaceScattering, FrameSettingsField.MotionVectors, FrameSettingsField.CustomPass, FrameSettingsField.ContactShadows }) Set(off, false);
+            foreach (var on in new[] { FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.ShadowMaps }) Set(on, true);
+            // Half as many pixels to a degree as the screen, so trees may switch to lighter models twice as near.
+            Set(FrameSettingsField.LODBias, true);
+            Set(FrameSettingsField.LODBiasMode, true);
+            (probe.frameSettings.lodBiasMode, probe.frameSettings.lodBias) = (LODBiasMode.ScaleQualitySettings, 0.5f);
+            var mirror = go.AddComponent<Mirror>();
+            (mirror.water, mirror.ground) = (water, ground);
+        }
+    }
+
+    /// Draws a solid thing after the picture that the water mirrors is taken, or the turning view leaves copies of it in the reflection.
+    static void AfterWater(Material m)
+    {
+        foreach (var (name, value) in new[] { ("_SurfaceType", 1), ("_TransparentZWrite", 1), ("_TransparentWritingMotionVec", 1), ("_ReceivesSSRTransparent", 0) }) m.SetFloat(name, value);
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+    }
+
+    /// A player for Tools/check_mirror.sh.
+    public static void BuildCheck()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Add(GameObject.Find("Player"), GameObject.Find("Ground").GetComponent<Terrain>());
+        const string scene = "Assets/Scenes/MirrorCheck.unity";
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scene, true);
+        AssetDatabase.SaveAssets();
+        PlayerSettings.runInBackground = true;
+        PlayerSettings.enableFrameTimingStats = true;
+        var result = BuildPipeline.BuildPlayer(new[] { scene }, "Builds/MirrorCheck.app", BuildTarget.StandaloneOSX, BuildOptions.None).summary;
+        AssetDatabase.DeleteAsset(scene);
+        Debug.Log(result.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "MIRROR PLAYER BUILT" : "PLAYER FAILED");
+    }
+}

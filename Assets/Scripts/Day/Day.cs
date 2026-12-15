@@ -26,6 +26,7 @@ public class Day : MonoBehaviour
     /// Hours since the first midnight.
     public static double Clock => clock;
     public static bool IsNight { get; private set; }
+    public static bool Misty { get; private set; }
     public static bool Skipping => skipLeft > 0;
     public static event Action Sunrise, Sunset;
 
@@ -133,7 +134,7 @@ public class Day : MonoBehaviour
         fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), high) * (1 + 0.9f * mist);
         fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
         fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
-        wisps.gameObject.SetActive(mist > 0.02f);
+        wisps.gameObject.SetActive(Misty = mist > 0.02f);
         wisps.parameters.meanFreePath = 35 / Mathf.Max(mist, 0.02f);
 
         // Cover drifts over hours between nearly clear and broken cloud.

@@ -133,6 +133,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     {
         looks[1] = Flat(_Splat1, _Normal1, _Mask1, 4, 0, bent, dx, dy);
         looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.62, 0.72, 0.5), float3(1, 0.95, 0.85), near.g);
+        // From afar, litter in the open is half overgrown.
+        looks[1].colour = lerp(looks[1].colour, float3(0.1, 0.105, 0.045), 0.6 * saturate((away - 30) / 200));
     }
     UNITY_BRANCH if (w[2] > 0.01)
     {

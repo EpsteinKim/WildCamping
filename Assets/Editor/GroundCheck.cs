@@ -7,34 +7,28 @@ using UnityEngine.Rendering.HighDefinition;
 /// Renders the same views of the terrain at noon and in the evening into Logs/ground.
 public static class GroundCheck
 {
-    static readonly Quaternion High = Quaternion.Euler(62.5f, 0, 0), Low = Quaternion.Euler(13, 98, 0);
+    public static void Noon() => Run("noon", 12, false);
+    public static void Evening() => Run("evening", 17.7f, false);
+    public static void FarNoon() => Run("noon", 12, true);
+    public static void FarEvening() => Run("evening", 17.7f, true);
+    public static void Dawn() => Run("dawn", 6, false);
+    /// The same noon through the air proposed for the day cycle.
+    public static void AirNoon() => Run("air-noon", 12, false);
+    public static void AirFarNoon() => Run("air-noon", 12, true);
 
-    public static void Noon() => Run("noon", High, false);
-    public static void Evening() => Run("evening", Low, false);
-    public static void FarNoon() => Run("noon", High, true);
-    public static void FarEvening() => Run("evening", Low, true);
-
-    /// The same noon under the air and exposure proposed for the day cycle.
-    public static void AirNoon() => Run("air-noon", High, false, true);
-    public static void AirFarNoon() => Run("air-noon", High, true, true);
-
-    static void Run(string time, Quaternion sun, bool far, bool air = false)
+    static void Run(string time, float hour, bool far)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
-        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
-        GameObject.Find("Sun").transform.rotation = sun;
+        Object.FindAnyObjectByType<Day>().Show(hour);
         var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
-        profile.TryGet(out Exposure exposure);
-        if (air)
+        if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        if (time.StartsWith("air") && profile.TryGet(out Fog fog))
         {
-            profile.TryGet(out Fog fog);
-            exposure.compensation.Override(1.1f);
-            fog.meanFreePath.Override(9000);
-            fog.maximumHeight.Override(900);
+            fog.meanFreePath.Override(14000);
+            fog.maximumHeight.Override(6000); // thins to a third every 870 m; 260 leaves the haze in the lowest 40 m
             fog.albedo.Override(new Color(0.72f, 0.84f, 1));
         }
-        exposure.adaptationMode.Override(AdaptationMode.Fixed);
-        Views(ground, time, far);
+        Views(GameObject.Find("Ground").GetComponent<Terrain>(), time, far);
         Debug.Log("GROUND SHOTS DONE");
     }
 
@@ -58,6 +52,15 @@ public static class GroundCheck
             File.WriteAllBytes($"Logs/ground/{time}-{name}.jpg", image.EncodeToJPG(92));
         }
 
+        if (time == "dawn")
+        {
+            float edge = camp.x;
+            while (Y(edge, camp.z - 12) > 0.35f) edge -= 0.25f;
+            Shot("waterline-south", edge, camp.z - 12, 1.65f, 12, 195);
+            Shot("waterline-north", edge, camp.z - 12, 1.65f, 12, 345);
+            Shot("waterline-above", edge + 14, camp.z - 12, 9, 24, 225);
+            return;
+        }
         if (far)
         {
             // Fixed points, so that pictures from before and after a change of shape line up.

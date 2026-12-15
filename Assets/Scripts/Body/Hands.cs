@@ -44,8 +44,11 @@ public class Hands : MonoBehaviour
                 if (camper.Held[i] is { } held && held.on)
                 {
                     raised = 1; // the thing itself comes up from below, and the hand with it
-                    Place(held.Pose(i == 0 ? -1 : 1), held.on, holding);
-                    Reach(holding, i == 0 ? -1 : 1);
+                    int side = i == 0 ? -1 : 1;
+                    held.Place(side, holding);
+                    // A hand that reaches for something comes from beside the hip.
+                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.22f, -0.55f, 0.12f), holding.Wrist, Mathf.SmoothStep(0, 1, held.Closed / 0.55f));
+                    Reach(holding, side);
                     arms[i].Pose(holding);
                 }
         if (climbing) for (int i = 0; i < 2; i++) arms[i].Pose(climber.Hands[i]);

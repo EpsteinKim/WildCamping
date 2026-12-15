@@ -241,11 +241,23 @@ public class Frame : MonoBehaviour
     IEnumerator Arrive()
     {
         trees.Spawn();
+        StartCoroutine(FirstSight());
         yield return new WaitForSecondsRealtime(0.5f);
         phase = Phase.Play;
         yield return Fade(0, 2.2f);
-        Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
         if (page == null) Hide(); // it may have been paused meanwhile
+    }
+
+    /// A new journey opens on the lake alone, with nothing in the hands and no words. Both come with the first steps; the words only when there are none.
+    IEnumerator FirstSight()
+    {
+        if (!Hint.First("sight")) yield break;
+        var from = player.transform.position;
+        bool Stands() => (player.transform.position - from).sqrMagnitude < 1.5f * 1.5f;
+        walker.HandsFull = true;
+        for (float t = 0; t < 16 && Stands(); t += Time.deltaTime) yield return null;
+        walker.HandsFull = false;
+        if (Stands()) Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
     }
 
     void Pause()

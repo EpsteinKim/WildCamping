@@ -160,11 +160,11 @@ public class Kettle : Chore
     Vector3 InPot() => pot.transform.TransformPoint(new Vector3(Mathf.Cos(round) * 0.05f, Mathf.Max(0.014f, pot.Level - 0.035f), Mathf.Sin(round) * 0.05f));
 
     /// The scoop at a place, the handle up towards the right hand. `there` 0 is out of sight below the view.
-    void Spoon(Vector3 scoop, float there, Vector3 tip)
+    void Spoon(Vector3 scoop, float there, Vector3 tip, float steep = 1.1f)
     {
-        var hand = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.24f, -0.28f, 0.22f);
+        var hand = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.24f, act is Act.Eat or Act.Sip ? -0.4f : -0.28f, 0.22f);
         var along = (hand - scoop).normalized;
-        along = (along + Vector3.up * 1.1f).normalized; // steep enough to clear the rim
+        along = (along + Vector3.up * steep).normalized; // enough to clear the rim
         spoon.SetPositionAndRotation(Vector3.Lerp(hand + Vector3.down * 0.5f, scoop, there), Quaternion.LookRotation(-along, Vector3.up) * Quaternion.Euler(tip));
     }
 
@@ -235,8 +235,10 @@ public class Kettle : Chore
     void Meal(float dt, bool click)
     {
         bool away = act == Act.Done;
+        // Between spoonfuls the bowl waits at the lower edge of the view; it comes up for the ladle and for each spoonful.
+        float raised = act == Act.Ladle ? 1 : act == Act.Sip ? Ease(0, 0.4f, t) * (1 - Ease(0.95f, 1.5f, t)) : 0;
         (camper.Held[0], camper.Held[1]) = (onBowl, onSpoon);
-        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : new Vector3(-0.06f, -0.25f, 0.4f), Quaternion.Euler(0, 20, 0), 0.85f);
+        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : Vector3.Lerp(new Vector3(-0.1f, -0.4f, 0.46f), new Vector3(-0.05f, -0.27f, 0.37f), raised), Quaternion.Euler(0, 20, 0), 0.5f);
         var inBowl = bowl.TransformPoint(0.012f, 0.032f, -0.008f);
         if (act == Act.Ladle)
         {
@@ -255,9 +257,10 @@ public class Kettle : Chore
         spoon.localScale = Vector3.one * 0.62f; // eaten with a smaller one than it is stirred with
         // Between spoonfuls the spoon rests in the bowl.
         float up = act == Act.Sip ? Ease(0.15f, 0.6f, t) * (1 - Ease(1.05f, 1.45f, t)) : 0;
-        var mouth = eye.TransformPoint(0.01f, -0.115f, 0.15f);
+        var mouth = eye.TransformPoint(0, -0.2f, 0.29f); // at the lower edge of the view, so that the hand does not fill it
+        camper.Nod(up);
         if (away) { Show(spoon, t < 0.5f); Show(bowl, t < 0.5f); }
-        Spoon(Vector3.Lerp(inBowl, mouth, up) + Vector3.up * (0.03f * up * (1 - up) * 4), 1, Vector3.zero);
+        Spoon(Vector3.Lerp(inBowl, mouth, up) + Vector3.up * (0.03f * up * (1 - up) * 4), 1, Vector3.zero, Mathf.Lerp(1.1f, 0.3f, up));
         if (act == Act.Eat && click && bowlHeld.There) Go(Act.Sip);
         if (act == Act.Sip && !done && t > 0.75f) { done = true; left--; Sipped?.Invoke(); Level(); }
         if (act == Act.Sip && t > 1.5f)

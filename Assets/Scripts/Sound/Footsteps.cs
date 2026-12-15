@@ -46,8 +46,8 @@ public class Footsteps : MonoBehaviour
         float way = new Vector2(moved.x, moved.z).magnitude, speed = way / Time.deltaTime;
         if (way > 2) return; // moved by something else than the feet
         if (speed < 0.3f) { walked = Mathf.Max(walked, 0.5f); return; } // the first step comes soon after setting off
-        // Longer strides when running: 2.3 steps a second walking, 3.4 running.
-        walked += way / Mathf.Lerp(0.72f, 2.35f, speed / 8);
+        // Longer strides when running: 2 steps a second walking, 2.9 running.
+        walked += way / Mathf.Lerp(0.59f, 2.62f, speed / 8);
         if (walked < 1) return;
         walked -= 1;
         Step(Mathf.Lerp(0.35f, 1, speed / 8), Mathf.Lerp(0.97f, 1.04f, speed / 8));

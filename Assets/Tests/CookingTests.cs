@@ -12,6 +12,23 @@ public class CookingTests
         return fire;
     }
 
+    [Test]
+    public void ASavedFireBurnsOnAsItWould()
+    {
+        var one = Fire(150);
+        var two = new FireSim();
+        two.Restore(JsonUtility.FromJson<FireSim.State>(JsonUtility.ToJson(one.Keep())));
+        Assert.That(two.Lit);
+        one.Tick(60); two.Tick(60);
+        Assert.That(two.Logs, Has.Count.EqualTo(one.Logs.Count));
+        Assert.That(two.Flame, Is.EqualTo(one.Flame).Within(0.02f));
+        Assert.That(two.Coals, Is.EqualTo(one.Coals).Within(0.02f));
+        for (int i = 0; i < 360; i++) two.Tick(10);
+        Assert.That(two.Lit, Is.False, "an hour later it is cold");
+        two.Restore(new FireSim.State { lit = true, flame = float.NaN, coals = 99 }); // a file anyone can edit
+        Assert.That(two.Flame + two.Coals, Is.LessThan(2));
+    }
+
     /// Holds a 0.5 kg fish `up` metres above the coals, turning it over every `turn` seconds.
     static CookingSim Cook(float up, float seconds, float turn, int fps = 60)
     {

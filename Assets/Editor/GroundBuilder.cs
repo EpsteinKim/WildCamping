@@ -8,6 +8,8 @@ public static class GroundBuilder
 {
     const string Art = "Assets/Art/Ground/", World = "Assets/World/";
     const float Far = 16384;
+    /// Degrees. On steeper ground loose stones and fallen wood would roll away.
+    public const float StonesUpTo = 35;
 
     public static void Add(GameObject player, Terrain ground)
     {
@@ -61,7 +63,8 @@ public static class GroundBuilder
         data.heightmapResolution = m;
         data.size = size; // the resolution changes it
         data.SetHeights(0, 0, fine);
-        data.SetTreeInstances(data.treeInstances, true);
+        // Only now is the ground as steep as it will be.
+        data.SetTreeInstances(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex < 3 || data.GetSteepness(t.position.x, t.position.z) <= StonesUpTo), true);
         AssetDatabase.SaveAssets();
         Debug.Log("GROUND REFINED");
     }

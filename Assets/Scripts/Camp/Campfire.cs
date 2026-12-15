@@ -46,8 +46,33 @@ public class Campfire : MonoBehaviour
     Vector3 twig;
     int placed;
     float clock, crackle, cover, glance;
+    double since = double.NaN; // the hour of the save just taken up
 
-    void Start() => Begin();
+    const float SecondsPerHour = Day.Minutes * 60 / 24;
+
+    [Serializable] struct Kept { public FireSim.State fire; public double hours; }
+
+    void Start()
+    {
+        Begin();
+        Save.Part("fire", () => new Kept { fire = Sim.Keep(), hours = Save.Clock() }, k =>
+        {
+            Sim.Restore(k.fire);
+            foreach (var w in woods) Discard(w.body.gameObject);
+            woods.Clear();
+            placed = 0;
+            foreach (var log in Sim.Logs) Show(log, null);
+            since = k.hours;
+        });
+    }
+
+    /// Burns down for the hours that went by since the save. The clock may be restored after the fire, so this waits for the first frame.
+    void CatchUp()
+    {
+        double gone = Math.Min((Save.Clock() - since) * SecondsPerHour, 3600); // after an hour nothing is left
+        since = double.NaN;
+        for (; gone > 0 && Sim.Lit; gone -= 10) Sim.Tick((float)Math.Min(gone, 10));
+    }
 
     public void Begin()
     {
@@ -60,7 +85,11 @@ public class Campfire : MonoBehaviour
         Tick(0);
     }
 
-    void Update() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
+    void Update()
+    {
+        if (!double.IsNaN(since)) CatchUp();
+        Tick(Mathf.Min(Time.deltaTime, 0.1f));
+    }
 
     public bool Light()
     {
@@ -75,15 +104,20 @@ public class Campfire : MonoBehaviour
     bool Lay(Transform held)
     {
         if (!Sim.Add()) return false;
+        Show(Sim.Logs[^1], held);
+        return true;
+    }
+
+    void Show(FireSim.Log log, Transform held)
+    {
         var body = held ? held : Instantiate(logShapes[placed % logShapes.Length]).transform;
         body.SetParent(transform, true);
         // In the fire only looks count: the fire has its own collider.
         foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;
-        var wood = new Wood { log = Sim.Logs[^1], body = body, looks = body.GetComponentsInChildren<Renderer>(), place = placed, seed = placed * 1.37f % 5 + 0.3f, air = held ? 0.55f : 0, from = body.localPosition, turned = body.localRotation };
+        var wood = new Wood { log = log, body = body, looks = body.GetComponentsInChildren<Renderer>(), place = placed, seed = placed * 1.37f % 5 + 0.3f, air = held ? 0.55f : 0, from = body.localPosition, turned = body.localRotation };
         woods.Add(wood);
         placed++;
         if (!held) (wood.body.localPosition, wood.body.localRotation) = Rest(wood);
-        return true;
     }
 
     static float Thick(Wood w) => 0.1f * Mathf.Lerp(1, 0.4f, w.log.Burnt);

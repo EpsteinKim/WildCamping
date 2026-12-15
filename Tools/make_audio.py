@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, walking, fishing, camp, music, rain).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, music, rain).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -300,6 +300,22 @@ def wildlife():
     calls("Ambience/owl", a + "night_tawny-owl-colombier.wav", 6, 500, 1800, -20, above=18, join=1.5)
     calls("Ambience/loon", SRC + "oneshot/loon_call.mp3", 5, 550, 2200, -20, above=14, join=0.8, least=1)
 
+VOICES = {"crow": "aporee_15133_17657/1210270082.mp3", "raptor": "aporee_68716_81478/25041318061825lessstormpigsbuzzardcriesatendjayrainedit.mp3"}
+
+def voices():
+    """Crows and the buzzard, as they sound from some way off: without the rasp at the top and without a hard beginning."""
+    def get(name):
+        path = os.path.join(ROOT, "Sources/voices", VOICES[name].split("/")[0] + ".mp3")  # downloaded once, not in git
+        if not os.path.exists(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            subprocess.run(["curl", "-sfL", "-o", path + ".part", "https://archive.org/download/" + VOICES[name]], check=True)
+            os.rename(path + ".part", path)
+        return path
+    # Between 130 and 150 s something flicks in the water beside the microphone.
+    calls("Ambience/crow", get("crow"), 2, 950, 2300, -24, above=12, join=0.75, least=0.5, most=5, start=60, end=130)
+    calls("Ambience/crow", get("crow"), 4, 950, 2300, -24, above=12, join=0.75, least=0.5, most=5, start=150, order=2)
+    calls("Ambience/raptor", get("raptor"), 7, 1900, 3000, -25, above=9, join=0.35, least=0.35, most=2.5, start=12, end=62)
+
 def walking():
     o = SRC + "oneshot/"
     leaves = steps("Steps/forest", o + "walk_leaves-carrara.wav", 12, 120, -22, 12, 176)
@@ -457,7 +473,7 @@ def rain():
         save(f"Rain/thunder_{i}", edges(band(load(get(name), a, b, mono=False), 32, 170, 2), 1.5, 6), -27)
 
 
-for group in (beds, wildlife, walking, fishing, camp, music, rain):
+for group in (beds, wildlife, voices, walking, fishing, camp, music, rain):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

@@ -1,0 +1,356 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+/// The named stages of `-campcheck`, for Tools/check_polish.sh: one for each thing that is judged by eye or measured.
+public static partial class CampLifePlay
+{
+    partial class Runner
+    {
+        Terrain Land => GameObject.Find("Ground").GetComponent<Terrain>();
+        float Ground(Vector3 p) => Land.SampleHeight(p) + Land.transform.position.y;
+        Vector3 On(Vector3 p) => new(p.x, Ground(p), p.z);
+        T Of<T>(object what, string field) => (T)what.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(what);
+
+        IEnumerator Polish() => stage switch
+        {
+            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), _ => throw new System.ArgumentException(stage),
+        };
+
+        /// A picture of what the camera sees at 1440p, without words on it.
+        IEnumerator Big(string name, float settle = 3)
+        {
+            var cam = Camera.main;
+            var rt = cam.targetTexture = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            yield return Wait(settle);
+            yield return new WaitForEndOfFrame();
+            RenderTexture.active = rt;
+            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(92));
+            cam.targetTexture = null;
+            Destroy(image);
+            Destroy(rt);
+        }
+
+        void Turn(float yaw, float pitch) { player.transform.rotation = Quaternion.Euler(0, yaw, 0); On<Walker>().Pitch = pitch; }
+
+        IEnumerator Steam()
+        {
+            var day = FindAnyObjectByType<Day>();
+            On<Angler>().enabled = On<Camper>().enabled = false;
+            day.Show(41.8);
+            Turn(-90, 0); yield return Big("steam-west", 8);
+            Turn(-52, -4); yield return Big("steam-north-west");
+            Turn(30, -5); yield return Big("steam-wood");
+            yield return Wait(12);
+            Turn(-52, -4); yield return Big("steam-north-west-later");
+            day.Show(42.9);
+            Turn(-52, -4); yield return Big("steam-thin");
+            day.Show(41.8);
+            var p = player.transform.position + new Vector3(130, 0, 75);
+            yield return Go(p, p + new Vector3(-10, 2, 6)); yield return Big("steam-inside");
+        }
+
+        /// The pond from its rim, and the stony slopes nearest to each place; counts stones that lie on ground too steep for them.
+        IEnumerator Stones()
+        {
+            On<Angler>().enabled = On<Camper>().enabled = On<Walker>().enabled = On<CharacterController>().enabled = false;
+            FindAnyObjectByType<Day>().Show(12);
+            var data = Land.terrainData;
+            float Lean(Vector3 p) { var q = p - Land.transform.position; return data.GetSteepness(q.x / data.size.x, q.z / data.size.z); }
+            var wild = data.treeInstances.Where(t => t.prototypeIndex >= 3).Select(t => Land.transform.position + Vector3.Scale(t.position, data.size)).ToArray();
+            var laid = GameObject.Find("Places").GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("rock_") && t.parent.name == "Places" && t.localScale.x > 0.1f).Select(t => t.position).ToArray();
+            Log($"stones of the land {wild.Length}, over 36 degrees {wild.Count(p => Lean(p) > 36)}; laid at places {laid.Length}, over 36 degrees {string.Join(" ", laid.Where(p => Lean(p) > 36).Select(p => $"({p.x:0},{p.z:0}) {Lean(p):0}"))}");
+            var pond = new Vector3(Sites.Pond.x, 0, Sites.Pond.y);
+            IEnumerator From(string name, Vector3 at, float yaw, float pitch)
+            {
+                player.transform.position = On(at); player.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                Eye.localRotation = Quaternion.Euler(pitch, 0, 0);
+                yield return Big(name, 7);
+            }
+            yield return From("stones-pond", pond + new Vector3(-25, 0, -5), 76, 2);
+            yield return From("stones-pond-back", pond + new Vector3(24, 0, 3), 262, 2);
+            yield return From("stones-pond-left", pond + new Vector3(-8, 0, -13), 10, 0);
+            yield return From("stones-pass", new Vector3(Sites.Pass.x + 12, 0, Sites.Pass.y + 6), 240, 6);
+            var slopes = wild.Where(p => Lean(p) is > 28 and < 36 && p.y > 3).OrderBy(p => (p - player.transform.position).sqrMagnitude).ToArray();
+            var near = slopes.OrderByDescending(p => slopes.Count(o => (o - p).sqrMagnitude < 15 * 15)).First();
+            var down = data.GetInterpolatedNormal((near.x - Land.transform.position.x) / data.size.x, (near.z - Land.transform.position.z) / data.size.z); down.y = 0;
+            yield return From("stones-slope", near + down.normalized * 9, Mathf.Atan2(-down.x, -down.z) * Mathf.Rad2Deg, -8);
+        }
+
+        IEnumerator Lie()
+        {
+            var fire = FindAnyObjectByType<Campfire>();
+            var day = FindAnyObjectByType<Day>();
+            var bag = On<Sleeper>().bag.position;
+            var way = (fire.transform.position - bag).normalized;
+            fire.Light();
+            fire.Sim.Tick(50);
+            foreach (var (name, hour) in new[] { ("evening", 18.2), ("night", 22.2) })
+            {
+                day.Show(hour);
+                yield return Go(bag + way * 1.5f, bag + way * 0.4f + Vector3.up * 0.1f);
+                yield return Press(Key.E); yield return Wait(4);
+                Log($"{name}: eyes {Eye.position - bag}, yaw {player.transform.eulerAngles.y:0}, pitch {On<Walker>().Pitch:0}, under the cloth {Rain.Cover(Eye.position)}");
+                yield return Shot("lie-" + name);
+                for (int i = 0; i < 3; i++) { down.Add(i == 1 ? Key.A : Key.D); Send(); yield return Wait(i == 1 ? 1.6f : 0.8f); down.Clear(); Send(); yield return Wait(i == 2 ? 10 : 1); yield return Shot($"lie-{name}-turn{i}"); if (!On<Walker>().Seated) break; }
+                if (On<Walker>().Seated) { down.Add(Key.W); Send(); yield return Wait(0.3f); down.Clear(); Send(); yield return Wait(3.5f); }
+                Expect(!On<Walker>().Seated, "up again");
+            }
+        }
+
+        IEnumerator Eat()
+        {
+            var fire = FindAnyObjectByType<Campfire>();
+            var pot = FindAnyObjectByType<Pot>();
+            var hearth = fire.transform.position;
+            fire.Light();
+            fire.Sim.Tick(60);
+            yield return Go(hearth + new Vector3(0.9f, 0, 0.9f), hearth + Vector3.up * 0.4f);
+            On<Camper>().GiveFish(0.6f);
+            yield return Press(Key.E); yield return Wait(2);
+            Expect(On<Camper>().Cooking != null, "fish on the stick");
+            On<Camper>().Cooking?.Tick(60, 70, 70);
+            Look(hearth + new Vector3(-30, 0, -8)); yield return Wait(1);
+            yield return Shot("stick-before");
+            yield return Press(Key.E);
+            for (int i = 0; i < 15; i++) { yield return Shot($"stick-{i:00}"); yield return Wait(0.27f); }
+            yield return Wait(1);
+            Expect(On<Camper>().HandsFree, "stick away");
+
+            pot.Sim.Fill(); pot.Sim.Add(Food.Mushroom); pot.Sim.Add(Food.Garlic); pot.Hang(); yield return Wait(1.5f); pot.Pass(300); Log($"soup {pot.Sim.temperature:0} C, edible {pot.Sim.Edible}, fire {State(fire.Sim)}");
+            yield return Go(hearth + new Vector3(-0.8f, 0, -0.9f), pot.transform.position + Vector3.up * 0.09f);
+            yield return Wait(1);
+            yield return Press(Key.E); yield return Wait(3.2f);
+            Look(hearth + new Vector3(-30, 0, -8)); yield return Wait(1);
+            yield return Shot("bowl-rest");
+            yield return Hold(0.1f);
+            for (int i = 0; i < 10; i++) { yield return Shot($"bowl-{i:00}"); yield return Wait(0.13f); }
+            for (int i = 0; i < 3; i++) { yield return Wait(2); yield return Hold(0.1f); }
+            yield return Wait(3);
+            Expect(On<Camper>().HandsFree && Warmth.Level > 0.3f, $"soup eaten, warmth {Warmth.Level:0.00}");
+        }
+
+        IEnumerator Pick()
+        {
+            var forage = On<Forage>();
+            var hearth = FindAnyObjectByType<Campfire>().transform.position;
+            foreach (var food in new[] { Food.Mushroom, Food.Garlic, Food.Twigs })
+            {
+                Forage.Find find = null;
+                for (int i = 0; i < 60 && find == null; i++)
+                {
+                    var p = hearth + Quaternion.Euler(0, 20 + i * 24, 0) * Vector3.right * (60 + i * 8);
+                    if (Landscape.ShoreDistance(p.x, p.z) < 15) continue;
+                    yield return Go(p, p + Vector3.forward);
+                    yield return Wait(0.5f);
+                    find = forage.Around.FirstOrDefault(f => f.food == food);
+                }
+                if (find == null) { Log("WRONG no " + food); continue; }
+                yield return Go(find.at + new Vector3(-0.8f, 0, -0.7f), find.at);
+                yield return Wait(1);
+                var mesh = find.body.GetComponentInChildren<MeshFilter>();
+                var low = mesh.sharedMesh.isReadable ? mesh.sharedMesh.vertices.Select(v => find.body.InverseTransformPoint(mesh.transform.TransformPoint(v))).Where(v => v.y is > 0.02f and < 0.04f).ToArray() : new Vector3[0];
+                if (low.Length > 0) Log($"{food} stem at 3 cm: x {low.Min(v => v.x):0.000}..{low.Max(v => v.x):0.000} z {low.Min(v => v.z):0.000}..{low.Max(v => v.z):0.000}, size {find.body.lossyScale.x:0.00}");
+                down.Add(Key.E); Send(); yield return null; yield return null; down.Clear(); Send();
+                float begun = Time.time;
+                foreach (float at in new[] { 0.35f, 0.5f, 0.65f, 0.85f, 1.1f, 1.5f, 2 }) { while (Time.time - begun < at) yield return null; yield return Shot($"pick-{food}-{at:0.00}"); }
+                yield return Wait(1.6f);
+                Expect(On<Walker>().enabled && !On<Walker>().Seated && On<Pouch>().Has(food), "picked " + food);
+            }
+        }
+
+        string State(FireSim s) => $"lit {s.Lit} flame {s.Flame:0.00} coals {s.Coals:0.00} kindling {s.Kindling:0.00} logs {string.Join(" ", s.Logs.Select(l => $"{l.Caught:0.00}/{l.Burnt:0.00}"))}";
+
+        IEnumerator Burn()
+        {
+            var fire = FindAnyObjectByType<Campfire>();
+            fire.Light();
+            fire.Sim.Tick(110);
+            yield return Go(fire.transform.position + new Vector3(-1.2f, 0, -1.2f), fire.transform.position + Vector3.up * 0.3f);
+            yield return Wait(2);
+            yield return Shot("fire-left");
+            Save.Write();
+            Log("left: " + State(fire.Sim));
+        }
+
+        IEnumerator Burnt()
+        {
+            var fire = FindAnyObjectByType<Campfire>();
+            Log("continued: " + State(fire.Sim));
+            yield return Go(fire.transform.position + new Vector3(-1.2f, 0, -1.2f), fire.transform.position + Vector3.up * 0.3f);
+            yield return Wait(1);
+            yield return Shot("fire-continued");
+            Expect(fire.Sim.Lit, "still burning");
+        }
+
+        // --- the first ten minutes
+
+        string told = "";
+
+        /// Notes every change of the words on screen, with the time since the view opened.
+        IEnumerator Listen()
+        {
+            float begun = Time.time;
+            while (true)
+            {
+                var hint = FindAnyObjectByType<Hint>();
+                string note = "", offer = "";
+                if (hint && hint.enabled) { if (Of<float>(hint, "noteAge") < 6) note = Of<string>(hint, "note"); if (Of<float>(hint, "offerAge") < 0.25f) offer = Of<string>(hint, "offer"); }
+                string now = $"note [{note}] offer [{offer}]";
+                if (now != told) Log($"{Time.time - begun,6:0.0}s {told = now}");
+                yield return null;
+            }
+        }
+
+        IEnumerator Walk(Vector3 to, float near)
+        {
+            for (float t = 0; t < 60; t += Time.deltaTime)
+            {
+                var d = to - player.transform.position; d.y = 0;
+                if (d.magnitude < near) break;
+                player.transform.rotation = Quaternion.RotateTowards(player.transform.rotation, Quaternion.LookRotation(d), 120 * Time.deltaTime);
+                if (!down.Contains(Key.W)) { down.Add(Key.W); Send(); }
+                yield return null;
+            }
+            down.Clear(); Send();
+            yield return Wait(0.5f);
+        }
+
+        IEnumerator Minutes()
+        {
+            StartCoroutine(Listen());
+            float begun = Time.time;
+            IEnumerator Until(float s) { while (Time.time - begun < s) yield return null; }
+            var fire = FindAnyObjectByType<Campfire>().transform.position;
+            yield return Shot("min-00-first-sight");
+            yield return Until(5); yield return Shot("min-01-5s");
+            yield return Until(12); yield return Shot("min-02-12s");
+            // Looks around on the spot.
+            for (float t = 0; t < 12; t += Time.deltaTime) { player.transform.Rotate(0, 30 * Time.deltaTime, 0); yield return null; if ((int)t % 3 == 0 && (int)t != (int)(t - Time.deltaTime)) yield return Shot($"min-03-around-{(int)t:00}"); }
+            yield return Until(40); yield return Shot("min-04-idle");
+            // Down to the water, as anyone would.
+            var shore = player.transform.position;
+            while (Ground(shore) > 0.15f) shore.x -= 0.25f;
+            yield return Walk(shore, 0.4f); Turn(-90, 4);
+            yield return Wait(3); yield return Shot("min-05-water");
+            yield return Wait(8); yield return Shot("min-06-water-later");
+            left = true; Send(); yield return Wait(1); left = false; Send(); yield return Wait(4);
+            yield return Shot("min-07-cast");
+            var angler = On<Angler>();
+            for (float t = 0; t < 120 && angler.Sim.Fish != FishState.Landed; t += Time.deltaTime)
+            {
+                if (angler.Sim.Fish == FishState.Taking) { yield return Wait(0.4f); yield return Hold(0.1f); }
+                angler.bot = angler.Sim.Fish == FishState.Hooked; angler.Reel = angler.Sim.Tension < 7;
+                yield return null;
+            }
+            angler.bot = false; angler.Reel = false;
+            yield return Wait(2); yield return Shot("min-08-landed");
+            yield return Hold(0.1f); yield return Wait(9);
+            // Back to the camp.
+            yield return Walk(fire, 1.5f); Look(fire + Vector3.up * 0.3f); yield return Wait(1.5f); yield return Shot("min-09-fire");
+            yield return Press(Key.E); yield return Wait(8); yield return Shot("min-10-fire-lit");
+            var page = On<Journal>().pages[0].bounds.center;
+            Log($"first sheet {(page - fire).magnitude:0.0} m from the fire, {(page - shore).magnitude:0.0} m from the water's edge");
+            Look(page); yield return Wait(1); yield return Shot("min-11-page-from-fire");
+            yield return Walk(page, 1.2f); Look(page); yield return Wait(1); yield return Shot("min-12-page");
+            yield return Press(Key.E); yield return Wait(3); yield return Shot("min-13-reading");
+            yield return Press(Key.E); yield return Wait(10);
+            yield return Walk(fire + (page - fire).normalized * 3, 0.5f); Look(fire + Vector3.up * 0.3f);
+            yield return Wait(4); yield return Shot("min-14-camp");
+            yield return Until(600); yield return Shot("min-15-ten-minutes");
+        }
+
+        // --- how walking feels, in numbers
+
+        void Nudge(Vector2 by) => InputSystem.QueueStateEvent(mouse, new MouseState { delta = by });
+
+        IEnumerator March(string name, float seconds, params Key[] keys)
+        {
+            var steps = On<Footsteps>();
+            var body = On<CharacterController>();
+            Vector3 from = player.transform.position, last = from;
+            float lastEye = Eye.position.y, jolt = 0, slowest = 99, fastest = 0, air = 0, t = 0;
+            int foot = Of<int>(steps, "foot"), count = 0, stuck = 0, frames = 0;
+            down.AddRange(keys); Send();
+            while (t < seconds)
+            {
+                yield return null;
+                t += Time.deltaTime; frames++;
+                var p = player.transform.position;
+                float speed = new Vector2(p.x - last.x, p.z - last.z).magnitude / Time.deltaTime;
+                if (t > 1) { slowest = Mathf.Min(slowest, speed); fastest = Mathf.Max(fastest, speed); if (speed < 0.5f * fastest) stuck++; if (!body.isGrounded) air++; jolt = Mathf.Max(jolt, Mathf.Abs(Eye.position.y - lastEye) / Time.deltaTime); }
+                last = p; lastEye = Eye.position.y;
+                int now = Of<int>(steps, "foot"); if (now != foot) { foot = now; count++; }
+            }
+            var end = player.transform.position;
+            down.Clear(); Send();
+            yield return Wait(1);
+            var rest = player.transform.position;
+            Log($"{name}: {(end - from).magnitude / t:0.00} m/s, {slowest:0.00} to {fastest:0.00}, steps {count / t:0.00}/s, stop in {(rest - end).magnitude:0.00} m, off the ground {air / frames * 100:0}% of frames, held up {stuck} frames, view moves up or down at most {jolt:0.0} m/s");
+        }
+
+        IEnumerator Move()
+        {
+            On<Angler>().enabled = false;
+            var start = player.transform.position;
+            yield return Go(start, start + Vector3.forward * 5);
+            foreach (float d in new[] { 1f, 10f, 100f })
+            {
+                float yaw = player.transform.eulerAngles.y;
+                Nudge(new Vector2(d, 0));
+                yield return null; // the event is taken in and used in this very frame, before the coroutine goes on
+                float now = Mathf.DeltaAngle(yaw, player.transform.eulerAngles.y), seen = Mathf.DeltaAngle(yaw, Eye.eulerAngles.y);
+                yield return null; yield return null;
+                Log($"mouse {d}: {now:0.000} degrees in the same frame, camera {seen:0.000}, after two more {Mathf.DeltaAngle(yaw, player.transform.eulerAngles.y):0.000}");
+            }
+            // The flattest and the steepest 12 m around the camp.
+            Vector3 flat = start, steep30 = start, steep42 = start; float best = 99, best30 = 99, best42 = 99; Vector3 down30 = default, down42 = default, along = Vector3.forward;
+            for (int i = 0; i < 4000; i++)
+            {
+                var p = start + Quaternion.Euler(0, i * 137.5f, 0) * Vector3.forward * (4 + i * 0.13f);
+                if (Ground(p) < 1) continue;
+                var q = p - Land.transform.position; var size = Land.terrainData.size;
+                float Lean(Vector3 at) { var r = at - Land.transform.position; return Land.terrainData.GetSteepness(r.x / size.x, r.z / size.z); }
+                var n = Land.terrainData.GetInterpolatedNormal(q.x / size.x, q.z / size.z);
+                var fall = new Vector3(n.x, 0, n.z).normalized;
+                float Off(float want) => Mathf.Max(Mathf.Abs(Lean(p) - want), Mathf.Abs(Lean(p + fall * 5) - want), Mathf.Abs(Lean(p - fall * 5) - want));
+                if (Physics.CheckSphere(p + Vector3.up * 1.2f, 0.9f)) continue;
+                if (Off(0) < best) (best, flat) = (Off(0), p);
+                if (Off(30) < best30) (best30, steep30, down30) = (Off(30), p, fall);
+                if (Off(42) < best42) (best42, steep42, down42) = (Off(42), p, fall);
+            }
+            Log($"flat within {best:0.0}, 30 within {best30:0.0}, 42 within {best42:0.0} degrees");
+            yield return Go(flat, flat + along * 5); yield return March("walk", 5, Key.W);
+            yield return Go(flat, flat + along * 5); yield return March("run", 4, Key.W, Key.LeftShift);
+            yield return Go(flat, flat + along * 5);
+            float ground = player.transform.position.y, top = ground, air = 0;
+            down.Add(Key.Space); Send();
+            for (float t = 0; t < 2; t += Time.deltaTime) { yield return null; top = Mathf.Max(top, player.transform.position.y); if (!On<CharacterController>().isGrounded) air += Time.deltaTime; if (t > 0.1f && down.Count > 0) { down.Clear(); Send(); } }
+            Log($"jump {top - ground:0.00} m high, {air:0.00} s");
+            foreach (var (name, at, fall) in new[] { ("30 degrees", steep30, down30), ("42 degrees", steep42, down42) })
+            {
+                yield return Go(at, at + fall * 5); yield return Wait(1);
+                var stood = player.transform.position; yield return Wait(4);
+                Log($"standing on {name}: slid {(player.transform.position - stood).magnitude:0.000} m in 4 s");
+                yield return March("down " + name, 2.5f, Key.W);
+                yield return Go(at, at - fall * 5); yield return March("up " + name, 2.5f, Key.W);
+            }
+            // Straight over the small stones on the shore.
+            var stones = Physics.OverlapSphere(start, 400).Where(c => c.name.StartsWith("rock") && (c.transform.position - FindAnyObjectByType<Campfire>().transform.position).magnitude > 4 && c.bounds.size.y < 0.6f && c.bounds.min.y > 0.1f).OrderBy(c => (c.transform.position - start).sqrMagnitude).Take(8);
+            foreach (var c in stones)
+            {
+                var to = On(c.bounds.center);
+                float high = c.bounds.max.y - to.y;
+                var from = to + new Vector3(1, 0, 0.3f).normalized * 3;
+                yield return Go(from, to + Vector3.up * 1.6f);
+                yield return March($"over a stone {high:0.00} m high, {Mathf.Max(c.bounds.size.x, c.bounds.size.z):0.0} m wide", 3, Key.W);
+            }
+        }
+    }
+}

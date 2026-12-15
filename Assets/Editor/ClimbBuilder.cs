@@ -196,7 +196,7 @@ public static class ClimbBuilder
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
-        Add(player, ground);
+        if (!GameObject.Find("Practice cliff")) Add(player, ground);
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
         new ClimbCheck(player, ground).Run();

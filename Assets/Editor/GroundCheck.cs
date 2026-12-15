@@ -24,7 +24,7 @@ public static class GroundCheck
         if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
         if (time.StartsWith("air") && profile.TryGet(out Fog fog))
         {
-            fog.meanFreePath.Override(14000);
+            fog.meanFreePath.Override(5000);
             fog.maximumHeight.Override(6000); // thins to a third every 870 m; 260 leaves the haze in the lowest 40 m
             fog.albedo.Override(new Color(0.72f, 0.84f, 1));
         }

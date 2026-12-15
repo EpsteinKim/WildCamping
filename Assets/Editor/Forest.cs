@@ -44,8 +44,10 @@ public static class Forest
                 });
             }
         data.SetTreeInstances(trees.ToArray(), true);
-        ground.treeDistance = 5000;
-        ground.treeBillboardDistance = 5000;
+        ground.drawTreesAndFoliage = false;
+        var forest = new GameObject("Forest").AddComponent<Trees>();
+        forest.ground = ground;
+        forest.looks = kinds.ConvertAll(k => AssetDatabase.LoadAssetAtPath<GameObject>(World + k.prefab.name + "_look.prefab")).ToArray();
         Debug.Log("TREES " + trees.Count);
     }
 
@@ -106,6 +108,7 @@ public static class Forest
         group.SetLODs(lods);
         group.fadeMode = LODFadeMode.CrossFade;
         group.RecalculateBounds();
+        PrefabUtility.SaveAsPrefabAsset(model, World + name + "_look.prefab");
         var trunk = model.AddComponent<CapsuleCollider>();
         trunk.radius = 0.22f;
         trunk.height = 12;

@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
+using UnityEditor.Rendering;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -70,8 +71,13 @@ public static class WorldBuilder
         s.supportSSR = true;
         s.supportSSRTransparent = true;
         s.supportSSAO = true;
+        s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
+        s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;
         asset.currentPlatformRenderPipelineSettings = s;
         EditorUtility.SetDirty(asset);
+        var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+        graphics.FindProperty("m_BrgStripping").intValue = (int)BatchRendererGroupStrippingMode.KeepAll;
+        graphics.ApplyModifiedPropertiesWithoutUndo();
         GraphicsSettings.defaultRenderPipeline = asset;
     }
 
@@ -283,6 +289,7 @@ public static class WorldBuilder
         EditorSceneManager.OpenScene(ScenePath);
         var cam = Camera.main;
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Object.FindAnyObjectByType<Trees>().Spawn();
         Directory.CreateDirectory("Logs/shots");
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);

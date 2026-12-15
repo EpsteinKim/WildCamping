@@ -108,8 +108,8 @@ def sleeve():
             r = np.interp(y, (0, .03, .1, .2, .27, .34, .57), (.039, .041, .046, .053, .055, .057, .064))
             wide, thick = 1.06, .92
             # Folds run round the arm, broken up and slanted; deepest behind the cuff and on both sides of the elbow.
-            deep = .0042 * math.exp(-((y - .085) / .04) ** 2) + .0042 * math.exp(-((y - .27) / .06) ** 2) + .0016
-            w = math.sin(y * 215 + 1.9 * math.sin(a + 1) + 1.2 * math.sin(2 * a + y * 25)) * (.55 + .45 * math.sin(a * 1 + y * 37)) + .55 * math.sin(y * 131 + 2.3 * math.sin(a * 2 + .7) - y * 9) * (.5 + .5 * math.sin(2 * a - y * 51 + 2)) + .35 * math.sin(3 * a + y * 60)
+            deep = .0042 * math.exp(-((y - .085) / .04) ** 2) + .0042 * math.exp(-((y - .27) / .06) ** 2) + .0011
+            some = lambda x: float(ramp(np.array(math.sin(x)), -.35, .75)); w = 1.25 * math.sin(y * 150 + 2.9 * math.sin(a + .6) + 1.1 * math.sin(2 * a + y * 33)) * some(a + y * 41 + .8 * math.sin(y * 90)) + .9 * math.sin(y * 118 - 3.3 * math.sin(a - 1.2) + y * y * 60) * some(a * 2 - y * 57 + 2.2) + .6 * math.sin(y * 70 + 2 * a) * some(a - y * 23 + 4) + .25 * math.sin(3 * a + y * 60)
             w = 1 - abs(w) ** .8 * .9 if w < 0 else 1 + w * .25  # creases sharper than the bulges between them
             calm = ramp(np.array(y), hem + .028, hem + .05)  # the sewn hem is stiff
             r += deep * (w - .7) * float(calm)

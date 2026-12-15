@@ -248,7 +248,7 @@ public class Angler : MonoBehaviour
     {
         // Back over the shoulder for the cast, out after the throw, and towards a pull; never quite still.
         float back = Mathf.Clamp01(-angle / 70), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
-        var at = new Vector3(0.2f, -0.31f, 0.36f) + new Vector3(0.05f, 0.17f, -0.1f) * back + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
+        var at = new Vector3(0.18f, -0.27f, 0.4f) + new Vector3(0.02f, 0.02f, -0.02f) * back + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         var lean = Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f);
         float Drift(float seed) => Mathf.PerlinNoise(clock * 0.45f, seed) - 0.5f;
         float strain = Mathf.Clamp01(Sim == null ? 0 : Sim.Tension / 20), shake = (Mathf.PerlinNoise(clock * 13, 7) - 0.5f) * strain;

@@ -27,8 +27,7 @@ public static class ClimbBuilder
         climber.rope = Plain("rope", new Color(0.75f, 0.2f, 0.06f), 0.15f);
         climber.piton = Gear("piton");
         climber.carabiner = Gear("carabiner");
-        var body = player.AddComponent<StandInBody>();
-        body.skin = Plain("skin", new Color(0.56f, 0.4f, 0.32f), 0.35f);
+        var body = player.AddComponent<StandInLegs>();
         body.sleeve = Plain("sleeve", new Color(0.13f, 0.2f, 0.22f), 0.12f);
         body.shoe = Plain("shoe", new Color(0.1f, 0.09f, 0.08f), 0.3f);
         Debug.Log($"CLIFF at {foot}, uphill {uphill}, {Vector3.Distance(foot, player.transform.position):0} m from the camp");
@@ -196,7 +195,9 @@ public static class ClimbBuilder
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        foreach (var old in new Object[] { player.GetComponent<Climber>(), player.GetComponent<Falls>(), player.GetComponent<StandInLegs>(), GameObject.Find("Practice cliff") }) if (old) Object.DestroyImmediate(old); // the saved world may have them
         Add(player, ground);
+        BodyBuilder.Add(player, ground);
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
         new ClimbCheck(player, ground).Run();

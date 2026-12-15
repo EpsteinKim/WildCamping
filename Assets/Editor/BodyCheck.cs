@@ -96,11 +96,35 @@ public static class BodyCheck
                 landed += dt;
                 // Turn away from the low sun, so that it falls on the fish.
                 if (landed > 1.6f && landed < 3) angler.transform.Rotate(0, dt * 100, 0);
+                if (seen.Add("log") ) Debug.Log("BODY landed");
                 foreach (var (at, n) in new[] { (0.45f, 0), (1.4f, 1), (2.6f, 2), (4, 3), (11.5f, 4) }) if (landed >= at) Once($"rod-8-landed-{n}");
             }
             Step(dt);
         }
         Debug.Log($"BODY catch {angler.Sim.Fish} after {time:0} s, {angler.CaughtKg:0.00} kg, \"{angler.Note}\"");
+    }
+
+    public static void Render(Camera cam, int frames)
+    {
+        // Outside play mode skinned meshes keep the shape of their first picture, so draw stiff copies.
+        var stiff = new System.Collections.Generic.List<GameObject>();
+        var soft = Object.FindObjectsByType<SkinnedMeshRenderer>();
+        foreach (var s in soft)
+        {
+            if (!s.enabled || s.name.Contains("LOD") && !s.name.EndsWith("LOD0")) continue;
+            var copy = new GameObject("stiff", typeof(MeshFilter), typeof(MeshRenderer));
+            var mesh = new Mesh();
+            s.BakeMesh(mesh, true);
+            copy.GetComponent<MeshFilter>().sharedMesh = mesh;
+            copy.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
+            copy.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
+            copy.transform.localScale = s.transform.lossyScale;
+            stiff.Add(copy);
+        }
+        foreach (var s in soft) s.forceRenderingOff = true;
+        for (int i = 0; i < frames; i++) cam.Render();
+        foreach (var copy in stiff) Object.DestroyImmediate(copy);
+        foreach (var s in soft) s.forceRenderingOff = false;
     }
 
     static void Shot(string name, Vector3? from = null, Vector3? to = null)
@@ -112,7 +136,7 @@ public static class BodyCheck
         foreach (var child in held) child.SetParent(null, true); // the rod stays where it is
         if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to.Value - from.Value, Vector3.ProjectOnPlane(Vector3.up, to.Value - from.Value).sqrMagnitude > 1e-4f ? Vector3.up : r * Vector3.forward));
         cam.targetTexture = rt;
-        for (int i = 0; i < 24; i++) cam.Render();
+        Render(cam, 24);
         RenderTexture.active = rt;
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);

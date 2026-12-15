@@ -14,10 +14,8 @@ public class HandPose
 public static class HandShape
 {
     public const float PalmThick = 0.016f, Knuckles = 0.083f, UpperArm = 0.3f, Forearm = 0.27f;
-    /// Where a bar lies in a fist: its near surface below the wrist plane, and how far from the wrist.
-    public const float GripDepth = 0.001f, GripReach = 0.075f;
 
-    public struct Bar { public Vector3 At, Along; public float Radius; }
+    public struct Bar { public Vector3 At, Along; public float Radius, Half; } // Half: half its length
 
     // Thumb, index, middle, ring, little finger of a right hand; the left is its mirror image.
     static readonly Vector3[] roots = { new(-0.0399f, -0.0092f, 0.0211f), new(-0.0268f, 0.0154f, 0.083f), new(0.001f, 0.0196f, 0.0795f), new(0.0222f, 0.0124f, 0.0757f), new(0.0422f, 0.0027f, 0.068f) };
@@ -25,7 +23,7 @@ public static class HandShape
     public static readonly float[,] Lengths = { { 0.0372f, 0.0313f, 0.03f }, { 0.0516f, 0.0256f, 0.026f }, { 0.0558f, 0.0297f, 0.0284f }, { 0.0477f, 0.0278f, 0.0261f }, { 0.0384f, 0.0176f, 0.0232f } };
     public static readonly float[] Radius = { 0.0112f, 0.0086f, 0.0088f, 0.0078f, 0.0068f };
     static readonly float[,] relaxed = { { 8, 15, 12 }, { 22, 28, 15 }, { 26, 32, 18 }, { 30, 34, 20 }, { 33, 34, 20 } };
-    static readonly float[] most = { 95, 105, 75 };
+    static readonly float[] most = { 95, 105, 75 }, closed = { 60, 88, 45 };
 
     /// World position and direction of the bones of one finger. `joints` gets four points: root, two joints, tip.
     public static void Finger(HandPose hand, int side, int finger, Vector3[] joints, Quaternion[] turns)
@@ -56,7 +54,10 @@ public static class HandShape
         {
             for (int j = from; j < 3; j++)
                 for (float t = 0.15f; t < 1.01f; t += 0.17f)
-                    if (Vector3.Cross(Vector3.Lerp(joints[j], joints[j + 1], t) - b.At, b.Along).magnitude < b.Radius + r * 0.93f) return true; // skin gives a little
+                {
+                    var off = Vector3.Lerp(joints[j], joints[j + 1], t) - b.At;
+                    if ((off - b.Along * Mathf.Clamp(Vector3.Dot(off, b.Along), -b.Half, b.Half)).magnitude < b.Radius + r * 0.93f) return true; // skin gives a little
+                }
             return false;
         }
         for (int j = from; j < 3; j++)
@@ -183,7 +184,8 @@ public static class HandShape
                 break;
             }
             // With nothing under it a finger stays loosely curled.
-            hand.Bend[f, j] = met ? last : Mathf.Max(from, relaxed[f, j]);
+            // Round a bar it closes all the way instead.
+            hand.Bend[f, j] = met ? last : bar != null ? closed[j] : Mathf.Max(from, relaxed[f, j]);
         }
         return true;
     }

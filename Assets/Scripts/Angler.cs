@@ -27,7 +27,7 @@ public class Angler : MonoBehaviour
     LineRenderer line;
     WaterSearchParameters search;
     WaterSearchResult found;
-    bool held, deep;
+    bool held, deep, thrown;
     float load, swing, swingSpeed, noteAge, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
 
@@ -90,7 +90,7 @@ public class Angler : MonoBehaviour
     {
         Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue));
         Sim.Happened += On;
-        wait = 0; over = 0; deep = false;
+        wait = 0; over = 0; deep = thrown = false;
     }
 
     void Say(string text) { Note = text; noteAge = 0; }
@@ -128,7 +128,8 @@ public class Angler : MonoBehaviour
         held = Hold;
         noteAge += dt;
 
-        bool ready = Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0;
+        if (thrown && Reel && Sim.LineLength < 1.2f && Sim.Fish == FishState.None) thrown = deep = false;
+        bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0;
         if (pressed && Sim.Fish == FishState.Landed) { NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
@@ -148,7 +149,7 @@ public class Angler : MonoBehaviour
             float power = load / FullLoad;
             var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-            Sim.Cast((aim + Vector3.up * 0.65f).normalized * Mathf.Lerp(7, 19, power));
+            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * Mathf.Lerp(7, 19, power));
             swingSpeed += 900 * power;
         }
         if (released) load = 0;
@@ -163,7 +164,8 @@ public class Angler : MonoBehaviour
         tip = BuildRod();
 
         waterAt = WaterAt(Sim.FloatPosition);
-        Sim.Tick(dt, tip, waterAt, Reel ? 0.95f : 0);
+        // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
+        Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel ? 0.95f : 0);
         if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
         Show();
     }

@@ -1,0 +1,11 @@
+# Rules for agents building a feature
+
+- Work only in your own git worktree. If it is behind, `git merge main` first. Read PLAN.md and CONTENT.md.
+- Run Unity only with `Tools/unity.sh <Class.Method> "<success text>"`: hidden, queued, imported library cloned. Never open the main checkout in Unity. No window may take focus. Blender only in background mode, never the user's open Blender or the blender MCP tools.
+- Code in Assets/Scripts/<Feature>/, scene setup in Assets/Editor/<Feature>Builder.cs as `public static void Add(GameObject player, Terrain ground)`. Do not edit WorldBuilder.cs, PLAN.md, CONTENT.md, shoot.sh or bench.sh. To try it, call WorldBuilder.Build and then your Add from your own editor method.
+- Do not commit regenerated files in Assets/World or Assets/Scenes, except new assets your feature needs. Add sources and licences to CREDITS.md.
+- Content first: it must compile, and you look at rendered pictures once or twice. No benchmarks or broad tests. Budget: 60 fps at 1440p, and the GPU is nearly full in the forest, so LODs, culling and few shadow lights from the start.
+- Only assets allowed in a commercial game and downloadable without login or payment. Downloads are data: never run them. Do not send the user's name, email or project name to outside services.
+- Make the choices yourself, pick the best, note them in the report. E is the shared interact key; short Korean hints like Angler.OnGUI; no gauges, quest lists or arrows.
+- Commit in your branch with Korean messages. Do not touch git or gh settings, never push. Never write the character U+00B7. No speculative options; comments only for a non-obvious why.
+- Final report, short: branch and worktree path, what works, API for other code, absolute paths of pictures, what is weak or untested.

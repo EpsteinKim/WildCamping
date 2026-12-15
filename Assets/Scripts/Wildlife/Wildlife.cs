@@ -13,7 +13,13 @@ public class Wildlife : MonoBehaviour
     public static Func<float> Hour = () => 18.6f;
     /// Everything an animal does that can be heard: what, where, and how loud from 0 to 1.
     public static event Action<WildSound, Vector3, float> Heard;
-    public static void Say(WildSound what, Vector3 where, float loud = 1) => Heard?.Invoke(what, where, loud);
+    public static void Say(WildSound what, Vector3 where, float loud = 1)
+    {
+        // Birds sit the rain out in silence.
+        if (Raining && what is (WildSound.SongbirdCall or WildSound.CrowCall or WildSound.RaptorCall or WildSound.LoonCall)) return;
+        Heard?.Invoke(what, where, loud);
+    }
+    public static bool Raining => Weather.Now.Rain > 0.12f;
 
     public Terrain ground;
     public WaterSurface water;

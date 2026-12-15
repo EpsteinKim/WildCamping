@@ -31,7 +31,7 @@ public class Lamp : MonoBehaviour
         float away = Vector3.Distance(eye, halo.transform.position);
         halo.transform.localScale = Vector3.one * Mathf.Max(0.13f, away * 0.011f);
         halo.transform.rotation = Quaternion.LookRotation(halo.transform.position - eye);
-        block.SetColor(Tint, new Color(1, 0.56f, 0.22f, burn * Mathf.Lerp(0.15f, 1, away / 60)));
+        block.SetColor(Tint, new Color(1, 0.56f, 0.22f, burn * Mathf.Lerp(0.15f, 1, away / 60) * Mathf.Exp(-away * Weather.Now.Rain / 900)));
         halo.SetPropertyBlock(block);
     }
 }

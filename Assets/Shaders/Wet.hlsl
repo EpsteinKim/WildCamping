@@ -1,0 +1,10 @@
+#include "Assets/Shaders/Rain.hlsl"
+
+void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
+{
+    LitSurface(input, V, posInput, surfaceData, builtinData);
+#if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    UNITY_BRANCH if (_Wetness > 0)
+        Soak(Wet(GetAbsolutePositionWS(posInput.positionWS)), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+#endif
+}

@@ -23,6 +23,8 @@ public class Day : MonoBehaviour
 
     /// 0 to 24.
     public static float Hour => (float)(clock % 24);
+    /// Hours since the first midnight.
+    public static double Clock => clock;
     public static bool IsNight { get; private set; }
     public static bool Skipping => skipLeft > 0;
     public static event Action Sunrise, Sunset;
@@ -39,7 +41,11 @@ public class Day : MonoBehaviour
     Exposure exposure;
     ColorAdjustments colours;
     IndirectLightingController bounce;
-    float clearView, hazeTop, glare, skyPeriod, brightness, darkest;
+    CloudLayer veil;
+    ScreenSpaceReflection mirror;
+    HDAdditionalLightData sunMore, moonMore;
+    Transform eye;
+    float edge, thick, clearView, hazeTop, glare, skyPeriod, brightness, darkest;
 
     /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
     public static void SkipTo(float hour, float seconds = 8)
@@ -91,6 +97,8 @@ public class Day : MonoBehaviour
         if (!wind) Find();
         clock = hours;
         float hour = Hour;
+        if (!eye && Camera.main) eye = Camera.main.transform;
+        var weather = Weather.Now = Weather.At(clock, eye ? Rain.Late(eye.position) : 0);
         Vector3 toSun = ToSun(clock), toMoon = ToMoon(clock);
         float height = Altitude(toSun);
         IsNight = height < 0;
@@ -102,6 +110,8 @@ public class Day : MonoBehaviour
         moon.transform.rotation = Quaternion.LookRotation(-toMoon, Pole);
         moon.gameObject.SetActive(height < 5 && toMoon.y > -0.02f);
         moon.intensity = Moonlight * Ease(5, -6, height);
+        // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
+        sunMore.lightDimmer = sunMore.volumetricDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;
         sky.updatePeriod.value = Skipping ? 0 : skyPeriod;
@@ -110,11 +120,13 @@ public class Day : MonoBehaviour
         float mist = Ease(2.5f, 4.6f, hour) * (1 - Ease(6.4f, 8.5f, hour));
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
-        exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist, -1, dark);
+        exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -1, dark);
         bounce.indirectDiffuseLightingMultiplier.value = 1 + 4 * dark; // keeps the ground readable under stars alone
-        colours.saturation.value = -30 * dark; // eyes lose colour in the dark
+        colours.saturation.value = -30 * dark - 30 * weather.Cloud * (1 - dark); // eyes lose colour in the dark
 
-        fog.meanFreePath.value = clearView * Mathf.Pow(130 / clearView, mist);
+        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud); // rain light is cool
+        mist *= 1 - weather.Cloud;
+        fog.meanFreePath.value = clearView * Mathf.Pow(130 / clearView, mist) * Mathf.Lerp(1, 0.45f, weather.Rain);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
         fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.white * (1 + 0.9f * mist);
         fog.anisotropy.value = Mathf.Lerp(glare, 0.15f, mist);
@@ -124,10 +136,23 @@ public class Day : MonoBehaviour
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
+        Overcast(weather);
 
         // Calm before dawn, strongest in mid afternoon, never quite steady.
         float daily = 3.78f + 1.82f * Mathf.Cos((hour - 14.5f) * 15 * Mathf.Deg2Rad);
-        wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)));
+        wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)) * weather.Wind);
+    }
+
+    void Overcast(Weather.Sky weather)
+    {
+        clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f, weather.Cloud);
+        clouds.densityMultiplier.value = Mathf.Lerp(thick, 0.6f, weather.Cloud);
+        // Deep cloud turns brown in HDRP, because the sky lights it from all sides already warm. Taking red out leaves it grey.
+        clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud);
+        // Haze does not reach the mirrored picture, so that has to fade long before the edge of the screen.
+        mirror.screenFadeDistance.value = Mathf.Lerp(edge, 0.5f, weather.Rain);
+        // The thin cloud is painted again whenever it changes, so it changes in steps.
+        if (veil) veil.opacity.value = Mathf.Round(weather.High * (1 - weather.Cloud) * 28) / 40;
     }
 
     void Find()
@@ -146,5 +171,11 @@ public class Day : MonoBehaviour
         skyPeriod = sky.updatePeriod.value;
         brightness = exposure.compensation.value;
         darkest = exposure.limitMin.value;
+        profile.TryGet(out veil);
+        profile.TryGet(out mirror);
+        edge = mirror.screenFadeDistance.value;
+        thick = clouds.densityMultiplier.value;
+        sunMore = sun.GetComponent<HDAdditionalLightData>();
+        moonMore = moon.GetComponent<HDAdditionalLightData>();
     }
 }

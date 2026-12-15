@@ -1,0 +1,37 @@
+#ifndef WILDCAMPING_RINGS
+#define WILDCAMPING_RINGS
+#ifndef SHADERGRAPH_PREVIEW
+#include "Assets/Shaders/Rain.hlsl"
+
+// Slope of the rings that drops draw in one layer of cells. Each ring stays inside its own cell, so no neighbours are needed.
+float2 RingLayer(float2 p, float cell, uint layer)
+{
+    float2 q = p / cell, i = floor(q), f = q - i - 0.5;
+    uint id = asuint((int)i.x) * 73856093u ^ asuint((int)i.y) * 19349663u ^ layer * 83492791u;
+    float2 own = RainHash(id);
+    float life = 0.7 + 0.5 * own.x, t = _RainMove.w / life + own.y * 17;
+    float2 now = RainHash(id + (uint)t * 2654435u);
+    if (RainHash(id * 3 + (uint)t * 7u).x > _Rain.x * 0.95) return 0;
+    t = frac(t);
+    f -= (now - 0.5) * 0.36;
+    float away = length(f), front = t * 0.31;
+    // A packet of two or three short waves behind the front.
+    float wave = (away - front) * 34, packet = exp(-wave * wave * 0.055);
+    return f / max(away, 0.02) * sin(wave) * packet * (1 - t) * (1 - t) * smoothstep(0, 0.06, t);
+}
+#endif
+
+void Rings_float(float3 P, out float3 N)
+{
+    N = 0;
+#ifndef SHADERGRAPH_PREVIEW
+    float away = distance(P, _WorldSpaceCameraPos);
+    float near = 1 - smoothstep(14, 46, away);
+    UNITY_BRANCH if (_Rain.x > 0.01 && near > 0)
+    {
+        float2 slope = RingLayer(P.xz, 0.31, 1) + RingLayer(P.xz + 0.137, 0.43, 2) + RingLayer(P.zx + 0.391, 0.23, 3) * 0.8;
+        N = float3(slope.x, 0, slope.y) * 0.42 * near;
+    }
+#endif
+}
+#endif

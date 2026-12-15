@@ -25,7 +25,7 @@ public class Midges : Creature
 
     public override void Tick(float dt)
     {
-        float hour = Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20));
+        float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20));
         for (int c = 0; c < 2; c++)
         {
             float away = Flat(middle[c], w.Feet);
@@ -77,7 +77,7 @@ public class Damselfly : Creature
 
     public override void Tick(float dt)
     {
-        bool day = Wildlife.During(8.5f, 18.4f) > 0.5f;
+        bool day = !Wildlife.Raining && Wildlife.During(8.5f, 18.4f) > 0.5f;
         if (!fly)
         {
             if (!day || (wait -= dt) > 0) return;

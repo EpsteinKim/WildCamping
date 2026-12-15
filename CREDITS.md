@@ -38,6 +38,13 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - sonoquilibrium: WALKING ON THE SNOW (aporee_52977_60541). (Steps/snow)
 - joshvandreumel: Bacon frying (aporee_30568_35167). (Camp/sizzle)
 
+- 비 (Assets/Audio/Rain, 모두 radio aporee / archive.org):
+  - alas23/sala: Sirutėnai, Lithuania, rain on leaves (aporee_66409_76780) → leaves; Pačkėnai, Lithuania, rain in the forest (aporee_47589_54069) → open; Omiš, Croatia, narrow street, rain (aporee_61325_70532) → stone; Pavyžintys, Lithuania, more rain and thunder (aporee_64314_74209) → thunder_4
+  - clement.grumberg: france_pyrenees_morning_rain on tent_thunder (aporee_69445_80843) → tarp
+  - Curtis James: Great Lingy Hut Bothy - Sheltering from the rain (aporee_53179_60766) → roof
+  - Sneberbechev: Parve, Neeruti, Estonia - Soft rain drops over lake (aporee_49057_55889) → water (직접 합성한 물방울 소리를 섞음)
+  - dthundr: Oulu, Finland - Thunder from my window (aporee_50040_57225) → thunder_0~3
+
 ### 직접 합성
 - Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out
 
@@ -64,3 +71,5 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 일지 글씨: 나눔손글씨 펜(Nanum Pen Script), Copyright (c) 2010 NHN Corporation, SIL Open Font License 1.1 (fonts.google.com/specimen/Nanum+Pen+Script). 글꼴 파일은 게임에 넣지 않고, Tools/make_pages.py가 그림으로만 만든다. 종이는 직접 생성했다.
 
 밤하늘(별, 은하수)과 새벽 안개 모양: 직접 생성(DayBuilder). 달 표면 사진: Unity HDRP 패키지에 든 MoonAlbedo.png, Unity Companion License.
+
+비: 빗줄기, 튀는 물방울, 물 위의 고리, 비 장막, 무지개, 웅덩이 모양, 잎에서 떨어지는 물소리(Rain/drip)는 직접 만들었다. 호수 물 셰이더(RainLake.shadergraph)는 Unity HDRP 패키지의 예제 RainOcean을 Tools/make_lake_shader.py로 고친 것이다, Unity Companion License.

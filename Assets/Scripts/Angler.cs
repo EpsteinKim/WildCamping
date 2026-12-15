@@ -200,7 +200,7 @@ public class Angler : MonoBehaviour
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
         Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0);
-        if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
+        if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * (1 + Mathf.Min(1, Weather.Now.Rain * 2))) < 0) Send(); // rain brings the fish up
         Show();
     }
 

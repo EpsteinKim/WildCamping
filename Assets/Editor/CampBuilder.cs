@@ -1,0 +1,465 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Sets up the eastern shore camp around the player's start. Call it after Forest.Plant, because it clears rocks from the spot.
+public static class CampBuilder
+{
+    const string Art = "Assets/Art/Camp/", World = "Assets/World/camp_";
+
+    static Terrain land;
+    static Transform camp;
+    static Vector3 hearth;
+    static readonly Dictionary<string, Material> skins = new();
+
+    public static void Add(GameObject player, Terrain ground)
+    {
+        land = ground;
+        skins.Clear();
+        hearth = OnGround(player.transform.position + new Vector3(3.2f, 0, 3.4f));
+        camp = new GameObject("Camp").transform;
+        camp.position = hearth;
+        Clear();
+
+        var fire = Fire();
+        Seat(Prop("stool", 1.5f, -20, -70, 0.01f), new Vector3(0, 0.442f, 0));
+        Seat(Prop("seat", 1.75f, -105, 8, -0.15f), new Vector3(0, 0.2f, 0));
+        var tent = Prop("tarp", 4.1f, 40, 62, 0, 0);
+        var bag = Prop("bag", 0, 0, 0, 0, 0.5f);
+        bag.SetPositionAndRotation(OnGround(tent.position) + Vector3.up * 0.015f, Tilt(tent.position, tent.eulerAngles.y + 180, 1));
+        Prop("thermos", 1.3f, 14, 200);
+        Prop("pot", 0.98f, 62, 30);
+        Lantern(Prop("lantern", 1.62f, 22, 70));
+        var pile = Woodpile();
+        Chopping();
+
+        var camper = player.AddComponent<Camper>();
+        var angler = player.GetComponent<Angler>();
+        camper.fire = fire;
+        camper.ground = ground;
+        camper.woodpile = pile;
+        camper.stickShape = Model("stick");
+        camper.fishShape = angler.fishShape;
+        camper.fishSkin = Skin("fish", null, Color.white, 0.6f, heat: "_ROASTED");
+        camper.steam = Particles("Steam", camp, 2.2f, 0.5f, 0.05f, 0.35f, 0.04f);
+        Debug.Log("CAMP ADDED " + hearth);
+    }
+
+    // --- placing
+
+    static Vector3 OnGround(Vector3 p) => new(p.x, land.SampleHeight(p) + land.transform.position.y, p.z);
+
+    /// Upright things lean with the ground by `follow` (0 to 1).
+    static Quaternion Tilt(Vector3 p, float yaw, float follow)
+    {
+        var q = land.transform.InverseTransformPoint(p);
+        var up = land.terrainData.GetInterpolatedNormal(q.x / land.terrainData.size.x, q.z / land.terrainData.size.z);
+        return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), follow) * Quaternion.Euler(0, yaw, 0);
+    }
+
+    /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).
+    static Transform Prop(string name, float away, float bearing, float yaw, float sink = 0, float follow = 1)
+    {
+        var t = ((GameObject)PrefabUtility.InstantiatePrefab(Model(name))).transform;
+        t.SetParent(camp);
+        var at = OnGround(hearth + Quaternion.Euler(0, -bearing, 0) * Vector3.right * away);
+        t.SetPositionAndRotation(at + Vector3.down * sink, Tilt(at, yaw, follow));
+        return t;
+    }
+
+    static void Clear()
+    {
+        var data = land.terrainData;
+        Vector3 size = data.size, origin = land.transform.position;
+        var middle = hearth + new Vector3(1.6f, 0, 1.2f);
+        data.SetTreeInstances(data.treeInstances.Where(t =>
+        {
+            var at = origin + Vector3.Scale(t.position, size) - middle;
+            return new Vector2(at.x, at.z).sqrMagnitude > 8.5f * 8.5f;
+        }).ToArray(), true);
+
+        // Trodden ground: pebbles instead of grass, which also keeps plants from growing through the tent.
+        int res = data.alphamapResolution, wide = 10;
+        float cell = size.x / res;
+        int x0 = (int)((middle.x - origin.x) / cell) - wide / 2, z0 = (int)((middle.z - origin.z) / cell) - wide / 2;
+        var paint = data.GetAlphamaps(x0, z0, wide, wide);
+        for (int z = 0; z < wide; z++)
+            for (int x = 0; x < wide; x++)
+            {
+                var at = new Vector2(origin.x + (x0 + x + 0.5f) * cell - middle.x, origin.z + (z0 + z + 0.5f) * cell - middle.z);
+                float bare = Mathf.Clamp01((5.6f - at.magnitude + Mathf.PerlinNoise(x * 0.6f, z * 0.6f) * 1.6f) / 2.4f);
+                for (int k = 0; k < data.alphamapLayers; k++) paint[z, x, k] = Mathf.Lerp(paint[z, x, k], k == 3 ? 1 : 0, bare);
+            }
+        data.SetAlphamaps(x0, z0, paint);
+    }
+
+    // --- fire
+
+    static Campfire Fire()
+    {
+        var root = new GameObject("Campfire").transform;
+        root.SetParent(camp);
+        root.position = hearth;
+        root.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Fire;
+        // Solid, so that nobody walks into the flames.
+        var keep = root.gameObject.AddComponent<CapsuleCollider>();
+        keep.radius = 0.36f; keep.height = 0.78f; keep.center = Vector3.up * 0.22f;
+
+        // A ring of shore stones, each turned and sunk a little.
+        var rng = new System.Random(12);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        float angle = 0;
+        while (angle < 345)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(13)}_look.prefab");
+            var stone = ((GameObject)PrefabUtility.InstantiatePrefab(model)).transform;
+            stone.SetParent(root);
+            var box = stone.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
+            float want = R(0.2f, 0.3f), scale = want / Mathf.Max(box.x, box.z);
+            stone.localScale = new Vector3(scale, Mathf.Clamp(R(0.15f, 0.2f) / box.y, scale * 0.7f, scale * 1.6f), scale);
+            angle += want / 0.53f * Mathf.Rad2Deg * 0.43f;
+            var at = OnGround(hearth + Quaternion.Euler(0, angle, 0) * Vector3.forward * R(0.5f, 0.55f));
+            stone.SetPositionAndRotation(at, Quaternion.Euler(R(-12, 12), angle + (box.z > box.x ? 90 : 0) + R(-20, 20), R(-12, 12)));
+            angle += want / 0.53f * Mathf.Rad2Deg * 0.43f;
+        }
+
+        var ash = Prop("ash", 0, 0, 35);
+        ash.SetParent(root);
+        Object.DestroyImmediate(ash.GetComponent<Collider>());
+
+        var fire = root.gameObject.AddComponent<Campfire>();
+        fire.grain = Noise();
+        fire.logShapes = new[] { Model("split_0"), Model("split_1"), Model("split_2") };
+
+        var bed = ((GameObject)PrefabUtility.InstantiatePrefab(Model("coals"))).transform;
+        bed.SetParent(root);
+        bed.SetPositionAndRotation(hearth, Tilt(hearth, 0, 1));
+        bed.localScale = new Vector3(1.05f, 1, 1.05f);
+        fire.bed = bed.GetComponentsInChildren<Renderer>();
+        Object.DestroyImmediate(bed.GetComponent<Collider>());
+
+        var twigs = new List<Renderer>();
+        for (int i = 0; i < 6; i++)
+        {
+            var twig = ((GameObject)PrefabUtility.InstantiatePrefab(Model("branch_" + i % 2))).transform;
+            twig.SetParent(root);
+            twig.localScale = Vector3.one * 0.36f;
+            twig.SetPositionAndRotation(hearth + Quaternion.Euler(0, i * 60, 0) * new Vector3(0.09f, 0.13f, 0), Quaternion.Euler(0, i * 60 + R(-20, 20) + 90, 0) * Quaternion.Euler(R(18, 30), 0, R(0, 360)));
+            Object.DestroyImmediate(twig.GetComponent<Collider>());
+            twigs.AddRange(twig.GetComponentsInChildren<Renderer>());
+        }
+        fire.kindling = twigs.ToArray();
+
+        var box_ = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        box_.name = "Flame";
+        Object.DestroyImmediate(box_.GetComponent<Collider>());
+        box_.transform.SetParent(root);
+        box_.transform.localScale = new Vector3(1.5f, 2.2f, 1.5f);
+        box_.transform.position = hearth + Vector3.up * (1.1f + 0.06f);
+        fire.flame = box_.GetComponent<MeshRenderer>();
+        fire.flame.sharedMaterial = Asset("flame", "WildCamping/Flame");
+        fire.flame.shadowCastingMode = ShadowCastingMode.Off;
+
+        fire.smoke = Particles("Smoke", root, 7.5f, 1.15f, 0.2f, 2.9f, 0.1f);
+        fire.sparks = Particles("Sparks", root, 1.6f, 1.9f, 0.007f, 0.004f, 0.14f, true);
+
+        var glow = new GameObject("Firelight");
+        glow.transform.SetParent(root, false);
+        var more = glow.AddHDLight(LightType.Point);
+        more.SetRange(16);
+        more.shapeRadius = 0.12f;
+        more.SetShadowResolutionOverride(true);
+        more.SetShadowResolution(512);
+        more.shadowNearPlane = 0.12f;
+        fire.glow = glow.GetComponent<Light>();
+        fire.glow.shadows = LightShadows.Soft;
+        fire.glow.useColorTemperature = true;
+        fire.glow.lightUnit = LightUnit.Candela;
+        fire.glow.enabled = false;
+        return fire;
+    }
+
+    static ParticleSystem Particles(string name, Transform parent, float life, float rise, float from, float to, float wide, bool spark = false)
+    {
+        var ps = new GameObject(name).AddComponent<ParticleSystem>();
+        ps.transform.SetParent(parent, false);
+        ps.transform.localPosition = Vector3.up * 0.3f;
+        var main = ps.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.6f, life);
+        main.startSpeed = 0;
+        main.startSize = new ParticleSystem.MinMaxCurve(Mathf.Max(from, to) * 0.75f, Mathf.Max(from, to));
+        main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 250;
+        main.gravityModifier = 0;
+        main.startColor = Color.white;
+        var rate = ps.emission;
+        rate.rateOverTime = 0;
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = wide;
+        var velocity = ps.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.space = ParticleSystemSimulationSpace.World;
+        // Rising air slows as it cools.
+        var push = ps.forceOverLifetime;
+        push.enabled = true;
+        push.space = ParticleSystemSimulationSpace.World;
+        push.y = new ParticleSystem.MinMaxCurve(rise * 2.2f, new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.18f, 0.1f), new Keyframe(1, 0)));
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1, spark ? AnimationCurve.Linear(0, 1, 1, 0.5f) : new AnimationCurve(new Keyframe(0, from / to), new Keyframe(0.4f, 0.55f), new Keyframe(1, 1)));
+        var curl = ps.noise;
+        curl.enabled = true;
+        curl.strength = spark ? 0.9f : 0.22f;
+        curl.frequency = spark ? 1.6f : 0.5f;
+        curl.scrollSpeed = 0.5f;
+        var colour = ps.colorOverLifetime;
+        colour.enabled = true;
+        var fade = new Gradient();
+        if (spark) fade.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(0.35f, 0.35f, 0.35f), 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, 0.6f), new GradientAlphaKey(0, 1) });
+        else fade.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.12f), new GradientAlphaKey(0.45f, 0.5f), new GradientAlphaKey(0, 1) });
+        colour.color = fade;
+        var look = ps.GetComponent<ParticleSystemRenderer>();
+        look.sharedMaterial = Asset(spark ? "spark" : "smoke", "WildCamping/Smoke");
+        look.sharedMaterial.SetFloat("_Spark", spark ? 1 : 0);
+        look.shadowCastingMode = ShadowCastingMode.Off;
+        look.maxParticleSize = 3;
+        if (spark) { look.renderMode = ParticleSystemRenderMode.Stretch; look.velocityScale = 0.018f; look.lengthScale = 1; }
+        return ps;
+    }
+
+    // --- things
+
+    static void Seat(Transform what, Vector3 top)
+    {
+        var spot = what.gameObject.AddComponent<CampSpot>();
+        spot.kind = CampSpot.Kind.Seat;
+        spot.top = top;
+    }
+
+    static void Lantern(Transform lantern)
+    {
+        lantern.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Lantern;
+        var go = new GameObject("Lantern light");
+        go.transform.SetParent(lantern, false);
+        go.transform.localPosition = Vector3.up * 0.135f;
+        var more = go.AddHDLight(LightType.Point);
+        more.SetRange(7);
+        more.shapeRadius = 0.015f;
+        var light = go.GetComponent<Light>();
+        light.lightUnit = LightUnit.Candela;
+        light.intensity = 14;
+        light.useColorTemperature = true;
+        light.colorTemperature = 2000;
+        light.enabled = false;
+        var wick = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        wick.name = "Wick flame";
+        Object.DestroyImmediate(wick.GetComponent<Collider>());
+        wick.transform.SetParent(go.transform, false);
+        wick.transform.localScale = new Vector3(0.012f, 0.03f, 0.006f);
+        var look = wick.GetComponent<MeshRenderer>();
+        look.shadowCastingMode = ShadowCastingMode.Off;
+        look.sharedMaterial = Skin("wick", null, Color.black, 0);
+        look.sharedMaterial.SetColor("_EmissiveColor", new Color(1, 0.5f, 0.14f) * 6000);
+        wick.SetActive(false);
+    }
+
+    static Transform Woodpile()
+    {
+        var at = OnGround(hearth + Quaternion.Euler(0, 62, 0) * Vector3.right * 2.1f);
+        var pile = new GameObject("Woodpile").transform;
+        pile.SetParent(camp);
+        pile.SetPositionAndRotation(at, Tilt(at, 25, 1));
+        pile.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Wood;
+        var rng = new System.Random(5);
+        for (int row = 0; row < 4; row++)
+            for (int i = 0; i < 6 - row; i++)
+            {
+                float R(float a) => ((float)rng.NextDouble() * 2 - 1) * a;
+                var log = ((GameObject)PrefabUtility.InstantiatePrefab(Model("split_" + rng.Next(3)))).transform;
+                log.SetParent(pile, false);
+                // Wedges lie bark down, every other one turned over into the gap.
+                log.localPosition = new Vector3((i - (5 - row) * 0.5f) * 0.135f + R(0.006f), 0.06f + row * 0.107f, R(0.025f));
+                log.localRotation = Quaternion.Euler(R(1.5f), (rng.Next(2) * 180) + R(3), (i + row) % 2 * 180 + 90 + R(12));
+            }
+        return pile;
+    }
+
+    /// The hatchet stands in the block where the firewood was split.
+    static void Chopping()
+    {
+        // The sitting log's twin, upright and mostly underground.
+        var block = Prop("seat", 2.7f, -30, 0);
+        var foot = block.position;
+        block.SetPositionAndRotation(foot + Vector3.down * 0.42f, Tilt(foot, 40, 0.5f) * Quaternion.Euler(90, 0, 0));
+        Physics.SyncTransforms();
+        Physics.Raycast(foot + Vector3.up * 2, Vector3.down, out var top, 3);
+        var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
+        hatchet.SetParent(camp);
+        hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(118, 0, 0);
+        var edge = Edge(hatchet);
+        hatchet.position += top.point + Vector3.down * 0.022f - edge;
+        Physics.SyncTransforms();
+    }
+
+    /// Lowest point of a placed model.
+    static Vector3 Edge(Transform t)
+    {
+        var mesh = t.GetComponentInChildren<MeshFilter>();
+        return mesh.sharedMesh.vertices.Select(mesh.transform.TransformPoint).OrderBy(v => v.y).First();
+    }
+
+    // --- assets
+
+    static GameObject Model(string name)
+    {
+        string path = World + name + ".prefab";
+        if (skins.ContainsKey(path)) return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
+        var looks = model.GetComponentsInChildren<MeshRenderer>();
+        var lods = new LOD[looks.Length];
+        float[] until = { 0.3f, 0.08f, name is "tarp" ? 0.004f : 0.012f };
+        Mesh hull = null;
+        foreach (var r in looks)
+        {
+            int level = r.name[^1] - '0';
+            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(m.name)).ToArray();
+            lods[level] = new LOD(until[level], new Renderer[] { r });
+            if (level == looks.Length - 1) hull = r.GetComponent<MeshFilter>().sharedMesh;
+        }
+        if (!model.TryGetComponent<LODGroup>(out var group)) group = model.AddComponent<LODGroup>();
+        group.SetLODs(lods);
+        group.fadeMode = LODFadeMode.CrossFade;
+        group.RecalculateBounds();
+        var solid = model.AddComponent<MeshCollider>();
+        solid.sharedMesh = hull;
+        solid.convex = name != "tarp";
+        var prefab = PrefabUtility.SaveAsPrefabAsset(model, path);
+        Object.DestroyImmediate(model);
+        skins[path] = null;
+        return prefab;
+    }
+
+    static Material Dress(string name)
+    {
+        // Blender may append a number, and Unity "(Instance)".
+        name = name.Split('.', ' ')[0];
+        var white = Color.white;
+        return name switch
+        {
+            "log" => Skin(name, "log", new Color(0.9f, 0.86f, 0.82f), 0.15f, heat: "_CHARRED"),
+            "split" => Skin(name, "split", new Color(1, 0.8f, 0.58f), 0.2f, heat: "_CHARRED"),
+            "rings" => Skin(name, "rings", new Color(0.85f, 0.78f, 0.7f), 0.2f, heat: "_CHARRED"),
+            "ember" => Skin(name, null, new Color(0.03f, 0.028f, 0.026f), 0.15f, heat: "_CHARRED"),
+            "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
+            "tarp" => Skin(name, "cloth", new Color(0.33f, 0.32f, 0.2f), 0.12f, cloth: true),
+            "bag" => Skin(name, "cloth", new Color(0.52f, 0.2f, 0.07f), 0.28f),
+            "pillow" => Skin(name, "cloth", new Color(0.46f, 0.44f, 0.38f), 0.1f),
+            "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
+            "rope" => Skin(name, null, new Color(0.5f, 0.44f, 0.32f), 0.1f),
+            "glass" => Glass(),
+            _ => Skin(name, name, white, 1),
+        };
+    }
+
+    static Material Asset(string name, string shader)
+    {
+        string path = World + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find(shader)), path);
+        m.shader = Shader.Find(shader);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false)
+    {
+        if (skins.TryGetValue(name, out var made)) return made;
+        var m = Asset(name, "HDRP/Lit");
+        bool cut = picture == "lantern";
+        m.SetColor("_BaseColor", tint);
+        m.SetFloat("_Smoothness", smoothness);
+        if (picture != null)
+        {
+            m.SetTexture("_BaseColorMap", Picture(picture + (cut ? "_d.png" : "_d.jpg"), false, true));
+            m.SetTexture("_NormalMap", Picture(picture + "_n.jpg", true, false));
+            m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
+        }
+        if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }
+        if (cloth)
+        {
+            // Low sun and lantern light shine through the canvas.
+            m.SetFloat("_DoubleSidedEnable", 1);
+            m.SetFloat("_DoubleSidedNormalMode", 1);
+            m.SetFloat("_MaterialID", 5);
+            m.SetFloat("_Thickness", 0.35f);
+            HDMaterial.SetDiffusionProfile(m, Forest.Leaves);
+        }
+        HDMaterial.ValidateMaterial(m);
+        if (heat != null)
+        {
+            m.shader = Shader.Find("WildCamping/Heat");
+            m.EnableKeyword(heat);
+        }
+        return skins[name] = m;
+    }
+
+    static Material Glass()
+    {
+        if (skins.TryGetValue("glass", out var made)) return made;
+        var m = Asset("glass", "HDRP/Lit");
+        m.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.82f, 0.1f));
+        m.SetFloat("_Smoothness", 0.93f);
+        HDMaterial.SetSurfaceType(m, true);
+        HDMaterial.ValidateMaterial(m);
+        return skins["glass"] = m;
+    }
+
+    static Texture2D Picture(string file, bool normal, bool colour)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(Art + file);
+        if (!importer) return null;
+        importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        importer.sRGBTexture = colour;
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
+    }
+
+    /// Cloud noise that repeats without a seam, spread evenly over 0..1.
+    static Texture3D Noise()
+    {
+        const int n = 64;
+        const string path = World + "grain.asset";
+        var found = AssetDatabase.LoadAssetAtPath<Texture3D>(path);
+        if (found) return found;
+        var rng = new System.Random(8);
+        var sum = new float[n * n * n];
+        for (int cells = 8, octave = 0; octave < 3; octave++, cells *= 2)
+        {
+            var grid = new float[cells * cells * cells];
+            for (int i = 0; i < grid.Length; i++) grid[i] = (float)rng.NextDouble();
+            float At(int x, int y, int z) => grid[x % cells + cells * (y % cells + cells * (z % cells))];
+            for (int i = 0; i < sum.Length; i++)
+            {
+                float x = i % n * (float)cells / n, y = i / n % n * (float)cells / n, z = i / n / n * (float)cells / n;
+                int a = (int)x, b = (int)y, c = (int)z;
+                float u = Mathf.SmoothStep(0, 1, x - a), v = Mathf.SmoothStep(0, 1, y - b), w = Mathf.SmoothStep(0, 1, z - c);
+                float Row(int bb, int cc) => Mathf.Lerp(At(a, bb, cc), At(a + 1, bb, cc), u);
+                sum[i] += Mathf.Lerp(Mathf.Lerp(Row(b, c), Row(b + 1, c), v), Mathf.Lerp(Row(b, c + 1), Row(b + 1, c + 1), v), w) / (1 << octave);
+            }
+        }
+        // Stretch so that thresholds in the shaders mean shares of the volume.
+        var order = Enumerable.Range(0, sum.Length).OrderBy(i => sum[i]).ToArray();
+        var bytes = new byte[sum.Length];
+        for (int i = 0; i < order.Length; i++) bytes[order[i]] = (byte)(i * 255L / (order.Length - 1));
+        var tex = new Texture3D(n, n, n, TextureFormat.R8, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+        tex.SetPixelData(bytes, 0);
+        tex.Apply(false, true);
+        AssetDatabase.CreateAsset(tex, path);
+        return tex;
+    }
+}

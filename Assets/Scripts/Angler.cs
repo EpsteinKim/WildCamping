@@ -28,7 +28,7 @@ public class Angler : MonoBehaviour
     WaterSearchParameters search;
     WaterSearchResult found;
     bool held, deep, thrown, splashed;
-    float load, swing, swingSpeed, noteAge, wait, over, kg, waterAt;
+    float load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
 
     void Start()
@@ -69,6 +69,19 @@ public class Angler : MonoBehaviour
             foreach (var r in part.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(alone);
         lastTip = tip = PoseRod(0);
         NewRig();
+        Say(Note);
+    }
+
+    // Disabled while the hands hold something else: the rod goes out of sight.
+    void OnEnable() => Stow(true);
+    void OnDisable() => Stow(false);
+
+    void Stow(bool inHand)
+    {
+        if (!rod || !fish) return;
+        if (!inHand) fish.gameObject.SetActive(false);
+        foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
+        held = true; load = -1; // the button that is down now belongs to the other thing
     }
 
     static Transform Part(string name, Mesh mesh, Material skin, Transform parent)
@@ -98,7 +111,7 @@ public class Angler : MonoBehaviour
         wait = 0; over = 0; deep = thrown = splashed = false;
     }
 
-    void Say(string text) { Note = text; noteAge = 0; }
+    void Say(string text) => Hint.Say(Note = text);
 
     void On(FishingEvent e)
     {
@@ -132,17 +145,16 @@ public class Angler : MonoBehaviour
         }
         bool pressed = Hold && !held, released = !Hold && held;
         held = Hold;
-        noteAge += dt;
 
         if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
         bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0;
-        if (pressed && Sim.Fish == FishState.Landed) { NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
         // The arm: draws the rod back while loading, whips it forward on release, and settles.
-        float rest = load > 0 ? -70 * Mathf.SmoothStep(0, 1, load / FullLoad) : Sim.Fish == FishState.Hooked ? -22 : 0;
+        float rest = load > 0 ? -70 * Mathf.SmoothStep(0, 1, load / FullLoad) : Sim.Fish == FishState.Hooked ? -6 : 0;
         for (float left = dt; left > 0; left -= 0.004f)
         {
             float h = Mathf.Min(left, 0.004f);
@@ -162,7 +174,7 @@ public class Angler : MonoBehaviour
 
         // Bend follows the pull of the line and the whip of the tip, smoothed so rod and line cannot feed each other.
         var straight = PoseRod(swing);
-        var pull = Sim.Line.Length > 1 ? (Sim.Line[1] - Sim.Line[0]).normalized * Mathf.Min(Sim.Tension, 25) * 0.045f : Vector3.zero;
+        var pull = Sim.Line.Length > 1 ? (Sim.Line[1] - Sim.Line[0]).normalized * Mathf.Min(Sim.Tension, 18) * 0.1f : Vector3.zero;
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         lastTip = straight;
         bendSpeed += ((pull + whip - bend) * 190 - bendSpeed * 16) * Mathf.Min(dt, 0.033f);
@@ -267,17 +279,5 @@ public class Angler : MonoBehaviour
             if (way.sqrMagnitude > 1e-5f) fish.rotation = Quaternion.Slerp(fish.rotation, Quaternion.LookRotation(way), 6 * Time.deltaTime);
             fish.position = Sim.FishPosition;
         }
-    }
-
-    void OnGUI()
-    {
-        float alpha = Mathf.Clamp01(6 - noteAge);
-        if (alpha <= 0) return;
-        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Screen.height / 42 };
-        var at = new Rect(0, Screen.height * 0.82f, Screen.width, Screen.height * 0.06f);
-        GUI.color = new Color(0, 0, 0, alpha * 0.6f);
-        GUI.Label(new Rect(at.x + 1, at.y + 2, at.width, at.height), Note, style);
-        GUI.color = new Color(1, 1, 1, alpha * 0.9f);
-        GUI.Label(at, Note, style);
     }
 }

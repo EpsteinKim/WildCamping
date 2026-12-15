@@ -1,0 +1,63 @@
+using NUnit.Framework;
+using UnityEngine;
+
+public class CookingTests
+{
+    static FireSim Fire(float seconds = 90)
+    {
+        var fire = new FireSim();
+        for (int i = 0; i < 4; i++) fire.Add();
+        Assert.That(fire.Light());
+        fire.Tick(seconds);
+        return fire;
+    }
+
+    /// Holds a 0.5 kg fish `up` metres above the coals, turning it over every `turn` seconds.
+    static CookingSim Cook(float up, float seconds, float turn, int fps = 60)
+    {
+        var fire = Fire();
+        var fish = new CookingSim(0.5f);
+        for (int i = 0; i < seconds * fps; i++)
+        {
+            bool over = (int)(i / (float)fps / turn) % 2 == 1;
+            var left = over ? Vector3.up : Vector3.down;
+            var at = new Vector3(0.1f, up, 0);
+            fish.Tick(1f / fps, fire.HeatAt(at, left), fire.HeatAt(at, -left));
+        }
+        Debug.Log($"{up} m, {seconds} s, turn {turn}: L {fish.Left.Cooked:0.00}/{fish.Left.Brown:0.00} R {fish.Right.Cooked:0.00}/{fish.Right.Brown:0.00} {fish.Is}");
+        return fish;
+    }
+
+    [Test] public void PatientTurningCooksItRight() => Assert.That(Cook(0.45f, 130, 33).Is, Is.EqualTo(Doneness.Right));
+    [Test] public void TooCloseBurns() => Assert.That(Cook(0.12f, 90, 45).Is, Is.EqualTo(Doneness.Burnt));
+    [Test] public void TooFarStaysRaw() => Assert.That(Cook(1.2f, 130, 33).Is, Is.EqualTo(Doneness.Raw));
+
+    [Test]
+    public void OneSideAloneLeavesTheOtherBehind()
+    {
+        var fish = Cook(0.4f, 80, 1000);
+        Assert.That(fish.Left.Brown, Is.GreaterThan(fish.Right.Brown + 0.3f));
+        Assert.That(fish.Is, Is.Not.EqualTo(Doneness.Right));
+    }
+
+    [Test]
+    public void FrameRateDoesNotMatter() =>
+        Assert.That(Cook(0.4f, 100, 25, 120).Left.Brown, Is.EqualTo(Cook(0.4f, 100, 25, 30).Left.Brown).Within(0.03f));
+
+    [Test]
+    public void FireBurnsDownAndCanBeFedFromItsCoals()
+    {
+        var fire = Fire(60);
+        Assert.That(fire.Flame, Is.GreaterThan(0.8f));
+        while (fire.Logs.Count > 0) fire.Tick(1);
+        fire.Tick(20);
+        Assert.That(fire.Flame, Is.LessThan(0.05f));
+        Assert.That(fire.Coals, Is.GreaterThan(0.2f));
+        Assert.That(fire.Add());
+        fire.Tick(60);
+        Assert.That(fire.Flame, Is.GreaterThan(0.2f));
+        fire.Tick(1500);
+        Assert.That(fire.Lit, Is.False);
+        Assert.That(fire.Light(), Is.False, "nothing left to light");
+    }
+}

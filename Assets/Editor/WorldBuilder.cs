@@ -41,6 +41,8 @@ public static class WorldBuilder
         Sky();
         var camp = Viewer(ground);
         Forest.Plant(ground, camp);
+        var player = GameObject.Find("Player");
+        CampBuilder.Add(player, ground);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

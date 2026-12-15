@@ -1,0 +1,67 @@
+// Soft particles: smoke and steam lit by the sky, the sun and the fire below, or sparks (_Spark = 1).
+Shader "WildCamping/Smoke"
+{
+    Properties { _Spark("Spark", Float) = 0 }
+    SubShader
+    {
+        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "HDUnlitShader" }
+        Pass
+        {
+            Name "ForwardOnly"
+            Tags { "LightMode" = "ForwardOnly" }
+            Cull Off ZWrite Off ZTest LEqual
+            Blend One OneMinusSrcAlpha
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma only_renderers d3d11 playstation xboxone xboxseries vulkan metal switch switch2
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Assets/Shaders/Fire.hlsl"
+
+            float _Spark;
+            float4 _SunLight; // radiance of white smoke in the sun
+            float4 _SunWay;   // towards the sun
+            float4 _Hearth;   // xyz: fire, w: candela
+
+            struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
+            struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; };
+            Mid Vert(In i)
+            {
+                Mid o;
+                o.world = TransformObjectToWorld(i.p);
+                o.at = TransformWorldToHClip(o.world);
+                o.colour = i.colour; o.uv = i.uv;
+                return o;
+            }
+
+            float4 Frag(Mid i) : SV_Target
+            {
+                float2 c = i.uv * 2 - 1;
+                float round = saturate(1 - dot(c, c));
+                float behind = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) - i.at.w;
+                if (_Spark > 0) return float4(Glow(i.colour.r) * Shown(60000) * round * i.colour.a * saturate(behind * 50), 0);
+
+                float3 p = GetAbsolutePositionWS(i.world);
+                float3 q = p * 0.55 - float3(0, _FireTime * 0.22, 0);
+                float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
+                float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3) * i.colour.a;
+                a *= saturate(behind * 2.5) * saturate(i.at.w * 1.6 - 0.35);
+                if (a < 0.002) discard;
+
+                float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);
+                float3 sky = EvaluateAmbientProbe(up) * 0.6 + EvaluateAmbientProbe(-up) * 0.4;
+                float ahead = dot(v, _SunWay.xyz);
+                float3 sun = _SunLight.rgb * (0.35 + 1.1 * pow(saturate(ahead * 0.5 + 0.5), 4)) * (0.7 + 0.3 * puff);
+                float3 off = p - _Hearth.xyz;
+                float3 fire = float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
+                return float4(i.colour.rgb * (sky + sun + fire) * GetCurrentExposureMultiplier() * a, a);
+            }
+            ENDHLSL
+        }
+    }
+}

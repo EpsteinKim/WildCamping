@@ -44,3 +44,9 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).
 - 물속 걷기 녹음(Kunkel Lake): 올린 사람이 녹음한 사람이 아니어서 권리가 분명하지 않다.
+
+## 물고기 (반드시 표시, CC BY 4.0)
+Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈대를 넣었다. Sketchfab에 공개된 스캔을 Objaverse(huggingface.co/datasets/allenai/objaverse)에서 로그인 없이 받았다. 게임 안 크레딧 화면에는 아래 글을 그대로 넣어야 한다.
+- "ビワマス Biwa Masu Salmon, Oncorhynchus masou ssp." by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/126ba459d6dd4d2db660882a3c68a17b, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged, repainted as a rainbow trout. (Fish/trout)
+- "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0. Modified: retopologised, rigged. (Fish/minnow)
+- "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0. Modified: retopologised, rigged. (Fish/char)

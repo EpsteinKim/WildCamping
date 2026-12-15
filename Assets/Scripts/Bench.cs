@@ -28,6 +28,7 @@ public static class Bench
             if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
+            if (Has("-no-angler")) GetComponentInParent<Angler>().enabled = false;
             bool timings = !Has("-no-timing");
             GetComponentInParent<Walker>().enabled = false;
             var cam = GetComponent<Camera>();
@@ -99,12 +100,13 @@ public static class Bench
             {
                 var sim = angler.Sim;
                 string now = sim.Fish + " / " + angler.Note;
-                if (now != last) report.WriteLine($"{Time.time - start,6:0.0}s {now}  line {sim.LineLength:0.0} m, tension {sim.Tension:0.0} N, float {Vector3.Distance(sim.FloatPosition, body.position):0.0} m away");
+                if (now != last) report.WriteLine($"{Time.time - start,6:0.0}s {now}  line {sim.LineLength:0.0} m, tension {sim.Tension:0.0} N, float {Vector3.Distance(sim.FloatPosition, body.position):0.0} m away, depth there {-angler.ground.SampleHeight(sim.FloatPosition) - Landscape.Bottom:0.0} m");
                 last = now;
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
+                    angler.Reel = false;
                     angler.Hold = true;
-                    yield return new WaitForSeconds(0.9f);
+                    yield return new WaitForSeconds(1.1f);
                     Once("1-load");
                     angler.Hold = false;
                     yield return new WaitForSeconds(0.45f);

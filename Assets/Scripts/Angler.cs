@@ -27,7 +27,7 @@ public class Angler : MonoBehaviour
     LineRenderer line;
     WaterSearchParameters search;
     WaterSearchResult found;
-    bool held, deep, thrown;
+    bool held, deep, thrown, splashed;
     float load, swing, swingSpeed, noteAge, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
 
@@ -62,6 +62,11 @@ public class Angler : MonoBehaviour
         line.sharedMaterial = lineSkin;
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.numCapVertices = 0;
+        // The bending mesh would make the GPU drawer re-sort the whole forest every frame; a property block opts out of it.
+        var alone = new MaterialPropertyBlock();
+        alone.SetFloat("_Alone", 1);
+        foreach (var part in new[] { rod, bobber, fish })
+            foreach (var r in part.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(alone);
         lastTip = tip = PoseRod(0);
         NewRig();
     }
@@ -90,7 +95,7 @@ public class Angler : MonoBehaviour
     {
         Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue));
         Sim.Happened += On;
-        wait = 0; over = 0; deep = thrown = false;
+        wait = 0; over = 0; deep = thrown = splashed = false;
     }
 
     void Say(string text) { Note = text; noteAge = 0; }
@@ -101,6 +106,7 @@ public class Angler : MonoBehaviour
         {
             case FishingEvent.Splash:
                 var f = Sim.FloatPosition;
+                splashed = true;
                 deep = waterAt - GroundAt(f) > 1.6f;
                 wait = Random.Range(5f, 16f);
                 Say(deep ? "찌를 지켜보세요. 쑥 잠기면 왼쪽 버튼으로 챕니다" : "너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
@@ -128,7 +134,7 @@ public class Angler : MonoBehaviour
         held = Hold;
         noteAge += dt;
 
-        if (thrown && Reel && Sim.LineLength < 1.2f && Sim.Fish == FishState.None) thrown = deep = false;
+        if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
         bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0;
         if (pressed && Sim.Fish == FishState.Landed) { NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
@@ -165,7 +171,7 @@ public class Angler : MonoBehaviour
 
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
-        Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel ? 0.95f : 0);
+        Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? 0.95f : 0);
         if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
         Show();
     }

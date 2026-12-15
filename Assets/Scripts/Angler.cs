@@ -286,7 +286,7 @@ public class Angler : MonoBehaviour
         }
         stood = transform.position;
         if (Kneeling) LetGo(dt);
-        if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
+        if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * (1 + Mathf.Min(1, Weather.Now.Rain * 2))) < 0) Send(); // rain brings the fish up
         Show(dt);
     }
 

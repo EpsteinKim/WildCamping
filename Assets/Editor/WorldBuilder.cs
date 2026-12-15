@@ -51,6 +51,7 @@ public static class WorldBuilder
         WildlifeBuilder.Add(player, ground);
         SoundBuilder.Add(player, ground);
         DayBuilder.Add(player, ground);
+        RainBuilder.Add(player, ground);
         FrameBuilder.Add(player, ground);
 
         GroundBuilder.Refine(ground);

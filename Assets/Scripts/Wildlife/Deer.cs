@@ -37,7 +37,7 @@ public class Herd : Creature
         w.Woods.Near(p, 22, near);
         int trees = 0;
         foreach (int i in near) { if (w.Woods.IsTree(i)) trees++; if (Flat(w.Woods.At(i), p) < 3) return false; }
-        return trees is > 3 and < 22;
+        return Wildlife.Raining ? trees > 11 : trees is > 3 and < 22; // out of the rain, deeper in
     }
 
     public void Settle(Vector3 spot)
@@ -157,9 +157,20 @@ public class Deer
         if ((wait -= dt) > 0) return;
         float roll = Random.value;
         if (want > 0) { want = 0; graze = roll < 0.85f ? 1 : 0; wait = Random.Range(5f, 14f); }
-        else if (roll < 0.6f) { want = graze > 0.5f ? 0.35f : 1.1f; heading = Way(yaw + Random.Range(-50f, 50f), 60, 4); wait = Random.Range(1.5f, 4f); }
+        else if (roll < 0.6f) { want = graze > 0.5f ? 0.35f : 1.1f; heading = Way((Wildlife.Raining ? Thickest() : yaw) + Random.Range(-50f, 50f), 60, 4); wait = Random.Range(1.5f, 4f); }
         else if (roll < 0.8f) { graze = 0; alert = 0.5f; spin = Random.Range(-70f, 70f); wait = Random.Range(2f, 5f); }
         else { graze = 1; wait = Random.Range(4f, 10f); }
+    }
+
+    /// Towards the closest stand of trees; in one already, anywhere.
+    float Thickest()
+    {
+        w.Woods.Near(place, 9, near);
+        if (near.Count > 4) return yaw;
+        w.Woods.Near(place, 32, near);
+        var pull = Vector3.zero;
+        foreach (int i in near) if (w.Woods.IsTree(i)) { var to = Level(w.Woods.At(i) - place); pull += to / Mathf.Max(to.sqrMagnitude, 4); }
+        return pull == Vector3.zero ? yaw : Mathf.Atan2(pull.x, pull.z) * Mathf.Rad2Deg;
     }
 
     /// The direction nearest to `wish` that is clear of trunks, water and steep ground.

@@ -550,7 +550,7 @@ public class ClimbSim
         if (f.sqrMagnitude < 1) return 0;
         // An edge holds best when pulled straight onto it.
         float onto = Mathf.Max(0.4f, 0.45f + 0.55f * Vector3.Dot(f.normalized, l.Hold.Normal));
-        return f.magnitude / (1250 * Mathf.Lerp(0.18f, 1, l.Hold.Quality) * (0.45f + 0.55f * l.Strength) * onto);
+        return f.magnitude / (1250 * (1 - 0.3f * Weather.Slick) * Mathf.Lerp(0.18f, 1, l.Hold.Quality) * (0.45f + 0.55f * l.Strength) * onto);
     }
 
     static float FootStrain(Limb l, Vector3 f)
@@ -558,7 +558,7 @@ public class ClimbSim
         if (f.sqrMagnitude < 400) return 0;
         float press = Vector3.Dot(f, l.Hold.Normal);
         if (press <= 1) return 2; // a foot cannot pull
-        return (f - l.Hold.Normal * press).magnitude / press / Mathf.Lerp(0.95f, 2.4f, l.Hold.Quality);
+        return (f - l.Hold.Normal * press).magnitude / press / Mathf.Lerp(0.95f, 2.4f, l.Hold.Quality) / (1 - 0.3f * Weather.Slick);
     }
 
     // ---- over the top, and off the wall ----

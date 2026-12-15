@@ -89,7 +89,7 @@ public class Flock : Creature
         {
             if ((wait -= dt) > 0) return;
             wait = Random.Range(50f, 130f);
-            if (Wildlife.During(5, 20.3f) > 0.5f) Come(Random.value * 360, 330);
+            if (!Wildlife.Raining && Wildlife.During(5, 20.3f) > 0.5f) Come(Random.value * 360, 330);
             return;
         }
         // Follow the land, high enough to clear the trees.
@@ -144,7 +144,7 @@ public class Raptor : Creature
 
     public override void Tick(float dt)
     {
-        bool day = Wildlife.During(7, 19.6f) > 0.5f;
+        bool day = !Wildlife.Raining && Wildlife.During(7, 19.6f) > 0.5f;
         if (bird == null)
         {
             if (!day || (wait -= dt) > 0) return;

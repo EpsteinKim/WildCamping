@@ -60,4 +60,19 @@ public class CookingTests
         Assert.That(fire.Lit, Is.False);
         Assert.That(fire.Light(), Is.False, "nothing left to light");
     }
+
+    [Test]
+    public void RainLowersASmallFireMoreThanAFedOne()
+    {
+        float Burn(int logs, float rain)
+        {
+            var fire = new FireSim { Rain = rain };
+            for (int i = 0; i < logs; i++) fire.Add();
+            fire.Light();
+            fire.Tick(80);
+            return fire.Flame;
+        }
+        Assert.That(Burn(2, 1), Is.InRange(0.15f, 0.8f * Burn(2, 0)));
+        Assert.That(Burn(4, 1) / Burn(4, 0), Is.GreaterThan(Burn(2, 1) / Burn(2, 0)));
+    }
 }

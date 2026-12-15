@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, walking, fishing, camp, music).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, walking, fishing, camp, music, rain).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -416,7 +416,48 @@ def music():
     save("Music/fire_a-small-fire", edges(np.concatenate([x, x, x]), 4, 14), -20, music=True)
 
 
-for group in (beds, wildlife, walking, fishing, camp, music):
+RAIN = {
+    "leaves": "aporee_66409_76780/rainonleaves01291340.wav", "wood": "aporee_47589_54069/rainintheforest.wav", "tent": "aporee_69445_80843/francepyreneesmorningrainontent.wav", "hut": "aporee_53179_60766/Sun7thSept1039LingyHutBothy.wav",
+    "lane": "aporee_61325_70532/omisaug61240raininoldtown.wav", "lake": "aporee_49057_55889/Dropsoverlake1.wav", "thunder": "aporee_50040_57225/ukkonen.mp3", "thunder_wood": "aporee_64314_74209/kuktiskiaiwood2.wav",
+}
+
+def drops(seconds, count, make, wrap=True):
+    x = silence(seconds)
+    for _ in range(count): put(x, make(), rng.random() * seconds, rng.random() ** 2.5 + 0.05, wrap=wrap)
+    return x
+
+def rain():
+    def get(name):
+        path = os.path.join(ROOT, "Sources/rain", RAIN[name].split("/")[0] + os.path.splitext(RAIN[name])[1])  # downloaded once, not in git
+        if not os.path.exists(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            subprocess.run(["curl", "-sfL", "-o", path + ".part", "https://archive.org/download/" + RAIN[name]], check=True)
+            os.rename(path + ".part", path)
+        return path
+    def bed(name, x, level=-23): save("Rain/" + name, looped(flatten(tame(x, 12), 0.8)), level, loop=True)
+    bed("leaves", band(load(get("leaves"), 4, 74), 220))
+    bed("open", band(load(get("wood"), 122, 196), 260))
+    bed("tarp", band(load(get("tent"), 14, 84), 170))
+    bed("roof", band(load(get("hut"), 60, 130), 130))
+    bed("stone", tilt(band(load(get("lane"), 128, 174), 450), 2500, -4, 2))
+    # A lake has little noise of its own in rain: each drop rings a bubble.
+    lake = band(load(get("lake"), 20, 74), 300)
+    lake = looped(lake / rms(lake))
+    n = len(lake) / SR
+    rings = drops(n, int(n * 260), lambda: bubble(rng.uniform(900, 3600), 0.12, rng.uniform(0.004, 0.014), 0.06))
+    hiss = noise(n, 2500, 9000)
+    save("Rain/water", lake * 0.45 + rings / rms(rings) + hiss[:len(lake)] * 0.32, -23, loop=True)
+    # Late drops from the branches on litter and fern, far enough apart to be heard one by one.
+    def tap():
+        x = noise(0.05, rng.uniform(300, 900), rng.uniform(2500, 7000)) * np.exp(-np.arange(int(0.05 * SR)) / SR / rng.uniform(0.002, 0.007))
+        return edges(x + ring([rng.uniform(240, 700)], [0.012], [1.2], 0.05), 0.0004, 0.015)
+    save("Rain/drip", drops(40, 520, tap), -26, loop=True)
+    for i, (name, a, b) in enumerate((("thunder", 8, 26), ("thunder", 208, 224), ("thunder", 388, 408), ("thunder", 538, 556), ("thunder_wood", 98, 116))):
+        # Only what is left of it after some ten kilometres of air.
+        save(f"Rain/thunder_{i}", edges(band(load(get(name), a, b, mono=False), 32, 170, 2), 1.5, 6), -27)
+
+
+for group in (beds, wildlife, walking, fishing, camp, music, rain):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

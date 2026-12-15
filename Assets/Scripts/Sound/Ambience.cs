@@ -147,7 +147,7 @@ public class Ambience : MonoBehaviour
     void Insects(Vector3 here, float dt, float level)
     {
         // Too cold for them high up.
-        float night = Between(19.5f, 5, 1.5f) * Mathf.InverseLerp(380, 200, here.y) * level * 0.4f;
+        float night = Between(19.5f, 5, 1.5f) * Mathf.InverseLerp(380, 200, here.y) * Mathf.Clamp01(1 - 3 * Weather.Now.Rain) * level * 0.4f;
         foreach (var s in swarms)
         {
             bool far = (s.transform.position - here).sqrMagnitude > 45 * 45;
@@ -166,7 +166,7 @@ public class Ambience : MonoBehaviour
 
     void Sing(Singer s, Vector3 here, Vector3 edge, float shore, float dt)
     {
-        float awake = s.awake();
+        float awake = s.awake() * Mathf.Clamp01(1 - 5 * Weather.Now.Rain);
         if (awake <= 0 || (s.wait -= dt * Mathf.Max(awake, 0.15f)) > 0) return;
         bool far = (s.perch - here).sqrMagnitude > s.away.y * s.away.y * 2;
         if (s.left <= 0 || far)

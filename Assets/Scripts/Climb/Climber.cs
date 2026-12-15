@@ -200,7 +200,7 @@ public class Climber : MonoBehaviour
             else if (GameObject.Find(name) is { } group) foreach (var piece in group.GetComponentsInChildren<Renderer>()) piece.enabled = out_;
     }
 
-    Vector3 EyeAt() => Sim.Hips + Vector3.up * ClimbSim.EyeUp;
+    Vector3 EyeAt() => Sim.Eye;
 
     public void Tick(float dt, ClimbInput input)
     {

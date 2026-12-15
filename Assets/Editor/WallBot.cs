@@ -6,26 +6,31 @@ using UnityEngine;
 /// that are in view and within reach, and takes one it likes. Different seeds make different choices.
 class WallBot
 {
-    public readonly ClimbSim sim = new();
+    public readonly ClimbSim sim;
     public float time;
     public int moves, slips, falls, pitons;
     public float weakest = 1;
     public string log = "";
+    public bool talk;
     public System.Action Moved;
-    public System.Action<Vector3, ClimbInput> Frame; // when set, drives the real player instead of the bare simulation
+    public readonly Climber climber; // when given, the real player climbs, with eyes and hands, instead of the bare simulation
+    public System.Action Framed;
 
     readonly System.Random rng;
     readonly List<Vector3> bad = new();
     const float dt = 1 / 30f;
     Vector3 look;
     float lastPiton, best, since;
-    int drift;
+    int drift, seen;
 
-    public WallBot(int seed)
+    public WallBot(int seed, Climber climber = null)
     {
+        this.climber = climber;
+        sim = climber ? climber.Sim : new ClimbSim();
         rng = new System.Random(seed);
         sim.Happened += (e, at, s) =>
         {
+            if (talk && e is not (ClimbEvent.Breath or ClimbEvent.Step or ClimbEvent.Grab or ClimbEvent.LetGo)) Debug.Log($"WALLMOVE {time,4:0} s {e} {s:0.00}");
             if (e == ClimbEvent.Slip && s == 1) slips++;
             if (e == ClimbEvent.RopeCaught) falls++;
         };
@@ -33,14 +38,22 @@ class WallBot
 
     float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
     float Off(float spread) => (R(-1, 1) + R(-1, 1) + R(-1, 1)) * spread * 0.6f;
-    Vector3 Eye => sim.Hips + Vector3.up * ClimbSim.EyeUp;
+    Vector3 Eye => sim.Eye;
 
     bool Going => sim.State is not (ClimbState.Standing or ClimbState.Dead);
 
     void Tick(ClimbInput input = default)
     {
         input.Eye = Eye; input.Look = look;
-        if (Frame != null) Frame(look, input); else sim.Tick(dt, input);
+        if (climber)
+        {
+            var eye = climber.GetComponentInChildren<Camera>().transform;
+            Vector3 want = Quaternion.LookRotation(look).eulerAngles, now = eye.eulerAngles;
+            climber.Turn(new Vector2(Mathf.DeltaAngle(now.y, want.y), -Mathf.DeltaAngle(now.x, want.x)) * 0.35f); // a head takes time to turn
+            climber.Tick(dt, input);
+            Framed?.Invoke();
+        }
+        else sim.Tick(dt, input);
         time += dt;
         if (sim.State == ClimbState.OnWall) weakest = Mathf.Min(weakest, sim.Limbs[0].Strength, sim.Limbs[1].Strength);
     }
@@ -69,6 +82,16 @@ class WallBot
         return false;
     }
 
+    bool Begin(Vector3 feet, Vector3 eye)
+    {
+        if (!climber) return sim.Begin(feet + Vector3.up * ClimbSim.Stand, eye, look);
+        climber.transform.SetPositionAndRotation(feet, Quaternion.LookRotation(Holds.Flat(look, Vector3.forward)));
+        var view = climber.GetComponentInChildren<Camera>().transform;
+        view.localPosition = Vector3.up * 1.65f;
+        view.rotation = Quaternion.LookRotation(look);
+        return climber.Take();
+    }
+
     bool Start(WallBuilder.Pitch p)
     {
         for (int k = 0; k < 25; k++)
@@ -78,7 +101,7 @@ class WallBot
             var eye = floor.point + Vector3.up * 1.65f;
             time += 1;
             look = wall.point + Vector3.up * R(0, 0.4f) - eye;
-            if (!sim.Begin(floor.point + Vector3.up * ClimbSim.Stand, eye, look)) continue;
+            if (!Begin(floor.point, eye)) continue;
             Wait(0.8f);
             if (sim.State == ClimbState.OnWall && (sim.Limbs[0].On || sim.Limbs[1].On)) return true;
             sim.StepOff();
@@ -93,7 +116,7 @@ class WallBot
         {
             var eye = sim.StandAt + Vector3.up * 1.65f;
             look = -sim.Out + Vector3.up * R(-0.3f, 0.3f) + sim.Right * R(-0.6f, 0.6f);
-            if (!sim.Begin(sim.StandAt + Vector3.up * ClimbSim.Stand, eye, look)) continue;
+            if (!Begin(sim.StandAt, eye)) continue;
             Wait(0.8f);
             if (sim.State == ClimbState.OnWall && (sim.Limbs[0].On || sim.Limbs[1].On)) return true;
             sim.StepOff();
@@ -152,6 +175,7 @@ class WallBot
         if (sim.State != ClimbState.OnWall) return;
         if (!l[hand].On || Vector3.Distance(l[hand].At, hold) > 0.2f) bad.Add(hold);
         Moved?.Invoke();
+        if (talk) Debug.Log($"WALLMOVE {time,4:0} s h{sim.Hips.y - p.foot.y:0.00} {(hand == 0 ? "L" : "R")} q {l[0].Hold.Quality:0.00} {l[1].Hold.Quality:0.00} | {l[2].Hold.Quality * (l[2].On ? 1 : 0):0.00} {l[3].Hold.Quality * (l[3].On ? 1 : 0):0.00} strain {l[0].Strain:0.00} {l[1].Strain:0.00} | {l[2].Strain:0.00} {l[3].Strain:0.00} strength {l[0].Strength:0.00} {l[1].Strength:0.00} load {l[0].Load:0} {l[1].Load:0} {l[2].Load:0} {l[3].Load:0} hands {l[0].At.y - sim.Hips.y:0.00} {l[1].At.y - sim.Hips.y:0.00} feet {l[2].At.y - sim.Hips.y:0.00} {l[3].At.y - sim.Hips.y:0.00} out {Vector3.Dot(sim.Hips - (l[0].At + l[1].At) / 2, sim.Out):0.00} seen {seen} drift {drift}");
     }
 
     /// Looks about and takes the hold that seems best.
@@ -159,6 +183,7 @@ class WallBot
     {
         at = default;
         float top = 0.15f;
+        seen = 0;
         var other = sim.Limbs[1 - hand];
         var stays = other.On ? other.At : sim.Hips + Vector3.up * 0.6f;
         int side = hand == 0 ? -1 : 1;
@@ -173,6 +198,9 @@ class WallBot
             var to = h.Point - stays;
             float up = to.y, across = Vector3.Dot(to, sim.Right) * side;
             if (to.magnitude > 0.95f || up > 0.68f || across < -0.12f || across > 0.75f) continue;
+            // A climber knows the length of his arms, more or less.
+            if (Vector3.Distance(sim.Shoulder(hand, sim.Hips) + Vector3.up * 0.15f, h.Point) > ClimbSim.ArmReach + 0.06f + Off(0.06f)) continue;
+            seen++;
             float seems = Mathf.Clamp01(h.Quality + Off(0.12f));
             float score = seems * 1.1f + Mathf.Clamp(up, -0.4f, 0.6f) * 1.3f - Mathf.Abs(across - 0.36f) * 0.5f + drift * Vector3.Dot(h.Point - sim.Hips, sim.Right) * 1.2f + Off(0.1f);
             if (seems < 0.22f) score -= 0.5f;

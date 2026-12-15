@@ -21,15 +21,22 @@ public static class WallCheck
         Directory.CreateDirectory("Logs/wall");
     }
 
+    /// Heights in metres before and after the cuts, for drawing maps.
     public static void Dump()
     {
-        Open();
+        Open(false);
+        Write("Logs/wall/h0.raw");
+        WallBuilder.Add(GameObject.Find("Player"), ground);
+        Write("Logs/wall/h.raw");
+        Debug.Log("DUMPED");
+    }
+
+    static void Write(string file)
+    {
         var data = ground.terrainData;
         int n = data.heightmapResolution;
-        var h = data.GetHeights(0, 0, n, n);
-        using var w = new BinaryWriter(File.Create("Logs/wall/h.raw"));
-        foreach (var v in h) w.Write(v * data.size.y + ground.transform.position.y);
-        Debug.Log($"DUMPED {n}");
+        using var w = new BinaryWriter(File.Create(file));
+        foreach (var v in data.GetHeights(0, 0, n, n)) w.Write(v * data.size.y + ground.transform.position.y);
     }
 
     static void Shot(string name, Vector3 from, Vector3 to, float lens = 65, int frames = 30)
@@ -64,7 +71,7 @@ public static class WallCheck
         Open();
         Physics.SyncTransforms();
         var crags = Object.FindAnyObjectByType<Crags>();
-        var only = File.ReadAllText("Logs/wall/climb.txt").Split(' ', System.StringSplitOptions.RemoveEmptyEntries).ToList();
+        var only = File.ReadAllText("Logs/wall/climb.txt").Trim().Split(' ', System.StringSplitOptions.RemoveEmptyEntries).ToList();
         int runs = int.Parse(only[0]);
         only.RemoveAt(0);
         foreach (var p in WallBuilder.Pitches)
@@ -77,7 +84,7 @@ public static class WallCheck
             float sum = 0;
             for (int seed = 0; seed < runs; seed++)
             {
-                var bot = new WallBot(seed * 31 + System.Array.IndexOf(WallBuilder.Pitches, p) * 7);
+                var bot = new WallBot(seed * 31 + System.Array.IndexOf(WallBuilder.Pitches, p) * 7) { talk = runs == 1 };
                 bool done = bot.Climb(p);
                 if (done) { up++; sum += bot.time; }
                 Debug.Log($"WALLRUN {p.name} {(done ? "up" : "NOT")} {bot.time:0} s, {bot.moves} moves, {bot.slips} slips, {bot.falls} falls, {bot.pitons} pitons, weakest {bot.weakest:0.00}{bot.log}");
@@ -85,5 +92,107 @@ public static class WallCheck
             Debug.Log($"WALLRUN {p.name} {p.high:0} m: {up} of {runs}, {sum / Mathf.Max(1, up):0} s each, took {watch.Elapsed.TotalSeconds:0} s");
         }
         Debug.Log("WALL CLIMBED");
+    }
+
+    /// Walks every stretch between the pitches with the player's own body, there and back.
+    public static void Walk()
+    {
+        Open();
+        Physics.SyncTransforms();
+        var player = GameObject.Find("Player");
+        var body = player.GetComponent<CharacterController>();
+        var crags = Object.FindAnyObjectByType<Crags>();
+        float total = 0;
+        int bad = 0;
+        foreach (bool back in new[] { false, true })
+            for (int w = 0; w < WallBuilder.Ways.Length; w++)
+            {
+                var way = back ? WallBuilder.Ways[w].Reverse().ToArray() : WallBuilder.Ways[w];
+                body.enabled = false;
+                player.transform.position = On(way[0].x, way[0].z, 0.1f);
+                body.enabled = true;
+                float fall = 0, time = 0, steepest = 0;
+                string trouble = "";
+                for (int i = 1; i < way.Length && trouble == ""; i++)
+                {
+                    var goal = new Vector3(way[i].x, way[i].y, way[i].z);
+                    float closest = float.MaxValue, since = time;
+                    while (true)
+                    {
+                        var p = player.transform.position;
+                        var to = Vector3.ProjectOnPlane(goal - p, Vector3.up);
+                        if (to.magnitude < 0.8f) break;
+                        if (to.magnitude < closest - 0.1f) { closest = to.magnitude; since = time; }
+                        if (time - since > 2.5f) { trouble = $"stuck at {p} on the way to {goal}, ground {Y(p.x, p.z):0.0}"; break; }
+                        if (p.y < Mathf.Min(way[i].y, way[i - 1].y) - 5) { trouble = $"fell off near {p} on the way to {goal}"; break; }
+                        if ((int)(time * 30) % 30 == 0) { crags.Wake(p); Physics.SyncTransforms(); }
+                        fall = body.isGrounded ? -2 : fall - 9.81f / 30;
+                        var before = p;
+                        body.Move((to.normalized * 3.2f + Vector3.up * fall) / 30);
+                        time += 1 / 30f;
+                        var step = player.transform.position - before;
+                        steepest = Mathf.Max(steepest, Mathf.Atan2(step.y, new Vector2(step.x, step.z).magnitude) * Mathf.Rad2Deg);
+                    }
+                }
+                if (trouble != "") bad++;
+                if (!back) total += time;
+                Debug.Log($"WALLWALK {(back ? "down" : "up")} {w}: {(trouble == "" ? "ok" : trouble)} {time:0} s, steepest step {steepest:0} deg");
+            }
+        Debug.Log($"WALL WALKED {total:0} s up, {bad} troubles");
+    }
+
+    /// One plain climber as the real player on the named pitches, with pictures from below, through his eyes and from beside him. Also how deep palms sink.
+    public static void Eyes()
+    {
+        Open();
+        Physics.SyncTransforms();
+        Object.FindAnyObjectByType<Day>().Show(10.5f);
+        var player = GameObject.Find("Player");
+        var climber = player.GetComponent<Climber>();
+        climber.bot = true;
+        foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>(), player.GetComponent<Hands>() })
+            foreach (var call in new[] { "Awake", "OnEnable", "Setup" })
+                part.GetType().GetMethod(call, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(part, null);
+        var crags = Object.FindAnyObjectByType<Crags>();
+        foreach (var name in File.ReadAllText("Logs/wall/eyes.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = WallBuilder.Find(name);
+            crags.Wake(p.foot);
+            Physics.SyncTransforms();
+            Shot(name + "-a-below", p.At(-2, 1.65f, 3.4f), p.At(0.5f, p.high * 0.6f, 0));
+            var bot = new WallBot(5, climber);
+            int shots = 0, palms = 0, sunk = 0;
+            float deepest = 0;
+            bot.Moved = () =>
+            {
+                var sim = climber.Sim;
+                for (int h = 0; h < 2; h++)
+                    if (sim.Limbs[h].On) { float deep = HandShape.Sunk(climber.Hands[h], h == 0 ? -1 : 1); palms++; if (deep > 0.004f) sunk++; deepest = Mathf.Max(deepest, deep); }
+                if (sim.Hips.y - p.foot.y < p.high * (0.3f + 0.4f * shots) || shots > 1) return;
+                shots++;
+                player.GetComponent<StandInLegs>().Draw();
+                player.GetComponent<Hands>().Draw(1 / 30f);
+                var (at, turn) = (cam.transform.position, cam.transform.rotation);
+                cam.targetTexture = rt;
+                Body(name + "-b-eyes-" + shots);
+                cam.transform.SetPositionAndRotation(sim.Hips + sim.Out * 2.6f + sim.Right * 2 + Vector3.up * 0.9f, default);
+                cam.transform.LookAt(sim.Hips + Vector3.up * 0.2f);
+                if (shots == 2) Body(name + "-c-beside");
+                cam.transform.SetPositionAndRotation(at, turn);
+            };
+            bool up = bot.Climb(p);
+            Debug.Log($"WALLEYES {name} {(up ? "up" : "NOT")} {bot.time:0} s, {bot.moves} moves,{bot.log} palms in the rock {sunk} of {palms}, deepest {deepest * 1000:0} mm");
+        }
+        Debug.Log("WALL SEEN");
+    }
+
+    static void Body(string name)
+    {
+        BodyCheck.Render(cam, 30);
+        RenderTexture.active = rt;
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+        File.WriteAllBytes($"Logs/wall/{name}.jpg", image.EncodeToJPG(88));
+        Object.DestroyImmediate(image);
     }
 }

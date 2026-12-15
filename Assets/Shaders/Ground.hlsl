@@ -107,7 +107,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Patterns also run down walls, where x and z hardly change.
     float2 q = p.xz + p.y * float2(0.6, -0.8);
     float4 wide = Cloud(q / 2300), near = Cloud(q / 210);
-    float3 bent = p + (near.rgb - 0.5) * 9 + (wide.rgb - 0.5) * 90;
+    // On walls a strong bend shows as wood grain.
+    float gentle = saturate(n.y * 1.8 - 0.4);
+    float3 bent = p + (near.rgb - 0.5) * lerp(2.5, 9, gentle) + (wide.rgb - 0.5) * lerp(25, 90, gentle);
     float3 dx = ddx(bent), dy = ddy(bent);
 
     float4 w0 = SAMPLE_TEXTURE2D(_Control0, sampler_Control0, (uv * (_Control0_TexelSize.zw - 1) + 0.5) * _Control0_TexelSize.xy);

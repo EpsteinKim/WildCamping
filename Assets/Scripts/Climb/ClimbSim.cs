@@ -76,13 +76,17 @@ public class ClimbSim
     public Vector3 LimbAt(int i) => Vector3.Lerp(Limbs[i].Before, Limbs[i].At, blend);
 
     Vector3 hips, before, speed, mantleFrom, mantleTo;
+    float fellFrom;
+    float headBack; // how far the head keeps back, to see the rock
+    float tilt; // how far the shoulders lean in over the hips, so that a belly of rock does not keep the hands off what lies above it
     float blend, ahead, breath, off, clock, calm, rising;
     bool refused;
     ClimbInput input;
 
     static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3 - 2 * t); }
     static float Side(int limb) => (limb & 1) == 0 ? -1 : 1;
-    public Vector3 Shoulder(int hand, Vector3 at) => at + Vector3.up * ShoulderUp + Right * (Side(hand) * ShoulderSide);
+    public Vector3 Shoulder(int hand, Vector3 at) => at + Vector3.up * ShoulderUp - Out * tilt + Right * (Side(hand) * ShoulderSide);
+    public Vector3 Eye => Hips + Vector3.up * EyeUp + Out * headBack;
     public Vector3 Hip(int foot, Vector3 at) => at + Right * (Side(foot) * HipSide);
     void Tell(ClimbEvent e, Vector3 at, float strength) => Happened?.Invoke(e, at, strength);
 
@@ -119,7 +123,7 @@ public class ClimbSim
         Out = facing;
         hips = before = atHips;
         speed = Vector3.zero;
-        off = rising = clock = 0;
+        off = rising = clock = tilt = headBack = 0;
         PitonHand = -1;
         State = ClimbState.OnWall;
         for (int i = 0; i < 4; i++)
@@ -496,7 +500,11 @@ public class ClimbSim
             float lack = far.magnitude - (ArmReach - 0.05f);
             if (lack > 0) goal += far.normalized * lack;
         }
-        float wall = Clearance(goal);
+        float wall = Clearance(goal, 0, 2), chest = Clearance(goal, 2, 4), lean = Mathf.Clamp(chest - wall, -0.12f, 0.3f);
+        wall = Mathf.Min(wall, chest + 0.12f); // only a roof at the chest pushes the hips out
+        tilt = Mathf.Lerp(tilt, lean, 1 - Mathf.Exp(-5 * H));
+        float sight = Physics.SphereCast(hips + Vector3.up * EyeUp + Out * 0.6f, 0.12f, -Out, out var brow, 1.5f, ~0, QueryTriggerInteraction.Ignore) ? brow.distance + 0.12f - 0.6f : 0.9f;
+        headBack = Mathf.Lerp(headBack, Mathf.Clamp(0.45f - sight, -0.2f, 0.2f - tilt), 1 - Mathf.Exp(-4 * H));
         goal += Out * (Gap + (input.Rise < 0 ? 0.08f : 0) - wall);
         MoveFeet(goal);
         goal = Within(goal, 5, 0.97f);
@@ -507,7 +515,7 @@ public class ClimbSim
         var held = Within(hips, 3, 1);
         speed += (held - hips) / H * 0.2f;
         hips = held;
-        float gap = Clearance(hips);
+        float gap = Mathf.Min(Clearance(hips, 0, 2), Clearance(hips, 2, 4) + tilt);
         if (gap < Gap - 0.08f) hips += Out * (Gap - 0.08f - gap);
 
         MoveLimbs();
@@ -532,11 +540,11 @@ public class ClimbSim
         return at;
     }
 
-    /// Distance from the line of the body to the rock in front of it, at its nearest.
-    float Clearance(Vector3 at)
+    /// Distance from the line of the body to the rock in front of it, at its nearest; hips are 0 and 1, the chest 2 and 3.
+    float Clearance(Vector3 at, int from = 0, int to = 4)
     {
         float least = 0.9f;
-        for (int i = 0; i < 4; i++)
+        for (int i = from; i < to; i++)
             if (Physics.SphereCast(at + Vector3.up * (-0.15f + i * 0.3f) + Out * 0.5f, 0.06f, -Out, out var hit, 1.4f, ~0, QueryTriggerInteraction.Ignore))
                 least = Mathf.Min(least, hit.distance + 0.06f - 0.5f);
         return least;
@@ -581,8 +589,8 @@ public class ClimbSim
             if (i < 2)
             {
                 float bent = 1.5f - 0.8f * Mathf.InverseLerp(0.4f, ArmReach * 0.97f, Vector3.Distance(Shoulder(i, hips), l.At));
-                float ease = 0.24f;
-                if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 15 * H;
+                float ease = 0.32f;
+                if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 19 * H;
                 else l.Strength += (1 - l.Strain / ease) * 0.09f * H;
                 l.Strength = Mathf.Clamp01(l.Strength);
                 hardest = Mathf.Max(hardest, l.Strain * 0.8f, 0.9f * (1 - l.Strength));
@@ -744,9 +752,11 @@ public class ClimbSim
     void Fall()
     {
         State = ClimbState.Falling;
+        fellFrom = hips.y;
         PitonHand = -1;
         calm = 0;
         speed += Out * 0.6f;
+        tilt = 0;
         foreach (var l in Limbs) { l.State = LimbState.Free; l.Velocity = speed; }
     }
 
@@ -790,6 +800,7 @@ public class ClimbSim
         else if (State == ClimbState.OnRope) State = ClimbState.Falling;
 
         Sweep();
+        if (State == ClimbState.Falling && hips.y < fellFrom - 300) { State = ClimbState.Dead; return; } // no ground was met
         MoveLimbs();
         Effort = Mathf.MoveTowards(Effort, State == ClimbState.OnRope ? 0.15f : 1, H / (State == ClimbState.OnRope ? 6 : 0.5f));
         foreach (var l in Limbs) if (State == ClimbState.OnRope) l.Strength = Mathf.Min(1, l.Strength + H / 20);

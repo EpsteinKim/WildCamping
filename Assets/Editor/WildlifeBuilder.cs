@@ -19,7 +19,7 @@ public static class WildlifeBuilder
     {
         var w = new GameObject("Wildlife").AddComponent<Wildlife>();
         w.ground = ground;
-        w.water = UnityEngine.Object.FindAnyObjectByType<WaterSurface>();
+        w.water = GameObject.Find("Lake").GetComponent<WaterSurface>();
         // Rings are ripples in the water itself, in a patch that follows the camera.
         w.water.deformation = true;
         w.water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution512;

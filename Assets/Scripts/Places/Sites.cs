@@ -1,0 +1,69 @@
+using System;
+using UnityEngine;
+
+/// Where the places to find lie on the map, and the small changes the ground needs to hold them.
+public static class Sites
+{
+    public static readonly Vector2 Bay = new(985, 362), Pass = new(985, 1092), BentTree = new(1000, 1058), Pond = new(505, 1474),
+        Hut = new(180, 1254), Foot = new(40, 1478), Summit = new(-112, 1808);
+    public const float PondLevel = 380, PondLong = 24, PondWide = 11;
+    /// Where the pond runs over, and which way: down the open south-west slope, in sight of the hut's meadow.
+    public static readonly Vector2 Sill = Pond + new Vector2(-20.5f, -5.7f), SpillWay = new Vector2(-44, -26).normalized;
+
+    /// Call on the main map's heights after erosion and before its terrain is made.
+    public static void Shape(float[,] h)
+    {
+        // The drowned wood stands on a shelf; below the shelf the lake falls away as before.
+        Each(h, Bay, 85, (dx, dz, y) =>
+        {
+            float shelf = -3 + Mathf.PerlinNoise(dx / 14 + 60, dz / 14 + 60) * 1.6f;
+            return y > shelf ? y : Mathf.Lerp(shelf, y, Mathf.SmoothStep(0, 1, (new Vector2(dx, dz).magnitude - 45) / 38));
+        });
+        // A knoll of its own lifts the lone tree above the rise people come up behind.
+        Each(h, BentTree, 27, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (27 * 27f); return y + 6.5f * k * k; });
+        Flatten(h, Pass, 4, 7);
+        Flatten(h, Hut, 4.5f, 6);
+        Flatten(h, Foot, 3, 5);
+
+        // A basin in the cleft behind the knoll: steep banks to the wall, a low sill to the south-west where it spills.
+        Each(h, Pond, 60, (dx, dz, y) =>
+        {
+            float d = new Vector2(dx / PondLong, dz / PondWide).magnitude, outside = (d - 1) * PondWide;
+            if (d < 1) y = PondLevel - 0.15f - 3.2f * Mathf.Pow(1 - d * d, 0.7f);
+            else
+            {
+                y = Mathf.Min(y, PondLevel + 0.4f + outside * 1.15f);
+                y = Mathf.Max(y, Mathf.Lerp(PondLevel + 0.45f, y, Mathf.SmoothStep(0, 1, (outside - 2.5f) / 6)));
+            }
+            var from = Pond + new Vector2(dx, dz) - Sill;
+            float along = Vector2.Dot(from, SpillWay), aside = Mathf.Abs(from.x * SpillWay.y - from.y * SpillWay.x);
+            if (along > -4 && along < 14 && aside < 2.2f) y = Mathf.Min(y, PondLevel - 0.12f - Mathf.Max(0, along - 1) * 0.3f);
+            return y;
+        });
+
+        // The highest point within reach must be this one: its neighbour at the map's edge is 77 m higher.
+        Each(h, Summit, 235, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (235 * 235f); return y + 90 * k * k; });
+        Flatten(h, Summit, 3.5f, 5);
+    }
+
+    static void Flatten(float[,] h, Vector2 at, float flat, float blend)
+    {
+        float level = 0, count = 0;
+        Each(h, at, flat + 2, (_, _, y) => { level += y; count++; return y; });
+        level /= count;
+        Each(h, at, flat + blend, (dx, dz, y) => Mathf.Lerp(level, y, Mathf.SmoothStep(0, 1, (new Vector2(dx, dz).magnitude - flat) / blend)));
+    }
+
+    static void Each(float[,] h, Vector2 at, float reach, Func<float, float, float, float> change)
+    {
+        int n = h.GetLength(0);
+        float cell = Landscape.Size / (n - 1), half = Landscape.Size / 2;
+        for (int z = Mathf.Max(0, Mathf.CeilToInt((at.y - reach + half) / cell)); z <= Mathf.Min(n - 1, (at.y + reach + half) / cell); z++)
+            for (int x = Mathf.Max(0, Mathf.CeilToInt((at.x - reach + half) / cell)); x <= Mathf.Min(n - 1, (at.x + reach + half) / cell); x++)
+            {
+                float dx = x * cell - half - at.x, dz = z * cell - half - at.y;
+                if (dx * dx + dz * dz > reach * reach) continue;
+                h[z, x] = (change(dx, dz, h[z, x] * Landscape.Height + Landscape.Bottom) - Landscape.Bottom) / Landscape.Height;
+            }
+    }
+}

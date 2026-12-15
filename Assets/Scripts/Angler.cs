@@ -19,7 +19,7 @@ public class Angler : MonoBehaviour
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin, fishSkin;
     public Mesh fishShape;
     public Terrain ground;
-    public WaterSurface water;
+    public WaterSurface water, pond;
 
     /// Set by the automatic play test, which then works Hold and Reel itself.
     [System.NonSerialized] public bool bot, Hold, Reel;
@@ -43,6 +43,7 @@ public class Angler : MonoBehaviour
     LineRenderer line;
     WaterSearchParameters search;
     WaterSearchResult found;
+    WaterSurface last;
     bool held, deep, thrown, splashed;
     float load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
@@ -90,7 +91,7 @@ public class Angler : MonoBehaviour
 
     void Stow(bool inHand)
     {
-        if (!rod || !fish) return;
+        if (!rod || !fish || !line) return;
         if (!inHand) fish.gameObject.SetActive(false);
         foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
         held = true; load = -1; // the button that is down now belongs to the other thing
@@ -219,11 +220,13 @@ public class Angler : MonoBehaviour
 
     float WaterAt(Vector3 p)
     {
-        search.startPositionWS = found.candidateLocationWS;
+        var here = pond && pond.enabled && Vector3.Distance(p, pond.transform.position) < 45 ? pond : water;
+        search.startPositionWS = here == last ? found.candidateLocationWS : p;
+        last = here;
         search.targetPositionWS = p;
         search.error = 0.01f;
         search.maxIterations = 8;
-        return water.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : water.transform.position.y;
+        return here.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : here.transform.position.y;
     }
 
     /// Puts the grip in the hand and returns where an unbent tip would be.

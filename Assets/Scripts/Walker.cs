@@ -5,15 +5,18 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class Walker : MonoBehaviour
 {
-    const float Walk = 3.2f, Run = 8, Jump = 5, Wade = -0.9f, Edge = Landscape.Size / 2 - 30;
+    const float Walk = 2.4f, Run = 6.2f, Jump = 3.1f, Wade = -0.9f, // a jump is half a metre
+        Steepest = 1.2f, // rise over run that can still be walked, the controller's 50 degrees
+        Edge = Landscape.Size / 2 - 30;
 
     CharacterController body;
     Transform eye;
-    float pitch, fall;
-    Vector3 move;
+    float pitch, fall, lag; // lag: how far the eyes still are from where a step up or down has put the body
+    bool seated, held; // held: the feet were kept on the ground in the last frame
+    Vector3 move, rest, shown, ground = Vector3.up;
 
     /// While seated the view stays free but the legs do nothing.
-    [System.NonSerialized] public bool Seated;
+    public bool Seated { get => seated; set { if (value) Level(); seated = value; } }
     /// Camera, prints or rock in the hands: the other tools stay away until it is false again.
     [System.NonSerialized] public bool HandsFull;
     public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -85, 85); }
@@ -32,6 +35,28 @@ public class Walker : MonoBehaviour
         move = Vector3.zero;
     }
 
+    void OnDisable() => Level();
+
+    /// The eyes at their own height again, before something else takes them over.
+    void Level()
+    {
+        if (lag != 0 && eye.localPosition == shown) eye.localPosition = rest;
+        lag = 0;
+    }
+
+    /// A stone lifts the body at once; the eyes follow it softly.
+    void Follow(float jolt)
+    {
+        if (lag != 0 && eye.localPosition != shown) lag = 0; // something else has moved them
+        if (lag == 0 && jolt == 0) return;
+        if (lag == 0) rest = eye.localPosition;
+        lag = Mathf.Clamp(lag * Mathf.Exp(-9 * Time.deltaTime) - jolt, -0.4f, 0.4f);
+        if (Mathf.Abs(lag) < 0.001f) lag = 0;
+        eye.localPosition = shown = rest + Vector3.up * lag;
+    }
+
+    void OnControllerColliderHit(ControllerColliderHit hit) { if (hit.normal.y > 0.6f) ground = Vector3.Slerp(ground, hit.normal, 0.2f); }
+
     void Update()
     {
         var keys = Keyboard.current;
@@ -46,19 +71,27 @@ public class Walker : MonoBehaviour
             pitch = Mathf.Clamp(pitch - look.y, -85, 85);
         }
         eye.localRotation = Quaternion.Euler(pitch, 0, 0);
-        if (Seated) { move = Vector3.zero; return; }
+        if (seated) { move = Vector3.zero; return; }
 
         float Axis(Key plus, Key minus) => !free ? 0 : (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
         var want = transform.rotation * Vector3.ClampMagnitude(new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.W, Key.S)), 1);
         want *= keys.leftShiftKey.isPressed ? Run : Walk;
+        // The same pace along the ground on a slope, and slower the steeper it climbs.
+        float rise = -Vector3.Dot(ground, want.normalized) / ground.y;
+        want *= (1 - 0.35f * Mathf.Clamp01(rise)) / Mathf.Sqrt(1 + rise * rise);
         move = Vector3.Lerp(move, want, 1 - Mathf.Exp(-8 * Time.deltaTime));
 
-        if (body.isGrounded) fall = free && keys.spaceKey.wasPressedThisFrame ? Jump : -2;
-        else fall -= 9.81f * Time.deltaTime;
+        bool stood = body.isGrounded, jumps = stood && free && keys.spaceKey.wasPressedThisFrame;
+        // Walking down a slope, the feet stay on it; stepping off an edge, the fall begins from rest.
+        if (stood) fall = jumps ? Jump : -2 - move.magnitude * Steepest;
+        else fall = (held ? 0 : fall) - 9.81f * Time.deltaTime;
+        held = stood && !jumps;
 
         var before = transform.position;
         body.Move((move + Vector3.up * fall) * Time.deltaTime);
         var p = transform.position;
+        float up = p.y - before.y, slope = new Vector2(p.x - before.x, p.z - before.z).magnitude * 0.35f; // the eyes keep up with gentle ground
+        Follow(held && body.isGrounded ? up - Mathf.Clamp(up, -slope, slope) : 0);
         bool tooDeep = p.y < Wade && p.y < before.y;
         bool outside = Mathf.Abs(p.x) > Edge || Mathf.Abs(p.z) > Edge;
         if (!tooDeep && !outside) return;

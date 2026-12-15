@@ -11,7 +11,7 @@ public class SummitStone : MonoBehaviour
 
     public static bool Laid { get; private set; }
 
-    const float Reach = 2.6f, Seconds = 3.4f;
+    const float Reach = 2, Seconds = 3.4f;
 
     Pose ground;
     Arm arm;
@@ -37,7 +37,7 @@ public class SummitStone : MonoBehaviour
     void LateUpdate()
     {
         if (t >= 0) { Lay(Time.deltaTime); return; }
-        if (Laid || (player.position - transform.position).sqrMagnitude > Reach * Reach || walker.HandsFull || walker.Seated || !walker.enabled) return;
+        if (Laid || (player.position - place.position).sqrMagnitude > Reach * Reach || walker.HandsFull || walker.Seated || !walker.enabled) return;
         // The page that lies here also answers to E; it wins when it is looked at.
         var to = place.position - eye.position;
         if (Vector3.Dot(to.normalized, eye.forward) < 0.8f) return;
@@ -48,7 +48,7 @@ public class SummitStone : MonoBehaviour
 
     public void Begin()
     {
-        t = 0;
+        t = turned = 0;
         put = false;
         walker.HandsFull = walker.Seated = true; // feet stand still meanwhile
         arm = Instantiate(hand);
@@ -65,6 +65,9 @@ public class SummitStone : MonoBehaviour
         var away = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.32f, -0.6f, 0.2f);
         // The eyes are 1.65 m up and the arm is short, so the body bends down and reaches over: the view goes along.
         float bend = Ease(0, 0.22f, u) * (1 - Ease(0.3f, 0.5f, u)), lean = Ease(0.5f, 0.7f, u) * (1 - Ease(0.82f, 1, u));
+        // The eyes go to the stone, then to its place, as far as the mouse does not already look there.
+        Face(ground.position, Ease(0, 0.2f, u) - Ease(0, 0.2f, u - dt / Seconds));
+        Face(place.position, Ease(0.3f, 0.52f, u) - Ease(0.3f, 0.52f, u - dt / Seconds));
         var level = Quaternion.Inverse(player.rotation);
         eye.localPosition = Vector3.up * 1.65f + level * (Near(ground.position) * bend + Near(place.position) * lean) * Settings.HeadMovement;
 
@@ -109,6 +112,20 @@ public class SummitStone : MonoBehaviour
         Save.Write();
         Hint.Say("앞서 온 사람들의 돌 위에 하나를 얹었다");
         if (Music.Now) Music.Now.Ask(Mood.View);
+    }
+
+    float turned;
+
+    /// Turns by a share of the way that is left, so that all shares of one look end on the target.
+    void Face(Vector3 at, float step)
+    {
+        if (step <= 0) { if (turned > 0.999f) turned = 0; return; }
+        float share = Mathf.Clamp01(step / Mathf.Max(1e-4f, 1 - turned));
+        turned += step;
+        var to = at - eye.position;
+        player.Rotate(0, Mathf.DeltaAngle(player.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * share, 0);
+        walker.Pitch += (-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg - walker.Pitch) * share;
+        eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
     }
 
     /// How far the eyes have to move for the arm to reach a place.

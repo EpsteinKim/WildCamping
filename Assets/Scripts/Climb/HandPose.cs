@@ -104,6 +104,7 @@ public static class HandShape
             for (int f = 0; f < 5; f++) if (!Wrap(hand, side, f)) stuck++;
             if (stuck == 0 && Sunk(hand, side) < 0.002f) break;
         }
+        if (Lift(hand, side)) for (int f = 0; f < 5; f++) Wrap(hand, side, f);
     }
 
     static readonly Vector3[] palm = { new(-0.03f, 0, 0.004f), new(0.03f, 0, 0.004f), new(-0.034f, 0, 0.036f), new(0, 0, 0.036f), new(0.034f, 0, 0.036f), new(-0.03f, 0, 0.07f), new(0, 0, 0.074f), new(0.036f, 0, 0.066f) };
@@ -120,6 +121,14 @@ public static class HandShape
             if (Physics.Raycast(under + back * 0.16f, -back, out var hit, 0.16f, ~0, QueryTriggerInteraction.Ignore)) deep = Mathf.Max(deep, 0.16f - hit.distance);
         }
         return deep;
+    }
+
+    /// Backs the palm out of the rock. False if it was not in it.
+    static bool Lift(HandPose hand, int side)
+    {
+        bool moved = false;
+        for (int k = 0; k < 4 && Sunk(hand, side) is var deep && deep > 0.002f; k++, moved = true) hand.Wrist += hand.Rotation * Vector3.up * deep;
+        return moved;
     }
 
     /// Hooks the four fingers over an edge, each tip on the rock where that finger comes down. False if fewer than two find a place.
@@ -144,13 +153,8 @@ public static class HandShape
             if (on > 1 && worth > most) { most = worth; best = attempt; }
             if (on == 4 && sunk < 0.002f || again) break;
         }
-        float deep = Sunk(hand, side);
-        if (deep > 0.002f)
-        {
-            // A lump below the edge on every way in: lay the palm on the lump and let the fingers find what they can.
-            hand.Wrist += hand.Rotation * Vector3.up * Mathf.Min(deep, 0.05f);
-            for (int f = 1; f < 5; f++) if (!Press(hand, side, f, hold)) Wrap(hand, side, f);
-        }
+        // A lump below the edge on every way in: lay the palm on the lump and let the fingers find what they can.
+        if (Lift(hand, side)) for (int f = 1; f < 5; f++) if (!Press(hand, side, f, hold)) Wrap(hand, side, f);
         Wrap(hand, side, 0);
         return true;
     }

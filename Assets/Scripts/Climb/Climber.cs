@@ -286,6 +286,14 @@ public class Climber : MonoBehaviour
         if (shaped < 0.999f) { pose.Wrist = wrist; pose.Rotation = turn; }
         else { pose.Wrist = wristGrip; pose.Rotation = grip.Rotation; }
 
+        // A bent arm starts beside or behind the eyes, never in front of them, or one looks into the sleeve.
+        float ahead = Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f;
+        if (ahead > 0)
+        {
+            var back = pose.Shoulder - eye.forward * ahead;
+            pose.Shoulder = pose.Wrist + Vector3.ClampMagnitude(back - pose.Wrist, HandShape.UpperArm + HandShape.Forearm - 0.01f);
+        }
+
         // The shoulder goes along with a long reach; the tremor shows in the arm, the fingers stay on the rock.
         var arm = pose.Wrist - pose.Shoulder;
         float length = arm.magnitude, full = HandShape.UpperArm + HandShape.Forearm - 0.005f;
@@ -303,14 +311,30 @@ public class Climber : MonoBehaviour
         }
     }
 
-    readonly List<Vector3> path = new();
+    readonly List<Vector3> path = new(), fixed_ = new();
+    Vector3 last;
+    int laid;
+
+    /// A point of the rope, brought out to the face of the rock when it is inside.
+    Vector3 Off(Vector3 p) => Physics.Raycast(p + Sim.Out * 0.5f, -Sim.Out, out var wall, 0.5f, ~0, QueryTriggerInteraction.Ignore) ? wall.point + Sim.Out * 0.008f : p;
 
     void Rope()
     {
         line.enabled = Sim.Pitons.Count > 0;
         if (!line.enabled) return;
+        if (laid != Sim.Rope.Count) // what hangs between pitons changes only with them
+        {
+            laid = Sim.Rope.Count;
+            fixed_.Clear();
+            foreach (var t in Sim.Rope)
+            {
+                var at = t.Piton != null ? t.Piton.Point + t.Piton.Out * 0.02f + Vector3.down * 0.085f : t.At;
+                for (int i = 1; i < 8 && fixed_.Count > 0; i++) fixed_.Add(Off(Vector3.Lerp(last, at, i / 8f)));
+                fixed_.Add(last = at);
+            }
+        }
         path.Clear();
-        foreach (var t in Sim.Rope) path.Add(t.Piton != null ? t.Piton.Point + t.Piton.Out * 0.02f + Vector3.down * 0.085f : t.At);
+        path.AddRange(fixed_);
         Vector3 from = path[^1], to = Climbing ? Sim.Hips - Sim.Out * 0.13f + Vector3.up * 0.04f : transform.position + transform.forward * 0.16f + Vector3.up;
         float straight = Vector3.Distance(from, to), slack = Sim.RopeTension > 0 ? 0 : Climbing ? Mathf.Max(0, Sim.RopeLength - straight) : 0.3f;
         // A shallow hanging curve with this much spare length.
@@ -319,8 +343,7 @@ public class Climber : MonoBehaviour
         {
             float t = i / 18f;
             var p = Vector3.Lerp(from, to, t) + Vector3.down * (sag * 4 * t * (1 - t));
-            if (i < 17 && Physics.Raycast(p + Sim.Out * 0.5f, -Sim.Out, out var wall, 0.5f, ~0, QueryTriggerInteraction.Ignore)) p = wall.point + Sim.Out * 0.008f;
-            path.Add(p);
+            path.Add(i < 17 ? Off(p) : p);
         }
         line.positionCount = path.Count;
         for (int i = 0; i < path.Count; i++) line.SetPosition(i, path[i]);

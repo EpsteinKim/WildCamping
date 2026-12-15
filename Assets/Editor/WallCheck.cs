@@ -21,6 +21,15 @@ public static class WallCheck
         Directory.CreateDirectory("Logs/wall");
     }
 
+    /// Puts the climb into the saved world, for a player build before WorldBuilder calls WallBuilder itself.
+    public static void Keep()
+    {
+        Open();
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+        UnityEditor.AssetDatabase.SaveAssets();
+        Debug.Log("WALL KEPT");
+    }
+
     /// Heights in metres before and after the cuts, for drawing maps.
     public static void Dump()
     {
@@ -45,6 +54,9 @@ public static class WallCheck
         cam.fieldOfView = lens;
         cam.targetTexture = rt;
         Object.FindAnyObjectByType<Trees>().Spawn();
+        Object.FindAnyObjectByType<Day>().Show(Day.Hour);
+        Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile.TryGet(out UnityEngine.Rendering.HighDefinition.Fog fog);
+        Heights.Sea(fog, from.y);
         for (int i = 0; i < frames; i++) cam.Render();
         RenderTexture.active = rt;
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
@@ -59,7 +71,8 @@ public static class WallCheck
         Object.FindAnyObjectByType<Day>().Show(10);
         Shot("far-low", new Vector3(75, 520, 1560), new Vector3(70, 500, 1650), 70);
         Shot("far-cone", new Vector3(60, 1080, 1960), new Vector3(-70, 1060, 1850), 60);
-        Shot("far-ledge", new Vector3(95, 466, 1625.5f), new Vector3(60, 443, 1620), 70);
+        var way = WallBuilder.Ways[1];
+        Shot("far-ledge", On(way[4].x, way[4].z), On(way[1].x, way[1].z, 1), 70);
         Shot("far-below", WallBuilder.Find("p02").At(1, 1.65f, 2.6f), WallBuilder.Find("p02").At(0, 10, 0), 70);
         Shot("far-air", new Vector3(60, 700, 1150), On(-80, 1720, 0), 60);
         Debug.Log("FAR SHOT");
@@ -194,5 +207,101 @@ public static class WallCheck
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes($"Logs/wall/{name}.jpg", image.EncodeToJPG(88));
         Object.DestroyImmediate(image);
+    }
+
+    static void Wisps(float seconds)
+    {
+        foreach (var ps in Object.FindObjectsByType<ParticleSystem>()) ps.Simulate(seconds, true, false);
+    }
+
+    /// The three bivouacs: from the side, and what one sees sitting there.
+    public static void Camps()
+    {
+        Open();
+        var day = Object.FindAnyObjectByType<Day>();
+        var hours = new[] { 18.2, 8.0, 5.9 };
+        for (int i = 0; i < 3; i++)
+        {
+            var (name, at, yaw) = WallBuilder.Camps[i];
+            day.Show(hours[i]);
+            var turn = Quaternion.Euler(0, yaw, 0);
+            var spot = new Vector3(at.x, Y(at.x, at.z), at.z);
+            if (i < 2) Shot($"camp-{name}", spot + turn * new Vector3(3.4f, 1.9f, 1.3f), spot + turn * new Vector3(-0.8f, 0.2f, -0.6f), 70);
+            Shot($"camp-{name}-view", spot + Vector3.up * 1.05f, spot + Vector3.up * 0.85f + turn * Vector3.forward * 4, 65);
+        }
+        Debug.Log("CAMPS SEEN");
+    }
+
+    /// Dawn on the summit, and the hand that lays the stone.
+    public static void Summit()
+    {
+        Open();
+        Physics.SyncTransforms();
+        var day = Object.FindAnyObjectByType<Day>();
+        var top = On(Sites.Summit.x, Sites.Summit.y, 0);
+        day.Show(5.75);
+        Shot("summit-dawn", On(Sites.Summit.x - 4.5f, Sites.Summit.y + 1.5f), top + new Vector3(8, 0.4f, -1.5f));
+        day.Show(6.1);
+        Shot("summit-mist", On(Sites.Summit.x + 4, Sites.Summit.y - 14), new Vector3(500, 500, 300));
+        Shot("camp-summit", WallBuilder.Camps[2].at + new Vector3(0.5f, 2, 4.2f), WallBuilder.Camps[2].at + new Vector3(0, 0.4f, -1));
+        var player = GameObject.Find("Player");
+        var stone = Object.FindAnyObjectByType<SummitStone>();
+        var side = Holds.Flat(stone.stone.position - top, Vector3.right);
+        side = Holds.Flat(stone.place.position - top, Vector3.right);
+        player.transform.SetPositionAndRotation(On(stone.place.position.x + side.x * 0.75f, stone.place.position.z + side.z * 0.75f, 0.05f), Quaternion.LookRotation(-side));
+        cam.transform.localPosition = Vector3.up * 1.65f;
+        cam.transform.localRotation = Quaternion.Euler(28, 0, 0);
+        foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), stone })
+            foreach (var call in new[] { "Awake", "Start" })
+                part.GetType().GetMethod(call, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(part, null);
+        stone.Begin();
+        cam.targetTexture = rt;
+        cam.fieldOfView = 65;
+        for (int i = 0; i < 75; i++)
+        {
+            stone.Lay(1 / 30f);
+            if (i is 26 or 71) Body("summit-stone-" + i);
+        }
+        Debug.Log("SUMMIT SEEN");
+    }
+
+    /// Rope and pitons: the rope runs round the rock and not through it, it holds a long fall, and every piton comes back.
+    public static void Rope()
+    {
+        Open();
+        void Must(bool ok, string what) { if (!ok) throw new System.Exception("ROPE FAILED: " + what); }
+        foreach (var name in new[] { "p07", "p05" })
+        {
+            var p = WallBuilder.Find(name);
+            Object.FindAnyObjectByType<Crags>().Wake(p.foot);
+            Physics.SyncTransforms();
+            var bot = new WallBot(4);
+            var sim = bot.sim;
+            int pieces = 0, through = 0, turns = 0;
+            bool thrown = false, caught = false;
+            sim.Happened += (e, _, _) => caught |= thrown && e == ClimbEvent.RopeCaught;
+            bot.Moved = () =>
+            {
+                Must(sim.Carried + sim.Pitons.Count + sim.Left.Count == ClimbSim.Rack, "pitons are neither lost nor made");
+                for (int i = 0; i <= sim.Rope.Count && sim.Rope.Count > 0; i++)
+                {
+                    if (i == 0) continue;
+                    var to = i == sim.Rope.Count ? sim.Hips + sim.Out * 0.1f : sim.Rope[i].At;
+                    pieces++;
+                    if (Physics.Linecast(sim.Rope[i - 1].At, to)) through++;
+                }
+                turns = Mathf.Max(turns, sim.Rope.Count - sim.Pitons.Count);
+                if (thrown || sim.Pitons.Count < 2) return;
+                thrown = true;
+                sim.Throw(sim.Hips + sim.Out * 0.7f);
+            };
+            bool up = bot.Climb(p);
+            Must(thrown, "two pitons were set");
+            Must(caught, "the rope caught the fall");
+            while (sim.Left.Count > 0) sim.Take(sim.Left[0]);
+            Must(sim.Carried == ClimbSim.Rack && sim.Rope.Count == 0 && sim.Pitons.Count == 0, "all pitons are back");
+            Debug.Log($"ROPE {name} {(up ? "up" : "not up")}: {through} of {pieces} stretches of rope touch rock, up to {turns} turns over edges");
+        }
+        Debug.Log("ROPE HOLDS");
     }
 }

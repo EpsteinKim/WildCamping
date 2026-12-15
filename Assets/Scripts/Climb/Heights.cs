@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 /// What height does to the player: wind that grows and pushes, and snow blowing over ledges and ridges. Breath and cold are in Warmth.
 [DefaultExecutionOrder(62)]
@@ -10,6 +12,7 @@ public class Heights : MonoBehaviour
     const float Low = 420, High = 1150, SnowLine = 720;
 
     Climber climber;
+    Fog fog;
     Transform eye;
     AudioSource wind;
     float lee = 1, look, owed;
@@ -17,6 +20,7 @@ public class Heights : MonoBehaviour
     void Start()
     {
         climber = GetComponent<Climber>();
+        FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out fog);
         eye = GetComponentInChildren<Camera>().transform;
         wind = Voices.Source("Howling wind", transform, howl, 0);
     }
@@ -31,11 +35,20 @@ public class Heights : MonoBehaviour
         return new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * (Wind.Force * (0.35f + 0.65f * gust) * (1 + 1.7f * high));
     }
 
+    /// The mist in the valley is thin enough to fish in. Looked down upon it has to be a sea, so it thickens as one climbs out of it; Day sets it anew every frame.
+    public static void Sea(Fog fog, float y)
+    {
+        float k = Day.Mist * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(330, 620, y));
+        fog.meanFreePath.value *= Mathf.Pow(12 / fog.meanFreePath.value, k);
+        fog.maximumHeight.value = Mathf.Lerp(fog.maximumHeight.value, 230, k);
+    }
+
     void LateUpdate()
     {
         float dt = Time.deltaTime;
         if (dt == 0) return;
         var here = eye.position;
+        Sea(fog, here.y);
         var blow = At(here);
         float high = Share(here.y);
         if ((look -= dt) < 0)

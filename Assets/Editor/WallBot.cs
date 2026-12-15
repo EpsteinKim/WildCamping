@@ -21,7 +21,7 @@ class WallBot
     const float dt = 1 / 30f;
     Vector3 look;
     float lastPiton, best, since;
-    int drift, seen;
+    int drift, seen, lost;
 
     public WallBot(int seed, Climber climber = null)
     {
@@ -162,7 +162,15 @@ class WallBot
 
         int hand = !l[0].On ? 0 : !l[1].On ? 1 : l[0].At.y < l[1].At.y - 0.05f ? 0 : l[1].At.y < l[0].At.y - 0.05f ? 1 : rng.Next(2);
         if (rng.NextDouble() < 0.12) hand = 1 - hand;
-        if (!Choose(p, hand, out var hold) && !Choose(p, hand = 1 - hand, out hold)) { Wait(0.6f, new ClimbInput { Rise = 1, Lean = R(-1, 1) }); bad.Clear(); return; }
+        if (!Choose(p, hand, out var hold) && !Choose(p, hand = 1 - hand, out hold)) 
+        {
+            // Nothing to be seen: shift about, and if that does not help, down again where the ground is near.
+            Wait(0.6f, new ClimbInput { Rise = 1, Lean = R(-1, 1) });
+            bad.Clear();
+            if (++lost > 6 && sim.StepOff()) lost = 0;
+            return;
+        }
+        lost = 0;
         moves++;
         Wait(0.35f, new ClimbInput { Rise = 1 });
         var aim = hold + new Vector3(Off(0.02f), Off(0.02f), Off(0.02f));
@@ -197,7 +205,7 @@ class WallBot
             if (bad.Any(b => Vector3.Distance(b, h.Point) < 0.12f)) continue;
             var to = h.Point - stays;
             float up = to.y, across = Vector3.Dot(to, sim.Right) * side;
-            if (to.magnitude > 0.95f || up > 0.68f || across < -0.12f || across > 0.75f) continue;
+            if (to.magnitude < 0.12f || to.magnitude > 0.95f || up > 0.68f || across < -0.12f || across > 0.75f) continue;
             // A climber knows the length of his arms, more or less.
             if (Vector3.Distance(sim.Shoulder(hand, sim.Hips) + Vector3.up * 0.15f, h.Point) > ClimbSim.ArmReach + 0.06f + Off(0.06f)) continue;
             seen++;

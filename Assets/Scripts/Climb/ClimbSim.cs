@@ -229,7 +229,8 @@ public class ClimbSim
         hold = default;
         if (!Physics.SphereCast(input.Eye, 0.02f, input.Look, out var hit, 2.4f, ~0, QueryTriggerInteraction.Ignore)) return false;
         hold = Holds.Best(hit.point, Vector3.Dot(hit.normal, Out) > 0.3f ? hit.normal + Out : Out, use, use == HoldUse.Piton ? 0.1f : 0.14f);
-        return hold.Found;
+        // Two hands do not fit on one spot.
+        return hold.Found && !(limb < 2 && use == HoldUse.Hand && Limbs[1 - limb].On && Vector3.Distance(hold.Point, Limbs[1 - limb].At) < 0.11f);
     }
 
     /// The piton in the middle of the view, if a hand could get at it from here.
@@ -754,6 +755,9 @@ public class ClimbSim
 
     void Fall()
     {
+        // Low on the wall the feet are in the ground already, and a body that starts inside it would fall through it.
+        if (StepOff()) return;
+        if (Physics.Raycast(hips + Out * 0.1f, Vector3.down, out var floor, Stand, ~0, QueryTriggerInteraction.Ignore)) hips.y = before.y = floor.point.y + Stand + 0.02f;
         State = ClimbState.Falling;
         fellFrom = hips.y;
         PitonHand = -1;
@@ -811,6 +815,17 @@ public class ClimbSim
 
     void Sweep()
     {
+        // A cast that starts inside the ground does not see it, so feet that got into it are put back on top first.
+        if (Physics.Raycast(hips + Vector3.up * 0.5f, Vector3.down, out var under, 0.47f + Stand, ~0, QueryTriggerInteraction.Ignore) && under.normal.y > 0.5f)
+        {
+            float hard = Mathf.Max(0, -speed.y);
+            Drop = hard * hard / (2 * 9.81f);
+            if (hard > 1.2f) Tell(ClimbEvent.Bump, under.point, hard);
+            if (Drop >= DeadlyDrop) { State = ClimbState.Dead; return; }
+            hips.y = under.point.y + Stand;
+            speed.y = Mathf.Max(0, speed.y);
+            if (under.normal.y > 0.65f && RopeTension < Weight * 0.5f && Roomy(under.point)) { StandAt = under.point; Finish(); return; }
+        }
         var move = speed * H;
         for (int k = 0; k < 3 && move.sqrMagnitude > 1e-12f; k++)
         {

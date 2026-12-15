@@ -232,7 +232,7 @@ class ClimbCheck
         if (!StandAt(0.8f, 5) || !climber.Take()) { Log("FAILED to start"); return; }
         Wait(1.5f);
         var sim = climber.Sim;
-        if (roped) sim.Pitons.Add(new ClimbSim.Piton { Point = sim.Hips + Vector3.up * 1.2f - sim.Out * 0.25f, Out = sim.Out, Strength = 12000 });
+        if (roped) sim.Place(new Hold { Point = sim.Hips + Vector3.up * 1.2f - sim.Out * 0.25f, Out = sim.Out, Quality = 0.85f });
         Wait(2, new ClimbInput { Rise = 1, Lean = 0.5f });
         var l = sim.Limbs;
         Log($"after 3.5 s: hips {(sim.Hips - cliff.position).ToString("0.000")}, strength {l[0].Strength:0.000} {l[1].Strength:0.000}, strain {l[0].Strain:0.000} {l[1].Strain:0.000}");
@@ -252,6 +252,8 @@ class ClimbCheck
         Wait(10, new ClimbInput { Rise = -1 });
         Log($"lowered: {sim.State}, climbing {climber.Climbing}");
         Recover();
+        sim.Untie();
+        while (sim.Left.Count > 0) sim.Take(sim.Left[0]);
     }
 
     public void Run()

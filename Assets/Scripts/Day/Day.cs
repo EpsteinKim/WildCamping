@@ -26,6 +26,8 @@ public class Day : MonoBehaviour
     /// Hours since the first midnight.
     public static double Clock => clock;
     public static bool IsNight { get; private set; }
+    /// 0 to 1: the mist over the lake before and after sunrise.
+    public static float Mist { get; private set; }
     public static bool Skipping => skipLeft > 0;
     public static event Action Sunrise, Sunset;
 
@@ -118,6 +120,7 @@ public class Day : MonoBehaviour
 
         // Mist gathers before dawn in a thin layer over the water and burns off once the sun is well up.
         float mist = Ease(2.5f, 4.6f, hour) * (1 - Ease(6.4f, 8.5f, hour));
+        Mist = mist;
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
         exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -1, dark);

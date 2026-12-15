@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 /// The one wind that trees, water and clouds share.
 [ExecuteAlways]
@@ -6,21 +8,56 @@ public class Wind : MonoBehaviour
 {
     /// Degrees counter-clockwise from +x, the convention of HDRP water and clouds. Blows in from the lake.
     public const float Heading = 12;
-    public const float Speed = 5; // m/s
+    /// m/s on an ordinary afternoon, which the scene is built with. Wind.Force is the speed right now.
+    public const float Speed = 5;
 
     static readonly int Id = Shader.PropertyToID("_Wind");
 
+    // Gusts have travelled Force * time + lead metres; lead takes up every change of speed so they never jump.
+    double lead;
+    WaterSurface water;
+    VisualEnvironment sky;
+    float waves, ripples, clouds;
+
+    // The clock HDRP gives to shaders.
+    static double Clock => Application.isPlaying ? Time.timeAsDouble : Time.realtimeSinceStartupAsDouble;
+
     void OnEnable()
     {
+        lead = 0;
+        Send(Speed);
+    }
+
+    /// Changes the speed of everything the wind moves.
+    public void Blow(float speed)
+    {
+        if (!water)
+        {
+            // Water and clouds keep the proportions to the wind that the scene was built with.
+            water = FindAnyObjectByType<WaterSurface>();
+            GetComponent<Volume>().profile.TryGet(out sky);
+            waves = water.largeWindSpeed / Speed;
+            ripples = water.ripplesWindSpeed / Speed;
+            clouds = sky.windSpeed.value / Speed;
+        }
+        lead += (Force - speed) * Clock;
+        Send(speed);
+        water.largeWindSpeed = speed * waves;
+        water.ripplesWindSpeed = speed * ripples;
+        sky.windSpeed.value = speed * clouds;
+    }
+
+    void Send(float speed)
+    {
         float a = Heading * Mathf.Deg2Rad;
-        Shader.SetGlobalVector(Id, new Vector4(Mathf.Cos(a), Mathf.Sin(a), Speed, 0));
+        Shader.SetGlobalVector(Id, new Vector4(Mathf.Cos(a), Mathf.Sin(a), speed, (float)lead));
     }
 
     /// 0..1 at a place right now: the gusts that Wind.hlsl bends the trees with, for sound.
     public static float Gust(Vector3 at)
     {
         var wind = Shader.GetGlobalVector(Id);
-        float x = at.x - wind.x * wind.z * Time.time, z = at.z - wind.y * wind.z * Time.time;
+        float gone = wind.z * (float)Clock + wind.w, x = at.x - wind.x * gone, z = at.z - wind.y * gone;
         return Noise(x / 70, z / 70) * 0.7f + Noise(x / 23, z / 23) * 0.3f;
     }
 

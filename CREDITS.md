@@ -62,3 +62,5 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 장소(대피소, 돌탑, 휘어진 나무, 잠긴 나무): Poly Haven wood_planks_grey, old_planks_02, Lantern_01, wooden_stool_01, barrel_stove, wooden_bucket_01, can_rusted, dead_tree_trunk_02, CC0. 전나무와 바위는 위의 모델을 다시 썼다. Tools/make_places.py로 만들었다.
 
 일지 글씨: 나눔손글씨 펜(Nanum Pen Script), Copyright (c) 2010 NHN Corporation, SIL Open Font License 1.1 (fonts.google.com/specimen/Nanum+Pen+Script). 글꼴 파일은 게임에 넣지 않고, Tools/make_pages.py가 그림으로만 만든다. 종이는 직접 생성했다.
+
+밤하늘(별, 은하수)과 새벽 안개 모양: 직접 생성(DayBuilder). 달 표면 사진: Unity HDRP 패키지에 든 MoonAlbedo.png, Unity Companion License.

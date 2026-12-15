@@ -681,7 +681,9 @@ public class ClimbSim
             if (!Physics.SphereCast(above, 0.12f, Vector3.down, out var hit, 1.7f, ~0, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) continue;
             float up = hit.point.y - hips.y;
             if (up < -0.3f || up > 0.95f) continue;
-            if (!Roomy(hit.point, true) || Physics.CheckCapsule(hit.point + Vector3.up * 0.6f, hit.point + Vector3.up * 1.5f, 0.26f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            // Where the wall goes on behind it a shelf has to be wide; at the end of the wall a rough edge will do.
+            bool end = !Physics.Raycast(hit.point + Vector3.up * 1.2f, -Out, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+            if (!Roomy(hit.point, !end) || Physics.CheckCapsule(hit.point + Vector3.up * 0.6f, hit.point + Vector3.up * 1.5f, 0.26f, ~0, QueryTriggerInteraction.Ignore)) continue;
             State = ClimbState.Mantling;
             mantleFrom = hips;
             mantleTo = hit.point + Vector3.up * Stand;
@@ -751,7 +753,7 @@ public class ClimbSim
     }
 
     /// Falls from a given place; for checking.
-    public void Throw(Vector3 from) { hips = before = from; if (Pitons.Count > 0) Slack(); Fall(); }
+    public void Throw(Vector3 from) { State = ClimbState.Falling; hips = before = from; if (Pitons.Count > 0) Slack(); Fall(); }
 
     void Fall()
     {

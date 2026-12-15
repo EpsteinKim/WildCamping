@@ -228,6 +228,8 @@ class ClimbCheck
     void Drop(bool roped)
     {
         clock = 0;
+        climber.Sim.Untie(); // left from the climb before
+        while (climber.Sim.Left.Count > 0) climber.Sim.Take(climber.Sim.Left[0]);
         for (int i = 0; i < 4; i++) climber.Sim.Rest(20);
         if (!StandAt(0.8f, 5) || !climber.Take()) { Log("FAILED to start"); return; }
         Wait(1.5f);
@@ -252,8 +254,6 @@ class ClimbCheck
         Wait(10, new ClimbInput { Rise = -1 });
         Log($"lowered: {sim.State}, climbing {climber.Climbing}");
         Recover();
-        sim.Untie();
-        while (sim.Left.Count > 0) sim.Take(sim.Left[0]);
     }
 
     public void Run()

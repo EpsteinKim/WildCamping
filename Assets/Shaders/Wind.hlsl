@@ -1,7 +1,7 @@
 #ifndef WILDCAMPING_WIND
 #define WILDCAMPING_WIND
 
-// xy: direction on the ground, z: speed in m/s. Set by Wind.cs.
+// xy: direction on the ground, z: speed in m/s, w: metres to add to speed * time for the distance gusts have travelled. Set by Wind.cs.
 float4 _Wind;
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
@@ -28,7 +28,7 @@ float WindNoise(float2 p)
 // 0..1: gusts about 70 m across that travel with the wind. Wind.Gust in Wind.cs is the same sum.
 float Gust(float2 at, float time)
 {
-    float2 p = at - _Wind.xy * _Wind.z * time;
+    float2 p = at - _Wind.xy * (_Wind.z * time + _Wind.w);
     return WindNoise(p / 70) * 0.7 + WindNoise(p / 23) * 0.3;
 }
 

@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+using Random = UnityEngine.Random;
+
+public enum WildSound { SongbirdCall, SongbirdWings, CrowCall, CrowWings, RaptorCall, LoonCall, LoonWings, Splash, FishRise, FishScatter, Hoof, DeerAlarm, HareRun, MothTap }
+
+/// Keeps a few animals alive around the player and tells them what they can see, hear and smell.
+public class Wildlife : MonoBehaviour
+{
+    /// The hour of the day, 0 to 24. The day clock replaces this with its own function.
+    public static Func<float> Hour = () => 18.6f;
+    /// Everything an animal does that can be heard: what, where, and how loud from 0 to 1.
+    public static event Action<WildSound, Vector3, float> Heard;
+    public static void Say(WildSound what, Vector3 where, float loud = 1) => Heard?.Invoke(what, where, loud);
+
+    public Terrain ground;
+    public WaterSurface water;
+    public Rig crow, loon, songbird, raptor, hare, stag, hind, minnow, damselfly, moth;
+    public Material ring, midge;
+    public Light[] lamps;
+    public Transform cliff;
+    [Serializable] public class Perches { public Vector3[] at; }
+    /// For each kind of tree or rock on the terrain, places on it where a small bird can sit.
+    public Perches[] perches;
+
+    [NonSerialized] public Transform walker;
+    [NonSerialized] public Camera eye;
+    /// How fast the walker moves over the ground, m/s.
+    [NonSerialized] public float pace;
+    /// Seconds the animals have lived; they never read the engine's own clock.
+    public float Now { get; private set; }
+    public Vector3 Feet => walker.position;
+    public Vector3 Breeze { get; private set; }
+    public Thicket Woods { get; private set; }
+
+    readonly List<Creature> all = new();
+    readonly Plane[] view = new Plane[6];
+    Vector3 last;
+    Angler angler;
+    FishingSim sim;
+    Light sun;
+
+    void Start() => Begin();
+    void Update() => Tick(Mathf.Min(Time.deltaTime, 0.05f));
+
+    public void Begin()
+    {
+        eye = Camera.main;
+        walker = eye.transform.root;
+        angler = walker.GetComponent<Angler>();
+        foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
+        last = Feet;
+        Woods = new Thicket(ground);
+        all.AddRange(new Creature[] { new Rings(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Midges(), new Damselfly(), new Moths() });
+        foreach (var c in all) c.Join(this);
+    }
+
+    public T Get<T>() where T : Creature => (T)all.Find(c => c is T);
+
+    public void Tick(float dt)
+    {
+        if (dt <= 0) return;
+        Now += dt;
+        var step = Feet - last; step.y = 0;
+        last = Feet;
+        pace = Mathf.Lerp(pace, Mathf.Min(step.magnitude / dt, 12), 1 - Mathf.Exp(-6 * dt));
+        float a = Wind.Heading * Mathf.Deg2Rad;
+        Breeze = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * Wind.Speed;
+        GeometryUtility.CalculateFrustumPlanes(eye, view);
+        if (angler && angler.Sim != sim)
+        {
+            sim = angler.Sim;
+            var cast = sim;
+            cast.Happened += e => { if (e == FishingEvent.Splash) Disturb(cast.FloatPosition, 5); };
+        }
+        foreach (var c in all) c.Tick(dt);
+    }
+
+    /// Something hit the water.
+    public void Disturb(Vector3 where, float reach) { foreach (var c in all) c.Startle(where, reach); }
+
+    public bool InView(Vector3 at, float radius) => GeometryUtility.TestPlanesAABB(view, new Bounds(at, Vector3.one * radius * 2));
+    public float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    public Vector3 OnGround(Vector3 p) => new(p.x, GroundAt(p), p.z);
+    public bool Inside(Vector3 p, float margin = 60) => Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)) < Landscape.Size / 2 - margin;
+    /// Rise over run of the ground between two points a few metres apart.
+    public float Slope(Vector3 p) { float h = GroundAt(p); return Mathf.Max(Mathf.Abs(GroundAt(p + Vector3.right * 3) - h), Mathf.Abs(GroundAt(p + Vector3.forward * 3) - h)) / 3; }
+
+    WaterSearchParameters search;
+    WaterSearchResult found;
+    public float WaterAt(Vector3 p)
+    {
+        search.startPositionWS = p; search.targetPositionWS = p; search.error = 0.02f; search.maxIterations = 4;
+        return water.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : water.transform.position.y;
+    }
+
+    /// 1 between the two hours, fading over `soft` hours outside them. Works across midnight.
+    public static float During(float from, float to, float soft = 0.5f)
+    {
+        float h = Hour(), mid = (from + (to < from ? to + 24 : to)) / 2, half = ((to < from ? to + 24 : to) - from) / 2;
+        return Mathf.Clamp01(1 + (half - Mathf.Abs(Mathf.DeltaAngle(h * 15, mid * 15) / 15)) / soft);
+    }
+
+    /// Towards the sun, or zero when it is down.
+    public Vector3 Sunward => sun && sun.isActiveAndEnabled && sun.transform.forward.y < -0.02f ? -sun.transform.forward : Vector3.zero;
+
+    public Rig Make(Rig kind, float size = 1)
+    {
+        var r = Instantiate(kind, transform);
+        r.transform.localScale = Vector3.one * size;
+        r.Begin();
+        return r;
+    }
+
+    public static void Discard(GameObject what) { if (Application.isPlaying) Destroy(what); else DestroyImmediate(what); }
+
+    /// A place around the player that he is not looking at, or null.
+    public Vector3? Hidden(float near, float far, Func<Vector3, bool> good, int tries = 12)
+    {
+        for (int i = 0; i < tries; i++)
+        {
+            var p = Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(near, far);
+            if (!Inside(p)) continue;
+            p.y = GroundAt(p);
+            if (!InView(p + Vector3.up, 2) && good(p)) return p;
+        }
+        return null;
+    }
+}
+
+public abstract class Creature
+{
+    protected Wildlife w;
+    public void Join(Wildlife world) { w = world; Begin(); }
+    protected virtual void Begin() { }
+    public abstract void Tick(float dt);
+    public virtual void Startle(Vector3 where, float reach) { }
+
+    protected static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+    protected static Vector3 Level(Vector3 v) => new(v.x, 0, v.z);
+    protected static float Ease(float rate, float dt) => 1 - Mathf.Exp(-rate * dt);
+    protected static float Wave(float seed, float t) => Mathf.PerlinNoise(seed * 17.3f, t) * 2 - 1;
+}
+
+/// The terrain's trees and rocks, found by place.
+public class Thicket
+{
+    const int Cell = 16;
+    readonly TreeInstance[] trees;
+    readonly int[] first, order;
+    readonly int across;
+    readonly Vector3 origin, size;
+
+    public Thicket(Terrain ground)
+    {
+        var data = ground.terrainData;
+        trees = data.treeInstances; size = data.size; origin = ground.transform.position;
+        across = Mathf.CeilToInt(size.x / Cell);
+        first = new int[across * across + 1];
+        order = new int[trees.Length];
+        foreach (var t in trees) first[Key(t) + 1]++;
+        for (int i = 1; i < first.Length; i++) first[i] += first[i - 1];
+        var next = (int[])first.Clone();
+        for (int i = 0; i < trees.Length; i++) order[next[Key(trees[i])]++] = i;
+    }
+
+    int Key(TreeInstance t) => Mathf.Min((int)(t.position.z * size.z / Cell), across - 1) * across + Mathf.Min((int)(t.position.x * size.x / Cell), across - 1);
+
+    public TreeInstance this[int i] => trees[i];
+    public Vector3 At(int i) => origin + Vector3.Scale(trees[i].position, size);
+    public bool IsTree(int i) => trees[i].prototypeIndex < 3;
+    public Vector3 Spot(int i, Vector3 local)
+    {
+        var t = trees[i];
+        return At(i) + Quaternion.Euler(0, t.rotation * Mathf.Rad2Deg, 0) * Vector3.Scale(local, new Vector3(t.widthScale, t.heightScale, t.widthScale));
+    }
+
+    public void Near(Vector3 p, float reach, List<int> into)
+    {
+        into.Clear();
+        int x0 = Mathf.Max(0, (int)((p.x - reach - origin.x) / Cell)), x1 = Mathf.Min(across - 1, (int)((p.x + reach - origin.x) / Cell));
+        int z0 = Mathf.Max(0, (int)((p.z - reach - origin.z) / Cell)), z1 = Mathf.Min(across - 1, (int)((p.z + reach - origin.z) / Cell));
+        for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+                for (int k = first[z * across + x]; k < first[z * across + x + 1]; k++)
+                {
+                    var at = At(order[k]);
+                    if ((at.x - p.x) * (at.x - p.x) + (at.z - p.z) * (at.z - p.z) < reach * reach) into.Add(order[k]);
+                }
+    }
+}

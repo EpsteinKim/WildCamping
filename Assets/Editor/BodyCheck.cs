@@ -5,14 +5,18 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// Adds fish and hands to the saved lake, works the rod by script without play mode and renders to Logs/body. The scene is not saved.
-/// Tools/unity.sh BodyCheck.Run "BODY CHECKED"
+/// Tools/unity.sh BodyCheck.Fish "BODY CHECKED", and the same with Grip and Catch: five pictures a run, because memory is only freed between runs.
 public static class BodyCheck
 {
     static Camera cam;
     static RenderTexture rt;
     static Hands hands;
 
-    public static void Run()
+    public static void Fish() => Run(Species);
+    public static void Grip() => Run(Holding);
+    public static void Catch() => Run(Play);
+
+    static void Run(System.Action<Angler> look)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
@@ -35,17 +39,15 @@ public static class BodyCheck
         Call(angler, "Start");
         hands = player.GetComponent<Hands>();
         hands.Setup();
-        player.transform.rotation = Quaternion.Euler(0, 60, 0);
-        Fish(angler);
-        player.transform.rotation = Quaternion.Euler(0, -90, 0);
-        Catch(angler);
+        look(angler);
         Debug.Log("BODY CHECKED");
     }
 
     static void Call(object on, string what) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, null);
 
-    static void Fish(Angler angler)
+    static void Species(Angler angler)
     {
+        angler.transform.rotation = Quaternion.Euler(0, 60, 0);
         var eye = cam.transform;
         int k = 0;
         foreach (var name in new[] { "trout", "minnow", "char" })
@@ -64,8 +66,17 @@ public static class BodyCheck
         }
     }
 
+    static void Holding(Angler angler)
+    {
+        for (int i = 0; i < 60; i++) { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
+        var eye = cam.transform;
+        Vector3 grip = angler.Rod.TransformPoint(0, -0.03f, 0.14f);
+        foreach (var (name, at) in new[] { ("a-above", new Vector3(0.02f, 0.28f, -0.12f)), ("b-left", new Vector3(-0.34f, 0.05f, 0.05f)), ("c-right", new Vector3(0.32f, 0.06f, 0.02f)), ("d-front", new Vector3(-0.1f, 0, 0.36f)), ("e-below", new Vector3(-0.15f, -0.2f, 0.12f)) })
+            Shot("grip-" + name, grip + eye.TransformDirection(at), grip);
+    }
+
     /// One whole catch, the way Bench plays it.
-    static void Catch(Angler angler)
+    static void Play(Angler angler)
     {
         const float dt = 1 / 60f;
         float time = 0, bite = 0, landed = 0;
@@ -74,10 +85,6 @@ public static class BodyCheck
         void Step(float seconds) { for (float t = 0; t < seconds; t += dt, time += dt) { angler.Tick(dt); hands.Draw(dt); } }
         Step(1);
         Once("rod-0-ready");
-        var eye = cam.transform;
-        Vector3 grip = angler.Rod.TransformPoint(0, -0.03f, 0.14f);
-        foreach (var (name, at) in new[] { ("a-above", new Vector3(0.02f, 0.28f, -0.12f)), ("b-left", new Vector3(-0.34f, 0.05f, 0.05f)), ("c-right", new Vector3(0.32f, 0.06f, 0.02f)), ("d-front", new Vector3(-0.1f, 0, 0.36f)), ("e-below", new Vector3(-0.15f, -0.2f, 0.12f)) })
-            Shot("grip-" + name, grip + eye.TransformDirection(at), grip);
         while (time < 400 && landed < 12)
         {
             var sim = angler.Sim;
@@ -85,19 +92,18 @@ public static class BodyCheck
             {
                 angler.Reel = false;
                 angler.Hold = true; Step(1.1f); Once("rod-1-loaded");
-                angler.Hold = false; Step(0.12f); Once("rod-2-throw"); Step(0.3f); Once("rod-3-followed"); Step(4); Once("rod-4-waiting");
+                angler.Hold = false; Step(0.12f); Step(0.3f); Step(4);
             }
-            if (sim.Fish == FishState.Taking && (bite += dt) > 0.4f) { angler.Hold = true; Step(dt); angler.Hold = false; Step(0.08f); Once("rod-5-strike"); bite = 0; }
+            if (sim.Fish == FishState.Taking && (bite += dt) > 0.4f) { angler.Hold = true; Step(dt); angler.Hold = false; Step(0.08f); bite = 0; }
             angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || angler.Note.StartsWith("너무 얕");
-            if (sim.Fish == FishState.Hooked && sim.Tension > 5) Once("rod-6-fight");
             if (sim.Fish == FishState.Hooked && angler.Reel && sim.Stamina < 0.6f) Once("rod-7-reeling");
             if (sim.Fish == FishState.Landed)
             {
                 landed += dt;
                 // Turn away from the low sun, so that it falls on the fish.
                 if (landed > 1.6f && landed < 3) angler.transform.Rotate(0, dt * 100, 0);
-                if (seen.Add("log") ) Debug.Log("BODY landed");
-                foreach (var (at, n) in new[] { (0.45f, 0), (1.4f, 1), (2.6f, 2), (4, 3), (11.5f, 4) }) if (landed >= at) Once($"rod-8-landed-{n}");
+                if (landed > 0.9f) Once("rod-8-lifting");
+                if (landed > 4) Once("rod-9-landed");
             }
             Step(dt);
         }

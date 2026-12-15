@@ -1,7 +1,16 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+
+[System.Serializable]
+public struct Catch
+{
+    public string kind;
+    public float kg;
+    public double hours; // in-game, since the first midnight
+}
 
 /// Rod in hand. Hold left to load a cast and let go to throw; left again strikes; right reels.
 [DefaultExecutionOrder(50)]
@@ -12,13 +21,15 @@ public class Angler : MonoBehaviour
     public Fish trout;
     public GameObject handle;
     public Terrain ground;
-    public WaterSurface water;
+    public WaterSurface water, pond;
 
     /// Set by the automatic play test, which then works Hold and Reel itself.
     [System.NonSerialized] public bool bot, Hold, Reel;
     public FishingSim Sim { get; private set; }
     public string Note { get; private set; } = "왼쪽 버튼을 눌렀다 놓으면 던집니다";
     public float CaughtKg { get; private set; }
+    /// Every fish of this journey, oldest first.
+    public static List<Catch> Catches { get; private set; } = new();
 
     /// For the hands.
     public Transform Rod => rod;
@@ -42,6 +53,7 @@ public class Angler : MonoBehaviour
     LineRenderer line;
     WaterSearchParameters search;
     WaterSearchResult found;
+    WaterSurface last;
     bool held, deep, thrown, splashed;
     float lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
@@ -84,6 +96,7 @@ public class Angler : MonoBehaviour
         lastTip = tip = PoseRod(0);
         NewRig();
         Say(Note);
+        Save.Part("catches", () => Catches, list => Catches = list ?? new());
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
@@ -92,7 +105,7 @@ public class Angler : MonoBehaviour
 
     void Stow(bool inHand)
     {
-        if (!rod || !fish) return;
+        if (!rod || !fish || !line) return;
         if (!inHand) fish.gameObject.SetActive(false);
         foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
         held = true; load = -1; // the button that is down now belongs to the other thing
@@ -139,7 +152,7 @@ public class Angler : MonoBehaviour
                 Say(deep ? "찌를 지켜보세요. 쑥 잠기면 왼쪽 버튼으로 챕니다" : "너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;
             case FishingEvent.Hooked: Say("걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요"); break;
-            case FishingEvent.Landed: CaughtKg = kg; over = 1e9f; Say($"무지개송어 {kg:0.0}kg. 왼쪽 버튼으로 넣기"); break;
+            case FishingEvent.Landed: CaughtKg = kg; Catches.Add(new Catch { kind = "무지개송어", kg = kg, hours = Save.Clock() }); over = 1e9f; Say($"무지개송어 {kg:0.0}kg. 왼쪽 버튼으로 넣기"); break;
             case FishingEvent.Spooked: Say("너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); wait = Random.Range(6f, 16f); break;
             case FishingEvent.ThrewHook: Say("바늘이 빠졌다"); wait = Random.Range(8f, 20f); break;
@@ -149,14 +162,18 @@ public class Angler : MonoBehaviour
 
     float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
 
-    void LateUpdate() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
+    void LateUpdate()
+    {
+        if (Time.timeScale == 0) load = Mathf.Min(load, 0); // a cast being loaded is given up, not thrown on the way back
+        else Tick(Mathf.Min(Time.deltaTime, 0.1f));
+    }
 
     public void Tick(float dt)
     {
         if (!bot && Mouse.current != null)
         {
             Hold = Mouse.current.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
-            Reel = Mouse.current.rightButton.isPressed;
+            Reel = Mouse.current.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
         }
         bool pressed = Hold && !held, released = !Hold && held;
         held = Hold;
@@ -236,11 +253,13 @@ public class Angler : MonoBehaviour
 
     float WaterAt(Vector3 p)
     {
-        search.startPositionWS = found.candidateLocationWS;
+        var here = pond && pond.enabled && Vector3.Distance(p, pond.transform.position) < 45 ? pond : water;
+        search.startPositionWS = here == last ? found.candidateLocationWS : p;
+        last = here;
         search.targetPositionWS = p;
         search.error = 0.01f;
         search.maxIterations = 8;
-        return water.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : water.transform.position.y;
+        return here.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : here.transform.position.y;
     }
 
     /// Puts the grip in the hand and returns where an unbent tip would be.

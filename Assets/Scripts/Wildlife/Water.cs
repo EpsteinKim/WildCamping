@@ -1,0 +1,185 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Rings that spread on the lake, and the fish that make them at dawn and dusk.
+public class Rings : Creature
+{
+    class One { public WaterDecal decal; public float age = 9, life, reach, height; }
+    readonly One[] pool = new One[14];
+    ParticleSystem spray;
+    float wait = 2;
+    int next;
+
+    protected override void Begin()
+    {
+        for (int i = 0; i < pool.Length; i++)
+        {
+            var go = new GameObject("Ring");
+            go.transform.SetParent(w.transform, false);
+            go.SetActive(false);
+            var d = go.AddComponent<WaterDecal>();
+            d.material = w.ring; d.resolution = new Vector2Int(256, 256);
+            pool[i] = new One { decal = d };
+        }
+        spray = w.GetComponentInChildren<ParticleSystem>();
+    }
+
+    /// A ring that grows to `reach` metres. `force` 1 is a fish breaking the surface.
+    public void Drop(Vector3 at, float reach, float force)
+    {
+        if (Flat(at, w.Feet) > 30) return; // the rippling patch of the lake ends there
+        var o = pool[next++ % pool.Length];
+        o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = 0.055f * force;
+        o.decal.transform.position = new Vector3(at.x, 0, at.z);
+        Shape(o);
+        o.decal.gameObject.SetActive(true);
+    }
+
+    public void Spray(Vector3 at, int drops)
+    {
+        spray.transform.position = at;
+        spray.Emit(drops * 3);
+    }
+
+    void Shape(One o)
+    {
+        // Ripples on water about this long travel at some 0.7 m/s and die out as they widen.
+        float t = o.age / o.life, wide = Mathf.Lerp(0.25f, o.reach, 1 - (1 - t) * (1 - t)) * 2;
+        o.decal.regionSize = new Vector2(wide, wide);
+        o.decal.amplitude = o.height * Mathf.Min(1, o.age * 12) * (1 - t) * (1 - t * 0.5f);
+    }
+
+    public override void Tick(float dt)
+    {
+        foreach (var o in pool)
+        {
+            if (o.age > o.life) continue;
+            o.age += dt;
+            if (o.age > o.life) o.decal.gameObject.SetActive(false); else Shape(o);
+        }
+        float hour = Mathf.Max(Wildlife.During(4.8f, 7.5f), Wildlife.During(17.5f, 20.8f));
+        if ((wait -= dt) > 0) return;
+        wait = Random.Range(1.5f, 7);
+        if (hour < 0.5f || w.Feet.y > 12) return;
+        for (int i = 0; i < 6; i++)
+        {
+            var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(5f, 21f);
+            if (w.GroundAt(p) > -0.7f) continue;
+            p.y = 0;
+            Rise(p);
+            return;
+        }
+    }
+
+    public void Rise(Vector3 p)
+    {
+        float big = Random.Range(0.6f, 1.2f);
+        p.y = w.WaterAt(p);
+        Drop(p, 1.3f + big, big);
+        if (big > 0.95f) Spray(p, 4);
+        Wildlife.Say(WildSound.FishRise, p, big * 0.7f);
+    }
+}
+
+/// A dozen minnows over the stones of the shallows. They bolt from a shadow, a step or a splash.
+public class Shoal : Creature
+{
+    public class Fish { public Rig body; public Vector3 at, going; public float beat, seed, fright, yaw, bend; public Vector3 flee; }
+    public readonly List<Fish> fish = new();
+    Vector3 centre, home;
+    float wait = 1, roam, scared;
+    int root, mid, rear, fin;
+
+    public override void Tick(float dt)
+    {
+        if (fish.Count == 0)
+        {
+            if ((wait -= dt) > 0) return;
+            wait = 1.5f;
+            if (Wildlife.During(5, 20.5f) > 0.5f && w.Feet.y < 6 && w.Hidden(6, 26, p => Shallow(p), 24) is Vector3 p) Settle(p);
+            return;
+        }
+        if (Flat(centre, w.Feet) > 45) { foreach (var f in fish) Wildlife.Discard(f.body.gameObject); fish.Clear(); return; }
+
+        // The walker's shadow on the water, as a line from his feet to his head.
+        var sun = w.Sunward;
+        var feet = new Vector3(w.Feet.x, 0, w.Feet.z);
+        var tip = sun == Vector3.zero ? feet : feet - new Vector3(sun.x, 0, sun.z) / Mathf.Max(sun.y, 0.12f) * (w.Feet.y + 1.8f);
+        var lit = sun == Vector3.zero ? feet : feet - new Vector3(sun.x, 0, sun.z) / Mathf.Max(sun.y, 0.12f) * Mathf.Max(0, w.Feet.y);
+
+        roam += dt; scared = Mathf.Max(0, scared - dt);
+        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.5f, 3.5f); if (Shallow(p)) centre = p; }
+        foreach (var f in fish)
+        {
+            float near = Flat(f.at, w.Feet);
+            var line = tip - lit; float along = line.sqrMagnitude > 0.01f ? Mathf.Clamp01(Vector3.Dot(Level(f.at - lit), line) / line.sqrMagnitude) : 0;
+            var closest = lit + line * along;
+            bool shade = w.pace > 0.25f && sun != Vector3.zero && Flat(f.at, closest) < 0.55f;
+            if (shade) Scare(f, closest); else if (near < 1.6f + w.pace * 0.45f && w.pace > 0.2f) Scare(f, w.Feet);
+            Swim(f, dt);
+        }
+    }
+
+    bool Shallow(Vector3 p) { float g = w.GroundAt(p); return g < -0.3f && g > -1; }
+
+    public void Settle(Vector3 p)
+    {
+        home = centre = p;
+        for (int i = 0; i < 16; i++)
+        {
+            var f = new Fish { body = w.Make(w.minnow, Random.Range(1.4f, 2.1f)), seed = Random.value * 100, yaw = Random.value * 360 };
+            f.at = p + new Vector3(Random.Range(-0.7f, 0.7f), 0, Random.Range(-0.7f, 0.7f)); f.at.y = w.GroundAt(f.at) * 0.6f;
+            f.going = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.1f;
+            root = f.body["root"]; mid = f.body["mid"]; rear = f.body["rear"]; fin = f.body["fin"];
+            fish.Add(f);
+        }
+    }
+
+    public override void Startle(Vector3 where, float reach) { foreach (var f in fish) if (Flat(f.at, where) < reach) Scare(f, where); }
+
+    void Scare(Fish f, Vector3 from)
+    {
+        if (f.fright > 0.5f) return;
+        f.fright = 1 + Random.value * 0.3f;
+        f.flee = Quaternion.Euler(0, Random.Range(-35f, 35f), 0) * Level(f.at - from).normalized;
+        if (scared > 0) return;
+        // The whole shoal makes for deeper water.
+        scared = 3;
+        for (int a = 0; a < 8; a++) { var p = home + Quaternion.Euler(0, a * 45, 0) * Vector3.forward * 4; float g = w.GroundAt(p); if (g < -0.6f && g > -1.8f && Flat(p, from) > 4) { centre = home = p; break; } }
+        Wildlife.Say(WildSound.FishScatter, f.at, 0.4f);
+    }
+
+    void Swim(Fish f, float dt)
+    {
+        float time = w.Now;
+        f.fright = Mathf.Max(0, f.fright - dt * 1.3f);
+        Vector3 wish;
+        float grip;
+        if (f.fright > 0.35f) { wish = f.flee * 2.6f * f.fright; grip = 16; }
+        else
+        {
+            var to = centre - f.at; to.y = 0;
+            var apart = Vector3.zero; var with = Vector3.zero;
+            foreach (var o in fish) { if (o == f) continue; var d = f.at - o.at; float m = d.magnitude; if (m < 0.22f) apart += d / Mathf.Max(m, 0.02f) * (0.22f - m) * 4; else if (m < 0.8f) with += o.going; }
+            wish = to * 0.22f + apart + with * 0.06f + new Vector3(Wave(f.seed, time * 0.35f), 0, Wave(f.seed + 4, time * 0.35f)) * 0.16f;
+            wish = Vector3.ClampMagnitude(wish, scared > 0 ? 0.6f : 0.24f);
+            grip = 2.2f;
+        }
+        float floor = w.GroundAt(f.at), depth = Mathf.Min(floor + 0.1f - 0.45f * floor * (0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
+        if (floor > -0.16f) wish += Level(home - f.at).normalized * 1.5f; // never onto the beach
+        wish.y = (depth - f.at.y) * 2;
+        f.going = Vector3.Lerp(f.going, wish, 1 - Mathf.Exp(-grip * dt));
+        f.at += f.going * dt;
+        float speed = new Vector2(f.going.x, f.going.z).magnitude, was = f.yaw;
+        if (speed > 0.02f) f.yaw = Mathf.MoveTowardsAngle(f.yaw, Mathf.Atan2(f.going.x, f.going.z) * Mathf.Rad2Deg, (120 + speed * 500) * dt);
+        f.bend = Mathf.Lerp(f.bend, Mathf.Clamp(Mathf.DeltaAngle(was, f.yaw) / Mathf.Max(dt, 1e-4f) * 0.08f, -26, 26), 1 - Mathf.Exp(-12 * dt));
+        f.beat += dt * (2.2f + speed * 9) * Mathf.PI * 2;
+        float amp = Mathf.Lerp(2.5f, 15, Mathf.Clamp01(speed / 1.2f));
+        var r = f.body;
+        r.transform.SetPositionAndRotation(f.at, Quaternion.Euler(Mathf.Clamp(-f.going.y / Mathf.Max(speed, 0.15f) * 40, -25, 25), f.yaw, 3 * Wave(f.seed + 2, time * 0.5f)));
+        Quaternion Side(float lag, float k) => Quaternion.Euler(0, amp * k * Mathf.Sin(f.beat - lag) - f.bend * k, 0);
+        r.Set(root, Side(0, -0.35f)); r.Set(mid, Side(0.9f, 0.7f)); r.Set(rear, Side(1.8f, 1.1f)); r.Set(fin, Side(2.8f, 1.5f));
+        r.Apply();
+    }
+}

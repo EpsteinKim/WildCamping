@@ -28,6 +28,14 @@ public static class SoundBuilder
         place.owls = Takes("Ambience/owl");
         place.loons = Takes("Ambience/loon");
 
+        var animals = place.gameObject.AddComponent<AnimalSounds>();
+        animals.loons = place.loons;
+        animals.wings = Takes("Fishing/cast");
+        animals.splashes = Takes("Fishing/plop");
+        animals.rises = Takes("Fishing/nibble");
+        animals.hooves = Takes("Steps/forest");
+        animals.paws = Takes("Steps/grass");
+
         var feet = player.AddComponent<Footsteps>();
         feet.ground = ground;
         feet.surfaces = ground.terrainData.terrainLayers.Select(l => new Footsteps.Surface { name = l.name, steps = Takes("Steps/" + l.name) }).ToArray();

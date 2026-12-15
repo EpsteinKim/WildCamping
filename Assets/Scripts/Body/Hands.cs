@@ -46,7 +46,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += ((1 - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.45f ? Job.Line : angler.Casting ? Job.Butt : Job.Crank;
+        var want = angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -85,7 +85,11 @@ public class Hands : MonoBehaviour
         var shoulder = eye.position + Vector3.Lerp(ahead * new Vector3(side * 0.22f, -0.3f, -0.04f), eye.rotation * new Vector3(side * 0.22f, -0.3f, -0.04f), 0.35f) + low;
         var arm = pose.Wrist - shoulder;
         float most = (HandShape.UpperArm + HandShape.Forearm) * 0.965f;
-        if (arm.magnitude > most) shoulder = pose.Wrist - arm.normalized * most;
+        if (arm.magnitude > most)
+        {
+            shoulder += arm.normalized * Mathf.Min(arm.magnitude - most, 0.15f);
+            pose.Wrist = shoulder + Vector3.ClampMagnitude(pose.Wrist - shoulder, most); // out of reach: stretch towards it
+        }
         pose.Shoulder = shoulder;
         pose.Elbow = HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, ahead * new Vector3(side * 1.3f, -1, -0.1f));
     }

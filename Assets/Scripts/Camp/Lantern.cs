@@ -17,6 +17,7 @@ public class Lantern : Chore
 
     bool carried, was;
     Grip grip;
+    HandHold onHandle;
     float held, top, swing, swingSpeed, roll, rollSpeed;
     Vector3 before, pace;
 
@@ -26,6 +27,7 @@ public class Lantern : Chore
     {
         base.Begin(owner);
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
+        onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
 
     void Start() => Save.Part("lantern", () =>
@@ -88,6 +90,7 @@ public class Lantern : Chore
         was = press.hold;
         if (!carried) return;
         held += dt;
+        camper.Held[0] = onHandle;
         if (click && grip.There) { Light(!flame.enabled); Lit?.Invoke(flame.enabled); held = 0; }
 
         // A pendulum pushed by every change of pace and by each step.

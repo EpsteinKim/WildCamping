@@ -28,6 +28,7 @@ public class Chopper : Chore
     readonly List<Rigidbody> halves = new();
     readonly List<(Transform body, Vector3 from, Quaternion turn, Transform slot)> flying = new();
     Vector3 top, aim;
+    HandHold onHatchet;
     float t, raise, power, cracked, fetched;
     float miss, bent;
 
@@ -38,6 +39,7 @@ public class Chopper : Chore
     {
         base.Begin(owner);
         body = GetComponent<CharacterController>();
+        onHatchet = new HandHold(hatchet, Butt, Vector3.up, Vector3.right, 0.016f);
         rest = new Pose(hatchet.position, hatchet.rotation);
         var box = block.GetComponentInChildren<Renderer>().bounds;
         top = new Vector3(box.center.x, box.max.y, box.center.z);
@@ -113,6 +115,7 @@ public class Chopper : Chore
         t += dt;
         Fly(dt);
         if (!Busy) { if (act == Act.Fallen && (transform.position - top).sqrMagnitude > 400) Stack(); return; }
+        camper.Held[1] = onHatchet;
         if (act == Act.Ready)
         {
             if (press.leave && raise <= 0 && (transform.position - top).sqrMagnitude > 9) { Quit(); return; }

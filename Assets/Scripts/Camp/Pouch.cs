@@ -23,6 +23,7 @@ public class Pouch : Chore
     bool open;
     float closing;
     int chosen;
+    HandHold onCloth;
 
     public override bool Busy => open || closing > 0;
     public bool Full => things.Count >= Most;
@@ -33,6 +34,7 @@ public class Pouch : Chore
     {
         base.Begin(owner);
         cloth.gameObject.SetActive(false);
+        onCloth = new HandHold(cloth, new Vector3(0, -0.004f, 0), Vector3.forward);
     }
 
     void Start() => Save.Part("pouch", () => things.ConvertAll(f => (int)f), list =>
@@ -93,6 +95,7 @@ public class Pouch : Chore
             }
             else { closing = 0.4f; held.Again(); }
         }
+        if (Busy) camper.Held[0] = onCloth;
         if (closing > 0)
         {
             held.Hold(dt, new Vector3(-0.35f, -0.75f, 0.2f), Quaternion.identity, 1);

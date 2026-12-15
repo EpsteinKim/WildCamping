@@ -95,11 +95,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float high = at.y * 2 - 1, mottle = Grain(p * _Low.w * 5), speck = Grain(p * _Low.w * 17);
     float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, side.x + (mottle - 0.5) * 0.3));
 
-    // A trout: olive back with dark spots, a rose band, pale belly.
-    float3 skin = lerp(float3(0.50, 0.46, 0.38), float3(0.34, 0.34, 0.29), smoothstep(-0.65, -0.1, high));
-    skin = lerp(skin, float3(0.40, 0.19, 0.16), exp(-pow((high - 0.02) / 0.13, 2)) * 0.6);
-    skin = lerp(skin, float3(0.085, 0.09, 0.045), smoothstep(0.05, 0.5, high + (mottle - 0.5) * 0.3));
-    skin *= 1 - 0.8 * smoothstep(0.60, 0.66, speck) * smoothstep(-0.15, 0.25, high);
+    float3 skin = surfaceData.baseColor;
 
     // Cooking turns the skin dull and creamy, then gold from the thin parts inwards, then black in spots that join up.
     float3 done = lerp(skin, dot(skin, 0.33) * 0.8 + float3(0.24, 0.185, 0.105), 0.8);
@@ -112,10 +108,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = lerp(colour, float3(0.012, 0.010, 0.009), black);
     float oil = smoothstep(0.2, 0.9, brown) * (0.35 + 0.65 * mottle);
     surfaceData.perceptualSmoothness = lerp(lerp(0.4, 0.82, saturate(flank.x * 1.3 - 0.3)), 0.72, oil) * (1 - 0.8 * black);
-    surfaceData.metallic = 0;
+    surfaceData.metallic *= 1 - saturate(flank.y * 2);
 
-    // Scales first, blisters later.
-    float e = 0.02, rough = lerp(0.10, 0.5, saturate(brown));
+    // Blisters as it browns.
+    float e = 0.02, rough = 0.5 * saturate(brown);
     float3 s = p * _Low.w * 9;
     float3 slope = float3(Grain(s + float3(e, 0, 0)), Grain(s + float3(0, e, 0)), Grain(s + float3(0, 0, e))) - Grain(s);
     surfaceData.normalWS = normalize(surfaceData.normalWS - TransformObjectToWorldDir(slope, false) * rough * 3 / max(length(TransformObjectToWorldDir(float3(0, 0, 1), false)), 1e-4));

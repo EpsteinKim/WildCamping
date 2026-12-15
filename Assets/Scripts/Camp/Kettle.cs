@@ -29,6 +29,7 @@ public class Kettle : Chore
     Color broth;
     readonly List<GameObject> served = new();
     MaterialPropertyBlock block;
+    HandHold onPot, onBowl, onSpoon;
 
     public override bool Busy => act != Act.None;
     public override bool Wants(CampSpot spot) => Busy || Is(spot, CampSpot.Kind.Pot) && pot.Sim.water > 0.05f;
@@ -37,6 +38,9 @@ public class Kettle : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
+        onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f);
+        onBowl = new HandHold(bowl, new Vector3(0, 0.036f, 0), Vector3.up, Vector3.left, 0.056f, 0.03f);
+        onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.007f);
         Show(bowl, false); Show(spoon, false); Show(stream, false);
         Show(bowlBroth.transform, false);
     }
@@ -116,6 +120,7 @@ public class Kettle : Chore
         t += dt;
         bool click = press.hold && !was;
         was = press.hold;
+        if (act is Act.Carry or Act.Fill or Act.Pour) camper.Held[1] = onPot;
         switch (act)
         {
             case Act.None: Around(dt, press); break;
@@ -147,6 +152,7 @@ public class Kettle : Chore
             pot.Stir(dt);
             if (Mathf.Floor(before / Mathf.PI) != Mathf.Floor(round / Mathf.PI)) Stirred?.Invoke();
         }
+        camper.Held[1] = onSpoon;
         Spoon(InPot(), Mathf.SmoothStep(0, 1, stir), Vector3.zero);
     }
 
@@ -215,6 +221,7 @@ public class Kettle : Chore
     void Meal(float dt, bool click)
     {
         bool away = act == Act.Done;
+        (camper.Held[0], camper.Held[1]) = (onBowl, onSpoon);
         bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : new Vector3(-0.06f, -0.25f, 0.4f), Quaternion.Euler(0, 20, 0), 0.85f);
         var inBowl = bowl.TransformPoint(0.012f, 0.032f, -0.008f);
         if (act == Act.Ladle)

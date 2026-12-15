@@ -39,6 +39,7 @@ public class Forage : Chore
     Find looked, picking;
     Transform inHand;
     Grip grip;
+    HandHold onFind;
     Vector2Int here = new(int.MinValue, 0);
     float t, yaw, pitch, yawTo, pitchTo, crouch;
     bool loose, put;
@@ -224,6 +225,7 @@ public class Forage : Chore
         picking = looked;
         looked = null;
         (t, loose, put) = (0, false, false);
+        onFind = new HandHold(picking.body, picking.body.InverseTransformPoint(picking.at), Vector3.up, new Vector3(1, 0.3f, 0), 0.014f, 0.03f);
         walker.Seated = true; // the feet stay while bending down
         var to = picking.at - eye.position;
         float flat = new Vector2(to.x, to.z).magnitude;
@@ -263,16 +265,24 @@ public class Forage : Chore
                 foreach (var g in picking.gone) g.gameObject.SetActive(false);
             }
             grip = new Grip(inHand, eye, 0.55f);
+            onFind = picking.food switch
+            {
+                Food.Berries => new HandHold(inHand, new Vector3(0, -0.001f, 0), Vector3.forward),
+                Food.Garlic => new HandHold(inHand, new Vector3(0, 0.004f, 0.085f), Vector3.back, new Vector3(1, 0.3f, 0), 0.01f, 0.03f),
+                Food.Twigs => new HandHold(inHand, new Vector3(0, 0.012f, 0), Vector3.back, new Vector3(0.3f, 1, 0), 0.024f),
+                _ => onFind,
+            };
         }
         if (loose)
         {
             // Looked at from all sides, then into the pouch at the left hip.
             if (!put && t > 2.2f) { put = true; grip.Again(); Picked?.Invoke(picking.food, inHand.position); }
             bool upright = picking.food == Food.Mushroom;
-            float show = (t - 1.15f) * 75;
+            float show = (t - 1.15f) * 30;
             var lie = picking.food switch { Food.Mushroom => Quaternion.Euler(-14, show, 8), Food.Garlic => Quaternion.Euler(52, 192 + show * 0.2f, 0), Food.Twigs => Quaternion.Euler(-12, 62 + show * 0.2f, 0), _ => Quaternion.Euler(-28, show * 0.3f, 0) };
             grip.Hold(dt, put ? new Vector3(-0.22f, -0.6f, 0.2f) : new Vector3(0.02f, upright ? -0.14f : -0.09f, 0.36f), lie);
         }
+        if (t > 0.35f) camper.Held[1] = onFind;
         if (t < Long) return;
         Pot.Discard(inHand.gameObject);
         pouch.Put(picking.food);

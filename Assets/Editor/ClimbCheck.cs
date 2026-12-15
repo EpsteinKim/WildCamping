@@ -8,7 +8,8 @@ class ClimbCheck
     readonly GameObject player;
     readonly Climber climber;
     readonly Falls falls;
-    readonly StandInBody figure;
+    readonly StandInLegs legs;
+    readonly Hands hands;
     readonly Camera cam;
     readonly Transform cliff;
     readonly RenderTexture rt = new(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -22,11 +23,12 @@ class ClimbCheck
         cam = player.GetComponentInChildren<Camera>();
         climber = player.GetComponent<Climber>();
         falls = player.GetComponent<Falls>();
-        figure = player.GetComponent<StandInBody>();
+        legs = player.GetComponent<StandInLegs>();
+        hands = player.GetComponent<Hands>();
         cliff = GameObject.Find("Practice cliff").transform;
         climber.bot = true;
         // The same start as in the game, which does not happen by itself outside play mode.
-        foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), falls, climber, figure })
+        foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), falls, climber, legs, hands })
             foreach (var call in new[] { "Awake", "OnEnable", "Start" })
                 part.GetType().GetMethod(call, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(part, null);
         climber.Sim.Happened += (e, at, s) => { if (e != ClimbEvent.Breath && e != ClimbEvent.Step && e != ClimbEvent.LetGo) Log($"{e} {s:0.00} at height {at.y - cliff.position.y:0.00}"); };
@@ -41,11 +43,12 @@ class ClimbCheck
     void Shot(string name, Vector3? from = null, Vector3? to = null)
     {
         if (!pictures) return;
-        figure.Draw();
+        legs.Draw();
+        hands.Draw(1 / fps);
         Vector3 p = cam.transform.position; var r = cam.transform.rotation;
         if (from != null) cam.transform.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to.Value - from.Value));
         cam.targetTexture = rt;
-        for (int i = 0; i < 40; i++) cam.Render();
+        BodyCheck.Render(cam, 40);
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes($"Logs/climb/{name}.jpg", image.EncodeToJPG(88));

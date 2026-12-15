@@ -42,7 +42,6 @@ public static class CampBuilder
         camper.ground = ground;
         camper.woodpile = pile;
         camper.stickShape = Model("stick");
-        camper.fishShape = angler.fishShape;
         camper.fishSkin = Skin("fish", null, Color.white, 0.6f, heat: "_ROASTED");
         camper.steam = Particles("Steam", camp, 2.2f, 0.5f, 0.05f, 0.35f, 0.04f);
         Debug.Log("CAMP ADDED " + hearth);

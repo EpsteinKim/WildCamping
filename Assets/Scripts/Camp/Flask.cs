@@ -30,6 +30,7 @@ public class Flask : Chore
     int left;
     bool done, was;
     MaterialPropertyBlock block;
+    HandHold onFlask, onCup;
 
     public override bool Busy => act != Act.None;
 
@@ -37,6 +38,8 @@ public class Flask : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
+        onFlask = new HandHold(flask, new Vector3(0, 0.13f, 0), Vector3.up, Vector3.right, 0.05f);
+        onCup = new HandHold(cup, new Vector3(0, 0.03f, 0), Vector3.up, Vector3.left, 0.034f, 0.03f);
         foreach (var t in new[] { flask, cup, stream, tea.transform }) t.gameObject.SetActive(false);
     }
 
@@ -81,7 +84,9 @@ public class Flask : Chore
             if (press.flask && camper.HandsFree) Open(press.spot);
             return;
         }
+        if (flask.gameObject.activeSelf) camper.Held[1] = onFlask;
         if (act == Act.Fill) { Fill(dt); return; }
+        camper.Held[0] = onCup;
 
         bool away = act == Act.Away;
         float pour = act == Act.Pour ? Ease(0.7f, 1.15f, t) * (1 - Ease(1.9f, 2.3f, t)) : 0, drink = act == Act.Sip ? Ease(0, 0.55f, t) * (1 - Ease(1.1f, 1.6f, t)) : 0;

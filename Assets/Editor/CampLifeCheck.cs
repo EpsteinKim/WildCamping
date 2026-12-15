@@ -20,6 +20,7 @@ public static class CampLifeCheck
     static Walker walker;
     static Campfire fire;
     static Pot pot;
+    static Hands hands;
     static RenderTexture rt;
     static Texture2D image;
     static ParticleSystem[] all;
@@ -73,6 +74,8 @@ public static class CampLifeCheck
         fire.Begin();
         pot.Begin();
         camper.Begin();
+        hands = player.GetComponent<Hands>();
+        hands.Setup();
         all = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include);
         Directory.CreateDirectory("Logs/camplife");
         rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -96,6 +99,7 @@ public static class CampLifeCheck
             Physics.simulationMode = SimulationMode.Script;
             Physics.Simulate(dt);
             Physics.simulationMode = SimulationMode.FixedUpdate; // it is a project setting and would be kept
+            hands.Draw(dt);
             foreach (var p in all) if (p.gameObject.activeInHierarchy) p.Simulate(dt, true, false);
         }
         var hint = Object.FindAnyObjectByType<Hint>();

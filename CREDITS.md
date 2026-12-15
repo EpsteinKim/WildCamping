@@ -59,6 +59,22 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 
 글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.
 
+장소(대피소, 돌탑, 휘어진 나무, 잠긴 나무): Poly Haven wood_planks_grey, old_planks_02, Lantern_01, wooden_stool_01, barrel_stove, wooden_bucket_01, can_rusted, dead_tree_trunk_02, CC0. 전나무와 바위는 위의 모델을 다시 썼다. Tools/make_places.py로 만들었다.
+
+일지 글씨: 나눔손글씨 펜(Nanum Pen Script), Copyright (c) 2010 NHN Corporation, SIL Open Font License 1.1 (fonts.google.com/specimen/Nanum+Pen+Script). 앞 일곱 장은 Tools/make_pages.py가 그림으로 만들고, 마지막 장은 게임에 든 글꼴 파일(Assets/Art/Places/NanumPen.ttf, 라이선스 NanumPen-OFL.txt)로 쓴다. 종이는 직접 생성했다.
+
+밤하늘(별, 은하수)과 새벽 안개 모양: 직접 생성(DayBuilder). 달 표면 사진: Unity HDRP 패키지에 든 MoonAlbedo.png, Unity Companion License.
+
+## 물고기 (반드시 표시, CC BY 4.0)
+Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈대를 넣었다. Sketchfab에 공개된 스캔을 Objaverse(huggingface.co/datasets/allenai/objaverse)에서 로그인 없이 받았다. 게임 안 크레딧 화면에는 아래 글을 그대로 넣어야 한다.
+- "ビワマス Biwa Masu Salmon, Oncorhynchus masou ssp." by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/126ba459d6dd4d2db660882a3c68a17b, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged, repainted as a rainbow trout. (Fish/trout)
+- "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0. Modified: retopologised, rigged. (Fish/minnow)
+- "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0. Modified: retopologised, rigged. (Fish/char)
+
+## 손
+- "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
+- 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
+
 야영지에서 하는 일(채집, 냄비, 차, 장작): Tools/make_camplife.py로 줄이고 거리별 모델을 더했다.
 - 그물버섯 한 쌍: "Boletus Edulis", armand_81, CC BY 4.0 (sketchfab.com/3d-models/5b44bf5273414a8193df3033c9cddb5e, Objaverse에서 받음)
 - 그물버섯 하나: "Boletus edulis mushroom", JevinJones, CC BY 4.0 (d4ce6c6ce6e5449485936f9efb46a97c, Objaverse). 색을 갈색으로 고쳤다.

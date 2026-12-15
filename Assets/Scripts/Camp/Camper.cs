@@ -31,6 +31,8 @@ public class Camper : MonoBehaviour
     public int FishInBag => bag.Count;
     public float TakeFish() => bag.Dequeue();
     public Kettle kettle { get; private set; }
+    /// How the left and the right hand hold things right now; null for an empty hand.
+    public readonly HandHold[] Held = new HandHold[2];
     public CookingSim Cooking { get; private set; }
     public bool Seated => seat;
     public bool HandsFree => !log && Cooking == null && !Busy;
@@ -43,7 +45,8 @@ public class Camper : MonoBehaviour
     Pouch pouch;
     Flask flask;
     readonly RaycastHit[] hits = new RaycastHit[8];
-    Transform eye, log, stick, fish;
+    Transform eye, log, stick, fish, stickEnd;
+    HandHold onLog, onStick;
     Walker walker;
     Angler angler;
     CharacterController body;
@@ -93,6 +96,7 @@ public class Camper : MonoBehaviour
     public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false)
     {
         Settle(dt, leave);
+        Held[0] = Held[1] = null;
 
         var spot = walker.HandsFull ? null : Looked();
         bool rod = HandsFree && !walker.HandsFull;
@@ -189,6 +193,7 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
+        onLog = new HandHold(log, Vector3.zero, Vector3.back, Vector3.down, 0.07f);
         (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
         TookLog?.Invoke();
     }
@@ -204,6 +209,7 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
+        Held[1] = onLog;
         float t = Mathf.SmoothStep(0, 1, holdAge / 0.45f);
         log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.16f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.5f), t);
         log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(8, 68, 20), t);
@@ -215,6 +221,9 @@ public class Camper : MonoBehaviour
     {
         Cooking = new CookingSim(kg);
         stick = Instantiate(stickShape).transform;
+        // The stick rolls in the fingers, so the hand has a place of its own.
+        stickEnd = new GameObject("Stick end").transform;
+        onStick = new HandHold(stickEnd, Vector3.forward * 0.09f, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         fish.GetComponent<MeshFilter>().sharedMesh = fishShape;
@@ -264,6 +273,8 @@ public class Camper : MonoBehaviour
         }
         hand = Quaternion.Slerp(hand, Quaternion.LookRotation(aim - grip), 1 - Mathf.Exp(-9 * dt));
         var at = aim - hand * Vector3.forward * along;
+        stickEnd.SetPositionAndRotation(at, hand);
+        Held[1] = onStick;
         stick.SetPositionAndRotation(at, hand * Quaternion.Euler(0, 0, spin) * Quaternion.Euler(0, 180, 0)); // the model points along -z
         fish.localScale = Vector3.one * size;
         fish.rotation = stick.rotation;
@@ -303,6 +314,7 @@ public class Camper : MonoBehaviour
         var rate = steam.emission;
         rate.rateOverTime = 0;
         Discard(stick.gameObject);
+        Discard(stickEnd.gameObject);
         Discard(fish.gameObject);
         Cooking = null;
         meal = -1;

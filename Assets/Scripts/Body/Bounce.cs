@@ -52,7 +52,7 @@ public class Bounce : MonoBehaviour
     {
         fresh = false;
         block ??= new MaterialPropertyBlock();
-        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity, Nearness());
+        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
         foreach (var r in All())
         {
             r.GetPropertyBlock(block);

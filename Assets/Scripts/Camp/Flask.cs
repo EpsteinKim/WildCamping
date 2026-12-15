@@ -1,0 +1,213 @@
+using System;
+using UnityEngine;
+
+/// The thermos: filled from the pot, carried along, poured and drunk anywhere with T.
+public class Flask : Chore
+{
+    public Transform flask, cup, stream;
+    public Renderer tea;
+    public ParticleSystem steam;
+    /// The one that stands in camp until it is taken.
+    public GameObject standing;
+
+    /// For sound.
+    public event Action Took, Filled, Opened, Poured, Sipped, PutAway;
+    public event Action<string> Drank;
+
+    public const int Cups = 3;
+
+    [Serializable] struct State { public bool mine; public int cups; public Color colour; public string taste; public double since; }
+
+    enum Act { None, Fill, Pour, Drink, Sip, Away }
+
+    const int Sips = 3;
+    static readonly int BrothId = Shader.PropertyToID("_Broth"), BoilId = Shader.PropertyToID("_Boil");
+
+    State own;
+    Act act;
+    Grip flaskHeld, cupHeld;
+    float t;
+    int left;
+    bool done, was;
+    MaterialPropertyBlock block;
+    HandHold onFlask, onCup;
+
+    public override bool Busy => act != Act.None;
+
+    public override void Begin(Camper owner)
+    {
+        base.Begin(owner);
+        block = new MaterialPropertyBlock();
+        onFlask = new HandHold(flask, new Vector3(0, 0.13f, 0), Vector3.up, Vector3.right, 0.05f);
+        onCup = new HandHold(cup, new Vector3(0, 0.03f, 0), Vector3.up, Vector3.left, 0.034f, 0.03f);
+        foreach (var t in new[] { flask, cup, stream, tea.transform }) t.gameObject.SetActive(false);
+    }
+
+    void Start() => Save.Part("flask", () => own, s =>
+    {
+        own = s;
+        own.cups = Mathf.Clamp(s.cups, 0, Cups);
+        standing.SetActive(!own.mine);
+    });
+
+    /// 1 just filled to 0 as cold as the air, about sixteen hours later.
+    float Heat => Mathf.Clamp01(1.1f - (float)(Save.Clock() - own.since) / 16);
+
+    bool CanFill(CampSpot spot) => own.mine && Is(spot, CampSpot.Kind.Pot) && camper.kettle.pot.Sim.Tea && camper.kettle.pot.Sim.temperature > 70 && camper.kettle.pot.Sim.water > 0.35f && own.cups < Cups;
+
+    public override string Offer(CampSpot spot)
+    {
+        if (act == Act.Drink) return "왼쪽 버튼  마시기   T  넣기";
+        if (act != Act.None) return "";
+        return Is(spot, CampSpot.Kind.Flask) ? "E  보온병 챙기기" : "";
+    }
+
+    /// Said along with what the pot offers.
+    public string Aside(CampSpot spot) => act == Act.None && CanFill(spot) ? "   T  보온병에 담기" : "";
+
+    public override void Use(CampSpot spot)
+    {
+        if (act != Act.None || !Is(spot, CampSpot.Kind.Flask)) return;
+        own.mine = true;
+        standing.SetActive(false);
+        Took?.Invoke();
+        Hint.Say("끓는 냄비 앞에서 T로 담고, 어디서든 T로 꺼내 마십니다");
+    }
+
+    public override void Tick(float dt, Press press)
+    {
+        t += dt;
+        bool click = press.hold && !was;
+        was = press.hold;
+        if (act == Act.None)
+        {
+            if (press.flask && camper.HandsFree) Open(press.spot);
+            return;
+        }
+        if (flask.gameObject.activeSelf) camper.Held[1] = onFlask;
+        if (act == Act.Fill) { Fill(dt); return; }
+        camper.Held[0] = onCup;
+
+        bool away = act == Act.Away;
+        float pour = act == Act.Pour ? Ease(0.7f, 1.15f, t) * (1 - Ease(1.9f, 2.3f, t)) : 0, drink = act == Act.Sip ? Ease(0, 0.55f, t) * (1 - Ease(1.1f, 1.6f, t)) : 0;
+        var rest = new Vector3(-0.07f, -0.2f, 0.36f);
+        cupHeld.Hold(dt, away ? new Vector3(-0.2f, -0.7f, 0.3f) : Vector3.Lerp(rest, new Vector3(0, -0.125f, 0.125f), drink), Quaternion.Euler(-48 * drink * (1.3f - 0.3f * left), 0, 0), 1 - drink * 0.9f);
+        if (act == Act.Pour)
+        {
+            bool leaves = t > 2.3f;
+            flaskHeld.Hold(dt, leaves ? new Vector3(0.3f, -0.8f, 0.3f) : Vector3.Lerp(new Vector3(0.13f, -0.32f, 0.42f), new Vector3(0.11f, -0.17f, 0.38f), pour), Quaternion.Euler(0, 0, 98 * pour), 1);
+            bool runs = t is > 1.12f and < 1.9f;
+            if (stream.gameObject.activeSelf != runs) stream.gameObject.SetActive(runs);
+            if (runs)
+            {
+                if (!done) { done = true; Poured?.Invoke(); }
+                Level(Mathf.InverseLerp(1.12f, 1.9f, t) * Sips);
+                Kettle.Stream(stream, new Vector3(cup.position.x, Mathf.Max(cup.position.y + 0.065f, flask.TransformPoint(0, 0.29f, 0).y), cup.position.z), tea.transform.position.y, 0.0065f, own.colour);
+            }
+            if (leaves && t - dt <= 2.3f) flaskHeld.Again();
+            if (t > 2.9f) { flask.gameObject.SetActive(false); left = Sips; Level(left); own.cups--; Go(Act.Drink); }
+        }
+        if (act is Act.Drink or Act.Sip)
+        {
+            steam.transform.position = tea.transform.position;
+            if (press.flask) { Leave(); return; }
+        }
+        if (act == Act.Drink && click) Go(Act.Sip);
+        if (act == Act.Sip && !done && t > 0.85f) { done = true; Sipped?.Invoke(); Level(--left); }
+        if (act == Act.Sip && t > 1.65f)
+        {
+            if (left > 0) { act = Act.Drink; return; }
+            Warmth.Add(0.1f + 0.4f * Heat);
+            string taste = Heat > 0.25f ? own.taste : "미지근하게 식었다. 그래도 목은 축인다";
+            Hint.Say(taste);
+            Drank?.Invoke(taste);
+            Leave();
+        }
+        if (away && t > 0.5f) { cup.gameObject.SetActive(false); act = Act.None; }
+    }
+
+    void Go(Act next) => (act, t, done) = (next, 0, false);
+
+    void Open(CampSpot spot)
+    {
+        if (CanFill(spot)) { Go(Act.Fill); flaskHeld = Raise(flask, new Vector3(0.3f, -0.8f, 0.3f)); return; }
+        if (!own.mine) { Hint.Say("보온병은 야영지에 있습니다"); return; }
+        if (own.cups == 0) { Hint.Say("보온병이 비었습니다. 끓인 물이나 차를 담아 오세요"); return; }
+        Go(Act.Pour);
+        flaskHeld = Raise(flask, new Vector3(0.3f, -0.8f, 0.3f));
+        cupHeld = Raise(cup, new Vector3(-0.25f, -0.7f, 0.3f));
+        Level(0);
+        Opened?.Invoke();
+    }
+
+    Grip Raise(Transform what, Vector3 from)
+    {
+        what.gameObject.SetActive(true);
+        what.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * from;
+        return new Grip(what, eye);
+    }
+
+    void Leave()
+    {
+        Steam(0);
+        cupHeld.Again();
+        Go(Act.Away);
+        PutAway?.Invoke();
+    }
+
+    /// Dipped under the rim of the pot and drawn out full.
+    void Fill(float dt)
+    {
+        var sim = camper.kettle.pot.Sim;
+        var over = camper.kettle.pot.transform.TransformPoint(0, camper.kettle.pot.Level + 0.02f, 0);
+        float down = Ease(0.35f, 0.9f, t) * (1 - Ease(1.6f, 2.1f, t));
+        camper.kettle.Lean(Ease(0.1f, 0.8f, t) * (1 - Ease(1.8f, 2.6f, t)));
+        var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        if (t < 2.1f)
+        {
+            flaskHeld.Hold(dt, new Vector3(0.12f, -0.3f, 0.45f), Quaternion.identity, 1);
+            // The neck goes in first.
+            flask.position = Vector3.Lerp(flask.position, over + level * new Vector3(0.2f, 0.16f, -0.02f), down);
+            flask.rotation = Quaternion.Slerp(flask.rotation, level * Quaternion.Euler(0, 0, 128), down);
+        }
+        else
+        {
+            if (t - dt < 2.1f) flaskHeld.Again();
+            flaskHeld.Hold(dt, new Vector3(0.3f, -0.8f, 0.3f), Quaternion.identity, 1);
+        }
+        if (!done && t > 1.2f)
+        {
+            done = true;
+            string taste = sim.Plain ? "뜨거운 물 한 모금이 목을 타고 내려간다" : sim.Taste();
+            var colour = sim.Colour;
+            while (own.cups < Cups && sim.Draw(0.15f)) own.cups++;
+            (own.colour, own.taste, own.since) = (colour, taste, Save.Clock());
+            Filled?.Invoke();
+        }
+        if (t < 2.7f) return;
+        flask.gameObject.SetActive(false);
+        act = Act.None;
+        Hint.Say($"보온병에 {(own.cups == 1 ? "한" : own.cups == 2 ? "두" : "세")} 잔을 담았습니다");
+    }
+
+    void Level(float sips)
+    {
+        float full = sips / Sips;
+        if (tea.gameObject.activeSelf != full > 0) tea.gameObject.SetActive(full > 0);
+        tea.transform.localPosition = Vector3.up * Mathf.Lerp(0.006f, 0.046f, full);
+        tea.transform.localScale = Vector3.one * Mathf.Lerp(0.0275f, 0.0325f, full);
+        block.SetVector(BrothId, own.colour);
+        block.SetVector(BoilId, Vector4.zero);
+        tea.SetPropertyBlock(block);
+        Steam(full > 0 ? Heat : 0);
+    }
+
+    void Steam(float amount)
+    {
+        steam.transform.position = tea.transform.position;
+        var rate = steam.emission;
+        rate.rateOverTime = amount * 9;
+        var main = steam.main;
+        main.startColor = new Color(0.92f, 0.93f, 0.95f, 0.26f * amount);
+    }
+}

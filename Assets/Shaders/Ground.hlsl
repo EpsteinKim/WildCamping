@@ -4,6 +4,7 @@
 // Keeps the package's declarations and its own shading for variants without a normal map per pixel.
 #define TerrainLitShade PackageTerrainLitShade
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLit_Splatmap.hlsl"
+#include "Assets/Shaders/Rain.hlsl"
 #undef TerrainLitShade
 
 #include "Assets/Shaders/RockTint.hlsl"
@@ -206,6 +207,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * 0.75, 0.78, wet);
+    Soak(Wet(p), facing.y, 1 - white, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     surface.ao = k.mask.g * lerp(0.45, 1, open);
 #endif

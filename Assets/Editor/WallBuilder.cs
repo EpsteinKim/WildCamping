@@ -92,7 +92,9 @@ public static class WallBuilder
         crags.faces = Pitches.Select(p => Face(p, root)).ToArray();
         Rubble(root);
         Waymarks(root);
-        foreach (var (_, at, yaw) in Camps) Bivouac(root, at, yaw);
+        var beds = root.gameObject.AddComponent<Bivouacs>();
+        beds.sleeper = player.GetComponent<Sleeper>();
+        beds.bags = Camps.Select(c => Bivouac(root, c.at, c.yaw)).Append(beds.sleeper.bag).ToArray();
         Summit(root, player);
         Air(player, root);
         Debug.Log("WALL ADDED"); // whoever builds the world saves it; saving here would keep the cuts of a mere trial
@@ -333,7 +335,7 @@ public static class WallBuilder
     };
 
     /// A low wall against the wind, a bag, and a stone to sit on with the view ahead.
-    static void Bivouac(Transform root, Vector3 at, float yaw)
+    static Transform Bivouac(Transform root, Vector3 at, float yaw)
     {
         var turn = Quaternion.Euler(0, yaw, 0); // the way one looks
         GameObject Put(string asset, Vector3 off, float spin, float size = 1)
@@ -343,7 +345,8 @@ public static class WallBuilder
             go.transform.localScale = Vector3.one * size;
             return go;
         }
-        Put(World + "camp_bag.prefab", new Vector3(-1.9f, 0, -0.5f), 90);
+        var bag = Put(World + "camp_bag.prefab", new Vector3(-1.9f, 0, -0.5f), 90);
+        bag.AddComponent<CampSpot>().kind = CampSpot.Kind.Bed;
         Put(World + "camp_thermos.prefab", new Vector3(0.75f, 0, 0.1f), 40);
         var seat = Stone(root, at + turn * new Vector3(0.2f, 0, -0.2f), 0.42f, 9);
         seat.transform.rotation = turn;
@@ -359,6 +362,7 @@ public static class WallBuilder
             var s = Stone(root, at + turn * new Vector3(-2.8f + i * 0.5f, 0, -1.38f), R(0.18f, 0.26f), 6 + rng.Next(7));
             s.transform.position += Vector3.up * 0.2f;
         }
+        return bag.transform;
     }
 
     static void Summit(Transform root, GameObject player)
@@ -386,7 +390,6 @@ public static class WallBuilder
         var heights = player.AddComponent<Heights>();
         heights.howl = Clips("Ambience/wind_high")[0];
         heights.drift = Flakes("Blown snow", root, 2.2f, 1, 260);
-        heights.breath = Flakes("Breath", root, 1.6f, 0.17f, 90);
         var climber = player.GetComponent<Climber>();
         climber.touches = Clips("Steps/cliff_");
         climber.strikes = Clips("Camp/pick_");
@@ -426,13 +429,9 @@ public static class WallBuilder
         var grow = ps.sizeOverLifetime;
         grow.enabled = true;
         grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 0.3f, 1, 1.5f));
-        var slow = ps.limitVelocityOverLifetime;
-        slow.enabled = name == "Breath";
-        slow.limit = 0.15f;
-        slow.dampen = 0.06f;
         var curl = ps.noise;
         curl.enabled = true;
-        curl.strength = name == "Breath" ? 0.08f : 0.7f;
+        curl.strength = 0.7f;
         curl.frequency = 0.6f;
         var fade = new Gradient();
         fade.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.15f), new GradientAlphaKey(0.4f, 0.55f), new GradientAlphaKey(0, 1) });

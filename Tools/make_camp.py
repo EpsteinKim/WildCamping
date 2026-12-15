@@ -128,8 +128,8 @@ def tube(name, path, radii, sides, mat, tile=.3, rough=0):
 
 def line(a, b, n, sag=0): return [Vector(a).lerp(Vector(b), i / n) - Vector((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
 
-# Converted models.
-for asset, name, counts in (('folding_wooden_stool', 'stool', (7000, 1500, 300)), ('brass_pot_01', 'pot', (4200, 1000, 260)), ('modified_thermos', 'thermos', (8000, 1400, 260)), ('hatchet', 'hatchet', (5500, 1000, 220))):
+# Converted models. The pot's mesh comes from make_camplife.py, without its lid.
+for asset, name, counts in (('folding_wooden_stool', 'stool', (7000, 1500, 300)), ('modified_thermos', 'thermos', (8000, 1400, 260)), ('hatchet', 'hatchet', (5500, 1000, 220))):
     export(name, dress(join(name, load(asset)), name), counts)
 lantern = [dress(o, 'glass' if 'glass' in o.name else 'lantern') for o in load('Lantern_01')]
 export('lantern', join('lantern', sorted(lantern, key=lambda o: 'glass' in o.data.materials[0].name)), (14000, 3500, 600))

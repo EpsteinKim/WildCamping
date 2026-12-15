@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// The player's two arms. On the wall they follow Climber.Hands; with the rod out, the right hand holds it and the left one
-/// turns the reel, helps with the cast, holds the line over a landed fish, or lies under one that is let go. Otherwise they are out of sight.
+/// turns the reel, helps with the cast, holds the line over a landed fish, or lies under one that is let go.
+/// In camp they hold what Camper.Held says. Otherwise they are out of sight.
 [DefaultExecutionOrder(61)]
 public class Hands : MonoBehaviour
 {
@@ -14,6 +15,7 @@ public class Hands : MonoBehaviour
     Arm[] arms;
     Angler angler;
     Climber climber;
+    Camper camper;
     Transform eye, rod, knob;
     Job job;
     float crossed = 1, raised, raisedSpeed;
@@ -27,6 +29,7 @@ public class Hands : MonoBehaviour
         foreach (var a in arms) { Bounce.On(a); a.gameObject.SetActive(false); }
         angler = GetComponent<Angler>();
         climber = GetComponent<Climber>();
+        camper = GetComponent<Camper>();
         eye = GetComponentInChildren<Camera>().transform;
     }
 
@@ -34,7 +37,17 @@ public class Hands : MonoBehaviour
     {
         bool climbing = climber && climber.Climbing, fishing = !climbing && angler && angler.enabled && angler.Rod;
         if (!fishing) raised = raisedSpeed = 0;
-        for (int i = 0; i < 2; i++) arms[i].gameObject.SetActive(climbing || fishing);
+        bool camping = !climbing && !fishing && camper;
+        for (int i = 0; i < 2; i++) arms[i].gameObject.SetActive(climbing || fishing || camping && camper.Held[i] != null);
+        if (camping)
+            for (int i = 0; i < 2; i++)
+                if (camper.Held[i] is { } held && held.on)
+                {
+                    raised = 1; // the thing itself comes up from below, and the hand with it
+                    Place(held.Pose(i == 0 ? -1 : 1), held.on, holding);
+                    Reach(holding, i == 0 ? -1 : 1);
+                    arms[i].Pose(holding);
+                }
         if (climbing) for (int i = 0; i < 2; i++) arms[i].Pose(climber.Hands[i]);
         if (fishing) Fish(dt);
     }
@@ -139,7 +152,7 @@ public class Hands : MonoBehaviour
 
     /// A fist round a bar of the given radius and half length. `index` is the bar's direction on the index finger's side, `back` where the back of the
     /// hand looks, `slope` how far the bar runs down the palm, `depth` and `reach` where it lies below and beyond the wrist. The thumb is set by hand.
-    static void Hold(HandPose pose, int side, Vector3 point, Vector3 index, Vector3 back, float radius, float half, float slope, float depth, float reach, float thumb, float press)
+    public static void Hold(HandPose pose, int side, Vector3 point, Vector3 index, Vector3 back, float radius, float half, float slope, float depth, float reach, float thumb, float press)
     {
         var across = new Vector3(-side, 0.18f, slope).normalized; // the knuckles stand lower towards the little finger
         pose.Rotation = Quaternion.LookRotation(index, back) * Quaternion.Inverse(Quaternion.LookRotation(across, Vector3.up));

@@ -1,10 +1,10 @@
 using UnityEngine;
 
-/// What height does to the player: wind that grows and pushes, snow blowing over ledges and ridges, breath that shows in the cold.
+/// What height does to the player: wind that grows and pushes, and snow blowing over ledges and ridges. Breath and cold are in Warmth.
 [DefaultExecutionOrder(62)]
 public class Heights : MonoBehaviour
 {
-    public ParticleSystem drift, breath;
+    public ParticleSystem drift;
     public AudioClip howl;
 
     const float Low = 420, High = 1150, SnowLine = 720;
@@ -12,16 +12,13 @@ public class Heights : MonoBehaviour
     Climber climber;
     Transform eye;
     AudioSource wind;
-    Vector3 was;
-    float lee = 1, look, puff, speed, owed;
+    float lee = 1, look, owed;
 
     void Start()
     {
         climber = GetComponent<Climber>();
         eye = GetComponentInChildren<Camera>().transform;
-        was = transform.position;
         wind = Voices.Source("Howling wind", transform, howl, 0);
-        climber.Sim.Happened += (e, at, effort) => { if (e == ClimbEvent.Breath) Breathe(0.4f + 0.6f * effort); };
     }
 
     /// 0 below the wall, 1 at the summit.
@@ -56,36 +53,7 @@ public class Heights : MonoBehaviour
         wind.pitch = 0.85f + 0.5f * strong;
         Voices.Run(wind, SoundLevels.Ambience * high * strong * 0.9f);
 
-        speed = Mathf.Lerp(speed, (transform.position - was).magnitude / dt, 1 - Mathf.Exp(-dt));
-        was = transform.position;
-        if (!climber.Climbing && (puff -= dt) < 0)
-        {
-            float effort = Mathf.Clamp01(speed / 6);
-            puff = Mathf.Lerp(3.8f, 1.7f, effort);
-            Breathe(0.3f + 0.4f * effort);
-        }
         Drift(dt, here, blow, Mathf.InverseLerp(SnowLine, SnowLine + 160, here.y) * Mathf.Clamp01(blow.magnitude / 9 - 0.25f));
-    }
-
-    /// 0 mild, 1 freezing.
-    static float Cold(float y) => Mathf.Clamp01(Share(y) * 0.75f + (Day.IsNight ? 0.35f : 0) + 0.3f * Ambience.Between(3, 8, 1.5f));
-
-    void Breathe(float deep)
-    {
-        float cold = Cold(eye.position.y);
-        if (cold < 0.15f) return;
-        var blow = At(eye.position) * lee;
-        for (int i = 0; i < 9; i++)
-        {
-            var p = new ParticleSystem.EmitParams
-            {
-                position = eye.position - eye.up * 0.11f + eye.forward * (0.16f + 0.015f * i) + Random.insideUnitSphere * 0.015f,
-                velocity = eye.forward * Mathf.Lerp(0.75f, 0.25f, i / 8f) * (0.6f + deep) - eye.up * 0.08f + blow * 0.12f,
-                startColor = new Color(0.93f, 0.95f, 1, 0.16f * cold * (0.5f + deep)),
-                startLifetime = 0.9f + 0.9f * deep,
-            };
-            breath.Emit(p, 1);
-        }
     }
 
     readonly RaycastHit[] hit = new RaycastHit[1];

@@ -1,0 +1,123 @@
+// Rain seen from afar, as one layer over the picture: the curtain that crosses the lake, the haze inside it, the rainbow in it, and steam over the woods after it.
+Shader "WildCamping/Veil"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent-60" "RenderType" = "HDUnlitShader" }
+        Pass
+        {
+            Name "ForwardOnly"
+            Tags { "LightMode" = "ForwardOnly" }
+            Cull Off ZWrite Off ZTest Always
+            Blend One OneMinusSrcAlpha
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma only_renderers d3d11 playstation xboxone xboxseries vulkan metal switch switch2
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Assets/Shaders/Fire.hlsl"
+            #include "Assets/Shaders/Land.hlsl"
+
+            float4 _Spell; // hours since it reached the camp, its length, its strength, steam
+            float4 _Wind, _SunLight, _SunWay;
+
+            static const float CampAlong = 1090, Pace = 1000, Ceiling = 1900, Thick = 1 / 1000.0;
+
+            float4 Vert(uint id : SV_VertexID) : SV_POSITION { return GetFullScreenTriangleVertexPosition(id, UNITY_RAW_FAR_CLIP_VALUE); }
+
+            float Ease(float from, float to, float x) { x = saturate((x - from) / (to - from)); return x * x * (3 - 2 * x); }
+
+            // The curve of Weather.Fall.
+            float Fall(float t)
+            {
+                float l = _Spell.y;
+                return Ease(0, 0.12, t) * Ease(0, 0.15, l - t) * (0.25 + 0.6 * (1 - Ease(0.12, 0.4, t)) + 0.75 * Ease(l * 0.15, l * 0.35, t) * Ease(l * 0.08, l * 0.25, l - t)) * _Spell.z;
+            }
+
+            float4 Frag(float4 at : SV_POSITION) : SV_Target
+            {
+                float depth = LoadCameraDepth(at.xy);
+                float3 to = ComputeWorldSpacePosition(at.xy * _ScreenSize.zw, depth, UNITY_MATRIX_I_VP);
+                float len = length(to);
+                float3 v = to / len, eye = _WorldSpaceCameraPos;
+                if (depth == UNITY_RAW_FAR_CLIP_VALUE) len = 40000;
+                // The depth does not know the lake.
+                if (v.y < 0 && eye.y > 0) len = min(len, eye.y / -v.y);
+                float noise = InterleavedGradientNoise(at.xy, _FrameCount & 7);
+
+                // Where the line of sight runs through the rain.
+                float along = dot(eye.xz, _Wind.xy), step_ = dot(v.xz, _Wind.xy), front = CampAlong + Pace * _Spell.x, back = front - Pace * _Spell.y;
+                step_ = abs(step_) < 1e-4 ? 1e-4 : step_;
+                float2 cut = float2(back - along, front - along) / step_;
+                float from = max(0, min(cut.x, cut.y)), until = min(len, max(cut.x, cut.y));
+                if (v.y > 0) until = min(until, (Ceiling - eye.y) / v.y);
+                until = min(until, from + 7000);
+                float rain = 0;
+                if (until > from)
+                {
+                    const int steps = 10;
+                    float before = 0;
+                    for (int i = 0; i < steps; i++)
+                    {
+                        float u = (i + noise) / steps, next = (i + 1.0) / steps;
+                        float s = from + (until - from) * u * u;
+                        next = next * next;
+                        float3 p = eye + v * s;
+                        float a = dot(p.xz, _Wind.xy), b = dot(p.xz, float2(-_Wind.y, _Wind.x));
+                        // Shafts lean with the wind, thicker and thinner side by side.
+                        float lean = (a + p.y * 0.35) / Pace;
+                        float shaft = Grain(float3(lean * 1.3 - _Spell.x * 1.3, b / 1700, 0.3)) * 0.65 + Grain(float3(lean * 5 - _Spell.x * 5, b / 330, 0.7)) * 0.35;
+                        rain += Fall(_Spell.x - (a + p.y * 0.35 - CampAlong) / Pace) * (0.05 + 1.9 * shaft) * (next - before) * (until - from);
+                        before = next;
+                    }
+                }
+                float thin = exp(-rain * Thick);
+                float3 up = EvaluateAmbientProbe(float3(0, 1, 0)), down = EvaluateAmbientProbe(float3(0, -1, 0));
+                float ahead = dot(v, _SunWay.xyz);
+                float3 grey = up * 0.4 + down * 0.25 + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
+                float4 sum = float4(grey * (1 - thin), 1 - thin);
+
+                // The bow stands around the point opposite the sun; the second one is faint and turned about.
+                float off = acos(clamp(-ahead, -1, 1)) * 57.2958;
+                UNITY_BRANCH if (off < 56 && off > 20 && _SunLight.g > 1 && rain > 0)
+                {
+                    float3 one = (off - float3(42.2, 41.3, 40.4)) / 0.62, two = (off - float3(50.4, 51.7, 53.2)) / 0.95;
+                    float3 bow = exp(-one * one) + exp(-two * two) * 0.22 + 0.16 * saturate((41.5 - off) / 2) * saturate((off - 20) / 18);
+                    sum.rgb += _SunLight.rgb * bow * 0.085 * (1 - exp(-rain / 900));
+                }
+
+                UNITY_BRANCH if (_Spell.w > 0.01)
+                {
+                    // The layer is thin and lies on the ground, so half of the steps crowd in front of the eye and half in front of what is seen.
+                    const int half_ = 9;
+                    float end = min(len, 2600), mid = end * 0.5, steam = 0;
+                    float first = min(12, mid * 0.5), last = min(3, mid * 0.5);
+                    float2 grow = pow(mid / float2(first, last), 1.0 / half_);
+                    for (int i = 0; i < half_ * 2; i++)
+                    {
+                        bool behind = i >= half_;
+                        float g = behind ? grow.y : grow.x, a = (behind ? last : first) * pow(g, i % half_), s = a * lerp(1, g, noise), wide = a * (g - 1);
+                        if (behind) s = end - s;
+                        float3 p = eye + v * s;
+                        float land = Land(p.xz), high = p.y - land;
+                        if (land < 1.5 || high > 110) continue;
+                        float3 q = p + float3(-_Wind.x, -0.9, -_Wind.y) * _FireTime * float3(0.5, 1, 0.5);
+                        float puff = Grain(q / float3(230, 110, 230)) * 0.65 + Grain(q / float3(71, 40, 71)) * 0.35;
+                        steam += smoothstep(0.5, 0.78, puff + 0.12 * exp(-max(high, 0) / 12)) * exp(-max(high, 0) / 34) * wide;
+                    }
+                    float a = 1 - exp(-steam * _Spell.w / 95);
+                    float3 white = up * 0.75 + down * 0.35 + _SunLight.rgb * (0.16 + 0.8 * pow(saturate(ahead * 0.5 + 0.5), 5));
+                    sum = float4(white * a + sum.rgb * (1 - a), a + sum.a * (1 - a));
+                }
+                return float4(sum.rgb * GetCurrentExposureMultiplier(), sum.a);
+            }
+            ENDHLSL
+        }
+    }
+}

@@ -1,4 +1,5 @@
 #include "Assets/Shaders/RockTint.hlsl"
+#include "Assets/Shaders/Rain.hlsl"
 
 // A scanned face of the long climb in the colours of the mountain around it, with snow on its treads high up.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -19,5 +20,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = lerp(saturate(rock), 0.78 + 0.1 * fine.r, white);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.3, white);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, white * 0.7));
+    Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
 #endif
 }

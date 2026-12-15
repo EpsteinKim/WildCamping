@@ -71,7 +71,7 @@ public class Frame : MonoBehaviour
         colour.saturation.Override(-22);
 
         // Measuring runs play at once, with the settings as shipped, and leave no trace.
-        scripted = Environment.GetCommandLineArgs().Any(a => a is "-bench" or "-soundcheck");
+        scripted = Environment.GetCommandLineArgs().Any(a => a is "-bench" or "-soundcheck" or "-raincheck");
         if (!scripted) Settings.Load();
         Settings.Apply();
         if (scripted) { phase = Phase.Play; return; }
@@ -404,7 +404,8 @@ public class Frame : MonoBehaviour
             Key("바위에서 손 옮기기", "왼쪽, 오른쪽 버튼", true),
             Key("바위에서 발 옮기기", "Shift 와 버튼"),
             Key("피톤 박기 / 손 놓기", "F / Space"),
-            Key("사진기", "C", true),
+            Key("주머니 / 보온병", "Tab / T", true),
+            Key("사진기", "C"),
             Key("찍기 / 초점 / 당겨 보기", "왼쪽 / 오른쪽 버튼 / 휠"),
             Key("찍은 사진 / 일지 / 수첩 보기", "P / J / N"),
             Key("멈춤", "Esc"),

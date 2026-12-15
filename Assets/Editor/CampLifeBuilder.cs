@@ -1,0 +1,194 @@
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Gives the camp its uses: foraging, the pot and its crane, the flask, the bed, chopping and the carried lantern.
+/// Call it after CampBuilder, WildlifeBuilder and SoundBuilder.
+public static class CampLifeBuilder
+{
+    public static void Add(GameObject player, Terrain ground)
+    {
+        var camp = CampBuilder.camp = GameObject.Find("Camp").transform;
+        CampBuilder.land = ground;
+        var hearth = CampBuilder.hearth = camp.position;
+        var fire = camp.GetComponentInChildren<Campfire>();
+        Transform Named(string name) => camp.GetComponentsInChildren<Transform>(true).First(t => t.name == name);
+        Transform Of(Transform parent, GameObject model, Vector3 at = default, float scale = 1)
+        {
+            var t = ((GameObject)PrefabUtility.InstantiatePrefab(model)).transform;
+            t.SetParent(parent, false);
+            t.localPosition = at;
+            t.localScale = Vector3.one * scale;
+            return t;
+        }
+        GameObject Bare(string name) => CampBuilder.Model(name, false);
+        void Spot(Transform what, CampSpot.Kind kind) => what.gameObject.AddComponent<CampSpot>().kind = kind;
+        // Set up before the parts wake, because the Campers of a running scene look for their Chores.
+        var pouch = player.AddComponent<Pouch>();
+
+        // The pot on its crane.
+        var crane = Of(camp, Bare("crane"));
+        bool mirrored = crane.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.center.x < 0;
+        crane.SetPositionAndRotation(hearth, Quaternion.Euler(0, -125 + (mirrored ? 180 : 0), 0));
+        var way = Quaternion.Euler(0, -125, 0) * Vector3.right;
+        var post = new GameObject("Post").AddComponent<CapsuleCollider>();
+        post.transform.SetParent(crane, false);
+        post.transform.position = CampBuilder.OnGround(hearth + way * 0.86f) + Vector3.up * 0.45f;
+        (post.radius, post.height) = (0.05f, 1);
+        var weight = Of(camp, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_4_look.prefab"));
+        var size = weight.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
+        weight.localScale = Vector3.one * (0.42f / Mathf.Max(size.x, size.z));
+        weight.SetPositionAndRotation(CampBuilder.OnGround(hearth + way * 1.83f) + Vector3.up * 0.03f, Quaternion.Euler(0, 40, 0));
+
+        var pot = Named("camp_pot").gameObject.AddComponent<Pot>();
+        Spot(pot.transform, CampSpot.Kind.Pot);
+        pot.fire = fire;
+        pot.hanger = Of(crane, Bare("hanger"), new Vector3(0, 0.9f, 0.024f));
+        pot.bail = Of(pot.transform, Bare("bail"), new Vector3(0, 0.128f, 0));
+        pot.broth = Of(pot.transform, Bare("broth")).GetComponentInChildren<Renderer>();
+        pot.broth.transform.localScale = Vector3.one * 0.1015f;
+        pot.steam = CampBuilder.Particles("Pot steam", pot.transform, 2.4f, 0.55f, 0.09f, 0.42f, 0.06f);
+        pot.steam.transform.localPosition = Vector3.up * 0.13f;
+        pot.bits = new[] { Bare("slice"), Bare("berries_loose"), Bare("garlic_loose"), null, Bare("steak") };
+        CampBuilder.Prop("lid", 1.22f, 78, 0);
+
+        var water = CampBuilder.Asset("stream", "HDRP/Lit");
+        water.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.85f, 0.4f));
+        water.SetFloat("_Smoothness", 0.95f);
+        HDMaterial.SetSurfaceType(water, true);
+        HDMaterial.ValidateMaterial(water);
+        Transform Stream(string name)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(camp);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = water;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            go.SetActive(false);
+            return go.transform;
+        }
+
+        var kettle = player.AddComponent<Kettle>();
+        kettle.pot = pot;
+        kettle.bowl = Of(camp, Bare("bowl"));
+        kettle.spoon = Of(camp, Bare("spoon"));
+        kettle.stream = Stream("Poured water");
+        kettle.bowlBroth = Of(kettle.bowl, Bare("broth")).GetComponentInChildren<Renderer>();
+        kettle.bowl.gameObject.SetActive(false);
+        kettle.spoon.gameObject.SetActive(false);
+
+        // The flask.
+        var flask = player.AddComponent<Flask>();
+        flask.standing = Named("camp_thermos").gameObject;
+        Spot(flask.standing.transform, CampSpot.Kind.Flask);
+        flask.flask = Of(camp, CampBuilder.Model("thermos")); // the same prefab as the one that stands there, so it keeps its collider
+        foreach (var c in flask.flask.GetComponentsInChildren<Collider>()) c.enabled = false;
+        flask.cup = Of(camp, Bare("cup"));
+        flask.stream = Stream("Poured tea");
+        flask.tea = Of(flask.cup, Bare("broth")).GetComponentInChildren<Renderer>();
+        flask.steam = CampBuilder.Particles("Cup steam", camp, 1.5f, 0.3f, 0.025f, 0.13f, 0.015f);
+        flask.flask.gameObject.SetActive(false);
+        flask.cup.gameObject.SetActive(false);
+
+        pouch.cloth = Of(camp, Bare("cloth"));
+        pouch.cloth.gameObject.SetActive(false);
+        pouch.shapes = new[] { Bare("porcini_1"), Bare("berries"), Bare("garlic_bunch"), Bare("bundle") };
+
+        // The bed.
+        var sleeper = player.AddComponent<Sleeper>();
+        sleeper.bag = Named("camp_bag");
+        Spot(sleeper.bag, CampSpot.Kind.Bed);
+        Spot(Named("camp_tarp"), CampSpot.Kind.Bed); // its walls hide the bag from most sides
+        var look = sleeper.bag.GetComponentInChildren<MeshRenderer>();
+        int part = System.Array.FindIndex(look.sharedMaterials, m => m.name.EndsWith("pillow"));
+        var head = sleeper.bag.InverseTransformPoint(look.transform.TransformPoint(look.GetComponent<MeshFilter>().sharedMesh.GetSubMesh(part).bounds.center));
+        sleeper.pillow = head + Vector3.up * 0.2f;
+
+        // Chopping: a stack of rounds by the block, and room on the pile.
+        var chopper = player.AddComponent<Chopper>();
+        chopper.hatchet = Named("camp_hatchet");
+        // The lowest point of the standing hatchet is its edge; the rest of it leans towards the handle.
+        var axe = chopper.hatchet.GetComponentInChildren<MeshFilter>();
+        var low = axe.sharedMesh.vertices.Select(axe.transform.TransformPoint).OrderBy(v => v.y).First();
+        chopper.edge = chopper.hatchet.InverseTransformPoint(low);
+        var lean = axe.GetComponent<Renderer>().bounds.center - low;
+        chopper.handle = Mathf.Atan2(lean.x, lean.z) * Mathf.Rad2Deg;
+        chopper.block = Named("Chopping block");
+        chopper.woodpile = Named("Woodpile");
+        chopper.round = CampBuilder.Model("round");
+        chopper.half = CampBuilder.Model("half");
+        chopper.pouch = pouch;
+        chopper.rounds = new GameObject("Rounds").transform;
+        chopper.rounds.SetParent(camp);
+        var by = CampBuilder.OnGround(chopper.block.position + Quaternion.Euler(0, 40, 0) * new Vector3(0.75f, 0, 0.35f));
+        chopper.rounds.SetPositionAndRotation(by, CampBuilder.Tilt(by, 70, 1));
+        Spot(chopper.rounds, CampSpot.Kind.Block);
+        for (int i = 0; i < 6; i++)
+        {
+            int row = i < 3 ? 0 : i < 5 ? 1 : 2, at = i - (row == 0 ? 0 : row == 1 ? 3 : 5);
+            var log = Of(chopper.rounds, chopper.round, new Vector3((at - (2 - row) * 0.5f) * 0.222f, 0.1f + row * 0.19f, 0.02f * Mathf.Sin(i * 5)));
+            log.localRotation = Quaternion.Euler(0, i % 2 * 180 + 3 * Mathf.Sin(i * 3), 47 * i);
+        }
+        for (int i = 10; i < chopper.woodpile.childCount; i++) chopper.woodpile.GetChild(i).gameObject.SetActive(false);
+
+        var lantern = player.AddComponent<Lantern>();
+        lantern.lantern = Named("camp_lantern");
+        lantern.flame = lantern.lantern.GetComponentInChildren<Light>(true);
+
+        var beam = new GameObject("Lantern beam");
+        beam.transform.SetParent(lantern.flame.transform, false);
+        beam.transform.localRotation = Quaternion.Euler(55, 0, 0);
+        var more = beam.AddHDLight(LightType.Spot);
+        more.SetRange(16);
+        more.shapeRadius = 0.03f;
+        lantern.beam = beam.GetComponent<Light>();
+        (lantern.beam.spotAngle, lantern.beam.innerSpotAngle) = (172, 95);
+        lantern.beam.lightUnit = LightUnit.Candela;
+        lantern.beam.intensity = 30;
+        lantern.beam.useColorTemperature = true;
+        lantern.beam.colorTemperature = 2000;
+        lantern.beam.enabled = false;
+
+        var forage = player.AddComponent<Forage>();
+        forage.ground = ground;
+        forage.pouch = pouch;
+        forage.mushrooms = new[] { Bare("porcini_0"), Bare("porcini_1") };
+        forage.garlics = new[] { Bare("garlic_0"), Bare("garlic_1") };
+        forage.twigs = new[] { Twig("branch_0"), Twig("branch_1") };
+        forage.bush = Bare("bilberry");
+        forage.berries = Bare("bilberries");
+
+        var warmth = player.AddComponent<Warmth>();
+        warmth.vapour = CampBuilder.Particles("Breath", player.transform, 1.5f, 0.12f, 0.05f, 0.34f, 0.015f);
+
+        var sounds = new GameObject("Chore sounds").AddComponent<ChoreSounds>();
+        sounds.player = player;
+        sounds.bubbling = SoundBuilder.Clip("Camp/sizzle");
+        sounds.leaves = sounds.rustles = SoundBuilder.Takes("Steps/grass");
+        sounds.needles = SoundBuilder.Takes("Steps/forest");
+        sounds.snaps = new[] { SoundBuilder.Clip("Fishing/snap") };
+        sounds.picks = SoundBuilder.Takes("Camp/pick");
+        sounds.knocks = SoundBuilder.Takes("Camp/log");
+        sounds.plops = SoundBuilder.Takes("Fishing/plop");
+        sounds.pours = SoundBuilder.Takes("Steps/water");
+        sounds.sips = SoundBuilder.Takes("Fishing/nibble");
+        sounds.cloths = SoundBuilder.Takes("Camp/sit");
+        sounds.clicks = SoundBuilder.Takes("Camp/turn");
+        Debug.Log($"CAMP LIFE ADDED pillow {sleeper.pillow} crane mirrored {mirrored}");
+    }
+
+    /// Fallen twigs: the fire's kindling has a collider that the forest floor does not need.
+    static GameObject Twig(string name)
+    {
+        var copy = (GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model(name));
+        PrefabUtility.UnpackPrefabInstance(copy, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        Object.DestroyImmediate(copy.GetComponent<Collider>());
+        var made = PrefabUtility.SaveAsPrefabAsset(copy, "Assets/World/camp_twig_" + name[^1] + ".prefab");
+        Object.DestroyImmediate(copy);
+        return made;
+    }
+}

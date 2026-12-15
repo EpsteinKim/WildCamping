@@ -20,7 +20,12 @@ public class FireSim
     /// Twigs under the logs: 1 laid, 0 burnt away.
     public float Kindling { get; private set; } = 1;
 
-    float left;
+    /// Rain that falls into it, 0 to 1. A big fire throws most of it back as steam.
+    public float Rain;
+    /// Share of its heat the rain takes now.
+    public float Quenched => Rain * Mathf.Lerp(0.5f, 0.2f, (alight - 1) / 3);
+
+    float left, alight;
 
     public bool Add()
     {
@@ -33,9 +38,12 @@ public class FireSim
     {
         if (Lit || Logs.Count == 0) return false;
         Lit = true;
-        Kindling = 1;
+        Kindling = Mathf.Max(Kindling, 0.35f); // without twigs, what bark and splinters lie around
         return true;
     }
+
+    /// Dry twigs under the logs, before lighting or onto the coals.
+    public void Lay() => Kindling = 1;
 
     public void Tick(float dt)
     {
@@ -47,19 +55,22 @@ public class FireSim
         if (!Lit) return;
         if (Kindling > 0) Kindling = Mathf.Max(0, Kindling - Step / 35);
         float flame = 0.45f * Mathf.SmoothStep(0, 1, (1 - Kindling) * 12) * Mathf.SmoothStep(0, 1, Kindling * 4), bed = 0;
-        float warmth = Flame + Coals;
+        float warmth = Flame + Coals, dry = 1 - Quenched;
+        alight = 0;
         for (int i = Logs.Count - 1; i >= 0; i--)
         {
             var log = Logs[i];
-            if (warmth > 0.1f) log.Caught = Mathf.Min(1, log.Caught + Step / 14 * Mathf.Min(1, warmth * 2));
+            if (warmth > 0.1f) log.Caught = Mathf.Min(1, log.Caught + Step / 14 * Mathf.Min(1, warmth * 2) * (0.5f + 0.5f * dry));
+            alight += log.Caught;
             log.Burnt += log.Caught * Step / LogSeconds;
             flame += log.Caught * (1 - Mathf.SmoothStep(0, 1, (log.Burnt - 0.6f) / 0.4f)) / 3;
             bed += log.Caught * Mathf.SmoothStep(0, 1, log.Burnt / 0.35f) / 3;
             if (log.Burnt >= 1) Logs.RemoveAt(i);
         }
-        Flame = Mathf.MoveTowards(Flame, Mathf.Min(flame, 1.4f), Step / 4);
+        Flame = Mathf.MoveTowards(Flame, Mathf.Min(flame, 1.4f) * dry, Step / 4);
         // Coals build in half a minute and glow for minutes after the last flame.
-        Coals += (Mathf.Min(bed, 1.2f) - Coals) * Step / (bed > Coals ? 25 : 150);
+        bed = Mathf.Min(bed, 1.2f) * (1 - 0.5f * Quenched);
+        Coals += (bed - Coals) * Step / (bed > Coals ? 25 : 150 * dry);
         if (Kindling <= 0 && Flame < 0.01f && Coals < 0.04f) { Lit = false; Flame = Coals = 0; }
     }
 

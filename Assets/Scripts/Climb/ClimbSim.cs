@@ -75,6 +75,9 @@ public class ClimbSim
     public Piton Pulled { get; private set; } // the one being taken out
     public Vector3 LimbAt(int i) => Vector3.Lerp(Limbs[i].Before, Limbs[i].At, blend);
 
+    /// 0 to 1: warm hands recover faster.
+    public float Warm;
+
     Vector3 hips, before, speed, mantleFrom, mantleTo;
     float fellFrom;
     float headBack; // how far the head keeps back, to see the rock
@@ -171,7 +174,7 @@ public class ClimbSim
     }
 
     /// Strength comes back while standing somewhere safe.
-    public void Rest(float dt) { foreach (var l in Limbs) l.Strength = Mathf.Min(1, l.Strength + dt / 18); Effort = Mathf.MoveTowards(Effort, 0, dt / 6); }
+    public void Rest(float dt) { foreach (var l in Limbs) l.Strength = Mathf.Min(1, l.Strength + dt / 18 * (1 + Warm)); Effort = Mathf.MoveTowards(Effort, 0, dt / 6); }
 
     void Step()
     {
@@ -591,7 +594,7 @@ public class ClimbSim
                 float bent = 1.5f - 0.8f * Mathf.InverseLerp(0.4f, ArmReach * 0.97f, Vector3.Distance(Shoulder(i, hips), l.At));
                 float ease = 0.32f;
                 if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 19 * H;
-                else l.Strength += (1 - l.Strain / ease) * 0.09f * H;
+                else l.Strength += (1 - l.Strain / ease) * 0.09f * (1 + Warm) * H;
                 l.Strength = Mathf.Clamp01(l.Strength);
                 hardest = Mathf.Max(hardest, l.Strain * 0.8f, 0.9f * (1 - l.Strength));
                 if (l.On) hands++;
@@ -653,7 +656,7 @@ public class ClimbSim
         if (f.sqrMagnitude < 1) return 0;
         // An edge holds best when pulled straight onto it.
         float onto = Mathf.Max(0.4f, 0.45f + 0.55f * Vector3.Dot(f.normalized, l.Hold.Normal));
-        return f.magnitude / (1250 * Mathf.Lerp(0.18f, 1, l.Hold.Quality) * (0.45f + 0.55f * l.Strength) * onto);
+        return f.magnitude / (1250 * (1 - 0.3f * Weather.Slick) * Mathf.Lerp(0.18f, 1, l.Hold.Quality) * (0.45f + 0.55f * l.Strength) * onto);
     }
 
     static float FootStrain(Limb l, Vector3 f)
@@ -661,7 +664,7 @@ public class ClimbSim
         if (f.sqrMagnitude < 400) return 0;
         float press = Vector3.Dot(f, l.Hold.Normal);
         if (press <= 1) return 2; // a foot cannot pull
-        return (f - l.Hold.Normal * press).magnitude / press / Mathf.Lerp(0.95f, 2.4f, l.Hold.Quality);
+        return (f - l.Hold.Normal * press).magnitude / press / Mathf.Lerp(0.95f, 2.4f, l.Hold.Quality) / (1 - 0.3f * Weather.Slick);
     }
 
     // ---- over the top, and off the wall ----
@@ -803,7 +806,7 @@ public class ClimbSim
         if (State == ClimbState.Falling && hips.y < fellFrom - 300) { State = ClimbState.Dead; return; } // no ground was met
         MoveLimbs();
         Effort = Mathf.MoveTowards(Effort, State == ClimbState.OnRope ? 0.15f : 1, H / (State == ClimbState.OnRope ? 6 : 0.5f));
-        foreach (var l in Limbs) if (State == ClimbState.OnRope) l.Strength = Mathf.Min(1, l.Strength + H / 20);
+        foreach (var l in Limbs) if (State == ClimbState.OnRope) l.Strength = Mathf.Min(1, l.Strength + H / 20 * (1 + Warm));
     }
 
     void Sweep()

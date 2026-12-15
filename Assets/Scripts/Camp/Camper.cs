@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// What the player does in camp with one key: light and feed the fire, roast a fish on a stick, eat it, sit, light the lantern.
+/// What the player does in camp with one key: light and feed the fire, roast a fish on a stick, eat it, sit. Everything else the hands can do is a Chore beside it.
 [DefaultExecutionOrder(60)]
 public class Camper : MonoBehaviour
 {
@@ -29,15 +29,24 @@ public class Camper : MonoBehaviour
     }
 
     public int FishInBag => bag.Count;
+    public float TakeFish() => bag.Dequeue();
+    public Kettle kettle { get; private set; }
+    /// How the left and the right hand hold things right now; null for an empty hand.
+    public readonly HandHold[] Held = new HandHold[2];
     public CookingSim Cooking { get; private set; }
     public bool Seated => seat;
-    public bool HandsFree => !log && Cooking == null;
+    public bool HandsFree => !log && Cooking == null && !Busy;
 
-    const float Standing = 1.65f, Sitting = 0.74f, SitSeconds = 1.5f, MealSeconds = 4.2f, StickLength = 1.15f, Arm = 2.7f;
+    public const float Standing = 1.65f;
+    const float Sitting = 0.74f, SitSeconds = 1.5f, MealSeconds = 4.2f, StickLength = 1.15f, Arm = 2.7f;
 
     readonly Queue<float> bag = new();
+    Chore[] chores = Array.Empty<Chore>();
+    Pouch pouch;
+    Flask flask;
     readonly RaycastHit[] hits = new RaycastHit[8];
-    Transform eye, log, stick, fish;
+    Transform eye, log, stick, fish, stickEnd;
+    HandHold onLog, onStick;
     Walker walker;
     Angler angler;
     CharacterController body;
@@ -64,7 +73,14 @@ public class Camper : MonoBehaviour
         angler = GetComponent<Angler>();
         body = GetComponent<CharacterController>();
         block = new MaterialPropertyBlock();
+        kettle = GetComponent<Kettle>();
+        pouch = GetComponent<Pouch>();
+        flask = GetComponent<Flask>();
+        chores = GetComponents<Chore>();
+        foreach (var c in chores) c.Begin(this);
     }
+
+    Chore Busy { get { foreach (var c in chores) if (c.Busy) return c; return null; } }
 
     void LateUpdate()
     {
@@ -73,21 +89,31 @@ public class Camper : MonoBehaviour
         if (keys == null || mouse == null || Time.timeScale == 0) return;
         bool free = Cursor.lockState == CursorLockMode.Locked;
         bool leave = free && (keys.wKey.isPressed || keys.aKey.isPressed || keys.sKey.isPressed || keys.dKey.isPressed);
-        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && keys.eKey.wasPressedThisFrame, free && mouse.leftButton.isPressed, free ? Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) : 0, leave);
+        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && keys.eKey.wasPressedThisFrame, free && mouse.leftButton.isPressed, free ? Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) : 0, leave, free && keys.tabKey.wasPressedThisFrame, free && keys.tKey.wasPressedThisFrame);
     }
 
     /// One frame. `push` is one notch of the wheel: away from the body or towards it.
-    public void Tick(float dt, bool use, bool turn, float push, bool leave)
+    public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false)
     {
-        Restock();
         Settle(dt, leave);
+        Held[0] = Held[1] = null;
 
-        if (angler && angler.enabled != (HandsFree && !walker.HandsFull)) angler.enabled = !angler.enabled;
+        var spot = walker.HandsFull ? null : Looked();
+        bool rod = HandsFree && !walker.HandsFull;
+        foreach (var c in chores) rod &= !c.Wants(spot);
+        if (angler && angler.enabled != rod) angler.enabled = rod;
         if (walker.HandsFull) return;
-        var spot = Looked();
-        string offer = Offer(spot);
+
+        // Whoever has something in the hands answers; with free hands, the first that has an offer.
+        var chore = Busy;
+        string offer = chore ? chore.Offer(spot) : "";
+        if (!chore && HandsFree && sit is 0 or 1)
+            foreach (var c in chores) if ((offer = c.Offer(spot)) != "") { chore = c; break; }
+        if (!chore) offer = Offer(spot);
+        if (flask && HandsFree) offer += flask.Aside(spot);
         if (offer != "") Hint.Offer(offer);
-        if (use && meal < 0 && sit is 0 or 1) Use(spot);
+        if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
+        foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push });
 
         if (log) Carry(dt);
         if (Cooking != null) Roast(dt, turn, push);
@@ -117,11 +143,10 @@ public class Camper : MonoBehaviour
         if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
-            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? "E  불 붙이기" : "장작이 없습니다. 장작더미에서 가져오세요",
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 마른 잔가지가 없어 금방 꺼질지 모릅니다" : "장작이 없습니다. 장작더미에서 가져오세요",
             CampSpot.Kind.Fire when bag.Count > 0 => "E  물고기 굽기",
             CampSpot.Kind.Wood => Pile() ? "E  장작 들기" : "",
             CampSpot.Kind.Seat => "E  앉기",
-            CampSpot.Kind.Lantern => spot.GetComponentInChildren<Light>(true).enabled ? "E  등불 끄기" : "E  등불 켜기",
             _ => seat ? "E  일어나기" : "",
         };
     }
@@ -139,13 +164,19 @@ public class Camper : MonoBehaviour
             if (kind == CampSpot.Kind.Fire) { if (fire.Feed(log)) log = null; }
             else PutBack();
         }
-        else if (kind == CampSpot.Kind.Fire && !fire.Sim.Lit) fire.Light();
+        else if (kind == CampSpot.Kind.Fire && !fire.Sim.Lit)
+        {
+            if (fire.Sim.Kindling < 0.5f && pouch && pouch.Spend(Food.Twigs)) fire.Sim.Lay();
+            fire.Light();
+        }
         else if (kind == CampSpot.Kind.Fire && bag.Count > 0) TakeStick(bag.Dequeue());
         else if (kind == CampSpot.Kind.Wood && Pile()) TakeLog(Pile());
         else if (kind == CampSpot.Kind.Seat) SitDown(spot);
-        else if (kind == CampSpot.Kind.Lantern) foreach (var part in spot.GetComponentsInChildren<Light>(true)) { part.enabled = !part.enabled; part.transform.GetChild(0).gameObject.SetActive(part.enabled); }
         else if (seat) sitting = false;
     }
+
+    /// There is kindling under the logs or in the pouch.
+    bool Dry => fire.Sim.Kindling >= 0.5f || !pouch || pouch.Has(Food.Twigs);
 
     // --- wood
 
@@ -162,6 +193,7 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
+        onLog = new HandHold(log, Vector3.zero, Vector3.back, Vector3.down, 0.07f);
         (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
         TookLog?.Invoke();
     }
@@ -177,16 +209,10 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
+        Held[1] = onLog;
         float t = Mathf.SmoothStep(0, 1, holdAge / 0.45f);
         log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.16f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.5f), t);
         log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(8, 68, 20), t);
-    }
-
-    // shortcut: the pile fills up again while the player is far away; replace it when wood can be gathered in the forest.
-    void Restock()
-    {
-        if ((transform.position - woodpile.position).sqrMagnitude < 90 * 90 || log) return;
-        foreach (Transform piece in woodpile) piece.gameObject.SetActive(true);
     }
 
     // --- roasting
@@ -195,6 +221,9 @@ public class Camper : MonoBehaviour
     {
         Cooking = new CookingSim(kg);
         stick = Instantiate(stickShape).transform;
+        // The stick rolls in the fingers, so the hand has a place of its own.
+        stickEnd = new GameObject("Stick end").transform;
+        onStick = new HandHold(stickEnd, Vector3.forward * 0.09f, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         fish.GetComponent<MeshFilter>().sharedMesh = fishShape;
@@ -225,6 +254,13 @@ public class Camper : MonoBehaviour
         var off = aim - fire.transform.position;
         float clear = box.size.y * size * 0.5f + 0.03f, floor = new Vector2(off.x, off.z).magnitude < 0.55f ? fire.transform.position.y + fire.Top + clear : ground.SampleHeight(aim) + ground.transform.position.y + clear;
         aim.y = Mathf.Max(aim.y, floor);
+        if (kettle && kettle.pot.Hung)
+        {
+            // Beside the hanging pot, not through it.
+            var past = aim - kettle.pot.transform.position;
+            float clearance = 0.13f + length * 0.5f;
+            if (past.y is > -0.1f and < 0.3f && new Vector2(past.x, past.z).magnitude < clearance) aim += new Vector3(past.x, 0, past.z).normalized * (clearance - new Vector2(past.x, past.z).magnitude);
+        }
         if (meal >= 0)
         {
             // Up to the mouth, three bites out of sight below the chin, and down again.
@@ -237,6 +273,8 @@ public class Camper : MonoBehaviour
         }
         hand = Quaternion.Slerp(hand, Quaternion.LookRotation(aim - grip), 1 - Mathf.Exp(-9 * dt));
         var at = aim - hand * Vector3.forward * along;
+        stickEnd.SetPositionAndRotation(at, hand);
+        Held[1] = onStick;
         stick.SetPositionAndRotation(at, hand * Quaternion.Euler(0, 0, spin) * Quaternion.Euler(0, 180, 0)); // the model points along -z
         fish.localScale = Vector3.one * size;
         fish.rotation = stick.rotation;
@@ -276,6 +314,7 @@ public class Camper : MonoBehaviour
         var rate = steam.emission;
         rate.rateOverTime = 0;
         Discard(stick.gameObject);
+        Discard(stickEnd.gameObject);
         Discard(fish.gameObject);
         Cooking = null;
         meal = -1;

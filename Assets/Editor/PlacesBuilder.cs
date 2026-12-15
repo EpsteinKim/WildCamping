@@ -198,7 +198,7 @@ public static class PlacesBuilder
         for (int i = 0; i < 9; i++)
         {
             float a = R(0, 6.28f), d = R(7, 24);
-            Stone("rock_" + rng.Next(13), Sites.Pass + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d, R(0, 360), R(0.3f, 1.1f));
+            Scatter("rock_" + rng.Next(13), Sites.Pass + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d, R(0, 360), R(0.3f, 1.1f));
         }
     }
 
@@ -343,9 +343,9 @@ public static class PlacesBuilder
             var p = Sites.Pond + new Vector2(Mathf.Cos(a) * Sites.PondLong, Mathf.Sin(a) * Sites.PondWide) * out_;
             if ((p - Sites.Sill).magnitude < 4) continue; // the spill stays open
             bool front = p.y < Sites.Pond.y && p.x < Sites.Pond.x;
-            Stone("rock_" + rng.Next(13), p, R(0, 360), front ? R(0.25f, 0.7f) : R(0.5f, 1.9f));
+            Scatter("rock_" + rng.Next(13), p, R(0, 360), front ? R(0.25f, 0.7f) : R(0.5f, 1.9f));
         }
-        foreach (var (x, z, s) in new[] { (13f, 4f, 1.1f), (17f, -2f, 0.7f), (-8f, 7.5f, 0.9f) }) Stone("rock_" + rng.Next(6), Sites.Pond + new Vector2(x, z), R(0, 360), s);
+        foreach (var (x, z, s) in new[] { (13f, 4f, 1.1f), (17f, -2f, 0.7f), (-8f, 7.5f, 0.9f) }) Scatter("rock_" + rng.Next(6), Sites.Pond + new Vector2(x, z), R(0, 360), s);
         var at = Sites.Pond + new Vector2(-17, -9.8f);
         var seat = Stone("rock_4", at, 20, 0.55f);
         page(Place.Pond, Top(seat, at), 15, Vector3.up);
@@ -405,7 +405,7 @@ public static class PlacesBuilder
         for (int i = 4; i < line.Count; i += 5)
         {
             var d = (line[i] - line[i - 1]).normalized; float side = i % 2 == 0 ? 1 : -1;
-            Stone("rock_" + rng.Next(13), line[i] + new Vector2(-d.y, d.x) * side * R(0.6f, 2.2f), R(0, 360), R(0.2f, 0.9f));
+            Scatter("rock_" + rng.Next(13), line[i] + new Vector2(-d.y, d.x) * side * R(0.6f, 2.2f), R(0, 360), R(0.2f, 0.9f));
         }
         var trickle = go.GetComponent<Trickle>();
         trickle.sun = GameObject.Find("Sun").GetComponent<Light>();
@@ -510,6 +510,17 @@ public static class PlacesBuilder
     }
 
     /// One of the forest's rocks or dead wood, set on the ground and tilted with it.
+    /// A stone that lies there by nature: none where it would roll away, and on a slope half sunk into it.
+    static void Scatter(string name, Vector2 at, float yaw, float size)
+    {
+        var data = ground.terrainData;
+        float steep = 0;
+        foreach (var (x, z) in new[] { (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1) })
+            steep = Mathf.Max(steep, data.GetSteepness((at.x + x * size - ground.transform.position.x) / data.size.x, (at.y + z * size - ground.transform.position.z) / data.size.z));
+        if (steep > GroundBuilder.StonesUpTo) return;
+        Stone(name, at, yaw, size).transform.position += Vector3.down * (size * 0.5f * Mathf.Tan(steep * Mathf.Deg2Rad));
+    }
+
     static GameObject Stone(string name, Vector2 at, float yaw, float size)
     {
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + name + "_look.prefab"), root);

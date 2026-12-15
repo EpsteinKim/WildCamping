@@ -17,7 +17,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -54,6 +54,33 @@ public static partial class CampLifePlay
             day.Show(41.8);
             var p = player.transform.position + new Vector3(130, 0, 75);
             yield return Go(p, p + new Vector3(-10, 2, 6)); yield return Big("steam-inside");
+        }
+
+        /// The pond from its rim, and the stony slopes nearest to each place; counts stones that lie on ground too steep for them.
+        IEnumerator Stones()
+        {
+            On<Angler>().enabled = On<Camper>().enabled = On<Walker>().enabled = On<CharacterController>().enabled = false;
+            FindAnyObjectByType<Day>().Show(12);
+            var data = Land.terrainData;
+            float Lean(Vector3 p) { var q = p - Land.transform.position; return data.GetSteepness(q.x / data.size.x, q.z / data.size.z); }
+            var wild = data.treeInstances.Where(t => t.prototypeIndex >= 3).Select(t => Land.transform.position + Vector3.Scale(t.position, data.size)).ToArray();
+            var laid = GameObject.Find("Places").GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("rock_") && t.parent.name == "Places" && t.localScale.x > 0.1f).Select(t => t.position).ToArray();
+            Log($"stones of the land {wild.Length}, over 36 degrees {wild.Count(p => Lean(p) > 36)}; laid at places {laid.Length}, over 36 degrees {string.Join(" ", laid.Where(p => Lean(p) > 36).Select(p => $"({p.x:0},{p.z:0}) {Lean(p):0}"))}");
+            var pond = new Vector3(Sites.Pond.x, 0, Sites.Pond.y);
+            IEnumerator From(string name, Vector3 at, float yaw, float pitch)
+            {
+                player.transform.position = On(at); player.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                Eye.localRotation = Quaternion.Euler(pitch, 0, 0);
+                yield return Big(name, 7);
+            }
+            yield return From("stones-pond", pond + new Vector3(-25, 0, -5), 76, 2);
+            yield return From("stones-pond-back", pond + new Vector3(24, 0, 3), 262, 2);
+            yield return From("stones-pond-left", pond + new Vector3(-8, 0, -13), 10, 0);
+            yield return From("stones-pass", new Vector3(Sites.Pass.x + 12, 0, Sites.Pass.y + 6), 240, 6);
+            var slopes = wild.Where(p => Lean(p) is > 28 and < 36 && p.y > 3).OrderBy(p => (p - player.transform.position).sqrMagnitude).ToArray();
+            var near = slopes.OrderByDescending(p => slopes.Count(o => (o - p).sqrMagnitude < 15 * 15)).First();
+            var down = data.GetInterpolatedNormal((near.x - Land.transform.position.x) / data.size.x, (near.z - Land.transform.position.z) / data.size.z); down.y = 0;
+            yield return From("stones-slope", near + down.normalized * 9, Mathf.Atan2(-down.x, -down.z) * Mathf.Rad2Deg, -8);
         }
 
         IEnumerator Lie()

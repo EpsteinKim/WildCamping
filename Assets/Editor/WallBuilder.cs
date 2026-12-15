@@ -171,7 +171,7 @@ public static class WallBuilder
                     float here = Mathf.Lerp(a.y, b.y, t);
                     // On the valley side nothing may stand between the ledge and the view.
                     bool outside = Vector2.Dot(q - along * t, rise) < 0;
-                    most = Mathf.Min(most, here + Mathf.Max(0, away) * (outside && away < 20 ? 0.25f : 8));
+                    most = Mathf.Min(most, here + (outside ? 0.25f * Mathf.Max(0, away) + 2.5f * Mathf.Max(0, away - 13) : 8 * Mathf.Max(0, away)));
                     if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, here - Mathf.Max(0, away) * 7);
                     near = Mathf.Min(near, away);
                     // Where two level pieces meet they run into each other.
@@ -298,6 +298,14 @@ public static class WallBuilder
         return go;
     }
 
+    /// Level distance from a walked line at about the same height.
+    static float Apart(Vector3 p, Vector3 a, Vector3 b)
+    {
+        Vector2 A = new(a.x, a.z), along = new Vector2(b.x, b.z) - A, q = new Vector2(p.x, p.z) - A;
+        float t = Mathf.Clamp01(Vector2.Dot(q, along) / Mathf.Max(0.01f, along.sqrMagnitude));
+        return Mathf.Abs(Mathf.Lerp(a.y, b.y, t) - p.y) > 4 ? 99 : (q - along * t).magnitude;
+    }
+
     /// Rubble where the ledges meet the wall above them, out of the way of the feet.
     static void Rubble(Transform root)
     {
@@ -315,7 +323,9 @@ public static class WallBuilder
                     float half = Mathf.Lerp(way[i - 1].w, way[i].w, t / length);
                     // The uphill side.
                     var up = Y(mid.x + side.x * (half + 2), mid.z + side.z * (half + 2)) > Y(mid.x - side.x * (half + 2), mid.z - side.z * (half + 2)) ? side : -side;
-                    var at = mid + up * (half + R(0.1f, 0.5f));
+                    var at = mid + up * (half - R(0, 0.4f));
+                    if (Y(at.x, at.z) > mid.y + 0.5f) continue; // that is the wall already
+                    if (Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < 1.35f).Any())) continue;
                     if (Pitches.Any(p => Vector3.ProjectOnPlane(at - p.foot, Vector3.up).magnitude < p.wide / 2 && Mathf.Abs(at.y - p.foot.y) < p.high + 3)) continue;
                     float size = 0.18f + Mathf.Pow(R(0, 1), 2.5f) * 0.75f;
                     Stone(root, On(at, -0.12f * size), size);

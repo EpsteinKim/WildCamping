@@ -97,6 +97,7 @@ public class SummitStone : MonoBehaviour
         for (int f = 0; f < 5; f++) HandShape.Wrap(pose, 1, f, new HandShape.Bar { At = hold, Along = facing * Vector3.right, Radius = size, Half = 0.02f });
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) pose.Bend[f, j] = Mathf.Lerp(pose.Bend[f, j], HandShape.Loose(f, j, 1), open);
         pose.Shoulder = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.2f, -0.28f, -0.02f);
+        pose.Shoulder -= eye.forward * Mathf.Max(0, Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f); // or one looks into the sleeve
         var arm_ = pose.Wrist - pose.Shoulder;
         float most = HandShape.UpperArm + HandShape.Forearm - 0.01f;
         if (arm_.magnitude > most) pose.Shoulder = pose.Wrist - arm_.normalized * most;

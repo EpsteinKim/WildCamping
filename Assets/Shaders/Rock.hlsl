@@ -11,7 +11,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float4 wide = Cloud(q / 2300), near = Cloud(q / 210), fine = Cloud(p.xz / 9 + p.y * 0.07);
     float grey = Grey(surfaceData.baseColor);
     // The scans differ in brightness; their own shades are kept only as detail.
-    float3 rock = lerp(grey.xxx, surfaceData.baseColor, 0.3) * RockTint(p, normalize(float3(n.x, 0.25, n.z)), wide, near) * 0.62;
+    float3 rock = lerp(grey.xxx, surfaceData.baseColor, 0.2) * RockTint(p, normalize(float3(n.x, 0.25, n.z)), wide, near) * 0.48;
     rock *= lerp(0.8, 1, saturate(n.y + 1)); // undersides stay dirty and damp
     surfaceData.ambientOcclusion *= 0.8;
     float up = dot(surfaceData.normalWS, float3(0, 1, 0)) * 0.5 + n.y * 0.5;

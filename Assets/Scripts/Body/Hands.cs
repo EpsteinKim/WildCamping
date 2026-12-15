@@ -87,7 +87,7 @@ public class Hands : MonoBehaviour
         float most = (HandShape.UpperArm + HandShape.Forearm) * 0.965f;
         if (arm.magnitude > most) shoulder = pose.Wrist - arm.normalized * most;
         pose.Shoulder = shoulder;
-        pose.Elbow = HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, ahead * new Vector3(side * 0.8f, -1, -0.15f));
+        pose.Elbow = HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, ahead * new Vector3(side * 1.3f, -1, -0.1f));
     }
 
     static void Place(HandPose pose, Transform on, HandPose to)
@@ -110,7 +110,7 @@ public class Hands : MonoBehaviour
         // Right: the rod runs across the palm from the index finger to the heel of the hand, the thumb along the top.
         Hold(onRod, 1, new Vector3(0, 0, 0.152f), Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0125f, 1, 0.75f, 0.002f, 0.084f, 0, 1);
         // Left, for a two-handed cast: the same on the cork behind.
-        Hold(onButt, -1, new Vector3(0, 0, 0), Vector3.forward, new Vector3(-0.8f, 0.6f, 0), 0.0135f, 1, 0.75f, 0.002f, 0.084f, 0, 1);
+        Hold(onButt, -1, new Vector3(0, 0, 0.05f), Vector3.forward, new Vector3(-0.8f, 0.6f, 0), 0.0135f, 1, 0.75f, 0.002f, 0.084f, 0, 1);
         // Left on the crank: over the knob from behind, held by thumb, index and middle finger.
         Hold(onCrank, -1, Vector3.zero, Vector3.right, new Vector3(0, 0.85f, -0.2f), 0.0092f, 0.013f, 0.1f, 0.015f, 0.105f, -0.13f, 1);
         // Left round the line, thumb up, the fingers' side towards the player.

@@ -178,8 +178,8 @@ def join(name, parts, origin=(0, 0, 0)):
     o.name = o.data.name = name; o.data.transform(Matrix.Translation(-Vector(origin))); o.location = origin
     o.data.set_sharp_from_angle(angle=math.radians(38)); return o
 rings = lambda a, b, n: [(a + (b - a) * k / n, 0) for k in range(n + 1)]
-cork = [lathe('c', [(-.055, .005), (-.055, .0125), (-.052, .0138), (-.02, .0142), (.04, .0128), (.098, .0126), (.1, .011)], 'cork'), lathe('c', [(.222, .011), (.224, .0128), (.25, .0134), (.285, .0122), (.312, .0092), (.315, .006)], 'cork')]
-dark = [lathe('d', rounded(-.072, -.053, .0146, .004), 'rubber'), lathe('d', [(.099, .006), (.1, .0122), (.112, .0126), (.118, .0118), (.2, .0118), (.204, .0124), (.2235, .0124), (.2235, .006)], 'dark')] + [lathe('d', rounded(z, z + .0035, .0133, .0008), 'metal') for z in (.1, .2055, .2185)] + [lathe('d', [(.314, .0055), (.316, .0082), (.325, .0075), (.34, .006), (.341, .003)], 'dark')]
+cork = [lathe('c', [(.012, .005), (.012, .0125), (.015, .0138), (.03, .014), (.06, .0128), (.098, .0126), (.1, .011)], 'cork'), lathe('c', [(.222, .011), (.224, .0128), (.25, .0134), (.285, .0122), (.312, .0092), (.315, .006)], 'cork')]
+dark = [lathe('d', rounded(-.004, .014, .0146, .004), 'rubber'), lathe('d', [(.099, .006), (.1, .0122), (.112, .0126), (.118, .0118), (.2, .0118), (.204, .0124), (.2235, .0124), (.2235, .006)], 'dark')] + [lathe('d', rounded(z, z + .0035, .0133, .0008), 'metal') for z in (.1, .2055, .2185)] + [lathe('d', [(.314, .0055), (.316, .0082), (.325, .0075), (.34, .006), (.341, .003)], 'dark')]
 handle = join('handle', cork + dark)
 X, Z = .155, -.083  # the reel's foot along the rod, and the height of its axis
 P = lambda l, z, x=0: (x, -l, z)

@@ -94,10 +94,10 @@ public static class HandShape
 
         // Knuckles just under the hold; then bring the palm in until it touches.
         var centre = hold.Point - along * 0.085f;
-        var half = new Vector3(0.036f, PalmThick, 0.036f);
+        var half = new Vector3(0.044f, PalmThick, 0.036f);
         float raise = Physics.BoxCast(centre + face * 0.22f, half, -face, out var touch, hand.Rotation, 0.3f, ~0, QueryTriggerInteraction.Ignore) ? 0.22f - touch.distance : -0.02f;
         raise = Mathf.Clamp(raise, -0.02f, 0.09f);
-        for (int attempt = 0; attempt < 5; attempt++, raise += 0.008f)
+        for (int attempt = 0; attempt < 9; attempt++, raise += 0.008f)
         {
             hand.Wrist = centre + face * (raise + 0.001f) - along * 0.047f;
             int stuck = 0;
@@ -110,16 +110,23 @@ public static class HandShape
     static bool Hang(HandPose hand, int side, Hold hold, Vector3 along, Vector3 face)
     {
         int best = -1, most = 1;
-        for (int attempt = 0; attempt <= 5; attempt++)
+        var flat = hand.Rotation;
+        for (int attempt = 0; attempt <= 24; attempt++)
         {
-            bool again = attempt == 5; // no distance was clean: go back to the one with the most fingers on
+            bool again = attempt == 24; // no distance was clean: go back to the one with the most fingers on
             if (again && best < 0) return false;
-            float off = 0.048f + 0.008f * (again ? best : attempt);
-            hand.Wrist = hold.Point - along * (0.04f + Knuckles) + face * off;
+            // Further out each time, then again with the wrist lifted off the rock.
+            int k = again ? best : attempt;
+            float off = 0.048f + 0.008f * (k % 8);
+            hand.Rotation = flat * Quaternion.Euler(k / 8 * 20, 0, 0);
+            hand.Wrist = hold.Point - hand.Rotation * Vector3.forward * (0.04f + Knuckles) + face * off;
             int on = 0;
             for (int f = 1; f < 5; f++) if (Press(hand, side, f, hold)) on++; else Wrap(hand, side, f);
-            if (on > most) { most = on; best = attempt; }
-            if (on == 4 || again) break;
+            // The palm and the ball of the thumb must stay out of the rock too; that is worth two fingers.
+            bool clear = !Physics.CheckBox(hand.Wrist + hand.Rotation * new Vector3(side * -0.006f, 0.002f, 0.052f), new Vector3(0.042f, 0.015f, 0.034f), hand.Rotation, ~0, QueryTriggerInteraction.Ignore);
+            int worth = on > 1 && clear ? on + 2 : on;
+            if (worth > most) { most = worth; best = attempt; }
+            if (worth == 6 || again) break;
         }
         Wrap(hand, side, 0);
         return true;

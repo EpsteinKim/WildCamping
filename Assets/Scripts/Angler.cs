@@ -18,6 +18,11 @@ public class Angler : MonoBehaviour
     public string Note { get; private set; } = "왼쪽 버튼을 눌렀다 놓으면 던집니다";
     public float CaughtKg { get; private set; }
 
+    /// For sound: a cast left the rod, with 0..1 of full power.
+    public event System.Action<float> Threw;
+    /// Line speed of the turning reel in m/s.
+    public const float Winding = 0.95f;
+
     const float RodLength = 2.6f, FullLoad = 1.1f;
     const int Rings = 30, Sides = 8;
 
@@ -163,6 +168,7 @@ public class Angler : MonoBehaviour
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
             thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * Mathf.Lerp(7, 19, power));
             swingSpeed += 900 * power;
+            if (thrown) Threw?.Invoke(power);
         }
         if (released) load = 0;
 
@@ -177,7 +183,7 @@ public class Angler : MonoBehaviour
 
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
-        Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel ? 0.95f : 0);
+        Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel ? Winding : 0);
         if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
         Show();
     }

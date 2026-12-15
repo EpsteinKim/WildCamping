@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// Puts sound and music into the scene. Call it after CampBuilder.Add; without a camp its sounds are left out.
+public static class SoundBuilder
+{
+    const string Audio = "Assets/Audio/";
+
+    public static void Add(GameObject player, Terrain ground)
+    {
+        foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { Audio.TrimEnd('/') })) Import(AssetDatabase.GUIDToAssetPath(guid));
+
+        var place = new GameObject("Ambience").AddComponent<Ambience>();
+        place.ground = ground;
+        place.treesSoft = Clip("Ambience/trees_soft");
+        place.treesStrong = Clip("Ambience/trees_strong");
+        place.windOpen = Clip("Ambience/wind_open");
+        place.windHigh = Clip("Ambience/wind_high");
+        place.lakeCalm = Clip("Ambience/lake_calm");
+        place.lakeWaves = Clip("Ambience/lake_waves");
+        place.crickets = Clip("Ambience/crickets");
+        place.birds = Takes("Ambience/bird");
+        place.owls = Takes("Ambience/owl");
+        place.loons = Takes("Ambience/loon");
+
+        var feet = player.AddComponent<Footsteps>();
+        feet.ground = ground;
+        feet.surfaces = ground.terrainData.terrainLayers.Select(l => new Footsteps.Surface { name = l.name, steps = Takes("Steps/" + l.name) }).ToArray();
+        feet.water = Takes("Steps/water");
+
+        var tackle = player.AddComponent<FishingSounds>();
+        tackle.casts = Takes("Fishing/cast");
+        tackle.plops = Takes("Fishing/plop");
+        tackle.nibbles = Takes("Fishing/nibble");
+        tackle.takes = Takes("Fishing/take");
+        tackle.thrashes = Takes("Fishing/thrash");
+        tackle.landings = Takes("Fishing/land");
+        tackle.snap = new[] { Clip("Fishing/snap") };
+        tackle.slack = new[] { Clip("Fishing/slack") };
+        tackle.reel = Clip("Fishing/reel");
+        tackle.drag = Clip("Fishing/drag");
+        tackle.strain = Clip("Fishing/strain");
+
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var camper = player.GetComponent<Camper>();
+        if (fire && camper)
+        {
+            // The events are hooked up on waking, so the references have to be there first.
+            var holder = new GameObject("Camp sounds");
+            holder.SetActive(false);
+            var camp = holder.AddComponent<CampSounds>();
+            camp.fire = fire;
+            camp.camper = camper;
+            camp.burning = Clip("Camp/fire");
+            camp.sizzle = Clip("Camp/sizzle");
+            camp.pops = Takes("Camp/pop");
+            camp.ignite = new[] { Clip("Camp/ignite") };
+            camp.goneOut = new[] { Clip("Camp/out") };
+            camp.logs = Takes("Camp/log");
+            camp.picks = Takes("Camp/pick");
+            camp.turns = Takes("Camp/turn");
+            camp.bites = Takes("Camp/bite");
+            camp.sits = Takes("Camp/sit");
+            holder.SetActive(true);
+        }
+
+        var music = new GameObject("Music").AddComponent<Music>();
+        music.ground = ground;
+        music.player = player.transform;
+        music.hearth = fire;
+        music.dawn = new[] { Clip("Music/dawn_meadow-thoughts"), Clip("Music/dusk_morning-sky-piano") }; // its author meant it for morning or evening
+        music.dusk = new[] { Clip("Music/dusk_morning-sky-piano"), Clip("Music/dusk_snowfall") };
+        music.fire = new[] { Clip("Music/fire_a-small-fire"), Clip("Music/fire_contemplation") };
+        music.view = new[] { Clip("Music/view_derriere-les-nuages"), Clip("Music/view_beautiful-forest") };
+        Debug.Log("SOUND ADDED");
+    }
+
+    static void Import(string path)
+    {
+        var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+        var want = importer.defaultSampleSettings;
+        bool music = path.Contains("/Music/"), small = new FileInfo(path).Length < 600_000;
+        want.loadType = music ? AudioClipLoadType.Streaming : small ? AudioClipLoadType.DecompressOnLoad : AudioClipLoadType.CompressedInMemory;
+        want.compressionFormat = small && !music ? AudioCompressionFormat.ADPCM : AudioCompressionFormat.Vorbis;
+        want.quality = music ? 0.7f : 0.6f;
+        want.preloadAudioData = !music;
+        if (want.Equals(importer.defaultSampleSettings)) return;
+        importer.defaultSampleSettings = want;
+        importer.SaveAndReimport();
+    }
+
+    static AudioClip Clip(string name)
+    {
+        foreach (var end in new[] { ".wav", ".ogg" })
+            if (AssetDatabase.LoadAssetAtPath<AudioClip>(Audio + name + end) is { } clip) return clip;
+        throw new FileNotFoundException(Audio + name);
+    }
+
+    static AudioClip[] Takes(string name)
+    {
+        var takes = AssetDatabase.FindAssets("t:AudioClip", new[] { Path.GetDirectoryName(Audio + name) }).Select(AssetDatabase.GUIDToAssetPath)
+            .Where(p => p.StartsWith(Audio + name + "_")).OrderBy(p => p, StringComparer.Ordinal).Select(AssetDatabase.LoadAssetAtPath<AudioClip>).ToArray();
+        return takes.Length > 0 ? takes : throw new FileNotFoundException(Audio + name + "_*");
+    }
+
+    /// Builds a player of the saved lake with camp and sound for Tools/check_sound.sh. The lake scene itself is not changed.
+    public static void BuildCheck()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        if (!Object.FindAnyObjectByType<Campfire>()) CampBuilder.Add(player, ground);
+        if (!Object.FindAnyObjectByType<Ambience>()) Add(player, ground);
+        const string scene = "Assets/Scenes/SoundCheck.unity";
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scene, true);
+        PlayerSettings.runInBackground = true;
+        var result = BuildPipeline.BuildPlayer(new[] { scene }, "Builds/SoundCheck.app", BuildTarget.StandaloneOSX, BuildOptions.None).summary;
+        AssetDatabase.DeleteAsset(scene);
+        Debug.Log(result.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "SOUND PLAYER BUILT" : "PLAYER FAILED");
+    }
+}

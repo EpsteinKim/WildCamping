@@ -29,7 +29,7 @@ parts = [
     place(face2, (0.3, 0.1, -0.35), tilt=19, scale=1.08),           # lower wall
     place(face1, (0, 1.1, 4.95), tilt=-41, turn=4),                 # ledge
     place(face1, (-0.2, 3.5, 4.7), tilt=31),                        # upper wall
-    place(face1, (0.4, 4.75, 10.45), tilt=-40, turn=-6, scale=1.1),  # top
+    place(face1, (-0.6, 4.75, 10.45), tilt=-40, turn=-6, scale=1.1),  # top
     place(side, (-6.6, 2.6, -0.9), turn=14, scale=1.12),
     place(side, (6.3, 2.5, -1.1), turn=-12, scale=1.1),
 ]

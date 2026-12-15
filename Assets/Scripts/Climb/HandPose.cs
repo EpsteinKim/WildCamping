@@ -16,7 +16,7 @@ public static class HandShape
 
     // Thumb, index, middle, ring, little finger of a right hand; the left is its mirror image.
     static readonly Vector3[] roots = { new(-0.026f, -0.006f, 0.03f), new(-0.032f, 0, 0.092f), new(-0.01f, 0.001f, 0.095f), new(0.012f, 0, 0.09f), new(0.032f, -0.002f, 0.081f) };
-    static readonly Vector3[] aims = { new(-0.55f, -0.3f, 0.78f), new(-0.07f, 0, 1), new(-0.01f, 0, 1), new(0.06f, 0, 1), new(0.14f, 0, 1) };
+    static readonly Vector3[] aims = { new(-0.44f, -0.3f, 0.85f), new(-0.07f, 0, 1), new(-0.01f, 0, 1), new(0.06f, 0, 1), new(0.14f, 0, 1) };
     public static readonly float[,] Lengths = { { 0.04f, 0.032f, 0.026f }, { 0.041f, 0.025f, 0.021f }, { 0.045f, 0.028f, 0.022f }, { 0.041f, 0.026f, 0.022f }, { 0.032f, 0.02f, 0.02f } };
     public static readonly float[] Radius = { 0.0105f, 0.0088f, 0.009f, 0.0085f, 0.0075f };
     static readonly float[,] relaxed = { { 8, 15, 12 }, { 22, 28, 15 }, { 26, 32, 18 }, { 30, 34, 20 }, { 33, 34, 20 } };

@@ -25,9 +25,10 @@ class ClimbCheck
         figure = player.GetComponent<StandInBody>();
         cliff = GameObject.Find("Practice cliff").transform;
         climber.bot = true;
-        falls.Setup();
-        climber.Setup();
-        figure.Setup();
+        // The same start as in the game, which does not happen by itself outside play mode.
+        foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), falls, climber, figure })
+            foreach (var call in new[] { "Awake", "OnEnable", "Start" })
+                part.GetType().GetMethod(call, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(part, null);
         climber.Sim.Happened += (e, at, s) => { if (e != ClimbEvent.Breath && e != ClimbEvent.Step && e != ClimbEvent.LetGo) Log($"{e} {s:0.00} at height {at.y - cliff.position.y:0.00}"); };
         Directory.CreateDirectory("Logs/climb");
     }
@@ -212,6 +213,10 @@ class ClimbCheck
         }
         pictures = fps == 60;
         Wait(0.6f);
+        Face(spot - Vector3.up * 0.1f);
+        Frame();
+        Shot(name + "-3-roped");
+        Shot(name + "-3-piton-close", spot + sim.Out * 0.4f + sim.Right * 0.3f + Vector3.up * 0.1f, spot);
     }
 
     void Recover() { for (int i = 0; i < 10 * fps && falls.Busy; i++) falls.Tick(1 / fps); }
@@ -237,6 +242,7 @@ class ClimbCheck
         if (roped && climber.Climbing && fps == 30)
         {
             pictures = true;
+            Shot("g-on-rope-own-view");
             Shot("g-on-rope", sim.Hips + sim.Out * 3 + sim.Right * 2 + Vector3.up, sim.Hips + Vector3.up * 0.8f);
             pictures = false;
         }

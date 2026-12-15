@@ -206,7 +206,7 @@ public class Climber : MonoBehaviour
         var limb = Sim.Limbs[i];
         var pose = Hands[i];
         int side = i == 0 ? -1 : 1;
-        bool driving = i == Sim.PitonHand;
+        bool driving = i == Sim.PitonHand, roped = Sim.State == ClimbState.OnRope, fist = driving || roped;
         var at = Sim.LimbAt(i);
         pose.Shoulder = Sim.Shoulder(i, Sim.Hips) - Sim.Out * 0.02f;
 
@@ -228,8 +228,9 @@ public class Climber : MonoBehaviour
         var along = limb.State == LimbState.Free ? Vector3.Lerp(reach, -Sim.Out, 0.35f) : Vector3.Lerp(reach, Vector3.up - Sim.Out * 0.3f, 0.45f);
         var free = Quaternion.LookRotation(along, palm.sqrMagnitude > 0.01f ? Sim.Out + Sim.Right * (side * 0.4f) : Vector3.up);
         if (driving) free = Quaternion.LookRotation(Sim.Right * (-side * 0.55f) + Vector3.up * 0.8f, Sim.Out + Sim.Right * (side * 0.25f));
+        if (roped) free = Quaternion.LookRotation(-Sim.Right * side - Sim.Out * 0.5f, Vector3.up * -0.1f + Sim.Right * side + Sim.Out * 0.6f);
         var grip = grips[i];
-        var wristFree = driving ? at - free * new Vector3(0, -0.03f, 0.075f) : at - free * new Vector3(0, 0, 0.15f);
+        var wristFree = driving ? at + Vector3.down * 0.045f - free * new Vector3(0, -0.03f, 0.075f) : roped ? at - free * new Vector3(0, -0.028f, 0.095f) : at - free * new Vector3(0, 0, 0.15f);
         // In the last centimetres it is the gripping pose, moved by what is left of the way.
         bool known = onto || shaped > 0;
         var wristGrip = grip.Wrist + (at - gripped[i]);
@@ -240,7 +241,7 @@ public class Climber : MonoBehaviour
         for (int f = 0; f < 5; f++)
             for (int j = 0; j < 3; j++)
             {
-                float loose = driving ? (f == 0 ? 20 : 55) : HandShape.Loose(f, j, ready);
+                float loose = fist ? (f == 0 ? 20 : j == 2 ? 50 : 72) : HandShape.Loose(f, j, ready);
                 pose.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(pose.Bend[f, j], loose, 1 - Mathf.Exp(-14 * dt)), grip.Bend[f, j], shaped);
             }
         if (shaped < 0.999f) { pose.Wrist = wrist; pose.Rotation = turn; }

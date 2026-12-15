@@ -261,7 +261,10 @@ public class ClimbSim
             if (l.State == LimbState.Free)
             {
                 var hang = root + (i < 2 ? new Vector3(0, -0.42f, 0) - Out * 0.12f : new Vector3(0, -0.8f, 0) + Out * 0.02f);
-                Follow(l, hang, 7);
+                // Hanging, both hands hold the rope above the harness.
+                bool rope = i < 2 && State == ClimbState.OnRope && Pitons.Count > 0;
+                if (rope) hang = hips + Vector3.up * 0.04f - Out * 0.13f + (Pitons[^1].Point - hips).normalized * (0.34f + 0.16f * i);
+                Follow(l, hang, rope ? 16 : 7);
                 continue;
             }
             if (i == PitonHand) { PitonWork(l); continue; }

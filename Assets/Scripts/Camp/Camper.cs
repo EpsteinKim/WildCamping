@@ -31,6 +31,7 @@ public class Camper : MonoBehaviour
     public int FishInBag => bag.Count;
     public CookingSim Cooking { get; private set; }
     public bool Seated => seat;
+    public bool HandsFree => !log && Cooking == null;
 
     const float Standing = 1.65f, Sitting = 0.74f, SitSeconds = 1.5f, MealSeconds = 4.2f, StickLength = 1.15f, Arm = 2.7f;
 
@@ -50,7 +51,11 @@ public class Camper : MonoBehaviour
     Vector3 logFrom;
     Quaternion logTurn;
 
-    void Start() => Begin();
+    void Start()
+    {
+        Begin();
+        Save.Part("bag", () => new List<float>(bag), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue(kg); });
+    }
 
     public void Begin()
     {
@@ -65,9 +70,9 @@ public class Camper : MonoBehaviour
     {
         var keys = Keyboard.current;
         var mouse = Mouse.current;
-        if (keys == null || mouse == null) return;
+        if (keys == null || mouse == null || Time.timeScale == 0) return;
         bool free = Cursor.lockState == CursorLockMode.Locked;
-        bool leave = keys.wKey.isPressed || keys.aKey.isPressed || keys.sKey.isPressed || keys.dKey.isPressed;
+        bool leave = free && (keys.wKey.isPressed || keys.aKey.isPressed || keys.sKey.isPressed || keys.dKey.isPressed);
         Tick(Mathf.Min(Time.deltaTime, 0.1f), free && keys.eKey.wasPressedThisFrame, free && mouse.leftButton.isPressed, free ? Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) : 0, leave);
     }
 
@@ -77,6 +82,8 @@ public class Camper : MonoBehaviour
         Restock();
         Settle(dt, leave);
 
+        if (angler && angler.enabled != (HandsFree && !walker.HandsFull)) angler.enabled = !angler.enabled;
+        if (walker.HandsFull) return;
         var spot = Looked();
         string offer = Offer(spot);
         if (offer != "") Hint.Offer(offer);
@@ -85,7 +92,6 @@ public class Camper : MonoBehaviour
         if (log) Carry(dt);
         if (Cooking != null) Roast(dt, turn, push);
         else Hiss(0);
-        if (angler && angler.enabled != (!log && Cooking == null)) angler.enabled = !angler.enabled;
     }
 
     /// What lies in the middle of the view within arm's reach. A thick ray, so a thin edge is enough.

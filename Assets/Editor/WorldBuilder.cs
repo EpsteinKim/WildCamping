@@ -44,7 +44,9 @@ public static class WorldBuilder
         var player = GameObject.Find("Player");
         CampBuilder.Add(player, ground);
         ClimbBuilder.Add(player, ground);
+        WildlifeBuilder.Add(player, ground);
         SoundBuilder.Add(player, ground);
+        FrameBuilder.Add(player, ground);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

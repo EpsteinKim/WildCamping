@@ -33,9 +33,8 @@ public class Climber : MonoBehaviour
     MonoBehaviour angler;
     LineRenderer line;
     Vector3 ease, sway;
-    float yaw, pitch, roll, shown, clock;
+    float yaw, pitch, roll, clock;
     bool near, told;
-    string note = "";
 
     void Start() => Setup();
 
@@ -85,30 +84,28 @@ public class Climber : MonoBehaviour
         if (e == ClimbEvent.RopeCaught) Say("W 줄을 타고 오르기  /  S 내려가기  /  E 바위 잡기");
     }
 
-    void Say(string text) { note = text; shown = 6; }
+    static void Say(string text) => Hint.Say(text);
 
     void LateUpdate()
     {
         float dt = Time.deltaTime;
-        shown -= dt;
         var keys = Keyboard.current;
         var mouse = Mouse.current;
-        if (bot || keys == null || mouse == null) return;
+        if (bot || keys == null || mouse == null || Time.timeScale == 0) return;
         bool active = Cursor.lockState == CursorLockMode.Locked && !falls.Busy;
         if (!Climbing)
         {
             Sim.Rest(dt);
             Settle(dt);
-            near = active && walker.enabled && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
+            near = active && walker.enabled && !walker.HandsFull && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider;
+            if (near) Hint.Offer("E  바위 잡기");
             if (near && keys.eKey.wasPressedThisFrame) Take();
             return;
         }
-        if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
-        else if (mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
         ClimbInput input = default;
         if (active)
         {
-            Turn(mouse.delta.ReadValue() * 0.08f);
+            Turn(Settings.Look(mouse));
             bool use = keys.eKey.wasPressedThisFrame, hand = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
             if (Sim.State == ClimbState.OnRope && (use || hand) && !Sim.StepOff()) Regrab();
             else if (use) Sim.StepOff();
@@ -159,6 +156,7 @@ public class Climber : MonoBehaviour
     /// Fishing uses the same buttons, so the rod is put away on the wall.
     void Tackle(bool out_)
     {
+        walker.HandsFull = !out_; // or the camp code would take the rod out again
         if (angler) angler.enabled = out_;
         foreach (Transform t in eye) if (t.name == "Rod") t.gameObject.SetActive(out_);
         foreach (var name in new[] { "Line", "Float" })
@@ -186,8 +184,9 @@ public class Climber : MonoBehaviour
         ease *= Mathf.Exp(-9 * dt);
         var facing = Quaternion.LookRotation(-Sim.Out);
         transform.SetPositionAndRotation(Sim.Hips - Vector3.up * ClimbSim.Stand, facing * Quaternion.Euler(0, yaw, 0));
-        eye.position = EyeAt() + ease + Vector3.up * (breath * Mathf.Lerp(0.003f, 0.012f, Sim.Effort)) + transform.rotation * (sway + Shake(7, tremble * 0.0015f));
-        eye.localRotation = Quaternion.Euler(pitch + breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll);
+        float move = Settings.HeadMovement;
+        eye.position = EyeAt() + ease + Vector3.up * (move * breath * Mathf.Lerp(0.003f, 0.012f, Sim.Effort)) + transform.rotation * (sway + Shake(7, tremble * 0.0015f)) * move;
+        eye.localRotation = Quaternion.Euler(pitch + move * breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll * move);
         for (int i = 0; i < 2; i++) Arm(i, dt);
         Rope();
     }
@@ -313,18 +312,5 @@ public class Climber : MonoBehaviour
         ease *= Mathf.Exp(-6 * dt);
         if (ease.sqrMagnitude < 1e-7f) ease = Vector3.zero;
         eye.localPosition = Vector3.up * EyeHeight + ease;
-    }
-
-    void OnGUI()
-    {
-        float alpha = near ? 0.9f : Mathf.Clamp01(shown) * 0.9f;
-        if (alpha <= 0 || falls.Darkness > 0) return;
-        string text = near ? "E 바위 잡기" : note;
-        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Screen.height / 42 };
-        var at = new Rect(0, Screen.height * 0.76f, Screen.width, Screen.height * 0.06f);
-        GUI.color = new Color(0, 0, 0, alpha * 0.6f);
-        GUI.Label(new Rect(at.x + 1, at.y + 2, at.width, at.height), text, style);
-        GUI.color = new Color(1, 1, 1, alpha);
-        GUI.Label(at, text, style);
     }
 }

@@ -10,9 +10,11 @@ public class GroundCover : MonoBehaviour
 
     public Terrain ground;
     public Plant[] plants;
+    /// Metres of grass around the camera.
+    public static float Reach = 55;
 
-    const float Cell = 8, Spacing = 1.15f, Reach = 55;
-    static readonly float[] LodEnds = { 6, 16, Reach };
+    const float Cell = 8, Spacing = 1.15f;
+    static readonly float[] LodEnds = { 6, 16 };
     static readonly int WalkerId = Shader.PropertyToID("_Walker");
 
     class Patch { public Matrix4x4[][] at; public Bounds bounds; }

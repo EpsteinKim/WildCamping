@@ -14,6 +14,8 @@ public class Walker : MonoBehaviour
 
     /// While seated the view stays free but the legs do nothing.
     [System.NonSerialized] public bool Seated;
+    /// Camera, prints or rock in the hands: the other tools stay away until it is false again.
+    [System.NonSerialized] public bool HandsFull;
     public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -85, 85); }
 
     void Awake()
@@ -30,37 +32,28 @@ public class Walker : MonoBehaviour
         move = Vector3.zero;
     }
 
-    void Start()
-    {
-        Cursor.lockState = CursorLockMode.Locked;
-        // Uncapped, frames pile up on the GPU and arrive unevenly (3 to 60 ms); capped they are all 17 ms.
-        QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = 60;
-    }
-
     void Update()
     {
         var keys = Keyboard.current;
         var mouse = Mouse.current;
-        if (keys == null || mouse == null) return;
+        if (keys == null || mouse == null || Time.timeScale == 0) return;
 
-        if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
-        if (mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
-        if (Cursor.lockState == CursorLockMode.Locked)
+        bool free = Cursor.lockState == CursorLockMode.Locked;
+        if (free)
         {
-            var look = mouse.delta.ReadValue() * 0.08f;
+            var look = Settings.Look(mouse);
             transform.Rotate(0, look.x, 0);
             pitch = Mathf.Clamp(pitch - look.y, -85, 85);
         }
         eye.localRotation = Quaternion.Euler(pitch, 0, 0);
         if (Seated) { move = Vector3.zero; return; }
 
-        float Axis(Key plus, Key minus) => (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
+        float Axis(Key plus, Key minus) => !free ? 0 : (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
         var want = transform.rotation * Vector3.ClampMagnitude(new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.W, Key.S)), 1);
         want *= keys.leftShiftKey.isPressed ? Run : Walk;
         move = Vector3.Lerp(move, want, 1 - Mathf.Exp(-8 * Time.deltaTime));
 
-        if (body.isGrounded) fall = keys.spaceKey.wasPressedThisFrame ? Jump : -2;
+        if (body.isGrounded) fall = free && keys.spaceKey.wasPressedThisFrame ? Jump : -2;
         else fall -= 9.81f * Time.deltaTime;
 
         var before = transform.position;

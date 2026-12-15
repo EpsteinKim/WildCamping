@@ -1,7 +1,16 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+
+[System.Serializable]
+public struct Catch
+{
+    public string kind;
+    public float kg;
+    public double hours; // in-game, since the first midnight
+}
 
 /// Rod in hand. Hold left to load a cast and let go to throw; left again strikes; right reels.
 [DefaultExecutionOrder(50)]
@@ -17,6 +26,8 @@ public class Angler : MonoBehaviour
     public FishingSim Sim { get; private set; }
     public string Note { get; private set; } = "왼쪽 버튼을 눌렀다 놓으면 던집니다";
     public float CaughtKg { get; private set; }
+    /// Every fish of this journey, oldest first.
+    public static List<Catch> Catches { get; private set; } = new();
 
     /// For sound: a cast left the rod, with 0..1 of full power.
     public event System.Action<float> Threw;
@@ -70,6 +81,7 @@ public class Angler : MonoBehaviour
         lastTip = tip = PoseRod(0);
         NewRig();
         Say(Note);
+        Save.Part("catches", () => Catches, list => Catches = list ?? new());
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
@@ -125,7 +137,7 @@ public class Angler : MonoBehaviour
                 Say(deep ? "찌를 지켜보세요. 쑥 잠기면 왼쪽 버튼으로 챕니다" : "너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;
             case FishingEvent.Hooked: Say("걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요"); break;
-            case FishingEvent.Landed: CaughtKg = kg; over = 1e9f; Say($"무지개송어 {kg:0.0}kg. 왼쪽 버튼으로 넣기"); break;
+            case FishingEvent.Landed: CaughtKg = kg; Catches.Add(new Catch { kind = "무지개송어", kg = kg, hours = Save.Clock() }); over = 1e9f; Say($"무지개송어 {kg:0.0}kg. 왼쪽 버튼으로 넣기"); break;
             case FishingEvent.Spooked: Say("너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); wait = Random.Range(6f, 16f); break;
             case FishingEvent.ThrewHook: Say("바늘이 빠졌다"); wait = Random.Range(8f, 20f); break;
@@ -137,11 +149,12 @@ public class Angler : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Time.timeScale == 0) { load = Mathf.Min(load, 0); return; } // a cast being loaded is given up, not thrown on the way back
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
         if (!bot && Mouse.current != null)
         {
             Hold = Mouse.current.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
-            Reel = Mouse.current.rightButton.isPressed;
+            Reel = Mouse.current.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
         }
         bool pressed = Hold && !held, released = !Hold && held;
         held = Hold;

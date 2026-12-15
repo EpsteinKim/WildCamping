@@ -53,7 +53,7 @@ public class Falls : MonoBehaviour
             float t = 1 - stun / stunFor;
             // Knees give, then straighten.
             float dip = t < 0.2f ? Mathf.SmoothStep(0, 1, t / 0.2f) : 1 - Mathf.SmoothStep(0, 1, (t - 0.2f) / 0.8f);
-            eye.localPosition = eyeRest + new Vector3(0.05f, -0.75f, 0.12f) * (dip * hurt);
+            eye.localPosition = eyeRest + new Vector3(0.05f, -0.75f, 0.12f) * (dip * hurt * Settings.HeadMovement);
             if (stun == 0) { eye.localPosition = eyeRest; walker.enabled = true; }
         }
         if (dark <= 0) return;

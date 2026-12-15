@@ -44,3 +44,17 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).
 - 물속 걷기 녹음(Kunkel Lake): 올린 사람이 녹음한 사람이 아니어서 권리가 분명하지 않다.
+
+동물: 아래 원본을 Tools/make_wildlife.py로 줄이고, 뼈대와 거리별 모델, 털 질감, 눈을 더했다. 원본은 Objaverse(huggingface.co/datasets/allenai/objaverse)에 올라온 Sketchfab 공개 모델이다.
+- 작은 새의 몸: "Emberiza calandra", Digital Archive of Natural History, CC0 (sketchfab.com/3d-models/aa7963bd254b41bea5784066f47c0bf6)
+- 맹금: "Rough-legged buzzard", Virtual Museums of Małopolska, CC0 (e440e7d726f3411aa81ae37b10357124)
+- 사슴: "deer_full body", zcxsad1, CC BY 4.0 (2205809f7e61444db62640b2d02c89f3)
+- 까마귀와 아비의 날개: "Crow", Alexei Ostapenko, CC BY 4.0 (d5a9b0df4da3493688b63ce42c8a83e2)
+- 작은 새의 날개와 날갯짓: "Dove Bird Rigged", FourthGreen, CC BY 4.0 (6b91be2a28fb4404a2d57d5ca98bd4dc)
+- 토끼: "Rabbit Rigged", FourthGreen, CC BY 4.0 (e7213589744d436b9d96e2dbb31198a5)
+- 아비의 몸: "Common Loon", Innovation Studio(Carnegie Museum of Natural History 교육 소장품), CC BY 4.0 (24374cff63c345cba6fff9e80feb2c17)
+- 실잠자리: "Dragonfly", 7SkyArtist, CC BY 4.0 (3cbbe9177ae24f1a8ca953ca7eb8bb86)
+- 물고기 떼: "ヤチウグイ Yachi Swamp Minnow", ffish.asia / floraZia.com, CC BY 4.0 (139f0262fd324edc8fcedfd0d94f01e8)
+- 나방, 하루살이, 물결 고리는 직접 만들었다.
+
+글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.

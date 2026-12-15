@@ -12,6 +12,10 @@ public class Walker : MonoBehaviour
     float pitch, fall;
     Vector3 move;
 
+    /// While seated the view stays free but the legs do nothing.
+    [System.NonSerialized] public bool Seated;
+    public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -85, 85); }
+
     void Start()
     {
         body = GetComponent<CharacterController>();
@@ -35,8 +39,9 @@ public class Walker : MonoBehaviour
             var look = mouse.delta.ReadValue() * 0.08f;
             transform.Rotate(0, look.x, 0);
             pitch = Mathf.Clamp(pitch - look.y, -85, 85);
-            eye.localRotation = Quaternion.Euler(pitch, 0, 0);
         }
+        eye.localRotation = Quaternion.Euler(pitch, 0, 0);
+        if (Seated) { move = Vector3.zero; return; }
 
         float Axis(Key plus, Key minus) => (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
         var want = transform.rotation * Vector3.ClampMagnitude(new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.W, Key.S)), 1);

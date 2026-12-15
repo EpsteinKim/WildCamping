@@ -83,6 +83,10 @@ public static class PlacesBuilder
         };
         var journal = player.AddComponent<Journal>();
         journal.pages = sheets;
+        var last = player.AddComponent<LastPage>();
+        last.paper = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Places/page_7_d.jpg");
+        last.hand = AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/Places/NanumPen.ttf");
+        last.panel = FrameBuilder.Panel();
         Debug.Log("PLACES ADDED " + log);
     }
 

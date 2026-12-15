@@ -49,7 +49,7 @@ public static class FrameBuilder
         Debug.Log("FRAME ADDED");
     }
 
-    static PanelSettings Panel()
+    public static PanelSettings Panel()
     {
         const string path = Art + "panel.asset";
         var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(path);

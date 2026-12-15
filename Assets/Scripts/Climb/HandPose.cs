@@ -6,30 +6,31 @@ public class HandPose
 {
     public Vector3 Shoulder, Elbow, Wrist;
     public Quaternion Rotation = Quaternion.identity;
+    public Vector3 Thumb = new(0.44f, -0.3f, 0.85f); // where the thumb points before it bends; x is away from the fingers
     public readonly float[,] Bend = new float[5, 3]; // degrees towards the palm, thumb first, knuckle to tip
 }
 
 /// The measures of a hand and how it closes around rock. A model with other proportions only has to change the numbers.
 public static class HandShape
 {
-    public const float PalmThick = 0.013f, Knuckles = 0.092f, UpperArm = 0.3f, Forearm = 0.27f;
+    public const float PalmThick = 0.016f, Knuckles = 0.083f, UpperArm = 0.3f, Forearm = 0.27f;
+
+    public struct Bar { public Vector3 At, Along; public float Radius, Half; } // Half: half its length
 
     // Thumb, index, middle, ring, little finger of a right hand; the left is its mirror image.
-    static readonly Vector3[] roots = { new(-0.026f, -0.006f, 0.03f), new(-0.032f, 0, 0.092f), new(-0.01f, 0.001f, 0.095f), new(0.012f, 0, 0.09f), new(0.032f, -0.002f, 0.081f) };
-    static readonly Vector3[] aims = { new(-0.44f, -0.3f, 0.85f), new(-0.07f, 0, 1), new(-0.01f, 0, 1), new(0.06f, 0, 1), new(0.14f, 0, 1) };
-    public static readonly float[,] Lengths = { { 0.04f, 0.032f, 0.026f }, { 0.041f, 0.025f, 0.021f }, { 0.045f, 0.028f, 0.022f }, { 0.041f, 0.026f, 0.022f }, { 0.032f, 0.02f, 0.02f } };
-    public static readonly float[] Radius = { 0.0105f, 0.0088f, 0.009f, 0.0085f, 0.0075f };
+    static readonly Vector3[] roots = { new(-0.0399f, -0.0092f, 0.0211f), new(-0.0268f, 0.0154f, 0.083f), new(0.001f, 0.0196f, 0.0795f), new(0.0222f, 0.0124f, 0.0757f), new(0.0422f, 0.0027f, 0.068f) };
+    static readonly Vector3[] aims = { default, new(-0.08f, -0.06f, 1), new(-0.02f, -0.06f, 1), new(0.05f, -0.06f, 1), new(0.13f, -0.06f, 1) };
+    public static readonly float[,] Lengths = { { 0.0372f, 0.0313f, 0.03f }, { 0.0516f, 0.0256f, 0.026f }, { 0.0558f, 0.0297f, 0.0284f }, { 0.0477f, 0.0278f, 0.0261f }, { 0.0384f, 0.0176f, 0.0232f } };
+    public static readonly float[] Radius = { 0.0112f, 0.0086f, 0.0088f, 0.0078f, 0.0068f };
     static readonly float[,] relaxed = { { 8, 15, 12 }, { 22, 28, 15 }, { 26, 32, 18 }, { 30, 34, 20 }, { 33, 34, 20 } };
-    static readonly float[] most = { 95, 105, 75 };
+    static readonly float[] most = { 95, 105, 75 }, closed = { 60, 88, 45 };
 
     /// World position and direction of the bones of one finger. `joints` gets four points: root, two joints, tip.
     public static void Finger(HandPose hand, int side, int finger, Vector3[] joints, Quaternion[] turns)
     {
-        Vector3 root = roots[finger], aim = aims[finger];
+        Vector3 root = roots[finger], aim = finger == 0 ? new Vector3(-hand.Thumb.x, hand.Thumb.y, hand.Thumb.z) : aims[finger];
         if (side < 0) { root.x = -root.x; aim.x = -aim.x; }
-        // Fingers bend about the hand's x axis; the thumb's axis is turned so that it closes across the palm.
-        var frame = finger == 0 ? Quaternion.LookRotation(aim, new Vector3(side * -0.35f, 0.9f, 0)) : Quaternion.LookRotation(aim, Vector3.up);
-        var turn = hand.Rotation * frame;
+        var turn = hand.Rotation * Frame(finger, side, aim);
         joints[0] = hand.Wrist + hand.Rotation * root;
         for (int j = 0; j < 3; j++)
         {
@@ -39,13 +40,26 @@ public static class HandShape
         }
     }
 
+    /// Fingers bend about the hand's x axis; the thumb's axis is turned so that it closes across the palm.
+    public static Quaternion Frame(int finger, int side, Vector3 aim) => Quaternion.LookRotation(aim, finger == 0 ? new Vector3(side * -0.35f, 0.9f, 0) : Vector3.up);
+
     static readonly Vector3[] joints = new Vector3[4];
     static readonly Quaternion[] turns = new Quaternion[3];
 
-    static bool Touches(HandPose hand, int side, int finger, int from)
+    static bool Touches(HandPose hand, int side, int finger, int from, Bar? bar = null)
     {
         Finger(hand, side, finger, joints, turns);
         float r = Radius[finger];
+        if (bar is { } b)
+        {
+            for (int j = from; j < 3; j++)
+                for (float t = 0.15f; t < 1.01f; t += 0.17f)
+                {
+                    var off = Vector3.Lerp(joints[j], joints[j + 1], t) - b.At;
+                    if ((off - b.Along * Mathf.Clamp(Vector3.Dot(off, b.Along), -b.Half, b.Half)).magnitude < b.Radius + r * 0.93f) return true; // skin gives a little
+                }
+            return false;
+        }
         for (int j = from; j < 3; j++)
             if (Physics.CheckCapsule(joints[j] + (joints[j + 1] - joints[j]) * 0.15f, joints[j + 1] - turns[j] * Vector3.forward * r * 0.6f, r, ~0, QueryTriggerInteraction.Ignore)) return true;
         return false;
@@ -80,10 +94,10 @@ public static class HandShape
 
         // Knuckles just under the hold; then bring the palm in until it touches.
         var centre = hold.Point - along * 0.085f;
-        var half = new Vector3(0.036f, PalmThick, 0.036f);
+        var half = new Vector3(0.044f, PalmThick, 0.036f);
         float raise = Physics.BoxCast(centre + face * 0.22f, half, -face, out var touch, hand.Rotation, 0.3f, ~0, QueryTriggerInteraction.Ignore) ? 0.22f - touch.distance : -0.02f;
         raise = Mathf.Clamp(raise, -0.02f, 0.09f);
-        for (int attempt = 0; attempt < 5; attempt++, raise += 0.008f)
+        for (int attempt = 0; attempt < 9; attempt++, raise += 0.008f)
         {
             hand.Wrist = centre + face * (raise + 0.001f) - along * 0.047f;
             int stuck = 0;
@@ -96,16 +110,23 @@ public static class HandShape
     static bool Hang(HandPose hand, int side, Hold hold, Vector3 along, Vector3 face)
     {
         int best = -1, most = 1;
-        for (int attempt = 0; attempt <= 5; attempt++)
+        var flat = hand.Rotation;
+        for (int attempt = 0; attempt <= 24; attempt++)
         {
-            bool again = attempt == 5; // no distance was clean: go back to the one with the most fingers on
+            bool again = attempt == 24; // no distance was clean: go back to the one with the most fingers on
             if (again && best < 0) return false;
-            float off = 0.048f + 0.008f * (again ? best : attempt);
-            hand.Wrist = hold.Point - along * (0.04f + Knuckles) + face * off;
+            // Further out each time, then again with the wrist lifted off the rock.
+            int k = again ? best : attempt;
+            float off = 0.048f + 0.008f * (k % 8);
+            hand.Rotation = flat * Quaternion.Euler(k / 8 * 20, 0, 0);
+            hand.Wrist = hold.Point - hand.Rotation * Vector3.forward * (0.04f + Knuckles) + face * off;
             int on = 0;
             for (int f = 1; f < 5; f++) if (Press(hand, side, f, hold)) on++; else Wrap(hand, side, f);
-            if (on > most) { most = on; best = attempt; }
-            if (on == 4 || again) break;
+            // The palm and the ball of the thumb must stay out of the rock too; that is worth two fingers.
+            bool clear = !Physics.CheckBox(hand.Wrist + hand.Rotation * new Vector3(side * -0.006f, 0.002f, 0.052f), new Vector3(0.042f, 0.015f, 0.034f), hand.Rotation, ~0, QueryTriggerInteraction.Ignore);
+            int worth = on > 1 && clear ? on + 2 : on;
+            if (worth > most) { most = worth; best = attempt; }
+            if (worth == 6 || again) break;
         }
         Wrap(hand, side, 0);
         return true;
@@ -145,12 +166,12 @@ public static class HandShape
     }
 
     /// False if the finger starts inside the rock however far it is opened.
-    static bool Wrap(HandPose hand, int side, int f)
+    public static bool Wrap(HandPose hand, int side, int f, Bar? bar = null)
     {
         float open = -30;
         hand.Bend[f, 1] = hand.Bend[f, 2] = f == 0 ? 22 : 6;
         hand.Bend[f, 0] = open;
-        if (Touches(hand, side, f, 0)) { hand.Bend[f, 1] = hand.Bend[f, 2] = -4; return false; }
+        if (Touches(hand, side, f, 0, bar)) { hand.Bend[f, 1] = hand.Bend[f, 2] = -4; return false; }
         for (int j = 0; j < 3; j++)
         {
             float from = hand.Bend[f, j], last = from;
@@ -158,19 +179,20 @@ public static class HandShape
             for (float a = from + 5; a <= most[j]; a += 5)
             {
                 hand.Bend[f, j] = a;
-                if (!Touches(hand, side, f, j)) { last = a; continue; }
+                if (!Touches(hand, side, f, j, bar)) { last = a; continue; }
                 float low = last, high = a;
                 for (int k = 0; k < 5; k++)
                 {
                     hand.Bend[f, j] = (low + high) / 2;
-                    if (Touches(hand, side, f, j)) high = hand.Bend[f, j]; else low = hand.Bend[f, j];
+                    if (Touches(hand, side, f, j, bar)) high = hand.Bend[f, j]; else low = hand.Bend[f, j];
                 }
                 last = low;
                 met = true;
                 break;
             }
             // With nothing under it a finger stays loosely curled.
-            hand.Bend[f, j] = met ? last : Mathf.Max(from, relaxed[f, j]);
+            // Round a bar it closes all the way instead.
+            hand.Bend[f, j] = met ? last : bar != null ? closed[j] : Mathf.Max(from, relaxed[f, j]);
         }
         return true;
     }

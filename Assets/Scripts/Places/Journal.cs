@@ -90,6 +90,9 @@ public class Journal : MonoBehaviour
         Taken?.Invoke((Place)page);
     }
 
+    /// For the play test: what E does with a sheet in hand, unless it is the last one.
+    public void Next() { if (next.Count > 0) Turn(); }
+
     /// Puts the sheet in hand away and raises the next, if any.
     void Turn()
     {
@@ -104,6 +107,7 @@ public class Journal : MonoBehaviour
         }
         walker.HandsFull = true;
         sheet = pages[page].transform;
+        if (page == Last) GetComponent<LastPage>().Fill(pages[page]);
         // A page taken from the world rises from where it lay; a kept one comes up from the chest.
         bool lay = sheet.gameObject.activeSelf && !sheet.IsChildOf(eye);
         sheet.SetParent(eye, true);
@@ -113,7 +117,7 @@ public class Journal : MonoBehaviour
         fromTurn = sheet.localRotation;
         lift = 0;
         // Paper in the hand never falls fully dark, so it can be read at dusk.
-        block.SetColor(Glow, Color.white * 0.16f);
+        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
         pages[page].SetPropertyBlock(block);
     }
 

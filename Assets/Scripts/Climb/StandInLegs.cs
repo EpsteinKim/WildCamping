@@ -1,18 +1,15 @@
 using UnityEngine;
 
-/// Plain arms, hands and legs until the real ones exist. It only reads Climber.Hands and the sim, so deleting it breaks nothing.
+/// Plain legs and shoes on the wall until real ones exist. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
 [DefaultExecutionOrder(61)]
 [RequireComponent(typeof(Climber))]
-public class StandInBody : MonoBehaviour
+public class StandInLegs : MonoBehaviour
 {
-    public Material skin, sleeve, shoe;
+    public Material sleeve, shoe;
 
     Climber climber;
     GameObject root;
-    readonly Transform[,,] fingers = new Transform[2, 5, 3];
-    readonly Transform[] palms = new Transform[2], upper = new Transform[2], fore = new Transform[2], wrists = new Transform[2], thigh = new Transform[2], shin = new Transform[2], shoes = new Transform[2];
-    static readonly Vector3[] joints = new Vector3[4];
-    static readonly Quaternion[] turns = new Quaternion[3];
+    readonly Transform[] thigh = new Transform[2], shin = new Transform[2], shoes = new Transform[2];
 
     void Start() => Setup();
     void LateUpdate() => Draw();
@@ -20,19 +17,9 @@ public class StandInBody : MonoBehaviour
     public void Setup()
     {
         climber = GetComponent<Climber>();
-        root = new GameObject("Stand-in body");
+        root = new GameObject("Stand-in legs");
         for (int h = 0; h < 2; h++)
         {
-            for (int f = 0; f < 5; f++)
-                for (int j = 0; j < 3; j++)
-                {
-                    float r = HandShape.Radius[f], thick = r * (1.08f - j * 0.06f), thin = r * (1.02f - j * 0.08f);
-                    fingers[h, f, j] = Part(Tube(thick, thin, HandShape.Lengths[f, j], 1), skin);
-                }
-            palms[h] = Part(Palm(), skin);
-            wrists[h] = Part(Tube(0.026f, 0.029f, 0.05f, 0.72f), skin);
-            fore[h] = Part(Tube(0.046f, 0.034f, HandShape.Forearm - 0.03f, 0.9f), sleeve);
-            upper[h] = Part(Tube(0.056f, 0.047f, HandShape.UpperArm, 1), sleeve);
             thigh[h] = Part(Tube(0.085f, 0.06f, 0.44f, 1), sleeve);
             shin[h] = Part(Tube(0.058f, 0.042f, 0.43f, 1), sleeve);
             shoes[h] = Part(Tube(0.046f, 0.036f, 0.19f, 0.8f), shoe);
@@ -55,20 +42,7 @@ public class StandInBody : MonoBehaviour
         if (!climber.Climbing) return;
         for (int h = 0; h < 2; h++)
         {
-            var pose = climber.Hands[h];
             int side = h == 0 ? -1 : 1;
-            palms[h].SetPositionAndRotation(pose.Wrist, pose.Rotation);
-            for (int f = 0; f < 5; f++)
-            {
-                HandShape.Finger(pose, side, f, joints, turns);
-                for (int j = 0; j < 3; j++) fingers[h, f, j].SetPositionAndRotation(joints[j], turns[j]);
-            }
-            var back = pose.Rotation * Vector3.up;
-            Span(upper[h], pose.Shoulder, pose.Elbow, back);
-            Span(fore[h], pose.Elbow, pose.Wrist, back);
-            var arm = (pose.Elbow - pose.Wrist).normalized;
-            wrists[h].SetPositionAndRotation(pose.Wrist + arm * 0.045f, Quaternion.LookRotation(-arm, back));
-
             var sim = climber.Sim;
             Vector3 hip = sim.Hip(2 + h, sim.Hips), sole = sim.LimbAt(2 + h);
             var normal = sim.Limbs[2 + h].On ? sim.Limbs[2 + h].Hold.Normal : Vector3.up;
@@ -98,15 +72,6 @@ public class StandInBody : MonoBehaviour
             return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * flat, z);
         });
     }
-
-    /// A soft box, wider at the knuckles than at the wrist.
-    static Mesh Palm() => Skin(20, 24, (t, a) =>
-    {
-        float z = Mathf.Lerp(-0.012f, 0.098f, t), end = Mathf.Pow(1 - Mathf.Pow(Mathf.Abs(t * 2 - 1), 6), 1 / 3f);
-        float wide = Mathf.Lerp(0.028f, 0.042f, Mathf.SmoothStep(0, 1, t * 1.6f)) * end, thick = Mathf.Lerp(0.016f, HandShape.PalmThick, t) * end;
-        float c = Mathf.Cos(a), s = Mathf.Sin(a);
-        return new Vector3(Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 0.7f) * wide, Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), 0.8f) * thick, z);
-    });
 
     static Mesh Skin(int rings, int sides, System.Func<float, float, Vector3> at)
     {

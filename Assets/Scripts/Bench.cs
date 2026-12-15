@@ -41,6 +41,34 @@ public static class Bench
             var home = transform.position;
             var report = new StringWriter();
 
+            if (Has("-lastpage"))
+            {
+                global::Save.Folder = folder;
+                yield return new WaitForSeconds(2);
+                for (int i = 0; i < 3; i++)
+                {
+                    transform.rotation = Quaternion.Euler(0, -120 + i * 60, 0);
+                    for (int f = 0; f < 60; f++) yield return null;
+                    RenderTexture.active = rt;
+                    var shot = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                    shot.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    RenderTexture.active = null;
+                    Photos.Keep(shot.GetPixels32(), rt.width, rt.height);
+                }
+                Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 1.39f, hours = 18.2 });
+                Angler.Catches.Add(new Catch { kind = "피라미", kg = 0.1f, hours = 30.5 });
+                yield return new WaitForSeconds(2);
+                var journal = GetComponentInParent<Journal>();
+                for (int i = 0; i < 7; i++) journal.Take(i);
+                for (int i = 0; i < 8; i++) journal.Next();
+                yield return new WaitForSeconds(2);
+                Save(rt, "last-page");
+                Save((RenderTexture)journal.pages[7].material.GetTexture("_BaseColorMap"), "sheet");
+                File.WriteAllText(Path.Combine(folder, "bench.txt"), $"photos {Photos.All.Count}\n");
+                Application.Quit();
+                yield break;
+            }
+
             if (Has("-fish"))
             {
                 yield return Fish(rt, report);
@@ -100,7 +128,7 @@ public static class Bench
             var taken = new System.Collections.Generic.HashSet<string>();
             void Once(string name) { if (taken.Add(name)) Save(rt, "fish-" + name); }
             Once("0-ready");
-            while (Time.time - start < 240 && angler.Sim.Fish != FishState.Landed)
+            while (Time.time - start < 300 && angler.Sim.Fish != FishState.Landed)
             {
                 var sim = angler.Sim;
                 string now = sim.Fish + " / " + angler.Note;

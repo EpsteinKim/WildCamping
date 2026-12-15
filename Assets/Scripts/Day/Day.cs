@@ -12,8 +12,8 @@ public class Day : MonoBehaviour
 
     // With these the sun stands at Start exactly where the evening scene was built.
     const float Latitude = 42, SunTilt = 14.55f, MoonTilt = -8;
-    // The moon runs ahead of midnight so that its path of light lies on the lake, seen from the camp, in the small hours.
-    const float MoonSouth = 22.6f;
+    // The moon runs ahead of midnight so that its path of light lies on the lake, seen from the camp, around midnight, and leaves the last hours before dawn to the stars.
+    const float MoonSouth = 21;
     const float Moonlight = 1; // lux
     // Below this altitude the sun reaches neither the peaks nor the clouds, so the moon can take over the shadows unseen.
     const float Handover = -3;
@@ -37,6 +37,8 @@ public class Day : MonoBehaviour
     VolumetricClouds clouds;
     Fog fog;
     Exposure exposure;
+    ColorAdjustments colours;
+    IndirectLightingController bounce;
     float clearView, hazeTop, skyPeriod, brightness, darkest;
 
     /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
@@ -61,6 +63,7 @@ public class Day : MonoBehaviour
     void Awake()
     {
         skipLeft = 0;
+        Ambience.Hour = () => Hour;
         Show(Start);
     }
 
@@ -98,16 +101,18 @@ public class Day : MonoBehaviour
         sky.spaceRotation.value = Turn(clock).eulerAngles;
         sky.updatePeriod.value = Skipping ? 0 : skyPeriod;
 
+        // Mist gathers before dawn in a thin layer over the water and burns off once the sun is well up.
+        float mist = Ease(2.5f, 4.6f, hour) * (1 - Ease(6.4f, 8.5f, hour));
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
-        exposure.compensation.value = Mathf.Lerp(brightness, -1.3f, dark);
+        exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist, -1, dark);
+        bounce.indirectDiffuseLightingMultiplier.value = 1 + 4 * dark; // keeps the ground readable under stars alone
+        colours.saturation.value = -30 * dark; // eyes lose colour in the dark
 
-        // Mist gathers before dawn in a thin layer over the water and burns off once the sun is well up.
-        float mist = Ease(2.5f, 4.6f, hour) * (1 - Ease(6, 8.2f, hour));
-        fog.meanFreePath.value = clearView * Mathf.Pow(350 / clearView, mist);
-        fog.maximumHeight.value = Mathf.Lerp(hazeTop, 90, mist);
+        fog.meanFreePath.value = clearView * Mathf.Pow(130 / clearView, mist);
+        fog.maximumHeight.value = Mathf.Lerp(hazeTop, 100, mist);
         wisps.gameObject.SetActive(mist > 0.02f);
-        wisps.parameters.meanFreePath = 60 / Mathf.Max(mist, 0.02f);
+        wisps.parameters.meanFreePath = 25 / Mathf.Max(mist, 0.02f);
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
@@ -125,6 +130,8 @@ public class Day : MonoBehaviour
         profile.TryGet(out clouds);
         profile.TryGet(out fog);
         profile.TryGet(out exposure);
+        profile.TryGet(out colours);
+        profile.TryGet(out bounce);
         clearView = fog.meanFreePath.value;
         hazeTop = fog.maximumHeight.value;
         skyPeriod = sky.updatePeriod.value;

@@ -17,7 +17,7 @@ public static class DayBuilder
         var profile = volume.sharedProfile;
         profile.TryGet(out PhysicallyBasedSky sky);
         sky.spaceEmissionTexture.Override(Stars());
-        sky.spaceEmissionMultiplier.Override(1);
+        sky.spaceEmissionMultiplier.Override(3);
         sky.spaceRotation.Override(Vector3.zero);
         sky.updateMode.Override(EnvironmentUpdateMode.Realtime);
         sky.updatePeriod.Override(0.5f);
@@ -26,6 +26,25 @@ public static class DayBuilder
         // Rising air keeps reshaping the clouds while the wind carries them.
         clouds.verticalShapeWindSpeed.Override(4);
         clouds.verticalErosionWindSpeed.Override(8);
+        T More<T>() where T : VolumeComponent
+        {
+            if (profile.TryGet(out T part)) return part;
+            AssetDatabase.AddObjectToAsset(part = profile.Add<T>(), profile);
+            return part;
+        }
+        More<ColorAdjustments>().saturation.overrideState = true;
+        More<IndirectLightingController>().indirectDiffuseLightingMultiplier.overrideState = true;
+
+        // The lake gets rougher with distance (down to 0.85). It must keep mirroring the dark shore there, or it shows the bright sky at dusk.
+        profile.TryGet(out ScreenSpaceReflection mirror);
+        mirror.screenFadeDistance.Override(0.02f);
+        var hidden = new SerializedObject(mirror);
+        foreach (var name in new[] { "m_MinSmoothness", "m_SmoothnessFadeStart" })
+        {
+            hidden.FindProperty(name + ".m_OverrideState").boolValue = true;
+            hidden.FindProperty(name + ".m_Value").floatValue = 0.8f;
+        }
+        hidden.ApplyModifiedPropertiesWithoutUndo();
         foreach (var part in profile.components) EditorUtility.SetDirty(part);
 
         var day = volume.gameObject.AddComponent<Day>();
@@ -41,10 +60,12 @@ public static class DayBuilder
         var light = go.GetComponent<Light>();
         light.lightUnit = LightUnit.Lux;
         light.useColorTemperature = true;
-        light.colorTemperature = 7200;
-        moon.angularDiameter = 0.6f;
+        light.colorTemperature = 6500;
+        light.color = new Color(0.6f, 0.76f, 1); // moonlight looks blue to eyes used to the dark
+        moon.angularDiameter = 0.8f;
+        moon.surfaceTint = Color.white * 0.013f; // a disc as bright as its light burns out to a second sun
         moon.surfaceTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Texture/MoonAlbedo.png");
-        moon.flareMultiplier = 0.3f;
+        moon.flareMultiplier = 0;
         moon.SetShadowResolutionOverride(true);
         moon.SetShadowResolution(2048);
         go.SetActive(false);
@@ -54,9 +75,9 @@ public static class DayBuilder
     static LocalVolumetricFog Wisps()
     {
         var go = new GameObject("Mist wisps");
-        go.transform.position = new Vector3(0, 7, 0);
+        go.transform.position = new Vector3(0, 11, 0);
         var fog = go.AddComponent<LocalVolumetricFog>();
-        var size = new Vector3(2800, 18, 2000);
+        var size = new Vector3(2800, 26, 2000);
         const float tile = 160;
         float a = Wind.Heading * Mathf.Deg2Rad;
         fog.parameters.size = size;
@@ -144,7 +165,7 @@ public static class DayBuilder
 
         var rng = new System.Random(5);
         float R() => (float)rng.NextDouble();
-        for (int s = 0; s < 16000; s++)
+        for (int s = 0; s < 30000; s++)
         {
             Vector3 d;
             do d = new Vector3(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); while (d.sqrMagnitude > 1 || d.sqrMagnitude < 0.01f);
@@ -152,9 +173,9 @@ public static class DayBuilder
             // Faint stars crowd towards the band.
             float magnitude = Mathf.Max(-1.2f, 6.9f + Mathf.Log10(R() + 1e-6f) / 0.51f);
             if (magnitude > 4 && R() > 0.35f + Mathf.Exp(-Mathf.Pow(Vector3.Dot(d, across) / 0.25f, 2))) continue;
-            float power = 1.6f * Mathf.Pow(10, -0.4f * magnitude) + 0.004f, warm = R();
-            var colour = Color.Lerp(new Color(0.7f, 0.82f, 1.1f), new Color(1.1f, 0.85f, 0.62f), warm * warm) * power;
-            float spread = magnitude < 1.5f ? 0.85f : 0.6f;
+            float power = 0.6f * Mathf.Pow(10, -0.28f * magnitude), warm = R();
+            var colour = Color.Lerp(new Color(0.7f, 0.82f, 1.1f), new Color(1.1f, 0.92f, 0.75f), warm * warm) * power;
+            float spread = magnitude < 1.5f ? 0.7f : 0.55f;
             for (int f = 0; f < 6; f++)
             {
                 Vector3 middle = Towards(f, 0, 0), right = Towards(f, 1, 0) - middle, down = Towards(f, 0, 1) - middle;
@@ -187,13 +208,13 @@ public static class DayBuilder
         dust *= Mathf.Exp(-Mathf.Pow(off / (wide * 1.1f), 2));
         glow *= 1 - 0.85f * dust;
         glow *= 0.75f + 0.5f * Noise(d * 160 + Vector3.one * 300, 1024, 2); // unresolved stars
-        var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(1.1f, 0.92f, 0.74f), centre * 0.8f + dust * 0.3f);
-        return (tint * glow + new Color(0.05f, 0.06f, 0.08f)) * 0.012f;
+        var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(1.02f, 0.94f, 0.86f), centre * 0.8f + dust * 0.3f);
+        return (tint * glow + new Color(0.04f, 0.08f, 0.17f)) * 0.012f;
     }
 
     // Two runs, because pictures rendered in one editor call pile up in memory.
-    public static void ShootLight() => Shoot(("dusk", 19.1, false), ("dusk", 19.1, true), ("dawn", 5.4, false), ("dawn", 5.4, true), ("noon", 12, false));
-    public static void ShootNight() => Shoot(("midnight", 0, false), ("midnight", 0, true), ("small-hours", 2.5, false), ("starlight", 3.9, false), ("evening", Day.Start, false));
+    public static void ShootLight() => Shoot(("dusk", 19.1, false), ("dawn", 5.4, false), ("sunlit-mist", 6.2, false), ("sunlit-mist", 6.2, true), ("noon", 12, false));
+    public static void ShootNight() => Shoot(("midnight", 0, false), ("midnight", 0, true), ("starlight", 3, false), ("evening", Day.Start, false));
 
     /// Renders moments of the day from the shore or the overlook to Logs/day, without saving the scene.
     static void Shoot(params (string name, double hour, bool high)[] pictures)
@@ -204,10 +225,14 @@ public static class DayBuilder
         var sun = GameObject.Find("Sun").transform.forward;
         Add(cam.transform.root.gameObject, ground);
         Debug.Assert(Vector3.Angle(-Day.ToSun(Day.Start), sun) < 0.2f, "The day does not start at the evening look");
-        Object.FindAnyObjectByType<Trees>().Spawn();
+        var trees = Object.FindAnyObjectByType<Trees>();
         var day = Object.FindAnyObjectByType<Day>();
         day.GetComponent<Volume>().profile.TryGet(out Exposure exposure);
         exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        ShaderUtil.allowAsyncCompilation = false; // or the first pictures lack whatever is still compiling
+        float before = Wind.Gust(Vector3.zero);
+        day.GetComponent<Wind>().Blow(1);
+        Debug.Assert(Mathf.Abs(Wind.Gust(Vector3.zero) - before) < 0.02f, "Gusts jump when the wind changes");
         Directory.CreateDirectory("Logs/day");
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
@@ -218,9 +243,10 @@ public static class DayBuilder
         foreach (var (name, hour, high) in pictures)
         {
             day.Show(hour);
-            Debug.Log($"DAY {name} night {Day.IsNight} wind {Wind.Speed:0.00} sun {day.sun.isActiveAndEnabled} {day.sun.shadows} moon {day.moon.isActiveAndEnabled} {day.moon.shadows}");
+            Debug.Log($"DAY {name} night {Day.IsNight} wind {Wind.Force:0.00} sun {day.sun.isActiveAndEnabled} {day.sun.shadows} moon {day.moon.isActiveAndEnabled} {day.moon.shadows}");
             if (high) cam.transform.SetPositionAndRotation(hill, Quaternion.LookRotation(new Vector3(-100, -60, -50) - hill));
             else cam.transform.SetPositionAndRotation(shore, Quaternion.Euler(-12, -105, 0));
+            trees.Spawn();
             for (int i = 0; i < 30; i++)
             {
                 // Little time passes between these renders, so the sky light would stay that of the last picture.

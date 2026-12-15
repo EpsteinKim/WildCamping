@@ -1,0 +1,155 @@
+using UnityEngine;
+
+/// A living fish. The model is one metre long with the snout at the origin, head +z, back +y; Weigh sets its real size.
+/// Each frame the owner calls Swim or Hang; the spine follows through springs, so changing between them never snaps.
+public class Fish : MonoBehaviour
+{
+    /// Length in metres of a 1 kg fish of this kind.
+    public float lengthAtKg = 0.44f;
+
+    const int Bones = 9;
+    static readonly string[] names = { "spine_1", "spine_2", "spine_3", "spine_4", "spine_5", "spine_6", "spine_7", "tail_1", "tail_2" };
+
+    readonly Transform[] spine = new Transform[Bones];
+    readonly Quaternion[] rest = new Quaternion[Bones];
+    readonly Vector3[] upright = new Vector3[Bones]; // the fish's up axis in the space of each bone's parent
+    readonly float[] bend = new float[Bones], bendSpeed = new float[Bones], aim = new float[Bones];
+    Transform head, jaw;
+    Quaternion headRest, jawRest;
+    Vector3 headUp, jawSide, lastAt, com, comSpeed, lastPivot;
+    float clock, phase, gape, gapeSpeed, turn, twist, twistSpeed, lastYaw, hung, flap, nextFlap, flapSide, seed;
+    bool hanging, moved;
+
+    public float Length => transform.localScale.z;
+    /// 1 when just lifted out, 0 when it has given up.
+    public float Life { get; private set; } = 1;
+
+    void Awake() => Bind();
+
+    public void Bind()
+    {
+        if (head) return;
+        foreach (var t in GetComponentsInChildren<Transform>())
+        {
+            if (t.name == "head") head = t;
+            if (t.name == "jaw") jaw = t;
+            int k = System.Array.IndexOf(names, t.name);
+            if (k < 0) continue;
+            spine[k] = t;
+            rest[k] = t.localRotation;
+            upright[k] = t.parent.InverseTransformDirection(transform.up);
+        }
+        headRest = head.localRotation;
+        headUp = head.parent.InverseTransformDirection(transform.up);
+        jawRest = jaw.localRotation;
+        jawSide = jaw.parent.InverseTransformDirection(transform.right);
+        seed = Random.value * 100;
+    }
+
+    public void Weigh(float kg)
+    {
+        transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
+        (Life, hanging, moved) = (1, false, false);
+    }
+
+    /// In the water with the snout at `at`. `fight` is 0 for calm swimming, 1 for a hooked fish pulling with all it has.
+    public void Swim(Vector3 at, float fight, float dt)
+    {
+        clock += dt;
+        if (!moved) { lastAt = at; moved = true; }
+        var way = at - lastAt;
+        lastAt = at;
+        float speed = dt > 0 ? way.magnitude / dt : 0;
+        if (speed > 0.02f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
+        transform.position = at;
+        float yaw = transform.eulerAngles.y;
+        turn = Mathf.Lerp(turn, dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / dt, -300, 300) : 0, 1 - Mathf.Exp(-6 * dt));
+        lastYaw = yaw;
+
+        // Beats per second rise with body lengths per second; the wave runs from the gills to the tail and grows on the way.
+        float lengths = speed / Length, beat = 1.1f + 0.75f * Mathf.Min(lengths, 6) + 2.2f * fight;
+        phase += beat * 2 * Mathf.PI * dt;
+        float strength = Mathf.Clamp01(0.35f + lengths * 0.25f) + fight * 0.75f;
+        // A fighting fish also shakes its whole body, in bursts.
+        float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
+        for (int k = 0; k < Bones; k++)
+        {
+            float t = (k + 1f) / Bones;
+            aim[k] = Mathf.Sin(phase - t * 4.4f) * strength * Mathf.Lerp(1.5f, 11, t * t) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f;
+        }
+        Bend(dt, 900, 0.6f, Mathf.Sin(phase + 1.2f) * strength * 1.5f + shake * 8, 2 + fight * 5 + 3 * Mathf.Sin(clock * 5 + seed));
+        hanging = false;
+    }
+
+    /// Out of the water, hanging by the mouth at `at`, one flank towards `viewer`. It flaps in bursts that get weaker and rarer.
+    public void Hang(Vector3 at, Vector3 viewer, float dt)
+    {
+        float below = Length * 0.45f;
+        if (!hanging)
+        {
+            hanging = true;
+            (hung, flap, nextFlap, flapSide) = (0, 0, 0.25f, 1);
+            com = transform.position - transform.forward * below;
+            comSpeed = Vector3.zero;
+            (twist, twistSpeed) = (25, 0);
+            lastPivot = at;
+        }
+        hung += dt;
+        Life = Mathf.Exp(-hung / 9);
+        flap = Mathf.Max(0, flap - dt / 0.75f);
+        if ((nextFlap -= dt) < 0)
+        {
+            flap = 1;
+            flapSide = Random.value < 0.5f ? -1 : 1;
+            nextFlap = Mathf.Lerp(7, 1.1f, Life) * Random.Range(0.7f, 1.3f);
+            twistSpeed += flapSide * 130 * Life;
+        }
+        float effort = Mathf.Sqrt(flap) * Mathf.Lerp(0.12f, 1, Life);
+
+        // A weight on a string: the body swings under the moving hand and settles.
+        for (float left = dt; left > 1e-5f; left -= 1 / 240f)
+        {
+            float h = Mathf.Min(left, 1 / 240f);
+            var pivot = Vector3.Lerp(at, lastPivot, (left - h) / dt);
+            comSpeed += (Vector3.down * 9.81f - comSpeed * 1.1f) * h;
+            var to = pivot + (com + comSpeed * h - pivot).normalized * below;
+            comSpeed = Vector3.ClampMagnitude((to - com) / h, 4);
+            com = to;
+            twistSpeed += (-twist * 9 - twistSpeed * 1.3f) * h;
+            twist += twistSpeed * h;
+        }
+        lastPivot = at;
+        var up = (at - com).normalized;
+        var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist);
+        transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
+
+        // Each burst curls the body one way and back at about four beats a second.
+        float wave = hung * 26;
+        for (int k = 0; k < Bones; k++)
+        {
+            float t = (k + 1f) / Bones;
+            aim[k] = flapSide * effort * (Mathf.Sin(wave - t * 1.1f) * 10 + Mathf.Sin(wave * 0.5f) * 4) * (0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
+        }
+        Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(hung * Mathf.Lerp(2.2f, 5.5f, Life))) + effort * 6);
+    }
+
+    void Bend(float dt, float stiffness, float damping, float nod, float open)
+    {
+        float drag = 2 * damping * Mathf.Sqrt(stiffness);
+        for (float left = Mathf.Min(dt, 0.1f); left > 1e-5f; left -= 1 / 240f)
+        {
+            float h = Mathf.Min(left, 1 / 240f);
+            for (int k = 0; k < Bones; k++)
+            {
+                bendSpeed[k] += ((aim[k] - bend[k]) * stiffness - bendSpeed[k] * drag) * h;
+                bend[k] += bendSpeed[k] * h;
+            }
+            gapeSpeed += ((open - gape) * 400 - gapeSpeed * 30) * h;
+            gape += gapeSpeed * h;
+        }
+        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
+        head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
+        jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
+    }
+}

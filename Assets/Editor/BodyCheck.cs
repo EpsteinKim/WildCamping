@@ -1,0 +1,107 @@
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// Adds fish and hands to the saved lake, works the rod by script without play mode and renders to Logs/body. The scene is not saved.
+/// Tools/unity.sh BodyCheck.Run "BODY CHECKED"
+public static class BodyCheck
+{
+    static Camera cam;
+    static RenderTexture rt;
+
+    public static void Run()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        BodyBuilder.Add(player, ground);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Physics.SyncTransforms();
+        cam = Camera.main;
+        rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Directory.CreateDirectory("Logs/body");
+
+        var p = player.transform.position;
+        while (ground.SampleHeight(p) + Landscape.Bottom > 0.25f) p.x -= 0.5f;
+        p.y = ground.SampleHeight(p) + Landscape.Bottom;
+        player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -90, 0));
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+
+        var angler = player.GetComponent<Angler>();
+        angler.bot = true;
+        Call(angler, "Start");
+        Fish(angler);
+        Catch(angler);
+        Debug.Log("BODY CHECKED");
+    }
+
+    static void Call(object on, string what) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, null);
+
+    static void Fish(Angler angler)
+    {
+        var eye = cam.transform;
+        int k = 0;
+        foreach (var name in new[] { "trout", "minnow", "char" })
+        {
+            var fish = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{name}.prefab"));
+            fish.Bind();
+            fish.Weigh(1);
+            var at = eye.position + eye.forward * 0.62f + eye.right * 0.2f;
+            for (int i = 0; i < 90; i++) fish.Swim(at + eye.right * ((i - 89) * 0.012f) + Vector3.up * 0.02f, k == 0 ? 0 : 0.6f, 1 / 60f);
+            Shot($"fish-{k}-{name}");
+            if (k++ == 0)
+            {
+                Shot("fish-0-above", fish.transform.position + new Vector3(0, 0.7f, 0) - eye.right * 0.2f, fish.transform.position - eye.right * 0.2f);
+                Shot("fish-0-head", fish.transform.position - eye.forward * 0.24f + Vector3.up * 0.04f + eye.right * 0.04f, fish.transform.position - eye.right * 0.06f);
+            }
+            Object.DestroyImmediate(fish.gameObject);
+        }
+    }
+
+    /// One whole catch, the way Bench plays it.
+    static void Catch(Angler angler)
+    {
+        const float dt = 1 / 60f;
+        float time = 0, bite = 0, landed = 0;
+        int part = 0;
+        void Step(float seconds) { for (float t = 0; t < seconds; t += dt, time += dt) angler.Tick(dt); }
+        Step(1); Shot("rod-0-ready");
+        angler.Hold = true; Step(0.9f); Shot("rod-1-loaded");
+        angler.Hold = false; Step(0.12f); Shot("rod-2-throw"); Step(0.3f); Shot("rod-3-followed"); Step(5); Shot("rod-4-waiting");
+        while (time < 300 && landed < 12)
+        {
+            var sim = angler.Sim;
+            if (sim.Fish == FishState.Taking && (bite += dt) > 0.4f) { angler.Hold = true; Step(dt); angler.Hold = false; Step(0.08f); Shot("rod-5-strike"); bite = -9; }
+            angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || angler.Note.StartsWith("너무 얕");
+            if (sim.Fish == FishState.Hooked && sim.Tension > 5 && part == 0) { part = 1; Shot("rod-6-fight"); }
+            if (sim.Fish == FishState.Hooked && angler.Reel && sim.Stamina < 0.6f && part == 1) { part = 2; Shot("rod-7-reeling"); }
+            if (sim.Fish == FishState.Landed)
+            {
+                landed += dt;
+                foreach (var (at, n) in new[] { (0.45f, 0), (1.4f, 1), (1.6f, 2), (4, 3), (11.5f, 4) }) if (landed >= at && landed < at + dt) Shot($"rod-8-landed-{n}");
+            }
+            Step(dt);
+        }
+        Debug.Log($"BODY catch {angler.Sim.Fish} after {time:0} s, {angler.CaughtKg:0.00} kg, \"{angler.Note}\"");
+    }
+
+    static void Shot(string name, Vector3? from = null, Vector3? to = null)
+    {
+        var t = cam.transform;
+        var (p, r) = (t.position, t.rotation);
+        if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to.Value - from.Value, Vector3.ProjectOnPlane(Vector3.up, to.Value - from.Value).sqrMagnitude > 1e-4f ? Vector3.up : r * Vector3.forward));
+        float near = cam.nearClipPlane;
+        cam.targetTexture = rt;
+        for (int i = 0; i < 24; i++) cam.Render();
+        RenderTexture.active = rt;
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+        File.WriteAllBytes($"Logs/body/{name}.jpg", image.EncodeToJPG(90));
+        Object.DestroyImmediate(image);
+        RenderTexture.active = null;
+        t.SetPositionAndRotation(p, r);
+        cam.nearClipPlane = near;
+    }
+}

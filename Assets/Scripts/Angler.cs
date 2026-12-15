@@ -9,6 +9,7 @@ public class Angler : MonoBehaviour
 {
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin, fishSkin;
     public Mesh fishShape;
+    public Fish trout;
     public Terrain ground;
     public WaterSurface water;
 
@@ -24,16 +25,18 @@ public class Angler : MonoBehaviour
     public const float Winding = 0.95f;
 
     const float RodLength = 2.6f, FullLoad = 1.1f;
+    static readonly Vector3 HangAt = new(-0.1f, 0.2f, 0.78f);
     const int Rings = 30, Sides = 8;
 
-    Transform eye, rod, bobber, fish;
+    Transform eye, rod, bobber;
+    Fish fish;
     Mesh blank;
     readonly Vector3[] verts = new Vector3[Rings * Sides];
     LineRenderer line;
     WaterSearchParameters search;
     WaterSearchResult found;
     bool held, deep, thrown, splashed;
-    float load, swing, swingSpeed, wait, over, kg, waterAt;
+    float lift, load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
 
     void Start()
@@ -62,7 +65,8 @@ public class Angler : MonoBehaviour
         Shape(PrimitiveType.Sphere, redSkin, bobber, new Vector3(0, 0.012f, 0), new Vector3(0.049f, 0.06f, 0.049f), 0);
         Shape(PrimitiveType.Cylinder, redSkin, bobber, new Vector3(0, 0.055f, 0), new Vector3(0.007f, 0.025f, 0.007f), 0);
 
-        fish = Part("Fish", fishShape, fishSkin, null);
+        fish = Instantiate(trout);
+        fish.gameObject.SetActive(false);
         line = new GameObject("Line").AddComponent<LineRenderer>();
         line.sharedMaterial = lineSkin;
         line.shadowCastingMode = ShadowCastingMode.Off;
@@ -135,9 +139,10 @@ public class Angler : MonoBehaviour
 
     float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
 
-    void LateUpdate()
+    void LateUpdate() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
+
+    public void Tick(float dt)
     {
-        float dt = Mathf.Min(Time.deltaTime, 0.1f);
         if (!bot && Mouse.current != null)
         {
             Hold = Mouse.current.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
@@ -187,7 +192,7 @@ public class Angler : MonoBehaviour
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
         Sim.Tick(dt, tip, waterAt, !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0);
         if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt) < 0) Send();
-        Show();
+        Show(dt);
     }
 
     void Send()
@@ -242,7 +247,7 @@ public class Angler : MonoBehaviour
         return rod.TransformPoint(end);
     }
 
-    void Show()
+    void Show(float dt)
     {
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
@@ -250,7 +255,7 @@ public class Angler : MonoBehaviour
         // Upright when floating, hanging along the line otherwise.
         var along = (Sim.Line[^1] - Sim.Line[^2]).normalized;
         bool floating = Mathf.Abs(f.y - waterAt) < 0.3f;
-        bobber.SetPositionAndRotation(f, Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, floating ? Vector3.up - along * 0.25f : -along), 12 * Time.deltaTime));
+        bobber.SetPositionAndRotation(f, Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, floating ? Vector3.up - along * 0.25f : -along), 12 * dt));
 
         int n = Sim.Line.Length;
         line.positionCount = n + 1;
@@ -265,21 +270,17 @@ public class Angler : MonoBehaviour
         line.startWidth = 0.0012f;
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 
-        bool landed = Sim.Fish == FishState.Landed;
-        fish.gameObject.SetActive(landed || Sim.Fish is FishState.Hooked or FishState.Taking);
-        if (!fish.gameObject.activeSelf) return;
-        float size = Mathf.Pow(kg, 1 / 3f) * 0.44f / fishShape.bounds.size.z; // a 1 kg trout is about 44 cm
-        fish.localScale = Vector3.one * size;
-        if (landed)
-        {
-            float sway = Mathf.Sin(Time.time * 2.3f) * 7;
-            fish.SetPositionAndRotation(eye.TransformPoint(-0.12f, -0.1f, 0.75f), eye.rotation * Quaternion.Euler(-62 + sway * 0.4f, 90 + sway, 0));
-        }
-        else
-        {
-            var way = Sim.FishPosition - fish.position;
-            if (way.sqrMagnitude > 1e-5f) fish.rotation = Quaternion.Slerp(fish.rotation, Quaternion.LookRotation(way), 6 * Time.deltaTime);
-            fish.position = Sim.FishPosition;
-        }
+        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
+        if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
+        fish.gameObject.SetActive(alive);
+        if (!alive) return;
+        if (!landed) { fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? 0.35f + 0.65f * Sim.Stamina : 0, dt); return; }
+        // Lifted over on the line until it hangs in front of the angler.
+        lift = Mathf.Min(1, lift + dt / 1.1f);
+        float t = Mathf.SmoothStep(0, 1, lift);
+        var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(HangAt), t) + Vector3.up * (0.35f * Mathf.Sin(t * Mathf.PI));
+        fish.Hang(mouth, eye.position, dt);
+        for (int i = 1; i <= n; i++) line.SetPosition(i, Vector3.Lerp(line.GetPosition(i), Vector3.Lerp(tip, mouth, i / (float)n), t));
+        bobber.position = Vector3.Lerp(bobber.position, Vector3.Lerp(tip, mouth, 0.5f), t);
     }
 }

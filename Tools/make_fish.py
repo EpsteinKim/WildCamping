@@ -5,9 +5,10 @@ import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
 src, out = (os.path.abspath(p) for p in args[:2])
-# scan, mouth corner and jaw hinge as (distance from the snout, height between belly 0 and back 1)
 FISH = {'trout': ('126ba459', 4096), 'minnow': ('44f5bb54', 2048), 'char': ('92713058', 2048)}
 BONES = 9
+# Pupils at +x and -x as (from the snout, height, radius): they cloud over after death.
+EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063, .0438, .0118), (.066, .0396, .0118)), 'minnow': ((.078, .0211, .0108), (.078, .0222, .0108))}
 scene = bpy.context.scene
 
 def coords(o):
@@ -95,7 +96,7 @@ def target(o, i):
 
 def bake(kind, low, high, i):
     target(low, i); bpy.ops.object.select_all(action='DESELECT'); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
-    bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=.004, max_ray_distance=.012, margin=12)
+    bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=.006, max_ray_distance=.02, margin=12)
     return read(i)
 
 def where(low, size):
@@ -131,8 +132,8 @@ def paint_trout(c, p, used, shape):
     """A rainbow trout's colours on the scan of its Japanese cousin, whose scales, fin rays and head stay."""
     cs, lo, hi, wide = shape; y = p[..., 1]; l, h = np.interp(y, cs, lo), np.interp(y, cs, hi); v = (p[..., 2] - l) / (h - l)
     grey = c.mean(-1); detail = np.clip(grey / np.maximum(blur(grey, used, 60), .02), .45, 1.9)
-    n = ripple(p, 60, 1); fine = ripple(p, 260, 2)
-    fin = np.maximum(ramp(v, 1.02, 1.1), ramp(-v, .02, .1)); fin = np.maximum(fin, ramp(y, .865, .9))
+    n = ripple(p, 60, 1); fine = ripple(p, 380, 2)
+    fin = np.maximum(ramp(v, 1.02, 1.1), ramp(-v, .1, .2)); fin = np.maximum(fin, ramp(y, .865, .9))
     up = v + n * .035
     belly, flank, shoulder, back = (np.array(x, np.float32) for x in ((.80, .79, .74), (.60, .62, .58), (.36, .39, .28), (.15, .175, .09)))
     b = mix(belly[None, None], flank, ramp(up, .12, .42)); b = mix(b, shoulder, ramp(up, .56, .78)); b = mix(b, back, ramp(up, .74, .98))
@@ -140,19 +141,19 @@ def paint_trout(c, p, used, shape):
     pink = np.exp(-((v - .53 + n * .02) / .115) ** 2) * ramp(y, .05, .12) * (1 - ramp(y, .84, .9)) * (.72 + .2 * fine * .5 + .15 * n)
     b = mix(b, np.array((.74, .27, .29), np.float32) * (detail ** .9)[..., None], np.clip(pink, 0, 1) * .72)
     # The head keeps the scan: eye, jaw and gill plates are right as they are.
-    head = 1 - ramp(y, .15, .215); tint = np.array((.95, 1, .84), np.float32)
-    b = mix(b, mix(np.clip(c * 1.35, 0, 1) * tint, b, .3), head)
-    ray = np.clip(c * 1.5, 0, 1) * np.array((1.02, .97, .78), np.float32); b = mix(b, ray, fin)
+    head = 1 - ramp(y, .15, .215); tint = np.array((1, 1, .9), np.float32)
+    b = mix(b, mix(c * tint, b, .3), head)
+    ray = c * np.array((1.1, 1.02, .8), np.float32); b = mix(b, ray, fin)
     # Spots: dense on the back, the dorsal and tail fins, thin out below the lateral line.
     r = np.random.default_rng(5); ok = np.argwhere(used & (v > .4)); pick = ok[r.integers(len(ok), size=26000)]; at = p[pick[:, 0], pick[:, 1]]; va = v[pick[:, 0], pick[:, 1]]
     flat = np.flatnonzero(used); order = flat[np.argsort(y.ravel()[flat])]; ys = y.ravel()[order]; pts = p.reshape(-1, 3)[order]; dark = np.zeros(len(order), np.float32); done = np.zeros((0, 3))
     wob = fine.ravel()[order]
     for q, vq in zip(at, va):
-        if r.random() > ramp(vq, .4, .85) * (.35 if q[1] < .19 else 1) or (q[1] < .07): continue
+        if r.random() > ramp(vq, .4, .85) * (.35 if q[1] < .19 else 1) or q[1] < .05 or np.hypot(q[1] - .0706, q[2] - .026) < .021: continue
         gap = .0105 if vq < 1.05 else .012
         if len(done) and (np.abs(done - q).max(1) < gap).any() and (((done - q) ** 2).sum(1) < (gap * r.uniform(.8, 1.5)) ** 2).any(): continue
-        done = np.vstack([done, q]); rad = r.uniform(.0022, .0044) * (1.15 if vq > 1.02 or q[1] > .87 else 1)
-        i, j = np.searchsorted(ys, (q[1] - rad * 1.7, q[1] + rad * 1.7)); d = np.sqrt(((pts[i:j] - q) ** 2 * (1, .8, 1)).sum(1)) / rad + wob[i:j] * .22
+        done = np.vstack([done, q]); rad = r.uniform(.0022, .0044) * (1.15 if vq > 1.02 or q[1] > .87 else .7 if q[1] < .16 else 1)
+        i, j = np.searchsorted(ys, (q[1] - rad * 1.7, q[1] + rad * 1.7)); d = np.sqrt(((pts[i:j] - q) ** 2 * (1, .8, 1)).sum(1)) / rad + wob[i:j] * .4
         dark[i:j] = np.maximum(dark[i:j], (1 - ramp(d, .62, 1.12)) * r.uniform(.75, .97))
     s = np.zeros(y.size, np.float32); s[order] = dark; s = s.reshape(y.shape); print('SPOTS', len(done))
     return mix(b, np.array((.025, .03, .022), np.float32) * np.clip(detail, .7, 1.4)[..., None], s), s
@@ -195,19 +196,26 @@ for name in args[2:] or FISH:
         if i: t.links.new(i.outputs[0], e.inputs[0])
         t.links.new(e.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
     colour = bake('EMIT', low, high, image('colour', size, True)); used = colour[..., 3] > .5; c = colour[..., :3]
-    c = np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)  # painted as sRGB
+    # Rays that missed a thin fin edge leave black: grow the colour next to them.
+    hit = c.max(-1) > .004
+    for r in (6, 24, 80):
+        near = blur(c, hit[..., None], r); grown = near.max(-1) > .004; fill = ~hit & grown; c = np.where(fill[..., None], near, c); hit |= fill
     normal = bake('NORMAL', low, high, image('normal', size))[..., :3]
+    normal = np.where(normal.max(-1, keepdims=True) > .1, normal, np.array((.5, .5, 1), np.float32))
     at = where(low, size)[..., :3]
     spots = np.zeros(used.shape, np.float32)
     if name == 'trout': c, spots = paint_trout(c, at, used, shape)
-    else: c = np.clip(c * (1.3 if name == 'char' else 1.25), 0, 1)
+    wet = np.zeros(used.shape, np.float32)
+    for side, (y, z, rad) in zip((1, -1), EYES[name]):
+        d = np.hypot(at[..., 1] - y, at[..., 2] - z) / rad; near = at[..., 0] * side > 0
+        c = mix(c, c * .1, near * (1 - ramp(d, .85, 1.05))); wet = np.maximum(wet, near * (1 - ramp(d, 1.8, 2.3)))
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
     grey = c.mean(-1); silver = body * ramp(grey, .22, .6) * (1 - spots) * {'trout': .5, 'minnow': .55, 'char': .15}[name]
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
     m = bpy.data.materials.new(name)
     for o in lod: o.data.materials.clear(); o.data.materials.append(m)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
-    save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), .70 + .14 * body - .10 * ramp(grey, .5, .05)], -1))
+    save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), .66 + .14 * body - .10 * ramp(grey, .5, .05) + .16 * wet], -1))
     a = rig(lod, name, p); bpy.data.objects.remove(high)
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)

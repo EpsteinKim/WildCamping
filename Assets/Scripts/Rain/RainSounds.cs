@@ -1,0 +1,68 @@
+using UnityEngine;
+
+/// Rain as it sounds where the player stands: on the lake, in the trees, on stone, on the tarp, on the hut. Thunder only from far away.
+public class RainSounds : MonoBehaviour
+{
+    public Terrain ground;
+    public AudioClip open, leaves, stone, water, tarp, roof, drip;
+    public AudioClip[] thunder;
+    public Transform tent, hut;
+
+    AudioSource field, crowns, hard, lake, cloth, boards, late;
+    Transform ear;
+    Woods woods;
+    float dense, rock, look, storm = 90;
+
+    void Start()
+    {
+        ear = Camera.main.transform;
+        woods = new Woods(ground);
+        field = Voices.Source("Rain", transform, open, 0);
+        crowns = Voices.Source("Rain in the trees", transform, leaves, 0);
+        hard = Voices.Source("Rain on stone", transform, stone, 0);
+        late = Voices.Source("Dripping", transform, drip, 0);
+        lake = Voices.Source("Rain on water", transform, water, 9);
+        cloth = Voices.Source("Rain on the tarp", transform, tarp, 1.6f);
+        boards = Voices.Source("Rain on the roof", transform, roof, 2.2f);
+        cloth.transform.position = tent.position + Vector3.up * 1.2f;
+        boards.transform.position = hut.position + Vector3.up * 2.6f;
+        foreach (var s in new[] { cloth, boards }) s.spread = 120;
+    }
+
+    void Update()
+    {
+        var sky = Weather.Now;
+        var here = ear.position;
+        float dt = Mathf.Min(Time.deltaTime, 0.1f), level = SoundLevels.Ambience;
+        // Twice the rain is not twice as loud.
+        float rain = Mathf.Sqrt(sky.Rain) * level, under = Rain.Shelter;
+        if ((look -= dt) < 0 && (rain > 0 || sky.Drip > 0.01f))
+        {
+            look = 0.4f;
+            var data = ground.terrainData;
+            var q = here - ground.transform.position;
+            dense = Mathf.MoveTowards(dense, woods.Density(here), 0.15f);
+            rock = Mathf.MoveTowards(rock, Mathf.InverseLerp(26, 42, data.GetSteepness(q.x / data.size.x, q.z / data.size.z)) + Mathf.InverseLerp(560, 760, here.y), 0.15f);
+            float metres = Ambience.Shore(here, out var edge);
+            var toPond = new Vector3(Sites.Pond.x, Sites.PondLevel, Sites.Pond.y);
+            bool pond = (here - toPond).sqrMagnitude < 120 * 120;
+            lake.transform.position = pond ? Vector3.MoveTowards(toPond, here, 12) : edge;
+            lake.spread = Mathf.Lerp(170, 40, metres / 60);
+        }
+        float outside = 1 - 0.45f * (Rain.Above == Rain.Roof.None ? 0 : under);
+        Voices.Run(field, rain * 0.55f * outside * (1 - 0.6f * dense) * (1 - 0.6f * rock));
+        Voices.Run(crowns, rain * 0.75f * outside * Mathf.Sqrt(dense));
+        Voices.Run(hard, rain * 0.5f * outside * Mathf.Clamp01(rock));
+        Voices.Run(lake, rain * 0.9f * outside);
+        Voices.Run(cloth, rain * 0.85f);
+        Voices.Run(boards, rain * 0.9f);
+        Voices.Run(late, level * 0.7f * sky.Drip * dense * outside * (1 - 0.6f * sky.Rain));
+
+        // Now and then in steady rain, with minutes between, always far off.
+        if (sky.Rain < 0.75f) return;
+        if ((storm -= dt) > 0) return;
+        storm = Random.Range(110, 320);
+        var way = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
+        Voices.Play(thunder, here + way * 60, Random.Range(0.25f, 0.55f), 60, 0.9f, 0.08f, true);
+    }
+}

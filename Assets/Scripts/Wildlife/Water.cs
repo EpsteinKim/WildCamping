@@ -58,9 +58,9 @@ public class Rings : Creature
             o.age += dt;
             if (o.age > o.life) o.decal.gameObject.SetActive(false); else Shape(o);
         }
-        float hour = Mathf.Max(Wildlife.During(4.8f, 7.5f), Wildlife.During(17.5f, 20.8f));
+        float hour = Mathf.Max(Wildlife.During(4.8f, 7.5f), Wildlife.During(17.5f, 20.8f), Wildlife.Raining ? 1 : 0);
         if ((wait -= dt) > 0) return;
-        wait = Random.Range(1.5f, 7);
+        wait = Random.Range(1.5f, 7) / (1 + 1.5f * Weather.Now.Rain);
         if (hour < 0.5f || w.Feet.y > 12) return;
         for (int i = 0; i < 6; i++)
         {

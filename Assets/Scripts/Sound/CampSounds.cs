@@ -8,7 +8,7 @@ public class CampSounds : MonoBehaviour
     public AudioClip burning, sizzle;
     public AudioClip[] pops, ignite, logs, picks, turns, bites, sits, goneOut;
 
-    AudioSource flames, pan;
+    AudioSource flames, pan, steam;
     float burn, burnNow, fry, fryNow;
 
     Vector3 Hearth => fire.transform.position + Vector3.up * 0.25f;
@@ -17,6 +17,8 @@ public class CampSounds : MonoBehaviour
     {
         flames = Voices.Source("Fire", transform, burning, 2.2f);
         pan = Voices.Source("Sizzle", transform, sizzle, 1.6f);
+        steam = Voices.Source("Rain in the fire", transform, sizzle, 1.8f);
+        steam.pitch = 1.45f;
         flames.spread = 40;
     }
 
@@ -56,6 +58,8 @@ public class CampSounds : MonoBehaviour
         Voices.Run(flames, burnNow < 0.01f ? 0 : level * Mathf.Lerp(0.15f, 1, burnNow));
         pan.pitch = Mathf.Lerp(0.9f, 1.1f, fryNow);
         Voices.Run(pan, fryNow < 0.01f ? 0 : level * 0.9f * fryNow);
+        steam.transform.position = Hearth;
+        Voices.Run(steam, level * 0.5f * fire.Hiss * Mathf.Lerp(0.5f, 1.2f, Mathf.PerlinNoise(Time.time * 1.7f, 5)));
         // Snaps come at random, most of them small.
         if (Random.value < burnNow * 3.5f * dt) Voices.Play(pops, Hearth + Random.insideUnitSphere * 0.2f, Mathf.Lerp(0.08f, 0.8f, Mathf.Pow(Random.value, 3)), 1.5f, 1, 0.2f);
     }

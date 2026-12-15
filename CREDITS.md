@@ -42,6 +42,13 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - sonoquilibrium: WALKING ON THE SNOW (aporee_52977_60541). (Steps/snow)
 - joshvandreumel: Bacon frying (aporee_30568_35167). (Camp/sizzle)
 
+- 비 (Assets/Audio/Rain, 모두 radio aporee / archive.org):
+  - alas23/sala: Sirutėnai, Lithuania, rain on leaves (aporee_66409_76780) → leaves; Pačkėnai, Lithuania, rain in the forest (aporee_47589_54069) → open; Omiš, Croatia, narrow street, rain (aporee_61325_70532) → stone; Pavyžintys, Lithuania, more rain and thunder (aporee_64314_74209) → thunder_4
+  - clement.grumberg: france_pyrenees_morning_rain on tent_thunder (aporee_69445_80843) → tarp
+  - Curtis James: Great Lingy Hut Bothy - Sheltering from the rain (aporee_53179_60766) → roof
+  - Sneberbechev: Parve, Neeruti, Estonia - Soft rain drops over lake (aporee_49057_55889) → water (직접 합성한 물방울 소리를 섞음)
+  - dthundr: Oulu, Finland - Thunder from my window (aporee_50040_57225) → thunder_0~3
+
 ### 직접 합성
 - Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out
 
@@ -80,6 +87,8 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
 
 수첩의 물고기 그림: 위의 물고기 스캔 세 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.
+
+비: 빗줄기, 튀는 물방울, 물 위의 고리, 비 장막, 무지개, 웅덩이 모양, 잎에서 떨어지는 물소리(Rain/drip)는 직접 만들었다. 호수 물 셰이더(RainLake.shadergraph)는 Unity HDRP 패키지의 예제 RainOcean을 Tools/make_lake_shader.py로 고친 것이다, Unity Companion License.
 
 야영지에서 하는 일(채집, 냄비, 차, 장작): Tools/make_camplife.py로 줄이고 거리별 모델을 더했다.
 - "Boletus Edulis" by armand_81, https://sketchfab.com/3d-models/5b44bf5273414a8193df3033c9cddb5e, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced. (그물버섯 한 쌍, 반드시 표시)

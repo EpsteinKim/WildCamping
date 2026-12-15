@@ -15,6 +15,8 @@ public class Campfire : MonoBehaviour
     /// For sound. Crackle gives 0..1 every time the level moves.
     public event Action Ignited, LogLanded, WentOut;
     public event Action<float> Crackle;
+    /// Drops boiling off the wood and stones, 0 to 1.
+    public float Hiss { get; private set; }
 
     public readonly FireSim Sim = new();
     /// Height of the stacked wood above the fire's base.
@@ -43,7 +45,7 @@ public class Campfire : MonoBehaviour
     Light sun;
     Vector3 twig;
     int placed;
-    float clock, crackle;
+    float clock, crackle, cover, glance;
 
     void Start() => Begin();
 
@@ -106,6 +108,8 @@ public class Campfire : MonoBehaviour
     {
         clock += dt;
         bool was = Sim.Lit;
+        if (Weather.Now.Rain > 0 && (glance -= dt) < 0) { glance = 2; cover = Rain.Cover(transform.position + Vector3.up * 0.8f); }
+        Sim.Rain = Weather.Now.Rain * (1 - cover);
         Sim.Tick(dt);
         if (was && !Sim.Lit) WentOut?.Invoke();
         float flames = Sim.Flame, coals = Sim.Coals;
@@ -165,9 +169,11 @@ public class Campfire : MonoBehaviour
         // A fresh log and a dying flame smoke the most.
         float raw = 0;
         foreach (var w in woods) if (w.log.Caught is > 0.02f and < 0.9f) raw += 0.5f;
-        rate.rateOverTime = Sim.Lit ? 20 + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) : 0;
+        float steam = Sim.Lit ? Sim.Rain * Mathf.Clamp01(flames + coals) : 0;
+        Hiss = steam;
+        rate.rateOverTime = Sim.Lit ? 20 + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam : 0;
         var look = smoke.main;
-        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2));
+        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam);
         smoke.transform.localPosition = new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f);
         var fly = sparks.emission;
         fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
@@ -202,7 +208,7 @@ public class Campfire : MonoBehaviour
         var way = -sun.transform.forward;
         float thick = 1 / (Mathf.Max(way.y, 0) + 0.06f), up = Mathf.Clamp01(way.y * 12 + 0.2f);
         var tint = sun.useColorTemperature ? Mathf.CorrelatedColorTemperatureToRGB(sun.colorTemperature) : Color.white;
-        float light = sun.isActiveAndEnabled ? sun.intensity * up / Mathf.PI : 0;
+        float light = sun.isActiveAndEnabled ? sun.intensity * Weather.Now.Sun * up / Mathf.PI : 0;
         Shader.SetGlobalVector(SunId, new Vector4(tint.r * Mathf.Exp(-0.05f * thick), tint.g * Mathf.Exp(-0.11f * thick), tint.b * Mathf.Exp(-0.24f * thick)) * light);
         Shader.SetGlobalVector(WayId, way);
     }

@@ -39,7 +39,7 @@ public class Day : MonoBehaviour
     Exposure exposure;
     ColorAdjustments colours;
     IndirectLightingController bounce;
-    float clearView, hazeTop, skyPeriod, brightness, darkest;
+    float clearView, hazeTop, glare, skyPeriod, brightness, darkest;
 
     /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
     public static void SkipTo(float hour, float seconds = 8)
@@ -64,8 +64,12 @@ public class Day : MonoBehaviour
     {
         skipLeft = 0;
         Ambience.Hour = () => Hour;
+        Save.Clock = () => clock;
         Show(Start);
     }
+
+    // Not from Start(), because that name is taken by the hour the game starts at.
+    void OnEnable() => Save.Part("day", () => clock, hours => { skipLeft = 0; Show(double.IsFinite(hours) && hours >= 0 ? hours : Start); });
 
     void Update()
     {
@@ -110,9 +114,12 @@ public class Day : MonoBehaviour
         colours.saturation.value = -30 * dark; // eyes lose colour in the dark
 
         fog.meanFreePath.value = clearView * Mathf.Pow(130 / clearView, mist);
+        // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
+        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.white * (1 + 0.9f * mist);
+        fog.anisotropy.value = Mathf.Lerp(glare, 0.15f, mist);
         fog.maximumHeight.value = Mathf.Lerp(hazeTop, 100, mist);
         wisps.gameObject.SetActive(mist > 0.02f);
-        wisps.parameters.meanFreePath = 25 / Mathf.Max(mist, 0.02f);
+        wisps.parameters.meanFreePath = 35 / Mathf.Max(mist, 0.02f);
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
@@ -134,6 +141,7 @@ public class Day : MonoBehaviour
         profile.TryGet(out bounce);
         clearView = fog.meanFreePath.value;
         hazeTop = fog.maximumHeight.value;
+        glare = fog.anisotropy.value;
         skyPeriod = sky.updatePeriod.value;
         brightness = exposure.compensation.value;
         darkest = exposure.limitMin.value;

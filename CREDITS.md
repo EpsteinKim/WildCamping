@@ -58,3 +58,5 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - 나방, 하루살이, 물결 고리는 직접 만들었다.
 
 글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.
+
+밤하늘(별, 은하수)과 새벽 안개 모양: 직접 생성(DayBuilder). 달 표면 사진: Unity HDRP 패키지에 든 MoonAlbedo.png, Unity Companion License.

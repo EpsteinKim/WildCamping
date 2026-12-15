@@ -45,6 +45,8 @@ public static class DayBuilder
             hidden.FindProperty(name + ".m_Value").floatValue = 0.8f;
         }
         hidden.ApplyModifiedPropertiesWithoutUndo();
+        profile.TryGet(out Fog fog);
+        fog.tint.overrideState = fog.albedo.overrideState = true;
         foreach (var part in profile.components) EditorUtility.SetDirty(part);
 
         var day = volume.gameObject.AddComponent<Day>();
@@ -62,7 +64,7 @@ public static class DayBuilder
         light.useColorTemperature = true;
         light.colorTemperature = 6500;
         light.color = new Color(0.6f, 0.76f, 1); // moonlight looks blue to eyes used to the dark
-        moon.angularDiameter = 0.8f;
+        moon.angularDiameter = 1.3f;
         moon.surfaceTint = Color.white * 0.013f; // a disc as bright as its light burns out to a second sun
         moon.surfaceTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Texture/MoonAlbedo.png");
         moon.flareMultiplier = 0;
@@ -210,6 +212,21 @@ public static class DayBuilder
         glow *= 0.75f + 0.5f * Noise(d * 160 + Vector3.one * 300, 1024, 2); // unresolved stars
         var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(1.02f, 0.94f, 0.86f), centre * 0.8f + dust * 0.3f);
         return (tint * glow + new Color(0.04f, 0.08f, 0.17f)) * 0.012f;
+    }
+
+    /// A player with the day in it, for Tools/check_day.sh. Mist wisps and changes over time only show in a running game.
+    public static void BuildCheck()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        if (!Object.FindAnyObjectByType<Day>()) Add(GameObject.Find("Player"), GameObject.Find("Ground").GetComponent<Terrain>());
+        const string scene = "Assets/Scenes/DayCheck.unity";
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scene, true);
+        AssetDatabase.SaveAssets();
+        PlayerSettings.runInBackground = true;
+        PlayerSettings.enableFrameTimingStats = true;
+        var result = BuildPipeline.BuildPlayer(new[] { scene }, "Builds/DayCheck.app", BuildTarget.StandaloneOSX, BuildOptions.None).summary;
+        AssetDatabase.DeleteAsset(scene);
+        Debug.Log(result.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "DAY PLAYER BUILT" : "PLAYER FAILED");
     }
 
     // Two runs, because pictures rendered in one editor call pile up in memory.

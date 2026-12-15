@@ -17,7 +17,9 @@ public static class CampCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        foreach (var old in new UnityEngine.Object[] { player.GetComponent<Camper>(), GameObject.Find("Camp") }) if (old) UnityEngine.Object.DestroyImmediate(old); // the saved world may have them
         CampBuilder.Add(player, ground);
+        BodyBuilder.Add(player, ground);
         UnityEngine.Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
 
@@ -66,7 +68,7 @@ public static class CampCheck
             player.transform.position = p;
             Look(at);
         }
-        string Hint() => (string)typeof(Camper).GetField("hint", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(camper);
+        string Hint() => typeof(Hint).GetField("self", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) is Hint h ? (string)typeof(Hint).GetField("offer", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(h) : "";
 
         Directory.CreateDirectory("Logs/camp");
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

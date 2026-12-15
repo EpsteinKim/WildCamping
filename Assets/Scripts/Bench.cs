@@ -128,7 +128,7 @@ public static class Bench
             var taken = new System.Collections.Generic.HashSet<string>();
             void Once(string name) { if (taken.Add(name)) Save(rt, "fish-" + name); }
             Once("0-ready");
-            while (Time.time - start < 240 && angler.Sim.Fish != FishState.Landed)
+            while (Time.time - start < 300 && angler.Sim.Fish != FishState.Landed)
             {
                 var sim = angler.Sim;
                 string now = sim.Fish + " / " + angler.Note;

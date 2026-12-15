@@ -46,6 +46,7 @@ public static class WorldBuilder
         PlacesBuilder.Add(player, ground);
         CampBuilder.Add(player, ground);
         ClimbBuilder.Add(player, ground);
+        BodyBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
         SoundBuilder.Add(player, ground);
         DayBuilder.Add(player, ground);
@@ -326,9 +327,6 @@ public static class WorldBuilder
         angler.lineSkin = Skin("line", new Color(0.75f, 0.78f, 0.75f), 0.6f);
         angler.redSkin = Skin("red", new Color(0.7f, 0.05f, 0.02f), 0.8f);
         angler.whiteSkin = Skin("white", new Color(0.85f, 0.84f, 0.8f), 0.8f);
-        angler.fishSkin = Skin("fish", new Color(0.36f, 0.4f, 0.36f), 0.75f, 0.35f);
-        angler.fishShape = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Fish/fish.fbx").OfType<Mesh>().First();
-        Debug.Log("FISH " + angler.fishShape.bounds + " verts " + angler.fishShape.vertexCount);
     }
 
     /// Renders fixed viewpoints to Logs/shots so the look can be checked without opening the editor.

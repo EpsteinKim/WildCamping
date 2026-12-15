@@ -117,7 +117,7 @@ public class Journal : MonoBehaviour
         fromTurn = sheet.localRotation;
         lift = 0;
         // Paper in the hand never falls fully dark, so it can be read at dusk.
-        block.SetColor(Glow, Color.white * 0.3f);
+        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
         pages[page].SetPropertyBlock(block);
     }
 

@@ -114,11 +114,13 @@ public class Day : MonoBehaviour
         bounce.indirectDiffuseLightingMultiplier.value = 1 + 4 * dark; // keeps the ground readable under stars alone
         colours.saturation.value = -30 * dark; // eyes lose colour in the dark
 
-        fog.meanFreePath.value = clearView * Mathf.Pow(130 / clearView, mist);
+        // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
+        float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
+        fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
-        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.white * (1 + 0.9f * mist);
-        fog.anisotropy.value = Mathf.Lerp(glare, 0.15f, mist);
-        fog.maximumHeight.value = Mathf.Lerp(hazeTop, 100, mist);
+        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), high) * (1 + 0.9f * mist);
+        fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
+        fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
         wisps.gameObject.SetActive(mist > 0.02f);
         wisps.parameters.meanFreePath = 35 / Mathf.Max(mist, 0.02f);
 

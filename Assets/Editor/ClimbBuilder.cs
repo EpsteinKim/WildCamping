@@ -79,8 +79,9 @@ public static class ClimbBuilder
         var data = ground.terrainData;
         var origin = ground.transform.position;
         var right = Vector3.Cross(Vector3.up, uphill);
-        int n = data.heightmapResolution, span = 26;
+        int n = data.heightmapResolution;
         float cell = data.size.x / (n - 1);
+        int span = Mathf.RoundToInt(52 / cell);
         int cx = Mathf.RoundToInt((foot.x - origin.x) / cell), cz = Mathf.RoundToInt((foot.z - origin.z) / cell);
         var h = data.GetHeights(cx - span, cz - span, span * 2 + 1, span * 2 + 1);
         for (int j = 0; j <= span * 2; j++)

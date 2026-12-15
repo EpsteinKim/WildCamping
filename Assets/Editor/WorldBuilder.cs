@@ -43,6 +43,7 @@ public static class WorldBuilder
         var camp = Viewer(ground);
         Forest.Plant(ground, camp);
         var player = GameObject.Find("Player");
+        GroundBuilder.Add(player, ground);
         PlacesBuilder.Add(player, ground);
         CampBuilder.Add(player, ground);
         ClimbBuilder.Add(player, ground);
@@ -52,6 +53,7 @@ public static class WorldBuilder
         DayBuilder.Add(player, ground);
         FrameBuilder.Add(player, ground);
 
+        GroundBuilder.Refine(ground);
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();

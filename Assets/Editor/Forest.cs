@@ -149,6 +149,8 @@ public static class Forest
             HDMaterial.SetDiffusionProfile(m, Leaves);
         }
         // HDRP only derives keywords for its own shaders, so set up as Lit and then swap.
+        // The card pictures hold the bare scan colour, the near needles are toned down: match them, or far woods glow lime at noon.
+        if (name.EndsWith("_card") || name.EndsWith("_far")) m.SetColor("_BaseColor", new Color(0.6f, 0.64f, 0.62f));
         HDMaterial.ValidateMaterial(m);
         m.shader = Shader.Find(shader);
         EditorUtility.SetDirty(m);

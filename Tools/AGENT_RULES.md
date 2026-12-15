@@ -9,3 +9,4 @@
 - Make the choices yourself, pick the best, note them in the report. E is the shared interact key; short Korean hints like Angler.OnGUI; no gauges, quest lists or arrows.
 - Commit in your branch with Korean messages. Do not touch git or gh settings, never push. Never write the character U+00B7. No speculative options; comments only for a non-obvious why.
 - Final report, short: branch and worktree path, what works, API for other code, absolute paths of pictures, what is weak or untested.
+- The Mac falls asleep after a minute idle, which stretches runs to hours. When a run is much slower than usual, check `pmset -g log | tail`; the main session keeps it awake with caffeinate while the lid is open and power is connected. Do not change power settings.

@@ -204,6 +204,7 @@ public class Angler : MonoBehaviour
     string Where()
     {
         if (last == pond && pond) return "거울 못";
+        if (Brook.InPool(Sim.FloatPosition)) return "폭포 아래";
         var p = new Vector2(transform.position.x, transform.position.z);
         return (p - Sites.Bay).magnitude < 90 ? "잠긴 나무 만" : (p - home).magnitude < 150 ? "동쪽 물가" : "먼 물가";
     }
@@ -236,7 +237,7 @@ public class Angler : MonoBehaviour
         if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
         bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling;
         // Told to one who stands at the water with the rod and does not know what to do with it.
-        idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Surface(transform.position).transform.position.y - 0.02f ? idle + dt : 0;
+        idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && !bot) Hint.Once("cast", "왼쪽 버튼을 눌렀다 놓으면 낚싯줄을 던집니다");
         if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
@@ -332,6 +333,11 @@ public class Angler : MonoBehaviour
             (kind, fish, kg) = ("곤들매기", shoal[2], Some(0.2f, 0.9f, 2));
             return kg * 13;
         }
+        if (Brook.InPool(Sim.FloatPosition))
+        {
+            (kind, fish, kg) = ("무지개송어", shoal[0], Some(0.15f, 0.8f, 1.6f)); // small and quick, as in any cold brook
+            return kg * 12;
+        }
         // One old fish in the whole lake, in deep water at dawn. Kept, it is gone for good; let go, it may come again another dawn.
         if (dawn && depth > 3 && Random.value < 0.15f && !Catches.Exists(c => c.kind == Old && (!c.released || Save.Clock() - c.hours < 12)))
         {
@@ -347,10 +353,14 @@ public class Angler : MonoBehaviour
         return kg * 10;
     }
 
+    /// Height of the water at rest.
+    float Still(Vector3 p) => Brook.InPool(p) ? Brook.Floor : Surface(p).transform.position.y;
+
     WaterSurface Surface(Vector3 p) => pond && pond.enabled && Vector3.Distance(p, pond.transform.position) < 45 ? pond : water;
 
     float WaterAt(Vector3 p)
     {
+        if (Brook.InPool(p)) { last = null; return Brook.Floor; }
         var here = Surface(p);
         search.startPositionWS = here == last ? found.candidateLocationWS : p;
         last = here;
@@ -447,7 +457,7 @@ public class Angler : MonoBehaviour
     {
         at = default;
         if (walker.Seated) return false;
-        float level = Surface(transform.position).transform.position.y;
+        float level = Still(transform.position + transform.forward);
         if (transform.position.y - level > 0.45f) return false;
         for (float far = 0.6f; far < 1.55f; far += 0.1f)
         {

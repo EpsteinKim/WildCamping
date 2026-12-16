@@ -51,6 +51,13 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
   - Sneberbechev: Parve, Neeruti, Estonia - Soft rain drops over lake (aporee_49057_55889) → water (직접 합성한 물방울 소리를 섞음)
   - dthundr: Oulu, Finland - Thunder from my window (aporee_50040_57225) → thunder_0~3
 
+- 개울과 폭포 (Assets/Audio/Stream, 모두 radio aporee / archive.org):
+  - alas23/sala: Zakopane, Poland, Siklawica waterfall (aporee_70170_81768) → roar
+  - stuartfisher60: Glen Einich, Waterfall at Coire Odhar (aporee_66287_76643) → rumble
+  - Swindale, UK - waterfall (cave) (aporee_56764_64931) → cave
+  - Tiago CarvE: Pitões das Junias, Mountain Stream: Water Between Stones (aporee_69234_80476) → trickle
+  - anguscarlyle: Slopes of Tromsdalstinden, First mountain stream (aporee_65128_75222) → rush
+
 ### 직접 합성
 - Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out
 
@@ -98,3 +105,5 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush. (빌베리 덤불, 반드시 표시)
 - 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
 - 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.
+
+개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.

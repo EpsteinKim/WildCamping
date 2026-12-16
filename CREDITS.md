@@ -66,7 +66,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
   - anguscarlyle: Slopes of Tromsdalstinden, First mountain stream (aporee_65128_75222) → rush
 
 ### 직접 합성
-- Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out
+- Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이)
 
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).
@@ -103,6 +103,8 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
 - 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
 
+수첩의 지도: 게임의 지형에서 그때그때 그린다(SketchMap). 장소 그림도 직접 만들었다.
+
 수첩의 물고기 그림: 위의 물고기 스캔 네 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.
 
 비: 빗줄기, 튀는 물방울, 물 위의 고리, 비 장막, 무지개, 웅덩이 모양, 잎에서 떨어지는 물소리(Rain/drip)는 직접 만들었다. 호수 물 셰이더(RainLake.shadergraph)는 Unity HDRP 패키지의 예제 RainOcean을 Tools/make_lake_shader.py로 고친 것이다, Unity Companion License.
@@ -113,5 +115,6 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush. (빌베리 덤불, 반드시 표시)
 - 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
 - 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.
+- 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 소리는 위의 발소리, 지글거리는 소리, 물고기 내려놓는 소리를 다시 썼다.
 
 개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.

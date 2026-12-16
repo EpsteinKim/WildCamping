@@ -4,11 +4,13 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way.
+/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way, and E turns it over.
 public class Journal : MonoBehaviour
 {
     /// One per Place, in the same order, then the empty last page.
     public Renderer[] pages;
+    /// Paper, whenever a sheet is raised or put away.
+    public AudioClip[] rustles = Array.Empty<AudioClip>();
 
     /// Raised when a page is picked up.
     public static event Action<Place> Taken;
@@ -53,11 +55,12 @@ public class Journal : MonoBehaviour
         var keys = Keyboard.current;
         if (keys == null || Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || walker.HandsFull || walker.Seated ? -1 : Nearest();
-        if (sheet && notebook && sheet == notebook.Body) { if (lift == 1 && Hint.First("close")) Hint.Say("N  덮기"); }
+        if (sheet && notebook && sheet == notebook.Body) { if (lift == 1 && Hint.First("leaf")) Hint.Say("E  넘기기   N  덮기"); }
         else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
         else if (near >= 0) Hint.Offer("E 읽기");
         if (keys.eKey.wasPressedThisFrame)
         {
+            if (sheet && notebook && sheet == notebook.Body) { notebook.Leaf(); next.Enqueue(Book); }
             if (sheet) Turn();
             else if (near >= 0) Take(near);
         }
@@ -113,6 +116,7 @@ public class Journal : MonoBehaviour
     {
         if (sheet) sheet.gameObject.SetActive(false);
         bool was = sheet;
+        Voices.Play(rustles, eye.position + eye.forward * 0.3f, 0.5f, 1, 1, 0.08f);
         sheet = null;
         if (!next.TryDequeue(out int page))
         {

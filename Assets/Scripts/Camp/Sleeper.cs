@@ -109,6 +109,7 @@ public class Sleeper : Chore
                 for (float gone = 0; gone < hours * 100; gone += 10)
                 {
                     camper.kettle.pot.Pass(10);
+                    if (camper.stone) camper.stone.Pass(10);
                     camper.fire.Sim.Tick(10);
                 }
                 Warmth.Add(Mathf.Max(0, 0.45f - Warmth.Level));

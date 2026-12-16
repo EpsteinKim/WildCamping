@@ -56,6 +56,7 @@ public class Pouch : Chore
     }
 
     bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] != Food.Twigs;
+    bool CanFry(CampSpot spot) => camper.stone && !Is(spot, CampSpot.Kind.Pot) && camper.stone.Takes(things[chosen]);
     bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs;
 
     public override string Offer(CampSpot spot)
@@ -64,6 +65,7 @@ public class Pouch : Chore
         if (things.Count == 0) return "비어 있습니다   Tab  접기";
         string name = Name(things[chosen]);
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
+        if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
@@ -73,6 +75,7 @@ public class Pouch : Chore
         if (!open || things.Count == 0 || !held.There) return;
         var food = things[chosen];
         if (CanBoil(spot)) { if (!camper.kettle.Drop(food)) { if (camper.kettle.pot.Sim.water >= 0.1f) Hint.Say("냄비가 가득 찼습니다"); return; } }
+        else if (CanFry(spot)) { if (!camper.stone.Drop(food)) return; }
         else if (CanBurn(spot)) camper.fire.Sim.Lay();
         else if (food == Food.Berries) { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); }
         else return;

@@ -31,7 +31,7 @@
 1. `git merge --no-commit --no-ff worktree-agent-<번호>`를 차례로. CREDITS.md와 enum, make_audio.py 목록은 자주 부딪힌다: 양쪽을 다 살린다. 담당이 알려 준 자리에 `XBuilder.Add(player, ground);`를 WorldBuilder.Build에 넣는다. 지금 순서의 끝: Refine, Stream, Wall, Boat, SaveScene.
 2. `Tools/check_all.sh`를 백그라운드로 (새로 쓴 묶음이라 통째로는 아직 돌려 보지 않았다. 안의 명령은 각각 써 온 것이다). **사진을 직접 본다.** 오늘 잡은 문제(떨어진 릴, 늘어난 조약돌, 초록 바위)는 숫자가 아니라 사진에서 나왔다.
 3. 통과하면 만들어진 파일을 되돌리고 커밋한다: `git checkout -q -- Assets/World Assets/Scenes Assets/HDRPDefaultResources ProjectSettings`, `git add -A`, 커밋. `index.lock` 오류는 다시 하면 된다. 개인 계정(EpsteinKim, 로컬 user.email)인지 본다. 메시지 끝에 Claude-Session 줄.
-4. 사용자가 게임을 켜 두지 않았으면(`pgrep -f 'Builds/Play/WildCamping.app'`) `rm -rf Builds/Play/WildCamping.app && cp -Rc Builds/WildCamping.app Builds/Play/WildCamping.app`.
+4. 사용자가 게임을 켜 두지 않았으면(`pgrep -f 'Builds/Play/WildCamping.app'`) `mkdir -p Builds/old && mv Builds/Play/WildCamping.app Builds/old/Play-$(date +%m%d-%H%M).app && cp -Rc Builds/WildCamping.app Builds/Play/WildCamping.app` (`rm`은 승인 창이 뜰 수 있어 쓰지 않는다).
 5. PLAN.md 진행을 고치고, 사진(SendUserFile)과 함께 한국어로 짧게 알린다.
 
 **함정:** 3번에서 되돌리고 나면 저장된 장면이 옛것이다. 다시 빌드하기 전에 반드시 `./shoot.sh -b`로 세계부터 만든다. 안 하면 566MB짜리 옛 게임이 나온다(정상은 약 1.3GB).

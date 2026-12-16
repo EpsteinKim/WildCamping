@@ -115,8 +115,10 @@ public static class Bench
                     if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu[i] = timing[0].gpuFrameTime;
                 }
                 var run = string.Join(" ", ms.Skip(200).Take(24).Select(m => m.ToString("0")));
+                var frames = string.Join(" ", gpu.Skip(100).Take(60).Select(g => g.ToString("0")));
                 System.Array.Sort(ms);
-                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms  | {run}");
+                System.Array.Sort(gpu);
+                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  | {run} | gpu {frames}");
                 for (int shot = 0; shot < 2; shot++)
                 {
                     Save(rt, $"{name}-{shot}");

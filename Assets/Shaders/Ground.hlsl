@@ -43,7 +43,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float4 wide = Cloud(q / 2300), near = Cloud(q / 210);
     float3 bent = p + (near.rgb - 0.5) * 9 + (wide.rgb - 0.5) * 90;
     float3 sx = ddx(groundFromEye), sy = ddy(groundFromEye);
-    float3 dx = sx + ddx(bent - p), dy = sy + ddy(bent - p), seat = Seat(p, q);
+    float3 dx = sx + ddx(bent - p), dy = sy + ddy(bent - p);
 
     float4 w0 = SAMPLE_TEXTURE2D(_Control0, sampler_Control0, (uv * (_Control0_TexelSize.zw - 1) + 0.5) * _Control0_TexelSize.xy);
     float4 w1 = SAMPLE_TEXTURE2D(_Control1, sampler_Control0, (uv * (_Control1_TexelSize.zw - 1) + 0.5) * _Control1_TexelSize.xy);
@@ -56,6 +56,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float open = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).r;
 
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
+    float3 seat = p;
+    UNITY_BRANCH if (w[2] + w[4] > 0.01) seat = Seat(p, q); // also under snow
     Look looks[5];
     for (int z = 0; z < 5; z++) { looks[z].colour = 0; looks[z].slope = 0; looks[z].mask = float3(0, 1, 0); }
 
@@ -126,11 +128,13 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     {
         // By the ground itself: where it drops, the smoothed normal would hang a comb of snow under every ledge.
         float lies = facing.y + min(0, lie.y - n.y), thin = saturate((0.95 - lies) * 3);
-        float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - lies) - 3.5 * saturate(0.5 - lies) + (near.r - 0.5) * 0.5 + Crumbs(_Mask2, q) * thin;
+        float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - lies) - 3.5 * saturate(0.5 - lies) + (near.r - 0.5) * 0.5 ;
+        UNITY_BRANCH if (away < 500) rest += Crumbs(_Mask2, q) * thin;
         float white = smoothstep(0.22, 0.46, rest);
         UNITY_BRANCH if (white > 0.01)
         {
-            Look s = Wall(_Splat4, _Normal4, _Mask4, 6, min(soilLevel, 2), seat, sx, sy, lay, true);
+            // Far off, snow smeared down a wall cannot be told from other snow: one plane will do.
+            Look s = Wall(_Splat4, _Normal4, _Mask4, 6, min(soilLevel, 2), seat, sx, sy, away < 200 ? lay : float3(0, 1, 0), true);
             k.mask = lerp(k.mask, float3(0.35, lerp(1, s.mask.g, 0.4), s.mask.b), white);
             k.colour = lerp(k.colour, lerp(0.72, 0.86, s.mask.b), white);
             facing = normalize(lerp(facing, normalize(n - (s.slope - n * dot(n, s.slope)) * 0.6), white));

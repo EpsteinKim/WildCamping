@@ -33,7 +33,7 @@ class Solid:
     def slot(s, name):
         if name not in s.mats: s.mats.append(name)
         return s.mats.index(name)
-    def loft(s, rings, mat, caps=True, plank=None):
+    def loft(s, rings, mat, caps=True, plank=None, face=False):
         """Closed rings of equal size, joined one to the next. Grain runs from ring to ring."""
         n, c, base = len(rings), len(rings[0]), len(s.v); u0, u1 = plank or PLANK[rng.integers(5)]; v = rng.random(); m = s.slot(mat)
         for r in rings: s.v += [(-p[0], -p[2], p[1]) for p in r]
@@ -47,7 +47,7 @@ class Solid:
                 j = (k + 1) % c; s.f.append([base + q for q in (i * c + k, i * c + j, (i + 1) * c + j, (i + 1) * c + k)]); s.m.append(m)
                 s.uv.append([(wide[k], v + along[i]), (wide[k + 1], v + along[i]), (wide[k + 1], v + along[i + 1]), (wide[k], v + along[i + 1])])
         if caps:
-            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(wide[k], v + .02 * (k % 2)) for k in range(c)])
+            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(u0 + (u1 - u0) * (p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(wide[k], v + .02 * (k % 2)) for k in range(c)])
     def board(s, a, b, across, thick, mat, rough=.002):
         a, b, w, t = (np.array(x, float) for x in (a, b, across, thick))
         s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))] for e in (a, (a + b) / 2, b)], mat)
@@ -85,10 +85,10 @@ b = Solid(); zs = np.concatenate([np.linspace(STERN, 1.1, 20), np.linspace(1.2, 
 for s in (-1, 1):
     side = np.array([s, 1, 1])
     for i in range(STRAKES):
-        u0, u1 = i / STRAKES, (i + 1) / STRAKES; rings = []
+        u0, u1 = i / STRAKES - (.035 if i else 0), (i + 1) / STRAKES; rings = []  # the lap closes the seam
         for z in zs:
             # Each plank laps over the one below: its lower edge stands out by a plank's thickness.
-            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * (i > 0) - SKIN) for k in (3, 2, 1, 0)]
+            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .15 * (i > 0) - SKIN) for k in (3, 2, 1, 0)]
             for p in outer + inner: p[0] = max(p[0], .004)
             rings.append([p * side for p in outer + inner])
         b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5])
@@ -112,7 +112,7 @@ b.loft([[(x, y, z) for x, y in ((-.016, -.185), (.016, -.185), (.016, keel(z) + 
 b.tube([(0, keel(z) - .012, z + .012) for z in np.linspace(1.05, BOW - .02, 12)] + [(0, sheer(BOW) + .05, BOW + .02)], [(.02, .03)] * 13, 'boat_wood', 8)  # stem
 lip = [skin(STERN, u) for u in np.linspace(0, 1, 10)]  # transom
 ring = [np.array([p[0], p[1], 0]) for p in lip[::-1]] + [np.array([-p[0], p[1], 0]) for p in lip[1:]]
-b.loft([[p + np.array([0, 0, z]) for p in ring] for z in (STERN - .012, STERN + .016)], 'boat_wood')
+b.loft([[p + np.array([0, 0, z]) for p in ring] for z in (STERN - .012, STERN + .016)], 'boat_wood', face=True)
 b.board((-.5, sheer(STERN) + .005, STERN), (.5, sheer(STERN) + .005, STERN), (0, 0, .045), (0, .03, 0), 'boat_wood')
 FLOOR = -.065
 for i in range(-2, 3):

@@ -540,7 +540,7 @@ public class Angler : MonoBehaviour
     void Stand()
     {
         eye.localPosition = upright;
-        walker.Seated = false;
+        walker.Seated = Rower.Under;
         fish.gameObject.SetActive(false);
         Hint.Once("notebook", "N  낚은 물고기를 적는 수첩");
         (letting, sunk, Opened) = (-1, 0, 0);

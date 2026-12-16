@@ -41,7 +41,15 @@ public class Rower : Chore
         onRail = new[] { Rest(-1), Rest(1) };
         HandHold Rest(int side) => new(rail, new Vector3(side * 0.21f, 0, 0), new Vector3(-side, 0, 0), new Vector3(0, 0.75f, -0.65f), 0.03f);
         onOars = new[] { Hold(0), Hold(1) };
-        HandHold Hold(int i) => new(boat.Grips[i], Vector3.zero, Vector3.back, new Vector3(i == 0 ? -0.55f : 0.55f, 0.83f, 0), 0.0165f);
+        HandHold Hold(int i)
+        {
+            var hold = new HandHold(boat.Grips[i], Vector3.zero, Vector3.back, new Vector3(i == 0 ? -0.55f : 0.55f, 0.83f, 0), 0.0165f);
+            // The thumb closes round the grip from below.
+            var pose = hold.Pose(i == 0 ? -1 : 1);
+            pose.Thumb = new Vector3(0.35f, -0.93f, 0.15f);
+            (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (0, 22, 22);
+            return hold;
+        }
     }
 
     void OnDestroy() => Under = null;
@@ -51,7 +59,7 @@ public class Rower : Chore
         switch (act)
         {
             case Act.None: return Is(spot, CampSpot.Kind.Boat) ? boat.Sim.Aground > 0 ? "E  배 밀고 타기" : "E  배 타기" : "";
-            case Act.Row: return ashore ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두기" : "";
+            case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두기" : "";
             // Out of the way of the float after a moment; a look down at the oars brings it back.
             case Act.Idle: return Loose && (offered > 0 || walker.Pitch > 32) ? "E  노 잡기" : "";
             default: return "";
@@ -143,7 +151,7 @@ public class Rower : Chore
         var to = feet + Vector3.up * Mathf.Lerp(Camper.Standing, Stoop, bent);
         float k = act == Act.Walk ? Mathf.SmoothStep(0, 1, t) : 1;
         Put(Vector3.Lerp(from, to, k), Mathf.Lerp(stand, Mathf.Lerp(Camper.Standing, Stoop, bent), k));
-        if (act == Act.Walk) Face(way, 14, t, dt);
+        if (act == Act.Walk) Face(way, 30, t, dt);
     }
 
     void Push(float dt)
@@ -202,7 +210,7 @@ public class Rower : Chore
     {
         float drive = walker.HandsFull ? 0 : Axis(Key.W, Key.S), turn = walker.HandsFull ? 0 : Axis(Key.D, Key.A);
         if (boat.Stowed > 0) drive = turn = 0;
-        // Turning on the spot: one oar ahead, the other astern. Under way: the inner oar rests.
+        // Turning on the spot: one oar ahead, the other astern. Under way the inner oar rests.
         if (drive == 0) boat.Sim.Row(0.8f * turn, -0.8f * turn);
         else boat.Sim.Row(Mathf.Clamp(drive + turn, -1, 1), Mathf.Clamp(drive - turn, -1, 1));
         resting = drive == 0 && turn == 0 && Mathf.Abs(boat.Sim.Speed) < 0.6f ? resting + dt : 0;

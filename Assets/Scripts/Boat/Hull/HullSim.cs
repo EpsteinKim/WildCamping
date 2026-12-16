@@ -18,7 +18,7 @@ public class HullSim
     public enum Beat { Rest, Return, Catch, Drive, Lift }
 
     public const float Draft = 0.185f, LockX = 0.661f, LockZ = 0.4f, Blade = 1.75f; // Blade: from the rowlock to the middle of the blade
-    const float Step = 1 / 120f, Mass = 190, Inertia = 170, Reach = 0.46f, Slip = 0.95f, BladeDrag = 46;
+    const float Step = 1 / 120f, Mass = 190, Inertia = 260, Reach = 0.46f, Slip = 1.2f, BladeDrag = 58;
 
     /// What carries the hull at the bow, amidships, the stern, the left and the right side: the water, and the ground that would touch the planks there.
     public static readonly Vector3[] Points = { new(0, -0.06f, 1.6f), new(0, -Draft, 0), new(0, -Draft, -1.65f), new(-0.5f, -0.02f, 0), new(0.5f, -0.02f, 0) };
@@ -101,7 +101,7 @@ public class HullSim
         }
         // Long and narrow: easy to move ahead, hard to move aside, and the skeg aft keeps it on its way.
         float drag = 7 * along * Mathf.Abs(along) + 5 * along, leeway = 150 * aside * Mathf.Abs(aside) + 60 * aside;
-        torque += 0.25f * leeway - (260 * spin * Mathf.Abs(spin) + 90 * spin);
+        torque += 0.25f * leeway - (700 * spin * Mathf.Abs(spin) + 260 * spin);
         float blow = Vector3.Dot(Wind, ahead_), across = Vector3.Dot(Wind, right);
         var force = ahead_ * (driven - drag + 0.04f * blow * Mathf.Abs(blow)) + right * (0.3f * across * Mathf.Abs(across) - leeway);
         var pull = new Vector3(Pull.x, 0, Pull.z);
@@ -215,7 +215,7 @@ public class HullSim
                 if (any && Oars[0].Dip == 0) Go(Beat.Return);
                 break;
             case Beat.Return:
-                phase += h / 1.1f;
+                phase += h / 0.95f;
                 foreach (var o in Oars)
                 {
                     o.Sweep = Mathf.Lerp(o.from, Reach * o.Command, Mathf.SmoothStep(0, 1, phase));

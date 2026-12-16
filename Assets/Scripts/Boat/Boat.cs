@@ -183,10 +183,10 @@ public class Boat : MonoBehaviour
             if (o.Command == 0 || Stowed > 0) continue;
             float hard = 0.4f + 0.6f * Mathf.Abs(o.Command);
             var at = new Vector3(blades[i].x, water.transform.position.y, blades[i].z);
-            if (beat == HullSim.Beat.Catch) { Drop(at, 0.8f, 0.3f * hard); Spray(at, hard > 0.7f ? 2 : 1); Dipped?.Invoke(at, hard); }
+            if (beat == HullSim.Beat.Catch) { Drop(at, 1, 0.8f * hard); Spray(at, hard > 0.7f ? 2 : 1); Dipped?.Invoke(at, hard); }
             if (beat == HullSim.Beat.Drive) Worked?.Invoke(oars[i].position, hard);
             if (beat == HullSim.Beat.Return && wet[i] > 0) Worked?.Invoke(oars[i].position, 0.45f * hard);
-            if (beat == HullSim.Beat.Lift) { Drop(at, 1.3f, 0.42f * hard); Lifted?.Invoke(at, hard); wet[i] = 1; drip[i] = 0.15f; }
+            if (beat == HullSim.Beat.Lift) { Drop(at, 1.5f, 1.1f * hard); Lifted?.Invoke(at, hard); wet[i] = 1; drip[i] = 0.15f; }
         }
     }
 
@@ -207,12 +207,12 @@ public class Boat : MonoBehaviour
             if (life) life.Get<Rings>()?.Drip(from);
             if (Random.value > 0.45f) continue;
             var at = new Vector3(from.x, water.transform.position.y, from.z);
-            Drop(at, 0.22f, 0.09f);
+            Drop(at, 0.3f, 0.25f);
             Dripped?.Invoke(at, 0.4f + 0.6f * wet[i]);
         }
 
         // Bow wave and wake stand still in the boat's own space, so one picture that comes and goes with the speed is enough.
-        float way = Mathf.Abs(Sim.Speed), want = Sim.Aground > 0 ? 0 : 0.05f * Mathf.Clamp01((way - 0.25f) / 1.3f);
+        float way = Mathf.Abs(Sim.Speed), want = Sim.Aground > 0 ? 0 : 0.11f * Mathf.Clamp01((way - 0.25f) / 1.3f);
         bow = Mathf.Lerp(bow, want, 1 - Mathf.Exp(-1.2f * dt));
         bool seen = bow > 0.0015f;
         if (wake.gameObject.activeSelf != seen) wake.gameObject.SetActive(seen);

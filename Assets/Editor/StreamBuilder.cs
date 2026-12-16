@@ -799,11 +799,10 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- trying it out
 
-    /// The world with the stream in it, as WorldBuilder.Build makes it once it calls Add itself.
     public static void Try()
     {
         WorldBuilder.Build();
-        Again();
+        BuildCheck();
     }
 
     /// Only the stream anew, in the saved scene.

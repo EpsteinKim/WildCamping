@@ -66,7 +66,7 @@ public static class StreamCheck
             }
             Vector3 fall = High(0, 5, 14), pool = High(-9.5f, 23, 2.3f);
             float evening = 17.9f, noon = 12.3f, dawn = 5.7f, night = 23.5f;
-            var up1 = Bank(120, 1, 3, 22); var up2 = Bank(262, -1, 2, 20); var close = Bank(150, 1, 0.5f, 3.5f); var steep = Bank(48, -1, 4, 25); var mouth = Node(Brook.Down[^1].s - 30);
+            var up1 = Bank(120, 1, 3, 22); var up2 = Bank(262, -1, 2, 20); var close = Bank(150, 1, 0.5f, 3.5f); var steep = Bank(48, -1, 4, 25); var riffle = Bank(146, 1, 0.3f, 1.5f); var step = Bank(139, 1, 1.5f, 2.5f); var mouth = Node(Brook.Down[^1].s - 30);
             (Vector3 at, Vector3 to) delta = (On(mouth.at + new Vector2(5, 3)), new Vector3(Brook.Down[^1].at.x, 0, Brook.Down[^1].at.y));
             var pass = On(Sites.BentTree + new Vector2(-1, -3));
             var across = On(new Vector2(-900, 420));
@@ -80,7 +80,10 @@ public static class StreamCheck
                 ("17-delta", evening, delta.at, delta.to, 65), ("18-lip", noon, High(-4.5f, -2, 36.8f), High(2, 16, 14), 75),
                 ("19-rain", 24 + 15.2, pool, fall, 65), ("20-bow", 24 + 18.0, High(-11, 20, 2.2f), High(6, 4, 6), 70), ("21-foam", noon, High(4, 18, 2.2f), High(0, 5, 1), 60), ("22-close-fall", evening, High(-6, 12, 2.4f), High(0, 4.5f, 5), 60),
                 ("23-stream-night", night, up1.Item1, up1.Item2, 65), ("24-stream-dawn", dawn, up2.Item1, up2.Item2, 65),
+                ("25-near-fall", noon, High(-4.2f, 0.9f, 0) + Vector3.up * (Brook.Ledge(-4.2f) - Brook.Floor + 1.6f), High(0, 4.6f, 5.5f), 65), ("26-near-fall-evening", evening, High(4.4f, 1.1f, 0) + Vector3.up * (Brook.Ledge(4.4f) - Brook.Floor + 1.6f), High(0, 4.8f, 2.5f), 65),
+                ("27-riffle", noon, riffle.Item1, riffle.Item2, 55), ("28-step", noon, step.Item1, step.Item2, 55), ("29-step-evening", evening, step.Item1, step.Item2, 55), ("30-rim", evening, pool, High(1, -3, 36), 32), ("31-right-rock", evening, pool, High(13, 3, 5), 60), ("32-rim-above", noon, High(-16, 4, 46), High(1, -14, 38), 65), ("33-hollow-right", dawn, High(3, 19, 2.3f), High(15, 3, 6), 65), ("34-hollow-left", dawn, High(-3, 19, 2.3f), High(-11, 2, 6), 65),
             };
+            var moves = new[] { "11", "16", "22", "25", "26", "27", "28" };
             var cam = GetComponent<Camera>();
             foreach (var (name, hour, at, to, lens) in shots)
             {
@@ -90,11 +93,23 @@ public static class StreamCheck
                 day.Show(hour);
                 for (float t = 0; t < 5; t += Time.deltaTime) { transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at)); yield return null; }
                 Save(name);
+                if (moves.Any(name.StartsWith))
+                {
+                    // A second and a third picture a tenth of a second of the game apart, however long saving takes.
+                    Time.captureDeltaTime = 1 / 60f;
+                    foreach (string next in new[] { "-b", "-c" })
+                    {
+                        for (int i = 0; i < 6; i++) yield return null;
+                        Save(name + next);
+                    }
+                    Time.captureDeltaTime = 0;
+                }
                 report.WriteLine($"{name} flow {Stream.Flow:0.00} from {at} shade {Shader.GetGlobalVector("_FallShade")} sun {Shader.GetGlobalVector("_FallSun")}");
             }
             cam.fieldOfView = 65;
             if (only != null && only.Contains("walk")) yield return Walk(player);
             if (only != null && only.Contains("walk")) yield return Listen(shore, day);
+            if (only != null && (only.Contains("walk") || only.Contains("cup"))) yield return Cup(player, player.GetComponent<CharacterController>());
             if (only != null && only.Contains("fish")) yield return Fish(player);
             if (only == null || only.Contains("gpu"))
                 foreach (var (name, at, to) in new[] { ("foot", pool, fall), ("close fall", High(-6, 12, 2.4f), High(0, 4.5f, 5)), ("stream", up1.Item1, up1.Item2), ("shore", shore, fall) })
@@ -189,7 +204,10 @@ public static class StreamCheck
             yield return new WaitForSeconds(16);
             report.WriteLine($"fallen into the pool: after 16 s at {Brook.Local(At(player.position))}, {player.position.y - Brook.Floor:0.0} m from its level, grounded {body.isGrounded}, {(body.isGrounded && !player.GetComponent<Falls>().Busy ? "ok" : "FAILED")}");
             player.GetComponent<Walker>().enabled = false;
+        }
 
+        IEnumerator Cup(Transform player, CharacterController body)
+        {
             var camper = player.GetComponent<Camper>();
             var cup = player.GetComponent<Dipper>().cup;
             body.enabled = false;
@@ -207,12 +225,13 @@ public static class StreamCheck
             camper.Tick(0.02f, false, false, 0, false);
             camper.Tick(0.02f, true, false, 0, false);
             bool busy = player.GetComponent<Dipper>().Busy;
-            for (float t = 0; t < 7; t += Time.deltaTime)
+            for (float t = 0; t < 7.8f; t += Time.deltaTime)
             {
                 camper.Tick(Time.deltaTime, false, false, 0, false);
                 yield return null;
                 if (t < 1.8f && t + Time.deltaTime >= 1.8f) Save("cup-out");
-                if (t < 4.2f && t + Time.deltaTime >= 4.2f) Save("cup-drink");
+                if (t < 3.7f && t + Time.deltaTime >= 3.7f) Save("cup-full");
+                if (t < 5 && t + Time.deltaTime >= 5) Save("cup-drink");
             }
             walker.enabled = false;
             report.WriteLine($"cup: taken {busy}, back {(cup.position - stood).magnitude < 0.01f && !player.GetComponent<Dipper>().Busy}, {(busy ? "ok" : "FAILED")}");

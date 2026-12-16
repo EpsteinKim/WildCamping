@@ -13,7 +13,7 @@ public class Dipper : Chore
     HandHold hand;
     Vector3 stood;
     Quaternion turned;
-    float t = -1;
+    float t = -1, yaw, pitch, turn;
 
     public override bool Busy => t >= 0;
 
@@ -31,6 +31,8 @@ public class Dipper : Chore
         if (Busy || !Is(spot, CampSpot.Kind.Cup)) return;
         t = 0;
         grip = new Grip(cup, eye);
+        var face = new Vector3(Brook.Face.x, 0, Brook.Face.y);
+        (yaw, pitch, turn) = (Mathf.DeltaAngle(transform.eulerAngles.y, Quaternion.LookRotation(face).eulerAngles.y), 4 - walker.Pitch, 0);
         walker.Seated = true; // the rock is slippery: the feet stay where they are
     }
 
@@ -40,6 +42,11 @@ public class Dipper : Chore
         float was = t;
         t += dt;
         bool Now(float at) => was < at && t >= at;
+        // Round to the water with the cup, and back again to put it down. Only the change is added, so the eyes stay free.
+        float way = Ease(0.35f, Out, t) * (1 - Ease(Empty - 0.2f, Done - 0.2f, t));
+        transform.Rotate(0, yaw * (way - turn), 0);
+        walker.Pitch += pitch * (way - turn);
+        turn = way;
         if (t < Empty)
         {
             float reach = Ease(0.5f, Out, t) * (1 - Ease(Full, Full + 0.7f, t)), drink = Ease(Sip, Sip + 0.6f, t) * (1 - Ease(Empty - 0.5f, Empty, t));

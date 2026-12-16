@@ -93,34 +93,161 @@ public static class StreamCheck
                 report.WriteLine($"{name} flow {Stream.Flow:0.00} from {at} shade {Shader.GetGlobalVector("_FallShade")} sun {Shader.GetGlobalVector("_FallSun")}");
             }
             cam.fieldOfView = 65;
+            if (only != null && only.Contains("walk")) yield return Walk(player);
+            if (only != null && only.Contains("fish")) yield return Fish(player);
             if (only == null || only.Contains("gpu"))
                 foreach (var (name, at, to) in new[] { ("foot", pool, fall), ("close fall", High(-6, 12, 2.4f), High(0, 4.5f, 5)), ("stream", up1.Item1, up1.Item2), ("shore", shore, fall) })
                 {
                     transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
-                    double[] sum = new double[2];
-                    for (int round = 0; round < 6; round++)
+                    // On and off in quick turns, so that whatever else the machine does falls on both alike; the middle value of each.
+                    var took = new[] { new System.Collections.Generic.List<double>(), new System.Collections.Generic.List<double>() };
+                    var timing = new FrameTiming[1];
+                    day.Show(evening);
+                    yield return new WaitForSeconds(2);
+                    for (int round = 0; round < 12; round++)
                     {
                         bool on = round % 2 == 0;
                         // Only what moves: the bed and the rock would be ground otherwise.
                         stream.GetComponent<Stream>().enabled = on;
                         foreach (var r in stream.GetComponentsInChildren<Renderer>(true)) if (r.name.Contains("water")) r.enabled = on;
-                        day.Show(evening);
-                        for (float t = 0; t < 2.5f; t += Time.deltaTime) yield return null;
-                        double gpu = 0;
-                        int n = 0;
-                        var timing = new FrameTiming[1];
-                        for (int i = 0; i < 180; i++)
+                        for (int i = 0; i < 130; i++)
                         {
                             FrameTimingManager.CaptureFrameTimings();
                             yield return null;
-                            if (FrameTimingManager.GetLatestTimings(1, timing) > 0) { gpu += timing[0].gpuFrameTime; n++; }
+                            if (i > 40 && FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0.5) took[on ? 0 : 1].Add(timing[0].gpuFrameTime);
                         }
-                        sum[on ? 0 : 1] += gpu / n / 3;
                     }
-                    report.WriteLine($"{name}: gpu {sum[0]:0.00} ms with water, {sum[1]:0.00} without, costs {sum[0] - sum[1]:0.00}");
+                    double with = took[0].OrderBy(t => t).ElementAtOrDefault(took[0].Count / 2), without = took[1].OrderBy(t => t).ElementAtOrDefault(took[1].Count / 2);
+                    report.WriteLine($"{name}: gpu {with:0.00} ms with water, {without:0.00} without, costs {with - without:0.00} ({took[0].Count} and {took[1].Count} frames)");
                 }
             File.WriteAllText(Path.Combine(folder, "stream.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// Whether feet get up along the stream, round the pool and behind the fall, what the water does to them, and whether the cup is drunk from.
+        IEnumerator Walk(Transform player)
+        {
+            var body = player.GetComponent<CharacterController>();
+            transform.localPosition = Vector3.up * 1.65f;
+            Vector2 At(Vector3 p) => new(p.x, p.z);
+            void Put(Vector2 p) { body.enabled = false; player.position = On(p, 0.15f); body.enabled = true; }
+            // The same pace, slope and step as Walker's, a little at a time. Returns how far from the goal it ended.
+            float Go(Vector2 to)
+            {
+                float left = 0;
+                for (int i = 0; i < 900 && (left = (to - At(player.position)).magnitude) > 0.4f; i++)
+                {
+                    var way = (to - At(player.position)).normalized * 2.4f;
+                    body.Move(new Vector3(way.x, -5, way.y) * (1 / 60f));
+                }
+                return left;
+            }
+            foreach (int side in new[] { 1, -1 })
+            {
+                var stops = Enumerable.Range(0, 43).Select(i => Node(430 - i * 10)).Select(k => k.at + new Vector2(k.along.y, -k.along.x) * (side * (k.half + 2))).ToArray();
+                Put(stops[0]);
+                int stuck = 0;
+                // Round a boulder on one side or the other, as anyone would.
+                bool Reach(Vector2 s)
+                {
+                    if (Go(s) < 1) return true;
+                    var here = At(player.position);
+                    var aside = new Vector2(s.y - here.y, here.x - s.x).normalized;
+                    foreach (float off in new[] { 2.5f, -2.5f, 5, -5 }) { Go(here + aside * off); if (Go(s + aside * off * 0.5f) < 1 && Go(s) < 1) return true; }
+                    return false;
+                }
+                foreach (var s in stops.Skip(1)) if (!Reach(s)) { stuck++; report.WriteLine($"  stuck near {player.position} on the way to {s}"); Put(s); }
+                report.WriteLine($"up the {(side > 0 ? "left" : "right")} bank: stuck {stuck} of 42, {(stuck <= 3 ? "ok" : "FAILED")}");
+                yield return null;
+            }
+            foreach (int side in new[] { 1, -1 })
+            {
+                Put(Brook.Place(side * 18, 17));
+                float worst = 0;
+                foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f) }) worst = Mathf.Max(worst, Go(Brook.Place(side * r, o)));
+                report.WriteLine($"onto the ledge from {(side > 0 ? "right" : "left")}: {worst:0.0} m short, now {player.position.y - Brook.Floor:0.0} m above the pool, {(worst < 1 && player.position.y > Brook.Floor + 1.5f ? "ok" : "FAILED")}");
+                yield return null;
+            }
+            // Standing in a riffle, with Walker awake.
+            var quick = Brook.Down.Where(k => k.s is > 150 and < 400 && k.deep > 0.15f).OrderByDescending(k => k.speed * k.deep).First();
+            Put(quick.at);
+            yield return null; // or the way here would count as a fall
+            yield return null;
+            player.GetComponent<Walker>().enabled = true;
+            yield return new WaitForSeconds(0.5f);
+            var from = player.position;
+            Brook.Push(from, out float depth);
+            yield return new WaitForSeconds(1);
+            report.WriteLine($"standing {depth:0.00} m deep in {quick.speed:0.0} m/s: carried {(player.position - from).magnitude:0.00} m in a second, wet {Stream.Damp}");
+            // Off the ledge into the pool.
+            player.GetComponent<Walker>().enabled = body.enabled = false;
+            player.position = High(0, 7, 12);
+            yield return null;
+            yield return null;
+            player.GetComponent<Walker>().enabled = body.enabled = true;
+            yield return new WaitForSeconds(16);
+            report.WriteLine($"fallen into the pool: after 16 s at {Brook.Local(At(player.position))}, {player.position.y - Brook.Floor:0.0} m from its level, grounded {body.isGrounded}, {(body.isGrounded && !player.GetComponent<Falls>().Busy ? "ok" : "FAILED")}");
+            player.GetComponent<Walker>().enabled = false;
+
+            var camper = player.GetComponent<Camper>();
+            var cup = player.GetComponent<Dipper>().cup;
+            Put(At(cup.position) + Brook.Face * 1.1f);
+            player.position = new Vector3(player.position.x, Brook.Ledge(0) + 0.1f, player.position.z);
+            player.GetComponent<Angler>().bot = false;
+            transform.localPosition = Vector3.up * 1.65f;
+            transform.rotation = Quaternion.LookRotation(cup.position + Vector3.up * -0.03f - transform.position);
+            var stood = cup.position;
+            camper.Tick(0.02f, false, false, 0, false);
+            camper.Tick(0.02f, true, false, 0, false);
+            bool busy = player.GetComponent<Dipper>().Busy;
+            for (float t = 0; t < 7; t += Time.deltaTime)
+            {
+                camper.Tick(Time.deltaTime, false, false, 0, false);
+                yield return null;
+                if (t < 1.8f && t + Time.deltaTime >= 1.8f) Save("cup-out");
+                if (t < 4.2f && t + Time.deltaTime >= 4.2f) Save("cup-drink");
+            }
+            report.WriteLine($"cup: taken {busy}, back {(cup.position - stood).magnitude < 0.01f && !player.GetComponent<Dipper>().Busy}, {(busy ? "ok" : "FAILED")}");
+        }
+
+        /// One whole catch from the rim of the plunge pool.
+        IEnumerator Fish(Transform player)
+        {
+            var angler = player.GetComponent<Angler>();
+            var place = Brook.Place(-6, 19.5f);
+            player.position = On(place, 0.05f);
+            var to = Brook.Pool - player.position;
+            player.rotation = Quaternion.LookRotation(new Vector3(to.x, 0, to.z));
+            transform.localPosition = Vector3.up * 1.65f;
+            transform.localRotation = Quaternion.Euler(8, 0, 0);
+            angler.enabled = angler.bot = true;
+            float start = Time.time, bite = 0;
+            string last = "";
+            bool shown = false;
+            Time.timeScale = 2;
+            while (Time.time - start < 230 && angler.Sim.Fish != FishState.Landed)
+            {
+                var sim = angler.Sim;
+                string now = sim.Fish + " / " + angler.Note;
+                if (now != last) report.WriteLine($"  {Time.time - start:0}s {now}, float in the pool {Brook.InPool(sim.FloatPosition)}, level {sim.FloatPosition.y - Brook.Floor:0.00}");
+                last = now;
+                if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
+                {
+                    angler.Reel = false; angler.Hold = true;
+                    yield return new WaitForSeconds(0.42f);
+                    angler.Hold = false;
+                    yield return new WaitForSeconds(4);
+                    if (!shown) { shown = true; Save("fish-waiting"); }
+                }
+                if (sim.Fish == FishState.Taking) { if (bite == 0) bite = Time.time; if (Time.time - bite > 0.4f) { angler.Hold = true; yield return null; angler.Hold = false; bite = 0; } }
+                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || angler.Note.StartsWith("너무 얕");
+                yield return null;
+            }
+            Time.timeScale = 1;
+            yield return new WaitForSeconds(1.5f);
+            Save("fish-landed");
+            report.WriteLine($"fishing: {angler.Sim.Fish}, {angler.CaughtKg:0.00} kg, {(Angler.Catches.Count > 0 ? Angler.Catches[^1].kind + " " + Angler.Catches[^1].where : "none")}, {(angler.Sim.Fish == FishState.Landed ? "ok" : "FAILED")}");
+            angler.enabled = false;
         }
 
         void Save(string name)

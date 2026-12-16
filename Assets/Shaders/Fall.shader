@@ -117,7 +117,7 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (high ? 0.3 : 0.62) * smoothstep(0, 0.12, t) * pow(1 - t, 1.3) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
+                    o.p = p; o.uv = float4(c, 2, (high ? 0.28 : 0.54) * smoothstep(0, 0.12, t) * pow(1 - t, 1.3) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
                     o.more = float4(a.y * 7, size, 0, 0);
                     o.light = Light(p.y - _FallFoot.y, view);
                     return o;
@@ -206,14 +206,14 @@ Shader "WildCamping/Fall"
                     {
                         float3 one = (off - float3(42.2, 41.2, 40.2)) / 0.75, two = (off - float3(50.4, 51.8, 53.3)) / 1.1;
                         float3 bow = exp(-one * one) + exp(-two * two) * 0.2;
-                        light += _FallSun.rgb * GetCurrentExposureMultiplier() * _FallShade.z * bow * 0.9;
+                        light += _FallSun.rgb * GetCurrentExposureMultiplier() * _FallShade.z * bow * 0.65;
                     }
                 }
                 if (a < 0.004) discard;
                 float3 colour = light * a;
                 PositionInputs at = GetPositionInput(i.at.xy, _ScreenSize.zw, i.at.z, UNITY_MATRIX_I_VP, UNITY_MATRIX_V);
-                float3 fog, veil;
-                EvaluateAtmosphericScattering(at, -v, fog, veil);
+                float3 fog = 0, veil = 0;
+                UNITY_BRANCH if (far > 45 || _Kind > 1.5 && _Kind < 2.5 && far > 30) EvaluateAtmosphericScattering(at, -v, fog, veil); // nothing to see of it nearer, and it costs on every layer
                 return float4(colour * (1 - veil) + fog * a, a);
             }
             ENDHLSL

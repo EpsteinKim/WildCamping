@@ -7,6 +7,21 @@ float4 _Burn;
 #ifdef _ROASTED
 // Per flank: x wet, y cooked through, z browned. Low and High: corners of the mesh.
 float4 _Left, _Right, _Low, _High;
+// Eaten: how far each of three bites has come (the back behind the head, the back towards the tail, the belly); w 1 on the skeleton, which shows only where the flesh is gone.
+// Spine: height of the backbone at the tail and at the snout, in fish lengths above Low; z 1 for white flesh, 0 for a trout's.
+float4 _Eaten, _Spine;
+
+// How far inside the flesh that is left, in fish lengths. Below 0 it has been eaten. Head and tail stay.
+float Flesh(float3 p)
+{
+    float3 at = (p - _Low.xyz) * _Low.w;
+    float up = at.y - lerp(_Spine.x, _Spine.y, at.z);
+    float3 away = float3(max(max(0.44 - at.z, at.z - 0.80), -up), max(max(0.14 - at.z, at.z - 0.47), -up), max(max(0.14 - at.z, at.z - 0.80), up)) - 0.004;
+    away += (1 - _Eaten.xyz) * 0.5 + step(_Eaten.xyz, 0);
+    // Teeth leave small hollows side by side, and the flesh tears along its flakes.
+    float teeth = 0.007 * abs(sin(at.z * 60 + at.y * 25)) + 0.02 * (Grain(p * _Low.w * 3) - 0.5) + 0.003 * Grain(p * _Low.w * 13);
+    return min(away.x, min(away.y, away.z)) + teeth;
+}
 #endif
 #ifdef _BROTH
 // Broth: colour, and how far it hides the bottom. Boil: x 0 still to 1 rolling, y oil, z how far it was stirred round.
@@ -38,6 +53,11 @@ float3 Bubbles(float2 p, float size, float share, float pace)
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
+#if defined(_ROASTED) && defined(_ALPHATEST_ON)
+    float3 here = TransformWorldToObject(posInput.positionWS);
+    float left = Flesh(here);
+    clip(_Eaten.w > 0.5 ? -left : left);
+#endif
 #if (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD) && (defined(_CHARRED) || defined(_ROASTED))
     float3 p = TransformWorldToObject(posInput.positionWS);
     float3 up = TransformWorldToObjectDir(float3(0, 1, 0));
@@ -92,6 +112,41 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 
 #if defined(_ROASTED) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)
+    if (_Eaten.w > 0.5)
+    {
+        // Bones with shreds of flesh on them.
+        float shred = smoothstep(0.56, 0.7, Grain(p * _Low.w * 9));
+        float3 meat = lerp(float3(0.62, 0.36, 0.24), float3(0.68, 0.60, 0.48), _Spine.z);
+        surfaceData.baseColor = lerp(float3(0.74, 0.67, 0.53), meat, shred);
+        surfaceData.perceptualSmoothness = lerp(0.35, 0.5, shred);
+        surfaceData.metallic = 0;
+        return;
+    }
+    #ifdef _DOUBLESIDED_ON
+    if (!input.isFrontFace && dot(_Eaten.xyz, 1) > 0)
+    {
+        // Looking past a bite at the inside of the far skin: show the bitten face of the flesh that lies in between.
+        float3 ray = TransformWorldToObjectDir(V), cut = p;
+        float stride = 0.01 / _Low.w;
+        bool open = false;
+        for (int i = 0; i < 28 && !open; i++) { cut += ray * stride; open = Flesh(cut) < 0; }
+        for (int k = 0; k < 4; k++) { stride *= 0.5; cut -= ray * (Flesh(cut) < 0 ? stride : -stride); }
+        float g = 0.004 / _Low.w, f = Flesh(cut);
+        float3 slope = float3(Flesh(cut + float3(g, 0, 0)), Flesh(cut + float3(0, g, 0)), Flesh(cut + float3(0, 0, g))) - f;
+        float3 q = (cut - _Low.xyz) * _Low.w;
+        float up = q.y - lerp(_Spine.x, _Spine.y, q.z), flake = abs(frac((q.z + abs(up) * 0.8 + 0.02 * Grain(cut * _Low.w * 7)) * 42) - 0.5) * 2;
+        float3 meat = lerp(float3(0.66, 0.38, 0.25), float3(0.66, 0.60, 0.48), _Spine.z);
+        meat *= lerp(0.72, 1, smoothstep(0.05, 0.45, flake)) * (0.85 + 0.3 * Grain(cut * _Low.w * 11));
+        float3 was = max(surfaceData.baseColor, 0.03);
+        surfaceData.baseColor = open ? meat : meat * 0.3;
+        builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // lit with the sky before its colour was changed
+        surfaceData.normalWS = open && dot(slope, slope) > 1e-12 ? normalize(TransformObjectToWorldNormal(-slope)) : V;
+        surfaceData.geomNormalWS = surfaceData.normalWS;
+        surfaceData.perceptualSmoothness = 0.45;
+        surfaceData.metallic = 0;
+        return;
+    }
+    #endif
     float3 at = (p - _Low.xyz) / (_High.xyz - _Low.xyz);
     float high = at.y * 2 - 1, mottle = Grain(p * _Low.w * 5), speck = Grain(p * _Low.w * 17);
     float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, side.x + (mottle - 0.5) * 0.3));

@@ -111,7 +111,7 @@ public class Hands : MonoBehaviour
         var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var low = Vector3.down * ((1 - raised) * 0.45f);
         pose.Wrist += low;
-        var shoulder = eye.position + Vector3.Lerp(ahead * new Vector3(side * 0.22f, -0.3f, -0.04f), eye.rotation * new Vector3(side * 0.22f, -0.3f, -0.04f), 0.35f) + low;
+        var shoulder = eye.position + Vector3.Lerp(ahead * new Vector3(side * 0.22f, -0.3f, -0.04f), eye.rotation * new Vector3(side * 0.22f, -0.3f, -0.04f), angler && angler.Kneeling && Rower.Under ? 0.9f : 0.35f) + low;
         var arm = pose.Wrist - shoulder;
         float most = (HandShape.UpperArm + HandShape.Forearm) * 0.965f;
         if (arm.magnitude > most)

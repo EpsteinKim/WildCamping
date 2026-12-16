@@ -123,6 +123,7 @@ public class Frame : MonoBehaviour
 
     void Take(Stand s)
     {
+        if (!float.IsFinite(s.yaw + s.pitch + s.campYaw)) s.yaw = s.pitch = s.campYaw = 0;
         Vector3 Firm(Vector3 p)
         {
             if (!float.IsFinite(p.x + p.y + p.z)) return safe.position;
@@ -408,7 +409,8 @@ public class Frame : MonoBehaviour
         {
             Key("걷기 / 달리기", "W A S D / Shift"),
             Key("뛰기", "Space"),
-            Key("앉기, 불, 요리, 바위 잡기", "E"),
+            Key("앉기, 불, 요리, 바위 잡기, 배 타기", "E"),
+            Key("노 젓기 / 돌기", "W S / A D"),
             Key("던지기, 채기", "왼쪽 버튼", true),
             Key("줄 감기", "오른쪽 버튼"),
             Key("물고기 챙기기 / 놓아주기", "왼쪽 / 오른쪽 버튼"),

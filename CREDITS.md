@@ -15,6 +15,8 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다.
 
+배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 오두막과 같은 Poly Haven wood_planks_grey, old_planks_02, CC0. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
+
 ## 소리와 음악
 
 Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 만들었다. 게임 안 크레딧 화면에는 아래 "반드시 표시"의 글을 그대로 넣어야 한다.
@@ -44,6 +46,11 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - Giovanni Raciti: Ticino River Park, Pavia, Italy, approaching crows nearby the river (aporee_15133_17657). (Ambience/crow)
 - Peter Cusack: Chediston, East Suffolk, a plaintive buzzard cries close by (aporee_68716_81478). (Ambience/raptor)
 
+- 배 (Assets/Audio/Boat, 모두 radio aporee / archive.org):
+  - erno.raitanen, Milos Zahradka: Helsinki, Finland - Rowing to Vartiosaari (aporee_16396_19003) → dip, lift
+  - RorySmith: Phewa Lake, Pokhara, Nepal - Rowing to Bahari Temple island (aporee_22939_26641) → lock
+  - David Pitt: Rowing on the Meare, Thorpeness, UK (aporee_66988_77511) → hull, drip
+  - abyssence: Midnight at the canoe pontoon (aporee_40403_46142) → knock
 - 비 (Assets/Audio/Rain, 모두 radio aporee / archive.org):
   - alas23/sala: Sirutėnai, Lithuania, rain on leaves (aporee_66409_76780) → leaves; Pačkėnai, Lithuania, rain in the forest (aporee_47589_54069) → open; Omiš, Croatia, narrow street, rain (aporee_61325_70532) → stone; Pavyžintys, Lithuania, more rain and thunder (aporee_64314_74209) → thunder_4
   - clement.grumberg: france_pyrenees_morning_rain on tent_thunder (aporee_69445_80843) → tarp

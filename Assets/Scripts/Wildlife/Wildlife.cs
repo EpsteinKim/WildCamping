@@ -99,7 +99,7 @@ public class Wildlife : MonoBehaviour
     public float WaterAt(Vector3 p)
     {
         search.startPositionWS = p; search.targetPositionWS = p; search.error = 0.02f; search.maxIterations = 4;
-        return water.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : water.transform.position.y;
+        return WaterLevel.Read(water, search, ref found);
     }
 
     /// 1 between the two hours, fading over `soft` hours outside them. Works across midnight.

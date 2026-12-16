@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, music, rain, stream).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, music, rain, stream, boat).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -485,7 +485,36 @@ def stream():
     bed("rush", "aporee_65128_75222/HighStream1.wav", 95, 160, lambda x: band(x, 120))
 
 
-for group in (beds, wildlife, voices, walking, fishing, camp, music, rain, stream):
+BOAT = {"helsinki": "aporee_16396_19003/MilosZahradkaandErnoRaitanenBoatTriptoVartiosaari.mp3", "phewa": "aporee_22939_26641/RowingonPhewalake.mp3",
+    "meare": "aporee_66988_77511/RowingMeareTHorpnessMarch2025.mp3", "wharf": "aporee_40403_46142/Midnightatthecanoewharf.ogg"}
+
+def boat():
+    """A rowing boat, from people rowing wooden boats: blades, oarlocks, the water along the hull, and planks against a landing."""
+    def get(name):
+        path = os.path.join(ROOT, "Sources/boat", BOAT[name].split("/")[0] + os.path.splitext(BOAT[name])[1])  # downloaded once, not in git
+        if not os.path.exists(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            subprocess.run(["curl", "-sfL", "-o", path + ".part", "https://archive.org/download/" + BOAT[name]], check=True)
+            os.rename(path + ".part", path)
+        return path
+    def takes(name, path, count, low, high, floor, level, above, join, least, most, start, end, rise, fall, after):
+        raw = load(path, start, end)
+        found = sorted(events(raw, low, high, above, join, least, most)[:count], key=lambda f: f[1])
+        clean = denoise(band(raw, floor))
+        for i, (snr, a, b) in enumerate(found):
+            print(f"  {name}_{i}: {start + a:.2f}..{start + b:.2f} s, {db(snr):.0f} dB over the background")
+            save(f"Boat/{name}_{i}", edges(clean[max(0, int((a - 0.03) * SR)):int((b + after) * SR)], rise, fall), level)
+    # The motor of another boat hums below 250 Hz.
+    takes("dip", get("helsinki"), 7, 900, 7000, 320, -23, 14, 0.12, 0.2, 0.9, 0.5, 24, 0.02, 0.2, 0.12)
+    takes("lift", get("helsinki"), 5, 900, 7000, 320, -25, 8, 0.12, 0.12, 0.9, 24, 35.5, 0.03, 0.2, 0.15)
+    takes("lock", get("phewa"), 7, 130, 900, 110, -24, 10, 0.1, 0.03, 0.6, 0, 112, 0.002, 0.1, 0.12)
+    takes("knock", get("wharf"), 6, 150, 1500, 90, -21, 14, 0.06, 0.03, 0.35, 60, 400, 0.002, 0.12, 0.15)
+    takes("drip", get("meare"), 8, 900, 5000, 600, -27, 13, 0.02, 0.02, 0.1, 8, 22, 0.002, 0.05, 0.04)
+    along = load(get("meare"), 16, 92)
+    save("Boat/hull", looped(flatten(flatten(tame(band(along, 220), 7), 0.9, 0.5), 0.8, 4)), -24, loop=True)
+
+
+for group in (beds, wildlife, voices, walking, fishing, camp, music, rain, stream, boat):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

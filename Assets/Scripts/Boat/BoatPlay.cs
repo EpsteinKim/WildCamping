@@ -377,7 +377,7 @@ public static class BoatPlay
                 off -= turning * 1.5f; // where the bow will come to rest
                 if (off > 12) keys.Add(Key.D); else if (off < -12) keys.Add(Key.A);
                 Keys(keys.ToArray());
-                if ((int)((Time.time - start) / 4) != (int)((Time.time - start - 0.25f) / 4)) Log($"    {string.Join("+", keys)} off {off:0} turning {turning:0} speed {boat.Sim.Speed:0.00} aside {Vector3.Dot(boat.Sim.Velocity, boat.transform.right):0.00} aground {boat.Sim.Aground:0.00} {boat.Sim.Now}");
+                if ((int)((Time.time - start) / 4) != (int)((Time.time - start - 0.25f) / 4)) Log($"    {string.Join("+", keys)} off {off:0} turning {turning:0} speed {boat.Sim.Speed:0.00} aside {Vector3.Dot(boat.Sim.Velocity, boat.transform.right):0.00} aground {boat.Sim.Aground:0.00} {boat.Sim.Now}, W down here {keyboard.wKey.isPressed}, current keyboard {Keyboard.current?.name} W {Keyboard.current?.wKey.isPressed}, cursor {Cursor.lockState}");
                 yield return Wait(0.25f);
             }
             Keys();

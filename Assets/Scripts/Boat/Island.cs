@@ -7,7 +7,10 @@ public class Island : MonoBehaviour
     public const float Reach = 60;
 
     public Transform player, ring;
+    CharacterController body;
     bool rested;
+
+    void Start() => body = player.GetComponent<CharacterController>();
 
     public static bool On(Vector3 p) => (new Vector2(p.x, p.z) - Centre).sqrMagnitude < Reach * Reach;
 
@@ -15,7 +18,7 @@ public class Island : MonoBehaviour
     {
         float away = (player.position - ring.position).magnitude;
         if (away > 30) rested = false;
-        if (rested || away > 5.5f || Rower.Under) return;
+        if (rested || away > 5.5f || !body.enabled || !body.isGrounded) return; // one wakes where one stands
         rested = true;
         Frame.RestHere();
     }

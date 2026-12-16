@@ -205,6 +205,8 @@ public class Angler : MonoBehaviour
     {
         if (last == pond && pond) return "거울 못";
         var p = new Vector2(transform.position.x, transform.position.z);
+        if (Island.On(transform.position)) return "섬";
+        if (Rower.Under && Landscape.ShoreDistance(p.x, p.y) < -60) return "호수 한가운데";
         return (p - Sites.Bay).magnitude < 90 ? "잠긴 나무 만" : (p - home).magnitude < 150 ? "동쪽 물가" : "먼 물가";
     }
 
@@ -446,13 +448,13 @@ public class Angler : MonoBehaviour
     bool Bank(out Vector3 at)
     {
         at = default;
-        if (walker.Seated) return false;
+        if (walker.Seated && !Rower.Under) return false;
         float level = Surface(transform.position).transform.position.y;
         if (transform.position.y - level > 0.45f) return false;
         for (float far = 0.6f; far < 1.55f; far += 0.1f)
         {
             at = transform.position + transform.forward * far;
-            if (level - GroundAt(at) < 0.09f + fish.Length * 0.17f) continue;
+            if (level - GroundAt(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
             at.y = level;
             return true;
         }
@@ -477,7 +479,7 @@ public class Angler : MonoBehaviour
     }
 
     /// Where the eye is when kneeling, leaning over the water, from the feet.
-    Vector3 Knees() => new(0, Mathf.Max(0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z)) - 0.36f, 0.2f, 1.1f));
+    Vector3 Knees() => new(0, Mathf.Max(Rower.Under ? 0.8f : 0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z)) - 0.36f, 0.2f, 1.1f));
 
     /// Down to the water, a rest in the hand, away with a flick, and up again. The old char takes its time.
     void LetGo(float dt)

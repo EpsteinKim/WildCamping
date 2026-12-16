@@ -54,7 +54,16 @@ PAGES = ["""9월 3일. 맑다가 저녁에 흐림.
 해가 뜨자 돌탑 그림자가 구름 위에 길게 누웠다. 호수는 그 밑 어디쯤일 것이다.
 
 연필이 많이 짧아졌다. 한 장 남았는데 그냥 비워 둔다.""",
-""]
+"",
+# Not of the journal: the sheet in the tin on the island, where whoever rows over writes a line. Saved as island_note_d.jpg.
+"""섬 깡통. 온 사람은 적고 갈 것.
+
+5월 2일. 흐림. 감자 두 알 구움. 물새 둥지에 알 셋. 그쪽으로는 안 감.
+6월 11일. 맑음. 피라미 다섯, 소금만. 벽이 물속에 거꾸로 섰다.
+8월 20일. 소나기. 배를 뒤집어 놓고 그 밑에서 비를 피함. 젖은 건빵.
+10월 7일. 첫 서리. 미역국. 까마귀가 소나무에서 끝까지 안 내려옴.
+
+종이 남음. 연필은 깡통 바닥에."""]
 
 W, H, LEFT, TOP, LINE, SIZE = 1024, 1453, 118, 158, 76, 66
 font, out = sys.argv[1], sys.argv[2]
@@ -98,5 +107,5 @@ for k, text in enumerate(PAGES):
     # Pencil catches on the grain of the paper.
     a = (a * (.72 + .4 * np.clip(rng.normal(.5, .33, (H, W)), 0, 1)) * (.82 + .25 * soft(rng, 9)))[..., None]
     paper = paper * (1 - np.clip(a, 0, 1) * .86) + np.array([.16, .16, .18]) * np.clip(a, 0, 1) * .6
-    Image.fromarray((np.clip(paper, 0, 1) * 255).astype(np.uint8)).save(f'{out}/page_{k}_d.jpg', quality=90)
+    Image.fromarray((np.clip(paper, 0, 1) * 255).astype(np.uint8)).save(f'{out}/{"island_note" if k == 8 else f"page_{k}"}_d.jpg', quality=90)
     print('page', k, row, 'lines')

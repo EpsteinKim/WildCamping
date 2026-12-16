@@ -88,7 +88,7 @@ public class Stream : MonoBehaviour
         Graphics.RenderMesh(new RenderParams(sheet) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, mesh, 0, Matrix4x4.identity);
         void Fly(int kind, int count) =>
             Graphics.RenderPrimitives(new RenderParams(kinds[kind]) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 6, count);
-        if (away < Close) { Fly(1, 900); Fly(3, 420); }
+        if (away < Close) { Fly(1, 1500); Fly(3, 600); }
         if (away < Mid) Fly(2, away < Close ? 48 : 16);
     }
 

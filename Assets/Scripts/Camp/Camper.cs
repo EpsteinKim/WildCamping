@@ -394,7 +394,7 @@ public class Camper : MonoBehaviour
         walker.Seated = true;
         body.enabled = false;
         // Turn towards the fire while going down.
-        var look = fire.transform.position + Vector3.up * 0.35f - (satAt + seatedEye);
+        var look = (spot.facing ? spot.facing : fire.transform).position + Vector3.up * 0.35f - (satAt + seatedEye);
         turnTo = Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg);
         pitchTo = Mathf.DeltaAngle(eye.localEulerAngles.x, -Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg);
         Sat?.Invoke(true);

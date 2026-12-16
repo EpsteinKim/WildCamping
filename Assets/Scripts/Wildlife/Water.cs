@@ -42,6 +42,9 @@ public class Rings : Creature
         spray.Emit(drops * 3);
     }
 
+    /// A single drop that falls from a wet thing.
+    public void Drip(Vector3 from) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = Vector3.down * 0.1f }, 1);
+
     void Shape(One o)
     {
         // Ripples on water about this long travel at some 0.7 m/s and die out as they widen.

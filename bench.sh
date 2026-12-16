@@ -18,7 +18,11 @@ trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT
 trap 'exit 1' INT TERM
 # Test players of other checkouts do not take turns; wait for them, and say so when one starts in the middle.
 others() { ps -axo command | grep -E '^/[^ ]*/Builds/[^ ]*app/Contents/MacOS/' | grep -qv "^$PWD/Builds/" }
-while others; do sleep 2; done
+# Only test games under worktrees/ are waited for, and one older than five minutes hangs: end it. The user's own game (Builds/Play) is left alone.
+while ps -axo pid,etime,command | grep -E '^ *[0-9]+ +[^ ]+ /[^ ]*/worktrees/[^ ]*/Builds/[^ ]*app/Contents/MacOS/' | grep -v " $PWD/Builds/" > /tmp/wildcamping-others; do
+  while read -r pid age _; do [[ $age == *:*:* || ${age%%:*} -ge 5 ]] && { echo "ENDED a test game that hung for $age ($pid)"; kill $pid; }; done < /tmp/wildcamping-others
+  sleep 2
+done
 open -g -j -n -a $app --args -bench $B -logFile $PWD/Logs/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
 sleep 2
 for i in {1..1200}; do [[ -f $B/bench.txt ]] && break; pgrep -f "$app" >/dev/null || break; others && crowd=1; sleep 1; done

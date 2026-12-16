@@ -29,7 +29,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Ripples lie across quick water and everywhere on slow.
     float quick = saturate(speed / 2.2);
     float2 drawn = float2(1, pool ? 1 : lerp(1, 0.55, quick));
-    float4 big = Carried(uv * drawn, way * drawn, 0.21, time, 2.6), small = Carried(uv.yx * drawn.yx + 3.1, way.yx * drawn.yx, 0.62, time, 1.3);
+    float4 big = Carried(uv * drawn, way * drawn, 0.21, time, 1.4), small = 0.5;
+    UNITY_BRANCH if (away < 60) small = lerp(0.5, Carried(uv.yx * drawn.yx + 3.1, way.yx * drawn.yx, 0.62, time, 0.9), saturate((60 - away) / 15));
     float rough = lerp(0.1, 0.55, quick) + 0.5 * broken, calm = 1 / (1 + away * 0.018);
     float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * 1.1;
     slope *= rough * calm;
@@ -55,34 +56,44 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 bed = SampleCameraColor(bent, 0);
 
     // Light drawn together by the ripples dances on a shallow bed.
-    float2 light = (p.xz - V.xz * path) * 0.33;
-    float a = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light + time * 0.031).z, b = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light * 1.3 - time * float2(0.027, -0.034)).z;
-    float net = pow(saturate(1 - abs(a - b) * 5), 3);
-    bed *= 1 + (net * 1.1 - 0.25) * saturate(deep * 6) * exp(-deep * 1.2) * (1 - broken) * calm;
+    UNITY_BRANCH if (away < 45 && deep < 2.5 && broken < 0.8)
+    {
+        float2 light = (p.xz - V.xz * path) * 0.33;
+        float a = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light + time * 0.031).z, b = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light * 1.3 - time * float2(0.027, -0.034)).z;
+        float net = pow(saturate(1 - abs(a - b) * 5), 3);
+        bed *= 1 + (net * 1.1 - 0.25) * saturate(deep * 6) * exp(-deep * 1.2) * (1 - broken) * calm * saturate((45 - away) / 10);
+    }
 
     float3 clear = exp(-path * float3(0.62, 0.2, 0.24)), depths = float3(0.012, 0.045, 0.042);
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
-    float2 pulled = float2(1, pool ? 1 : lerp(0.7, 0.38, quick)); // quick water draws its foam out into strings
+    float2 pulled = float2(1, pool ? 1 : lerp(0.8, 0.55, quick)); // quick water draws its foam out into strings
     float seam = smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25);
     float white = broken + seam * 0.55;
-    float foam = 0;
+    float foam = 0, thick = 0;
+    float3 lumps = normal;
     UNITY_BRANCH if (white > 0.02)
     {
-        float foamy = Carried(uv * pulled, way * pulled, 0.33, time, 2.1).w * 0.6 + Carried(uv.yx * pulled.yx + 5.3, way.yx * pulled.yx, lerp(0.9, 0.6, quick), time, 1.1).w * 0.4;
-        foam = smoothstep(1 - white, 1.28 - white * 0.8, foamy + 0.1 * white) * saturate(white * 4);
+        // Rafts of it, and the bubbles they are made of. Even in the whitest water there are rents where the dark shows.
+        float4 rafts = Carried(uv * pulled, way * pulled, 0.33, time, 1.1), bubbles = Carried(uv.yx * pulled.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
+        float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
+        foam = smoothstep(from, from + 0.16, foamy) * saturate(white * 4);
+        thick = smoothstep(from + 0.04, from + 0.42, foamy);
+        float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm;
+        lumps = normalize(n - aside * heap.x - along * heap.y);
     }
-    foam = saturate(foam * lerp(1, 0.55 + 0.6 * big.z, quick) + 0.12 * broken * broken); // air under the surface
+    float air = 0.16 * broken; // bubbles under the surface
 
     float edge = smoothstep(0, 0.035, deep) * input.color.a;
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
-    surfaceData.baseColor = lerp(depths * (1 - clear), 0.82, foam);
+    // Thin foam lets the water's colour through, only heaped foam is white.
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * float3(0.35, 0.55, 0.55), lerp(float3(0.3, 0.42, 0.43), 0.84, thick), foam);
     surfaceData.specularOcclusion = 1 - foam * 0.8;
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, foam);
-    surfaceData.normalWS = normalize(lerp(normal, float3(0, 1, 0), foam * 0.4));
+    surfaceData.normalWS = normalize(lerp(normal, lumps, foam));
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // The picture behind is already exposed.
-    builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
+    builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
     builtinData.opacity = edge;
 #endif
 }

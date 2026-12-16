@@ -1,12 +1,11 @@
 #!/bin/zsh
-# Build the Mac player and measure it at 1440p, hidden behind other windows. -s skips the build, -d builds one that can time every pass; further arguments go to the player:
-#   -hour 23, -views wood,meadow, -passes (after -d), -try SSAO,no:Forest,HDShadowSettings.maxShadowDistance=400 (see Bench.cs).
+# Build the Mac player and measure it at 1440p, hidden behind other windows. -s skips the build; further arguments go to the player:
+#   -hour 23, -views wood,meadow, -try SSAO,no:Forest,HDShadowSettings.maxShadowDistance=400 (see Bench.cs).
 # APP=Builds/Other.app measures another build, to alternate before and after.
 cd "${0:a:h}"; B=$PWD/Logs/bench; rm -rf $B; mkdir -p $B
 app=$PWD/${APP:-Builds/WildCamping.app}
 if [[ $1 != -s ]]; then
-  how=Mac; [[ $1 == -d ]] && how=Dev && shift
-  Tools/unity.sh Builder.$how 'PLAYER BUILT' || exit 1
+  Tools/unity.sh Builder.Mac 'PLAYER BUILT' || exit 1
 fi
 [[ $1 == -s ]] && shift
 # Other checkouts rendering at the same time spoil the numbers, so hold both Unity turns while measuring.
@@ -15,9 +14,10 @@ for n in 1 2; do
   until mkdir $lock 2>/dev/null; do kill -0 "$(cat $lock/pid 2>/dev/null || echo $$)" 2>/dev/null || rm -rf $lock; sleep 2; done
   echo $$ > $lock/pid
 done
-trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT INT TERM
+trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT
+trap 'exit 1' INT TERM
 # Test players of other checkouts do not take turns; wait for them, and say so when one starts in the middle.
-others() { ps -axo command | grep -E '^/.*/Builds/.*app/Contents/MacOS' | grep -qv "^$PWD/Builds/" }
+others() { ps -axo command | grep -E '^/[^ ]*/Builds/[^ ]*app/Contents/MacOS/' | grep -qv "^$PWD/Builds/" }
 while others; do sleep 2; done
 open -g -j -n -a $app --args -bench $B -logFile $PWD/Logs/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
 sleep 2

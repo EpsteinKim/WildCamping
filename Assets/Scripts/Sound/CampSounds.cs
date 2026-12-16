@@ -25,13 +25,13 @@ public class CampSounds : MonoBehaviour
     void OnEnable()
     {
         fire.Ignited += Ignited; fire.LogLanded += LogLanded; fire.WentOut += WentOut; fire.Crackle += Crackle;
-        camper.TookLog += TookLog; camper.Turned += Turned; camper.Sizzle += Sizzle; camper.Ate += Ate; camper.Sat += Sat;
+        camper.TookLog += TookLog; camper.Turned += Turned; camper.Sizzle += Sizzle; camper.Bit += Bit; camper.Sat += Sat;
     }
 
     void OnDisable()
     {
         fire.Ignited -= Ignited; fire.LogLanded -= LogLanded; fire.WentOut -= WentOut; fire.Crackle -= Crackle;
-        camper.TookLog -= TookLog; camper.Turned -= Turned; camper.Sizzle -= Sizzle; camper.Ate -= Ate; camper.Sat -= Sat;
+        camper.TookLog -= TookLog; camper.Turned -= Turned; camper.Sizzle -= Sizzle; camper.Bit -= Bit; camper.Sat -= Sat;
     }
 
     void Ignited() => Voices.Play(ignite, Hearth, 0.6f, 1.5f);
@@ -43,7 +43,7 @@ public class CampSounds : MonoBehaviour
     void Turned() => Voices.Play(turns, Hand, 0.5f, 1.5f, 1, 0.08f);
     void Sat(bool down) => Voices.Play(sits, Hand + Vector3.down * 0.6f, down ? 0.6f : 0.4f, 1.5f, down ? 1 : 1.1f);
     // Burnt skin cracks dry and high, raw flesh hardly at all.
-    void Ate(Doneness done) => Voices.Play(bites, Hand, done == Doneness.Raw ? 0.2f : 0.5f, 1, done == Doneness.Burnt ? 1.2f : done == Doneness.Raw ? 0.7f : 1);
+    void Bit(Doneness done) => Voices.Play(bites, Hand, done == Doneness.Raw ? 0.2f : 0.5f, 1, done == Doneness.Burnt ? 1.2f : done == Doneness.Raw ? 0.7f : 1);
 
     Vector3 Hand => camper.transform.position + Vector3.up * 1.2f + camper.transform.forward * 0.5f;
 

@@ -1,14 +1,14 @@
 """Blender: game fish from photogrammetry scans (sources in CREDITS.md). Head towards -Y, back +Z, one metre long.
-blender --factory-startup -b -P Tools/make_fish.py -- <folder with the .glb scans> Assets/Art/Fish [trout minnow char]"""
+blender --factory-startup -b -P Tools/make_fish.py -- <folder with the .glb scans> Assets/Art/Fish [trout minnow char catfish]"""
 import bpy, sys, os, math
 import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
 src, out = (os.path.abspath(p) for p in args[:2])
-FISH = {'trout': ('126ba459', 4096), 'minnow': ('44f5bb54', 2048), 'char': ('92713058', 2048)}
+FISH = {'trout': ('126ba459', 4096), 'minnow': ('44f5bb54', 2048), 'char': ('92713058', 2048), 'catfish': ('c7b7b06d', 2048)}
 BONES = 9
 # Pupils at +x and -x as (from the snout, height, radius): they cloud over after death.
-EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063, .0438, .0118), (.066, .0396, .0118)), 'minnow': ((.078, .0211, .0108), (.078, .0222, .0108))}
+EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063, .0438, .0118), (.066, .0396, .0118)), 'minnow': ((.078, .0211, .0108), (.078, .0222, .0108)), 'catfish': ((.085, .048, .0058), (.0796, .050, .0058))}
 scene = bpy.context.scene
 
 def coords(o):
@@ -84,6 +84,90 @@ def copy(o, name, faces):
     bpy.ops.object.shade_smooth()
     return c
 
+# --- the catfish: scanned with its mouth wide open, and with barbels too thin to survive the reduction
+
+# Tip, and where it grows from the skin, for the side at +x.
+BARBELS = {'whisker': ((.112, .157, .006), (.052, .068, .048)), 'chin': ((.050, .030, -.054), (.031, .045, -.016))}
+HINGE, SHUT = np.array((.092, .016)), math.radians(22)
+
+def barbels(high):
+    """Follows each barbel from its tip to the skin: middle line and thickness every 4 mm."""
+    p = coords(high); found = {}
+    for kind, (tip, root) in BARBELS.items():
+        for side, letter in ((1, 'L'), (-1, 'R')):
+            s = np.array((side, 1, 1)); t, g = np.array(tip) * s, np.array(root) * s
+            near = p[(np.abs(p - (t + g) / 2) < np.abs(t - g) / 2 + .02).all(1)]
+            away = (near - g) @ ((t - g) / np.linalg.norm(t - g)); far = near[(np.linalg.norm(np.cross(near - g, (t - g) / np.linalg.norm(t - g)), axis=1) < .022)]
+            at = far[np.argmax((far - g) @ (t - g))]; way = (g - at) / np.linalg.norm(g - at); line = [at]; thick = [.0007]
+            for _ in range(60):
+                guess = line[-1] + way * .004; d = near - guess; along = d @ way; off = np.linalg.norm(d - along[:, None] * way, axis=1)
+                k = (np.abs(along) < .002) & (off < max(.005, thick[-1] * 2.2))
+                if k.sum() < 5: line.append(guess); thick.append(thick[-1]); continue
+                c = (near[k].min(0) + near[k].max(0)) / 2; radius = np.percentile(np.linalg.norm((near[k] - c) - ((near[k] - c) @ way)[:, None] * way, axis=1), 70)
+                if radius > .0045 or np.linalg.norm(c - g) < .005 or (c - g) @ (t - g) < 0: break
+                step = c - line[-1]; way = way * .5 + step / np.linalg.norm(step) * .5; way /= np.linalg.norm(way); line.append(c); thick.append(max(radius, thick[-1]))
+            line.append(line[-1] + way * .009); thick.append(thick[-1]); print('BARBEL', kind, letter, len(line), line[0].round(3), line[-1].round(3), np.round(thick, 4)[::4])
+            found[f'{kind}_{letter}'] = (np.array(line)[::-1], np.array(thick)[::-1])
+    return found
+
+def shave(o, found):
+    """Takes the scan's barbels off and closes the skin."""
+    import bmesh
+    p = coords(o); gone = np.zeros(len(p), bool)
+    for line, thick in found.values():
+        for c, t in zip(line[2:], thick[2:]): gone |= ((p - c) ** 2).sum(1) < (t * 1.5 + .0022) ** 2
+    b = bmesh.new(); b.from_mesh(o.data); b.verts.ensure_lookup_table()
+    bmesh.ops.delete(b, geom=[b.verts[i] for i in np.flatnonzero(gone)], context='VERTS')
+    bmesh.ops.holes_fill(b, edges=[e for e in b.edges if e.is_boundary and all(v.co.y < .2 for v in e.verts)], sides=400)
+    bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); b.to_mesh(o.data); b.free()
+
+def whisker(o, found, sides=7):
+    """New barbels along the old ones, each ring bound to the two nearest bones of its chain."""
+    for name, (line, thick) in found.items():
+        at = np.linspace(0, len(line) - 1, 19 if name[0] == 'w' else 11); q = np.stack([np.interp(at, range(len(line)), line[:, k]) for k in range(3)], 1); t = np.interp(at, range(len(line)), thick)
+        V, F = [], []
+        for i, c in enumerate(q):
+            way = q[min(i + 1, len(q) - 1)] - q[max(i - 1, 0)]; way /= np.linalg.norm(way); u = np.cross(way, (0, 0, 1)); u /= np.linalg.norm(u); w = np.cross(way, u)
+            V += [c + (u * math.cos(a) + w * math.sin(a)) * max(t[i], .0009) for a in np.arange(sides) / sides * math.tau]
+        for i in range(len(q) - 1): F += [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k) for k in range(sides)]
+        F.append(tuple(range((len(q) - 1) * sides, len(q) * sides)))
+        me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); part = bpy.data.objects.new(name, me); scene.collection.objects.link(part)
+        n = 3 if name[0] == 'w' else 2; base = 'head' if name[0] == 'w' else 'jaw'
+        for i in range(len(q)):
+            s = i / (len(q) - 1) * n + .5; k = int(min(s, n)); f = min(s - k, 1) if k < n else 0; f = f * f * (3 - 2 * f); ring = list(range(i * sides, (i + 1) * sides))
+            for bone, w in (((base if k == 0 else f'{name}_{k}'), 1 - f), (f'{name}_{k + 1}', f)):
+                if w > 0: (part.vertex_groups.get(bone) or part.vertex_groups.new(name=bone)).add(ring, w, 'REPLACE')
+        only(o); part.select_set(True); bpy.ops.object.join()
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.object.shade_smooth()
+
+def lower(p):
+    """How far each point belongs to the lower jaw."""
+    y, z = p[:, 1], p[:, 2]; lip = .024 + (.06 - np.minimum(y, .06)) * .1
+    return (1 - ramp(y, .058, .105)) * (1 - ramp(z, lip - .003, lip + .003 + ramp(y, .052, .075) * .014))
+
+def shut(p, w):
+    q = p.copy(); a = -SHUT * w; y, z = p[:, 1] - HINGE[0], p[:, 2] - HINGE[1]
+    q[:, 1], q[:, 2] = HINGE[0] + y * np.cos(a) - z * np.sin(a), HINGE[1] + y * np.sin(a) + z * np.cos(a); return q
+
+def put(o, p): o.data.vertices.foreach_set('co', p.astype(np.float32).ravel()); o.data.update()
+
+def catfish(high):
+    """Reduced mesh with its own barbels; on both meshes the mouth is closed but for a finger's breadth and lies at height 0."""
+    found = barbels(high); cut = high.copy(); cut.data = high.data.copy(); scene.collection.objects.link(cut); shave(cut, found)
+    low = copy(cut, 'catfish_LOD0', 13200); bpy.data.objects.remove(cut)
+    g = low.vertex_groups.new(name='jaw'); w = lower(coords(low))
+    for i in np.flatnonzero(w > .004): g.add([int(i)], float(w[i]), 'REPLACE')
+    whisker(low, found); p = coords(low); n = len(w)
+    thin = np.zeros(len(p), bool); thin[n:] = True; chin = np.zeros(len(p)); chin[:n] = w
+    chins = [x.index for x in low.vertex_groups if x.name.startswith('chin') or x.name == 'jaw']
+    for v in low.data.vertices[n:]: chin[v.index] = sum(x.weight for x in v.groups if x.group in chins)
+    ph = coords(high); wh = lower(ph)
+    for name, (line, thick) in found.items():  # the scan's barbels move with their roots, or they would not lie on the new ones
+        for c, t in zip(line[1:], thick[1:]): wh[((ph - c) ** 2).sum(1) < (t * 1.5 + .002) ** 2] = name[0] == 'c'
+    ph, p = shut(ph, wh), shut(p, chin); lift = np.array((0, ph[:, 1].min(), np.median(ph[ph[:, 1] < ph[:, 1].min() + .004, 2])))
+    put(high, ph - lift); put(low, p - lift); print('MOUTH AT', lift)
+    return low, {k: shut(line, np.full(len(line), float(k[0] == 'c'))) - lift for k, (line, _) in found.items()}, lift
+
 def image(name, size, colour=False):
     i = bpy.data.images.new(name, size, size, float_buffer=True, alpha=True); i.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'; return i
 
@@ -158,7 +242,7 @@ def paint_trout(c, p, used, shape):
     s = np.zeros(y.size, np.float32); s[order] = dark; s = s.reshape(y.shape); print('SPOTS', len(done))
     return mix(b, np.array((.025, .03, .022), np.float32) * np.clip(detail, .7, 1.4)[..., None], s), s
 
-def rig(lods, name, p):
+def rig(lods, name, p, whiskers={}):
     """Skull, jaw and a chain of BONES bones back to the tail."""
     a = bpy.data.objects.new(name, bpy.data.armatures.new(name)); scene.collection.objects.link(a); only(a); bpy.ops.object.mode_set(mode='EDIT')
     cs, lo, hi, _ = outline(p); mid = lambda s: float(np.interp(s, cs, (lo + hi) / 2)); e = a.data.edit_bones
@@ -168,28 +252,37 @@ def rig(lods, name, p):
     hinge = (0, .105, mid(.1) - .012); bone('jaw', hinge, (0, .02, mid(.04) - .02), skull)
     last = skull
     for k in range(BONES): last = bone(f'spine_{k + 1}' if k < BONES - 2 else f'tail_{k - BONES + 3}', (0, cuts[k], mid(cuts[k])), (0, cuts[k + 1], mid(cuts[k + 1])), last)
+    for w, line in whiskers.items():
+        n = 3 if w[0] == 'w' else 2; parent = skull if w[0] == 'w' else e['jaw']; at = [line[int(round(k * (len(line) - 1) / n))] for k in range(n + 1)]
+        for k in range(n): parent = bone(f'{w}_{k + 1}', at[k], at[k + 1], parent)
     names = ['head'] + [b.name for b in e if b.name[:5] in ('spine', 'tail_')]
     bpy.ops.object.mode_set(mode='OBJECT')
     for o in lods:
         v = coords(o); s = np.clip((v[:, 1] - start) / (end - start) * BONES + .5, 0, BONES - 1e-4); k = s.astype(int); t = s - k; t = t * t * (3 - 2 * t)
+        own = {g.index for g in o.vertex_groups}  # set before the reduction, as on the catfish
+        taken = np.array([min(1, sum(g.weight for g in x.groups if g.group in own)) for x in o.data.vertices]) if own else np.zeros(len(v))
         # The jaw: in front of the hinge and below the mouth.
-        gape = mid(.06) + MOUTH[name][0] + (v[:, 1] - .06) * MOUTH[name][1]; j = (1 - ramp(v[:, 1], .075, .115)) * (1 - ramp(v[:, 2], gape - .003, gape + .003))
-        groups = {n: o.vertex_groups.new(name=n) for n in names + ['jaw']}
+        gape = mid(.06) + MOUTH[name][0] + (v[:, 1] - .06) * MOUTH[name][1]; j = taken if own else (1 - ramp(v[:, 1], .075, .115)) * (1 - ramp(v[:, 2], gape - .003, gape + .003))
+        groups = {n: o.vertex_groups.get(n) or o.vertex_groups.new(name=n) for n in names + ['jaw']}
         for i in range(len(v)):
-            if j[i] > 0: groups['jaw'].add([i], float(j[i]), 'REPLACE')
+            if own and j[i] > .996: continue
+            if j[i] > 0 and not own: groups['jaw'].add([i], float(j[i]), 'REPLACE')
             groups[names[k[i]]].add([i], float((1 - t[i]) * (1 - j[i])), 'REPLACE')
             if t[i] > 0 and k[i] < BONES: groups[names[k[i] + 1]].add([i], float(t[i] * (1 - j[i])), 'REPLACE')
         o.parent = a; m = o.modifiers.new('rig', 'ARMATURE'); m.object = a
     return a
 
 # Height of the mouth against the middle of the head, and how steeply it runs back.
-MOUTH = {'trout': (-.008, -.25), 'minnow': (-.02, .1), 'char': (-.018, -.1)}
+MOUTH = {'trout': (-.008, -.25), 'minnow': (-.02, .1), 'char': (-.018, -.1), 'catfish': (0, 0)}
 
 scene.render.engine = 'CYCLES'; scene.cycles.samples = 1; scene.cycles.use_denoising = False
 for name in args[2:] or FISH:
-    scan, size = FISH[name]; high = load(scan); p = coords(high); shape = outline(p)
+    scan, size = FISH[name]; high = load(scan); whiskers = {}; eyes = EYES[name]
+    if name == 'catfish': low, whiskers, lift = catfish(high); eyes = [(y - lift[1], z - lift[2], r) for y, z, r in eyes]
+    p = coords(high); shape = outline(p)
     high.data.polygons.foreach_set('use_smooth', [True] * len(high.data.polygons))
-    low = copy(high, f'{name}_LOD0', 14000)
+    if name != 'catfish': low = copy(high, f'{name}_LOD0', 14000)
+    only(low)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(75), island_margin=.003, area_weight=.3); bpy.ops.object.mode_set(mode='OBJECT')
     for m in high.data.materials:  # colour without light
         t = m.node_tree; i = next((x for x in t.nodes if x.type == 'TEX_IMAGE'), None); e = t.nodes.new('ShaderNodeEmission')
@@ -206,19 +299,22 @@ for name in args[2:] or FISH:
     spots = np.zeros(used.shape, np.float32)
     if name == 'trout': c, spots = paint_trout(c, at, used, shape)
     wet = np.zeros(used.shape, np.float32)
-    for side, (y, z, rad) in zip((1, -1), EYES[name]):
+    for side, (y, z, rad) in zip((1, -1), eyes):
         d = np.hypot(at[..., 1] - y, at[..., 2] - z) / rad; near = at[..., 0] * side > 0
         c = mix(c, c * .1, near * (1 - ramp(d, .85, 1.05))); wet = np.maximum(wet, near * (1 - ramp(d, 1.8, 2.3)))
+    if name == 'catfish':  # the lamp burnt out the belly, and the fins are torn red where it was held
+        c = np.minimum(c, .93) * .86; red = np.clip(c[..., 0] - c[..., 1] - .07, 0, 1) * ramp(at[..., 1], .13, .18); c = c - red[..., None] * np.array((.85, 0, 0), np.float32)
+        flat = np.array((.5, .5, 1), np.float32); normal = flat + (blur(normal, np.ones_like(normal), 2) - flat) * (.45 + .4 * (1 - ramp(at[..., 1], .16, .22)))[..., None]  # no scales: what the scan has there is noise
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
-    grey = c.mean(-1); silver = body * ramp(grey, .22, .6) * (1 - spots) * {'trout': .5, 'minnow': .55, 'char': .15}[name]
+    grey = c.mean(-1); silver = body * ramp(grey, .22, .6) * (1 - spots) * {'trout': .5, 'minnow': .55, 'char': .15, 'catfish': 0}[name]
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
     for o in lod:  # the fins get their own material, because light shines through them
         o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name)); o.data.materials.append(bpy.data.materials.get(name + '_fins') or bpy.data.materials.new(name + '_fins'))
         mid = np.empty(len(o.data.polygons) * 3, np.float32); o.data.polygons.foreach_get('center', mid); w, s, h = mid.reshape(-1, 3).T; lo, hi, wide = (np.interp(s, shape[0], x) for x in shape[1:])
         tall = (h - lo) / (hi - lo); fin = (tall > 1.04) | (tall < -.06) | (s > .9) | (np.abs(w) > wide * 1.25); o.data.polygons.foreach_set('material_index', fin.astype(np.int32))
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
-    save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), .66 + .14 * body - .10 * ramp(grey, .5, .05) + .16 * wet], -1))
-    a = rig(lod, name, p); bpy.data.objects.remove(high)
+    save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), .66 + .14 * body - .10 * ramp(grey, .5, .05) + .16 * wet + (.12 if name == 'catfish' else 0)], -1))
+    a = rig(lod, name, p, whiskers); bpy.data.objects.remove(high)
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)

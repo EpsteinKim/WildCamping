@@ -83,12 +83,13 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "ビワマス Biwa Masu Salmon, Oncorhynchus masou ssp." by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/126ba459d6dd4d2db660882a3c68a17b, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged, repainted as a rainbow trout. (Fish/trout)
 - "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/minnow)
 - "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/char)
+- 메기: "CC0 ナマズ ♂ Amur Catfish, Silurus asotus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a, CC0, 표시 의무 없음. 같은 방법으로 줄이고, 벌어진 입을 거의 닫고, 수염을 새로 만들어 뼈대를 넣었다. (Fish/catfish)
 
 ## 손
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
 - 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
 
-수첩의 물고기 그림: 위의 물고기 스캔 세 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.
+수첩의 물고기 그림: 위의 물고기 스캔 네 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.
 
 비: 빗줄기, 튀는 물방울, 물 위의 고리, 비 장막, 무지개, 웅덩이 모양, 잎에서 떨어지는 물소리(Rain/drip)는 직접 만들었다. 호수 물 셰이더(RainLake.shadergraph)는 Unity HDRP 패키지의 예제 RainOcean을 Tools/make_lake_shader.py로 고친 것이다, Unity Companion License.
 

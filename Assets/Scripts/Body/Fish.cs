@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 /// A living fish. The model is one metre long with the snout at the origin, head +z, back +y; Weigh sets its real size.
@@ -17,6 +18,16 @@ public class Fish : MonoBehaviour
     Transform head, jaw;
     Quaternion headRest, jawRest;
     Vector3 headUp, jawSide, lastAt, com, comSpeed, lastPivot;
+
+    /// A chain of soft bones whose tip is a light weight on a spring: it trails in the water and droops in the air.
+    class Barbel
+    {
+        public Transform[] bones;
+        public Quaternion[] rest;
+        public Transform skull;
+        public Vector3 tip, at, speed; // tip in the space of the skull or jaw, the others in the world
+    }
+    Barbel[] barbels;
     float clock, phase, gape, gapeSpeed, turn, twist, twistSpeed, lastYaw, hung, flap, nextFlap, flapSide, seed;
     bool hanging, moved;
 
@@ -42,6 +53,15 @@ public class Fish : MonoBehaviour
         jawRest = jaw.localRotation;
         jawSide = jaw.parent.InverseTransformDirection(transform.right);
         seed = Random.value * 100;
+        barbels = GetComponentsInChildren<Transform>().Where(t => (t.name.StartsWith("whisker") || t.name.StartsWith("chin")) && t.name.EndsWith("_1")).Select(first =>
+        {
+            var chain = new System.Collections.Generic.List<Transform>();
+            for (var t = first; t; t = t.childCount > 0 ? t.GetChild(0) : null) chain.Add(t);
+            var last = chain[^1];
+            // The last bone is as long as the one before it.
+            var end = last.position * 2 - last.parent.position;
+            return new Barbel { bones = chain.ToArray(), skull = first.parent, rest = chain.Select(t => Quaternion.Inverse(first.parent.rotation) * t.rotation).ToArray(), tip = first.parent.InverseTransformPoint(end) };
+        }).ToArray();
     }
 
     public void Weigh(float kg)
@@ -158,5 +178,24 @@ public class Fish : MonoBehaviour
         for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
         head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
         jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
+        foreach (var b in barbels) Sway(b, Mathf.Min(dt, 0.1f));
+    }
+
+    void Sway(Barbel b, float dt)
+    {
+        Vector3 root = b.bones[0].position, still = b.skull.TransformPoint(b.tip);
+        float length = Vector3.Distance(root, still), stiffness = 16 / length;
+        if ((b.at - still).sqrMagnitude > length * length * 9) (b.at, b.speed) = (still, Vector3.zero); // just appeared
+        // In still water it feels its way about.
+        var push = hanging ? Vector3.down * 9.81f : transform.rotation * new Vector3(Mathf.PerlinNoise(clock * 0.9f, b.tip.x * 50) - 0.5f, Mathf.PerlinNoise(clock * 0.7f, 9 + b.tip.x * 50) - 0.5f, 0) * 14;
+        for (float left = dt; left > 1e-5f; left -= 1 / 240f)
+        {
+            float h = Mathf.Min(left, 1 / 240f);
+            b.speed = (b.speed + ((still - b.at) * stiffness + push) * h) / (1 + (hanging ? 4 : 14) * h);
+            var to = root + (b.at + b.speed * h - root).normalized * length;
+            (b.speed, b.at) = ((to - b.at) / h, to);
+        }
+        var turned = Quaternion.FromToRotation(still - root, b.at - root);
+        for (int i = 0; i < b.bones.Length; i++) b.bones[i].rotation = Quaternion.Slerp(Quaternion.identity, turned, (i + 1f) / b.bones.Length) * b.skull.rotation * b.rest[i];
     }
 }

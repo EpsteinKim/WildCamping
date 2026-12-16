@@ -19,7 +19,7 @@ public struct Catch
 public class Angler : MonoBehaviour
 {
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin;
-    public Fish trout, minnow, char_;
+    public Fish trout, minnow, char_, catfish;
     public GameObject handle;
     public Terrain ground;
     public WaterSurface water, pond;
@@ -50,11 +50,11 @@ public class Angler : MonoBehaviour
 
     const float RodLength = 2.6f, FullLoad = 1.1f;
     const float Down = 1.4f, Up = 1.3f; // seconds to kneel and to stand up
-    public const string Old = "늙은 곤들매기";
+    public const string Old = "늙은 곤들매기", Catfish = "메기";
     static readonly Vector3 HangAt = new(-0.1f, 0.13f, 0.6f);
     const int Rings = 30, Sides = 8;
 
-    Transform eye, rod, bobber, crank, rotor, spool;
+    Transform eye, rod, bobber, glow, crank, rotor, spool;
     Fish fish;
     Fish[] shoal;
     string kind;
@@ -109,9 +109,14 @@ public class Angler : MonoBehaviour
         Shape(PrimitiveType.Sphere, redSkin, bobber, new Vector3(0, 0.012f, 0), new Vector3(0.049f, 0.06f, 0.049f), 0);
         Shape(PrimitiveType.Cylinder, redSkin, bobber, new Vector3(0, 0.055f, 0), new Vector3(0.007f, 0.025f, 0.007f), 0);
 
+        // Luminous paint on the tip, as night anglers have it: a little brighter than white things are under the moon, and nothing by day.
+        var paint = new Material(whiteSkin);
+        paint.SetColor("_EmissiveColor", new Color(0.6f, 1, 0.45f) * 0.4f);
+        glow = Shape(PrimitiveType.Cylinder, paint, bobber, new Vector3(0, 0.088f, 0), new Vector3(0.008f, 0.011f, 0.008f), 0);
+
         Bounce.On(rod);
         Bounce.On(bobber);
-        shoal = new[] { Instantiate(trout), Instantiate(minnow), Instantiate(char_) };
+        shoal = new[] { Instantiate(trout), Instantiate(minnow), Instantiate(char_), Instantiate(catfish) };
         foreach (var f in shoal) { Bounce.On(f); f.gameObject.SetActive(false); }
         fish = shoal[0];
         line = new GameObject("Line").AddComponent<LineRenderer>();
@@ -184,7 +189,7 @@ public class Angler : MonoBehaviour
                 if (deep) Teach("float", "찌를 지켜보세요. 쑥 잠기면 왼쪽 버튼으로 챕니다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;
-            case FishingEvent.Hooked: Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", "걸렸다!"); break;
+            case FishingEvent.Hooked: Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", kind == Catfish ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 CaughtKg = kg;
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = Where() });
@@ -238,7 +243,7 @@ public class Angler : MonoBehaviour
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Surface(transform.position).transform.position.y - 0.02f ? idle + dt : 0;
         if (idle > 3 && !bot) Hint.Once("cast", "왼쪽 버튼을 눌렀다 놓으면 낚싯줄을 던집니다");
-        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
@@ -278,6 +283,7 @@ public class Angler : MonoBehaviour
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
         float reel = !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0;
+        Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);
         Sim.Tick(dt, tip, waterAt, reel);
         Turn(reel == Winding ? Winding : 0, dt);
         // Char hear steps on the rock: the pond has to be fished standing still.
@@ -316,7 +322,7 @@ public class Angler : MonoBehaviour
             from.y = waterAt - 1.2f;
             if (GroundAt(from) > from.y - 0.3f) continue;
             float strength = Choose(waterAt - GroundAt(f));
-            if (Sim.SendFish(from, kg, strength)) return;
+            if (Sim.SendFish(from, kg, strength, kind == Catfish)) return;
         }
         wait = 3;
     }
@@ -325,7 +331,7 @@ public class Angler : MonoBehaviour
     float Choose(float depth)
     {
         double now = Save.Clock() % 24;
-        bool dawn = now is > 4.3 and < 8, dusk = now is > 17 and < 20.2;
+        bool dawn = now is > 4.3 and < 8, dusk = now is > 17 and < 20.2, night = now is > 20.4 or < 4;
         float Some(float from, float to, float rare) => Mathf.Lerp(from, to, Mathf.Pow(Random.value, rare));
         if (last == pond && pond)
         {
@@ -337,6 +343,12 @@ public class Angler : MonoBehaviour
         {
             (kind, fish, kg) = (Old, shoal[2], Random.Range(4.4f, 5.1f));
             return 34;
+        }
+        // Where dead trees lie in the water it has its holes; elsewhere it passes by.
+        if (night && Random.value < ((new Vector2(transform.position.x, transform.position.z) - Sites.Bay).magnitude < 90 ? 0.75f : 0.5f))
+        {
+            (kind, fish, kg) = (Catfish, shoal[3], Some(0.5f, 2.6f, 1.6f));
+            return kg * 13;
         }
         if (Random.value < (dawn || dusk ? 0.2f : now is > 7 and < 18 ? 0.75f : 0.4f))
         {
@@ -406,6 +418,10 @@ public class Angler : MonoBehaviour
         bool floating = Mathf.Abs(f.y - waterAt) < 0.3f;
         bobber.SetPositionAndRotation(f, Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, floating ? Vector3.up - along * 0.25f : -along), 12 * dt));
 
+        // Never thinner than two pixels or so, like the line: it stays a speck on the water, not a lamp.
+        float far = Mathf.Max(1, Vector3.Distance(eye.position, f) / 6);
+        glow.localScale = new Vector3(0.008f * far, 0.011f * Mathf.Sqrt(far), 0.008f * far);
+
         int n = Sim.Line.Length;
         line.positionCount = n + 1;
         for (int i = 0; i < n; i++)
@@ -424,7 +440,7 @@ public class Angler : MonoBehaviour
         if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
         fish.gameObject.SetActive(alive);
         if (!alive) return;
-        if (!landed) { fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? 0.35f + 0.65f * Sim.Stamina : 0, dt); return; }
+        if (!landed) { fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * (kind == Catfish ? 0.45f : 1) : 0, dt); return; }
         // Lifted over on the line until it hangs in front of the angler.
         lift = Mathf.Min(1, lift + dt / 1.1f);
         float t = Mathf.SmoothStep(0, 1, lift);

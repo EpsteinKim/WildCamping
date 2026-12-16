@@ -7,7 +7,7 @@ art = os.path.abspath(sys.argv[sys.argv.index('--') + 1])
 W, H = 1280, 640
 PAPER = np.array([.86, .82, .73])
 # file, model, strength of the wash, tint, scars
-DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5)]
+DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0)]
 scene = bpy.context.scene
 
 def blur(a, r):

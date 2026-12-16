@@ -7,8 +7,8 @@ using UnityEngine;
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
 {
-    static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Old };
-    static readonly float[] Long = { 560, 800, 680, 860 }; // of the drawings; small fish are drawn small
+    static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, Angler.Old };
+    static readonly float[] Long = { 560, 800, 600, 740, 780 }; // of the drawings; small fish are drawn small
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -79,14 +79,16 @@ public class Notebook : MonoBehaviour
         for (int k = 0; k < Kinds.Length; k++)
         {
             var met = Angler.Catches.Where(c => c.kind == Kinds[k]).ToList();
-            var page = sheets[k / 2];
-            float top = 55 + k % 2 * 695, high = Long[k] / 2, left = k % 2 == 0 ? 90 : 954 - Long[k];
-            var picture = LastPage.Box(page, left, top + 150 - high / 2, Long[k], high);
+            // Two on the left page, three closer together and in a smaller hand on the right one.
+            bool close = k > 1;
+            var page = sheets[close ? 1 : 0];
+            float top = close ? 35 + (k - 2) * 468 : 55 + k * 695, high = Long[k] / 2, left = k % 2 == 0 ? 90 : 954 - Long[k];
+            var picture = LastPage.Box(page, left, top + (close ? 105 : 150) - high / 2, Long[k], high);
             picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
             if (met.Count == 0) continue;
-            float y = top + 285;
-            y += paper.Write(page, 100, y, 850, Kinds[k], 92) - 30;
-            foreach (var line in Notes(met)) y += paper.Write(page, 100, y, 850, line, 58) - 18;
+            float y = top + (close ? 195 : 285);
+            y += paper.Write(page, 100, y, 850, Kinds[k], close ? 78 : 92) - 30;
+            foreach (var line in Notes(met)) y += paper.Write(page, 100, y, 850, line, close ? 50 : 58) - 18;
         }
     }
 

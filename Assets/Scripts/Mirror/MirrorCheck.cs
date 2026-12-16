@@ -38,6 +38,22 @@ public static class MirrorCheck
             Vector3 rim = On(Sites.Pond + new Vector2(-25, -5));
             var hours = new[] { ("dawn", 5.4), ("mist", 6.2), ("noon", 12.0), ("dusk", 19.1), ("midnight", 24.0) };
 
+            body.SetPositionAndRotation(shore, Quaternion.Euler(0, -100, 0));
+            yield return new WaitForSeconds(6);
+            Memory("at the lake");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-memory") >= 0)
+            {
+                body.position = rim;
+                yield return new WaitForSeconds(6);
+                Memory("at the pond");
+                body.position = shore;
+                yield return new WaitForSeconds(6);
+                Memory("back at the lake");
+                File.WriteAllText(Path.Combine(folder, "mirror.txt"), report.ToString());
+                Application.Quit();
+                yield break;
+            }
+
             foreach (var (place, at, yaw, pitch) in new[] { ("shore", shore, -100f, 0f), ("pond", rim, 76f, 2f) })
             {
                 body.position = at;
@@ -74,6 +90,18 @@ public static class MirrorCheck
                     }
             File.WriteAllText(Path.Combine(folder, "mirror.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// What the pictures that are drawn into take, the largest kinds first.
+        void Memory(string when)
+        {
+            report.WriteLine($"{when}: {Resources.FindObjectsOfTypeAll<Camera>().Count(c => c.cameraType == CameraType.Reflection)} cameras draw mirrors");
+            static long Size(Texture t) => UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(t);
+            var all = Resources.FindObjectsOfTypeAll<RenderTexture>().Where(t => t.IsCreated()).ToArray();
+            foreach (var t in all.Where(t => t.name.StartsWith("ProbeReal"))) report.WriteLine($"  {t.name} {t.dimension} {t.mipmapCount} {Size(t) / 1048576f:0.0} MB");
+            report.WriteLine($"{when}: allocated {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB, graphics {UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() >> 20} MB, render textures {all.Sum(Size) >> 20} MB");
+            foreach (var kind in all.GroupBy(t => $"{t.name} {t.width}x{t.height}x{t.volumeDepth} {t.graphicsFormat} {t.depthStencilFormat}").OrderByDescending(g => g.Sum(Size)).Take(25))
+                report.WriteLine($"  {kind.Sum(Size) / 1048576f,7:0.0} MB in {kind.Count(),2}  {kind.Key}");
         }
 
         IEnumerator Frames(string name, int count, Action step)

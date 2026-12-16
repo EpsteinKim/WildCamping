@@ -1,4 +1,5 @@
 #!/bin/zsh
+(( $(df -g /System/Volumes/Data | awk 'END{print $4}') < 20 )) && { echo "DISK NEARLY FULL: under 20 GB free, not starting Unity"; exit 1; }
 # Tools/unity.sh <Class.Method> <success text>: runs an editor method hidden in this checkout. At most two at a time across all worktrees.
 cd "${0:a:h}/.."; mkdir -p Logs
 main=$(git worktree list --porcelain | head -1 | cut -d' ' -f2-)

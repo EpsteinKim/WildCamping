@@ -17,7 +17,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -119,9 +119,24 @@ public static partial class CampLifePlay
             Look(hearth + new Vector3(-30, 0, -8)); yield return Wait(1);
             yield return Shot("stick-before");
             yield return Press(Key.E);
-            for (int i = 0; i < 15; i++) { yield return Shot($"stick-{i:00}"); yield return Wait(0.27f); }
+            for (int i = 0; i < 20; i++) { yield return Shot($"stick-{i:00}"); yield return Wait(0.27f); }
             yield return Wait(1);
             Expect(On<Camper>().HandsFree, "stick away");
+
+            // Both kinds once more with the sun behind.
+            foreach (var kind in new[] { "무지개송어", Angler.Catfish })
+            {
+                yield return Go(hearth + new Vector3(-0.9f, 0, -0.9f), hearth + Vector3.up * 0.4f);
+                On<Camper>().GiveFish(0.8f, kind);
+                yield return Press(Key.E); yield return Wait(2);
+                On<Camper>().Cooking.Tick(60, 70, 70);
+                Look(hearth + new Vector3(30, 0, 8)); yield return Wait(1);
+                yield return Press(Key.E);
+                string name = kind == Angler.Catfish ? "catfish" : "trout";
+                for (int i = 0; i < 18; i++) { yield return Shot($"{name}-{i:00}"); yield return Wait(0.27f); }
+                yield return Wait(1.5f);
+                Expect(On<Camper>().HandsFree, name + " eaten");
+            }
 
             pot.Sim.Fill(); pot.Sim.Add(Food.Mushroom); pot.Sim.Add(Food.Garlic); pot.Hang(); yield return Wait(1.5f); pot.Pass(300); Log($"soup {pot.Sim.temperature:0} C, edible {pot.Sim.Edible}, fire {State(fire.Sim)}");
             yield return Go(hearth + new Vector3(-0.8f, 0, -0.9f), pot.transform.position + Vector3.up * 0.09f);

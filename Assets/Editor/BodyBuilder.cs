@@ -12,7 +12,8 @@ public static class BodyBuilder
     {
         var trout = FishPrefab("trout", 0.44f);
         var angler = player.GetComponent<Angler>();
-        (angler.trout, angler.minnow, angler.char_) = (trout, FishPrefab("minnow", 0.48f), FishPrefab("char", 0.46f));
+        var catfish = FishPrefab("catfish", 0.51f);
+        (angler.trout, angler.minnow, angler.char_, angler.catfish) = (trout, FishPrefab("minnow", 0.48f), FishPrefab("char", 0.46f), catfish);
         angler.handle = Handle();
         var hands = player.AddComponent<Hands>();
         (hands.left, hands.right) = (ArmPrefab("arm_L", -1), ArmPrefab("arm_R", 1));
@@ -24,13 +25,28 @@ public static class BodyBuilder
         bounce.props = camp ? camp.GetComponentsInChildren<MeshRenderer>().Where(r => !r.GetComponentsInParent<Transform>().Any(t => moving.Any(m => t.name.IndexOf(m, System.StringComparison.OrdinalIgnoreCase) >= 0))).ToArray() : new Renderer[0];
         if (player.TryGetComponent<Camper>(out var camper))
         {
-            camper.fishShape = Still(trout, "trout");
-            var skin = camper.fishSkin;
-            skin.SetTexture("_BaseColorMap", Picture(FishArt + "trout_d.jpg", false, true));
-            skin.SetTexture("_NormalMap", Picture(FishArt + "trout_n.jpg", true));
-            skin.SetTexture("_MaskMap", Picture(FishArt + "trout_m.png", false));
-            HDMaterial.ValidateMaterial(skin);
-            EditorUtility.SetDirty(skin);
+            foreach (var (k, name, model) in new[] { (0, "trout", trout), (1, "catfish", catfish) })
+            {
+                ref var roast = ref camper.roasts[k];
+                (roast.shape, roast.lengthAtKg) = (Still(model, name), model.lengthAtKg);
+                (roast.bones, roast.spine) = Skeleton(roast.shape, name);
+                roast.spine.z = k;
+                var skin = roast.skin;
+                skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
+                skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
+                skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
+                // Bites are cut out of it, and the flesh is drawn on the inside of the far skin.
+                skin.SetFloat("_AlphaCutoffEnable", 1);
+                skin.SetFloat("_AlphaCutoff", 0.01f);
+                skin.SetFloat("_DoubleSidedEnable", 1);
+                // HDRP sets the keywords of its own shaders only.
+                var heat = skin.shader;
+                skin.shader = Shader.Find("HDRP/Lit");
+                HDMaterial.ValidateMaterial(skin);
+                skin.shader = heat;
+                skin.EnableKeyword("_ROASTED");
+                EditorUtility.SetDirty(skin);
+            }
         }
         AssetDatabase.SaveAssets();
         Debug.Log("BODY ADDED");
@@ -168,11 +184,83 @@ public static class BodyBuilder
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();
         Object.DestroyImmediate(copy.gameObject);
-        string path = FishArt + name + "_still.asset";
+        return Keep(mesh, name + "_still");
+    }
+
+    static Mesh Keep(Mesh mesh, string name)
+    {
+        string path = FishArt + name + ".asset";
+        mesh.name = name;
         var asset = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (asset) { EditorUtility.CopySerialized(mesh, asset); asset.name = name + "_still"; return asset; }
+        if (asset) { EditorUtility.CopySerialized(mesh, asset); asset.name = name; return asset; }
         AssetDatabase.CreateAsset(mesh, path);
         return mesh;
+    }
+
+    /// Backbone, ribs and spines that fit inside a fish lying along z with its snout at the front. Also the backbone's height at the tail and at the snout, in lengths above the lowest point.
+    static (Mesh, Vector3) Skeleton(Mesh body, string name)
+    {
+        var points = body.vertices;
+        var box = body.bounds;
+        float size = box.size.z, tail = box.min.z;
+        // Half width, belly and back at a place along the fish, without the fins, which are thin.
+        (float wide, float low, float high) Slice(float at)
+        {
+            var ring = points.Where(p => Mathf.Abs((p.z - tail) / size - at) < 0.012f).ToArray();
+            var across = ring.Select(p => Mathf.Abs(p.x)).OrderBy(x => x).ToArray();
+            float wide = across[across.Length * 9 / 10];
+            var flesh = ring.Where(p => Mathf.Abs(p.x) > wide * 0.35f && Mathf.Abs(p.x) <= wide).Select(p => p.y).OrderBy(y => y).ToArray();
+            return (wide, flesh[flesh.Length / 50], flesh[flesh.Length * 49 / 50]);
+        }
+        float Middle(float at) { var (_, low, high) = Slice(at); return Mathf.Lerp(low, high, 0.6f); }
+        float back = Middle(0.2f), front = Middle(0.7f), rise = (front - back) / 0.5f;
+        float Height(float at) => back + (at - 0.2f) * rise;
+
+        var verts = new System.Collections.Generic.List<Vector3>();
+        var tris = new System.Collections.Generic.List<int>();
+        void Rod(Vector3[] path, System.Func<int, float> radius, int sides)
+        {
+            int first = verts.Count;
+            for (int i = 0; i < path.Length; i++)
+            {
+                var way = (path[Mathf.Min(i + 1, path.Length - 1)] - path[Mathf.Max(i - 1, 0)]).normalized;
+                var turn = Quaternion.LookRotation(way, Mathf.Abs(way.y) > 0.9f ? Vector3.forward : Vector3.up);
+                for (int s = 0; s < sides; s++)
+                {
+                    verts.Add(path[i] + turn * Quaternion.Euler(0, 0, s * 360f / sides) * Vector3.up * (radius(i) * size));
+                    if (i == path.Length - 1) continue;
+                    int a = first + i * sides + s, b = first + i * sides + (s + 1) % sides;
+                    tris.AddRange(new[] { a, b, a + sides, b, b + sides, a + sides });
+                }
+            }
+        }
+        Vector3 On(float at) => new(0, Height(at), tail + at * size);
+        const float From = 0.08f, To = 0.86f, Step = 0.019f;
+        int joints = (int)((To - From) / Step);
+        // Each vertebra is waisted.
+        Rod(Enumerable.Range(0, joints * 4 + 1).Select(i => On(From + i * Step / 4)).ToArray(), i => Mathf.Lerp(0.0055f, 0.0105f, i / (joints * 4f)) * (i % 4 == 2 ? 0.65f : i % 4 == 0 ? 1.1f : 0.85f), 8);
+        for (int j = 1; j < joints; j++)
+        {
+            float at = From + j * Step;
+            var (wide, low, high) = Slice(at);
+            var root = On(at);
+            Vector3[] Blade(float far) => Enumerable.Range(0, 4).Select(i => root + new Vector3(0, far * i / 3, -Mathf.Abs(far) * 0.6f * i / 3)).ToArray();
+            float Thin(int i) => Mathf.Lerp(0.0032f, 0.001f, i / 3f);
+            Rod(Blade((high - root.y) * 0.8f), Thin, 4);
+            if (at < 0.46f) { Rod(Blade((low - root.y) * 0.8f), Thin, 4); continue; }
+            foreach (int side in new[] { -1, 1 })
+                Rod(Enumerable.Range(0, 7).Select(i =>
+                {
+                    float a = i / 6f * 1.9f;
+                    return root + new Vector3(side * wide * 0.78f * Mathf.Sin(a), (low - root.y) * 0.8f * (1 - Mathf.Cos(a)) / 1.32f, -0.018f * size * i / 6f);
+                }).ToArray(), i => Mathf.Lerp(0.0029f, 0.0012f, i / 6f), 4);
+        }
+        var mesh = new Mesh { vertices = verts.ToArray(), triangles = tris.ToArray() };
+        mesh.uv = new Vector2[verts.Count];
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        return (Keep(mesh, name + "_bones"), new Vector3((Height(0) - box.min.y) / size, (Height(1) - box.min.y) / size, 0));
     }
 
     static Material Lit(string path)

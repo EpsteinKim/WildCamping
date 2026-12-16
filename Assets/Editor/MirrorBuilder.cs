@@ -30,6 +30,7 @@ public static class MirrorBuilder
         var angler = player.GetComponent<Angler>();
         AfterWater(angler.rodSkin);
         foreach (var r in angler.handle.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) AfterWater(m);
+        foreach (var old in Object.FindObjectsByType<Mirror>(FindObjectsInactive.Include)) Object.DestroyImmediate(old.gameObject); // BuildCheck opens a scene that has them
         foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) })
         {
             var go = new GameObject(water.name + " mirror", typeof(ReflectionProbe), typeof(HDAdditionalReflectionData));
@@ -52,7 +53,7 @@ public static class MirrorBuilder
                 probe.frameSettingsOverrideMask.mask[(uint)field] = true;
                 probe.frameSettings.SetEnabled(field, on);
             }
-            foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.TransparentObjects, FrameSettingsField.Decals, FrameSettingsField.SubsurfaceScattering, FrameSettingsField.MotionVectors, FrameSettingsField.CustomPass, FrameSettingsField.ContactShadows }) Set(off, false);
+            foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.TransparentObjects, FrameSettingsField.Decals, FrameSettingsField.SubsurfaceScattering, FrameSettingsField.MotionVectors, FrameSettingsField.CustomPass, FrameSettingsField.ContactShadows, FrameSettingsField.Refraction, FrameSettingsField.Distortion }) Set(off, false);
             foreach (var on in new[] { FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.ShadowMaps }) Set(on, true);
             // Half as many pixels to a degree as the screen, so trees may switch to lighter models twice as near.
             Set(FrameSettingsField.LODBias, true);
@@ -60,6 +61,7 @@ public static class MirrorBuilder
             (probe.frameSettings.lodBiasMode, probe.frameSettings.lodBias) = (LODBiasMode.ScaleQualitySettings, 0.5f);
             var mirror = go.AddComponent<Mirror>();
             (mirror.water, mirror.ground) = (water, ground);
+            probe.enabled = false; // Mirror switches it on, or the first frames would draw it unasked
         }
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,25 +12,36 @@ public class Camper : MonoBehaviour
     public Terrain ground;
     public Transform woodpile;
     public GameObject stickShape;
-    public Mesh fishShape;
-    public Material fishSkin;
+    /// How each kind lies on the stick; whatever is not listed looks like the first.
+    public OnStick[] roasts;
     public ParticleSystem steam;
 
     /// For sound. Sizzle gives 0..1 every time the level moves; Sat gives true on sitting down, false on getting up.
     public event Action Turned, TookLog;
     public event Action<float> Sizzle;
-    public event Action<Doneness> Ate;
+    public event Action<Doneness> Bit, Ate;
     public event Action<bool> Sat;
 
-    /// Puts a caught fish into the bag; it can then be roasted at a burning fire.
-    public void GiveFish(float kg)
+    [Serializable]
+    public struct OnStick
     {
-        bag.Enqueue(kg);
+        public string kind;
+        public Mesh shape, bones;
+        public Material skin;
+        public float lengthAtKg;
+        /// Height of the backbone at the tail and at the snout, and 1 for white flesh. Heat.hlsl cuts along it.
+        public Vector3 spine;
+    }
+
+    /// Puts a caught fish into the bag; it can then be roasted at a burning fire.
+    public void GiveFish(float kg, string kind = "")
+    {
+        bag.Enqueue((kg, kind));
         Say("물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
     }
 
     public int FishInBag => bag.Count;
-    public float TakeFish() => bag.Dequeue();
+    public (float kg, string kind) TakeFish() => bag.Dequeue();
     public Kettle kettle { get; private set; }
     /// How the left and the right hand hold things right now; null for an empty hand.
     public readonly HandHold[] Held = new HandHold[2];
@@ -38,14 +50,15 @@ public class Camper : MonoBehaviour
     public bool HandsFree => !log && Cooking == null && !Busy;
 
     public const float Standing = 1.65f;
-    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, MealSeconds = 4.4f, StickLength = 1.15f, Arm = 2.7f;
+    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, BitesEnd = 0.6f + 3 * BiteSeconds, MealSeconds = BitesEnd + 1.7f, StickLength = 1.15f, Arm = 2.7f;
 
-    readonly Queue<float> bag = new();
+    readonly Queue<(float kg, string kind)> bag = new();
+    OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
     Flask flask;
     readonly RaycastHit[] hits = new RaycastHit[8];
-    Transform eye, log, stick, fish, stickEnd;
+    Transform eye, log, stick, fish, bones, stickEnd;
     HandHold onLog, onStick;
     Walker walker;
     Angler angler;
@@ -55,6 +68,7 @@ public class Camper : MonoBehaviour
     Vector3 stoodAt, satAt;
     Vector3 seatedEye;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    int bitten;
     bool sitting, turning;
     Quaternion hand;
     Vector3 logFrom;
@@ -63,7 +77,14 @@ public class Camper : MonoBehaviour
     void Start()
     {
         Begin();
-        Save.Part("bag", () => new List<float>(bag), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue(kg); });
+        Save.Part("bag", () => bag.Select(f => f.kg).ToList(), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue((kg, "")); });
+        // Of its own, after the weights: saves from before the catfish have only those.
+        Save.Part("bagKinds", () => bag.Select(f => f.kind).ToList(), list =>
+        {
+            var fish = bag.Select((f, i) => (f.kg, i < list.Count ? list[i] : "")).ToArray();
+            bag.Clear();
+            foreach (var f in fish) bag.Enqueue(f);
+        });
     }
 
     public void Begin()
@@ -158,7 +179,7 @@ public class Camper : MonoBehaviour
         if (Cooking != null)
         {
             // Not while the fish is in the fire's reach: a stray press should not end the roast.
-            if (kind != CampSpot.Kind.Fire) { meal = 0; holdAge = 99; }
+            if (kind != CampSpot.Kind.Fire) { meal = 0; bitten = 0; holdAge = 99; }
         }
         else if (log)
         {
@@ -218,17 +239,24 @@ public class Camper : MonoBehaviour
 
     // --- roasting
 
-    void TakeStick(float kg)
+    void TakeStick((float kg, string kind) caught)
     {
-        Cooking = new CookingSim(kg);
+        Cooking = new CookingSim(caught.kg);
+        roast = roasts.FirstOrDefault(r => r.kind == caught.kind);
+        if (!roast.shape) roast = roasts[0];
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
         onStick = new HandHold(stickEnd, Vector3.forward * 0.09f, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
-        fish.GetComponent<MeshFilter>().sharedMesh = fishShape;
-        fish.GetComponent<MeshRenderer>().sharedMaterial = fishSkin;
+        fish.GetComponent<MeshFilter>().sharedMesh = roast.shape;
+        fish.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
+        bones = new GameObject("Bones", typeof(MeshFilter), typeof(MeshRenderer)).transform;
+        bones.SetParent(fish, false);
+        bones.GetComponent<MeshFilter>().sharedMesh = roast.bones;
+        bones.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
+        bones.gameObject.SetActive(false);
         hand = eye.rotation * Quaternion.Euler(50, 0, 0);
         // Start with the fish over the fire when it is looked at.
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
@@ -244,8 +272,8 @@ public class Camper : MonoBehaviour
         spin += spinSpeed * dt;
         reach = Mathf.Clamp(reach + push * 0.05f, 0.7f, 1.8f);
 
-        var box = fishShape.bounds;
-        float size = Mathf.Pow(Cooking.Kg, 1 / 3f) * 0.44f / box.size.z; // a 1 kg trout is about 44 cm
+        var box = roast.shape.bounds;
+        float size = Mathf.Pow(Cooking.Kg, 1 / 3f) * roast.lengthAtKg / box.size.z;
         float length = box.size.z * size, along = StickLength - length * 0.5f - 0.05f;
 
         // The stick comes in from low on the right, so that a whole flank of the fish faces the player.
@@ -262,16 +290,27 @@ public class Camper : MonoBehaviour
             float clearance = 0.13f + length * 0.5f;
             if (past.y is > -0.1f and < 0.3f && new Vector2(past.x, past.z).magnitude < clearance) aim += new Vector3(past.x, 0, past.z).normalized * (clearance - new Vector2(past.x, past.z).magnitude);
         }
+        var eaten = Vector4.zero;
         if (meal >= 0)
         {
-            // Held low and out of the view, and brought up to the mouth for three bites.
+            // Held low, and brought up to the mouth for three bites: the back behind the head, the back towards the tail, then turned over for the belly.
             meal += dt;
             float low = Mathf.SmoothStep(0, 1, meal / 0.6f), bite = Mathf.Clamp(meal - 0.6f, 0, 3 * BiteSeconds - 0.001f) / BiteSeconds;
             float up = Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2);
-            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.75f, 0.35f), new Vector3(0.72f, -0.42f, 0.32f), up)), low);
-            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.06f, -0.5f, 0.42f), new Vector3(0.05f, -0.165f, 0.35f), up)), low);
+            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.52f, 0.43f), new Vector3(0.72f, -0.42f, 0.32f), up)), low);
+            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.06f, -0.27f, 0.5f), new Vector3(0.05f, -0.165f, 0.35f), up)), low);
             Nod(up);
-            if (bite > 2.5f) fish.gameObject.SetActive(false);
+            for (int i = 0; i < 3; i++) if (bite > i + 0.42f && bitten == i) { bitten++; Bit?.Invoke(Cooking.Is); }
+            for (int i = 0; i < 3; i++) eaten[i] = Mathf.Clamp01((bite - i - 0.42f) / 0.12f);
+            spin = Mathf.MoveTowardsAngle(spin, bite < 2 ? 40 : 220, 330 * dt);
+            // What is bitten next lies before the mouth; the head points back along the stick.
+            float next = Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Mathf.SmoothStep(0, 1, (bite - 0.8f) / 0.4f)), 0, Mathf.SmoothStep(0, 1, (bite - 1.8f) / 0.4f));
+            var slide = (aim - grip).normalized * (next * length * low);
+            // A look at what is left, before the stick goes down.
+            float shown = Mathf.SmoothStep(0, 1, (meal - BitesEnd) / 0.4f), gone = Mathf.SmoothStep(0, 1, (meal - BitesEnd - 1.2f) / 0.45f);
+            var show = eye.TransformDirection(new Vector3(0, 0.12f, -0.08f)) * shown + Vector3.down * (0.6f * gone);
+            aim += slide + show;
+            grip += slide + show;
         }
         hand = Quaternion.Slerp(hand, Quaternion.LookRotation(aim - grip), 1 - Mathf.Exp(-9 * dt));
         var at = aim - hand * Vector3.forward * along;
@@ -293,7 +332,16 @@ public class Camper : MonoBehaviour
         block.SetVector("_Right", new Vector4(Cooking.Right.Wet, Cooking.Right.Cooked, Cooking.Right.Brown));
         block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));
         block.SetVector("_High", box.max);
+        block.SetVector("_Spine", roast.spine);
+        block.SetVector("_Eaten", eaten);
         fish.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+        if (eaten.x > 0)
+        {
+            bones.gameObject.SetActive(true);
+            eaten.w = 1;
+            block.SetVector("_Eaten", eaten);
+            bones.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+        }
 
         steam.transform.position = middle + Vector3.up * half;
         var rate = steam.emission;

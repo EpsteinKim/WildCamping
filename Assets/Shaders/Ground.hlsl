@@ -41,7 +41,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     float2 q = Spread(p);
     float4 wide = Cloud(q / 2300), near = Cloud(q / 210);
-    float3 bent = p + (near.rgb - 0.5) * 9 + (wide.rgb - 0.5) * 90;
+    float3 bent = Seat(p, q); // the finer clouds in `near` would stretch every pebble
     float3 sx = ddx(groundFromEye), sy = ddy(groundFromEye);
     float3 dx = sx + ddx(bent - p), dy = sy + ddy(bent - p);
 
@@ -56,8 +56,6 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float open = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).r;
 
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
-    float3 seat = p;
-    UNITY_BRANCH if (w[2] + w[4] > 0.01) seat = Seat(p, q); // also under snow
     Look looks[5];
     for (int z = 0; z < 5; z++) { looks[z].colour = 0; looks[z].slope = 0; looks[z].mask = float3(0, 1, 0); }
 
@@ -75,7 +73,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[2] > 0.01)
     {
-        looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, seat, sx, sy, lay);
+        looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
     }
     UNITY_BRANCH if (w[3] > 0.01)
@@ -88,7 +86,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[4] > 0.01)
     {
-        looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, seat, sx, sy, lay);
+        looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay);
         looks[4].colour *= _DiffuseRemapScale5.rgb;
     }
 
@@ -134,7 +132,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         UNITY_BRANCH if (white > 0.01)
         {
             // Far off, snow smeared down a wall cannot be told from other snow: one plane will do.
-            Look s = Wall(_Splat4, _Normal4, _Mask4, 6, min(soilLevel, 2), seat, sx, sy, away < 200 ? lay : float3(0, 1, 0), true);
+            Look s = Wall(_Splat4, _Normal4, _Mask4, 6, min(soilLevel, 2), bent, sx, sy, away < 200 ? lay : float3(0, 1, 0), true);
             k.mask = lerp(k.mask, float3(0.35, lerp(1, s.mask.g, 0.4), s.mask.b), white);
             k.colour = lerp(k.colour, lerp(0.72, 0.86, s.mask.b), white);
             facing = normalize(lerp(facing, normalize(n - (s.slope - n * dot(n, s.slope)) * 0.6), white));

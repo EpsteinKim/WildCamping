@@ -224,10 +224,16 @@ for j in range(n + 1):
             F.append((j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i)); U += [(a / n * 4, b / n * 3.2) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
 tarp = simulate(mesh('tarp', V, F, U, ['tarp'], [0] * len(F)), 60, pins, .035)
 parts = [tarp]
+# Each end stands on two poles crossed under the ridge, in line with the edges of the cloth: whoever lies inside looks out between them.
 for e in (-1, 1):
-    parts.append(tube('pole', [(.015 * math.sin(i * .9), e * (half + .05) + .01 * math.sin(i * 1.7), -.2 + i * .165) for i in range(11)], [.024 - .0009 * i for i in range(11)], 10, 'log', .25, .2))
-    parts.append(tube('guy', line((0, e * (half + .05), high + .01), (.1, e * (half + 1.15), .03), 10, .02), [.0028] * 11, 5, 'rope', .05))
-    parts.append(tube('peg', line((.09, e * (half + 1.24), .07), (.13, e * (half + 1.02), -.2), 2), [.011, .01, .003], 8, 'split', .1))
+    y = e * (half + .05)
+    for s in (-1, 1):
+        a, b = Vector((s * (side + .10), y + e * .02, -.2)), Vector((-s * .07, y + s * .022, high + .11))
+        parts.append(tube('pole', [a.lerp(b, i / 12) + Vector((.011 * math.sin(i * .9 + s), .008 * math.sin(i * 1.7 + e), 0)) for i in range(13)], [.023 - .0007 * i for i in range(13)], 10, 'log', .25, .2))
+        parts.append(tube('guy', line((0, y, high + .03), (s * 1.3, e * (half + .92), .03), 10, .02), [.0028] * 11, 5, 'rope', .05))
+        parts.append(tube('peg', line((s * 1.38, e * (half + .98), .07), (s * 1.2, e * (half + .83), -.2), 2), [.011, .01, .003], 8, 'split', .1))
+    # The lashing where they cross.
+    parts.append(tube('lashing', [(.034 * math.cos(i * 1.05), y + .045 * math.sin(i * 1.05), high + .012 + i * .0022) for i in range(25)], [.0035] * 25, 5, 'rope', .05))
 parts.append(tube('ridge', line((0, -half - .06, high + .012), (0, half + .06, high + .012), 16, .05), [.0035] * 17, 6, 'rope', .05))
 for s in (-1, 1):
     for q in (-1, 0, 1):

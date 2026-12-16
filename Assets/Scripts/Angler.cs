@@ -59,7 +59,7 @@ public partial class Angler : MonoBehaviour
     Transform eye, rod, bobber, crank, rotor, spool;
     Fish fish;
     Fish[] shoal;
-    string kind;
+    string kind, taken; // the kind, and where it was hooked: a fish from a brook is landed on the bank
     /// What is known of the kind that is at the bait or on the hook.
     Species Who => Species.Of(kind) ?? Species.All[0];
     Vector3 stood;
@@ -178,6 +178,7 @@ public partial class Angler : MonoBehaviour
         Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue), Way == Tackle.Lure);
         Sim.Happened += On;
         Settle();
+        taken = null;
         wait = 0; over = 0; deep = thrown = splashed = false;
     }
 
@@ -206,11 +207,11 @@ public partial class Angler : MonoBehaviour
                 else if (spot.waters == Waters.Stream && spot.depth > 0.4f) Say("물이 조용하다. 날이 밝으면 나오겠지");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;
-            case FishingEvent.Hooked: Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
+            case FishingEvent.Hooked: taken = Where(); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 CaughtKg = kg;
                 PutOn(None);
-                Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = Where(), released = Who.spared });
+                Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared });
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}" + (Who.spared ? ". 지켜야 하는 물고기다" : ""));

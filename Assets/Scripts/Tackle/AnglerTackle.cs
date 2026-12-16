@@ -198,7 +198,8 @@ public partial class Angler
         {
             chase = null;
             Sim.Bottom = waterAt - GroundAt(at);
-            if (Sim.Hook(at, kg, might, comer.nature)) thrown = splashed = deep = true;
+            thrown = splashed = deep = true; // before it is hooked: the place is noted then
+            Sim.Hook(at, kg, might, comer.nature);
             return;
         }
         Say(rose ? "너무 빨랐다. 입을 다물기 전에 채고 말았다" : "너무 일렀다. 물고기가 달아났다");

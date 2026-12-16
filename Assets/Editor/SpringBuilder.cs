@@ -31,9 +31,9 @@ public static class SpringBuilder
         Dig();
         Clear();
         Paint();
-        var (rock, water, run) = Skins();
+        var (rock, water) = Skins();
         RockModel(rock);
-        Waters(water, run);
+        Waters(water);
         Physics.SyncTransforms();
         Stones(rock);
         Physics.SyncTransforms();
@@ -134,31 +134,25 @@ public static class SpringBuilder
 
     static Material Asset(string name, string shader) => CampBuilder.Asset("spring_" + name, shader);
 
-    static (Material rock, Material water, Material run) Skins()
+    static (Material rock, Material water) Skins()
     {
         StreamBuilder.finish.Clear();
-        Material Water(string name, bool whole)
-        {
-            var m = StreamBuilder.Make(name, "WildCamping/Spring");
-            m.SetFloat("_SurfaceType", 1);
-            m.SetFloat("_BlendMode", 0);
-            m.SetFloat("_EnableBlendModePreserveSpecularLighting", 0);
-            m.SetFloat("_ReceivesSSRTransparent", whole ? 1 : 0);
-            // A film that thins out to nothing must not hide the water it runs into.
-            m.SetFloat("_TransparentDepthPrepassEnable", whole ? 1 : 0);
-            m.SetFloat("_TransparentSortPriority", whole ? 0 : 1);
-            m.SetFloat("_Smoothness", 0.95f);
-            return m;
-        }
-        Material water = Water("warm", true), run = Water("warm_run", false);
+        // Without a mirror traced on the screen and without a depth of its own: from the water one sees no difference, and it halves what the water costs.
+        var water = StreamBuilder.Make("warm", "WildCamping/Spring");
+        water.SetFloat("_SurfaceType", 1);
+        water.SetFloat("_BlendMode", 0);
+        water.SetFloat("_EnableBlendModePreserveSpecularLighting", 0);
+        water.SetFloat("_ReceivesSSRTransparent", 0);
+        water.SetFloat("_TransparentDepthPrepassEnable", 0);
+        water.SetFloat("_Smoothness", 0.95f);
         var rock = StreamBuilder.Make("warm_rock", "WildCamping/SpringRock");
         foreach (var f in StreamBuilder.finish) f();
         StreamBuilder.finish.Clear();
-        foreach (var m in new[] { water, run }) m.SetTexture("_StreamNoise", StreamBuilder.Ripples());
+        water.SetTexture("_StreamNoise", StreamBuilder.Ripples());
         foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) rock.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) rock.SetTexture($"_{layer}{map}", StreamBuilder.Picture($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
-        return (rock, water, run);
+        return (rock, water);
     }
 
     static Material Plain(string name, Color colour, float smoothness, string picture = null, float tile = 0)
@@ -220,7 +214,7 @@ public static class SpringBuilder
         StreamBuilder.Levels(part, (0.3f, new[] { near }), (0.008f, new[] { Look("warm_rock_far", 60) }));
     }
 
-    static void Waters(Material skin, Material film)
+    static void Waters(Material skin)
     {
         var part = new GameObject("Water").transform;
         part.SetParent(root, false);
@@ -289,7 +283,7 @@ public static class SpringBuilder
                 }
             }
             s.Weave(0, rows + 1, across);
-            looks.Add(StreamBuilder.Put(part, "water run " + i, Up(s.Save("warm_run_" + i)), film, false));
+            looks.Add(StreamBuilder.Put(part, "water run " + i, Up(s.Save("warm_run_" + i)), skin, false));
         }
         StreamBuilder.Levels(part, (0.035f, looks.ToArray()));
     }

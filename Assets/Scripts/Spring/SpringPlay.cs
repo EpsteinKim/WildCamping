@@ -230,17 +230,15 @@ public static partial class CampLifePlay
                 player.transform.SetPositionAndRotation(at - Vector3.up * 1.65f, Quaternion.identity);
                 Eye.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
                 yield return Wait(3);
-                // Whole, without steam, the basins as a plain film (no mirror, no depth of its own), and nothing of it; in turns, so that whatever else the machine does falls on all alike.
-                var took = Enumerable.Range(0, 4).Select(_ => new List<double>()).ToArray();
+                // Whole, without steam, and nothing of it; in turns, so that whatever else the machine does falls on all alike.
+                var took = Enumerable.Range(0, 3).Select(_ => new List<double>()).ToArray();
                 var timing = new FrameTiming[1];
                 var waters = spring.GetComponentsInChildren<Renderer>(true).Where(r => r.name.StartsWith("water")).ToArray();
-                var own = waters.Select(r => r.sharedMaterial).ToArray();
-                var film = waters.First(r => r.name.StartsWith("water run")).sharedMaterial;
-                for (int round = 0; round < 16; round++)
+                for (int round = 0; round < 15; round++)
                 {
-                    int mode = round % 4;
-                    spring.GetComponent<Spring>().enabled = mode is 0 or 2;
-                    for (int i = 0; i < waters.Length; i++) { waters[i].enabled = mode < 3; waters[i].sharedMaterial = mode == 2 ? film : own[i]; }
+                    int mode = round % 3;
+                    spring.GetComponent<Spring>().enabled = mode == 0;
+                    foreach (var r in waters) r.enabled = mode < 2;
                     for (int i = 0; i < 80; i++)
                     {
                         FrameTimingManager.CaptureFrameTimings();
@@ -249,8 +247,7 @@ public static partial class CampLifePlay
                     }
                 }
                 var mid = took.Select(l => l.OrderBy(t => t).ElementAtOrDefault(l.Count / 2)).ToArray();
-                for (int i = 0; i < waters.Length; i++) waters[i].sharedMaterial = own[i];
-                Log($"{name}: costs {mid[0] - mid[3]:0.00} ms of {mid[0]:0.00}; steam {mid[0] - mid[1]:0.00}, mirror and depth of the water {mid[0] - mid[2]:0.00}");
+                Log($"{name}: costs {mid[0] - mid[2]:0.00} ms of {mid[0]:0.00}; steam {mid[0] - mid[1]:0.00}");
             }
         }
     }

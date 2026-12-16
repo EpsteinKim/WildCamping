@@ -16,7 +16,7 @@ public class Spring : MonoBehaviour
     /// 0 to 1: how low in the water the ears are. Bather sets it.
     public static float Sunk;
 
-    static readonly Vector4[] rings = new Vector4[24];
+    static readonly Vector4[] rings = new Vector4[12];
     static int next;
 
     Material low, high;

@@ -62,7 +62,8 @@ public static class Sites
         Each(h, Summit, 235, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (235 * 235f); return y + 90 * k * k; });
         Flatten(h, Summit, 3.5f, 5);
         Brook.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1));
-        Tread(h, new(854, -1253), new(898, -1249)); // the one steep step on the way up to the hot spring
+        // Steep, broken steps on the way up to the hot spring.
+        Tread(h, new(857, -884), new(843, -910)); Tread(h, new(818, -948), new(803, -970)); Tread(h, new(854, -1253), new(898, -1249)); Tread(h, new(898, -1249), new(920, -1230));
         Basins.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1));
     }
 

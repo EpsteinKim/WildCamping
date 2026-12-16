@@ -70,7 +70,7 @@ Shader "WildCamping/Steam"
                 float far = length(to);
                 float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view)), over = cross(view, across);
                 // The eye in the middle of it sees little of each cloud, or the view would be lost.
-                shown *= _Steam.x * saturate(far / size - 0.35) * (high ? 1 : lerp(1, 0.7, _Steam.z));
+                shown *= _Steam.x * saturate((far / size - 0.9) * 1.2) * (high ? 1 : lerp(1, 0.7, _Steam.z));
                 if (shown < 0.004) return None();
                 float spin = a.y * 6.28 + (a.x - 0.5) * t * 1.5;
                 float2 q = (c - 0.5) * 2, r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));

@@ -12,8 +12,11 @@ using UnityEngine.Rendering;
 class Rind : AssetPostprocessor
 {
     const string Folder = "Assets/Art/Climb/Wall/";
-    const float Longest = 0.05f;
+    const float Longest = 0.16f; // a face has over four times the area one sees, in its folds: half of this would make two million triangles of one
     public const float Most = 0.006f;
+
+    /// Raise this with every change below, or faces that are already imported stay as they were. It imports all models of the project again.
+    public override uint GetVersion() => 2;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Corner { public float3 at; public uint normal, tangent, colour; public float2 uv; }

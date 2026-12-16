@@ -50,7 +50,8 @@ public class Angler : MonoBehaviour
 
     const float RodLength = 2.6f, FullLoad = 1.1f;
     const float Down = 1.4f, Up = 1.3f; // seconds to kneel and to stand up
-    public const string Old = "늙은 곤들매기", Catfish = "메기";
+    public const string Old = Species.Old, Catfish = Species.Catfish;
+    static readonly string[] models = { "trout", "minnow", "char", "catfish" }; // as in shoal
     static readonly Vector3 HangAt = new(-0.1f, 0.13f, 0.6f);
     const int Rings = 30, Sides = 8;
 
@@ -332,47 +333,29 @@ public class Angler : MonoBehaviour
             var from = f + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * 6;
             from.y = waterAt - 1.2f;
             if (GroundAt(from) > from.y - 0.3f) continue;
-            float strength = Choose(waterAt - GroundAt(f));
-            if (Sim.SendFish(from, kg, strength, kind == Catfish)) return;
+            var who = Choose(waterAt - GroundAt(f), out float strength);
+            if (who == null) break;
+            if (Sim.SendFish(from, kg, strength, who.digs)) return;
         }
         wait = 3;
     }
 
-    /// Who comes depends on the water, the depth and the hour. Sets kind, weight and model; returns the strength in newtons.
-    float Choose(float depth)
+    /// Who comes depends on the water, the depth and the hour; see Species. Sets kind, weight and model; null when nobody does.
+    Species Choose(float depth, out float strength)
     {
-        double now = Save.Clock() % 24;
-        bool dawn = now is > 4.3 and < 8, dusk = now is > 17 and < 20.2, night = now is > 20.4 or < 4;
-        float Some(float from, float to, float rare) => Mathf.Lerp(from, to, Mathf.Pow(Random.value, rare));
-        if (last == pond && pond)
-        {
-            (kind, fish, kg) = ("곤들매기", shoal[2], Some(0.2f, 0.9f, 2));
-            return kg * 13;
-        }
-        if (Brook.InPool(Sim.FloatPosition))
-        {
-            (kind, fish, kg) = ("무지개송어", shoal[0], Some(0.15f, 0.8f, 1.6f)); // small and quick, as in any cold brook
-            return kg * 12;
-        }
-        // One old fish in the whole lake, in deep water at dawn. Kept, it is gone for good; let go, it may come again another dawn.
-        if (dawn && depth > 3 && Random.value < 0.15f && !Catches.Exists(c => c.kind == Old && (!c.released || Save.Clock() - c.hours < 12)))
-        {
-            (kind, fish, kg) = (Old, shoal[2], Random.Range(4.4f, 5.1f));
-            return 34;
-        }
-        // Where dead trees lie in the water it has its holes; elsewhere it passes by.
-        if (night && Random.value < ((new Vector2(transform.position.x, transform.position.z) - Sites.Bay).magnitude < 90 ? 0.75f : 0.5f))
-        {
-            (kind, fish, kg) = (Catfish, shoal[3], Some(0.5f, 2.6f, 1.6f));
-            return kg * 13;
-        }
-        if (Random.value < (dawn || dusk ? 0.2f : now is > 7 and < 18 ? 0.75f : 0.4f))
-        {
-            (kind, fish, kg) = ("피라미", shoal[1], Some(0.02f, 0.11f, 1.5f));
-            return 0.6f;
-        }
-        (kind, fish, kg) = ("무지개송어", shoal[0], Some(0.3f, dawn || dusk ? 2.4f : 1.5f, 1.7f));
-        return kg * 10;
+        // A single fish let go comes again another dawn.
+        var who = Species.Choose(Here(depth), () => Random.value, s => Catches.Exists(c => c.kind == s.name && (!c.released || Save.Clock() - c.hours < 12)), out float weight, out strength);
+        if (who != null) (kind, fish, kg) = (who.name, shoal[System.Array.IndexOf(models, who.model)], weight);
+        return who;
+    }
+
+    Spot Here(float depth) => new() { waters = Kinds(), depth = depth, hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain };
+
+    Waters Kinds()
+    {
+        if (last == pond && pond) return Waters.Pond;
+        if (Brook.InPool(Sim.FloatPosition)) return Waters.Fall;
+        return (new Vector2(transform.position.x, transform.position.z) - Sites.Bay).magnitude < 90 ? Waters.Lake | Waters.Bay : Waters.Lake;
     }
 
     /// Height of the water at rest.

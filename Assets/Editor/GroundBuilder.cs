@@ -16,7 +16,8 @@ public static class GroundBuilder
         var data = ground.terrainData;
         foreach (var layer in data.terrainLayers) Mask(layer);
         Retouch(data, false);
-        Dress(ground, "Ground", false);
+        var noise = Clouds(); // once: making it again deletes the one the first ground holds
+        Dress(ground, "Ground", false, noise);
 
         var backdrop = GameObject.Find("Distant mountains").GetComponent<Terrain>();
         var wide = backdrop.terrainData;
@@ -25,7 +26,7 @@ public static class GroundBuilder
         wide.size = new Vector3(Far, Landscape.Height, Far); // the resolution changes it
         wide.SetHeights(0, 0, Backdrop(data));
         Retouch(wide, true);
-        Dress(backdrop, "Distant mountains", true);
+        Dress(backdrop, "Distant mountains", true, noise);
         backdrop.heightmapPixelError = 3;
         AssetDatabase.SaveAssets();
         Debug.Log("GROUND DRESSED");
@@ -83,12 +84,12 @@ public static class GroundBuilder
         EditorUtility.SetDirty(layer);
     }
 
-    static void Dress(Terrain terrain, string name, bool canopy)
+    static void Dress(Terrain terrain, string name, bool canopy, Texture2D noise)
     {
         var m = terrain.materialTemplate;
         m.shader = Shader.Find("WildCamping/Ground");
         m.EnableKeyword("_MASKMAP");
-        m.SetTexture("_GroundNoise", Clouds());
+        m.SetTexture("_GroundNoise", noise);
         m.SetTexture("_GroundShape", Openness(terrain.terrainData, name));
         m.SetFloat("_Canopy", canopy ? 1 : 0);
         EditorUtility.SetDirty(m);

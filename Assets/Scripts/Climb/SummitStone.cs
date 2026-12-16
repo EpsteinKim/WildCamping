@@ -86,9 +86,9 @@ public class SummitStone : MonoBehaviour
             Voices.Play(sounds, place.position, 0.7f, 1.5f);
         }
 
-        // The hand lies over the stone from above and behind, fingers down its far side.
+        // The hand holds the stone from the right, thumb on top and fingers round its far side, so that the eye sees what it carries.
         const float size = 0.062f;
-        var facing = Quaternion.LookRotation(Quaternion.Euler(0, eye.eulerAngles.y - 25, 0) * Vector3.forward + Vector3.down * 0.35f);
+        var facing = Quaternion.LookRotation(Quaternion.Euler(0, eye.eulerAngles.y - 25, 0) * Vector3.forward + Vector3.down * 0.35f) * Quaternion.Euler(0, 0, -65);
         float open = 1 - Ease(0.18f, 0.24f, u) + Ease(0.76f, 0.82f, u);
         var held = stone.position + Vector3.up * 0.01f;
         var hold = u < 0.24f ? Vector3.Lerp(away, held, Ease(0, 0.22f, u)) : u < 0.8f ? held : Vector3.Lerp(held, away, Ease(0.8f, 1, u));

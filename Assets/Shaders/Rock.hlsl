@@ -1,25 +1,59 @@
-#include "Assets/Shaders/RockTint.hlsl"
+TEXTURE2D(_RockD); TEXTURE2D(_RockN); TEXTURE2D(_RockM); TEXTURE2D(_CliffD); TEXTURE2D(_CliffN); TEXTURE2D(_CliffM);
+SAMPLER(sampler_RockD);
+TEXTURE2D(_GroundShape);
+#define STONE_SAMPLER sampler_RockD
+#include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
 
-// A scanned face of the long climb in the colours of the mountain around it, with snow on its treads high up.
+// A scanned face of the long climb, covered with the same rock as the mountain around it. The scan only gives the shape between that of the triangles and that
+// of the rock's grain, and only where it is sharp (vertex colour, see Rind.cs: red is how sharp, green is 0 in corners and 1 on edges).
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]);
-    float2 q = p.xz + p.y * float2(0.6, -0.8);
-    float4 wide = Cloud(q / 2300), near = Cloud(q / 210), fine = Cloud(p.xz / 9 + p.y * 0.07);
-    float grey = Grey(surfaceData.baseColor);
-    // The scans differ in brightness; their own shades are kept only as detail.
-    float3 rock = lerp(grey.xxx, surfaceData.baseColor, 0.2) * RockTint(p, normalize(float3(n.x, 0.25, n.z)), wide, near) * 0.48;
-    rock *= lerp(0.8, 1, saturate(n.y + 1)); // undersides stay dirty and damp
-    surfaceData.ambientOcclusion *= 0.8;
-    float up = dot(surfaceData.normalWS, float3(0, 1, 0)) * 0.5 + n.y * 0.5;
-    float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160);
-    float white = smoothstep(0.02, 0.12, snow * 0.42 + up - 1.06 + (fine.g - 0.5) * 0.35) * step(0.01, snow);
-    surfaceData.baseColor = lerp(saturate(rock), 0.78 + 0.1 * fine.r, white);
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.3, white);
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, white * 0.7));
+    float away = distance(p, _WorldSpaceCameraPos);
+    float3 sx = ddx(posInput.positionWS), sy = ddy(posInput.positionWS), lie = normalize(cross(sy, sx) + n * 1e-9); // the triangle itself
+    lie = Lay(n, dot(lie, n) < 0 ? -lie : lie);
+    float2 q = Spread(p);
+    float4 wide = Cloud(q / 2300), near = Cloud(q / 210);
+    float3 seat = Seat(p, q), tint = RockTint(p, normalize(float3(n.x, max(n.y, 0.1), n.z)), wide, near);
+    float level = RockLevel(away), open = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, p.xz / 4096 + 0.5).r;
+
+    // Brightness as on the terrain's layers.
+    Look k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie), b = Wall(_CliffD, _CliffN, _CliffM, 5, level, seat, sx, sy, lie);
+    k.colour *= 0.5; b.colour *= 1.6;
+    k = Mix(k, b, saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
+    k.colour = lerp(Grey(k.colour).xxx, k.colour, 0.45) * tint;
+    // Within arm's reach the grain of the stone itself.
+    float grain = saturate((2.6 - away) / 1.6);
+    UNITY_BRANCH if (grain > 0)
+    {
+        float4 g = Grain(_CliffN, _CliffM, 0.37, p, sx, sy, lie);
+        k.slope += g.xyz * grain;
+        k.colour *= 1 + (g.w - 0.5) * 0.9 * grain;
+    }
+
+    // From afar a face would look like masonry: its treads and gaps catch light that the plain mountain beside it does not. There it takes its light as one wall.
+    float far = saturate((away - 20) / 100);
+    float3 whole = normalize(TransformObjectToWorldDir(float3(0, 0.22, 1)));
+    float sharp = input.color.r * (1 - far), edge = input.color.g;
+    float own = Grey(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb) / max(0.02, Grey(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 7).rgb));
+    k.colour *= lerp(1, clamp(own, 0.45, 1.5), sharp * 0.6);
+    // Corners hold dirt, edges are worn bright.
+    k.colour *= lerp(0.62, 1.2, saturate(lerp(edge, 0.62, far * 0.8) + (k.mask.b - 0.5) * 0.3));
+    float3 rough = normalize(lerp(lerp(n, surfaceData.normalWS, sharp * 0.85), whole, far * 0.7));
+    float3 facing = normalize(rough - (k.slope - rough * dot(rough, k.slope)) * 1.2);
+    Grow(k, 0.35, facing, n, p, near, open);
+
+    float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
+    float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + Crumbs(_RockM, q) * 0.35 - k.mask.b * 0.1) * step(0.01, snow);
+    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), 0.82, white);
+    surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.75, 0.3, white);
+    surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);
+    surfaceData.normalWS = normalize(lerp(facing, n, white * 0.7));
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    // The light of the sky was already taken up with the scan's own colour and normal; take it again with those above.
+    GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
 #endif
 }

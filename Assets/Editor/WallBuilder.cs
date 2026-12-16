@@ -92,7 +92,7 @@ public static class WallBuilder
         Carve();
         var crags = root.gameObject.AddComponent<Crags>();
         crags.player = player.transform;
-        crags.faces = Pitches.Select(p => Face(p, root)).ToArray();
+        crags.faces = Pitches.Select(p => Shell(p.name, root, p.foot, Quaternion.LookRotation(-p.into), 1)).Concat(Outcrops(root)).ToArray(); // the models look along their own +z
         Rubble(root);
         Waymarks(root);
         var beds = root.gameObject.AddComponent<Bivouacs>();
@@ -144,52 +144,72 @@ public static class WallBuilder
                     Vector2 A = new(a.x, a.z), along = new Vector2(b.x, b.z) - A, q = new Vector2(x, z) - A;
                     apart = Mathf.Min(apart, (q - along * Mathf.Clamp01(Vector2.Dot(q, along) / Mathf.Max(0.01f, along.sqrMagnitude))).sqrMagnitude);
                 }
-                float y = Mathf.Lerp(mean, h[j, i] * Landscape.Height + Landscape.Bottom, Soft(9, 24, Mathf.Sqrt(apart)));
+                apart = Mathf.Sqrt(apart);
+                float y = Mathf.Lerp(mean, h[j, i] * Landscape.Height + Landscape.Bottom, Soft(9, 24, apart));
+                // Which way the mountain as a whole rises here.
+                float Whole(int di, int dj) => whole[Mathf.Clamp(j + dj, 0, d - 1), Mathf.Clamp(i + di, 0, w - 1)];
+                var rise = new Vector2(Whole(3, 0) - Whole(-3, 0), Whole(0, 3) - Whole(0, -3));
+                // In place of the teeth: ribs and gullies, and beds that stand out or fall back. Metres towards the valley, so that steep ground keeps its steepness.
+                float rib = Mathf.PerlinNoise(x / 15 + 20, z / 15 + 20) - 0.5f, bed = Mathf.PerlinNoise(mean / 8 + rib * 2, (x + z) / 45 + 50) - 0.5f;
+                y += Mathf.Min(3.5f, rise.magnitude * Landscape.Height / (6 * cell)) * (rib * 5 + bed * 3) * Soft(3, 9, apart) * (1 - Soft(35, 60, apart));
                 // The cairn, the pages and the blocks at both ends already stand on their ground.
                 float own = Mathf.Max(1 - Soft(6, 11, Vector2.Distance(new Vector2(x, z), Sites.Summit)), 1 - Soft(17, 22, Vector2.Distance(new Vector2(x, z), Sites.Foot))), old = h[j, i];
-                // Behind a face the ground follows the same lean, hidden under the rock in the middle and covering its ragged sides.
-                float behind = 0;
+                // Behind a face the ground follows the same lean, hidden under the rock in the middle and covering its sides, here more, there less.
+                bool under = false; // a face, or so close to its side that the two must fit
+                float behind = 0, before = 0, cover = Mathf.PerlinNoise(x / 2.9f + 30, z / 2.9f + y / 5 + 30) * 2.6f;
                 foreach (var p in Pitches)
                 {
                     var off = new Vector3(x, 0, z) - new Vector3(p.foot.x, 0, p.foot.z);
                     float into = Vector3.Dot(off, p.into), side = Mathf.Abs(Vector3.Dot(off, p.Right));
+                    before = Mathf.Max(before, 1 - Soft(0, 5, Mathf.Max(side - p.wide / 2, -7 - into, into - p.Depth - 2)));
                     if (side > p.wide / 2 + 8 || into < -1 || into > p.Depth + 1.2f) continue;
-                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f, p.wide / 2 - 0.1f, side));
+                    under |= side < p.wide / 2 + 2;
+                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
                     float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f);
                     y = Mathf.Lerp(y, wall, weight);
                     if (into < p.Depth + 0.4f) behind = Mathf.Max(behind, weight);
                 }
                 float most = float.MaxValue, least = float.MinValue, near = float.MaxValue, flat = 0, share = 0;
                 float ragged = (Mathf.PerlinNoise(x / 5.3f + 70, z / 5.3f + 70) - 0.5f) * 1.1f;
-                // Which way the mountain as a whole rises here.
-                float Whole(int di, int dj) => whole[Mathf.Clamp(j + dj, 0, d - 1), Mathf.Clamp(i + di, 0, w - 1)];
-                var rise = new Vector2(Whole(3, 0) - Whole(-3, 0), Whole(0, 3) - Whole(0, -3));
+                // The outer edge of a ledge runs in and out, but never into the way, nor before a face. Cuts and falls are steeper here than there.
+                float bulge = Mathf.Max(0, Mathf.PerlinNoise(x / 6.5f + 110, z / 6.5f + 110) - 0.35f) * 4 * (1 - before);
+                float steep = Mathf.Lerp(3.5f, 7, Mathf.PerlinNoise(x / 10 + 140, z / 10 + 140));
+                // Rounded where it begins: the grid turns a sharp kink into saw teeth.
+                float Bent(float a) => a <= 0 ? 0 : under ? a * 8 : steep * a * a / (a + 1.3f);
+                float mixed = 0, shares = 0;
                 foreach (var (a, b, wa, wb) in level)
                 {
                     Vector2 A = new(a.x, a.z), along = new Vector2(b.x, b.z) - A, q = new Vector2(x, z) - A;
                     float t = Mathf.Clamp01(Vector2.Dot(q, along) / Mathf.Max(0.01f, along.sqrMagnitude)), away = (q - along * t).magnitude - Mathf.Lerp(wa, wb, t) - ragged * 0.5f;
                     if (away > 26) continue;
-                    // Cut and filled steeper than the mountain itself, so that both run out soon.
-                    float here = Mathf.Lerp(a.y, b.y, t);
                     // On the valley side nothing may stand between the ledge and the view.
                     bool outside = Vector2.Dot(q - along * t, rise) < 0;
-                    most = Mathf.Min(most, here + (outside ? 0.25f * Mathf.Max(0, away) + 2.5f * Mathf.Max(0, away - 13) : 8 * Mathf.Max(0, away)));
-                    if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, here - Mathf.Max(0, away) * 7);
+                    float past = outside ? away - bulge : away;
+                    // Cut and filled steeper than the mountain itself, so that both run out soon.
+                    float here = Mathf.Lerp(a.y, b.y, t);
+                    float above = here + (outside ? 0.25f * Mathf.Max(0, past) + 2.5f * Mathf.Max(0, past - 13) : Bent(past)), below = here - Bent(past) * 0.7f;
+                    most = Mathf.Min(most, above);
+                    if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, below);
+                    float pull = Mathf.Pow(Mathf.Max(0.05f, away), -3);
+                    mixed += here * pull;
+                    shares += pull;
                     near = Mathf.Min(near, away);
                     // Where two level pieces meet they run into each other.
                     float inside = Mathf.Max(0, 0.6f - away);
                     flat += here * inside * inside;
                     share += inside * inside;
                 }
-                y = near <= 0 ? flat / share : Mathf.Max(Mathf.Min(y, most), Mathf.Min(least, most));
+                // One ledge close above another: neither cut nor fill has room, so the rock goes evenly from one to the other. Else it would drop twenty metres in one cell.
+                float between = least > most && !under ? mixed / shares : Mathf.Min(least, most);
+                y = near <= 0 ? flat / share : Mathf.Max(Mathf.Min(y, most), between);
                 if (near <= 0.5f) y += (Mathf.PerlinNoise(x / 2.7f, z / 2.7f) - 0.5f) * 0.09f;
                 walked[j, i] = Mathf.Clamp01(1 - near / 1.5f);
-                loose[j, i] = near > 0.8f && near < 26 && behind < 0.1f && own == 0;
+                loose[j, i] = near > 0.8f && apart < 45 && !under && own == 0;
                 h[j, i] = Mathf.Lerp((y - Landscape.Bottom) / Landscape.Height, old, own);
             }
         });
         // The grid cannot follow the edges of a steep cut and makes flutes of them; a little weathering takes those away.
-        for (int pass = 0; pass < 5; pass++)
+        for (int pass = 0; pass < 16; pass++)
         {
             var was = (float[,])h.Clone();
             for (int j = 1; j < d - 1; j++)
@@ -242,22 +262,23 @@ public static class WallBuilder
 
     // ---- the faces ----
 
-    static MeshCollider Face(Pitch p, Transform root)
+    static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
     {
-        var face = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + p.name + ".fbx"), root);
-        face.name = "Face " + p.name;
-        face.transform.SetPositionAndRotation(p.foot, Quaternion.LookRotation(-p.into)); // the model looks along its own +z
-        float[] until = { 0.55f, 0.2f, 0.06f, 0.012f };
-        var lods = new LOD[4];
+        var face = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"), root);
+        face.name = (size == 1 ? "Face " : "Outcrop ") + name;
+        face.transform.SetPositionAndRotation(at, turn);
+        face.transform.localScale *= size;
+        float[] until = { 0.85f, 0.45f, 0.2f, 0.06f, 0.012f };
+        var lods = new LOD[5];
         MeshCollider solid = null;
         foreach (var r in face.GetComponentsInChildren<MeshRenderer>())
         {
             r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => Rock(m.name.Split('.')[0]));
-            int level = r.name[^1] - '0';
+            int level = r.name.EndsWith("_NEAR") ? 0 : r.name[^1] - '0' + 1; // see Rind
             lods[level] = new LOD(until[level], new Renderer[] { r });
-            if (level > 1) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // the mountain behind casts the same shadow
-            if (level != 0) continue;
-            // Hands touch the same triangles that are seen up close.
+            if (level > 2) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // the mountain behind casts the same shadow
+            if (level != 1) continue;
+            // Hands touch the triangles that the near skin is stretched over.
             solid = r.gameObject.AddComponent<MeshCollider>();
             solid.sharedMesh = r.GetComponent<MeshFilter>().sharedMesh;
             solid.enabled = false;
@@ -269,6 +290,80 @@ public static class WallBuilder
         return solid;
     }
 
+    /// The same shells, smaller and sunk into the mountain beside the faces and along the ledges, so that a face is one broken place of many and not a square
+    /// on a smooth cone. They stay clear of the way and of the faces.
+    static IEnumerable<MeshCollider> Outcrops(Transform root)
+    {
+        var chance = new System.Random(5);
+        float Any(float a, float b) => a + (b - a) * (float)chance.NextDouble();
+        var spots = new List<(Vector3 at, float reach)>();
+        foreach (var p in Pitches)
+            for (int k = 0; k < 4; k++) spots.Add((p.At((k % 2 * 2 - 1) * (p.wide / 2 + 5), p.high * (0.2f + 0.45f * (k / 2)), -p.Depth / 2), 4));
+        foreach (var way in Ways)
+            for (int i = 1; i < way.Length; i++)
+                if (Vector3.Distance(way[i - 1], way[i]) > 5)
+                {
+                    Vector3 a = way[i - 1], mid = (a + (Vector3)way[i]) / 2, side = Vector3.Cross(Vector3.up, way[i] - way[i - 1]).normalized;
+                    spots.Add((mid + side * 5.5f, 3));
+                    spots.Add((mid - side * 5.5f, 3));
+                }
+        var taken = new List<(Vector3 at, float size)>();
+        foreach (var (spot, reach) in spots)
+            for (int attempt = 0; attempt < 14; attempt++)
+            {
+                var p = Pitches[chance.Next(12)]; // the tall bold ones are too large
+                float size = Any(0.4f, 0.8f) * (1 - attempt * 0.025f), lean = 90 - p.lean;
+                var at = On(spot + new Vector3(Any(-reach, reach), 0, Any(-reach, reach)));
+                var rise = new Vector3(Y(at.x + 3, at.z) - Y(at.x - 3, at.z), 0, Y(at.x, at.z + 3) - Y(at.x, at.z - 3)) / 6;
+                if (rise.magnitude < 1.3f || taken.Any(t => Vector3.Distance(t.at, at) < (t.size + size) * 6)) continue;
+                // Leaning like the ground, its head a little further out than its foot.
+                var turn = Quaternion.LookRotation(-rise.normalized) * Quaternion.Euler(0, Any(-8, 8), Any(-10, 10)) * Quaternion.Euler(-(90 - Mathf.Atan(rise.magnitude) * Mathf.Rad2Deg - lean) + 4, 0, 0);
+                Vector3 Local(float side, float up) => new Vector3(side * p.wide / 2, up * p.high, -up * p.high * p.Slope) * size;
+                for (float sink = 0; sink < 1.1f; sink += 0.2f)
+                {
+                    var foot = at - turn * Local(0, 0.5f) - turn * Vector3.forward * sink;
+                    int rim = 0, open = 0, seen = 0;
+                    bool clear = true;
+                    for (int j = 0; j <= 10 && clear; j++)
+                        for (int i = -5; i <= 5 && clear; i++)
+                        {
+                            var q = foot + turn * Local(i / 5f, j / 10f);
+                            clear = Clear(q);
+                            bool above = q.y > Y(q.x, q.z);
+                            if (j == 0 || Mathf.Abs(i) == 5) { rim++; if (above) open++; }
+                            else if (above) seen++;
+                        }
+                    if (!clear) break;
+                    if (open > rim * 0.1f) continue;
+                    if (seen < 18) break;
+                    taken.Add((at, size));
+                    yield return Shell(p.name, root, foot, turn, size);
+                    attempt = 99;
+                    break;
+                }
+            }
+        Debug.Log($"OUTCROPS {taken.Count} of {spots.Count}");
+    }
+
+    /// Nothing solid may be added here: the way and the room above it, the camps, and the faces with what lies before and above them.
+    static bool Clear(Vector3 q)
+    {
+        foreach (var way in Ways)
+            for (int i = 1; i < way.Length; i++)
+            {
+                Vector3 a = way[i - 1], b = way[i];
+                Vector2 A = new(a.x, a.z), along = new Vector2(b.x, b.z) - A, to = new Vector2(q.x, q.z) - A;
+                float t = Mathf.Clamp01(Vector2.Dot(to, along) / Mathf.Max(0.01f, along.sqrMagnitude)), over = q.y - Mathf.Lerp(a.y, b.y, t);
+                if (over > -1 && over < 3.5f && (to - along * t).magnitude < Mathf.Lerp(way[i - 1].w, way[i].w, t) + 0.8f) return false;
+            }
+        foreach (var p in Pitches)
+        {
+            var off = q - p.foot;
+            if (Mathf.Abs(Vector3.Dot(off, p.Right)) < p.wide / 2 + 1.2f && off.y > -1.5f && off.y < p.high + 3 && Vector3.Dot(off, p.into) is > -6 and < 16) return false;
+        }
+        return Camps.All(c => Vector3.Distance(c.at, q) > 6) && Vector2.Distance(new(q.x, q.z), Sites.Summit) > 14 && Vector2.Distance(new(q.x, q.z), Sites.Foot) > 24;
+    }
+
     static Material Rock(string scan)
     {
         string path = Art + scan + ".mat";
@@ -277,7 +372,10 @@ public static class WallBuilder
         // The practice cliff has set the same pictures up.
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_d.jpg"));
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_n.jpg"));
-        m.SetTexture("_GroundNoise", AssetDatabase.LoadAssetAtPath<Texture2D>(World + "Ground noise.asset"));
+        // Whatever the mountain has, or the faces would stand out from it.
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var layer in new[] { "Rock", "Cliff" })
+            foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
         m.SetFloat("_Smoothness", 0.2f);
         m.SetFloat("_DoubleSidedEnable", 1); // the scans are open shells
         HDMaterial.ValidateMaterial(m);
@@ -328,9 +426,10 @@ public static class WallBuilder
                     var up = Y(mid.x + side.x * (half + 2), mid.z + side.z * (half + 2)) > Y(mid.x - side.x * (half + 2), mid.z - side.z * (half + 2)) ? side : -side;
                     var at = mid + up * (half - R(0, 0.4f));
                     if (Y(at.x, at.z) > mid.y + 0.5f) continue; // that is the wall already
-                    if (Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < 1.35f).Any())) continue;
+                    if (Mathf.Abs(Y(at.x + up.x * 0.5f, at.z + up.z * 0.5f) - Y(at.x - up.x * 0.5f, at.z - up.z * 0.5f)) > 0.7f) continue; // nothing would lie there
                     if (Pitches.Any(p => Vector3.ProjectOnPlane(at - p.foot, Vector3.up).magnitude < p.wide / 2 && Mathf.Abs(at.y - p.foot.y) < p.high + 3)) continue;
                     float size = 0.18f + Mathf.Pow(R(0, 1), 2.5f) * 0.75f;
+                    if (Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < Mathf.Max(1.35f, 0.95f + size)).Any())) continue; // large ones reach further into the way
                     Stone(root, On(at, -0.12f * size), size);
                 }
             }

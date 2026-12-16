@@ -116,7 +116,7 @@ public static class Basins
         {
             float out_ = Out(k, p);
             if (run < 1.5f && out_ is > -0.5f and < 1.2f && Upper(which).Level == k.Level) y = Mathf.Min(y, Mathf.Lerp(k.Level - 0.035f - 0.5f * Mathf.Max(0, out_ - 0.25f), y, Ease(0.7f, 1.5f, run)));
-            if (out_ < 0) y = Mathf.Lerp(Mathf.Min(y, k.Level), k.Level - Depth(k, p, out_), Ease(0, -0.12f, out_));
+            if (out_ < 0) y = Mathf.Lerp(Mathf.Clamp(y, k.Level - 0.05f, k.Level), k.Level - 0.03f - Depth(k, p, out_), Ease(0, -0.12f, out_));
         }
         if (which == 2 && run < 1.6f) y -= 0.09f * Ease(1.6f, 0.4f, run); // the last run has cut itself a little bed
         return y;

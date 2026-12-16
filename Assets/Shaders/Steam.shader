@@ -88,7 +88,7 @@ Shader "WildCamping/Steam"
             {
                 float2 q = i.uv.xy * 2 - 1;
                 float ball = saturate(1 - dot(q, q));
-                if (ball <= 0) discard;
+                if (ball * ball * i.uv.w < 0.006) discard; // its thin rim costs more than it shows
                 bool high = _Kind > 0.5;
                 float far = length(i.p - _WorldSpaceCameraPos);
                 // The same cloud of noise for all of them, carried along, so that neighbours melt into one veil with gaps.

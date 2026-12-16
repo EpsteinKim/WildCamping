@@ -6,8 +6,14 @@ n=1; while [[ -e Logs/spring/run-${(l:2::0:)n} ]]; do (( n++ )); done
 D=$PWD/Logs/spring/run-${(l:2::0:)n}; mkdir -p $D
 more=(); stages=(); while (( $# )); do [[ $1 == -only ]] && { more=(-only $2); shift; } || stages+=$1; shift; done
 for stage in $stages; do
+  if [[ $stage == springgpu ]]; then
+    # Other checkouts rendering at the same time spoil the numbers, so hold both Unity turns, as bench.sh does.
+    for k in 1 2; do until mkdir /tmp/wildcamping-unity-$k 2>/dev/null; do sleep 2; done; echo $$ > /tmp/wildcamping-unity-$k/pid; done
+    trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT INT TERM
+    for i in {1..120}; do ps -axo command | grep -E '^/[^ ]*/Builds/[^ ]*app/Contents/MacOS/' >/dev/null || break; sleep 2; done
+  fi
   # Both turns taken means that somebody is measuring.
-  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
+  while [[ $stage != springgpu && -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
   open -g -j -n -a "$PWD/Builds/WildCamping.app" --args -campcheck $D $stage $more -logFile $D/player-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   sleep 5
   for i in {1..175}; do pgrep -f "$PWD/Builds/WildCamping.app" >/dev/null || break; sleep 1; done

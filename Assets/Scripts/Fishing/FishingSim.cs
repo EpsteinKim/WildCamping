@@ -44,6 +44,8 @@ public class FishingSim
     public bool LineBroken => line.Broken;
     /// Depth of the ground under the fish, for one that digs towards it.
     public float Bottom { get; set; } = 3;
+    /// How the water moves at the float, in m/s.
+    public Vector3 Current { get; set; }
     public float Drag { get => line.Drag; set => line.Drag = Mathf.Max(0, value); } // above BreakingLoad the line can break
     public float BreakingLoad { get => line.BreakingLoad; set => line.BreakingLoad = Mathf.Max(0, value); }
 
@@ -143,7 +145,10 @@ public class FishingSim
 
         float under = Mathf.Clamp01((water - bob.At.y) / FloatHeight + 0.5f);
         bob.Velocity.y += (FloatLift * under / FloatMass - 1) * Gravity * h;
+        var carried = Current * under; // the water holds it back, or takes it along
+        bob.Velocity -= carried;
         Resist(ref bob.Velocity, FloatMass, 0.07f * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);
+        bob.Velocity += carried;
         if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, FloatMass, 0, h);
         bob.Move(h);
 
@@ -195,7 +200,8 @@ public class FishingSim
         {
             bool wet = hook.At.y < water;
             hook.Velocity.y -= (wet ? 0.5f : 1) * Gravity * h;
-            hook.Velocity /= 1 + (wet ? 6 : 0.5f) * h;
+            var carried = wet ? Current : Vector3.zero;
+            hook.Velocity = carried + (hook.Velocity - carried) / (1 + (wet ? 6 : 0.5f) * h);
             hook.Move(h);
             hook.Put(Within(hook.At, bob.At, leader), h);
             return;

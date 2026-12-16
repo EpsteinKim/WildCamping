@@ -38,6 +38,7 @@ public static class StreamBuilder
         Paint();
         Skins();
         Wall();
+        Firs();
         Boulders();
         Reach("Lower", Brook.Down);
         Reach("Upper", Brook.Up);
@@ -107,6 +108,23 @@ public static class StreamBuilder
             float top = t.position.y * data.size.y + ground.transform.position.y + 17 * t.heightScale;
             return top < Mathf.Lerp(eye.y, foot.y, along / far);
         }), true);
+    }
+
+    /// Young firs hold on along the edge beside the fall. They are no trees of the terrain's: those stand on its ground, which lies deep below this rock.
+    static void Firs()
+    {
+        Physics.SyncTransforms();
+        int i = 0;
+        foreach (var (right, back, size) in new[] { (4.1f, 1.2f, 0.22f), (5.2f, 0.4f, 0.17f), (6.6f, 2, 0.27f), (9.4f, 1.5f, 0.2f), (-4.7f, 0.3f, 0.14f), (-5.8f, 2, 0.28f), (-8.3f, 1, 0.16f), (-12.4f, 3, 0.3f) })
+        {
+            var p = Brook.Place(right, Brook.WallAt(right) - back);
+            if (!Physics.Raycast(new Vector3(p.x, 130, p.y), Vector3.down, out var rock, 70) || rock.normal.y < 0.5f) continue;
+            var fir = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/fir_{"abc"[i++ % 3]}_look.prefab"), root);
+            fir.name = "Young fir";
+            fir.transform.SetPositionAndRotation(rock.point + Vector3.down * 0.15f, Quaternion.Euler(0, right * 57, 0));
+            fir.transform.localScale = new Vector3(size * 1.15f, size, size * 1.15f);
+        }
+        Debug.Log($"STREAM firs {i}");
     }
 
     static void Paint()
@@ -533,6 +551,8 @@ public static class StreamBuilder
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot)>();
         void Stone(Vector2 p, float size, float level, float sunk = 0.3f)
         {
+            // On the shoulder above the fall a block would stand against the sky like a cone.
+            if (Brook.Local(p).y < 2 && Brook.Local(p).y > -34) (size, sunk) = (Mathf.Min(size, 0.4f), 0.6f);
             if (!Brook.Bed(p, out float y)) y = Y(p);
             int kind = rng.Next(13);
             float flat = R(0.75f, 1.1f);
@@ -625,17 +645,26 @@ public static class StreamBuilder
             float solid = out_ < brink - 1.2f ? Y(p) : top - 0.12f * (out_ - brink + 1.2f);
             return Mathf.Lerp(Brook.Bed(p, out float bed) && bed > f + 8 ? bed : solid, solid, Ease(3, 4.6f, Mathf.Abs(right)));
         }
-        float lip = Ground(over - 0.3f);
         var line = new List<(Vector2, float)> { (new(brink - 4, Ground(brink - 4) - 0.7f), 0), (new(brink - 2, Ground(brink - 2) + 0.02f), 0.1f) };
         // Where the bed runs out over the hollow it lies on this rock.
-        for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Ground(w)), 0.12f)); }
-        float high = lip - ledge;
+        // Beside it the edge is broken into blocks.
+        float edge = Ease(3.5f, 5.5f, Mathf.Abs(right)) * 1.5f * Mathf.Repeat(Mathf.Sin(Mathf.Floor(right / 2.1f + 0.4f * Noise(right, 3)) * 12.9898f) * 43758.5453f, 1);
+        for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Ground(w) + (i > 2 ? edge : 0)), 0.12f)); }
+        float lip = Ground(over - 0.3f) + edge, high = lip - ledge;
         if (high < 1.5f) { line.Add((new(wall + 1.5f, f - 1), 0.3f)); return line; }
-        void Add(float w, float share, float rough) => line.Add((new(wall + w * a, ledge + high * share), rough));
+        float Hash(float n) => Mathf.Repeat(Mathf.Sin(n * 127.1f) * 43758.5453f, 1);
+        float Hollow(float share)
+        {
+            float block = Mathf.Floor(right / 1.5f + Hash(share * 7) + 100), at = (block + 0.5f - 100) * 1.5f;
+            return Brook.Hollow(Mathf.Lerp(right, at, 0.7f) + (Hash(block + share * 31) - 0.5f) * 4.5f);
+        }
+        float back = Hollow(0);
+        // Where the hollow ends the beds of rock break off one by one.
+        void Add(float w, float share, float rough) => line.Add((new(wall + w * (share < 0.15f ? back : Hollow(share)), ledge + high * share), rough));
         line.Add((new(over, lip - 0.45f), 0.06f));
         line.Add((new(over - 0.1f * a, lip - Mathf.Min(2.2f, high * 0.2f)), 0.5f));
-        Add(1.2f, 0.82f, 1); Add(0.8f, 0.6f, 1); Add(0.1f, 0.44f, 1); Add(-1.1f, 0.3f, 0.9f); Add(-2.6f, 0.17f, 0.7f); Add(-3.2f, 0.07f, 0.4f);
-        line.Add((new(wall - 3.1f * a, ledge + 0.12f), 0.15f));
+        Add(1.2f, 0.82f, 1); Add(0.8f, 0.6f, 1); Add(0.1f, 0.44f, 1); Add(-1.1f, 0.3f, 0.9f); Add(-2.6f, 0.17f, 1); Add(-3.2f, 0.07f, 0.4f);
+        line.Add((new(wall - 3.1f * back, ledge + 0.12f), 0.15f));
         float front = wall + Mathf.Lerp(2.4f, 0.9f, a);
         line.Add((new(Mathf.Lerp(wall - 2 * a, front, 0.5f), ledge), 0.1f));
         line.Add((new(front, ledge - 0.1f), 0.2f));

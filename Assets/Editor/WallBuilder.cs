@@ -82,7 +82,7 @@ public static class WallBuilder
 
     static Vector4 W(float x, float y, float z, float half = 1.9f) => new(x, y, z, half);
 
-    static Terrain ground;
+    internal static Terrain ground;
     static float Y(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;
 
     public static void Add(GameObject player, Terrain terrain)
@@ -453,7 +453,7 @@ public static class WallBuilder
     };
 
     /// A low wall against the wind, a bag, and a stone to sit on with the view ahead.
-    static Transform Bivouac(Transform root, Vector3 at, float yaw)
+    internal static Transform Bivouac(Transform root, Vector3 at, float yaw)
     {
         var turn = Quaternion.Euler(0, yaw, 0); // the way one looks
         GameObject Put(string asset, Vector3 off, float spin, float size = 1)

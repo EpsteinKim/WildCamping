@@ -53,9 +53,9 @@ public class Heights : MonoBehaviour
         float high = Share(here.y);
         if ((look -= dt) < 0)
         {
-            // Behind a rib it is calm.
+            // Behind a rib it is calm, and so it is in the hollow of the tarn.
             look = 0.4f;
-            lee = Physics.Raycast(here, -blow.normalized, 14, ~0, QueryTriggerInteraction.Ignore) ? 0.35f : 1;
+            lee = Tarn.Out(new Vector2(here.x, here.z)) < 35 || Physics.Raycast(here, -blow.normalized, 14, ~0, QueryTriggerInteraction.Ignore) ? 0.35f : 1;
         }
         blow *= lee;
 

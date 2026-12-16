@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// Kinds of water, as the angler's surroundings are told to the table. A place can be several at once: the bay is part of the lake.
 [Flags]
-public enum Waters { Lake = 1, Bay = 2, Pond = 4, Fall = 8, Stream = 16, Island = 32, Middle = 64, Rocks = 128 }
+public enum Waters { Lake = 1, Bay = 2, Pond = 4, Fall = 8, Stream = 16, Island = 32, Middle = 64, Rocks = 128, Tarn = 256 }
 
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.
 public enum Offer { Plain, Worm, Dough, Insect, SmallFish, Fly, Lure }
@@ -36,9 +36,10 @@ public struct Haunt
 /// One kind of fish. Adding one is an entry in All and a model of that name in Assets/Art/Fish.
 public sealed class Species
 {
-    public const string Old = "늙은 곤들매기", Catfish = "메기", Taimen = "자치";
+    public const string Old = "늙은 곤들매기", Catfish = "메기", Taimen = "자치", Silver = "은곤들매기";
 
     public string name, model;
+    public Color tint = Color.white; // over the model's own colours
     public float lengthAtKg;      // of the model, metres
     public Haunt[] haunts;
     public float pull, might;     // hardest pull in newtons per kilogram, and newtons that do not depend on its weight
@@ -84,7 +85,11 @@ public sealed class Species
         new()
         {
             name = "곤들매기", model = "char", lengthAtKg = 0.46f, pull = 13, shy = 1, taste = new[] { 1, 1, 0, 0.9f, 0.8f, 0.9f, 0.9f },
-            haunts = new Haunt[] { new() { waters = Waters.Pond, deeper = 1.6f, chance = 1, small = 0.2f, large = 0.9f, rare = 2 } },
+            haunts = new Haunt[]
+            {
+                new() { waters = Waters.Pond, deeper = 1.6f, chance = 1, small = 0.2f, large = 0.9f, rare = 2 },
+                new() { waters = Waters.Tarn, deeper = 1.6f, chance = 1, small = 0.1f, large = 0.55f, rare = 1.8f }, // little to eat up there
+            },
         },
         new()
         {
@@ -176,6 +181,19 @@ public sealed class Species
             remark = "압록강에 산다던 그 물고기. 아직 있었다. 아무에게도 말하지 않고 보냈다.",
             nature = new() { look = new(2, 5), pause = new(2, 4), fewest = 0, most = 1, pluck = new(0.02f, 0.035f), keeps = new(1.6f, 2.4f), takes = 0.1f, runs = new(6, 12), rests = new(3, 6), running = 1, resting = 0.4f, tires = 20, pace = 0.9f, level = 0.85f, veers = 50, leaps = 0.15f, hugs = true, wedges = 0.6f, wriggle = 0.6f },
             haunts = new Haunt[] { new() { waters = Waters.Middle, from = 18.5f, to = 1, deeper = 6, chance = 0.12f, small = 5.5f, large = 7.5f, rare = 1 } },
+        },
+        new()
+        {
+            // Lives in the tarn behind the summit and nowhere else. Out in the deep by day; with a low sun it comes in to the stones. Circles the bait, takes it softly, then goes a long way.
+            name = Silver, model = "char", tint = new(0.72f, 0.88f, 1.12f), lengthAtKg = 0.49f, pull = 15, might = 3, shy = 0.6f, taste = new[] { 1, 0.7f, 0, 1, 0.6f, 1, 0.7f },
+            remark = "정상 너머 찬물에만 산다. 해가 낮을 때 돌 곁으로 온다.",
+            nature = new() { look = new(1.5f, 4.5f), pause = new(1, 2.4f), fewest = 0, most = 2, pluck = new(0.008f, 0.016f), keeps = new(1.1f, 1.8f), takes = 0.12f, runs = new(3, 7), rests = new(1, 2), resting = 0.35f, tires = 16, pace = 1.25f, veers = 45, level = 0.9f },
+            haunts = new Haunt[]
+            {
+                new() { waters = Waters.Tarn, from = 4, to = 8.8f, deeper = 1.6f, chance = 0.5f, small = 0.45f, large = 2.7f, rare = 1.8f },
+                new() { waters = Waters.Tarn, from = 16.2f, to = 20.6f, deeper = 1.6f, chance = 0.45f, small = 0.45f, large = 2.7f, rare = 1.8f },
+                new() { waters = Waters.Tarn, deeper = 5, chance = 0.25f, small = 0.45f, large = 2, rare = 1.8f },
+            },
         },
     };
 

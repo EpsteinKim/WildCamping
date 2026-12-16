@@ -64,6 +64,18 @@ public class Fish : MonoBehaviour
         }).ToArray();
     }
 
+    /// Another kind that wears this one's shape.
+    public void Dye(Color tint)
+    {
+        var block = new MaterialPropertyBlock();
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            r.GetPropertyBlock(block); // Bounce keeps its light in there
+            block.SetColor("_BaseColor", r.sharedMaterial.GetColor("_BaseColor") * tint);
+            r.SetPropertyBlock(block);
+        }
+    }
+
     public void Weigh(float kg)
     {
         Bind();

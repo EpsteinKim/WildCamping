@@ -42,7 +42,7 @@ public class Falls : MonoBehaviour
         {
             float y = transform.position.y, fell = apex - y;
             // Measured as a height, not a speed, so the frame rate cannot change the outcome. Water breaks a fall.
-            float stream = Brook.Level(transform.position), water = (float.IsNaN(stream) ? 0 : stream) - 0.3f;
+            float water = WaterLevel.Still(transform.position) - 0.3f;
             if (body.isGrounded || y < water) { apex = y; if (y > water) Land(fell); }
             else apex = Mathf.Max(apex, y);
         }

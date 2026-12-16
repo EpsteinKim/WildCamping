@@ -8,10 +8,10 @@ using UnityEngine;
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
 {
-    public static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, "붕어", "잉어", "빙어", "쏘가리", "산천어", "열목어", Angler.Old, Species.Taimen };
-    static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 800, 860 }; // of the drawings; small fish are drawn small
+    public static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, "붕어", "잉어", "빙어", "쏘가리", "산천어", "열목어", Species.Silver, Angler.Old, Species.Taimen };
+    static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
-    static readonly int[] Share = { 2, 3, 3, 2, 1, 1 };
+    static readonly int[] Share = { 2, 3, 3, 3, 1, 1 };
     public const int Spreads = 3;
 
     /// In the order of Kinds.

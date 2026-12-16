@@ -59,11 +59,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 clear = exp(-path * float3(0.62, 0.2, 0.24)), depths = float3(0.012, 0.045, 0.042);
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
-    float foamy = Carried(uv * float2(1, 0.6), way * float2(1, 0.6), 0.33, time, 2.1).w * 0.6 + Carried(uv.yx * float2(0.6, 1) + 5.3, way.yx * float2(0.6, 1), 0.9, time, 1.1).w * 0.4;
+    float2 pulled = float2(1, lerp(0.7, 0.2, quick)); // quick water draws its foam out into strings
+    float foamy = Carried(uv * pulled, way * pulled, 0.33, time, 2.1).w * 0.6 + Carried(uv.yx * pulled.yx + 5.3, way.yx * pulled.yx, 0.9, time, 1.1).w * 0.4;
     float seam = smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25);
     float white = broken + seam * 0.55;
     float foam = smoothstep(1 - white, 1.28 - white * 0.8, foamy + 0.1 * white) * saturate(white * 4);
-    foam = saturate(foam + 0.25 * broken * broken); // air under the surface
+    foam = saturate(foam * lerp(1, 0.55 + 0.6 * big.z, quick) + 0.12 * broken * broken); // air under the surface
 
     float edge = smoothstep(0, 0.035, deep) * input.color.a;
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);

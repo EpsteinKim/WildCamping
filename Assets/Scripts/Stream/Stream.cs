@@ -22,7 +22,7 @@ public class Stream : MonoBehaviour
         SunId = Shader.PropertyToID("_FallSun"), WayId = Shader.PropertyToID("_FallWay"), ShadeId = Shader.PropertyToID("_FallShade"), WindId = Shader.PropertyToID("_FallWind"), SunLight = Shader.PropertyToID("_SunLight");
 
     static Wildlife life;
-    readonly MaterialPropertyBlock[] kinds = new MaterialPropertyBlock[4];
+    readonly Material[] kinds = new Material[4];
     readonly Vector3[] lit = new Vector3[3];
     Vector3 foot, shade = Vector3.one, shadeNow = Vector3.one;
     Transform eye, feet;
@@ -46,7 +46,7 @@ public class Stream : MonoBehaviour
         Shader.SetGlobalVector(FootId, new Vector4(foot.x, foot.y, foot.z, High));
         Shader.SetGlobalVector(RightId, right);
         Shader.SetGlobalVector(FaceId, new Vector4(face.x, 0, face.z, Brook.Landing));
-        for (int i = 0; i < kinds.Length; i++) { kinds[i] = new MaterialPropertyBlock(); kinds[i].SetFloat("_Kind", i); }
+        for (int i = 0; i < kinds.Length; i++) { kinds[i] = new Material(air); kinds[i].SetFloat("_Kind", i); }
         for (int i = 0; i < 3; i++) lit[i] = foot + face * (Brook.Landing + 1.5f) + Vector3.up * (High * (1 - i * 0.5f) + (i == 2 ? 1.5f : -1));
         bounds = new Bounds(foot + face * 8 + Vector3.up * High * 0.5f, new Vector3(46, High + 14, 46));
 
@@ -59,6 +59,8 @@ public class Stream : MonoBehaviour
         behind.transform.position = foot + face * 3 + Vector3.up * 9;
         Light(true);
     }
+
+    void OnDestroy() { foreach (var k in kinds) Destroy(k); }
 
     void Update()
     {
@@ -85,7 +87,7 @@ public class Stream : MonoBehaviour
         var mesh = away < Close ? sheets : farSheets;
         Graphics.RenderMesh(new RenderParams(sheet) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, mesh, 0, Matrix4x4.identity);
         void Fly(int kind, int count) =>
-            Graphics.RenderPrimitives(new RenderParams(air) { worldBounds = bounds, matProps = kinds[kind], shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 6, count);
+            Graphics.RenderPrimitives(new RenderParams(kinds[kind]) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 6, count);
         if (away < Close) { Fly(1, 900); Fly(3, 420); }
         if (away < Mid) Fly(2, away < Close ? 70 : 20);
     }

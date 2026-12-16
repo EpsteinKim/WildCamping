@@ -45,7 +45,7 @@ public static class Brook
 
     static Vector3[] Above()
     {
-        var run = new[] { (3f, -66f, 138f), (-1, -58, 130), (-4, -50, 121), (-3, -42, 112.5f), (1, -34, 104), (3, -27, 97), (2, -20, 91.5f), (0, -14, 87), (-0.6f, -9, 84.5f), (-0.2f, -4, 84.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
+        var run = new[] { (3f, -66f, 151f), (-1, -58, 140), (-4, -50, 129.5f), (-3, -42, 119.5f), (1, -34, 110), (3, -27, 101.5f), (2, -20, 93.5f), (0, -14, 88), (-0.6f, -9, 84.8f), (-0.2f, -4, 84.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
         return System.Array.ConvertAll(run, r => { var p = Place(r.Item1, r.Item2); return new Vector3(p.x, r.Item3, p.y); });
     }
 
@@ -146,7 +146,8 @@ public static class Brook
     /// 1 where the rock behind the falling water is hollowed out.
     public static float Hollow(float right) => 1 - Ease(8, 13.5f, Mathf.Abs(right));
     /// How far out the solid ground on top reaches. In front of it the rock is a model of its own.
-    static float Brink(float right) => WallAt(right) - Mathf.Lerp(1.6f, 6, Hollow(right));
+    public static float Brink(float right) => WallAt(right) - Mathf.Lerp(3.2f, 6, Hollow(right));
+    const float Slope = 2.6f; // the ground falls over this far behind the model: a step of one cell would show as teeth
     /// The path behind the water rises from the floor on either side.
     public static float Ledge(float right) => Floor + 0.55f + 2 * (1 - Ease(5, 17, Mathf.Abs(right)));
 
@@ -164,7 +165,7 @@ public static class Brook
     }
 
     /// The gravelly bed across one place of the stream, `off` metres from its middle.
-    static float Cross(in Node k, float off, Vector2 at)
+    public static float Cross(in Node k, float off, Vector2 at)
     {
         float t = off / k.half, bars = (Noise(at.x / 1.7f, at.y / 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
         return (t < 1 ? k.level - k.deep * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * 0.24f) + bars * Mathf.Min(1, k.deep * 4);
@@ -213,9 +214,8 @@ public static class Brook
                 float y = h[z, x] * Landscape.Height + Landscape.Bottom, was = y;
                 var local = Local(at);
                 if (local.magnitude < reach) y = Hollowed(local, y);
-                y = Channel(Up, at, y, local.y < LipOut);
-                y = Channel(Down, at, y, local.y > PoolOut);
-                y = Fan(at, y);
+                y = Channel(Up, at, y, local.y < Brink(local.x) - Slope); // further out the model of the rock carries it
+                y = Channel(Down, at, Fan(at, y), local.y > PoolOut);
                 if (y != was) h[z, x] = (y - Landscape.Bottom) / Landscape.Height;
             }
         });
@@ -224,23 +224,22 @@ public static class Brook
     static float Hollowed(Vector2 local, float natural)
     {
         float side = Mathf.Abs(local.x), brink = Brink(local.x);
-        if (local.y < brink)
-        {
-            // A shoulder of hard rock carries the stream out to the lip.
-            float top = Lip + 0.5f - Mathf.Max(0, side - 4) * 0.55f - Mathf.Max(0, side - 12) * 0.8f + (Noise(local.x / 5, local.y / 5) - 0.5f) * 1.2f;
-            return Mathf.Max(natural, Mathf.Lerp(top, natural, Ease(-10, -24, local.y - brink)));
-        }
+        // A shoulder of hard rock carries the stream out to the lip.
+        float top = Lip + 0.5f - Mathf.Max(0, side - 4) * 0.55f - Mathf.Max(0, side - 12) * 0.8f + (Noise(local.x / 5, local.y / 5) - 0.5f) * 1.2f;
+        top = Mathf.Max(natural, Mathf.Lerp(top, natural, Ease(-10, -24, local.y - brink)));
+        if (local.y < brink - Slope) return top;
         float floor = Floor + 0.55f + (Noise(local.x / 4, local.y / 4) - 0.5f) * 0.7f + Mathf.Max(0, side - 21) * 0.9f + Mathf.Max(0, local.y - 22) * 0.05f;
         if (local.y < WallAt(local.x) + 1.5f) floor = Floor - 0.6f; // under the rock
         if (Out(local) is < 0.5f and var out_) floor = Mathf.Lerp(PoolBed(local), floor, Ease(0.05f, 0.5f, out_));
-        return Mathf.Min(natural, floor);
+        floor = Mathf.Min(natural, floor);
+        return local.y < brink ? Mathf.Lerp(top, floor, (local.y - brink + Slope) / Slope) : floor;
     }
 
     static float Channel(Node[] run, Vector2 at, float natural, bool here)
     {
         if (!here) return natural;
         Closest(run, at, out var k, out float off);
-        if (off > 13) return natural;
+        if (off > 13 || Vector2.Dot(at - run[^1].at, run[^1].along) > 0) return natural;
         float bank = Cross(k, off, at), far = 5 + 4 * Noise(at.x / 11, at.y / 11);
         // Under the model of the bed, so that it never shows through.
         if (off < k.half + 0.5f) bank -= 0.3f;
@@ -253,7 +252,10 @@ public static class Brook
         var from = at - Mouth;
         float away = from.magnitude, reach = 15 + 5 * Noise(at.x / 6, at.y / 6);
         if (away > reach || y > 0.3f) return y;
-        float gravel = 0.12f - away * 0.045f - away * away * 0.0035f + (Noise(at.x / 2.6f, at.y / 2.6f) - 0.5f) * 0.28f;
+        // The water keeps its way open through it.
+        float ahead = Vector2.Dot(from, Down[^1].along), aside = Mathf.Abs(from.x * Down[^1].along.y - from.y * Down[^1].along.x);
+        float way = ahead > -3 ? 0.42f * Ease(5.5f, 2, aside) : 0;
+        float gravel = 0.12f - way - away * 0.045f - away * away * 0.0035f + (Noise(at.x / 2.6f, at.y / 2.6f) - 0.5f) * 0.28f;
         return Mathf.Max(y, gravel);
     }
 

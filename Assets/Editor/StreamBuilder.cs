@@ -116,7 +116,7 @@ public static class StreamBuilder
         float cell = Landscape.Size / res, half = Landscape.Size / 2;
         int x0 = (int)((690 + half) / cell), z0 = (int)((-900 + half) / cell), wide = (int)(390 / cell), deep = (int)(460 / cell);
         var paint = data.GetAlphamaps(x0, z0, wide, deep);
-        Parallel.For(0, deep, z =>
+        for (int z = 0; z < deep; z++) // the terrain answers on this thread only
         {
             for (int x = 0; x < wide; x++)
             {
@@ -139,8 +139,10 @@ public static class StreamBuilder
                 }
                 Put(Pebble, Ease(1.6f + mouth * 5, 0.5f + mouth * 3, off + (patch - 0.5f) * 1.6f));
                 if (local.y < 3 && local.y > -70 && off < 4) Put(Cliff, 0.95f * Ease(3.5f, 1.5f, off));
+                // Litter does not lie on a steep bank.
+                if (off < 14) Put(Cliff, Ease(27, 35, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)));
             }
-        });
+        }
         data.SetAlphamaps(x0, z0, paint);
     }
 
@@ -347,6 +349,16 @@ public static class StreamBuilder
         }
     }
 
+    /// The node whose water stands at a place beside node i: the edge of a step is never a straight line across.
+    static Brook.Node Ragged(Brook.Node[] run, int i, float off)
+    {
+        float shift = (Noise(off * 0.55f + 3, run[i].s * 0.06f) - 0.5f) * 6 + (Noise(off * 1.7f, run[i].s * 0.2f + 9) - 0.5f) * 3, steep = Mathf.Clamp01((run[Mathf.Max(0, i - 6)].level - run[Mathf.Min(run.Length - 1, i + 6)].level) / 3), at = Mathf.Clamp(i + shift * Mathf.Lerp(1, 0.4f, steep) * Mathf.Clamp01(run[i].s / 4) * Mathf.Clamp01((run[^1].s - run[i].s) / 4), 0, run.Length - 1.001f);
+        int low = (int)at;
+        var k = run[i];
+        (k.level, k.deep, k.drop) = (Mathf.Lerp(run[low].level, run[low + 1].level, at - low), Mathf.Lerp(run[low].deep, run[low + 1].deep, at - low), Mathf.Lerp(run[low].drop, run[low + 1].drop, at - low));
+        return k;
+    }
+
     static Vector2 Across(in Brook.Node k) => new(k.along.y, -k.along.x);
 
     static Shape Bed(Brook.Node[] run, int from, int to, int every, int across)
@@ -360,10 +372,11 @@ public static class StreamBuilder
             {
                 float t = a / (across - 1f) * 2 - 1, off = t * (k.half + 1.5f);
                 var p = k.at + Across(k) * off;
-                Brook.Bed(p, out float y);
-                float wet = k.level - y, rim = Ease(0.85f, 1, Mathf.Abs(t));
+                float y = Brook.Cross(Ragged(run, i, off), Mathf.Abs(off), p), wet = k.level - y;
+                float rim = Ease(0.85f, 1, Mathf.Abs(t));
                 y += (Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.14f * (1 - rim);
-                y = Mathf.Lerp(y, Y(p) - 0.12f, rim);
+                float land = Y(p);
+                y = Mathf.Lerp(y, land < y - 1.5f ? y - 0.3f : land - 0.12f, rim); // out over the hollow there is no land
                 s.points.Add(new Vector3(p.x, y, p.y));
                 s.uvs.Add(p / 2.6f);
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
@@ -372,7 +385,7 @@ public static class StreamBuilder
             rows++;
             if (i == to) break;
         }
-        s.Weave(0, rows, across, true);
+        s.Weave(0, rows, across);
         return s;
     }
 
@@ -389,14 +402,13 @@ public static class StreamBuilder
             for (int b = 0; b < 12 && i - b >= 0; b++) white = Mathf.Max(white, Mathf.Clamp01(run[i - b].drop * 1.35f - 0.12f) * Mathf.Exp(-b * 0.5f / (0.8f + run[i - b].drop)));
             float above = run[Mathf.Max(i - 1, 0)].level, below = run[Mathf.Min(i + 1, run.Length - 1)].level, gap = run[Mathf.Min(i + 1, run.Length - 1)].s - run[Mathf.Max(i - 1, 0)].s;
             var along = new Vector3(k.along.x, (below - above) / gap, k.along.y).normalized;
-            var side = new Vector3(Across(k).x, 0, Across(k).y);
-            var up = Vector3.Cross(along, side).normalized;
-            if (up.y < 0) up = -up;
             float ends = lower ? Ease(0, 1.6f, k.s) * Ease(run[^1].s, run[^1].s - 5, k.s) : 1;
             for (int a = 0; a < across; a++)
             {
                 float t = a / (across - 1f) * 2 - 1, off = t * (k.half + 0.5f), mid = 1 - t * t;
                 var p = k.at + Across(k) * off;
+                var here = Ragged(run, i, off);
+                float broken = Mathf.Max(white * 0.5f, Mathf.Clamp01(here.drop * 1.5f - 0.1f));
                 // Quick water stands in humps, and stones part it.
                 float hump = (Noise(off * 1.4f, k.s * 1.1f) - 0.5f) * 0.11f * Mathf.Clamp01(k.speed - 0.5f) * mid;
                 float around = 0;
@@ -407,17 +419,16 @@ public static class StreamBuilder
                     bool after = Vector2.Dot(p - at, k.along) > 0;
                     around = Mathf.Max(around, Ease(size * (after ? 2.2f : 1.35f), size * 0.7f, d) * Mathf.Clamp01(k.speed * 0.55f - 0.15f));
                 }
-                s.points.Add(new Vector3(p.x, k.level + hump + (lower ? 0.012f : 0), p.y));
-                s.normals.Add(up);
+                s.points.Add(new Vector3(p.x, here.level + hump + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.s));
-                float own = white * (0.55f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.6f, 1, mid);
+                float own = broken * (0.55f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.6f, 1, mid);
                 s.colours.Add(new Color(k.speed * Mathf.Sqrt(Mathf.Max(0.12f, mid)) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.7f)), 0, ends));
             }
             rows++;
             if (i == to) break;
         }
-        s.Weave(0, rows, across, true);
+        s.Weave(0, rows, across);
         return s;
     }
 
@@ -567,18 +578,25 @@ public static class StreamBuilder
     /// One column of the hollow's face, from the ground on top down to the pool. x: out from the wall, y: height.
     static List<(Vector2 at, float rough)> Profile(float right)
     {
-        float a = Brook.Hollow(right), wall = Brook.WallAt(right), brink = wall - Mathf.Lerp(1.6f, 6, a), f = Brook.Floor, ledge = Brook.Ledge(right);
-        float Ground(float out_) { var p = Brook.Place(right, out_); return Brook.Bed(p, out float bed) && out_ < 3 && bed > f + 8 ? bed : Y(p); }
-        float top = Ground(brink - 1.5f), over = wall + Brook.LipOut * a, lip = a > 0.02f ? Mathf.Lerp(top, Mathf.Max(Ground(wall + 0.5f), Ground(brink - 1.5f) - 0.6f), a) : top;
-        if (Mathf.Abs(right) < 7) lip = Mathf.Min(lip, Ground(over - 0.3f));
+        float a = Brook.Hollow(right), wall = Brook.WallAt(right), brink = Brook.Brink(right) - 2.8f, f = Brook.Floor, ledge = Brook.Ledge(right);
+        // The edge of the solid ground, evened out, and the stream's bed let into it.
+        float top = 0, over = wall + Brook.LipOut * a;
+        for (int i = -3; i <= 3; i++) { float r = right + i, w = Brook.Brink(r) - 4; top += Y(Brook.Place(Mathf.Abs(r) < 4 ? 4 * Mathf.Sign(r + 0.01f) : r, w)) / 7; }
+        float Ground(float out_)
+        {
+            var p = Brook.Place(right, out_);
+            float solid = out_ < brink - 1.2f ? Y(p) : top - 0.12f * (out_ - brink + 1.2f);
+            return Mathf.Lerp(Brook.Bed(p, out float bed) && bed > f + 8 ? bed : solid, solid, Ease(3, 4.6f, Mathf.Abs(right)));
+        }
+        float lip = Ground(over - 0.3f);
         var line = new List<(Vector2, float)> { (new(brink - 4, Ground(brink - 4) - 0.7f), 0), (new(brink - 2, Ground(brink - 2) + 0.02f), 0.1f) };
         // Where the bed runs out over the hollow it lies on this rock.
-        for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Mathf.Abs(right) < 8 ? Ground(w) : Mathf.Lerp(top, lip, i / 5f)), 0.12f)); }
+        for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Ground(w)), 0.12f)); }
         float high = lip - ledge;
         if (high < 1.5f) { line.Add((new(wall + 1.5f, f - 1), 0.3f)); return line; }
         void Add(float w, float share, float rough) => line.Add((new(wall + w * a, ledge + high * share), rough));
-        line.Add((new(over, lip - 0.45f), 0.25f));
-        line.Add((new(over - 0.1f * a, lip - Mathf.Min(1.6f, high * 0.2f)), 0.6f));
+        line.Add((new(over, lip - 0.45f), 0.06f));
+        line.Add((new(over - 0.1f * a, lip - Mathf.Min(2.2f, high * 0.2f)), 0.5f));
         Add(1.2f, 0.82f, 1); Add(0.8f, 0.6f, 1); Add(0.1f, 0.44f, 1); Add(-1.1f, 0.3f, 0.9f); Add(-2.6f, 0.17f, 0.7f); Add(-3.2f, 0.07f, 0.4f);
         line.Add((new(wall - 3.1f * a, ledge + 0.12f), 0.15f));
         float front = wall + Mathf.Lerp(2.4f, 0.9f, a);
@@ -618,8 +636,8 @@ public static class StreamBuilder
                     var face = (line[c + 1].at - line[c].at).normalized;
                     Vector2 turned = new(-face.y, face.x); // out of the rock, in the plane of the column
                     float out_ = Relief(right, at) * rough;
-                    point += new Vector3(Brook.Face.x * turned.x, turned.y * 0.5f, Brook.Face.y * turned.x) * out_;
-                    point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.7f * rough);
+                    point += new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
+                    point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
                     s.points.Add(point);
                     s.uvs.Add(new Vector2(right, way) / 5);
                     s.colours.Add(default);
@@ -664,6 +682,7 @@ public static class StreamBuilder
             float b = y / thick, i = Mathf.Floor(b), f = b - i;
             float Out(float n)
             {
+                if (thick < 1) return Mathf.Repeat(Mathf.Sin(n * 127.1f + seed) * 43758.5453f, 1);
                 float joint = right / (thick * 1.7f) + Mathf.Repeat(n * 0.618f + seed * 0.3f, 1) + (Noise(y / 3, n) - 0.5f) * 0.5f, j = Mathf.Floor(joint);
                 float crack = Mathf.Abs(joint - j - 0.5f) * 2;
                 return Mathf.Repeat(Mathf.Sin(n * 127.1f + j * 311.7f + seed) * 43758.5453f, 1) - 0.35f * Ease(0.86f, 1, crack);
@@ -685,8 +704,8 @@ public static class StreamBuilder
         var more = new List<Vector4>(); var uvs = new List<Vector4>();
         foreach (var (side, wide, grow, speed, thick, lean) in new[]
         {
-            (0.1f, 1.5f, 0.42f, 0.95f, 1f, 0.02f), (0.35f, 1.9f, 0.6f, 1.2f, 0.62f, 0.05f), (-1.15f, 0.9f, 0.5f, 1.05f, 0.85f, -0.1f), (1.5f, 0.8f, 0.55f, 0.85f, 0.7f, 0.12f),
-            (0, 2.6f, 1.1f, 0.75f, 0.34f, 0), (-2.2f, 0.45f, 0.35f, 0.6f, 0.5f, -0.06f), (2.25f, 0.35f, 0.4f, 0.5f, 0.42f, 0.1f),
+            (0.1f, 1.5f, 0.2f, 0.95f, 1f, 0.02f), (0.35f, 1.9f, 0.3f, 1.2f, 0.6f, 0.04f), (-1.15f, 0.9f, 0.3f, 1.05f, 0.8f, -0.07f), (1.5f, 0.8f, 0.3f, 0.85f, 0.62f, 0.08f),
+            (0, 2.6f, 0.5f, 0.75f, 0.3f, 0), (-2.2f, 0.45f, 0.3f, 0.6f, 0.45f, -0.05f), (2.25f, 0.35f, 0.4f, 0.5f, 0.36f, 0.07f),
         })
         {
             int first = s.points.Count, index = first / (across * rows);
@@ -703,7 +722,7 @@ public static class StreamBuilder
                     s.normals.Add(Vector3.up);
                     s.colours.Add(Color.white);
                     s.uvs.Add(default);
-                    uvs.Add(new Vector4(x, t, k, 0));
+                    uvs.Add(new Vector4(side + k * wide * 0.8f, t, k, 0));
                     more.Add(new Vector4(index * 0.37f + 0.1f, thick, 0, 0));
                 }
             s.Weave(first, rows, across);
@@ -753,7 +772,7 @@ public static class StreamBuilder
         }
         var seat = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_9_look.prefab"), root);
         seat.transform.SetPositionAndRotation(On(1.6f, -1.9f) + Vector3.down * 0.05f, Quaternion.Euler(0, 60, 0));
-        seat.transform.localScale = Vector3.one * 0.55f;
+        seat.transform.localScale = Vector3.one * 0.7f;
         Physics.SyncTransforms();
         var top = On(1.6f, -1.9f);
 
@@ -761,7 +780,7 @@ public static class StreamBuilder
         cup.name = "Cup behind the fall";
         foreach (Transform child in cup.transform) if (child.GetComponentInChildren<Renderer>() && child.name.Contains("broth")) Object.DestroyImmediate(child.gameObject);
         cup.SetActive(true);
-        cup.transform.SetPositionAndRotation(top + Vector3.up * 0.065f, Quaternion.Euler(180, 30, 0));
+        cup.transform.SetPositionAndRotation(top + Vector3.up * 0.085f, Quaternion.Euler(180, 30, 0));
         var box = cup.AddComponent<BoxCollider>();
         (box.center, box.size) = (new Vector3(0, 0.03f, 0), new Vector3(0.12f, 0.1f, 0.12f));
         cup.AddComponent<CampSpot>().kind = CampSpot.Kind.Cup;

@@ -117,7 +117,7 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (high ? 0.16 : 0.3) * smoothstep(0, 0.12, t) * pow(1 - t, 1.3) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
+                    o.p = p; o.uv = float4(c, 2, (high ? 0.3 : 0.62) * smoothstep(0, 0.12, t) * pow(1 - t, 1.3) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
                     o.more = float4(a.y * 7, size, 0, 0);
                     o.light = Light(p.y - _FallFoot.y, view);
                     return o;
@@ -147,10 +147,10 @@ Shader "WildCamping/Fall"
             {
                 float bent = x / lane + (Noise(float2(x * 0.07 + seed, left * 0.11)).z - 0.5) * 2.2, i = floor(bent), f = bent - i - 0.5;
                 float2 own = RainHash(asuint((int)i) * 7919u + asuint((int)(seed * 97)));
-                float beat = left * often * (0.75 + 0.5 * own.x) + own.y * 17, n = floor(beat), c = beat - n;
+                float beat = left * often * (0.75 + 0.5 * own.x) + own.y * 17 + f * f * 1.7 - (Noise(float2(x * 2.3, left * 1.9)).z - 0.5) * 0.5, n = floor(beat), c = beat - n;
                 float2 now = RainHash(asuint((int)n) * 104729u ^ asuint((int)i) * 31u);
                 float wide = lerp(0.5, 0.16, sqrt(c)) * (0.6 + 0.5 * now.x);
-                return smoothstep(wide, wide * 0.35, abs(f + (now.y - 0.5) * 0.3)) * smoothstep(0, 0.1, c) * pow(1 - c, 1.4) * (0.45 + 0.55 * now.x);
+                return smoothstep(wide, wide * 0.35, abs(f + (now.y - 0.5) * 0.3)) * smoothstep(0, 0.1, c) * pow(saturate(1 - c), 1.4) * (0.45 + 0.55 * now.x);
             }
 
             float4 Frag(Mid i) : SV_Target
@@ -163,20 +163,25 @@ Shader "WildCamping/Fall"
                     float x = i.uv.x, t = i.uv.y, edge = i.uv.z, thick = i.more.y * lerp(0.62, 1.12, saturate(flow - 0.5)), seed = i.more.x;
                     float left = _Brook.y - t; // when this water went over the lip
                     float torn = smoothstep(0.15, 1.5, t);
-                    // Threads already drawn at the lip, kept all the way down.
-                    float4 threads = Noise(float2(x * 0.33 + seed, left * 0.045 + seed)), wisps = Noise(float2(x * 1.1 - seed, left * 0.16 + t * 0.03));
-                    float body = threads.z * 0.62 + wisps.z * 0.38;
+                    // Threads already drawn at the lip, kept all the way down. Nothing falls quite straight.
+                    float4 threads = Noise(float2(x * 0.33 + seed, left * 0.23 + seed)), wisps = Noise(float2(x * 1.1 - seed, left * 0.8 + t * 0.05));
+                    x += ((threads.z - 0.5) * 0.7 + (wisps.z - 0.5) * 0.3) * torn;
+                    float4 grain = lerp(Noise(float2(x * 1.9 + seed, left * 2.6 + t * 0.12)), Noise(float2(x * 5.3 - seed, left * 6.1 + t * 0.3)), 0.4 * saturate(1.4 - far / 40));
+                    float body = threads.z * 0.6 + wisps.z * 0.4;
                     float near = saturate(1.3 - far / 260);
-                    float lumps = max(Clumps(x, left, 0.85, 1.25, seed + 1), max(Clumps(x + 0.37, left, 0.42, 2.1, seed + 2), 0.8 * Clumps(x + 0.11, left, 0.21, 3.4, seed + 3) * near));
+                    float lumps = max(Clumps(x, left, 0.95, 2.9, seed + 1), max(Clumps(x + 0.37, left, 0.5, 5.3, seed + 2), 0.85 * Clumps(x + 0.11, left, 0.24, 9, seed + 3) * near));
+                    lumps *= lerp(1, 0.35 + 1.3 * grain.z, near);
                     float rim = 1 - edge * edge;
-                    float sheet = smoothstep(0.62 - 0.5 * thick, 0.95 - 0.4 * thick, body + 0.28 * rim - 0.1) * lerp(0.75, 0.34 + 0.4 * thick, torn);
-                    float broken = saturate(lumps * 1.6) * (0.35 + 0.75 * body) * torn;
-                    float spray = 0.22 * smoothstep(0.8, 2.6, t) * thick; // what is too fine to see singly
-                    a = saturate(sheet + broken + spray) * smoothstep(0, 0.35, rim + 0.5 * (body - 0.5));
+                    // The edge billows: here water is thrown out, there drawn in.
+                    float ragged = rim + (threads.w - 0.45) * 0.9 * torn + (body - 0.5) * 0.8;
+                    float sheet = smoothstep(0.62 - 0.5 * thick, 0.98 - 0.4 * thick, body + 0.28 * rim - 0.1) * lerp(0.75, 0.16 + 0.5 * thick * thick, torn) * lerp(1, 0.55 + 0.9 * grain.z, torn);
+                    float broken = saturate(lumps * 1.7) * (0.3 + 0.85 * body) * torn;
+                    float spray = 0.26 * smoothstep(0.8, 2.6, t) * thick * (0.4 + 1.2 * wisps.z); // what is too fine to see singly
+                    a = saturate(sheet + broken + spray) * smoothstep(0, 0.5, ragged);
                     // Glassy and dark where it bends over the lip, white once air is in it.
                     float glass = 1 - smoothstep(0.1, 0.65, t + 0.3 * (body - 0.5));
                     a *= lerp(1, 0.55, glass);
-                    float shade = lerp(0.5, 1.08, saturate(0.25 + 0.75 * broken + 0.5 * sheet * body)); // gaps between the clumps lie in their shadow
+                    float shade = lerp(0.42, 1.12, saturate(0.15 + 0.9 * broken + 0.35 * grain.z * body)); // gaps between the clumps lie in their shadow
                     light *= lerp(shade, 0.42, glass);
                     a *= smoothstep(_FallFoot.y - 0.1, _FallFoot.y + 0.5, i.p.y);
                 }

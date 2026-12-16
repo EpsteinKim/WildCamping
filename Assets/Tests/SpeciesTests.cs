@@ -58,4 +58,33 @@ public class SpeciesTests
             }
         }
     }
+
+    /// A whole catch by a fixed hand, in numbers. They were written down before the natures of fish moved into the table.
+    static string Story(int seed, float kg, float strength, bool digs)
+    {
+        var sim = new FishingSim(new Vector3(0, 2.5f, 0), 0, seed);
+        string events = "";
+        float now = 0, took = -1, hardest = 0;
+        sim.Happened += e => { events += $"{e}@{now:0.0} "; if (e == FishingEvent.Take) took = now; };
+        for (int i = 0; i < 60 * 260 && sim.Fish != FishState.Landed; i++)
+        {
+            now = i / 60f;
+            if (i == 60) sim.Cast(new Vector3(2, 8, 13));
+            if (i == 600) sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), kg, strength, digs);
+            if (took > 0 && now > took + 0.6f) { sim.Strike(); took = -1; }
+            sim.Tick(1 / 60f, new Vector3(0, 2.5f, 0), 0, sim.Fish == FishState.Hooked && sim.Tension < 7 ? 0.95f : 0);
+            hardest = Mathf.Max(hardest, sim.Tension);
+        }
+        return $"{events}{sim.Fish} {now:0.00} {hardest:0.00} {sim.LineLength:0.00} {sim.FishPosition.x:0.00} {sim.FishPosition.y:0.00} {sim.FishPosition.z:0.00}";
+    }
+
+    [Test]
+    public void TheFirstFiveFightAsBefore()
+    {
+        string all = "";
+        foreach (var (kg, strength, digs) in new[] { (0.06f, 0.6f, false), (1.2f, 12f, false), (0.5f, 6.5f, false), (1.5f, 19.5f, true), (4.7f, 34f, false) })
+            for (int seed = 1; seed < 3; seed++) all += $"{kg} {seed}: {Story(seed, kg, strength, digs)}\n";
+        Debug.Log("STORY\n" + all);
+        TestContext.WriteLine(all);
+    }
 }

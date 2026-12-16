@@ -230,23 +230,27 @@ public static partial class CampLifePlay
                 player.transform.SetPositionAndRotation(at - Vector3.up * 1.65f, Quaternion.identity);
                 Eye.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
                 yield return Wait(3);
-                var took = new[] { new List<double>(), new List<double>() };
+                // Whole, without steam, the basins as a plain film (no mirror, no depth of its own), and nothing of it; in turns, so that whatever else the machine does falls on all alike.
+                var took = Enumerable.Range(0, 4).Select(_ => new List<double>()).ToArray();
                 var timing = new FrameTiming[1];
-                for (int round = 0; round < 10; round++)
+                var waters = spring.GetComponentsInChildren<Renderer>(true).Where(r => r.name.StartsWith("water")).ToArray();
+                var own = waters.Select(r => r.sharedMaterial).ToArray();
+                var film = waters.First(r => r.name.StartsWith("water run")).sharedMaterial;
+                for (int round = 0; round < 16; round++)
                 {
-                    bool on = round % 2 == 0;
-                    // Steam and water; the rock would be ground otherwise.
-                    spring.GetComponent<Spring>().enabled = on;
-                    foreach (var r in spring.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("water")) r.enabled = on;
-                    for (int i = 0; i < 110; i++)
+                    int mode = round % 4;
+                    spring.GetComponent<Spring>().enabled = mode is 0 or 2;
+                    for (int i = 0; i < waters.Length; i++) { waters[i].enabled = mode < 3; waters[i].sharedMaterial = mode == 2 ? film : own[i]; }
+                    for (int i = 0; i < 80; i++)
                     {
                         FrameTimingManager.CaptureFrameTimings();
                         yield return null;
-                        if (i > 40 && FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0.5) took[on ? 0 : 1].Add(timing[0].gpuFrameTime);
+                        if (i > 30 && FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0.5) took[mode].Add(timing[0].gpuFrameTime);
                     }
                 }
-                double Mid(List<double> l) => l.OrderBy(t => t).ElementAtOrDefault(l.Count / 2);
-                Log($"{name}: gpu {Mid(took[0]):0.00} ms with steam and water, {Mid(took[1]):0.00} without, costs {Mid(took[0]) - Mid(took[1]):0.00}");
+                var mid = took.Select(l => l.OrderBy(t => t).ElementAtOrDefault(l.Count / 2)).ToArray();
+                for (int i = 0; i < waters.Length; i++) waters[i].sharedMaterial = own[i];
+                Log($"{name}: costs {mid[0] - mid[3]:0.00} ms of {mid[0]:0.00}; steam {mid[0] - mid[1]:0.00}, mirror and depth of the water {mid[0] - mid[2]:0.00}");
             }
         }
     }

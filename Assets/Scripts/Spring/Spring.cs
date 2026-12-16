@@ -90,7 +90,8 @@ public class Spring : MonoBehaviour
             Shader.SetGlobalVector(WindId, new Vector4(wind.x, wind.y, drift.x, drift.y));
             Shader.SetGlobalVector(ShadeId, shadeNow);
             Draw(high, new Bounds(middle + Vector3.up * 36, new Vector3(140, 96, 140)), away < 700 ? 34 : 28, column);
-            if (near) Draw(low, new Bounds(middle + Vector3.up * 1.5f, new Vector3(24, 8, 24)), 36, Mathf.Lerp(0.35f, 1, Warmth.ColdAt(middle.y)));
+            // From within it fills the view, so fewer clouds do.
+            if (near) Draw(low, new Bounds(middle + Vector3.up * 1.5f, new Vector3(24, 8, 24)), away < 2.5f ? 20 : 36, Mathf.Lerp(0.35f, 1, Warmth.ColdAt(middle.y)));
         }
         if (near) Water(dt);
         Sound(away);

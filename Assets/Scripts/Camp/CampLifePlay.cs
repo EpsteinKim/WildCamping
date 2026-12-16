@@ -173,7 +173,7 @@ public static partial class CampLifePlay
             for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(0.3f); }
             yield return Press(Key.Tab); yield return Wait(0.7f);
             Expect(pot.Sim.pieces.Count == 3, $"in the pot: {string.Join(", ", pot.Sim.pieces.Select(p => p.food))}");
-            yield return Wait(50); yield return Wheel(-1); yield return Wait(1); pot.Pass(150);
+            yield return Wait(5); yield return Wheel(-1); yield return Wait(1); pot.Pass(195);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.5f);
             left = true; Send(); yield return Wait(1.4f); yield return Shot("stirring"); left = false; Send(); yield return Wait(0.6f);
             Log($"{pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}");

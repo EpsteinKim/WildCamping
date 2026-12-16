@@ -284,7 +284,7 @@ public class HotStone : Chore
     void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed)
     {
         if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.62f * s.round + 0.011f, 0), Vector3.left, new Vector3(0, 0.93f, 0.37f), s.round, 0.03f);
-        tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.13f * (1 - closed)), frame); // in from above, not through the stone
+        tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.22f * (1 - closed) + (s.bodies.Length > 1 ? 0.009f : 0)), frame); // in from above, not through the stone
         hold.Closed = closed;
         if (closed > 0) camper.Held[1] = hold;
     }

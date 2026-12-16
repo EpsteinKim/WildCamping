@@ -275,7 +275,7 @@ public class SketchMap : MonoBehaviour
                 foreach (var (_, _, other) in words) bad += Shared(at, other) * 20;
                 foreach (var m in marks) bad += Shared(at, m.box);
                 for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
-                if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e5f;
+                if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
                 if (bad < least) (least, best) = (bad, at);
             }
             page.Rub(best, 0.2f);

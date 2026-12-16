@@ -85,7 +85,7 @@ public class Kettle : Chore
             return;
         }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return;
-        if (Fishable) { camper.TakeFish(); Drop(Food.Fish); }
+        if (Fishable) { pot.White = camper.TakeFish().kind == Angler.Catfish; Drop(Food.Fish); }
         else if (sim.Edible) { Go(Act.Ladle); bowlHeld = Raise(bowl, new Vector3(-0.3f, -0.8f, 0.3f)); stir = 0; }
         else
         {
@@ -293,6 +293,7 @@ public class Kettle : Chore
                 bit.localPosition = new Vector3(Mathf.Cos(a) * (spread ? 0 : 0.02f), 0.044f + 0.002f * n - (food == Food.Fish ? 0.008f : 0), Mathf.Sin(a) * (spread ? 0 : 0.02f));
                 bit.localRotation = Quaternion.Euler(food == Food.Fish ? 84 : 5, n * 77, 0);
                 bit.localScale = Vector3.one * (spread ? 0.45f : 0.8f);
+                pot.Tint(bit, food);
                 served.Add(bit.gameObject);
             }
         Level();

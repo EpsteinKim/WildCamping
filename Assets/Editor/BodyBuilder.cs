@@ -12,7 +12,8 @@ public static class BodyBuilder
     {
         var trout = FishPrefab("trout", 0.44f);
         var angler = player.GetComponent<Angler>();
-        (angler.trout, angler.minnow, angler.char_) = (trout, FishPrefab("minnow", 0.48f), FishPrefab("char", 0.46f));
+        var catfish = FishPrefab("catfish", 0.51f);
+        (angler.trout, angler.minnow, angler.char_, angler.catfish) = (trout, FishPrefab("minnow", 0.48f), FishPrefab("char", 0.46f), catfish);
         angler.handle = Handle();
         var hands = player.AddComponent<Hands>();
         (hands.left, hands.right) = (ArmPrefab("arm_L", -1), ArmPrefab("arm_R", 1));
@@ -24,13 +25,17 @@ public static class BodyBuilder
         bounce.props = camp ? camp.GetComponentsInChildren<MeshRenderer>().Where(r => !r.GetComponentsInParent<Transform>().Any(t => moving.Any(m => t.name.IndexOf(m, System.StringComparison.OrdinalIgnoreCase) >= 0))).ToArray() : new Renderer[0];
         if (player.TryGetComponent<Camper>(out var camper))
         {
-            camper.fishShape = Still(trout, "trout");
-            var skin = camper.fishSkin;
-            skin.SetTexture("_BaseColorMap", Picture(FishArt + "trout_d.jpg", false, true));
-            skin.SetTexture("_NormalMap", Picture(FishArt + "trout_n.jpg", true));
-            skin.SetTexture("_MaskMap", Picture(FishArt + "trout_m.png", false));
-            HDMaterial.ValidateMaterial(skin);
-            EditorUtility.SetDirty(skin);
+            foreach (var (k, name, model) in new[] { (0, "trout", trout), (1, "catfish", catfish) })
+            {
+                ref var roast = ref camper.roasts[k];
+                (roast.shape, roast.lengthAtKg) = (Still(model, name), model.lengthAtKg);
+                var skin = roast.skin;
+                skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
+                skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
+                skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
+                HDMaterial.ValidateMaterial(skin);
+                EditorUtility.SetDirty(skin);
+            }
         }
         AssetDatabase.SaveAssets();
         Debug.Log("BODY ADDED");

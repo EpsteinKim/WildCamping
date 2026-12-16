@@ -113,7 +113,8 @@ public class FishingTests
     {
         var a = FullRun(60, seed, true);
         Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed));
-        Assert.That(Vector3.Distance(a.Sim.FishPosition, a.Sim.Line[0]), Is.LessThan(3.1f));
+        var gap = a.Sim.FishPosition - a.Sim.Line[0]; // how high the rod is held does not count
+        Assert.That(new Vector2(gap.x, gap.z).magnitude, Is.LessThan(3.1f));
         a.Reel = 0;
         a.Run(5);
         Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed));
@@ -210,6 +211,29 @@ public class FishingTests
         a.Run(0.5f);
         TestContext.WriteLine($"take after 0.5 s {a.Sim.FloatPosition.y}");
         Assert.That(a.Sim.FloatPosition.y + FishingSim.FloatHeight / 2, Is.LessThan(-0.03f), "a take must sink it");
+    }
+
+    /// A catfish: no plucking, the float goes down slowly, and the fish stays near the ground longer than another of its size.
+    [Test]
+    public void DiggerDrawsTheFloatUnderAndHugsTheGround([Values(1, 2, 3, 4, 5)] int seed)
+    {
+        var a = new Angler(60, seed);
+        a.CastAndSettle();
+        a.Sim.Bottom = 3;
+        Assert.That(a.Sim.SendFish(a.Sim.HookPosition + new Vector3(2, -0.5f, 2), 1.5f, 19, true));
+        a.Run(40, () => a.Saw(FishingEvent.Take));
+        Assert.That(a.Saw(FishingEvent.Take) && !a.Saw(FishingEvent.Nibble));
+        float before = a.Sim.FloatPosition.y;
+        a.Run(1.5f);
+        Assert.That(before - a.Sim.FloatPosition.y, Is.InRange(0.1f, 0.8f));
+        a.Sim.Strike();
+        a.Run(12);
+        Assert.That(-a.Sim.FishPosition.y, Is.InRange(2, 3));
+        float hooked = a.Now;
+        a.EachFrame = () => a.Reel = a.Sim.Tension < 7 ? 0.95f : 0;
+        a.Run(240, () => a.Saw(FishingEvent.Landed));
+        Assert.That(a.Saw(FishingEvent.Landed), $"still {a.Sim.Fish}, stamina {a.Sim.Stamina}");
+        Assert.That(a.Now - hooked, Is.GreaterThan(15));
     }
 
     [Test]

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Plays single stages of PolishPlay.cs in the built game, hidden: steam stones lie eat pick fire fire2 minutes move. Pictures and report-<stage>.txt: Logs/polish/<name>.
+# Plays single stages of PolishPlay.cs in the built game, hidden: steam stones lie eat pick fire fire2 minutes move catfish. Pictures and report-<stage>.txt: Logs/polish/<name>.
 # Tools/check_polish.sh <name> <stage...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'.
 cd "${0:a:h}/.."; D=$PWD/Logs/polish/$1; mkdir -p $D; shift
 for stage in "$@"; do

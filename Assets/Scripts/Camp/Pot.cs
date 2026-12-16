@@ -18,6 +18,8 @@ public class Pot : MonoBehaviour
 
     public StewSim Sim { get; private set; } = new();
     public bool Hung { get; private set; }
+    /// The fish in it has white flesh, not a trout's.
+    [NonSerialized] public bool White;
     public float Level => Mathf.Lerp(0.008f, 0.118f, Sim.water);
 
     // The pole's height over the fire, and from the hook down to the pot's bottom.
@@ -25,7 +27,7 @@ public class Pot : MonoBehaviour
     const int Notches = 6;
     static readonly int BrothId = Shader.PropertyToID("_Broth"), BoilId = Shader.PropertyToID("_Boil");
 
-    [Serializable] struct State { public StewSim sim; public bool hung; public int notch; public Vector3 at; public Quaternion turn; }
+    [Serializable] struct State { public StewSim sim; public bool hung; public int notch; public Vector3 at; public Quaternion turn; public bool white; }
 
     readonly List<(Transform body, float angle, float far, Food food)> afloat = new();
     MaterialPropertyBlock block;
@@ -40,9 +42,10 @@ public class Pot : MonoBehaviour
     void Start()
     {
         Begin();
-        Save.Part("pot", () => new State { sim = Sim, hung = Hung, notch = notch, at = stood.position, turn = stood.rotation }, s =>
+        Save.Part("pot", () => new State { sim = Sim, hung = Hung, notch = notch, at = stood.position, turn = stood.rotation, white = White }, s =>
         {
             Sim = s.sim ?? new();
+            White = s.white;
             notch = Mathf.Clamp(s.notch, 0, Notches - 1);
             shownPieces = -1;
             stood = new Pose(s.at, s.turn);
@@ -187,10 +190,20 @@ public class Pot : MonoBehaviour
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
                 var body = Instantiate(bits[(int)p.food], transform).transform;
+                Tint(body, p.food);
                 bool spread = Count[(int)p.food] == 1; // made as one scattered handful
                 afloat.Add((body, n * 2.4f, spread ? 0 : 0.028f + 0.045f * Mathf.Repeat(n * 0.618f, 1), p.food));
             }
         Float();
+    }
+
+    /// Takes the salmon colour out of the painted steak.
+    public void Tint(Transform bit, Food food)
+    {
+        if (food != Food.Fish || !White) return;
+        var pale = new MaterialPropertyBlock();
+        pale.SetColor("_BaseColor", new Color(0.88f, 1.1f, 1.1f));
+        foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
     }
 
     void Float()

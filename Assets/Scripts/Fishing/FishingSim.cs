@@ -42,6 +42,8 @@ public class FishingSim
     public float Tension => line.Tension;
     public float LineLength => line.Length; // unstretched, rod tip to float
     public bool LineBroken => line.Broken;
+    /// Depth of the ground under the fish, for one that digs towards it.
+    public float Bottom { get; set; } = 3;
     public float Drag { get => line.Drag; set => line.Drag = Mathf.Max(0, value); } // above BreakingLoad the line can break
     public float BreakingLoad { get => line.BreakingLoad; set => line.BreakingLoad = Mathf.Max(0, value); }
 
@@ -51,7 +53,7 @@ public class FishingSim
     Vector3 tip, heading, wanted;
     float water, mass, strength, depth, timer, tug, slackTime, leaderStrain;
     int nibblesLeft;
-    bool casting, running;
+    bool casting, running, digs;
     double ahead; // the simulation runs up to one step past the frame, and the frame is blended back from it
 
     public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0)
@@ -76,12 +78,14 @@ public class FishingSim
     }
 
     /// Sends a fish to the bait. `fishStrength` is its hardest pull in newtons, about 10 per kilogram.
-    public bool SendFish(Vector3 from, float weight, float fishStrength)
+    /// One that `digger` is slow and heavy: no plucking, the float goes down steadily, and it keeps to the bottom for a long time.
+    public bool SendFish(Vector3 from, float weight, float fishStrength, bool digger = false)
     {
         if (Fish != FishState.None || line.Broken || casting || hook.At.y > water || !Finite(from)) return false;
         mass = Mathf.Max(0.05f, weight);
         strength = Mathf.Max(0.1f, fishStrength);
         Stamina = 1;
+        digs = digger;
         from.y = Mathf.Min(from.y, water - 0.1f);
         fish = new Body { At = from, Before = from };
         FishPosition = from;
@@ -216,8 +220,8 @@ public class FishingSim
                     fish.Velocity = Vector3.Lerp(fish.Velocity, want, 3 * h);
                     if (gap.magnitude > 0.02f) return;
                     Fish = FishState.Nibbling;
-                    nibblesLeft = random.Next(2, 6);
-                    timer = Range(0.3f, 1);
+                    nibblesLeft = digs ? 0 : random.Next(2, 6);
+                    timer = digs ? Range(1, 2.5f) : Range(0.3f, 1);
                     tug = 0;
                     return;
                 }
@@ -228,7 +232,7 @@ public class FishingSim
                 else
                 {
                     Fish = FishState.Taking;
-                    timer = Range(0.9f, 1.5f);
+                    timer = digs ? Range(3, 4.5f) : Range(0.9f, 1.5f);
                     depth = water - fish.At.y + 0.8f;
                     heading = Away(60);
                     Happened?.Invoke(FishingEvent.Take);
@@ -236,7 +240,7 @@ public class FishingSim
                 return;
 
             case FishState.Taking:
-                effort = 0.2f;
+                effort = digs ? 0.025f : 0.2f;
                 if (timer <= 0) Leave(FishingEvent.SpatHook);
                 break;
 
@@ -244,14 +248,14 @@ public class FishingSim
                 if (timer <= 0)
                 {
                     running = !running;
-                    timer = running ? Range(1.5f, 4) : Range(1, 2.5f);
+                    timer = running ? digs ? Range(3, 7) : Range(1.5f, 4) : Range(1, 2.5f);
                     if (running) wanted = Away(70);
                 }
                 heading = Vector3.RotateTowards(heading, wanted, 3 * h, 0);
-                effort = (running ? 1 : 0.25f) * (0.1f + 0.9f * Stamina);
+                effort = digs ? (running ? 0.8f : 0.5f) * (0.1f + 0.9f * Stamina) : (running ? 1 : 0.25f) * (0.1f + 0.9f * Stamina);
                 bool slack = line.Tension < 0.2f;
                 // Rest only helps on a slack line: keeping it tight is what tires the fish.
-                Stamina = Mathf.Clamp01(Stamina + h * (slack ? 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / 15));
+                Stamina = Mathf.Clamp01(Stamina + h * (slack ? 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / (digs ? 22 : 15)));
                 slackTime = slack ? slackTime + h : 0;
                 if (slackTime > SlackLimit && Stamina > 0.1f) Leave(FishingEvent.ThrewHook);
                 else if (Stamina <= 0.1f && Near(tip, fish.At))
@@ -267,10 +271,11 @@ public class FishingSim
                 break;
         }
 
+        if (digs && Fish == FishState.Hooked) depth = Mathf.Max(0.3f, Bottom - 0.25f);
         float rise = Mathf.Clamp((water - depth - fish.At.y) * 2 - fish.Velocity.y, -1, 1);
-        var thrust = Vector3.ClampMagnitude(heading + Vector3.up * rise, 1) * (effort * strength * wet);
+        var thrust = Vector3.ClampMagnitude(heading * (digs ? 0.6f : 1) + Vector3.up * rise, 1) * (effort * strength * wet);
         fish.Velocity += (thrust / mass + Vector3.down * (Gravity * (1 - wet))) * h;
-        Resist(ref fish.Velocity, mass, 0.2f * mass * wet, strength / (FishSpeed * FishSpeed) * wet, h);
+        Resist(ref fish.Velocity, mass, 0.2f * mass * wet, strength / (FishSpeed * FishSpeed * (digs ? 0.5f : 1)) * wet, h);
     }
 
     /// A tired fish at the feet can be lifted out, however high the rod is held.

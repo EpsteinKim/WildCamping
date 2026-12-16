@@ -79,6 +79,9 @@ public class Walker : MonoBehaviour
         // The same pace along the ground on a slope, and slower the steeper it climbs.
         float rise = -Vector3.Dot(ground, want.normalized) / ground.y;
         want *= (1 - 0.35f * Mathf.Clamp01(rise)) / Mathf.Sqrt(1 + rise * rise);
+        // A stream slows the legs and carries them a little.
+        var push = Brook.Push(transform.position, out float wading);
+        want = want * (1 - 0.5f * Mathf.Clamp01(wading / 0.8f)) + push;
         move = Vector3.Lerp(move, want, 1 - Mathf.Exp(-8 * Time.deltaTime));
 
         bool stood = body.isGrounded, jumps = stood && free && keys.spaceKey.wasPressedThisFrame;
@@ -92,11 +95,13 @@ public class Walker : MonoBehaviour
         var p = transform.position;
         float up = p.y - before.y, slope = new Vector2(p.x - before.x, p.z - before.z).magnitude * 0.35f; // the eyes keep up with gentle ground
         Follow(held && body.isGrounded ? up - Mathf.Clamp(up, -slope, slope) : 0);
-        bool tooDeep = p.y < Wade && p.y < before.y;
+        float water = Brook.Level(p);
+        bool tooDeep = p.y < (float.IsNaN(water) ? 0 : water) + Wade && p.y < before.y;
         bool outside = Mathf.Abs(p.x) > Edge || Mathf.Abs(p.z) > Edge;
         if (!tooDeep && !outside) return;
         body.enabled = false;
-        transform.position = before;
+        // Whoever fell into the plunge pool is washed to its outflow.
+        transform.position = tooDeep && !stood && !float.IsNaN(water) ? Vector3.MoveTowards(before, new Vector3(Brook.Down[4].at.x, before.y, Brook.Down[4].at.y), 1.8f * Time.deltaTime) : before;
         body.enabled = true;
         move = Vector3.zero;
     }

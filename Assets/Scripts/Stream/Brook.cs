@@ -1,0 +1,303 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+
+/// Where the stream runs, from its spring over the fall and through the plunge pool down to the lake, and the bed it has cut into the ground.
+/// Everything is worked out from the table below alone, so the ground, the water, the sounds and the feet agree.
+public static class Brook
+{
+    public struct Node
+    {
+        public Vector2 at, along;
+        public float level, half, deep; // height of the water, half its width, depth in the middle
+        public float s, speed, drop;    // metres from the start, m/s, fall per metre
+    }
+
+    /// The rock wall's foot in the middle of the fall, and which way it looks.
+    public static readonly Vector2 Foot = new(1018, -811), Face = new(Mathf.Sin(335 * Mathf.Deg2Rad), Mathf.Cos(335 * Mathf.Deg2Rad)), Right = new(Face.y, -Face.x);
+    public const float Floor = 50, Lip = 84, LipOut = 2.2f, Landing = 4.8f;
+    public const float PoolWide = 10.5f, PoolLong = 8.6f, PoolOut = 9.6f, PoolDeep = 2.7f;
+    const float Water = 0.8f, Step = 0.5f; // cubic metres a second; metres between nodes
+
+    static readonly Vector3[] Course = Table(
+        1010.1f, -794.4f, 50, 1009, -792, 49.98f, 1003.5f, -783.7f, 49.7f, 997.2f, -776, 47.2f, 990.2f, -768.9f, 42.2f, 983.3f, -761.6f, 37.5f, 976.6f, -754.2f, 33.6f, 970, -746.7f, 30.2f,
+        963.3f, -739.3f, 27.5f, 956.3f, -732.1f, 25.3f, 949.1f, -725.2f, 23.2f, 941.9f, -718.2f, 21.35f, 935, -711, 19.8f, 929, -703, 18.5f, 923.5f, -694.6f, 17.4f, 917.7f, -686.5f, 16.4f,
+        910.4f, -679.7f, 15.6f, 901.6f, -674.9f, 14.9f, 892.2f, -671.5f, 14.4f, 883, -667.7f, 13.85f, 874.9f, -662, 13.1f, 868.8f, -654.1f, 12.25f, 864.3f, -645.2f, 11.3f, 859.8f, -636.2f, 10.5f,
+        853.9f, -628.2f, 9.9f, 846.1f, -621.9f, 9.3f, 837.4f, -617, 8.7f, 828.9f, -611.7f, 8.05f, 822, -604.5f, 7.4f, 818.3f, -595.3f, 6.85f, 818.2f, -585.4f, 6.4f, 820.2f, -575.6f, 6.05f,
+        820.6f, -565.6f, 5.8f, 817.3f, -556.3f, 5.55f, 810.5f, -549, 5.35f, 801.7f, -544.3f, 5.15f, 792.7f, -540, 4.95f, 784.3f, -534.6f, 4.75f, 777.4f, -527.4f, 4.55f, 771.5f, -519.3f, 4.3f,
+        765.6f, -511.3f, 3.9f, 758.8f, -504, 3.5f, 751.4f, -497.2f, 3, 744.1f, -490.4f, 2.4f, 737.2f, -483.2f, 1.75f, 730.5f, -477, 1.05f, 724, -471.5f, 0.45f, 717, -467, 0.08f, 709, -462, -0.06f);
+
+    static Vector3[] Table(params float[] n)
+    {
+        var t = new Vector3[n.Length / 3];
+        for (int i = 0; i < t.Length; i++) t[i] = new Vector3(n[i * 3], n[i * 3 + 2], n[i * 3 + 1]);
+        return t;
+    }
+
+    /// Below the pool, and above the fall.
+    public static readonly Node[] Down = Run(Course, 11), Up = Run(Above(), 5);
+    public static Vector2 Mouth => Down[^8].at;
+    public static Vector3 Pool => new(Foot.x + Face.x * PoolOut, Floor, Foot.y + Face.y * PoolOut);
+
+    /// From metres right of the fall's middle and out from the wall to the map.
+    public static Vector2 Place(float right, float outward) => Foot + Right * right + Face * outward;
+    public static Vector2 Local(Vector2 p) => new(Vector2.Dot(p - Foot, Right), Vector2.Dot(p - Foot, Face));
+
+    static Vector3[] Above()
+    {
+        var run = new[] { (3f, -66f, 151f), (-1, -58, 140), (-4, -50, 129.5f), (-3, -42, 119.5f), (1, -34, 110), (3, -27, 101.5f), (2, -20, 93.5f), (0, -14, 88), (-0.6f, -9, 84.8f), (-0.2f, -4, 84.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
+        return System.Array.ConvertAll(run, r => { var p = Place(r.Item1, r.Item2); return new Vector3(p.x, r.Item3, p.y); });
+    }
+
+    static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
+    static float Noise(float x, float y) => Mathf.PerlinNoise(x + 731.3f, y + 417.9f);
+
+    static Node[] Run(Vector3[] course, int seed)
+    {
+        // A smooth line through the table, then a node every half metre.
+        var line = new List<Vector3>();
+        for (int i = 0; i < course.Length - 1; i++)
+        {
+            Vector3 a = course[Mathf.Max(i - 1, 0)], b = course[i], c = course[i + 1], d = course[Mathf.Min(i + 2, course.Length - 1)];
+            for (int k = 0; k < 24; k++)
+            {
+                float t = k / 24f;
+                var p = 0.5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * (t * t) + (3 * b - a - 3 * c + d) * (t * t * t));
+                p.y = Mathf.Lerp(b.y, c.y, t);
+                line.Add(p);
+            }
+        }
+        line.Add(course[^1]);
+        var nodes = new List<Node>();
+        var plain = new List<float>();
+        float gone = 0, next = 0;
+        for (int i = 1; i < line.Count; i++)
+        {
+            Vector3 a = line[i - 1], b = line[i];
+            float way = new Vector2(b.x - a.x, b.z - a.z).magnitude;
+            for (; next <= gone + way; next += Step)
+            {
+                var p = Vector3.Lerp(a, b, (next - gone) / way);
+                nodes.Add(new Node { at = new Vector2(p.x, p.z), s = next });
+                plain.Add(p.y);
+            }
+            gone += way;
+        }
+        int n = nodes.Count;
+        float Plain(int i) => plain[Mathf.Clamp(i, 0, n - 1)];
+        // Steps and pools where it is steep, riffles and pools where it is not.
+        var rng = new System.Random(seed);
+        float R(float from, float to) => Mathf.Lerp(from, to, (float)rng.NextDouble());
+        var level = new float[n]; var half = new float[n]; var deep = new float[n];
+        bool down = seed == 11;
+        for (int start = 0; start < n;)
+        {
+            float grade = (Plain(start) - Plain(start + 16)) / (16 * Step), steep = Mathf.Clamp01(grade / 0.2f);
+            float tread = grade > 0.07f ? Mathf.Clamp(R(0.55f, 1.35f) / grade, 2, 9) : R(11, 19), run = Mathf.Min(Mathf.Lerp(7, 0.9f, Mathf.Sqrt(steep)), tread * 0.6f);
+            int end = Mathf.Min(n, start + Mathf.Max(4, Mathf.RoundToInt(tread / Step))), rapid = Mathf.Max(start + 1, end - Mathf.Max(2, Mathf.RoundToInt(run / Step)));
+            float top = Mathf.Lerp(Plain(start), Plain((start + end) / 2), start == 0 ? 0 : 0.5f), bottom = end >= n ? Plain(n - 1) : Mathf.Lerp(Plain(end), Plain(end + (end - start) / 2), 0.5f);
+            if (start > 0) top = Mathf.Min(top, level[start - 1]);
+            bottom = Mathf.Min(bottom, top - 0.01f);
+            float wide = R(2.1f, 3) * Mathf.Lerp(1, 0.8f, steep), pool = R(0.5f, 0.85f), narrow = R(1.35f, 1.9f);
+            for (int i = start; i < end; i++)
+            {
+                float t = (i - start) / (float)(end - start), fall = i < rapid ? 0.08f * (i - start) / (rapid - start) : Mathf.Lerp(0.08f, 1, Ease(rapid, end - 0.5f, i));
+                level[i] = Mathf.Lerp(top, bottom, fall);
+                float quiet = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t * (end - start) / (rapid - start + 1f)));
+                half[i] = Mathf.Lerp(narrow, wide, quiet);
+                deep[i] = Mathf.Lerp(0.2f, pool, quiet);
+            }
+            start = end;
+        }
+        for (int i = 0; i < n; i++)
+        {
+            var k = nodes[i];
+            float w = 0, d = 0, sum = 0;
+            for (int j = -3; j <= 3; j++) { int q = Mathf.Clamp(i + j, 0, n - 1); w += half[q]; d += deep[q]; sum++; }
+            (k.level, k.half, k.deep) = (level[i], w / sum, d / sum);
+            if (down)
+            {
+                // Out of the pool as wide as its sill, and over the gravel of the mouth wide and thin.
+                k.half = Mathf.Lerp(2.6f, k.half, Ease(0, 7, k.s));
+                k.deep = Mathf.Lerp(0.3f, k.deep, Ease(0, 5, k.s));
+                float mouth = Ease(nodes[^1].s - 26, nodes[^1].s - 5, k.s);
+                k.half = Mathf.Lerp(k.half, 5.5f, mouth);
+                k.deep = Mathf.Lerp(k.deep, 0.13f, mouth);
+            }
+            else
+            {
+                k.half = Mathf.Lerp(0.5f, k.half, Ease(0, 12, k.s));
+                float brink = Ease(nodes[^1].s - 8, nodes[^1].s - 1, k.s);
+                k.half = Mathf.Lerp(k.half, 2.3f, brink);
+                k.deep = Mathf.Lerp(k.deep, 0.16f, brink);
+            }
+            k.along = (nodes[Mathf.Min(i + 1, n - 1)].at - nodes[Mathf.Max(i - 1, 0)].at).normalized;
+            k.drop = Mathf.Max(0, level[Mathf.Max(i - 1, 0)] - level[Mathf.Min(i + 1, n - 1)]) / (2 * Step);
+            k.speed = Mathf.Min(Water / (2 * k.half * k.deep * 0.7f) + k.drop * 2.2f, 4.5f);
+            nodes[i] = k;
+        }
+        return nodes.ToArray();
+    }
+
+    // ---- the ground
+
+    /// The floor of the hollow under the fall and the edge of the wall that stands around it.
+    public static float WallAt(float right) => right * right / 42;
+    /// 1 where the rock behind the falling water is hollowed out.
+    public static float Hollow(float right) => 1 - Ease(8, 13.5f, Mathf.Abs(right));
+    /// How far out the solid ground on top reaches. In front of it the rock is a model of its own.
+    public static float Brink(float right) => WallAt(right) - Mathf.Lerp(3.2f, 6, Hollow(right));
+    const float Slope = 2.6f; // the ground falls over this far behind the model: a step of one cell would show as teeth
+    /// The path behind the water rises from the floor on either side.
+    public static float Ledge(float right) => Floor + 0.55f + 2 * (1 - Ease(5, 17, Mathf.Abs(right)));
+
+    /// -1 in the middle of the plunge pool, 0 at its edge.
+    static float Out(Vector2 local)
+    {
+        float turn = Mathf.Atan2(local.y - PoolOut, local.x);
+        return new Vector2(local.x / PoolWide, (local.y - PoolOut) / PoolLong).magnitude / (1 + 0.07f * Mathf.Sin(turn * 3 + 1) + 0.04f * Mathf.Sin(turn * 7)) - 1;
+    }
+
+    static float PoolBed(Vector2 local)
+    {
+        float out_ = Out(local), y = out_ < 0 ? Floor - PoolDeep * Mathf.Pow(1 - (1 + out_) * (1 + out_), 0.75f) : Floor + 0.1f + out_ * 2.2f;
+        return y + (Noise(local.x / 2.1f, local.y / 2.1f) - 0.5f) * 0.3f;
+    }
+
+    /// The gravelly bed across one place of the stream, `off` metres from its middle.
+    public static float Cross(in Node k, float off, Vector2 at)
+    {
+        float t = off / k.half, bars = (Noise(at.x / 1.7f, at.y / 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
+        return (t < 1 ? k.level - k.deep * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * 0.24f) + bars * Mathf.Min(1, k.deep * 4);
+    }
+
+    /// The bed as it is seen, near the water. Returns false away from it.
+    public static bool Bed(Vector2 at, out float y)
+    {
+        y = 0;
+        var local = Local(at);
+        if (Out(local) < 0.35f && local.y > -1) { y = PoolBed(local); if (Closest(Down, at, out var o, out float a) && a < o.half + 2) y = Mathf.Min(y, Cross(o, a, at)); return true; }
+        if (!Closest(Down, at, out var k, out float off) | !Closest(Up, at, out var u, out float over)) return false;
+        if (local.y < LipOut + 1 && over < u.half + 3) { y = Cross(u, over, at); return true; }
+        if (off >= k.half + 3) return false;
+        y = Cross(k, off, at);
+        return true;
+    }
+
+    static bool Closest(Node[] run, Vector2 at, out Node node, out float off)
+    {
+        int best = 0;
+        float least = float.MaxValue;
+        for (int i = 0; i < run.Length; i += 4) { float d = (run[i].at - at).sqrMagnitude; if (d < least) (best, least) = (i, d); }
+        int middle = best;
+        for (int i = Mathf.Max(0, middle - 3); i <= Mathf.Min(run.Length - 1, middle + 3); i++) { float d = (run[i].at - at).sqrMagnitude; if (d < least) (best, least) = (i, d); }
+        node = run[best];
+        // Along the line between two nodes the water level runs on.
+        float t = Mathf.Clamp(Vector2.Dot(at - node.at, node.along) / Step, -1, 1);
+        var other = run[Mathf.Clamp(best + (t < 0 ? -1 : 1), 0, run.Length - 1)];
+        t = Mathf.Abs(t);
+        (node.level, node.half, node.deep) = (Mathf.Lerp(node.level, other.level, t), Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t));
+        off = (Vector2.Lerp(node.at, other.at, t) - at).magnitude;
+        return true;
+    }
+
+    /// Cuts the bed and the hollow into a part of the map's heights. Called once on the coarse grid and, around the stream, again on the fine one.
+    public static void Shape(float[,] h, Vector2 corner, float cell)
+    {
+        const float reach = 46;
+        Parallel.For(0, h.GetLength(0), z =>
+        {
+            for (int x = 0; x < h.GetLength(1); x++)
+            {
+                var at = corner + new Vector2(x, z) * cell;
+                if (at.x < 690 || at.x > 1080 || at.y < -900 || at.y > -440) continue;
+                float y = h[z, x] * Landscape.Height + Landscape.Bottom, was = y;
+                var local = Local(at);
+                if (local.magnitude < reach) y = Hollowed(local, y);
+                y = Channel(Up, at, y, local.y < Brink(local.x) - Slope); // further out the model of the rock carries it
+                y = Channel(Down, at, Fan(at, y), local.y > PoolOut);
+                if (y != was) h[z, x] = (y - Landscape.Bottom) / Landscape.Height;
+            }
+        });
+    }
+
+    static float Hollowed(Vector2 local, float natural)
+    {
+        float side = Mathf.Abs(local.x), brink = Brink(local.x);
+        // A shoulder of hard rock carries the stream out to the lip.
+        float top = Lip + 0.5f - Mathf.Max(0, side - 4) * 0.55f - Mathf.Max(0, side - 12) * 0.8f + (Noise(local.x / 5, local.y / 5) - 0.5f) * 1.2f;
+        top = Mathf.Max(natural, Mathf.Lerp(top, natural, Ease(-10, -24, local.y - brink)));
+        if (local.y < brink - Slope) return top;
+        float floor = Floor + 0.55f + (Noise(local.x / 4, local.y / 4) - 0.5f) * 0.7f + Mathf.Max(0, side - 21) * 0.9f + Mathf.Max(0, local.y - 22) * 0.05f;
+        if (local.y < WallAt(local.x) + 1.5f) floor = Floor - 0.6f; // under the rock
+        if (Out(local) is < 0.5f and var out_) floor = Mathf.Lerp(PoolBed(local), floor, Ease(0.05f, 0.5f, out_));
+        floor = Mathf.Min(natural, floor);
+        return local.y < brink ? Mathf.Lerp(top, floor, (local.y - brink + Slope) / Slope) : floor;
+    }
+
+    static float Channel(Node[] run, Vector2 at, float natural, bool here)
+    {
+        if (!here) return natural;
+        Closest(run, at, out var k, out float off);
+        if (off > 13 || Vector2.Dot(at - run[^1].at, run[^1].along) > 0) return natural;
+        float bank = Cross(k, off, at), far = 5 + 4 * Noise(at.x / 11, at.y / 11);
+        // Under the model of the bed, so that it never shows through.
+        if (off < k.half + 0.5f) bank -= 0.3f;
+        if (natural < 0.2f) far = 1.6f; // no banks out in the lake
+        return Mathf.Lerp(bank, natural, Ease(k.half + Mathf.Min(0.9f, far - 1), k.half + far, off));
+    }
+
+    /// Gravel that the stream has carried into the lake.
+    static float Fan(Vector2 at, float y)
+    {
+        var from = at - Mouth;
+        float away = from.magnitude, reach = 15 + 5 * Noise(at.x / 6, at.y / 6);
+        if (away > reach || y > 0.3f) return y;
+        // The water keeps its way open through it.
+        float ahead = Vector2.Dot(from, Down[^1].along), aside = Mathf.Abs(from.x * Down[^1].along.y - from.y * Down[^1].along.x);
+        float way = ahead > -3 ? 0.42f * Ease(5.5f, 2, aside) : 0;
+        float gravel = 0.12f - way - away * 0.045f - away * away * 0.0035f + (Noise(at.x / 2.6f, at.y / 2.6f) - 0.5f) * 0.28f;
+        return Mathf.Max(y, gravel);
+    }
+
+    // ---- for whoever stands in it
+
+    /// Height of the stream's water at a place, or NaN where there is none.
+    public static float Level(Vector3 p) => Wet(p, out _) ? surface : float.NaN;
+
+    static float surface;
+
+    public static bool InPool(Vector3 p) => Mathf.Abs(p.y - Floor) < 4 && Out(Local(new Vector2(p.x, p.z))) < 0;
+
+    /// Whether there is stream water at a place on the map, with its current in m/s. `Level` is the height of that water.
+    static bool Wet(Vector3 p, out Vector3 current)
+    {
+        current = default;
+        var at = new Vector2(p.x, p.z);
+        if (at.x < 700 || at.x > 1070 || at.y < -890 || at.y > -450) return false;
+        var local = Local(at);
+        if (InPool(p))
+        {
+            // Out from where the fall lands.
+            surface = Floor;
+            var off = at - Place(0, Landing);
+            var push = off / Mathf.Max(off.sqrMagnitude, 4) * 1.6f;
+            current = new Vector3(push.x, 0, push.y);
+            return true;
+        }
+        bool above = local.y < LipOut && p.y > Lip - 2;
+        Closest(above ? Up : Down, at, out var k, out float away);
+        if (away > k.half || Mathf.Abs(p.y - k.level) > 2.5f) return false;
+        surface = k.level;
+        float share = 1 - away / k.half;
+        current = new Vector3(k.along.x, 0, k.along.y) * (k.speed * Mathf.Sqrt(share));
+        return true;
+    }
+
+    /// What the water does to someone wading: the push in m/s, and how deep he stands, 0 when he does not.
+    public static Vector3 Push(Vector3 feet, out float depth)
+    {
+        depth = Wet(feet, out var current) ? Mathf.Max(0, surface - feet.y) : 0;
+        return current * (0.42f * Mathf.Clamp01(depth / 0.6f) * Stream.Flow);
+    }
+}

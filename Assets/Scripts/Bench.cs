@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 /// `-bench <folder>`: renders fixed views at 1440p, writes frame times and pictures there, then quits.
 public static class Bench
@@ -25,7 +26,7 @@ public static class Bench
             // Switches for finding what a slowdown comes from.
             bool Has(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
-            if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
+            if (Has("-no-upscale")) GetComponent<HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
@@ -79,6 +80,9 @@ public static class Bench
             }
 
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
+            string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
+            var day = FindAnyObjectByType<Day>();
+            double start = Day.Clock;
             foreach (var (name, x, z, up, yaw, pitch) in Has("-wall") ? new[]
             {
                 ("foot", 46f, 1476f, 1.65f, -12f, -32f), ("ledge", 66f, 1664.5f, 1.65f, 20f, -30f), ("shoulder", 70f, 1876f, 1.65f, -75f, -22f), ("summit", -109f, 1806f, 1.65f, 100f, 12f),
@@ -89,10 +93,18 @@ public static class Bench
                 ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
             })
             {
+                if (After("-views") is { } chosen && !chosen.Split(',').Contains(name)) continue;
+                day.Show(start); // every view at the same hour, however long the ones before took
                 var p = new Vector3(x, 0, z);
                 p.y = ground.SampleHeight(p) + Landscape.Bottom + up;
                 transform.SetPositionAndRotation(p, Quaternion.Euler(pitch, yaw, 0));
                 for (int i = 0; i < 200; i++) yield return null;
+                if (After("-try") is { } tries)
+                {
+                    yield return Try(name, tries.Split(','), report, () => day.Show(start), rt);
+                    continue;
+                }
+                if (Has("-passes")) { yield return Passes(name, report); continue; }
                 var ms = new float[400];
                 var gpu = new double[400];
                 var timing = new FrameTiming[1];
@@ -115,6 +127,104 @@ public static class Bench
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
             File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// `-try a,b,c`: switches one thing at a time off and on again, so that each is compared with the frames right before and after it.
+        /// A switch is a FrameSettingsField to turn off, `Component.field=value` of a volume, or `no:Object name`.
+        IEnumerator Try(string view, string[] tries, StringWriter report, System.Action hold, RenderTexture rt)
+        {
+            var hd = GetComponent<HDAdditionalCameraData>();
+            hd.customRenderingSettings = true;
+            var all = FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var what in tries)
+            {
+                var diffs = new System.Collections.Generic.List<double>();
+                double plain = 0;
+                for (int round = 0; round < 3; round++)
+                {
+                    double off = 0, on = 0;
+                    yield return Gpu(hold, v => off = v);
+                    var undo = Switch(what, hd, all);
+                    yield return Gpu(hold, v => on = v);
+                    if (round == 0) Save(rt, $"{view}-{string.Concat(what.Split(Path.GetInvalidFileNameChars()))}");
+                    undo();
+                    plain += off / 3;
+                    diffs.Add(on - off);
+                }
+                diffs.Sort();
+                report.WriteLine($"{view,-9} {plain,5:0.0} ms  {diffs[1],6:+0.00;-0.00} ({diffs[0]:+0.0;-0.0} to {diffs[2]:+0.0;-0.0})  {what}");
+                File.WriteAllText(Path.Combine(folder, "partial.txt"), report.ToString());
+            }
+        }
+
+        /// The middle GPU time of 60 frames, after the picture had time to settle.
+        IEnumerator Gpu(System.Action hold, System.Action<double> done)
+        {
+            hold();
+            for (int i = 0; i < 40; i++) yield return null;
+            var timing = new FrameTiming[1];
+            var gpu = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 60; i++)
+            {
+                FrameTimingManager.CaptureFrameTimings();
+                yield return null;
+                if (FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu.Add(timing[0].gpuFrameTime);
+            }
+            gpu.Sort();
+            done(gpu.Count > 0 ? gpu[gpu.Count / 2] : 0);
+        }
+
+        static System.Action Switch(string what, HDAdditionalCameraData hd, GameObject[] all)
+        {
+            if (what.StartsWith("no:"))
+            {
+                var gone = all.Where(g => g && g.activeSelf && g.name == what[3..]).ToArray();
+                foreach (var g in gone) g.SetActive(false);
+                if (gone.Length == 0) Debug.LogWarning("nothing called " + what);
+                return () => { foreach (var g in gone) g.SetActive(true); };
+            }
+            if (what.Contains('='))
+            {
+                var volume = new GameObject("Try").AddComponent<UnityEngine.Rendering.Volume>();
+                volume.priority = 1000;
+                foreach (var one in what.Split('+'))
+                {
+                    var part = one.Split('.', '=');
+                    var kind = UnityEngine.Rendering.CoreUtils.GetAllTypesDerivedFrom<UnityEngine.Rendering.VolumeComponent>().First(t => t.Name == part[0]);
+                    var component = volume.profile.TryGet(kind, out UnityEngine.Rendering.VolumeComponent there) ? there : volume.profile.Add(kind);
+                    var parameter = kind.GetField(part[1], (System.Reflection.BindingFlags)52).GetValue(component);
+                    var value = parameter.GetType().GetProperty("value");
+                    var type = value.PropertyType;
+                    string text = one[(one.IndexOf('=') + 1)..];
+                    value.SetValue(parameter, type.IsEnum ? System.Enum.Parse(type, text) : System.Convert.ChangeType(text, type, System.Globalization.CultureInfo.InvariantCulture));
+                    ((UnityEngine.Rendering.VolumeParameter)parameter).overrideState = true;
+                }
+                return () => DestroyImmediate(volume.gameObject);
+            }
+            var field = System.Enum.Parse<FrameSettingsField>(what);
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(field, false);
+            return () => hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = false;
+        }
+
+        /// `-passes`: GPU time of every pass. Only in a development build (bench.sh -d).
+        IEnumerator Passes(string view, StringWriter report)
+        {
+            var found = new System.Collections.Generic.List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+            Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(found);
+            var on = new System.Collections.Generic.List<(string name, Unity.Profiling.ProfilerRecorder recorder)>();
+            foreach (var h in found)
+            {
+                var d = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(h);
+                if ((d.Flags & Unity.Profiling.LowLevel.MarkerFlags.SampleGPU) == 0) continue;
+                on.Add((d.Name, Unity.Profiling.ProfilerRecorder.StartNew(d.Category, d.Name, 120, Unity.Profiling.ProfilerRecorderOptions.SumAllSamplesInFrame | Unity.Profiling.ProfilerRecorderOptions.WrapAroundWhenCapacityReached | Unity.Profiling.ProfilerRecorderOptions.GpuRecorder)));
+            }
+            for (int i = 0; i < 180; i++) yield return null;
+            report.WriteLine($"== {view}, recorder {SystemInfo.supportsGpuRecorder}, {on.Count} markers");
+            var samples = new System.Collections.Generic.List<Unity.Profiling.ProfilerRecorderSample>();
+            foreach (var (name, ms) in on.Select(o => { samples.Clear(); o.recorder.CopyTo(samples); return (o.name, samples.Count == 0 ? 0 : samples.Average(s => s.Value) / 1e6); }).OrderByDescending(o => o.Item2).Take(60))
+                if (ms > 0.02) report.WriteLine($"{ms,7:0.00}  {name}");
+            foreach (var (_, recorder) in on) recorder.Dispose();
         }
 
         /// Plays one whole catch the way a careful player would.

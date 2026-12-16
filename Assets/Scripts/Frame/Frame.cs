@@ -123,6 +123,7 @@ public class Frame : MonoBehaviour
 
     void Take(Stand s)
     {
+        if (!float.IsFinite(s.yaw + s.pitch + s.campYaw)) s.yaw = s.pitch = s.campYaw = 0;
         Vector3 Firm(Vector3 p)
         {
             if (!float.IsFinite(p.x + p.y + p.z)) return safe.position;

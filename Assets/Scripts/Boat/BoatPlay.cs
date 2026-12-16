@@ -9,7 +9,7 @@ using UnityEngine.InputSystem.LowLevel;
 using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 
 /// `-boatcheck <folder> <stage>`: plays the boat in a built game with a made-up keyboard and mouse, writes pictures and a report there, then quits.
-/// One part of the round trip at a time, each under three minutes: launch, fish, island, rest, home (which leaves the boat afloat), continue. Nothing touches the player's own save.
+/// One part of the round trip at a time, each under three minutes: launch, fish, island, rest, home (which leaves the boat afloat), continue, rebuild (the window changes while rowing). Nothing touches the player's own save.
 public static class BoatPlay
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -18,7 +18,8 @@ public static class BoatPlay
         var args = Environment.GetCommandLineArgs();
         int at = Array.IndexOf(args, "-boatcheck");
         if (at < 0) return;
-        Save.Folder = Path.Combine(args[at + 1], "save");
+        // Every part begins a journey of its own, so none can trip over what another left behind; only `continue` takes up where `home` ended.
+        Save.Folder = Path.Combine(args[at + 1], "save-" + (args[at + 2] == "continue" ? "home" : args[at + 2]));
         var runner = new GameObject("Boat check").AddComponent<Runner>();
         UnityEngine.Object.DontDestroyOnLoad(runner.gameObject);
         (runner.folder, runner.stage) = (args[at + 1], args[at + 2]);
@@ -85,8 +86,20 @@ public static class BoatPlay
         float worstStep, worstRoll, worstHand, lowest = 9;
         Vector3 lastEye;
         float lastRoll;
+        bool over;
+        int faults;
         void LateUpdate()
         {
+            if (over) return;
+            bool lost = boat && player && !float.IsFinite(Here.x + Here.y + Here.z + Eye.position.x + Eye.position.y + Eye.position.z + Eye.eulerAngles.y);
+            if (lost || Time.realtimeSinceStartup > 180)
+            {
+                over = true;
+                Log(lost ? $"WRONG not a number: boat {Here}, eye {Eye.position}" : "WRONG three minutes are over");
+                StopAllCoroutines();
+                Application.Quit();
+                return;
+            }
             if (!boat || !player || Time.deltaTime <= 0) return;
             var eye = Eye.position;
             if (boat.Crewed) worstStep = Mathf.Max(worstStep, (eye - lastEye).magnitude / Mathf.Max(Time.deltaTime, 0.004f));
@@ -100,7 +113,7 @@ public static class BoatPlay
         {
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.runInBackground = true;
-            Application.logMessageReceived += (text, stack, type) => { if (type is LogType.Exception or LogType.Error) Log("WRONG " + text + " " + string.Join(" / ", stack.Split('\n').Take(6))); };
+            Application.logMessageReceived += (text, stack, type) => { if (type is LogType.Exception or LogType.Error && faults++ < 20) Log("WRONG " + text + " " + string.Join(" / ", stack.Split('\n').Take(6))); };
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
             player = GameObject.Find("Player");
@@ -109,7 +122,7 @@ public static class BoatPlay
             yield return new WaitForSecondsRealtime(8);
             yield return Press(Key.Enter); // new journey, or continue
             yield return new WaitForSecondsRealtime(8);
-            yield return stage switch { "launch" => Launch(), "fish" => Deep(), "island" => Isle(), "rest" => Ashore(), "home" => Home(), _ => Second() };
+            yield return stage switch { "launch" => Launch(), "fish" => Deep(), "island" => Isle(), "rest" => Ashore(), "home" => Home(), "rebuild" => Rebuild(), _ => Second() };
             Application.Quit();
         }
 
@@ -169,7 +182,7 @@ public static class BoatPlay
             yield return Shot("07-blade-pulling");
             while (sim.Now != HullSim.Beat.Return || sim.Phase < 0.35f) yield return null;
             yield return Shot("08-blade-dripping");
-            while (sim.Now != HullSim.Beat.Lift || sim.Phase < 0.9f) yield return null;
+            while (sim.Now != HullSim.Beat.Lift || sim.Phase < 0.5f) yield return null;
             Ahead(112, 30);
             yield return Wait(0.35f);
             yield return Shot("08-rings");
@@ -234,6 +247,7 @@ public static class BoatPlay
 
         IEnumerator Ashore()
         {
+            if (boat.Crewed) { Log("WRONG start: the save has the player in the boat; run this part after island or alone"); yield break; }
             boat.Lay(boat.isle);
             var ring = FindAnyObjectByType<Island>().ring.position;
             var falls = On<Falls>();
@@ -287,66 +301,63 @@ public static class BoatPlay
             for (float t = 0; t < 10 && !On<CharacterController>().enabled; t += Time.deltaTime) yield return null;
             Expect(On<CharacterController>().enabled && player.transform.position.y > -0.6f, $"ashore at home, feet at {player.transform.position.y:0.00} m");
             yield return Wait(0.5f);
+            Look(Here);
+            yield return Wait(0.3f);
             yield return Press(Key.E);
             for (float t = 0; t < 14 && !On<Rower>().Aboard; t += Time.deltaTime) yield return null;
+            Expect(On<Rower>().Aboard, "off again");
             Keys(Key.S); yield return Wait(9); Keys();
             Log($"left afloat at {Here}"); // quitting writes the journey
         }
 
+        /// The old char itself, sent to the bait by hand: it comes too rarely to wait for.
         IEnumerator Fish()
         {
             var angler = On<Angler>();
             angler.bot = true;
             Ahead(0, 2);
             // Still gliding towards the float, the line would hang slack and the fish throw the hook.
-            for (float t = 0; t < 40 && boat.Sim.Velocity.magnitude > 0.25f; t += Time.deltaTime) yield return null;
+            for (float t = 0; t < 20 && boat.Sim.Velocity.magnitude > 0.25f; t += Time.deltaTime) yield return null;
+            angler.Hold = true; yield return Wait(0.9f); angler.Hold = false;
+            yield return Wait(3);
+            yield return Shot("12-cast");
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            System.Reflection.FieldInfo Field(string name) => typeof(Angler).GetField(name, hidden);
+            Field("wait").SetValue(angler, 1000f);
+            Field("kind").SetValue(angler, Angler.Old);
+            Field("kg").SetValue(angler, 4.8f);
+            Field("fish").SetValue(angler, ((global::Fish[])Field("shoal").GetValue(angler))[2]);
+            var bait = angler.Sim.FloatPosition;
+            Expect(angler.Sim.SendFish(bait + new Vector3(3, -1.2f, 0), 4.8f, 34), "the old char comes");
+            for (float t = 0; t < 45 && angler.Sim.Fish != FishState.Taking; t += Time.deltaTime) yield return null;
+            angler.Reel = true; yield return Wait(0.3f);
+            angler.Hold = true; yield return null; yield return null; angler.Hold = false;
+            yield return Wait(0.1f);
+            Expect(angler.Sim.Fish == FishState.Hooked, "hooked");
             var start = Here;
-            for (int attempt = 0; attempt < 2; attempt++)
+            var way = angler.Sim.FishPosition - start; way.y = 0;
+            float pulled = 0, next = 3;
+            for (float t = 0; t < 75 && angler.Sim.Fish == FishState.Hooked; t += Time.deltaTime)
             {
-                angler.Hold = true; yield return Wait(0.9f); angler.Hold = false;
-                yield return Wait(2.5f);
-                if (attempt == 0) yield return Shot("12-cast");
-                for (float t = 0; t < 45 && angler.Sim.Fish != FishState.Taking; t += Time.deltaTime) yield return null;
-                if (angler.Sim.Fish != FishState.Taking) { Log("nothing bit in a minute"); break; }
-                yield return Wait(0.25f);
-                angler.Hold = true; yield return null; yield return null; angler.Hold = false;
-                yield return Wait(0.1f);
-                if (angler.Sim.Fish != FishState.Hooked) continue;
-                start = Here;
-                var fish = angler.Sim.FishPosition;
-                float pulled = 0;
-                for (float t = 0; t < 90 && angler.Sim.Fish == FishState.Hooked; t += Time.deltaTime)
-                {
-                    angler.Reel = angler.Sim.Tension < 9;
-                    pulled = Mathf.Max(pulled, boat.Sim.Pull.magnitude);
-                    if (Math.Abs(t - 3) < Time.deltaTime * 0.6f) yield return Shot("13-fight");
-                    yield return null;
-                }
-                angler.Reel = false;
-                Log($"fight ended {angler.Sim.Fish}, pulled with up to {pulled:0} N, the boat moved {Vector3.Dot(Here - start, (fish - start).normalized):0.0} m towards it");
-                if (angler.Sim.Fish == FishState.Landed) break;
-                yield return Wait(3);
-                angler.Reel = true; yield return Wait(20); angler.Reel = false;
+                angler.Reel = angler.Sim.Tension < 12;
+                pulled = Mathf.Max(pulled, boat.Sim.Pull.magnitude);
+                if (t > next) { next = 999; yield return Shot("13-fight"); }
+                yield return null;
             }
-            if (angler.Sim.Fish == FishState.Landed)
-            {
-                yield return Wait(1.5f);
-                for (float a = 0; a < 85; a += 60 * Time.deltaTime) { Ahead(a, 22); yield return null; } // turned at once, the line would be taken for lost
-                yield return Wait(1.5f);
-                yield return Shot("14-landed");
-                Log($"{Angler.Catches[^1].kind} {Angler.Catches[^1].kg:0.00} kg, {Angler.Catches[^1].where}");
-                angler.Reel = true; yield return null; yield return null; angler.Reel = false;
-                yield return Wait(2.2f);
-                Expect(angler.Kneeling, "leans over the side to let it go");
-                yield return Shot("15-release");
-                yield return Wait(6);
-                Expect(!angler.Kneeling && On<Walker>().Seated && On<Rower>().Aboard, "sits again");
-            }
-            angler.Reel = true; yield return Wait(1); for (float t = 0; t < 40 && angler.Sim.LineLength > 1.1f; t += Time.deltaTime) yield return null;
             angler.Reel = false;
+            Log($"fight ended {angler.Sim.Fish}, pulled with up to {pulled:0} N, the boat moved {(Here - start).magnitude:0.0} m, {Vector3.Dot(Here - start, way.normalized):0.0} m towards where it was hooked");
+            if (angler.Sim.Fish != FishState.Landed) yield break;
+            for (float a = 0; a < 85; a += 60 * Time.deltaTime) { Ahead(a, 22); yield return null; } // turned at once, the line would be taken for lost
+            yield return Wait(1.5f);
+            yield return Shot("14-landed");
+            Log($"{Angler.Catches[^1].kind} {Angler.Catches[^1].kg:0.00} kg, {Angler.Catches[^1].where}");
+            angler.Reel = true; yield return null; yield return null; angler.Reel = false;
+            yield return Wait(4);
+            Expect(angler.Kneeling, "leans over the side to let it go");
+            yield return Shot("15-release");
+            yield return Wait(15);
+            Expect(!angler.Kneeling && On<Walker>().Seated && On<Rower>().Aboard, "sits again");
             angler.bot = false;
-            Ahead(0, 5);
-            yield return Wait(0.5f);
         }
 
         /// Rows with the keys alone, as a person steers: ahead, and a turn when the bow is off.
@@ -366,11 +377,42 @@ public static class BoatPlay
                 off -= turning * 1.5f; // where the bow will come to rest
                 if (off > 12) keys.Add(Key.D); else if (off < -12) keys.Add(Key.A);
                 Keys(keys.ToArray());
+                if ((int)((Time.time - start) / 4) != (int)((Time.time - start - 0.25f) / 4)) Log($"    {string.Join("+", keys)} off {off:0} turning {turning:0} speed {boat.Sim.Speed:0.00} aside {Vector3.Dot(boat.Sim.Velocity, boat.transform.right):0.00} aground {boat.Sim.Aground:0.00} {boat.Sim.Now}");
                 yield return Wait(0.25f);
             }
             Keys();
             Log($"rowed {(Here - from).magnitude:0} m in {Time.time - start:0} s, {(to - Here).magnitude:0} m from the goal");
             if (ashore) yield return Wait(2.5f);
+        }
+
+        /// Rows while the pipeline is made anew again and again, and asks the engine itself what it says about the water meanwhile.
+        IEnumerator Rebuild()
+        {
+            yield return Float(new Vector3(800, 0, 40), Middle);
+            yield return Press(Key.W);
+            yield return Wait(2);
+            Keys(Key.W);
+            int lies = 0, nan = 0;
+            float worst = 0, high = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                Settings.Fit(i % 2 == 0 ? 3120 : 1280, i % 2 == 0 ? 1304 : 720);
+                for (int f = 0; f < 90; f++)
+                {
+                    var search = new UnityEngine.Rendering.HighDefinition.WaterSearchParameters { startPositionWS = Here, targetPositionWS = Here, error = 0.01f, maxIterations = 6 };
+                    if (boat.water.ProjectPointOnWaterSurface(search, out var raw))
+                    {
+                        float y = raw.projectedPositionWS.y;
+                        if (!float.IsFinite(y)) nan++;
+                        else if (Mathf.Abs(y) > 0.6f) { lies++; worst = Mathf.Max(worst, Mathf.Abs(y)); }
+                    }
+                    high = Mathf.Max(high, Mathf.Abs(Here.y));
+                    yield return null;
+                }
+            }
+            Keys();
+            Log($"the engine itself: {nan} times not a number, {lies} times over 0.6 m, at worst {worst:0.0} m");
+            Expect(high < 0.4f && boat.Sim.Speed > 0.4f, $"the boat rows on at {boat.Sim.Speed:0.00} m/s and never left the water by more than {high:0.00} m");
         }
 
         IEnumerator Second()

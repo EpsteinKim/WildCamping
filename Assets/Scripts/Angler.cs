@@ -359,7 +359,7 @@ public class Angler : MonoBehaviour
         search.targetPositionWS = p;
         search.error = 0.01f;
         search.maxIterations = 8;
-        return here.ProjectPointOnWaterSurface(search, out found) ? found.projectedPositionWS.y : here.transform.position.y;
+        return WaterLevel.Read(here, search, ref found);
     }
 
     /// Puts the grip in the hand and returns where an unbent tip would be.
@@ -478,8 +478,13 @@ public class Angler : MonoBehaviour
         pitching = Mathf.DeltaAngle(walker.Pitch, -Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg - 6);
     }
 
-    /// Where the eye is when kneeling, leaning over the water, from the feet.
-    Vector3 Knees() => new(0, Mathf.Max(Rower.Under ? 0.8f : 0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z)) - 0.36f, 0.2f, 1.1f));
+    /// Where the eye is when kneeling, leaning over the water, from the feet. From a boat the shoulder has to come out over the rail.
+    Vector3 Knees()
+    {
+        float far = Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z));
+        if (Rower.Under) return new(0, 0.9f, far - 0.12f);
+        return new(0, Mathf.Max(0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(far - 0.36f, 0.2f, 1.1f));
+    }
 
     /// Down to the water, a rest in the hand, away with a flick, and up again. The old char takes its time.
     void LetGo(float dt)

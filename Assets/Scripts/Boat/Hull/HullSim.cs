@@ -49,6 +49,7 @@ public class HullSim
     Vector3 velocity;
     float yaw, spin, height, rise, pitch, pitching, roll, rolling, phase, blend, wanted0, wanted1;
     double ahead;
+    bool told;
 
     public void Put(Vector3 at, float heading)
     {
@@ -74,10 +75,32 @@ public class HullSim
 
     public void Tick(float dt)
     {
-        dt = Mathf.Min(dt, 0.1f);
-        while (ahead < dt - 1e-6) { ahead += Step; Advance(Step); }
+        dt = Mathf.Clamp(dt, 0, 0.1f); // after a hitch it goes slower instead of catching up
+        while (ahead < dt - 1e-6)
+        {
+            ahead += Step;
+            var last = now;
+            if (Finite) Advance(Step);
+            if (!Finite) { Recover(last); break; }
+        }
         ahead -= dt;
         blend = 1 - (float)(ahead / Step);
+    }
+
+    bool Finite => float.IsFinite(now.at.x + now.at.y + now.at.z + yaw + spin + height + rise + pitch + pitching + roll + rolling + velocity.x + velocity.y + velocity.z + phase + Aground
+        + Oars[0].Sweep + Oars[0].Load + Oars[1].Sweep + Oars[1].Load
+        + Water[0] + Water[1] + Water[2] + Water[3] + Water[4] + Pull.x + Pull.z + Wind.x + Wind.z); // a comparison swallows NaN, and the hull would fall to the bed
+
+    /// A step that gave no number is not taken: the boat rests where it last was.
+    void Recover((Vector3 at, Quaternion turn) last)
+    {
+        if (!told) Debug.LogError($"The boat's step was not finite and was dropped. Water {string.Join(" ", Water)}, wind {Wind}, pull {Pull}, at {last.at}");
+        told = true;
+        var view = last.turn.eulerAngles;
+        (yaw, pitch, roll, height) = (view.y, -Mathf.DeltaAngle(0, view.x), -Mathf.DeltaAngle(0, view.z), last.at.y);
+        (velocity, spin, rise, pitching, rolling, phase, Aground, Now) = (Vector3.zero, 0, 0, 0, 0, 0, 0, Beat.Rest);
+        foreach (var o in Oars) (o.Sweep, o.stroke, o.from, o.Dip, o.Load, o.Command) = (0, 0, 0, 0, 0, 0);
+        before = now = last;
     }
 
     Quaternion Attitude => Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-pitch, 0, -roll);

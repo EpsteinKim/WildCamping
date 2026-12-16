@@ -18,7 +18,13 @@ public class Boat : MonoBehaviour
     /// Where it lies when the journey begins, and where it is found on the island by one who woke there without it.
     public Pose home, isle;
 
-    [Serializable] public struct Berth { public Vector3 at; public float yaw; public bool crewed; }
+    [Serializable] public struct Berth
+    {
+        public Vector3 at; public float yaw; public bool crewed;
+        public readonly bool Sound => float.IsFinite(at.x + at.y + at.z + yaw) && Mathf.Max(Mathf.Abs(at.x), Mathf.Abs(at.z)) < Landscape.Size / 2;
+    }
+
+    Berth Home => new() { at = home.position, yaw = home.rotation.eulerAngles.y };
 
     public HullSim Sim { get; private set; } = new();
     /// The hands hold on to these: at the grip of each oar, not rolling with the blade.
@@ -57,9 +63,9 @@ public class Boat : MonoBehaviour
     void Start()
     {
         life = FindAnyObjectByType<Wildlife>();
-        Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed }, b =>
+        Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed } is { Sound: true } here ? here : Home, b =>
         {
-            if (!float.IsFinite(b.at.x + b.at.z + b.yaw) || new Vector2(b.at.x, b.at.z).magnitude > Landscape.Size / 2) b = new Berth { at = home.position, yaw = home.rotation.eulerAngles.y };
+            if (!b.Sound) b = Home; // a file anyone can edit
             Crewed = b.crewed;
             Lay(new Pose(b.at, Quaternion.Euler(0, b.yaw, 0)));
         });
@@ -108,7 +114,7 @@ public class Boat : MonoBehaviour
         s.targetPositionWS = p;
         s.error = 0.01f;
         s.maxIterations = 6;
-        return water.ProjectPointOnWaterSurface(s, out found[which]) ? found[which].projectedPositionWS.y : water.transform.position.y;
+        return WaterLevel.Read(water, s, ref found[which]);
     }
 
     void Stones()

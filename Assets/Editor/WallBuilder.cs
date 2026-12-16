@@ -155,6 +155,7 @@ public static class WallBuilder
                 // The cairn, the pages and the blocks at both ends already stand on their ground.
                 float own = Mathf.Max(1 - Soft(6, 11, Vector2.Distance(new Vector2(x, z), Sites.Summit)), 1 - Soft(17, 22, Vector2.Distance(new Vector2(x, z), Sites.Foot))), old = h[j, i];
                 // Behind a face the ground follows the same lean, hidden under the rock in the middle and covering its sides, here more, there less.
+                bool under = false; // a face, or so close to its side that the two must fit
                 float behind = 0, before = 0, cover = Mathf.PerlinNoise(x / 2.9f + 30, z / 2.9f + y / 5 + 30) * 2.6f;
                 foreach (var p in Pitches)
                 {
@@ -162,6 +163,7 @@ public static class WallBuilder
                     float into = Vector3.Dot(off, p.into), side = Mathf.Abs(Vector3.Dot(off, p.Right));
                     before = Mathf.Max(before, 1 - Soft(0, 5, Mathf.Max(side - p.wide / 2, -7 - into, into - p.Depth - 2)));
                     if (side > p.wide / 2 + 8 || into < -1 || into > p.Depth + 1.2f) continue;
+                    under |= side < p.wide / 2 + 2;
                     float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
                     float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f);
                     y = Mathf.Lerp(y, wall, weight);
@@ -173,7 +175,8 @@ public static class WallBuilder
                 float bulge = Mathf.Max(0, Mathf.PerlinNoise(x / 6.5f + 110, z / 6.5f + 110) - 0.35f) * 4 * (1 - before);
                 float steep = Mathf.Lerp(3.5f, 7, Mathf.PerlinNoise(x / 10 + 140, z / 10 + 140));
                 // Rounded where it begins: the grid turns a sharp kink into saw teeth.
-                float Bent(float a) => a <= 0 ? 0 : behind > 0 ? a * 8 : steep * a * a / (a + 1.3f);
+                float Bent(float a) => a <= 0 ? 0 : under ? a * 8 : steep * a * a / (a + 1.3f);
+                float mixed = 0, shares = 0;
                 foreach (var (a, b, wa, wb) in level)
                 {
                     Vector2 A = new(a.x, a.z), along = new Vector2(b.x, b.z) - A, q = new Vector2(x, z) - A;
@@ -184,18 +187,24 @@ public static class WallBuilder
                     float past = outside ? away - bulge : away;
                     // Cut and filled steeper than the mountain itself, so that both run out soon.
                     float here = Mathf.Lerp(a.y, b.y, t);
-                    most = Mathf.Min(most, here + (outside ? 0.25f * Mathf.Max(0, past) + 2.5f * Mathf.Max(0, past - 13) : Bent(past)));
-                    if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, here - Bent(past) * 0.7f);
+                    float above = here + (outside ? 0.25f * Mathf.Max(0, past) + 2.5f * Mathf.Max(0, past - 13) : Bent(past)), below = here - Bent(past) * 0.7f;
+                    most = Mathf.Min(most, above);
+                    if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, below);
+                    float pull = Mathf.Pow(Mathf.Max(0.05f, away), -3);
+                    mixed += here * pull;
+                    shares += pull;
                     near = Mathf.Min(near, away);
                     // Where two level pieces meet they run into each other.
                     float inside = Mathf.Max(0, 0.6f - away);
                     flat += here * inside * inside;
                     share += inside * inside;
                 }
-                y = near <= 0 ? flat / share : Mathf.Max(Mathf.Min(y, most), Mathf.Min(least, most));
+                // One ledge close above another: neither cut nor fill has room, so the rock goes evenly from one to the other. Else it would drop twenty metres in one cell.
+                float between = least > most && !under ? mixed / shares : Mathf.Min(least, most);
+                y = near <= 0 ? flat / share : Mathf.Max(Mathf.Min(y, most), between);
                 if (near <= 0.5f) y += (Mathf.PerlinNoise(x / 2.7f, z / 2.7f) - 0.5f) * 0.09f;
                 walked[j, i] = Mathf.Clamp01(1 - near / 1.5f);
-                loose[j, i] = near > 0.8f && apart < 45 && behind < 0.1f && own == 0;
+                loose[j, i] = near > 0.8f && apart < 45 && !under && own == 0;
                 h[j, i] = Mathf.Lerp((y - Landscape.Bottom) / Landscape.Height, old, own);
             }
         });

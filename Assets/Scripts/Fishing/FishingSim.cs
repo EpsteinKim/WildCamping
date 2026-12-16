@@ -49,6 +49,18 @@ public class FishingSim
     public float Drag { get => line.Drag; set => line.Drag = Mathf.Max(0, value); } // above BreakingLoad the line can break
     public float BreakingLoad { get => line.BreakingLoad; set => line.BreakingLoad = Mathf.Max(0, value); }
 
+    /// A spoon instead of float and hook: it sinks, comes up when it is reeled, and lies on the Floor.
+    public readonly bool Lure;
+    /// Height of the ground under the lure.
+    public float Floor { get; set; } = float.NegativeInfinity;
+    /// The lure hangs in something and does not move.
+    public bool Stuck { get; set; }
+    /// Line runs off freely behind a sinking lure until the reel is turned.
+    public bool Open { get; set; }
+    /// A fish in a stream cannot go below the Bottom.
+    public bool Shallow { get; set; }
+
+    readonly float weight = FloatMass, lift = FloatLift, hold = 0.07f;
     readonly FishingLine line;
     readonly System.Random random;
     Body bob, hook, fish;
@@ -58,8 +70,10 @@ public class FishingSim
     bool casting, running, digs;
     double ahead; // the simulation runs up to one step past the frame, and the frame is blended back from it
 
-    public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0)
+    public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0, bool lure = false)
     {
+        Lure = lure;
+        if (lure) (weight, lift, hold) = (0.014f, 0.005f, 0.16f); // sinks at about half a metre a second
         random = new System.Random(seed);
         tip = rodTip;
         water = waterHeight;
@@ -93,6 +107,45 @@ public class FishingSim
         FishPosition = from;
         Fish = FishState.Approaching;
         return true;
+    }
+
+    /// Puts a fish straight on the line: one that took a fly or a lure. The line runs tight from the tip to its mouth.
+    public bool Hook(Vector3 at, float kilograms, float fishStrength, bool digger = false)
+    {
+        if (Fish != FishState.None || line.Broken || !Finite(at)) return false;
+        (mass, strength, Stamina, digs) = (Mathf.Max(0.05f, kilograms), Mathf.Max(0.1f, fishStrength), 1, digger);
+        fish = new Body { At = at, Before = at };
+        FishPosition = at;
+        var way = tip - at;
+        float far = Mathf.Max(way.magnitude, 1e-3f);
+        bob = new Body { At = at + way * Mathf.Min(1, Leader / far) };
+        bob.Before = bob.At;
+        hook = new Body { At = at, Before = at };
+        line.Length = Mathf.Clamp(far - Leader, FishingLine.Shortest, FishingLine.Spool);
+        line.Lay(tip, bob.At);
+        casting = running = Stuck = Open = false;
+        timer = slackTime = leaderStrain = 0;
+        depth = water - at.y + 0.5f;
+        heading = wanted = Away(60);
+        Fish = FishState.Hooked;
+        Happened?.Invoke(FishingEvent.Hooked);
+        return true;
+    }
+
+    /// Holds the bait at a place: in a mouth, or where the fly lies that another line carries.
+    public void Carry(Vector3 to)
+    {
+        if (!Finite(to) || Biting) return;
+        bob = new Body { At = to, Before = to };
+        FloatPosition = to;
+    }
+
+    /// A fish that came to the bank goes back to where it was and turns along `way`.
+    public void Bank(Vector3 to, Vector3 way)
+    {
+        fish.At = fish.Before = to;
+        fish.Velocity = Vector3.Project(fish.Velocity, way) * 0.8f;
+        heading = wanted = way;
     }
 
     public void Strike()
@@ -144,18 +197,28 @@ public class FishingSim
         bool biting = Biting;
 
         float under = Mathf.Clamp01((water - bob.At.y) / FloatHeight + 0.5f);
-        bob.Velocity.y += (FloatLift * under / FloatMass - 1) * Gravity * h;
+        bob.Velocity.y += (lift * under / weight - 1) * Gravity * h;
+        if (Lure) bob.Velocity.y += Mathf.Min(1.1f, (new Vector2(bob.Velocity.x, bob.Velocity.z) / 0.8f).sqrMagnitude) * (1 - lift / weight) * Gravity * under * h; // a spoon planes on the water it is drawn through
         var carried = Current * under; // the water holds it back, or takes it along
         bob.Velocity -= carried;
-        Resist(ref bob.Velocity, FloatMass, 0.07f * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);
+        Resist(ref bob.Velocity, weight, hold * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);
         bob.Velocity += carried;
-        if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, FloatMass, 0, h);
+        if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, weight, 0, h);
+        if (Stuck) bob.Velocity = Vector3.zero;
         bob.Move(h);
+        if (Lure && bob.At.y < Floor && !biting)
+        {
+            bob.At.y = Mathf.Min(Floor, bob.At.y + 2 * h);
+            bob.Velocity = new Vector3(bob.Velocity.x * 0.96f, 0, bob.Velocity.z * 0.96f);
+        }
+        if (reel > 0) Open = false;
+        if (Open && !casting && !biting) line.Length = Mathf.Clamp(Vector3.Distance(tip, bob.At) * 1.01f, line.Length, FishingLine.Spool);
 
         if (Fish != FishState.None)
         {
             if (biting) line.Pull(tip, fish.At, ref fish.Velocity, mass, Leader, h);
             fish.Move(h);
+            if (Shallow) fish.At.y = Mathf.Max(fish.At.y, water - Bottom + 0.05f);
         }
 
         if (casting)

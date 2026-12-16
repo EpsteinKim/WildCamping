@@ -1,0 +1,190 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+public class TackleTests
+{
+    static Vector3 Tip(float swing, float _)
+    {
+        float up = (38 - swing) * Mathf.Deg2Rad;
+        return new Vector3(0.18f, 1.4f, 0.4f + swing / 75 * 0.15f) + new Vector3(0, Mathf.Sin(up), Mathf.Cos(up)) * 2.7f;
+    }
+
+    /// Back and forward strokes of the same length, then nothing. `each` sees the line after every frame.
+    static FlyLine Cast(int fps, float stroke, int strokes, Action<FlyLine, float> each = null)
+    {
+        var line = new FlyLine(Tip(0, 1));
+        for (int f = 0; f < 10 * fps; f++)
+        {
+            float t = f / (float)fps - 0.5f;
+            int n = Mathf.FloorToInt((t + 1e-4f) / stroke);
+            for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i]) = (0, -2);
+            line.Tick(1f / fps, Tip, t >= -1e-4f && n < strokes && n % 2 == 0, 0);
+            each?.Invoke(line, t);
+        }
+        return line;
+    }
+
+    [Test]
+    public void GoodTimingCarriesTheFlyFarAndBadTimingShort()
+    {
+        float good = Cast(60, 1, 4).Fly.z, hurried = Cast(60, 0.4f, 4).Fly.z;
+        TestContext.WriteLine($"good {good}, hurried {hurried}");
+        Assert.That(good, Is.InRange(10, 16));
+        Assert.That(hurried, Is.LessThan(good * 0.6f));
+    }
+
+    [Test]
+    public void FlyCastIsTheSameAt30And120Fps([Values(0.6f, 0.8f, 1)] float stroke)
+    {
+        FlyLine slow = Cast(30, stroke, 4), fast = Cast(120, stroke, 4);
+        Assert.That(Vector3.Distance(slow.Fly, fast.Fly), Is.LessThan(0.1f));
+        Assert.That(slow.Length, Is.EqualTo(fast.Length).Within(0.05f));
+    }
+
+    [Test]
+    public void ALoopTravelsAlongTheLine()
+    {
+        // In the last forward cast the fly trails behind while the front of the line, the loop, runs ahead of it and outwards.
+        float widest = 0, first = 0, end = 0;
+        Cast(60, 1, 4, (line, t) =>
+        {
+            if (t is < 3.4f or > 4) return;
+            float front = Enumerable.Range(0, line.Count).Max(i => line.Points[i].z);
+            widest = Mathf.Max(widest, front - line.Fly.z);
+            if (first == 0) first = front;
+            end = front;
+        });
+        TestContext.WriteLine($"fly trails by {widest} m, loop from {first} to {end} m");
+        Assert.That(widest, Is.GreaterThan(3));
+        Assert.That(end, Is.GreaterThan(first + 5));
+    }
+
+    [Test]
+    public void FlyLineKeepsItsLength() => Cast(30, 0.7f, 6, (line, _) =>
+    {
+        for (int i = 1; i < line.Count; i++) Assert.That(Vector3.Distance(line.Points[i - 1], line.Points[i]), Is.LessThan(FlyLine.Piece * 1.1f));
+        Assert.That(line.Fly.magnitude, Is.LessThan(30));
+    });
+
+    [Test]
+    public void TheFlyDriftsAndTheHandBringsItBack()
+    {
+        var line = Cast(60, 1, 2);
+        var lay = line.Fly;
+        for (int f = 0; f < 120; f++)
+        {
+            for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i], line.Flow[i]) = (0, -2, Vector3.right * 0.4f);
+            line.Tick(1 / 60f, Tip, false, 0);
+        }
+        Assert.That(line.Fly.x - lay.x, Is.InRange(0.5f, 0.9f));
+        Assert.That(line.Wet);
+        float length = line.Length;
+        for (int f = 0; f < 60; f++) line.Tick(1 / 60f, Tip, false, 1);
+        Assert.That(line.Length, Is.EqualTo(length - 1).Within(0.02f));
+    }
+
+    static Chase Follow(int fps, int seed, bool fly, Func<float, Vector3> bait, Func<float, float> moving, Func<Chase, float, bool> until, out float when)
+    {
+        var fish = new Chase(new Vector3(2, -1.5f, 2), bait(0), fly, seed);
+        for (int f = 1; f < 40 * fps; f++)
+        {
+            when = f / (float)fps;
+            fish.Tick(1f / fps, bait(when), moving(when), -5);
+            if (until(fish, when)) return fish;
+        }
+        when = 99;
+        return fish;
+    }
+
+    [Test]
+    public void AFishRisesToAFreeFlyAndLeavesADraggedOne([Values(30, 120)] int fps)
+    {
+        for (int seed = 1; seed < 6; seed++)
+        {
+            Follow(fps, seed, true, t => Vector3.right * (0.3f * t), _ => 0, (c, _) => c.State == ChaseState.Taken, out float took);
+            Assert.That(took, Is.InRange(1, 12));
+            var shy = Follow(fps, seed, true, t => Vector3.right * (0.3f * t), _ => 0.5f, (c, _) => c.State is ChaseState.Taken or ChaseState.Gone, out _);
+            Assert.That(shy.State, Is.EqualTo(ChaseState.Gone));
+        }
+    }
+
+    [Test]
+    public void TheStrikeComesABreathAfterTheRise()
+    {
+        Chase Rise(float wait) { float since = 0; return Follow(60, 3, true, _ => Vector3.zero, _ => 0, (c, _) => c.State == ChaseState.Taken && (since += 1 / 60f) > wait, out _); }
+        Assert.That(Rise(0).Strike(), Is.False);
+        Assert.That(Rise(0.4f).Strike(), Is.True);
+        Assert.That(Rise(2.5f).Strike(), Is.False);
+    }
+
+    [Test]
+    public void APausedLureIsTakenAndADeadOneIsLeft([Values(30, 120)] int fps)
+    {
+        for (int seed = 1; seed < 6; seed++)
+        {
+            // Two seconds of reeling, one of rest.
+            float Way(float t) => Mathf.Floor(t / 3) * 2 + Mathf.Min(t % 3, 2);
+            Follow(fps, seed, false, t => new Vector3(0, -1, -Way(t) * 0.8f), t => t % 3 < 2 ? 0.8f : 0.05f, (c, _) => c.State == ChaseState.Taken, out float took);
+            Assert.That(took, Is.LessThan(20));
+            var dead = Follow(fps, seed, false, _ => Vector3.down, _ => 0, (c, _) => c.State is ChaseState.Taken or ChaseState.Gone, out _);
+            Assert.That(dead.State, Is.EqualTo(ChaseState.Gone));
+        }
+    }
+
+    static readonly Vector3 Rod = new(0, 2.5f, 0);
+
+    static FishingSim Thrown(int fps, float sink)
+    {
+        var sim = new FishingSim(Rod, 0, 1, true) { Floor = -8 };
+        sim.Cast(new Vector3(0, 9, 18));
+        bool down = false;
+        sim.Happened += e => { if (e == FishingEvent.Splash) down = sim.Open = true; };
+        for (int f = 0; f < 6 * fps && !down; f++) sim.Tick(1f / fps, Rod, 0, 0);
+        Assert.That(down);
+        for (int f = 0; f < sink * fps; f++) sim.Tick(1f / fps, Rod, 0, 0);
+        return sim;
+    }
+
+    [Test]
+    public void TheLureSinksByCountAndRisesWhenReeled([Values(30, 120)] int fps)
+    {
+        float four = Thrown(fps, 4).FloatPosition.y;
+        var sim = Thrown(fps, 8);
+        float eight = sim.FloatPosition.y, far = sim.FloatPosition.z;
+        TestContext.WriteLine($"{far} m out; 4 s {four}, 8 s {eight}");
+        Assert.That(far, Is.GreaterThan(20));
+        Assert.That(four, Is.InRange(-3, -1.5f));
+        Assert.That(eight, Is.InRange(-5.5f, -3));
+        for (int f = 0; f < 10 * fps; f++) sim.Tick(1f / fps, Rod, 0, 0.95f);
+        Assert.That(sim.FloatPosition.y, Is.GreaterThan(eight + 0.4f));
+        Assert.That(sim.FloatPosition.z, Is.LessThan(far - 6));
+    }
+
+    [Test]
+    public void AStuckLureBendsTheRodButNeverBreaksTheLine()
+    {
+        var sim = Thrown(60, 20);
+        Assert.That(sim.FloatPosition.y, Is.EqualTo(-8).Within(0.05f));
+        sim.Stuck = true;
+        var at = sim.FloatPosition;
+        for (int f = 0; f < 600; f++) sim.Tick(1 / 60f, Rod, 0, 0.95f);
+        Assert.That(sim.Tension, Is.GreaterThan(6));
+        Assert.That(sim.LineBroken, Is.False);
+        Assert.That(Vector3.Distance(sim.FloatPosition, at), Is.LessThan(0.01f));
+    }
+
+    [Test]
+    public void AFishHookedOnAFlyCanBeLanded([Values(30, 120)] int fps)
+    {
+        var sim = new FishingSim(Rod, 0, 2) { Bottom = 1, Shallow = true };
+        Assert.That(sim.Hook(new Vector3(1, -0.3f, 9), 0.4f, 5));
+        for (int f = 0; f < 120 * fps && sim.Fish == FishState.Hooked; f++)
+        {
+            sim.Tick(1f / fps, Rod, 0, sim.Tension < 6 ? 0.95f : 0);
+            Assert.That(sim.FishPosition.y, Is.GreaterThan(-1.01f));
+        }
+        Assert.That(sim.Fish, Is.EqualTo(FishState.Landed));
+    }
+}

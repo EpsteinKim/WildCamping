@@ -1,0 +1,203 @@
+using System;
+using UnityEngine;
+
+/// A heavy floating fly line in the air and on the water: a chain of weighted points that keeps its length exactly, so a tip that stops sends a loop down the line.
+/// Points run from the fly (0) to the last one before the rod tip. Units are metres, seconds and kilograms.
+public class FlyLine
+{
+    public const float Piece = 0.25f, Least = 3.2f, Most = 15;
+    const float Step = 1 / 240f, Gravity = 9.81f, Aloft = 0.75f, TopSpeed = 45;
+    const int LeaderPieces = 9, Room = 72;
+    const float LineMass = 0.0011f * Piece, FlyMass = 0.00012f, Rub = 0.02f, Ready = 0.003f;
+
+    /// What lies around each point, set before every Tick for the points of Points: height of the water (NaN for none), its current, and the ground.
+    public readonly float[] Water = new float[Room], Ground = new float[Room];
+    public readonly Vector3[] Flow = new Vector3[Room];
+    public readonly Vector3[] Points = new Vector3[Room];
+    public int Count { get; private set; }
+    public float Length => (Count - 1) * Piece + last;
+    public Vector3 Fly => Points[0];
+    public Vector3 FlySpeed { get; private set; }
+    /// Pull on the rod tip in newtons, smoothed over a few steps.
+    public float Tension { get; private set; }
+    /// Line that the caster lets go as soon as the loop pulls at it, in metres.
+    public float Shoot { get; private set; }
+    /// How far the line is stretched out between tip and fly: 1 is straight.
+    public float Straight => Vector3.Distance(tip, Points[0]) / Length;
+    public bool Wet => Points[0].y < Water[0] + 0.03f;
+    /// The caster: no line passes through this upright post.
+    public Vector3 Body { get; set; }
+    public float BodyTop { get; set; } = float.NegativeInfinity;
+
+    /// The rod is held back; a cast is under way until the fly is down; how well the last stroke loaded the rod, 0 to 1.
+    public bool Back { get; private set; }
+    public bool Casting { get; private set; }
+    public float Loaded { get; private set; }
+    /// Degrees of the rod from where it is held at rest, negative to the back.
+    public float Swing { get; private set; }
+
+    readonly Vector3[] at = new Vector3[Room], before = new Vector3[Room], speed = new Vector3[Room];
+    readonly float[] light = new float[Room], a = new float[Room], b = new float[Room], c = new float[Room], d = new float[Room];
+    readonly Vector3[] way = new Vector3[Room];
+    Vector3 tip;
+    Vector3 heading;
+    float last, running, swingSpeed, since, pending;
+    double ahead;
+
+    public FlyLine(Vector3 rodTip) => Reset(rodTip);
+
+    /// Hanging from the tip with as little line out as there can be.
+    public void Reset(Vector3 rodTip)
+    {
+        tip = rodTip;
+        Count = (int)(Least / Piece);
+        last = Least - (Count - 1) * Piece;
+        for (int i = 0; i < Room; i++)
+        {
+            // The leader tapers to a hair, so the last of the cast turns it over instead of piling it up.
+            light[i] = 1 / (i == 0 ? FlyMass : LineMass * (i < LeaderPieces ? Mathf.Lerp(0.12f, 0.8f, i / (float)LeaderPieces) : 1));
+            (Water[i], Ground[i], Flow[i]) = (float.NaN, float.NegativeInfinity, Vector3.zero);
+        }
+        for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + Vector3.down * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
+        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since) = (0, 0, 0, 0, 0, 0, 0, 9);
+        Back = Casting = false;
+        Show(1);
+    }
+
+    /// `rodTip` gives the tip for a swing of the rod in degrees and a moment from 0, the last frame, to 1, now. `back` holds the rod back for the back cast; letting go throws it forward.
+    /// The rod is moved in the same small steps as the line, so that a cast is the same at every frame rate. `pull` is line taken in by the hand in m/s.
+    public void Tick(float dt, Func<float, float, Vector3> rodTip, bool back, float pull)
+    {
+        if (!(dt > 0)) return;
+        dt = Mathf.Min(dt, 0.1f);
+        if (back != Back) Turn(back);
+        while (ahead < dt - 1e-6)
+        {
+            ahead += Step;
+            since += Step;
+            // Stopped high for the loop, then lowered after it.
+            float rest = Back ? -72 : !Casting ? 0 : since < 0.75f ? -14 : 5;
+            swingSpeed += ((rest - Swing) * 230 - swingSpeed * 24) * Step;
+            Swing += swingSpeed * Step;
+            tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt)));
+            if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
+            Advance(Step, pull);
+            if (Casting && !Back && since > 0.6f && (Wet || since > 4)) Casting = false;
+        }
+        ahead -= dt;
+        tip = rodTip(Swing, 1);
+        Show(1 - (float)(ahead / Step));
+    }
+
+    /// One stroke ends and the other begins. The straighter the line lies behind or before the rod, the better it loads.
+    void Turn(bool back)
+    {
+        Loaded = !Casting ? 0.8f : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.8f, Straight));
+        (Back, Casting, since) = (back, true, 0);
+        (Shoot, pending) = (0, 0.3f + 2.7f * Loaded);
+        heading = at[0] - tip;
+        heading.y = 0;
+        heading = heading.sqrMagnitude > 0.5f ? -heading.normalized : Vector3.zero;
+    }
+
+    void Advance(float h, float pull)
+    {
+        Pay(h, pull);
+        int n = Count;
+        for (int i = 0; i < n; i++)
+        {
+            before[i] = at[i];
+            var v = speed[i];
+            var along = (i + 1 < n ? at[i + 1] : tip) - (i > 0 ? at[i - 1] : at[i]);
+            along = along.sqrMagnitude > 1e-9f ? along.normalized : Vector3.up;
+            float wet = float.IsNaN(Water[i]) ? 0 : Mathf.Clamp01((Water[i] - at[i].y) / 0.02f + 0.5f);
+            v.y -= Gravity * (Aloft * (1 - wet) - 0.9f * wet) * h; // a little lighter in the air than it is, which forgives a late stroke
+            // Air holds a line across its length far more than along it; that keeps the loop up while it unrolls.
+            float s = Vector3.Dot(v, along), thick = i < LeaderPieces ? Mathf.Lerp(2.2f, 1, i / (float)LeaderPieces) : 0.8f;
+            var across = v - along * s;
+            if (i == 0) v /= 1 + 0.5f * v.magnitude * h;
+            else v = along * (s / (1 + 0.012f * Mathf.Abs(s) * h)) + across / (1 + thick * across.magnitude * h);
+            // The running leg of the loop keeps its speed: what a good caster does with his line hand.
+            if (Casting && since is > 0.15f and < 1.6f && wet == 0)
+            {
+                float fast = Vector3.Dot(v, heading), aim = Mathf.Lerp(9, 17, Loaded);
+                if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h);
+                if (fast > 3) v.y /= 1 + 2.5f * h;
+            }
+            if (wet > 0)
+            {
+                var still = v - Flow[i];
+                still.y /= 1 + 30 * wet * h;
+                float hold = 1 + (7 + 5 * new Vector2(still.x, still.z).magnitude) * wet * h;
+                v = Flow[i] + new Vector3(still.x / hold, still.y, still.z / hold);
+            }
+            speed[i] = v = Vector3.ClampMagnitude(v, TopSpeed);
+            at[i] += v * h;
+        }
+        for (int pass = 0; pass < 3; pass++) Hold(n, h, pass == 0);
+        for (int i = 0; i < n; i++)
+        {
+            bool lies = at[i].y < Ground[i];
+            if (lies) at[i].y = Mathf.Min(Ground[i], at[i].y + 3 * h); // stones under it lift it, they do not throw it
+            if (at[i].y < BodyTop)
+            {
+                var off = at[i] - Body;
+                off.y = 0;
+                const float round = 0.26f;
+                if (off.sqrMagnitude < round * round) at[i] += (off.sqrMagnitude > 1e-6f ? off.normalized : Vector3.right) * (round - off.magnitude);
+            }
+            speed[i] = (at[i] - before[i]) / h;
+            if (lies) speed[i] *= 0.9f;
+        }
+    }
+
+    /// Line let out at the tip while the loop pulls at it, or taken in.
+    void Pay(float h, float pull)
+    {
+        // The line lying ready has to be set going by the pull of the loop, against the rub in the rings.
+        running = Shoot > 0 ? Mathf.Clamp(running + ((Tension - Rub) / Ready - running * 1.2f) * h, 0, 14) : 0;
+        float gone = Mathf.Min(running * h, Mathf.Min(Shoot, Most - Length));
+        last += gone;
+        Shoot -= gone;
+        last = Mathf.Max(last - Mathf.Min(pull * h, Length - Least), 0.02f);
+        while (last > Piece * 1.5f && Count < Room)
+        {
+            float t = Piece / last;
+            at[Count] = before[Count] = Vector3.Lerp(at[Count - 1], tip, t);
+            speed[Count] = speed[Count - 1];
+            (Water[Count], Ground[Count], Flow[Count]) = (Water[Count - 1], Ground[Count - 1], Flow[Count - 1]);
+            Count++;
+            last -= Piece;
+        }
+        while (last < Piece * 0.5f && Count > 4) { Count--; last += Piece; }
+    }
+
+    /// All lengths at once: in a chain each piece only touches its two neighbours, so this is one sweep up and one down.
+    void Hold(int n, float h, bool first)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            var gap = (i + 1 < n ? at[i + 1] : tip) - at[i];
+            float size = Mathf.Max(gap.magnitude, 1e-6f);
+            way[i] = gap / size;
+            b[i] = light[i] + (i + 1 < n ? light[i + 1] : 0);
+            d[i] = size - (i + 1 < n ? Piece : last);
+            if (i > 0) a[i] = c[i - 1] = -light[i] * Vector3.Dot(way[i - 1], way[i]);
+        }
+        for (int i = 1; i < n; i++)
+        {
+            float m = a[i] / b[i - 1];
+            b[i] -= m * c[i - 1];
+            d[i] -= m * d[i - 1];
+        }
+        for (int i = n - 1; i >= 0; i--) d[i] = (d[i] - (i + 1 < n ? c[i] * d[i + 1] : 0)) / b[i];
+        for (int i = 0; i < n; i++) at[i] += (way[i] * d[i] - (i > 0 ? way[i - 1] * d[i - 1] : Vector3.zero)) * light[i];
+        if (first) Tension = Mathf.Lerp(Tension, Mathf.Clamp(d[n - 1] / (h * h), 0, 12), 0.12f);
+    }
+
+    void Show(float alpha)
+    {
+        for (int i = 0; i < Count; i++) Points[i] = Vector3.Lerp(before[i], at[i], alpha);
+        FlySpeed = speed[0];
+    }
+}

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -49,7 +50,13 @@ public static class TarnCheck
         var cover = Object.FindAnyObjectByType<GroundCover>();
         typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
+        var day = Object.FindAnyObjectByType<Day>();
         var cam = Camera.main;
+        // From where beside the cairn the water shows first.
+        float edge = 1;
+        Vector3 Beside() => On(Sites.Summit.x - edge, Sites.Summit.y + 1);
+        while (edge < 30 && Physics.Linecast(Beside(), Over(0, 0, 0.3f))) edge += 0.5f;
+        Debug.Log($"TARN seen from {edge} m west of the cairn, {Beside()}");
         var rt = cam.targetTexture = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         Directory.CreateDirectory("Logs/tarn");
@@ -58,7 +65,7 @@ public static class TarnCheck
         {
             var (from, to, lens) = name switch
             {
-                "summit" => (On(-116.2f, 1809), Over(0, 0, 0), 60f),
+                "summit" => (Beside(), Over(0, 0, 0), 60f),
                 "above" => (Over(95, -75, 70), Over(0, 0, 0), 60),
                 "path" => (On(-236, 1814), Over(10, 0, 0), 70),
                 "below" => (On(-340, 1500), Over(0, -25, 0), 50),
@@ -66,17 +73,66 @@ public static class TarnCheck
                 "camp" => (On(camp.x, camp.y), Over(-12, 8, -1), 70),
                 "shore" => (On(Tarn.Centre.x + 28, Tarn.Centre.y - 20), Over(8, -6, -1.5f), 65),
                 "headwall" => (On(Tarn.Centre.x + 6, Tarn.Centre.y - 27), Over(0, 40, 22), 75),
-                "resting" => (On(Tarn.Centre.x + 20, Tarn.Centre.y - 18, 2.6f), On(camp.x, camp.y, 0.5f), 65),
+                "resting" => (On(camp.x - 5.5f, camp.y - 4, 2.2f), On(camp.x, camp.y, 0.2f), 70),
                 _ => (GameObject.Find("Tarn note").transform.position + new Vector3(-0.5f, 1.2f, 0.6f), GameObject.Find("Tarn note").transform.position, 50),
             };
             from.y = Mathf.Max(from.y, Tarn.Out(new Vector2(from.x, from.z)) < 0 ? Tarn.Level + 1.2f : from.y);
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
             cam.fieldOfView = lens;
+            day.Show(name == "camp" ? 18.2 : 15.5);
             for (int i = 0; i < 28; i++) { grow.Invoke(cover, null); cam.Render(); }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             File.WriteAllBytes($"Logs/tarn/{name}.png", image.EncodeToPNG());
         }
         Debug.Log("TARN SHOT");
+    }
+
+    /// Walks from beside the cairn down to the camp and back with the player's own body, without playing. A tenth of a second's work, unlike TarnPlay's.
+    public static void Walk()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        float Y(Vector2 p) => ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
+        var player = GameObject.Find("Player").transform;
+        var body = player.GetComponent<CharacterController>();
+        var crags = Object.FindAnyObjectByType<Crags>();
+        var line = new List<Vector2> { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-116.4f, 1835.7f) };
+        line.AddRange(Tarn.Way);
+        foreach (bool back in new[] { false, true })
+        {
+            if (back) line.Reverse();
+            body.enabled = false;
+            player.position = new Vector3(line[0].x, Y(line[0]) + 0.1f, line[0].y);
+            body.enabled = true;
+            int stuck = 0;
+            float time = 0, fall = 0, aside = 0;
+            for (int i = 1; i < line.Count; i++)
+            {
+                float since = time, closest = float.MaxValue;
+                while (true)
+                {
+                    var to = line[i] - new Vector2(player.position.x, player.position.z);
+                    if (to.magnitude < 0.8f) break;
+                    if (to.magnitude < closest - 0.1f) (closest, since) = (to.magnitude, time);
+                    if (time - since > 2.5f)
+                    {
+                        stuck++;
+                        Debug.Log($"TARN stuck at {player.position} on the way to {line[i]}, ground there {Y(line[i]):0.0}");
+                        body.enabled = false; player.position = new Vector3(line[i].x, Y(line[i]) + 0.1f, line[i].y); body.enabled = true;
+                        break;
+                    }
+                    if ((int)(time * 30) % 30 == 0) { crags.Wake(player.position); Physics.SyncTransforms(); }
+                    fall = body.isGrounded ? -2 : fall - 9.81f / 30;
+                    body.Move(new Vector3(to.normalized.x * 2.4f, fall, to.normalized.y * 2.4f) / 30);
+                    time += 1 / 30f;
+                }
+                // How steeply the path tilts to its side half way.
+                var mid = (line[i] + line[i - 1]) / 2; var across = new Vector2(line[i].y - line[i - 1].y, line[i - 1].x - line[i].x).normalized;
+                aside = Mathf.Max(aside, Mathf.Abs(Y(mid + across) - Y(mid - across)) / 2);
+            }
+            Debug.Log($"TARN WALKED {(back ? "back up" : "down")}: {time:0} s, stuck {stuck} of {line.Count}, worst tilt to the side {aside:0.00}");
+        }
+        Debug.Log("TARN WALK DONE");
     }
 }

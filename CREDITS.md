@@ -115,5 +115,6 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush. (빌베리 덤불, 반드시 표시)
 - 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
 - 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.
+- 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 소리는 위의 발소리, 지글거리는 소리, 물고기 내려놓는 소리를 다시 썼다.
 
 개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.

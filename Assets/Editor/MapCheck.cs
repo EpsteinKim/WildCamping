@@ -27,13 +27,14 @@ public static class MapCheck
         return good;
     }
 
-    /// A player of the saved lake with the map, Builds/Trial.app, for `APP=Trial Tools/check_polish.sh`. The lake scene itself is not changed.
+    /// A player of the saved lake with the map and the hot stone, Builds/Trial.app, for `APP=Trial Tools/check_polish.sh`. The lake scene itself is not changed.
     public static void Trial()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         if (!player.GetComponent<SketchMap>()) MapBuilder.Add(player, ground);
+        if (!player.GetComponent<HotStone>()) StoneBuilder.Add(player, ground);
         const string scene = "Assets/Scenes/Trial.unity";
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scene, true);
         PlayerSettings.runInBackground = true;
@@ -43,7 +44,7 @@ public static class MapCheck
     }
 
     /// Every test of the cooking, the save and the map, without a scene.
-    public static void Logic() => Debug.Log(Tests("LOGIC", "ChartTests", "SaveTests", "CookingTests", "StewTests") ? "LOGIC CHECKED" : "LOGIC FAILED");
+    public static void Logic() => Debug.Log(Tests("LOGIC", "ChartTests", "SaveTests", "CookingTests", "StewTests", "StoneTests") ? "LOGIC CHECKED" : "LOGIC FAILED");
 
     public static void Run()
     {

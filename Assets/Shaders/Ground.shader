@@ -149,7 +149,7 @@ Shader "WildCamping/Ground"
             #pragma multi_compile_fragment _ RENDERING_LAYERS
 
             #define SHADERPASS SHADERPASS_GBUFFER
-            #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLitTemplate.hlsl"
+            #include_with_pragmas "Assets/Shaders/GroundTemplate.hlsl"
             #include "Assets/Shaders/Ground.hlsl"
 
             ENDHLSL
@@ -180,7 +180,7 @@ Shader "WildCamping/Ground"
 
             #define SHADERPASS SHADERPASS_LIGHT_TRANSPORT
             #pragma shader_feature EDITOR_VISUALIZATION
-            #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLitTemplate.hlsl"
+            #include_with_pragmas "Assets/Shaders/GroundTemplate.hlsl"
             #include "Assets/Shaders/Ground.hlsl"
 
             ENDHLSL
@@ -210,7 +210,7 @@ Shader "WildCamping/Ground"
             #pragma instancing_options assumeuniformscaling nomatrices nolightprobe nolightmap
 
             #define SHADERPASS SHADERPASS_SHADOWS
-            #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLitTemplate.hlsl"
+            #include_with_pragmas "Assets/Shaders/GroundTemplate.hlsl"
             #include "Assets/Shaders/Ground.hlsl"
 
             ENDHLSL
@@ -251,7 +251,7 @@ Shader "WildCamping/Ground"
             #pragma multi_compile _ WRITE_MSAA_DEPTH
 
             #define SHADERPASS SHADERPASS_DEPTH_ONLY
-            #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLitTemplate.hlsl"
+            #include_with_pragmas "Assets/Shaders/GroundTemplate.hlsl"
             #ifdef WRITE_NORMAL_BUFFER
                 #if defined(_NORMALMAP)
                     #define OVERRIDE_SPLAT_SAMPLER_NAME sampler_Normal0
@@ -313,7 +313,7 @@ Shader "WildCamping/Ground"
             #pragma multi_compile USE_FPTL_LIGHTLIST USE_CLUSTERED_LIGHTLIST
 
             #define SHADERPASS SHADERPASS_FORWARD
-            #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLitTemplate.hlsl"
+            #include_with_pragmas "Assets/Shaders/GroundTemplate.hlsl"
             #include "Assets/Shaders/Ground.hlsl"
 
             ENDHLSL
@@ -339,7 +339,7 @@ Shader "WildCamping/Ground"
             #pragma editor_sync_compilation
             #define SHADERPASS SHADERPASS_DEPTH_ONLY
             #define SCENESELECTIONPASS
-            #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLitTemplate.hlsl"
+            #include_with_pragmas "Assets/Shaders/GroundTemplate.hlsl"
             #include "Assets/Shaders/Ground.hlsl"
 
             ENDHLSL

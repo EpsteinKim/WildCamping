@@ -7,7 +7,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]);
-    float2 q = p.xz + p.y * float2(0.6, -0.8);
+    float2 q = Spread(p);
     float4 wide = Cloud(q / 2300), near = Cloud(q / 210), fine = Cloud(p.xz / 9 + p.y * 0.07);
     float grey = Grey(surfaceData.baseColor);
     // The scans differ in brightness; their own shades are kept only as detail.

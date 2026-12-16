@@ -1,35 +1,31 @@
 # Fish species: handoff
 
-State 2026-12-16: only reading is done. No game code, model or test is written yet; world not rebuilt; nothing has been run.
+State 2026-12-16 evening. Branch worktree-agent-afbf5d79e7f31ba6b. All of the code is written; the built game has not been played yet with it.
 
-## Fish chosen (from memory; habits still to be checked against sources)
-| Fish | Place and time | Character |
+## Fish (Assets/Scripts/Fishing/Species.cs is the truth)
+| Fish, model | Place and time | Character |
 |---|---|---|
-| 산천어 | stream pools, by day | shy: steps and shadow drive it off; quick, light |
-| 열목어 | pool below the waterfall, morning and evening | leaps at the fall; only let go (protected) |
-| 쏘가리 | boulders on the shore, dusk | one hard strike without plucking, holds between rocks |
-| 잉어 | bay of drowned trees, warm afternoon to evening | tests the bait long, slow, then runs very far |
-| 붕어 | quiet shallows, dawn | float lifts a little instead of sinking, circles |
-| 빙어 | shoals off the island, cold mornings | tiny trembling, many in a row |
-| 자치 (legend) | deep middle of the lake, dusk to night | one fish; long heavy runs, sulks; only let go |
+| 붕어 crucian | shallows 0.85 to 1.7 m, dawn (bay too) | the float rises and leans instead of sinking; circles |
+| 잉어 carp | bay of drowned trees, 12:30 to dusk, rarer at night | 4 to 8 slow plucks, long runs |
+| 빙어 smelt | off the island, 4:20 to 10:30, over 2.2 m | float trembles, 6 to 22 g, the next bites soon |
+| 쏘가리 mandarin | a boulder within 7 m of the float, dusk, rarer at night | no plucks, float shot under, wedges itself |
+| 산천어 masu | brook pools over 0.4 m, by day; some under the fall | flees from steps and shadow; short, quick, small window |
+| 열목어 lenok | under the fall, morning and evening | leaps; can only be let go |
+| 자치 taimen | middle of the lake over 6 m, 18:30 to 1:00 | one fish, 12 %, long runs and sulks; can only be let go |
+
+## Done
+Table, natures in FishingSim (the first five proved unchanged by SpeciesTests), models, drawings, notebook of three spreads (E turns, N closes), stick, pot, signs on the water (Wildlife/Signs.cs), automatic catches (Camp/SpeciesPlay.cs).
 
 ## Left, in order
-1. Assets/Scripts/Fishing/Species.cs: table (water, depth, hour, day of season, weather, size, bite, fight, rarity, taste for float / fly / lure / baits). Move Angler.Choose into it, same odds for today's five, test in Assets/Tests. Commit alone: another agent edits casting and rigs in Angler.
-2. FishingSim: bite and fight from the table instead of `digger`. Keep the feel of the present five.
-3. Models through Tools/make_fish.py (scan -> 3 LODs, bones, textures), drawings through Tools/make_notebook.py, prefabs in BodyBuilder.
-4. Notebook (five fixed slots on two pages now), Kettle.White, Camper.roasts, keep / let go (none for protected), old saves.
-5. Hints in the water with Rings and Shoal (Assets/Scripts/Wildlife/Water.cs).
-6. One automatic catch and one hand picture per new fish.
-
-## Where today's fish are wired
-Angler: fields trout, minnow, char_, catfish; `shoal` order; Choose, Send, On(Landed), Show, LetGo. Also Notebook.Kinds / Long, PlacesBuilder names, BodyBuilder, BodyCheck, CampBuilder roasts, Camper, Kettle, make_fish.py (FISH, EYES, MOUTH), make_notebook.py (DRAWINGS).
-FrameCheck, BoatPlay, PolishPlay and CatfishPlay name kinds or shoal indexes and set Angler's private `kind` by reflection: renaming it breaks them.
+1. Commit the .meta, .mat, .prefab files that Unity makes in Assets/Art/Fish (not Assets/World, Assets/Scenes).
+2. Run the checks below, look at the pictures, fix.
+3. Report.
 
 ## How to check
-None of its own yet. Pattern to copy: CatfishPlay.cs, stage `catfish` of `-campcheck`, started by Tools/check_polish.sh. Editor methods: Tools/unity.sh <Class.Method> "<success text>".
+- `Tools/unity.sh TestRun.All "TESTS PASSED"`
+- `Tools/unity.sh SpeciesCheck.Build "PLAYER BUILT"`, then `Tools/check_species.sh crucian carp smelt mandarin masu lenok taimen notebook signs`; pictures and reports in a new folder Logs/species/run-NN.
+- Models: make_fish.py needs the CC0 scans as <first 8 letters of the id>.glb; ids are in CREDITS.md, files in huggingface.co/datasets/allenai/objaverse (object-paths.json.gz).
 
-## Known faults and open points
-- Brook.InPool covers only the pool under the fall, so 산천어 and 열목어 need a second water test.
-- No season found yet in the code (that search had not been read when this was written).
-- Where the source scans (.glb) for make_fish.py lie is unknown; a search was still running.
-- Shared files this will touch: Angler, FishingSim, Notebook, Camper, Kettle, CampBuilder, BodyBuilder, PlacesBuilder, CREDITS.md.
+## Others
+The tarn agent (worktree-agent-a32ef8e32a65049f4) adds Waters.Tarn = 256, a row at the end of All, Appetite.cs and a `tint`.
+Shared files touched: Angler, Notebook, Journal, Kettle, CampBuilder, BodyBuilder, PlacesBuilder, BodyCheck, FrameCheck, PolishPlay, FishingSounds, Wildlife, Water (Shoal), CREDITS.md.

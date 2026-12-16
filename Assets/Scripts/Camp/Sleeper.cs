@@ -13,48 +13,34 @@ public class Sleeper : Chore
     public event Action<bool> Lay;
     public event Action FellAsleep, Woke;
 
-    static readonly (string when, float hour)[] Wakes = { ("동틀 무렵", 5), ("아침", 7.5f), ("한낮", 12.5f), ("노을 질 때", 18), ("깊은 밤", 23) };
-
-    enum Act { None, Down, Lie, Shut, Sleep, Open, Up }
+    enum Act { None, Down, Lie, Sleep, Up }
 
     Act act;
-    float t, hours, yaw, pitch, rolling, told;
-    int wake;
+    float t, yaw, pitch, rolling, told;
     Vector3 stood, eyeStood, lies;
-    Lids lids;
+    readonly Nap nap = new();
 
     public override bool Busy => act != Act.None;
 
     public override string Offer(CampSpot spot) => act switch
     {
         // Out of the way of the sky after a while; any key or the wheel brings it back.
-        Act.Lie when told > 0 => $"{Wakes[wake].when}에 깨기   E  눈 감기   휠  다른 때   A D  돌아눕기   W  일어나기",
+        Act.Lie when told > 0 => $"{nap.Until}에 깨기   E  눈 감기   휠  다른 때   A D  돌아눕기   W  일어나기",
         Act.None when Is(spot, CampSpot.Kind.Bed) && !camper.Seated => "E  눕기",
         _ => "",
     };
 
     public override void Use(CampSpot spot)
     {
-        if (act == Act.Lie) { Go(Act.Shut); return; }
+        if (act == Act.Lie) { nap.Begin(); Go(Act.Sleep); return; }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Bed) || camper.Seated) return;
         walker.Seated = true;
         Go(Act.Down);
         (stood, eyeStood, yaw, pitch) = (transform.position, eye.localPosition, transform.eulerAngles.y, walker.Pitch);
         lies = bag.TransformPoint(pillow);
         GetComponent<CharacterController>().enabled = false;
-        Next();
+        nap.Next();
         Lay?.Invoke(true);
-    }
-
-    /// Offers the next part of the day that is not just now.
-    void Next()
-    {
-        float least = 25;
-        for (int i = 0; i < Wakes.Length; i++)
-        {
-            float wait = Mathf.Repeat(Wakes[i].hour - Wildlife.Hour(), 24);
-            if (wait > 1.5f && wait < 23.5f && wait < least) (least, wake) = (wait, i);
-        }
     }
 
     void Go(Act next) => (act, t) = (next, 0);
@@ -88,19 +74,66 @@ public class Sleeper : Chore
                 act = Act.None;
                 break;
             case Act.Lie:
-                if (Mathf.Abs(press.push) > 0.5f) wake = (wake + (press.push > 0 ? 1 : Wakes.Length - 1)) % Wakes.Length;
+                nap.Turn(press.push);
                 told = press.push != 0 || press.roll != 0 || Keyboard.current?.anyKey.wasPressedThisFrame == true ? Mathf.Max(told, 5) : told - dt;
                 rolling = Mathf.Lerp(rolling, press.roll * 75, 1 - Mathf.Exp(-5 * dt));
                 transform.Rotate(0, rolling * dt, 0);
                 if (press.leave && press.roll == 0) { Go(Act.Up); rolling = 0; Lay?.Invoke(false); }
                 break;
+            case Act.Sleep:
+                if (!nap.Tick(dt, camper, FellAsleep, Woke)) break;
+                Go(Act.Lie);
+                told = 9;
+                break;
+        }
+    }
+}
+
+/// Letting time pass with the eyes shut: until when, heavy lids, the hours gone by, and awake again. For whoever lies in the bag or in warm water.
+public class Nap
+{
+    static readonly (string when, float hour)[] Wakes = { ("동틀 무렵", 5), ("아침", 7.5f), ("한낮", 12.5f), ("노을 질 때", 18), ("깊은 밤", 23) };
+
+    enum Act { Shut, Sleep, Open }
+
+    Act act;
+    float t, hours;
+    int wake;
+    Lids lids;
+
+    public string Until => Wakes[wake].when;
+
+    /// Offers the next part of the day that is not just now.
+    public void Next()
+    {
+        float least = 25;
+        for (int i = 0; i < Wakes.Length; i++)
+        {
+            float wait = Mathf.Repeat(Wakes[i].hour - Wildlife.Hour(), 24);
+            if (wait > 1.5f && wait < 23.5f && wait < least) (least, wake) = (wait, i);
+        }
+    }
+
+    /// One notch of the wheel: another part of the day.
+    public void Turn(float push) { if (Mathf.Abs(push) > 0.5f) wake = (wake + (push > 0 ? 1 : Wakes.Length - 1)) % Wakes.Length; }
+
+    public void Begin() => Go(Act.Shut);
+
+    void Go(Act next) => (act, t) = (next, 0);
+
+    /// True once, when the eyes are open again. The player wakes here from now on, and the journey is saved.
+    public bool Tick(float dt, Camper camper, Action fellAsleep = null, Action woke = null)
+    {
+        t += dt;
+        switch (act)
+        {
             case Act.Shut:
                 // Heavy lids: down, a little up again, and shut.
                 Shut(Mathf.Max(0.55f * Ease(0, 0.9f, t) * (1 - 0.5f * Ease(0.9f, 1.5f, t)), Ease(1.5f, 2.8f, t)));
                 if (t < 3.1f) break;
                 hours = Mathf.Max(0.2f, Mathf.Repeat(Wakes[wake].hour - Wildlife.Hour(), 24));
                 Day.SkipTo(Wakes[wake].hour, 3.5f);
-                FellAsleep?.Invoke();
+                fellAsleep?.Invoke();
                 Go(Act.Sleep);
                 break;
             case Act.Sleep:
@@ -112,19 +145,20 @@ public class Sleeper : Chore
                     camper.fire.Sim.Tick(10);
                 }
                 Warmth.Add(Mathf.Max(0, 0.45f - Warmth.Level));
-                Woke?.Invoke();
+                woke?.Invoke();
                 Go(Act.Open);
                 break;
             case Act.Open:
                 Shut(1 - Mathf.Max(0.35f * Ease(0.2f, 0.8f, t) * (1 - Ease(0.9f, 1.2f, t)), Ease(1.5f, 2.9f, t)));
                 if (t < 3) break;
-                Go(Act.Lie);
-                told = 9;
                 Next();
                 Frame.RestHere();
-                break;
+                return true;
         }
+        return false;
     }
+
+    static float Ease(float from, float to, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, t));
 
     void Shut(float how)
     {

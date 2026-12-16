@@ -273,6 +273,7 @@ public static class Brook
     static bool Wet(Vector3 p, out Vector3 current)
     {
         current = default;
+        if (Basins.Level(p) is var warm && !float.IsNaN(warm)) { surface = warm; return true; } // the hot spring up the mountain, still water
         var at = new Vector2(p.x, p.z);
         if (at.x < 700 || at.x > 1070 || at.y < -890 || at.y > -450) return false;
         var local = Local(at);

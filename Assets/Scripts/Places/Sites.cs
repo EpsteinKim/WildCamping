@@ -62,6 +62,7 @@ public static class Sites
         Each(h, Summit, 235, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (235 * 235f); return y + 90 * k * k; });
         Flatten(h, Summit, 3.5f, 5);
         Brook.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1));
+        Basins.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1));
     }
 
     static int Index(float world, float[,] h) => Mathf.Clamp(Mathf.RoundToInt((world + Landscape.Size / 2) / (Landscape.Size / (h.GetLength(0) - 1))), 0, h.GetLength(0) - 1);

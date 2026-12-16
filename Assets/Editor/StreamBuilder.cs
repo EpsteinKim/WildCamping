@@ -148,7 +148,7 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- how it looks
 
-    static Material Make(string name, string shader)
+    internal static Material Make(string name, string shader)
     {
         string path = World + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -159,9 +159,9 @@ public static class StreamBuilder
         finish.Add(Done);
         return m;
     }
-    static readonly List<Action> finish = new();
+    internal static readonly List<Action> finish = new();
 
-    static Texture2D Picture(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new System.IO.FileNotFoundException(path);
+    internal static Texture2D Picture(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new System.IO.FileNotFoundException(path);
 
     static Material StoneSkin(string name, string picture)
     {
@@ -206,7 +206,7 @@ public static class StreamBuilder
     }
 
     /// Repeats. Red and green: slope of ripples, blue: cloudy height, alpha: foam as a net of bubbles that tears where it is thin.
-    static Texture2D Ripples()
+    internal static Texture2D Ripples()
     {
         const string path = World + "ripples.asset";
         const int n = 512;
@@ -270,7 +270,7 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- meshes
 
-    class Shape
+    internal class Shape
     {
         public readonly List<Vector3> points = new(), normals = new();
         public readonly List<Vector2> uvs = new();
@@ -304,7 +304,7 @@ public static class StreamBuilder
         }
     }
 
-    static Renderer Put(Transform parent, string name, Mesh mesh, Material skin, bool shadow)
+    internal static Renderer Put(Transform parent, string name, Mesh mesh, Material skin, bool shadow)
     {
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         go.transform.SetParent(parent, false);
@@ -315,7 +315,7 @@ public static class StreamBuilder
         return r;
     }
 
-    static LODGroup Levels(Transform on, params (float until, Renderer[] looks)[] levels)
+    internal static LODGroup Levels(Transform on, params (float until, Renderer[] looks)[] levels)
     {
         var group = on.gameObject.AddComponent<LODGroup>();
         group.SetLODs(levels.Select(l => new LOD(l.until, l.looks)).ToArray());

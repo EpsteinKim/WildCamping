@@ -35,6 +35,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     slope *= rough * calm;
     float3 rings = 0;
     Rings_float(p, rings);
+#ifdef WARM
+    rings += WarmRings(p);
+#endif
     float3 normal = normalize(n - aside * slope.x - along * slope.y - rings * 0.6);
 
 #if SHADERPASS == SHADERPASS_FORWARD || SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
@@ -61,6 +64,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     bed *= 1 + (net * 1.1 - 0.25) * saturate(deep * 6) * exp(-deep * 1.2) * (1 - broken) * calm;
 
     float3 clear = exp(-path * float3(0.62, 0.2, 0.24)), depths = float3(0.012, 0.045, 0.042);
+#ifdef WARM
+    clear = exp(-path * float3(0.95, 0.17, 0.17)); depths = float3(0.022, 0.16, 0.19); // fine silica in it scatters blue
+#endif
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
     float2 pulled = float2(1, pool ? 1 : lerp(0.7, 0.38, quick)); // quick water draws its foam out into strings

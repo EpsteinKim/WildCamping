@@ -54,7 +54,7 @@ public class Angler : MonoBehaviour
     static readonly Vector3 HangAt = new(-0.1f, 0.13f, 0.6f);
     const int Rings = 30, Sides = 8;
 
-    Transform eye, rod, bobber, glow, crank, rotor, spool;
+    Transform eye, rod, bobber, crank, rotor, spool;
     Fish fish;
     Fish[] shoal;
     string kind;
@@ -106,13 +106,19 @@ public class Angler : MonoBehaviour
 
         bobber = new GameObject("Float").transform;
         Shape(PrimitiveType.Sphere, whiteSkin, bobber, new Vector3(0, -0.012f, 0), new Vector3(0.05f, 0.075f, 0.05f), 0);
-        Shape(PrimitiveType.Sphere, redSkin, bobber, new Vector3(0, 0.012f, 0), new Vector3(0.049f, 0.06f, 0.049f), 0);
-        Shape(PrimitiveType.Cylinder, redSkin, bobber, new Vector3(0, 0.055f, 0), new Vector3(0.007f, 0.025f, 0.007f), 0);
+        // Fluorescent: against the low sun plain red paint was a black speck. Without exposure in it, it shines as much by day as at dusk.
+        var bright = new Material(redSkin);
+        bright.SetColor("_BaseColor", new Color(1, 0.16f, 0.02f));
+        bright.SetColor("_EmissiveColor", new Color(1, 0.16f, 0.02f) * 0.45f);
+        bright.SetFloat("_EmissiveExposureWeight", 0);
+        Shape(PrimitiveType.Sphere, bright, bobber, new Vector3(0, 0.012f, 0), new Vector3(0.049f, 0.06f, 0.049f), 0);
+        Shape(PrimitiveType.Cylinder, bright, bobber, new Vector3(0, 0.065f, 0), new Vector3(0.011f, 0.035f, 0.011f), 0);
 
-        // Luminous paint on the tip, as night anglers have it: a little brighter than white things are under the moon, and nothing by day.
+        // Luminous paint on the tip, as night anglers have it.
         var paint = new Material(whiteSkin);
-        paint.SetColor("_EmissiveColor", new Color(0.6f, 1, 0.45f) * 0.4f);
-        glow = Shape(PrimitiveType.Cylinder, paint, bobber, new Vector3(0, 0.088f, 0), new Vector3(0.008f, 0.011f, 0.008f), 0);
+        paint.SetColor("_EmissiveColor", new Color(0.7f, 1, 0.2f) * 0.4f);
+        paint.SetFloat("_EmissiveExposureWeight", 0);
+        Shape(PrimitiveType.Cylinder, paint, bobber, new Vector3(0, 0.111f, 0), new Vector3(0.012f, 0.011f, 0.012f), 0);
 
         Bounce.On(rod);
         Bounce.On(bobber);
@@ -416,11 +422,11 @@ public class Angler : MonoBehaviour
         // Upright when floating, hanging along the line otherwise.
         var along = (Sim.Line[^1] - Sim.Line[^2]).normalized;
         bool floating = Mathf.Abs(f.y - waterAt) < 0.3f;
+        // From three and a half metres on it stays as large in the eye as there, and so do its dips, or a bite far out could not be seen.
+        float far = Mathf.Max(1, Vector3.Distance(eye.position, f) / 3.5f);
+        bobber.localScale = Vector3.one * far;
+        if (floating && f.y < waterAt) f.y = waterAt + (f.y - waterAt) * far;
         bobber.SetPositionAndRotation(f, Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, floating ? Vector3.up - along * 0.25f : -along), 12 * dt));
-
-        // Never thinner than two pixels or so, like the line: it stays a speck on the water, not a lamp.
-        float far = Mathf.Max(1, Vector3.Distance(eye.position, f) / 6);
-        glow.localScale = new Vector3(0.008f * far, 0.011f * Mathf.Sqrt(far), 0.008f * far);
 
         int n = Sim.Line.Length;
         line.positionCount = n + 1;

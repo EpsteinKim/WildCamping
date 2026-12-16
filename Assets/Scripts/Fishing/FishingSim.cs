@@ -133,11 +133,13 @@ public class FishingSim
     }
 
     /// Holds the bait at a place: in a mouth, or where the fly lies that another line carries.
-    public void Carry(Vector3 to)
+    public void Carry(Vector3 to, Vector3 rodTip, float waterHeight)
     {
-        if (!Finite(to) || Biting) return;
+        if (!Finite(to) || !Finite(rodTip) || Biting) return;
         bob = new Body { At = to, Before = to };
-        FloatPosition = to;
+        FloatPosition = HookPosition = to;
+        Line[0] = tip = rodTip;
+        water = waterHeight;
     }
 
     /// A fish that came to the bank goes back to where it was and turns along `way`.

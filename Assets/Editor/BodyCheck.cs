@@ -50,7 +50,7 @@ public static class BodyCheck
         angler.transform.rotation = Quaternion.Euler(0, 60, 0);
         var eye = cam.transform;
         int k = 0;
-        foreach (var name in new[] { "trout", "minnow", "char", "catfish" })
+        foreach (var name in global::Species.Models)
         {
             var fish = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{name}.prefab"));
             fish.Weigh(1);

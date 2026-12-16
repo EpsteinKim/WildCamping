@@ -1,0 +1,13 @@
+#!/bin/zsh
+# Catches one fish of each named kind where it lives, hidden, and takes pictures: crucian carp smelt mandarin masu lenok taimen, and notebook, signs. Into a new folder Logs/species/run-NN.
+# Tools/check_species.sh <name...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'. Each game ends by itself within three minutes.
+cd "${0:a:h}/.."
+n=1; while [[ -e Logs/species/run-${(l:2::0:)n} ]]; do (( n++ )); done
+D=$PWD/Logs/species/run-${(l:2::0:)n}
+for name in "$@"; do
+  mkdir -p $D/$name
+  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
+  open -g -j -n -W -a "$PWD/Builds/WildCamping.app" --args -campcheck $D/$name fish-$name -logFile $D/$name/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  echo "== $name"; cat $D/$name/report-fish-$name.txt
+done
+echo "PICTURES $D"

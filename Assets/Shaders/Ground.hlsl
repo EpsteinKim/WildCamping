@@ -120,15 +120,22 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float wood = _Canopy * w[1];
     k.colour = lerp(k.colour, float3(0.028, 0.045, 0.016) * (0.5 + near.a), wood);
 
-    // Snow stays on every ledge that the small shape of the rock offers.
-    float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - facing.y) + (near.r - 0.5) * 0.5;
-    float white = smoothstep(0.28, 0.42, rest) * step(0.01, snow);
-    UNITY_BRANCH if (white > 0.01)
+    float cover = 0;
+    // Snow stays on every ledge that the small shape of the rock offers, and thins out in tongues and crumbs towards a drop. Steeper than some 60 degrees it slides off.
+    UNITY_BRANCH if (snow > 0.01)
     {
-        Look s = Flat(_Splat4, _Normal4, _Mask4, 6, min(soilLevel, 2), bent, dx, dy);
-        k.mask = lerp(k.mask, float3(0.35, lerp(1, s.mask.g, 0.4), s.mask.b), white);
-        k.colour = lerp(k.colour, lerp(0.72, 0.86, s.mask.b), white);
-        facing = normalize(lerp(facing, normalize(n - (s.slope - n * dot(n, s.slope)) * 0.6), white));
+        // By the ground itself: where it drops, the smoothed normal would hang a comb of snow under every ledge.
+        float lies = facing.y + min(0, lie.y - n.y), thin = saturate((0.95 - lies) * 3);
+        float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - lies) - 3.5 * saturate(0.5 - lies) + (near.r - 0.5) * 0.5 + Crumbs(_Mask2, q) * thin;
+        float white = smoothstep(0.22, 0.46, rest);
+        UNITY_BRANCH if (white > 0.01)
+        {
+            Look s = Wall(_Splat4, _Normal4, _Mask4, 6, min(soilLevel, 2), seat, sx, sy, lay, true);
+            k.mask = lerp(k.mask, float3(0.35, lerp(1, s.mask.g, 0.4), s.mask.b), white);
+            k.colour = lerp(k.colour, lerp(0.72, 0.86, s.mask.b), white);
+            facing = normalize(lerp(facing, normalize(n - (s.slope - n * dot(n, s.slope)) * 0.6), white));
+        }
+        cover = white;
     }
 
     // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest.
@@ -138,7 +145,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * 0.75, 0.78, wet);
-    Soak(Wet(p), facing.y, 1 - white, surface.albedo, surface.smoothness);
+    Soak(Wet(p), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     surface.ao = k.mask.g * lerp(0.45, 1, open);
 #endif

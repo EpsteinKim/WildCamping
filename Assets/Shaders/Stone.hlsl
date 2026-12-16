@@ -108,6 +108,12 @@ float3 Smooth(float2 uv)
 // Where a point of rock lies in the pattern: moved a little, so that no tiling shows, but never so fast that it stretches.
 float3 Seat(float3 p, float2 q) { return p + Smooth(q / 210) * 3 + Smooth(q / 2300) * 36; }
 
+// Broken edges for snow: between about -0.5 and 0.5, in lumps and, smaller, in grains.
+float Crumbs(Texture2D mask, float2 q)
+{
+    return (SAMPLE_TEXTURE2D(mask, STONE_SAMPLER, q / 13).b + SAMPLE_TEXTURE2D(mask, STONE_SAMPLER, q.yx / 2.9).b - 1) * 0.8;
+}
+
 // Moss in the hollows of shaded, not too steep rock; pale lichen on the open faces.
 void Grow(inout Look k, float rock, float3 facing, float3 n, float3 p, float4 near, float open)
 {

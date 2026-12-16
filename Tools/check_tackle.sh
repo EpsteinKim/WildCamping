@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Fishes with the fly, the lure or bait in a built game, hidden. Stages: fly (stream, noon), pool (plunge pool, evening), lure.
+# Build first: Tools/unity.sh TackleBuilder.BuildCheck 'TACKLE PLAYER BUILT'. Pictures and report: a new folder Logs/tackle/<stage>-NN each time.
+cd "${0:a:h}/.."
+for stage in "$@"; do
+  n=1; while [[ -e Logs/tackle/$stage-${(l:2::0:)n} ]]; do (( n++ )); done
+  D=$PWD/Logs/tackle/$stage-${(l:2::0:)n}; mkdir -p $D
+  # Both turns taken means that somebody is measuring.
+  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
+  open -g -j -n -a "$PWD/Builds/TackleCheck.app" --args -tacklecheck $D $stage -logFile $D/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  for i in {1..175}; do [[ -f $D/report.txt ]] && break; sleep 1; (( i > 20 )) && ! pgrep -f "$PWD/Builds/TackleCheck.app" >/dev/null && break; done
+  cat $D/report.txt 2>/dev/null || { cat $D/progress.txt; grep -A6 Exception $D/player.log | head -20; pkill -f "$PWD/Builds/TackleCheck.app"; }
+  echo "PICTURES $D"
+done

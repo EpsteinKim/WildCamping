@@ -150,7 +150,7 @@ public partial class Angler : MonoBehaviour
         held = true; load = -1; // the button that is down now belongs to the other thing
     }
 
-    static Transform Part(string name, Mesh mesh, Material skin, Transform parent)
+    internal static Transform Part(string name, Mesh mesh, Material skin, Transform parent)
     {
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         go.transform.SetParent(parent, false);
@@ -203,15 +203,16 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.Hooked: Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", kind == Catfish ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 CaughtKg = kg;
+                PutOn(None);
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = Where() });
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}");
                 break;
             case FishingEvent.Spooked: Say("너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
-            case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); wait = Random.Range(6f, 16f); break;
+            case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); PutOn(None); wait = Random.Range(6f, 16f); break;
             case FishingEvent.ThrewHook: Say("바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
-            case FishingEvent.LineBroke: Say("줄이 끊어졌다"); over = 2.5f; break;
+            case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; break;
         }
     }
 
@@ -258,7 +259,7 @@ public partial class Angler : MonoBehaviour
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && !bot && Way == Tackle.Float) Hint.Once("cast", "왼쪽 버튼을 눌렀다 놓으면 낚싯줄을 던집니다");
-        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Cut(); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
@@ -315,7 +316,7 @@ public partial class Angler : MonoBehaviour
         if (Kneeling) LetGo(dt);
         Swap(dt);
         if (Way != Tackle.Float) TackleTick(dt, pressed);
-        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * (1 + Mathf.Min(1, Weather.Now.Rain * 2))) < 0) Send(); // rain brings the fish up
+        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * (1 + Mathf.Min(1, Weather.Now.Rain * 2)) * (Bait == None ? 1 : 1.7f)) < 0) Send(); // rain brings the fish up
         Show(dt);
     }
 
@@ -445,8 +446,10 @@ public partial class Angler : MonoBehaviour
             p.y = Mathf.Max(p.y, GroundAt(p) + 0.005f);
             line.SetPosition(i, p);
         }
-        line.SetPosition(n, Sim.HookPosition);
+        line.SetPosition(n, Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition);
+        if (onHook) onHook.SetPositionAndRotation(Sim.HookPosition, Quaternion.Euler(55, 30, 0));
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen.
+        line.widthCurve = AnimationCurve.Constant(0, 1, 1);
         line.startWidth = 0.0012f;
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 

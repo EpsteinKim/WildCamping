@@ -12,6 +12,8 @@ public class Forage : Chore
     /// What stands in the forest, by kind. Bilberry bushes and their berries are separate, so that a picked bush stays.
     public GameObject[] mushrooms, garlics, twigs;
     public GameObject bush, berries;
+    /// What bait hides under: a stone in the stream, a piece of wood. And a blade of grass to sit on.
+    public GameObject stone, wood, blade;
 
     /// For sound: what is being loosened, and what went into the pouch.
     public event Action<Food, Vector3> Touched, Picked;
@@ -24,6 +26,7 @@ public class Forage : Chore
         public float wide;      // how near the view has to pass it
         public Transform body;  // what shakes
         public Transform[] gone; // what is missing after picking
+        public bool lid;         // the body is tipped up, and what is picked lies under it
     }
 
     const int Cell = 32, Side = (int)(Landscape.Size / Cell);
@@ -42,6 +45,9 @@ public class Forage : Chore
     HandHold onFind;
     Vector2Int here = new(int.MinValue, 0);
     float t, yaw, pitch, yawTo, pitchTo, crouch, ahead;
+    HandHold onLid;
+    Vector3 hinge, axis;
+    float tipped;
     bool loose, put;
     Vector3 lean;
 
@@ -127,7 +133,82 @@ public class Forage : Chore
             full[(int)food] = true;
             finds.Add(Make(food, ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | (long)i, at, up, turn, size, shape, seed, root.transform));
         }
+        Bait(key, finds, paint, wide, root.transform);
         return (root, finds);
+    }
+
+    /// Bait: of its own after everything else, with its own numbers, so that what always grew here stays where it was.
+    void Bait(Vector2Int key, List<Find> finds, float[,,] paint, int wide, Transform root)
+    {
+        var rng = new System.Random(key.x * 83492791 ^ key.y * 29986577 ^ 11);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        long Key(int i) => ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | (long)i;
+        // One stone in the shallows of each stretch of the stream.
+        var nodes = Array.FindAll(Brook.Down, k => Mathf.FloorToInt(k.at.x / Cell) == key.x && Mathf.FloorToInt(k.at.y / Cell) == key.y && k.drop < 0.12f);
+        if (nodes.Length > 6)
+        {
+            var k = nodes[rng.Next(nodes.Length)];
+            float off = k.half * R(0.72f, 0.86f) * (rng.Next(2) * 2 - 1);
+            var at = k.at + new Vector2(-k.along.y, k.along.x) * off;
+            var place = new Vector3(at.x, Brook.Cross(k, Mathf.Abs(off), at), at.y);
+            finds.Add(Lid(Food.Caddis, Key(200), place, Vector3.up, stone, R(0, 360), R(0.9f, 1.15f), root));
+        }
+        bool wood_ = false, grass = false;
+        for (int i = 0; i < 14; i++)
+        {
+            float u = R(0, 1), v = R(0, 1), turn = R(0, 360), size = R(0.85f, 1.15f), luck = R(0, 1);
+            var at = new Vector3((key.x + u) * Cell, 0, (key.y + v) * Cell);
+            at.y = Height(at);
+            var up = Up(at);
+            if (at.y < 1.2f || up.y < 0.9f || (at - camper.fire.transform.position).sqrMagnitude < 8 * 8) continue;
+            float meadow = paint[(int)(v * wide), (int)(u * wide), 0], forest = paint[(int)(v * wide), (int)(u * wide), 1];
+            trees.Near(at, 5, near);
+            bool clear = true, shade = false;
+            foreach (int k in near) { float d = Flat(trees.At(k), at); clear &= d > (trees.IsTree(k) ? 0.9f : 1.8f); shade |= trees.IsTree(k); }
+            if (!clear) continue;
+            if (!wood_ && shade && forest + meadow > 0.7f && luck < 0.16f) { wood_ = true; finds.Add(Lid(Food.Worm, Key(210 + i), at, up, wood, turn, size, root)); }
+            else if (!grass && !shade && meadow > 0.75f && luck > 0.75f)
+            {
+                grass = true;
+                var find = new Find { food = Food.Hopper, key = Key(230 + i), at = at + up * 0.13f, wide = 0.2f };
+                for (int j = 0; j < 9; j++) Set(blade, at + Quaternion.Euler(0, j * 40, 0) * Vector3.forward * R(0.02f, 0.12f), R(0, 360), R(0.7f, 1.1f), 0.01f, 0.5f, root);
+                find.body = Set(pouch.shapes[(int)Food.Hopper], at, turn, 1.15f, 0, 0, root);
+                find.body.position = find.at;
+                find.body.rotation = Quaternion.Euler(-38, turn, 0);
+                find.gone = new[] { find.body };
+                finds.Add(Left(find));
+            }
+        }
+    }
+
+    Find Lid(Food food, long key, Vector3 at, Vector3 up, GameObject cover, float turn, float size, Transform root)
+    {
+        var find = new Find { food = food, key = key, at = at + up * 0.07f, wide = 0.2f, lid = true };
+        find.body = Instantiate(cover, root).transform;
+        find.body.SetPositionAndRotation(at - up * 0.02f, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0));
+        find.body.localScale *= size;
+        var under = Instantiate(pouch.shapes[(int)food], root).transform;
+        under.SetPositionAndRotation(at + up * 0.006f, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn + 70, 0));
+        find.gone = new[] { under };
+        return Left(find);
+    }
+
+    Transform Set(GameObject what, Vector3 place, float yaw, float scale, float sink, float follow, Transform root)
+    {
+        var t = Instantiate(what, root).transform;
+        place.y = Height(place) - sink;
+        t.SetPositionAndRotation(place, Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, Up(place)), follow) * Quaternion.Euler(0, yaw, 0));
+        t.localScale = Vector3.one * scale;
+        return t;
+    }
+
+    /// Nothing there when it was taken not long ago.
+    Find Left(Find find)
+    {
+        if (!taken.TryGetValue(find.key, out double until)) return find;
+        if (until > Save.Clock()) { foreach (var g in find.gone) g.gameObject.SetActive(false); find.food = (Food)(-1); }
+        else taken.Remove(find.key);
+        return find;
     }
 
     float Height(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
@@ -144,14 +225,7 @@ public class Forage : Chore
         var find = new Find { food = food, key = key };
         var rng = new System.Random(seed);
         float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-        Transform Set(GameObject what, Vector3 place, float yaw, float scale, float sink, float follow)
-        {
-            var t = Instantiate(what, root).transform;
-            place.y = Height(place) - sink;
-            t.SetPositionAndRotation(place, Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, Up(place)), follow) * Quaternion.Euler(0, yaw, 0));
-            t.localScale = Vector3.one * scale;
-            return t;
-        }
+        Transform Set(GameObject what, Vector3 place, float yaw, float scale, float sink, float follow) => this.Set(what, place, yaw, scale, sink, follow, root);
         Vector3 Beside(float far) => at + Quaternion.Euler(0, R(0, 360), 0) * Vector3.forward * far;
         switch (food)
         {
@@ -182,12 +256,7 @@ public class Forage : Chore
                 (find.at, find.wide) = (at + up * 0.05f, 0.24f);
                 break;
         }
-        if (taken.TryGetValue(key, out double until))
-        {
-            if (until > Save.Clock()) { foreach (var g in find.gone) g.gameObject.SetActive(false); find.food = (Food)(-1); }
-            else taken.Remove(key);
-        }
-        return find;
+        return Left(find);
     }
 
     // --- picking
@@ -216,7 +285,7 @@ public class Forage : Chore
         looked = spot || camper.Seated || !walker.enabled ? null : Look();
         if (looked == null) return "";
         if (pouch.Full) return "주머니가 가득 찼습니다   Tab  펴 보기";
-        return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", _ => "E  마른 가지 줍기" };
+        return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", Food.Caddis => "E  돌 들춰 보기", Food.Worm => "E  나무토막 들춰 보기", Food.Hopper => "E  메뚜기 잡기", _ => "E  마른 가지 줍기" };
     }
 
     public override void Use(CampSpot spot)
@@ -228,6 +297,17 @@ public class Forage : Chore
         // From the player's side, whichever way it grows.
         var back = picking.body.InverseTransformDirection(Quaternion.Euler(0, Mathf.Atan2(picking.at.x - eye.position.x, picking.at.z - eye.position.z) * Mathf.Rad2Deg, 0) * new Vector3(1, 0.3f, 0));
         onFind = new HandHold(picking.body, picking.food == Food.Mushroom ? new Vector3(0, 0.042f, 0) : picking.body.InverseTransformPoint(picking.at), Vector3.up, back, picking.food == Food.Mushroom ? 0.018f * picking.body.lossyScale.x : 0.014f, 0.03f) { Closed = 0 };
+        if (picking.lid)
+        {
+            // The left hand tips it up by its near edge, the right one takes what is under it.
+            var near = Quaternion.Euler(0, Mathf.Atan2(picking.at.x - eye.position.x, picking.at.z - eye.position.z) * Mathf.Rad2Deg, 0);
+            var box = picking.body.GetComponentInChildren<Renderer>().bounds;
+            float half = Mathf.Min(box.extents.x, box.extents.z) * 0.85f;
+            (hinge, axis, tipped) = (box.center + near * Vector3.forward * half + Vector3.down * box.extents.y * 0.7f, near * Vector3.right, 0);
+            var edge = box.center + near * new Vector3(-0.05f, 0, -half);
+            onLid = new HandHold(picking.body, picking.body.InverseTransformPoint(edge), picking.body.InverseTransformDirection(near * Vector3.right), picking.body.InverseTransformDirection(near * new Vector3(0, 0.6f, -0.8f)), 0.02f, 0.03f) { Closed = 0 };
+            onFind = new HandHold(picking.gone[0], Vector3.zero, Vector3.forward, picking.gone[0].InverseTransformDirection(near * new Vector3(0.5f, 0.8f, -0.3f)), 0.005f, 0.02f) { Closed = 0 };
+        }
         walker.Seated = true; // the feet stay while bending down
         var to = picking.at - eye.position;
         float flat = new Vector2(to.x, to.z).magnitude;
@@ -253,7 +333,17 @@ public class Forage : Chore
 
         // It is worked loose: mushrooms turned, bushes and leaves pulled.
         onFind.Closed = Mathf.InverseLerp(0.35f, 1.05f, t);
-        if (t < Loose + 0.05f && t > 1)
+        if (picking.lid)
+        {
+            onFind.Closed = loose ? 1 : Mathf.InverseLerp(1.05f, Loose, t);
+            onLid.Closed = Mathf.InverseLerp(0.3f, 0.75f, t) * (1 - Mathf.InverseLerp(2.5f, 2.8f, t));
+            float tip = 64 * (Ease(0.75f, 1.2f, t) - Ease(1.85f, 2.5f, t));
+            picking.body.RotateAround(hinge, axis, tip - tipped);
+            tipped = tip;
+            if (before <= 0.75f && t > 0.75f) Touched?.Invoke(picking.food, picking.at);
+            if (t is > 0.3f and < 2.8f) camper.Held[0] = onLid;
+        }
+        else if (t < Loose + 0.05f && t > 1)
         {
             float w = Mathf.Sin((t - 1) * 19) * (1 - Ease(Loose - 0.25f, Loose + 0.05f, t));
             float w0 = before < 1 ? 0 : Mathf.Sin((before - 1) * 19) * (1 - Ease(Loose - 0.25f, Loose + 0.05f, before));
@@ -275,6 +365,7 @@ public class Forage : Chore
                 Food.Berries => new HandHold(inHand, new Vector3(0, 0.002f, 0.012f), Vector3.forward),
                 Food.Garlic => new HandHold(inHand, new Vector3(0, 0.004f, 0.085f), Vector3.back, new Vector3(1, 0.3f, 0), 0.01f, 0.03f),
                 Food.Twigs => new HandHold(inHand, new Vector3(0, 0.012f, 0), Vector3.back, new Vector3(0.3f, 1, 0), 0.024f),
+                > Food.Twigs => new HandHold(inHand, new Vector3(0, 0.002f, 0), Vector3.forward), // on the open palm
                 _ => onFind,
             };
         }
@@ -291,6 +382,7 @@ public class Forage : Chore
         if (t < Long) return;
         Pot.Discard(inHand.gameObject);
         pouch.Put(picking.food);
+        if (Baiting.Is(picking.food)) Hint.Once("bait", "Tab  주머니를 펴서 미끼를 바늘에 꿸 수 있습니다");
         taken[picking.key] = Save.Clock() + 26 + picking.key % 37; // hours
         picking.food = (Food)(-1);
         picking = null;

@@ -9,11 +9,40 @@ public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change }
 public partial class Angler
 {
     public Tackle Way { get; private set; }
+    /// On the hook of the float; None when it is bare, which fishes as it always did.
+    public Food Bait { get; private set; } = None;
+    public const Food None = (Food)(-1);
+    /// The float hangs at the tip of the rod and the hook can be taken in the hand.
+    public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
+    /// The rod can be put away for another.
+    public bool Idle => isActiveAndEnabled && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
+
+    Transform onHook;
+    GameObject[] shapes;
+
+    /// Puts bait on the hook, or with None takes away what is left of it.
+    public void PutOn(Food bait)
+    {
+        Bait = bait;
+        if (onHook) Destroy(onHook.gameObject);
+        onHook = null;
+        if (bait == None || !Baiting.Is(bait)) { Bait = None; return; }
+        shapes ??= GetComponent<Pouch>().shapes;
+        onHook = Instantiate(shapes[(int)bait]).transform;
+        onHook.gameObject.SetActive(rod.gameObject.activeSelf && Way == Tackle.Float);
+    }
+
+    /// Of a fish that is kept, a strip of the belly is cut for bait, while there is room for it.
+    void Cut()
+    {
+        if (TryGetComponent<Pouch>(out var pouch) && !pouch.Full && pouch.Count(Food.Scrap) < 3) pouch.Put(Food.Scrap);
+    }
+
     /// For sound: what happened, and where.
     public event System.Action<TackleSound, Vector3> Did;
 
     /// What the fish are offered; see Species.
-    Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Offer.Plain;
+    Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Bait switch { Food.Worm => Offer.Worm, Food.Caddis or Food.Hopper => Offer.Insect, Food.Scrap => Offer.SmallFish, _ => Offer.Plain };
 
     float RodLength => Way == Tackle.Fly ? 2.75f : Way == Tackle.Lure ? 2.2f : 2.6f;
     /// The fly line is out and nothing hangs on it yet.
@@ -43,7 +72,7 @@ public partial class Angler
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
     int jerks;
-    bool lies, sunkIn;
+    bool lies, sunkIn, tugged;
     CharacterController self;
 
     void MakeTackle()
@@ -66,7 +95,7 @@ public partial class Angler
         var steel = Paint(rodSkin, new Color(0.55f, 0.55f, 0.56f), 0.8f, 1);
         var brass = Paint(rodSkin, new Color(0.8f, 0.56f, 0.24f), 0.86f, 1);
 
-        spinning = rod.GetComponentsInChildren<Renderer>().Where(r => r != blankLook && r.name != "cork").ToArray();
+        spinning = rod.GetComponentsInChildren<Renderer>().Where(r => r != blankLook && !r.sharedMaterials.Any(m => m.name.Contains("cork"))).ToArray();
         flyReel = new GameObject("Fly reel").transform;
         flyReel.SetParent(rod, false);
         flyReel.SetLocalPositionAndRotation(new Vector3(0, -0.052f, 0.02f), Quaternion.Euler(0, 0, 90));
@@ -97,7 +126,7 @@ public partial class Angler
         loose.sharedMaterial = flyLine;
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.positionCount = 26;
-        loose.widthMultiplier = 0.0014f;
+        loose.widthMultiplier = 0.002f;
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
         Dress();
     }
@@ -105,7 +134,7 @@ public partial class Angler
     /// Shows the rod that is in the hand and hides the others.
     void Dress()
     {
-        if (!fly) return;
+        if (!fly || !loose || !lure || !flyReel) return;
         bool inHand = rod.gameObject.activeSelf;
         foreach (var r in spinning) r.enabled = Way != Tackle.Fly;
         flyReel.gameObject.SetActive(Way == Tackle.Fly);
@@ -115,6 +144,7 @@ public partial class Angler
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure);
         if (Way != Tackle.Float) bobber.gameObject.SetActive(false);
+        if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         if (!inHand && chase != null) Lose();
         if (inHand && Way == Tackle.Fly && Sim != null && Sim.Fish == FishState.None) cast.Reset(PoseRod(0));
     }
@@ -243,13 +273,16 @@ public partial class Angler
         float before = change;
         change = Mathf.Min(1, change + dt / 1.1f);
         if (before < 0.5f && change >= 0.5f) TakeUp(next);
+        else if (change > 0.5f) NewRig(); // or what hangs at the tip would be flung about as the rod comes up
     }
 
-    void TakeUp(Tackle to)
+    /// Without the movement, for a save that is read.
+    public void TakeUp(Tackle to, bool quiet = false)
     {
-        Way = to;
+        (Way, change) = (to, quiet ? 1 : change);
         NewRig();
         Dress();
+        if (quiet) return;
         if (Way == Tackle.Fly) Hint.Once("fly", "왼쪽 버튼을 누르면 줄을 뒤로, 놓으면 앞으로 던집니다. 줄이 다 펴졌을 때 바꾸면 멀리 갑니다");
         else if (Way == Tackle.Lure) Hint.Once("lure", "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다");
     }
@@ -292,6 +325,10 @@ public partial class Angler
             var local = eye.InverseTransformPoint(PoseRod(angle));
             return Vector3.Lerp(was.MultiplyPoint3x4(local), now.MultiplyPoint3x4(local), t) + bent;
         }, back, pullOf);
+        // The line lies straight behind: felt as a tug, which is the moment for the forward cast. It cannot be seen from here.
+        bool ripe = cast.Casting && cast.Back && cast.Straight > 0.8f;
+        if (ripe && !tugged) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 5; Did?.Invoke(TackleSound.Strip, tip); }
+        tugged = cast.Back && (tugged || ripe);
         return cast.Swing;
     }
 
@@ -340,8 +377,13 @@ public partial class Angler
         for (int i = 0; i < n; i++) line.SetPosition(i + 1, cast.Points[n - 1 - i]);
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
-        line.startWidth = 0.0016f;
-        line.endWidth = Mathf.Max(0.0008f, far * 0.0007f);
+        // Never much thinner than a pixel, so that the loop can be followed in the air and the line on the water at dusk.
+        for (int i = 0; i < widths.Length; i++)
+        {
+            float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 2.2f : 1) / Screen.height));
+        }
+        line.widthCurve = new AnimationCurve(widths);
 
         var rest = cast.Wet ? Quaternion.Euler(0, eye.eulerAngles.y + 200, 0) : Quaternion.LookRotation((cast.Points[1] - cast.Fly).normalized + Vector3.up * 0.001f);
         bool taken = chase?.State == ChaseState.Taken;
@@ -350,6 +392,8 @@ public partial class Angler
         Slack();
         ShowChase(dt);
     }
+
+    readonly Keyframe[] widths = new Keyframe[7];
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     void Slack()

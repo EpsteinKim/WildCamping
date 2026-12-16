@@ -5,7 +5,7 @@ using UnityEngine;
 /// Points run from the fly (0) to the last one before the rod tip. Units are metres, seconds and kilograms.
 public class FlyLine
 {
-    public const float Piece = 0.25f, Least = 3.2f, Most = 15;
+    public const float Piece = 0.25f, Least = 3.2f, Most = 15.5f, Furthest = 13; // metres: pieces, the shortest line, the longest, and the longest that is thrown
     const float Step = 1 / 240f, Gravity = 9.81f, Aloft = 0.75f, TopSpeed = 45;
     const int LeaderPieces = 9, Room = 72;
     const float LineMass = 0.0011f * Piece, FlyMass = 0.00012f, Rub = 0.02f, Ready = 0.003f;
@@ -41,6 +41,7 @@ public class FlyLine
     readonly Vector3[] way = new Vector3[Room];
     Vector3 tip;
     Vector3 heading;
+    float haul, feed;
     float last, running, swingSpeed, since, pending;
     double ahead;
 
@@ -59,6 +60,7 @@ public class FlyLine
             (Water[i], Ground[i], Flow[i]) = (float.NaN, float.NegativeInfinity, Vector3.zero);
         }
         for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + Vector3.down * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
+        (haul, feed) = (0, 0);
         (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since) = (0, 0, 0, 0, 0, 0, 0, 9);
         Back = Casting = false;
         Show(1);
@@ -89,10 +91,14 @@ public class FlyLine
         Show(1 - (float)(ahead / Step));
     }
 
+    const float Lifted = 7.5f, Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
+
     /// One stroke ends and the other begins. The straighter the line lies behind or before the rod, the better it loads.
     void Turn(bool back)
     {
         Loaded = !Casting ? 0.8f : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.8f, Straight));
+        haul = !Casting ? Mathf.Max(0, Length - Lifted) : 0;
+        feed = Fed;
         (Back, Casting, since) = (back, true, 0);
         (Shoot, pending) = (0, 0.3f + 2.7f * Loaded);
         heading = at[0] - tip;
@@ -156,9 +162,16 @@ public class FlyLine
     {
         // The line lying ready has to be set going by the pull of the loop, against the rub in the rings.
         running = Shoot > 0 ? Mathf.Clamp(running + ((Tension - Rub) / Ready - running * 1.2f) * h, 0, 14) : 0;
-        float gone = Mathf.Min(running * h, Mathf.Min(Shoot, Most - Length));
+        float gone = Mathf.Min(running * h, Mathf.Min(Shoot, Mathf.Max(0, Furthest - Length)));
         last += gone;
         Shoot -= gone;
+        if (haul > 0) { float took = Mathf.Min(haul, 14 * h); haul -= took; last -= took; }
+        if (!Casting && feed > 0 && Tension > 0.035f && pull <= 0 && Wet)
+        {
+            float given = Mathf.Min(0.6f * h, Most - Length);
+            feed -= given;
+            last += given;
+        }
         last = Mathf.Max(last - Mathf.Min(pull * h, Length - Least), 0.02f);
         while (last > Piece * 1.5f && Count < Room)
         {

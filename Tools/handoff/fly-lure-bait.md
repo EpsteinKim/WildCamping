@@ -1,31 +1,29 @@
 # Handoff: fly, lure, bait, changing the tackle
 
-Branch worktree-agent-a37970846b364c4e6, based on main cc26e72. The task text is in the order of the main session; the points that bind: the float fishing must feel unchanged, do not edit Angler.Choose(), stay out of Spring, Notebook and CookingSim, no push, no regenerated world files.
+Branch worktree-agent-a37970846b364c4e6. Merged: main e6364f3, species c675abd. Binding: float fishing feels unchanged, do not edit Angler.Choose(), stay out of Spring, Notebook and CookingSim, no push, no regenerated world files, no deleting command at all.
 
-## State
-Nothing is built yet. Read so far: the rules, PLAN, CONTENT, MOTION, Angler, FishingSim, FishingLine, Hands, HandHold, Forage, Pouch, Camper, Chore, Save, FishingTests. World not rebuilt, no Unity run, no test run. Species.cs did not exist on any branch when I looked (2026-12-16).
+## How it is built
+- Assets/Scripts/Fishing (no scene): `FlyLine` (chain of weighted points, rod swing and stroke timing inside its fixed 1/240 s step), `Chase` (a fish that comes, takes, or turns away; for fly and lure), `FishingSim` with `lure: true`, `Hook` (fish straight on the line), `Carry`, `Bank`.
+- Assets/Scripts/Tackle: `AnglerTackle.cs` (partial Angler: fly, lure, changing, bait on the hook), `Baiting` (Chore), `Rods` (Chore, E at the rest, Q swaps), `Tube` (small meshes), `TacklePlay` (automatic play).
+- `Angler.Here()` passes `offer` to Species. Streams outside the plunge pool count as Waters.Fall.
+- Bait is Food.Caddis, Worm, Hopper, Scrap, at the end of the enum. Forage grows it in `Bait()`, after and apart from the old finds.
+- Scene: `TackleBuilder.Add(player, ground)`, last in WorldBuilder.Build, after BoatBuilder. Saves: parts `rods` and `bait`.
 
-## Design (intended, untested)
-- Assets/Scripts/Fishing (own asmdef, no scene access): `FlyLine.cs`, a rope of heavy points with a fixed 1/240 s step like FishingSim: weight, air drag stronger across the line than along it, floats on water, carried by the current per point. The loop must come from the rod tip stopping, not from an animation.
-- `LureSim.cs`: sink by time, rise by reeling, flutter on a pause, dart on a twitch, snag and release; follow, bump, take.
-- Both hand over to FishingSim for the fight once a fish is hooked, so landing, keeping and releasing stay one path. FishingSim has no entry for that yet: SendFish starts at Approaching and needs a wet hook.
-- Angler keeps the rod, input and landing, and branches by a method enum (float, fly, lure). The float branch keeps its numbers.
-- For Species: Angler shows method and bait as two read-only properties; the species code reads them through one call. Agree on its form with that agent's first commit.
-- Bait: new Food values at the END of the enum (Pouch saves them as ints), with a name in Pouch.Names and a shape in pouch.shapes, set in CampLifeBuilder. Finds grow in Forage.Grow; its random draws are ordered, so draw new ones after the old or existing finds move.
-- Rods at camp: a Chore plus a CampSpot, like the other camp things. Camper switches Angler.enabled, so changing must go through it.
-- Save: new parts (`rod`, `bait`) with Save.Part; a missing part falls back to the float rod without bait, so old saves load.
-- Scene setup: Assets/Editor/TackleBuilder.cs, `Add(player, ground)`, to be called after CampLifeBuilder.
+## Works, seen in an automatic run
+- Fly: first version hooked, landed and kept a trout in the stream. The line was too thin to see then, and recasting a long line failed; both changed since, not yet seen again.
+- Lure: cast, sunk, followed, taken, landed, kept.
+- Unit tests 89 of 89 before bait was written.
+
+## Written, not yet run
+Bait finds, baiting the hook, the rod rest, Q, save and old save.
 
 ## Left, in order
-1. Rebuild the world once (WorldBuilder.Build, success text "WORLD BUILT"), look at the float fishing as it is.
-2. FlyLine and its tests at 30 and 120 fps; fly in Angler, left hand on the line in Hands; commit.
-3. LureSim, tests, snags at Sites.Bay; commit.
-4. Bait, finds, baiting with the fingers; commit.
-5. Rods at camp, changing, save, hints; sounds with CREDITS.md entries; commit.
-6. Merge the Species.cs commit when it exists. One automatic catch per method, picture series: fly cast, rise, retrieve, baiting.
+1. Run stages rods, bait, fly, pool, lure; look at the sheets; fix; commit.
+2. Merge the species branch again when it has new commits.
+3. Report.
 
-## How to check
-`Tools/unity.sh <Class.Method> "<success text>"`. Existing tests: Assets/Tests/FishingTests.cs. No check of my own exists yet. Pattern for an automatic catch: Assets/Scripts/Camp/CatfishPlay.cs (Angler.bot, Hold, Reel).
+## Check
+`Tools/unity.sh TestRun.All "TESTS PASSED"`. `Tools/unity.sh TackleBuilder.Again 'TACKLE PLAYER BUILT'` (needs a world built with this code's base), then `Tools/check_tackle.sh fly pool lure bait rods`. Each run writes a new folder Logs/tackle/<stage>-NN with sheet-N.jpg and report.txt.
 
-## Known faults
-None of mine, as there is no code. Risk: Hands draws the left hand only for crank, butt, landed line and release; stripping needs a new job there.
+## Weak
+The back cast does not hit trees behind. Rings on the water are drawn only on the lake near the player. Sounds are the existing CC0 fishing sounds at other pitches.

@@ -848,7 +848,6 @@ public static class StreamBuilder
 
         var cup = Object.Instantiate(player.GetComponent<Flask>().cup.gameObject, root);
         cup.name = "Cup behind the fall";
-        foreach (Transform child in cup.transform) if (child.GetComponentInChildren<Renderer>() && child.name.Contains("broth")) Object.DestroyImmediate(child.gameObject);
         cup.SetActive(true);
         cup.transform.SetPositionAndRotation(top + Vector3.up * 0.085f, Quaternion.Euler(180, 30, 0));
         var box = cup.AddComponent<BoxCollider>();
@@ -856,6 +855,8 @@ public static class StreamBuilder
         cup.AddComponent<CampSpot>().kind = CampSpot.Kind.Cup;
         var dipper = player.AddComponent<Dipper>();
         dipper.cup = cup.transform;
+        dipper.water = cup.GetComponentsInChildren<Renderer>(true).First(r => r.name.Contains("broth"));
+        dipper.water.gameObject.SetActive(false);
         dipper.splashes = SoundBuilder.Takes("Fishing/plop");
 
         for (int i = 0; i < 9; i++)

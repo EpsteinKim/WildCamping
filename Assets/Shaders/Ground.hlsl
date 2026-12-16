@@ -128,7 +128,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     {
         // By the ground itself: where it drops, the smoothed normal would hang a comb of snow under every ledge.
         float lies = facing.y + min(0, lie.y - n.y), thin = saturate((0.95 - lies) * 3);
-        float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - lies) - 3.5 * saturate(0.5 - lies) + (near.r - 0.5) * 0.5 ;
+        float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - lies) - 3.5 * saturate(0.5 - lies) * saturate((700 - away) / 200) + (near.r - 0.5) * 0.5 ;
         UNITY_BRANCH if (away < 500) rest += Crumbs(_Mask2, q) * thin;
         float white = smoothstep(0.22, 0.46, rest);
         UNITY_BRANCH if (white > 0.01)

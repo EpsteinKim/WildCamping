@@ -1,8 +1,9 @@
 // The falling water. _Kind 0: the sheets (a mesh, see StreamBuilder.Sheets), 1: clumps and drops that leave them, 2: mist, 3: what is thrown up at the foot.
-// Nothing scrolls: every bit of water keeps its own face from the lip to the pool and falls ever faster, so clumps stretch and draw apart on the way.
+// A fall of this size (0.2 m2/s over the lip) holds together for some 3.5 m, less than a second. Below that it is ropes, then clumps with veils trailing above them, then drops.
+// Nothing scrolls: every bit of water falls at its own, ever greater speed, and as a clump is drawn out it is torn into smaller ones instead of growing long.
 Shader "WildCamping/Fall"
 {
-    Properties { _Kind("Kind", Float) = 0 [NoScaleOffset] _StreamNoise("Noise", 2D) = "gray" {} }
+    Properties { _Kind("Kind", Float) = 0 [NoScaleOffset] _StreamNoise("Noise", 2D) = "gray" {} [NoScaleOffset] _FallWater("Torn water", 2D) = "gray" {} }
     SubShader
     {
         Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent+5" "RenderType" = "HDUnlitShader" }
@@ -30,6 +31,7 @@ Shader "WildCamping/Fall"
             #include "Assets/Shaders/Fire.hlsl"
 
             TEXTURE2D(_StreamNoise); SAMPLER(sampler_StreamNoise);
+            TEXTURE2D(_FallWater); SAMPLER(sampler_FallWater); // made by Tools/make_fall_texture.py. xy: slope, z: share of the picture that holds less water, w: drops
             #ifndef SHEETS
             float _Kind;
             #endif
@@ -38,19 +40,19 @@ Shader "WildCamping/Fall"
             float4 _FallSun, _FallWay, _FallShade;  // light of sun or moon on white; the way to it; how much of it reaches lip, middle and foot
             float4 _FallWind;                       // xz: metres the air has moved at the foot
 
-            struct Mid { float4 at : SV_POSITION; float3 p : TEXCOORD0; float4 uv : TEXCOORD1; float4 more : TEXCOORD2; float3 light : COLOR; };
+            struct Mid { float4 at : SV_POSITION; float3 p : TEXCOORD0; float4 uv : TEXCOORD1; float4 more : TEXCOORD2; float3 light : COLOR; float3 sky : COLOR1; };
 
-            Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.p = 0; o.uv = 0; o.more = 0; o.light = 0; return o; }
+            Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.p = 0; o.uv = 0; o.more = 0; o.light = o.sky = 0; return o; }
 
             static const float Pull = 4.6; // half of what speeds it up, air held off
 
             // Light scattered by white water at a height above the pool: the sun from any side, strongest through it, and the sky that the hollow lets in.
-            float3 Light(float high, float3 v)
+            float3 Light(float high, float3 v, out float3 sky)
             {
                 float k = saturate(high / _FallFoot.w), sun = k > 0.5 ? lerp(_FallShade.y, _FallShade.x, k * 2 - 1) : lerp(_FallShade.z, _FallShade.y, k * 2);
-                float3 sky = EvaluateAmbientProbe(float3(0, 1, 0)) * lerp(0.42, 0.7, k) + EvaluateAmbientProbe(_FallFace.xyz) * 0.3;
+                sky = (EvaluateAmbientProbe(float3(0, 1, 0)) * lerp(0.42, 0.7, k) + EvaluateAmbientProbe(_FallFace.xyz) * 0.3) * GetCurrentExposureMultiplier();
                 float ahead = dot(v, _FallWay.xyz);
-                return (sky + _FallSun.rgb * sun * (0.5 + 0.35 * pow(saturate(ahead * 0.5 + 0.5), 4))) * GetCurrentExposureMultiplier();
+                return _FallSun.rgb * sun * (0.5 + 0.35 * pow(saturate(ahead * 0.5 + 0.5), 4)) * GetCurrentExposureMultiplier();
             }
 
             float2 Corner(uint c) { return float2(c == 1 || c == 2 || c == 4, c == 2 || c == 4 || c == 5); }
@@ -70,12 +72,15 @@ Shader "WildCamping/Fall"
                 float flow = _Brook.x, time = _Brook.y;
                 if (_Kind < 0.5)
                 {
-                    // Thin water is blown about; the whole fall breathes a little.
-                    float t = uv.y;
-                    float3 p = positionOS + _FallRight.xyz * (sin(time * 0.9 + more.x * 5 + t * 1.6) * 0.05 + sin(time * 2.3 + more.x * 9 + t * 3.1) * 0.03) * t * t * (1.4 - more.y);
+                    // What went over the lip together stays together, so a rope that swings there falls as a wave.
+                    float t = uv.y, left = time - t, seed = more.x;
+                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9) * 0.12 + sin(left * 5.3 + seed * 23) * 0.05) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t * (1.3 - more.y);
+                    // Ropes are round: they turn to whoever looks.
+                    if (uv.w > 0) { p += normalize(cross(float3(0, 1, 0), p - eye)) * uv.z * uv.w; uv.x += uv.z * uv.w; }
+                    more.z = 1.5 * exp2(clamp(floor(log2(distance(eye, _FallFoot.xyz + float3(0, 4, 0)) / 14)), 0, 5)); // metres across the picture: from afar only the great clumps are seen
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = uv; o.more = more;
-                    o.light = Light(p.y - _FallFoot.y, normalize(p - eye));
+                    o.light = Light(p.y - _FallFoot.y, normalize(p - eye), o.sky);
                     return o;
                 }
                 corner %= 6;
@@ -88,13 +93,13 @@ Shader "WildCamping/Fall"
                     float side = (e.x + e.y - 1) * 2.1 * (0.75 + 0.35 * flow), spread = (f.x - 0.5) * 0.75 * t;
                     float3 p = _FallFoot.xyz + float3(0, _FallFoot.w - Pull * t * t, 0) + _FallRight.xyz * (side + spread) + _FallFace.xyz * (2.2 + (_FallFace.w - 2.2) * t / whole + (f.y - 0.45) * 0.6 * t);
                     float3 to = p - eye, fall = float3(0, 1, 0), across = normalize(cross(fall, to));
-                    float size = lerp(0.025, 0.09, b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * t / 38; // as far as it falls while one looks
+                    float size = lerp(0.01, 0.055, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * t / 110; // as far as it falls while one looks
                     float far = length(to);
                     float wide = max(size, far * 0.0011);
                     p += across * (c.x - 0.5) * 2 * wide + fall * (c.y - 0.3) * tall;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 1, 0.6 * size / wide * smoothstep(0.35, 0.9, t)); o.more = float4(a, 0, 0);
-                    o.light = Light(p.y - _FallFoot.y, to / far);
+                    o.p = p; o.uv = float4(c, 1, 0.6 * size / wide * smoothstep(0.35, 0.9, t) * saturate(far - 1)); o.more = float4(a, 0, 0);
+                    o.light = Light(p.y - _FallFoot.y, to / far, o.sky);
                     return o;
                 }
                 if (_Kind < 2.5)
@@ -119,7 +124,7 @@ Shader "WildCamping/Fall"
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = float4(c, 2, (high ? 0.28 : 0.54) * smoothstep(0, 0.12, t) * pow(1 - t, 1.3) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
                     o.more = float4(a.y * 7, size, 0, 0);
-                    o.light = Light(p.y - _FallFoot.y, view);
+                    o.light = Light(p.y - _FallFoot.y, view, o.sky);
                     return o;
                 }
                 {
@@ -130,66 +135,69 @@ Shader "WildCamping/Fall"
                     p.y += (2.2 + 3.2 * f.y) * t - 4.9 * t * t;
                     if (p.y < _FallFoot.y) return None();
                     float3 to = p - eye;
-                    float far = length(to), size = max(0.03 + 0.09 * b.x * b.x, far * 0.001);
+                    float far = length(to), size = max(0.008 + 0.045 * b.x * b.x * b.x, far * 0.001);
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view));
                     p += across * (c.x - 0.5) * 2 * size + float3(0, 1, 0) * (c.y - 0.5) * 2.6 * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = float4(c, 1, 0.6); o.more = 0;
-                    o.light = Light(0.5, view);
+                    o.light = Light(0.5, view, o.sky);
                     return o;
                 }
             }
 
             float4 Noise(float2 uv) { return SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, uv); }
 
-            // Clumps in one row of lanes: round and bright below, where they push through the air, and drawn out to nothing above.
-            float Clumps(float x, float left, float lane, float often, float seed, float2 wobble)
+            // The falling water's own picture. Its scale along the fall doubles as the speed does, and a finer one takes over from a coarser one.
+            float4 Torn(float x, float left, float speed, float seed, float tile)
             {
-                float bent = x / lane + wobble.x, i = floor(bent), f = bent - i - 0.5;
-                float2 own = RainHash(asuint((int)i) * 7919u + asuint((int)(seed * 97)));
-                float beat = left * often * (0.75 + 0.5 * own.x) + own.y * 17 + f * f * 1.7 - wobble.y, n = floor(beat), c = beat - n;
-                float2 now = RainHash(asuint((int)n) * 104729u ^ asuint((int)i) * 31u);
-                float wide = lerp(0.5, 0.16, sqrt(c)) * (0.6 + 0.5 * now.x);
-                return smoothstep(wide, wide * 0.35, abs(f + (now.y - 0.5) * 0.3)) * smoothstep(0, 0.1, c) * pow(saturate(1 - c), 1.4) * (0.45 + 0.55 * now.x);
+                float level = log2(speed / (tile * 2)), low = floor(level), w = smoothstep(0.3, 0.7, level - low), many = exp2(low);
+                float2 one = float2(x / tile + seed + low * 0.37, left * many + seed * 5), two = float2(x / tile + seed + low * 0.37 + 0.37, left * many * 2 + seed * 5);
+                float2 dx = float2(ddx(x) / tile, ddx(left) * many), dy = float2(ddy(x) / tile, ddy(left) * many);
+                float4 c = lerp(SAMPLE_TEXTURE2D_GRAD(_FallWater, sampler_FallWater, one, dx, dy), SAMPLE_TEXTURE2D_GRAD(_FallWater, sampler_FallWater, two, dx, dy), w);
+                c.z = saturate(0.5 + (c.z - 0.5) * (1 + 1.6 * w * (1 - w))); // two pictures over each other are flatter than one
+                return c;
             }
 
             float4 Frag(Mid i) : SV_Target
             {
                 float3 to = i.p - _WorldSpaceCameraPos;
                 float far = length(to), a, flow = _Brook.x;
-                float3 v = to / far, light = i.light;
+                float3 v = to / far, light = i.light + i.sky;
                 if (_Kind < 0.5)
                 {
-                    float x = i.uv.x, t = i.uv.y, edge = i.uv.z, thick = i.more.y * lerp(0.62, 1.12, saturate(flow - 0.5)), seed = i.more.x;
-                    float left = _Brook.y - t; // when this water went over the lip
-                    float torn = smoothstep(0.15, 1.5, t);
-                    // Threads already drawn at the lip, kept all the way down. Nothing falls quite straight.
-                    float4 threads = Noise(float2(x * 0.33 + seed, left * 0.23 + seed)), wisps = Noise(float2(x * 1.1 - seed, left * 0.8 + t * 0.05));
-                    x += ((threads.z - 0.5) * 0.7 + (wisps.z - 0.5) * 0.3) * torn;
-                    float4 grain = lerp(Noise(float2(x * 1.9 + seed, left * 2.6 + t * 0.12)), Noise(float2(x * 5.3 - seed, left * 6.1 + t * 0.3)), 0.4 * saturate(1.4 - far / 40));
-                    float body = threads.z * 0.6 + wisps.z * 0.4;
-                    float near = saturate(1.3 - far / 260);
-                    float2 wobble = float2((threads.w - 0.45) * 0.8, (grain.w - 0.45) * 0.6);
-                    float lumps = max(Clumps(x, left, 0.95, 2.9, seed + 1, wobble), max(Clumps(x + 0.37, left, 0.5, 5.3, seed + 2, wobble), 0.85 * Clumps(x + 0.11, left, 0.24, 9, seed + 3, wobble) * near));
-                    lumps *= lerp(1, 0.35 + 1.3 * grain.z, near);
-                    float rim = 1 - edge * edge;
-                    // The edge billows: here water is thrown out, there drawn in.
-                    float ragged = rim + (threads.w - 0.45) * 0.9 * torn + (body - 0.5) * 0.8;
-                    float sheet = smoothstep(0.62 - 0.5 * thick, 0.98 - 0.4 * thick, body + 0.28 * rim - 0.1) * lerp(0.75, 0.16 + 0.5 * thick * thick, torn) * lerp(1, 0.55 + 0.9 * grain.z, torn);
-                    float broken = saturate(lumps * 1.7) * (0.3 + 0.85 * body) * torn;
-                    float spray = 0.26 * smoothstep(0.8, 2.6, t) * thick * (0.4 + 1.2 * wisps.z); // what is too fine to see singly
-                    a = saturate(sheet + broken + spray) * smoothstep(0, 0.5, ragged);
+                    float x = i.uv.x, t = i.uv.y, seed = i.more.x, thick = i.more.y, rope = step(0.001, i.uv.w);
+                    float left = fmod(_Brook.y, 64) - t; // when this water went over the lip; the picture repeats within 64 seconds at every scale
+                    float torn = smoothstep(0.25, 1.1, t), rim = 1 - abs(i.uv.z);
+                    float surge = Noise(float2(x * 0.16 + seed, left * 0.21875 + seed)).z; // never the same amount for long
+                    float4 c = Torn(x, left, 2 * Pull * t + 0.8, seed, i.more.z);
+                    // How much of the place is water: all of it at the lip, less and less below, and nothing at the edge.
+                    float cover = lerp(0.97, thick * lerp(0.95, 0.72, saturate(t - 1.2)) * (0.45 + 1.1 * surge), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
+                    float afar = saturate((i.more.z - 1.5) / 3); // there the gaps between the clumps are closed by what is too fine to see
+                    cover *= 1 + 0.25 * afar;
+                    cover = saturate(cover * smoothstep(0, lerp(0.12, 0.75, torn), rim + (surge - 0.5) * 0.3 * torn * saturate(rim * 4)));
+                    float over = c.z - 1 + cover, deep = saturate(over / max(cover, 0.05));
+                    a = smoothstep(0, lerp(0.1, 0.34 + 0.14 * afar, torn), over);
+                    float drops = saturate(0.2 + 0.7 * torn) * thick * smoothstep(0, 0.35, rim);
+                    a = max(a, smoothstep(1 - drops, 1.2 - drops, c.w) * 0.75 * torn);
+                    a = max(a, (0.22 + 0.22 * afar) * torn * thick * smoothstep(0, 0.9, rim) * (0.4 + surge)); // what is too fine to see singly
+                    a *= rope > 0 ? smoothstep(0.35, 0.95, t) : 1 - smoothstep(0.7, 1.35, t);
+                    // Light comes from one side on every rope and clump, through the thin ones, and little of it into the gaps.
+                    float2 slope = c.xy - 0.5;
+                    float3 across = normalize(cross(float3(0, 1, 0), v));
+                    float side = saturate(0.8 + 1.5 * (slope.x * dot(_FallWay.xyz, across) + slope.y * _FallWay.y));
+                    float thin = 1 + 1.4 * (1 - deep) * pow(saturate(dot(v, _FallWay.xyz)), 6);
+                    light = i.light * side * lerp(0.4, 1.25, deep) * thin + i.sky * lerp(0.55, 1.15, deep) * (1 + 0.8 * slope.y);
                     // Glassy and dark where it bends over the lip, white once air is in it.
-                    float glass = 1 - smoothstep(0.1, 0.65, t + 0.3 * (body - 0.5));
+                    float glass = 1 - smoothstep(0.08, 0.6, t + 0.35 * (c.z - 0.5));
                     a *= lerp(1, 0.55, glass);
-                    float shade = lerp(0.42, 1.12, saturate(0.15 + 0.9 * broken + 0.35 * grain.z * body)); // gaps between the clumps lie in their shadow
-                    light *= lerp(shade, 0.42, glass);
+                    light *= lerp(1, 0.4, glass);
                     a *= smoothstep(_FallFoot.y - 0.1, _FallFoot.y + 0.5, i.p.y);
                 }
                 else if (_Kind < 1.5 || _Kind > 2.5)
                 {
                     float2 q = float2(i.uv.x * 2 - 1, i.uv.y);
-                    a = saturate(1 - q.x * q.x) * smoothstep(0, 0.22, q.y) * pow(1 - q.y, _Kind < 1.5 ? 1.6 : 0.6) * i.uv.w * 1.4;
+                    float tip = (q.y - 0.3) / (q.y < 0.3 ? 0.3 : 0.7); // a drop, round below
+                    a = smoothstep(0, 0.7, 1 - q.x * q.x - tip * tip) * i.uv.w * 1.4;
                 }
                 else
                 {

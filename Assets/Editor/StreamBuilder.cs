@@ -200,6 +200,14 @@ public static class StreamBuilder
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("WildCamping/Fall")), path);
         m.SetTexture("_StreamNoise", Ripples());
+        const string torn = "Assets/Art/Stream/fall.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(torn);
+        if (importer.sRGBTexture)
+        {
+            (importer.sRGBTexture, importer.alphaIsTransparency, importer.anisoLevel, importer.textureCompression) = (false, false, 4, TextureImporterCompression.CompressedHQ);
+            importer.SaveAndReimport();
+        }
+        m.SetTexture("_FallWater", Picture(torn));
         if (sheets) m.EnableKeyword("SHEETS"); else m.DisableKeyword("SHEETS");
         EditorUtility.SetDirty(m);
         return m;
@@ -694,42 +702,46 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- the fall
 
-    /// Strands and veils, each a sheet that leaves the lip with its own speed and widens on the way. Uv0: metres across, seconds since the lip, place between its edges;
-    /// uv1: what tells it from the others, how much water it is.
+    /// Two sheets bend over the lip and are gone after a second; ropes and a veil take over from them, flat bands that the shader turns to the eye, so that none is ever seen from its edge.
+    /// Uv0: metres across, seconds since the lip, place between its edges, half the width of a band; uv1: what tells it from the others, how much water it is.
     static Mesh Sheets(string name, int across, int rows)
     {
         const float pull = 4.6f;
-        float high = Brook.Lip - Brook.Floor;
         var s = new Shape();
         var more = new List<Vector4>(); var uvs = new List<Vector4>();
-        foreach (var (side, wide, grow, speed, thick, lean) in new[]
+        int index = 0;
+        void Fall(float side, float back, float wide, float grow, float speed, float lean, float thick, float first, float last, bool band)
         {
-            (0.1f, 1.5f, 0.2f, 0.95f, 1f, 0.02f), (0.35f, 1.9f, 0.3f, 1.2f, 0.6f, 0.04f), (-1.15f, 0.9f, 0.3f, 1.05f, 0.8f, -0.07f), (1.5f, 0.8f, 0.3f, 0.85f, 0.62f, 0.08f),
-            (0, 2.6f, 0.5f, 0.75f, 0.3f, 0), (-2.2f, 0.45f, 0.3f, 0.6f, 0.45f, -0.05f), (2.25f, 0.35f, 0.4f, 0.5f, 0.36f, 0.07f),
-        })
-        {
-            int first = s.points.Count, index = first / (across * rows);
-            float brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f, last = Mathf.Sqrt((brim - Brook.Floor + 0.4f) / pull);
+            int from = s.points.Count, n = band ? 2 : across;
+            float brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f;
             for (int j = 0; j < rows; j++)
-                for (int i = 0; i < across; i++)
+                for (int i = 0; i < n; i++)
                 {
-                    float k = i / (across - 1f) * 2 - 1, t = last * Mathf.Pow(j / (rows - 1f), 0.8f);
-                    float spread = wide * (0.5f + grow * 0.5f * t * Mathf.Sqrt(t)), x = side + lean * t * t + k * spread;
-                    // Curved, so that it is no plane from any side.
-                    float out_ = Brook.LipOut - 0.35f + speed * t + (1 - k * k) * 0.22f * (0.6f + t) - 0.1f * (index % 3);
-                    var p = Brook.Place(x, out_);
+                    float k = i / (n - 1f) * 2 - 1, t = Mathf.Lerp(first, last, Mathf.Pow(j / (rows - 1f), band ? 1 : 0.8f)), spread = wide * (1 + grow * t);
+                    var p = Brook.Place(side + lean * t * t + (band ? 0 : k * spread), Brook.LipOut - 0.35f + speed * t - back * (band ? Mathf.Min(1, t) : 1) + (band ? 0 : (1 - k * k) * 0.22f * (0.6f + t)));
                     s.points.Add(new Vector3(p.x, brim - pull * t * t, p.y));
                     s.normals.Add(Vector3.up);
                     s.colours.Add(Color.white);
                     s.uvs.Add(default);
-                    uvs.Add(new Vector4(side + k * wide * 0.8f, t, k, 0));
+                    uvs.Add(new Vector4(band ? 0 : side + k * spread, t, k, band ? spread : 0));
                     more.Add(new Vector4(index * 0.37f + 0.1f, thick, 0, 0));
                 }
-            s.Weave(first, rows, across);
+            s.Weave(from, rows, n);
+            index++;
         }
+        float end = Mathf.Sqrt((Brook.Lip + 0.1f - Brook.Floor + 0.4f) / pull);
+        Fall(0, 0.12f, 2, 0.08f, 0.9f, 0, 1, 0, 1.4f, false);
+        Fall(0.3f, -0.02f, 1.7f, 0.1f, 1.1f, 0.01f, 1, 0, 1.4f, false);
+        Fall(0, 0.2f, 1.5f, 0.35f, 0.8f, 0, 0.34f, 0.3f, end, true);
+        foreach (var (side, back, wide, speed, thick) in new[]
+        {
+            (-1.75f, 0.1f, 0.3f, 0.75f, 0.5f), (-1.2f, 0.25f, 0.45f, 0.85f, 0.75f), (-0.75f, -0.1f, 0.5f, 1.15f, 0.8f), (-0.2f, 0.2f, 0.55f, 0.8f, 1), (0.1f, -0.15f, 0.5f, 1.25f, 0.9f),
+            (0.6f, 0.15f, 0.5f, 0.95f, 0.95f), (0.95f, -0.1f, 0.4f, 1.15f, 0.7f), (1.4f, 0.2f, 0.4f, 0.8f, 0.7f), (1.95f, 0, 0.26f, 0.65f, 0.45f),
+        }) Fall(side, back, wide, 0.32f, speed, side * 0.05f, thick, 0.3f, end, true);
         var mesh = s.Save(name);
         mesh.SetUVs(0, uvs);
         mesh.SetUVs(1, more);
+        mesh.RecalculateBounds();
         return mesh;
     }
 

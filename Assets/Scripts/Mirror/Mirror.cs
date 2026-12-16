@@ -1,3 +1,4 @@
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -12,7 +13,14 @@ public class Mirror : MonoBehaviour
 
     // The sky shifts slowly; walking moves the near shore sooner.
     const float Period = 5, Step = 5, Soonest = 2;
-    const int Frames = 8; // six faces and the filtering, one a frame
+    // Six faces and the filtering. The big terrain keeps 190 MB for every camera that draws it, and HDRP takes a camera back only after three frames:
+    // a face a frame needs three cameras, a face every third frame always gets the same one.
+    const int Gap = 3, Frames = 8 * Gap;
+
+    /// HDRP draws no face of a probe in a frame that stands here already.
+    static readonly FieldInfo Drawn = typeof(HDProbe).GetField("m_LastStepFrameCount", BindingFlags.NonPublic | BindingFlags.Instance);
+    /// Lake and pond take turns, for the same reason.
+    static Mirror drawing;
 
     HDAdditionalReflectionData probe;
     Transform eye;
@@ -28,18 +36,26 @@ public class Mirror : MonoBehaviour
 
     void LateUpdate()
     {
-        if (RenderPipelineManager.currentPipeline is not HDRenderPipeline drawing) return; // nothing is drawn yet
-        probe.enabled = water.isActiveAndEnabled;
+        if (RenderPipelineManager.currentPipeline is not HDRenderPipeline pipeline) return; // nothing is drawn yet
+        if (probe.enabled != water.isActiveAndEnabled)
+        {
+            probe.enabled = water.isActiveAndEnabled;
+            if (!probe.enabled && probe.realtimeTexture) probe.realtimeTexture.Release(); // HDRP makes it anew when it is drawn again
+            (age, busy) = (float.MaxValue, 0);
+            if (drawing == this) drawing = null;
+        }
+        bool rests = Time.frameCount % Gap != 0;
+        if (rests) Drawn?.SetValue(probe, Time.frameCount);
         age += Time.deltaTime;
         look -= Time.deltaTime;
         if (busy > 0)
         {
             // The probe's six cameras count time only while they draw, so left alone they would light the land with a sky minutes old.
-            drawing.RequestSkyEnvironmentUpdate();
-            busy--;
+            if (!rests) pipeline.RequestSkyEnvironmentUpdate();
+            if (--busy == 0) drawing = null;
             return; // all faces must come from one place
         }
-        if (!probe.enabled || look > 0) return;
+        if (!probe.enabled || look > 0 || drawing) return;
         bool due = age > Period || Day.Skipping || age > Soonest && (eye.position - from).sqrMagnitude > Step * Step;
         if (!due) return;
         look = 0.2f;
@@ -47,7 +63,8 @@ public class Mirror : MonoBehaviour
         from = eye.position;
         age = 0;
         busy = Frames;
-        drawing.RequestSkyEnvironmentUpdate();
+        drawing = this;
+        pipeline.RequestSkyEnvironmentUpdate();
         float high = from.y - water.transform.position.y;
         transform.position = from + Vector3.down * 2 * high;
         // The box ends just above the water, or the probe would light the whole country.
@@ -57,6 +74,8 @@ public class Mirror : MonoBehaviour
         probe.frameSettings.SetEnabled(FrameSettingsField.ShadowMaps, Day.Misty);
         probe.RequestRenderNextUpdate();
     }
+
+    void OnDisable() { if (drawing == this) drawing = null; }
 
     public const float Above = 0.7f;
 

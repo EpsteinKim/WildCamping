@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds a player and lets it photograph the lake and the pond and measure the mirror, hidden. Report and pictures: Logs/mirror. -s skips the build; further arguments go to the player.
+# Builds a player and lets it photograph the lake and the pond and measure the mirror, hidden. Report and pictures: Logs/mirror. -s skips the build; further arguments go to the player, such as -memory, which only lists what the pictures take.
 cd "${0:a:h}/.."; D=$PWD/Logs/mirror; rm -rf $D; mkdir -p $D
 [[ $1 == -s ]] || Tools/unity.sh MirrorBuilder.BuildCheck 'MIRROR PLAYER BUILT' || exit 1
 [[ $1 == -s ]] && shift

@@ -9,7 +9,8 @@ public enum ClimbEvent
     Grab, Step, LetGo,
     Slip,        // a hand or foot comes off by itself
     Breath,      // one breath in, harder with effort
-    PitonStrike, PitonSet, PitonRipped,
+    PitonStrike, PitonSet, PitonRipped, PitonPulled,
+    NoPiton,     // the rack is empty
     RopeCaught,
     Bump,        // the body hits rock
 }
@@ -32,7 +33,7 @@ public struct ClimbInput
     public Vector3 Eye, Look;
     public bool Left, Right; // held: that limb reaches for what is looked at; let go: it grabs
     public bool Feet;        // Left and Right mean feet
-    public bool Piton;       // held: a hand drives a piton into what is looked at
+    public bool Piton;       // held: a hand drives a piton into what is looked at, or takes out the one looked at
     public bool Let;         // let go of everything
     public float Lean, Rise; // -1 to 1
 }
@@ -43,14 +44,20 @@ public class ClimbSim
 {
     public const float Stand = 0.95f, ShoulderUp = 0.46f, ShoulderSide = 0.19f, HipSide = 0.1f, EyeUp = 0.7f; // from the hips
     public const float ArmReach = 0.68f, LegReach = 0.9f, DeadlyDrop = 7, StumbleDrop = 2.2f;
+    public const int Rack = 6; // all the pitons there are
     const float H = 1 / 120f, Mass = 72, Weight = Mass * 9.81f, RopeStiffness = 22000, Gap = 0.3f;
 
     public class Piton { public Vector3 Point, Out; public float Strength; }
+    public struct Turn { public Vector3 At; public Piton Piton; } // where the rope changes direction: at a piton, or over an edge when Piton is null
 
     public event Action<ClimbEvent, Vector3, float> Happened;
 
     public readonly Limb[] Limbs = { new(), new(), new(), new() };
     public readonly List<Piton> Pitons = new(); // the rope runs through these, last one nearest the climber
+    public readonly List<Piton> Left = new();   // still in the rock from earlier, without the rope
+    public readonly List<Turn> Rope = new();    // the whole way of the rope, from the first piton to the last turn before the climber
+    public int Carried = Rack;
+    public Vector3 Push; // wind on the body, in newtons
     public ClimbState State { get; private set; } = ClimbState.Standing;
     public Vector3 Hips => Vector3.Lerp(before, hips, blend);
     public Vector3 Out { get; private set; } = Vector3.back;
@@ -60,23 +67,29 @@ public class ClimbSim
     public float Drop { get; private set; }      // height whose fall equals the last impact
     public float Effort { get; private set; }    // 0 calm, 1 at the limit
     public float Unbalance { get; private set; }
-    public float RopeLength { get; private set; }
+    public float RopeLength { get; private set; } // from the last turn to the climber
     public float RopeTension { get; private set; }
     public int PitonHand { get; private set; } = -1;
     public float PitonDepth { get; private set; }
     public Hold PitonSpot { get; private set; }
+    public Piton Pulled { get; private set; } // the one being taken out
     public Vector3 LimbAt(int i) => Vector3.Lerp(Limbs[i].Before, Limbs[i].At, blend);
 
     /// 0 to 1: warm hands recover faster.
     public float Warm;
 
     Vector3 hips, before, speed, mantleFrom, mantleTo;
+    float fellFrom;
+    float headBack; // how far the head keeps back, to see the rock
+    float tilt; // how far the shoulders lean in over the hips, so that a belly of rock does not keep the hands off what lies above it
     float blend, ahead, breath, off, clock, calm, rising;
+    bool refused;
     ClimbInput input;
 
     static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3 - 2 * t); }
     static float Side(int limb) => (limb & 1) == 0 ? -1 : 1;
-    public Vector3 Shoulder(int hand, Vector3 at) => at + Vector3.up * ShoulderUp + Right * (Side(hand) * ShoulderSide);
+    public Vector3 Shoulder(int hand, Vector3 at) => at + Vector3.up * ShoulderUp - Out * tilt + Right * (Side(hand) * ShoulderSide);
+    public Vector3 Eye => Hips + Vector3.up * EyeUp + Out * headBack;
     public Vector3 Hip(int foot, Vector3 at) => at + Right * (Side(foot) * HipSide);
     void Tell(ClimbEvent e, Vector3 at, float strength) => Happened?.Invoke(e, at, strength);
 
@@ -113,7 +126,7 @@ public class ClimbSim
         Out = facing;
         hips = before = atHips;
         speed = Vector3.zero;
-        off = rising = clock = 0;
+        off = rising = clock = tilt = headBack = 0;
         PitonHand = -1;
         State = ClimbState.OnWall;
         for (int i = 0; i < 4; i++)
@@ -147,6 +160,7 @@ public class ClimbSim
         // A new aim is read once per frame; everything after it runs in fixed steps.
         input = now;
         if (State == ClimbState.OnWall) Aim();
+        Wrap();
         ahead += Mathf.Min(dt, 0.1f);
         while (ahead >= H && State != ClimbState.Standing && State != ClimbState.Dead)
         {
@@ -215,36 +229,108 @@ public class ClimbSim
         hold = default;
         if (!Physics.SphereCast(input.Eye, 0.02f, input.Look, out var hit, 2.4f, ~0, QueryTriggerInteraction.Ignore)) return false;
         hold = Holds.Best(hit.point, Vector3.Dot(hit.normal, Out) > 0.3f ? hit.normal + Out : Out, use, use == HoldUse.Piton ? 0.1f : 0.14f);
-        return hold.Found;
+        // Two hands do not fit on one spot.
+        return hold.Found && !(limb < 2 && use == HoldUse.Hand && Limbs[1 - limb].On && Vector3.Distance(hold.Point, Limbs[1 - limb].At) < 0.11f);
+    }
+
+    /// The piton in the middle of the view, if a hand could get at it from here.
+    public Piton Seen(Vector3 eye, Vector3 look)
+    {
+        Piton best = null;
+        float near = 0.12f;
+        foreach (var list in new[] { Pitons, Left })
+            foreach (var p in list)
+            {
+                var to = p.Point - eye;
+                float aside = Vector3.Cross(look.normalized, to).magnitude;
+                if (aside < near && Vector3.Dot(to, look) > 0 && to.magnitude < 1.5f) { near = aside; best = p; }
+            }
+        return best;
     }
 
     void Drive()
     {
-        if (PitonHand < 0)
-        {
-            if (!input.Piton || !Limbs[0].On || !Limbs[1].On || !Look(HoldUse.Piton, 0, out var spot)) return;
-            // The hand with less to carry lets go, if it can reach.
-            int hand = Limbs[0].Load < Limbs[1].Load ? 0 : 1;
-            if (Vector3.Distance(Shoulder(hand, hips), spot.Point) > ArmReach + 0.15f) hand = 1 - hand;
-            if (Vector3.Distance(Shoulder(hand, hips), spot.Point) > ArmReach + 0.15f) return;
-            PitonHand = hand;
-            PitonSpot = spot;
-            PitonDepth = 0;
-            var l = Limbs[hand];
-            l.Last = l.Hold;
-            l.Hold = spot;
-            l.Hold.Point += spot.Out * 0.13f;
-            l.State = LimbState.Reaching;
-            l.Time = 0;
-        }
-        else if (!input.Piton) EndPiton();
+        if (PitonHand >= 0) { if (!input.Piton) EndPiton(); return; }
+        if (!input.Piton) { refused = false; return; }
+        if (refused || !Limbs[0].On || !Limbs[1].On) return;
+        Pulled = Seen(input.Eye, input.Look);
+        Hold spot;
+        if (Pulled != null) spot = new Hold { Point = Pulled.Point - Pulled.Out * 0.02f, Normal = Pulled.Out, Out = Pulled.Out, Quality = 1 };
+        else if (Carried == 0) { refused = true; Tell(ClimbEvent.NoPiton, hips, 0); return; }
+        else if (!Look(HoldUse.Piton, 0, out spot)) return;
+        // The hand with less to carry lets go, if it can reach.
+        int hand = Limbs[0].Load < Limbs[1].Load ? 0 : 1;
+        if (Vector3.Distance(Shoulder(hand, hips), spot.Point) > ArmReach + 0.15f) hand = 1 - hand;
+        if (Vector3.Distance(Shoulder(hand, hips), spot.Point) > ArmReach + 0.15f) return;
+        PitonHand = hand;
+        PitonSpot = spot;
+        PitonDepth = Pulled != null ? 1 : 0;
+        var l = Limbs[hand];
+        l.Last = l.Hold;
+        l.Hold = spot;
+        l.Hold.Point += spot.Out * 0.13f;
+        l.State = LimbState.Reaching;
+        l.Time = 0;
     }
 
     void EndPiton()
     {
         var l = Limbs[PitonHand];
         PitonHand = -1;
+        Pulled = null;
+        refused = true; // one press, one piton
         Close(l, l.Last);
+    }
+
+    /// Out of the rock and back on the belt.
+    public void Take(Piton p)
+    {
+        Tell(ClimbEvent.PitonPulled, p.Point, 1);
+        Carried = Mathf.Min(Rack, Carried + 1);
+        Left.Remove(p);
+        Unclip(p);
+    }
+
+    /// The rope no longer runs through this one.
+    void Unclip(Piton p)
+    {
+        bool last = Pitons.Count > 0 && Pitons[^1] == p;
+        if (!Pitons.Remove(p)) return;
+        if (!last) { Rope.RemoveAll(t => t.Piton == p); return; }
+        // Everything back to the piton before it is free rope now.
+        while (Rope.Count > 0 && (Rope[^1].Piton == null || Rope[^1].Piton == p))
+        {
+            if (Rope.Count > 1) RopeLength += Vector3.Distance(Rope[^1].At, Rope[^2].At);
+            Rope.RemoveAt(Rope.Count - 1);
+        }
+    }
+
+    static bool Clear(Vector3 a, Vector3 b) => !Physics.Linecast(a, b, ~0, QueryTriggerInteraction.Ignore) && !Physics.Linecast(b, a, ~0, QueryTriggerInteraction.Ignore);
+
+    /// Lays the last stretch of rope over an edge that has come between, and lifts it off again.
+    void Wrap()
+    {
+        if (Pitons.Count == 0) { Rope.Clear(); return; }
+        if (State is not (ClimbState.OnWall or ClimbState.Falling or ClimbState.OnRope)) return;
+        // From a little off the body, or every lump under the belly would count.
+        var tip = hips + Out * 0.1f;
+        while (Rope.Count > 1 && Rope[^1].Piton == null && Clear(Rope[^2].At, tip))
+        {
+            RopeLength += Vector3.Distance(Rope[^1].At, Rope[^2].At);
+            Rope.RemoveAt(Rope.Count - 1);
+        }
+        var last = Rope[^1].At;
+        if (Rope.Count > 40 || !Physics.Linecast(last, tip, out var a, ~0, QueryTriggerInteraction.Ignore) || !Physics.Linecast(tip, last, out var b, ~0, QueryTriggerInteraction.Ignore)) return;
+        var off = (a.normal + b.normal + Out * 0.5f).normalized;
+        for (float k = 0.02f; k < 1; k += 0.03f)
+        {
+            var over = (a.point + b.point) / 2 + off * k;
+            if (!Clear(last, over) || !Clear(over, tip)) continue;
+            if (Vector3.Distance(over, last) < 0.08f) return;
+            RopeLength = Mathf.Max(0.3f, RopeLength - Vector3.Distance(over, last));
+            Rope.Add(new Turn { At = over });
+            return;
+        }
     }
 
     void MoveLimbs()
@@ -266,7 +352,7 @@ public class ClimbSim
                 var hang = root + (i < 2 ? new Vector3(0, -0.42f, 0) - Out * 0.12f : new Vector3(0, -0.8f, 0) + Out * 0.02f);
                 // Hanging, both hands hold the rope above the harness.
                 bool rope = i < 2 && State == ClimbState.OnRope && Pitons.Count > 0;
-                if (rope) hang = hips + Vector3.up * 0.04f - Out * 0.13f + (Pitons[^1].Point - hips).normalized * (0.34f + 0.16f * i);
+                if (rope) hang = hips + Vector3.up * 0.04f - Out * 0.13f + (Rope[^1].At - hips).normalized * (0.34f + 0.16f * i);
                 Follow(l, hang, rope ? 16 : 7);
                 continue;
             }
@@ -325,13 +411,28 @@ public class ClimbSim
         l.At = rest + Out * (0.05f * draw);
         l.Velocity = Vector3.zero;
         if (Mathf.FloorToInt((l.Time - H - 0.4f) / beat) >= done || done == 0) return;
-        PitonDepth = Mathf.Min(1, done / (float)strikes);
+        float part = Mathf.Min(1, done / (float)strikes);
+        PitonDepth = Pulled != null ? 1 - part : part;
         Tell(ClimbEvent.PitonStrike, PitonSpot.Point, PitonSpot.Quality);
         if (done < strikes) return;
-        Pitons.Add(new Piton { Point = PitonSpot.Point + Out * 0.02f, Out = Out, Strength = Mathf.Lerp(1200, 14000, PitonSpot.Quality) });
-        Tell(ClimbEvent.PitonSet, PitonSpot.Point, PitonSpot.Quality);
+        if (Pulled != null) Take(Pulled);
+        else Place(PitonSpot);
         EndPiton();
     }
+
+    /// Puts a piton in and the rope through it.
+    public void Place(Hold spot)
+    {
+        var p = new Piton { Point = spot.Point + spot.Out * 0.02f, Out = spot.Out, Strength = Mathf.Lerp(1200, 14000, spot.Quality) };
+        Carried--;
+        Pitons.Add(p);
+        Rope.Add(new Turn { At = p.Point + p.Out * 0.04f, Piton = p });
+        Slack();
+        Tell(ClimbEvent.PitonSet, spot.Point, spot.Quality);
+    }
+
+    /// On the wall the rope is paid out as needed.
+    void Slack() => RopeLength = Mathf.Max(0.6f, Vector3.Distance(Rope[^1].At, hips) + 0.25f);
 
     /// Feet look after themselves: the one worst placed for where the body is going moves first, one at a time.
     void MoveFeet(Vector3 goal)
@@ -403,7 +504,11 @@ public class ClimbSim
             float lack = far.magnitude - (ArmReach - 0.05f);
             if (lack > 0) goal += far.normalized * lack;
         }
-        float wall = Clearance(goal);
+        float wall = Clearance(goal, 0, 2), chest = Clearance(goal, 2, 4), lean = Mathf.Clamp(chest - wall, -0.12f, 0.3f);
+        wall = Mathf.Min(wall, chest + 0.12f); // only a roof at the chest pushes the hips out
+        tilt = Mathf.Lerp(tilt, lean, 1 - Mathf.Exp(-5 * H));
+        float sight = Physics.SphereCast(hips + Vector3.up * EyeUp + Out * 0.6f, 0.12f, -Out, out var brow, 1.5f, ~0, QueryTriggerInteraction.Ignore) ? brow.distance + 0.12f - 0.6f : 0.9f;
+        headBack = Mathf.Lerp(headBack, Mathf.Clamp(0.45f - sight, -0.2f, 0.2f - tilt), 1 - Mathf.Exp(-4 * H));
         goal += Out * (Gap + (input.Rise < 0 ? 0.08f : 0) - wall);
         MoveFeet(goal);
         goal = Within(goal, 5, 0.97f);
@@ -414,15 +519,14 @@ public class ClimbSim
         var held = Within(hips, 3, 1);
         speed += (held - hips) / H * 0.2f;
         hips = held;
-        float gap = Clearance(hips);
+        float gap = Mathf.Min(Clearance(hips, 0, 2), Clearance(hips, 2, 4) + tilt);
         if (gap < Gap - 0.08f) hips += Out * (Gap - 0.08f - gap);
 
         MoveLimbs();
         Carry();
         if (State == ClimbState.OnWall) TryTop(handCount);
 
-        if (Pitons.Count > 0)
-            RopeLength = Mathf.Max(0.6f, Vector3.Distance(Pitons[^1].Point, hips) + 0.25f);
+        if (Pitons.Count > 0) Slack();
     }
 
     /// Keeps planted hands and feet within the length of arms and legs.
@@ -440,11 +544,11 @@ public class ClimbSim
         return at;
     }
 
-    /// Distance from the line of the body to the rock in front of it, at its nearest.
-    float Clearance(Vector3 at)
+    /// Distance from the line of the body to the rock in front of it, at its nearest; hips are 0 and 1, the chest 2 and 3.
+    float Clearance(Vector3 at, int from = 0, int to = 4)
     {
         float least = 0.9f;
-        for (int i = 0; i < 4; i++)
+        for (int i = from; i < to; i++)
             if (Physics.SphereCast(at + Vector3.up * (-0.15f + i * 0.3f) + Out * 0.5f, 0.06f, -Out, out var hit, 1.4f, ~0, QueryTriggerInteraction.Ignore))
                 least = Mathf.Min(least, hit.distance + 0.06f - 0.5f);
         return least;
@@ -489,8 +593,8 @@ public class ClimbSim
             if (i < 2)
             {
                 float bent = 1.5f - 0.8f * Mathf.InverseLerp(0.4f, ArmReach * 0.97f, Vector3.Distance(Shoulder(i, hips), l.At));
-                float ease = 0.24f;
-                if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 15 * H;
+                float ease = 0.32f;
+                if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 19 * H;
                 else l.Strength += (1 - l.Strain / ease) * 0.09f * (1 + Warm) * H;
                 l.Strength = Mathf.Clamp01(l.Strength);
                 hardest = Mathf.Max(hardest, l.Strain * 0.8f, 0.9f * (1 - l.Strength));
@@ -531,7 +635,7 @@ public class ClimbSim
             }
         }
         for (int k = 0; k < 3; k++) { system[k, k] += 1e-4f; system[k + 3, k + 3] += Stiff; }
-        system[1, 6] = Weight;
+        for (int k = 0; k < 3; k++) system[k, 6] = (k == 1 ? Weight : 0) - Push[k];
         for (int c = 0; c < 6; c++)
         {
             int p = c;
@@ -577,7 +681,9 @@ public class ClimbSim
             if (!Physics.SphereCast(above, 0.12f, Vector3.down, out var hit, 1.7f, ~0, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) continue;
             float up = hit.point.y - hips.y;
             if (up < -0.3f || up > 0.95f) continue;
-            if (!Roomy(hit.point) || Physics.CheckCapsule(hit.point + Vector3.up * 0.6f, hit.point + Vector3.up * 1.5f, 0.26f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            // Where the wall goes on behind it a shelf has to be wide; at the end of the wall a rough edge will do.
+            bool end = !Physics.Raycast(hit.point + Vector3.up * 1.2f, -Out, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+            if (!Roomy(hit.point, !end) || Physics.CheckCapsule(hit.point + Vector3.up * 0.6f, hit.point + Vector3.up * 1.5f, 0.26f, ~0, QueryTriggerInteraction.Ignore)) continue;
             State = ClimbState.Mantling;
             mantleFrom = hips;
             mantleTo = hit.point + Vector3.up * Stand;
@@ -618,19 +724,21 @@ public class ClimbSim
     void Finish()
     {
         State = ClimbState.Standing;
-        Pitons.Clear();
         RopeTension = 0;
         speed = Vector3.zero;
         foreach (var l in Limbs) l.State = LimbState.Free;
     }
 
-    /// Ground to stand on, not just a knob sticking out of the wall.
-    bool Roomy(Vector3 at)
+    /// Unties: the pitons stay in the rock.
+    public void Untie() { Left.AddRange(Pitons); Pitons.Clear(); Rope.Clear(); }
+
+    /// Ground to stand on, not just a knob sticking out of the wall. `wide` asks for enough to walk about on.
+    bool Roomy(Vector3 at, bool wide = false)
     {
         int level = 0;
-        for (int i = 0; i < 6; i++)
-            if (Physics.Raycast(at + Quaternion.Euler(0, i * 60, 0) * Out * 0.28f + Vector3.up * 0.5f, Vector3.down, 0.85f, ~0, QueryTriggerInteraction.Ignore)) level++;
-        return level >= 5;
+        for (int i = 0; i < (wide ? 12 : 6); i++)
+            if (Physics.Raycast(at + Quaternion.Euler(0, i * 60, 0) * Out * (i < 6 ? 0.28f : 0.6f) + Vector3.up * 0.5f, Vector3.down, 0.85f, ~0, QueryTriggerInteraction.Ignore)) level++;
+        return level >= (wide ? 10 : 5);
     }
 
     /// Steps off onto ground right below, if there is any.
@@ -645,14 +753,19 @@ public class ClimbSim
     }
 
     /// Falls from a given place; for checking.
-    public void Throw(Vector3 from) { hips = before = from; if (Pitons.Count > 0) RopeLength = Vector3.Distance(from, Pitons[^1].Point) + 0.25f; Fall(); }
+    public void Throw(Vector3 from) { State = ClimbState.Falling; hips = before = from; if (Pitons.Count > 0) Slack(); Fall(); }
 
     void Fall()
     {
+        // Low on the wall the feet are in the ground already, and a body that starts inside it would fall through it.
+        if (StepOff()) return;
+        if (Physics.Raycast(hips + Out * 0.1f, Vector3.down, out var floor, Stand, ~0, QueryTriggerInteraction.Ignore)) hips.y = before.y = floor.point.y + Stand + 0.02f;
         State = ClimbState.Falling;
+        fellFrom = hips.y;
         PitonHand = -1;
         calm = 0;
         speed += Out * 0.6f;
+        tilt = 0;
         foreach (var l in Limbs) { l.State = LimbState.Free; l.Velocity = speed; }
     }
 
@@ -671,24 +784,24 @@ public class ClimbSim
                 speed += Right * (input.Lean * 1.6f * H);
                 speed *= 1 - 0.5f * H;
             }
-            var to = Pitons[^1].Point - hips;
+            var to = Rope[^1].At - hips;
             float length = to.magnitude, over = length - RopeLength;
             if (over > 0)
             {
                 to /= length;
                 float total = RopeLength;
-                for (int i = 1; i < Pitons.Count; i++) total += Vector3.Distance(Pitons[i].Point, Pitons[i - 1].Point);
+                for (int i = 1; i < Rope.Count; i++) total += Vector3.Distance(Rope[i].At, Rope[i - 1].At);
                 float k = RopeStiffness / Mathf.Max(1, total);
                 RopeTension = Mathf.Max(0, k * over - 0.8f * Mathf.Sqrt(k * Mass) * Vector3.Dot(speed, to));
                 if (RopeTension > Pitons[^1].Strength)
                 {
                     Tell(ClimbEvent.PitonRipped, Pitons[^1].Point, 1);
-                    if (Pitons.Count > 1) RopeLength += Vector3.Distance(Pitons[^1].Point, Pitons[^2].Point);
-                    Pitons.RemoveAt(Pitons.Count - 1);
+                    Carried++; // it hangs on the rope
+                    Unclip(Pitons[^1]);
                     RopeTension = 0;
                 }
                 speed += to * (RopeTension / Mass * H);
-                if (State == ClimbState.Falling && calm == 0 && RopeTension > 900) { calm = H; Tell(ClimbEvent.RopeCaught, Pitons[^1].Point, RopeTension); }
+                if (State == ClimbState.Falling && calm == 0 && RopeTension > 900) { calm = H; Tell(ClimbEvent.RopeCaught, Rope[^1].At, RopeTension); }
             }
             else if (over < -0.2f) calm = 0;
             if (calm > 0 && (calm += H) > 0.5f) State = ClimbState.OnRope;
@@ -696,6 +809,7 @@ public class ClimbSim
         else if (State == ClimbState.OnRope) State = ClimbState.Falling;
 
         Sweep();
+        if (State == ClimbState.Falling && hips.y < fellFrom - 300) { State = ClimbState.Dead; return; } // no ground was met
         MoveLimbs();
         Effort = Mathf.MoveTowards(Effort, State == ClimbState.OnRope ? 0.15f : 1, H / (State == ClimbState.OnRope ? 6 : 0.5f));
         foreach (var l in Limbs) if (State == ClimbState.OnRope) l.Strength = Mathf.Min(1, l.Strength + H / 20 * (1 + Warm));
@@ -703,6 +817,17 @@ public class ClimbSim
 
     void Sweep()
     {
+        // A cast that starts inside the ground does not see it, so feet that got into it are put back on top first.
+        if (Physics.Raycast(hips + Vector3.up * 0.5f, Vector3.down, out var under, 0.47f + Stand, ~0, QueryTriggerInteraction.Ignore) && under.normal.y > 0.5f)
+        {
+            float hard = Mathf.Max(0, -speed.y);
+            Drop = hard * hard / (2 * 9.81f);
+            if (hard > 1.2f) Tell(ClimbEvent.Bump, under.point, hard);
+            if (Drop >= DeadlyDrop) { State = ClimbState.Dead; return; }
+            hips.y = under.point.y + Stand;
+            speed.y = Mathf.Max(0, speed.y);
+            if (under.normal.y > 0.65f && RopeTension < Weight * 0.5f && Roomy(under.point)) { StandAt = under.point; Finish(); return; }
+        }
         var move = speed * H;
         for (int k = 0; k < 3 && move.sqrMagnitude > 1e-12f; k++)
         {
@@ -724,7 +849,7 @@ public class ClimbSim
             speed -= Vector3.ClampMagnitude(along, into * 0.35f);
             Drop = into * into / (2 * 9.81f);
             if (into > 1.2f) Tell(ClimbEvent.Bump, hit.point, into);
-            if (Drop >= DeadlyDrop) { State = ClimbState.Dead; Pitons.Clear(); return; }
+            if (Drop >= DeadlyDrop) { State = ClimbState.Dead; return; }
             if (hit.normal.y < 0.65f || RopeTension > Weight * 0.5f || !Roomy(hit.point)) continue;
             StandAt = new Vector3(hips.x, hips.y - Stand, hips.z);
             Finish();

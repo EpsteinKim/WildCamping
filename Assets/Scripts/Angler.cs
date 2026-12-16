@@ -296,11 +296,15 @@ public class Angler : MonoBehaviour
     void Turn(float speed, float dt)
     {
         winding = Mathf.Lerp(winding, speed / 0.7f, 1 - Mathf.Exp(-9 * dt));
-        crank.RotateAround(crank.position, rod.right, winding * 360 * dt);
-        rotor.RotateAround(rotor.position, rod.forward, winding * 5 * 360 * dt);
+        // Rotate, not RotateAround: that writes the position too, and its rounding error far from the origin carried the parts off the rod.
+        if (winding > 0.001f)
+        {
+            crank.Rotate(rod.right, winding * 360 * dt, Space.World);
+            rotor.Rotate(rod.forward, winding * 5 * 360 * dt, Space.World);
+        }
         float paid = Sim.LineLength - lastLength;
         lastLength = Sim.LineLength;
-        if (paid > 0 && Sim.Fish == FishState.Hooked) spool.RotateAround(spool.position, rod.forward, -paid / 0.11f * 360);
+        if (paid > 0 && Sim.Fish == FishState.Hooked) spool.Rotate(rod.forward, -paid / 0.11f * 360, Space.World);
     }
 
     void Send()

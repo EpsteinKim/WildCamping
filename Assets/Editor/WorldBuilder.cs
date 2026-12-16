@@ -57,6 +57,7 @@ public static class WorldBuilder
         FrameBuilder.Add(player, ground);
 
         GroundBuilder.Refine(ground);
+        WallBuilder.Add(player, ground);
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();

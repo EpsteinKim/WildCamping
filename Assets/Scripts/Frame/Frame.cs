@@ -141,9 +141,13 @@ public class Frame : MonoBehaviour
         eye.SetLocalPositionAndRotation(eyeRest, Quaternion.Euler(walker.Pitch, 0, 0));
     }
 
+    /// Any rest at a camp, also in measuring runs.
+    public static event Action Rested;
+
     /// Resting at a camp: the player wakes here from now on, and the journey is saved. Sitting down does it; sleeping should call it too.
     public static void RestHere()
     {
+        Rested?.Invoke();
         if (!self || self.phase != Phase.Play || self.scripted) return;
         self.falls.Camp = self.safe.position;
         self.falls.CampYaw = self.player.transform.eulerAngles.y;

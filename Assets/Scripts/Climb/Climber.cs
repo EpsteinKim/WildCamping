@@ -4,12 +4,13 @@ using UnityEngine.InputSystem;
 
 /// Climbing for the player: keys, view, arm poses, pitons and rope. What happens on the wall is decided in ClimbSim.
 /// E takes hold of rock or steps off. Left and right button move that hand, with Shift that foot. WASD shifts the weight, W at an edge climbs over.
-/// F held drives a piton, Space lets go.
+/// F held drives a piton or takes out the one looked at, Space lets go. On top, F held hauls in the rope and the pitons with it.
 [DefaultExecutionOrder(60)]
 public class Climber : MonoBehaviour
 {
     public Material rope;
     public GameObject piton, carabiner;
+    public AudioClip[] touches = { }, strikes = { };
 
     /// Set by the automatic climb, which then calls Tick itself.
     [System.NonSerialized] public bool bot;
@@ -23,7 +24,7 @@ public class Climber : MonoBehaviour
     readonly HandPose[] grips = { new(), new() };
     readonly Vector3[] gripped = new Vector3[2];
     readonly float[] closed = new float[2];
-    readonly List<Transform> placed = new();
+    readonly Dictionary<ClimbSim.Piton, Transform> placed = new();
     static readonly RaycastHit[] none = new RaycastHit[1];
 
     Transform eye, held;
@@ -36,8 +37,20 @@ public class Climber : MonoBehaviour
     Vector3 ease, sway;
     float yaw, pitch, roll, clock;
     bool near, told;
+    float haul;
 
-    void Start() => Setup();
+    void Start()
+    {
+        Setup();
+        Save.Part("pitons", () => Sim.Carried, n => Sim.Carried = Mathf.Clamp(n, 0, ClimbSim.Rack));
+        Frame.Rested += Refresh;
+        falls.Woke += Refresh;
+    }
+
+    void OnDestroy() => Frame.Rested -= Refresh;
+
+    /// A rest in camp: fresh arms, and the spare pitons from the pack.
+    void Refresh() { Sim.Rest(60); Sim.Carried = ClimbSim.Rack; }
 
     public void Setup()
     {
@@ -74,14 +87,20 @@ public class Climber : MonoBehaviour
             var c = Make(carabiner);
             c.SetPositionAndRotation(at + Sim.Out * 0.03f, Quaternion.LookRotation(Sim.Right, Vector3.up));
             c.SetParent(p, true);
-            placed.Add(p);
+            placed[Sim.Pitons[^1]] = p;
+            Say(Sim.Carried > 0 ? $"남은 피톤 {Sim.Carried}개" : "마지막 피톤이었다. 박힌 것을 바라보고 F를 누르고 있으면 뺍니다");
         }
-        if (e == ClimbEvent.PitonRipped && placed.Count > 0)
-        {
-            var p = placed[^1];
-            placed.RemoveAt(placed.Count - 1);
-            if (Application.isPlaying) Destroy(p.gameObject); else DestroyImmediate(p.gameObject);
-        }
+        if (e is ClimbEvent.PitonRipped or ClimbEvent.PitonPulled)
+            foreach (var (piton, thing) in new List<KeyValuePair<ClimbSim.Piton, Transform>>(placed))
+            {
+                if (piton.Point != at) continue;
+                placed.Remove(piton);
+                if (Application.isPlaying) Destroy(thing.gameObject); else DestroyImmediate(thing.gameObject);
+            }
+        if (e is ClimbEvent.Grab or ClimbEvent.Step) Voices.Play(touches, at, e == ClimbEvent.Grab ? 0.16f : 0.28f, 1, 1.15f);
+        if (e == ClimbEvent.Slip) Voices.Play(touches, at, 0.6f, 1, 0.8f);
+        if (e is ClimbEvent.PitonStrike or ClimbEvent.PitonPulled) Voices.Play(strikes, at, 0.8f, 2, 1.2f + 0.1f * Sim.PitonDepth);
+        if (e == ClimbEvent.NoPiton) Say("피톤이 남지 않았다");
         if (e == ClimbEvent.Bump) sway += Vector3.ClampMagnitude(eye.InverseTransformVector(Sim.Out), 1) * Mathf.Min(0.05f, strength * 0.01f);
         if (e == ClimbEvent.RopeCaught) Say("W 줄을 타고 오르기  /  S 내려가기  /  E 바위 잡기");
     }
@@ -100,6 +119,7 @@ public class Climber : MonoBehaviour
         {
             Sim.Rest(dt);
             Settle(dt);
+            if (active && walker.enabled && !walker.HandsFull && !walker.Seated && (!camper || camper.HandsFree)) Haul(dt, keys.fKey.isPressed);
             near = active && walker.enabled && !walker.Seated && !walker.HandsFull && (!camper || camper.HandsFree) && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider && !none[0].collider.GetComponentInParent<CampSpot>();
             if (near) Hint.Offer("E  바위 잡기");
             if (near && keys.eKey.wasPressedThisFrame) Take();
@@ -120,6 +140,22 @@ public class Climber : MonoBehaviour
             };
         }
         Tick(dt, input);
+    }
+
+    /// Standing: the rope comes up hand over hand, one piton after the other; or a single old piton within reach.
+    void Haul(float dt, bool pull)
+    {
+        bool roped = Sim.Pitons.Count > 0;
+        var old = roped ? null : Sim.Seen(eye.position, eye.forward);
+        if (roped && Vector3.Distance(transform.position, Sim.StandAt) > 9) { Sim.Untie(); line.enabled = false; Say("줄을 풀고 피톤은 바위에 두었다"); return; }
+        if (roped) Rope();
+        if (!roped && old == null) { haul = 0; return; }
+        Hint.Offer(roped ? "F  줄을 당겨 피톤 거두기" : "F  피톤 빼기");
+        haul = pull ? haul + dt : 0;
+        if (haul < 1.2f) return;
+        haul = 0;
+        Sim.Take(roped ? Sim.Pitons[^1] : old);
+        if (Sim.Pitons.Count == 0) { line.enabled = false; Say($"피톤 {Sim.Carried}개를 챙겼다"); }
     }
 
     public void Turn(Vector2 look)
@@ -167,7 +203,7 @@ public class Climber : MonoBehaviour
             else if (GameObject.Find(name) is { } group) foreach (var piece in group.GetComponentsInChildren<Renderer>()) piece.enabled = out_;
     }
 
-    Vector3 EyeAt() => Sim.Hips + Vector3.up * ClimbSim.EyeUp;
+    Vector3 EyeAt() => Sim.Eye;
 
     public void Tick(float dt, ClimbInput input)
     {
@@ -181,6 +217,7 @@ public class Climber : MonoBehaviour
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
+        if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.Once("tired", "팔이 떨린다. 두 손으로 좋은 홀드를 잡고 가만히 매달리면 힘이 돌아온다");
         float breath = Mathf.Sin(Sim.BreathPhase * Mathf.PI * 2);
         sway = Vector3.Lerp(sway, Vector3.zero, 1 - Mathf.Exp(-7 * dt));
         roll = Mathf.Lerp(roll, -input.Lean * 2.5f - Vector3.Dot(Sim.Velocity, Sim.Right) * 2, 1 - Mathf.Exp(-5 * dt));
@@ -249,6 +286,14 @@ public class Climber : MonoBehaviour
         if (shaped < 0.999f) { pose.Wrist = wrist; pose.Rotation = turn; }
         else { pose.Wrist = wristGrip; pose.Rotation = grip.Rotation; }
 
+        // A bent arm starts beside or behind the eyes, never in front of them, or one looks into the sleeve.
+        float ahead = Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f;
+        if (ahead > 0)
+        {
+            var back = pose.Shoulder - eye.forward * ahead;
+            pose.Shoulder = pose.Wrist + Vector3.ClampMagnitude(back - pose.Wrist, HandShape.UpperArm + HandShape.Forearm - 0.01f);
+        }
+
         // The shoulder goes along with a long reach; the tremor shows in the arm, the fingers stay on the rock.
         var arm = pose.Wrist - pose.Shoulder;
         float length = arm.magnitude, full = HandShape.UpperArm + HandShape.Forearm - 0.005f;
@@ -266,24 +311,39 @@ public class Climber : MonoBehaviour
         }
     }
 
-    readonly List<Vector3> path = new();
+    readonly List<Vector3> path = new(), fixed_ = new();
+    Vector3 last;
+    int laid;
+
+    /// A point of the rope, brought out to the face of the rock when it is inside.
+    Vector3 Off(Vector3 p) => Physics.Raycast(p + Sim.Out * 0.5f, -Sim.Out, out var wall, 0.5f, ~0, QueryTriggerInteraction.Ignore) ? wall.point + Sim.Out * 0.008f : p;
 
     void Rope()
     {
         line.enabled = Sim.Pitons.Count > 0;
         if (!line.enabled) return;
+        if (laid != Sim.Rope.Count) // what hangs between pitons changes only with them
+        {
+            laid = Sim.Rope.Count;
+            fixed_.Clear();
+            foreach (var t in Sim.Rope)
+            {
+                var at = t.Piton != null ? t.Piton.Point + t.Piton.Out * 0.02f + Vector3.down * 0.085f : t.At;
+                for (int i = 1; i < 8 && fixed_.Count > 0; i++) fixed_.Add(Off(Vector3.Lerp(last, at, i / 8f)));
+                fixed_.Add(last = at);
+            }
+        }
         path.Clear();
-        foreach (var p in Sim.Pitons) path.Add(p.Point + p.Out * 0.02f + Vector3.down * 0.085f);
-        Vector3 from = path[^1], to = Sim.Hips - Sim.Out * 0.13f + Vector3.up * 0.04f;
-        float straight = Vector3.Distance(from, to), slack = Sim.RopeTension > 0 ? 0 : Mathf.Max(0, Sim.RopeLength - straight);
+        path.AddRange(fixed_);
+        Vector3 from = path[^1], to = Climbing ? Sim.Hips - Sim.Out * 0.13f + Vector3.up * 0.04f : transform.position + transform.forward * 0.16f + Vector3.up;
+        float straight = Vector3.Distance(from, to), slack = Sim.RopeTension > 0 ? 0 : Climbing ? Mathf.Max(0, Sim.RopeLength - straight) : 0.3f;
         // A shallow hanging curve with this much spare length.
         float sag = Mathf.Sqrt(0.375f * straight * Mathf.Min(slack, 1.5f));
         for (int i = 1; i <= 18; i++)
         {
             float t = i / 18f;
             var p = Vector3.Lerp(from, to, t) + Vector3.down * (sag * 4 * t * (1 - t));
-            if (i < 17 && Physics.Raycast(p + Sim.Out * 0.5f, -Sim.Out, out var wall, 0.5f, ~0, QueryTriggerInteraction.Ignore)) p = wall.point + Sim.Out * 0.008f;
-            path.Add(p);
+            path.Add(i < 17 ? Off(p) : p);
         }
         line.positionCount = path.Count;
         for (int i = 0; i < path.Count; i++) line.SetPosition(i, path[i]);
@@ -295,7 +355,7 @@ public class Climber : MonoBehaviour
         bool dead = Sim.State == ClimbState.Dead;
         var seen = eye.position;
         var look = eye.forward;
-        line.enabled = false;
+        if (dead) { Sim.Untie(); line.enabled = false; }
         held.gameObject.SetActive(false);
         transform.SetPositionAndRotation(dead ? Sim.Hips - Vector3.up * ClimbSim.Stand : Sim.StandAt + Vector3.up * 0.05f, Quaternion.LookRotation(Holds.Flat(look, -Sim.Out)));
         eye.localPosition = Vector3.up * EyeHeight;

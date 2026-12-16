@@ -424,8 +424,8 @@ public static class PlacesBuilder
         Clear(Sites.Foot, 16);
         // Blocks that fell from the wall, the largest with a dry place to sit.
         foreach (var (x, z, s) in new[] { (-5f, 3.5f, 3.6f), (5.5f, 5f, 2.8f), (-9f, -4f, 1.9f), (9f, -2f, 1.5f), (2.5f, 7.5f, 2.2f), (-2f, 9f, 4.2f), (13f, 6f, 3.2f), (-14f, 5f, 2.6f) })
-            Stone("rock_" + rng.Next(6), Sites.Foot + new Vector2(x, z), R(0, 360), s * 1.5f);
-        for (int i = 0; i < 40; i++) Stone("rock_" + rng.Next(13), Sites.Foot + new Vector2(R(-17, 17), R(-7, 13)), R(0, 360), 0.15f + Mathf.Pow(R(0, 1), 3) * 0.9f);
+            Scatter("rock_" + rng.Next(6), Sites.Foot + new Vector2(x, z), R(0, 360), s * 1.5f);
+        for (int i = 0; i < 40; i++) Scatter("rock_" + rng.Next(13), Sites.Foot + new Vector2(R(-17, 17), R(-7, 13)), R(0, 360), 0.15f + Mathf.Pow(R(0, 1), 3) * 0.9f);
         var at = Sites.Foot + new Vector2(-1.2f, 1.3f);
         var seat = Stone("rock_5", at, 30, 0.45f);
         page(Place.Wall, Top(seat, at), 350, Vector3.up);

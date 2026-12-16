@@ -102,32 +102,59 @@ public static class HandShape
             hand.Wrist = centre + face * (raise + 0.001f) - along * 0.047f;
             int stuck = 0;
             for (int f = 0; f < 5; f++) if (!Wrap(hand, side, f)) stuck++;
-            if (stuck == 0) break;
+            if (stuck == 0 && Sunk(hand, side) < 0.002f) break;
         }
+        if (Lift(hand, side)) for (int f = 0; f < 5; f++) Wrap(hand, side, f);
+    }
+
+    static readonly Vector3[] palm = { new(-0.03f, 0, 0.004f), new(0.03f, 0, 0.004f), new(-0.034f, 0, 0.036f), new(0, 0, 0.036f), new(0.034f, 0, 0.036f), new(-0.03f, 0, 0.07f), new(0, 0, 0.074f), new(0.036f, 0, 0.066f) };
+
+    /// How deep the palm is in the rock, in metres. The rock is an open shell, so asking whether a box touches it finds nothing once the hand is wholly
+    /// inside; looking at the palm from outside does.
+    public static float Sunk(HandPose hand, int side)
+    {
+        Vector3 back = hand.Rotation * Vector3.up;
+        float deep = 0;
+        foreach (var p in palm)
+        {
+            var under = hand.Wrist + hand.Rotation * new Vector3(p.x * side, -PalmThick * 0.8f, p.z);
+            if (Physics.Raycast(under + back * 0.16f, -back, out var hit, 0.16f, ~0, QueryTriggerInteraction.Ignore)) deep = Mathf.Max(deep, 0.16f - hit.distance);
+        }
+        return deep;
+    }
+
+    /// Backs the palm out of the rock. False if it was not in it.
+    static bool Lift(HandPose hand, int side)
+    {
+        bool moved = false;
+        for (int k = 0; k < 4 && Sunk(hand, side) is var deep && deep > 0.002f; k++, moved = true) hand.Wrist += hand.Rotation * Vector3.up * deep;
+        return moved;
     }
 
     /// Hooks the four fingers over an edge, each tip on the rock where that finger comes down. False if fewer than two find a place.
     static bool Hang(HandPose hand, int side, Hold hold, Vector3 along, Vector3 face)
     {
-        int best = -1, most = 1;
+        int best = -1;
+        float most = float.MinValue;
         var flat = hand.Rotation;
-        for (int attempt = 0; attempt <= 24; attempt++)
+        for (int attempt = 0; attempt <= 40; attempt++)
         {
-            bool again = attempt == 24; // no distance was clean: go back to the one with the most fingers on
+            bool again = attempt == 40; // none was perfect: go back to the best
             if (again && best < 0) return false;
             // Further out each time, then again with the wrist lifted off the rock.
             int k = again ? best : attempt;
             float off = 0.048f + 0.008f * (k % 8);
-            hand.Rotation = flat * Quaternion.Euler(k / 8 * 20, 0, 0);
+            hand.Rotation = flat * Quaternion.Euler(k / 8 * 16, 0, 0);
             hand.Wrist = hold.Point - hand.Rotation * Vector3.forward * (0.04f + Knuckles) + face * off;
             int on = 0;
             for (int f = 1; f < 5; f++) if (Press(hand, side, f, hold)) on++; else Wrap(hand, side, f);
-            // The palm and the ball of the thumb must stay out of the rock too; that is worth two fingers.
-            bool clear = !Physics.CheckBox(hand.Wrist + hand.Rotation * new Vector3(side * -0.006f, 0.002f, 0.052f), new Vector3(0.042f, 0.015f, 0.034f), hand.Rotation, ~0, QueryTriggerInteraction.Ignore);
-            int worth = on > 1 && clear ? on + 2 : on;
-            if (worth > most) { most = worth; best = attempt; }
-            if (worth == 6 || again) break;
+            // A palm a centimetre in the rock is as bad as three fingers in the air.
+            float sunk = Sunk(hand, side), worth = on - sunk * 300;
+            if (on > 1 && worth > most) { most = worth; best = attempt; }
+            if (on == 4 && sunk < 0.002f || again) break;
         }
+        // A lump below the edge on every way in: lay the palm on the lump and let the fingers find what they can.
+        if (Lift(hand, side)) for (int f = 1; f < 5; f++) if (!Press(hand, side, f, hold)) Wrap(hand, side, f);
         Wrap(hand, side, 0);
         return true;
     }

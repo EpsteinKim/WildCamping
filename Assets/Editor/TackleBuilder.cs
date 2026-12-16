@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 /// Bait, what it hides under, and the rest with the other rods at the camp. Call it last, after CampLifeBuilder, StreamBuilder and BoatBuilder.
 public static class TackleBuilder
 {
-    const string Art = "Assets/Art/Tackle/";
+    const string Art = "Assets/World/tackle_"; // all of it is made here, like the rest of that folder
     static readonly List<Mesh> made = new();
 
     public static void Add(GameObject player, Terrain ground)
@@ -219,7 +219,7 @@ public static class TackleBuilder
             Stick(new(s * 0.46f, Bar - 0.04f, 0), new(s * 0.47f, Bar + 0.1f, -0.05f), 0.012f);
         }
         Stick(new(-0.6f, Bar, 0), new(0.6f, Bar, 0), 0.014f);
-        string meshes = "Assets/World/rod_rest.asset";
+        string meshes = Art + "rest.asset";
         AssetDatabase.DeleteAsset(meshes);
         for (int i = 0; i < made.Count; i++) if (i == 0) AssetDatabase.CreateAsset(made[i], meshes); else AssetDatabase.AddObjectToAsset(made[i], meshes);
         made.Clear();
@@ -227,6 +227,13 @@ public static class TackleBuilder
         Debug.Log($"ROD REST {at} from the fire {at - camp.position}");
     }
     const float Bar = 1.02f;
+
+    /// World, tackle and a player.
+    public static void All()
+    {
+        WorldBuilder.Build();
+        Again();
+    }
 
     /// Into the saved scene, and a player for Tools/check_tackle.sh.
     public static void Again()

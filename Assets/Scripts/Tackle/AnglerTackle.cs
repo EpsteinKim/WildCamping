@@ -68,7 +68,7 @@ public partial class Angler
     LineRenderer loose;
     Material flyLine, flyBlank, lureBlank;
     Matrix4x4 lastEye;
-    Vector3 lastLure, freedFrom;
+    Vector3 lastLure, freedFrom, lastStood;
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
     int jerks;
@@ -195,8 +195,7 @@ public partial class Angler
         {
             chase = null;
             Sim.Bottom = waterAt - GroundAt(at);
-            Sim.Shallow = Way == Tackle.Fly;
-            if (Sim.Hook(at, kg, might, comer.digs)) thrown = splashed = deep = true;
+            if (Sim.Hook(at, kg, might, comer.nature)) thrown = splashed = deep = true;
             return;
         }
         Say(rose ? "너무 빨랐다. 입을 다물기 전에 채고 말았다" : "너무 일렀다. 물고기가 달아났다");
@@ -252,14 +251,15 @@ public partial class Angler
     /// Everything about the other rods that goes on after the line has moved.
     void TackleTick(float dt, bool pressed)
     {
-        if (Sim.Fish == FishState.Hooked && Way == Tackle.Fly) KeepInStream();
+        float pace = (transform.position - lastStood).magnitude / dt;
+        lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;
         var bait = Way == Tackle.Fly ? cast.Fly : Sim.FloatPosition;
         if (Way == Tackle.Fly) Drift(bait, dt); else Work(bait, dt);
         parting -= dt;
         if (chase == null) return;
-        // Char hear steps on the rock.
-        if (last == pond && pond && (transform.position - stood).magnitude > 1.2f * dt && chase.State != ChaseState.Taken) chase.Leave();
+        // The shy ones hear steps and see a shadow, as they do with the float.
+        if (chase.State != ChaseState.Taken && comer.shy > 0 && (pace > 1.2f / comer.shy || comer.shy == 1 && last != pond && Shaded(bait))) chase.Leave();
         bool had = chase.State == ChaseState.Taken;
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
@@ -355,20 +355,6 @@ public partial class Angler
         if ((patience -= dt * looking) < 0) Come(at);
     }
 
-    Vector3 wetAt;
-    /// A brook is narrow: a fish that runs at the bank turns up or down the stream.
-    void KeepInStream()
-    {
-        var at = Sim.FishPosition;
-        if (!(Brook.Level(at) > 0.3f) && Brook.InPool(wetAt) == false && !(Brook.Level(wetAt) > 0.3f)) return; // the lake is wide enough
-        if (Sim.Stamina <= 0.12f) return;
-        if (waterAt - GroundAt(at) > 0.2f) { wetAt = at; return; }
-        var flow = Brook.Push(new Vector3(wetAt.x, waterAt - 0.6f, wetAt.z), out _);
-        flow.y = 0;
-        if (flow.sqrMagnitude < 1e-4f || (wetAt - at).magnitude > 3) return;
-        Sim.Bank(wetAt, flow.normalized * (Vector3.Dot(wetAt - transform.position, flow) > 0 ? 1 : -1));
-    }
-
     void ShowFly(float dt)
     {
         int n = cast.Count;
@@ -412,7 +398,7 @@ public partial class Angler
 
     void LureDown()
     {
-        (deep, Sim.Open) = (true, true);
+        (deep, Sim.Spooling) = (true, true);
         Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 감다가 멈추고, 왼쪽 버튼으로 톡 채 보세요");
     }
 

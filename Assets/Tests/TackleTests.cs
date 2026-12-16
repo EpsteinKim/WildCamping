@@ -140,7 +140,7 @@ public class TackleTests
         var sim = new FishingSim(Rod, 0, 1, true) { Floor = -8 };
         sim.Cast(new Vector3(0, 9, 18));
         bool down = false;
-        sim.Happened += e => { if (e == FishingEvent.Splash) down = sim.Open = true; };
+        sim.Happened += e => { if (e == FishingEvent.Splash) down = sim.Spooling = true; };
         for (int f = 0; f < 6 * fps && !down; f++) sim.Tick(1f / fps, Rod, 0, 0);
         Assert.That(down);
         for (int f = 0; f < sink * fps; f++) sim.Tick(1f / fps, Rod, 0, 0);
@@ -178,12 +178,12 @@ public class TackleTests
     [Test]
     public void AFishHookedOnAFlyCanBeLanded([Values(30, 120)] int fps)
     {
-        var sim = new FishingSim(Rod, 0, 2) { Bottom = 1, Shallow = true };
+        var sim = new FishingSim(Rod, 0, 2) { Bottom = 1 };
         Assert.That(sim.Hook(new Vector3(1, -0.3f, 9), 0.4f, 5));
         for (int f = 0; f < 120 * fps && sim.Fish == FishState.Hooked; f++)
         {
             sim.Tick(1f / fps, Rod, 0, sim.Tension < 6 ? 0.95f : 0);
-            Assert.That(sim.FishPosition.y, Is.GreaterThan(-1.01f));
+            Assert.That(sim.FishPosition.y, Is.GreaterThan(-1.1f));
         }
         Assert.That(sim.Fish, Is.EqualTo(FishState.Landed));
     }

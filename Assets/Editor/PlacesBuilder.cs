@@ -102,7 +102,7 @@ public static class PlacesBuilder
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
         var book = player.AddComponent<Notebook>();
-        var names = new[] { "minnow", "trout", "char", "catfish", "old_char" };
+        var names = Notebook.Kinds.Select(k => k == Species.Old ? "old_char" : Species.Of(k).model).ToArray();
         book.drawings = names.Select(Drawing).ToArray();
         book.outlines = names.Select(n => Drawing(n + "_outline")).ToArray();
         book.leaf = AssetDatabase.LoadAssetAtPath<Material>(World + "page_7.mat");

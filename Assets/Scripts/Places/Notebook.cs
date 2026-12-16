@@ -7,8 +7,11 @@ using UnityEngine;
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
 {
-    static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, Angler.Old };
-    static readonly float[] Long = { 560, 800, 600, 740, 780 }; // of the drawings; small fish are drawn small
+    public static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, "붕어", "잉어", "빙어", "쏘가리", "산천어", "열목어", Angler.Old, Species.Taimen };
+    static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 800, 860 }; // of the drawings; small fish are drawn small
+    /// How many stand on each page. The two that are the only ones of their kind have a page each.
+    static readonly int[] Share = { 2, 3, 3, 2, 1, 1 };
+    public const int Spreads = 3;
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -22,7 +25,7 @@ public class Notebook : MonoBehaviour
     public Transform Body => book ? book.transform : null;
 
     /// The open book, filled in.
-    public Renderer Open()
+    public Renderer Open(int at = 0)
     {
         if (!book)
         {
@@ -34,7 +37,7 @@ public class Notebook : MonoBehaviour
             book.gameObject.SetActive(false);
         }
         StopAllCoroutines();
-        StartCoroutine(GetComponent<LastPage>().Print(spread, Draw));
+        StartCoroutine(GetComponent<LastPage>().Print(spread, root => Draw(root, at)));
         return book;
     }
 
@@ -72,23 +75,26 @@ public class Notebook : MonoBehaviour
         return mesh;
     }
 
-    void Draw(UnityEngine.UIElements.VisualElement root)
+    void Draw(UnityEngine.UIElements.VisualElement root, int at)
     {
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
-        for (int k = 0; k < Kinds.Length; k++)
+        for (int n = 0; n < 6; n++)
         {
+            int side = n / 3, i = n % 3, k = Share.Take(at * 2 + side).Sum() + i;
+            if (i >= Share[at * 2 + side]) continue;
             var met = Angler.Catches.Where(c => c.kind == Kinds[k]).ToList();
-            // Two on the left page, three closer together and in a smaller hand on the right one.
-            bool close = k > 1;
-            var page = sheets[close ? 1 : 0];
-            float top = close ? 35 + (k - 2) * 468 : 55 + k * 695, high = Long[k] / 2, left = k % 2 == 0 ? 90 : 954 - Long[k];
+            // Three on a page stand closer together and in a smaller hand.
+            bool close = Share[at * 2 + side] == 3;
+            var page = sheets[side];
+            float top = close ? 35 + i * 468 : Share[at * 2 + side] == 1 ? 330 : 55 + i * 695, high = Long[k] / 2, left = i % 2 == 0 ? 90 : 954 - Long[k];
             var picture = LastPage.Box(page, left, top + (close ? 105 : 150) - high / 2, Long[k], high);
             picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
             if (met.Count == 0) continue;
             float y = top + (close ? 195 : 285);
             y += paper.Write(page, 100, y, 850, Kinds[k], close ? 78 : 92) - 30;
-            foreach (var line in Notes(met)) y += paper.Write(page, 100, y, 850, line, close ? 50 : 58) - 18;
+            var lines = Notes(met).ToList();
+            foreach (var line in lines) y += paper.Write(page, 100, y, 850, line, !close ? 58 : lines.Count > 3 ? 43 : 50) - 18;
         }
     }
 
@@ -99,7 +105,9 @@ public class Notebook : MonoBehaviour
         // Where it was met most; more would not fit under the drawing.
         var places = met.Select(c => c.where).Where(w => !string.IsNullOrEmpty(w)).GroupBy(w => w).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToArray();
         yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
-        if (free > 0) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";
+        var kind = Species.Of(met[0].kind);
+        if (free > 0 && kind is not { spared: true }) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";
+        if (kind?.remark != null) yield return kind.remark;
     }
 
     static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";

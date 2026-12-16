@@ -339,4 +339,19 @@ public class FishingTests
             Assert.That(sim.Tension, Is.InRange(0, sim.BreakingLoad));
         }
     }
+
+    [Test]
+    public void TheCurrentCarriesTheFloatAsFarAsTheLineLets()
+    {
+        var sim = new FishingSim(Tip, 0, 1);
+        sim.Cast(new Vector3(0, 4, 8));
+        for (int i = 0; i < 300; i++) sim.Tick(1 / 60f, Tip, 0, 0);
+        var lay = sim.FloatPosition;
+        sim.Current = new Vector3(0.2f, 0, 0);
+        for (int i = 0; i < 300; i++) sim.Tick(1 / 60f, Tip, 0, 0);
+        Assert.That(sim.FloatPosition.x - lay.x, Is.InRange(0.4f, 1.05f));
+        Assert.That(sim.FloatPosition.y, Is.EqualTo(0).Within(0.1f));
+        for (int i = 0; i < 6000; i++) sim.Tick(1 / 60f, Tip, 0, 0);
+        Assert.That(Vector3.Distance(sim.FloatPosition, Tip), Is.LessThan(sim.LineLength + 0.5f));
+    }
 }

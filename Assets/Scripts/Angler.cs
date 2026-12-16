@@ -293,6 +293,8 @@ public class Angler : MonoBehaviour
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
         float reel = !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0;
         Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);
+        // A stream takes the float along as it does someone wading to the hip, and lets it lie where it gets shallow.
+        Sim.Current = Brook.Push(new Vector3(Sim.FloatPosition.x, waterAt - 0.6f, Sim.FloatPosition.z), out _) * Mathf.Clamp01((waterAt - GroundAt(Sim.FloatPosition) - 0.35f) / 0.3f);
         Sim.Tick(dt, tip, waterAt, reel);
         Turn(reel == Winding ? Winding : 0, dt);
         // Char hear steps on the rock: the pond has to be fished standing still.
@@ -381,6 +383,7 @@ public class Angler : MonoBehaviour
     float WaterAt(Vector3 p)
     {
         if (Brook.InPool(p)) { last = null; return Brook.Floor; }
+        if (Brook.Level(p) is > 0.3f and var stream) { last = null; return stream; }
         var here = Surface(p);
         search.startPositionWS = here == last ? found.candidateLocationWS : p;
         last = here;

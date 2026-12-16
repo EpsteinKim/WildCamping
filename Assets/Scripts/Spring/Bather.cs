@@ -153,7 +153,7 @@ public class Bather : Chore
             case Act.Out:
                 Sink(1 - t / OutSeconds, dt);
                 if (Now(0.35f)) Splash(1.3f);
-                if (t > 0.5f && (drip -= dt) < 0) { drip = 0.07f; Run(5); }
+                if (t > 0.5f && (drip -= dt) < 0) { drip = 0.07f; Run(2); }
                 if (t < OutSeconds) return;
                 legs.gameObject.SetActive(false);
                 Next(Act.Dress);
@@ -184,25 +184,25 @@ public class Bather : Chore
         rod = Instantiate(angler.Rod.gameObject).transform;
         rod.gameObject.SetActive(true);
         Bounce.On(rod);
-        onRod = new HandHold(rod, new Vector3(0, 0, 0.152f), Vector3.forward, new Vector3(-0.8f, 0.6f, 0), 0.0125f);
+        onRod = new HandHold(rod, new Vector3(0, 0, 0.152f), Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0125f);
     }
 
     /// First the rod, then the boots, from before the body to their places. At `at` 0 both are still held.
     void Lay(float at, float was, float dt)
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        void Move(Transform thing, HandHold hand, int side, Pose to, Vector3 held, Quaternion turned, float start, float down)
+        void Move(Transform thing, HandHold hand, AudioClip[] sound, Pose to, Vector3 held, Quaternion turned, float start, float down)
         {
             if (!thing) return;
             float k = Ease(start, down, at);
             var begin = eye.position + level * held;
             thing.SetPositionAndRotation(Vector3.Lerp(begin, to.position, k) + Vector3.up * (0.12f * Mathf.Sin(k * Mathf.PI)), Quaternion.Slerp(level * turned, to.rotation, k));
-            if (at < down + 0.12f) camper.Held[side] = hand;
-            if (was < down != at < down) Voices.Play(side == 0 ? knocks : cloths, to.position, side == 0 ? 0.25f : 0.5f, 1.2f, side == 0 ? 1.5f : 0.8f);
+            if (at < down + 0.12f) camper.Held[1] = hand;
+            if (was < down != at < down) Voices.Play(sound, to.position, 0.35f, 1.2f, sound == knocks ? 1.5f : 0.8f);
         }
-        Move(rod, onRod, 0, rest, new Vector3(-0.16f, -0.3f, 0.36f), Quaternion.Euler(-28, -8, 0), 0.25f, 1.15f);
+        Move(rod, onRod, knocks, rest, new Vector3(0.18f, -0.3f, 0.36f), Quaternion.Euler(-28, -8, 0), 0.25f, 1.15f);
         // Pulled off low before the knees first, so they come from below.
-        Move(boots, onBoots, 1, stands, new Vector3(0.16f, -0.95f, 0.3f), Quaternion.identity, 1.35f, 2.3f);
+        Move(boots, onBoots, cloths, stands, new Vector3(0.16f, -0.95f, 0.3f), Quaternion.identity, 1.35f, 2.3f);
     }
 
     /// Between the edge and the ledge under water. The body goes down a little too far and the water lifts it back.
@@ -250,7 +250,7 @@ public class Bather : Chore
             int side = i == 0 ? -1 : 1;
             float phase = stir + (i == 0 ? 0 : 0.6f), wide = Mathf.Lerp(0.035f, 0.13f, stirred);
             // Figures of eight just under the surface; when they are only let float, they hang a little deeper.
-            var at = new Vector3(side * (0.235f + wide * Mathf.Sin(phase)), Mathf.Lerp(-0.1f, -0.05f, stirred) + 0.014f * Mathf.Sin(phase * 2), 0.43f + 0.6f * wide * Mathf.Cos(phase));
+            var at = new Vector3(side * (0.235f + wide * Mathf.Sin(phase)), Mathf.Lerp(-0.14f, -0.06f, stirred) + 0.014f * Mathf.Sin(phase * 2), 0.43f + 0.6f * wide * Mathf.Cos(phase));
             var spot = new Vector3(eye.position.x, seat.y, eye.position.z) + body * at;
             hands[i].SetPositionAndRotation(spot, body * Quaternion.Euler(-4 + 8 * stirred * Mathf.Cos(phase), side * (-12 + 16 * Mathf.Sin(phase) * stirred), 180 + side * (10 + 24 * stirred * Mathf.Cos(phase))));
             if (Mathf.Abs(turned) < 105) camper.Held[i] = palms[i];

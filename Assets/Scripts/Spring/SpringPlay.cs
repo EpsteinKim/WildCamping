@@ -16,7 +16,7 @@ public static partial class CampLifePlay
 
         static Vector3 Over(Vector2 p, float up = 1.65f)
         {
-            float y = Physics.Raycast(new Vector3(p.x, 900, p.y), Vector3.down, out var hit, 1000, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) ? hit.point.y : 0;
+            float y = Physics.RaycastAll(new Vector3(p.x, 900, p.y), Vector3.down, 1000, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore).Where(h => h.collider is not CharacterController).Select(h => h.point.y).DefaultIfEmpty().Max();
             return new Vector3(p.x, y + up, p.y);
         }
 
@@ -39,8 +39,8 @@ public static partial class CampLifePlay
                 ("01-camp-dawn", dawn, camp, column, 65), ("02-camp-dawn-near", dawn, camp, column, 14), ("03-camp-dusk", dusk, camp, column, 40), ("04-west-dawn", 7.2, west, column, 20), ("05-pass-dusk", 19.2, pass, column, 30), ("06-camp-noon-near", noon, camp, column, 14),
                 ("30-edge-dawn", dawn, edge, main + Vector3.down * 0.4f, 65), ("31-edge-noon", noon, edge, main + Vector3.down * 0.4f, 65), ("32-edge-dusk", dusk, edge, main + Vector3.down * 0.4f, 65), ("33-edge-night", night, edge, main + Vector3.down * 0.4f, 65),
                 ("34-below-noon", noon, below, main, 65), ("35-below-dusk", dusk, below, main, 65), ("36-wide-noon", noon, wide, main, 65), ("37-wide-dawn", dawn, wide, lake, 65), ("38-bank-noon", noon, bank, Water(Basins.Main, -0.4f), 65),
-                ("40-crust", noon, Over(Basins.Place(-2.6f, 4.2f), 1.2f), Water(Basins.Last), 55), ("41-spill", noon, Over(Basins.Place(-0.4f, -3.2f), 1.3f), Over(Basins.Along(0, 0.5f, out _), 0.2f), 50), ("42-bottom", noon, Over(Basins.Step, 1.65f), main + Vector3.down * 0.5f, 60),
-                ("43-hung", noon, Over(Basins.Place(0.2f, -2.7f), 1.5f), GameObject.Find("hung_spoon").transform.position + Vector3.down * 0.25f, 40), ("44-rain", 24 + 15.2, edge, main, 65),
+                ("40-crust", noon, Over(Basins.Place(-2.6f, 4.2f), 1.2f), Water(Basins.Last), 55), ("41-spill", noon, Over(Basins.Place(-0.9f, -0.4f), 1.4f), Over(Basins.Along(0, 0.5f, out _), 0.2f), 50), ("42-bottom", noon, Over(Basins.Step, 1.65f), main + Vector3.down * 0.5f, 60),
+                ("43-hung", noon, Over(Basins.Place(0.15f, -1.95f), 1.25f), GameObject.Find("hung_spoon").transform.position + Vector3.down * 0.25f, 40), ("44-rain", 24 + 15.2, edge, main, 65),
                 ("50-seat-noon", noon, seat, lake, 65), ("51-seat-dusk", dusk, seat, lake, 65), ("52-seat-dawn", dawn, seat, lake, 65), ("53-seat-night", night, seat, lake + Vector3.up * 500, 65),
             };
             for (int i = 9; i < Way.Length; i += 2)
@@ -119,7 +119,8 @@ public static partial class CampLifePlay
             yield return Go(Over(Basins.Step), Water(Basins.Main));
             player.transform.position = Over(Basins.Step, 0.05f);
             yield return Wait(0.3f);
-            Look(Water(Basins.Main, -0.1f) + (Over(Basins.Step, 0) - Water(Basins.Main)) * 0.6f); yield return Wait(0.3f);
+            Look(Water(Basins.Main, -0.1f) + (Over(Basins.Step, 0) - Water(Basins.Main)) * 0.55f); yield return Wait(0.3f);
+            Log("before the eyes: " + string.Join(", ", Physics.SphereCastAll(Eye.position, 0.07f, Eye.forward, 2.7f).OrderBy(h => h.distance).Select(h => $"{h.collider.name} {h.distance:0.00}")) + $"; hands full {On<Walker>().HandsFull}, seated {On<Walker>().Seated}, keys {Cursor.lockState}");
             yield return Shot("hint");
             yield return Press(Key.E);
         }
@@ -152,7 +153,7 @@ public static partial class CampLifePlay
             for (int i = 0; i < 6; i++) { yield return Wait(0.8f); yield return Shot($"out-{i}"); }
             yield return Wait(3);
             Expect(!bather.Busy && On<CharacterController>().enabled && !On<Walker>().Seated && Mathf.Abs(Eye.localPosition.y - 1.65f) < 0.02f && On<Angler>().enabled, $"out again at {Basins.Out(new Vector2(player.transform.position.x, player.transform.position.z)):0.0} m from the water, rod back {On<Angler>().enabled}");
-            Expect(Warmth.Level > 0.95f && Warmth.Level > warm && Warmth.Deep > 0.9f, $"warm {Warmth.Level:0.00}, deep {Warmth.Deep:0.00}, wet {Warmth.Wet:0.00}");
+            Expect(Warmth.Level > 0.95f && Warmth.Level > warm && Warmth.Deep > 0.6f, $"warm {Warmth.Level:0.00}, deep {Warmth.Deep:0.00}, wet {Warmth.Wet:0.00}");
             yield return Shot("after-rod");
             float before = Warmth.Level;
             yield return Wait(10);

@@ -52,6 +52,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float own = posInput.linearDepth, under = LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams);
     float through = max(0, under - own);
     float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - n).xy * float2(1, 1) * 0.35 * saturate(through * 2) / max(own, 1.2);
+#ifdef WARM
+    bent = min(bent, 1 - _ScreenSize.zw); // beyond the last pixel there is no depth, and the water would look bottomless
+#endif
     float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
     if (there < 0.02) { bent = posInput.positionNDC; there = through; }
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
@@ -65,6 +68,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     float3 clear = exp(-path * float3(0.62, 0.2, 0.24)), depths = float3(0.012, 0.045, 0.042);
 #ifdef WARM
+    path = pool ? min(path + 0.25, 3) : min(path, 0.1); // over the lip there is nothing close behind the film
     clear = exp(-path * float3(0.95, 0.17, 0.17)); depths = float3(0.022, 0.16, 0.19); // fine silica in it scatters blue
 #endif
 

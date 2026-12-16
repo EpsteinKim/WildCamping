@@ -31,9 +31,9 @@ public static class SpringBuilder
         Dig();
         Clear();
         Paint();
-        var (rock, water) = Skins();
+        var (rock, water, run) = Skins();
         RockModel(rock);
-        Waters(water);
+        Waters(water, run);
         Physics.SyncTransforms();
         Stones(rock);
         Physics.SyncTransforms();
@@ -128,30 +128,37 @@ public static class SpringBuilder
     }
 
     /// 0 to 1: where snow has been left lying.
-    static float Drifts(Vector2 p) => Ease(0.53f, 0.61f, Noise(p.x / 6 + 11, p.y / 6) * 0.75f + Noise(p.x / 2.1f, p.y / 2.1f + 9) * 0.25f) * Ease(3.5f, 7, Out(p)) * Ease(2, 6, Runs(p, out _, out _));
+    static float Drifts(Vector2 p) => Ease(0.5f, 0.58f, Noise(p.x / 6 + 11, p.y / 6) * 0.75f + Noise(p.x / 2.1f, p.y / 2.1f + 9) * 0.25f) * Ease(3.5f, 7, Out(p)) * Ease(2, 6, Runs(p, out _, out _));
 
     // ---------------------------------------------------------------- how it looks
 
     static Material Asset(string name, string shader) => CampBuilder.Asset("spring_" + name, shader);
 
-    static (Material rock, Material water) Skins()
+    static (Material rock, Material water, Material run) Skins()
     {
         StreamBuilder.finish.Clear();
-        var water = StreamBuilder.Make("warm", "WildCamping/Spring");
-        water.SetFloat("_SurfaceType", 1);
-        water.SetFloat("_BlendMode", 0);
-        water.SetFloat("_EnableBlendModePreserveSpecularLighting", 0);
-        water.SetFloat("_ReceivesSSRTransparent", 1);
-        water.SetFloat("_TransparentDepthPrepassEnable", 1);
-        water.SetFloat("_Smoothness", 0.95f);
+        Material Water(string name, bool whole)
+        {
+            var m = StreamBuilder.Make(name, "WildCamping/Spring");
+            m.SetFloat("_SurfaceType", 1);
+            m.SetFloat("_BlendMode", 0);
+            m.SetFloat("_EnableBlendModePreserveSpecularLighting", 0);
+            m.SetFloat("_ReceivesSSRTransparent", whole ? 1 : 0);
+            // A film that thins out to nothing must not hide the water it runs into.
+            m.SetFloat("_TransparentDepthPrepassEnable", whole ? 1 : 0);
+            m.SetFloat("_TransparentSortPriority", whole ? 0 : 1);
+            m.SetFloat("_Smoothness", 0.95f);
+            return m;
+        }
+        Material water = Water("warm", true), run = Water("warm_run", false);
         var rock = StreamBuilder.Make("warm_rock", "WildCamping/SpringRock");
         foreach (var f in StreamBuilder.finish) f();
         StreamBuilder.finish.Clear();
-        water.SetTexture("_StreamNoise", StreamBuilder.Ripples());
+        foreach (var m in new[] { water, run }) m.SetTexture("_StreamNoise", StreamBuilder.Ripples());
         foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) rock.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) rock.SetTexture($"_{layer}{map}", StreamBuilder.Picture($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
-        return (rock, water);
+        return (rock, water, run);
     }
 
     static Material Plain(string name, Color colour, float smoothness, string picture = null, float tile = 0)
@@ -161,7 +168,7 @@ public static class SpringBuilder
         m.SetFloat("_Smoothness", smoothness);
         if (picture != null)
         {
-            m.SetTexture("_BaseColorMap", StreamBuilder.Picture(picture + "_d.jpg"));
+            m.SetTexture("_BaseColorMap", name is "deadwood" or "crust" ? null : StreamBuilder.Picture(picture + "_d.jpg")); // bleached: only the grain is left
             var importer = (TextureImporter)AssetImporter.GetAtPath(picture + "_n.jpg");
             if (importer.textureType != TextureImporterType.NormalMap) { importer.textureType = TextureImporterType.NormalMap; importer.SaveAndReimport(); }
             m.SetTexture("_NormalMap", StreamBuilder.Picture(picture + "_n.jpg"));
@@ -213,7 +220,7 @@ public static class SpringBuilder
         StreamBuilder.Levels(part, (0.3f, new[] { near }), (0.008f, new[] { Look("warm_rock_far", 60) }));
     }
 
-    static void Waters(Material skin)
+    static void Waters(Material skin, Material film)
     {
         var part = new GameObject("Water").transform;
         part.SetParent(root, false);
@@ -221,14 +228,19 @@ public static class SpringBuilder
         foreach (var (k, name) in new[] { (Main, "main"), (Source, "source"), (Last, "last") })
         {
             var s = new StreamBuilder.Shape();
-            const int rings = 12, around = 48;
+            // Up to the edge, and over it as a film on the stone where the rim is as low as the water.
+            float[] share = { 0, 0.14f, 0.28f, 0.42f, 0.56f, 0.7f, 0.82f, 0.92f, 1, 1, 1 }, over = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.07f, 0.15f };
+            int rings = share.Length;
+            const int around = 72;
             // Where the one above falls in, it is stirred.
             var inlet = name == "main" ? Along(0, 0.97f, out _) : name == "last" ? Along(1, 0.97f, out _) : k.At;
             for (int r = 0; r < rings; r++)
                 for (int a = 0; a <= around; a++)
                 {
-                    var p = Edge(k, a * Mathf.PI * 2 / around, 0.2f, r / (rings - 1f));
-                    s.points.Add(new Vector3(p.x, k.Level, p.y));
+                    var p = Edge(k, a * Mathf.PI * 2 / around, over[r], share[r]);
+                    float y = over[r] > 0 ? Mathf.Min(k.Level, Seen(p) + 0.02f) : k.Level;
+                    if (Seen(p) > k.Level + 0.01f) y = k.Level;
+                    s.points.Add(new Vector3(p.x, y, p.y));
                     s.normals.Add(Vector3.up);
                     var way = p - inlet;
                     float far = way.magnitude;
@@ -236,7 +248,7 @@ public static class SpringBuilder
                     s.tangents.Add(new Vector4(way.x, 0, way.y, 1));
                     s.uvs.Add(p);
                     bool still = name == "source";
-                    s.colours.Add(new Color((still ? 0.12f : 0.1f + 0.5f * Ease(1.4f, 0.2f, far)) / 5, still ? 0 : 0.5f * Ease(0.55f, 0.1f, far), 1, 1));
+                    s.colours.Add(new Color((still ? 0.12f : 0.1f + 0.5f * Ease(1.4f, 0.2f, far)) / 5, still ? 0 : 0.5f * Ease(0.55f, 0.1f, far), 1, r == rings - 1 ? 0 : r == rings - 2 ? 0.5f : 1));
                 }
             s.Weave(0, rings, around + 1, true);
             looks.Add(StreamBuilder.Put(part, "water " + name, Up(s.Save("warm_" + name)), skin, false));
@@ -270,13 +282,14 @@ public static class SpringBuilder
                     s.points.Add(new Vector3(at.x, Film(at) - 0.03f * q * q, at.y));
                     s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                     s.uvs.Add(new Vector2(off, gone));
-                    float white = Mathf.Clamp01(drop * 0.55f - 0.12f) * (0.45f + 0.8f * Noise(off * 5 + 3, gone * 1.7f)) * (i == 2 ? 0.75f : 1);
-                    float ends = Ease(0, 0.12f, t) * (i == 2 ? Ease(1, 0.6f, t) : Ease(1, 0.93f, t)) * Ease(1, 0.72f, Mathf.Abs(q) + (Noise(gone * 3, q * 2) - 0.5f) * 0.3f);
+                    float white = Mathf.Clamp01(drop * 0.3f - 0.1f) * (0.45f + 0.8f * Noise(off * 5 + 3, gone * 1.7f)) * (i == 2 ? 0.75f : 1);
+                    // It begins and ends at the edges of the waters it joins; drawn over them it would take their colour away.
+                    float ends = Ease(-0.03f, 0.1f, Out(i == 0 ? Source : i == 1 ? Main : Last, at)) * (i == 2 ? Ease(1, 0.6f, t) : Ease(-0.12f, 0.03f, Out(i == 0 ? Main : Last, at))) * Ease(1, 0.72f, Mathf.Abs(q) + (Noise(gone * 3, q * 2) - 0.5f) * 0.3f);
                     s.colours.Add(new Color(Mathf.Min(0.5f + drop * 1.6f, 3) / 5, white, 0, ends));
                 }
             }
             s.Weave(0, rows + 1, across);
-            looks.Add(StreamBuilder.Put(part, "water run " + i, Up(s.Save("warm_run_" + i)), skin, false));
+            looks.Add(StreamBuilder.Put(part, "water run " + i, Up(s.Save("warm_run_" + i)), film, false));
         }
         StreamBuilder.Levels(part, (0.035f, looks.ToArray()));
     }
@@ -300,8 +313,8 @@ public static class SpringBuilder
 
     static readonly List<(int kind, Matrix4x4 at)> laid = new();
 
-    /// A stone sunk into the ground and leaning with it. `top`: how high it may reach, when something is to rest on it.
-    static void Boulder(Vector2 p, float size, float sunk, float top = float.MaxValue)
+    /// A stone sunk into the ground and leaning with it.
+    static void Boulder(Vector2 p, float size, float sunk)
     {
         Vector3 up = new(Seen(p - Vector2.right * 0.4f) - Seen(p + Vector2.right * 0.4f), 0.8f, Seen(p - Vector2.up * 0.4f) - Seen(p + Vector2.up * 0.4f));
         var turn = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.85f) * Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9));
@@ -310,12 +323,6 @@ public static class SpringBuilder
         for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4; low = Mathf.Min(low, Seen(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * size * 0.4f) + size * 0.12f); }
         int kind = rng.Next(13);
         var at = Matrix4x4.TRS(new Vector3(p.x, low - size * sunk, p.y), turn, new Vector3(size, size * R(0.75f, 1), size * R(0.9f, 1.15f)));
-        if (top < float.MaxValue)
-        {
-            var m = at * shapes[kind][0].turn;
-            float high = shapes[kind][0].mesh.vertices.Max(v => m.MultiplyPoint3x4(v).y);
-            at = Matrix4x4.Translate(Vector3.up * (top - high)) * at;
-        }
         laid.Add((kind, at));
     }
 
@@ -330,6 +337,15 @@ public static class SpringBuilder
             var parts = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Cover/rock_{i}.fbx").GetComponentsInChildren<MeshFilter>();
             return new[] { '1', '2' }.Select(l => parts.First(f => f.name[^1] == l)).Select(f => (f.sharedMesh, Matrix4x4.TRS(Vector3.zero, f.transform.rotation, f.transform.lossyScale))).ToArray();
         }).ToArray();
+        var middles = new Vector3[13];
+        Vector3 Box(int i)
+        {
+            var points = shapes[i][0].mesh.vertices.Select(v => shapes[i][0].turn.MultiplyPoint3x4(v)).ToArray();
+            var box = new Bounds(points[0], Vector3.zero);
+            foreach (var v in points) box.Encapsulate(v);
+            middles[i] = box.center;
+            return box.size;
+        }
         var put = new List<(Vector2 at, float size)> { (Step, 0.9f), (Basins.Boots, 0.5f), (Butt, 0.5f), ((Butt + Tip) / 2, 1.2f), (Tip, 0.6f) };
         bool Free(Vector2 p, float size, float water)
         {
@@ -362,9 +378,21 @@ public static class SpringBuilder
         }
         // What carries the branch over the spill.
         var (left, right, height) = Posts();
-        Boulder(left, 1, 0, height);
-        Boulder(right, 1, 0, height);
-        put.Add((left, 1)); put.Add((right, 1));
+        // Flat stones that someone has piled up on either side.
+        var slabs = Enumerable.Range(0, 13).OrderBy(i => { var b = Box(i); return b.y / Mathf.Max(b.x, b.z); }).Take(4).ToArray();
+        foreach (var p in new[] { left, right })
+        {
+            float y = Seen(p) - 0.08f;
+            for (int i = 0; y < height - 0.04f && i < 9; i++)
+            {
+                int slab = slabs[rng.Next(4)];
+                var bulk = Box(slab);
+                float wide = Mathf.Lerp(0.62f, 0.27f, i / 5f) * R(0.9f, 1.1f) / Mathf.Max(bulk.x, bulk.z), tall = Mathf.Min(height - y + 0.02f, Mathf.Lerp(0.2f, 0.11f, i / 5f) * R(0.75f, 1.15f)) / bulk.y;
+                laid.Add((slab, Matrix4x4.TRS(new Vector3(p.x + R(-0.035f, 0.035f), y + tall * bulk.y * 0.5f, p.y + R(-0.035f, 0.035f)), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)), new Vector3(wide, tall, wide)) * Matrix4x4.Translate(-middles[slab])));
+                y += tall * bulk.y * 0.84f;
+            }
+            put.Add((p, 0.3f));
+        }
         Scatter(12, 3, 10, 0.3f, 0.9f, 0.15f, 0.26f);
         Scatter(46, 2.5f, 11.5f, 0.07f, 0.26f, 0.03f, 0.16f);
         Scatter(26, 11, 22, 0.3f, 1.6f, 2, 0.3f);
@@ -377,7 +405,7 @@ public static class SpringBuilder
             var s = new StreamBuilder.Shape();
             foreach (var (kind, at) in laid)
             {
-                var (mesh, turn) = shapes[kind][level];
+                var (mesh, turn) = shapes[kind][!slabs.Contains(kind) && at.lossyScale.x < 0.3f ? 1 : level];
                 var m = at * turn;
                 int first = s.points.Count;
                 var (points, normals, t) = (mesh.vertices, mesh.normals, mesh.triangles);
@@ -407,8 +435,8 @@ public static class SpringBuilder
     {
         var middle = Along(0, 0.5f, out _);
         var (from, to, _) = Run(0);
-        var side = new Vector2(to.y - from.y, from.x - to.x).normalized * 0.98f;
-        return (middle - side, middle + side, Seen(middle) + 0.74f);
+        var side = new Vector2(to.y - from.y, from.x - to.x).normalized * 0.92f;
+        return (middle - side, middle + side, Seen(middle) + 0.6f);
     }
 
     static Transform Model(string name, Transform parent, params Material[] skins)
@@ -426,7 +454,7 @@ public static class SpringBuilder
 
     static void Hung(GameObject player)
     {
-        Material crust = Plain("crust", new Color(0.95f, 0.88f, 0.74f), 0.25f, "Assets/Art/Ground/rock", 0.35f), thread = Plain("string", new Color(0.34f, 0.3f, 0.23f), 0.1f), wood = Plain("deadwood", new Color(0.72f, 0.68f, 0.62f), 0.2f, "Assets/Art/Camp/branch"),
+        Material crust = Plain("crust", new Color(0.6f, 0.54f, 0.44f), 0.25f, "Assets/Art/Ground/rock", 0.35f), thread = Plain("string", new Color(0.34f, 0.3f, 0.23f), 0.1f), wood = Plain("deadwood", new Color(0.4f, 0.37f, 0.32f), 0.2f, "Assets/Art/Camp/branch"),
             red = Plain("red", new Color(0.75f, 0.06f, 0.02f), 0.75f), white = Plain("white", new Color(0.85f, 0.84f, 0.8f), 0.75f);
         var (from, to, _) = Run(0);
         var along = (to - from).normalized;
@@ -499,25 +527,21 @@ public static class SpringBuilder
 
     // ---------------------------------------------------------------- trying it out
 
-    /// The world with stream and spring in it, as WorldBuilder.Build makes it once it calls both Adds itself.
+    /// The world with the spring in it, as WorldBuilder.Build makes it once it calls Add itself, and a player for Tools/check_spring.sh.
     public static void Try()
     {
         WorldBuilder.Build();
-        Again(true);
+        Again();
     }
 
     /// Only the spring anew, in the saved scene.
-    public static void Again() => Again(false);
-
-    static void Again(bool stream)
+    public static void Again()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
-        var land = GameObject.Find("Ground").GetComponent<Terrain>();
-        if (stream) StreamBuilder.Add(player, land);
         if (GameObject.Find("Hot spring") is { } old) { Object.DestroyImmediate(old); again = true; }
         foreach (var chore in new Component[] { player.GetComponent<Bather>(), player.GetComponent<Keepsake>() }) if (chore) Object.DestroyImmediate(chore);
-        Add(player, land);
+        Add(player, GameObject.Find("Ground").GetComponent<Terrain>());
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
         Builder.Mac();
     }

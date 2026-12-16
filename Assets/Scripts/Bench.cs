@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 /// `-bench <folder>`: renders fixed views at 1440p, writes frame times and pictures there, then quits.
 public static class Bench
@@ -25,7 +26,7 @@ public static class Bench
             // Switches for finding what a slowdown comes from.
             bool Has(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
-            if (Has("-no-upscale")) GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>().allowDynamicResolution = false;
+            if (Has("-no-upscale")) GetComponent<HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
@@ -79,6 +80,9 @@ public static class Bench
             }
 
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
+            string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
+            var day = FindAnyObjectByType<Day>();
+            double start = Day.Clock;
             foreach (var (name, x, z, up, yaw, pitch) in Has("-wall") ? new[]
             {
                 ("foot", 46f, 1476f, 1.65f, -12f, -32f), ("ledge", 66f, 1664.5f, 1.65f, 20f, -30f), ("shoulder", 70f, 1876f, 1.65f, -75f, -22f), ("summit", -109f, 1806f, 1.65f, 100f, 12f),
@@ -89,10 +93,17 @@ public static class Bench
                 ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
             })
             {
+                if (After("-views") is { } chosen && !chosen.Split(',').Contains(name)) continue;
+                day.Show(start); // every view at the same hour, however long the ones before took
                 var p = new Vector3(x, 0, z);
                 p.y = ground.SampleHeight(p) + Landscape.Bottom + up;
                 transform.SetPositionAndRotation(p, Quaternion.Euler(pitch, yaw, 0));
                 for (int i = 0; i < 200; i++) yield return null;
+                if (After("-try") is { } tries)
+                {
+                    yield return Try(name, tries.Split(','), report, () => day.Show(start), rt);
+                    continue;
+                }
                 var ms = new float[400];
                 var gpu = new double[400];
                 var timing = new FrameTiming[1];
@@ -104,17 +115,149 @@ public static class Bench
                     if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu[i] = timing[0].gpuFrameTime;
                 }
                 var run = string.Join(" ", ms.Skip(200).Take(24).Select(m => m.ToString("0")));
+                var frames = string.Join(" ", gpu.Skip(100).Take(60).Select(g => g.ToString("0")));
                 System.Array.Sort(ms);
-                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms  | {run}");
+                System.Array.Sort(gpu);
+                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  | {run} | gpu {frames}");
                 for (int shot = 0; shot < 2; shot++)
                 {
                     Save(rt, $"{name}-{shot}");
                     yield return new WaitForSecondsRealtime(1.2f);
                 }
+                if (Has("-turn"))
+                {
+                    // Once round at 45 degrees a second: first for the time, then again for pictures.
+                    var turning = new System.Collections.Generic.List<double>();
+                    for (int i = 0; i < 960; i++)
+                    {
+                        transform.rotation = Quaternion.Euler(pitch, yaw + i * 0.75f, 0);
+                        bool look = i >= 480 && i % 80 == 40;
+                        FrameTimingManager.CaptureFrameTimings();
+                        yield return null;
+                        if (look) Save(rt, $"{name}-turn-{(i - 480) * 3 / 4:000}");
+                        if (i < 480 && FrameTimingManager.GetLatestTimings(1, timing) > 0) turning.Add(timing[0].gpuFrameTime);
+                    }
+                    turning.Sort();
+                    report.WriteLine($"{name,-9} turning: gpu {turning.Average():0.0} ms, p95 {turning[turning.Count * 95 / 100]:0.0} ms");
+                }
             }
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
             File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// `-try a,b,c`: switches one thing at a time off and on again, so that each is compared with the frames right before and after it.
+        /// A switch is a FrameSettingsField to turn off, `Component.field=value` of a volume, `no:Object name`,
+        /// `hide:` or `noshadow:` and the end of renderers' names, `on:Object.Component.member=value`, or `set:_Float=1` for a shader under test.
+        IEnumerator Try(string view, string[] tries, StringWriter report, System.Action hold, RenderTexture rt)
+        {
+            var hd = GetComponent<HDAdditionalCameraData>();
+            hd.customRenderingSettings = true;
+            var all = FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var what in tries)
+            {
+                var diffs = new System.Collections.Generic.List<double>();
+                double plain = 0;
+                for (int round = 0; round < 5; round++)
+                {
+                    double off = 0, on = 0;
+                    yield return Gpu(hold, v => off = v);
+                    var undo = Switch(what, hd, all);
+                    yield return Gpu(hold, v => on = v);
+                    if (round == 0) Save(rt, $"{view}-{string.Concat(what.Split(Path.GetInvalidFileNameChars()))}");
+                    undo();
+                    plain += off / 5;
+                    diffs.Add(on - off);
+                }
+                diffs.Sort();
+                report.WriteLine($"{view,-9} {plain,5:0.0} ms  {diffs[2],6:+0.00;-0.00} ({diffs[0]:+0.0;-0.0} to {diffs[4]:+0.0;-0.0})  {what}");
+                File.WriteAllText(Path.Combine(folder, "partial.txt"), report.ToString());
+            }
+        }
+
+        /// The lower quarter of 60 GPU times, because whatever else the Mac draws only ever adds, after the picture had time to settle.
+        IEnumerator Gpu(System.Action hold, System.Action<double> done)
+        {
+            hold();
+            for (int i = 0; i < 40; i++) yield return null;
+            var timing = new FrameTiming[1];
+            var gpu = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 60; i++)
+            {
+                FrameTimingManager.CaptureFrameTimings();
+                yield return null;
+                if (FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu.Add(timing[0].gpuFrameTime);
+            }
+            gpu.Sort();
+            done(gpu.Count > 0 ? gpu[gpu.Count / 4] : 0);
+        }
+
+        static System.Action Switch(string what, HDAdditionalCameraData hd, GameObject[] all)
+        {
+            if (what.StartsWith("no:"))
+            {
+                var gone = all.Where(g => g && g.activeSelf && g.name == what[3..]).ToArray();
+                foreach (var g in gone) g.SetActive(false);
+                if (gone.Length == 0) Debug.LogWarning("nothing called " + what);
+                return () => { foreach (var g in gone) g.SetActive(true); };
+            }
+            if (what.StartsWith("noshadow:") || what.StartsWith("hide:"))
+            {
+                bool hide = what.StartsWith("hide:");
+                string end = what[(what.IndexOf(':') + 1)..];
+                var terrain = FindObjectsByType<Terrain>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == end);
+                if (terrain)
+                {
+                    var was = terrain.shadowCastingMode;
+                    terrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    return () => terrain.shadowCastingMode = was;
+                }
+                var found = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.name.EndsWith(end)).Select(r => (r, r.shadowCastingMode)).ToArray();
+                foreach (var (r, _) in found) if (hide) r.forceRenderingOff = true; else r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return () => { foreach (var (r, mode) in found) if (r) { r.forceRenderingOff = false; r.shadowCastingMode = mode; } };
+            }
+            if (what.StartsWith("on:"))
+            {
+                var part = what[3..].Split('.', '=');
+                var on = GameObject.Find(part[0]).GetComponent(part[1]);
+                var flags = (System.Reflection.BindingFlags)52;
+                System.Reflection.FieldInfo at = on.GetType().GetField(part[2], flags);
+                System.Reflection.PropertyInfo or = on.GetType().GetProperty(part[2], flags);
+                var type = at?.FieldType ?? or.PropertyType;
+                var was = at != null ? at.GetValue(on) : or.GetValue(on);
+                string text = what[(what.IndexOf('=') + 1)..];
+                void Put(object value) { if (at != null) at.SetValue(on, value); else or.SetValue(on, value); }
+                Put(type.IsEnum ? System.Enum.Parse(type, text) : System.Convert.ChangeType(text, type, System.Globalization.CultureInfo.InvariantCulture));
+                return () => Put(was);
+            }
+            if (what.StartsWith("set:"))
+            {
+                var part = what[4..].Split('=');
+                Shader.SetGlobalFloat(part[0], float.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture));
+                return () => Shader.SetGlobalFloat(part[0], 0);
+            }
+            if (what.Contains('='))
+            {
+                var volume = new GameObject("Try").AddComponent<UnityEngine.Rendering.Volume>();
+                volume.priority = 1000;
+                foreach (var one in what.Split('+'))
+                {
+                    var part = one.Split('.', '=');
+                    var kind = UnityEngine.Rendering.CoreUtils.GetAllTypesDerivedFrom<UnityEngine.Rendering.VolumeComponent>().First(t => t.Name == part[0]);
+                    var component = volume.profile.TryGet(kind, out UnityEngine.Rendering.VolumeComponent there) ? there : volume.profile.Add(kind);
+                    var parameter = kind.GetField(part[1], (System.Reflection.BindingFlags)52).GetValue(component);
+                    var value = parameter.GetType().GetProperty("value");
+                    var type = value.PropertyType;
+                    string text = one[(one.IndexOf('=') + 1)..];
+                    value.SetValue(parameter, type.IsEnum ? System.Enum.Parse(type, text) : System.Convert.ChangeType(text, type, System.Globalization.CultureInfo.InvariantCulture));
+                    ((UnityEngine.Rendering.VolumeParameter)parameter).overrideState = true;
+                }
+                return () => DestroyImmediate(volume.gameObject);
+            }
+            var field = System.Enum.Parse<FrameSettingsField>(what);
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(field, false);
+            return () => hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = false;
         }
 
         /// Plays one whole catch the way a careful player would.

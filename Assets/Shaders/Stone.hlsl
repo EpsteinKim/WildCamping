@@ -35,6 +35,8 @@ Look Levels(Texture2D colour, Texture2D normal, Texture2D mask, float tile, floa
 {
     float low = floor(level), f = level - low;
     float2 slopeA, slopeB;
+    // On a whole level the next one never shows.
+    UNITY_BRANCH if (f <= 0) return Tile(colour, normal, mask, tile, low, p, dx, dy, turn, slope);
     Look a = Tile(colour, normal, mask, tile, low, p, dx, dy, turn, slopeA);
     Look b = Tile(colour, normal, mask, tile, low + 1, p, dx, dy, turn, slopeB);
     float t = saturate(f * 3 - 1 + b.mask.b - a.mask.b);

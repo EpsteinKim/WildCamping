@@ -88,6 +88,7 @@ public static class WorldBuilder
         s.supportSSR = true;
         s.supportSSRTransparent = true;
         s.supportSSAO = true;
+        s.supportDecals = false; // none are placed, and only being ready for them costs up to 0.9 ms; rings and wakes on the water are another feature
         s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
         s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;
         // Draw at two thirds of the resolution and rebuild the rest from previous frames.

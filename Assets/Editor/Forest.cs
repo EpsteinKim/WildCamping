@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -169,6 +170,43 @@ public static class Forest
         return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
     }
 
+    /// For the shadow: every other twig, enlarged to shade as much as everything did, the trunk, and the largest quarter of the branches.
+    static Mesh Shade(string name, Mesh full, int twigs)
+    {
+        var mesh = Object.Instantiate(full);
+        mesh.name = name + "_shadow";
+        var points = mesh.vertices;
+        for (int part = 0; part < mesh.subMeshCount; part++)
+        {
+            var faces = mesh.GetTriangles(part);
+            // Pieces that hang together, seams in the picture aside.
+            var root = Enumerable.Range(0, points.Length).ToArray();
+            int Root(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
+            for (int i = 0; i < faces.Length; i += 3) { root[Root(faces[i])] = Root(faces[i + 1]); root[Root(faces[i + 1])] = Root(faces[i + 2]); }
+            if (part != twigs)
+            {
+                var first = new Dictionary<Vector3, int>();
+                foreach (int i in faces) if (!first.TryAdd(points[i], i)) root[Root(i)] = Root(first[points[i]]);
+            }
+            var pieces = faces.Distinct().GroupBy(Root).Select(g =>
+            {
+                var box = new Bounds(points[g.First()], Vector3.zero);
+                foreach (int i in g) box.Encapsulate(points[i]);
+                return (key: g.Key, all: g.ToArray(), box);
+            }).ToArray();
+            pieces = part == twigs ? pieces.Where((_, n) => n % 2 == 0).ToArray() : pieces.OrderByDescending(p => p.box.size.magnitude).Take((pieces.Length + 3) / 4).ToArray();
+            if (part == twigs) foreach (var p in pieces) foreach (int i in p.all) points[i] = p.box.center + (points[i] - p.box.center) * 1.55f;
+            var kept = pieces.Select(p => p.key).ToHashSet();
+            mesh.SetTriangles(faces.Where((_, at) => kept.Contains(Root(faces[at / 3 * 3]))).ToArray(), part);
+        }
+        mesh.vertices = points;
+        mesh.Optimize();
+        mesh.RecalculateBounds();
+        Debug.Log($"SHADOW {name}: {full.triangles.Length / 3} to {mesh.triangles.Length / 3} triangles");
+        AssetDatabase.CreateAsset(mesh, World + name + "_shadow.asset");
+        return mesh;
+    }
+
     static GameObject Tree(string name, Material bark, Material twig, Material card)
     {
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
@@ -182,6 +220,19 @@ public static class Forest
             r.sharedMaterials = mats;
             int level = r.name[^1] - '0';
             lods[level] = new LOD(until[level], new Renderer[] { r });
+        }
+        // One light mesh casts the shadow at all three near levels: every tree is drawn again in each of the four shadow maps.
+        var caster = new GameObject("shadow", typeof(MeshFilter), typeof(MeshRenderer));
+        caster.transform.SetParent(lods[2].renderers[0].transform, false);
+        caster.transform.SetParent(model.transform, true);
+        var shade = caster.GetComponent<MeshRenderer>();
+        shade.sharedMaterials = lods[2].renderers[0].sharedMaterials;
+        shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        caster.GetComponent<MeshFilter>().sharedMesh = Shade(name, lods[2].renderers[0].GetComponent<MeshFilter>().sharedMesh, System.Array.IndexOf(shade.sharedMaterials, twig));
+        for (int i = 0; i < 3; i++)
+        {
+            lods[i].renderers[0].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lods[i].renderers = new[] { lods[i].renderers[0], shade };
         }
         if (!model.TryGetComponent<LODGroup>(out var group)) group = model.AddComponent<LODGroup>();
         group.SetLODs(lods);

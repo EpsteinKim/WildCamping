@@ -4,6 +4,13 @@ Shader "WildCamping/Rock"
     Properties
     {
         [NoScaleOffset] _GroundNoise("Noise", 2D) = "gray" {}
+        [NoScaleOffset] _GroundShape("GroundShape", 2D) = "gray" {}
+        [NoScaleOffset] _RockD("RockD", 2D) = "gray" {}
+        [NoScaleOffset] _RockN("RockN", 2D) = "gray" {}
+        [NoScaleOffset] _RockM("RockM", 2D) = "gray" {}
+        [NoScaleOffset] _CliffD("CliffD", 2D) = "gray" {}
+        [NoScaleOffset] _CliffN("CliffN", 2D) = "gray" {}
+        [NoScaleOffset] _CliffM("CliffM", 2D) = "gray" {}
         // Following set of parameters represent the parameters node inside the MaterialGraph.
         // They are use to fill a SurfaceData. With a MaterialGraph this should not exist.
 

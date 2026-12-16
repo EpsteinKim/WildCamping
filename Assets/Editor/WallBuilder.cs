@@ -247,17 +247,17 @@ public static class WallBuilder
         var face = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + p.name + ".fbx"), root);
         face.name = "Face " + p.name;
         face.transform.SetPositionAndRotation(p.foot, Quaternion.LookRotation(-p.into)); // the model looks along its own +z
-        float[] until = { 0.55f, 0.2f, 0.06f, 0.012f };
-        var lods = new LOD[4];
+        float[] until = { 0.85f, 0.45f, 0.2f, 0.06f, 0.012f };
+        var lods = new LOD[5];
         MeshCollider solid = null;
         foreach (var r in face.GetComponentsInChildren<MeshRenderer>())
         {
             r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => Rock(m.name.Split('.')[0]));
-            int level = r.name[^1] - '0';
+            int level = r.name.EndsWith("_NEAR") ? 0 : r.name[^1] - '0' + 1; // see Rind
             lods[level] = new LOD(until[level], new Renderer[] { r });
-            if (level > 1) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // the mountain behind casts the same shadow
-            if (level != 0) continue;
-            // Hands touch the same triangles that are seen up close.
+            if (level > 2) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // the mountain behind casts the same shadow
+            if (level != 1) continue;
+            // Hands touch the triangles that the near skin is stretched over.
             solid = r.gameObject.AddComponent<MeshCollider>();
             solid.sharedMesh = r.GetComponent<MeshFilter>().sharedMesh;
             solid.enabled = false;
@@ -277,7 +277,10 @@ public static class WallBuilder
         // The practice cliff has set the same pictures up.
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_d.jpg"));
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_n.jpg"));
-        m.SetTexture("_GroundNoise", AssetDatabase.LoadAssetAtPath<Texture2D>(World + "Ground noise.asset"));
+        // Whatever the mountain has, or the faces would stand out from it.
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var layer in new[] { "Rock", "Cliff" })
+            foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
         m.SetFloat("_Smoothness", 0.2f);
         m.SetFloat("_DoubleSidedEnable", 1); // the scans are open shells
         HDMaterial.ValidateMaterial(m);

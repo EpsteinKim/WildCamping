@@ -26,6 +26,7 @@ public class Forage : Chore
         public float wide;      // how near the view has to pass it
         public Transform body;  // what shakes
         public Transform[] gone; // what is missing after picking
+        public int jumps;        // of a grasshopper, since it was first disturbed
         public bool lid;         // the body is tipped up, and what is picked lies under it
     }
 
@@ -63,7 +64,51 @@ public class Forage : Chore
         here = new(int.MinValue, 0);
     });
 
-    void Update() { if (Time.timeScale > 0 && eye) Follow(2); }
+    void Update()
+    {
+        if (Time.timeScale == 0 || !eye) return;
+        Follow(2);
+        Startle(Time.deltaTime);
+    }
+
+    Find leaping;
+    Vector3 leapFrom, leapTo, wasAt;
+    float leap;
+
+    /// Grasshoppers sit for one who comes slowly and stops at arm's length. Run at, or walked over, they are off in a long jump, and after the third they are gone.
+    public void Startle(float dt)
+    {
+        if (!(dt > 0)) return;
+        float pace = (transform.position - wasAt).magnitude / dt;
+        wasAt = transform.position;
+        if (leaping != null)
+        {
+            leap += dt / 0.55f;
+            float t = Mathf.Min(1, leap);
+            leaping.body.position = leaping.at = Vector3.Lerp(leapFrom, leapTo, t) + Vector3.up * (4 * 0.75f * t * (1 - t));
+            if (t < 1) return;
+            if (leaping.jumps > 2) { leaping.body.gameObject.SetActive(false); taken[leaping.key] = Save.Clock() + 3; leaping.food = (Food)(-1); }
+            leaping = null;
+            return;
+        }
+        if (pace < 0.8f || pace > 20 || picking != null) return;
+        foreach (var (_, finds) in cells.Values)
+            foreach (var f in finds)
+            {
+                if (f.food != Food.Hopper || Flat(f.at, transform.position) > (pace > 3 ? 4.5f : 1.3f)) continue;
+                var away = f.at - transform.position;
+                away.y = 0;
+                var to = f.at + Quaternion.Euler(0, (f.jumps * 53 + f.key % 61) % 70 - 35, 0) * away.normalized * 2.6f;
+                to.y = Height(to) + 0.02f;
+                if (to.y < 1) continue; // not into the water
+                (leaping, leap, leapFrom, leapTo) = (f, 0, f.at, to);
+                f.jumps++;
+                f.body.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(to - f.at, Vector3.up));
+                Touched?.Invoke(f.food, f.at);
+                if (f.jumps == 1) Hint.Once("hopper", "메뚜기는 뛰어가면 달아납니다. 천천히 다가가 한 걸음 앞에서 멈추세요");
+                return;
+            }
+    }
 
     /// Grows the forest floor around the player, a few cells at a time, and drops what is far behind.
     public void Follow(int budget)
@@ -269,7 +314,7 @@ public class Forage : Chore
         foreach (var (_, finds) in cells.Values)
             foreach (var f in finds)
             {
-                if (f.food < 0) continue;
+                if (f.food < 0 || f == leaping) continue;
                 var to = f.at - eye.position;
                 float along = Vector3.Dot(to, eye.forward);
                 if (along < 0.2f || to.sqrMagnitude > Arm * Arm) continue;

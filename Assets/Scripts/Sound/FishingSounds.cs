@@ -54,6 +54,7 @@ public class FishingSounds : MonoBehaviour
             case TackleSound.Rise: Voices.Play(takes, at, 1, 14, 1.1f, 0.1f); break;
             case TackleSound.Bump: Voices.Play(nibbles, sim.Line[0], 0.35f, 3, 0.7f, 0.1f); break;
             case TackleSound.Strip: Voices.Play(slack, at, 0.16f, 1.5f, 1.5f, 0.15f); break;
+            case TackleSound.Branch: Voices.Play(casts, at, 0.3f, 4, 0.6f, 0.1f); break;
             case TackleSound.Snag: Voices.Play(slack, sim.Line[0], 0.6f, 3, 0.7f); break;
             case TackleSound.Change: Voices.Play(slack, at, 0.4f, 2, 0.9f, 0.1f); break;
         }

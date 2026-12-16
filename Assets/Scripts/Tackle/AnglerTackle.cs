@@ -1,14 +1,17 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
-public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change }
+public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch }
 
 /// The two other rods. The fly line and the lure lead to a fish on the line; from there on the fight, the landing and the letting go are those of the float.
 public partial class Angler
 {
     public Tackle Way { get; private set; }
+    /// Which lure is tied on: the wooden minnow, or else the spoon.
+    public bool Wooden { get; private set; }
     /// On the hook of the float; None when it is bare, which fishes as it always did.
     public Food Bait { get; private set; } = None;
     public const Food None = (Food)(-1);
@@ -62,9 +65,12 @@ public partial class Angler
     Chase chase;
     Species comer;
     Tackle next;
+    bool nextWooden;
+    readonly List<int> behind = new();
+    float brushed;
     MeshRenderer blankLook;
     Renderer[] spinning;
-    Transform flyReel, fly, lure;
+    Transform flyReel, fly, lure, spoon, minnowLure;
     LineRenderer loose;
     Material flyLine, flyBlank, lureBlank;
     Matrix4x4 lastEye;
@@ -121,9 +127,12 @@ public partial class Angler
             Part("Wing", Tube.Along(new[] { new Vector3(0, 0.001f, -0.002f), new Vector3(side * 0.0022f, 0.006f, -0.003f), new Vector3(side * 0.0038f, 0.0115f, -0.004f) }, t => 0.0018f * Mathf.Sin(0.5f + t * 2.4f), 6, 0.4f), whiteSkin, fly);
 
         lure = new GameObject("Lure").transform;
-        Part("Spoon", Tube.Spoon(0.055f), brass, lure);
-        Shape(PrimitiveType.Sphere, redSkin, lure, new Vector3(0, 0.0006f, 0.013f), new Vector3(0.009f, 0.0016f, 0.009f), 0);
-        for (int i = 0; i < 3; i++) Part("Hook", Tube.Hook(0.013f), steel, lure).SetLocalPositionAndRotation(new Vector3(0, 0, -0.03f), Quaternion.Euler(0, 0, i * 120));
+        (spoon, minnowLure) = (new GameObject("Spoon").transform, new GameObject("Minnow").transform);
+        foreach (var one in new[] { spoon, minnowLure }) one.SetParent(lure, false);
+        Minnow(minnowLure, colour => Paint(whiteSkin, colour, 0.55f), steel);
+        Part("Blade", Tube.Spoon(0.055f), brass, spoon);
+        Shape(PrimitiveType.Sphere, redSkin, spoon, new Vector3(0, 0.0006f, 0.013f), new Vector3(0.009f, 0.0016f, 0.009f), 0);
+        for (int i = 0; i < 3; i++) Part("Hook", Tube.Hook(0.013f), steel, spoon).SetLocalPositionAndRotation(new Vector3(0, 0, -0.03f), Quaternion.Euler(0, 0, i * 120));
 
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
         loose.sharedMaterial = flyLine;
@@ -146,6 +155,8 @@ public partial class Angler
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure);
+        spoon.gameObject.SetActive(!Wooden);
+        minnowLure.gameObject.SetActive(Wooden);
         if (Way != Tackle.Float) bobber.gameObject.SetActive(false);
         if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         if (!inHand && chase != null) Lose();
@@ -167,9 +178,34 @@ public partial class Angler
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
         if (thrown) { Hint.Say("먼저 줄을 감아 들이세요"); return false; }
         if (chase != null) Lose();
-        (next, change) = (to, 0);
+        (next, nextWooden, change) = (to, Wooden, 0);
         Did?.Invoke(TackleSound.Change, rod.position);
         return true;
+    }
+
+    /// Ties on the other lure, with the same short movement.
+    public bool Tie(bool wooden)
+    {
+        if (Way != Tackle.Lure || Wooden == wooden || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
+        (next, nextWooden, change) = (Way, wooden, 0);
+        Did?.Invoke(TackleSound.Change, rod.position);
+        return true;
+    }
+
+    /// Carved from a hand's breadth of wood: a dark back, a pale belly, an eye, and the lip that makes it dive.
+    static void Minnow(Transform root, System.Func<Color, Material> paint, Material steel)
+    {
+        Vector3 At(float t) => new(0, 0, 0.034f - t * 0.068f);
+        float Round(float t) => 0.0056f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp(t, 0.015f, 0.985f), 0.75f)), 0.6f) + 0.0006f;
+        var path = Enumerable.Range(0, 24).Select(i => At(i / 23f)).ToArray();
+        Part("Belly", Tube.Along(path, Round, 12, 1.35f), paint(new Color(0.8f, 0.74f, 0.58f)), root);
+        Part("Back", Tube.Along(path.Select(p => p + Vector3.up * 0.0026f).ToArray(), t => Round(t) * 0.92f, 12, 1.12f), paint(new Color(0.1f, 0.16f, 0.1f)), root);
+        Part("Stripe", Tube.Along(path.Skip(3).Take(17).ToArray(), t => Round(0.12f + t * 0.72f) + 0.0002f, 12, 0.2f), paint(new Color(0.55f, 0.16f, 0.07f)), root);
+        foreach (int side in new[] { -1, 1 })
+            Part("Eye", Tube.Along(Enumerable.Range(0, 5).Select(i => new Vector3(side * (0.003f + i * 0.0006f), 0.002f, 0.0265f)).ToArray(), t => 0.0017f * Mathf.Sin(0.5f + t * 2.2f), 8), paint(new Color(0.02f, 0.02f, 0.02f)), root);
+        Shape(PrimitiveType.Cube, steel, root, new Vector3(0, -0.008f, 0.036f), new Vector3(0.011f, 0.0008f, 0.014f), 38);
+        foreach (float z in new[] { 0.006f, -0.034f })
+            for (int i = 0; i < 3; i++) Part("Hook", Tube.Hook(0.01f), steel, root).SetLocalPositionAndRotation(new Vector3(0, z > 0 ? -0.0075f : 0, z), Quaternion.Euler(z > 0 ? -50 : 0, 0, i * 120));
     }
 
     /// The left button while something is out. True when the rod strikes or twitches.
@@ -281,9 +317,9 @@ public partial class Angler
     }
 
     /// Without the movement, for a save that is read.
-    public void TakeUp(Tackle to, bool quiet = false)
+    public void TakeUp(Tackle to, bool quiet = false, bool wooden = false)
     {
-        (Way, change) = (to, quiet ? 1 : change);
+        (Way, Wooden, change) = (to, quiet ? wooden : nextWooden, quiet ? 1 : change);
         NewRig();
         Dress();
         if (quiet) return;
@@ -329,11 +365,37 @@ public partial class Angler
             var local = eye.InverseTransformPoint(PoseRod(angle));
             return Vector3.Lerp(was.MultiplyPoint3x4(local), now.MultiplyPoint3x4(local), t) + bent;
         }, back, pullOf);
+        Brush(dt);
         // The line lies straight behind: felt as a tug, which is the moment for the forward cast. It cannot be seen from here.
         bool ripe = cast.Casting && cast.Back && cast.Straight > 0.8f;
         if (ripe && !tugged) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 5; Did?.Invoke(TackleSound.Strip, tip); }
         tugged = cast.Back && (tugged || ripe);
         return cast.Swing;
+    }
+
+    /// Branches behind the angler, or before him: the line only strokes them, but that cast is spoiled.
+    void Brush(float dt)
+    {
+        brushed -= dt;
+        if (!cast.Casting || cast.Wet || brushed > 0 || !life || cast.Length < FlyLine.Least + 0.5f) return;
+        life.Woods.Near(transform.position, 16, behind);
+        foreach (int tree in behind)
+        {
+            if (!life.Woods.IsTree(tree)) continue;
+            var foot = life.Woods.At(tree);
+            for (int i = 0; i < cast.Count - 3; i += 2)
+            {
+                var off = cast.Points[i] - foot;
+                // A bare trunk below, the lower branches from a man's height on.
+                if (new Vector2(off.x, off.z).magnitude > (off.y > 2.2f ? 1.1f : 0.3f) || off.y is < 0 or > 14) continue;
+                cast.Spoil();
+                brushed = 1;
+                bendSpeed += (cast.Points[i] - tip).normalized * 4;
+                Did?.Invoke(TackleSound.Branch, cast.Points[i]);
+                Teach("branch", "줄이 나뭇가지에 스쳤습니다. 뒤가 트인 곳에 서면 잘 나갑니다");
+                return;
+            }
+        }
     }
 
     /// Height of the water at a place, the waves of the lake taken as they are at the fly.
@@ -402,7 +464,8 @@ public partial class Angler
 
     void LureDown()
     {
-        (deep, Sim.Spooling) = (true, true);
+        (deep, Sim.Spooling) = (true, !Wooden);
+        if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 감다가 멈추고, 왼쪽 버튼으로 톡 채 보세요");
     }
 
@@ -412,7 +475,7 @@ public partial class Angler
         Sim.Floor = ground + 0.02f;
         moving = Mathf.Lerp(moving, (at - lastLure).magnitude / dt, 1 - Mathf.Exp(-10 * dt));
         lastLure = at;
-        if (!splashed || at.y > waterAt) return;
+        if (!splashed || at.y > waterAt + (Wooden ? 0.05f : 0)) return;
         Snag(at, ground, dt);
         // The blade beats as it is drawn through the water, down to the hand.
         if (Reel && !Sim.Stuck) bendSpeed += Vector3.up * (Mathf.Sin(clock * 55) * 9 * Mathf.Min(moving, 1) * dt);
@@ -472,7 +535,10 @@ public partial class Angler
         if (along.sqrMagnitude < 0.5f) along = Vector3.up;
         wobble += dt * (Sim.Stuck ? 0 : 4 + 22 * Mathf.Min(moving, 1.2f));
         float beat = splashed && !Sim.Stuck ? Mathf.Clamp01(moving * 2) : 0;
-        var want = Quaternion.LookRotation(along) * Quaternion.Euler(Mathf.Sin(wobble * 0.5f) * 14 * beat, Mathf.Cos(wobble) * 20 * beat, Mathf.Sin(wobble) * 55 * beat);
+        // The spoon rocks from side to side; the minnow wags its tail, nose down.
+        if (Wooden && splashed && beat < 0.2f) along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
+        var want = Quaternion.LookRotation(along) * (Wooden ? Quaternion.Euler(16 * beat, Mathf.Sin(wobble * 1.4f) * 17 * beat, Mathf.Sin(wobble * 1.4f + 0.8f) * 13 * beat)
+            : Quaternion.Euler(Mathf.Sin(wobble * 0.5f) * 14 * beat, Mathf.Cos(wobble) * 20 * beat, Mathf.Sin(wobble) * 55 * beat));
         lureTurn = Quaternion.Slerp(lureTurn, want, 1 - Mathf.Exp(-25 * dt));
         lure.SetPositionAndRotation(at - lureTurn * Vector3.forward * 0.027f, lureTurn);
         lure.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, at) / 5, 1, 2.5f);

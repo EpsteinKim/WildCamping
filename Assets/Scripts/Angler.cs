@@ -175,7 +175,7 @@ public partial class Angler : MonoBehaviour
 
     void NewRig()
     {
-        Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue), Way == Tackle.Lure);
+        Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue), Way == Tackle.Lure, Wooden);
         Sim.Happened += On;
         Settle();
         taken = null;

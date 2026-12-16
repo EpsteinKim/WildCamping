@@ -36,6 +36,14 @@ public class TackleTests
     }
 
     [Test]
+    public void ABranchSpoilsTheCast()
+    {
+        bool touched = false;
+        var line = Cast(60, 1, 4, (l, t) => { if (!touched && t > 3.3f) { touched = true; l.Spoil(); } });
+        Assert.That(line.Fly.z, Is.LessThan(7));
+    }
+
+    [Test]
     public void FlyCastIsTheSameAt30And120Fps([Values(0.6f, 0.8f, 1)] float stroke)
     {
         FlyLine slow = Cast(30, stroke, 4), fast = Cast(120, stroke, 4);
@@ -160,6 +168,22 @@ public class TackleTests
         for (int f = 0; f < 10 * fps; f++) sim.Tick(1f / fps, Rod, 0, 0.95f);
         Assert.That(sim.FloatPosition.y, Is.GreaterThan(eight + 0.4f));
         Assert.That(sim.FloatPosition.z, Is.LessThan(far - 6));
+    }
+
+    /// It swims down while it is drawn, no deeper than its lip takes it, and comes up again when it is left alone.
+    [Test]
+    public void TheMinnowDivesWhenReeledAndFloatsUp([Values(30, 120)] int fps)
+    {
+        var sim = new FishingSim(Rod, 0, 1, true, true) { Floor = -8 };
+        sim.Cast(new Vector3(0, 9, 18));
+        for (int f = 0; f < 8 * fps; f++) sim.Tick(1f / fps, Rod, 0, 0);
+        Assert.That(sim.FloatPosition.y, Is.GreaterThan(-0.1f), "floats");
+        for (int f = 0; f < 6 * fps; f++) sim.Tick(1f / fps, Rod, 0, 0.95f);
+        float deep = sim.FloatPosition.y;
+        for (int f = 0; f < 2 * fps; f++) sim.Tick(1f / fps, Rod, 0, 0);
+        TestContext.WriteLine($"reeled {deep}, rested {sim.FloatPosition.y}");
+        Assert.That(deep, Is.InRange(-2, -0.7f));
+        Assert.That(sim.FloatPosition.y, Is.GreaterThan(deep + 0.15f));
     }
 
     [Test]

@@ -81,6 +81,8 @@ public class FishingSim
 
     /// A spoon instead of float and hook: it sinks, comes up when it is reeled, and lies on the Floor.
     public readonly bool Lure;
+    /// A wooden minnow: it floats, and its lip draws it down as it is reeled.
+    public readonly bool Wooden;
     /// Height of the ground under the lure.
     public float Floor { get; set; } = float.NegativeInfinity;
     /// The lure hangs in something and does not move.
@@ -100,10 +102,12 @@ public class FishingSim
     Nature nature = Nature.Plain;
     double ahead; // the simulation runs up to one step past the frame, and the frame is blended back from it
 
-    public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0, bool lure = false)
+    public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0, bool lure = false, bool wooden = false)
     {
         Lure = lure;
-        if (lure) (weight, lift, hold) = (0.014f, 0.005f, 0.16f); // sinks at about half a metre a second
+        Wooden = lure && wooden;
+        if (Wooden) (weight, lift, hold) = (0.011f, 0.0135f, 0.12f);
+        else if (lure) (weight, lift, hold) = (0.014f, 0.005f, 0.16f); // sinks at about half a metre a second
         random = new System.Random(seed);
         tip = rodTip;
         water = waterHeight;
@@ -223,7 +227,12 @@ public class FishingSim
 
         float under = Mathf.Clamp01((water - bob.At.y) / FloatHeight + 0.5f);
         bob.Velocity.y += (lift * under / (weight * (1 - 0.8f * Raised)) - 1) * Gravity * h;
-        if (Lure) bob.Velocity.y += Mathf.Min(1.1f, (new Vector2(bob.Velocity.x, bob.Velocity.z) / 0.8f).sqrMagnitude) * (1 - lift / weight) * Gravity * under * h; // a spoon planes on the water it is drawn through
+        if (Wooden)
+        {
+            float drawn = Mathf.Min(1.2f, new Vector2(bob.Velocity.x, bob.Velocity.z).magnitude / 0.8f);
+            bob.Velocity.y -= drawn * drawn * 11 * Mathf.Clamp01(1 - (water - bob.At.y) / 1.7f) * under * h;
+        }
+        else if (Lure) bob.Velocity.y += Mathf.Min(1.1f, (new Vector2(bob.Velocity.x, bob.Velocity.z) / 0.8f).sqrMagnitude) * (1 - lift / weight) * Gravity * under * h; // a spoon planes on the water it is drawn through
         var carried = Current * under; // the water holds it back, or takes it along
         bob.Velocity -= carried;
         Resist(ref bob.Velocity, weight, hold * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);

@@ -93,6 +93,13 @@ public class FlyLine
 
     const float Lifted = 7.5f, Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
 
+    /// The line has touched something in the air: its speed is gone and the loop with it. The next stroke has to begin anew.
+    public void Spoil()
+    {
+        for (int i = 0; i < Count; i++) speed[i] *= 0.15f;
+        (Shoot, pending, running, Loaded, heading) = (0, 0, 0, 0, Vector3.zero);
+    }
+
     /// One stroke ends and the other begins. The straighter the line lies behind or before the rod, the better it loads.
     void Turn(bool back)
     {

@@ -165,8 +165,8 @@ public static class TacklePlay
             {
                 var n = Brook.Down.Where(k => k.s is > 300 and < 440 && k.deep > 0.5f && k.drop < 0.05f).OrderByDescending(k => k.half).First();
                 var side = new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f);
-                var stand = n.at - n.along * 2 + side;
-                var aim = n.at + n.along * 5;
+                var stand = n.at + n.along * 4 + side;
+                var aim = n.at - n.along * 1.5f; // across and up the stream, as one does it
                 yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, n.level + 0.6f, aim.y));
             }
             yield return Wait(2);
@@ -179,8 +179,10 @@ public static class TacklePlay
                 if (tries == 0) yield return Shot("fly-20-drift");
                 Soon();
                 float begun = Time.time;
+                float told = 0;
                 while (Time.time - begun < 9)
                 {
+                    if (Time.time - told > 1) { told = Time.time; Log($"  drag {Of("drag"):0.00}, wet {cast.Wet}, depth {cast.Water[0] - Ground(cast.Fly):0.0}, line {cast.Length:0.0}, {Of("chase") is Chase}"); }
                     if (Of("chase") is Chase { State: ChaseState.Near } && !File.Exists(Path.Combine(folder, "fly-30-below.jpg"))) yield return Near("fly-30-below", ((Chase)Of("chase")).At);
                     if (Of("chase") is Chase { State: ChaseState.Taken } chase)
                     {

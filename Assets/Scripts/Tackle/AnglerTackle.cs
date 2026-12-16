@@ -89,7 +89,10 @@ public partial class Angler
             return m;
         }
         // Pale straw: seen against dark water, and no brighter than the evening sky.
-        flyLine = Paint(lineSkin, new Color(0.86f, 0.84f, 0.5f), 0.35f);
+        flyLine = Paint(lineSkin, new Color(0.95f, 0.92f, 0.6f), 0.2f);
+        // A thin ribbon catches no light of its own accord; this little keeps it in sight at dusk.
+        flyLine.SetColor("_EmissiveColor", new Color(0.95f, 0.92f, 0.6f) * 0.2f);
+        flyLine.SetFloat("_EmissiveExposureWeight", 0);
         flyBlank = Paint(rodSkin, new Color(0.2f, 0.1f, 0.03f), 0.8f);
         lureBlank = Paint(rodSkin, new Color(0.12f, 0.025f, 0.02f), 0.75f);
         var steel = Paint(rodSkin, new Color(0.55f, 0.55f, 0.56f), 0.8f, 1);
@@ -261,7 +264,7 @@ public partial class Angler
         // The shy ones hear steps and see a shadow, as they do with the float.
         if (chase.State != ChaseState.Taken && comer.shy > 0 && (pace > 1.2f / comer.shy || comer.shy == 1 && last != pond && Shaded(bait))) chase.Leave();
         bool had = chase.State == ChaseState.Taken;
-        chase.Tick(dt, bait, Way == Tackle.Fly ? drag : moving, GroundAt(chase.At), pressed);
+        chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
         if (had) Say(Way == Tackle.Fly ? "늦었다. 파리를 뱉어 버렸다" : "늦었다. 루어를 뱉어 버렸다");
         Lose();
@@ -348,7 +351,7 @@ public partial class Angler
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼으로 줄을 당깁니다");
         }
         lies = down;
-        if (!down || chase != null || drag > 0.2f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
+        if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.8f : hour is > 21 or < 4.3 ? 0.4f : 1;
@@ -367,7 +370,7 @@ public partial class Angler
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 2.2f : 1) / Screen.height));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.2f : 1.2f) / Screen.height));
         }
         line.widthCurve = new AnimationCurve(widths);
 

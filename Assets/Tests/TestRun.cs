@@ -1,0 +1,21 @@
+using UnityEditor.TestTools.TestRunner.Api;
+using UnityEngine;
+
+/// All unit tests from the command line: Tools/unity.sh TestRun.All "TESTS PASSED"
+public static class TestRun
+{
+    class Told : ICallbacks
+    {
+        public void RunStarted(ITestAdaptor tests) { }
+        public void TestStarted(ITestAdaptor test) { }
+        public void TestFinished(ITestResultAdaptor r) { if (!r.HasChildren && r.TestStatus == TestStatus.Failed) Debug.Log($"Exception: TEST FAILED {r.FullName}: {r.Message.Replace("\n", " ")}"); else if (!r.HasChildren && !string.IsNullOrEmpty(r.Output)) Debug.Log($"{r.Name}: {r.Output}"); }
+        public void RunFinished(ITestResultAdaptor r) => Debug.Log($"{(r.FailCount == 0 && r.PassCount > 0 ? "TESTS PASSED" : "Exception: TESTS FAILED")} {r.PassCount} passed, {r.FailCount} failed");
+    }
+
+    public static void All()
+    {
+        var api = ScriptableObject.CreateInstance<TestRunnerApi>();
+        api.RegisterCallbacks(new Told());
+        api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, assemblyNames = new[] { "WildCamping.Tests" } }) { runSynchronously = true });
+    }
+}

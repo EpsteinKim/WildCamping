@@ -1,5 +1,5 @@
 """Blender: pencil and wash drawings of the game's fish for the notebook, and an empty outline of each.
-blender --factory-startup -b -P Tools/make_notebook.py -- Assets/Art/Fish"""
+blender --factory-startup -b -P Tools/make_notebook.py -- Assets/Art/Fish [name ...]"""
 import bpy, sys, os, math
 import numpy as np
 
@@ -7,7 +7,9 @@ art = os.path.abspath(sys.argv[sys.argv.index('--') + 1])
 W, H = 1280, 640
 PAPER = np.array([.86, .82, .73])
 # file, model, strength of the wash, tint, scars
-DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0)]
+DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0),
+            ('masu', 'masu', .8, (1, 1, 1), 0), ('lenok', 'lenok', .85, (1, 1, 1), 0), ('mandarin', 'mandarin', .9, (1, 1, 1), 0), ('carp', 'carp', .85, (1, 1, 1), 0), ('crucian', 'crucian', .85, (1, 1, 1), 0), ('smelt', 'smelt', .7, (1, 1, 1), 0), ('taimen', 'taimen', .9, (1, 1, 1), 0)]
+only = sys.argv[sys.argv.index('--') + 2:]
 scene = bpy.context.scene
 
 def blur(a, r):
@@ -58,6 +60,7 @@ def line(mask, rng, gaps):
     return edge * np.clip(.78 + gaps * soft(rng, 26), .12, 1)
 
 for k, (name, model, wash, tint, scars) in enumerate(DRAWINGS):
+    if only and name not in only: continue
     rng = np.random.default_rng(40 + k)
     colour, mask = render(model); colour = colour / np.maximum(mask, 1e-3)[..., None] * (mask > .02)[..., None]
     grain = np.clip(.75 + .28 * rng.normal(0, 1, (H, W)), 0, 1)

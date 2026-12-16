@@ -98,6 +98,14 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/minnow)
 - "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/char)
 - 메기: "CC0 ナマズ ♂ Amur Catfish, Silurus asotus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a, CC0, 표시 의무 없음. 같은 방법으로 줄이고, 벌어진 입을 거의 닫고, 수염을 새로 만들어 뼈대를 넣었다. (Fish/catfish)
+- 새 물고기 일곱 종도 모두 ffish.asia / floraZia.com의 CC0 스캔이라 표시 의무가 없다. 같은 방법으로 줄이고 뼈대를 넣었다.
+  - 산천어: "CC0 ヤマメ・サクラマス ♂ Yamame Masu Salmon" https://sketchfab.com/3d-models/f1400a8f2c894a5281d2684389e557b1 (Fish/masu)
+  - 열목어: "CC0 ヤマメ・サクラマス ♂ Yamame Masu Salmon" https://sketchfab.com/3d-models/4f108304ccc444d29c8e658652d97244, 열목어의 색과 점으로 새로 칠함 (Fish/lenok)
+  - 쏘가리: "CC0 オヤニラミ ♂ Japanese Aucha Perch" https://sketchfab.com/3d-models/448a3538ffc74687ac0c5daf946fcfca, 같은 과의 꺽저기를 길게 늘이고 새로 칠함 (Fish/mandarin)
+  - 잉어: "CC0 コイ Carp, Cyprinus carpio" https://sketchfab.com/3d-models/744c5a1c3a4d4a73aeed6c19fa94c4a0 (Fish/carp)
+  - 붕어: "CC0 ギンブナ Crucian Carp, C. auratus langsdorfii" https://sketchfab.com/3d-models/ccd3144068d34cd9b15f3c38d2fb790b (Fish/crucian)
+  - 빙어: "CC0 ワカサギ Wakasagi Smelt, H. nipponensis" https://sketchfab.com/3d-models/1e5430e9353a4f38915c18c9eebdb40b (Fish/smelt)
+  - 자치: 무지개송어와 같은 ビワマス 스캔(위, 지금은 CC0로 공개됨)을 길게 늘이고 새로 칠함 (Fish/taimen)
 
 ## 손
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.

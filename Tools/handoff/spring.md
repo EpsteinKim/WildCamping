@@ -17,10 +17,13 @@
 - `Tools/unity.sh SpringBuilder.Try 'PLAYER BUILT'` (월드 전체) 또는 `SpringBuilder.Again` (온천만).
 - `Tools/check_spring.sh springwalk springbath springsaved springgpu`, 그림은 `spring -only 31,50`. 결과는 매번 새 폴더 Logs/spring/run-NN.
 
-## 남은 일, 차례대로
-1. run-22(그림)와 run-23(목욕, 저장) 보기. 물가의 어두운 홈이 없어졌는지(40, 50번).
-2. 걷기 시간 다시 재기: 오르는 길은 막힘 0이지만 82분으로 나왔다. 시험 봇이 막힌 곳을 오래 민 시간이 들었다. 고친 봇은 아직 돌리지 않았다. 내려오기는 1856m, 12.2분.
-3. GPU 다시 재기. 줄이기 전, 다른 작업과 겹친 채 잰 값: 물속 0.75, 물가 1.28, 야영지 0.57ms. 물가는 목표 1ms를 넘는다. 그 뒤 김을 46에서 36개로 줄였다.
+## 시험 결과
+- 걷기: 오르기 1997m, 16.5분(봇이 네 번 돌아감), 내려오기 1847m, 12.2분. 막힘 0.
+- 들어가기, 시간 보내기, 나오기, 물속에서 끝내고 이어하기: 모두 통과(run-30). 그 뒤 바꾼 것은 물과 김의 그리기뿐이다.
+
+## 남은 일
+- GPU(최적화 담당): 새벽, 1440p. 물속 1.24ms(run-36)에서 화면 반사 추적과 깊이 패스를 뺐다. 그 몫은 0.31~0.83ms로 쟀지만 뺀 뒤 전체는 다시 재지 않았다. 물가 0.46~0.83ms, 야영지 약 0.1ms 이하.
+- 같은 빌드도 잴 때마다 0.5ms쯤 다르다. `springgpu`는 유니티 두 차례를 모두 쥔다.
 
 ## 아는 흠
 - 온천에 낚시찌를 던지면 바위 모델 밑으로 들어간다(Angler는 지형 높이만 안다).
@@ -32,4 +35,4 @@
 StreamWater.hlsl(WARM 안에서만), make_stream_shader.py, make_audio.py, StreamBuilder.cs(internal로만), Brook.cs(Wet 한 줄), Sites.cs(Tread와 Basins.Shape), CampSpot.cs, Sleeper.cs, Warmth.cs, PolishPlay.cs, CREDITS.md
 
 ## 그림 (Logs/spring 아래)
-run-03/03-camp-dusk.jpg, run-12/soak-dusk.jpg, run-12/soak-knees.jpg, run-14/sheet.jpg(때마다), run-15/sheet.jpg(길), run-18/sheet.jpg
+run-03/03-camp-dusk.jpg, run-12/soak-dusk.jpg, run-23/soak-knees.jpg, run-14/sheet.jpg(때마다), run-15/sheet.jpg(길), run-22/sheet.jpg, run-35/51-seat-dusk-plain.jpg, run-37(마지막 모습)

@@ -66,7 +66,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
   - anguscarlyle: Slopes of Tromsdalstinden, First mountain stream (aporee_65128_75222) → rush
 
 ### 직접 합성
-- Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out
+- Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이)
 
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).
@@ -102,6 +102,8 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 ## 손
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
 - 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
+
+수첩의 지도: 게임의 지형에서 그때그때 그린다(SketchMap). 장소 그림도 직접 만들었다.
 
 수첩의 물고기 그림: 위의 물고기 스캔 네 개로 Tools/make_notebook.py가 그렸다. 종이와 글씨는 일지 마지막 장과 같다.
 

@@ -13,11 +13,11 @@ public static partial class CampLifePlay
         Terrain Land => GameObject.Find("Ground").GetComponent<Terrain>();
         float Ground(Vector3 p) => Land.SampleHeight(p) + Land.transform.position.y;
         Vector3 On(Vector3 p) => new(p.x, Ground(p), p.z);
-        T Of<T>(object what, string field) => (T)what.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(what);
+        T Of<T>(object what, string field) => (T)what.GetType().GetField(field, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(what);
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.

@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+/// The map the traveller draws in the notebook. Land near the way appears by itself, taken from the real terrain; a place looked at long enough from afar gets a faint sketch, and a visit its drawing and name.
+/// A new place puts itself on the map with one line, from Start or Awake:
+///   SketchMap.Place("산속 온천", transform.position, Marks.Spring, reach: 30, seen: 600);
+public class SketchMap : MonoBehaviour
+{
+    struct Landmark { public string name, mark; public Vector3 at; public float reach, seen; public bool lamp; public Func<bool> been; }
+
+    public Terrain ground;
+
+    public Chart Chart { get; } = new();
+
+    static readonly List<Landmark> landmarks = new();
+
+    // The spread: metres to a dot, and the corner of the land it begins at, so that the fold runs through the empty middle of the lake.
+    const float Scale = 2.1f, West = -300 - LastPage.Wide * Scale, South = -990, Margin = 46;
+    const int W = LastPage.Wide * 2, H = LastPage.High;
+    const float Around = 130, First = 220, Look = 4, Beat = 0.5f; // metres of land seen around the way and at the start, seconds of looking, seconds between two glances
+
+    readonly Dictionary<string, float> looked = new();
+    readonly Queue<int> undrawn = new();
+    readonly List<int> fresh = new(), near = new();
+    readonly Pencil land = new(W, H), page = new(W, H);
+    Texture2D shown;
+    Transform eye;
+    TerrainData data;
+    Thicket woods;
+    float wait;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Forget() => landmarks.Clear();
+
+    /// `reach`: metres within which one has been there. `seen`: metres from which it shows over the land, 0 for a place nobody sees from afar; `at` should then be its top.
+    /// `lamp`: it is seen by night and not by day. `been`: says whether it was visited in a journey saved before there was a map.
+    public static void Place(string name, Vector3 at, string mark, float reach = 40, float seen = 0, bool lamp = false, Func<bool> been = null)
+    {
+        landmarks.RemoveAll(l => l.name == name);
+        landmarks.Add(new Landmark { name = name, at = at, mark = mark, reach = reach, seen = seen, lamp = lamp, been = been });
+    }
+
+    void Start()
+    {
+        Begin();
+        Save.Part("map", Chart.Keep, k =>
+        {
+            Chart.Restore(k);
+            looked.Clear();
+            undrawn.Clear();
+            Array.Clear(land.Sheet, 0, land.Sheet.Length);
+            foreach (int cell in Chart.Land) undrawn.Enqueue(cell);
+        });
+    }
+
+    public void Begin()
+    {
+        data = ground.terrainData;
+        eye = GetComponentInChildren<Camera>().transform;
+        var (names, marks, seen) = (new[] { "야영지", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽", "정상" }, new[] { Marks.Tent, Marks.Drowned, Marks.BentTree, Marks.Pond, Marks.Hut, Marks.Wall, Marks.Cairn }, new[] { 0, 900, 1500, 0, 2500, 0, 4000f });
+        foreach (var s in FindAnyObjectByType<Places>().spots)
+        {
+            int i = (int)s.place;
+            Place(names[i], s.at + Vector3.up * (s.place == global::Place.Summit ? 2 : 5), marks[i], s.reach, seen[i], s.place == global::Place.Shelter, () => Places.Has(s.place));
+        }
+        Place("폭포", new Vector3(Brook.Foot.x + Brook.Face.x * 3, Brook.Lip - 4, Brook.Foot.y + Brook.Face.y * 3), Marks.Falls, 45, 1600);
+        Place("섬", On(Island.Centre) + Vector3.up * 4, Marks.Island, 28, 900);
+    }
+
+    Vector3 On(Vector2 p) => new(p.x, Height(p.x, p.y), p.y);
+    float Height(float x, float z) => data.GetInterpolatedHeight(x / Landscape.Size + 0.5f, z / Landscape.Size + 0.5f) + Landscape.Bottom;
+
+    void Update()
+    {
+        if (Time.timeScale == 0 || !Save.Open) return;
+        if ((wait -= Time.deltaTime) < 0) { wait = Beat; Glance(); }
+        // A few squares at a time, so that opening the book costs little.
+        double until = Time.realtimeSinceStartupAsDouble + 0.0006;
+        while (undrawn.Count > 0 && Time.realtimeSinceStartupAsDouble < until) Draw(undrawn.Dequeue());
+    }
+
+    void Learn(Vector3 at, float reach)
+    {
+        fresh.Clear();
+        Chart.See(at.x, at.z, reach, fresh);
+        foreach (int cell in fresh) undrawn.Enqueue(cell);
+    }
+
+    /// What is around now, and what is being looked at.
+    public void Glance()
+    {
+        var p = transform.position;
+        Learn(p, Chart.Empty ? First : Around);
+        Chart.Walk(p.x, p.z, Save.Clock());
+        foreach (var l in landmarks)
+        {
+            if (Chart.Visited(l.name)) continue;
+            if ((p - l.at).sqrMagnitude < l.reach * l.reach) Chart.Note(l.name, true, When());
+            else if (l.been != null && l.been()) { Chart.Note(l.name, true); Learn(l.at, First); }
+            else if (!Chart.Seen(l.name) && InView(l))
+            {
+                looked.TryGetValue(l.name, out float so);
+                looked[l.name] = so + Beat;
+                if (so + Beat >= Look) Chart.Note(l.name, false);
+            }
+        }
+    }
+
+    bool InView(Landmark l)
+    {
+        var to = l.at - eye.position;
+        float clear = l.seen * (1 - 0.7f * Weather.Now.Rain) * (1 - 0.8f * Day.Mist);
+        if (l.lamp != Day.IsNight || to.magnitude > clear || Vector3.Angle(eye.forward, to) > 13) return false;
+        // The last metres are the place itself.
+        return !Physics.Raycast(eye.position + to.normalized, to, to.magnitude - 25, ~0, QueryTriggerInteraction.Ignore);
+    }
+
+    static string When()
+    {
+        double hours = Save.Clock();
+        var sky = Weather.Now;
+        string weather = sky.Rain > 0.5f ? "비" : sky.Rain > 0.05f ? "이슬비" : Day.Mist > 0.4f ? "안개" : sky.Steam > 0.3f ? "비 갠 뒤" : sky.Cloud > 0.5f ? "흐림" : Day.IsNight ? "별 많음" : "맑음";
+        return $"{(int)(hours / 24) + 1}일째 {Notebook.PartOf(hours)}, {weather}";
+    }
+
+    // --- the drawing
+
+    static Vector2 Dot(float x, float z) => new((x - West) / Scale, (z - South) / Scale);
+
+    /// The hand shakes: the same amount at the same spot, so that lines still meet.
+    static Vector2 Shake(Vector2 p, float by, float seed) => p + new Vector2(Mathf.PerlinNoise(p.x / 23 + seed, p.y / 23 + 40) - 0.5f, Mathf.PerlinNoise(p.x / 23 + 90, p.y / 23 + seed) - 0.5f) * by;
+
+    static bool Inside(Vector2 p) => p.x > Margin && p.x < W - Margin && p.y > Margin && p.y < H - Margin;
+
+    void Draw(int cell)
+    {
+        const float part = Chart.Cell / 4;
+        float x0 = cell % Chart.Side * Chart.Cell - Chart.Half, z0 = cell / Chart.Side * Chart.Cell - Chart.Half;
+        var middle = Dot(x0 + Chart.Cell / 2, z0 + Chart.Cell / 2);
+        if (!Inside(middle)) return;
+
+        // The shore twice, as one feels for a line, and two fainter ones that follow it under the water.
+        var h = new float[25];
+        for (int i = 0; i < 25; i++) h[i] = Height(x0 + i % 5 * part, z0 + i / 5 * part);
+        for (int i = 0; i < 16; i++)
+        {
+            int c = i / 4 * 5 + i % 4;
+            float x = x0 + i % 4 * part, z = z0 + i / 4 * part;
+            void Edge(float level, float thick, float dark, float shake, float seed)
+            {
+                Span<Vector2> cut = stackalloc Vector2[4];
+                int n = 0;
+                void Side(ref Span<Vector2> cut, float a, float b, float ax, float az, float bx, float bz)
+                {
+                    if (a < level == b < level) return;
+                    float t = (level - a) / (b - a);
+                    cut[n++] = Shake(Dot(Mathf.Lerp(ax, bx, t), Mathf.Lerp(az, bz, t)), shake, seed);
+                }
+                Side(ref cut, h[c], h[c + 1], x, z, x + part, z);
+                Side(ref cut, h[c + 1], h[c + 6], x + part, z, x + part, z + part);
+                Side(ref cut, h[c + 6], h[c + 5], x + part, z + part, x, z + part);
+                Side(ref cut, h[c + 5], h[c], x, z + part, x, z);
+                for (int k = 0; k + 1 < n; k += 2) land.Line(cut[k], cut[k + 1], thick, dark);
+            }
+            Edge(0, 2.3f, 0.85f, 3, 7);
+            Edge(0, 1.3f, 0.45f, 5, 31);
+            if (Mathf.PerlinNoise(x / 70, z / 70 + 9) > 0.42f) Edge(-4, 1.2f, 0.34f, 5, 3);
+            if (Mathf.PerlinNoise(x / 60 + 5, z / 60) > 0.5f) Edge(-13, 1.1f, 0.22f, 6, 3);
+        }
+
+        var mid = new Vector3(x0 + Chart.Cell / 2, 0, z0 + Chart.Cell / 2);
+        woods ??= FindAnyObjectByType<Wildlife>()?.Woods ?? new Thicket(ground);
+        woods.Near(mid, Chart.Cell * 0.56f, near);
+        int firs = near.Count(k => woods.IsTree(k));
+
+        // Hachures run down the slope, the closer and heavier the steeper it is, and darker on the side away from the light in the upper left.
+        float steepest = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            float x = x0 + (i % 3 + Pencil.Roll(cell, 10 + i)) / 3 * Chart.Cell, z = z0 + (i / 3 + Pencil.Roll(cell, 20 + i)) / 2 * Chart.Cell;
+            if (Height(x, z) < 0.8f) continue;
+            var down = new Vector2(Height(x - 9, z) - Height(x + 9, z), Height(x, z - 9) - Height(x, z + 9)) / 18;
+            float slope = down.magnitude, steep = Mathf.InverseLerp(0.25f, 1.3f, slope);
+            steepest = Mathf.Max(steepest, steep);
+            if (steep <= 0 || Pencil.Roll(cell, 30 + i) > 0.25f + steep * 1.3f) continue;
+            down /= slope;
+            float shade = 0.5f + 0.5f * Vector2.Dot(down, new Vector2(0.7f, -0.7f)), dark = Mathf.Lerp(0.2f, 0.85f, steep * (0.3f + 0.7f * shade) + 0.25f * shade);
+            var from = Dot(x, z);
+            var to = from + down * Mathf.Lerp(6, 14, steep);
+            var bend = (from + to) / 2 + new Vector2(-down.y, down.x) * (Pencil.Roll(cell, 40 + i) - 0.5f) * 3;
+            land.Line(from, bend, 1.1f + 0.9f * steep * shade, dark);
+            land.Line(bend, to, 1.1f + 0.7f * steep * shade, dark, 0.8f);
+        }
+
+        // One small fir stands for a dozen.
+        if (firs > 5 && steepest < 0.75f && Pencil.Roll(cell, 50) < firs / 16f)
+        {
+            var foot = middle + new Vector2(Pencil.Roll(cell, 51) - 0.5f, Pencil.Roll(cell, 52) - 0.8f) * 11;
+            float s = 0.8f + 0.5f * Pencil.Roll(cell, 53);
+            land.Draw("0,-1 0,14;-1,12 -4,8;1,12 4,8;-1,8 -5,3;1,8 5,3", foot, 0.6f, s);
+        }
+
+        foreach (var run in new[] { Brook.Up, Brook.Down })
+            for (int i = 0; i + 10 < run.Length; i += 10)
+            {
+                var p = run[i].at;
+                if (p.x < x0 || p.x >= x0 + Chart.Cell || p.y < z0 || p.y >= z0 + Chart.Cell) continue;
+                Vector2 a = Dot(p.x, p.y), b = Dot(run[i + 10].at.x, run[i + 10].at.y), off = new Vector2(-(b - a).y, (b - a).x).normalized * 1.9f;
+                land.Line(Shake(a + off, 3, 5), Shake(b + off, 3, 5), 1.5f, 0.75f);
+                land.Line(Shake(a - off, 3, 5), Shake(b - off, 3, 5), 1.2f, 0.5f);
+            }
+    }
+
+    /// The whole map, filled in up to now, on a spread of the notebook.
+    public void Fill(VisualElement root, LastPage paper)
+    {
+        var words = Compose();
+        var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
+        var ink = LastPage.Box(root, 0, 0, W, H);
+        ink.style.backgroundImage = shown;
+        ink.style.unityBackgroundImageTintColor = new Color(0.13f, 0.125f, 0.13f);
+        paper.Write(sheets[0], 100, 70, 800, "걸어 본 땅", 72);
+        foreach (var (name, note, at) in words)
+        {
+            paper.Write(root, at.x, H - at.yMax, at.width, name, NameSize);
+            if (note != "") paper.Write(root, at.x, H - at.yMax + NameSize * 0.95f, at.width, note, NoteSize);
+        }
+    }
+
+    const int NameSize = 62, NoteSize = 44;
+
+    /// Puts the land, the way and the places together, and says where which words go.
+    public List<(string name, string note, Rect at)> Compose()
+    {
+        while (undrawn.Count > 0) Draw(undrawn.Dequeue());
+        land.Sheet.CopyTo(page.Sheet, 0);
+
+        float gone = 0;
+        foreach (var (a, b) in Chart.Trail())
+        {
+            Vector2 from = Dot(a.x, a.y), to = Dot(b.x, b.y);
+            float far = (to - from).magnitude;
+            for (; gone < far; gone += 7) if (Inside(Vector2.Lerp(from, to, gone / far))) page.Line(Vector2.Lerp(from, to, gone / far), Vector2.Lerp(from, to, gone / far), 2.4f, 0.8f);
+            gone -= far;
+        }
+
+        var words = new List<(string, string, Rect)>();
+        var marks = new List<(Landmark mark, Chart.Noted noted, Rect box)>();
+        foreach (var noted in Chart.Places)
+        {
+            int i = landmarks.FindIndex(l => l.name == noted.name);
+            if (i < 0) continue; // a place this version of the game does not have
+            var at = Dot(landmarks[i].at.x, landmarks[i].at.z);
+            marks.Add((landmarks[i], noted, new Rect(at.x - 22, at.y - 20, 44, 42)));
+        }
+        foreach (var (mark, noted, box) in marks)
+        {
+            page.Rub(box, noted.visited ? 0.2f : 0.5f);
+            page.Draw(mark.mark, box.center, noted.visited ? 0.9f : 0.36f);
+            if (!noted.visited) continue;
+            // Beside the drawing, where nothing else is and the fold does not run through it.
+            string note = noted.words ?? "";
+            float wide = Mathf.Max(Length(noted.name) * NameSize, Length(note) * NoteSize) * 1.08f + 12, high = note == "" ? NameSize * 1.1f : NameSize * 0.95f + NoteSize * 1.2f;
+            Rect best = default;
+            float least = float.MaxValue;
+            for (int k = 0; k < 8; k++)
+            {
+                var c = box.center;
+                float y = (k % 4) switch { 0 => c.y - high / 2, 1 => c.y - high - 24, 2 => c.y + 26, _ => c.y - high / 2 - 50 };
+                var at = new Rect(k < 4 ? c.x + 32 : c.x - 32 - wide, y, wide, high);
+                float bad = k * 0.01f;
+                foreach (var (_, _, other) in words) bad += Shared(at, other) * 20;
+                foreach (var m in marks) bad += Shared(at, m.box);
+                for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
+                if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e5f;
+                if (bad < least) (least, best) = (bad, at);
+            }
+            page.Rub(best, 0.2f);
+            words.Add((noted.name, note, best));
+        }
+
+        if (!shown) shown = new Texture2D(W, H, TextureFormat.Alpha8, false);
+        shown.LoadRawTextureData(page.Sheet);
+        shown.Apply(false);
+        return words;
+    }
+
+    static float Length(string text) => text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f);
+    static float Shared(Rect a, Rect b) => Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
+
+    void OnDestroy() { if (shown) Destroy(shown); }
+}
+
+/// Small drawings for places: strokes of points "x,y" about the middle, within some 22 dots to each side.
+public static class Marks
+{
+    public const string
+        Tent = "-19,-12 0,15 19,-12 -19,-12;0,15 4,-12;-3,19 0,15 3,19;-24,-14 -19,-12;24,-15 19,-12",
+        Drowned = "-14,-9 -13,16;-13,6 -19,11;-13,1 -8,5;1,-12 0,20;0,9 6,14;0,3 -5,7;13,-9 14,13;14,5 19,9;-22,-11 -10,-10;-6,-14 8,-13;9,-10 21,-11;-14,-18 0,-17",
+        BentTree = "-9,-17 -7,-6 -1,4 9,11;9,11 22,12;3,8 16,17;-3,2 12,4;12,4 20,7;7,10 18,9;-18,-17 -4,-18 8,-17",
+        Pond = "-20,0 -13,8 1,10 14,7 21,0 13,-7 -1,-9 -14,-7 -20,0;-8,1 6,2;-3,-3 10,-2",
+        Hut = "-16,-13 -16,3 16,3 16,-13 -16,-13;-20,2 0,17 20,2;-4,-13 -4,-3 4,-3 4,-13;9,10 9,18;10,20 14,23 11,26",
+        Wall = "-21,-18 -18,4 -11,1 -9,15 -2,12 2,20 8,10 14,13 17,-2 22,-18;-11,1 -12,-14;-2,12 -4,-10;8,10 7,-12;2,4 1,-16;14,3 13,-15",
+        Cairn = "-22,-14 -9,0 0,-3 10,1 22,-15;-8,0 -7,5 7,5 8,0;-5,5 -4,10 5,10 5,5;-3,10 -2,14 3,14 3,10;-1,14 0,18 2,14",
+        Falls = "-9,17 -9,-11;-5,18 -4,-13;0,17 0,-12;5,18 4,-13;9,17 9,-11;-19,19 -9,17;9,17 20,20;-16,-13 -9,-17 0,-15 9,-18 17,-13;-20,18 -18,-9;20,19 18,-9",
+        Island = "-21,-4 -17,-11 -5,-15 9,-14 20,-8 21,0 15,4;-21,-4 -16,2;-8,-5 -8,12;-8,11 -13,5;-8,11 -3,5;-8,6 -14,-1;-8,6 -2,-1;7,-5 7,17;7,16 2,9;7,16 12,9;7,9 0,1;7,9 14,1",
+        Spring = "-17,-8 -8,-3 8,-3 17,-8 8,-14 -8,-14 -17,-8;-8,2 -11,7 -6,12 -9,18;0,2 -3,8 2,13 -1,20;8,2 5,7 10,12 7,18";
+}

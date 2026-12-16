@@ -1,9 +1,13 @@
 #!/bin/zsh
-# Plays single stages of PolishPlay.cs in the built game, hidden: steam stones lie eat pick fire fire2 minutes move catfish. Pictures and report-<stage>.txt: Logs/polish/<name>.
-# Tools/check_polish.sh <name> <stage...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'.
+# Plays single stages of PolishPlay.cs in the built game, hidden: steam stones lie eat pick fire fire2 minutes move catfish map map2. Pictures and report-<stage>.txt: Logs/polish/<name>.
+# Tools/check_polish.sh <name> <stage...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'. APP=Trial plays Builds/Trial.app instead.
 cd "${0:a:h}/.."; D=$PWD/Logs/polish/$1; mkdir -p $D; shift
 for stage in "$@"; do
-  [[ $stage == fire2 ]] || rm -rf $D/save
-  open -g -j -n -W -a "$PWD/Builds/WildCamping.app" --args -campcheck $D $stage -logFile $PWD/Logs/polish-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  [[ $stage == *2 ]] || rm -rf $D/save
+  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 3; done # both taken: somebody is measuring
+  # The game ends by itself after three minutes or at an exception; should it hang, this ends it.
+  ( sleep 200; pkill -f -- "-campcheck $D $stage" ) & watch=$!
+  open -g -j -n -W -a "$PWD/Builds/${APP:-WildCamping}.app" --args -campcheck $D $stage -logFile $PWD/Logs/polish-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  pkill -P $watch; kill $watch 2>/dev/null
   cat $D/report-$stage.txt
 done

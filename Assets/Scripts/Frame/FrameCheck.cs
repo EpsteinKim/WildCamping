@@ -453,7 +453,10 @@ public static class FrameCheck
             Stand(home); Face(0); yield return Wait(1);
             yield return Press(Key.N); yield return Wait(1.4f);
             yield return Shot("70-notebook");
-            yield return Press(Key.E); yield return Wait(0.3f);
+            yield return Press(Key.E); yield return Wait(1.4f);
+            yield return Shot("70-map");
+            Expect(On<Walker>().HandsFull, "turned over to the map");
+            yield return Press(Key.N); yield return Wait(0.3f);
             Expect(!On<Walker>().HandsFull, "notebook put away");
 
             yield return Press(Key.Escape); yield return Wait(0.6f);

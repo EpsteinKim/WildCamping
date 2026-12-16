@@ -1,0 +1,23 @@
+#define GetSurfaceAndBuiltinData DrySurface
+#include "Assets/Shaders/Rock.hlsl"
+#undef GetSurfaceAndBuiltinData
+#include "Assets/Shaders/Spray.hlsl"
+
+// The mountain's rock where the fall keeps it wet. Vertex colour as in Rock.hlsl, and blue: how wet, alpha: how much moss grows.
+void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
+{
+    DrySurface(input, V, posInput, surfaceData, builtinData);
+#if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    float3 p = GetAbsolutePositionWS(posInput.positionWS);
+    // White water in front of it throws light back into the hollow.
+    surfaceData.baseColor *= 1.25;
+    surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 1, 0.5);
+    // Water runs down in streaks, and moss keeps beside them.
+    float streak = Cloud(float2((p.x + p.z * 0.8) / 23, p.y / 190)).r, patch = Cloud(p.xz / 31 + p.y / 27).g;
+    Overgrow(input.color.a, streak, patch, surfaceData);
+    // Under a film of water the pale grains of the stone go dark with the rest.
+    surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * 0.3 + float3(0.05, 0.046, 0.042), input.color.b * 0.65);
+    Drench(input.color.b, streak, surfaceData);
+    GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+#endif
+}

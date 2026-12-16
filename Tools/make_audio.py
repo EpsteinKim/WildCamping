@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, music, rain).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, music, rain, stream).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -442,14 +442,17 @@ def drops(seconds, count, make, wrap=True):
     for _ in range(count): put(x, make(), rng.random() * seconds, rng.random() ** 2.5 + 0.05, wrap=wrap)
     return x
 
+def fetched(folder, item):
+    """Downloaded from archive.org once, not in git."""
+    path = os.path.join(ROOT, "Sources", folder, item.split("/")[0] + os.path.splitext(item)[1])
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        subprocess.run(["curl", "-sfL", "-o", path + ".part", "https://archive.org/download/" + item], check=True)
+        os.rename(path + ".part", path)
+    return path
+
 def rain():
-    def get(name):
-        path = os.path.join(ROOT, "Sources/rain", RAIN[name].split("/")[0] + os.path.splitext(RAIN[name])[1])  # downloaded once, not in git
-        if not os.path.exists(path):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            subprocess.run(["curl", "-sfL", "-o", path + ".part", "https://archive.org/download/" + RAIN[name]], check=True)
-            os.rename(path + ".part", path)
-        return path
+    def get(name): return fetched("rain", RAIN[name])
     def bed(name, x, level=-23): save("Rain/" + name, looped(flatten(tame(x, 12), 0.8)), level, loop=True)
     bed("leaves", band(load(get("leaves"), 4, 74), 220))
     bed("open", band(load(get("wood"), 122, 196), 260))
@@ -472,8 +475,17 @@ def rain():
         # Only what is left of it after some ten kilometres of air.
         save(f"Rain/thunder_{i}", edges(band(load(get(name), a, b, mono=False), 32, 170, 2), 1.5, 6), -27)
 
+def stream():
+    def bed(name, item, start, end, work): save("Stream/" + name, looped(flatten(tame(work(load(fetched("stream", item), start, end)), 12), 0.8)), -23, loop=True)
+    bed("roar", "aporee_70170_81768/wodospadsiklavica11041630.wav", 40, 110, lambda x: band(x, 45))
+    # What is left of it across the lake: the air keeps the high tones.
+    bed("rumble", "aporee_66287_76643/017CoireOdhair58022000.wav", 64, 134, lambda x: band(x, 90, 750, 1.5))
+    bed("cave", "aporee_56764_64931/swindalewaterfallcave.wav", 16, 80, lambda x: tilt(band(x, 50), 700, 3, -4))
+    bed("trickle", "aporee_69234_80476/12pitoesdasjunias1108250946.mp3", 16, 72, lambda x: band(x, 180))
+    bed("rush", "aporee_65128_75222/HighStream1.wav", 95, 160, lambda x: band(x, 120))
 
-for group in (beds, wildlife, voices, walking, fishing, camp, music, rain):
+
+for group in (beds, wildlife, voices, walking, fishing, camp, music, rain, stream):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

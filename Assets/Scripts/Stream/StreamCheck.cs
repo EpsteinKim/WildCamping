@@ -75,9 +75,9 @@ public static class StreamCheck
                 ("01-shore-evening", evening, shore, fall, 65), ("02-shore-evening-near", evening, shore, fall, 14), ("03-shore-noon-near", noon, shore, fall, 14), ("04-pass-noon", noon, pass, fall, 40),
                 ("05-foot-evening", evening, pool, fall, 65), ("06-foot-noon", noon, pool, fall, 65), ("07-foot-dawn", dawn, pool, fall, 65), ("08-foot-night", night, pool, fall, 65), ("09-foot-wide", evening, High(6, 34, 3), High(0, 5, 15), 75),
                 ("10-behind", evening, High(-3.5f, -0.4f, 0) + Vector3.up * (Brook.Ledge(-3.5f) - Brook.Floor + 1.6f), High(6, 24, 1), 75), ("11-behind-in", noon, High(-9, 1.6f, 0) + Vector3.up * (Brook.Ledge(-9) - Brook.Floor + 1.6f), High(2, -1, 3), 70),
-                ("12-cup", noon, High(0.5f, -0.2f, 4), High(1.9f, -2, 2.75f), 50),
+                ("12-cup", noon, High(0.9f, -0.8f, 3.6f), High(1.75f, -1.95f, 2.85f), 40),
                 ("13-steep", evening, steep.Item1, steep.Item2, 65), ("14-stream-up", noon, up1.Item1, up1.Item2, 65), ("15-meadow", evening, up2.Item1, up2.Item2, 65), ("16-bed", noon, close.Item1, close.Item2, 55),
-                ("17-delta", evening, delta.at, delta.to, 65), ("18-lip", noon, High(3.5f, -3, 36.4f), High(-1, 14, 4), 70),
+                ("17-delta", evening, delta.at, delta.to, 65), ("18-lip", noon, High(-4.5f, -2, 36.8f), High(2, 16, 14), 75),
                 ("19-rain", 24 + 15.2, pool, fall, 65), ("20-bow", 24 + 18.0, High(-11, 20, 2.2f), High(6, 4, 6), 70), ("21-foam", noon, High(4, 18, 2.2f), High(0, 5, 1), 60), ("22-close-fall", evening, High(-6, 12, 2.4f), High(0, 4.5f, 5), 60),
                 ("23-stream-night", night, up1.Item1, up1.Item2, 65), ("24-stream-dawn", dawn, up2.Item1, up2.Item2, 65),
             };
@@ -88,7 +88,7 @@ public static class StreamCheck
                 transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
                 cam.fieldOfView = lens;
                 day.Show(hour);
-                for (float t = 0; t < 6; t += Time.deltaTime) { transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at)); yield return null; }
+                for (float t = 0; t < 5; t += Time.deltaTime) { transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at)); yield return null; }
                 Save(name);
                 report.WriteLine($"{name} flow {Stream.Flow:0.00} from {at} shade {Shader.GetGlobalVector("_FallShade")} sun {Shader.GetGlobalVector("_FallSun")}");
             }

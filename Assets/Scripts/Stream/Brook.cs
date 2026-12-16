@@ -243,7 +243,8 @@ public static class Brook
         float bank = Cross(k, off, at), far = 5 + 4 * Noise(at.x / 11, at.y / 11);
         // Under the model of the bed, so that it never shows through.
         if (off < k.half + 0.5f) bank -= 0.3f;
-        return Mathf.Lerp(bank, natural, Ease(k.half + 0.9f, k.half + far, off));
+        if (natural < 0.2f) far = 1.6f; // no banks out in the lake
+        return Mathf.Lerp(bank, natural, Ease(k.half + Mathf.Min(0.9f, far - 1), k.half + far, off));
     }
 
     /// Gravel that the stream has carried into the lake.

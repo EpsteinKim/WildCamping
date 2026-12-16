@@ -22,9 +22,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float speed = input.color.r * 5, broken = input.color.g * lerp(0.75, 1.15, saturate(_Brook.x - 0.6)), time = _Brook.y, away = length(posInput.positionWS);
     float2 uv = input.texCoord0.xy, way = float2(0, speed);
 
+    // In the pool the water runs outwards from the fall, so there the pattern lies on the map instead of along the stream.
+    bool pool = input.color.b > 0.5;
+    if (pool) { uv = p.xz; way = along.xz * speed; aside = float3(1, 0, 0); along = float3(0, 0, 1); }
+
     // Ripples lie across quick water and everywhere on slow.
     float quick = saturate(speed / 2.2);
-    float2 drawn = float2(1, lerp(1, 0.55, quick));
+    float2 drawn = float2(1, pool ? 1 : lerp(1, 0.55, quick));
     float4 big = Carried(uv * drawn, way * drawn, 0.21, time, 2.6), small = Carried(uv.yx * drawn.yx + 3.1, way.yx * drawn.yx, 0.62, time, 1.3);
     float rough = lerp(0.1, 0.55, quick) + 0.5 * broken, calm = 1 / (1 + away * 0.018);
     float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * 1.1;
@@ -59,7 +63,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 clear = exp(-path * float3(0.62, 0.2, 0.24)), depths = float3(0.012, 0.045, 0.042);
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
-    float2 pulled = float2(1, lerp(0.7, 0.2, quick)); // quick water draws its foam out into strings
+    float2 pulled = float2(1, pool ? 1 : lerp(0.7, 0.38, quick)); // quick water draws its foam out into strings
     float foamy = Carried(uv * pulled, way * pulled, 0.33, time, 2.1).w * 0.6 + Carried(uv.yx * pulled.yx + 5.3, way.yx * pulled.yx, 0.9, time, 1.1).w * 0.4;
     float seam = smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25);
     float white = broken + seam * 0.55;

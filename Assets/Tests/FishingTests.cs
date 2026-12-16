@@ -220,7 +220,7 @@ public class FishingTests
         var a = new Angler(60, seed);
         a.CastAndSettle();
         a.Sim.Bottom = 3;
-        Assert.That(a.Sim.SendFish(a.Sim.HookPosition + new Vector3(2, -0.5f, 2), 1.5f, 19, true));
+        Assert.That(a.Sim.SendFish(a.Sim.HookPosition + new Vector3(2, -0.5f, 2), 1.5f, 19, Nature.Digger));
         a.Run(40, () => a.Saw(FishingEvent.Take));
         Assert.That(a.Saw(FishingEvent.Take) && !a.Saw(FishingEvent.Nibble));
         float before = a.Sim.FloatPosition.y;

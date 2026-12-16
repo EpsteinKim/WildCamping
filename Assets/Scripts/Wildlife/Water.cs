@@ -100,7 +100,7 @@ public class Shoal : Creature
         {
             if ((wait -= dt) > 0) return;
             wait = 1.5f;
-            if (Wildlife.During(5, 20.5f) > 0.5f && w.Feet.y < 6 && w.Hidden(6, 26, p => Shallow(p), 24) is Vector3 p) Settle(p);
+            if (Due && w.Feet.y < 6 && w.Hidden(6, 26, p => Good(p), 24) is Vector3 p) Settle(p);
             return;
         }
         if (Flat(centre, w.Feet) > 45) { foreach (var f in fish) Wildlife.Discard(f.body.gameObject); fish.Clear(); return; }
@@ -112,7 +112,7 @@ public class Shoal : Creature
         var lit = sun == Vector3.zero ? feet : feet - new Vector3(sun.x, 0, sun.z) / Mathf.Max(sun.y, 0.12f) * Mathf.Max(0, w.Feet.y);
 
         roam += dt; scared = Mathf.Max(0, scared - dt);
-        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.5f, 3.5f); if (Shallow(p)) centre = p; }
+        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.5f, 3.5f); if (Good(p)) centre = p; }
         foreach (var f in fish)
         {
             float near = Flat(f.at, w.Feet);
@@ -124,17 +124,23 @@ public class Shoal : Creature
         }
     }
 
-    bool Shallow(Vector3 p) { float g = w.GroundAt(p); return g < -0.3f && g > -1; }
+    protected virtual int Many => 16;
+    protected virtual bool Due => Wildlife.During(5, 20.5f) > 0.5f;
+    protected virtual bool Good(Vector3 p) { float g = w.GroundAt(p); return g < -0.3f && g > -1; }
+    /// Height it swims at over a floor of that height; `wave` from 0 to 1 wanders.
+    protected virtual float Depth(float floor, float wave) => floor + 0.1f - 0.45f * floor * wave;
+    protected virtual void Dress(Rig body) { }
 
     public void Settle(Vector3 p)
     {
         home = centre = p;
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < Many; i++)
         {
             var f = new Fish { body = w.Make(w.minnow, Random.Range(1.4f, 2.1f)), seed = Random.value * 100, yaw = Random.value * 360 };
             f.at = p + new Vector3(Random.Range(-0.7f, 0.7f), 0, Random.Range(-0.7f, 0.7f)); f.at.y = w.GroundAt(f.at) * 0.6f;
             f.going = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.1f;
             root = f.body["root"]; mid = f.body["mid"]; rear = f.body["rear"]; fin = f.body["fin"];
+            Dress(f.body);
             fish.Add(f);
         }
     }
@@ -169,7 +175,7 @@ public class Shoal : Creature
             wish = Vector3.ClampMagnitude(wish, scared > 0 ? 0.6f : 0.24f);
             grip = 2.2f;
         }
-        float floor = w.GroundAt(f.at), depth = Mathf.Min(floor + 0.1f - 0.45f * floor * (0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
+        float floor = w.GroundAt(f.at), depth = Mathf.Min(Depth(floor, 0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
         if (floor > -0.16f) wish += Level(home - f.at).normalized * 1.5f; // never onto the beach
         wish.y = (depth - f.at.y) * 2;
         f.going = Vector3.Lerp(f.going, wish, 1 - Mathf.Exp(-grip * dt));

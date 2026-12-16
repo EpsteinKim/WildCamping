@@ -59,6 +59,8 @@ public class FishingSounds : MonoBehaviour
             case FishingEvent.Spooked: Voices.Play(thrashes, fish, 0.4f, 8, 1.15f); break;
             case FishingEvent.SpatHook: Voices.Play(plops, bob, 0.5f, 7, 0.85f); break;
             case FishingEvent.ThrewHook: Voices.Play(slack, tip, 0.8f, 4); Voices.Play(thrashes, fish, 0.45f, 8); break;
+            case FishingEvent.Leapt: Voices.Play(plops, fish, 0.8f, 10, 1.2f); break;
+            case FishingEvent.FellBack: Voices.Play(thrashes, fish, 1, 12, 0.9f); break;
             case FishingEvent.LineBroke: Voices.Play(snap, tip, 1, 4); break;
         }
     }

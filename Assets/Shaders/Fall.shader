@@ -143,11 +143,11 @@ Shader "WildCamping/Fall"
             float4 Noise(float2 uv) { return SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, uv); }
 
             // Clumps in one row of lanes: round and bright below, where they push through the air, and drawn out to nothing above.
-            float Clumps(float x, float left, float lane, float often, float seed)
+            float Clumps(float x, float left, float lane, float often, float seed, float2 wobble)
             {
-                float bent = x / lane + (Noise(float2(x * 0.07 + seed, left * 0.11)).z - 0.5) * 2.2, i = floor(bent), f = bent - i - 0.5;
+                float bent = x / lane + wobble.x, i = floor(bent), f = bent - i - 0.5;
                 float2 own = RainHash(asuint((int)i) * 7919u + asuint((int)(seed * 97)));
-                float beat = left * often * (0.75 + 0.5 * own.x) + own.y * 17 + f * f * 1.7 - (Noise(float2(x * 2.3, left * 1.9)).z - 0.5) * 0.5, n = floor(beat), c = beat - n;
+                float beat = left * often * (0.75 + 0.5 * own.x) + own.y * 17 + f * f * 1.7 - wobble.y, n = floor(beat), c = beat - n;
                 float2 now = RainHash(asuint((int)n) * 104729u ^ asuint((int)i) * 31u);
                 float wide = lerp(0.5, 0.16, sqrt(c)) * (0.6 + 0.5 * now.x);
                 return smoothstep(wide, wide * 0.35, abs(f + (now.y - 0.5) * 0.3)) * smoothstep(0, 0.1, c) * pow(saturate(1 - c), 1.4) * (0.45 + 0.55 * now.x);
@@ -169,7 +169,8 @@ Shader "WildCamping/Fall"
                     float4 grain = lerp(Noise(float2(x * 1.9 + seed, left * 2.6 + t * 0.12)), Noise(float2(x * 5.3 - seed, left * 6.1 + t * 0.3)), 0.4 * saturate(1.4 - far / 40));
                     float body = threads.z * 0.6 + wisps.z * 0.4;
                     float near = saturate(1.3 - far / 260);
-                    float lumps = max(Clumps(x, left, 0.95, 2.9, seed + 1), max(Clumps(x + 0.37, left, 0.5, 5.3, seed + 2), 0.85 * Clumps(x + 0.11, left, 0.24, 9, seed + 3) * near));
+                    float2 wobble = float2((threads.w - 0.45) * 0.8, (grain.w - 0.45) * 0.6);
+                    float lumps = max(Clumps(x, left, 0.95, 2.9, seed + 1, wobble), max(Clumps(x + 0.37, left, 0.5, 5.3, seed + 2, wobble), 0.85 * Clumps(x + 0.11, left, 0.24, 9, seed + 3, wobble) * near));
                     lumps *= lerp(1, 0.35 + 1.3 * grain.z, near);
                     float rim = 1 - edge * edge;
                     // The edge billows: here water is thrown out, there drawn in.

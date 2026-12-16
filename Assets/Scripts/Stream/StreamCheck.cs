@@ -94,6 +94,7 @@ public static class StreamCheck
             }
             cam.fieldOfView = 65;
             if (only != null && only.Contains("walk")) yield return Walk(player);
+            if (only != null && only.Contains("walk")) yield return Listen(shore, day);
             if (only != null && only.Contains("fish")) yield return Fish(player);
             if (only == null || only.Contains("gpu"))
                 foreach (var (name, at, to) in new[] { ("foot", pool, fall), ("close fall", High(-6, 12, 2.4f), High(0, 4.5f, 5)), ("stream", up1.Item1, up1.Item2), ("shore", shore, fall) })
@@ -191,11 +192,17 @@ public static class StreamCheck
 
             var camper = player.GetComponent<Camper>();
             var cup = player.GetComponent<Dipper>().cup;
-            Put(At(cup.position) + Brook.Face * 1.1f);
-            player.position = new Vector3(player.position.x, Brook.Ledge(0) + 0.1f, player.position.z);
+            body.enabled = false;
+            player.position = new Vector3(cup.position.x + Brook.Face.x * 1.1f, Brook.Ledge(0) + 0.25f, cup.position.z + Brook.Face.y * 1.1f);
+            body.enabled = true;
             player.GetComponent<Angler>().bot = false;
             transform.localPosition = Vector3.up * 1.65f;
-            transform.rotation = Quaternion.LookRotation(cup.position + Vector3.up * -0.03f - transform.position);
+            var look = Quaternion.LookRotation(cup.position + Vector3.up * -0.03f - transform.position).eulerAngles;
+            player.rotation = Quaternion.Euler(0, look.y, 0);
+            var walker = player.GetComponent<Walker>();
+            walker.enabled = true; // it turns the eyes, and on waking takes over their angle
+            walker.Pitch = Mathf.DeltaAngle(0, look.x);
+            yield return null;
             var stood = cup.position;
             camper.Tick(0.02f, false, false, 0, false);
             camper.Tick(0.02f, true, false, 0, false);
@@ -207,7 +214,19 @@ public static class StreamCheck
                 if (t < 1.8f && t + Time.deltaTime >= 1.8f) Save("cup-out");
                 if (t < 4.2f && t + Time.deltaTime >= 4.2f) Save("cup-drink");
             }
+            walker.enabled = false;
             report.WriteLine($"cup: taken {busy}, back {(cup.position - stood).magnitude < 0.01f && !player.GetComponent<Dipper>().Busy}, {(busy ? "ok" : "FAILED")}");
+        }
+
+        /// What is heard where: the volume of each of the stream's voices.
+        IEnumerator Listen(Vector3 shore, Day day)
+        {
+            foreach (var (name, hour, at) in new[] { ("shore, evening", 19.5, shore), ("shore, noon", 14.0, shore), ("meadow", 14.0, On(Node(260).at, 1.65f)), ("foot", 14.0, High(-9.5f, 23, 2.3f)), ("behind", 14.0, High(0, -0.5f, 4.2f)), ("foot in rain", 24 + 15.2, High(-9.5f, 23, 2.3f)) })
+            {
+                day.Show(hour);
+                for (float t = 0; t < 2.5f; t += Time.deltaTime) { transform.position = at; yield return null; }
+                report.WriteLine($"heard at {name}: " + string.Join(", ", stream.GetComponentsInChildren<AudioSource>().Select(s => $"{s.name} {(s.isPlaying ? s.volume : 0):0.00}")) + $", wind {Wind.Force:0.0}");
+            }
         }
 
         /// One whole catch from the rim of the plunge pool.

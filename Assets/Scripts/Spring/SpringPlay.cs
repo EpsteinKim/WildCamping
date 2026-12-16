@@ -117,11 +117,21 @@ public static partial class CampLifePlay
                 }
         }
 
+        /// Runner.Go knows only the terrain, which lies far below the model of the rock here.
+        IEnumerator Stand(Vector2 at, Vector3 look)
+        {
+            On<Walker>().enabled = On<CharacterController>().enabled = false;
+            player.transform.position = Over(at, 0.06f);
+            yield return Wait(0.1f);
+            On<Walker>().enabled = On<CharacterController>().enabled = true;
+            yield return Wait(0.5f);
+            Look(look);
+            yield return Wait(0.3f);
+        }
+
         IEnumerator IntoWater()
         {
-            yield return Go(Over(Basins.Step), Water(Basins.Main));
-            player.transform.position = Over(Basins.Step, 0.05f);
-            yield return Wait(0.3f);
+            yield return Stand(Basins.Step, Water(Basins.Main));
             Look(Water(Basins.Main, -0.1f) + (Over(Basins.Step, 0) - Water(Basins.Main)) * 0.55f); yield return Wait(0.3f);
             Log("before the eyes: " + string.Join(", ", Physics.SphereCastAll(Eye.position, 0.07f, Eye.forward, 2.7f).OrderBy(h => h.distance).Select(h => $"{h.collider.name} {h.distance:0.00}")) + $"; hands full {On<Walker>().HandsFull}, seated {On<Walker>().Seated}, keys {Cursor.lockState}");
             yield return Shot("hint");
@@ -165,8 +175,7 @@ public static partial class CampLifePlay
             // What hangs there.
             day.Show(24 + 10);
             var spoon = GameObject.Find("hung_spoon").transform.position + Vector3.down * 0.3f;
-            yield return Go(Over(Basins.Place(0.1f, -2.8f)), spoon);
-            player.transform.position = Over(Basins.Place(0.1f, -2.8f), 0.05f); yield return Wait(0.2f);
+            yield return Stand(Basins.Place(0.1f, -2.8f), spoon);
             Look(spoon); yield return Wait(0.3f); yield return Shot("hung-hint");
             yield return Press(Key.E); yield return Wait(1.1f); yield return Shot("hung-touch"); yield return Wait(2.5f);
             Look(spoon); yield return Wait(0.3f);

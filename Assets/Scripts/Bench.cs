@@ -82,6 +82,7 @@ public static class Bench
             foreach (var (name, x, z, up, yaw, pitch) in Has("-wall") ? new[]
             {
                 ("foot", 46f, 1476f, 1.65f, -12f, -32f), ("ledge", 66f, 1664.5f, 1.65f, 20f, -30f), ("shoulder", 70f, 1876f, 1.65f, -75f, -22f), ("summit", -109f, 1806f, 1.65f, 100f, 12f),
+                ("face", 100f, 1664.6f, 1.65f, -0.6f, -20f), ("arm", 49.6f, 1885.9f, 1.65f, -94.6f, -10f),
             } : new[]
             {
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),

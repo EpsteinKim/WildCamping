@@ -78,6 +78,36 @@ public static class WallCheck
         Debug.Log("FAR SHOT");
     }
 
+    /// The rock at arm's length, always from the same spots, measured from the surface that hands touch.
+    public static void Close()
+    {
+        Open();
+        foreach (var (name, side, up, away, aside) in new[] { ("p01", -1f, 4f, 0.35f, 0.1f), ("p01", 1.5f, 6, 0.8f, 0.5f), ("p05", 0, 8, 1.5f, -0.8f), ("p12", 0.5f, 7, 0.6f, 0.3f) })
+        {
+            var p = WallBuilder.Find(name);
+            Object.FindAnyObjectByType<Crags>().Wake(p.foot);
+            Physics.SyncTransforms();
+            var from = p.At(side, up, 4);
+            if (!Physics.Raycast(from, p.into, out var hit, 12)) throw new System.Exception("no rock before " + from);
+            Object.FindAnyObjectByType<Day>().Show(10.5f);
+            Shot($"close-{name}-{away * 100:0}", hit.point - p.into * away, hit.point + p.Right * aside);
+        }
+        Debug.Log("CLOSE SHOT");
+    }
+
+    /// The ground where the bench measures: at the foot of the wall and on its second ledge.
+    public static void Ground()
+    {
+        Open();
+        foreach (var (name, x, z, yaw, pitch) in new[] { ("foot", 46f, 1476f, -12f, -32f), ("foot-right", 46, 1476, 25, -35), ("ledge", 66, 1664.5f, 20, -30), ("stripe", 66, 1664.5f, 10, 12) })
+        {
+            Object.FindAnyObjectByType<Day>().Show(10);
+            var from = On(x, z);
+            Shot("ground-" + name, from, from + Quaternion.Euler(pitch, yaw, 0) * Vector3.forward);
+        }
+        Debug.Log("GROUND SHOT");
+    }
+
     /// Climbs the pitches named in Logs/wall/climb.txt ("20 p01 p02"; all without names), each with that many different plain climbers.
     public static void Climb()
     {
@@ -136,7 +166,7 @@ public static class WallCheck
                         var to = Vector3.ProjectOnPlane(goal - p, Vector3.up);
                         if (to.magnitude < 0.8f) break;
                         if (to.magnitude < closest - 0.1f) { closest = to.magnitude; since = time; }
-                        if (time - since > 2.5f) { trouble = $"stuck at {p} on the way to {goal}, ground {Y(p.x, p.z):0.0}"; break; }
+                        if (time - since > 2.5f) { trouble = $"stuck at {p} on the way to {goal}, ground {Y(p.x, p.z):0.0}, touching {string.Join(", ", Physics.OverlapCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 1.4f, 0.5f).Select(c => c.name))}, heights ahead {string.Join(" ", Enumerable.Range(0, 8).Select(k => p + to.normalized * (k * 0.5f)).Select(a => Y(a.x, a.z).ToString("0.0")))}"; break; }
                         if (p.y < Mathf.Min(way[i].y, way[i - 1].y) - 5) { trouble = $"fell off near {p} on the way to {goal}"; break; }
                         if ((int)(time * 30) % 30 == 0) { crags.Wake(p); Physics.SyncTransforms(); }
                         fall = body.isGrounded ? -2 : fall - 9.81f / 30;
@@ -306,14 +336,14 @@ public static class WallCheck
         Debug.Log("ROPE HOLDS");
     }
 
-    /// The whole safer line, twenty times: each climber does every pitch in turn. Who finds no way on for a quarter of an hour goes down to the ledge
+    /// The whole safer line, twenty times or as often as Logs/wall/line.txt says: each climber does every pitch in turn. Who finds no way on for a quarter of an hour goes down to the ledge
     /// and tries again, up to three times; a death ends his day.
     public static void Line()
     {
         Open();
         Physics.SyncTransforms();
         var crags = Object.FindAnyObjectByType<Crags>();
-        int top = 0, runs = 20;
+        int top = 0, runs = File.Exists("Logs/wall/line.txt") ? int.Parse(File.ReadAllText("Logs/wall/line.txt")) : 20;
         var times = new System.Collections.Generic.List<float>();
         for (int seed = 0; seed < runs; seed++)
         {

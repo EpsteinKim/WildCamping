@@ -78,7 +78,7 @@ Shader "WildCamping/Steam"
                 Mid o;
                 o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                 o.p = p; o.uv = float4(c, size, shown); o.level = pool.y;
-                float3 up_ = float3(0, 1, 0), sky = EvaluateAmbientProbe(up_) * (high ? 0.95 : 0.7) + EvaluateAmbientProbe(-up_) * 0.35;
+                float3 up_ = float3(0, 1, 0), sky = EvaluateAmbientProbe(up_) * (high ? 1.9 : 0.75) + EvaluateAmbientProbe(-up_) * 0.35;
                 float ahead = dot(view, _FallWay.xyz), lit = high ? lerp(_SteamShade.x, _SteamShade.y, saturate(t * 4)) : _SteamShade.x;
                 o.light = (sky + _FallSun.rgb * lit * (0.42 + 0.6 * pow(saturate(ahead * 0.5 + 0.5), 5))) * GetCurrentExposureMultiplier();
                 return o;

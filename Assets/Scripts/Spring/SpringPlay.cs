@@ -14,6 +14,9 @@ public static partial class CampLifePlay
         /// The way up from the camp that the land offers, every 40 metres or so.
         static readonly Vector2[] Way = { new(1036, 52), new(1040, -104), new(1040, -248), new(1008, -424), new(956, -572), new(936, -688), new(876, -844), new(832, -928), new(776, -988), new(732, -1068), new(716, -1132), new(716, -1180), new(712, -1232), new(760, -1272), new(824, -1256), new(880, -1252), new(956, -1212), new(985, -1200) };
 
+        /// The same, turn by turn, for feet.
+        static readonly Vector2[] Steps = { new(1036, 52), new(1044, -8), new(1040, -68), new(1040, -132), new(1040, -196), new(1040, -260), new(1040, -324), new(1024, -388), new(996, -448), new(984, -512), new(956, -572), new(936, -632), new(932, -696), new(916, -760), new(888, -816), new(876, -840), new(856, -884), new(852, -896), new(844, -908), new(824, -944), new(808, -960), new(804, -968), new(796, -976), new(780, -984), new(772, -996), new(764, -1004), new(760, -1012), new(736, -1056), new(732, -1068), new(724, -1088), new(720, -1100), new(720, -1108), new(716, -1116), new(716, -1180), new(716, -1216), new(712, -1224), new(712, -1240), new(720, -1256), new(728, -1264), new(736, -1280), new(744, -1280), new(776, -1264), new(788, -1260), new(800, -1256), new(828, -1256), new(836, -1252), new(868, -1252), new(876, -1248), new(888, -1248), new(916, -1232), new(924, -1224), new(932, -1220), new(940, -1212), new(948, -1216), new(972, -1204), new(984, -1204), new(992, -1200), new(1000, -1192) };
+
         static Vector3 Over(Vector2 p, float up = 1.65f)
         {
             float y = Physics.RaycastAll(new Vector3(p.x, 900, p.y), Vector3.down, 1000, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore).Where(h => h.collider is not CharacterController).Select(h => h.point.y).DefaultIfEmpty().Max();
@@ -92,7 +95,7 @@ public static partial class CampLifePlay
                 foreach (float off in new[] { 3f, -3f, 8, -8, 16, -16 }) { Go(here + aside * off, 400); if (Go(s) < 1) return true; }
                 return false;
             }
-            var stops = Way.Append(Basins.Place(-6, -2)).Append(Basins.Step).ToArray();
+            var stops = Steps.Append(Basins.Place(-6, -2)).Append(Basins.Step).ToArray();
             foreach (bool up in new[] { true, false })
             {
                 var line = up ? stops : stops.Reverse().ToArray();

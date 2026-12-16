@@ -248,7 +248,7 @@ public static class SpringBuilder
                     s.tangents.Add(new Vector4(way.x, 0, way.y, 1));
                     s.uvs.Add(p);
                     bool still = name == "source";
-                    s.colours.Add(new Color((still ? 0.12f : 0.1f + 0.5f * Ease(1.4f, 0.2f, far)) / 5, still ? 0 : 0.5f * Ease(0.55f, 0.1f, far), 1, r == rings - 1 ? 0 : r == rings - 2 ? 0.5f : 1));
+                    s.colours.Add(new Color((still ? 0.12f : 0.1f + 0.5f * Ease(1.4f, 0.2f, far)) / 5, still ? 0 : 0.22f * Ease(0.5f, 0.1f, far), 1, r == rings - 1 ? 0 : r == rings - 2 ? 0.5f : 1));
                 }
             s.Weave(0, rings, around + 1, true);
             looks.Add(StreamBuilder.Put(part, "water " + name, Up(s.Save("warm_" + name)), skin, false));

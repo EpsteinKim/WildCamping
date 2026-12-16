@@ -116,7 +116,7 @@ public static class Basins
         {
             float out_ = Out(k, p);
             if (run < 1.5f && out_ is > -0.5f and < 1.2f && Upper(which).Level == k.Level) y = Mathf.Min(y, Mathf.Lerp(k.Level - 0.035f - 0.5f * Mathf.Max(0, out_ - 0.25f), y, Ease(0.7f, 1.5f, run)));
-            if (out_ < 0) y = Mathf.Min(y, k.Level - Depth(k, p, out_));
+            if (out_ < 0) y = Mathf.Lerp(Mathf.Min(y, k.Level), k.Level - Depth(k, p, out_), Ease(0, -0.12f, out_));
         }
         if (which == 2 && run < 1.6f) y -= 0.09f * Ease(1.6f, 0.4f, run); // the last run has cut itself a little bed
         return y;
@@ -138,7 +138,7 @@ public static class Basins
         if (k.Level == Main.Level)
         {
             // The stone to sit on.
-            deep = Mathf.Lerp(0.43f, full * Ease(0, -0.8f, out_), Ease(0.3f, 0.75f, (p - Seat).magnitude / (1 + 0.3f * Noise(p.x * 2, p.y * 2))));
+            deep = Mathf.Lerp(0.43f, full * Ease(0, -1.25f, out_), Ease(0.3f, 0.75f, (p - Seat).magnitude / (1 + 0.3f * Noise(p.x * 2, p.y * 2))));
         }
         return deep + (Noise(p.x / 0.45f, p.y / 0.45f) - 0.5f) * 0.09f * Ease(0, -0.4f, out_);
     }

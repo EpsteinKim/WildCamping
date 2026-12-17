@@ -81,6 +81,8 @@ public class FishingSim
     public float Drag { get => line.Drag; set => line.Drag = Mathf.Max(0, value); } // above BreakingLoad the line can break
     public float BreakingLoad { get => line.BreakingLoad; set => line.BreakingLoad = Mathf.Max(0, value); }
 
+    /// All positions inside are from here. A kilometre from the middle of the map a float is too coarse for steps of 1/240 s: the hook stuck aslant and a fish never quite reached it.
+    Vector3 origin;
     readonly FishingLine line;
     readonly System.Random random;
     Body bob, hook, fish;
@@ -95,7 +97,8 @@ public class FishingSim
     public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0)
     {
         random = new System.Random(seed);
-        tip = rodTip;
+        origin = new Vector3(Mathf.Round(rodTip.x), 0, Mathf.Round(rodTip.z));
+        tip = rodTip - origin;
         water = waterHeight;
         bob.At = bob.Before = tip + Vector3.down * FishingLine.Shortest;
         hook.At = hook.Before = bob.At + Vector3.down * Leader;
@@ -108,9 +111,18 @@ public class FishingSim
     public bool Cast(Vector3 velocity)
     {
         if (line.Broken || casting || Biting || line.Length > FishingLine.Shortest * 2 || !Finite(velocity)) return false;
+        if (new Vector2(tip.x, tip.z).magnitude > 50) Move(new Vector3(Mathf.Round(tip.x), 0, Mathf.Round(tip.z))); // walked on since
         bob.Velocity = hook.Velocity = velocity;
         casting = true;
         return true;
+    }
+
+    void Move(Vector3 by)
+    {
+        origin += by;
+        tip -= by;
+        foreach (var points in new[] { line.Points, line.Before }) for (int i = 0; i < points.Length; i++) points[i] -= by;
+        (bob.At, bob.Before, hook.At, hook.Before, fish.At, fish.Before) = (bob.At - by, bob.Before - by, hook.At - by, hook.Before - by, fish.At - by, fish.Before - by);
     }
 
     /// Sends a fish to the bait. `fishStrength` is its hardest pull in newtons, about 10 per kilogram.
@@ -123,8 +135,8 @@ public class FishingSim
         nature = kind ?? Nature.Plain;
         (wedged, aloft, leaping) = (false, false, 0);
         from.y = Mathf.Min(from.y, water - 0.1f);
-        fish = new Body { At = from, Before = from };
         FishPosition = from;
+        fish = new Body { At = from - origin, Before = from - origin };
         Fish = FishState.Approaching;
         return true;
     }
@@ -146,7 +158,7 @@ public class FishingSim
     {
         if (!(dt > 0)) return;
         dt = Mathf.Min(dt, 0.25f); // after a hitch, slow down instead of catching up
-        if (!Finite(rodTip)) rodTip = tip;
+        rodTip = Finite(rodTip) ? rodTip - origin : tip;
         if (!Finite(Vector3.up * waterHeight)) waterHeight = water;
         if (!Finite(Vector3.up * reel)) reel = 0;
 
@@ -359,11 +371,11 @@ public class FishingSim
     /// `alpha` blends from the previous step to the last one.
     void Show(float alpha)
     {
-        for (int i = 0; i < Line.Length; i++) Line[i] = Vector3.Lerp(line.Before[i], line.Points[i], alpha);
-        Line[0] = tip;
-        FloatPosition = Vector3.Lerp(bob.Before, bob.At, alpha);
-        HookPosition = Vector3.Lerp(hook.Before, hook.At, alpha);
-        FishPosition = Vector3.Lerp(fish.Before, fish.At, alpha);
+        for (int i = 0; i < Line.Length; i++) Line[i] = origin + Vector3.Lerp(line.Before[i], line.Points[i], alpha);
+        Line[0] = origin + tip;
+        FloatPosition = origin + Vector3.Lerp(bob.Before, bob.At, alpha);
+        HookPosition = origin + Vector3.Lerp(hook.Before, hook.At, alpha);
+        FishPosition = origin + Vector3.Lerp(fish.Before, fish.At, alpha);
     }
 
     float Range(Vector2 span) => Range(span.x, span.y);

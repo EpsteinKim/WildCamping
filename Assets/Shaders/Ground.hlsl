@@ -143,12 +143,13 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest. The pond lies still and wets less.
     float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : p.y;
-    float wet = smoothstep(0.75, 0.1, over + (near.b - 0.5) * 0.7 + k.mask.b * 0.25);
-    k.colour *= lerp(1, 0.42, wet);
+    // Soaked where waves reach, between and over the stones alike; above that damp, drying first on top of the stones.
+    float wet = max(smoothstep(0.68, 0.46, over + (near.b - 0.5) * 0.35 + k.mask.b * 0.1), 0.6 * smoothstep(1.15, 0.5, over + (near.b - 0.5) * 0.6 + k.mask.b * 0.3));
+    k.colour *= lerp(1, 0.38, wet);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     surface.normalData = facing;
-    surface.smoothness = lerp(k.mask.r * 0.75, 0.78, wet);
+    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), 0.85, wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     surface.ao = k.mask.g * lerp(0.45, 1, open);

@@ -1,7 +1,24 @@
 # Fish species: handoff
 
-State 2026-12-17. Branch worktree-agent-afbf5d79e7f31ba6b, holds fc18a43 (tarn's merge) and integrate ca46c4b. 90 unit tests pass. The built game was only ever run for `crucian`.
-World files are not committed: the merged game needs one world build (BoulderBuilder is new in WorldBuilder.Build, after StoneBuilder).
+State 2026-12-17, 14:10. Stopped at the user's word. Branch worktree-agent-afbf5d79e7f31ba6b, on top of integrate dec9c98.
+The merged game caught six of the seven new fish at the first cast; everything under "Third round" has never run in a built game. It needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
+
+## Third round
+Done and seen in edit mode (pictures in Logs/landing/05 and 08):
+- Fish from 1.5 kg (Angler.Heavy) lie in both hands: right hand round the tail, left under the belly, rod in the crook of the arm, a slow kick now and then (Fish.Carry, Hands.Tail, Angler.Carried). Carp on the bank, taimen in the boat.
+- The smelt is silver (BodyBuilder, colour and smoothness of its skin).
+- Lenok caught under the fall, five in two tries of four minutes. The play test had measured 51 m in 3D; it now counts level distance and stands at the water's edge (CampLifePlay.FallStand).
+- Mirror.cs, fc27d3d, merged already.
+Done, not seen:
+- Letting a big fish go: it runs without an error, but in the pictures the head did not bend down, so hands and fish under water were never seen. LandingCheck now bends it.
+- From the boat a fish can be let go over the side whichever way one looks (Angler.Bank). Before, looking to the bow, it could not: that was "kneels False", and not meant.
+- notebook stage: it pressed N while the first sight of the lake still holds the hands, and the book never opened. It now waits, and checks every spread and the map.
+Unfinished: food on the hot stone (Assets/Editor/FoodBuilder.cs, HotStone.See, Soften, Paint, Heat.hlsl).
+- First version seen in Logs/landing/09: shapes are right, but flakes too bold, outline too straight, cooked skin bland, burnt edge like a frame, black tips on the leaves.
+- Second version meant to cure these is committed but was never seen, and Heat.hlsl of it may not even compile. Look first: `Tools/unity.sh LandingCheck.Food "LANDING SEEN"`, four pictures in a new Logs/landing/NN.
+- Never seen at all: cooked garlic (wilting), the bitten fillet, turning and eating with the new shapes. The stew still uses the old slices and garlic. No new sound.
+Other pictures: LandingCheck.Hold and LandingCheck.Water (an empty file Logs/landing/skip leaves out its probe pictures). Logic tests: 119 passed before the second version of the food.
+Play stages to run after the world build: check_species.sh lenok taimen carp smelt notebook; check_polish.sh <name> stone stone2 stoneeat.
 
 ## Fish (Assets/Scripts/Fishing/Species.cs is the truth)
 | Fish, model | Place and time | Character |
@@ -17,7 +34,7 @@ World files are not committed: the merged game needs one world build (BoulderBui
 ## Done
 Table, natures in FishingSim (the first five proved unchanged by SpeciesTests), models, drawings, notebook: three spreads of fish, then the map (E turns, N closes), stick, pot, signs on the water (Wildlife/Signs.cs), automatic catches (Camp/SpeciesPlay.cs).
 
-## Left: the one run on the merged game
+## How the play tests run
 `Tools/unity.sh SpeciesCheck.Build "PLAYER BUILT"`, then `Tools/check_species.sh crucian carp smelt mandarin masu lenok taimen notebook signs`.
 Each name is a game of its own that ends within 3 minutes and at the first exception. Reports and pictures: a new Logs/species/run-NN/<name>/. Look for lines with WRONG.
 - every fish: `the kind that was meant`; <name>-2-hand.jpg shows it at arm's length. lenok, taimen: `cannot be kept` and -3-let-go.jpg. The rest: `kept`, `read back from the save`, `on the stick` (-4-stick.jpg)

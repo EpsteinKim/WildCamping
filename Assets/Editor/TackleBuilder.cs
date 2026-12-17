@@ -235,7 +235,7 @@ public static class TackleBuilder
             {
                 Vector3[] body = Path(41, t => new Vector3(0, 0, 0.034f - t * 0.068f));
                 Put(lure, "belly", Tube.Along(body, Tube.Carved, 16, 1.35f), belly);
-                Put(lure, "back", Tube.Along(body.Select(p => p + Vector3.up * 0.0026f).ToArray(), t => Tube.Carved(t) * 0.96f, 16, 1.12f), back);
+                Put(lure, "back", Tube.Along(body.Select((p, i) => p + Vector3.up * (Tube.Carved(i / 40f) * 0.42f)).ToArray(), t => Tube.Carved(t) * 0.96f, 16, 1.12f), back);
             }
             for (int i = 0; i < 3; i++) Put(lure, "hook", Tube.Hook(0.012f), steel, new Vector3(0, 0, -0.032f), Quaternion.Euler(0, 0, i * 120));
             var body_ = lure.gameObject.AddComponent<SphereCollider>();

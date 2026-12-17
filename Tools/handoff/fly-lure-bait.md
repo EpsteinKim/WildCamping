@@ -1,34 +1,38 @@
 # Handoff: fly, lure, bait, changing the tackle
 
-Branch worktree-agent-a37970846b364c4e6. Contains main e6364f3 and species 7a81622. Binding: float fishing feels unchanged, do not edit Angler.Choose(), no push, no regenerated world files, no deleting command.
+Branch worktree-agent-a37970846b364c4e6. Contains integrate ca46c4b and species 5e770bc (with their notebook: three fish spreads, then the map). Binding: float fishing feels unchanged, no push, no regenerated world files in commits, no deleting command.
 
 ## Merging
-- `TackleBuilder.Add(player, ground);` last in WorldBuilder.Build, after BoatBuilder (and after Spring and Tarn), before SaveScene. Without it: no bait, no rod rest, float only.
-- Shared files touched: Angler, FishingSim, FishingLine, Hands, FishingSounds, ChoreSounds, Forage, Pouch, StewSim (enum Food), CampSpot (enum Kind), Frame (key list), CREDITS.md. In both enums the new values must stay at the end in the order saved games know: keep Food.Caddis = 5.
+- `TackleBuilder.Add(player, ground);` last in WorldBuilder.Build, after every other Add, before SaveScene. Without it: no bait, no rod rest, float only.
+- Shared files touched: Angler, FishingSim, FishingLine, Hands, HandHold (Pinch), Arm (closed shoulder), FishingSounds, ChoreSounds, Forage, Pouch, StewSim (enum Food), CampSpot (enum Kind: Rod and Lure after Bath and Hung), Frame (key list), CREDITS.md. Food.Caddis must stay 5: saves hold the numbers.
 - Untracked files that Add makes: Assets/World/tackle_*, bait_*.
 
 ## How it is built
-- Scripts/Fishing: `FlyLine` (weighted chain, rod swing and stroke timing in its own 1/240 s step), `Chase` (a fish that comes, takes or turns away), `FishingSim` with `lure: true`, `Hook`, `Carry`, `Spooling`.
+- Scripts/Fishing: `FlyLine` (weighted chain, swing and stroke timing in its own 1/240 s step; `Lean` tips the rod 27 degrees out so the loop is seen; `Spoil` when a branch is touched), `Chase` (a fish that comes, takes or turns away), `FishingSim` with `lure` and `wooden`, `Hook`, `Carry`, `Spooling`.
 - Scripts/Tackle: `AnglerTackle` (partial Angler), `Baiting`, `Rods`, `Tube`, `TacklePlay`.
-- Saves: parts `rods` and `bait`; missing means float rod, no bait.
+- The fly line uses the rod's material, transparent in HDRP's sense, with `_ExcludeFromTUAndAA`: TAA wiped the moving loop out. It shines a little by day and not at night (ShowFly).
+- `HandHold.Pinch`: thumb and index fingertip meet; the numbers come from a search over HandShape.Finger. Usable for any small thing.
+- Saves: `rods` [in hand, on the back, 1 for the wooden minnow], `bait`. Missing or the older two numbers: fine.
 
-## The one check on the merged game (about 10 minutes)
-1. World with the Add line, then `Tools/unity.sh TackleBuilder.BuildCheck 'TACKLE PLAYER BUILT'`. Or `APP=/full/path/Game.app` before the next command to use another build.
-2. `Tools/check_tackle.sh fly pool lure bait rods`. Each stage ends within 150 s; new folder Logs/tackle/<stage>-NN, report.txt without WRONG, sheet-N.jpg.
+## Looking without play mode
+`Tools/unity.sh TackleCheck.Baiting "TACKLE SEEN"`, also `.Line` and `.Finds`: five 1440p pictures each, new folder Logs/tackle-edit/NN-name.
+
+## The one check on the merged game
+1. World with the Add line, then `Tools/unity.sh TackleBuilder.BuildCheck 'TACKLE PLAYER BUILT'`. Or `APP=/full/path/Game.app` before the next command.
+2. `Tools/check_tackle.sh fly pool lure minnow bait rods`. At most 175 s a stage; new folder Logs/tackle/<stage>-NN, report.txt without WRONG, sheet-N.jpg.
 
 | Stage | Look for |
 |---|---|
-| fly (stream, noon) | pale line seen in the air and on the water without a long lens; fly-31 a trout at the fly; hooked, landed. Log `drag` should stay under 0.35 for some seconds |
-| pool (dusk) | the same; the line must not glow |
-| lure | line ends at the spoon, spoon hangs still after the change, lure-20 a fish behind it |
-| bait | bait-hook-0..6: hook upright in the left fingertips, worm from the right, both to be seen |
-| rods | rest near the fire, saves ok |
+| fly (stream, noon) | yellow loop opening to the left in fly-1NN-cast; a fish at the fly in fly-31; hooked, landed |
+| pool (dusk) | the same; the line does not glow in the dark |
+| lure | line ends at the spoon; lure-20 a fish behind it |
+| minnow | floats after the cast, dives when reeled (depth in the report), comes up when left |
+| bait | hook in the left fingertips, worm in the right; bait-hopper-leap, then caught by coming slowly |
+| rods | rest by the fire, two lures on the bar, saves ok |
 
-## Seen working before the last changes
-Lure catch, worm catch, three finds, rods and saves (old save too). Fly catch once, in the first version.
-## Changed since and never seen in the game
-Fly: line brighter and wider, drag limit wider, tug when the back cast is straight, casting across the stream; in the last run (before this) the fly was cast well 14 m but nothing rose in 10 casts, because it dragged. Baiting hands turned round. Lure line end, lure after a change. Everything together with the new species.
-## Never checked
-From the boat, snag and release in the game, pool at dusk, letting go a fly-caught fish, sounds by ear, frame time.
+If no fish takes the fly: `drag` in the log must stay under 0.35 for some seconds.
+
+## Never seen in the running game
+All of this round: leaning cast, branch touch, minnow, hopper, pinch. From before: fishing from the boat, snag and release, letting go a fly-caught fish, sounds by ear, frame time.
 ## Weak
-The back cast passes through trees behind. Stone for caddis is yellower than its neighbours. While turning a stone the open end of the right sleeve shows for a moment.
+The line touches tree trunks and crowns as plain cylinders, not real branches. The hopper jumps in a straight arc without opening its wings.

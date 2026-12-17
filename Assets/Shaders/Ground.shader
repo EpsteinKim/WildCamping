@@ -7,6 +7,7 @@ Shader "WildCamping/Ground"
         [NoScaleOffset] _GroundShape("Openness", 2D) = "white" {}
         _Canopy("Trees painted on", Float) = 0
         _Pond("Pond: x, z, reach, level", Vector) = (0, 0, 0, 0)
+        _Tarn("Tarn: x, z, reach, level", Vector) = (0, 0, 0, 0)
         [HideInInspector] [ToggleUI] _EnableHeightBlend("EnableHeightBlend", Float) = 0.0
         _HeightTransition("Height Transition", Range(0, 1.0)) = 0.0
         [HideInInspector] [Enum(Off, 0, From Ambient Occlusion, 1)]  _SpecularOcclusionMode("Specular Occlusion Mode", Int) = 1

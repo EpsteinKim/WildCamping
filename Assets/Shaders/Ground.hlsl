@@ -11,7 +11,7 @@
 #include "Assets/Shaders/Stone.hlsl"
 TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
 float _Canopy;
-float4 _Pond; // x, z, how far its shore reaches, height of its water
+float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 
 #ifdef ENABLE_TERRAIN_PERPIXEL_NORMAL
 // How steeply the ground climbs between the four samples around a point.
@@ -63,6 +63,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (w[0] > 0.01)
     {
         looks[0] = Flat(_Splat0, _Normal0, _Mask0, 6, min(soilLevel, 1), bent, dx, dy);
+        // Worn to the earth in places, and straw-coloured round them.
+        float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + (looks[0].mask.b - 0.5) * 0.12);
+        looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.8);
         looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.7) * _DiffuseRemapScale0.rgb * lerp(float3(1.12, 1.04, 0.84), float3(0.72, 0.92, 0.66), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
     }
     UNITY_BRANCH if (w[1] > 0.01)
@@ -142,7 +145,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
 
     // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest. The pond lies still and wets less.
-    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : p.y;
+    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : distance(p.xz, _Tarn.xy) < _Tarn.z ? max(0, p.y - _Tarn.w) * 2.6 : p.y;
     // Soaked where waves reach, between and over the stones alike; above that damp, drying first on top of the stones.
     float wet = max(smoothstep(0.68, 0.46, over + (near.b - 0.5) * 0.35 + k.mask.b * 0.1), 0.6 * smoothstep(1.15, 0.5, over + (near.b - 0.5) * 0.6 + k.mask.b * 0.3));
     k.colour *= lerp(1, 0.38, wet);

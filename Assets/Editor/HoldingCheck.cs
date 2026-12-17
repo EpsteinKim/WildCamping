@@ -26,12 +26,120 @@ public static class HoldingCheck
         Look();
     }
 
+    /// Who is about at which hour, and the two other rods; without pictures.
+    public static void Rods()
+    {
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null);
+        Open();
+        Who();
+        Tackled();
+        Debug.Log("HOLDING SEEN");
+    }
+
+    /// What `-campcheck holding` looks at, from the same stands.
+    public static void Sights()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Physics.SyncTransforms();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-sights";
+        Directory.CreateDirectory(folder);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        Shader.SetGlobalVector("_Walker", new Vector4(1e6f, 0, 1e6f, 55));
+        Shader.SetGlobalVector("_ShallowsHull", new Vector4(1e6f, 1e6f, 0, 1));
+        var cam = Camera.main;
+        var s = Object.FindAnyObjectByType<Shallows>();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Shot(string name, Vector3 at, float lens, System.Func<IEnumerable<GameObject>> bodies)
+        {
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = lens;
+            cam.targetTexture = rt;
+            var plants = ShallowsCheck.Plant(s, cam.transform.position);
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            Object.DestroyImmediate(plants);
+            Must(CampLifePlay.Sees(cam.transform.position, at) && bodies().All(b => b.activeInHierarchy), $"{name}: {bodies().Count()} bodies at {at}, {(at - cam.transform.position).magnitude:0.0} m off, seen {CampLifePlay.Sees(cam.transform.position, at)}, {string.Join(" ", holding.groups.SelectMany(g => g.fish).Select(f => $"{f.doing} {f.alarm:0.00}"))}, {(Physics.Linecast(cam.transform.position, at + Vector3.up * 0.1f, out var hit) ? hit.collider.name : "free")}");
+        }
+
+        Set(9);
+        Clear();
+        var weed = s.stands.Where(t => t.at.x > 800 && life.Depth(t.at) is > 0.88f and < 1.4f).Select(t => new Vector3(t.at.x, -0.5f, t.at.z)).First(p => CampLifePlay.Uncovered(p) && CampLifePlay.Sight(life, p, 3.5f, 5.5f, -0.7f) != null);
+        var stand = CampLifePlay.Sight(life, weed, 3.5f, 5.5f, -0.7f).Value;
+        Stand(stand, weed);
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        var g = Settle("붕어", Waters.Lake, new Vector3(weed.x, 0, weed.z), 3, 0.6f);
+        for (float t = 0; t < 4; t += Dt) life.Tick(Dt);
+        Shot("1-nosing", g.fish[0].at, 30, () => g.fish.Select(f => f.body.gameObject));
+        typeof(Holding).GetMethod("Scatter", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(holding, new object[] { g, stand });
+        for (float t = 0; t < 0.45f; t += Dt) life.Tick(Dt);
+        Shot("2-fleeing", g.fish[0].at, 30, () => g.fish.Select(f => f.body.gameObject));
+
+        Set(12);
+        Clear();
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.35f, pool.at.y);
+        Stand(CampLifePlay.Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+        holding.Join(g, 0.25f, 3);
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        Shot("3-brook-trout", g.fish[0].at, 18, () => g.fish.Select(f => f.body.gameObject));
+
+        Set(7.5f);
+        Clear();
+        var (shore, smelt) = CampLifePlay.SmeltStand(life, new Vector3(Island.Centre.x, 0, Island.Centre.y));
+        Stand(shore, smelt);
+        var shoal = life.Get<Smelt>();
+        shoal.Settle(smelt);
+        for (float t = 0; t < 3; t += Dt) life.Tick(Dt);
+        Shot("4-smelt", shoal.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / shoal.fish.Count, 40, () => shoal.fish.Select(f => f.body.gameObject));
+        Debug.Log("HOLDING SEEN");
+    }
+
+    /// Steps, splashes and the float alone, after the other rods were in the hand.
+    public static void Float()
+    {
+        Open();
+        angler.enabled = false;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Stalk();
+        Debug.Log("HOLDING SEEN");
+    }
+
+    /// The world anew, and all but Heights, with the pictures of Sights.
+    public static void Everything()
+    {
+        WorldBuilder.Build();
+        ShallowsCheck.Ask();
+        Rods();
+        Stalk();
+        Sights();
+    }
+
+    /// The two rods and the pictures of Sights.
+    public static void RodsAndSights() { Rods(); Sights(); }
+
+    /// The two rods, and the game for Tools/check_shallows.sh in the same turn.
+    public static void RodsAndGame()
+    {
+        Rods();
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Builder.Mac();
+    }
+
     public static void Look()
     {
         System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // an assembly of its own that nothing may refer to
         Open();
         Who();
         Stalk();
+        Tackled();
         Pictures();
         Debug.Log("HOLDING SEEN");
     }
@@ -93,7 +201,8 @@ public static class HoldingCheck
         Object.FindAnyObjectByType<Trees>().Spawn();
         var spots = Object.FindAnyObjectByType<Shallows>().stands.Where((_, i) => i % 190 == 0).Select(s => s.at).Where(p => p.x > 800)
             .Concat(BoulderBuilder.Heaps.Select(h => new Vector3(h.x, 0, h.y))).ToArray();
-        foreach (float hour in new[] { 5.5f, 9.5f, 13, 18.8f })
+        float day = 0;
+        foreach (float hour in new[] { 5.5f, 9.6f, 11, 13, 15.5f, 18.8f })
         {
             Set(hour);
             int with = 0;
@@ -107,11 +216,13 @@ public static class HoldingCheck
                 Physics.SyncTransforms();
                 Step(3);
                 if (holding.groups.Count > 0) with++;
-                found.AddRange(holding.groups.Select(g => $"{g.who.name} x{g.fish.Count} {g.fish[0].kg:0.00} kg {-Ground(g.home):0.0} m deep"));
-                foreach (var g in holding.groups) if (!g.who.haunts.Any(h => h.Fits(new Spot { waters = g.waters, depth = life.Depth(g.home), hour = Wildlife.Hour() }))) Must(false, $"{g.who.name} where the table has none, {g.home}");
+                found.AddRange(holding.groups.Select(g => $"{(g.rests ? "resting " : "")}{g.who.name} x{g.fish.Count} {g.fish[0].kg:0.00} kg {-Ground(g.home):0.0} m deep"));
+                foreach (var g in holding.groups) if (!g.rests && !g.who.haunts.Any(h => h.Fits(new Spot { waters = g.waters, depth = life.Depth(g.home), hour = Wildlife.Hour() }))) Must(false, $"{g.who.name} where the table has none, {g.home}");
             }
+            if (hour is > 9 and < 17) day += with / (spots.Length * 4f);
             Debug.Log($"HOLDING at {hour}: fish seen from {with} of {spots.Length} places: {string.Join(", ", found)}");
         }
+        Must(day is > 0.2f and < 0.5f, $"by day {day:0.00} of the places show something");
         Clear();
     }
 
@@ -147,7 +258,7 @@ public static class HoldingCheck
         var face = Vector3.zero;
         if (Wary.HabitOf(who, waters) == Habit.Still)
         {
-            var with = new object[] { home, face };
+            var with = new object[] { home, face, false };
             Must((bool)typeof(Holding).GetMethod("Beside", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(holding, with), "room beside the rock");
             (home, face) = ((Vector3)with[0], (Vector3)with[1]);
             Must(Holding.Clear(home) && Holding.Clear(home - face * 0.45f), $"and it is not inside a stone, {home}");
@@ -159,6 +270,7 @@ public static class HoldingCheck
 
     static void Stalk()
     {
+        angler.enabled = true; // the trial of the rods leaves it off, and then nothing is bait
         Set(5.6f);
         angler.Tick(Dt);
         var (home, bank) = Place("붕어");
@@ -235,6 +347,156 @@ public static class HoldingCheck
         angler.enabled = false;
     }
 
+    static T Of<T>(string field) => (T)typeof(Angler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(angler);
+    static void Set(string field, object to) => typeof(Angler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, to);
+
+    /// Fly and lure with the real rods. The fish is put where the fly has come down or the lure will pass, so that the trial is about the fish and not about the aim.
+    static void Tackled()
+    {
+        angler.enabled = true;
+        Set(18.6f);
+        // Up the wide lower brook from its bank.
+        Vector3 stand = default, target = default;
+        Clear();
+        angler.TakeUp(Tackle.Fly, true);
+        var line = Of<FlyLine>("cast");
+        bool Cast(int which)
+        {
+            var node = Brook.Down[^(120 + which * 4)];
+            var bank = node.at + node.along * 4 + new Vector2(-node.along.y, node.along.x) * (node.half + 0.5f);
+            var aim = node.at - node.along * 8;
+            (stand, target) = (new Vector3(bank.x, 0, bank.y), new Vector3(aim.x, node.level, aim.y));
+            // Every other one into the pool under the fall, which is wide.
+            if (which % 2 == 1) { Vector2 low = Brook.Place(-4 + which * 0.3f, 15.5f), high = Brook.Place(0, 8); (stand, target) = (new Vector3(low.x, 0, low.y), new Vector3(high.x, Brook.Floor, high.y)); }
+            Stand(stand, target);
+            Step(1.5f);
+            for (int stroke = 0; stroke < 2; stroke++)
+            {
+                angler.Hold = stroke % 2 == 0;
+                for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 1; t += Dt) Step(Dt);
+            }
+            for (float t = 0; t < 3 && angler.Worked == null; t += Dt) Step(Dt);
+            if (angler.Worked == null) Debug.Log($"HOLDING no fly on the water from node {which}: length {line.Length:0.0}, wet {line.Wet}, fly {line.Fly}, level {Brook.Level(line.Fly):0.00}, ground {Ground(line.Fly):0.00}, {(line.Fly - stand).magnitude:0.0} m off, \"{angler.Note}\"");
+            return angler.Worked != null;
+        }
+        Holding.Group Trout(Vector3 at, float down)
+        {
+            Clear();
+            var flow = Brook.Push(new Vector3(at.x, at.y - 0.6f, at.z), out _); flow.y = 0;
+            if (flow.magnitude < 0.02f) flow = target - stand;
+            var home = at + flow.normalized * down;
+            float level = Brook.Level(home);
+            if (float.IsNaN(level) || level - Ground(home) < 0.3f) return null;
+            home.y = level - Mathf.Min(0.45f, (level - Ground(home)) * 0.6f);
+            var g = holding.Put(Species.Of("산천어"), Waters.Stream, home, level, -flow);
+            holding.Join(g, 0.22f, 3.3f);
+            return g;
+        }
+        foreach (bool drags in new[] { false, true })
+        {
+            int casts = 0, rose = 0, took = 0, back = 0, bolted = 0, landed = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                if (!Cast(i)) { Set("over", 0f); continue; }
+                var g = Trout(angler.Worked.Value, 1.1f);
+                if (g == null) continue;
+                var f = g.fish[0];
+                casts++;
+                bool up = false, taken = false;
+                for (float t = 0; t < 6 && f.doing != Holding.Doing.Bolt; t += Dt)
+                {
+                    angler.Reel = drags;
+                    Step(Dt);
+                    if (f.doing == Holding.Doing.OnHook && !up) { up = true; rose++; Must(!f.Seen && Of<Fish>("fish").gameObject.activeSelf, "one body at a time while it rises"); }
+                    if (angler.Pursuit?.State == ChaseState.Taken && angler.Pursuit.Since > 0.4f && !taken) { taken = true; took++; angler.Hold = true; Step(Dt * 2); angler.Hold = false; if (angler.Sim.Fish == FishState.Hooked && Of<float>("kg") == f.kg) landed++; break; }
+                    if (up && f.doing == Holding.Doing.Idle) { back++; break; }
+                }
+                if (f.doing == Holding.Doing.Bolt) bolted++;
+                angler.Reel = false;
+                typeof(Angler).GetMethod("NewRig", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
+                Step(0.1f);
+            }
+            Debug.Log($"HOLDING fly, {(drags ? "dragged" : "drifting")}: {casts} over a trout, {rose} rose, {took} took, {landed} hooked as itself, {back} turned back to its place, {bolted} bolted");
+            if (!drags) Must(casts > 5 && rose > 0 && took > 0 && landed == took, "a trout in its lane takes the fly that drifts, and is the one on the hook");
+            else Must(took * 3 <= Mathf.Max(casts, 3), "and seldom one that drags"); // pulled in short strips it does not drag for long
+        }
+
+        // The line itself on the fish's back.
+        int lined = 0, over = 0;
+        for (int i = 1; i < 12; i += 2)
+        {
+            if (!Cast(i) || !angler.LineAt(2, out var back)) continue;
+            var g = Trout(back, 0);
+            if (g == null) continue;
+            over++;
+            for (float t = 0; t < 1 && g.fish[0].doing != Holding.Doing.Bolt; t += Dt) Step(Dt);
+            if (g.fish[0].doing == Holding.Doing.Bolt) lined++;
+            else Debug.Log($"HOLDING unmoved by the line: {g.fish[0].doing}, alarm {g.fish[0].alarm:0.00}, at {g.fish[0].at}, the line {(angler.LineAt(2, out var now) ? $"on the water at {now}" : "off the water")}, worked {angler.Worked != null}, wet {line.Wet}");
+            typeof(Angler).GetMethod("NewRig", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
+        }
+        Must(over > 0 && lined == over, $"the fly line across its back sends a trout off, {lined} of {over}");
+
+        // From the camp's shore into the lake.
+        stand = Object.FindAnyObjectByType<Boat>().home.position + new Vector3(0, 0, 14);
+        for (int i = 0; i < 200 && Ground(stand) < 0.1f; i++) stand.x += 0.2f;
+        target = stand + Vector3.left * 20;
+        angler.TakeUp(Tackle.Lure, true);
+        foreach (var (kind, off) in new[] { ("쏘가리", 1f), ("쏘가리", 3f), ("잉어", 0.8f), ("무지개송어", 1.8f) })
+        {
+            int went = 0, took = 0, bolted = 0, tries = 0;
+            float quickest = 99;
+            for (int i = 0; i < 8; i++)
+            {
+                Clear();
+                Stand(stand, target);
+                angler.Reel = false; Step(1.2f);
+                angler.Hold = true; Step(0.75f); angler.Hold = false;
+                for (float t = 0; t < 5 && !Of<bool>("splashed"); t += Dt) Step(Dt);
+                Step(kind == "잉어" ? 0.05f : 0.8f); // past a carp near the surface, where it swims
+                var at = angler.Sim.FloatPosition;
+                var way = stand - at; way.y = 0; way.Normalize();
+                var who = Species.Of(kind);
+                var home = at + way * 4 + Vector3.Cross(way, Vector3.up) * off;
+                home.y = Mathf.Max(at.y, Ground(home) + 0.3f);
+                var g = holding.Put(who, Waters.Lake, home, 0, way);
+                holding.Join(g, 1, who.might + who.pull);
+                var f = g.fish[0];
+                tries++;
+                angler.Reel = true;
+                bool up = false;
+                float began = 0;
+                for (float t = 0; t < 14 && f.doing != Holding.Doing.Bolt; t += Dt)
+                {
+                    if (kind == "무지개송어") angler.Reel = t % 3 < 2.2f; // stop and go
+                    Step(Dt);
+                    if (f.doing == Holding.Doing.OnHook && !up) { up = true; began = t; went++; }
+                    if (angler.Pursuit?.State == ChaseState.Taken) { took++; quickest = Mathf.Min(quickest, t - began); break; }
+                    if (angler.Sim.LineLength < 1.5f) break;
+                }
+                if (f.doing == Holding.Doing.Bolt) bolted++;
+                angler.Reel = false;
+                typeof(Angler).GetMethod("NewRig", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
+                Step(0.1f);
+            }
+            Debug.Log($"HOLDING lure {off:0.0} m past a {kind}: {tries} casts, {went} went for it, {took} took, the quickest after {quickest:0.0} s, {bolted} bolted");
+            if (kind == "쏘가리") Must(off < 2 ? took > 0 && quickest < 1.5f : went == 0, off < 2 ? "a mandarin darts at a lure close by" : "and lets one far off pass");
+            else if (kind == "잉어") Must(went == 0 && bolted > 2, "a carp only flees from it");
+            else Must(went > 0, "a trout follows");
+        }
+        angler.TakeUp(Tackle.Float, true);
+        angler.enabled = false;
+        Clear();
+    }
+
+    /// The same crucians some nine metres off: from the bank, from a boulder, with the light behind one and in one's face, and from the boat.
+    public static void Heights()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Pictures("heights");
+        Debug.Log("HOLDING SEEN");
+    }
+
     static void Pictures(string only = null)
     {
         Directory.CreateDirectory("Logs/holding");
@@ -249,9 +511,9 @@ public static class HoldingCheck
         var s = Object.FindAnyObjectByType<Shallows>();
         foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
 
-        void Shot(string name, string kind, Waters waters, float hour, int many, float kg, float away, float high, float lens)
+        void Shot(string name, string kind, Waters waters, float hour, int many, float kg, float away, float high, float lens, float turn = 110)
         {
-            if (only != null && kind != only) return;
+            if (only != null && kind != only && only != "heights") return;
             Clear();
             Set(hour);
             var (home, bank) = Place(kind);
@@ -260,7 +522,7 @@ public static class HoldingCheck
             var g = Settle(kind, waters, home, many, kg);
             for (float t = 0; t < 9; t += Dt) life.Tick(Dt);
             var mid = g.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / g.fish.Count;
-            var side = g.habit == Habit.Still ? Quaternion.Euler(0, -75, 0) * g.face : Quaternion.Euler(0, 110, 0) * new Vector3(life.Sunward.x, 0, life.Sunward.z).normalized; // the rock is behind a mandarin; the others with the sun from the side
+            var side = g.habit == Habit.Still ? Quaternion.Euler(0, -75, 0) * g.face : Quaternion.Euler(0, turn, 0) * new Vector3(life.Sunward.x, 0, life.Sunward.z).normalized; // the rock is behind a mandarin; the others with the sun from the side
             var from = mid + side * away; from.y = high;
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(mid - from));
             cam.fieldOfView = lens;
@@ -280,6 +542,15 @@ public static class HoldingCheck
             RenderTexture.active = null;
             Object.DestroyImmediate(plants);
             Debug.Log($"HOLDING picture {folder}/{name}: {kind} {string.Join(" ", g.fish.Select(f => $"{f.kg:0.0} kg at {f.at}"))}, floor {Ground(mid):0.0}, from {from}");
+        }
+        if (only == "heights")
+        {
+            Shot("1-bank-side", "붕어", Waters.Lake, 9.5f, 3, 0.8f, 9, 1.8f, 40);
+            Shot("2-boulder-side", "붕어", Waters.Lake, 9.5f, 3, 0.8f, 9, 3.4f, 40);
+            Shot("3-bank-from-light", "붕어", Waters.Lake, 9.5f, 3, 0.8f, 9, 1.8f, 40, 0);
+            Shot("4-bank-into-light", "붕어", Waters.Lake, 9.5f, 3, 0.8f, 9, 1.8f, 40, 180);
+            Shot("5-boat", "붕어", Waters.Lake, 9.5f, 3, 0.8f, 5, 1.25f, 55, 0);
+            return;
         }
         Shot("1-crucian-bank", "붕어", Waters.Lake, 8.8f, 3, 0.8f, 4, 1.8f, 60);
         Shot("2-crucian-close", "붕어", Waters.Lake, 10, 3, 0.8f, 1.8f, 1.5f, 45);

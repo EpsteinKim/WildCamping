@@ -126,7 +126,7 @@ public class Day : MonoBehaviour
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
         exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -1, dark);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
-        bounce.indirectDiffuseLightingMultiplier.value = 1.3f + 4 * dark + 1.1f * Ease(28, 8, height) * (1 - dark);
+        bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 4 * dark + 1.1f * Ease(28, 8, height) * (1 - dark);
         colours.saturation.value = -30 * dark - 30 * weather.Cloud * (1 - dark); // eyes lose colour in the dark
 
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud); // rain light is cool
@@ -135,7 +135,7 @@ public class Day : MonoBehaviour
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
         fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.45f, weather.Rain);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
-        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), high) * (1 + 0.9f * mist);
+        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.75f * mist)) * (1 + 0.9f * mist); // morning mist is blue against the first warm light, or all of it turns one brown
         fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
         fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
         wisps.gameObject.SetActive(Misty = mist > 0.02f);

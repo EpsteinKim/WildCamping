@@ -15,6 +15,8 @@ public class Chase
     public ChaseState State { get; private set; }
     /// Seconds since the take.
     public float Since { get; private set; }
+    /// The rod was struck while it was there.
+    public bool Struck { get; private set; }
     public event Action Bumped, Took;
 
     readonly System.Random random;
@@ -24,12 +26,14 @@ public class Chase
     double ahead;
     bool moved;
 
-    public Chase(Vector3 from, Vector3 bait, bool fly, int seed)
+    /// `bold`: it has made up its mind and darts at it.
+    public Chase(Vector3 from, Vector3 bait, bool fly, int seed, bool bold = false)
     {
         random = new System.Random(seed);
         (At, last, this.bait, this.fly) = (from, from, bait, fly);
         keen = Range(0.7f, 1.6f);
         timer = 9;
+        if (bold) State = ChaseState.Rising;
     }
 
     /// `moving` is how fast the bait goes through the water in m/s, `floor` the ground under the fish. `twitch` is true in the frame the angler jerks the rod.
@@ -117,6 +121,7 @@ public class Chase
     public bool Strike()
     {
         bool on = State == ChaseState.Taken && (!fly || Since >= Breath);
+        Struck = true;
         Leave();
         return on;
     }

@@ -367,8 +367,13 @@ public partial class Angler
 
     // --- the fly
 
+    int flown;
+
     float FlyTick(float dt)
     {
+        // After a fish, or getting up from the water, the rod is somewhere else: the line hangs from it anew instead of being dragged there in one frame.
+        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0)); }
+        flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
         if (back && !cast.Back) { Threw?.Invoke(0.35f); lies = false; }
         if (!back && cast.Back) Threw?.Invoke(0.3f + 0.5f * cast.Loaded);

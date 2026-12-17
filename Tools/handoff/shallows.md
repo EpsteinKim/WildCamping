@@ -1,4 +1,4 @@
-# Shallows: handoff
+# Shallows, and the fish one can see: handoff
 
 Branch worktree-agent-a8283e8bbbf937f20. Reeds, sedge, lilies, pondweed, weed, sunken firs, hollow rocks, ledges with a lip.
 
@@ -26,13 +26,29 @@ Cove south of the camp (1020,-12) with its ledge; ledge with weed (1040,215); no
 - Models: Tools/make_shallows.py (sources in CREDITS.md). Shader: Tools/make_shallows_shader.py, after make_foliage_shader.py.
 
 ## Looking at it
-`Tools/unity.sh ShallowsCheck.Whole "SHALLOWS SEEN"` builds everything, asks the question and takes five pictures into a new Logs/shallows/<date>. After a change of the builder: copy Logs/shallows/base/Ground.asset to Assets/World and Lake.unity to Assets/Scenes, then `ShallowsCheck.Try`. `ShallowsCheck.First` and `.Second` only take pictures.
+`Tools/compile.sh` compiles everything in 12 s without a Unity turn. `Tools/unity.sh ShallowsCheck.World "SURVEYED"` builds the world and asks the question; `ShallowsCheck.First`, `.Second`, `.Third` ("SHALLOWS SEEN") take pictures into a new Logs/shallows/<date>.
 
-## Play test, not run
-After the merged build: `Tools/check_shallows.sh`. Report without WRONG; 1 and 2: the reeds part around the walker; 4: lilies give way to the hull and none stands inside the boat.
+# Fish one can see
 
-## State 2026-12-17
-Done and seen in edit mode. `ShallowsCheck.Third` showed that the batches of the game look like the still objects that the other pictures use.
-Not seen: anything moving (wind, walker, hull while rowing, float), the rustle, minnows and damselfly among the plants, a built game, the frame time.
-Weak: from the shore the lip of a ledge shows only within some ten metres, beyond that the sky's reflection covers it; from the boat it is clear. The two ledges made the water there shallower (0.6 and 0.75 m), so fish of Species with a smallest depth are met past the lip.
-Leftovers in this worktree, not in git: Assets/Scenes/ShallowsTry.unity, Assets/World/shallows_*, Logs/shallows.
+No line in WorldBuilder.Build: Wildlife makes the creature itself.
+- `Scripts/Wildlife/Holding.cs`: groups of fish in cells of 8 m around the walker, two groups at most, bodies pooled by model. The dice of a cell hold for three hours of the game's clock, so the same fish stand there on a second look. Who, how heavy and whether at all: Species.Choose with Wildlife.Kind, depth, hour, rain, times Appetite.At. Where: Shallows.At and the great rocks of the terrain; pools of the brook (moved here from Signs). Minnows and smelt stay with their shoals; fish that are alone in the lake are never just seen.
+- `Scripts/Fishing/Wary.cs`: the rules as numbers (steps, shadow, splash, whether it comes, whether it takes), tested by Tests/WaryTests.cs.
+- Angler: `Meet(who, kg, strength, from)` beside Choose, and `Shaded` is public. Nothing else; a float with no seen fish near it waits and bites as before.
+- A fish that takes is moved by FishingSim from then on; Holding shows its body until the take, Angler from the take on.
+
+## For the tackle agent (a37970846b364c4e6)
+- `Angler.Meet` is meant for the float. With the fly or the lure let it return null unless `Way == Tackle.Float`, or start your Chase from it: then a seen fish follows the lure.
+- Holding.Taste asks for Offer.Plain. Make `Offered` public and use it there, so that a crucian in sight prefers dough.
+
+## For the species agent
+- Signs.Pool is gone, `fish-signs` puts its trout there through Holding.
+- Wish: `Haunt.weeds` (least Shallows.At(p).weeds, 0 for none) for 붕어 and `Haunt.timber` for 잉어, with the two numbers in Spot. Then unseen bites keep to the cover as the seen ones do already.
+- ShallowsBuilder leaves 8 m around BoulderBuilder.Heaps free of plants and does not raise the bed there.
+
+## Looking at it
+`Tools/unity.sh HoldingCheck.Whole "HOLDING SEEN"`: unit tests, world, who stands where at four hours, the stalk as numbers, one landed with the real rod, five pictures in Logs/holding/<date>. `HoldingCheck.Look` does the same on the saved world. Look for WRONG in its log.
+
+# Play tests, not run
+After the merged build (`APP=<name>` for another one than WildCamping.app), each into a new Logs/shallows/run-NN, report without WRONG:
+- `Tools/check_shallows.sh shallows`: 1 and 2, the reeds part around the walker; 4, lilies give way to the hull and none stands inside the boat.
+- `Tools/check_shallows.sh holding`: 1-nosing-0 to 3, three crucians with the head down, shadow on the bottom, sometimes one on its side; 2, they are off; 4, one before the hook; 5, no jump of the body when the float goes under; 6, the weight of one of the three.

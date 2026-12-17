@@ -18,7 +18,7 @@ public static class Rises
     public static Rise Of(Species who, float kg, double hour)
     {
         if (who.name == Species.Taimen) return Rise.Slap;
-        if (who.nature.hugs) return Rise.Swirl;
+        if (who.nature.hugs && who.nature.wedges == 0) return Rise.Swirl; // the mandarin fish lies between its stones, but hunts upwards
         bool flies = who.Taste(Offer.Fly) >= 0.5f, hunts = who.Taste(Offer.SmallFish) >= 0.5f;
         if (kg < 0.12f) return flies && kg > 0.05f && !who.shoals && who.model != "minnow" ? Rise.Sip : Rise.Pop;
         if (!flies) return hunts ? Rise.Splash : Rise.Back;

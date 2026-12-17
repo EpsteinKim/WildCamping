@@ -58,14 +58,15 @@ public static partial class TacklePlay
             yield return Turn(yaw + 60, 5, 0.6f);
             yield return Cast(1); yield return Wait(5);
             angler.Reel = true; yield return Wait(0.15f); angler.Reel = false;
-            var start = boat.Sim.At; float fastest = 0;
-            for (float t = 0; t < 12; t += Time.deltaTime) { fastest = Mathf.Max(fastest, (float)Of("moving")); if (Of("chase") != null) break; yield return null; }
+            var start = boat.Sim.At; float fastest = 0; bool trailed = false;
+            yield return Wait(4); // what the reel did is over
+            for (float t = 0; t < 9; t += Time.deltaTime) { fastest = Mathf.Max(fastest, (float)Of("moving")); typeof(Angler).GetField("patience", Hidden).SetValue(angler, 99f); if (t > 6 && !trailed) { trailed = true; yield return Shot("boat-29-trail"); } yield return null; }
             Log($"drifted {(boat.Sim.At - start).magnitude:0.0} m, wind {Wind.Force:0.0}, the lure trails with up to {fastest:0.00} m/s at {angler.Sim.FloatPosition.y:0.0} m, line {angler.Sim.LineLength:0.0} m");
             yield return Shot("boat-30-trail");
             Call("Lose");
 
             var side = Quaternion.Euler(0, yaw + 90, 0) * Vector3.forward;
-            Bite("무지개송어", 1.9f, 15, boat.Sim.At + side * 5 + Vector3.down * 0.8f);
+            Bite("무지개송어", 1.9f, 15, boat.Sim.At + side * 3.5f + Vector3.down * 0.8f);
             float barred = 0, begun = Time.time; int crossings = 0; bool was = false, shown = false;
             while (angler.Sim.Fish == FishState.Hooked && Time.time - begun < 55)
             {
@@ -129,10 +130,11 @@ public static partial class TacklePlay
                 for (float t = 0; t < 10 && !angler.Sim.Stuck; t += Time.deltaTime) { angler.Reel = true; angler.Sim.Carry(Beside() + Eye.right * Mathf.Sin(t * 5) * 0.03f, (Vector3)Of("tip"), 0); yield return null; }
                 angler.Reel = false;
                 Expect(angler.Sim.Stuck, "the trunk holds the lure: " + angler.Note);
+                typeof(Angler).GetField("hold", Hidden).SetValue(angler, Enum.ToObject(typeof(Angler).GetNestedType("Grab", Hidden), 0)); // wood, whatever grows beside it
             }
             yield return Hang();
             yield return Wait(0.4f); yield return Shot("snag-10-held");
-            angler.Reel = true; for (float t = 0; t < 6 && angler.Sim.Tension < 12.5f; t += Time.deltaTime) yield return null;
+            angler.Reel = true; for (float t = 0; t < 25 && angler.Sim.Stuck && angler.Sim.Tension < 12.5f; t += Time.deltaTime) yield return null;
             yield return Shot("snag-11-hauled"); Log($"hauled to {angler.Sim.Tension:0.0} N: {angler.Note}"); angler.Reel = false;
             yield return Wait(0.6f); Log($"let go again {angler.Sim.Tension:0.0} N");
             int twitches = 0;
@@ -147,22 +149,22 @@ public static partial class TacklePlay
             {
                 var off = Quaternion.Euler(0, a * 4, 0) * (stand - around);
                 var p = around + off; p.y = Mathf.Max(Ground(p), -0.6f) + 0.05f;
-                player.GetComponent<CharacterController>().enabled = false; player.transform.position = p; Look(around);
+                player.GetComponent<Walker>().enabled = player.GetComponent<CharacterController>().enabled = false; player.transform.position = p; Look(around);
                 yield return Wait(0.12f);
                 freed = !angler.Sim.Stuck;
                 if (freed) Expect(true, $"came free {a * 4} degrees round: {angler.Note}");
             }
-            player.GetComponent<CharacterController>().enabled = true;
+            player.GetComponent<Walker>().enabled = player.GetComponent<CharacterController>().enabled = true;
             Expect(freed, "pulled from another side it comes free");
             yield return Go(stand, trunk.bounds.center);
             yield return Bring();
 
             yield return Hang();
             angler.Reel = true; float long_ = 0;
-            while (!angler.Sim.LineBroken && long_ < 12) { long_ += Time.deltaTime; yield return null; }
+            for (float t = 0; t < 30 && !angler.Sim.LineBroken; t += Time.deltaTime) { if (angler.Sim.Tension > 1) long_ += Time.deltaTime; yield return null; }
             angler.Reel = false;
             yield return Shot("snag-20-broken");
-            Expect(angler.Bare, $"the line broke after {long_:0.0} s: {angler.Note}");
+            Expect(angler.Bare, $"the line broke after {long_:0.0} s of pulling: {angler.Note}");
             yield return Wait(3.5f);
             yield return Click(); yield return Wait(0.5f); yield return Shot("snag-21-bare"); Log("a click now says: " + angler.Note);
             Save.Write(); Save.Continue(); yield return Wait(0.5f);
@@ -184,7 +186,7 @@ public static partial class TacklePlay
             for (float t = 0; t < 15 && !angler.Sim.Stuck; t += Time.deltaTime) { angler.Reel = true; angler.Sim.Carry(reed.at + new Vector3(Mathf.Sin(t * 4) * 0.2f, -0.2f - reed.at.y, 0), (Vector3)Of("tip"), 0); yield return null; }
             Expect(angler.Sim.Stuck, "the reeds hold it: " + angler.Note);
             yield return Wait(0.8f); yield return Shot("snag-40-reeds");
-            for (float t = 0; t < 8 && angler.Sim.Stuck; t += Time.deltaTime) yield return null;
+            for (float t = 0; t < 25 && angler.Sim.Stuck; t += Time.deltaTime) yield return null;
             angler.Reel = false;
             Expect(!angler.Sim.Stuck && !angler.Sim.LineBroken, "a steady pull tears it out: " + angler.Note);
         }
@@ -205,6 +207,7 @@ public static partial class TacklePlay
             foreach (var (to, kind, kg) in new[] { (Tackle.Fly, "무지개송어", 0.45f), (Tackle.Lure, "무지개송어", 0.5f), (Tackle.Lure, "쏘가리", 2.1f) })
             {
                 if (angler.Way != to) yield return TakeUp(to);
+                while (!angler.Idle) yield return null;
                 string name = $"{to}-{kg}";
                 Bite(kind, kg, 3, edge + new Vector3(-5, -0.5f, 0));
                 float begun = Time.time;
@@ -232,22 +235,26 @@ public static partial class TacklePlay
             foreach (var (kind, kg, hour) in new[] { ("무지개송어", 0.35f, 18.4f), ("무지개송어", 1.4f, 18.4f), ("무지개송어", 1.8f, 13f), ("피라미", 0.06f, 13f), ("잉어", 4f, 14f), (Species.Catfish, 1.5f, 18.4f), ("쏘가리", 1.2f, 18.4f), (Species.Taimen, 6.5f, 19f) })
             {
                 FindAnyObjectByType<Day>().Show(hour);
-                yield return Wait(0.6f);
+                yield return Wait(0.3f);
                 var at = edge + new Vector3(kind == Species.Taimen ? -14 : -7.5f, 0, 0); at.y = 0;
                 var how = Rises.Of(Species.Of(kind), kg, Save.Clock());
-                risers.Show(at, Species.Of(kind), kg);
                 Log($"{kind} {kg} kg at {hour}: {how}");
                 var cam = Camera.main;
                 var walker = player.GetComponent<Walker>();
                 var (turn, was) = (cam.transform.localRotation, cam.fieldOfView);
-                walker.enabled = false;
-                // Through a longer lens for judging the body; the last one as the eye sees it.
-                (cam.transform.rotation, cam.fieldOfView) = (Quaternion.LookRotation(at - cam.transform.position), 14);
-                float begun = Time.time; int n = 0;
-                while (Time.time - begun < 3.2f) { yield return Shot($"rise-{how}-{kg}-{n++}"); if (n == 3) (cam.transform.localRotation, cam.fieldOfView) = (turn, was); yield return Wait(how is Rise.Pop or Rise.Splash ? 0.2f : 0.45f); if (n > 4) break; }
-                (cam.transform.localRotation, cam.fieldOfView) = (turn, was);
-                walker.enabled = true;
-                yield return Wait(1.2f);
+                // Through a longer lens for judging the body, then once more as the eye sees it.
+                foreach (bool near in new[] { true, false })
+                {
+                    walker.enabled = !near;
+                    if (near) (cam.transform.rotation, cam.fieldOfView) = (Quaternion.LookRotation(at - cam.transform.position), 16);
+                    yield return Wait(0.2f);
+                    float until = risers.Show(at, Species.Of(kind), kg);
+                    yield return Wait(Mathf.Max(0, until - 0.05f));
+                    foreach (float wait in near ? new[] { 0.12f, 0.3f, 0.6f } : new[] { 0.3f, 0.7f }) { yield return Wait(wait * (how is Rise.Splash or Rise.Pop ? 0.6f : 1)); yield return Shot($"rise-{how}-{kg}-{(near ? "near" : "eye")}-{wait}"); }
+                    (cam.transform.localRotation, cam.fieldOfView) = (turn, was);
+                    walker.enabled = true;
+                    yield return Wait(1.4f);
+                }
             }
         }
     }

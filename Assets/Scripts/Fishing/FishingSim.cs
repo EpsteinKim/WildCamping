@@ -392,7 +392,7 @@ public class FishingSim
                     {
                         var under = hull - origin - fish.At;
                         under.y = 0;
-                        if (under.magnitude is > 0.3f and < 6 && random.NextDouble() < 0.45) { wanted = under.normalized; timer = Mathf.Max(timer, 1.6f); depth = Mathf.Max(depth, 1.1f); }
+                        if (under.magnitude is > 0.3f and < 6 && random.NextDouble() < 0.6) { wanted = under.normalized; timer = Mathf.Max(timer, 1.6f); depth = Mathf.Max(depth, 1.1f); }
                     }
                     if (nature.leaps > 0 && running && random.NextDouble() < nature.leaps * Stamina) leaping = 1.4f;
                     wedged = nature.wedges > 0 && !running && random.NextDouble() < nature.wedges && Stamina > 0.15f;

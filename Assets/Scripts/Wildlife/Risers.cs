@@ -11,18 +11,20 @@ public class Risers : Creature
 
     protected override void Begin() => angler = w.walker.GetComponent<Angler>();
 
-    public void Show(Vector3 p, Species who, float kg)
+    /// Returns the seconds until it breaks the surface.
+    public float Show(Vector3 p, Species who, float kg)
     {
+        float after = 0;
         var how = Rises.Of(who, kg, Save.Clock());
         var rings = w.Get<Rings>();
-        if (how == Rise.Swirl) { rings.Drop(p, 2.6f, 0.45f); Wildlife.Say(WildSound.FishRise, p, 0.3f); return; }
+        if (how == Rise.Swirl) { rings.Drop(p, 2.6f, 0.45f); Wildlife.Say(WildSound.FishRise, p, 0.3f); return 0; }
         // Minnows seldom come alone.
         for (int i = how == Rise.Pop ? Random.Range(1, 4) : 1; i > 0; i--)
         {
             var o = all.Find(a => a.body && !a.body.gameObject.activeSelf && a.model == who.model);
             if (o == null)
             {
-                if (all.Count > 9) return;
+                if (all.Count > 9) return 0;
                 o = new One { model = who.model, body = Object.Instantiate(angler.fishes[System.Array.IndexOf(Species.Models, who.model)], w.transform) };
                 Bounce.On(o.body);
                 all.Add(o);
@@ -49,9 +51,11 @@ public class Risers : Creature
             o.from = -Mathf.Sqrt(2 * o.round * (o.top + 0.35f + 0.2f * l)) - (how == Rise.Pop ? i * 0.35f : 0);
             o.to = how == Rise.Sip ? 0.12f * l : l + Mathf.Sqrt(2 * o.round * (o.top + 0.3f + 0.2f * l));
             o.s = o.from;
+            after = -o.from / o.speed;
             o.body.gameObject.SetActive(true);
         }
         if (how is Rise.Sip or Rise.Roll && Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("rises", "조용한 고리는 날벌레를 먹는 물고기, 튀는 물보라는 작은 물고기를 쫓는 물고기입니다");
+        return after;
     }
 
     static Vector3 On(One o, float s) => o.at + o.way * s + Vector3.up * (o.top - s * s / (2 * o.round));

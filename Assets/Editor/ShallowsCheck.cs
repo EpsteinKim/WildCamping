@@ -28,6 +28,15 @@ public static class ShallowsCheck
         Debug.Log("SURVEYED");
     }
 
+    /// Everything from nothing, as WorldBuilder.Build will do it, with a copy of the bare world for Try to start from.
+    public static void Whole()
+    {
+        World();
+        Directory.CreateDirectory("Logs/shallows/base");
+        foreach (var file in new[] { "Assets/World/Ground.asset", "Assets/Scenes/Lake.unity" }) File.Copy(file, "Logs/shallows/base/" + Path.GetFileName(file), true);
+        Try();
+    }
+
     /// Into the saved world, which must not have them yet: restore Assets/World/Ground.asset first. Then the first pictures.
     public static void Try()
     {

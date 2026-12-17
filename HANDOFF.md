@@ -11,7 +11,7 @@
 
 ## 저장소와 브랜치
 - 원격: EpsteinKim 개인 비공개 저장소 `WildCamping` (2026-12-17에 처음 올림).
-- `main`: 시험을 마친 버전. `integrate`: 그 뒤에 합쳤지만 빌드해서 시험하지 않은 것까지.
+- `main`: 시험을 마친 버전(게임은 662f3a8로 빌드, `Builds/Play/WildCamping.app`). `integrate`: 그 뒤에 합쳤지만 빌드해서 시험하지 않은 것까지.
 - 합치기는 작업 폴더 `.claude/worktrees/agent-acd6f78e00af3e3b8`의 `integrate`에서 했다. 원래 폴더에는 2026-12-16에 온천을 합치다 만 상태가 커밋되지 않은 채 남아 있다. `integrate`에 같은 것이 들어 있으니 `git merge --abort`하고 새 main을 받으면 된다.
 
 ### integrate에만 있는 것 (컴파일만 확인, 빌드해서 시험할 것)
@@ -32,10 +32,12 @@
 ## 시험하는 법
 - 합칠 때마다 `python3 Tools/compile.py` (몇 초).
 - 합친 뒤: `Tools/check_new.sh > Logs/check_new.txt` (새 기능 전부, 한 시간쯤), 그다음 `Tools/check_all.sh -s` (성능과 옛 기능). 백그라운드로 돌리고 **사진을 직접 본다.** 물가 시험은 네 줄 모두 ok였지만 시작 화면에서 돌아 무효였다.
+- **시험이 도는 동안 만들어진 세계 파일을 되돌리지 않는다.** check_stream.sh가 `-s` 없이 저장된 장면으로 게임을 새로 빌드해서, 옛 장면의 깨진 게임이 돌았다. 이미 만든 게임으로 하려면 `Builds/StreamCheck.app`에 복사하고 `-s`.
 - 유니티 차례는 온 순서대로 둘까지(Tools/turn.sh). 담당이 여섯이면 빌드가 30분 넘게 밀린다. 넷쯤이 알맞다.
 - Unity의 "gpu ms"는 기다린 시간도 센다. `GPU busy`를 본다.
 
 ## 아는 문제
+- 폭포 뒤의 길을 오른쪽 물가에서 올라가면 5m 앞에서 막힌다(`Tools/check_stream.sh walk`: onto the ledge from right FAILED). 왼쪽으로는 들어가진다. 언제부터인지는 확인하지 않았다.
 - 저녁의 전망, 야영지, 풀밭에서 평균 54~56fps. 드문 긴 프레임으로 보이며 원인을 모른다.
 - 돌판 위 생선 살과 버섯이 음식 같지 않다(위 브랜치에서 고치는 중).
 - 소리와 음악의 어울림, 멀미, 등반 난이도, 플라이를 채는 느낌은 사람이 해 봐야 안다.

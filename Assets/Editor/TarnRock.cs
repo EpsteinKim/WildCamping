@@ -311,9 +311,9 @@ public static class TarnRock
         for (int i = 0; i < 16000 && all.Count < most; i++)
         {
             bool first = i < 7000; // what is seen from the water comes first
-            var p = from + new Vector2(Any(6, size - 6), Any(6, size - 6));
+            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : from + new Vector2(Any(6, size - 6), Any(6, size - 6));
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
-            if (out_ < 5 || out_ > (first ? 42 : 78) && (first || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || Covered(p, 0.34f)) continue;
+            if (out_ < 5 || out_ > (first ? 42 : 78) && (first || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
             if (rise.magnitude < (first ? 0.95f : 1.15f)) continue;
             var like = WallBuilder.Pitches[dice.Next(12)];
@@ -360,11 +360,12 @@ public static class TarnRock
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
-            if (side > half + 1 || into < -1 || into > s.Depth + 1.2f) continue;
+            if (side > half || into < -1 || into > s.Depth + 1.2f) continue;
             // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.
             float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
-            y = under ? Mathf.Min(y, wall) : Mathf.Lerp(y, wall, 1 - Soft(half - 0.2f, half + 1, side));
-            under |= side < half;
+            // It ends within the rim: past it the support of a face would stick out before the next one as a cone.
+            y = under ? Mathf.Min(y, wall) : Mathf.Lerp(y, wall, 1 - Soft(half - 1.4f, half - 0.2f, side));
+            under |= side < half - 0.8f;
         }
         return under;
     }

@@ -202,7 +202,7 @@ public static class TarnBuilder
         slabs.AddRange(beside);
         cut = (float[,])h.Clone();
         bool Kept(Vector2 p) => Tarn.Out(p) < 4 || Tongue(p) > 0.5f || (p - Camp).magnitude < 4.8f || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f);
-        var patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs, 210);
+        var patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs, 240);
         Parallel.For(0, D, j =>
         {
             for (int i = 0; i < W; i++)
@@ -451,7 +451,7 @@ public static class TarnBuilder
             var p = Camp + new Vector2(R(-32, 12), R(-14, 22));
             if (Tarn.Out(p) < 3 || Tarn.Out(p) > 14 || !Open(p, 1) || Steep(p) > 28) continue;
             var tree = BoatBuilder.Model(Places + "bent_tree.fbx", root, n => World + (n == "twig" ? "bent_twig.mat" : "bent_bark.mat"));
-            float size = R(0.17f, 0.3f);
+            float size = R(0.11f, 0.2f);
             tree.transform.SetPositionAndRotation(On(p, -0.12f), Quaternion.Euler(0, 180 - Wind.Heading + R(-25, 25), 0));
             tree.transform.localScale = new Vector3(size * 1.5f, size * R(0.4f, 0.6f), size * 1.5f * (trees % 2 == 0 ? 1 : -1));
             BoatBuilder.Lods(tree, 0.3f, 0.12f, 0.008f);

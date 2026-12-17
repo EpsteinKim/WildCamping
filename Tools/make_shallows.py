@@ -65,8 +65,8 @@ c, n = sheet('Foliage002')
 for k, (x0, x1) in enumerate(((760, 936), (1184, 1488))):
     part = c[760:1840, x0:x1]; h, w = 512, 160
     yy, xx = np.meshgrid(np.linspace(0, part.shape[0] - 1, h), np.linspace(0, part.shape[1] - 1, w), indexing='ij')
-    p = sample(part, yy, xx); p[..., 3] = np.clip(np.maximum.reduce([np.roll(p[..., 3], s, 1) for s in (-2, -1, 0, 1, 2)]) * 1.3, 0, 1)
-    p[..., :3] = p[..., :3].mean(-1, keepdims=True) * np.array([.62, .47, .36])
+    p = sample(part, yy, xx); p[..., 3] = np.clip(np.maximum.reduce([np.roll(p[..., 3], s, 1) for s in (-1, 0, 1)]) * 1.25, 0, 1)
+    p[..., :3] = p[..., :3].mean(-1, keepdims=True) * np.array([1.02, .82, .68])
     put(f'plume{k}', 470 + k * 176, 8, p)
 # Floating leaves of pondweed.
 c, n = sheet('LeafSet022')
@@ -81,6 +81,8 @@ joint = np.exp(-((v * 6 % 1 - .5) / .02) ** 2)
 grain = rng.normal(0, .05, 32)[None] + np.convolve(rng.normal(0, .2, 1024), np.ones(30) / 30, 'same')[:, None]
 base = np.stack([.42 - .08 * v, .43 - .03 * v, .2 - .03 * v], -1) * (1 + grain)[..., None] * (1 - .4 * joint)[..., None]
 put('stem', 1500, 8, np.dstack([base, np.ones_like(v)]).astype(np.float32))
+
+put('stalk', 1536, 8, np.dstack([base[:, :16] * np.array([.3, .27, .25]), np.ones_like(v[:, :16])]).astype(np.float32))
 
 # Lily pads: wavy rim, a notch to the middle, veins that fork on the way out, rust and bites of beetles.
 def noise(shape, cells_, seed):
@@ -166,11 +168,11 @@ def reed(seed, level):
             way = flat(turn + (k % 2) * math.pi + (q[1] - .5) * 1.1); start = at + lean * t * t * high / 2 + Vector((0, 0, high * t)); length = (.34 + .22 * q[2]) * (1.15 - .5 * abs(t - .6))
             dead = old or (k < 2 and q[3] < .6); pts = curve(start, way, length, .95 if not dead else .2, .9 + q[4] * .9, (5, 2)[level])
             side = Vector((-way.y, way.x, 0)); w = (.013 + .006 * q[3]) * grow * (1.3 if level else 1)
-            m.strip(pts, [side * w] * len(pts), 'blade3' if dead else f'blade{int(q[2] * 2.99)}', root, .08)
+            m.strip(pts, [side * w * (.35 if i == 0 else 1) for i in range(len(pts))], 'blade3' if dead else f'blade{int(q[2] * 2.99)}', root, .08)
         if plume:
             top = spine[-1]; way = flat(seeds[8][0] * 6.28); pts = curve(top - Vector((0, 0, .04)), way, .24 + .1 * seeds[8][1], 1.45, .9, (3, 2)[level])
             for side in ((0, 1.57) if level == 0 else (0,)):
-                b = flat(seeds[8][0] * 6.28 + 1.57 + side * .8); m.strip(pts, [b * .04 * grow] * len(pts), f'plume{s % 2}', root)
+                b = flat(seeds[8][0] * 6.28 + 1.57 + side * .8); m.strip(pts, [b * .03 * grow] * len(pts), f'plume{s % 2}', root)
     return m
 
 def sedge(seed, level):
@@ -210,9 +212,9 @@ def lily(seed, level):
     r = np.random.default_rng(seed); m = Mesh()
     for i, (x, y, s) in enumerate(spread(r, 17, .85, .1)):
         q = r.random(5); at = Vector((x, y, 0)); lifted = q[0] < .16
-        disc(m, at, .15 * s, q[1] * 6.28, f'pad{(0, 1, 0, 1, 2)[i % 5]}', (q[2] * 6.28, .3 if lifted else .03), (3, 1, 1)[level], (18, 10, 6)[level], .012 + .004 * (i % 3) + (.035 if lifted else 0), cup=.08 * q[3] if level == 0 else 0)
+        disc(m, at, .15 * s, q[1] * 6.28, f'pad{(0, 1, 0, 1, 2)[i % 5]}', (q[2] * 6.28, .3 if lifted else .03), (3, 1, 1)[level], (18, 10, 6)[level], .005 + .003 * (i % 3) + (.035 if lifted else 0), cup=.08 * q[3] if level == 0 else 0)
         if level == 0:  # the stalk, seen through clear water
-            foot = at * .35 + Vector((0, 0, -.95)); mid = at * .8 + Vector((.05, .03, -.45)); m.strip([foot, mid, at], [Vector((.0035, .0035, 0))] * 3, 'stem', root_of(at), .6, .9)
+            foot = at * .35 + Vector((0, 0, -.95)); m.strip([foot.lerp(at, t ** 1.6) * 1 + Vector((0, 0, 0)) if t < 1 else at for t in np.linspace(0, 1, 6)], [Vector((.0022, .0022, 0))] * 6, 'stalk', root_of(at))
     if seed % 2 == 0 and level < 2:
         at = Vector((.12, -.08, .035))
         for ring, (n_, e, size) in enumerate(((5, .25, .034), (6, .7, .032), (5, 1.15, .024))):

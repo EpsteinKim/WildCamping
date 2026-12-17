@@ -102,6 +102,16 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// Steps, splashes and the float alone, after the other rods were in the hand.
+    public static void Float()
+    {
+        Open();
+        angler.enabled = false;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Stalk();
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// The world anew, and all but Heights, with the pictures of Sights.
     public static void Everything()
     {
@@ -260,6 +270,7 @@ public static class HoldingCheck
 
     static void Stalk()
     {
+        angler.enabled = true; // the trial of the rods leaves it off, and then nothing is bait
         Set(5.6f);
         angler.Tick(Dt);
         var (home, bank) = Place("붕어");

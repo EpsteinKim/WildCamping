@@ -34,7 +34,7 @@ public class Wind : MonoBehaviour
         if (!water)
         {
             // Water and clouds keep the proportions to the wind that the scene was built with.
-            water = FindAnyObjectByType<WaterSurface>();
+            water = GameObject.Find("Lake").GetComponent<WaterSurface>(); // the pond and the tarn lie sheltered
             GetComponent<Volume>().profile.TryGet(out sky);
             waves = water.largeWindSpeed / Speed;
             ripples = water.ripplesWindSpeed / Speed;

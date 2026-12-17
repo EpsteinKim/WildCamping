@@ -21,6 +21,7 @@ public class Bounce : MonoBehaviour
 
     MaterialPropertyBlock block;
     float wait;
+    SphericalHarmonicsL2 given;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => held.Clear();
@@ -50,9 +51,12 @@ public class Bounce : MonoBehaviour
 
     public void Refresh()
     {
-        fresh = false;
         block ??= new MaterialPropertyBlock();
         var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
+        // Every block given makes the engine sort every tree again, so only for a difference one could see.
+        if (!fresh && Alike(light, given)) return;
+        fresh = false;
+        given = light;
         foreach (var r in All())
         {
             r.GetPropertyBlock(block);
@@ -60,6 +64,14 @@ public class Bounce : MonoBehaviour
             r.SetPropertyBlock(block);
             r.lightProbeUsage = LightProbeUsage.CustomProvided;
         }
+    }
+
+    static bool Alike(in SphericalHarmonicsL2 a, in SphericalHarmonicsL2 b)
+    {
+        float most = 0, off = 0;
+        for (int c = 0; c < 3; c++)
+            for (int i = 0; i < 9; i++) { most = Mathf.Max(most, Mathf.Abs(b[c, i])); off = Mathf.Max(off, Mathf.Abs(a[c, i] - b[c, i])); }
+        return off <= most * 0.01f;
     }
 
     // MaterialPropertyBlock.CopySHCoefficientArraysFrom writes arrays for instanced drawing, which a single renderer does not read.

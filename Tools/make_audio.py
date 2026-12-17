@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, music, rain, stream, boat).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -451,6 +451,15 @@ def fetched(folder, item):
         os.rename(path + ".part", path)
     return path
 
+def paper():
+    """A stiff leaf lifted and let down: many small crackles along a soft sweep of air."""
+    for i in range(4):
+        long = rng.uniform(0.34, 0.5)
+        x = crunch(long, 130, 1400, 9000) * 0.5
+        y = sweep([(0, 1800, 0.2), (0.35, 3600, 1), (0.7, 2600, 0.5), (1, 1500, 0.05)], 0.9, long)
+        x = x / rms(x); y = y / rms(y); n = min(len(x), len(y))
+        save(f"Camp/page_{i}", edges(x[:n] * 0.5 + y[:n], 0.02, 0.12), -27)
+
 def rain():
     def get(name): return fetched("rain", RAIN[name])
     def bed(name, x, level=-23): save("Rain/" + name, looped(flatten(tame(x, 12), 0.8)), level, loop=True)
@@ -485,6 +494,14 @@ def stream():
     bed("rush", "aporee_65128_75222/HighStream1.wav", 95, 160, lambda x: band(x, 120))
 
 
+def spring():
+    def bed(name, item, start, end, work): save("Spring/" + name, looped(flatten(tame(work(load(fetched("spring", item), start, end)), 12), 0.8)), -23, loop=True)
+    bed("bubble", "aporee_59512_68326/ZombieSpringSource.wav", 4, 64, lambda x: tilt(band(x, 140, 5200, 2), 900, 2, -5))
+    bed("spill", "aporee_65239_75338/0011200oldSitkaSpruceCapePerpetuabubblingstreamravenfaintvoicesedit.mp3", 24, 86, lambda x: band(x, 220))
+    # The same spring as ears just over the water have it: what comes up through the body of it.
+    bed("under", "aporee_59512_68326/ZombieSpringSource.wav", 60, 102, lambda x: band(x, 70, 480, 1.5))
+
+
 BOAT = {"helsinki": "aporee_16396_19003/MilosZahradkaandErnoRaitanenBoatTriptoVartiosaari.mp3", "phewa": "aporee_22939_26641/RowingonPhewalake.mp3",
     "meare": "aporee_66988_77511/RowingMeareTHorpnessMarch2025.mp3", "wharf": "aporee_40403_46142/Midnightatthecanoewharf.ogg"}
 
@@ -514,7 +531,7 @@ def boat():
     save("Boat/hull", looped(flatten(flatten(tame(band(along, 220), 7), 0.9, 0.5), 0.8, 4)), -24, loop=True)
 
 
-for group in (beds, wildlife, voices, walking, fishing, camp, music, rain, stream, boat):
+for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

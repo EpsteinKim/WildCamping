@@ -422,7 +422,7 @@ public class Frame : MonoBehaviour
             Key("주머니 / 보온병", "Tab / T", true),
             Key("사진기", "C"),
             Key("찍기 / 초점 / 당겨 보기", "왼쪽 / 오른쪽 버튼 / 휠"),
-            Key("찍은 사진 / 일지 / 수첩 보기", "P / J / N"),
+            Key("찍은 사진 / 일지 / 수첩과 지도 보기", "P / J / N"),
             Key("멈춤", "Esc"),
             new() { name = "돌아가기", choose = back, gap = true },
         }, back, "wide keys");

@@ -42,7 +42,9 @@ public class Camper : MonoBehaviour
 
     public int FishInBag => bag.Count;
     public (float kg, string kind) TakeFish() => bag.Dequeue();
+    public (float kg, string kind) NextFish => bag.Peek();
     public Kettle kettle { get; private set; }
+    public HotStone stone { get; private set; }
     /// How the left and the right hand hold things right now; null for an empty hand.
     public readonly HandHold[] Held = new HandHold[2];
     public CookingSim Cooking { get; private set; }
@@ -95,6 +97,7 @@ public class Camper : MonoBehaviour
         body = GetComponent<CharacterController>();
         block = new MaterialPropertyBlock();
         kettle = GetComponent<Kettle>();
+        stone = GetComponent<HotStone>();
         pouch = GetComponent<Pouch>();
         flask = GetComponent<Flask>();
         chores = GetComponents<Chore>();
@@ -282,6 +285,7 @@ public class Camper : MonoBehaviour
         // Never through the logs or the ground.
         var off = aim - fire.transform.position;
         float clear = box.size.y * size * 0.5f + 0.03f, floor = new Vector2(off.x, off.z).magnitude < 0.55f ? fire.transform.position.y + fire.Top + clear : ground.SampleHeight(aim) + ground.transform.position.y + clear;
+        if (stone && stone.Laid && new Vector2(off.x, off.z).magnitude < 0.8f) floor = Mathf.Max(floor, stone.laid.position.y + clear);
         aim.y = Mathf.Max(aim.y, floor);
         if (kettle && kettle.pot.Hung)
         {
@@ -328,20 +332,7 @@ public class Camper : MonoBehaviour
         bool cooking = meal < 0;
         Cooking.Tick(dt, cooking ? fire.Sim.HeatAt(from + left * half, left) : 0, cooking ? fire.Sim.HeatAt(from - left * half, -left) : 0);
 
-        block.SetVector("_Left", new Vector4(Cooking.Left.Wet, Cooking.Left.Cooked, Cooking.Left.Brown));
-        block.SetVector("_Right", new Vector4(Cooking.Right.Wet, Cooking.Right.Cooked, Cooking.Right.Brown));
-        block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));
-        block.SetVector("_High", box.max);
-        block.SetVector("_Spine", roast.spine);
-        block.SetVector("_Eaten", eaten);
-        fish.GetComponent<MeshRenderer>().SetPropertyBlock(block);
-        if (eaten.x > 0)
-        {
-            bones.gameObject.SetActive(true);
-            eaten.w = 1;
-            block.SetVector("_Eaten", eaten);
-            bones.GetComponent<MeshRenderer>().SetPropertyBlock(block);
-        }
+        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>());
 
         steam.transform.position = middle + Vector3.up * half;
         var rate = steam.emission;
@@ -354,6 +345,24 @@ public class Camper : MonoBehaviour
         if (meal >= MealSeconds) Finish();
     }
 
+    /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
+    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)
+    {
+        block.Clear();
+        block.SetVector("_Left", new Vector4(sim.Left.Wet, sim.Left.Cooked, sim.Left.Brown));
+        block.SetVector("_Right", new Vector4(sim.Right.Wet, sim.Right.Cooked, sim.Right.Brown));
+        block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));
+        block.SetVector("_High", box.max);
+        block.SetVector("_Spine", spine);
+        block.SetVector("_Eaten", eaten);
+        fish.SetPropertyBlock(block);
+        if (eaten.x <= 0 || !bones) return;
+        bones.gameObject.SetActive(true);
+        eaten.w = 1;
+        block.SetVector("_Eaten", eaten);
+        bones.SetPropertyBlock(block);
+    }
+
     /// The head comes a little towards what is eaten. Walker sets the view anew every frame, so nothing of it stays.
     public void Nod(float how) => eye.localRotation *= Quaternion.Euler(2.2f * how * Settings.HeadMovement, 0, 0);
 
@@ -364,6 +373,7 @@ public class Camper : MonoBehaviour
             : l != r && done == Doneness.Burnt ? "한쪽이 새까맣게 탔다. 입안이 쓰다"
             : done == Doneness.Burnt ? "겉이 온통 탔다. 숯을 씹는 것 같다"
             : l != r ? "한쪽은 잘 익었는데 다른 쪽은 아직 물컹하다" : "거의 날것이다. 비리고 차갑다");
+        Warmth.Add(done == Doneness.Raw ? 0.1f : 0.45f);
         var rate = steam.emission;
         rate.rateOverTime = 0;
         Discard(stick.gameObject);

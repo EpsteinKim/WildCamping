@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public enum Doneness { Raw, Right, Burnt }
@@ -5,6 +6,7 @@ public enum Doneness { Raw, Right, Burnt }
 /// One fish over a fire. Its two flanks heat, dry, brown and cook through separately.
 public class CookingSim
 {
+    [Serializable]
     public class Side
     {
         public float Temperature = 15, Wet = 1, Cooked, Brown; // Brown: 1 golden, 1.7 burnt, 2.5 charcoal
@@ -13,7 +15,7 @@ public class CookingSim
 
     const float Step = 1 / 30f;
 
-    public readonly Side Left = new(), Right = new();
+    public readonly Side Left, Right;
     public readonly float Kg;
     /// 0..1, for what is seen and heard.
     public float Steam { get; private set; }
@@ -22,7 +24,10 @@ public class CookingSim
 
     float left;
 
-    public CookingSim(float kg) { Kg = Mathf.Max(0.05f, kg); }
+    public CookingSim(float kg) : this(kg, new(), new()) { }
+
+    /// Goes on with flanks that were cooking before.
+    public CookingSim(float kg, Side left, Side right) => (Kg, Left, Right) = (Mathf.Max(0.05f, kg), left, right);
 
     /// The worse flank decides, and burnt is worse than raw.
     public Doneness Is => Left.Is == Doneness.Burnt || Right.Is == Doneness.Burnt ? Doneness.Burnt
@@ -40,6 +45,13 @@ public class CookingSim
             Smoke = Mathf.Min(1, smoke);
             Sizzle = Mathf.Clamp01(steam * 0.8f + smoke * 0.5f);
         }
+    }
+
+    /// On a stone of some temperature: the flank that lies on it takes nearly all of the heat, the other only what rises past.
+    public void Lie(float dt, float stone, bool leftDown)
+    {
+        float under = Mathf.Max(0, stone - 15) * 0.95f, over = Mathf.Max(0, stone - 15) * 0.2f;
+        Tick(dt, leftDown ? under : over, leftDown ? over : under);
     }
 
     void Advance(Side s, float heat, ref float steam, ref float smoke)

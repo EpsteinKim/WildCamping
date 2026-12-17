@@ -165,7 +165,8 @@ public static partial class CampLifePlay
             yield return Wait(1);
             yield return Press(Key.N); yield return Wait(2);
             for (int i = 0; i < Notebook.Spreads; i++) { yield return Big($"notebook-{i + 1}", 1); yield return Press(Key.E); yield return Wait(1); }
-            Expect(!On<Walker>().HandsFull, "closed after the last page");
+            yield return Press(Key.N); yield return Wait(0.3f);
+            Expect(!On<Walker>().HandsFull, "put away");
         }
 
         IEnumerator ShowSigns()

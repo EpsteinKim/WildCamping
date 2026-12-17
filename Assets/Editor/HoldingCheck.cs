@@ -21,7 +21,7 @@ public static class HoldingCheck
     /// Unit tests, the world anew, then all of it.
     public static void Whole()
     {
-        TestRun.All();
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // an assembly of its own that nothing may refer to
         WorldBuilder.Build();
         ShallowsCheck.Ask();
         Look();

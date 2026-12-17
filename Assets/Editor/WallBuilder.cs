@@ -321,22 +321,22 @@ public static class WallBuilder
                 // Leaning like the ground, its head a little further out than its foot.
                 var turn = Quaternion.LookRotation(-rise.normalized) * Quaternion.Euler(0, Any(-8, 8), Any(-10, 10)) * Quaternion.Euler(-(90 - Mathf.Atan(rise.magnitude) * Mathf.Rad2Deg - lean) + 4, 0, 0);
                 Vector3 Local(float side, float up) => new Vector3(side * p.wide / 2, up * p.high, -up * p.high * p.Slope) * size;
-                for (float sink = 0; sink < 1.1f; sink += 0.2f)
+                for (float sink = 0; sink < 2.7f; sink += 0.2f)
                 {
                     var foot = at - turn * Local(0, 0.5f) - turn * Vector3.forward * sink;
-                    int rim = 0, open = 0, seen = 0;
+                    int open = 0, seen = 0;
                     bool clear = true;
                     for (int j = 0; j <= 10 && clear; j++)
                         for (int i = -5; i <= 5 && clear; i++)
                         {
                             var q = foot + turn * Local(i / 5f, j / 10f);
                             clear = (free ?? Clear)(q);
-                            bool above = q.y > Y(q.x, q.z);
-                            if (j == 0 || Mathf.Abs(i) == 5) { rim++; if (above) open++; }
-                            else if (above) seen++;
+                            float above = q.y - Y(q.x, q.z);
+                            if (j == 0 || Mathf.Abs(i) == 5) { if (above > 0.1f) open++; }
+                            else if (above > 0) seen++;
                         }
                     if (!clear) break;
-                    if (open > rim * 0.1f) continue;
+                    if (open > 0) continue; // a free edge of the shell would stand there as a blade
                     if (seen < 18) break;
                     taken.Add((at, size));
                     yield return Shell(p.name, root, foot, turn, size);

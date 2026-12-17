@@ -105,18 +105,29 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) (to.Bend[f, 0], to.Bend[f, 1], to.Bend[f, 2]) = f == 0 ? (4 * curl, 14 * curl, 10 * curl) : ((10 + 3 * f) * curl, 20 * curl, 12 * curl);
     }
 
+    const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;
+    /// As far from the shoulder as a fist can hold something: the wrist lies up to 9 cm behind it.
+    public const float Grasp = Arms + Lean - 0.095f;
+
+    /// Where a shoulder is while nothing pulls at the arm. `follow` is how much of the head's nodding it takes part in.
+    public static Vector3 Shoulder(Transform eye, int side, float follow = 0.35f)
+    {
+        var off = new Vector3(side * 0.22f, -0.3f, -0.04f);
+        return eye.position + Vector3.Lerp(Quaternion.Euler(0, eye.eulerAngles.y, 0) * off, eye.rotation * off, follow);
+    }
+
     /// Shoulder and elbow. The shoulders stay with the body when the head looks down, and lean after a hand that goes too far.
     void Reach(HandPose pose, int side)
     {
         var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var low = Vector3.down * ((1 - raised) * 0.45f);
         pose.Wrist += low;
-        var shoulder = eye.position + Vector3.Lerp(ahead * new Vector3(side * 0.22f, -0.3f, -0.04f), eye.rotation * new Vector3(side * 0.22f, -0.3f, -0.04f), angler && angler.Kneeling && Rower.Under ? 0.9f : 0.35f) + low;
+        var shoulder = Shoulder(eye, side, angler && angler.Kneeling && Rower.Under ? 0.9f : 0.35f) + low;
         var arm = pose.Wrist - shoulder;
-        float most = (HandShape.UpperArm + HandShape.Forearm) * 0.965f;
+        const float most = Arms;
         if (arm.magnitude > most)
         {
-            shoulder += arm.normalized * Mathf.Min(arm.magnitude - most, 0.15f);
+            shoulder += arm.normalized * Mathf.Min(arm.magnitude - most, Lean);
             pose.Wrist = shoulder + Vector3.ClampMagnitude(pose.Wrist - shoulder, most); // out of reach: stretch towards it
         }
         pose.Shoulder = shoulder;

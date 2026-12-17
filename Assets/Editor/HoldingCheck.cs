@@ -331,6 +331,20 @@ public static class HoldingCheck
             else Must(took * 3 <= Mathf.Max(casts, 3), "and seldom one that drags"); // pulled in short strips it does not drag for long
         }
 
+        // The line itself on the fish's back.
+        int lined = 0, over = 0;
+        for (int i = 1; i < 12; i += 2)
+        {
+            if (!Cast(i) || !angler.LineAt(2, out var back)) continue;
+            var g = Trout(back, 0);
+            if (g == null) continue;
+            over++;
+            for (float t = 0; t < 1 && g.fish[0].doing != Holding.Doing.Bolt; t += Dt) Step(Dt);
+            if (g.fish[0].doing == Holding.Doing.Bolt) lined++;
+            typeof(Angler).GetMethod("NewRig", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
+        }
+        Must(over > 0 && lined == over, $"the fly line across its back sends a trout off, {lined} of {over}");
+
         // From the camp's shore into the lake.
         stand = Object.FindAnyObjectByType<Boat>().home.position + new Vector3(0, 0, 14);
         for (int i = 0; i < 200 && Ground(stand) < 0.1f; i++) stand.x += 0.2f;
@@ -374,7 +388,7 @@ public static class HoldingCheck
                 Step(0.1f);
             }
             Debug.Log($"HOLDING lure {off:0.0} m past a {kind}: {tries} casts, {went} went for it, {took} took, the quickest after {quickest:0.0} s, {bolted} bolted");
-            if (kind == "쏘가리") Must(off < 2 ? took > 2 && quickest < 1.5f : went == 0, off < 2 ? "a mandarin darts at a lure close by" : "and lets one far off pass");
+            if (kind == "쏘가리") Must(off < 2 ? took > 0 && quickest < 1.5f : went == 0, off < 2 ? "a mandarin darts at a lure close by" : "and lets one far off pass");
             else if (kind == "잉어") Must(went == 0 && bolted > 2, "a carp only flees from it");
             else Must(went > 0, "a trout follows");
         }

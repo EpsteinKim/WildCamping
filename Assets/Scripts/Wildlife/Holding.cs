@@ -279,7 +279,8 @@ public class Holding : Creature
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
         if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
-        f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
+        // What a line or a lure has brought to 1 must not calm down before it is acted on.
+        if (f.alarm < 1) f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
         if (f.alarm >= 1) { Scatter(g, w.Feet); return; }
         if (f.alarm > Wary.Uneasy && f.doing != Doing.Idle) Refuse(f);
 

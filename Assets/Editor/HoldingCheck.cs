@@ -256,6 +256,7 @@ public static class HoldingCheck
             Set(hour);
             var (home, bank) = Place(kind);
             Stand(bank + (bank - home).normalized * 30, home); // nobody near
+            for (float t = 0; t < 2; t += Dt) life.Tick(Dt); // being set down there was no walk
             var g = Settle(kind, waters, home, many, kg);
             for (float t = 0; t < 9; t += Dt) life.Tick(Dt);
             var mid = g.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / g.fish.Count;
@@ -268,7 +269,7 @@ public static class HoldingCheck
             {
                 var skin = f.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name.EndsWith("LOD0"));
                 string between = Physics.Linecast(from, f.at, out var hit) ? $"{hit.collider.name} at {hit.point}" : "nothing";
-                Must(f.Seen && skin.bounds.Contains(f.at) && between == "nothing", $"{kind} is there to be seen: {skin.name} {skin.bounds}, active {skin.gameObject.activeInHierarchy} {skin.enabled}, on the screen at {cam.WorldToViewportPoint(f.at)}, between: {between}");
+                Must(f.Seen && skin.bounds.Contains(f.at) && between == "nothing", $"{kind} is there to be seen: {f.doing}, alarm {f.alarm:0.00}, {skin.name} {skin.bounds}, active {skin.gameObject.activeInHierarchy} {skin.enabled}, on the screen at {cam.WorldToViewportPoint(f.at)}, between: {between}");
             }
             if (name.EndsWith("dry")) life.water.enabled = false;
             var plants = ShallowsCheck.Plant(s, from);

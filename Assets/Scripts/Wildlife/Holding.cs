@@ -259,7 +259,8 @@ public class Holding : Creature
         if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
 
         float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy);
-        if (angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
+        // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
+        if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
         f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
         if (f.alarm >= 1) { Scatter(g, w.Feet); return; }

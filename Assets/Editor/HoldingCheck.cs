@@ -264,6 +264,13 @@ public static class HoldingCheck
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(mid - from));
             cam.fieldOfView = lens;
             cam.targetTexture = rt;
+            foreach (var f in g.fish)
+            {
+                var skin = f.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name.EndsWith("LOD0"));
+                string between = Physics.Linecast(from, f.at, out var hit) ? $"{hit.collider.name} at {hit.point}" : "nothing";
+                Must(f.Seen && skin.bounds.Contains(f.at) && between == "nothing", $"{kind} is there to be seen: {skin.name} {skin.bounds}, active {skin.gameObject.activeInHierarchy} {skin.enabled}, on the screen at {cam.WorldToViewportPoint(f.at)}, between: {between}");
+            }
+            if (name.EndsWith("dry")) life.water.enabled = false;
             var plants = ShallowsCheck.Plant(s, from);
             BodyCheck.Render(cam, 24);
             RenderTexture.active = rt;
@@ -278,6 +285,8 @@ public static class HoldingCheck
         Shot("3-carp-boat", "잉어", Waters.Lake | Waters.Bay, 13.5f, 2, 4, 3, 1.15f, 60);
         Shot("4-carp-evening", "잉어", Waters.Lake | Waters.Bay, 17.5f, 2, 4, 5, 2, 50);
         Shot("5-mandarin-rock", "쏘가리", Waters.Lake | Waters.Rocks, 17.6f, 1, 1.4f, 2.6f, 2, 50);
-        if (only != null) Shot("6-mandarin-close", "쏘가리", Waters.Lake | Waters.Rocks, 17.6f, 1, 1.4f, 1.4f, 1.6f, 45);
+        if (only == null) return;
+        Shot("6-mandarin-close", "쏘가리", Waters.Lake | Waters.Rocks, 17.6f, 1, 1.4f, 1.4f, 1.6f, 45);
+        Shot("7-mandarin-dry", "쏘가리", Waters.Lake | Waters.Rocks, 17.6f, 1, 1.4f, 1.4f, 1.6f, 45);
     }
 }

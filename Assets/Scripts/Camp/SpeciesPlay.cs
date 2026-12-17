@@ -70,7 +70,7 @@ public static partial class CampLifePlay
                     var run = Brook.Down;
                     int best = Enumerable.Range(40, run.Length - 120).OrderByDescending(i => Enumerable.Range(i - 4, 9).Min(k => run[k].deep) - run[i].speed * 0.15f).First();
                     var n = run[best];
-                    var below = run[best + 17];
+                    var below = run[best + 25]; // the shortest cast goes some twelve metres
                     return (new(below.at.x - below.along.y * (below.half + 0.6f), 0, below.at.y + below.along.x * (below.half + 0.6f)), new(n.at.x, n.level, n.at.y), 19);
                 case "lenok": return (new(Brook.Place(-6, 19.5f).x, 0, Brook.Place(-6, 19.5f).y), Brook.Pool, 6);
                 case "taimen": return (new(800, 0, 40), new(780, 0, 40), 22);

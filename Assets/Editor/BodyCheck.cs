@@ -5,14 +5,16 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// Adds fish and hands to the saved lake, works the rod by script without play mode and renders to Logs/body. The scene is not saved.
-/// Tools/unity.sh BodyCheck.Fish "BODY CHECKED", and the same with Grip and Catch: five pictures a run, because memory is only freed between runs.
+/// Tools/unity.sh BodyCheck.Fish "BODY CHECKED", and the same with Fish2, Fish3, Grip and Catch: five pictures a run, because memory is only freed between runs.
 public static class BodyCheck
 {
     static Camera cam;
     static RenderTexture rt;
     static Hands hands;
 
-    public static void Fish() => Run(Species);
+    public static void Fish() => Run(a => Species(a, 0, 4));
+    public static void Fish2() => Run(a => Species(a, 4, 4));
+    public static void Fish3() => Run(a => Species(a, 8, 9));
     public static void Grip() => Run(Holding);
     public static void Catch() => Run(Play);
 
@@ -45,12 +47,12 @@ public static class BodyCheck
 
     static void Call(object on, string what) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, null);
 
-    static void Species(Angler angler)
+    static void Species(Angler angler, int from, int many)
     {
         angler.transform.rotation = Quaternion.Euler(0, 60, 0);
         var eye = cam.transform;
-        int k = 0;
-        foreach (var name in global::Species.Models)
+        int k = from;
+        foreach (var name in System.Linq.Enumerable.Take(System.Linq.Enumerable.Skip(global::Species.Models, from), many))
         {
             var fish = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{name}.prefab"));
             fish.Weigh(1);

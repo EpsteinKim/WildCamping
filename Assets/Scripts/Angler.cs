@@ -90,6 +90,7 @@ public partial class Angler : MonoBehaviour
             }
         blank.vertices = verts;
         blank.triangles = tris;
+        blank.bounds = new Bounds(Vector3.zero, Vector3.one * 8); // wherever any of the rods bends
         blankLook = Part("Blank", blank, rodSkin, rod).GetComponent<MeshRenderer>();
         foreach (var t in Instantiate(handle, rod).GetComponentsInChildren<Transform>())
         {
@@ -479,9 +480,10 @@ public partial class Angler : MonoBehaviour
                 verts[r * Sides + s] = end + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius;
             }
         }
-        blank.vertices = verts;
-        blank.RecalculateNormals();
-        blank.RecalculateBounds();
+        // Quietly: a renderer that hears of a new shape makes the engine sort every tree again, every frame.
+        const MeshUpdateFlags quiet = MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontRecalculateBounds;
+        blank.SetVertices(verts, 0, verts.Length, quiet);
+        blank.RecalculateNormals(quiet);
         return rod.TransformPoint(end);
     }
 

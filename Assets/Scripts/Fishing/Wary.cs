@@ -51,7 +51,7 @@ public static class Wary
 
     /// What a fish does about a lure that runs past so many metres away.
     public static Lured ToLure(Habit habit, float taste, float away) =>
-        taste <= 0.05f ? away < 1.6f ? Lured.Flees : Lured.Ignores
+        taste <= 0.05f ? away < 2 ? Lured.Flees : Lured.Ignores
         : habit == Habit.Still ? away < 1.6f ? Lured.Darts : Lured.Ignores
         : away < 3 ? Lured.Follows : Lured.Ignores;
 

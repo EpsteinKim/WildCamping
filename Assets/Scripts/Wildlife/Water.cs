@@ -71,7 +71,7 @@ public class Rings : Creature
             if (depth < 1.6f) continue; // no float stands there
             float eager = Appetite.At(Wildlife.Kind(p), depth, Save.Clock());
             wait /= Mathf.Clamp(eager, 1, 2.5f);
-            if (Random.value < Mathf.InverseLerp(0.75f, 1.35f, eager)) Rise(p, depth);
+            if (Random.value < Appetite.Shows(eager)) Rise(p, depth);
             return;
         }
     }

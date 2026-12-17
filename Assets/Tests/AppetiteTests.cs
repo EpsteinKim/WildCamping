@@ -45,6 +45,33 @@ public class AppetiteTests
     }
 
     [Test]
+    public void TheWaterTellsWhatBites()
+    {
+        double day = DryDay();
+        Assert.That(Appetite.Shows(Appetite.At(Lake, 3, day + 13)), Is.EqualTo(0), "still at bright noon");
+        Assert.That(Appetite.Shows(Appetite.At(Lake, 3, day + 23)), Is.EqualTo(0), "open water sleeps");
+        Assert.That(Appetite.Shows(Appetite.At(Bay, 3, day + 23)), Is.GreaterThan(0.9f), "drowned trees by night");
+        Assert.That(Appetite.Shows(Appetite.At(Lake, 2, day + 6)), Is.GreaterThan(0.9f), "shallows at dawn");
+        Assert.That(Appetite.Shows(Appetite.At(Lake, 6, day + 6)), Is.LessThan(0.5f), "the deep at dawn");
+        var rain = Weather.Of(1);
+        Assert.That(Appetite.Shows(Appetite.At(Lake, 3, rain.Start + rain.Long + 0.5)), Is.GreaterThan(0.9f), "as it clears");
+    }
+
+    [Test]
+    public void TheTarnHasItsOwn()
+    {
+        foreach (float hour in new[] { 6f, 13, 18, 23 })
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var dice = new System.Random(seed);
+                var who = Species.Choose(new Spot { waters = Waters.Tarn, depth = 6, hour = hour }, () => (float)dice.NextDouble(), _ => false, out float kg, out _);
+                Assert.That(who?.model, Is.EqualTo("char"), $"{hour} h");
+                Assert.That(kg, Is.InRange(0.1f, 2.7f));
+            }
+        Assert.That(System.Array.FindAll(Species.Of(Species.Silver).haunts, h => h.waters != Waters.Tarn), Is.Empty);
+    }
+
+    [Test]
     public void ARiseDrawsTheCast()
     {
         Appetite.Forget();

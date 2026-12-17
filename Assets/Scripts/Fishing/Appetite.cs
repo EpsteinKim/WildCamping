@@ -38,6 +38,9 @@ public static class Appetite
         return a * (1 + 0.9f * Before(clock) + 0.8f * After(clock) + Mathf.Min(1, Weather.At(clock).Rain * 2));
     }
 
+    /// How likely feeding fish are to break the surface at such an appetite: never when they lie still, always when they feed hard.
+    public static float Shows(float appetite) => Mathf.InverseLerp(0.75f, 1.35f, appetite);
+
     // ---- where one has just shown itself
 
     const float Reach = 4, Lasts = 45;

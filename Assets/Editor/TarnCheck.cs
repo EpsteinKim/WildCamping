@@ -35,7 +35,7 @@ public static class TarnCheck
     }
 
     // At most five pictures in one run, for memory is only freed between runs.
-    public static void ShootFar() => Shoot("start", "turn", "path");
+    public static void ShootFar() => Shoot("start", "leaving", "fish");
     /// The one that lives only here, above a common char of the same weight.
     public static void ShootFish() => Shoot("fish");
     public static void ShootNear() => Shoot("camp", "shore", "headwall", "resting", "valley");
@@ -84,7 +84,8 @@ public static class TarnCheck
                 "path" => (On(-236, 1814), Over(10, 0, 0), 70),
                 "fish" => (On(camp.x, camp.y), On(camp.x, camp.y + 1), 34),
                 "turn" => (On(-168, 1796), On(-161, 1845, 0.5f), 70),
-                "start" => (On(-99, 1841.6f), On(-112, 1848.5f, 0.3f), 70),
+                "start" => (On(-102.6f, 1843.6f), On(-112, 1848, 0.3f), 75),
+                "leaving" => (On(-114.5f, 1836.8f), On(-107, 1845.5f, 0.3f), 75),
                 "valley" => (On(Tarn.Centre.x - 4, Tarn.Centre.y + 27), Over(14, -60, -14), 75),
                 "below" => (On(-340, 1500), Over(0, -25, 0), 50),
                 "west" => (Over(-110, -60, 40), Over(20, 0, 5), 60),

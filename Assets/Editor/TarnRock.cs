@@ -125,6 +125,8 @@ public static class TarnRock
         public float size;
         /// Before its foot the ground runs out evenly to this height over this many metres; 0 leaves it as it is.
         public float apron, end;
+        /// So near the path that it must not catch the feet; the ground behind it is solid anyway.
+        public bool soft;
         public Vector3 Right => Vector3.Cross(Vector3.up, into);
         public float High => like.high * size;
         public float Wide => like.wide * size;
@@ -223,7 +225,7 @@ public static class TarnRock
                 var from = new Vector2(path[k].x, path[k].z);
                 var along = new Vector2(path[k + 2].x - path[k - 2].x, path[k + 2].z - path[k - 2].z).normalized;
                 var way = new Vector2(along.y, -along.x) * side;
-                float far = Clear(k, from, way, 20), edge = half + 0.7f, here = path[k].y, high = 0, foot = 0, end = 0;
+                float far = Clear(k, from, way, 20), edge = half + 0.9f, here = path[k].y, high = 0, foot = 0, end = 0;
                 bool below = up(from + way * Mathf.Min(far, 7)) < here;
                 var like = WallBuilder.Pitches[dice.Next(12)];
                 for (float tall = 20; tall >= 5 && high == 0; tall -= 1)
@@ -233,15 +235,19 @@ public static class TarnRock
                     {
                         foot = edge + deep;
                         if (foot > far - 0.8f) continue;
+                        // Its top runs back under the path. On a ridge it would come out on the other side as a blade.
+                        bool buried = true;
+                        for (float back = 0; back < 4.4f * tall / like.high && buried; back += 0.5f) buried = up(from + way * (edge - back)) > here - 0.6f - Mathf.Max(0, back - 2) * 0.3f;
+                        if (!buried) continue;
                         // Deep enough that the stone before it does not lie steeper than it can.
                         float last = Mathf.Min(far - 0.3f, foot + 7), low = up(from + way * last);
-                        if (here - 0.45f - tall < low - 0.3f || (here - 0.45f - tall - low) / (last - foot) > 1.5f) continue;
+                        if (here - 0.8f - tall < low - 0.3f || (here - 0.8f - tall - low) / (last - foot) > 1.5f) continue;
                         (high, end) = (tall, low);
                     }
                     else
                     {
                         // The top has to end in the mountain, and a strip of fallen stone stays before the foot.
-                        for (float top = edge + 1.2f + deep; top < far; top += 0.5f)
+                        for (float top = edge + 1.9f + deep; top < far; top += 0.5f)
                             if (up(from + way * top) >= here + tall + 0.3f) { (high, foot, end) = (tall, top - deep, here + 0.1f); break; }
                     }
                 }
@@ -250,7 +256,7 @@ public static class TarnRock
                 var s = new Slab
                 {
                     like = like, size = high / like.high, into = Quaternion.Euler(0, Any(-7, 7), 0) * new Vector3(below ? -way.x : way.x, 0, below ? -way.y : way.y),
-                    foot = new Vector3(at.x, below ? here - 0.45f - high : here + Mathf.Min(foot - half, 3) * 0.35f - 0.3f, at.y), end = end, apron = below ? Mathf.Min(far - 0.3f - foot, 7) : foot - half,
+                    foot = new Vector3(at.x, below ? here - 0.8f - high : here + Mathf.Min(foot - half, 3) * 0.35f - 0.3f, at.y), end = end, apron = below ? Mathf.Min(far - 0.3f - foot, 7) : foot - half, soft = true,
                 };
                 next = gone + s.Wide * 0.7f;
                 bool fits = true;
@@ -263,6 +269,44 @@ public static class TarnRock
                     }
                 if (fits) all.Add(s); else next = gone + 2;
             }
+        }
+        return all;
+    }
+
+    /// Smaller faces for whatever else stands too steep to be anything but broken rock, fitted to the slope they stand on.
+    public static List<Slab> Patches(Vector2 from, float size, Func<Vector2, float> up, Func<Vector2, bool> taken, Vector3[] path, List<Slab> others, int most)
+    {
+        var dice = new System.Random(19);
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var all = new List<Slab>();
+        bool Covered(Vector2 p, float share) => others.Concat(all).Any(s =>
+        {
+            var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
+            return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * share && Vector3.Dot(d, s.into) is var into && into > -0.5f && into < s.Depth + 0.5f;
+        });
+        for (int i = 0; i < 9000 && all.Count < most; i++)
+        {
+            var p = from + new Vector2(Any(6, size - 6), Any(6, size - 6));
+            float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
+            if (out_ < 5 || out_ > 78 && apart > 22 * 22 || apart < 3.2f * 3.2f || taken(p) || Covered(p, 0.34f)) continue;
+            var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
+            if (rise.magnitude < 1.15f) continue;
+            var like = WallBuilder.Pitches[dice.Next(12)];
+            var way = rise.normalized;
+            float high = Any(6, 12);
+            // Lower it until its top ends in the mountain.
+            while (high >= 4.5f && up(p + way * (high * like.Slope + 2.2f * high / like.high)) < up(p) - 0.6f + high * 0.96f) high -= 1;
+            if (high < 4.5f) continue;
+            var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y), soft = apart < 49 };
+            bool fits = true;
+            for (int a = -2; a <= 2 && fits; a++)
+                for (int b = 0; b <= 2 && fits; b++)
+                {
+                    var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
+                    var at = new Vector2(q.x, q.z);
+                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * 0.8f);
+                }
+            if (fits) all.Add(s);
         }
         return all;
     }

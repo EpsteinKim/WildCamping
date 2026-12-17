@@ -181,7 +181,9 @@ public static class StreamBuilder
                     Put(Pebble, 0.9f * Ease(5, 1.5f, off + patch * 2));
                     if (Mathf.Abs(local.x) < 20 && local.y < Brook.WallAt(local.x) + 5) Put(Rock, 1);
                 }
-                Put(Pebble, Ease(1.6f + mouth * 5, 0.5f + mouth * 3, off + (patch - 0.5f) * 1.6f));
+                // Under the gravel that thins out over the bank the meadow begins already, so that its tufts come up between the stones.
+                Put(Pebble, Ease(1.5f + mouth * 5, 0.1f + mouth * 3, off + (patch - 0.5f) * 1.6f));
+                if (mouth < 0.5f && off is > 0.5f and < 4 && local.y > 30) Put(Grass, 0.75f * Ease(0.5f, 1.8f, off + (patch - 0.5f)));
                 if (local.y < 3 && local.y > -70 && off < 4) Put(Cliff, 0.95f * Ease(3.5f, 1.5f, off));
                 // Litter does not lie on a steep bank.
                 if (off < 14) Put(Cliff, Ease(27, 35, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)));
@@ -391,12 +393,12 @@ public static class StreamBuilder
             var part = new GameObject($"{name} {i}").transform;
             part.SetParent(root, false);
             string key = $"{name.ToLower()}_{i}";
-            var bed = Bed(run, from, to, 1, 17).Save(key + "_bed");
+            var bed = Bed(run, from, to, 1, 23).Save(key + "_bed");
             var near = Put(part, "rock bed", bed, bedSkin, false);
             near.gameObject.AddComponent<MeshCollider>().sharedMesh = bed;
             var water = Put(part, "water", Water(run, from, to, 0.5f, 19).Save(key + "_water"), waterSkin, false);
             var midWater = Put(part, "mid water", Water(run, from, to, 1, 11).Save(key + "_water_mid"), waterSkin, false);
-            var farBed = Put(part, "far bed", Bed(run, from, to, 4, 5).Save(key + "_bed_far"), bedSkin, false);
+            var farBed = Put(part, "far bed", Bed(run, from, to, 4, 9).Save(key + "_bed_far"), bedSkin, false);
             var farWater = Put(part, "far water", Water(run, from, to, 3, 4).Save(key + "_water_far"), waterSkin, false);
             // White water on a steep slope is seen from the lake, a quiet reach only from its banks.
             float steep = (run[from].level - run[to].level) / (run[to].s - run[from].s);
@@ -431,6 +433,8 @@ public static class StreamBuilder
 
     static Vector2 Across(in Brook.Node k) => new(k.along.y, -k.along.x);
 
+    const float Bank = 2.9f; // metres that the gravel reaches out from the water's edge
+
     static Shape Bed(Brook.Node[] run, int from, int to, int every, int across)
     {
         var s = new Shape();
@@ -440,17 +444,21 @@ public static class StreamBuilder
             var k = run[i];
             for (int a = 0; a < across; a++)
             {
-                float t = a / (across - 1f) * 2 - 1, off = t * (k.half + 1.5f);
+                float t = a / (across - 1f) * 2 - 1, off = t * (k.half + Bank), out_ = Mathf.Abs(off) - k.half;
                 var p = k.at + Across(k) * off;
                 float y = Brook.Cross(Ragged(run, i, off), Mathf.Abs(off), p), wet = k.level - y;
-                float rim = Ease(0.85f, 1, Mathf.Abs(t));
+                float rim = Ease(0.9f, 1.8f, out_);
                 y += (Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.14f * (1 - rim);
                 float land = Y(p);
-                y = Mathf.Lerp(y, land < y - 1.5f ? y - 0.9f : land - 0.12f, rim); // out over the hollow there is no land
+                // Over the bank it lies on the land like a cloth, and thins out; out over the hollow there is no land.
+                bool hangs = land < y - 1.5f;
+                y = Mathf.Lerp(y, hangs ? y - 0.9f : land + 0.03f, rim);
+                if (!hangs && out_ > 0.6f) y = Mathf.Max(y, land + 0.03f);
+                float thin = Mathf.Abs(t) > 0.999f ? 1 : Ease(0.7f, Bank - 0.1f, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 1.3f);
                 s.points.Add(new Vector3(p.x, y, p.y));
                 s.uvs.Add(p / 2.6f);
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
-                s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.62f, tone), 0, Ease(-0.22f, -0.04f, wet), Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
+                s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.62f, tone), thin, Ease(-0.22f, -0.04f, wet), Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
             if (i == to) break;
@@ -533,10 +541,10 @@ public static class StreamBuilder
                     {
                         if (!Brook.Bed(p, out float y)) y = Y(p);
                         float edge = Ease(0.9f, 1, out_), wet = Brook.Floor - y;
-                        y = Mathf.Lerp(y + (Noise(p.x / 0.6f, p.y / 0.6f) - 0.5f) * 0.16f, Y(p) - 0.12f, edge);
+                        y = Mathf.Lerp(y + (Noise(p.x / 0.6f, p.y / 0.6f) - 0.5f) * 0.16f, Y(p) + 0.03f, edge);
                         s.points.Add(new Vector3(p.x, y, p.y));
                         s.uvs.Add(p / 2.6f);
-                        s.colours.Add(new Color(0.45f, 0, Ease(-0.5f, -0.1f, wet), Ease(-0.02f, -0.3f, wet) * 0.8f));
+                        s.colours.Add(new Color(0.45f, r == rings - 1 ? 1 : Ease(0.84f, 1, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 0.12f), Ease(-0.5f, -0.1f, wet), Ease(-0.02f, -0.3f, wet) * 0.8f));
                         continue;
                     }
                     var away = (p - Brook.Place(0, Brook.Landing)).normalized;
@@ -580,7 +588,8 @@ public static class StreamBuilder
         {
             // On the shoulder above the fall a block would stand against the sky like a cone.
             if (Brook.Local(p).y < 2 && Brook.Local(p).y > -34) (size, sunk) = (Mathf.Min(size, 0.4f), 0.6f);
-            if (!Brook.Bed(p, out float y)) y = Y(p);
+            bool bank = FromWater(p) > 0.9f;
+            if (bank || !Brook.Bed(p, out float y)) y = Y(p);
             int kind = rng.Next(13);
             float flat = R(0.75f, 1.1f);
             var turn = Quaternion.Euler(R(-14, 14), R(0, 360), R(-14, 14));
@@ -592,7 +601,7 @@ public static class StreamBuilder
                 size = Mathf.Clamp((level + above - y) / (top - sunk * 0.6f), size, 1.5f);
             }
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - size * sunk * 0.6f, p.y), turn, new Vector3(size, size * flat, size)), level, p));
-            stones.Add((p, size * 0.75f));
+            if (!bank) stones.Add((p, size * 0.75f));
         }
         foreach (var run in new[] { Brook.Down, Brook.Up })
             for (int i = 4; i < run.Length - 1; i++)
@@ -618,6 +627,14 @@ public static class StreamBuilder
             Stone(Blocks[^1], size, k.level, 0.1f, 0.12f + 0.18f * (float)own.NextDouble());
             i += own.Next(20, 34);
         }
+        // Half sunk along the line where gravel and grass meet.
+        for (int i = 12; i < Brook.Down.Length - 20; i++)
+        {
+            if (own.NextDouble() < 0.45) continue;
+            var k = Brook.Down[i];
+            float far = (float)own.NextDouble(), small = (float)own.NextDouble();
+            Stone(k.at + Across(k) * ((own.Next(2) * 2 - 1) * (k.half + 0.95f + far * far * 2.6f)), 0.1f + 0.26f * small * small, k.level, 0.55f);
+        }
         // Blocks that fell from the wall lie around the pool, the path to the ledge stays open.
         for (int i = 0; i < 70; i++)
         {
@@ -642,7 +659,7 @@ public static class StreamBuilder
                     var s = new Shape();
                     foreach (var (kind, at, water, _) in piece.Where(p => p.kind < 6 == (skin == 0)))
                     {
-                        var (mesh, turn) = shapes[kind][level + 1];
+                        var (mesh, turn) = shapes[kind][at.lossyScale.x < 0.37f ? 2 : level + 1];
                         var m = at * Matrix4x4.TRS(Vector3.zero, turn.rotation, turn.lossyScale);
                         int first = s.points.Count;
                         var normals = mesh.normals;

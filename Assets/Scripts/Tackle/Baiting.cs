@@ -45,6 +45,7 @@ public class Baiting : Chore
         leader.positionCount = 12;
         leader.widthMultiplier = 0.0007f;
         leader.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        leader.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
         onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);

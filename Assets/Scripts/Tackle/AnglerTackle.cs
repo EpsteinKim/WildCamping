@@ -139,6 +139,7 @@ public partial class Angler
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
         loose.sharedMaterial = flyLine;
         loose.shadowCastingMode = ShadowCastingMode.Off;
+        loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
         loose.widthMultiplier = 0.002f;
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
@@ -444,12 +445,12 @@ public partial class Angler
         flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day));
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
-        // Never much thinner than a pixel, so that the loop can be followed in the air and the line on the water at dusk.
+        // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
         float high = eye.GetComponent<Camera>().pixelHeight;
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.8f : 1.5f) / high));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * (t < 0.8f ? 2.5f : 1.3f) / high));
         }
         line.widthCurve = new AnimationCurve(widths);
 
@@ -462,7 +463,7 @@ public partial class Angler
     }
 
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
-    readonly Keyframe[] widths = new Keyframe[7];
+    readonly Keyframe[] widths = new Keyframe[16];
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     void Slack()

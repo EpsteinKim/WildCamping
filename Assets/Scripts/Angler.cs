@@ -123,6 +123,7 @@ public partial class Angler : MonoBehaviour
         line = new GameObject("Line").AddComponent<LineRenderer>();
         line.sharedMaterial = lineSkin;
         line.shadowCastingMode = ShadowCastingMode.Off;
+        line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band
         line.numCapVertices = 0;
         MakeTackle();
         lastTip = tip = PoseRod(0);

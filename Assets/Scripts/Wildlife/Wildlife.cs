@@ -95,16 +95,19 @@ public class Wildlife : MonoBehaviour
     public float Slope(Vector3 p) { float h = GroundAt(p); return Mathf.Max(Mathf.Abs(GroundAt(p + Vector3.right * 3) - h), Mathf.Abs(GroundAt(p + Vector3.forward * 3) - h)) / 3; }
 
     /// Height of the still water at a place, and how deep it is there; negative on land.
-    public static float Still(Vector3 p) => Tarn.Holds(p) ? Tarn.Level : 0;
+    public static float Still(Vector3 p) => Tarn.Holds(p) ? Tarn.Level : OnPond(p, 1.1f) ? Sites.PondLevel : 0;
+    /// The same for somebody who stands on the shore.
+    public static float Around(Vector3 p) => Mathf.Abs(p.y - Tarn.Level) < 25 && Tarn.Out(new Vector2(p.x, p.z)) < 45 ? Tarn.Level : OnPond(p, 2.5f) ? Sites.PondLevel : 0;
+    static bool OnPond(Vector3 p, float wide) => Mathf.Abs(p.y - Sites.PondLevel) < 15 && new Vector2((p.x - Sites.Pond.x) / Sites.PondLong, (p.z - Sites.Pond.y) / Sites.PondWide).sqrMagnitude < wide * wide;
     public float Depth(Vector3 p) => Still(p) - GroundAt(p);
-    public static Waters Kind(Vector3 p) => Tarn.Holds(p) ? Waters.Tarn : (new Vector2(p.x, p.z) - Sites.Bay).magnitude < 75 ? Waters.Lake | Waters.Bay : Waters.Lake;
+    public static Waters Kind(Vector3 p) => Tarn.Holds(p) ? Waters.Tarn : OnPond(p, 1.1f) ? Waters.Pond : (new Vector2(p.x, p.z) - Sites.Bay).magnitude < 75 ? Waters.Lake | Waters.Bay : Waters.Lake;
 
     WaterSearchParameters search;
     WaterSearchResult found;
     public float WaterAt(Vector3 p)
     {
         search.startPositionWS = p; search.targetPositionWS = p; search.error = 0.02f; search.maxIterations = 4;
-        return WaterLevel.Read(Tarn.Water && Tarn.Holds(p) ? Tarn.Water : water, search, ref found);
+        return WaterLevel.Read(Tarn.Water && Tarn.Holds(p) ? Tarn.Water : angler && angler.pond && angler.pond.enabled && OnPond(p, 1.1f) ? angler.pond : water, search, ref found);
     }
 
     /// 1 between the two hours, fading over `soft` hours outside them. Works across midnight.

@@ -141,7 +141,10 @@ public class SpeciesTests
         }
         var here = Landing(Vector3.zero, Vector3.zero);
         Assert.That((Landing(new Vector3(1031, 0, 230), new Vector3(1031, 0, 230)) - here).magnitude, Is.LessThan(0.05f));
-        Assert.That((Landing(new Vector3(1031, 0, 230), new Vector3(900, 0, 100)) - here).magnitude, Is.LessThan(1), "after a walk along the shore; the float on its half metre of line still swings from it");
+        // After a walk the float swings under the tip for minutes, and where it lands hangs on that swing: so against the same walk in the middle of the map.
+        Vector3 far = Landing(new Vector3(1031, 0, 230), new Vector3(900, 0, 100)), near = Landing(new Vector3(131, 0, 130), Vector3.zero);
+        Assert.That((far - near).magnitude, Is.LessThan(0.05f), "after a walk along the shore");
+        Assert.That((far - here).magnitude, Is.LessThan(1.5f), "after a walk, against none");
     }
 
     [Test]

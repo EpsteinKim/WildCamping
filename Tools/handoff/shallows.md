@@ -36,9 +36,9 @@ No line in WorldBuilder.Build: Wildlife makes the creature itself.
 - Angler: `Meet(who, kg, strength, from)` beside Choose, and `Shaded` is public. Nothing else; a float with no seen fish near it waits and bites as before.
 - A fish that takes is moved by FishingSim from then on; Holding shows its body until the take, Angler from the take on.
 
-## For the tackle agent (a37970846b364c4e6)
-- `Angler.Meet` is meant for the float. With the fly or the lure let it return null unless `Way == Tackle.Float`, or start your Chase from it: then a seen fish follows the lure.
-- Holding.Taste asks for Offer.Plain. Make `Offered` public and use it there, so that a crucian in sight prefers dough.
+## With the tackle (merged)
+- `Angler.Meet` returns null unless `Way == Tackle.Float`, and only a float is noticed. Fly and lure still bring the fish of Chase, not one in sight; they frighten by their splash. To join them: start Chase with the place, kind and weight of the nearest Holding.One.
+- The bait counts: Holding asks `Species.Taste(angler.Offered)`, so a crucian in sight comes to dough and leaves a fly alone.
 
 ## For the species agent
 - Signs.Pool is gone, `fish-signs` puts its trout there through Holding.

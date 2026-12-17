@@ -294,8 +294,7 @@ public class Holding : Creature
         }
     }
 
-    // shortcut: every bait counts as the plain float. When the tackle branch is merged, use the Offer that its Angler.Here() sets.
-    static float Taste(Group g) => g.who.Taste(Offer.Plain);
+    float Taste(Group g) => g.who.Taste(angler.Offered);
     float Eager(Group g) => Appetite.At(g.waters, g.level - w.GroundAt(g.home), Save.Clock());
 
     /// Turns away and lets it lie for a good while.
@@ -444,7 +443,8 @@ public class Holding : Creature
         bait = sim.HookPosition;
         // Update comes before the angler's, so the speed of the frame before counts too.
         fall = Mathf.Min(25, Mathf.Max(moved, fall - 60 * dt));
-        bool lies = angler.isActiveAndEnabled && sim.Fish == FishState.None && !sim.LineBroken && sim.LineLength > 1.2f && bait.y < Surface(bait) && moved < 1.5f;
+        // shortcut: fish in sight only care for the float; fly and lure have a fish of their own that follows (Chase), join the two when one in sight should do that.
+        bool lies = angler.isActiveAndEnabled && angler.Way == Tackle.Float && sim.Fish == FishState.None && !sim.LineBroken && sim.LineLength > 1.2f && bait.y < Surface(bait) && moved < 1.5f;
         drawn = lies ? drawn + dt : 0;
         if (drawn < 0.8f) { if (keen != null) Refuse(keen); return; }
         if (keen != null)
@@ -506,7 +506,7 @@ public class Holding : Creature
         Shoal.Fish next = null;
         foreach (var s in shoal.fish) if (Flat(s.at, bait) < 3 && (next == null || (s.at - bait).sqrMagnitude < (next.at - bait).sqrMagnitude)) next = s;
         if (next == null) return;
-        var spot = new Spot { waters = Wildlife.Kind(bait) | Waters.Island, depth = w.Depth(bait), hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain };
+        var spot = new Spot { waters = Wildlife.Kind(bait) | Waters.Island, depth = w.Depth(bait), hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain, offer = angler.Offered };
         var who = Species.Choose(spot, () => Random.value, _ => true, out float kg, out float strength);
         if (who != null && who.shoals) angler.Meet(who, kg, strength, next.at);
     }

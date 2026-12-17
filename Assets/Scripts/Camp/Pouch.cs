@@ -15,7 +15,7 @@ public class Pouch : Chore
     public event Action<bool> Opened;
     public event Action<Food> Ate;
 
-    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지" };
+    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각" };
 
     readonly List<Food> things = new();
     readonly List<Transform> lying = new();
@@ -24,15 +24,18 @@ public class Pouch : Chore
     float closing;
     int chosen;
     HandHold onCloth;
+    Baiting baiting;
 
     public override bool Busy => open || closing > 0;
     public bool Full => things.Count >= Most;
     public bool Has(Food food) => things.Contains(food);
+    public int Count(Food food) => things.FindAll(f => f == food).Count;
     public static string Name(Food food) => Names[(int)food];
 
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
+        baiting = GetComponent<Baiting>();
         cloth.gameObject.SetActive(false);
         onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
     }
@@ -40,7 +43,7 @@ public class Pouch : Chore
     void Start() => Save.Part("pouch", () => things.ConvertAll(f => (int)f), list =>
     {
         things.Clear();
-        foreach (int f in list) if (f >= 0 && f < Names.Length && things.Count < Most) things.Add((Food)f);
+        foreach (int f in list) if (f >= 0 && f < shapes.Length && shapes[f] && things.Count < Most) things.Add((Food)f);
     });
 
     public void Put(Food food) { if (!Full) things.Add(food); }
@@ -55,7 +58,7 @@ public class Pouch : Chore
         return true;
     }
 
-    bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] != Food.Twigs;
+    bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] < Food.Twigs;
     bool CanFry(CampSpot spot) => camper.stone && !Is(spot, CampSpot.Kind.Pot) && camper.stone.Takes(things[chosen]);
     bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs;
 
@@ -67,6 +70,7 @@ public class Pouch : Chore
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
+        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
 
@@ -74,6 +78,15 @@ public class Pouch : Chore
     {
         if (!open || things.Count == 0 || !held.There) return;
         var food = things[chosen];
+        if (Baiting.Is(food))
+        {
+            if (!baiting.Ready) return;
+            things.RemoveAt(chosen);
+            Lay();
+            Fold();
+            baiting.Begin(food);
+            return;
+        }
         if (CanBoil(spot)) { if (!camper.kettle.Drop(food)) { if (camper.kettle.pot.Sim.water >= 0.1f) Hint.Say("냄비가 가득 찼습니다"); return; } }
         else if (CanFry(spot)) { if (!camper.stone.Drop(food)) return; }
         else if (CanBurn(spot)) camper.fire.Sim.Lay();
@@ -87,16 +100,16 @@ public class Pouch : Chore
     {
         if (press.pouch && closing <= 0 && (open || camper.HandsFree))
         {
-            open = !open;
-            Opened?.Invoke(open);
-            if (open)
+            if (open) Fold();
+            else
             {
+                open = true;
+                Opened?.Invoke(true);
                 cloth.gameObject.SetActive(true);
                 cloth.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, -0.75f, 0.25f);
                 held = new Grip(cloth, eye, 0.6f);
                 Lay();
             }
-            else { closing = 0.4f; held.Again(); }
         }
         if (Busy) camper.Held[0] = onCloth;
         if (closing > 0)
@@ -113,6 +126,14 @@ public class Pouch : Chore
             var at = Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
             if ((lying[i].localPosition - at).sqrMagnitude > 1e-9f) lying[i].localPosition = Vector3.Lerp(lying[i].localPosition, at, 1 - Mathf.Exp(-12 * dt));
         }
+    }
+
+    void Fold()
+    {
+        open = false;
+        closing = 0.4f;
+        held.Again();
+        Opened?.Invoke(false);
     }
 
     /// Laid out from the middle; a full cloth piles up a little.

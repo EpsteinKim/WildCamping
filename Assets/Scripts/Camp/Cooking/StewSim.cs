@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Food { Mushroom, Berries, Garlic, Twigs, Fish }
+public enum Food { Mushroom, Berries, Garlic, Twigs, Fish, Caddis, Worm, Hopper, Scrap } // the last four are bait; saves hold the numbers
 
 /// A pot of water and what was put into it. Its public fields are its save.
 [Serializable]

@@ -149,7 +149,7 @@ public static class WallCheck
             Physics.SyncTransforms();
             for (float up = p.high - 0.5f; up > 0; up -= 1)
             {
-                string row = "";
+                string row = "", shape = "";
                 int hands = 0, feet = 0, all = 0;
                 for (float side = -p.wide / 2 + 2; side < p.wide / 2 - 2; side += 1)
                 {
@@ -164,8 +164,12 @@ public static class WallCheck
                         best = Mathf.Max(best, hand);
                     }
                     row += " " + Mathf.Min(9, (int)(best * 10));
+                    // How far the rock stands out from the even lean there, in decimetres: a belly, or a hollow where negative.
+                    float out_ = 0;
+                    for (int k = 0; k < 9; k++) if (Physics.Raycast(p.At(side + k % 3 * 0.35f, up + k / 3 * 0.35f, -up * p.Slope + 2.5f), p.into, out var deep, 5)) out_ += (2.5f - deep.distance) / 0.9f;
+                    shape += $"{out_,4:0}";
                 }
-                Debug.Log($"WALLHOLDS {name} {up,4:0.0} m:{row}   hands {100 * hands / Mathf.Max(1, all)} %, feet {100 * feet / Mathf.Max(1, all)} %");
+                Debug.Log($"WALLHOLDS {name} {up,4:0.0} m:{row}   hands {100 * hands / Mathf.Max(1, all)} %, feet {100 * feet / Mathf.Max(1, all)} %   out{shape}");
             }
         }
         Debug.Log("WALL SURVEYED");

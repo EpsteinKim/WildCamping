@@ -184,7 +184,7 @@ public static class TarnPlay
             angler.enabled = false;
         }
 
-        /// How often fish show in two minutes, here and at the first camp, at hours that should differ; and a picture before the rain.
+        /// How often fish show in a minute and a half, here and at the first camp, at hours that should differ; and a picture before the rain.
         IEnumerator Signs(Vector2 camp)
         {
             int rose = 0;
@@ -198,10 +198,10 @@ public static class TarnPlay
                 player.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.ProjectOnPlane((at == lake ? new Vector3(Sites.Bay.x, 0, Sites.Bay.y) : Over(0, 0, 0)) - at, Vector3.up)));
                 transform.localRotation = Quaternion.Euler(9, 0, 0);
                 Time.timeScale = 4;
-                for (float t = 0; t < 120; t += Time.deltaTime) { day.Show(hour); yield return null; }
+                for (float t = 0; t < 90; t += Time.deltaTime) { day.Show(hour); yield return null; }
                 Time.timeScale = 1;
                 yield return new WaitForSeconds(1.5f);
-                report.WriteLine($"{name}: {rose} rises in two minutes, appetite {Appetite.At(Wildlife.Kind(at), 2.5f, hour):0.00}");
+                report.WriteLine($"{name}: {rose} rises in a minute and a half, appetite {Appetite.At(Wildlife.Kind(at), 2.5f, hour):0.00}");
                 if (name.Contains("rain") || name.Contains("dawn")) Save("signs-" + name.Replace(", ", "-").Replace(' ', '-'));
             }
             Wildlife.Heard -= Heard;

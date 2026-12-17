@@ -10,6 +10,7 @@ public static class GroundBuilder
     const float Far = 16384;
     /// Degrees. On steeper ground loose stones and fallen wood would roll away.
     public const float StonesUpTo = 35;
+    const float PondShore = 34; // all of its waterline lies within
 
     public static void Add(GameObject player, Terrain ground)
     {
@@ -53,7 +54,8 @@ public static class GroundBuilder
                 float straight = ox && oz ? (At(0, 0) + At(1, 0) + At(0, 1) + At(1, 1)) / 4 : ox ? (At(0, 0) + At(1, 0)) / 2 : oz ? (At(0, 0) + At(0, 1)) / 2 : At(0, 0);
                 float round = oz ? Curve(Row(-1), Row(0), Row(1), Row(2)) : Row(0);
                 float y = straight * Landscape.Height + Landscape.Bottom, px = i * cell, pz = j * cell;
-                float shore = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(y) - 1) / 1.5f), high = Mathf.SmoothStep(0, 1, (y - 480) / 80);
+                float pond = new Vector2(px - Landscape.Size / 2 - Sites.Pond.x, pz - Landscape.Size / 2 - Sites.Pond.y).magnitude;
+                float shore = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(pond < PondShore ? y - Sites.PondLevel : y) - 1) / 1.5f), high = Mathf.SmoothStep(0, 1, (y - 480) / 80);
                 y = Mathf.Lerp(straight, round, Mathf.Max(shore, high)) * Landscape.Height + Landscape.Bottom;
                 // Small coves and bars along the waterline.
                 y += shore * ((Mathf.PerlinNoise(px / 6.3f + 40, pz / 6.3f + 40) - 0.5f) * 0.22f + (Mathf.PerlinNoise(px / 2.3f + 90, pz / 2.3f + 90) - 0.5f) * 0.08f);
@@ -92,6 +94,7 @@ public static class GroundBuilder
         m.SetTexture("_GroundNoise", noise);
         m.SetTexture("_GroundShape", Openness(terrain.terrainData, name));
         m.SetFloat("_Canopy", canopy ? 1 : 0);
+        m.SetVector("_Pond", new Vector4(Sites.Pond.x, Sites.Pond.y, canopy ? 0 : PondShore, Sites.PondLevel));
         EditorUtility.SetDirty(m);
         // The far, flattened copy of the ground is what made distant mountains look like clay.
         terrain.basemapDistance = 20000;

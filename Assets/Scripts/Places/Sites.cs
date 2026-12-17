@@ -36,8 +36,10 @@ public static class Sites
             if (d < 1) y = PondLevel - 0.15f - 3.2f * Mathf.Pow(1 - d * d, 0.7f);
             else
             {
-                y = Mathf.Min(y, PondLevel + 0.4f + outside * 1.15f);
-                y = Mathf.Max(y, Mathf.Lerp(PondLevel + 0.45f, y, Mathf.SmoothStep(0, 1, (outside - 2.5f) / 6)));
+                // Fallen rock has built a shore under the banks, here wide, there none.
+                float shore = Mathf.Clamp(Mathf.PerlinNoise(dx / 9 + 20, dz / 9 + 20) * 9 - 2, 0.5f, 5);
+                y = Mathf.Min(y, PondLevel + 0.1f + Mathf.Min(outside, shore) * 0.28f + Mathf.Max(0, outside - shore) * 1.25f);
+                y = Mathf.Max(y, Mathf.Lerp(PondLevel + 0.1f + 0.35f * Mathf.Clamp01(outside / 3), y, Mathf.SmoothStep(0, 1, (outside - 2.5f) / 6)));
             }
             var from = Pond + new Vector2(dx, dz) - Sill;
             float along = Vector2.Dot(from, SpillWay), aside = Mathf.Abs(from.x * SpillWay.y - from.y * SpillWay.x);

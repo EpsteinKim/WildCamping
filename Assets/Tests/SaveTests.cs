@@ -42,6 +42,46 @@ public class SaveTests
 
     void Forget() { Save.Close(); (caught, at) = (new(), Vector3.zero); }
 
+    /// As the game wrote it before the seven new fish, the map and the hot stone.
+    const string Before = @"{""version"":1,""parts"":[
+        {""name"":""catches"",""data"":""{\""value\"":[{\""kind\"":\""무지개송어\"",\""kg\"":1.5,\""hours\"":18.25,\""where\"":\""동쪽 물가\"",\""released\"":false},{\""kind\"":\""늙은 곤들매기\"",\""kg\"":4.8,\""hours\"":29.93,\""where\"":\""호수 한가운데\"",\""released\"":true}]}""},
+        {""name"":""bag"",""data"":""{\""value\"":[1.5]}""},
+        {""name"":""fire"",""data"":""{\""value\"":{\""logs\"":[],\""lit\"":true,\""flame\"":0.5,\""coals\"":0.1,\""kindling\"":0}}""}]}";
+
+    [Test]
+    public void ASaveFromBeforeTheNewFishTheMapAndTheStone()
+    {
+        List<Catch> catches = new();
+        var chart = new Chart();
+        var stone = new Platter();
+        var fire = new FireSim();
+        Save.Part("catches", () => catches, list => catches = list);
+        Save.Part("map", chart.Keep, chart.Restore);
+        Save.Part("stone", () => stone, p => stone = p);
+        Save.Part("fire", fire.Keep, fire.Restore);
+        stone.pieces.Add(new Platter.Piece { food = Food.Fish, kg = 1 }); // left from another journey
+        File.WriteAllText(Slot, Before);
+
+        Assert.That(Save.Continue());
+        Assert.That(catches.Count, Is.EqualTo(2));
+        Assert.That((catches[0].kind, catches[0].kg, catches[0].where, catches[0].released), Is.EqualTo(("무지개송어", 1.5f, "동쪽 물가", false)));
+        Assert.That(catches[1].released && catches[1].hours == 29.93);
+        Assert.That(catches.TrueForAll(c => Species.Of(c.kind) != null), "every kind of then is still known");
+        Assert.That(chart.Empty && chart.Places.Count == 0, "an empty map");
+        Assert.That(stone.pieces, Is.Empty, "nothing on the stone");
+        Assert.That(fire.Lit && !fire.Slab, "the stone waits beside the fire");
+
+        // Played on with the new things, written and read again.
+        catches.Add(new Catch { kind = "쏘가리", kg = 1.1f, hours = 42, where = "먼 물가" });
+        stone.pieces.Add(new Platter.Piece { food = Food.Fish, kg = 0.15f, kind = "쏘가리" });
+        Assert.That(Save.Write());
+        (catches, stone) = (new(), new());
+        Assert.That(Save.Continue());
+        Assert.That(catches.ConvertAll(c => c.kind), Is.EqualTo(new[] { "무지개송어", "늙은 곤들매기", "쏘가리" }));
+        Assert.That(stone.pieces[0].kind, Is.EqualTo("쏘가리"));
+        Assert.That(File.ReadAllText(Slot), Does.Contain("bag"), "parts nobody asked for stay");
+    }
+
     [Test]
     public void RoundTrip()
     {

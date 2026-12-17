@@ -44,7 +44,8 @@ public static class CampBuilder
         camper.ground = ground;
         camper.woodpile = pile;
         camper.stickShape = Model("stick");
-        camper.roasts = new[] { new Camper.OnStick { skin = Skin("fish", null, Color.white, 0.6f, heat: "_ROASTED") }, new Camper.OnStick { kind = Angler.Catfish, skin = Skin("catfish", null, Color.white, 0.6f, heat: "_ROASTED") } };
+        camper.roasts = new[] { new Camper.OnStick { skin = Skin("fish", null, Color.white, 0.6f, heat: "_ROASTED") }, new Camper.OnStick { kind = Angler.Catfish, skin = Skin("catfish", null, Color.white, 0.6f, heat: "_ROASTED") } }
+            .Concat(Species.All.Skip(5).Where(s => !s.spared).Select(s => new Camper.OnStick { kind = s.name, skin = Skin(s.model, null, Color.white, 0.6f, heat: "_ROASTED") })).ToArray();
         camper.steam = Particles("Steam", camp, 2.2f, 0.5f, 0.05f, 0.35f, 0.04f);
         Debug.Log("CAMP ADDED " + hearth);
     }

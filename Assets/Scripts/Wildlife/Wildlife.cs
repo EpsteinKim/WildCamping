@@ -59,7 +59,7 @@ public class Wildlife : MonoBehaviour
         foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         last = Feet;
         Woods = new Thicket(ground);
-        all.AddRange(new Creature[] { new Rings(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Midges(), new Damselfly(), new Moths() });
+        all.AddRange(new Creature[] { new Rings(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Smelt(), new Signs(), new Midges(), new Damselfly(), new Moths() });
         foreach (var c in all) c.Join(this);
     }
 
@@ -178,6 +178,7 @@ public class Thicket
     public TreeInstance this[int i] => trees[i];
     public Vector3 At(int i) => origin + Vector3.Scale(trees[i].position, size);
     public bool IsTree(int i) => trees[i].prototypeIndex < 3;
+    public bool IsRock(int i) => trees[i].prototypeIndex is >= 5 and < 18;
     public Vector3 Spot(int i, Vector3 local)
     {
         var t = trees[i];

@@ -1,0 +1,258 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// Stages `fish-<model>` of `-campcheck`: goes where a kind lives at its hour, catches one by itself, holds it up for a picture, and keeps it or lets it go.
+/// `fish-notebook` shows the notebook full, `fish-signs` what the water tells. Each ends by itself within three minutes and at the first exception. Tools/check_species.sh
+public static partial class CampLifePlay
+{
+    /// Where to stand for the trout of the brook and where the float then falls, the best first: a click throws this far, up the water from the bank below the pool.
+    public static List<(Vector3 stand, Vector3 target)> BrookStands(System.Func<Vector3, float> ground, Vector3 sun)
+    {
+        var all = new List<(float worth, Vector3 stand, Vector3 target)>();
+        var run = Brook.Down;
+        for (int i = 20; i < run.Length - 60; i++)
+        {
+            var n = run[i];
+            var target = new Vector3(n.at.x, n.level, n.at.y);
+            // Room for the float on all sides, and for it to drift.
+            float least = Enumerable.Range(i - 2, 7).Min(k => Mathf.Min(run[k].deep, run[k].half * 0.4f)) - n.speed * 0.15f;
+            for (int k = i + 4; k < i + 16; k++)
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var b = run[k];
+                    var at = b.at + new Vector2(-b.along.y, b.along.x) * (side * (b.half + 0.5f));
+                    var stand = new Vector3(at.x, 0, at.y);
+                    stand.y = ground(stand);
+                    float up = stand.y - n.level, far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude;
+                    // With the sun in the back one's shadow lies on the water and nothing comes.
+                    if (Vector3.Angle(new Vector3(sun.x, 0, sun.z), new Vector3(stand.x - target.x, 0, stand.z - target.z)) < 35 && sun != Vector3.zero) continue;
+                    if (up is > -1 and < 1.2f) all.Add((least - Mathf.Abs(far - Flicked(up)) * 0.4f, stand, target));
+                }
+        }
+        return all.OrderByDescending(a => a.worth).Select(a => (a.stand, a.target)).ToList();
+    }
+
+    /// How far from the feet a click throws, standing so high over the water.
+    public static float Flicked(float up) => 5 + up * 0.5f;
+
+    /// Boulders in the lake with water for a mandarin fish beside them that a cast reaches from dry or wadable ground, the nearest to `from` first.
+    public static List<(Vector3 stand, Vector3 target, Vector3 rock)> Boulders(Thicket woods, int count, System.Func<Vector3, float> ground, Vector3 from)
+    {
+        var all = new List<(Vector3, Vector3, Vector3)>();
+        foreach (int i in Enumerable.Range(0, count).Where(i => woods.IsRock(i) && woods[i].widthScale > 0.7f && ground(woods.At(i)) is < -0.1f and > -3).OrderBy(i => (woods.At(i) - from).sqrMagnitude))
+        {
+            var rock = woods.At(i);
+            var found = from a in Enumerable.Range(0, 24)
+                        from r in new[] { 2.5f, 4, 5.5f }
+                        let target = new Vector3(rock.x, 0, rock.z) + Quaternion.Euler(0, a * 15, 0) * Vector3.forward * r
+                        where ground(target) < -1.4f
+                        from b in Enumerable.Range(0, 24)
+                        from far in new[] { 12.5f, 15, 18 }
+                        let stand = target + Quaternion.Euler(0, b * 15, 0) * Vector3.forward * far
+                        let y = ground(stand)
+                        where y is > -0.3f and < 1.5f
+                        orderby far, Mathf.Abs(y - 0.2f)
+                        select (new Vector3(stand.x, y, stand.z), target, rock);
+            var best = found.Take(1).ToList();
+            all.AddRange(best);
+        }
+        return all;
+    }
+
+    partial class Runner
+    {
+        IEnumerator Guard()
+        {
+            Application.logMessageReceived += (_, _, type) => { if (type == LogType.Exception) Application.Quit(); };
+            yield return new WaitForSecondsRealtime(150);
+            Log("WRONG out of time");
+            Application.Quit();
+        }
+
+        IEnumerator Species_(string what)
+        {
+            StartCoroutine(Guard());
+            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), _ => CatchKind(Species.All.First(s => s.model == what)) };
+        }
+
+        /// From a place in the water to the nearest standing ground, and how far that is.
+        bool Shore(Vector3 target, out Vector3 stand, float near = 7, float far = 17)
+        {
+            stand = default;
+            for (float r = near; r < far; r += 0.7f)
+                for (int a = 0; a < 24; a++)
+                {
+                    var p = target + Quaternion.Euler(0, a * 15, 0) * Vector3.forward * r;
+                    if (Ground(p) is > 0.05f and < 0.5f) { stand = p; return true; }
+                }
+            return false;
+        }
+
+        (Vector3 stand, Vector3 target, float hour) Place(string model)
+        {
+            var dice = new System.Random(4);
+            Vector3 Around(Vector2 c, float reach) { float a = (float)dice.NextDouble() * 6.28f, r = Mathf.Sqrt((float)dice.NextDouble()) * reach; return new(c.x + Mathf.Cos(a) * r, 0, c.y + Mathf.Sin(a) * r); }
+            (Vector3, Vector3, float) Find(Vector2 c, float reach, float least, float most, float hour)
+            {
+                for (int i = 0; i < 4000; i++)
+                {
+                    var p = Around(c, reach);
+                    if (-Ground(p) > least && -Ground(p) < most && Shore(p, out var s)) return (s, p, hour);
+                }
+                throw new System.Exception("no place for " + model);
+            }
+            switch (model)
+            {
+                case "crucian": return Find(Sites.Bay, 80, 1.1f, 1.5f, 5.5f);
+                case "carp": return Find(Sites.Bay, 75, 1.8f, 4, 16);
+                case "smelt": return Find(Island.Centre, 60, 2.6f, 9, 6.3f);
+                case "mandarin":
+                    var (by, beside, _) = Boulders(FindAnyObjectByType<Wildlife>().Woods, Land.terrainData.treeInstanceCount, Ground, player.transform.position).First();
+                    return (by, beside, 18.8f);
+                case "masu":
+                    FindAnyObjectByType<Day>().Show(24 + 19);
+                    var (bank, pool) = BrookStands(Ground, FindAnyObjectByType<Wildlife>().Sunward).First();
+                    return (bank, pool, 19);
+                case "lenok": return (new(Brook.Place(-6, 19.5f).x, 0, Brook.Place(-6, 19.5f).y), Brook.Pool, 6);
+                case "taimen": return (new(800, 0, 40), new(780, 0, 40), 22);
+            }
+            throw new System.ArgumentException(model);
+        }
+
+        IEnumerator CatchKind(Species s)
+        {
+            var angler = On<Angler>();
+            var camper = On<Camper>();
+            var day = FindAnyObjectByType<Day>();
+            var (stand, target, hour) = Place(s.model);
+            day.Show(24 + hour);
+            angler.bot = true;
+            angler.only = s.name;
+            if (s.model == "taimen")
+            {
+                var boat = FindAnyObjectByType<Boat>();
+                boat.Crewed = true;
+                boat.Lay(new Pose(stand, Quaternion.Euler(0, -90, 0)));
+                yield return Wait(2);
+                Look(target + Vector3.up * 1.5f);
+            }
+            else yield return Go(stand, new Vector3(target.x, Ground(stand) + 1.2f, target.z));
+            yield return Wait(1);
+            var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
+            float far = Vector3.Distance(stand, target), hold = s.model == "masu" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
+            int plucks = 0, leaps = 0, casts = 0;
+            FishingSim watched = null;
+            var last = FishState.None;
+            Log($"{s.name}: stands at {player.transform.position}, the place is {far:0.0} m off and {-Ground(target):0.0} m deep");
+            while (angler.Sim.Fish != FishState.Landed)
+            {
+                var sim = angler.Sim;
+                if (sim != watched) { watched = sim; sim.Happened += e => { if (e == FishingEvent.Nibble) plucks++; if (e == FishingEvent.Leapt) leaps++; if (e is not FishingEvent.Nibble) Log($"  {Time.time:0.0} {e}"); }; }
+                Time.timeScale = sim.Fish is FishState.None or FishState.Approaching or FishState.Hooked ? 3 : 1;
+                if (sim.Fish != last) { if (sim.Fish == FishState.Taking) took = Time.time; if (sim.Fish == FishState.Hooked) hooked = Time.time; last = sim.Fish; }
+                if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
+                {
+                    yield return null; yield return null; // the angler has to see it wound in before the button is let go
+                    angler.Reel = false;
+                    yield return Wait(0.5f);
+                    Time.timeScale = 1;
+                    angler.Hold = true; yield return Wait(hold); angler.Hold = false;
+                    yield return Wait(3.5f);
+                    var f = angler.Sim.FloatPosition;
+                    float went = new Vector2(f.x - player.transform.position.x, f.z - player.transform.position.z).magnitude;
+                    Log($"  cast {++casts}, held {hold:0.00} s, went {went:0.0} m, ground {f.y - Ground(f):0.0} m below the float, \"{angler.Note}\"");
+                    if (s.model != "masu") hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
+                    since = Time.time;
+                    rest = f.y;
+                    if ((float)wait.GetValue(angler) > 2) wait.SetValue(angler, 2f);
+                    continue;
+                }
+                if (sim.Fish is FishState.Nibbling or FishState.Taking) { highest = Mathf.Max(highest, sim.FloatPosition.y - rest); lowest = Mathf.Min(lowest, sim.FloatPosition.y - rest); }
+                if (sim.Fish == FishState.Taking && Time.time - took > s.nature.keeps.x * 0.75f && Time.time - strike > 1) { strike = Time.time; yield return Shot($"{s.model}-1-take"); angler.Hold = true; yield return null; yield return null; angler.Hold = false; }
+                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > 12;
+                yield return null;
+            }
+            angler.Reel = false;
+            Time.timeScale = 1;
+            Log($"{Angler.Catches[^1].kind} {angler.CaughtKg:0.000} kg at {Angler.Catches[^1].where}, {casts} casts, {plucks} plucks, float from {lowest:0.000} to {highest:0.000} m, {leaps} leaps, fight {Time.time - hooked:0} s");
+            Expect(Angler.Catches[^1].kind == s.name, "the kind that was meant");
+            day.Show(24 + 9.5f);
+            yield return Wait(2.2f);
+            yield return Big($"{s.model}-2-hand", 1);
+            int had = camper.FishInBag;
+            angler.Hold = true; yield return null; yield return null; angler.Hold = false; yield return Wait(1);
+            if (s.spared) Expect(camper.FishInBag == had && Angler.Catches[^1].released, $"cannot be kept; kneels {angler.Kneeling}, \"{angler.Note}\"");
+            else Expect(camper.FishInBag == had + 1 && !Angler.Catches[^1].released, "kept");
+            if (angler.Kneeling) { yield return Wait(2.2f); yield return Shot($"{s.model}-3-let-go"); while (angler.Kneeling) yield return null; }
+            if (s.spared) yield break;
+            Save.Write(); Save.Continue(); yield return null;
+            Expect(camper.FishInBag == had + 1 && Angler.Catches[^1].kind == s.name, "read back from the save");
+            var fire = FindAnyObjectByType<Campfire>();
+            var hearth = fire.transform.position;
+            fire.Light(); fire.Sim.Tick(60);
+            yield return Go(hearth + new Vector3(0.9f, 0, 0.9f), hearth + Vector3.up * 0.4f);
+            yield return Press(Key.E); yield return Wait(2);
+            Expect(camper.Cooking != null, "on the stick");
+            camper.Cooking?.Tick(40, 70, 70);
+            yield return Shot($"{s.model}-4-stick");
+        }
+
+        IEnumerator FullNotebook()
+        {
+            FindAnyObjectByType<Day>().Show(24 + 12);
+            var dice = new System.Random(2);
+            foreach (var s in Species.All)
+                for (int i = 0; i < (s.single ? 1 : 3); i++)
+                    Angler.Catches.Add(new Catch { kind = s.name, kg = Mathf.Lerp(s.haunts[0].small, s.haunts[0].large, (float)dice.NextDouble()), hours = 24 + s.haunts[0].from + 0.6f, where = "섬", released = s.spared || i == 1 });
+            yield return Wait(1);
+            yield return Press(Key.N); yield return Wait(2);
+            for (int i = 0; i < Notebook.Spreads; i++) { yield return Big($"notebook-{i + 1}", 1); yield return Press(Key.E); yield return Wait(1); }
+            Expect(!On<Walker>().HandsFull, "closed after the last page");
+        }
+
+        IEnumerator ShowSigns()
+        {
+            var day = FindAnyObjectByType<Day>();
+            On<Angler>().enabled = false;
+            day.Show(24 + 7);
+            var place = Brook.Place(-4, 15.5f);
+            yield return Go(new(place.x, 0, place.y), new(Brook.Foot.x, Brook.Floor + 1, Brook.Foot.y));
+            var life = FindAnyObjectByType<Wildlife>();
+            var signs = life.Get<Signs>();
+            T Get<T>(string name) => (T)typeof(Signs).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(signs);
+            typeof(Signs).GetField("leap", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(signs, 3f);
+            float begun = Time.time;
+            while (Get<float>("flown") < 0.35f && Time.time - begun < 30) yield return null;
+            yield return Shot("signs-1-lenok");
+            Expect(Get<float>("flown") >= 0, "a lenok jumps at the fall");
+
+            var run = Brook.Down;
+            var pool = Get<List<Brook.Node>>("pools").OrderByDescending(n => n.deep).First();
+            int at = System.Array.FindIndex(run, n => n.s >= pool.s) + 22;
+            yield return Go(new(run[at].at.x - run[at].along.y * (run[at].half + 1), 0, run[at].at.y + run[at].along.x * (run[at].half + 1)), new(pool.at.x, pool.level, pool.at.y));
+            begun = Time.time;
+            while (!(Get<global::Fish>("holder") is { } h && h && h.gameObject.activeSelf) && Time.time - begun < 12) yield return null;
+            var trout = Get<global::Fish>("holder");
+            Expect(trout && trout.gameObject.activeSelf, $"a trout holds in the brook, of {Get<List<Brook.Node>>("pools").Count} pools");
+            if (trout) { Look(trout.transform.position); Camera.main.fieldOfView = 20; yield return Wait(1.5f); yield return Shot("signs-2-brook"); Camera.main.fieldOfView = 60; }
+
+            var (stand, target, _) = Place("smelt");
+            yield return Go(stand, target);
+            begun = Time.time;
+            while (life.Get<Smelt>().fish.Count == 0 && Time.time - begun < 25) { player.transform.Rotate(0, 60 * Time.deltaTime, 0); yield return null; }
+            Expect(life.Get<Smelt>().fish.Count > 0, "a shoal off the island");
+            if (life.Get<Smelt>().fish.Count > 0) { Look(life.Get<Smelt>().fish[0].at); yield return Wait(2.5f); Look(life.Get<Smelt>().fish[0].at); Camera.main.fieldOfView = 35; yield return null; yield return null; yield return Shot("signs-3-smelt"); Camera.main.fieldOfView = 60; }
+
+            (stand, target, _) = Place("carp");
+            day.Show(24 + 16);
+            yield return Go(stand, target);
+            typeof(Signs).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(signs, 0.5f);
+            yield return Wait(1.8f);
+            yield return Shot("signs-4-carp");
+        }
+    }
+}

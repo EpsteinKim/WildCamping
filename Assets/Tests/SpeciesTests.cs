@@ -133,7 +133,7 @@ public class SpeciesTests
         {
             var sim = new FishingSim(start + Vector3.up * 2.5f, 0, 1);
             for (int i = 0; i < 3600; i++) sim.Tick(1 / 60f, Vector3.Lerp(start, at, i / 3599f) + Vector3.up * 2.5f, 0, 4); // carried there with the line wound in
-            for (int i = 0; i < 60; i++) sim.Tick(1 / 60f, at + Vector3.up * 2.5f, 0, 4);
+            for (int i = 0; i < 1200; i++) sim.Tick(1 / 60f, at + Vector3.up * 2.5f, 0, 4); // until the float hangs still
             Assert.That(sim.Cast(new Vector3(2, 8, 13)));
             for (int i = 0; i < 300; i++) sim.Tick(1 / 60f, at + Vector3.up * 2.5f, 0, 0);
             Assert.That((sim.Line[^1] - sim.FloatPosition).magnitude, Is.LessThan(0.05f));

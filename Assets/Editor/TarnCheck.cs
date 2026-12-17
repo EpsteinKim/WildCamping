@@ -177,4 +177,42 @@ public static class TarnCheck
         Shoot(File.ReadAllText("Logs/tarn/shots.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries));
         Debug.Log("TARN ROUND DONE");
     }
+
+    /// Rises in half a minute on the real ground, the mean of 300 watchers at each water and hour, and then the unit tests.
+    public static void Signs()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Vector3 On(Vector2 p) => new(p.x, ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y, p.y);
+        float Depth(Vector3 p) => Wildlife.Still(p) - ground.SampleHeight(p) - ground.transform.position.y;
+        var home = GameObject.Find("Player").transform.position;
+        Vector2 Edge(Vector2 p) { while (Depth(On(p)) < 0.1f) p.x -= 0.2f; return p; }
+        var rain = Weather.Of(1);
+        int dry = 1;
+        while (Weather.Of(dry - 1).Comes || Weather.Of(dry).Comes || Weather.Of(dry + 1).Comes) dry++;
+        var hours = new (string, double)[] { ("noon", dry * 24 + 13), ("morning", dry * 24 + 9.5), ("dusk", dry * 24 + 18.5), ("night", dry * 24 + 23), ("before rain", rain.Start - 0.5), ("after rain", rain.Start + rain.Long + 0.6) };
+        bool good = true;
+        foreach (var (name, at) in new[] { ("first camp, at the water", Edge(new Vector2(home.x, home.z))), ("drowned trees", new Vector2(1010, 392)), ("tarn", TarnBuilder.Camp), ("pond", Sites.Pond + new Vector2(-17, -9.8f)) })
+        {
+            var feet = On(at);
+            var line = new List<string>();
+            float noon = 0;
+            foreach (var (when, clock) in hours)
+            {
+                float sum = 0;
+                for (int seed = 0; seed < 300; seed++)
+                {
+                    var dice = new System.Random(seed);
+                    for (float t = 0; t < 30; t += Appetite.Beat) if (Appetite.Rises(feet, Depth, Wildlife.Kind, clock, () => (float)dice.NextDouble(), out _, out _)) sum++;
+                }
+                if (when == "noon") noon = sum / 300;
+                else if (sum / 300 <= noon || when.Contains("rain") && sum / 300 < noon + 2) good = false;
+                line.Add($"{when} {sum / 300:0.0}");
+            }
+            if (feet.y - Wildlife.Around(feet) > 12) good = false;
+            Debug.Log($"TARN SIGNS {name}, {feet.y - Wildlife.Around(feet):0.0} m over the water: {string.Join(", ", line)}");
+        }
+        Debug.Log($"TARN SIGNS {(good ? "ok" : "WRONG")}");
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // this assembly does not know that one
+    }
 }

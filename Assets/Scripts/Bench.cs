@@ -88,14 +88,15 @@ public static class Bench
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
             var day = FindAnyObjectByType<Day>();
             double start = Day.Clock;
-            foreach (var (name, x, z, up, yaw, pitch) in Has("-wall") ? new[]
+            float[] spot = After("-at")?.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); // x, z, yaw of a view the survey found
+            foreach (var (name, x, z, up, yaw, pitch) in spot != null ? new[] { ("at", spot[0], spot[1], 1.65f, spot[2], 4f) } : Has("-wall") ? new[]
             {
                 ("foot", 46f, 1476f, 1.65f, -12f, -32f), ("ledge", 66f, 1664.5f, 1.65f, 20f, -30f), ("shoulder", 70f, 1876f, 1.65f, -75f, -22f), ("summit", -109f, 1806f, 1.65f, 100f, 12f),
                 ("face", 100f, 1664.6f, 1.65f, -0.6f, -20f), ("arm", 49.6f, 1885.9f, 1.65f, -94.6f, -10f),
             } : new[]
             {
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
-                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
+                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f), ("deep", -1564f, -39f, 1.65f, 90f, 4f),
                 ("fall", 1003f, -786f, 1.65f, 148f, -20f), ("spring", 1016f, -1160f, 1.65f, 146f, 12f),
             })
             {

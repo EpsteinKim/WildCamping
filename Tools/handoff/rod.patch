@@ -1,0 +1,26 @@
+diff --git a/Assets/Scripts/Angler.cs b/Assets/Scripts/Angler.cs
+index fee2a0f..46a7879 100644
+--- a/Assets/Scripts/Angler.cs
++++ b/Assets/Scripts/Angler.cs
+@@ -96,6 +96,7 @@ public class Angler : MonoBehaviour
+             }
+         blank.vertices = verts;
+         blank.triangles = tris;
++        blank.bounds = new Bounds(Vector3.forward * RodLength / 2, Vector3.one * RodLength * 2); // wherever it bends
+         Part("Blank", blank, rodSkin, rod);
+         foreach (var t in Instantiate(handle, rod).GetComponentsInChildren<Transform>())
+         {
+@@ -423,9 +424,10 @@ public class Angler : MonoBehaviour
+                 verts[r * Sides + s] = end + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+             }
+         }
+-        blank.vertices = verts;
+-        blank.RecalculateNormals();
+-        blank.RecalculateBounds();
++        // Quietly: a renderer that hears of a new shape makes the engine sort every tree again, every frame.
++        const MeshUpdateFlags quiet = MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontRecalculateBounds;
++        blank.SetVertices(verts, 0, verts.Length, quiet);
++        blank.RecalculateNormals(quiet);
+         return rod.TransformPoint(end);
+     }
+ 

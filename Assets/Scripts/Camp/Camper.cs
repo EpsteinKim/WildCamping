@@ -52,7 +52,9 @@ public class Camper : MonoBehaviour
     public bool HandsFree => !log && Cooking == null && !Busy;
 
     public const float Standing = 1.65f;
-    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, BitesEnd = 0.6f + 3 * BiteSeconds, MealSeconds = BitesEnd + 1.7f, StickLength = 1.15f, Arm = 2.7f;
+    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, BitesEnd = 0.6f + 3 * BiteSeconds, MealSeconds = BitesEnd + 1.7f, Arm = 2.7f;
+    // The model is 1.15 m long and drawn longer: from the seats a shorter one would not reach the fire.
+    const float Stretch = 1.25f, StickLength = 1.15f * Stretch, FistFromEnd = 0.09f;
 
     readonly Queue<(float kg, string kind)> bag = new();
     OnStick roast;
@@ -250,7 +252,8 @@ public class Camper : MonoBehaviour
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
-        onStick = new HandHold(stickEnd, Vector3.forward * 0.09f, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
+        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
+        stick.localScale = new Vector3(1, 1, Stretch);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         fish.GetComponent<MeshFilter>().sharedMesh = roast.shape;
@@ -264,6 +267,13 @@ public class Camper : MonoBehaviour
         // Start with the fish over the fire when it is looked at.
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
         (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
+    }
+
+    /// The middle of the crooked stick at a distance from its thick end, in the model's space. Tools/make_camp.py draws it so.
+    public static Vector3 StickAt(float from)
+    {
+        float t = from / StickLength;
+        return new Vector3(-0.012f * Mathf.Sin(t * 5) * (1 - t), 0.01f * Mathf.Sin(t * 8 + 1) * (1 - t), -from / Stretch);
     }
 
     void Roast(float dt, bool turn, float push)
@@ -295,12 +305,14 @@ public class Camper : MonoBehaviour
             if (past.y is > -0.1f and < 0.3f && new Vector2(past.x, past.z).magnitude < clearance) aim += new Vector3(past.x, 0, past.z).normalized * (clearance - new Vector2(past.x, past.z).magnitude);
         }
         var eaten = Vector4.zero;
+        float fist = along - FistFromEnd; // from the middle of the fish to the hand
         if (meal >= 0)
         {
             // Held low, and brought up to the mouth for three bites: the back behind the head, the back towards the tail, then turned over for the belly.
             meal += dt;
             float low = Mathf.SmoothStep(0, 1, meal / 0.6f), bite = Mathf.Clamp(meal - 0.6f, 0, 3 * BiteSeconds - 0.001f) / BiteSeconds;
             float up = Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2);
+            fist = Mathf.Lerp(fist, length * 0.5f + 0.24f, low); // the hand slides up the stick, or the mouth would be out of its reach
             grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.52f, 0.43f), new Vector3(0.72f, -0.42f, 0.32f), up)), low);
             aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.06f, -0.27f, 0.5f), new Vector3(0.05f, -0.165f, 0.35f), up)), low);
             Nod(up);
@@ -317,15 +329,26 @@ public class Camper : MonoBehaviour
             grip += slide + show;
         }
         hand = Quaternion.Slerp(hand, Quaternion.LookRotation(aim - grip), 1 - Mathf.Exp(-9 * dt));
-        var at = aim - hand * Vector3.forward * along;
+        // The stick turns towards the shoulder until the fist can close round it, and comes nearer if even that is not enough.
+        var shoulder = Hands.Shoulder(eye, 1);
+        var back = shoulder - aim;
+        float most = Hands.Grasp, off_ = back.magnitude;
+        if (off_ > fist + most) (aim, off_) = (shoulder - back * ((fist + most) / off_), fist + most);
+        float wide = Mathf.Acos(Mathf.Clamp((off_ * off_ + fist * fist - most * most) / (2 * off_ * fist), -1, 1));
+        hand = Quaternion.FromToRotation(hand * Vector3.back, Vector3.RotateTowards(back.normalized, hand * Vector3.back, wide, 0)) * hand;
+        var at = aim - hand * Vector3.forward * fist;
         stickEnd.SetPositionAndRotation(at, hand);
         Held[1] = onStick;
-        stick.SetPositionAndRotation(at, hand * Quaternion.Euler(0, 0, spin) * Quaternion.Euler(0, 180, 0)); // the model points along -z
+        // Rolled about the line from the fist to the fish; the model points along -z.
+        var roll = hand * Quaternion.Euler(0, 0, spin) * Quaternion.Euler(0, 180, 0);
+        Vector3 inFist = Vector3.Scale(StickAt(along - fist), stick.localScale), inFish = Vector3.Scale(StickAt(along), stick.localScale);
+        stick.rotation = roll * Quaternion.FromToRotation(inFish - inFist, Vector3.back);
+        stick.position = at - stick.rotation * inFist;
         fish.localScale = Vector3.one * size;
-        fish.rotation = stick.rotation;
-        fish.position = at + hand * Vector3.forward * along - fish.rotation * box.center * size;
+        fish.rotation = roll;
+        fish.position = aim - fish.rotation * box.center * size;
 
-        var middle = at + hand * Vector3.forward * along;
+        var middle = aim;
         // Flanks face the fish's own -x and +x.
         Vector3 left = fish.rotation * Vector3.left, from = middle - fire.Coals;
         float half = box.extents.x * size;

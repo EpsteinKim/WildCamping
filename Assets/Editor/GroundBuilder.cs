@@ -10,6 +10,7 @@ public static class GroundBuilder
     const float Far = 16384;
     /// Degrees. On steeper ground loose stones and fallen wood would roll away.
     public const float StonesUpTo = 35;
+    const float PondShore = 34; // all of its waterline lies within
 
     public static void Add(GameObject player, Terrain ground)
     {
@@ -32,7 +33,7 @@ public static class GroundBuilder
         Debug.Log("GROUND DRESSED");
     }
 
-    /// Call after every builder that changes heights. Doubles the height grid: rounds the waterline and the high rock, and leaves the ground between exactly as it was.
+    /// Call after every builder that changes heights. Doubles the height grid: rounds the waterline and the high rock, and the ground between by a few centimetres.
     public static void Refine(Terrain ground)
     {
         var data = ground.terrainData;
@@ -53,8 +54,11 @@ public static class GroundBuilder
                 float straight = ox && oz ? (At(0, 0) + At(1, 0) + At(0, 1) + At(1, 1)) / 4 : ox ? (At(0, 0) + At(1, 0)) / 2 : oz ? (At(0, 0) + At(0, 1)) / 2 : At(0, 0);
                 float round = oz ? Curve(Row(-1), Row(0), Row(1), Row(2)) : Row(0);
                 float y = straight * Landscape.Height + Landscape.Bottom, px = i * cell, pz = j * cell;
-                float shore = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(y) - 1) / 1.5f), high = Mathf.SmoothStep(0, 1, (y - 480) / 80);
+                float pond = new Vector2(px - Landscape.Size / 2 - Sites.Pond.x, pz - Landscape.Size / 2 - Sites.Pond.y).magnitude;
+                float shore = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(pond < PondShore ? y - Sites.PondLevel : y) - 1) / 1.5f), high = Mathf.SmoothStep(0, 1, (y - 480) / 80);
                 y = Mathf.Lerp(straight, round, Mathf.Max(shore, high)) * Landscape.Height + Landscape.Bottom;
+                // Elsewhere things already stand on the ground, so it is rounded by no more than their feet hide.
+                y += (1 - Mathf.Max(shore, high)) * Mathf.Clamp((round - straight) * Landscape.Height, -0.04f, 0.04f);
                 // Small coves and bars along the waterline.
                 y += shore * ((Mathf.PerlinNoise(px / 6.3f + 40, pz / 6.3f + 40) - 0.5f) * 0.22f + (Mathf.PerlinNoise(px / 2.3f + 90, pz / 2.3f + 90) - 0.5f) * 0.08f);
                 fine[j, i] = (y - Landscape.Bottom) / Landscape.Height;
@@ -92,6 +96,7 @@ public static class GroundBuilder
         m.SetTexture("_GroundNoise", noise);
         m.SetTexture("_GroundShape", Openness(terrain.terrainData, name));
         m.SetFloat("_Canopy", canopy ? 1 : 0);
+        m.SetVector("_Pond", new Vector4(Sites.Pond.x, Sites.Pond.y, canopy ? 0 : PondShore, Sites.PondLevel));
         EditorUtility.SetDirty(m);
         // The far, flattened copy of the ground is what made distant mountains look like clay.
         terrain.basemapDistance = 20000;
@@ -161,8 +166,9 @@ public static class GroundBuilder
 
                 // Wind strips the side it meets and drops the snow behind ridges and in hollows; the sun eats the south side.
                 float hollow = smooth[z, x] * Landscape.Height + Landscape.Bottom - y;
-                float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) + down.y * -70 - (down.x * windX + down.y * windZ) * 45;
-                float snow = Soft(line - 70, line + 130, y) * (1 - 0.6f * Soft(1.1f, 2.4f, slope));
+                float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) + down.y * -100 - (down.x * windX + down.y * windZ) * 45;
+                // It slides off steep rock, but fills the gullies between the ribs.
+                float snow = Soft(line - 70, line + 130, y) * (1 - 0.85f * Soft(0.95f, 1.75f, slope - Mathf.Clamp(hollow * 0.02f, 0, 0.5f)));
 
                 float mine = everything ? 1 : Mathf.Max(Soft(260, 330, y), scree);
                 if (mine <= 0) continue;

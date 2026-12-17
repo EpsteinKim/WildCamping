@@ -58,8 +58,8 @@ public static class WallBuilder
         new[] { W(59.9f, 442, 1632.1f), W(63.3f, 442, 1631.8f), W(68.3f, 445.4f, 1631.5f), W(76.9f, 451.2f, 1631.6f), W(85.7f, 457.2f, 1632.3f), W(91.2f, 461, 1633.4f), W(94.6f, 461, 1634) },
         new[] { W(95.4f, 478, 1642.8f), W(92, 478, 1643.5f), W(85.7f, 482.8f, 1644.7f), W(76.3f, 490.6f, 1649.3f), W(69.4f, 495.9f, 1651.1f), W(66.1f, 496, 1651.9f) },
         new[] { W(66.1f, 496, 1651.9f, 2.6f), W(56.6f, 496, 1653.1f, 2.6f), W(47.1f, 496, 1653.3f, 2.6f) },
-        new[] { W(66.2f, 508, 1659.9f, 2.2f), W(74.7f, 508, 1657.7f, 2.2f), W(83.2f, 508, 1656.3f, 2.2f) },
-        new[] { W(45, 521, 1661.5f, 2.8f), W(54.9f, 521, 1661.9f, 2.8f), W(64.9f, 521, 1662.1f, 2.8f), W(74.8f, 521, 1662.9f, 2.8f), W(84.7f, 521, 1664.1f, 2.8f) },
+        new[] { W(66.2f, 508, 1658.9f, 2.2f), W(74.7f, 508, 1657.7f, 2.2f), W(83.2f, 508, 1656.3f, 2.2f) },
+        new[] { W(45, 521, 1661.5f, 2.8f), W(54.9f, 521, 1663.9f, 2.8f), W(64.9f, 521, 1662.1f, 2.8f), W(74.8f, 521, 1662.9f, 2.8f), W(84.7f, 521, 1664.1f, 2.8f) },
         new[] { W(84.7f, 521, 1664.1f, 2.2f), W(88.1f, 521, 1664.0f, 2.2f), W(92.3f, 523.4f, 1664, 2.2f), W(96.7f, 526, 1664.6f, 2.2f), W(100, 526, 1665.1f, 2.2f) },
         new[] { W(99.9f, 542, 1673.4f), W(96.6f, 542, 1674), W(89.4f, 547, 1675.2f), W(82.1f, 552, 1675.2f), W(78.7f, 552, 1675.2f) },
         new[] { W(76.6f, 567, 1683.4f), W(79.6f, 567, 1685), W(86.7f, 572.3f, 1689), W(97.2f, 579.7f, 1692.8f), W(105.7f, 585.3f, 1693.9f), W(107.2f, 585.3f, 1694.0f), W(107.6f, 585.3f, 1695.5f), W(107.9f, 585.9f, 1696.5f), W(108.2f, 586.0f, 1697.9f), W(106.8f, 586.0f, 1698.4f), W(99, 591.2f, 1700.7f), W(89.6f, 597.5f, 1702.5f), W(81.8f, 602.6f, 1701.4f), W(80.4f, 604.2f, 1703.4f), W(79.5f, 604.2f, 1704.6f), W(80.7f, 604.2f, 1705.5f), W(88.0f, 610.3f, 1711.2f), W(96.2f, 617.3f, 1718), W(104.8f, 623.6f, 1722.2f), W(113.3f, 629.6f, 1725.8f), W(113.7f, 631.2f, 1728.3f), W(113.9f, 631.2f, 1729.8f), W(112.4f, 631.2f, 1730), W(105.8f, 635.5f, 1730.8f), W(97.9f, 640.8f, 1730), W(90.3f, 645.8f, 1728.6f), W(82.5f, 650.9f, 1727.7f), W(80.9f, 652.6f, 1729.6f), W(79.9f, 652.6f, 1730.8f), W(81.3f, 652.6f, 1731.3f), W(89.2f, 658, 1734.1f), W(97.3f, 666.1f, 1743.4f), W(101.5f, 674, 1754.7f), W(105.4f, 681.9f, 1766.2f), W(110, 689, 1776) },
@@ -74,7 +74,7 @@ public static class WallBuilder
         new[] { W(-35.8f, 1004, 1838.3f), W(-37.7f, 1004, 1841.1f), W(-40.8f, 1006, 1845.7f), W(-47, 1008.6f, 1849.2f), W(-50.8f, 1010, 1850.4f), W(-54, 1010, 1851.5f) },
         new[] { W(-54, 1010, 1851.5f), W(-53.3f, 1010, 1852.4f), W(-52.4f, 1010, 1853.6f), W(-53.0f, 1010, 1853.9f), W(-53.8f, 1010, 1854.2f), W(-60.8f, 1015.6f, 1857), W(-68.9f, 1022.2f, 1860.7f), W(-76.9f, 1029.4f, 1866.4f), W(-85.6f, 1036.9f, 1871.5f), W(-93.5f, 1043.4f, 1875.5f), W(-101.0f, 1049.8f, 1880.0f), W(-108.6f, 1056.3f, 1884.3f), W(-120, 1064.8f, 1883.4f), W(-131, 1074, 1877.6f), W(-134, 1074, 1876) },
         new[] { W(-134, 1074, 1876), W(-130.5f, 1074, 1874.1f) },
-        new[] { W(-130.5f, 1074, 1874.1f), W(-127.3f, 1074, 1875.3f), W(-119, 1080.5f, 1878.3f), W(-108.9f, 1088.2f, 1875.8f), W(-101.8f, 1096.0f, 1867.9f), W(-95.5f, 1104, 1859.3f), W(-90.7f, 1109.9f, 1852.9f), W(-85.8f, 1115.8f, 1846.6f), W(-82.2f, 1121.7f, 1839.4f), W(-78.7f, 1127.7f, 1832.2f), W(-72.1f, 1134.6f, 1825.5f), W(-67.3f, 1139.0f, 1822.2f), W(-64.5f, 1139, 1820.2f) },
+        new[] { W(-130.5f, 1074, 1874.1f), W(-127.3f, 1074, 1875.3f), W(-119, 1080.5f, 1878.3f), W(-108.9f, 1088.2f, 1875.8f), W(-101.8f, 1096.0f, 1867.9f), W(-95.5f, 1104, 1859.3f), W(-90.7f, 1109.9f, 1852.9f), W(-85.8f, 1115.8f, 1846.6f), W(-82.2f, 1121.7f, 1839.4f), W(-78.7f, 1127.7f, 1832.2f), W(-72.1f, 1135.4f, 1825.5f), W(-67.3f, 1139.0f, 1822.2f), W(-64.5f, 1139, 1820.2f) },
         new[] { W(-37.6f, 1010, 1819.5f), W(-38.3f, 1010, 1828.1f), W(-39.3f, 1010, 1836.7f), W(-45.5f, 1010, 1846), W(-54, 1010, 1851.5f) },
         new[] { W(-64, 1139, 1818.5f, 2.6f), W(-61.8f, 1139, 1815.4f, 2.7f) },
         new[] { W(-71.1f, 1153, 1815.4f), W(-73.3f, 1153, 1818), W(-76.5f, 1156.1f, 1821.7f), W(-83, 1161.2f, 1825.9f), W(-86.8f, 1165.3f, 1831), W(-90.9f, 1169.4f, 1836), W(-96.7f, 1174.1f, 1840.2f), W(-103, 1178.8f, 1843.9f), W(-116.4f, 1188.9f, 1835.7f), W(-117.7f, 1189, 1835), W(-117.1f, 1189, 1833.6f), W(-115.1f, 1192.5f, 1828.5f), W(-112, 1197.1f, 1822), W(-109.7f, 1200.3f, 1817.7f), W(-112, 1204.9f, 1811) },
@@ -164,8 +164,11 @@ public static class WallBuilder
                     before = Mathf.Max(before, 1 - Soft(0, 5, Mathf.Max(side - p.wide / 2, -7 - into, into - p.Depth - 2)));
                     if (side > p.wide / 2 + 8 || into < -1 || into > p.Depth + 1.2f) continue;
                     under |= side < p.wide / 2 + 2;
-                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
-                    float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f);
+                    // Beside the face the cut runs out unevenly, and the rock over it rises higher here than there: from across the valley an even one is a square step.
+                    float beside = Soft(p.wide / 2 + 1.5f, p.wide / 2 + 3.5f, side), uneven = beside * (Mathf.PerlinNoise(into / p.Slope / 6 + 80, x / 25 + 80) - 0.5f) * 7;
+                    float crown = beside * Mathf.Max(0, Mathf.PerlinNoise(x / 6 + 160, z / 6 + 160) - 0.3f) * 11;
+                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side + uneven), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
+                    float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f + crown);
                     y = Mathf.Lerp(y, wall, weight);
                     if (into < p.Depth + 0.4f) behind = Mathf.Max(behind, weight);
                 }
@@ -246,7 +249,7 @@ public static class WallBuilder
                 float wall = 0;
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) wall = Mathf.Max(wall, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float steep = Mathf.InverseLerp(40, 50, wall);
-                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow);
+                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow) * Mathf.Lerp(0.25f, 1, Soft(0.3f, 0.6f, patch)); // in patches, or a ledge would be drawn along the mountain as a line
                 void Blend(float amount, int a, int b, float share)
                 {
                     if (amount <= 0) return;
@@ -262,7 +265,7 @@ public static class WallBuilder
 
     // ---- the faces ----
 
-    static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
+    internal static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
     {
         var face = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"), root);
         face.name = (size == 1 ? "Face " : "Outcrop ") + name;
@@ -321,22 +324,22 @@ public static class WallBuilder
                 // Leaning like the ground, its head a little further out than its foot.
                 var turn = Quaternion.LookRotation(-rise.normalized) * Quaternion.Euler(0, Any(-8, 8), Any(-10, 10)) * Quaternion.Euler(-(90 - Mathf.Atan(rise.magnitude) * Mathf.Rad2Deg - lean) + 4, 0, 0);
                 Vector3 Local(float side, float up) => new Vector3(side * p.wide / 2, up * p.high, -up * p.high * p.Slope) * size;
-                for (float sink = 0; sink < 1.1f; sink += 0.2f)
+                for (float sink = 0; sink < 2.7f; sink += 0.2f)
                 {
                     var foot = at - turn * Local(0, 0.5f) - turn * Vector3.forward * sink;
-                    int rim = 0, open = 0, seen = 0;
+                    int open = 0, seen = 0;
                     bool clear = true;
                     for (int j = 0; j <= 10 && clear; j++)
                         for (int i = -5; i <= 5 && clear; i++)
                         {
                             var q = foot + turn * Local(i / 5f, j / 10f);
                             clear = (free ?? Clear)(q);
-                            bool above = q.y > Y(q.x, q.z);
-                            if (j == 0 || Mathf.Abs(i) == 5) { rim++; if (above) open++; }
-                            else if (above) seen++;
+                            float above = q.y - Y(q.x, q.z);
+                            if (j == 0 || Mathf.Abs(i) == 5) { if (above > 0.1f) open++; }
+                            else if (above > 0) seen++;
                         }
                     if (!clear) break;
-                    if (open > rim * 0.1f) continue;
+                    if (open > 0) continue; // a free edge of the shell would stand there as a blade
                     if (seen < 18) break;
                     taken.Add((at, size));
                     yield return Shell(p.name, root, foot, turn, size);

@@ -6,7 +6,7 @@ n=1; while [[ -e Logs/species/run-${(l:2::0:)n} ]]; do (( n++ )); done
 D=$PWD/Logs/species/run-${(l:2::0:)n}
 for name in "$@"; do
   mkdir -p $D/$name
-  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
+  while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
   open -g -j -n -W -a "$PWD/Builds/WildCamping.app" --args -campcheck $D/$name fish-$name -logFile $D/$name/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   echo "== $name"; cat $D/$name/report-fish-$name.txt
 done

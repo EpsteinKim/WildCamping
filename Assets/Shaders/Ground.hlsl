@@ -11,6 +11,7 @@
 #include "Assets/Shaders/Stone.hlsl"
 TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
 float _Canopy;
+float4 _Pond; // x, z, how far its shore reaches, height of its water
 
 #ifdef ENABLE_TERRAIN_PERPIXEL_NORMAL
 // How steeply the ground climbs between the four samples around a point.
@@ -66,7 +67,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
-        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 4, 0, bent, dx, dy);
+        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.6, 0, bent, dx, dy);
         looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.62, 0.72, 0.5), float3(1, 0.95, 0.85), near.g);
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.1, 0.105, 0.045), 0.6 * saturate((away - 30) / 200));
@@ -105,7 +106,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     k.colour = 0; k.slope = 0; k.mask = 0;
     for (int j = 0; j < 5; j++)
     {
-        float b = max(0, v[j] - top + 0.07) * step(0.01, w[j]);
+        float b = max(0, v[j] - top + 0.16) * step(0.01, w[j]); // narrower, and grass would end at fallen needles as if cut
         k.colour += looks[j].colour * b; k.slope += looks[j].slope * b; k.mask += looks[j].mask * b;
         total += b;
     }
@@ -140,13 +141,15 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         cover = white;
     }
 
-    // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest.
-    float wet = smoothstep(0.75, 0.1, p.y + (near.b - 0.5) * 0.7 + k.mask.b * 0.25);
-    k.colour *= lerp(1, 0.42, wet);
+    // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest. The pond lies still and wets less.
+    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : p.y;
+    // Soaked where waves reach, between and over the stones alike; above that damp, drying first on top of the stones.
+    float wet = max(smoothstep(0.68, 0.46, over + (near.b - 0.5) * 0.35 + k.mask.b * 0.1), 0.6 * smoothstep(1.15, 0.5, over + (near.b - 0.5) * 0.6 + k.mask.b * 0.3));
+    k.colour *= lerp(1, 0.38, wet);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     surface.normalData = facing;
-    surface.smoothness = lerp(k.mask.r * 0.75, 0.78, wet);
+    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), 0.85, wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     surface.ao = k.mask.g * lerp(0.45, 1, open);

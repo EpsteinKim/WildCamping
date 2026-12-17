@@ -76,20 +76,172 @@ public static class Landscape
         Carve(h, size, drops, seed, Free);
         Slump(h, size, 60, 0.8f, 2.1f, Free);
         Crags(h, size, drops / 2, seed + 1);
+        Valleys(h, size, seed + 2);
+        if (size == Size) Settle(h);
     }
 
-    /// 0 around the places to find and the ways between them, 1 where the rock may change freely.
-    static float Apart(float x, float z)
+    /// Soil creeps: the heaps and pits that single drops left on walkable ground, one or two cells wide, go. Hills, banks and rock keep their shape.
+    static void Settle(float[,] h)
     {
-        float apart = 1;
-        void Keep(Vector2 a, Vector2 b)
+        int n = h.GetLength(0);
+        float cell = Size / (n - 1);
+        for (int pass = 0; pass < 8; pass++)
         {
-            var p = new Vector2(x, z);
-            float along = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max((b - a).sqrMagnitude, 1));
-            apart = Mathf.Min(apart, Mathf.SmoothStep(0, 1, ((p - Vector2.Lerp(a, b, along)).magnitude - 70) / 90));
+            var was = (float[,])h.Clone();
+            Parallel.For(1, n - 1, z =>
+            {
+                for (int x = 1; x < n - 1; x++)
+                {
+                    float y = was[z, x] * Height + Bottom;
+                    // The shore stays, and everything up to the height where the old paths begin.
+                    float soil = Mathf.SmoothStep(0, 1, (y - 3) / 3) * Mathf.SmoothStep(0, 1, (300 - y) / 60);
+                    if (soil == 0) continue;
+                    float gx = was[z, x + 1] - was[z, x - 1], gz = was[z + 1, x] - was[z - 1, x], steep = Mathf.Sqrt(gx * gx + gz * gz) * Height / (2 * cell);
+                    soil *= 1 - Mathf.SmoothStep(0, 1, (steep - 0.75f) / 0.35f);
+                    float mean = (was[z, x] * 4 + (was[z, x - 1] + was[z, x + 1] + was[z - 1, x] + was[z + 1, x]) * 2 + was[z - 1, x - 1] + was[z - 1, x + 1] + was[z + 1, x - 1] + was[z + 1, x + 1]) / 16;
+                    h[z, x] = Mathf.Lerp(was[z, x], mean, soil);
+                }
+            });
         }
-        Keep(Sites.Pass, Sites.BentTree); Keep(Sites.Hut, Sites.Foot); Keep(Sites.Hut, Sites.Pond);
-        return apart;
+    }
+
+    /// 1 on the high ground that nobody stands on, 0 where a place, a path or the long climb counts on its heights.
+    static float Remote(float x, float z, float y)
+    {
+        float free = Mathf.SmoothStep(0, 1, (y - 310) / 130);
+        if (free == 0) return 0;
+        free *= Away(x, z, Sites.SpringWay, 60, 110);
+        // The north wall with its ledges, and the hollow behind the summit.
+        float dx = Mathf.Max(Mathf.Max(-560 - x, x - 290), 0), dz = Mathf.Max(Mathf.Max(1420 - z, z - Size / 2), 0);
+        return free * Open(x, z) * Mathf.SmoothStep(0, 1, (Mathf.Sqrt(dx * dx + dz * dz) - 10) / 190);
+    }
+
+    /// Water and frost shape the far mountains: every slope drains into a gully, gullies meet in valleys, and what is left between them is ridges and spurs.
+    /// Each cell sinks towards the neighbour it drains to, the faster the more ground drains through it, and none stands steeper than its rock can hold.
+    static void Valleys(float[,] h, float size, int seed)
+    {
+        int n = h.GetLength(0);
+        var free = new float[n, n];
+        var old = new float[n, n];
+        var wide = Blur(h, Mathf.RoundToInt(56 * (n - 1) / size));
+        Parallel.For(0, n, z =>
+        {
+            for (int x = 0; x < n; x++)
+            {
+                float px = x * size / (n - 1) - size / 2, pz = z * size / (n - 1) - size / 2;
+                old[z, x] = h[z, x] * Height + Bottom;
+                free[z, x] = Remote(px, pz, wide[z, x] * Height + Bottom);
+            }
+        });
+        float[,] made = null;
+        // The large valleys first, on a coarse grid, then what finer grids can add to them.
+        for (int skip = 4; skip >= 1; skip /= 2)
+        {
+            int m = (n - 1) / skip + 1;
+            float cell = size * skip / (n - 1);
+            var y = new float[m * m];
+            var goal = new float[m * m];
+            var hold = new float[m * m];
+            var share = new float[m * m];
+            var dip = new float[m * m];
+            var before = made;
+            Parallel.For(0, m, z =>
+            {
+                for (int x = 0; x < m; x++)
+                {
+                    int i = z * m + x;
+                    float px = x * cell - size / 2, pz = z * cell - size / 2, was = old[z * skip, x * skip], mass = wide[z * skip, x * skip] * Height + Bottom;
+                    share[i] = free[z * skip, x * skip];
+                    // How high it would stand if nothing wore it down: the old mass without its teeth, with summits and saddles of its own.
+                    goal[i] = mass + 90 + Fbm(px + 700, pz - 300, 640, 4) * 420;
+                    if (goal[i] > 1080) goal[i] = 1080 + (goal[i] - 1080) * (size == Size ? 0.25f : 0.6f); // the summit stays the highest
+                    hold[i] = Mathf.Lerp(0.85f, 1.6f, Mathf.SmoothStep(0, 1, (Fbm(px - 900, pz, 600, 3) + 0.35f) / 0.7f)) * (1 + 1.1f * Fbm(px, pz + 500, 130, 4));
+                    dip[i] = px * 0.13f + pz * 0.06f + Fbm(px + 900, pz, 420, 4) * 90;
+                    if (before == null) y[i] = Mathf.Lerp(was, mass, share[i]);
+                    else
+                    {
+                        int a = x / 2, b = z / 2, c = Mathf.Min(a + x % 2, before.GetLength(0) - 1), d = Mathf.Min(b + z % 2, before.GetLength(0) - 1);
+                        y[i] = Mathf.Lerp(was, (before[b, a] + before[b, c] + before[d, a] + before[d, c]) / 4, share[i]);
+                    }
+                }
+            });
+            Drain(y, goal, hold, dip, share, m, cell, skip == 4 ? 90 : skip == 2 ? 24 : 8, seed + skip);
+            made = new float[m, m];
+            for (int i = 0; i < y.Length; i++) made[i / m, i % m] = y[i];
+        }
+        Parallel.For(0, n, z =>
+        {
+            for (int x = 0; x < n; x++)
+            {
+                if (free[z, x] == 0) continue;
+                h[z, x] = Mathf.Clamp01((Mathf.Lerp(old[z, x], made[z, x], free[z, x]) - Bottom) / Height);
+            }
+        });
+        float Free(int x, int z) => free[z, x];
+        Slump(h, size, 4, 1.3f, 2.6f, Free);
+    }
+
+    public static void Drain(float[] y, float[] goal, float[] hold, float[] dip, float[] share, int m, float cell, int rounds, int seed)
+    {
+        const float wear = 0.03f, grow = 0.02f;
+        var moving = new System.Collections.Generic.List<int>();
+        for (int i = 0; i < y.Length; i++) if (share[i] > 0) moving.Add(i);
+        var order = moving.ToArray();
+        var key = new float[order.Length];
+        var to = new int[y.Length];
+        var area = new float[y.Length];
+        int[] step = { 1, -1, m, -m, m + 1, m - 1, -m + 1, -m - 1 };
+        for (int round = 0; round < rounds; round++)
+        {
+            Parallel.For(0, order.Length, k =>
+            {
+                int i = order[k];
+                float best = 0;
+                to[i] = -1;
+                area[i] = cell * cell;
+                for (int s = 0; s < 8; s++)
+                {
+                    int j = i + step[s];
+                    if (j < 0 || j >= y.Length || Mathf.Abs(j % m - i % m) > 1) continue;
+                    // A little chance, or everything would run along the eight directions of the grid.
+                    uint dice = (uint)(i * 8 + s + round * 7919 + seed * 104729) * 2654435761;
+                    dice = (dice ^ (dice >> 15)) * 2246822519;
+                    float fall = (y[i] - y[j]) / (s < 4 ? 1 : 1.4142f) * (0.7f + 0.6f * ((dice >> 8) & 0xffff) / 65535f);
+                    if (fall > best) (best, to[i]) = (fall, j);
+                }
+                key[k] = -y[i];
+            });
+            System.Array.Sort(key, order);
+            foreach (int i in order) if (to[i] >= 0) area[to[i]] += area[i];
+            for (int k = order.Length - 1; k >= 0; k--)
+            {
+                int i = order[k], j = to[i];
+                float was = y[i], now;
+                if (j < 0) now = was + (goal[i] - was) * grow;
+                else
+                {
+                    float far = Mathf.Abs(i - j) is var d && (d == 1 || d == m) ? cell : cell * 1.4142f, f = wear * Mathf.Sqrt(area[i]) / far;
+                    now = Mathf.Min((was + grow * goal[i] + f * y[j]) / (1 + grow + f), y[j] + hold[i] * far * (0.45f + 1.6f * Mathf.PerlinNoise((was + dip[i]) / 31 + 500, dip[i] / 160 + 500))); // hard beds stand as walls, soft ones lie back as ledges
+                }
+                y[i] = now;
+            }
+        }
+    }
+
+    static float Open(float x, float z) => Mathf.Min(Away(x, z, Sites.OldWay, 70, 90), Away(x, z, Sites.HutWay, 70, 90));
+
+    /// 0 within `near` metres of a line of places, 1 from `blend` metres further on, where the rock may change freely.
+    static float Away(float x, float z, Vector2[] line, float near, float blend)
+    {
+        float least = float.MaxValue;
+        var p = new Vector2(x, z);
+        for (int i = 1; i < line.Length; i++)
+        {
+            Vector2 a = line[i - 1], b = line[i];
+            float along = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max((b - a).sqrMagnitude, 1));
+            least = Mathf.Min(least, (p - Vector2.Lerp(a, b, along)).magnitude);
+        }
+        return Mathf.SmoothStep(0, 1, (least - near) / blend);
     }
 
     /// Sharp ridges, ribs and broken cliff bands, on steep rock and crests above about 300 m only, so that paths and places stay where they are.
@@ -106,7 +258,7 @@ public static class Landscape
                 float px = x * cell - size / 2, pz = z * cell - size / 2, y = h[z, x] * Height + Bottom;
                 float free = Mathf.SmoothStep(0, 1, (y - 300) / 130);
                 high[z, x] = 0;
-                if (free == 0 || (free *= Apart(px, pz)) == 0) continue;
+                if (free == 0 || (free *= Open(px, pz)) == 0) continue;
                 float gx = wide[z, Mathf.Min(x + 1, n - 1)] - wide[z, Mathf.Max(x - 1, 0)], gz = wide[Mathf.Min(z + 1, n - 1), x] - wide[Mathf.Max(z - 1, 0), x];
                 float steep = Mathf.SmoothStep(0, 1, (Mathf.Sqrt(gx * gx + gz * gz) * Height / (2 * cell) - 0.35f) / 0.6f);
 

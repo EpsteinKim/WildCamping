@@ -6,7 +6,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-/// Adds the camp to the saved lake, plays it by hand without play mode and renders it to Logs/camp. The scene is not saved.
+/// Plays the camp of the saved world by hand without play mode, and holds the hand against the stick in every pose of a roast. Renders the pictures named in
+/// Logs/camp/shots.txt, five a run at most, to Logs/camp. The scene is not saved.
 public static class CampCheck
 {
     public static void Run()
@@ -17,9 +18,6 @@ public static class CampCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
-        foreach (var old in new UnityEngine.Object[] { player.GetComponent<Camper>(), GameObject.Find("Camp") }) if (old) UnityEngine.Object.DestroyImmediate(old); // the saved world may have them
-        CampBuilder.Add(player, ground);
-        BodyBuilder.Add(player, ground);
         UnityEngine.Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
 
@@ -31,7 +29,12 @@ public static class CampCheck
         UnityEngine.Object.DestroyImmediate(player.GetComponent<Angler>());
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
         fire.Begin();
+        UnityEngine.Object.FindAnyObjectByType<Pot>().Begin();
+        typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(UnityEngine.Object.FindAnyObjectByType<Boat>(), null); // the rower holds its oars
         camper.Begin();
+        var hands = player.GetComponent<Hands>();
+        hands.Setup();
+        float furthest = 0;
         var log = new StringWriter();
         fire.Ignited += () => log.WriteLine("event Ignited");
         fire.LogLanded += () => log.WriteLine("event LogLanded");
@@ -48,6 +51,13 @@ public static class CampCheck
                 fire.Tick(dt);
                 eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
                 camper.Tick(dt, use, turn, push, leave);
+                if (camper.Cooking != null)
+                {
+                    var fist = new HandPose();
+                    camper.Held[1].Place(1, fist);
+                    furthest = Mathf.Max(furthest, Vector3.Distance(fist.Wrist, Hands.Shoulder(eye, 1)));
+                }
+                hands.Draw(dt);
                 use = false; push = 0;
                 eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
                 foreach (var p in all) p.Simulate(dt, true, false);
@@ -74,9 +84,11 @@ public static class CampCheck
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
+        var wanted = File.Exists("Logs/camp/shots.txt") ? File.ReadAllText("Logs/camp/shots.txt").Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Take(5).ToArray() : Array.Empty<string>();
         void Shot(string name, int frames = 40)
         {
-            for (int i = 0; i < frames; i++) cam.Render();
+            if (!wanted.Contains(name)) return;
+            BodyCheck.Render(cam, Mathf.Min(frames, 30));
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             File.WriteAllBytes("Logs/camp/" + name + ".jpg", image.EncodeToJPG(90));
@@ -132,6 +144,17 @@ public static class CampCheck
         Stand(new Vector3(-0.9f, 0, -0.8f), coals); Play(5); log.WriteLine($"burnt down: flame {fire.Sim.Flame:0.00} coals {fire.Sim.Coals:0.00}"); Shot("18-coals", 60);
         foreach (var line in log.ToString().Split('\n')) Debug.Log("CAMPLOG " + line);
         File.WriteAllText("Logs/camp/log.txt", log.ToString());
+        // The stick's drawn shape against the line the hand closes round, and the arm against its length.
+        var mesh = camper.stickShape.GetComponentsInChildren<MeshFilter>().First().sharedMesh;
+        foreach (float from in new[] { 0.1f, 0.5f, 0.9f })
+        {
+            var ring = mesh.vertices.Where(v => Mathf.Abs(v.z - Camper.StickAt(from).z) < 0.025f).ToArray();
+            var middle = ring.Aggregate(Vector3.zero, (a, b) => a + b) / ring.Length - Camper.StickAt(from);
+            Debug.Log($"CAMPLOG stick at {from}: {new Vector2(middle.x, middle.y).magnitude * 1000:0.0} mm off the line");
+        }
+        float most = Hands.Grasp + 0.095f;
+        Debug.Log($"CAMPLOG furthest wrist {furthest:0.000} of {most:0.000} m");
+        if (furthest > most + 0.001f) throw new Exception("the hand does not reach the stick");
         Debug.Log("CAMP CHECKED");
     }
 }

@@ -38,7 +38,9 @@ public static class TarnCheck
     public static void ShootFar() => Shoot("start", "leaving", "fish");
     /// The one that lives only here, above a common char of the same weight.
     public static void ShootFish() => Shoot("fish");
-    public static void ShootNear() => Shoot("camp", "shore", "headwall", "resting", "valley");
+    public static void ShootNear() => Shoot("shore", "headwall", "resting", "valley", "outlet");
+    /// What one sees with the rod in hand, through the day.
+    public static void ShootRod() => Shoot("rod-dawn", "rod-noon", "rod-evening", "wall-dawn", "wall-evening");
 
     static void Shoot(params string[] names)
     {
@@ -54,15 +56,17 @@ public static class TarnCheck
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var day = Object.FindAnyObjectByType<Day>();
         var cam = Camera.main;
+        var camp = TarnBuilder.Camp;
         // From where beside the cairn the water shows first.
         float edge = 1;
+        // At the end of the gravel, with the feet just in the water.
+        Vector3 Water() { var p = camp; while (Tarn.Out(p) > -0.6f) p += (Tarn.Centre - camp).normalized * 0.1f; return On(p.x, p.y); }
         Vector3 Beside() => On(Sites.Summit.x - edge, Sites.Summit.y + 1);
         while (edge < 30 && Physics.Linecast(Beside(), Over(0, 0, 0.3f))) edge += 0.5f;
         Debug.Log($"TARN seen from {edge} m west of the cairn, {Beside()}");
         var rt = cam.targetTexture = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         Directory.CreateDirectory("Logs/tarn");
-        var camp = TarnBuilder.Camp;
         foreach (var name in names)
         {
             if (name == "fish")
@@ -82,6 +86,9 @@ public static class TarnCheck
                 "summit" => (Beside(), Over(0, 0, 0), 60f),
                 "above" => (Over(95, -75, 70), Over(0, 0, 0), 60),
                 "path" => (On(-236, 1814), Over(10, 0, 0), 70),
+                _ when name.StartsWith("rod") => (Water(), Over(-30, 18, 12), 65),
+                _ when name.StartsWith("wall") => (Water(), Over(6, 34, 24), 65),
+                "outlet" => (Water(), Over(-60, -30, 4), 65),
                 "fish" => (On(camp.x, camp.y), On(camp.x, camp.y + 1), 34),
                 "turn" => (On(-168, 1796), On(-161, 1845, 0.5f), 70),
                 "start" => (On(-102.6f, 1843.6f), On(-112, 1848, 0.3f), 75),
@@ -98,7 +105,10 @@ public static class TarnCheck
             from.y = Mathf.Max(from.y, Tarn.Out(new Vector2(from.x, from.z)) < 0 ? Tarn.Level + 1.2f : from.y);
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
             cam.fieldOfView = lens;
-            day.Show(name == "camp" ? 18.2 : 15.5);
+            day.Show(name.EndsWith("dawn") ? 6.3 : name.EndsWith("noon") ? 12.5 : name.EndsWith("evening") || name == "camp" ? 18.2 : 15.5);
+            var profile = Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile;
+            if (profile.TryGet(out UnityEngine.Rendering.HighDefinition.Exposure exposure)) exposure.adaptationMode.Override(UnityEngine.Rendering.HighDefinition.AdaptationMode.Fixed);
+            if (profile.TryGet(out UnityEngine.Rendering.HighDefinition.Fog fog)) Heights.Sea(fog, from.y);
             for (int i = 0; i < 28; i++) { grow.Invoke(cover, null); cam.Render(); }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);

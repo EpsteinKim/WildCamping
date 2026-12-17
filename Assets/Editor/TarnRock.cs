@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEngine;
+
+/// The rock around the tarn: peaks that water has cut, and above the water cliffs in tiers with ledges between them, clad with the scanned faces of the north wall.
+public static class TarnRock
+{
+    const float L = Tarn.Level;
+
+    static float Soft(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
+    static float Noise(float x, float y, float seed) => Mathf.PerlinNoise(x + seed + 100, y + seed + 100);
+
+    // ---------------------------------------------------------------- the peaks
+
+    const int PX = -768, PZ = 1536, N = 513; // metres; a metre a sample
+
+    /// Wears the old blunt teeth west and north of the tarn down to ridges and gullies, as Landscape.Valleys does with the mountains further off, which it runs into.
+    public static void Peaks(TerrainData data, Vector3[] path)
+    {
+        int x0 = PX + (int)(Landscape.Size / 2), z0 = PZ + (int)(Landscape.Size / 2);
+        var h = data.GetHeights(x0, z0, N, N);
+        var wide = Landscape.Blur(h, 50);
+        var free = new float[N, N];
+        Parallel.For(0, N, j =>
+        {
+            for (int i = 0; i < N; i++)
+            {
+                var p = new Vector2(PX + i, PZ + j);
+                float apart = 99;
+                foreach (var s in path) if (Mathf.Abs(s.x - p.x) < 60 && Mathf.Abs(s.z - p.y) < 60) apart = Mathf.Min(apart, (new Vector2(s.x, s.z) - p).magnitude);
+                // The climb has cut its own ground in the east, and in the west and south the mountain is worn already or leads to the hut.
+                free[j, i] = Soft(28, 62, Tarn.Out(p)) * Soft(22, 50, apart) * Soft(-296, -335, p.x) * Soft(PX + 2, PX + 120, p.x) * Soft(PZ + 2, PZ + 90, p.y);
+            }
+        });
+        float[,] made = null;
+        for (int cell = 8; cell >= 2; cell /= 2)
+        {
+            int m = (N - 1) / cell + 1;
+            float[] y = new float[m * m], goal = new float[m * m], hold = new float[m * m], dip = new float[m * m], share = new float[m * m];
+            for (int z = 0; z < m; z++)
+                for (int x = 0; x < m; x++)
+                {
+                    int i = z * m + x;
+                    float px = PX + x * cell, pz = PZ + z * cell, was = Up(h[z * cell, x * cell]), mass = Up(wide[z * cell, x * cell]);
+                    share[i] = free[z * cell, x * cell];
+                    goal[i] = mass + 70 + (Noise(px / 170, pz / 170, 3) - 0.5f) * 230 + (Noise(px / 60, pz / 60, 13) - 0.5f) * 70;
+                    if (goal[i] > 1080) goal[i] = 1080 + (goal[i] - 1080) * 0.25f; // the summit stays the highest
+                    hold[i] = Mathf.Lerp(0.9f, 1.75f, Noise(px / 140, pz / 140, 23)) * (0.7f + 0.6f * Noise(px / 37, pz / 37, 33));
+                    dip[i] = px * 0.13f + pz * 0.06f + (Noise(px / 210, pz / 210, 43) - 0.5f) * 80;
+                    if (made == null) y[i] = Mathf.Lerp(was, mass, share[i]);
+                    else
+                    {
+                        int a = x / 2, b = z / 2, c = Mathf.Min(a + x % 2, made.GetLength(0) - 1), d = Mathf.Min(b + z % 2, made.GetLength(0) - 1);
+                        y[i] = Mathf.Lerp(was, (made[b, a] + made[b, c] + made[d, a] + made[d, c]) / 4, share[i]);
+                    }
+                }
+            Landscape.Drain(y, goal, hold, dip, share, m, cell, cell == 8 ? 90 : cell == 4 ? 24 : 10, 77 + cell);
+            made = new float[m, m];
+            for (int i = 0; i < y.Length; i++) made[i / m, i % m] = y[i];
+        }
+        int k = made.GetLength(0);
+        Parallel.For(0, N, j =>
+        {
+            for (int i = 0; i < N; i++)
+            {
+                if (free[j, i] == 0) continue;
+                int a = Mathf.Min(i / 2, k - 2), b = Mathf.Min(j / 2, k - 2);
+                float u = i / 2f - a, v = j / 2f - b, y = Mathf.Lerp(Mathf.Lerp(made[b, a], made[b, a + 1], u), Mathf.Lerp(made[b + 1, a], made[b + 1, a + 1], u), v);
+                y += Beds(new Vector2(PX + i, PZ + j), y) * 0.5f * free[j, i];
+                h[j, i] = Mathf.Lerp(h[j, i], Down(y), free[j, i]);
+            }
+        });
+        data.SetHeights(x0, z0, h);
+        Snow(data, free);
+    }
+
+    public static float Up(float h) => h * Landscape.Height + Landscape.Bottom;
+    public static float Down(float y) => (y - Landscape.Bottom) / Landscape.Height;
+
+    /// What hard and soft beds and joints add to an even slope of rock, in metres: steps that stand out, ribs and notches.
+    public static float Beds(Vector2 p, float y)
+    {
+        float bed = (y + p.x * 0.16f + p.y * 0.07f + (Noise(p.x / 23, p.y / 23, 80) - 0.5f) * 8) / 5.2f, f = bed - Mathf.Floor(bed);
+        return (Soft(0.28f, 0.72f, f) - f) * 5.2f * 0.75f + (Noise(p.x / 11, p.y / 11, 30) - 0.5f) * 5 + (Noise(p.x / 4.3f, p.y / 4.3f, 50) - 0.5f) * 2;
+    }
+
+    /// Snow lies in the gullies and on what is not too steep; the rest is rock, with broken stone below the walls. As GroundBuilder has it for the other mountains.
+    static void Snow(TerrainData data, float[,] free)
+    {
+        int res = data.alphamapResolution, per = (data.heightmapResolution - 1) / res, w = (N - 1) / per, x0 = (PX + (int)(Landscape.Size / 2)) / per, z0 = (PZ + (int)(Landscape.Size / 2)) / per;
+        var h = data.GetHeights(PX + (int)(Landscape.Size / 2), PZ + (int)(Landscape.Size / 2), N, N);
+        var smooth = Landscape.Blur(h, 34);
+        var paint = data.GetAlphamaps(x0, z0, w, w);
+        float a = Wind.Heading * Mathf.Deg2Rad;
+        var wind = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+        for (int j = 0; j < w; j++)
+            for (int i = 0; i < w; i++)
+            {
+                int x = Mathf.Clamp(i * per + 1, 2, N - 3), z = Mathf.Clamp(j * per + 1, 2, N - 3);
+                float mine = free[z, x];
+                if (mine == 0) continue;
+                float y = Up(h[z, x]), patch = Noise((PX + x) / 13f, (PZ + z) / 13f, 60);
+                var rise = new Vector2(Up(h[z, x + 2]) - Up(h[z, x - 2]), Up(h[z + 2, x]) - Up(h[z - 2, x])) / 4;
+                float slope = rise.magnitude, hollow = Up(smooth[z, x]) - y;
+                var down = -rise / Mathf.Max(slope, 0.01f);
+                float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) - down.y * 100 - Vector2.Dot(down, wind) * 45;
+                float snow = Soft(line - 70, line + 130, y) * (1 - 0.88f * Soft(0.9f, 1.6f, slope - Mathf.Clamp(hollow * 0.02f, 0, 0.5f)));
+                float scree = (1 - snow) * Soft(0.95f, 0.7f, slope) * 0.7f, rock = 1 - snow - scree, strata = Soft(0.25f, 0.75f, Noise((PX + x) / 37f, y / 14 + (PZ + z) / 60f, 70));
+                for (int l = 0; l < paint.GetLength(2); l++)
+                    paint[j, i, l] = Mathf.Lerp(paint[j, i, l], l switch { 2 => rock * (1 - strata), 3 => scree, 4 => snow, 5 => rock * strata, _ => 0 }, mine);
+            }
+        data.SetAlphamaps(x0, z0, paint);
+    }
+
+    // ---------------------------------------------------------------- the headwall
+
+    /// One scanned face of the climb, set up here at its own size.
+    public class Slab
+    {
+        public WallBuilder.Pitch like;
+        public Vector3 foot, into;
+        public float size;
+        public Vector3 Right => Vector3.Cross(Vector3.up, into);
+        public float High => like.high * size;
+        public float Wide => like.wide * size;
+        public float Depth => High * like.Slope + 0.55f * size;
+    }
+
+    const int Tiers = 4;
+    static readonly float[] Tall = { 17, 22, 20, 18 };
+
+    /// Metres from the waterline to the foot of a tier, and the height there, by the way one looks from the middle of the water (radians, 0 north).
+    static (float out_, float y) Foot(int tier, float angle)
+    {
+        float n = Noise(angle * 2.3f, 0, 5) - 0.5f, out_ = 9 + n * 9, y = L + 0.6f + (out_ - 2) * 0.52f;
+        for (int t = 0; t < tier; t++)
+        {
+            float ledge = 4.5f + 7 * Noise(angle * 3.1f, t * 3.3f, 15) - 2;
+            out_ += Tall[t] / 4.33f + ledge;
+            y += Tall[t] + ledge * 0.4f;
+        }
+        return (out_, y);
+    }
+
+    /// Fallen stone from the water up to the first cliff, then cliff and ledge in turn.
+    public static float Steps(Vector2 p)
+    {
+        float out_ = Tarn.Out(p), angle = Mathf.Atan2(p.x - Tarn.Centre.x, p.y - Tarn.Centre.y);
+        float y = L + 0.04f + Mathf.Min(out_, 2) * 0.3f + Mathf.Max(0, out_ - 2) * 0.52f;
+        for (int t = 0; t < Tiers; t++)
+        {
+            var foot = Foot(t, angle);
+            if (out_ < foot.out_) break;
+            float past = out_ - foot.out_ - 1;
+            y = foot.y + Mathf.Clamp(past * 4.33f, 0, Tall[t]) + Mathf.Max(0, past - Tall[t] / 4.33f) * 0.4f;
+            if (t == Tiers - 1) y += Mathf.Max(0, past - Tall[t] / 4.33f - 4) * 2.5f; // the mountain goes on as it is
+        }
+        return y;
+    }
+
+    /// Where the faces stand. `natural` is the mountain before the cut; none is put where that does not reach its top, in the snow gully, or near the path.
+    public static List<Slab> Slabs(Func<Vector2, float> natural, Func<Vector2, float> gully, Vector3[] path)
+    {
+        var dice = new System.Random(7);
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var all = new List<Slab>();
+        for (int t = 0; t < Tiers; t++)
+            for (float angle = -2.1f + Any(0, 0.1f); angle < 1.35f;)
+            {
+                var like = WallBuilder.Pitches[dice.Next(12)];
+                float size = Tall[t] * Any(0.95f, 1.15f) / like.high;
+                var way = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+                var (out_, y) = Foot(t, angle);
+                float far = 10;
+                while (Tarn.Out(Tarn.Centre + way * far) < out_) far += 0.25f;
+                far += Any(-1.8f, 1.8f);
+                var at = Tarn.Centre + way * far;
+                var slope = new Vector2(Tarn.Out(at + Vector2.right * 3) - Tarn.Out(at + Vector2.left * 3), Tarn.Out(at + Vector2.up * 3) - Tarn.Out(at + Vector2.down * 3)).normalized;
+                var s = new Slab { like = like, size = size, foot = new Vector3(at.x, y - 0.7f, at.y), into = Quaternion.Euler(0, Any(-16, 16), 0) * new Vector3(slope.x, 0, slope.y) };
+                angle += s.Wide * 0.84f / far;
+                bool fits = true;
+                for (int i = -2; i <= 2 && fits; i++)
+                    for (int k = 0; k <= 2 && fits; k++)
+                    {
+                        var q = s.foot + s.Right * (i * s.Wide * 0.25f) + s.into * (k * 0.5f * (s.Depth + 1.5f));
+                        var p = new Vector2(q.x, q.z);
+                        fits = gully(p) < 0.25f && path.All(c => (new Vector2(c.x, c.z) - p).magnitude > 5) && (k < 2 || natural(p) > s.foot.y + s.High * 0.8f);
+                    }
+                if (fits) all.Add(s);
+            }
+        return all;
+    }
+
+    /// The ground behind the faces, so that it never shows through the middle of one and closes over its sides. Returns whether it is all theirs.
+    public static bool Behind(List<Slab> slabs, Vector2 p, ref float y)
+    {
+        bool under = false;
+        foreach (var s in slabs)
+        {
+            var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
+            float into = Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
+            if (side > half + 4 || into < -1 || into > s.Depth + 1.2f) continue;
+            float cover = Noise(p.x / 2.9f, p.y / 2.9f + y / 5, 30) * 2;
+            float deep = Mathf.Lerp(1.4f, -0.7f, Soft(half - 2.2f + cover * 0.6f, half - 0.4f + cover * 0.6f, side));
+            float wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
+            y = Mathf.Lerp(y, wall, 1 - Soft(half + 0.8f, half + 4, side));
+            under |= side < half + 1.5f;
+        }
+        return under;
+    }
+
+    /// How open the ground lies to the sky, in the ground's own picture of it, taken again where it has changed.
+    public static void Shade(Terrain ground, int px, int pz, int n)
+    {
+        var data = ground.terrainData;
+        var picture = (Texture2D)ground.materialTemplate.GetTexture("_GroundShape");
+        int per = (data.heightmapResolution - 1) / picture.width, half = (int)(Landscape.Size / 2);
+        var h = data.GetHeights(px + half, pz + half, n, n);
+        float[] reach = { 12, 40, 140 }, weight = { 0.5f, 0.9f, 1.1f }; // as in GroundBuilder.Openness
+        var shade = new float[n, n];
+        for (int k = 0; k < 3; k++)
+        {
+            var mean = Landscape.Blur(h, (int)reach[k]);
+            for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) shade[j, i] += Mathf.Max(0, mean[j, i] - h[j, i]) * weight[k] * Landscape.Height / reach[k];
+        }
+        for (int j = 0; j < n - per; j += per)
+            for (int i = 0; i < n - per; i += per)
+            {
+                int x = (px + half + i) / per, z = (pz + half + j) / per;
+                float old = picture.GetPixel(x, z).r, rim = Mathf.Min(Mathf.Min(i, j), Mathf.Min(n - i, n - j)); // the blur knows nothing beyond the rim
+                picture.SetPixel(x, z, Color.white * Mathf.Lerp(old, Mathf.Clamp01(1 - shade[j, i]), Soft(20, 90, rim)));
+            }
+        picture.Apply();
+        EditorUtility.SetDirty(picture);
+    }
+}

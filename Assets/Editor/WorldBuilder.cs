@@ -58,6 +58,7 @@ public static class WorldBuilder
 
         GroundBuilder.Refine(ground);
         StreamBuilder.Add(player, ground);
+        SpringBuilder.Add(player, ground);
         WallBuilder.Add(player, ground);
         BoatBuilder.Add(player, ground);
         MapBuilder.Add(player, ground);

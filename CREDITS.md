@@ -65,6 +65,10 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
   - Tiago CarvE: Pitões das Junias, Mountain Stream: Water Between Stones (aporee_69234_80476) → trickle
   - anguscarlyle: Slopes of Tromsdalstinden, First mountain stream (aporee_65128_75222) → rush
 
+- 온천 (Assets/Audio/Spring, 모두 radio aporee / archive.org, Public Domain Mark 1.0):
+  - Pierrot Desperes: Zombie Spring, Wildwood, Missouri, Zombie Spring Source (aporee_59512_68326) → bubble, under
+  - Peter Cusack: Yachats, Oregon, Musical bubbling creak next to the 500 year old Sitka Spruce (aporee_65239_75338) → spill
+
 ### 직접 합성
 - Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이)
 
@@ -126,3 +130,5 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 소리는 위의 발소리, 지글거리는 소리, 물고기 내려놓는 소리를 다시 썼다.
 
 개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
+
+온천: 장화는 Poly Haven rubber_boots, CC0. 돌이 된 숟가락은 위의 wooden_spoon을 다시 썼다. 다리, 가지, 실, 찌는 직접 만들었다(Tools/make_spring.py). 물, 김, 광물 껍질, 웅덩이 모양은 직접 만들었다(SpringBuilder). 물과 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.

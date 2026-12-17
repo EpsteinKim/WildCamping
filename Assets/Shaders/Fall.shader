@@ -3,7 +3,7 @@
 // Nothing scrolls: every bit of water falls at its own, ever greater speed, and as a clump is drawn out it is torn into smaller ones instead of growing long.
 Shader "WildCamping/Fall"
 {
-    Properties { _Kind("Kind", Float) = 0 [NoScaleOffset] _StreamNoise("Noise", 2D) = "gray" {} [NoScaleOffset] _FallWater("Torn water", 2D) = "gray" {} }
+    Properties { _Kind("Kind", Float) = 0 _Mark("Keep history off", Float) = 2 [NoScaleOffset] _StreamNoise("Noise", 2D) = "gray" {} [NoScaleOffset] _FallWater("Torn water", 2D) = "gray" {} }
     SubShader
     {
         Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent+5" "RenderType" = "HDUnlitShader" }
@@ -13,8 +13,8 @@ Shader "WildCamping/Fall"
             Tags { "LightMode" = "ForwardOnly" }
             Cull Off ZWrite Off ZTest LEqual
             Blend One OneMinusSrcAlpha
-            // HDRP's mark for pixels that history must not smooth away.
-            Stencil { Ref 2 WriteMask 2 Pass Replace }
+            // HDRP's mark for pixels that history must not smooth away. Not for mist: behind it the rock would lose its history too and show as flat, sharp-edged sheets.
+            Stencil { Ref [_Mark] WriteMask 2 Pass Replace }
 
             HLSLPROGRAM
             #pragma target 4.5
@@ -122,9 +122,10 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (high ? 0.28 : 0.54) * smoothstep(0, 0.12, t) * pow(1 - t, 1.3) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
+                    o.p = p; o.uv = float4(c, 2, (high ? 0.13 : 0.28) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
                     o.more = float4(a.y * 7, size, 0, 0);
-                    o.light = Light(p.y - _FallFoot.y, view, o.sky);
+                    // Droplets send most of the light on the way it goes: against the sun the mist glows.
+                    o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
                     return o;
                 }
                 {
@@ -205,18 +206,27 @@ Shader "WildCamping/Fall"
                     float ball = saturate(1 - dot(q, q));
                     if (ball <= 0) discard;
                     float3 cloud = i.p / 5.5 - float3(_FallWind.x, 0.35, _FallWind.y) * _Brook.y * 0.11;
-                    float puff = Grain(cloud) * 0.65 + Grain(cloud * 2.7 + 0.3) * 0.35;
-                    a = ball * ball * smoothstep(0.18, 0.8, puff + ball * 0.2) * i.uv.w;
+                    float puff = Grain(cloud) * 0.6 + Grain(cloud * 3.7 + 0.3) * 0.4;
+                    a = ball * ball * (0.25 + 1.5 * puff * puff) * i.uv.w; // never quite gone between the swirls, or it has holes with edges
                     float behind = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) - i.at.w;
-                    a *= saturate(behind / (i.more.y * 0.6)) * saturate((i.at.w - 0.3) / 2);
+                    // The pool is not in that depth: without the second part the mist would end on it in a line.
+                    a *= saturate(behind / (i.more.y * 0.6)) * smoothstep(0, 1.4, i.p.y - _FallFoot.y) * saturate((i.at.w - 0.3) / 2);
                     // The bow stands in the mist around the point opposite the sun.
                     float off = acos(clamp(dot(v, -_FallWay.xyz), -1, 1)) * 57.2958;
                     UNITY_BRANCH if (off > 36 && off < 56 && _FallSun.g > 1)
                     {
                         float3 one = (off - float3(42.2, 41.2, 40.2)) / 0.75, two = (off - float3(50.4, 51.8, 53.3)) / 1.1;
                         float3 bow = exp(-one * one) + exp(-two * two) * 0.2;
-                        light += _FallSun.rgb * GetCurrentExposureMultiplier() * _FallShade.z * bow * 0.65;
+                        light += _FallSun.rgb * GetCurrentExposureMultiplier() * _FallShade.z * bow * 1.4;
                     }
+                }
+                if (_Kind > 1.5 && _Kind < 2.5)
+                {
+                    // Dozens of faint layers lose the rock behind them step by step: the picture has too few shades for each. A few firmer specks, chosen by chance, add up to the same
+                    // and blend less often; history makes one veil of them.
+                    const float least = 0.06;
+                    if (a < least && a < least * RainHash((uint)i.at.x * 1973u + (uint)i.at.y * 9277u + _FrameCount * 26699u + (uint)(i.more.x * 7919)).x) discard;
+                    a = max(a, least);
                 }
                 if (a < 0.004) discard;
                 float3 colour = light * a;

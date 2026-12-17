@@ -46,7 +46,7 @@ public class Stream : MonoBehaviour
         Shader.SetGlobalVector(FootId, new Vector4(foot.x, foot.y, foot.z, High));
         Shader.SetGlobalVector(RightId, right);
         Shader.SetGlobalVector(FaceId, new Vector4(face.x, 0, face.z, Brook.Landing));
-        for (int i = 0; i < kinds.Length; i++) { kinds[i] = new Material(air); kinds[i].SetFloat("_Kind", i); }
+        for (int i = 0; i < kinds.Length; i++) { kinds[i] = new Material(air); kinds[i].SetFloat("_Kind", i); kinds[i].SetFloat("_Mark", i == 2 ? 0 : 2); }
         for (int i = 0; i < 3; i++) lit[i] = foot + face * (Brook.Landing + 1.5f) + Vector3.up * (High * (1 - i * 0.5f) + (i == 2 ? 1.5f : -1));
         bounds = new Bounds(foot + face * 8 + Vector3.up * High * 0.5f, new Vector3(46, High + 14, 46));
 

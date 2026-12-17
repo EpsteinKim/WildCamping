@@ -106,7 +106,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     k.colour = 0; k.slope = 0; k.mask = 0;
     for (int j = 0; j < 5; j++)
     {
-        float b = max(0, v[j] - top + 0.07) * step(0.01, w[j]);
+        float b = max(0, v[j] - top + 0.16) * step(0.01, w[j]); // narrower, and grass would end at fallen needles as if cut
         k.colour += looks[j].colour * b; k.slope += looks[j].slope * b; k.mask += looks[j].mask * b;
         total += b;
     }

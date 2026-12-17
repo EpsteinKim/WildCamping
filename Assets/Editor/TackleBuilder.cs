@@ -20,7 +20,7 @@ public static class TackleBuilder
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap() }).ToArray();
         var forage = player.GetComponent<Forage>();
-        forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.24f);
+        forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
         foreach (var r in forage.stone.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_stones_2.mat")).ToArray();
         EditorUtility.SetDirty(forage.stone);
@@ -228,15 +228,14 @@ public static class TackleBuilder
         {
             var lure = New(name);
             lure.SetParent(rest, false);
-            lure.SetLocalPositionAndRotation(new Vector3(x, Bar - 0.06f, -0.02f), Quaternion.Euler(-90, 0, 0));
+            lure.SetLocalPositionAndRotation(new Vector3(x, Bar - 0.06f, -0.02f), Quaternion.Euler(0, x > 0 ? 0 : 90, 0) * Quaternion.Euler(-90, 0, 0)); // the flank of the minnow to the player
             Put(lure, "thread", Tube.Along(new[] { new Vector3(0, 0, 0.03f), new Vector3(0, 0, 0.065f) }, _ => 0.0006f, 4), steel);
             if (x > 0) Put(lure, "blade", Tube.Spoon(0.055f), brass);
             else
             {
-                Vector3[] body = Path(20, t => new Vector3(0, 0, 0.034f - t * 0.068f));
-                float Round(float t) => 0.0056f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp(t, 0.015f, 0.985f), 0.75f)), 0.6f) + 0.0006f;
-                Put(lure, "belly", Tube.Along(body, Round, 12, 1.35f), belly);
-                Put(lure, "back", Tube.Along(body.Select(p => p + Vector3.up * 0.0026f).ToArray(), t => Round(t) * 0.92f, 12, 1.12f), back);
+                Vector3[] body = Path(41, t => new Vector3(0, 0, 0.034f - t * 0.068f));
+                Put(lure, "belly", Tube.Along(body, Tube.Carved, 16, 1.35f), belly);
+                Put(lure, "back", Tube.Along(body.Select(p => p + Vector3.up * 0.0026f).ToArray(), t => Tube.Carved(t) * 0.96f, 16, 1.12f), back);
             }
             for (int i = 0; i < 3; i++) Put(lure, "hook", Tube.Hook(0.012f), steel, new Vector3(0, 0, -0.032f), Quaternion.Euler(0, 0, i * 120));
             var body_ = lure.gameObject.AddComponent<SphereCollider>();
@@ -244,7 +243,7 @@ public static class TackleBuilder
             lure.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Lure;
             return lure.gameObject;
         }
-        rods.lures = new[] { Lure("Spoon", 0.42f), Lure("Wooden minnow", -0.42f) };
+        rods.lures = new[] { Lure("Spoon", 0.4f), Lure("Wooden minnow", -0.4f) };
         rods.lures[0].SetActive(false); // on the line
         string meshes = Art + "rest.asset";
         AssetDatabase.DeleteAsset(meshes);

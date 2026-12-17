@@ -159,7 +159,7 @@ public static class TackleCheck
         Call(angler, "Stow", false);
         Stand(rest.position - rest.forward * 1.5f, rest.position + Vector3.up * 0.8f);
         Stand(rest.position - rest.forward * 1.5f, rest.position + Vector3.up * 0.8f);
-        Shot("rest", 40);
+        Shot("rest", 30);
 
         foreach (var (food, from) in new[] { (Food.Caddis, new Vector3(node.at.x + 4, 0, node.at.y)), (Food.Worm, new Vector3(762, 0, -487)) })
         {
@@ -180,6 +180,7 @@ public static class TackleCheck
                 hands.Draw(1 / 60f);
             }
             Shot($"{food}-lifted");
+            for (int i = 0; i < 600 && forage.Busy; i++) forage.Tick(1 / 60f, default);
         }
     });
 }

@@ -198,11 +198,10 @@ public partial class Angler
     static void Minnow(Transform root, System.Func<Color, Material> paint, Material steel)
     {
         Vector3 At(float t) => new(0, 0, 0.034f - t * 0.068f);
-        float Round(float t) => 0.0056f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp(t, 0.015f, 0.985f), 0.75f)), 0.6f) + 0.0006f;
-        var path = Enumerable.Range(0, 24).Select(i => At(i / 23f)).ToArray();
-        Part("Belly", Tube.Along(path, Round, 12, 1.35f), paint(new Color(0.8f, 0.74f, 0.58f)), root);
-        Part("Back", Tube.Along(path.Select(p => p + Vector3.up * 0.0026f).ToArray(), t => Round(t) * 0.92f, 12, 1.12f), paint(new Color(0.1f, 0.16f, 0.1f)), root);
-        Part("Stripe", Tube.Along(path.Skip(3).Take(17).ToArray(), t => Round(0.12f + t * 0.72f) + 0.0002f, 12, 0.2f), paint(new Color(0.55f, 0.16f, 0.07f)), root);
+        var path = Enumerable.Range(0, 41).Select(i => At(i / 40f)).ToArray();
+        Part("Belly", Tube.Along(path, Tube.Carved, 16, 1.35f), paint(new Color(0.8f, 0.74f, 0.58f)), root);
+        Part("Back", Tube.Along(path.Select(p => p + Vector3.up * 0.0026f).ToArray(), t => Tube.Carved(t) * 0.96f, 16, 1.12f), paint(new Color(0.1f, 0.16f, 0.1f)), root);
+        Part("Stripe", Tube.Along(path.Skip(6).Take(29).Select(p => p + Vector3.down * 0.001f).ToArray(), t => Tube.Carved(0.15f + t * 0.7f) + 0.00015f, 16, 0.42f), paint(new Color(0.55f, 0.16f, 0.07f)), root);
         foreach (int side in new[] { -1, 1 })
             Part("Eye", Tube.Along(Enumerable.Range(0, 5).Select(i => new Vector3(side * (0.003f + i * 0.0006f), 0.002f, 0.0265f)).ToArray(), t => 0.0017f * Mathf.Sin(0.5f + t * 2.2f), 8), paint(new Color(0.02f, 0.02f, 0.02f)), root);
         Shape(PrimitiveType.Cube, steel, root, new Vector3(0, -0.008f, 0.036f), new Vector3(0.011f, 0.0008f, 0.014f), 38);

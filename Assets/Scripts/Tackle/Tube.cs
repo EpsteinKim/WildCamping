@@ -5,7 +5,7 @@ using UnityEngine;
 /// Small round things made in code: hooks, spoons, insects and worms.
 public static class Tube
 {
-    /// Round along a path, `radius` metres at 0..1 of the way, closed at both ends when it runs to nothing there.
+    /// Round along a path, `radius` metres at 0..1 of the way, closed at both ends.
     public static Mesh Along(IReadOnlyList<Vector3> path, Func<float, float> radius, int sides = 8, float flat = 1)
     {
         int n = path.Count;
@@ -26,11 +26,25 @@ public static class Tube
                 tris.AddRange(new[] { p, q, p + sides, q, q + sides, p + sides });
             }
         }
+        for (int end = 0; end < 2; end++)
+        {
+            int ring = end * (n - 1) * sides, first = verts.Count;
+            for (int s = 0; s < sides; s++) verts.Add(verts[ring + s]); // its own corners, for a sharp edge
+            verts.Add(path[end * (n - 1)]);
+            for (int s = 0; s < sides; s++)
+            {
+                int p = first + s, q = first + (s + 1) % sides;
+                tris.AddRange(end == 1 ? new[] { p, q, first + sides } : new[] { q, p, first + sides });
+            }
+        }
         var mesh = new Mesh { name = "Tube", vertices = verts.ToArray(), triangles = tris.ToArray() };
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         return mesh;
     }
+
+    /// Radius of the carved minnow along its 68 mm, nose first.
+    public static float Carved(float t) => 0.0062f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp01(t), 0.75f))), 0.6f);
 
     /// A bent hook, eye at the origin, shank along -z, point up. `size` is the length of the shank.
     public static Mesh Hook(float size)

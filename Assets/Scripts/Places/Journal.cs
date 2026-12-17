@@ -4,11 +4,13 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way.
+/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way, and E turns it over.
 public class Journal : MonoBehaviour
 {
     /// One per Place, in the same order, then the empty last page.
     public Renderer[] pages;
+    /// Paper, whenever a sheet is raised or put away.
+    public AudioClip[] rustles = Array.Empty<AudioClip>();
 
     /// Raised when a page is picked up.
     public static event Action<Place> Taken;
@@ -74,7 +76,7 @@ public class Journal : MonoBehaviour
         else if (keys.nKey.wasPressedThisFrame)
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (Free()) { for (int i = 0; i < Notebook.Spreads; i++) next.Enqueue(Book + i); Turn(); }
+            else if (Free()) { for (int i = 0; i <= Notebook.Spreads; i++) next.Enqueue(Book + i); Turn(); }
         }
     }
 
@@ -113,6 +115,7 @@ public class Journal : MonoBehaviour
     {
         if (sheet) sheet.gameObject.SetActive(false);
         bool was = sheet;
+        Voices.Play(rustles, eye.position + eye.forward * 0.3f, 0.5f, 1, 1, 0.08f);
         sheet = null;
         if (!next.TryDequeue(out int page))
         {

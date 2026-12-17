@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// The player's own notebook of fish: one drawing for each kind that was landed, with what was noted about it. A kind not met yet is an empty outline.
+/// The player's own notebook. One spread for the fish: a drawing for each kind that was landed, with what was noted about it; a kind not met yet is an empty outline.
+/// The next spread is the map (SketchMap).
 /// Journal lifts it to the eyes.
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
@@ -24,7 +25,7 @@ public class Notebook : MonoBehaviour
 
     public Transform Body => book ? book.transform : null;
 
-    /// The open book, filled in.
+    /// The open book, filled in. After the fish comes the map.
     public Renderer Open(int at = 0)
     {
         if (!book)
@@ -37,7 +38,7 @@ public class Notebook : MonoBehaviour
             book.gameObject.SetActive(false);
         }
         StopAllCoroutines();
-        StartCoroutine(GetComponent<LastPage>().Print(spread, root => Draw(root, at)));
+        StartCoroutine(GetComponent<LastPage>().Print(spread, at == Spreads && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
         return book;
     }
 
@@ -113,6 +114,8 @@ public class Notebook : MonoBehaviour
     static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";
 
     static readonly (string name, int from, int to)[] Parts = { ("새벽", 4, 8), ("아침", 8, 11), ("낮", 11, 17), ("저녁", 17, 21), ("밤", 21, 24), ("한밤", 0, 4) };
+
+    public static string PartOf(double hours) => Parts.First(p => hours % 24 >= p.from && hours % 24 < p.to).name;
 
     static string Hours(List<Catch> met) => string.Join(", ", Parts.OrderByDescending(p => met.Count(c => c.hours % 24 >= p.from && c.hours % 24 < p.to)).Take(2).Select(p =>
     {

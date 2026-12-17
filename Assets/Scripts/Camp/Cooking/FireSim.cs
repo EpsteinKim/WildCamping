@@ -27,12 +27,19 @@ public class FireSim
     /// Share of its heat the rain takes now.
     public float Quenched => Rain * Mathf.Lerp(0.5f, 0.2f, (alight - 1) / 3);
 
+    /// A flat stone lies over the edge of the coals.
+    public bool Slab;
+    /// Its temperature, and the water on it from 0 to 1. The shore has left it damp.
+    public float SlabHeat = Air, SlabWet = Damp;
+
+    const float Air = 15, Damp = 0.3f;
+
     float left, alight;
 
     /// All of it, for the save.
-    [Serializable] public struct State { public List<Log> logs; public bool lit; public float flame, coals, kindling; }
+    [Serializable] public struct State { public List<Log> logs; public bool lit; public float flame, coals, kindling; public bool slab; public float slabHeat, slabWet; }
 
-    public State Keep() => new() { logs = Logs.Select(l => new Log { Caught = l.Caught, Burnt = l.Burnt }).ToList(), lit = Lit, flame = Flame, coals = Coals, kindling = Kindling };
+    public State Keep() => new() { logs = Logs.Select(l => new Log { Caught = l.Caught, Burnt = l.Burnt }).ToList(), lit = Lit, flame = Flame, coals = Coals, kindling = Kindling, slab = Slab, slabHeat = SlabHeat, slabWet = SlabWet };
 
     public void Restore(State s)
     {
@@ -40,6 +47,9 @@ public class FireSim
         Logs.Clear();
         foreach (var l in (s.logs ?? new()).Take(Most)) if (l.Burnt < 1) Logs.Add(new Log { Caught = Share(l.Caught), Burnt = Share(l.Burnt) });
         (Lit, Flame, Coals, Kindling, left) = (s.lit, Share(s.flame, 1.4f), Share(s.coals, 1.2f), Share(s.kindling), 0);
+        // A save from before there was a stone has no heat for it.
+        bool old = !(s.slabHeat > 0);
+        (Slab, SlabHeat, SlabWet) = (s.slab && !old, old ? Air : Mathf.Min(s.slabHeat, 400), old ? Damp : Share(s.slabWet));
     }
 
     public bool Add()
@@ -67,6 +77,7 @@ public class FireSim
 
     void Advance()
     {
+        Warm();
         if (!Lit) return;
         if (Kindling > 0) Kindling = Mathf.Max(0, Kindling - Step / 35);
         float flame = 0.45f * Mathf.SmoothStep(0, 1, (1 - Kindling) * 12) * Mathf.SmoothStep(0, 1, Kindling * 4), bed = 0;
@@ -87,6 +98,18 @@ public class FireSim
         bed = Mathf.Min(bed, 1.2f) * (1 - 0.5f * Quenched);
         Coals += (bed - Coals) * Step / (bed > Coals ? 25 : 150 * dry);
         if (Kindling <= 0 && Flame < 0.01f && Coals < 0.04f) { Lit = false; Flame = Coals = 0; }
+    }
+
+    /// The stone takes minutes to get hot and longer to cool, so it cooks on over sunken flames. Water holds it near boiling until it is gone, and rain takes its heat.
+    void Warm()
+    {
+        float to = Air + (Slab && Lit ? 200 * (Flame * 0.5f + Coals * 0.75f) : 0);
+        SlabWet = Mathf.Min(1, SlabWet + Rain * Step / 12);
+        float boiled = SlabWet < 0.002f && Rain == 0 ? SlabWet : SlabWet * Mathf.InverseLerp(45, 130, SlabHeat) * Step / 4;
+        SlabWet -= boiled;
+        SlabHeat -= boiled * 30;
+        to -= SlabWet * Mathf.Max(0, to - 100) * 0.8f;
+        SlabHeat += (to - SlabHeat) * Step / (to > SlabHeat ? 100 : Mathf.Lerp(260, 40, Rain));
     }
 
     /// Degrees by which the fire would warm a surface held there. `at` is measured from the top of the coals.

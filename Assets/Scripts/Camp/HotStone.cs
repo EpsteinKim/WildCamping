@@ -1,0 +1,553 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+/// The flat stone at the fire ring. Both hands lay it over the edge of the coals; what lies on it is put down, turned over and eaten with the fingers.
+/// How hot it is, FireSim knows; how things cook on it, Platter and CookingSim.
+public class HotStone : Chore
+{
+    /// The middle of its top is the origin, +z looks to the fire and +x to the right of whoever cooks on it.
+    public Transform slab;
+    /// Where it bridges the ring and the coals.
+    public Pose laid;
+    public GameObject embers;
+    public ParticleSystem steam;
+    /// Whole, and after the first and second bite.
+    public Mesh[] fillets;
+    public Material fillet;
+    public AudioClip sizzling;
+    public AudioClip[] thuds, scrapes, pats, bites;
+
+    public const float Wide = 0.56f, Deep = 0.36f, Thick = 0.045f;
+
+    public Platter On { get; private set; } = new();
+    public bool Laid => camper.fire.Sim.Slab;
+    public override bool Busy => act != Act.None;
+    /// The meal is over: the line about its taste.
+    public event Action<string> Ate;
+
+    enum Act { None, Lay, Put, Turn, Eat }
+
+    /// One thing on the stone as it is seen. Mushroom slices are three bodies that are taken one after the other.
+    class Shown
+    {
+        public Platter.Piece piece;
+        public Transform[] bodies;
+        public Vector3[] places;   // on the stone, at half their thickness
+        public Quaternion rest;    // the untouched side up, seen from the stone
+        public Vector3 middle;     // of the mesh, in its own space
+        public float size, far;    // far: from the middle to where the fingers take it
+        public float round;        // radius that the fingers close on
+        public Transform bones;
+        public Camper.OnStick look;
+        public int told;
+        public Vector4 eaten;
+    }
+
+    readonly Dictionary<Platter.Piece, Shown> shown = new();
+    readonly Queue<(Shown thing, int body)> jobs = new();
+    readonly HandHold[] edges = new HandHold[2];
+    readonly Dictionary<float, HandHold> pinches = new();
+    static readonly int Colour = Shader.PropertyToID("_BaseColor"), Smooth = Shader.PropertyToID("_Smoothness");
+    MaterialPropertyBlock block;
+    Renderer[] looks;
+    Collider solid;
+    AudioSource pan;
+    Transform tip;
+    Pose lies, from, start;
+    Act act;
+    float t, kneel, spit, heard, shownWet = -1;
+    bool was, done, kneeling;
+    int bitten;
+
+    public override void Begin(Camper owner)
+    {
+        base.Begin(owner);
+        block = new MaterialPropertyBlock();
+        looks = slab.GetComponentsInChildren<Renderer>();
+        solid = slab.GetComponent<Collider>();
+        lies = new Pose(slab.position, slab.rotation);
+        tip = new GameObject("Fingertips").transform;
+        for (int i = 0; i < 2; i++)
+        {
+            var edge = new GameObject("Edge").transform;
+            edge.SetParent(slab, false);
+            edge.localPosition = new Vector3((i * 2 - 1) * (Wide / 2 - 0.012f), -Thick / 2, 0);
+            edges[i] = new HandHold(edge, Vector3.zero, Vector3.forward, new Vector3(i * 2 - 1, 0.3f, 0), Thick / 2, 0.06f);
+        }
+        Step(0);
+    }
+
+    void Start()
+    {
+        pan = Voices.Source("Stone", slab, sizzling, 1.4f);
+        Save.Part("stone", () => On, p =>
+        {
+            On = p ?? new();
+            On.pieces.RemoveAll(q => q.slot < 0 || q.slot >= Platter.Slots || !(q.kg > 0 && q.kg < 99) || q.food == Food.Twigs);
+            jobs.Clear();
+            if (act != Act.None) End();
+            Step(0);
+        });
+    }
+
+    // --- looking
+
+    /// Where the view meets its top, seen from the stone, for one who stands near enough and not behind the flames.
+    bool Looked(out Vector3 at)
+    {
+        at = default;
+        if (camper.Seated || !walker.enabled) return false;
+        var to = slab.position - transform.position;
+        to.y = 0;
+        if (to.magnitude > 1.45f || Laid && Vector3.Dot(to.normalized, slab.forward) < 0.1f) return false;
+        Vector3 eyes = slab.InverseTransformPoint(eye.position), way = slab.InverseTransformDirection(eye.forward);
+        if (eyes.y < 0.05f || way.y > -0.05f) return false;
+        at = eyes - way * (eyes.y / way.y);
+        return Mathf.Abs(at.x) < Wide / 2 + 0.02f && Mathf.Abs(at.z) < Deep / 2 + 0.03f;
+    }
+
+    const float Row = 0.1f, Column = 0.118f;
+    static Vector3 Place(int slot, bool whole) => new(whole ? 0 : (slot % 2 * 2 - 1) * Column, 0, (slot / 2 - 1) * Row);
+    Platter.Piece Under(Vector3 at) => On.At(Mathf.Clamp(Mathf.RoundToInt(at.z / Row) + 1, 0, 2) * 2 + (at.x > 0 ? 1 : 0));
+
+    /// The next fish in the bag finds room: a small one whole, a larger one as two fillets.
+    bool Room
+    {
+        get
+        {
+            if (camper.FishInBag == 0) return false;
+            if (camper.NextFish.kg <= Platter.Whole) return On.Free(true) >= 0;
+            int one = On.Free(false);
+            return one >= 0 && Enumerable.Range(one + 1, Platter.Slots - one - 1).Any(s => On.At(s) == null);
+        }
+    }
+
+    public override bool Wants(CampSpot spot) => Busy || kneel > 0 || Laid && On.pieces.Count > 0 && Looked(out _);
+
+    public override string Offer(CampSpot spot)
+    {
+        if (act != Act.None || Is(spot, CampSpot.Kind.Pot) || !Looked(out var at)) return "";
+        if (!Laid) return "E  돌판을 불가에 걸치기";
+        var piece = Under(at);
+        string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
+        return use != "" && turn != "" ? use + "   " + turn : use + turn;
+    }
+
+    public override void Use(CampSpot spot)
+    {
+        if (act != Act.None || !Looked(out var at)) return;
+        if (!Laid) { from = new Pose(slab.position, slab.rotation); Go(Act.Lay); return; }
+        var piece = Under(at);
+        if (piece is { Edible: true }) Work(Act.Eat, piece);
+        else if (Room)
+        {
+            var (kg, kind) = camper.TakeFish();
+            bool whole = kg <= Platter.Whole;
+            for (int i = 0; i < (whole ? 1 : 2); i++) Add(new Platter.Piece { food = Food.Fish, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), kind = kind, whole = whole });
+        }
+    }
+
+    /// Whether this would go onto the stone, for what is picked out of the pouch.
+    public bool Takes(Food food) => Laid && food is Food.Mushroom or Food.Garlic or Food.Berries && Looked(out _);
+
+    /// Puts a find onto the stone. False when the hand is busy or there is no room.
+    public bool Drop(Food food)
+    {
+        if (act != Act.None) return false;
+        if (On.Free(false) < 0) { Hint.Say("돌판에 자리가 없습니다"); return false; }
+        Add(new Platter.Piece { food = food, kg = 0.05f });
+        return true;
+    }
+
+    void Add(Platter.Piece piece)
+    {
+        piece.slot = On.Free(piece.whole);
+        piece.held = true;
+        On.pieces.Add(piece);
+        Work(Act.Put, piece);
+    }
+
+    void Work(Act what, Platter.Piece piece)
+    {
+        var thing = See(piece);
+        bool idle = act == Act.None;
+        // The right one first, so that the hand does not reach across what it has just laid down.
+        for (int i = thing.bodies.Length - 1; i >= 0; i--) { jobs.Enqueue((thing, i)); if (what == Act.Put) thing.bodies[i].gameObject.SetActive(false); }
+        if (idle) Go(what);
+    }
+
+    void Go(Act next)
+    {
+        (act, t, done, bitten) = (next, 0, false, 0);
+        if (!kneeling) { kneeling = true; walker.Seated = true; } // the feet stay while one kneels at the fire
+        if (next is Act.None or Act.Lay) return;
+        var (thing, i) = jobs.Peek();
+        var body = thing.bodies[i];
+        body.gameObject.SetActive(true);
+        if (next == Act.Put) body.SetPositionAndRotation(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.3f, -0.62f, 0.2f), slab.rotation * Turned(thing, 0));
+        start = new Pose(Middle(thing, i), body.rotation);
+        if (next != Act.Put) thing.piece.held = thing.piece.held || next == Act.Eat;
+    }
+
+    void Next()
+    {
+        jobs.Dequeue();
+        if (jobs.Count > 0) Go(act); else End();
+    }
+
+    void End()
+    {
+        act = Act.None;
+        foreach (var p in On.pieces) p.held = false;
+    }
+
+    // --- the hands
+
+    public override void Tick(float dt, Press press)
+    {
+        t += dt;
+        bool click = press.hold && !was;
+        was = press.hold;
+        if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
+        switch (act)
+        {
+            case Act.Lay: Lay(dt); break;
+            case Act.Put: Put(); break;
+            case Act.Turn: Turn(); break;
+            case Act.Eat: Eat(dt); break;
+        }
+        Kneel(dt, press.leave);
+    }
+
+    /// Once down at the stone one stays there until one walks off, or the hands go to something else.
+    void Kneel(float dt, bool leave)
+    {
+        if (!kneeling) return;
+        if (camper.Seated) { (kneeling, kneel) = (false, 0); return; }
+        bool stay = act != Act.None || !leave && kneelTo && (camper.HandsFree || GetComponent<Pouch>().Busy);
+        kneelTo = stay;
+        kneel = Mathf.MoveTowards(kneel, stay ? 1 : 0, dt / 0.75f);
+        var to = slab.position;
+        var way = to - transform.position;
+        way.y = 0;
+        var down = to - Vector3.ClampMagnitude(way, 0.5f) + Vector3.up * 0.58f;
+        // Upright first when rising, and not further than one can lean.
+        var there = Vector3.ClampMagnitude(transform.InverseTransformPoint(down) - Vector3.up * Camper.Standing, 1.35f);
+        eye.localPosition = Vector3.up * Camper.Standing + there * Mathf.SmoothStep(0, 1, kneel);
+        if (kneel > 0) return;
+        kneeling = walker.Seated = false;
+    }
+
+    bool kneelTo = true;
+
+    void Lay(float dt)
+    {
+        kneelTo = true;
+        const float gripped = 0.95f, lifted = 1.25f, over = 2.75f, down = 3.15f, let = 3.6f, end = 4.2f;
+        float closed = Ease(0.25f, gripped, t) * (1 - Ease(let, end, t));
+        for (int i = 0; i < 2; i++) { edges[i].Closed = closed; camper.Held[i] = t is > 0.2f and < end - 0.05f ? edges[i] : null; }
+        solid.enabled = false;
+        // It is heavy: it comes off the ground slowly, dips once it hangs in the arms, and settles with a push.
+        float k = Ease(lifted, over, t), pull = Ease(gripped, lifted, t) * (1 - k), sway = Mathf.Sin(t * 5.2f) * Mathf.Sin(Mathf.PI * k);
+        var to = laid.position + laid.forward * (-0.018f * (1 - Ease(down + 0.08f, let - 0.1f, t)));
+        slab.SetPositionAndRotation(
+            Vector3.Lerp(from.position, to, k) + Vector3.up * (0.015f * pull + 0.15f * Mathf.Sin(Mathf.PI * Mathf.Min(1, k * 1.05f)) * (k < 0.95f ? 1 : 0) + 0.045f * k * (1 - Ease(over, down, t)) - 0.008f * Mathf.Max(0, sway)),
+            Quaternion.Slerp(from.rotation, laid.rotation, k) * Quaternion.Euler(2 * sway, 0, 1.6f * sway));
+        // The head follows what both arms hold.
+        var look = slab.position - eye.position;
+        float follow = 1 - Mathf.Exp(-3.5f * dt);
+        transform.Rotate(0, Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg) * follow, 0);
+        walker.Pitch += (-Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg - walker.Pitch) * follow;
+        if (bitten == 0 && t > gripped) { bitten = 1; Sound(scrapes, 0.5f, 0.75f); }
+        if (!done && t > down)
+        {
+            done = true;
+            camper.fire.Sim.Slab = true;
+            Sound(thuds, 0.9f, 0.6f);
+            if (camper.fire.Sim.Lit) camper.fire.sparks.Emit(16);
+        }
+        if (bitten == 1 && t > down + 0.1f) { bitten = 2; Sound(scrapes, 0.4f, 0.65f); }
+        if (t < end) return;
+        solid.enabled = true;
+        End();
+    }
+
+    void Sound(AudioClip[] takes, float volume, float pitch = 1) => Voices.Play(takes, slab.position, volume, 1.2f, pitch, 0.07f);
+
+    static Quaternion Turned(Shown s, float roll) => Quaternion.AngleAxis((s.piece.turned ? 180 : 0) + roll, Vector3.right) * s.rest;
+    Vector3 Middle(Shown s, int i) => s.bodies[i].TransformPoint(s.middle);
+    static void Set(Shown s, int i, Vector3 middle, Quaternion turn) => s.bodies[i].SetPositionAndRotation(middle - turn * (s.middle * s.size), turn);
+
+    /// The fingers come over it from the near side and take it at its right end.
+    void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed)
+    {
+        if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.62f * s.round + 0.011f, 0), Vector3.left, new Vector3(0, 0.93f, 0.37f), s.round, 0.03f);
+        tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.22f * (1 - closed) + (s.bodies.Length > 1 ? 0.009f : 0)), frame); // in from above, not through the stone
+        hold.Closed = closed;
+        if (closed > 0) camper.Held[1] = hold;
+    }
+
+    /// How far the hand is closed on one of several slices: between two of them it stays close above.
+    float Closed(Shown s, int i, float on, float off)
+    {
+        const float close = 0.6f;
+        return Mathf.Lerp(i == s.bodies.Length - 1 ? 0 : close, 1, on) * (1 - off * (jobs.Count == 1 ? 1 : 1 - close));
+    }
+
+    float Pace(Shown s) => s.bodies.Length > 1 ? 1.5f : 1;
+
+    void Put()
+    {
+        var (s, i) = jobs.Peek();
+        float u = t * Pace(s), over = Ease(0, 0.65f, u), down = Ease(0.65f, 0.95f, u);
+        var to = slab.TransformPoint(s.places[i]);
+        Vector3 at = Vector3.Lerp(start.position, to + Vector3.up * 0.08f, over) + Vector3.down * (0.08f * down);
+        Set(s, i, at, slab.rotation * Turned(s, 0));
+        float away = Ease(1.1f, 1.5f, u);
+        Pinch(s, at, slab.rotation, 1 - away);
+        if (!done && u > 0.95f) { done = true; Land(s, i == 0); }
+        if (u >= 1.5f) Next();
+    }
+
+    /// It touches the stone: wet flesh hisses on it and takes some of its heat.
+    void Land(Shown s, bool all)
+    {
+        if (all) s.piece.held = false;
+        float hot = Mathf.InverseLerp(90, 180, camper.fire.Sim.SlabHeat);
+        spit = Mathf.Max(spit, hot * (s.piece.Herb ? 0.5f : 1));
+        camper.fire.Sim.SlabHeat -= s.piece.food == Food.Fish ? 6 * hot : hot;
+        Sound(pats, 0.3f, s.piece.food == Food.Fish ? 0.8f : 1.2f);
+        if (hot > 0) steam.Emit((int)(8 * hot) + 2);
+    }
+
+    void Turn()
+    {
+        var (s, i) = jobs.Peek();
+        float u = t * Pace(s);
+        const float held = 0.45f, let = 1.2f, fell = 1.36f, end = 1.75f;
+        // Loosened and lifted, rolled over to its edge, and let fall onto the other side.
+        float rise = Ease(held + 0.12f, 0.95f, u), roll = 95 * Ease(0.7f, let, u), fall = Mathf.Pow(Mathf.InverseLerp(let, fell, u), 2);
+        var to = slab.TransformPoint(s.places[i]);
+        float high = Mathf.Max(0.045f, s.round + 0.02f) * rise;
+        if (!done)
+        {
+            Set(s, i, to + Vector3.up * (high * (1 - fall)), slab.rotation * Turned(s, Mathf.Lerp(roll, 180, fall)));
+            if (bitten == 0 && u > held + 0.1f) { bitten = 1; Sound(scrapes, 0.2f, 1.3f); }
+            if (i == 0 && u > held) s.piece.held = true;
+        }
+        // The hand stays above while it falls, opens and draws back from the heat.
+        float off = Ease(let, end, u);
+        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(0.75f * 95 * Ease(0.7f, let, u) * (1 - 0.6f * off), 0, 0), Closed(s, i, Ease(0, held, u), off));
+        if (!done && u >= fell)
+        {
+            done = true;
+            if (i == 0) { s.piece.turned = !s.piece.turned; s.told = 0; }
+            Land(s, i == 0);
+        }
+        if (u >= end) Next();
+    }
+
+    void Eat(float dt)
+    {
+        var (s, i) = jobs.Peek();
+        bool slices = s.bodies.Length > 1, first = !slices || i == s.bodies.Length - 1;
+        const float held = 0.45f, up = 1.2f, bite = 1.15f;
+        float blown = first ? 2.1f : up, end = blown + (slices ? 0.9f : 3 * bite), gone = slices ? end : end + (s.piece.whole ? 1.1f : 0.3f);
+        var yaw = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        float raised = Ease(held + 0.1f, up, t), along = Mathf.Clamp(t - blown, 0, 3 * bite - 0.001f) / (slices ? 0.9f : bite), near = t < blown || t > end ? 0 : Mathf.Pow(Mathf.Sin(along % 1 * Mathf.PI), 2);
+        int count = slices ? 1 : 3;
+        for (int n = 0; n < count; n++) if (along > n + 0.42f && bitten == n) { bitten++; Voices.Play(bites, eye.position + eye.forward * 0.3f, s.piece.Sim.Is == Doneness.Raw ? 0.2f : 0.5f, 1, s.piece.Sim.Is == Doneness.Burnt ? 1.2f : 1); Bite(s, i); }
+        // The end that is bitten next lies before the mouth.
+        float length = s.far * 2, next = s.piece.whole ? Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Ease(0.8f, 1.2f, along)), 0, Ease(1.8f, 2.2f, along)) : slices ? 0.1f : Mathf.Lerp(0.36f, -0.3f, along / 3);
+        var before = yaw * Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, 0, 0);
+        var at = eye.position + before * Vector3.Lerp(new Vector3(0.02f, -0.15f, 0.4f), new Vector3(next * length, -0.125f, 0.27f), t < blown ? 0 : Mathf.Lerp(0.35f, 1, near));
+        // Too hot to bite at once: it is held off and blown on.
+        float breath = first ? Ease(up + 0.1f, up + 0.35f, t) * (1 - Ease(blown - 0.25f, blown, t)) : 0;
+        if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(10); }
+        float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
+        at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
+        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(140, -40, Ease(1.75f, 2.1f, along)) : -35, Vector3.right) * s.rest;
+        var middle = Vector3.Lerp(start.position, at, raised) + Vector3.up * (0.06f * Mathf.Sin(Mathf.PI * raised));
+        if (s.bodies[i].gameObject.activeSelf) Set(s, i, middle, Quaternion.Slerp(start.rotation, before * lie, raised));
+        Pinch(s, middle, Quaternion.Slerp(slab.rotation, before * Quaternion.Euler(-12, 0, 0), raised), Ease(0, held, t) * (1 - (s.piece.whole ? 0 : Ease(end - 0.3f, gone, t))));
+        if (t > blown) camper.Nod(near);
+        if (t < gone) return;
+        s.bodies[i].gameObject.SetActive(false);
+        if (jobs.Count == 1)
+        {
+            string taste = On.Taste(s.piece);
+            Warmth.Add(On.Warms(s.piece));
+            On.Eat(s.piece);
+            Hint.Say(taste);
+            Ate?.Invoke(taste);
+        }
+        Next();
+    }
+
+    void Bite(Shown s, int i)
+    {
+        if (s.piece.whole) s.eaten[bitten - 1] = 1;
+        else if (s.bodies.Length > 1 || bitten >= fillets.Length) s.bodies[i].gameObject.SetActive(false);
+        else s.bodies[i].GetComponent<MeshFilter>().sharedMesh = fillets[bitten];
+    }
+
+    // --- the stone
+
+    void Update() { if (Time.timeScale > 0) Step(Mathf.Min(Time.deltaTime, 0.1f)); }
+
+    /// Time going by for what lies on it, seen or not.
+    public void Pass(float seconds) => On.Tick(seconds, camper.fire.Sim.SlabHeat);
+
+    /// One frame of cooking, steam, smell and looks. It goes on while the hands are elsewhere.
+    public void Step(float dt)
+    {
+        if (!camper) return;
+        var sim = camper.fire.Sim;
+        if (Laid) Pass(dt);
+        if (act != Act.Lay)
+        {
+            var at = Laid ? laid : lies;
+            if (slab.position != at.position) slab.SetPositionAndRotation(at.position, at.rotation);
+        }
+        if (embers.activeSelf != Laid) embers.SetActive(Laid);
+
+        foreach (var gone in shown.Where(s => !On.pieces.Contains(s.Key)).ToArray())
+        {
+            foreach (var b in gone.Value.bodies) Pot.Discard(b.gameObject);
+            shown.Remove(gone.Key);
+        }
+        foreach (var p in On.pieces)
+        {
+            var s = See(p);
+            for (int i = 0; i < s.bodies.Length; i++) if (!jobs.Any(j => j.thing == s && j.body == i) || act == Act.Turn && !(jobs.Peek().thing == s && jobs.Peek().body == i)) Rest(s, i);
+            Paint(s);
+            Smell(s);
+        }
+
+        spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
+        // Water on a hot stone dances and is gone.
+        float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0, level = Mathf.Clamp01(Mathf.Max(On.Sizzle * 0.85f, Mathf.Max(spit, dancing)));
+        heard = Mathf.Lerp(heard, level, 1 - Mathf.Exp(-7 * dt));
+        if (pan)
+        {
+            pan.pitch = Mathf.Lerp(Mathf.Lerp(0.95f, 1.12f, heard), 1.45f, Mathf.Max(dancing, spit * 0.6f));
+            Voices.Run(pan, heard < 0.01f ? 0 : SoundLevels.Effects * 0.8f * heard);
+        }
+        if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;
+        var rate = steam.emission;
+        rate.rateOverTime = On.Steam * 12 + On.Smoke * 24 + dancing * 26;
+        var main = steam.main;
+        float grey = Mathf.Lerp(0.92f, 0.42f, On.Smoke);
+        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.4f * On.Smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.5f));
+
+        // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
+        float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
+        if (Mathf.Abs(wet - shownWet) < 0.01f) return;
+        shownWet = wet;
+        block.Clear();
+        block.SetColor(Colour, Color.Lerp(new Color(0.8f, 0.78f, 0.75f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
+        block.SetFloat(Smooth, Mathf.Lerp(0.22f, 0.74f, wet));
+        foreach (var r in looks) r.SetPropertyBlock(block);
+    }
+
+    void Rest(Shown s, int i)
+    {
+        if (!s.bodies[i].gameObject.activeSelf) return;
+        // A slice that was turned before the others lies on its other side already.
+        bool ahead = act == Act.Turn && jobs.Peek().thing == s && i > jobs.Peek().body;
+        Set(s, i, slab.TransformPoint(s.places[i]), slab.rotation * Turned(s, ahead ? 180 : 0));
+    }
+
+    /// Nothing says how far it is but colour, sound and what the nose notices.
+    void Smell(Shown s)
+    {
+        var p = s.piece;
+        int now = p.Herb ? p.cooked > 4 ? 2 : p.cooked > 0.6f ? 1 : 0 : p.Down.Brown > 1.35f ? 2 : p.Down.Brown > 0.6f ? 1 : 0;
+        if (now <= s.told) return;
+        s.told = now;
+        if (act == Act.Eat || (eye.position - slab.position).sqrMagnitude > 3 * 3) return;
+        Hint.Say(now == 2 ? "김에 매캐한 탄내가 섞인다" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
+    }
+
+    Shown See(Platter.Piece piece)
+    {
+        if (shown.TryGetValue(piece, out var s)) return s;
+        shown[piece] = s = new Shown { piece = piece };
+        var place = Place(piece.slot, piece.whole);
+        if (piece.food == Food.Fish)
+        {
+            s.look = camper.roasts.FirstOrDefault(r => r.kind == piece.kind);
+            if (!s.look.shape) s.look = camper.roasts[0];
+            var mesh = piece.whole ? s.look.shape : fillets[0];
+            var box = mesh.bounds;
+            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);
+            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : fillet);
+            if (piece.whole)
+            {
+                s.bones = Body("Bones", s.look.bones, s.look.skin);
+                s.bones.SetParent(body, false);
+                s.bones.gameObject.SetActive(false);
+            }
+            body.localScale = Vector3.one * s.size;
+            s.bodies = new[] { body };
+            s.middle = box.center;
+            s.rest = Quaternion.LookRotation(Vector3.left, Vector3.forward);
+            s.places = new[] { place + Vector3.up * (box.extents.x * s.size) };
+            s.round = piece.whole ? 0.024f : 0.026f;
+            s.far = box.extents.z * s.size - (piece.whole ? 0.28f * box.size.z * s.size : 0.022f);
+            return s;
+        }
+        int n = piece.Herb ? 1 : 3;
+        s.size = piece.Herb ? 0.52f : 0.8f;
+        s.rest = Quaternion.Euler(0, piece.Herb ? 40 * piece.slot : 8, 0);
+        (s.round, s.far) = piece.Herb ? (0.026f, 0.02f) : (0.024f, 0.004f);
+        s.bodies = new Transform[n];
+        s.places = new Vector3[n];
+        for (int i = 0; i < n; i++)
+        {
+            s.bodies[i] = Instantiate(camper.kettle.pot.bits[(int)piece.food]).transform;
+            s.bodies[i].localScale = Vector3.one * s.size;
+            s.places[i] = place + new Vector3(piece.Herb ? 0 : (i - 1) * 0.056f, piece.Herb ? 0.004f : 0.0024f, piece.Herb ? 0 : 0.006f * (i % 2 * 2 - 1));
+        }
+        return s;
+    }
+
+    static Transform Body(string name, Mesh mesh, Material skin)
+    {
+        var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        go.GetComponent<MeshRenderer>().sharedMaterial = skin;
+        return go.transform;
+    }
+
+    void Paint(Shown s)
+    {
+        var p = s.piece;
+        if (p.food == Food.Fish)
+        {
+            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : fillets[0].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            return;
+        }
+        foreach (var body in s.bodies)
+        {
+            Color tint;
+            if (p.food == Food.Garlic) tint = Color.Lerp(Color.Lerp(Color.white, new Color(1.3f, 1.15f, 0.6f), p.cooked), new Color(0.12f, 0.08f, 0.05f), Mathf.InverseLerp(2.2f, 4.5f, p.cooked));
+            else if (p.food == Food.Berries) tint = Color.Lerp(new Color(1.2f, 0.9f, 1.1f), new Color(1.6f, 0.3f, 0.5f), p.cooked);
+            else
+            {
+                var up = Vector3.Dot(body.up, slab.up) > 0 == false ? p.right : p.left; // the first side down is the right one
+                tint = Color.Lerp(Color.Lerp(Color.Lerp(Color.white, new Color(0.86f, 0.76f, 0.62f), up.Cooked), new Color(0.62f, 0.36f, 0.16f), Mathf.Clamp01(up.Brown)), new Color(0.06f, 0.045f, 0.04f), Mathf.InverseLerp(1.1f, 2, up.Brown));
+            }
+            if (p.food == Food.Berries) body.localScale = new Vector3(1, Mathf.Lerp(1, 0.45f, p.cooked), 1) * s.size;
+            foreach (var r in body.GetComponentsInChildren<Renderer>())
+                for (int m = 0; m < r.sharedMaterials.Length; m++)
+                {
+                    block.Clear();
+                    block.SetColor(Colour, r.sharedMaterials[m].GetColor(Colour) * tint);
+                    r.SetPropertyBlock(block, m);
+                }
+        }
+    }
+}

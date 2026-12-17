@@ -3,6 +3,10 @@
 cd "${0:a:h}/.."; D=$PWD/Logs/campplay; rm -rf $D; mkdir -p $D
 [[ $1 == -s ]] || Tools/unity.sh CampLifeCheck.BuildPlay 'CAMP PLAYER BUILT' || exit 1
 for stage in 1 2; do
+  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 3; done # both taken: somebody is measuring
+  # The game ends by itself after three minutes or at an exception; should it hang, this ends it.
+  ( sleep 200; pkill -f -- "-campcheck $D $stage" ) & watch=$!
   open -g -j -n -W -a "$PWD/Builds/CampLife.app" --args -campcheck $D $stage -logFile $PWD/Logs/camp-player-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  pkill -P $watch; kill $watch 2>/dev/null
   cat $D/report-$stage.txt
 done

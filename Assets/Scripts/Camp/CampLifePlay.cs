@@ -38,6 +38,14 @@ public static partial class CampLifePlay
         Transform Eye => Camera.main.transform;
         static WaitForSeconds Wait(float s) => new(s);
 
+        void Update()
+        {
+            if (Time.realtimeSinceStartup < 180) return;
+            Log("WRONG not finished after three minutes");
+            Application.Quit();
+            enabled = false;
+        }
+
         void Log(string text) { report.WriteLine(text); File.WriteAllText(Path.Combine(folder, $"report-{stage}.txt"), report.ToString()); }
         void Expect(bool good, string what) => Log((good ? "ok    " : "WRONG ") + what);
 
@@ -84,7 +92,12 @@ public static partial class CampLifePlay
         {
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.runInBackground = true;
-            Application.logMessageReceived += (text, stack, type) => { if (type is LogType.Exception or LogType.Error) Log("WRONG " + text + " " + string.Join(" / ", stack.Split('\n').Take(6))); };
+            Application.logMessageReceived += (text, stack, type) =>
+            {
+                if (type is not (LogType.Exception or LogType.Error)) return;
+                Log("WRONG " + text + " " + string.Join(" / ", stack.Split('\n').Take(6)));
+                if (type == LogType.Exception) Application.Quit(); // the play has stopped, and everybody's builds wait for this game
+            };
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
             player = GameObject.Find("Player");
@@ -160,7 +173,7 @@ public static partial class CampLifePlay
             for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(0.3f); }
             yield return Press(Key.Tab); yield return Wait(0.7f);
             Expect(pot.Sim.pieces.Count == 3, $"in the pot: {string.Join(", ", pot.Sim.pieces.Select(p => p.food))}");
-            yield return Wait(50); yield return Wheel(-1); yield return Wait(1); pot.Pass(150);
+            yield return Wait(5); yield return Wheel(-1); yield return Wait(1); pot.Pass(195);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.5f);
             left = true; Send(); yield return Wait(1.4f); yield return Shot("stirring"); left = false; Send(); yield return Wait(0.6f);
             Log($"{pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}");

@@ -71,7 +71,7 @@ public class Campfire : MonoBehaviour
     {
         double gone = Math.Min((Save.Clock() - since) * SecondsPerHour, 3600); // after an hour nothing is left
         since = double.NaN;
-        for (; gone > 0 && Sim.Lit; gone -= 10) Sim.Tick((float)Math.Min(gone, 10));
+        for (; gone > 0 && (Sim.Lit || Sim.SlabHeat > 20); gone -= 10) Sim.Tick((float)Math.Min(gone, 10));
     }
 
     public void Begin()

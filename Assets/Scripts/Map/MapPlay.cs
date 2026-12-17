@@ -14,6 +14,8 @@ public static partial class CampLifePlay
         {
             Hint.Say("");
             yield return Press(Key.N); yield return Wait(1.4f);
+            for (int i = 0; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
+            yield return Wait(0.7f);
             if (!On<Notebook>().Body.gameObject.activeInHierarchy) Log("WRONG the book is not open");
             yield return Shot(name);
             yield return Press(Key.N); yield return Wait(0.3f);

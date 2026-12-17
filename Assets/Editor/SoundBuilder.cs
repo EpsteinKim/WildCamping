@@ -128,6 +128,9 @@ public static class SoundBuilder
         return takes.Length > 0 ? takes : throw new FileNotFoundException(Audio + name + "_*");
     }
 
+    /// The whole world anew and a player of it for Tools/check_sound.sh.
+    public static void BuildWorld() { WorldBuilder.Build(); BuildCheck(); }
+
     /// Builds a player of the saved lake with camp and sound for Tools/check_sound.sh. The lake scene itself is not changed.
     public static void BuildCheck()
     {

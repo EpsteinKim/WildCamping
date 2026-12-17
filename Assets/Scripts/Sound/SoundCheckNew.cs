@@ -1,0 +1,189 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+
+/// `-soundcheck <folder> -new`: the three rods with fish of several weights, every mark a fish leaves on the water, brook, reeds and tarn, the hours round a rain, and the hot stone.
+public static partial class SoundCheck
+{
+    partial class Runner
+    {
+        const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+
+        IEnumerator New()
+        {
+            yield return null;
+            var cam = Camera.main;
+            cam.enabled = false;
+            Application.targetFrameRate = -1;
+            var player = FindAnyObjectByType<Walker>().gameObject;
+            player.GetComponent<Walker>().enabled = false;
+            FindAnyObjectByType<Music>().enabled = false;
+            var body = player.GetComponent<CharacterController>();
+            var angler = player.GetComponent<Angler>();
+            var ambience = FindAnyObjectByType<Ambience>().gameObject;
+            var day = FindAnyObjectByType<Day>();
+            var ground = angler.ground;
+            var home = player.transform.position;
+            angler.bot = true;
+            float High(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+            void Put(Vector3 p) { body.enabled = false; p.y = High(p) + 0.05f; player.transform.position = p; body.enabled = true; }
+            void Expect(bool good, string what) => report.WriteLine((good ? "ok    " : "WRONG ") + what);
+            int Times(string start) => heard.Where(h => h.Key.StartsWith(start)).Sum(h => h.Value.times);
+            float Loudest(string start) => heard.Where(h => h.Key.StartsWith(start)).Select(h => h.Value.loudest).DefaultIfEmpty(0).Max();
+            void Set(string field, object to) => typeof(Angler).GetField(field, Hidden).SetValue(angler, to);
+            void Raise(TackleSound what, Vector3 at) => ((Action<TackleSound, Vector3>)typeof(Angler).GetField("Did", Hidden).GetValue(angler))?.Invoke(what, at);
+
+            // --- fly
+            var edge = home;
+            while (High(edge) > -0.6f) edge.x -= 0.5f;
+            ambience.SetActive(false);
+            angler.enabled = false; Put(edge); player.transform.rotation = Quaternion.Euler(0, -90, 0);
+            yield return For(0.5f);
+            angler.enabled = true;
+            angler.TakeUp(Tackle.Fly, true);
+            yield return For(1.5f);
+            var air = player.GetComponentsInChildren<AudioSource>().First(s => s.name == "Fly line in the air");
+            Open();
+            string trace = "";
+            float told = 0, shut = 0;
+            void Trace() { if ((told -= Time.deltaTime) > 0) return; told = 0.1f; trace += $"{(angler.Hold ? "b" : "f")}{(air.isPlaying ? air.volume * 100 : 0):0}@{angler.transform.InverseTransformPoint(air.transform.position).z:0} "; if (air.volume < 0.03f) shut++; }
+            for (int i = 0; i < 4; i++)
+            {
+                angler.Hold = true;
+                for (float t = 0; t < 1.6f && !(t > 0.5f && angler.FlyCast.Straight > 0.82f); t += Time.deltaTime) { Trace(); yield return null; }
+                angler.Hold = false;
+                for (float t = 0; t < (i == 3 ? 2.5f : 1.6f) && !(i < 3 && t > 0.5f && angler.FlyCast.Straight > 0.82f); t += Time.deltaTime) { Trace(); yield return null; }
+            }
+            yield return For(2); angler.Reel = true; yield return For(2.6f); angler.Reel = false;
+            angler.Hold = true; yield return For(0.8f); angler.Hold = false; yield return For(2);
+            Expect(Times("tug") >= 3, $"tugs {Times("tug")} in five back casts");
+            Expect(Times("pickup") >= 1 && Times("flydown") >= 1 && Times("strip") >= 2, $"off the water {Times("pickup")}, down {Times("flydown")}, strips {Times("strip")}");
+            Expect(Times("slack") + Times("nibble") + Times("cast") == 0, "nothing of the float's");
+            Expect(shut > 3, $"the air falls silent between strokes ({shut / 10:0.0} s). volume@metres ahead: {trace}");
+            Close("new-fly-casting");
+
+            // --- fish of three weights, on the fly, the spoon and the minnow
+            IEnumerator Fight(string name, string kind, float kg, float far, float seconds, bool hold)
+            {
+                var who = Species.Of(kind);
+                var at = player.transform.position - Vector3.right * far;
+                at.y = -0.6f;
+                typeof(Angler).GetMethod("Be", Hidden).Invoke(angler, new object[] { who, kg });
+                Set("thrown", true); Set("splashed", true); Set("deep", true);
+                Open();
+                Expect(angler.Sim.Hook(at, kg, who.might + (who.pull > 0 ? who.pull : 10) * kg, who.nature), name + " hooked");
+                var sim = angler.Sim;
+                if (hold) sim.Drag = 60;
+                float most = 0, near = 0;
+                yield return For(seconds, () => { if (angler.Sim != sim) return; angler.Reel = sim.Fish == FishState.Hooked && (hold || sim.Tension < 7.4f); most = Mathf.Max(most, sim.Tension); if ((sim.FishPosition - sim.Line[0]).magnitude < 6) near += Time.deltaTime; });
+                angler.Reel = false;
+                report.WriteLine($"\n{name}: {kg} kg, ends {sim.Fish}, highest tension {most:0.0} N, {near:0} s near, burst {Times("burst")}, slap {Times("slap")}, bolt {Times("bolt")}, patter {Times("patter")}, thrash {Times("thrash")}");
+                Close(name);
+                typeof(Angler).GetMethod("NewRig", Hidden).Invoke(angler, null);
+                yield return For(1);
+            }
+            yield return Fight("new-fight-fly", "무지개송어", 0.45f, 8, 16, false);
+            angler.TakeUp(Tackle.Lure, true);
+            yield return For(1);
+            foreach (bool wooden in new[] { false, true })
+            {
+                angler.TakeUp(Tackle.Lure, true, wooden);
+                yield return For(1);
+                Open();
+                angler.Hold = true; yield return For(1.1f); angler.Hold = false; yield return For(5);
+                Set("patience", 99f);
+                angler.Reel = true; yield return For(4); angler.Reel = false; yield return For(1);
+                Expect(Times(wooden ? "minnow" : "spoon") == 1 && Times("plop") == 0, "its own splash");
+                Expect(Loudest("throb") > 0.05f, $"beats in the rod, {Loudest("throb"):0.00}");
+                Expect(Times("drag") == 0, "no drag while it sinks");
+                Raise(TackleSound.Bump, angler.Sim.FloatPosition); yield return For(1);
+                Raise(TackleSound.Take, angler.Sim.FloatPosition); yield return For(1);
+                angler.Sim.Stuck = true; Raise(TackleSound.Snag, angler.Sim.FloatPosition); yield return For(1.2f);
+                Raise(TackleSound.Snag, angler.Sim.Line[0]); yield return For(0.8f);
+                Raise(TackleSound.Change, angler.Sim.Line[0]); angler.Sim.Stuck = false; yield return For(1.2f);
+                Raise(TackleSound.Change, angler.Sim.Line[0]); yield return For(1);
+                Expect(Times("knock") == 2 && Times("snag") == 1 && Times("shake") == 1 && Times("free") == 1 && Times("gear") == 1, $"knock {Times("knock")}, snag {Times("snag")}, shake {Times("shake")}, free {Times("free")}, gear {Times("gear")}");
+                Close(wooden ? "new-minnow" : "new-spoon");
+                typeof(Angler).GetMethod("NewRig", Hidden).Invoke(angler, null);
+                yield return For(0.5f);
+            }
+            yield return Fight("new-fight-small", "피라미", 0.04f, 6, 6, false);
+            yield return Fight("new-fight-large", "자치", 6.5f, 6, 22, false);
+            yield return Fight("new-line-breaks", "자치", 6.5f, 9, 10, true);
+
+            // --- every mark on the water, eight metres off, for a fish that makes such a mark
+            angler.enabled = false;
+            foreach (FishWater.Mark mark in Enum.GetValues(typeof(FishWater.Mark)))
+            {
+                float kg = mark switch { FishWater.Mark.Dimple => 0.05f, FishWater.Mark.Pop or FishWater.Mark.Patter => 0.05f, FishWater.Mark.Sip => 0.3f, FishWater.Mark.Slap => 5, FishWater.Mark.Swirl => 2, _ => 0.7f };
+                Open();
+                for (int i = 0; i < 3; i++) { FishWater.Say(mark, cam.transform.position + cam.transform.forward * 8, kg, 1); yield return For(1.6f); }
+                Close("new-mark-" + mark.ToString().ToLower());
+            }
+
+            // --- places
+            ambience.SetActive(true);
+            IEnumerator Stay(string name, Vector3 at, double hours, float seconds)
+            {
+                Put(at); day.Show(hours);
+                yield return For(4);
+                Open(); yield return For(seconds);
+                report.WriteLine($"\n{name}: clock {Day.Clock:0.00}, gust {Wind.Gust(at):0.00}, force {Wind.Force:0.0}, rain {Weather.Now.Rain:0.00}, drip {Weather.Now.Drip:0.00}");
+                Close(name);
+            }
+            yield return Stay("new-place-shore", home, 17.8, 12);
+            var shallows = FindAnyObjectByType<Shallows>();
+            var reed = shallows.stands.Where(s => shallows.plants[s.plant].kind == Shallows.Kind.Reed).OrderBy(s => (s.at - home).sqrMagnitude).First().at;
+            yield return Stay("new-place-reeds", reed + Vector3.right * 2, 13, 14);
+            foreach (bool riffle in new[] { false, true })
+            {
+                var k = Brook.Down.Where(n => n.s is > 220 and < 420).OrderByDescending(n => riffle ? Waterside.Broken(n) - n.drop : -Waterside.Broken(n) + n.deep).First();
+                var side = new Vector2(-k.along.y, k.along.x) * (k.half + 0.8f);
+                yield return Stay(riffle ? "new-place-riffle" : "new-place-glide", new Vector3(k.at.x + side.x, 0, k.at.y + side.y), 13, 12);
+                report.WriteLine($"  {k.deep:0.00} m deep, {k.pace:0.0} m/s, broken {Waterside.Broken(k):0.00}");
+            }
+            yield return Stay("new-place-tarn", new Vector3(-322, 0, 1783), 13, 16);
+
+            // --- the hours round the first day's rain, in a wood, and a night there
+            var woods = new Woods(ground);
+            var wood = home; float dense = 0;
+            for (float x = -1900; x < 1900; x += 60) for (float z = -1900; z < 1900; z += 60) { var p = new Vector3(x, 0, z); float y = High(p), d = woods.Density(p); if (y is > 2 and < 200 && d > dense && Ambience.Shore(p, out _) > 150) (dense, wood) = (d, p); }
+            yield return Stay("new-hour-long-before", wood, 24 + 9, 16);
+            yield return Stay("new-hour-before-rain", wood, 24 + 12.1, 16);
+            yield return Stay("new-hour-first-drops", wood, 24 + 12.74, 9);
+            yield return Stay("new-hour-after-rain", wood, 24 + 17.2, 16);
+            yield return Stay("new-night-wood", wood, 23, 30);
+
+            // --- the hot stone
+            ambience.SetActive(false);
+            Put(home); day.Show(18);
+            var stone = player.GetComponent<HotStone>();
+            var fire = FindAnyObjectByType<Campfire>();
+            Put(fire.transform.position + new Vector3(-1.1f, 0, -1));
+            fire.Sim.Slab = true;
+            (fire.Sim.SlabHeat, fire.Sim.SlabWet) = (165, 0);
+            var trout = new Platter.Piece { food = Food.Fish, kind = "무지개송어", kg = 0.22f, whole = true, slot = 0 };
+            var cap = new Platter.Piece { food = Food.Mushroom, kg = 0.06f, slot = 2 };
+            var beds = stone.slab.GetComponentsInChildren<AudioSource>().ToDictionary(s => s.name);
+            string cooking = "";
+            void Hot() { fire.Sim.SlabHeat = 165; if ((told -= Time.deltaTime) > 0) return; told = 3; cooking += $"wet {trout.Down.Wet:0.00} brown {trout.Down.Brown:0.0}: boil {beds["Water boiling off"].volume:0.00} fat {beds["Fat"].volume:0.00}; "; }
+            Open();
+            yield return For(1);
+            stone.On.pieces.Add(trout); yield return For(2, Hot);
+            stone.On.pieces.Add(cap); yield return For(40, Hot);
+            Expect(beds["Fat"].volume > beds["Water boiling off"].volume, "fat has taken over from the water");
+            trout.held = true; yield return For(0.8f, Hot); (trout.turned, trout.held) = (!trout.turned, false); yield return For(10, Hot);
+            Expect(beds["Water boiling off"].volume > beds["Fat"].volume, "the raw side boils anew after turning");
+            report.WriteLine("stone: " + cooking);
+            Close("new-stone-cooking");
+            stone.On.pieces.Clear();
+            Open();
+            fire.Sim.SlabWet = 1; yield return For(4, () => fire.Sim.SlabHeat = 150);
+            Expect(Loudest("dance") > 0.1f, $"drops dance, {Loudest("dance"):0.00}");
+            Close("new-stone-rain");
+            report.WriteLine("SOUND CHECK DONE");
+        }
+    }
+}

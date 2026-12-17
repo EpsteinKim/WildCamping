@@ -8,61 +8,71 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 ### Fishing
 | Event or place | Was | Verdict | Now |
 |---|---|---|---|
-| Float: cast, splash, plucks, take, slack, strike | Fishing/cast, plop, nibble, take, slack, thrash | ok, kept | |
-| Reel winding, float and lure rod | Fishing/reel, a loop of 1 s | ok, seam every second | |
-| Drag slipping | Fishing/drag by line speed only, 1 s | ok, says nothing of the pull | |
-| Line under load | Fishing/strain from 4 N to the breaking load, so the same cue at 5 N and at 19 N | no warning of its own before it breaks | |
-| Line breaks | Fishing/snap, one take | always the same | |
-| Fly line thrown back and forth | one Fishing/cast per stroke | borrowed: a float's whip, no line running through the air between | |
-| Tug when the line is straight behind | Fishing/slack, as for stripping | borrowed, and the same as another cue | |
-| Hand strips fly line | Fishing/slack | borrowed | |
-| Fly reel in a fight | the spinning reel | borrowed: it is drawn as a fly reel | |
-| Fly comes down | Fishing/nibble | borrowed: it is the float's bite | |
-| Fly lifted off the water | none | none | |
-| Fish takes the fly | Fishing/take for 80 g and for 4 kg | borrowed, no size | |
-| Line strokes a branch | Fishing/cast at 0.6 pitch | borrowed | |
-| Spoon and wooden minnow enter the water | Fishing/plop | borrowed: both are the float | |
-| Spoon or minnow at work in the rod | none | none | |
-| Fish bumps or takes the lure | Fishing/nibble | borrowed: a bubble for a knock in the rod | |
-| Lure hangs fast, is shaken, comes free | Fishing/slack | borrowed, the same for all three | |
-| Rod changed, lure tied on | Fishing/slack | borrowed | |
-| Bait put on the hook | none | none | |
-| Bait animals found, stone turned | leaves, wood, water of the steps | borrowed, suits | |
-| Hooked, thrashing, thrown hook, leap, fall back | thrash, plop, the same for every weight | no size | |
-| A large fish tired out at the bank | none between its runs | none | |
-| Landed | Fishing/land | no size | |
-| Fish in the hand or the arms | none | none | |
-| Let go | nibble going in, plop going off | borrowed | |
-| Rise: sip, pop, back, roll, splash, slap | Fishing/nibble for all, only louder | borrowed: every rise sounds like a bite at the float | |
-| Smelt and crucians at the surface | none | none, rings only | |
-| Seen fish bolting | nibble at 1.5 pitch | borrowed | |
+| Float: cast, splash, plucks, take, slack, strike | Fishing/cast, plop, nibble, take, slack, thrash | ok, kept | same files; take, landing and thrash a little lower for a heavy fish, higher for a small one |
+| Reel winding, float and lure rod | Fishing/reel, a loop of 1 s | ok, seam every second | same clicks over 5 s |
+| Drag slipping | Fishing/drag by line speed only, 1 s | ok, says nothing of the pull | same clicks over 5 s; louder and quicker the faster the fish takes line, never even. The drag gives at one load, so speed is how hard it pulls |
+| Line under load | Fishing/strain from 4 N to the breaking load, so the same cue at 5 N and at 19 N | no warning of its own before it breaks | strain kept; from two thirds of the way to breaking a thin whistle on top (Fishing/hum) |
+| Line breaks | Fishing/snap, one take | always the same | three takes |
+| Fly line thrown back and forth | one Fishing/cast per stroke | borrowed: a float's whip, no line running through the air between | Fishing/line_air, as loud, as high and where the quickest of the line flies (FishingSounds.FlyLineInTheAir), and a rod stroke for each throw |
+| Tug when the line is straight behind | Fishing/slack, as for stripping | borrowed, and the same as another cue | Fishing/tug, a soft knock in the hand |
+| Hand strips fly line | Fishing/slack | borrowed | Fishing/strip |
+| Fly reel in a fight | the spinning reel | borrowed: it is drawn as a fly reel | click and pawl: flyreel, flyrun |
+| Fly comes down | Fishing/nibble | borrowed: it is the float's bite | Fishing/flydown, next to nothing |
+| Fly lifted off the water | none | none | Fishing/pickup, by how much line lay there |
+| Fish takes the fly | Fishing/take for 80 g and for 4 kg | borrowed, no size | pop, sip or roll by weight, with a turn under it |
+| Line strokes a branch | Fishing/cast at 0.6 pitch | borrowed | Water/reed, low |
+| Spoon and wooden minnow enter the water | Fishing/plop | borrowed: both are the float | Fishing/spoon (flat, bright), Fishing/minnow (a plop on wood) |
+| Spoon or minnow at work in the rod | none | none | Fishing/throb, 9 beats a second, quicker and softer for the minnow; stops when the lure stops |
+| Fish bumps or takes the lure | Fishing/nibble | borrowed: a bubble for a knock in the rod | Fishing/knock, heavier for the take (new TackleSound.Take) |
+| Lure hangs fast, is shaken, comes free | Fishing/slack | borrowed, the same for all three | snag, shake, free; in weeds a tear as well |
+| Rod changed, lure tied on | Fishing/slack | borrowed | Fishing/gear, real gear clicks |
+| Bait put on the hook | none | none | Fishing/bait, two pushes, very quiet |
+| Bait animals found, stone turned | leaves, wood, water of the steps | borrowed, suits | unchanged |
+| Hooked, thrashing, thrown hook, leap, fall back | thrash, plop, the same for every weight | no size | under 120 g patter, over 1.2 kg slap, between them as before |
+| A large fish tired out at the bank | none between its runs | none | over 0.7 kg within 6 m: beats of the tail in twos and threes, fewer as it tires (FishingSounds.AtTheBank) |
+| Landed | Fishing/land | no size | louder and lower with weight |
+| Fish in the hand or the arms | none | none | NOT MADE; Landed covers the first 2.4 s |
+| Let go | nibble going in, plop going off | borrowed | Rise/dip going in, bolt and burst or patter going off; the old char and the taimen leave in silence |
+| Rise: sip, pop, back, roll, splash, slap | Fishing/nibble for all, only louder | borrowed: every rise sounds like a bite at the float | six sounds (Rise/), chosen by loudness, see Merging |
+| Smelt and crucians at the surface | none | none, rings only | Rise/dimple, only close by |
+| Seen fish bolting | nibble at 1.5 pitch | borrowed | Rise/bolt; fry and shoals patter |
 
 ### Places
 | Place | Was | Verdict | Now |
 |---|---|---|---|
-| Lake shore, wind in trees and on heights, birds, owl, loon, crickets | Ambience | ok | |
-| Fall, behind the fall, from afar | Stream/roar, cave, rumble | ok | |
-| Brook | trickle on the nearest node, rush on the strongest step; both by `drop` | a glide sounds like a riffle: trickle never falls under 0.35 | |
-| Blocks in the glides | none | none | |
-| Tarn | the lake's lapping at a fixed 0.8 whatever the wind, a rolling stone and echo | shares the lake; louder than the lake in a calm; the valley's crickets end below it | |
-| Reeds in the wind | none | none | |
-| Reeds at the legs and the hull | Steps/grass | borrowed: grass under a boot | |
-| Lilies under the hull | none | none | |
-| Hot spring, bathing | Spring, plops, drips | ok | |
-| Night | crickets, owl, loon | ok; nothing moves in the wood | |
-| Hour before rain | wind rises by half, birds sing on | nothing of its own | |
-| Rain, dripping, thunder | Rain | ok | |
-| Hour after rain | drip in the wood only; birds silent until the last drop | nothing returns | |
-| Boat | Boat | ok | |
-| Deer's alarm, moth at the lamp | said by the animals, played by nobody | none | |
-| Camera | none | none, not in this round | |
+| Lake shore, wind in trees and on heights, birds, owl, loon, crickets | Ambience | ok | unchanged |
+| Fall, behind the fall, from afar | Stream/roar, cave, rumble | ok | unchanged |
+| Brook | trickle on the nearest node, rush on the strongest step; both by `drop` | a glide sounds like a riffle: trickle never falls under 0.35 | trickle goes to broken water, Water/glide to the nearest smooth stretch; Waterside.Broken is the measure the builder draws by |
+| Blocks in the glides | none | none | trickle small and near at each block over 35 cm, higher for a small one |
+| Tarn | the lake's lapping at a fixed 0.8 whatever the wind, a rolling stone and echo | shares the lake; louder than the lake in a calm; the valley's crickets end below it | lapping by the wind of the moment (0.1 to 0.65); wind on the ridge on the side it comes from; open and high wind halved in the hollow |
+| Reeds in the wind | none | none | Water/reeds at the two nearest beds, by gust and how thick they stand |
+| Reeds at the legs and the hull | Steps/grass | borrowed: grass under a boot | Water/reed, real reed leaves |
+| Lilies under the hull | none | none | a slide along the planks and a drop |
+| Hot spring, bathing | Spring, plops, drips | ok | unchanged |
+| Night | crickets, owl, loon | ok; nothing moves in the wood | trunks that rub when a gust moves them (Ambience/trunk), also by day |
+| Hour before rain | wind rises by half, birds sing on | nothing of its own | birds fall silent one after another over three hours; the first heavy drops one by one in the last minute or so |
+| Rain, dripping, thunder | Rain | ok | unchanged |
+| Hour after rain | drip in the wood only; birds silent until the last drop | nothing returns | all birds at once (by day), single drops around the listener in the wood |
+| Boat | Boat | ok | unchanged |
+| Deer's alarm, moth at the lamp | said by the animals, played by nobody | none | NOT MADE |
+| Camera | none | none, not in this round | NOT MADE |
 
 ### Hot stone
 | Event | Was | Verdict | Now |
 |---|---|---|---|
-| Stone lifted, set down, pushed | Steps/rock, Steps/cliff | ok: stone on stone | |
-| Piece laid on it | Fishing/land, a fish out of the water | borrowed: 2.4 s of splashing on a dry stone | |
-| Cooking | Camp/sizzle, pitch by level | one sound for wet, fat and dry; the same bacon boils the kettle | |
-| Turning | Steps/cliff | borrowed | |
-| Rain on the hot stone | the same bacon at 1.45 pitch | borrowed | |
-| Cold stone in the rain | none | none: rain on stone is only heard on cliffs | |
+| Stone lifted, set down, pushed | Steps/rock, Steps/cliff | ok: stone on stone | unchanged |
+| Piece laid on it | Fishing/land, a fish out of the water | borrowed: 2.4 s of splashing on a dry stone | Camp/lay |
+| Cooking | Camp/sizzle, pitch by level | one sound for wet, fat and dry; the same bacon boils the kettle | three voices (StoneSounds): water boiling off, then fat, by heat, wetness, kind and weight; browned and quiet is when to turn |
+| Turning | Steps/cliff | borrowed | a crackle as browned skin comes off, and the raw side hisses anew |
+| Rain on the hot stone | the same bacon at 1.45 pitch | borrowed | Camp/dance |
+| Cold stone in the rain | none | none: rain on stone is only heard on cliffs | Rain/stone, small, at the slab |
+
+## Merging
+- Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
+- Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.
+- Risers.cs (worktree-agent-a37970846b364c4e6) tells each kind of rise by loudness only, and FishWater.Heard reads it back: Pop 0.15, Sip 0.2, Swirl 0.3, Roll 0.35, Splash 0.9. Only Back (0.2) comes out as a sip. After the merge put there, with the weight, which is better for all six: `FishWater.Say(FishWater.Mark.Swirl, o.at, kg, 0.5f)` for Back and Swirl, `Mark.Pop`, `Sip`, `Roll` (0.4 to 0.6), `FishWater.Crash(o.at, kg, 0.9f)` for Splash and Slap. Drop the six Say lines then.
+- Snags.cs there calls Did(Snag) for a twitch and Did(Change) when the lure comes free; FishingSounds tells them apart by Sim.Stuck one frame earlier. A broken line at a hull or a snag plays Fishing/snap like any other.
+
+## How it is made
+- Tools/make_audio.py, groups tackle, rises, edges_of_water, weather, stone (and fishing again for the longer loops). Downloads go to Sources/water once.
+- Where a fish does something to the water: FishWater.Say(mark, place, kilograms, loudness). Weight sets pitch (0.68 to 1.4) and how far it carries.

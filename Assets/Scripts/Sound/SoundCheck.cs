@@ -7,8 +7,8 @@ using Unity.Collections;
 using UnityEngine;
 
 /// `-soundcheck <folder>`: plays through every place, surface and event faster than real time with the speakers off, records the
-/// mix to WAV files there and writes what sounded to sound.txt. Run it with Tools/check_sound.sh.
-public static class SoundCheck
+/// mix to WAV files there and writes what sounded to sound.txt. Run it with Tools/check_sound.sh. With `-new` only the rods, the fish, the waterside and the hot stone (SoundCheckNew).
+public static partial class SoundCheck
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Start()
@@ -25,7 +25,7 @@ public static class SoundCheck
     }
 
     [DefaultExecutionOrder(1000)]
-    class Runner : MonoBehaviour
+    partial class Runner : MonoBehaviour
     {
         public string folder;
 
@@ -82,7 +82,7 @@ public static class SoundCheck
 
         IEnumerator Start()
         {
-            var work = Play();
+            var work = Array.IndexOf(Environment.GetCommandLineArgs(), "-new") < 0 ? Play() : New();
             // An exception must not leave a silent player behind.
             var stack = new Stack<IEnumerator>();
             stack.Push(work);

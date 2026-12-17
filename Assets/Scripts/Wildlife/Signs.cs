@@ -52,7 +52,8 @@ public class Signs : Creature
 
     void Lake()
     {
-        if (w.Feet.y > 12) return;
+        // They too lie still when nothing feeds.
+        if (w.Feet.y > 12 || Random.value * 9 > Appetite.PerMinute(Appetite.At(Wildlife.Kind(w.Feet), 2.5f, Save.Clock()))) return;
         var here = new Vector2(w.Feet.x, w.Feet.z);
         if (Rower.Under && Landscape.ShoreDistance(here.x, here.y) < -60)
         {

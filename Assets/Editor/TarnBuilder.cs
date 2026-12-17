@@ -293,7 +293,7 @@ public static class TarnBuilder
         // Rings, as on the lake.
         water.deformation = true;
         water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution512;
-        water.decalRegionSize = new Vector2(46, 46);
+        water.decalRegionSize = new Vector2(60, 60);
         water.enabled = false; // Tarn switches it on
         return water;
     }

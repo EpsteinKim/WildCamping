@@ -187,7 +187,7 @@ public static class TacklePlay
                     if (Of("chase") is Chase { State: ChaseState.Taken } chase)
                     {
                         yield return Near("fly-31-rise", chase.At, 20);
-                        while (chase.Since < 0.35f) yield return null;
+                        while (chase.Since < 0.35f && Of("chase") == chase) yield return null; // the line may be rigged anew meanwhile
                         yield return Shot("fly-32-breath");
                         yield return Click();
                         break;

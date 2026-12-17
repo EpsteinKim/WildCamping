@@ -30,3 +30,9 @@ Cove south of the camp (1020,-12) with its ledge; ledge with weed (1040,215); no
 
 ## Play test, not run
 After the merged build: `Tools/check_shallows.sh`. Report without WRONG; 1 and 2: the reeds part around the walker; 4: lilies give way to the hull and none stands inside the boat.
+
+## State 2026-12-17
+Done and seen in edit mode. `ShallowsCheck.Third` showed that the batches of the game look like the still objects that the other pictures use.
+Not seen: anything moving (wind, walker, hull while rowing, float), the rustle, minnows and damselfly among the plants, a built game, the frame time.
+Weak: from the shore the lip of a ledge shows only within some ten metres, beyond that the sky's reflection covers it; from the boat it is clear. The two ledges made the water there shallower (0.6 and 0.75 m), so fish of Species with a smallest depth are met past the lip.
+Leftovers in this worktree, not in git: Assets/Scenes/ShallowsTry.unity, Assets/World/shallows_*, Logs/shallows.

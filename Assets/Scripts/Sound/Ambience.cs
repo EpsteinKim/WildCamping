@@ -137,8 +137,10 @@ public class Ambience : MonoBehaviour
         // Close by the water is all along the shore; from afar it is one direction. On the lake it is all around.
         calm.spread = waves.spread = Mathf.Lerp(170, 30, shore / 70);
         float choppy = Mathf.SmoothStep(0, 1, (rough - 0.3f) / 0.5f);
-        Voices.Run(calm, level * Mathf.Lerp(1, 0.6f, choppy));
-        Voices.Run(waves, level * Mathf.Lerp(0.15f, 1, choppy));
+        // In a dead calm the edge hardly stirs, and a fish that rises can be heard.
+        float stirs = Mathf.Lerp(0.4f, 1, Mathf.InverseLerp(0.05f, 0.35f, rough));
+        Voices.Run(calm, level * stirs * Mathf.Lerp(1, 0.6f, choppy));
+        Voices.Run(waves, level * stirs * Mathf.Lerp(0.15f, 1, choppy));
 
         Insects(here, dt, level);
         foreach (var s in singers) Sing(s, here, edge, shore, dt);

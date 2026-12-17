@@ -16,15 +16,15 @@ public class FishWater : MonoBehaviour
     void OnDisable() { if (now == this) now = null; }
 
     /// Metres up to which it is heard at full volume, for a fish of about half a kilogram.
-    static readonly float[] near = { 1.2f, 2.5f, 3, 2, 3, 3, 3.5f, 5, 9, 14 };
+    static readonly float[] near = { 2, 4, 6, 2.5f, 4, 4, 6, 8, 12, 20 };
 
     /// How much lower than a half-kilogram fish this one sounds.
     public static float Tone(float kg) => Mathf.Clamp(Mathf.Pow(Mathf.Max(kg, 0.01f) / 0.5f, -0.14f), 0.68f, 1.4f);
 
-    public static void Say(Mark what, Vector3 at, float kg, float loud, bool ambience = true)
+    public static void Say(Mark what, Vector3 at, float kg, float loud, bool ambience = true, float carry = 1)
     {
         if (!now) return;
-        Voices.Play(now.marks[(int)what].takes, at, loud, near[(int)what] * Mathf.Clamp(Mathf.Pow(kg / 0.5f, 0.2f), 0.6f, 1.6f), Tone(kg), 0.08f, ambience);
+        Voices.Play(now.marks[(int)what].takes, at, loud, carry * near[(int)what] * Mathf.Clamp(Mathf.Pow(kg / 0.5f, 0.2f), 0.6f, 1.6f), Tone(kg), 0.08f, ambience);
     }
 
     /// A fish that goes through the surface with force: small ones patter, the large ones slap it.
@@ -45,9 +45,9 @@ public class FishWater : MonoBehaviour
             case WildSound.FishScatter: Say(Mark.Patter, at, 0.05f, loud * 0.6f); break;
             case WildSound.FishBolt: Say(Mark.Bolt, at, 0.8f, loud); break;
             case WildSound.FishRise:
-                if (loud < 0.18f) Say(Mark.Pop, at, 0.04f, 0.4f);
-                else if (loud < 0.24f) Say(Mark.Sip, at, 0.3f, 0.5f);
-                else if (loud < 0.33f) Say(Mark.Swirl, at, 2, 0.5f);
+                if (loud < 0.18f) Say(Mark.Pop, at, 0.04f, 0.6f);
+                else if (loud < 0.24f) Say(Mark.Sip, at, 0.3f, 0.8f);
+                else if (loud < 0.33f) Say(Mark.Swirl, at, 2, 0.8f);
                 else if (loud < 0.5f) Say(Mark.Roll, at, 0.7f, 0.6f);
                 else Say(Mark.Burst, at, 0.6f, loud * 0.8f);
                 break;

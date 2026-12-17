@@ -35,7 +35,7 @@ public class FishingSounds : MonoBehaviour
         straining = Voices.Source("Strain", eye, strain, 0);
         singing = Voices.Source("Line near breaking", eye, hum, 0);
         beating = Voices.Source("Lure at work", eye, throb, 0);
-        air = Voices.Source("Fly line in the air", transform, lineAir, 2.5f);
+        air = Voices.Source("Fly line in the air", transform, lineAir, 4);
         reeling.panStereo = slipping.panStereo = beating.panStereo = 0.2f;
     }
 
@@ -88,15 +88,14 @@ public class FishingSounds : MonoBehaviour
             case TackleSound.FlyDown: Voices.Play(flyDowns, at, 0.5f, 6, 1, 0.12f); break;
             case TackleSound.Rise:
                 float kg = angler.Kilograms;
-                FishWater.Say(kg < 0.15f ? FishWater.Mark.Pop : kg < 0.6f ? FishWater.Mark.Sip : FishWater.Mark.Roll, at, kg, 1, false);
-                // Near the angler, and the one sound he waits for.
+                FishWater.Say(kg < 0.15f ? FishWater.Mark.Pop : kg < 0.6f ? FishWater.Mark.Sip : FishWater.Mark.Roll, at, kg, 1, false, 2); // the one sound he waits for
                 FishWater.Say(FishWater.Mark.Bolt, at, kg, 0.45f, false);
                 break;
             case TackleSound.Bump: Felt(knocks, 0.5f, 1.15f); break;
             case TackleSound.Take: Felt(knocks, 0.9f, Mathf.Lerp(0.85f, 1.1f, FishWater.Tone(angler.Kilograms) - 0.5f)); break;
             case TackleSound.Strip:
                 if (angler.FlyCast.Casting && angler.FlyCast.Back) Felt(tugs, 0.7f, 1, 0.03f);
-                else Voices.Play(strips, at, 0.5f, 1.2f, 1, 0.1f);
+                else Voices.Play(strips, at, 0.7f, 1.2f, 1, 0.1f);
                 break;
             case TackleSound.Branch: Voices.Play(twigs, at, 0.6f, 3, 0.8f, 0.12f); break;
             case TackleSound.Snag:
@@ -221,7 +220,7 @@ public class FishingSounds : MonoBehaviour
         bool works = inHand && sim.Lure && splashed && angler.Reel && !sim.Stuck && sim.Fish == FishState.None && sim.LineLength > 1.5f;
         beat = Mathf.Lerp(beat, works ? Mathf.InverseLerp(0.12f, 1, pace) : 0, 1 - Mathf.Exp(-9 * dt));
         beating.pitch = (sim.Wooden ? 1.35f : 1) * Mathf.Lerp(0.8f, 1.1f, beat);
-        Voices.Run(beating, beat < 0.01f ? 0 : level * (sim.Wooden ? 0.22f : 0.32f) * beat);
+        Voices.Run(beating, beat < 0.01f ? 0 : level * (sim.Wooden ? 0.35f : 0.5f) * beat);
     }
 
     /// A large fish led in close beats the water with its tail, less and less as it tires.

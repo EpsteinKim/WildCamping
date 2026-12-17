@@ -161,8 +161,9 @@ public static class GroundBuilder
 
                 // Wind strips the side it meets and drops the snow behind ridges and in hollows; the sun eats the south side.
                 float hollow = smooth[z, x] * Landscape.Height + Landscape.Bottom - y;
-                float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) + down.y * -70 - (down.x * windX + down.y * windZ) * 45;
-                float snow = Soft(line - 70, line + 130, y) * (1 - 0.6f * Soft(1.1f, 2.4f, slope));
+                float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) + down.y * -100 - (down.x * windX + down.y * windZ) * 45;
+                // It slides off steep rock, but fills the gullies between the ribs.
+                float snow = Soft(line - 70, line + 130, y) * (1 - 0.85f * Soft(0.95f, 1.75f, slope - Mathf.Clamp(hollow * 0.02f, 0, 0.5f)));
 
                 float mine = everything ? 1 : Mathf.Max(Soft(260, 330, y), scree);
                 if (mine <= 0) continue;

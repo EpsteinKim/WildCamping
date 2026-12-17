@@ -13,7 +13,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float2 at = GetAbsolutePositionWS(posInput.positionWS).xz;
         float stays = saturate(dot(surfaceData.baseColor, 0.333) * 2.4) * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
-        clip(stays - lerp(0.05, 1.02, input.color.g));
+        clip(stays - lerp(0.05, 1.12, input.color.g));
     }
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);

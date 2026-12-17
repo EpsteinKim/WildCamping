@@ -35,8 +35,8 @@ public static class TarnCheck
     }
 
     // At most five pictures in one run, for memory is only freed between runs.
-    public static void ShootFar() => Shoot("summit", "above", "path", "below", "west");
-    public static void ShootNear() => Shoot("camp", "shore", "headwall", "resting", "note");
+    public static void ShootFar() => Shoot("summit", "above", "path", "start", "west");
+    public static void ShootNear() => Shoot("camp", "shore", "headwall", "resting", "valley");
 
     static void Shoot(params string[] names)
     {
@@ -68,6 +68,8 @@ public static class TarnCheck
                 "summit" => (Beside(), Over(0, 0, 0), 60f),
                 "above" => (Over(95, -75, 70), Over(0, 0, 0), 60),
                 "path" => (On(-236, 1814), Over(10, 0, 0), 70),
+                "start" => (On(-103.5f, 1844.2f), On(-133, 1828, 0.5f), 75),
+                "valley" => (On(Tarn.Centre.x - 4, Tarn.Centre.y + 27), Over(14, -60, -14), 75),
                 "below" => (On(-340, 1500), Over(0, -25, 0), 50),
                 "west" => (Over(-110, -60, 40), Over(20, 0, 5), 60),
                 "camp" => (On(camp.x, camp.y), Over(-12, 8, -1), 70),

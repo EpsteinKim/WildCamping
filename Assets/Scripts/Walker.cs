@@ -96,7 +96,7 @@ public class Walker : MonoBehaviour
         float up = p.y - before.y, slope = new Vector2(p.x - before.x, p.z - before.z).magnitude * 0.35f; // the eyes keep up with gentle ground
         Follow(held && body.isGrounded ? up - Mathf.Clamp(up, -slope, slope) : 0);
         float water = Brook.Level(p);
-        bool tooDeep = p.y < (float.IsNaN(water) ? 0 : water) + Wade && p.y < before.y;
+        bool tooDeep = p.y < WaterLevel.Still(p) + Wade && p.y < before.y;
         bool outside = Mathf.Abs(p.x) > Edge || Mathf.Abs(p.z) > Edge;
         if (!tooDeep && !outside) return;
         body.enabled = false;

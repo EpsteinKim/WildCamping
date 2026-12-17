@@ -10,10 +10,8 @@ public static class BodyBuilder
 
     public static void Add(GameObject player, Terrain ground)
     {
-        var trout = FishPrefab("trout", 0.44f);
         var angler = player.GetComponent<Angler>();
-        var catfish = FishPrefab("catfish", 0.51f);
-        (angler.trout, angler.minnow, angler.char_, angler.catfish) = (trout, FishPrefab("minnow", 0.48f), FishPrefab("char", 0.46f), catfish);
+        angler.fishes = Species.Models.Select(m => FishPrefab(m, Species.All.First(s => s.model == m).lengthAtKg)).ToArray();
         angler.handle = Handle();
         var hands = player.AddComponent<Hands>();
         (hands.left, hands.right) = (ArmPrefab("arm_L", -1), ArmPrefab("arm_R", 1));
@@ -25,12 +23,14 @@ public static class BodyBuilder
         bounce.props = camp ? camp.GetComponentsInChildren<MeshRenderer>().Where(r => !r.GetComponentsInParent<Transform>().Any(t => moving.Any(m => t.name.IndexOf(m, System.StringComparison.OrdinalIgnoreCase) >= 0))).ToArray() : new Renderer[0];
         if (player.TryGetComponent<Camper>(out var camper))
         {
-            foreach (var (k, name, model) in new[] { (0, "trout", trout), (1, "catfish", catfish) })
+            for (int k = 0; k < camper.roasts.Length; k++)
             {
+                var kind = k == 0 ? Species.All[0] : Species.Of(camper.roasts[k].kind); // the first stands for every kind without a look of its own
+                var (name, model) = (kind.model, angler.fishes[System.Array.IndexOf(Species.Models, kind.model)]);
                 ref var roast = ref camper.roasts[k];
                 (roast.shape, roast.lengthAtKg) = (Still(model, name), model.lengthAtKg);
                 (roast.bones, roast.spine) = Skeleton(roast.shape, name);
-                roast.spine.z = k;
+                roast.spine.z = kind.white ? 1 : 0;
                 var skin = roast.skin;
                 skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
                 skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));

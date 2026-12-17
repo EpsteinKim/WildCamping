@@ -156,8 +156,9 @@ public static class TarnBuilder
                 // Level ground for the camp.
                 float camp = (p - Camp).magnitude, out_ = Tarn.Out(p);
                 // Broken beds wherever nobody walks.
+                float ring = Mathf.Atan2(p.x - Tarn.Centre.x, p.y - Tarn.Centre.y), cliffs = Soft(1.5f, 1.2f, ring) * Soft(-2, -1.7f, ring) * Soft(80, 65, out_); // there the faces are the rock
                 float climbs = new Vector2(Natural(p + Vector2.right * 3) - Natural(p + Vector2.left * 3), Natural(p + Vector2.up * 3) - Natural(p + Vector2.down * 3)).magnitude / 6;
-                if (!under) y += TarnRock.Beds(p, y) * (0.5f + 0.45f * Mathf.Min(climbs, 2.5f)) * Soft(0.6f, 4, least_) * Soft(6, 13, out_) * Mathf.Max(1 - Soft(70, 90, out_), 1 - Soft(25, 45, least_)) * Soft(7, 14, camp) * (1 - 0.85f * Tongue(p));
+                if (!under) y += TarnRock.Beds(p, y) * (0.5f + 0.45f * Mathf.Min(climbs, 2.5f)) * Soft(0.6f, 4, least_) * Soft(6, 13, out_) * Mathf.Max(1 - Soft(70, 90, out_), 1 - Soft(25, 45, least_)) * Soft(7, 14, camp) * (1 - 0.85f * Tongue(p)) * Mathf.Lerp(1, 0.3f, cliffs);
                 y = Mathf.Lerp(L + CampUp, y, Soft(3.6f, 8, camp));
                 // What the climb stands on stays, and the path leaves it without a step.
                 float own = 0;
@@ -173,6 +174,30 @@ public static class TarnBuilder
                 h[j, i] = (y - Landscape.Bottom) / Landscape.Height;
             }
         });
+        // Where the path has cut the mountain, faces of rock stand too.
+        var cut = (float[,])h.Clone();
+        float Ground(Vector2 p)
+        {
+            float x = Mathf.Clamp((p.x - X0) / cell, 0, W - 1.01f), z = Mathf.Clamp((p.y - Z0) / cell, 0, D - 1.01f);
+            int i = (int)x, j = (int)z;
+            return TarnRock.Up(Mathf.Lerp(Mathf.Lerp(cut[j, i], cut[j, i + 1], x - i), Mathf.Lerp(cut[j + 1, i], cut[j + 1, i + 1], x - i), z - j));
+        }
+        bool Taken(Vector2 p) => Tarn.Out(p) < 3 || Tongue(p) > 0.3f || (p - Camp).magnitude < 7 || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f)
+            || slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * 0.4f && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth; });
+        var beside = TarnRock.Beside(steps, Half, Ground, Taken);
+        Parallel.For(0, D, j =>
+        {
+            for (int i = 0; i < W; i++)
+            {
+                if (near[j, i] < 0.35f) continue;
+                var p = new Vector2(X0 + i * cell, Z0 + j * cell);
+                float was = TarnRock.Up(h[j, i]), y = TarnRock.Before(beside, p, was);
+                if (TarnRock.Behind(beside, p, ref y)) loose[j, i] = 0;
+                h[j, i] = TarnRock.Down(Mathf.Lerp(was, y, Soft(0.35f, 1, near[j, i])));
+            }
+        });
+        Debug.Log($"TARN {beside.Count} faces beside the path");
+        slabs.AddRange(beside);
         // The grid makes flutes of steep cuts; a little weathering takes them away.
         for (int pass = 0; pass < 3; pass++)
         {

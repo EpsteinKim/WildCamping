@@ -149,7 +149,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     surface.normalData = facing;
-    surface.smoothness = lerp(k.mask.r * 0.75, 0.85, wet);
+    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), 0.85, wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     surface.ao = k.mask.g * lerp(0.45, 1, open);

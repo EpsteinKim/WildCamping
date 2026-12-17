@@ -139,6 +139,7 @@ public partial class Angler
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
         loose.sharedMaterial = flyLine;
         loose.shadowCastingMode = ShadowCastingMode.Off;
+        loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
         loose.widthMultiplier = 0.002f;
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
@@ -353,7 +354,7 @@ public partial class Angler
             var p = cast.Points[i];
             float ground = GroundAt(p), level = Level(p);
             cast.Water[i] = level > ground - 0.35f ? level : float.NaN; // the stream's bed is drawn a little above the map's ground
-            cast.Flow[i] = level > ground && p.y < level + 0.5f ? Brook.Push(new Vector3(p.x, level - 0.6f, p.z), out _) * Mathf.Clamp01((level - ground) / 0.3f) : Vector3.zero;
+            cast.Flow[i] = level > ground && p.y < level + 0.5f ? Brook.Drift(new Vector3(p.x, level, p.z)) * Mathf.Clamp01((level - ground) / 0.3f) : Vector3.zero;
             if (p.y - ground < 2.2f && Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var under, 0.6f, ~0, QueryTriggerInteraction.Ignore) && under.collider != self) ground = Mathf.Max(ground, under.point.y);
             cast.Ground[i] = ground + 0.008f;
         }
@@ -444,12 +445,12 @@ public partial class Angler
         flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day));
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
-        // Never much thinner than a pixel, so that the loop can be followed in the air and the line on the water at dusk.
+        // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
         float high = eye.GetComponent<Camera>().pixelHeight;
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.8f : 1.5f) / high));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * (t < 0.8f ? 2.5f : 1.3f) / high));
         }
         line.widthCurve = new AnimationCurve(widths);
 
@@ -462,7 +463,7 @@ public partial class Angler
     }
 
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
-    readonly Keyframe[] widths = new Keyframe[7];
+    readonly Keyframe[] widths = new Keyframe[16];
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     void Slack()

@@ -8,6 +8,8 @@ public class Stream : MonoBehaviour
 {
     public Mesh sheets, farSheets;
     public Material sheet, air;
+    /// Stones in the water, for Brook.
+    public Vector3[] rocks;
     public AudioClip roar, rumble, cave, trickle, rush;
 
     /// How much water runs: 0.85 in dry weather, up to 1.8 during and after steady rain.
@@ -29,11 +31,13 @@ public class Stream : MonoBehaviour
     Day day;
     Bounds bounds;
     AudioSource near, far, behind, quiet, quick;
-    float look, time, calm;
+    float look, time, run, calm;
     int turn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() { Flow = 0.85f; Damp = 0; life = null; }
+
+    void Awake() => Brook.Rocks = rocks;
 
     void Start()
     {
@@ -69,8 +73,9 @@ public class Stream : MonoBehaviour
         // Rain reaches the stream slowly and runs off for hours; Puddles fill and drain at the same pace.
         Flow = 0.85f + 0.7f * sky.Puddles + 0.25f * sky.Rain;
         time += dt;
+        run += dt * Flow; // what drifts on it is quicker after rain too
         float a = Wind.Heading * Mathf.Deg2Rad, blow = Wind.Force * 0.3f;
-        Shader.SetGlobalVector(BrookId, new Vector4(Flow, time, 0, 0));
+        Shader.SetGlobalVector(BrookId, new Vector4(Flow, time, run, 0));
         Shader.SetGlobalVector(WindId, new Vector4(Mathf.Cos(a), Mathf.Sin(a)) * blow);
 
         Wade(dt);

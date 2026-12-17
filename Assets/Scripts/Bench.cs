@@ -28,6 +28,7 @@ public static class Bench
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
             if (Has("-no-upscale")) GetComponent<HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
+            if (Has("-no-turns")) foreach (var f in FindObjectsByType<FarShadows>(FindObjectsInactive.Include, FindObjectsSortMode.None)) f.enabled = false;
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
             if (Has("-no-angler")) GetComponentInParent<Angler>().enabled = false;
@@ -42,6 +43,8 @@ public static class Bench
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             var home = transform.position;
             var report = new StringWriter();
+            string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
+            report.WriteLine($"first frame after {Time.realtimeSinceStartup:0.0} s");
 
             if (Has("-lastpage"))
             {
@@ -79,18 +82,23 @@ public static class Bench
                 yield break;
             }
 
+            if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
+
+            if (Has("-survey")) { yield return Survey(ground, report, int.Parse(After("-survey"))); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
+
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
-            string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
             var day = FindAnyObjectByType<Day>();
             double start = Day.Clock;
-            foreach (var (name, x, z, up, yaw, pitch) in Has("-wall") ? new[]
+            float[] spot = After("-at")?.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); // x, z, yaw of a view the survey found
+            foreach (var (name, x, z, up, yaw, pitch) in spot != null ? new[] { ("at", spot[0], spot[1], 1.65f, spot[2], 4f) } : Has("-wall") ? new[]
             {
                 ("foot", 46f, 1476f, 1.65f, -12f, -32f), ("ledge", 66f, 1664.5f, 1.65f, 20f, -30f), ("shoulder", 70f, 1876f, 1.65f, -75f, -22f), ("summit", -109f, 1806f, 1.65f, 100f, 12f),
                 ("face", 100f, 1664.6f, 1.65f, -0.6f, -20f), ("arm", 49.6f, 1885.9f, 1.65f, -94.6f, -10f),
             } : new[]
             {
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
-                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
+                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f), ("deep", -1564f, -39f, 1.65f, 90f, 4f), ("pass", 999f, 1055f, 1.65f, 223f, 4f), ("top", -109f, 1806f, 1.65f, 176f, 14f),
+                ("fall", 1003f, -786f, 1.65f, 148f, -20f), ("spring", 1016f, -1160f, 1.65f, 146f, 12f),
             })
             {
                 if (After("-views") is { } chosen && !chosen.Split(',').Contains(name)) continue;
@@ -99,26 +107,56 @@ public static class Bench
                 p.y = ground.SampleHeight(p) + Landscape.Bottom + up;
                 transform.SetPositionAndRotation(p, Quaternion.Euler(pitch, yaw, 0));
                 for (int i = 0; i < 200; i++) yield return null;
+                if (Has("-flicker"))
+                {
+                    // Standing still and turning: if something is drawn only in every other frame, neighbours differ more than frames two apart.
+                    foreach (float step in new[] { 0, 0.75f })
+                    {
+                        var seen = new System.Collections.Generic.List<float[]>();
+                        for (int i = 0; i < 12; i++)
+                        {
+                            transform.rotation = Quaternion.Euler(pitch, yaw + i * step, 0);
+                            yield return null;
+                            if (i >= 4) seen.Add(Blocks(rt));
+                            if (step > 0 && i >= 8) Save(rt, $"{name}-frame-{i}");
+                        }
+                        float Off(int lag) => Enumerable.Range(0, seen.Count - 2).Select(i => seen[i].Zip(seen[i + lag], (a, b) => Mathf.Abs(a - b)).OrderByDescending(d => d).Take(40).Average()).Average();
+                        report.WriteLine($"{name,-9} {(step > 0 ? "turning" : "still")}: the 40 most different blocks differ by {Off(1):0.00} from the next frame, {Off(2):0.00} from the one after (of 255)");
+                    }
+                    continue;
+                }
                 if (After("-try") is { } tries)
                 {
                     yield return Try(name, tries.Split(','), report, () => day.Show(start), rt);
                     continue;
                 }
+                File.WriteAllText(Path.Combine(folder, "now.txt"), name); // bench.sh notes the GPU's load for this view
                 var ms = new float[400];
                 var gpu = new double[400];
+                var cpu = new double[400];
+                var draw = new double[400];
+                long made = 0, held = System.GC.GetTotalMemory(false);
+                int swept = System.GC.CollectionCount(0);
                 var timing = new FrameTiming[1];
                 for (int i = 0; i < ms.Length; i++)
                 {
                     if (timings) FrameTimingManager.CaptureFrameTimings();
                     yield return null;
                     ms[i] = Time.unscaledDeltaTime * 1000;
-                    if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu[i] = timing[0].gpuFrameTime;
+                    if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) (gpu[i], cpu[i], draw[i]) = (timing[0].gpuFrameTime, timing[0].cpuMainThreadFrameTime, timing[0].cpuRenderThreadFrameTime);
+                    long now = System.GC.GetTotalMemory(false);
+                    made += System.Math.Max(0, now - held); // what a collection takes away is not counted
+                    held = now;
                 }
+                swept = System.GC.CollectionCount(0) - swept;
                 var run = string.Join(" ", ms.Skip(200).Take(24).Select(m => m.ToString("0")));
                 var frames = string.Join(" ", gpu.Skip(100).Take(60).Select(g => g.ToString("0")));
                 System.Array.Sort(ms);
                 System.Array.Sort(gpu);
-                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  | {run} | gpu {frames}");
+                System.Array.Sort(cpu);
+                System.Array.Sort(draw);
+                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  cpu {cpu[200]:0.0}, p95 {cpu[380]:0.0}  render thread {draw[200]:0.0}  garbage {made / 400 / 1024.0:0.0} KB a frame, {swept} collections  | {run} | gpu {frames}");
+                File.WriteAllText(Path.Combine(folder, "now.txt"), "");
                 for (int shot = 0; shot < 2; shot++)
                 {
                     Save(rt, $"{name}-{shot}");
@@ -144,6 +182,90 @@ public static class Bench
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
             File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// `-survey 30`: looks all the way round from that many places a player can stand at, always the same ones, and lists the most expensive views.
+        IEnumerator Survey(Terrain ground, StringWriter report, int places)
+        {
+            var rng = new System.Random(5);
+            var found = new System.Collections.Generic.List<(double gpu, Vector3 at, int yaw)>();
+            var timing = new FrameTiming[1];
+            var data = ground.terrainData;
+            for (int place = 0; place < places;)
+            {
+                float u = 0.1f + 0.8f * (float)rng.NextDouble(), v = 0.1f + 0.8f * (float)rng.NextDouble();
+                var p = ground.transform.position + Vector3.Scale(new Vector3(u, 0, v), data.size);
+                p.y = ground.SampleHeight(p) + Landscape.Bottom + 1.65f;
+                if (p.y < 2 || p.y > 450 || data.GetSteepness(u, v) > 25) continue;
+                place++;
+                transform.position = p;
+                for (int i = 0; i < 110; i++) yield return null; // the trees around come a few at a time
+                for (int yaw = 0; yaw < 360; yaw += 45)
+                {
+                    transform.rotation = Quaternion.Euler(4, yaw, 0);
+                    for (int i = 0; i < 12; i++) yield return null;
+                    var gpu = new System.Collections.Generic.List<double>();
+                    for (int i = 0; i < 12; i++)
+                    {
+                        FrameTimingManager.CaptureFrameTimings();
+                        yield return null;
+                        if (FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu.Add(timing[0].gpuFrameTime);
+                    }
+                    gpu.Sort();
+                    if (gpu.Count > 0) found.Add((gpu[gpu.Count / 2], p, yaw));
+                }
+            }
+            found.Sort((a, b) => b.gpu.CompareTo(a.gpu));
+            report.WriteLine($"{found.Count} views: middle {found[found.Count / 2].gpu:0.0} ms, p95 {found[found.Count / 20].gpu:0.0} ms");
+            foreach (var (gpu, at, yaw) in found.Take(15)) report.WriteLine($"{gpu,6:0.0} ms  at {at.x:0} {at.y:0} {at.z:0} yaw {yaw}");
+        }
+
+        /// `-who`: which renderers, meshes and materials change from frame to frame. Each change of a renderer that the GPU drawer holds makes it sort its whole list again.
+        IEnumerator Who(StringWriter report)
+        {
+            for (int i = 0; i < 400; i++) yield return null;
+            const System.Reflection.BindingFlags any = (System.Reflection.BindingFlags)52;
+            var type = typeof(Object).Assembly.GetType("UnityEngine.ObjectDispatcher");
+            var watch = System.Activator.CreateInstance(type);
+            var track = type.GetMethods(any).First(m => m.Name == "EnableTypeTracking" && m.IsGenericMethod && m.GetParameters().Length == 1);
+            var take = type.GetMethods(any).First(m => m.Name == "GetTypeChangesAndClear" && m.IsGenericMethod && m.ReturnType != typeof(void));
+            System.Type[] kinds = { typeof(MeshRenderer), typeof(Mesh), typeof(Material), typeof(LODGroup) };
+            object[] Fill(System.Reflection.MethodInfo m, params object[] first) => m.GetParameters().Select((p, i) => i < first.Length ? first[i] : p.DefaultValue).ToArray();
+            foreach (var kind in kinds) track.MakeGenericMethod(kind).Invoke(watch, Fill(track));
+            var seen = new System.Collections.Generic.Dictionary<string, int>();
+            int restless = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                yield return null;
+                bool any_ = false;
+                foreach (var kind in kinds)
+                {
+                    var data = take.MakeGenericMethod(kind).Invoke(watch, Fill(take, Unity.Collections.Allocator.TempJob));
+                    var changed = (Object[])(data.GetType().GetField("changed", any)?.GetValue(data) ?? data.GetType().GetProperty("changed", any).GetValue(data));
+                    ((System.IDisposable)data).Dispose();
+                    if (i == 0) continue;
+                    any_ |= kind == typeof(MeshRenderer) && changed.Length > 0;
+                    foreach (var o in changed)
+                    {
+                        string name = kind.Name + " " + (o is Component c ? c.transform.root.name + "/" + c.transform.parent?.name + "/" : "") + (o ? o.name : "gone");
+                        seen[name] = seen.TryGetValue(name, out int times) ? times + 1 : 1;
+                    }
+                }
+                if (any_) restless++;
+            }
+            report.WriteLine($"a renderer changed in {restless} of 299 frames");
+            foreach (var (name, times) in seen.OrderByDescending(s => s.Value).Take(80)) report.WriteLine($"{times,5}  {name}");
+            foreach (var name in new[] { "Total Used Memory", "Total Reserved Memory", "Gfx Used Memory", "Gfx Reserved Memory", "GC Used Memory", "GC Reserved Memory", "Audio Used Memory", "System Used Memory" })
+                using (var one = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, name))
+                {
+                    yield return null;
+                    report.WriteLine($"{name}: {one.LastValue >> 20} MB");
+                }
+            foreach (var group in Resources.FindObjectsOfTypeAll<Object>().Where(o => o is Mesh or Texture or AudioClip or TerrainData).GroupBy(o => o.GetType().Name + (o is Mesh { isReadable: true } or Texture2D { isReadable: true } ? " kept twice" : "")))
+            {
+                var all = group.Select(o => (size: UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(o), o)).OrderByDescending(o => o.size).ToArray();
+                report.WriteLine($"{group.Key}: {all.Length}, {all.Sum(a => a.size) >> 20} MB: " + string.Join(", ", all.Take(22).Select(a => $"{a.o.name} {a.size / 1048576.0:0.0}")));
+            }
         }
 
         /// `-try a,b,c`: switches one thing at a time off and on again, so that each is compared with the frames right before and after it.
@@ -220,7 +342,7 @@ public static class Bench
             {
                 var part = what[3..].Split('.', '=');
                 var on = GameObject.Find(part[0]).GetComponent(part[1]);
-                var flags = (System.Reflection.BindingFlags)52;
+                var flags = (System.Reflection.BindingFlags)60;
                 System.Reflection.FieldInfo at = on.GetType().GetField(part[2], flags);
                 System.Reflection.PropertyInfo or = on.GetType().GetProperty(part[2], flags);
                 var type = at?.FieldType ?? or.PropertyType;
@@ -307,6 +429,22 @@ public static class Bench
             report.WriteLine($"{Time.time - start,6:0.0}s end: {angler.Sim.Fish}, {angler.CaughtKg:0.00} kg");
             yield return new WaitForSeconds(0.6f);
             Once("6-landed");
+        }
+
+        /// How bright each 32 by 32 block of the picture is.
+        static float[] Blocks(RenderTexture rt)
+        {
+            const int side = 32;
+            RenderTexture.active = rt;
+            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = null;
+            var pixels = image.GetPixels32();
+            Destroy(image);
+            int w = rt.width / side;
+            var sums = new float[w * (rt.height / side)];
+            for (int i = 0; i < pixels.Length; i++) { int at = i / rt.width / side * w + i % rt.width / side; if (at < sums.Length) sums[at] += pixels[i].g / (float)(side * side); }
+            return sums;
         }
 
         void Save(RenderTexture rt, string name)

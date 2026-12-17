@@ -143,6 +143,7 @@ public static class TarnPlay
             transform.localRotation = Quaternion.Euler(8, 0, 0);
             yield return null; yield return null;
             angler.enabled = true;
+            while (angler.Sim == null) yield return null; // its line is laid only once it runs
             foreach (string kind in new[] { null, Species.Silver })
             {
                 angler.only = kind;

@@ -219,9 +219,8 @@ public static class HoldingCheck
         }
         bool caught = Angler.Catches.Count > had;
         Must(caught && weights.Contains(Angler.Catches[^1].kg) && Angler.Catches[^1].kind == "붕어" && same, $"one of the three is landed after {time:0} s, {casts} casts, {takes} takes, {turns} turned away: {(caught ? Angler.Catches[^1].kg : 0):0.00} kg of {string.Join(" ", weights)}");
-        Step(0.5f);
-        Must(g.fish.Count == 2, $"and is missing from the weed, {g.fish.Count} left");
         angler.Reel = false; Step(2); angler.Hold = true; Step(Dt * 2); angler.Hold = false; Step(1);
+        Must(g.fish.Count == 2, $"and is missing from the weed once it is kept, {g.fish.Count} left");
         angler.enabled = false;
     }
 

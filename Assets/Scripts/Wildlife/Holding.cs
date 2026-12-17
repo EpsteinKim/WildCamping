@@ -150,10 +150,10 @@ public class Holding : Creature
                 var q = middle + out_ * d;
                 float depth = w.Depth(q);
                 q.y = level - Mathf.Min(depth - 0.22f, 0.75f);
-                if (depth < most || Physics.CheckSphere(q, 0.24f)) continue;
+                var along = Quaternion.Euler(0, 75, 0) * out_; // beside the stone, not away from it
+                if (depth < most || Physics.CheckCapsule(q + along * 0.1f, q - along * 0.55f, 0.16f)) continue; // the whole body, from the snout back
                 if (Physics.Raycast(q, Vector3.up + out_ * 0.8f, 4)) break; // under another stone nobody sees it
-                // Along the stone, not away from it.
-                (most, p, face, found) = (depth, q, Quaternion.Euler(0, 75, 0) * out_, true);
+                (most, p, face, found) = (depth, q, along, true);
                 break;
             }
         }
@@ -210,7 +210,7 @@ public class Holding : Creature
         for (int i = 0; i < 8; i++)
         {
             var p = g.home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (first ? 0.1f : Random.Range(0.35f, reach));
-            if (g.level - w.GroundAt(p) < 0.6f) continue;
+            if (g.level - w.GroundAt(p) < 0.6f || g.fish.Exists(o => o != f && Flat(o.goal, p) < 0.5f)) continue;
             p.y = High(g, p);
             return p;
         }

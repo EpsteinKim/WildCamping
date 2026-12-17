@@ -48,6 +48,15 @@ No line in WorldBuilder.Build: Wildlife makes the creature itself.
 ## Looking at it
 `Tools/unity.sh HoldingCheck.Whole "HOLDING SEEN"`: unit tests, world, who stands where at four hours, the stalk as numbers, one landed with the real rod, five pictures in Logs/holding/<date>. `HoldingCheck.Look` does the same on the saved world. Look for WRONG in its log.
 
+`HoldingCheck.Rock`: unit tests and the mandarin alone.
+
+## State 2026-12-17
+100 unit tests pass. In edit mode: three crucians bear a still watcher, go at 4 m when he walks up, come back after a few minutes; one of the three is landed with the real rod and is then missing from the weed. Crucian, carp and mandarin seen in pictures.
+- Found by the search at 17 places beside cover: 10 at 5:30, none at 9:30 and 13:00, 11 at 18:48. If that is too many or too few, the one number is in Holding.Ask (0.08 + 0.1 * appetite).
+- Not seen: anything in motion, the brook trout in its new home, smelt taking a float (Holding.Nip), the boat frightening them, sound, frame time, a built game.
+- Stones are shells to the physics: ask Holding.Clear, not CheckSphere, whether a place is free of them.
+- Weak: from the shore fish show only within some eight metres, beyond that the sky's reflection covers them. Reeds and logs do not hide a bolting fish, it dives and is put away after some 3 s.
+
 # Play tests, not run
 After the merged build (`APP=<name>` for another one than WildCamping.app), each into a new Logs/shallows/run-NN, report without WRONG:
 - `Tools/check_shallows.sh shallows`: 1 and 2, the reeds part around the walker; 4, lilies give way to the hull and none stands inside the boat.

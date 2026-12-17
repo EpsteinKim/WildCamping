@@ -108,6 +108,7 @@ public static class ShallowsBuilder
     static bool Open(Vector2 p, float margin = 0)
     {
         float Way(Vector2 a, Vector2 b) { float t = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / (b - a).sqrMagnitude); return (p - Vector2.Lerp(a, b, t)).magnitude; }
+        if (BoulderBuilder.Heaps.Any(h => (p - h).magnitude < 8 + margin)) return true; // the mandarins' rocks
         return (p - camp).magnitude < 26 + margin || (p - landing).magnitude < 16 + margin || (p - isle).magnitude < 18 + margin || Way(landing, isle) < 9 + margin;
     }
 
@@ -140,7 +141,7 @@ public static class ShallowsBuilder
                     float y = h[j, i] * Landscape.Height + Landscape.Bottom;
                     // Shallow enough for its pale stones to show against the dark beyond. A lake's ledge is neither level nor straight: hollows, and a lip that comes and goes.
                     float shelf = -b.shelf + (Cloud(p, 9, 3) - 0.5f) * 0.7f, off = (p - b.at).magnitude + (Cloud(p, 11, 9) - 0.5f) * 11;
-                    if (y >= shelf) continue;
+                    if (y >= shelf || BoulderBuilder.Heaps.Any(o => (p - o).magnitude < 7)) continue;
                     h[j, i] = (Mathf.Lerp(shelf, y, Soft(b.lip - 2, b.lip + 4, off)) - Landscape.Bottom) / Landscape.Height;
                 }
             data.SetHeights(x0, z0, h);
@@ -248,8 +249,8 @@ public static class ShallowsBuilder
         bool card = picture != "shallows_d.png";
         var m = Forest.Surface(name, picture, card ? null : "shallows_n.jpg", true, Art, "WildCamping/Shallows");
         foreach (var k in new[] { "_WATER_PAD", "_WATER_WEED" }) if (k == moves) m.EnableKeyword(k); else m.DisableKeyword(k);
-        m.SetFloat("_Smoothness", moves == "_WATER_PAD" ? 0.42f : 0.25f);
-        m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.5f, 0.52f, 0.32f) : new Color(0.82f, 0.82f, 0.74f));
+        m.SetFloat("_Smoothness", moves == "_WATER_PAD" ? 0.3f : 0.25f);
+        m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.8f, 0.83f, 0.5f) : new Color(0.82f, 0.82f, 0.74f));
         EditorUtility.SetDirty(m);
         return m;
     }

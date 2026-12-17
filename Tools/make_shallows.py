@@ -72,7 +72,7 @@ for k, (x0, x1) in enumerate(((760, 936), (1184, 1488))):
 c, n = sheet('LeafSet022')
 for k, (x0, x1, y0, y1) in enumerate(((840, 1208, 72, 952), (832, 1208, 1096, 1976), (1464, 1848, 96, 976))):
     yy, xx = np.meshgrid(np.linspace(y0, y1, 448), np.linspace(x0 - 8, x1 + 8, 200), indexing='ij')
-    p = sample(c, yy, xx); p[..., :3] *= np.array([.95, .9, .62]) if k else np.array([1.05, .8, .5])
+    p = sample(c, yy, xx); p[..., :3] *= np.array([.55, .55, .36]) if k else np.array([.62, .5, .3])  # in the sun they outshone the lilies
     put(f'oval{k}', 830 + k * 216, 8, p, sample(n, yy, xx))
 # Stem: ribs along it and a darker ring at every joint.
 v, u = np.meshgrid(np.linspace(0, 1, 1024), np.linspace(-1, 1, 32), indexing='ij')

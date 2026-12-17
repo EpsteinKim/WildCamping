@@ -38,6 +38,7 @@ Shared files touched: Angler, Notebook, Journal, Kettle, CampBuilder, BodyBuilde
 ## Since the merge
 - A click (under 0.12 s) flicks the float 5 m out, FishingSim.Flick; before, it did nothing. All other casts keep their numbers.
 - FishingSim works in coordinates around the angler (`origin`). At the camp, a kilometre from the middle of the map, floats were too coarse: hook and fish circled each other and some bites never came. All public positions are still the world's.
+- In a stream a fish swims with the drifting bait (Think, Approaching); before, it trailed it for ever. In still water nothing changed: SpeciesTests holds the first five to their recorded fights.
 - No fish in the hot spring: Brook.Level counts it as stream water, so Angler.Kinds and InStream ask Basins first.
 - HotStone: white fillets for white fish (Species.white). Every kind that can be kept lies on it: up to 0.25 kg whole, else two fillets.
 - `Catch` lives in Species.cs, so that SaveTests can load a save from before the new fish, the map and the stone.

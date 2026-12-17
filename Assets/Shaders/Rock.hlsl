@@ -49,7 +49,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
     float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + Crumbs(_RockM, q) * 0.35 - k.mask.b * 0.1) * step(0.01, snow);
     surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), 0.82, white);
-    surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.75, 0.3, white);
+    surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.35, 0.3, white);
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);
     surfaceData.normalWS = normalize(lerp(facing, n, white * 0.7));
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);

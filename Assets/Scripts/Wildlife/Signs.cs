@@ -2,22 +2,19 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// What the water shows of the fish in it to those who look: a swirl among the drowned trees, bubbles over the shallows, small fry that burst apart
-/// between boulders, a lenok jumping at the fall, a trout that holds in a pool of the brook. Hours and places are those of the table.
+/// between boulders, a lenok jumping at the fall. Hours and places are those of the table. The fish that stand where one can see them are in Holding.
 public class Signs : Creature
 {
     readonly List<(float at, Vector3 where, float reach, float force)> soon = new();
     readonly List<int> stones = new();
-    readonly List<Brook.Node> pools = new();
     Angler angler;
-    Fish jumper, holder;
-    float wait = 4, leap = 12, look = 2, flown = -1, gone;
-    Vector3 from, push, home, at;
-    bool bolted;
+    Fish jumper;
+    float wait = 4, leap = 12, flown = -1;
+    Vector3 from, push;
 
     protected override void Begin()
     {
         angler = w.walker.GetComponent<Angler>();
-        foreach (var n in Brook.Down) if (n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f && (pools.Count == 0 || n.s - pools[^1].s > 6)) pools.Add(n);
     }
 
     static bool Out(string kind, Waters waters, float depth) =>
@@ -49,7 +46,6 @@ public class Signs : Creature
         }
         if ((wait -= dt) < 0) { wait = Random.Range(7f, 18f); Lake(); }
         Fall(dt);
-        Pool(dt);
     }
 
     void Later(float after, Vector3 where, float reach, float force) => soon.Add((w.Now + after, where, reach, force));
@@ -134,33 +130,6 @@ public class Signs : Creature
         var fell = jumper.transform.position; fell.y = Brook.Floor;
         w.Get<Rings>().Spray(fell, 8);
         Wildlife.Say(WildSound.Splash, fell, 0.6f);
-    }
-
-    /// One trout with its head to the current. A step or a shadow, and there is only a streak.
-    void Pool(float dt)
-    {
-        bool day = Out("산천어", Waters.Stream, 0.6f);
-        if (!holder || !holder.gameObject.activeSelf)
-        {
-            if ((look -= dt) > 0) return;
-            look = 3;
-            if (!day || w.Now < gone) return;
-            var node = pools.Find(n => Vector3.Distance(new Vector3(n.at.x, n.level, n.at.y), w.Feet) is > 9 and < 26);
-            if (node.half == 0) return;
-            if (!holder) holder = Make("산천어", 0.22f);
-            holder.Weigh(Random.Range(0.12f, 0.3f));
-            home = at = new Vector3(node.at.x, node.level - node.deep * 0.5f, node.at.y);
-            push = -new Vector3(node.along.x, 0, node.along.y);
-            holder.transform.rotation = Quaternion.LookRotation(push);
-            holder.gameObject.SetActive(true);
-            bolted = false;
-        }
-        float away = Vector3.Distance(at, w.Feet);
-        if (!bolted && away < 7 && w.pace * 3 > away - 1.5f) { bolted = true; gone = w.Now + 40; Wildlife.Say(WildSound.FishScatter, at, 0.5f); }
-        if (away > 34 || bolted && (at - home).magnitude > 3.2f) { holder.gameObject.SetActive(false); return; }
-        if (bolted) { at += push * (3.2f * dt); holder.Swim(at, 0.7f, dt); }
-        else holder.Rest(home + new Vector3(Wave(3, w.Now * 0.3f), Wave(5, w.Now * 0.2f) * 0.3f, Wave(7, w.Now * 0.3f)) * 0.16f, push, dt);
-        if (!bolted) at = holder.transform.position;
     }
 }
 

@@ -30,6 +30,7 @@ public static class CampCheck
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
         fire.Begin();
         UnityEngine.Object.FindAnyObjectByType<Pot>().Begin();
+        typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(UnityEngine.Object.FindAnyObjectByType<Boat>(), null); // the rower holds its oars
         camper.Begin();
         var hands = player.GetComponent<Hands>();
         hands.Setup();

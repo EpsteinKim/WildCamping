@@ -171,6 +171,9 @@ public static class TarnCheck
     {
         TarnBuilder.Again();
         Walk();
+        var land = GameObject.Find("Ground").GetComponent<Terrain>();
+        for (int z = 1826; z >= 1772; z -= 2)
+            Debug.Log($"TARN MAP {z} " + string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, 22), i => $"{land.SampleHeight(new Vector3(-336 + i * 2, 0, z)) + Landscape.Bottom - Tarn.Level,4:0}")));
         Shoot(File.ReadAllText("Logs/tarn/shots.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries));
         Debug.Log("TARN ROUND DONE");
     }

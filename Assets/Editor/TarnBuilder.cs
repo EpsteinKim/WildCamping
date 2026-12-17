@@ -51,6 +51,9 @@ public static class TarnBuilder
         TarnRock.Peaks(ground.terrainData, steps);
         var slabs = Cut(steps);
         TarnRock.Shade(ground, X0, Z0, W);
+        // Its edge is dark and wet like the lake's.
+        ground.materialTemplate.SetVector("_Tarn", new Vector4(Tarn.Centre.x, Tarn.Centre.y, Tarn.Reach + 4, L));
+        EditorUtility.SetDirty(ground.materialTemplate);
         var root = new GameObject("Tarn").transform;
         Open(steps);
         var water = Water(root);
@@ -138,7 +141,7 @@ public static class TarnBuilder
                 float y = Basin(p, Mathf.Lerp(broad[j, i] * Landscape.Height + Landscape.Bottom, was, Soft(8, 22, apart)));
                 y = TarnRock.Before(slabs, p, y);
                 bool under = TarnRock.Behind(slabs, p, ref y);
-                float steep = Mathf.Lerp(2.6f, 5, Noise(p, 10, 14)), most = float.MaxValue, least = float.MinValue, least_ = float.MaxValue, mixed = 0, shares = 0, flat = 0, share = 0;
+                float steep = Mathf.Lerp(2.6f, 5, Noise(p, 10, 14)) * Mathf.Lerp(0.3f, 1, Soft(8, 19, (p - Camp).magnitude)), most = float.MaxValue, least = float.MinValue, least_ = float.MaxValue, mixed = 0, shares = 0, flat = 0, share = 0;
                 for (int k = 1; k < steps.Length; k++)
                 {
                     Vector3 a = steps[k - 1], b = steps[k];
@@ -253,7 +256,7 @@ public static class TarnBuilder
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) steep = Mathf.Max(steep, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float way = 1 - Soft(0, 1.2f, near[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
                 // Within the hollow everything is laid anew; on the way down only the path and what it has laid bare.
-                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), round = 14 * (1 - Soft(6, 11, (p - Camp).magnitude)), wall = Soft(38 + round, 48 + round, steep), mine = Mathf.Max(hollow, way);
+                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), round = 16 * (1 - Soft(10, 17, (p - Camp).magnitude)), wall = Soft(38 + round, 48 + round, steep), mine = Mathf.Max(hollow, way);
                 var now = new float[layers];
                 float left = 1;
                 float Take(float amount) { float t = left * Mathf.Clamp01(amount); left -= t; return t; }

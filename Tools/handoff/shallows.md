@@ -55,4 +55,20 @@ No line in WorldBuilder.Build: Wildlife makes the creature itself.
 
 `HoldingCheck.Rock`: the mandarin alone. `.Heights`: the same crucians from bank, boulder and boat. `.Rods`: who is about at six hours, and fly and lure with the real rods. `.Sights`: what the play test looks at, from the same stands. `.RodsAndGame`: Rods and a player build in one turn.
 
-@@STATE@@
+Merged with integrate up to the new brook. 130 unit tests pass; HoldingCheck.Everything in edit mode, and .Float after it, without WRONG except for a float trial that ran with the angler switched off and is mended.
+- Fly, over a trout put in its lane: 21 drifting, 15 rose, 10 took, each hooked as itself; 25 dragged in short strips, 2 took. The line across the back: 5 of 5 bolt.
+- Lure: a mandarin 1 m off goes for it in 3 to 7 of 8 casts and has it after 0.8 s, 3 m off never; a carp bolts in 7 of 8; a trout follows in half.
+- Fish at 17 places beside cover: 10 at 5:30, 2 at 9:36 and 11:00, 8 at 13:00, 9 at 15:30 and 18:48. By day the resting ones (Group.rests) lie deeper, under lilies first, and take at 0.3 of the usual readiness. The numbers are Midday and Unwilling in Holding.
+- Seeing them nine metres off: nothing from the bank (eye at 1.8 m), weed and fish from a boulder (3.4 m). The side of the light matters little, and the boat only helps by getting near. The water was left as it is. Whether the boulders can be climbed on foot was not tried.
+
+Seen in a built game (Logs/shallows/run-01, before the last changes): reeds part round the walker, lilies keep clear of the hull, the stems move. The game also showed ferns and grass growing under water (mended in GroundCover, not seen again in a game) and a float 10 m out beside crucians.
+The fish stage ran once too (run-02), but reeds and a boulder stood before the fish, so its pictures show none of them; the stands are chosen anew since and were only looked at in edit mode (HoldingCheck.Sights).
+The white patches over the reeds on the title picture: the two clouds of midges, seen from 70 m because the old test had put the player there while the title camera stayed at the camp. Specks are never drawn smaller than two pixels, so from far off a cloud closed up. Midges now leaves out clouds beyond 30 m from the eye.
+
+Not seen in a game: fish fleeing, the trout rising to a fly, the mandarin at a lure, brook trout, smelt, sound; frame time was 17 ms at 720p with the limit on, which says little.
+Weak: a fleeing fish is out of sight within half a second or so. Fly and lure from the boat were not tried.
+
+# Play tests
+`Tools/check_shallows.sh shallows holding` after a build (`APP=<name>` for another one than WildCamping.app), each stage under three minutes. They are stages of CampLifePlay (Camp/ShallowsPlay.cs), so they get past the title; a picture is WRONG when the eye is not the player's, when its subject is out of view, or, for fish, when a stone or reeds stand between.
+- shallows: 2, stems lean away from the feet; 4, no pad inside the boat; nowhere a fern under water.
+- holding: 1 crucians in the weed, 2 they flee, 4 a trout in the brook, 5 smelt, 6 one before the hook; the last line tells whether one was landed.

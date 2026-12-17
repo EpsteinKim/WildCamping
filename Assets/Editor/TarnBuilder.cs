@@ -90,7 +90,7 @@ public static class TarnBuilder
         }
         // Towards the mountain fallen stone, and above it cliffs and ledges; but for one gully, where a tongue of old snow reaches the water. Round the camp the bank is lower.
         float angle = Mathf.Atan2(way.x, way.y), shore = L + 0.04f + out_ * Mathf.Lerp(0.3f, 0.14f, beach);
-        float bank = shore + Mathf.Max(0, out_ - Mathf.Lerp(4, 13, beach)) * 1.15f;
+        float bank = shore + Mathf.Max(0, out_ - Mathf.Lerp(3, 14, beach)) * Mathf.Lerp(0.36f, 0.5f, beach) + Mathf.Max(0, out_ - 24) * 1.2f;
         float ceiling = Mathf.Lerp(bank, TarnRock.Steps(p), Soft(1.6f, 1.3f, angle) * Soft(-2.3f, -1.9f, angle));
         // Nothing stands between the water and the view over the valley.
         ceiling = Mathf.Lerp(ceiling, shore + Mathf.Max(0, out_ - 4) * 0.2f, Mathf.Max(Soft(-1.9f, -2.2f, angle), Soft(2.5f, 2.8f, angle)));

@@ -310,10 +310,10 @@ public static class TarnRock
         });
         for (int i = 0; i < 16000 && all.Count < most; i++)
         {
-            bool first = i < 7000; // what is seen from the water comes first
-            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : from + new Vector2(Any(6, size - 6), Any(6, size - 6));
+            bool first = i < 7000, above = !first && i < 10000; // what is seen from the water comes first, then the wall over the snow
+            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : from + new Vector2(Any(6, size - 6), Any(6, size - 6));
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
-            if (out_ < 5 || out_ > (first ? 42 : 78) && (first || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
+            if (out_ < 5 || out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
             if (rise.magnitude < (first ? 0.95f : 1.15f)) continue;
             var like = WallBuilder.Pitches[dice.Next(12)];
@@ -321,7 +321,18 @@ public static class TarnRock
             float high = first ? Any(4, 11) : Any(6, 12);
             // Lower it until its top ends in the mountain.
             float least = first ? 2.4f : 4.5f;
-            while (high >= least && up(p + way * (high * like.Slope + 2.2f * high / like.high)) < up(p) - 0.6f + high * (first ? 0.8f : 0.96f)) high -= first ? 0.5f : 1;
+            // The back of its top has to lie in the ground: by the path, the camp and against the western sky entirely, elsewhere nearly.
+            var aside = new Vector2(way.y, -way.x);
+            float spare = apart < 100 || out_ < 22 && p.y < Tarn.Centre.y + 12 || p.x < Tarn.Centre.x - 6 ? 0.1f : 1.3f;
+            bool Buried(float tall)
+            {
+                float scale = tall / like.high, top = up(p) - 0.9f + tall;
+                for (float back = 0.3f; back < 3.8f * scale; back += 0.6f)
+                    for (int a = -1; a <= 1; a++)
+                        if (up(p + way * (tall * like.Slope + 0.55f * scale + back) + aside * (a * 0.38f * like.wide * scale)) < top + 0.3f - spare - Mathf.Max(0, back - 2 * scale) * 0.4f) return false;
+                return true;
+            }
+            while (high >= least && !Buried(high)) high -= 0.5f;
             if (high < least) continue;
             var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y), soft = apart < 49 };
             bool fits = true;
@@ -330,7 +341,7 @@ public static class TarnRock
                 {
                     var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
                     var at = new Vector2(q.x, q.z);
-                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f)) && (b < 2 || up(at) > up(p) + high * (p.x < Tarn.Centre.x - 6 ? 0.85f : 0.3f)); // in the west it would stand against the sky as a horn
+                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f));
                 }
             if (fits) all.Add(s);
         }

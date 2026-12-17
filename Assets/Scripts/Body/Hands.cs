@@ -8,7 +8,7 @@ public class Hands : MonoBehaviour
 {
     public Arm left, right;
 
-    enum Job { Crank, Butt, Line, Water }
+    enum Job { Crank, Butt, Line, Water, Strip }
     const float Crossing = 0.32f; // seconds for the left hand to go from one thing to the next
 
     readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), now = new(), from = new(), holding = new();
@@ -62,7 +62,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += ((1 - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Kneeling ? Job.Water : angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : Job.Crank;
+        var want = angler.Kneeling ? Job.Water : angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly ? Job.Strip : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -78,6 +78,15 @@ public class Hands : MonoBehaviour
         if (job == Job.Crank) { Place(target, rod, made); made.Wrist = knob.position + rod.rotation * target.Wrist; }
         else if (job == Job.Butt) Place(target, rod, made);
         else if (job == Job.Water) Under(made);
+        else if (job == Job.Strip)
+        {
+            // The line runs through thumb and fingers towards the reel; they open on the way back up.
+            made.Rotation = eye.rotation * target.Rotation;
+            made.Thumb = target.Thumb;
+            Copy(target.Bend, made.Bend);
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 16 * angler.LineOpen;
+            made.Wrist = angler.LineHand + eye.rotation * target.Wrist;
+        }
         else { Place(target, eye, made); made.Wrist = angler.Mouth + Vector3.up * 0.05f + eye.rotation * target.Wrist; }
         // Blend in the view's own space: turning the head must not drag the hand behind.
         float t = Mathf.SmoothStep(0, 1, crossed), open = Mathf.Sin(t * Mathf.PI);

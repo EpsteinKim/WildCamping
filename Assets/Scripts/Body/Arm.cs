@@ -25,6 +25,14 @@ public class Arm : MonoBehaviour
         if (hand) return;
         Transform Find(string name) { foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == name) return t; return null; }
         (upper, fore, hand) = (Find("upper"), Find("fore"), Find("hand"));
+        // The sleeve is an open tube; a round shoulder closes it for a view straight down.
+        var shoulder = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        if (Application.isPlaying) Destroy(shoulder.GetComponent<Collider>()); else DestroyImmediate(shoulder.GetComponent<Collider>());
+        foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") shoulder.GetComponent<MeshRenderer>().sharedMaterial = r.sharedMaterial;
+        shoulder.name = "Shoulder";
+        shoulder.transform.SetParent(upper, false);
+        shoulder.transform.position = upper.position;
+        shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
         var back = Quaternion.Inverse(transform.rotation);
         (upperRest, foreRest, handRest) = (back * upper.rotation, back * fore.rotation, back * hand.rotation);
         for (int f = 0; f < 5; f++)

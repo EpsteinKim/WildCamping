@@ -42,6 +42,7 @@ public static class Bench
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             var home = transform.position;
             var report = new StringWriter();
+            string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
             report.WriteLine($"first frame after {Time.realtimeSinceStartup:0.0} s");
 
             if (Has("-lastpage"))
@@ -82,8 +83,9 @@ public static class Bench
 
             if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
 
+            if (Has("-survey")) { yield return Survey(ground, report, int.Parse(After("-survey"))); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
+
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
-            string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
             var day = FindAnyObjectByType<Day>();
             double start = Day.Clock;
             foreach (var (name, x, z, up, yaw, pitch) in Has("-wall") ? new[]
@@ -94,6 +96,7 @@ public static class Bench
             {
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
                 ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f),
+                ("fall", 1003f, -786f, 1.65f, 148f, -20f), ("spring", 1016f, -1160f, 1.65f, 146f, 12f),
             })
             {
                 if (After("-views") is { } chosen && !chosen.Split(',').Contains(name)) continue;
@@ -157,6 +160,42 @@ public static class Bench
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
             File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// `-survey 30`: looks all the way round from that many places a player can stand at, always the same ones, and lists the most expensive views.
+        IEnumerator Survey(Terrain ground, StringWriter report, int places)
+        {
+            var rng = new System.Random(5);
+            var found = new System.Collections.Generic.List<(double gpu, Vector3 at, int yaw)>();
+            var timing = new FrameTiming[1];
+            var data = ground.terrainData;
+            for (int place = 0; place < places;)
+            {
+                float u = 0.1f + 0.8f * (float)rng.NextDouble(), v = 0.1f + 0.8f * (float)rng.NextDouble();
+                var p = ground.transform.position + Vector3.Scale(new Vector3(u, 0, v), data.size);
+                p.y = ground.SampleHeight(p) + Landscape.Bottom + 1.65f;
+                if (p.y < 2 || p.y > 450 || data.GetSteepness(u, v) > 25) continue;
+                place++;
+                transform.position = p;
+                for (int i = 0; i < 110; i++) yield return null; // the trees around come a few at a time
+                for (int yaw = 0; yaw < 360; yaw += 45)
+                {
+                    transform.rotation = Quaternion.Euler(4, yaw, 0);
+                    for (int i = 0; i < 12; i++) yield return null;
+                    var gpu = new System.Collections.Generic.List<double>();
+                    for (int i = 0; i < 12; i++)
+                    {
+                        FrameTimingManager.CaptureFrameTimings();
+                        yield return null;
+                        if (FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu.Add(timing[0].gpuFrameTime);
+                    }
+                    gpu.Sort();
+                    if (gpu.Count > 0) found.Add((gpu[gpu.Count / 2], p, yaw));
+                }
+            }
+            found.Sort((a, b) => b.gpu.CompareTo(a.gpu));
+            report.WriteLine($"{found.Count} views: middle {found[found.Count / 2].gpu:0.0} ms, p95 {found[found.Count / 20].gpu:0.0} ms");
+            foreach (var (gpu, at, yaw) in found.Take(15)) report.WriteLine($"{gpu,6:0.0} ms  at {at.x:0} {at.y:0} {at.z:0} yaw {yaw}");
         }
 
         /// `-who`: which renderers, meshes and materials change from frame to frame. Each change of a renderer that the GPU drawer holds makes it sort its whole list again.
@@ -281,7 +320,7 @@ public static class Bench
             {
                 var part = what[3..].Split('.', '=');
                 var on = GameObject.Find(part[0]).GetComponent(part[1]);
-                var flags = (System.Reflection.BindingFlags)52;
+                var flags = (System.Reflection.BindingFlags)60;
                 System.Reflection.FieldInfo at = on.GetType().GetField(part[2], flags);
                 System.Reflection.PropertyInfo or = on.GetType().GetProperty(part[2], flags);
                 var type = at?.FieldType ?? or.PropertyType;

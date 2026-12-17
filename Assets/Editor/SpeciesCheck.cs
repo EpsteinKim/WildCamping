@@ -30,7 +30,9 @@ public static class SpeciesCheck
         ground.terrainData = Object.Instantiate(ground.terrainData); // the heaps must not get into the saved one
         // A world built since has them already.
         if (!ground.terrainData.treeInstances.Any(t => (new Vector2(t.position.x - 0.5f, t.position.z - 0.5f) * Landscape.Size - BoulderBuilder.Heaps[0]).magnitude < 0.1f)) BoulderBuilder.Add(player, ground);
+        foreach (var old in new Component[] { player.GetComponent<Baiting>(), player.GetComponent<Rods>(), player.GetComponent<Hands>() }) if (old) Object.DestroyImmediate(old);
         BodyBuilder.Add(player, ground);
+        TackleBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
         life = Object.FindAnyObjectByType<Wildlife>();
         life.Begin();
@@ -62,6 +64,16 @@ public static class SpeciesCheck
         var chosen = new List<(float worth, Vector2 at)>();
         foreach (var c in all.OrderByDescending(c => c.worth)) if (chosen.Count < 8 && chosen.All(o => (o.at - c.at).magnitude > 60)) chosen.Add(c);
         Debug.Log($"HEAPS of {all.Count}: {string.Join(" ", chosen.Select(c => $"({c.at.x:0.0}f, {c.at.y:0.0}f) {c.worth:0.0} {(c.at - new Vector2(home.x, home.z)).magnitude:0} m"))}");
+    }
+
+    /// The lenok under the fall, which casts as far as the play test does.
+    public static void Fall()
+    {
+        Open();
+        var (stand, pool) = (CampLifePlay.FallStand(Ground), global::Brook.Pool);
+        float far = new Vector2(stand.x - pool.x, stand.z - pool.z).magnitude;
+        foreach (int seed in new[] { 1, 2 }) { Random.InitState(seed); Try("열목어", stand, pool, Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f)); }
+        Debug.Log("SPECIES TRIED");
     }
 
     /// The heaps alone, three times over.
@@ -135,7 +147,7 @@ public static class SpeciesCheck
                 var f = angler.Sim.FloatPosition;
                 casts++; lies = 0;
                 float off = new Vector2(f.x - stand.x, f.z - stand.z).magnitude, deep = -1;
-                if (kind == "산천어") deep = global::Brook.Level(f) - Ground(f); else deep = -Ground(f);
+                if (kind == "열목어") deep = global::Brook.InPool(f) ? global::Brook.Floor - Ground(f) : -1; else if (kind == "산천어") deep = global::Brook.Level(f) - Ground(f); else deep = -Ground(f);
                 if (!(deep > 0)) dry++;
                 if (casts <= 3) throws += $" {off:0.0} m/{deep:0.00}";
                 continue;

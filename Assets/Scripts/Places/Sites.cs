@@ -10,6 +10,10 @@ public static class Sites
     /// Where the pond runs over, and which way: down the open south-west slope, in sight of the hut's meadow.
     public static readonly Vector2 Sill = Pond + new Vector2(-20.5f, -5.7f), SpillWay = new Vector2(-44, -26).normalized;
 
+    /// The ways between the places, and the last part of the way to the hot spring: the mountain keeps its shape along them.
+    public static readonly Vector2[] OldWay = { Pass, BentTree }, HutWay = { Foot, Hut, Pond },
+        SpringWay = { new(936, -688), new(876, -844), new(832, -928), new(776, -988), new(732, -1068), new(716, -1180), new(712, -1232), new(760, -1272), new(824, -1256), new(956, -1212), new(1020, -1166) };
+
     /// Call on the main map's heights after erosion and before its terrain is made.
     public static void Shape(float[,] h)
     {
@@ -32,8 +36,10 @@ public static class Sites
             if (d < 1) y = PondLevel - 0.15f - 3.2f * Mathf.Pow(1 - d * d, 0.7f);
             else
             {
-                y = Mathf.Min(y, PondLevel + 0.4f + outside * 1.15f);
-                y = Mathf.Max(y, Mathf.Lerp(PondLevel + 0.45f, y, Mathf.SmoothStep(0, 1, (outside - 2.5f) / 6)));
+                // Fallen rock has built a shore under the banks, here wide, there none.
+                float shore = Mathf.Clamp(Mathf.PerlinNoise(dx / 9 + 20, dz / 9 + 20) * 9 - 2, 0.5f, 5);
+                y = Mathf.Min(y, PondLevel + 0.1f + Mathf.Min(outside, shore) * 0.28f + Mathf.Max(0, outside - shore) * 1.25f);
+                y = Mathf.Max(y, Mathf.Lerp(PondLevel + 0.1f + 0.35f * Mathf.Clamp01(outside / 3), y, Mathf.SmoothStep(0, 1, (outside - 2.5f) / 6)));
             }
             var from = Pond + new Vector2(dx, dz) - Sill;
             float along = Vector2.Dot(from, SpillWay), aside = Mathf.Abs(from.x * SpillWay.y - from.y * SpillWay.x);
@@ -57,6 +63,21 @@ public static class Sites
                 return Mathf.Lerp(mean, y, keep);
             });
         }
+
+        // The banks above the waterline are broken rock: ribs, hollows and beds that stand out, not the even slope of a bowl.
+        Each(h, Pond, PondReach, (dx, dz, y) =>
+        {
+            var from = Pond + new Vector2(dx, dz) - Sill;
+            float along = Vector2.Dot(from, SpillWay), aside = Mathf.Abs(from.x * SpillWay.y - from.y * SpillWay.x), outside = (new Vector2(dx / PondLong, dz / PondWide).magnitude - 1) * PondWide;
+            float rough = Mathf.SmoothStep(0, 1, (y - PondLevel - 0.6f) / 4) * Mathf.SmoothStep(0, 1, (outside - 1) / 4) * (1 - Mathf.SmoothStep(0, 1, (new Vector2(dx, dz).magnitude - 60) / 35));
+            if (along > -8) rough *= Mathf.SmoothStep(0, 1, (aside - 5) / 6);
+            // Low in the south-west one walks up to the water.
+            float front = Mathf.SmoothStep(0, 1, -dx / 10) * Mathf.SmoothStep(0, 1, -dz / 7);
+            rough *= Mathf.Lerp(1, Mathf.SmoothStep(0, 1, (y - PondLevel - 4) / 6), front);
+            float bed = (y + (Mathf.PerlinNoise(dx / 23 + 80, dz / 23 + 80) - 0.5f) * 7) / 4.6f, f = bed - Mathf.Floor(bed);
+            float ledge = (Mathf.SmoothStep(0, 1, (f - 0.25f) / 0.5f) - f) * 4.6f;
+            return y + rough * (ledge * 0.6f + (Mathf.PerlinNoise(dx / 12 + 30, dz / 12 + 30) - 0.5f) * 5.5f + (Mathf.PerlinNoise(dx / 5 + 50, dz / 5 + 50) - 0.5f) * 1.8f);
+        });
 
         // The highest point within reach must be this one: its neighbour at the map's edge is 77 m higher.
         Each(h, Summit, 235, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (235 * 235f); return y + 90 * k * k; });

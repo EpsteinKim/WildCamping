@@ -19,7 +19,8 @@ src = src.replace('    Properties\n    {', '''    Properties
     {
         [NoScaleOffset] _GroundNoise("Noise", 2D) = "gray" {}
         [NoScaleOffset] _GroundShape("Openness", 2D) = "white" {}
-        _Canopy("Trees painted on", Float) = 0''', 1)
+        _Canopy("Trees painted on", Float) = 0
+        _Pond("Pond: x, z, reach, level", Vector) = (0, 0, 0, 0)''', 1)
 src = src.replace('#define _DEFERRED_CAPABLE_MATERIAL', '#define _DEFERRED_CAPABLE_MATERIAL\n    #define TERRAIN_PERPIXEL_NORMAL_OVERRIDE', 1)
 old = '"Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLit_Splatmap.hlsl"'
 src = src.replace(package + 'TerrainLitTemplate.hlsl', 'Assets/Shaders/GroundTemplate.hlsl')

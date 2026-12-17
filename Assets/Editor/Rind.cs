@@ -16,7 +16,7 @@ class Rind : AssetPostprocessor
     public const float Most = 0.006f;
 
     /// Raise this with every change below, or faces that are already imported stay as they were. It imports all models of the project again.
-    public override uint GetVersion() => 4;
+    public override uint GetVersion() => 7;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Corner { public float3 at; public uint normal, tangent, colour; public float2 uv; }
@@ -56,8 +56,8 @@ class Rind : AssetPostprocessor
     /// every belly of theirs hung over, and arms gave out below it however good the holds were: most of that is taken back.
     class Bellies
     {
-        const float Cell = 0.5f, Share = 0.55f;
-        const int Reach = 3; // cells
+        const float Cell = 0.5f, Share = 0.75f;
+        const int Reach = 2; // cells
         readonly float[,] off;
         readonly int w, h;
 

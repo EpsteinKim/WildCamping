@@ -1,6 +1,6 @@
 # Handoff: fly, lure, bait, changing the tackle
 
-Branch worktree-agent-a37970846b364c4e6. Contains integrate 900fe09 (tarn, shore plants, Appetite) and species 7b2939d. `Angler.Hunger` puts Appetite on all three rods. Binding: float fishing feels unchanged, no push, no regenerated world files in commits, no deleting command.
+Branch worktree-agent-a37970846b364c4e6. Contains integrate 5d8511c (tarn, shore plants, Appetite) and species 7b2939d. `Angler.Hunger` puts Appetite on all three rods. Binding: float fishing feels unchanged, no push, no regenerated world files in commits, no deleting command.
 
 ## Merging
 - `TackleBuilder.Add(player, ground);` last in WorldBuilder.Build, after every other Add, before SaveScene. Without it: no bait, no rod rest, float only.

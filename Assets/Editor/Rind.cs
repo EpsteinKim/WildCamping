@@ -16,7 +16,7 @@ class Rind : AssetPostprocessor
     public const float Most = 0.006f;
 
     /// Raise this with every change below, or faces that are already imported stay as they were. It imports all models of the project again.
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Corner { public float3 at; public uint normal, tangent, colour; public float2 uv; }
@@ -24,11 +24,14 @@ class Rind : AssetPostprocessor
     void OnPostprocessModel(GameObject root)
     {
         if (!assetPath.StartsWith(Folder)) return;
+        var pitch = WallBuilder.Find(System.IO.Path.GetFileNameWithoutExtension(assetPath));
+        var bellies = pitch.bold ? new Bellies(root.GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith("_LOD0")).sharedMesh.vertices, pitch) : null;
         foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
         {
             var look = filter.GetComponent<MeshRenderer>();
             var sizes = look.sharedMaterials.Select(m => m.name.StartsWith("mountainside") ? 2048f : 4096).ToArray();
             var skin = new Skin(filter.sharedMesh, sizes);
+            if (bellies != null) skin.Bend(filter.sharedMesh, bellies);
             skin.Blunt(filter.sharedMesh);
             if (filter.name.EndsWith("_LOD0"))
             {
@@ -46,6 +49,49 @@ class Rind : AssetPostprocessor
                 near.AddComponent<MeshRenderer>().sharedMaterials = look.sharedMaterials;
             }
             filter.sharedMesh.colors32 = skin.Marks();
+        }
+    }
+
+    /// Where the large shape of a face stands out from or falls back behind its even lean, on a grid of half metres. The two direct routes lean so little that
+    /// every belly of theirs hung over, and arms gave out below it however good the holds were: most of that is taken back.
+    class Bellies
+    {
+        const float Cell = 0.5f, Share = 0.55f;
+        const int Reach = 3; // cells
+        readonly float[,] off;
+        readonly int w, h;
+
+        public Bellies(Vector3[] points, WallBuilder.Pitch p)
+        {
+            (w, h) = (Mathf.CeilToInt(p.wide / Cell) + 9, Mathf.CeilToInt(p.high / Cell) + 9);
+            off = new float[w, h];
+            var sum = new float[w, h];
+            foreach (var v in points)
+            {
+                if (v.y < -0.5f || v.y > p.high - 0.6f) continue;
+                int x = Mathf.RoundToInt(v.x / Cell) + w / 2, y = Mathf.RoundToInt(v.y / Cell) + 4;
+                for (int j = -Reach; j <= Reach; j++)
+                    for (int i = -Reach; i <= Reach; i++)
+                    {
+                        if (x + i < 0 || y + j < 0 || x + i >= w || y + j >= h) continue;
+                        float weight = Mathf.Max(0, Reach + 1 - Mathf.Sqrt(i * i + j * j));
+                        off[x + i, y + j] += weight * (v.z + v.y * p.Slope); // the model looks along +z
+                        sum[x + i, y + j] += weight;
+                    }
+            }
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float up = (y - 4) * Cell;
+                    off[x, y] *= sum[x, y] == 0 ? 0 : Share / sum[x, y] * Mathf.SmoothStep(0, 1, up / 1.5f) * Mathf.SmoothStep(0, 1, (p.high - 0.8f - up) / 2);
+                }
+        }
+
+        public float At(Vector3 v)
+        {
+            float x = Mathf.Clamp(v.x / Cell + w / 2, 0, w - 1.001f), y = Mathf.Clamp(v.y / Cell + 4, 0, h - 1.001f);
+            int i = (int)x, j = (int)y;
+            return Mathf.Lerp(Mathf.Lerp(off[i, j], off[i + 1, j], x - i), Mathf.Lerp(off[i, j + 1], off[i + 1, j + 1], x - i), y - j);
         }
     }
 
@@ -90,6 +136,13 @@ class Rind : AssetPostprocessor
                         normals[a] += Vector3.Cross(u, v).normalized * Vector3.Angle(u, v);
                     }
             for (int i = 0; i < normals.Length; i++) normals[i].Normalize();
+        }
+
+        public void Bend(Mesh mesh, Bellies bellies)
+        {
+            for (int i = 0; i < at.Count; i++) flat[i] = at[i] += Vector3.back * bellies.At(at[i]);
+            Normals();
+            mesh.normals = place.Select(i => normals[i]).ToArray();
         }
 
         /// Thinning the scans left needles and blades no thicker than paper. Each point that stands out too far from those around it goes back to where broken rock would end.

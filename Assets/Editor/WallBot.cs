@@ -61,8 +61,9 @@ class WallBot
     void Wait(float seconds, ClimbInput input = default) { for (float end = time + seconds; time < end && Going;) Tick(input); }
 
     /// Climbs from the ledge to the top of a pitch. False when dead or hopeless.
-    public bool Climb(WallBuilder.Pitch p, float most = 900)
+    public bool Climb(WallBuilder.Pitch p)
     {
+        float most = p.high * 48; // a longer pitch is given longer
         float start = time;
         while (time - start < most)
         {

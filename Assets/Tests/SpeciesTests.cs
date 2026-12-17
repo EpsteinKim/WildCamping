@@ -82,6 +82,38 @@ public class SpeciesTests
     }
 
     [Test]
+    public void EveryFishThatCanBeKeptCooksOnTheStone()
+    {
+        foreach (var s in Species.All.Where(s => !s.spared))
+            foreach (float kg in new[] { s.haunts.Min(h => h.small), s.haunts.Max(h => h.large) })
+            {
+                // As HotStone cuts it: a small one whole, a larger one as two fillets.
+                bool whole = kg <= Platter.Whole;
+                var on = new Platter();
+                var piece = new Platter.Piece { food = Food.Fish, kind = s.name, whole = whole, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), slot = on.Free(whole) };
+                on.pieces.Add(piece);
+                int right = 0;
+                for (int second = 1; second <= 2 * 120; second++) { if (second == 45) piece.turned = true; on.Tick(1, 220); if (piece.Sim.Is == Doneness.Right) right++; }
+                Assert.That(right, Is.GreaterThan(8), $"{s.name} {kg} kg stays good for {right} s");
+            }
+    }
+
+    [Test]
+    public void AFlickLandsAFewMetresOff()
+    {
+        var tip = new Vector3(0, 2.9f, 0);
+        var sim = new FishingSim(tip, 0, 1);
+        bool splashed = false;
+        sim.Happened += e => splashed |= e == FishingEvent.Splash;
+        for (int i = 0; i < 60; i++) sim.Tick(1 / 60f, tip, 0, 0);
+        Assert.That(sim.Cast(new Vector3(0, 0.65f, 1).normalized * FishingSim.Flick));
+        for (int i = 0; i < 180; i++) sim.Tick(1 / 60f, tip, 0, 0);
+        Debug.Log($"flick {sim.FloatPosition.z} m from the tip");
+        Assert.That(splashed);
+        Assert.That(sim.FloatPosition.z, Is.InRange(1.5f, 4.5f));
+    }
+
+    [Test]
     public void EachKindComesWhereAndWhenItShould()
     {
         var dice = new System.Random(1);

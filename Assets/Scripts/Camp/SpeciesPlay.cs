@@ -9,6 +9,58 @@ using UnityEngine.InputSystem;
 /// `fish-notebook` shows the notebook full, `fish-signs` what the water tells. Each ends by itself within three minutes and at the first exception. Tools/check_species.sh
 public static partial class CampLifePlay
 {
+    /// Where to stand for the trout of the brook and where the float then falls, the best first: a click throws this far, up the water from the bank below the pool.
+    public static List<(Vector3 stand, Vector3 target)> BrookStands(System.Func<Vector3, float> ground)
+    {
+        var all = new List<(float worth, Vector3 stand, Vector3 target)>();
+        var run = Brook.Down;
+        for (int i = 20; i < run.Length - 60; i++)
+        {
+            var n = run[i];
+            var target = new Vector3(n.at.x, n.level, n.at.y);
+            // Room for the float on all sides, and for it to drift.
+            float least = Enumerable.Range(i - 2, 7).Min(k => Mathf.Min(run[k].deep, run[k].half * 0.4f)) - n.speed * 0.15f;
+            for (int k = i + 4; k < i + 16; k++)
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var b = run[k];
+                    var at = b.at + new Vector2(-b.along.y, b.along.x) * (side * (b.half + 0.5f));
+                    var stand = new Vector3(at.x, 0, at.y);
+                    stand.y = ground(stand);
+                    float up = stand.y - n.level, far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude;
+                    if (up is > -1 and < 1.2f) all.Add((least - Mathf.Abs(far - Flicked(up)) * 0.4f, stand, target));
+                }
+        }
+        return all.OrderByDescending(a => a.worth).Select(a => (a.stand, a.target)).ToList();
+    }
+
+    /// How far from the feet a click throws, standing so high over the water.
+    public static float Flicked(float up) => 5 + up * 0.5f;
+
+    /// Boulders in the lake with water for a mandarin fish beside them that a cast reaches from dry or wadable ground, the nearest to `from` first.
+    public static List<(Vector3 stand, Vector3 target, Vector3 rock)> Boulders(Thicket woods, int count, System.Func<Vector3, float> ground, Vector3 from)
+    {
+        var all = new List<(Vector3, Vector3, Vector3)>();
+        foreach (int i in Enumerable.Range(0, count).Where(i => woods.IsRock(i) && woods[i].widthScale > 0.7f && ground(woods.At(i)) is < -0.1f and > -3).OrderBy(i => (woods.At(i) - from).sqrMagnitude))
+        {
+            var rock = woods.At(i);
+            var found = from a in Enumerable.Range(0, 24)
+                        from r in new[] { 2.5f, 4, 5.5f }
+                        let target = new Vector3(rock.x, 0, rock.z) + Quaternion.Euler(0, a * 15, 0) * Vector3.forward * r
+                        where ground(target) < -1.4f
+                        from b in Enumerable.Range(0, 24)
+                        from far in new[] { 12.5f, 15, 18 }
+                        let stand = target + Quaternion.Euler(0, b * 15, 0) * Vector3.forward * far
+                        let y = ground(stand)
+                        where y is > -0.3f and < 1.5f
+                        orderby far, Mathf.Abs(y - 0.2f)
+                        select (new Vector3(stand.x, y, stand.z), target, rock);
+            var best = found.Take(1).ToList();
+            all.AddRange(best);
+        }
+        return all;
+    }
+
     partial class Runner
     {
         IEnumerator Guard()
@@ -57,21 +109,11 @@ public static partial class CampLifePlay
                 case "carp": return Find(Sites.Bay, 75, 1.8f, 4, 16);
                 case "smelt": return Find(Island.Centre, 60, 2.6f, 9, 6.3f);
                 case "mandarin":
-                    var woods = FindAnyObjectByType<Wildlife>().Woods;
-                    var home = player.transform.position;
-                    foreach (int i in Enumerable.Range(0, Land.terrainData.treeInstanceCount).Where(i => woods.IsRock(i) && woods[i].widthScale > 0.9f && Ground(woods.At(i)) is > -1.6f and < -0.2f).OrderBy(i => (woods.At(i) - home).sqrMagnitude))
-                        for (int a = 0; a < 12; a++)
-                        {
-                            var p = woods.At(i) + Quaternion.Euler(0, a * 30, 0) * Vector3.forward * 4.5f;
-                            if (-Ground(p) > 1.5f && Shore(p, out var s)) return (s, p, 18.8f);
-                        }
-                    throw new System.Exception("no boulder in the water");
+                    var (by, beside, _) = Boulders(FindAnyObjectByType<Wildlife>().Woods, Land.terrainData.treeInstanceCount, Ground, player.transform.position).First();
+                    return (by, beside, 18.8f);
                 case "masu":
-                    var run = Brook.Down;
-                    int best = Enumerable.Range(40, run.Length - 120).OrderByDescending(i => Enumerable.Range(i - 4, 9).Min(k => run[k].deep) - run[i].speed * 0.15f).First();
-                    var n = run[best];
-                    var below = run[best + 25]; // the shortest cast goes some twelve metres
-                    return (new(below.at.x - below.along.y * (below.half + 0.6f), 0, below.at.y + below.along.x * (below.half + 0.6f)), new(n.at.x, n.level, n.at.y), 19);
+                    var (bank, pool) = BrookStands(Ground).First();
+                    return (bank, pool, 19);
                 case "lenok": return (new(Brook.Place(-6, 19.5f).x, 0, Brook.Place(-6, 19.5f).y), Brook.Pool, 6);
                 case "taimen": return (new(800, 0, 40), new(780, 0, 40), 22);
             }
@@ -98,7 +140,7 @@ public static partial class CampLifePlay
             else yield return Go(stand, new Vector3(target.x, Ground(stand) + 1.2f, target.z));
             yield return Wait(1);
             var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
-            float far = Vector3.Distance(stand, target), hold = Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
+            float far = Vector3.Distance(stand, target), hold = s.model == "masu" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
             int plucks = 0, leaps = 0, casts = 0;
             FishingSim watched = null;
             var last = FishState.None;
@@ -119,7 +161,7 @@ public static partial class CampLifePlay
                     var f = angler.Sim.FloatPosition;
                     float went = new Vector2(f.x - player.transform.position.x, f.z - player.transform.position.z).magnitude;
                     Log($"  cast {++casts}, held {hold:0.00} s, went {went:0.0} m, ground {f.y - Ground(f):0.0} m below the float, \"{angler.Note}\"");
-                    hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
+                    if (s.model != "masu") hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
                     since = Time.time;
                     rest = f.y;
                     if ((float)wait.GetValue(angler) > 2) wait.SetValue(angler, 2f);

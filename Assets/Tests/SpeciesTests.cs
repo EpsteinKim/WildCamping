@@ -99,6 +99,29 @@ public class SpeciesTests
     }
 
     [Test]
+    public void AFishReachesABaitThatRidesOnWaves()
+    {
+        var slow = new System.Collections.Generic.List<string>();
+        foreach (float high in new[] { 0, 0.03f, 0.08f })
+            for (int seed = 1; seed < 16; seed++)
+            {
+                var sim = new FishingSim(new Vector3(0, 2.5f, 0), 0, seed);
+                float took = 0;
+                sim.Happened += e => { if (e == FishingEvent.Take && took == 0) took = 1; };
+                int i = 0;
+                for (; i < 60 * 60 && took == 0; i++)
+                {
+                    if (i == 60) sim.Cast(new Vector3(2, 6, 9));
+                    if (i == 600) sim.SendFish(sim.FloatPosition + Quaternion.Euler(0, seed * 24, 0) * new Vector3(0, -1.2f, 6), 1, 14, Species.Of("쏘가리").nature);
+                    float t = i / 60f;
+                    sim.Tick(1 / 60f, new Vector3(0, 2.5f, 0), high * (Mathf.Sin(t * 2.1f) + 0.4f * Mathf.Sin(t * 3.7f + seed)), 0);
+                }
+                if (i > 600 + 60 * 30) slow.Add($"waves {high} seed {seed}: {sim.Fish}, {(sim.FishPosition - sim.HookPosition).magnitude:0.000} m");
+            }
+        Assert.That(slow, Is.Empty);
+    }
+
+    [Test]
     public void AFlickLandsAFewMetresOff()
     {
         var tip = new Vector3(0, 2.9f, 0);

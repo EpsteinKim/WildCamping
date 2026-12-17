@@ -64,6 +64,21 @@ public static class SpeciesCheck
         Debug.Log($"HEAPS of {all.Count}: {string.Join(" ", chosen.Select(c => $"({c.at.x:0.0}f, {c.at.y:0.0}f) {c.worth:0.0} {(c.at - new Vector2(home.x, home.z)).magnitude:0} m"))}");
     }
 
+    /// The heaps alone, three times over.
+    public static void Again()
+    {
+        Open();
+        var all = CampLifePlay.Boulders(life.Woods, ground.terrainData.treeInstanceCount, Ground, player.transform.position);
+        foreach (int seed in new[] { 1, 2, 3 })
+            foreach (var heap in BoulderBuilder.Heaps)
+            {
+                Random.InitState(seed);
+                var (stand, target, _) = all.First(b => (new Vector2(b.rock.x, b.rock.z) - heap).magnitude < 5);
+                Try("쏘가리", stand, target, 0.2f);
+            }
+        Debug.Log("SPECIES TRIED");
+    }
+
     public static void Places()
     {
         Open();
@@ -126,6 +141,7 @@ public static class SpeciesCheck
                 continue;
             }
             lies += dt;
+            if (lies > 45 && sim.Fish is not (FishState.None or FishState.Hooked)) { Debug.Log($"STUCK {sim.Fish}: fish {sim.FishPosition}, hook {sim.HookPosition}, float {sim.FloatPosition}, hang {sim.Hang}, current {sim.Current}, line {sim.LineLength}"); lies = 21; angler.Reel = true; Step(3); }
             if (said.Count == 0 || said[^1] != angler.Note) said.Add(angler.Note);
             taking = sim.Fish == FishState.Taking ? taking + dt : 0;
             if (taking > 0.35f) { taking = 0; angler.Hold = true; Step(dt * 2); angler.Hold = false; }

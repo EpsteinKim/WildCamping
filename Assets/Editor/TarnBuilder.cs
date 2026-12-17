@@ -214,6 +214,8 @@ public static class TarnBuilder
         foreach (Transform t in GameObject.Find("North wall").transform)
             if (t.name.StartsWith("Outcrop") && t.GetComponentsInChildren<MeshRenderer>().Any(r => steps.Any(s => r.bounds.SqrDistance(s + Vector3.up) < 1))) gone.Add(t.gameObject);
         foreach (var g in gone) if (g) Object.DestroyImmediate(g);
+        var crags = Object.FindAnyObjectByType<Crags>();
+        crags.faces = crags.faces.Where(f => f).ToArray();
         Debug.Log($"TARN cleared {gone.Count} stones from the path");
     }
 

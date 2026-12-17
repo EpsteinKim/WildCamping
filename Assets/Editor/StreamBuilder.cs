@@ -483,7 +483,7 @@ public static class StreamBuilder
                 // Quick water stands in humps, falling water in ribs and lumps, and stones part it.
                 float hump = (Noise(off * 1.4f, k.s * 1.1f) - 0.5f) * 0.11f * Mathf.Clamp01(k.speed - 0.5f);
                 hump += broken * calm * ((chute - 0.55f) * 0.16f + (Noise(off * 3.3f + 5, k.s * 0.5f) - 0.5f) * 0.2f + (Noise(off * 2.6f, k.s * 2.4f + 17) - 0.5f) * 0.16f);
-                float around = 0, quick = Mathf.Max(Mathf.Clamp01(k.speed * 0.55f - 0.15f), Mathf.Clamp01(k.pace * 0.9f - 0.05f));
+                float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f);
                 foreach (var (at, size) in near)
                 {
                     var away = p - at;
@@ -492,7 +492,7 @@ public static class StreamBuilder
                     // It piles up in front, leaves a hollow behind, and a seam of foam trails from either side.
                     hump += quick * 0.12f * (Ease(size * 2, size, away.magnitude) * (after < 0 ? 1 : 0) - 0.8f * Ease(size * 0.9f, size * 0.2f, aside) * Ease(size * 3, size, after) * Ease(0, size * 0.6f, after));
                     float seam = (aside - size * 0.8f - Mathf.Max(0, after) * 0.14f) / (0.12f + 0.12f * size + Mathf.Max(0, after) * 0.06f);
-                    around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * quick);
+                    around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * (size > 0.5f ? Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) : quick)); // a large block parts even slow water
                 }
                 s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
@@ -583,7 +583,7 @@ public static class StreamBuilder
                 var (mesh, own) = shapes[kind][1];
                 var m = Matrix4x4.TRS(Vector3.zero, turn, new Vector3(1, flat, 1)) * Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale);
                 float top = mesh.vertices.Max(v => m.MultiplyPoint3x4(v).y);
-                size = Mathf.Max(size, (level + above - y) / (top - sunk * 0.6f));
+                size = Mathf.Clamp((level + above - y) / (top - sunk * 0.6f), size, 1.5f);
             }
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - size * sunk * 0.6f, p.y), turn, new Vector3(size, size * flat, size)), level, p));
             stones.Add((p, size * 0.75f));

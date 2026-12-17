@@ -29,7 +29,7 @@ public static class BrookCheck
         foreach (var water in GameObject.Find("Stream").GetComponentsInChildren<MeshFilter>().Where(m => m.name == "water" && m.transform.parent.name.StartsWith("Lower")))
         {
             var mesh = water.sharedMesh;
-            var (points, colours, uvs) = (mesh.vertices, mesh.colors, mesh.uv);
+            var (points, colours) = (mesh.vertices, mesh.colors);
             for (int i = 0; i < points.Length; i++)
             {
                 var drift = Brook.Drift(points[i]);

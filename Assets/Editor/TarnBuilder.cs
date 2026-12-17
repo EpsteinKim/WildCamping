@@ -115,6 +115,7 @@ public static class TarnBuilder
         h = (float[,])h.Clone();
         float Natural(Vector2 p) => TarnRock.Up(mountain[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
         var slabs = TarnRock.Slabs(Natural, Tongue, steps);
+        slabs.AddRange(TarnRock.Gully(up => Tarn.Centre + new Vector2(9 + 0.22f * up - 2.5f * Mathf.Sin(up / 9), up), Natural, steps));
         var loose = new float[D, W];
         var near = new float[D, W];
         var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: (Vector3)a, b: (Vector3)b))).Where(s => s.a.x < -80 && s.a.z > 1800).ToArray();
@@ -252,7 +253,7 @@ public static class TarnBuilder
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) steep = Mathf.Max(steep, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float way = 1 - Soft(0, 1.2f, near[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
                 // Within the hollow everything is laid anew; on the way down only the path and what it has laid bare.
-                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), wall = Soft(38, 48, steep), mine = Mathf.Max(hollow, way);
+                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), round = 14 * (1 - Soft(6, 11, (p - Camp).magnitude)), wall = Soft(38 + round, 48 + round, steep), mine = Mathf.Max(hollow, way);
                 var now = new float[layers];
                 float left = 1;
                 float Take(float amount) { float t = left * Mathf.Clamp01(amount); left -= t; return t; }
@@ -262,7 +263,7 @@ public static class TarnBuilder
                 float gravel = Take(Mathf.Max(way * 0.75f, 1 - Soft(2, 11, out_ + (Noise(p, 4, 44) - 0.5f) * 4)) * (0.65f + 0.5f * Noise(p, 6, 51)));
                 float grass = Take((Noise(p, 7, 61) * 0.6f + Noise(p, 2.6f, 71) * 0.4f - 0.4f) / 0.3f * Soft(34, 22, steep) * (1 - way) * 0.6f * hollow * Soft(16, 9, out_));
                 // What is not too steep lies under stone that the frost has broken.
-                float broken = 0.92f * Soft(38, 30, here);
+                float broken = 0.92f * Soft(38 + round, 30 + round, here);
                 float strata = Soft(0.2f, 0.8f, Mathf.PerlinNoise(p.x / 37 + 60, y / 14 + p.y / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f); // beds, not stripes down the wall
                 (now[Snow], now[Pebble], now[Grass]) = (snow + old, gravel + left * broken, grass);
                 now[Litter] = 0;
@@ -395,6 +396,14 @@ public static class TarnBuilder
             if (Tarn.Out(p) is > -5 or < -13) continue;
             Stone(root, p, R(0.6f, 1.7f), 0.25f);
             sunk++;
+        }
+        // Broken stone round the camp, where the level ground ends.
+        for (int i = 0, lies = 0; i < 300 && lies < 34; i++)
+        {
+            var p = Camp + new Vector2(R(-10, 10), R(-10, 10));
+            if ((p - Camp).magnitude < 4.6f || Tarn.Out(p) < 4 || steps.Any(s => (new Vector2(s.x, s.z) - p).magnitude < Half + 0.5f) || Steep(p) > 55) continue;
+            Stone(root, p, R(0.12f, 0.35f) + Mathf.Pow(R(0, 1), 4) * 0.7f, 0.25f);
+            lies++;
         }
         // Stones that came down on the snow.
         for (int i = 0, down = 0; i < 400 && down < 26; i++)

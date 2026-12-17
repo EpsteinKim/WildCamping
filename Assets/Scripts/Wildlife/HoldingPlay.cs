@@ -55,7 +55,7 @@ public static class HoldingPlay
             Vector3 home = default, bank = default;
             foreach (var s in FindAnyObjectByType<Shallows>().stands)
             {
-                if (life.Depth(s.at) is < 0.9f or > 1.3f || (s.at - player.transform.position).magnitude > 200) continue;
+                if (life.Depth(s.at) is < 0.88f or > 1.4f || (s.at - player.transform.position).magnitude > 450) continue;
                 for (int a = 0; a < 36 && home == default; a++)
                 {
                     var p = s.at + Quaternion.Euler(0, a * 10, 0) * Vector3.forward * 8;

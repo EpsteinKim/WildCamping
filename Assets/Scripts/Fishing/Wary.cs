@@ -34,7 +34,7 @@ public static class Wary
     public static float Shade(float pace, float shy) => Mathf.Clamp01(pace / 0.6f) * (1.2f + 1.5f * shy);
 
     /// Alarm at once from a float that comes down at `speed` m/s.
-    public static float Splash(float away, float speed, float shy) => Mathf.Clamp01(1.3f - away / (0.35f + speed * (0.16f + 0.08f * shy)));
+    public static float Splash(float away, float speed, float shy) => Mathf.Clamp01(1.4f - away / (0.35f + speed * (0.16f + 0.08f * shy)));
 
     /// The chance that a fish that has noticed a bait swims up to it.
     public static float Comes(float taste, float appetite, float alarm) => alarm > Uneasy ? 0 : Mathf.Clamp(taste * (0.35f + 0.4f * appetite), 0, 0.95f);

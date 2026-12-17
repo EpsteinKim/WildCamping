@@ -18,10 +18,9 @@ public static class HoldingCheck
     static Holding holding;
     static double clock;
 
-    /// Unit tests, the world anew, then all of it.
+    /// The world anew, then all of it.
     public static void Whole()
     {
-        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // an assembly of its own that nothing may refer to
         WorldBuilder.Build();
         ShallowsCheck.Ask();
         Look();
@@ -29,6 +28,7 @@ public static class HoldingCheck
 
     public static void Look()
     {
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // an assembly of its own that nothing may refer to
         Open();
         Who();
         Stalk();
@@ -113,17 +113,18 @@ public static class HoldingCheck
         Vector3 home = default, bank = default;
         for (int i = 0; i < 20000; i++)
         {
-            var (middle, reach) = kind == "잉어" ? (new Vector3(960, 0, 372), 30f) : kind == "쏘가리" ? (new Vector3(BoulderBuilder.Heaps[0].x, 0, BoulderBuilder.Heaps[0].y), 4f) : (new Vector3(1012, 0, 0), 30f);
+            if (kind == "붕어" && i >= s.stands.Length) break;
+            var (middle, reach) = kind == "붕어" ? (s.stands[i].at, 0.5f) : kind == "잉어" ? (new Vector3(960, 0, 372), 30f) : kind == "쏘가리" ? (new Vector3(BoulderBuilder.Heaps[0].x, 0, BoulderBuilder.Heaps[0].y), 4f) : (default, 0f);
             var p = middle + Quaternion.Euler(0, (float)dice.NextDouble() * 360, 0) * Vector3.forward * ((float)dice.NextDouble() * reach);
             float depth = -Ground(p);
             var c = Shallows.At(p);
-            bool good = kind switch { "붕어" => depth is > 0.88f and < 1.3f && c.weeds is > 0.3f and < 0.9f, "잉어" => depth is > 1.3f and < 2.4f, _ => depth > 1.3f };
+            bool good = kind switch { "붕어" => p.x > 800 && depth is > 0.88f and < 1.4f && c.weeds > 0.3f, "잉어" => depth is > 1.3f and < 2.4f, _ => depth > 1.3f };
             if (!good) continue;
             for (int a = 0; a < 36; a++)
-                for (float d = 5; d < 12; d += 0.5f)
+                for (float d = 6; d < 13; d += 0.5f)
                 {
                     var b = p + Quaternion.Euler(0, a * 10, 0) * Vector3.forward * d;
-                    if (Ground(b) is > 0.05f and < 0.5f && Shallows.At(b).weeds < 0.3f) { (home, bank) = (p, b); i = int.MaxValue - 1; a = 99; break; }
+                    if (Ground(b) is > 0.05f and < 0.5f && Shallows.At(b).weeds < 0.3f && Shallows.At((b + p) / 2).weeds < 1) { (home, bank) = (p, b); i = int.MaxValue - 1; a = 99; break; }
                 }
         }
         Must(home != default, $"a place for {kind}: {home}, {Ground(home):0.0}, from {bank}, {(home - bank).magnitude:0.0} m");
@@ -247,7 +248,8 @@ public static class HoldingCheck
             var g = Settle(kind, waters, home, many, kg);
             for (float t = 0; t < 9; t += Dt) life.Tick(Dt);
             var mid = g.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / g.fish.Count;
-            var from = mid + (bank - home).normalized * away; from.y = high;
+            var side = g.habit == Habit.Still ? Quaternion.Euler(0, -75, 0) * g.face : (bank - home).normalized; // the rock is behind a mandarin
+            var from = mid + side * away; from.y = high;
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(mid - from));
             cam.fieldOfView = lens;
             cam.targetTexture = rt;
@@ -264,6 +266,6 @@ public static class HoldingCheck
         Shot("2-crucian-close", "붕어", Waters.Lake, 10, 3, 0.6f, 2.2f, 1.6f, 45);
         Shot("3-carp-boat", "잉어", Waters.Lake | Waters.Bay, 13.5f, 2, 4, 4, 1.15f, 65);
         Shot("4-carp-evening", "잉어", Waters.Lake | Waters.Bay, 17.5f, 2, 4, 5, 2, 50);
-        Shot("5-mandarin-rock", "쏘가리", Waters.Lake | Waters.Rocks, 18, 1, 1.4f, 3, 2.2f, 50);
+        Shot("5-mandarin-rock", "쏘가리", Waters.Lake | Waters.Rocks, 18, 1, 1.4f, 2.6f, 2, 50);
     }
 }

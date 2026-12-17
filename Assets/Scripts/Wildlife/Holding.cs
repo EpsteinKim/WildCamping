@@ -108,7 +108,7 @@ public class Holding : Creature
         var waters = Wildlife.Kind(best);
         w.Woods.Near(best, 7, stones);
         if (stones.Exists(Great)) waters |= Waters.Rocks;
-        if (dice.NextDouble() > 0.3f * Appetite.At(waters, depth, Save.Clock())) return;
+        if (dice.NextDouble() > 0.18f * Appetite.At(waters, depth, Save.Clock())) return;
         Choose(key, dice, waters, best, level, depth, default, cover);
     }
 
@@ -149,7 +149,7 @@ public class Holding : Creature
             {
                 var q = middle + out_ * d;
                 float depth = w.Depth(q);
-                q.y = level - Mathf.Min(depth - 0.22f, 1.15f);
+                q.y = level - Mathf.Min(depth - 0.22f, 0.75f);
                 if (depth < most || Physics.CheckSphere(q, 0.24f)) continue;
                 // Along the stone, not away from it.
                 (most, p, face, found) = (depth, q, Quaternion.Euler(0, 75, 0) * out_, true);

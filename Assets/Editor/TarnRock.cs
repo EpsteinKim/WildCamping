@@ -123,6 +123,10 @@ public static class TarnRock
         public WallBuilder.Pitch like;
         public Vector3 foot, into;
         public float size;
+        /// Before its foot the ground runs out evenly to this height over this many metres; 0 leaves it as it is.
+        public float apron, end;
+        /// So near the path that it must not catch the feet; the ground behind it is solid anyway.
+        public bool soft;
         public Vector3 Right => Vector3.Cross(Vector3.up, into);
         public float High => like.high * size;
         public float Wide => like.wide * size;
@@ -154,11 +158,35 @@ public static class TarnRock
         {
             var foot = Foot(t, angle);
             if (out_ < foot.out_) break;
-            float past = out_ - foot.out_ - 1;
+            float past = out_ - foot.out_ - 2.6f; // set back, so that the gaps between the faces are corners and chimneys
             y = foot.y + Mathf.Clamp(past * 4.33f, 0, Tall[t]) + Mathf.Max(0, past - Tall[t] / 4.33f) * 0.4f;
             if (t == Tiers - 1) y += Mathf.Max(0, past - Tall[t] / 4.33f - 4) * 2.5f; // the mountain goes on as it is
         }
         return y;
+    }
+
+    /// Faces along both sides of the snow gully. `off` gives the distance from its middle line, and the line itself.
+    public static List<Slab> Gully(Func<float, Vector2> middle, Func<Vector2, float> natural, Vector3[] path)
+    {
+        var dice = new System.Random(3);
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var all = new List<Slab>();
+        for (int side = -1; side <= 1; side += 2)
+            for (float up = 17; up < 66;)
+            {
+                if (Tarn.Out(middle(up)) < 9) { up += 1; continue; } // the mouth of it stays wide
+                Vector2 at = middle(up), along = (middle(up + 2) - middle(up - 2)).normalized, way = new Vector2(along.y, -along.x) * side;
+                var like = WallBuilder.Pitches[dice.Next(12)];
+                at += way * (5.8f + up * 0.05f + Any(-0.6f, 0.9f));
+                float out_ = Tarn.Out(at), y = L + 0.04f + out_ * 0.3f + Mathf.Max(0, out_ - 4) * 0.5f, high = Any(10, 17);
+                var into = Quaternion.Euler(0, Any(-12, 12), 0) * new Vector3(way.x, 0, way.y);
+                float Over(float tall, float aside) { var q = at + way * (tall * like.Slope + 2 * tall / like.high) + along * aside; return natural(q) - y - tall; }
+                while (high > 5 && Mathf.Min(Over(high, high * 0.35f), Over(high, -high * 0.35f)) < 0) high -= 1;
+                var s = new Slab { like = like, size = high / like.high, foot = new Vector3(at.x, y - 1.2f, at.y), into = into, apron = 2.5f, end = y - 0.6f };
+                up += s.Wide * 0.66f;
+                if (high > 5 && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 8)) all.Add(s);
+            }
+        return all;
     }
 
     /// Where the faces stand. `natural` is the mountain before the cut; none is put where that does not reach its top, in the snow gully, or near the path.
@@ -168,7 +196,7 @@ public static class TarnRock
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
         var all = new List<Slab>();
         for (int t = 0; t < Tiers; t++)
-            for (float angle = -2.1f + Any(0, 0.1f); angle < 1.35f;)
+            for (float angle = -1.8f + Any(0, 0.12f); angle < 1.35f;)
             {
                 var like = WallBuilder.Pitches[dice.Next(12)];
                 float size = Tall[t] * Any(0.95f, 1.15f) / like.high;
@@ -179,19 +207,160 @@ public static class TarnRock
                 far += Any(-1.8f, 1.8f);
                 var at = Tarn.Centre + way * far;
                 var slope = new Vector2(Tarn.Out(at + Vector2.right * 3) - Tarn.Out(at + Vector2.left * 3), Tarn.Out(at + Vector2.up * 3) - Tarn.Out(at + Vector2.down * 3)).normalized;
-                var s = new Slab { like = like, size = size, foot = new Vector3(at.x, y - 0.7f, at.y), into = Quaternion.Euler(0, Any(-16, 16), 0) * new Vector3(slope.x, 0, slope.y) };
-                angle += s.Wide * 0.84f / far;
+                var s = new Slab { like = like, size = size, foot = new Vector3(at.x, y - 0.7f, at.y), into = Quaternion.Euler(0, Any(-16, 16), 0) * new Vector3(slope.x, 0, slope.y), apron = 5.5f, end = y - 2.4f };
+                angle += s.Wide * 0.72f / far;
                 bool fits = true;
                 for (int i = -2; i <= 2 && fits; i++)
                     for (int k = 0; k <= 2 && fits; k++)
                     {
                         var q = s.foot + s.Right * (i * s.Wide * 0.25f) + s.into * (k * 0.5f * (s.Depth + 1.5f));
                         var p = new Vector2(q.x, q.z);
-                        fits = gully(p) < 0.25f && path.All(c => (new Vector2(c.x, c.z) - p).magnitude > 5) && (k < 2 || natural(p) > s.foot.y + s.High * 0.8f);
+                        fits = gully(p) < 0.25f && path.All(c => (new Vector2(c.x, c.z) - p).magnitude > 5) && (k < 2 || natural(p) > s.foot.y + s.High * (i == 0 ? 0.5f : 0.92f));
                     }
                 if (fits) all.Add(s);
             }
         return all;
+    }
+
+    /// Faces for the walls that the path has cut: under its outer edge down to the next turn or the slope below, and above its inner edge. `up` is the ground as it is cut.
+    public static List<Slab> Beside(Vector3[] path, float half, Func<Vector2, float> up, Func<Vector2, bool> taken)
+    {
+        var dice = new System.Random(11);
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var all = new List<Slab>();
+        // How far one can go from a step before another turn of the path is in the way.
+        float Clear(int at, Vector2 from, Vector2 way, float most)
+        {
+            for (float d = half + 1; d < most; d += 0.5f)
+            {
+                var p = from + way * d;
+                for (int i = 0; i < path.Length; i++) if (Mathf.Abs(i - at) > 6 && (new Vector2(path[i].x, path[i].z) - p).sqrMagnitude < (half + 0.9f) * (half + 0.9f)) return d;
+                if (taken(p)) return d;
+            }
+            return most;
+        }
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float next = 4, gone = 0;
+            for (int k = 2; k < path.Length - 8; k++)
+            {
+                gone += Vector3.Distance(path[k], path[k - 1]);
+                if (gone < next) continue;
+                var from = new Vector2(path[k].x, path[k].z);
+                var along = new Vector2(path[k + 2].x - path[k - 2].x, path[k + 2].z - path[k - 2].z).normalized;
+                var way = new Vector2(along.y, -along.x) * side;
+                float far = Clear(k, from, way, 20), edge = half + 0.9f, here = path[k].y, high = 0, foot = 0, end = 0;
+                bool below = up(from + way * Mathf.Min(far, 7)) < here;
+                var like = WallBuilder.Pitches[dice.Next(12)];
+                for (float tall = 20; tall >= 5 && high == 0; tall -= 1)
+                {
+                    float deep = tall * like.Slope + 0.55f * tall / like.high;
+                    if (below)
+                    {
+                        foot = edge + deep;
+                        if (foot > far - 0.8f) continue;
+                        // Its top runs back under the path. On a ridge it would come out on the other side as a blade.
+                        bool buried = true;
+                        for (float back = 0; back < 4.4f * tall / like.high && buried; back += 0.5f) buried = up(from + way * (edge - back)) > here - 0.6f - Mathf.Max(0, back - 2) * 0.3f;
+                        if (!buried) continue;
+                        // Deep enough that the stone before it does not lie steeper than it can.
+                        float last = Mathf.Min(far - 0.3f, foot + 7), low = up(from + way * last);
+                        if (here - 0.8f - tall < low - 0.3f || (here - 0.8f - tall - low) / (last - foot) > 1.5f) continue;
+                        (high, end) = (tall, low);
+                    }
+                    else
+                    {
+                        // The top has to end in the mountain, and a strip of fallen stone stays before the foot.
+                        for (float top = edge + 1.9f + deep; top < far; top += 0.5f)
+                            if (up(from + way * top) >= here + tall + 0.3f) { (high, foot, end) = (tall, top - deep, here + 0.1f); break; }
+                    }
+                }
+                if (high == 0) { next = gone + 3; continue; }
+                var at = from + way * foot;
+                var s = new Slab
+                {
+                    like = like, size = high / like.high, into = Quaternion.Euler(0, Any(-7, 7), 0) * new Vector3(below ? -way.x : way.x, 0, below ? -way.y : way.y),
+                    foot = new Vector3(at.x, below ? here - 0.8f - high : here + Mathf.Min(foot - half, 3) * 0.35f - 0.3f, at.y), end = end, apron = below ? Mathf.Min(far - 0.3f - foot, 7) : foot - half, soft = true,
+                };
+                next = gone + s.Wide * 0.7f;
+                bool fits = true;
+                for (int i = -2; i <= 2 && fits; i++)
+                    for (int j = 0; j <= 2 && fits; j++)
+                    {
+                        var q = s.foot + s.Right * (i * s.Wide * 0.24f) + s.into * (j * 0.5f * s.Depth);
+                        var p = new Vector2(q.x, q.z);
+                        fits = !taken(p) && path.All(c => (new Vector2(c.x, c.z) - p).magnitude > half + 0.25f);
+                    }
+                if (fits) all.Add(s); else next = gone + 2;
+            }
+        }
+        return all;
+    }
+
+    /// Smaller faces for whatever else stands too steep to be anything but broken rock, fitted to the slope they stand on.
+    public static List<Slab> Patches(Vector2 from, float size, Func<Vector2, float> up, Func<Vector2, bool> taken, Vector3[] path, List<Slab> others, int most)
+    {
+        var dice = new System.Random(19);
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var all = new List<Slab>();
+        bool Covered(Vector2 p, float share) => others.Concat(all).Any(s =>
+        {
+            var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
+            return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * share && Vector3.Dot(d, s.into) is var into && into > -0.5f && into < s.Depth + 0.5f;
+        });
+        for (int i = 0; i < 16000 && all.Count < most; i++)
+        {
+            bool first = i < 7000, above = !first && i < 10000; // what is seen from the water comes first, then the wall over the snow
+            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : from + new Vector2(Any(6, size - 6), Any(6, size - 6));
+            float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
+            if (out_ < 5 || out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
+            var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
+            if (rise.magnitude < (first ? 0.95f : 1.15f)) continue;
+            var like = WallBuilder.Pitches[dice.Next(12)];
+            var way = rise.normalized;
+            float high = first ? Any(4, 11) : Any(6, 12);
+            // Lower it until its top ends in the mountain.
+            float least = first ? 2.4f : 4.5f;
+            // The back of its top has to lie in the ground: by the path, the camp and against the western sky entirely, elsewhere nearly.
+            var aside = new Vector2(way.y, -way.x);
+            float spare = apart < 100 || out_ < 22 && p.y < Tarn.Centre.y + 12 || p.x < Tarn.Centre.x - 6 ? 0.1f : 1.3f;
+            bool Buried(float tall)
+            {
+                float scale = tall / like.high, top = up(p) - 0.9f + tall;
+                for (float back = 0.3f; back < 3.8f * scale; back += 0.6f)
+                    for (int a = -1; a <= 1; a++)
+                        if (up(p + way * (tall * like.Slope + 0.55f * scale + back) + aside * (a * 0.38f * like.wide * scale)) < top + 0.3f - spare - Mathf.Max(0, back - 2 * scale) * 0.4f) return false;
+                return true;
+            }
+            while (high >= least && !Buried(high)) high -= 0.5f;
+            if (high < least) continue;
+            var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y), soft = apart < 49 };
+            bool fits = true;
+            for (int a = -2; a <= 2 && fits; a++)
+                for (int b = 0; b <= 2 && fits; b++)
+                {
+                    var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
+                    var at = new Vector2(q.x, q.z);
+                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f));
+                }
+            if (fits) all.Add(s);
+        }
+        return all;
+    }
+
+    /// Clears the ground before the foot of a face down to the stone that lies there.
+    public static float Before(List<Slab> slabs, Vector2 p, float y)
+    {
+        foreach (var s in slabs)
+        {
+            if (s.apron == 0) continue;
+            var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
+            float ahead = -Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
+            if (ahead < -1.5f || ahead > s.apron || side > half + 1.5f) continue;
+            float floor = Mathf.Lerp(s.foot.y + 0.35f, s.end, ahead / s.apron);
+            y = Mathf.Lerp(Mathf.Min(y, floor), y, Soft(half - 0.5f, half + 1.5f, side));
+        }
+        return y;
     }
 
     /// The ground behind the faces, so that it never shows through the middle of one and closes over its sides. Returns whether it is all theirs.
@@ -202,12 +371,12 @@ public static class TarnRock
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
-            if (side > half + 4 || into < -1 || into > s.Depth + 1.2f) continue;
-            float cover = Noise(p.x / 2.9f, p.y / 2.9f + y / 5, 30) * 2;
-            float deep = Mathf.Lerp(1.4f, -0.7f, Soft(half - 2.2f + cover * 0.6f, half - 0.4f + cover * 0.6f, side));
-            float wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
-            y = Mathf.Lerp(y, wall, 1 - Soft(half + 0.8f, half + 4, side));
-            under |= side < half + 1.5f;
+            if (side > half || into < -1 || into > s.Depth + 1.2f) continue;
+            // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.
+            float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
+            // It ends within the rim: past it the support of a face would stick out before the next one as a cone.
+            y = under ? Mathf.Min(y, wall) : Mathf.Lerp(y, wall, 1 - Soft(half - 1.4f, half - 0.2f, side));
+            under |= side < half - 0.8f;
         }
         return under;
     }

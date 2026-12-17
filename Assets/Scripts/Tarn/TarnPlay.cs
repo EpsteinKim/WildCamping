@@ -206,19 +206,22 @@ public static class TarnPlay
             report.WriteLine($"signs: {(Mathf.Min(seen[2], seen[3]) > seen[0] + 1 && seen[5] > seen[4] + 1 ? "ok" : "WRONG")}");
         }
 
+        /// What the water and the rock round it cost: each off and on again in quick turns, the middle value of each.
         IEnumerator Gpu(Vector3 eye)
         {
             var tarn = FindAnyObjectByType<Tarn>();
+            var rock = tarn.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled && r.GetComponentInParent<LODGroup>()).ToArray();
             var timing = new FrameTiming[1];
-            foreach (var (name, at, to) in new[] { ("camp", eye, Over(-12, 8, -1)), ("summit", On(Sites.Summit + new Vector2(-4.2f, 1), 1.65f), Over(0, 0, 0)) })
+            foreach (var (name, at, to) in new[] { ("camp", eye, Over(-12, 8, -1)), ("wall", eye, Over(6, 34, 24)), ("summit", On(Sites.Summit + new Vector2(-4.2f, 1), 1.65f), Over(0, 0, 0)) })
             {
-                var took = new[] { new System.Collections.Generic.List<double>(), new System.Collections.Generic.List<double>() };
-                for (int round = 0; round < 10; round++)
+                var took = new[] { new System.Collections.Generic.List<double>(), new System.Collections.Generic.List<double>(), new System.Collections.Generic.List<double>() };
+                for (int round = 0; round < 12; round++)
                 {
-                    int off = round % 2;
-                    tarn.enabled = off == 0;
+                    int off = round % 3; // 0 nothing, 1 the water, 2 the rock
+                    tarn.enabled = off != 1;
                     if (off == 1) tarn.water.enabled = false;
-                    for (int i = 0; i < 120; i++)
+                    foreach (var r in rock) r.forceRenderingOff = off == 2;
+                    for (int i = 0; i < 110; i++)
                     {
                         day.Show(17.5);
                         player.position = at - Vector3.up * 1.65f;
@@ -228,9 +231,11 @@ public static class TarnPlay
                         if (i > 40 && FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0.5) took[off].Add(timing[0].gpuFrameTime);
                     }
                 }
-                foreach (var t in took) t.Sort();
-                report.WriteLine($"gpu at {name}: {took[0][took[0].Count / 2]:0.00} ms with the tarn's water, {took[1][took[1].Count / 2]:0.00} without");
+                foreach (var l in took) l.Sort();
+                double Middle(int k) => took[k].Count == 0 ? 0 : took[k][took[k].Count / 2];
+                report.WriteLine($"gpu at {name}: {Middle(0):0.00} ms, without the water {Middle(1):0.00}, without its {rock.Length} rocks {Middle(2):0.00}");
             }
+            foreach (var r in rock) r.forceRenderingOff = false;
             tarn.enabled = true;
         }
 

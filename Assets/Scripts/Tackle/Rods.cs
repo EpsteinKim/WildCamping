@@ -14,11 +14,7 @@ public class Rods : Chore
     Angler angler;
     int spare = -1;
 
-    public override void Begin(Camper owner)
-    {
-        base.Begin(owner);
-        angler = GetComponent<Angler>();
-    }
+    void Awake() => angler = GetComponent<Angler>(); // Start asks it, and may come before Begin
 
     void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, angler.Wooden ? 1 : 0 }, list =>
     {

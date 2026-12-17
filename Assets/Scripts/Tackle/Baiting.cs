@@ -28,12 +28,7 @@ public class Baiting : Chore
     public override string Offer(CampSpot spot) => "";
     public override void Use(CampSpot spot) { }
 
-    public override void Begin(Camper owner)
-    {
-        base.Begin(owner);
-        angler = GetComponent<Angler>();
-        pouch = GetComponent<Pouch>();
-    }
+    void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>()); // Start asks it, and may come before Begin
 
     void Start() => Save.Part("bait", () => (int)angler.Bait, bait => angler.PutOn(bait > 0 && bait < pouch.shapes.Length ? (Food)bait : Angler.None));
 

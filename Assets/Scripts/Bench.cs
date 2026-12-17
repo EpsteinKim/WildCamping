@@ -97,7 +97,7 @@ public static class Bench
             } : new[]
             {
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
-                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f), ("deep", -1564f, -39f, 1.65f, 90f, 4f),
+                ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f), ("deep", -1564f, -39f, 1.65f, 90f, 4f), ("pass", 999f, 1055f, 1.65f, 223f, 4f),
                 ("fall", 1003f, -786f, 1.65f, 148f, -20f), ("spring", 1016f, -1160f, 1.65f, 146f, 12f),
             })
             {

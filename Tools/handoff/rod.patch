@@ -1,16 +1,16 @@
 diff --git a/Assets/Scripts/Angler.cs b/Assets/Scripts/Angler.cs
-index fee2a0f..46a7879 100644
+index 31483a7..8f8cc89 100644
 --- a/Assets/Scripts/Angler.cs
 +++ b/Assets/Scripts/Angler.cs
-@@ -96,6 +96,7 @@ public class Angler : MonoBehaviour
+@@ -90,6 +90,7 @@ public partial class Angler : MonoBehaviour
              }
          blank.vertices = verts;
          blank.triangles = tris;
-+        blank.bounds = new Bounds(Vector3.forward * RodLength / 2, Vector3.one * RodLength * 2); // wherever it bends
-         Part("Blank", blank, rodSkin, rod);
++        blank.bounds = new Bounds(Vector3.zero, Vector3.one * 8); // wherever any of the rods bends
+         blankLook = Part("Blank", blank, rodSkin, rod).GetComponent<MeshRenderer>();
          foreach (var t in Instantiate(handle, rod).GetComponentsInChildren<Transform>())
          {
-@@ -423,9 +424,10 @@ public class Angler : MonoBehaviour
+@@ -479,9 +480,10 @@ public partial class Angler : MonoBehaviour
                  verts[r * Sides + s] = end + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius;
              }
          }

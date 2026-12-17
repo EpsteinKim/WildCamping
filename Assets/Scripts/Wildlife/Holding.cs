@@ -33,7 +33,7 @@ public class Holding : Creature
 
     const int Most = 2;              // groups at a time
     const float Cell = 8, Reach = 26, Forget = 45, Block = 3;
-    const float Midday = 0.14f;      // the chance of a cell by day; at other hours it follows the appetite
+    const float Midday = 0.2f;       // the chance of a cell by day; at other hours it follows the appetite
     const float Unwilling = 0.3f;    // how much of their readiness is left while they rest
     const float Notices = 4.5f, Stops = 0.35f;
 
@@ -499,23 +499,19 @@ public class Holding : Creature
         foreach (var g in groups)
             foreach (var f in g.fish)
             {
-                if (f.doing != Doing.Idle || f.alarm > Wary.Uneasy) continue;
+                if (f.doing != Doing.Idle) continue;
                 float away = Vector3.Distance(at, f.at);
-                bool bold = false;
+                var does = angler.Way == Tackle.Lure ? Wary.ToLure(g.habit, Taste(g), away) : Lured.Follows;
+                if (does == Lured.Flees) { f.alarm = Mathf.Clamp01(f.alarm + 1.5f * dt); continue; }
+                if (does == Lured.Ignores || f.alarm > Wary.Uneasy) continue;
                 if (angler.Way == Tackle.Fly)
                 {
                     if (w.Now < f.turned || !(g.habit == Habit.Current ? Wary.InLane(at - f.at, g.face) : Flat(at, f.at) < 2.5f)) continue;
                     // One that is dragged across is no insect.
                     if (angler.Dragging > 0.35f) { f.turned = w.Now + Random.Range(6f, 12f); f.alarm += 0.15f; continue; }
                 }
-                else
-                {
-                    var does = Wary.ToLure(g.habit, Taste(g), away);
-                    if (does == Lured.Flees) { f.alarm = Mathf.Clamp01(f.alarm + 1.5f * dt); continue; }
-                    if (does == Lured.Ignores || w.Now < f.turned) continue;
-                    bold = does == Lured.Darts;
-                }
-                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g) && Pursue(g, f, bold)) return;
+                else if (w.Now < f.turned) continue;
+                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g) && Pursue(g, f, does == Lured.Darts)) return;
                 f.turned = w.Now + Random.Range(10f, 25f);
             }
     }

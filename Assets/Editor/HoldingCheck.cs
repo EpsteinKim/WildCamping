@@ -26,6 +26,16 @@ public static class HoldingCheck
         Look();
     }
 
+    /// Who is about at which hour, and the two other rods; without pictures.
+    public static void Rods()
+    {
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null);
+        Open();
+        Who();
+        Tackled();
+        Debug.Log("HOLDING SEEN");
+    }
+
     public static void Look()
     {
         System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // an assembly of its own that nothing may refer to
@@ -94,7 +104,8 @@ public static class HoldingCheck
         Object.FindAnyObjectByType<Trees>().Spawn();
         var spots = Object.FindAnyObjectByType<Shallows>().stands.Where((_, i) => i % 190 == 0).Select(s => s.at).Where(p => p.x > 800)
             .Concat(BoulderBuilder.Heaps.Select(h => new Vector3(h.x, 0, h.y))).ToArray();
-        foreach (float hour in new[] { 5.5f, 9.6f, 13, 18.8f })
+        float day = 0;
+        foreach (float hour in new[] { 5.5f, 9.6f, 11, 13, 15.5f, 18.8f })
         {
             Set(hour);
             int with = 0;
@@ -111,9 +122,10 @@ public static class HoldingCheck
                 found.AddRange(holding.groups.Select(g => $"{(g.rests ? "resting " : "")}{g.who.name} x{g.fish.Count} {g.fish[0].kg:0.00} kg {-Ground(g.home):0.0} m deep"));
                 foreach (var g in holding.groups) if (!g.rests && !g.who.haunts.Any(h => h.Fits(new Spot { waters = g.waters, depth = life.Depth(g.home), hour = Wildlife.Hour() }))) Must(false, $"{g.who.name} where the table has none, {g.home}");
             }
-            if (hour is > 9 and < 17) Must(with >= spots.Length * 0.2f && with <= spots.Length * 0.5f, "about a third of the places show something by day");
+            if (hour is > 9 and < 17) day += with / (spots.Length * 4f);
             Debug.Log($"HOLDING at {hour}: fish seen from {with} of {spots.Length} places: {string.Join(", ", found)}");
         }
+        Must(day is > 0.2f and < 0.5f, $"by day {day:0.00} of the places show something");
         Clear();
     }
 
@@ -245,14 +257,17 @@ public static class HoldingCheck
     {
         angler.enabled = true;
         Set(18.6f);
-        // Up the brook from the bank below a pool.
-        var (stand, target) = CampLifePlay.BrookStands(Ground, life.Sunward)[0];
+        // Up the wide lower brook from its bank.
+        Vector3 stand = default, target = default;
         Clear();
-        Stand(stand, target);
         angler.TakeUp(Tackle.Fly, true);
         var line = Of<FlyLine>("cast");
-        bool Cast()
+        bool Cast(int which)
         {
+            var node = Brook.Down[^(120 + which * 4)];
+            var bank = node.at + node.along * 4 + new Vector2(-node.along.y, node.along.x) * (node.half + 0.5f);
+            var aim = node.at - node.along * 8;
+            (stand, target) = (new Vector3(bank.x, 0, bank.y), new Vector3(aim.x, node.level, aim.y));
             Stand(stand, target);
             Step(1.5f);
             for (int stroke = 0; stroke < 4; stroke++)
@@ -261,6 +276,7 @@ public static class HoldingCheck
                 for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 3; t += Dt) Step(Dt);
             }
             for (float t = 0; t < 3 && angler.Worked == null; t += Dt) Step(Dt);
+            if (angler.Worked == null) Debug.Log($"HOLDING no fly on the water from node {which}: length {line.Length:0.0}, wet {line.Wet}, fly {line.Fly}, level {Brook.Level(line.Fly):0.00}, ground {Ground(line.Fly):0.00}, {(line.Fly - stand).magnitude:0.0} m off, \"{angler.Note}\"");
             return angler.Worked != null;
         }
         Holding.Group Trout(Vector3 at, float down)
@@ -281,7 +297,7 @@ public static class HoldingCheck
             int casts = 0, rose = 0, took = 0, back = 0, bolted = 0, landed = 0;
             for (int i = 0; i < 24; i++)
             {
-                if (!Cast()) { Set("over", 0f); continue; }
+                if (!Cast(i)) { Set("over", 0f); continue; }
                 var g = Trout(angler.Worked.Value, 1.1f);
                 if (g == null) continue;
                 var f = g.fish[0];

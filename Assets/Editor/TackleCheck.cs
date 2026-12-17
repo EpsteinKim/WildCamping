@@ -45,6 +45,7 @@ public static class TackleCheck
         angler.bot = true;
         Call(angler, "Start");
         hands.Setup();
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or Rods)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
         camper.Begin();
         look();
         Debug.Log($"TACKLE SEEN {Path.GetFullPath(folder)}");

@@ -61,4 +61,4 @@
 - `-survey`의 무거운 자리 목록은 지금 `gpu ms`로 줄을 세운다. 순서는 쓸 만하지만 값은 믿지 않는다.
 
 ## 정리할 것
-- 이 작업 폴더의 Builds(게임 아홉 개, 약 12GB), Logs/opt, Logs/old. Tools/handoff/rod.patch는 이미 Angler.cs에 들어가 쓸모가 없다. 지우는 명령을 쓰지 않아 남겼다.
+- 이 작업 폴더의 Builds(게임 열두 개, 16GB), Logs/opt, Logs/old. Tools/handoff/rod.patch는 이미 Angler.cs에 들어가 쓸모가 없다. 지우는 명령을 쓰지 않아 남겼다.

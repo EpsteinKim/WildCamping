@@ -93,6 +93,7 @@ public static class WorldBuilder
         s.supportSSR = true;
         s.supportSSRTransparent = true;
         s.supportSSAO = true;
+        s.supportDistortion = false; // no material bends the picture, and the empty pass costs 0.2 ms and 50 MB
         s.supportDecals = false; // none are placed, and only being ready for them costs up to 0.9 ms; rings and wakes on the water are another feature
         s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
         s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;

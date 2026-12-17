@@ -17,6 +17,8 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 오두막과 같은 Poly Haven wood_planks_grey, old_planks_02, CC0. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
+낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다. 소리는 새로 받지 않고 아래 Fishing 소리를 높낮이를 바꿔 쓴다.
+
 ## 소리와 음악
 
 Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 만들었다. 게임 안 크레딧 화면에는 아래 "반드시 표시"의 글을 그대로 넣어야 한다.

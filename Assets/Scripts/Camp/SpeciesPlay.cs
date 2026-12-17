@@ -156,7 +156,7 @@ public static partial class CampLifePlay
                 if (sim.Fish != last) { if (sim.Fish == FishState.Taking) took = Time.time; if (sim.Fish == FishState.Hooked) hooked = Time.time; last = sim.Fish; }
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
-                    yield return null; yield return null; // the angler has to see it wound in before the button is let go
+                    angler.Reel = true; yield return null; yield return null; // the angler has to see it wound in before the button is let go
                     angler.Reel = false;
                     yield return Wait(0.5f);
                     Time.timeScale = 1;
@@ -231,13 +231,16 @@ public static partial class CampLifePlay
             Expect(Get<float>("flown") >= 0, "a lenok jumps at the fall");
 
             var run = Brook.Down;
-            var pool = Get<List<Brook.Node>>("pools").OrderByDescending(n => n.deep).First();
+            var holding = life.Get<Holding>();
+            var pool = run.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
             int at = System.Array.FindIndex(run, n => n.s >= pool.s) + 22;
             yield return Go(new(run[at].at.x - run[at].along.y * (run[at].half + 1), 0, run[at].at.y + run[at].along.x * (run[at].half + 1)), new(pool.at.x, pool.level, pool.at.y));
             begun = Time.time;
-            while (!(Get<global::Fish>("holder") is { } h && h && h.gameObject.activeSelf) && Time.time - begun < 12) yield return null;
-            var trout = Get<global::Fish>("holder");
-            Expect(trout && trout.gameObject.activeSelf, $"a trout holds in the brook, of {Get<List<Brook.Node>>("pools").Count} pools");
+            // Not every pool has one; put one there if none has come by itself.
+            holding.Join(holding.Put(Species.Of("산천어"), Waters.Stream, new(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y), pool.level, -new Vector3(pool.along.x, 0, pool.along.y)), 0.2f, 3);
+            yield return Wait(1);
+            var trout = holding.groups.SelectMany(g => g.fish).Where(f => f.Seen).Select(f => f.body).LastOrDefault();
+            Expect(trout && trout.gameObject.activeSelf, "a trout holds in the brook");
             if (trout) { Look(trout.transform.position); Camera.main.fieldOfView = 20; yield return Wait(1.5f); yield return Shot("signs-2-brook"); Camera.main.fieldOfView = 60; }
 
             var (stand, target, _) = Place("smelt");

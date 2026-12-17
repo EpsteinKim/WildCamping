@@ -10,11 +10,11 @@ using UnityEngine.Rendering.HighDefinition;
 /// Looks at the shallows in edit mode. Pictures and measurements go to Logs/shallows.
 public static class ShallowsCheck
 {
-    const string Scene = "Assets/Scenes/ShallowsTry.unity";
+    const string Scene = "Assets/Scenes/Lake.unity";
     static Terrain Ground => GameObject.Find("Ground").GetComponent<Terrain>();
     static float Y(float x, float z) => Ground.SampleHeight(new Vector3(x, 0, z)) + Landscape.Bottom;
 
-    /// The world without the shallows, and its heights and stones as plain numbers.
+    /// The world anew, the question, and the heights and stones as plain numbers.
     public static void World()
     {
         WorldBuilder.Build();
@@ -25,31 +25,12 @@ public static class ShallowsCheck
         using (var f = new BinaryWriter(File.Create("Logs/shallows/heights.f32")))
             foreach (float y in h) f.Write(y * Landscape.Height + Landscape.Bottom);
         File.WriteAllLines("Logs/shallows/trees.txt", data.treeInstances.Select(t => $"{t.prototypeIndex} {t.position.x * data.size.x - Landscape.Size / 2:0.0} {t.position.z * data.size.z - Landscape.Size / 2:0.0} {t.widthScale:0.00}"));
+        Ask();
         Debug.Log("SURVEYED");
     }
 
-    /// Everything from nothing, as WorldBuilder.Build will do it, with a copy of the bare world for Try to start from.
-    public static void Whole()
-    {
-        World();
-        Directory.CreateDirectory("Logs/shallows/base");
-        foreach (var file in new[] { "Assets/World/Ground.asset", "Assets/Scenes/Lake.unity" }) File.Copy(file, "Logs/shallows/base/" + Path.GetFileName(file), true);
-        Try();
-    }
-
-    /// Into the saved world, which must not have them yet: restore Assets/World/Ground.asset first. Then the first pictures.
-    public static void Try()
-    {
-        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
-        ShallowsBuilder.Add(GameObject.Find("Player"), Ground);
-        Ask();
-        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), Scene, true);
-        AssetDatabase.SaveAssets();
-        Shoot(("ledge", 12), ("lip", 12), ("weed", 12), ("hull", 17.7f), ("bay", 17.7f));
-    }
-
     /// The question gives cover where it was put and none before the camp.
-    static void Ask()
+    public static void Ask()
     {
         void Must(bool good, string what) => Debug.Log((good ? "SHALLOWS ok " : "SHALLOWS WRONG ") + what);
         var s = Object.FindAnyObjectByType<Shallows>();
@@ -137,7 +118,7 @@ public static class ShallowsCheck
     }
 
     /// In the game they are drawn in batches each frame; outside it those would pile up, so still objects stand in for them.
-    static GameObject Plant(Shallows s, Vector3 eye)
+    public static GameObject Plant(Shallows s, Vector3 eye)
     {
         var root = new GameObject("Still plants");
         foreach (var t in s.stands)

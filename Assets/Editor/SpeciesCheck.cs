@@ -130,7 +130,7 @@ public static class SpeciesCheck
             var sim = angler.Sim;
             if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
             {
-                Step(dt * 2); angler.Reel = false; Step(0.6f);
+                angler.Reel = true; Step(dt * 2); angler.Reel = false; Step(0.6f);
                 angler.Hold = true; Step(hold); angler.Hold = false; Step(2.5f);
                 var f = angler.Sim.FloatPosition;
                 casts++; lies = 0;

@@ -22,7 +22,7 @@ public class ChoreSounds : MonoBehaviour
         pot = Voices.Source("Boiling", transform, bubbling, 1.2f);
 
         var forage = player.GetComponent<Forage>();
-        forage.Touched += (food, at) => Voices.Play(food == Food.Mushroom ? needles : food == Food.Twigs ? snaps : leaves, at, 0.45f, 1.2f, food == Food.Mushroom ? 1.2f : 1.35f, 0.1f);
+        forage.Touched += (food, at) => Voices.Play(food == Food.Mushroom ? needles : food == Food.Twigs ? snaps : food == Food.Caddis ? pours : food == Food.Worm ? knocks : leaves, at, 0.45f, 1.2f, food == Food.Mushroom ? 1.2f : 1.35f, 0.1f);
         forage.Picked += (food, at) => Near(cloths, 0.25f, 1.5f);
         var pouch = player.GetComponent<Pouch>();
         pouch.Opened += open => Near(cloths, 0.3f, open ? 1.4f : 1.2f);

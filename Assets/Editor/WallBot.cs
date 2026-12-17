@@ -20,7 +20,7 @@ class WallBot
     readonly List<Vector3> bad = new();
     const float dt = 1 / 30f;
     Vector3 look;
-    float lastPiton, best, since;
+    float lastPiton, best, since, stood;
     int drift, seen, lost;
 
     public WallBot(int seed, Climber climber = null)
@@ -68,7 +68,10 @@ class WallBot
         while (time - start < most)
         {
             if (!(sim.StandAt.y > p.foot.y + 1 && Again()) && !Start(p)) { log += " no start;"; return false; }
-            lastPiton = sim.Hips.y + 1; best = sim.Hips.y; since = time; drift = 0; bad.Clear();
+            lastPiton = sim.Hips.y + 1; best = sim.Hips.y; since = time; bad.Clear();
+            // Back on the shelf he left: the way up is not right above it.
+            drift = stood > 0 && Mathf.Abs(sim.StandAt.y - stood) < 0.8f ? rng.Next(2) * 2 - 1 : 0;
+            stood = sim.StandAt.y;
             while (Going && time - start < most)
             {
                 if (sim.State == ClimbState.OnWall) Move(p);

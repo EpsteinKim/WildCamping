@@ -12,8 +12,8 @@ for stage in $stages; do
     trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT INT TERM
     for i in {1..120}; do ps -axo command | grep -E '^/[^ ]*/Builds/[^ ]*app/Contents/MacOS/' >/dev/null || break; sleep 2; done
   fi
-  # Both turns taken means that somebody is measuring.
-  while [[ $stage != springgpu && -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
+  # One run holding both turns is measuring.
+  while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
   open -g -j -n -a "$PWD/Builds/WildCamping.app" --args -campcheck $D $stage $more -logFile $D/player-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   sleep 5
   for i in {1..175}; do pgrep -f "$PWD/Builds/WildCamping.app" >/dev/null || break; sleep 1; done

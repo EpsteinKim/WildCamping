@@ -6,8 +6,8 @@ APP=${APP:-$PWD/Builds/TackleCheck.app}
 for stage in "$@"; do
   n=1; while [[ -e Logs/tackle/$stage-${(l:2::0:)n} ]]; do (( n++ )); done
   D=$PWD/Logs/tackle/$stage-${(l:2::0:)n}; mkdir -p $D
-  # Both turns taken means that somebody is measuring.
-  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
+  # One run holding both turns is measuring.
+  while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
   open -g -j -n -a "$APP" --args -tacklecheck $D $stage -logFile $D/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   for i in {1..175}; do [[ -f $D/report.txt ]] && break; sleep 1; (( i > 20 )) && ! pgrep -f "$APP" >/dev/null && break; done
   cat $D/report.txt 2>/dev/null || { cat $D/progress.txt; grep -A6 Exception $D/player.log | head -20; pkill -f "$APP"; }

@@ -400,7 +400,7 @@ public partial class Angler
     }
 
     /// Height of the water at a place, the waves of the lake taken as they are at the fly.
-    float Level(Vector3 p) => Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
+    float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
     void Drift(Vector3 at, float dt)
     {

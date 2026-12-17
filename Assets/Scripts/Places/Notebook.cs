@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// The player's own notebook. Three spreads for the fish: a drawing for each kind that was landed, with what was noted about it; a kind not met yet is an empty outline.
-/// The last spread is the map (SketchMap).
+/// The player's own notebook. One spread for the fish: a drawing for each kind that was landed, with what was noted about it; a kind not met yet is an empty outline.
+/// The next spread is the map (SketchMap).
 /// Journal lifts it to the eyes.
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
@@ -12,7 +12,7 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 3, 3, 2, 1, 1 };
-    public const int Spreads = 4;
+    public const int Spreads = 3;
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -22,15 +22,11 @@ public class Notebook : MonoBehaviour
 
     Renderer book;
     RenderTexture spread;
-    int at;
 
     public Transform Body => book ? book.transform : null;
 
-    /// Over to the next spread, and round; the book opens there until it is turned again.
-    public void Leaf() => at = (at + 1) % Spreads;
-
-    /// The open book, filled in.
-    public Renderer Open()
+    /// The open book, filled in. After the fish comes the map.
+    public Renderer Open(int at = 0)
     {
         if (!book)
         {
@@ -42,7 +38,7 @@ public class Notebook : MonoBehaviour
             book.gameObject.SetActive(false);
         }
         StopAllCoroutines();
-        StartCoroutine(GetComponent<LastPage>().Print(spread, at == Spreads - 1 && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : Draw));
+        StartCoroutine(GetComponent<LastPage>().Print(spread, at == Spreads && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
         return book;
     }
 
@@ -80,7 +76,7 @@ public class Notebook : MonoBehaviour
         return mesh;
     }
 
-    void Draw(UnityEngine.UIElements.VisualElement root)
+    void Draw(UnityEngine.UIElements.VisualElement root, int at)
     {
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };

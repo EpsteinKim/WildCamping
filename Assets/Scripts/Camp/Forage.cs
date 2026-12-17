@@ -81,6 +81,7 @@ public class Forage : Chore
         if (!(dt > 0)) return;
         float pace = (transform.position - wasAt).magnitude / dt;
         wasAt = transform.position;
+        if (leaping != null && !leaping.body) leaping = null; // its stretch of the map was left behind
         if (leaping != null)
         {
             leap += dt / 0.55f;

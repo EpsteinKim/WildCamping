@@ -101,7 +101,7 @@ public static class TacklePlay
             angler.bot = true;
             yield return new WaitForSecondsRealtime(3);
             Log($"{Time.unscaledDeltaTime * 1000:0} ms a frame, time scale {Time.timeScale}, rod {angler.enabled}");
-            yield return stage switch { "fly" => Fly(false), "pool" => Fly(true), "lure" => Lure(), "bait" => Bait(), "rods" => Change(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "fly" => Fly(false), "pool" => Fly(true), "lure" => Lure(false), "minnow" => Lure(true), "bait" => Bait(), "rods" => Change(), _ => throw new ArgumentException(stage) };
             End();
         }
 
@@ -220,6 +220,16 @@ public static class TacklePlay
             }
             Expect(find != null, "found " + food);
             if (find == null) yield break;
+            if (food == Food.Hopper)
+            {
+                // Run at, it is off; left alone, it sits again.
+                var sat = find.at;
+                var off = (Vector3.Scale(start - sat, new Vector3(1, 0, 1)).normalized + Vector3.right * 0.01f).normalized * 5;
+                yield return Go(sat + off, sat); yield return Wait(0.6f);
+                for (float t = 0; t < 0.5f && find.jumps == 0; t += Time.deltaTime) { player.transform.position -= off.normalized * (5 * Time.deltaTime); yield return null; }
+                yield return Wait(0.2f); yield return Shot("bait-hopper-leap"); yield return Wait(1);
+                Expect(find.jumps > 0 && (find.at - sat).magnitude > 1, "the grasshopper jumps away when run at");
+            }
             // From a side where one can stand.
             var stand = Enumerable.Range(0, 12).Select(i => find.at + Quaternion.Euler(0, i * 30, 0) * Vector3.back * 1.3f).OrderBy(p => Mathf.Abs(Ground(p) - find.at.y) + (Physics.CheckSphere(new Vector3(p.x, Ground(p) + 1, p.z), 0.4f) ? 9 : 0)).First();
             yield return Go(stand, find.at);
@@ -315,13 +325,18 @@ public static class TacklePlay
             yield return Wait(1);
         }
 
-        IEnumerator Lure()
+        IEnumerator Lure(bool wooden)
         {
             FindAnyObjectByType<Day>().Show(16);
             var edge = player.transform.position;
             while (Ground(edge) > -0.16f) edge.x -= 0.1f;
             yield return Go(edge, edge + new Vector3(-10, 1, 0));
             yield return TakeUp(Tackle.Lure);
+            if (wooden)
+            {
+                Expect(angler.Tie(true), "tie on the minnow"); yield return Wait(1.5f);
+                Expect(angler.Wooden, "minnow on the line"); yield return Shot("minnow-00-ready");
+            }
             for (int tries = 0; tries < 6 && angler.Sim.Fish != FishState.Hooked; tries++)
             {
                 angler.Hold = true; yield return Wait(1.1f); angler.Hold = false;

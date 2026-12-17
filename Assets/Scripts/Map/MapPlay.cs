@@ -28,9 +28,8 @@ public static partial class CampLifePlay
             yield return Wait(0.5f);
             Expect(map.Chart.Visited("야영지") && map.Chart.Places.Count == 1, "at first only the camp");
             yield return Press(Key.N); yield return Wait(1.4f); yield return Shot("fish-spread");
-            yield return Press(Key.E); yield return Wait(0.25f); yield return Shot("turning"); yield return Wait(1.2f);
-            for (int i = 2; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(1.4f); }
-            yield return Shot("map-1-empty");
+            for (int i = 1; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
+            yield return Press(Key.E); yield return Wait(0.25f); yield return Shot("turning"); yield return Wait(1.2f); yield return Shot("map-1-empty");
             yield return Press(Key.N); yield return Wait(0.3f);
             Expect(!On<Walker>().HandsFull, "put away");
 
@@ -95,7 +94,8 @@ public static partial class CampLifePlay
             yield return Wait(5);
             Expect(map.Chart.Places.Count(p => p.visited) >= 7 && map.Chart.Places.Count(p => p.words == "") >= 6, $"an old save knows {string.Join(", ", map.Chart.Places.Select(p => p.name + " " + p.words))}");
             yield return Press(Key.N); yield return Wait(1);
-            for (int i = 1; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(1.4f); }
+            for (int i = 0; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
+            yield return Wait(0.7f);
             yield return Shot("map-4-old-save");
         }
     }

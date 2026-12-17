@@ -164,20 +164,33 @@ public class Signs : Creature
     }
 }
 
-/// Pond smelt off the island on a cold morning: from the boat or the rocks a dark patch that keeps changing its shape.
+/// Pond smelt off the island on a cold morning: from the boat or the rocks a glinting cloud that keeps changing its shape, with small dimples over it.
 public class Smelt : Shoal
 {
     static readonly int Tint = Shader.PropertyToID("_BaseColor");
+    float dimple;
 
-    protected override int Many => 34;
+    protected override int Many => 48;
     protected override bool Due => (w.Feet - new Vector3(Island.Centre.x, 0, Island.Centre.y)).magnitude < Island.Reach + 60 && Wildlife.During(4.5f, 10.3f) > 0.5f;
     protected override bool Good(Vector3 p) => (new Vector2(p.x, p.z) - Island.Centre).magnitude < Island.Reach + 30 && w.GroundAt(p) is < -2.4f and > -9;
-    protected override float Depth(float floor, float wave) => -0.55f - 0.5f * wave;
+    // Under the deep water they can only be seen near the surface.
+    protected override float Depth(float floor, float wave) => -0.16f - 0.34f * wave;
 
     protected override void Dress(Rig body)
     {
-        var dark = new MaterialPropertyBlock();
-        dark.SetColor(Tint, new Color(0.22f, 0.25f, 0.24f));
-        foreach (var r in body.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(dark);
+        // Darker it is lost over the deep water, brighter it glows.
+        var silver = new MaterialPropertyBlock();
+        silver.SetColor(Tint, new Color(0.8f, 0.88f, 0.88f));
+        foreach (var r in body.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(silver);
+    }
+
+    public override void Tick(float dt)
+    {
+        base.Tick(dt);
+        if (fish.Count == 0 || (dimple -= dt) > 0) return;
+        dimple = Random.Range(0.15f, 0.7f);
+        var at = fish[Random.Range(0, fish.Count)].at;
+        at.y = 0;
+        w.Get<Rings>().Drop(at, Random.Range(0.2f, 0.4f), 0.2f);
     }
 }

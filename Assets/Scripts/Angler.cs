@@ -4,16 +4,6 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
-[System.Serializable]
-public struct Catch
-{
-    public string kind;
-    public float kg;
-    public double hours; // in-game, since the first midnight
-    public string where;
-    public bool released;
-}
-
 /// Rod in hand. Hold left to load a cast and let go to throw; left again strikes; right reels. A landed fish: left keeps it, right lets it go, at the water.
 [DefaultExecutionOrder(50)]
 public partial class Angler : MonoBehaviour
@@ -205,6 +195,7 @@ public partial class Angler : MonoBehaviour
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
                 if (deep) Teach("float", "찌를 지켜보세요. 쑥 잠기면 왼쪽 버튼으로 챕니다");
                 else if (spot.waters == Waters.Stream && spot.depth > 0.4f) Say("물이 조용하다. 날이 밝으면 나오겠지");
+                else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;
             case FishingEvent.Hooked: taken = Where(); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
@@ -284,16 +275,16 @@ public partial class Angler : MonoBehaviour
             swing += swingSpeed * h;
         }
 
-        if (released && load > 0.12f && ready)
+        if (released && load > 0 && ready)
         {
-            float power = load / FullLoad;
+            float power = load > 0.12f ? load / FullLoad : 0; // a click only flicks it out, for pools too small for a cast
             var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * (Mathf.Lerp(7, 19, power) * (Way == Tackle.Lure ? 1.15f : 1)));
-            swingSpeed += 900 * power;
+            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)));
+            swingSpeed += 900 * Mathf.Max(power, 0.2f);
             if (thrown) Threw?.Invoke(power);
         }
-        if (released) { if (load > 0.12f && ready) follow = 0.55f; load = 0; }
+        if (released) { if (load > 0 && ready) follow = 0.55f; load = 0; }
         follow -= dt;
         clock += dt;
 
@@ -389,6 +380,7 @@ public partial class Angler : MonoBehaviour
     {
         if (last == pond && pond) return Waters.Pond;
         var f = Sim.FloatPosition;
+        if (!float.IsNaN(Basins.Level(f))) return 0; // the hot spring
         if (Brook.InPool(f)) return Waters.Fall;
         if (InStream) return Waters.Stream;
         var here = new Vector2(transform.position.x, transform.position.z);
@@ -405,7 +397,7 @@ public partial class Angler : MonoBehaviour
     }
 
     readonly List<int> stones = new();
-    bool InStream => (splashed || Flying) && !last && !Brook.InPool(Sim.FloatPosition) && Brook.Level(Sim.FloatPosition) > 0.3f;
+    bool InStream => float.IsNaN(Basins.Level(Sim.FloatPosition)) && (splashed || Flying) && !last && !Brook.InPool(Sim.FloatPosition) && Brook.Level(Sim.FloatPosition) > 0.3f;
 
     /// Whether the angler's shadow lies on the water there.
     bool Shaded(Vector3 p)

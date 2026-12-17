@@ -28,6 +28,7 @@ public static class Bench
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
             if (Has("-no-upscale")) GetComponent<HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
+            if (Has("-no-turns")) foreach (var f in FindObjectsByType<FarShadows>(FindObjectsInactive.Include, FindObjectsSortMode.None)) f.enabled = false;
             if (Has("-no-cover")) FindAnyObjectByType<GroundCover>().enabled = false;
             GetComponentInParent<Angler>().bot = true;
             if (Has("-no-angler")) GetComponentInParent<Angler>().enabled = false;
@@ -106,6 +107,24 @@ public static class Bench
                 p.y = ground.SampleHeight(p) + Landscape.Bottom + up;
                 transform.SetPositionAndRotation(p, Quaternion.Euler(pitch, yaw, 0));
                 for (int i = 0; i < 200; i++) yield return null;
+                if (Has("-flicker"))
+                {
+                    // Standing still and turning: if something is drawn only in every other frame, neighbours differ more than frames two apart.
+                    foreach (float step in new[] { 0, 0.75f })
+                    {
+                        var seen = new System.Collections.Generic.List<float[]>();
+                        for (int i = 0; i < 12; i++)
+                        {
+                            transform.rotation = Quaternion.Euler(pitch, yaw + i * step, 0);
+                            yield return null;
+                            if (i >= 4) seen.Add(Blocks(rt));
+                            if (step > 0 && i >= 8) Save(rt, $"{name}-frame-{i}");
+                        }
+                        float Off(int lag) => Enumerable.Range(0, seen.Count - 2).Select(i => seen[i].Zip(seen[i + lag], (a, b) => Mathf.Abs(a - b)).OrderByDescending(d => d).Take(40).Average()).Average();
+                        report.WriteLine($"{name,-9} {(step > 0 ? "turning" : "still")}: the 40 most different blocks differ by {Off(1):0.00} from the next frame, {Off(2):0.00} from the one after (of 255)");
+                    }
+                    continue;
+                }
                 if (After("-try") is { } tries)
                 {
                     yield return Try(name, tries.Split(','), report, () => day.Show(start), rt);
@@ -408,6 +427,22 @@ public static class Bench
             report.WriteLine($"{Time.time - start,6:0.0}s end: {angler.Sim.Fish}, {angler.CaughtKg:0.00} kg");
             yield return new WaitForSeconds(0.6f);
             Once("6-landed");
+        }
+
+        /// How bright each 32 by 32 block of the picture is.
+        static float[] Blocks(RenderTexture rt)
+        {
+            const int side = 32;
+            RenderTexture.active = rt;
+            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = null;
+            var pixels = image.GetPixels32();
+            Destroy(image);
+            int w = rt.width / side;
+            var sums = new float[w * (rt.height / side)];
+            for (int i = 0; i < pixels.Length; i++) { int at = i / rt.width / side * w + i % rt.width / side; if (at < sums.Length) sums[at] += pixels[i].g / (float)(side * side); }
+            return sums;
         }
 
         void Save(RenderTexture rt, string name)

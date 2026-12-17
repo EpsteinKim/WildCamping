@@ -265,7 +265,7 @@ public static class WallBuilder
 
     // ---- the faces ----
 
-    static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
+    internal static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
     {
         var face = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"), root);
         face.name = (size == 1 ? "Face " : "Outcrop ") + name;

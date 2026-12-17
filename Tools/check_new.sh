@@ -10,7 +10,7 @@ echo '### species'; Tools/check_species.sh crucian carp smelt mandarin masu leno
 fi
 echo '### tackle'; APP=$PWD/Builds/WildCamping.app Tools/check_tackle.sh fly pool lure minnow bait rods
 echo '### tarn'; for part in walk fish signs 01,02,03,04,05,06 07,08,09,10,11,12,13; do Tools/check_tarn.sh $part; done
-echo '### shallows'; Tools/check_shallows.sh
+echo '### shallows'; Tools/check_shallows.sh shallows; Tools/check_shallows.sh holding
 echo '### spring'; Tools/check_spring.sh springbath springsaved spring -only 31,50,51
 echo '### map and stone'; Tools/check_polish.sh merged-$(date +%m%d-%H%M) stone stone2 map map2 stoneeat
 echo '### END'

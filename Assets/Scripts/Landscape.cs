@@ -181,7 +181,7 @@ public static class Landscape
         Slump(h, size, 4, 1.3f, 2.6f, Free);
     }
 
-    static void Drain(float[] y, float[] goal, float[] hold, float[] dip, float[] share, int m, float cell, int rounds, int seed)
+    public static void Drain(float[] y, float[] goal, float[] hold, float[] dip, float[] share, int m, float cell, int rounds, int seed)
     {
         const float wear = 0.03f, grow = 0.02f;
         var moving = new System.Collections.Generic.List<int>();

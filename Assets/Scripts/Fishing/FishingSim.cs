@@ -275,7 +275,7 @@ public class FishingSim
                 var gap = hook.At - fish.At;
                 if (Fish == FishState.Approaching)
                 {
-                    var want = Vector3.ClampMagnitude(gap * 1.5f, 0.6f);
+                    var want = Vector3.ClampMagnitude(gap * 1.5f + (Current == Vector3.zero ? Vector3.zero : hook.Velocity), 0.6f); // a bait that drifts in a stream is met, not trailed
                     fish.Velocity = Vector3.Lerp(fish.Velocity, want, 3 * h);
                     if (gap.magnitude > 0.02f) return;
                     Fish = FishState.Nibbling;

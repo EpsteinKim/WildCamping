@@ -8,7 +8,7 @@ public class TackleTests
     static Vector3 Tip(float swing, float _)
     {
         float up = (38 - swing) * Mathf.Deg2Rad;
-        return new Vector3(0.18f, 1.4f, 0.4f + swing / 75 * 0.15f) + new Vector3(0, Mathf.Sin(up), Mathf.Cos(up)) * 2.7f;
+        return new Vector3(0.18f, 1.4f, 0.4f + swing / 75 * 0.15f) + FlyLine.Lean(swing) * new Vector3(0, Mathf.Sin(up), Mathf.Cos(up)) * 2.7f;
     }
 
     /// Back and forward strokes of the same length, then nothing. `each` sees the line after every frame.
@@ -33,6 +33,40 @@ public class TackleTests
         TestContext.WriteLine($"good {good}, hurried {hurried}");
         Assert.That(good, Is.InRange(10, 16));
         Assert.That(hurried, Is.LessThan(good * 0.6f));
+    }
+
+    /// How many pixels of a 1440p picture lie between the two legs of the loop, as the caster sees it, at its widest during the last forward cast.
+    static float Open(out string seen, out Vector3 fly)
+    {
+        var text = new System.Text.StringBuilder();
+        float most = 0;
+        var line = Cast(60, 1, 4, (l, t) =>
+        {
+            if (t is < 3.2f or > 4.1f) return;
+            float gap = 0, where = 0;
+            for (int i = 0; i < l.Count; i++)
+                for (int k = i + 4; k < l.Count; k++)
+                {
+                    Vector3 p = l.Points[i] - new Vector3(0, 1.65f, 0), q = l.Points[k] - new Vector3(0, 1.65f, 0);
+                    if (p.z < 1.5f || Mathf.Abs(p.z - q.z) > 0.15f || p.y / p.z > 0.64f || q.y / q.z > 0.64f) continue;
+                    float apart = Mathf.Abs(p.x / p.z - q.x / q.z) * 1130;
+                    if (apart > gap) (gap, where) = (apart, p.z);
+                }
+            if (Mathf.RoundToInt((t - 3.2f) * 60) % 4 == 0) text.Append($" {t - 3:0.00}s {gap:0}px@{where:0.0}m");
+            most = Mathf.Max(most, gap);
+        });
+        seen = text.ToString();
+        fly = line.Fly;
+        return most;
+    }
+
+    [Test]
+    public void TheLoopIsSeenAndGoesStraightAhead()
+    {
+        float gap = Open(out string seen, out var fly);
+        TestContext.WriteLine($"{gap} px, fly {fly}:{seen}");
+        Assert.That(gap, Is.GreaterThan(250));
+        Assert.That(Mathf.Abs(fly.x), Is.LessThan(1));
     }
 
     [Test]

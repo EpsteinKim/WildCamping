@@ -464,7 +464,7 @@ public partial class Angler : MonoBehaviour
         float strain = Mathf.Clamp01(Sim == null ? 0 : Sim.Tension / 20), shake = (Mathf.PerlinNoise(clock * 13, 7) - 0.5f) * strain;
         at += new Vector3(0.05f, 0.09f, -0.02f) * sunk; // out of the water while the other hand is in it
         at += new Vector3(0.12f, -0.75f, -0.2f) * Away;
-        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), Quaternion.Euler(-32 + angle + Drift(3) * 1.6f + shake * 1.5f, -5 + Drift(4) * 1.6f, 0));
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle + Drift(3) * 1.6f + shake * 1.5f, -5 + Drift(4) * 1.6f, 0));
         return rod.TransformPoint(0, 0, RodLength);
     }
 

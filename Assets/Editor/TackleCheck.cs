@@ -7,7 +7,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// Pictures of the tackle without play mode, at 1440p, in a new folder Logs/tackle-edit/NN-<name>. The scene is not saved.
-/// Tools/unity.sh TackleCheck.Baiting "TACKLE SEEN", and the same with Line, Stone and Lures: at most five pictures a run.
+/// Tools/unity.sh TackleCheck.Baiting "TACKLE SEEN", and the same with Line and Finds: at most five pictures a run.
 public static class TackleCheck
 {
     static Camera cam;
@@ -99,7 +99,7 @@ public static class TackleCheck
         }
     });
 
-    public static void Line() => Run("line", 18.3, () =>
+    public static void Line() => Run("line", 17, () =>
     {
         angler.TakeUp(Tackle.Fly, true);
         void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
@@ -127,20 +127,37 @@ public static class TackleCheck
             }
         }
         var shore = Shore();
-        Cast(shore, shore + new Vector3(-10, 2, 0), "sky-water", new[] { 0.4f, 0.7f, 3 });
+        Cast(shore, shore + new Vector3(-10, 2, 0), "sky-water", new[] { 0.45f, 0.6f, 0.8f });
         var node = Brook.Down[^140];
         var bank = new Vector2(-node.along.y, node.along.x) * (node.half + 0.5f);
         var stand = node.at + node.along * 4 + bank;
         var aim = node.at - node.along * 8;
-        Cast(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, node.level + 1.5f, aim.y), "brook", new[] { 0.55f, 3 });
+        Cast(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, node.level + 1.5f, aim.y), "brook", new[] { 0.6f, 3 });
     });
 
-    public static void Stone() => Run("stone", 11, () =>
+    /// What lies under stone and wood with the hands at it, and both lures: on the rest and on the line.
+    public static void Finds() => Run("finds", 11, () =>
     {
         var node = Brook.Down[^60];
         var forage = player.GetComponent<Forage>();
+        var rest = GameObject.Find("Rod rest").transform;
+        foreach (var l in player.GetComponent<Rods>().lures) l.SetActive(true);
+        Stand(Shore(), Shore() + new Vector3(-10, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true, true);
+        for (int i = 0; i < 200; i++) { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
+        var lure = Of<Transform>(angler, "lure");
+        var (turn, at) = (cam.transform.rotation, cam.transform.position);
+        angler.Rod.SetParent(null, true);
+        cam.transform.SetPositionAndRotation(lure.position + new Vector3(0.2f, 0.06f, 0.3f), Quaternion.LookRotation(new Vector3(-0.2f, -0.06f, -0.3f)));
+        Shot("minnow", 24);
+        cam.transform.SetPositionAndRotation(at, turn);
+        angler.Rod.SetParent(cam.transform, true);
         angler.enabled = false;
         Call(angler, "Stow", false);
+        Stand(rest.position - rest.forward * 1.5f, rest.position + Vector3.up * 0.8f);
+        Stand(rest.position - rest.forward * 1.5f, rest.position + Vector3.up * 0.8f);
+        Shot("rest", 40);
+
         foreach (var (food, from) in new[] { (Food.Caddis, new Vector3(node.at.x + 4, 0, node.at.y)), (Food.Worm, new Vector3(762, 0, -487)) })
         {
             player.transform.position = from;
@@ -151,45 +168,15 @@ public static class TackleCheck
             if (food == Food.Caddis) Shot("caddis-0");
             forage.Offer(null);
             forage.Use(null);
-            float t = 0;
-            foreach (float at in new[] { 1.3f, 1.75f })
+            var walker = player.GetComponent<Walker>();
+            for (float t = 0; t < 1.75f; t += 1 / 60f)
             {
-                var walker = player.GetComponent<Walker>();
-                for (; t < at; t += 1 / 60f)
-                {
-                    camper.Held[0] = camper.Held[1] = null;
-                    forage.Tick(1 / 60f, default);
-                    cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
-                    hands.Draw(1 / 60f);
-                }
-                Shot($"{food}-{at:0.00}");
+                camper.Held[0] = camper.Held[1] = null;
+                forage.Tick(1 / 60f, default);
+                cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+                hands.Draw(1 / 60f);
             }
-        }
-    });
-
-    public static void Lures() => Run("lures", 15, () =>
-    {
-        var rest = GameObject.Find("Rod rest").transform;
-        foreach (var l in player.GetComponent<Rods>().lures) l.SetActive(true);
-        Stand(rest.position - rest.forward * 1.5f, rest.position + Vector3.up * 0.8f);
-        angler.enabled = false;
-        Call(angler, "Stow", false);
-        Shot("rest");
-        Shot("rest-near", 24);
-        Stand(Shore(), Shore() + new Vector3(-10, 0.6f, 0));
-        angler.enabled = true;
-        Call(angler, "Stow", true);
-        foreach (bool wooden in new[] { false, true })
-        {
-            angler.TakeUp(Tackle.Lure, true, wooden);
-            for (int i = 0; i < 200; i++) { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
-            var lure = Of<Transform>(angler, "lure");
-            var (turn, at) = (cam.transform.rotation, cam.transform.position);
-            foreach (Transform child in cam.transform.Cast<Transform>().ToArray()) child.SetParent(null, true);
-            cam.transform.SetPositionAndRotation(lure.position + new Vector3(0.2f, 0.06f, 0.3f), Quaternion.LookRotation(new Vector3(-0.2f, -0.06f, -0.3f)));
-            Shot(wooden ? "minnow" : "spoon", 24);
-            angler.Rod.SetParent(cam.transform, true);
-            cam.transform.SetPositionAndRotation(at, turn);
+            Shot($"{food}-lifted");
         }
     });
 }

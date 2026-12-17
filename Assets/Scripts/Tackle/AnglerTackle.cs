@@ -95,10 +95,14 @@ public partial class Angler
             return m;
         }
         // Pale straw: seen against dark water, and no brighter than the evening sky.
-        flyLine = Paint(lineSkin, new Color(0.95f, 0.92f, 0.6f), 0.2f);
+        flyLine = Paint(rodSkin, new Color(0.95f, 0.92f, 0.6f), 0.2f);
         // A thin ribbon catches no light of its own accord; this little keeps it in sight at dusk.
         flyLine.SetColor("_EmissiveColor", new Color(0.95f, 0.92f, 0.6f) * 0.2f);
         flyLine.SetFloat("_EmissiveExposureWeight", 0);
+        // In the air it crosses many times its own width in a frame, and the blending with earlier frames would wipe it out.
+        // HDRP leaves only things out of that which it draws as transparent; the rod's material is one already (MirrorBuilder.AfterWater).
+        flyLine.SetFloat("_ExcludeFromTUAndAA", 1);
+        UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(flyLine);
         flyBlank = Paint(rodSkin, new Color(0.2f, 0.1f, 0.03f), 0.8f);
         lureBlank = Paint(rodSkin, new Color(0.12f, 0.025f, 0.02f), 0.75f);
         var steel = Paint(rodSkin, new Color(0.55f, 0.55f, 0.56f), 0.8f, 1);
@@ -377,7 +381,7 @@ public partial class Angler
     void Brush(float dt)
     {
         brushed -= dt;
-        if (!cast.Casting || cast.Wet || brushed > 0 || !life || cast.Length < FlyLine.Least + 0.5f) return;
+        if (!cast.Casting || cast.Wet || brushed > 0 || !life || life.Woods == null || cast.Length < FlyLine.Least + 0.5f) return;
         life.Woods.Near(transform.position, 16, behind);
         foreach (int tree in behind)
         {
@@ -430,10 +434,11 @@ public partial class Angler
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // Never much thinner than a pixel, so that the loop can be followed in the air and the line on the water at dusk.
+        float high = eye.GetComponent<Camera>().pixelHeight;
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.2f : 1.2f) / Screen.height));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.2f : 1.2f) / high));
         }
         line.widthCurve = new AnimationCurve(widths);
 

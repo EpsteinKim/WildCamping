@@ -36,6 +36,10 @@ public class FlyLine
     /// Degrees of the rod from where it is held at rest, negative to the back.
     public float Swing { get; private set; }
 
+    /// How the rod leans out to the side while it casts, for its swing in degrees. Straight up, the loop would unroll in one plane with the eye and be a single stroke to see; leaned over, its two legs lie apart.
+    /// The same lean all the way, or the line flies off to the side; and a little inwards, so that it still goes where one looks.
+    public static Quaternion Lean(float swing) => Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(0, -8.5f, -27), swing / -14);
+
     readonly Vector3[] at = new Vector3[Room], before = new Vector3[Room], speed = new Vector3[Room];
     readonly float[] light = new float[Room], a = new float[Room], b = new float[Room], c = new float[Room], d = new float[Room];
     readonly Vector3[] way = new Vector3[Room];

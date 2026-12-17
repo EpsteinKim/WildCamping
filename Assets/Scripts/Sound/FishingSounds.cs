@@ -26,8 +26,8 @@ public class FishingSounds : MonoBehaviour
         reeling.panStereo = slipping.panStereo = 0.2f;
     }
 
-    void OnEnable() { angler = GetComponent<Angler>(); angler.Threw += OnThrow; }
-    void OnDisable() { angler.Threw -= OnThrow; Watch(null); }
+    void OnEnable() { angler = GetComponent<Angler>(); angler.Threw += OnThrow; angler.Did += OnDid; }
+    void OnDisable() { angler.Threw -= OnThrow; angler.Did -= OnDid; Watch(null); }
 
     void Watch(FishingSim next)
     {
@@ -45,6 +45,21 @@ public class FishingSounds : MonoBehaviour
         Voices.Play(casts, sim.Line[0], Mathf.Lerp(0.3f, 0.7f, power), 3, Mathf.Lerp(0.85f, 1.1f, power));
     }
 
+    /// The fly, the lure and the changing of rods, with the sounds of line and water that are there.
+    void OnDid(TackleSound what, Vector3 at)
+    {
+        switch (what)
+        {
+            case TackleSound.FlyDown: Voices.Play(nibbles, at, 0.25f, 8, 1.5f, 0.1f); break;
+            case TackleSound.Rise: Voices.Play(takes, at, 1, 14, 1.1f, 0.1f); break;
+            case TackleSound.Bump: Voices.Play(nibbles, sim.Line[0], 0.35f, 3, 0.7f, 0.1f); break;
+            case TackleSound.Strip: Voices.Play(slack, at, 0.16f, 1.5f, 1.5f, 0.15f); break;
+            case TackleSound.Branch: Voices.Play(casts, at, 0.3f, 4, 0.6f, 0.1f); break;
+            case TackleSound.Snag: Voices.Play(slack, sim.Line[0], 0.6f, 3, 0.7f); break;
+            case TackleSound.Change: Voices.Play(slack, at, 0.4f, 2, 0.9f, 0.1f); break;
+        }
+    }
+
     void On(FishingEvent e)
     {
         Vector3 bob = sim.FloatPosition, fish = sim.FishPosition, tip = sim.Line[0];
@@ -59,6 +74,8 @@ public class FishingSounds : MonoBehaviour
             case FishingEvent.Spooked: Voices.Play(thrashes, fish, 0.4f, 8, 1.15f); break;
             case FishingEvent.SpatHook: Voices.Play(plops, bob, 0.5f, 7, 0.85f); break;
             case FishingEvent.ThrewHook: Voices.Play(slack, tip, 0.8f, 4); Voices.Play(thrashes, fish, 0.45f, 8); break;
+            case FishingEvent.Leapt: Voices.Play(plops, fish, 0.8f, 10, 1.2f); break;
+            case FishingEvent.FellBack: Voices.Play(thrashes, fish, 1, 12, 0.9f); break;
             case FishingEvent.LineBroke: Voices.Play(snap, tip, 1, 4); break;
         }
     }

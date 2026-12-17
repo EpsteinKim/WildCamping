@@ -1,11 +1,11 @@
 #!/bin/zsh
 # The one full check after merging two or three features: builds world and player, measures, fishes, rows, climbs to the fall. About 25 minutes.
-# Tools/check_all.sh > Logs/check_all.txt in the background; then look at the pictures it names.
+# Tools/check_all.sh > Logs/check_all.txt in the background; then look at the pictures it names. -s takes the world and player as they are.
 cd "${0:a:h}/.."
 err() { grep -hE 'Exception' -A4 Logs/player.log | head -8; }
 keep() { mkdir -p Logs/keep/all; for v in "$@"; do cp Logs/bench/$v.jpg Logs/keep/all/$v$tag.jpg; done; }
-./shoot.sh -b || { echo 'WORLD FAILED'; grep -E 'Exception|error CS' -A6 Logs/WorldBuilder.Build.log | head -12; exit 1; }
-echo '### evening'; tag=-evening; ./bench.sh -build || exit 1; err; keep shore-0 wood-0 overlook-0 camp-0 meadow-0
+[[ $1 == -s ]] || ./shoot.sh -b || { echo 'WORLD FAILED'; grep -E 'Exception|error CS' -A6 Logs/WorldBuilder.Build.log | head -12; exit 1; }
+echo '### evening'; tag=-evening; ./bench.sh ${1:--build} || exit 1; err; keep shore-0 wood-0 overlook-0 camp-0 meadow-0
 echo '### night'; tag=-night; ./bench.sh -s -hour 23; err; keep shore-0 camp-0
 echo '### north wall'; tag=; ./bench.sh -s -wall -hour 13; err; keep foot-0 face-0 summit-0
 echo '### fishing'; ./bench.sh -s -fish | tail -1; err; keep fish-3-waiting fish-6-landed

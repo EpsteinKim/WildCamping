@@ -8,7 +8,7 @@ public class HandHold
     public float Closed = 1;
     readonly Vector3 at, index, back;
     readonly float radius, half;
-    readonly bool palm;
+    readonly bool palm, pinch;
     HandPose pose;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
@@ -29,10 +29,27 @@ public class HandHold
     /// The open hand, palm up, fingers along `ahead`, with its middle at a place.
     public HandHold(Transform on, Vector3 at, Vector3 ahead) => (this.on, this.at, index, palm) = (on, at, ahead, true);
 
+    /// Between the tips of thumb and index finger. The thing sticks out along `ahead`; the thumb lies on its `thumb` side.
+    public static HandHold Pinch(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => new(on, at, ahead, thumb);
+    HandHold(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => (this.on, this.at, index, back, pinch) = (on, at, ahead, thumb, true);
+
+    // Bends for which the pads of thumb and index finger meet, the point between them, and how the pinched thing lies there; found by a search over HandShape.Finger.
+    static readonly Vector3 tips = new(-0.0278f, -0.0635f, 0.095f), tipsAhead = new(0.22f, -0.914f, -0.342f), tipsThumb = new(0.074f, 0.365f, -0.928f);
+    static readonly float[,] pinched = { { 17.4f, 22.5f, 30.1f }, { 48, 50, 10 }, { 62, 74, 35 }, { 74, 88, 42 }, { 82, 92, 45 } };
+
     public HandPose Pose(int side)
     {
         if (pose != null) return pose;
         pose = new HandPose();
+        if (pinch)
+        {
+            Vector3 Own(Vector3 v) => new(v.x * side, v.y, v.z);
+            pose.Rotation = Quaternion.LookRotation(index, back) * Quaternion.Inverse(Quaternion.LookRotation(Own(tipsAhead), Own(tipsThumb)));
+            pose.Wrist = at - pose.Rotation * Own(tips);
+            pose.Thumb = new Vector3(0.09f, -0.05f, 1);
+            System.Array.Copy(pinched, pose.Bend, pinched.Length);
+            return pose;
+        }
         if (!palm)
         {
             Hands.Hold(pose, side, at, index, back, radius, half, 0.2f, 0.002f, 0.088f, half < 0.1f ? -0.13f : 0, 1);

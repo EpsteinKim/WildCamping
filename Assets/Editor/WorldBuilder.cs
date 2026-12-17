@@ -61,8 +61,12 @@ public static class WorldBuilder
         SpringBuilder.Add(player, ground);
         WallBuilder.Add(player, ground);
         BoatBuilder.Add(player, ground);
+        ShallowsBuilder.Add(player, ground);
         MapBuilder.Add(player, ground);
+        TarnBuilder.Add(player, ground);
         StoneBuilder.Add(player, ground);
+        BoulderBuilder.Add(player, ground);
+        TackleBuilder.Add(player, ground);
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();

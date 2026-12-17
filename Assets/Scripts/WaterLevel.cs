@@ -19,6 +19,9 @@ public static class WaterLevel
         RenderPipelineManager.activeRenderPipelineCreated += Rebuilt;
     }
 
+    /// Height of the water at rest where somebody stands: a stream, the tarn, or else the lake.
+    public static float Still(Vector3 p) => Brook.Level(p) is var stream && !float.IsNaN(stream) ? stream : Tarn.Holds(p) ? Tarn.Level : 0;
+
     static void Rebuilt() => (frame, time) = (Time.frameCount, Time.unscaledTime);
 
     public static float Read(WaterSurface water, WaterSearchParameters search, ref WaterSearchResult found)

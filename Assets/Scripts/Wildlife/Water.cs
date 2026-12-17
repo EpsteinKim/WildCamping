@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
-/// Rings that spread on the lake, and the fish that make them at dawn and dusk.
+/// Rings that spread on the water, and the fish that make them. They rise where and when they would bite, see Appetite; the one that shows is one that could be caught there.
 public class Rings : Creature
 {
     class One { public WaterDecal decal; public float age = 9, life, reach, height; }
@@ -31,7 +31,7 @@ public class Rings : Creature
         if (Flat(at, w.Feet) > 30) return; // the rippling patch of the lake ends there
         var o = pool[next++ % pool.Length];
         o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = 0.055f * force;
-        o.decal.transform.position = new Vector3(at.x, 0, at.z);
+        o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);
     }
@@ -61,24 +61,33 @@ public class Rings : Creature
             o.age += dt;
             if (o.age > o.life) o.decal.gameObject.SetActive(false); else Shape(o);
         }
-        float hour = Mathf.Max(Wildlife.During(4.8f, 7.5f), Wildlife.During(17.5f, 20.8f), Wildlife.Raining ? 1 : 0);
         if ((wait -= dt) > 0) return;
-        wait = Random.Range(1.5f, 7) / (1 + 1.5f * Weather.Now.Rain);
-        if (hour < 0.5f || w.Feet.y > 12) return;
+        wait = Random.Range(1.5f, 7);
+        if (w.Feet.y - Wildlife.Still(w.Feet) > 12) return;
         for (int i = 0; i < 6; i++)
         {
             var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(5f, 21f);
-            if (w.GroundAt(p) > -0.7f) continue;
-            p.y = 0;
-            Rise(p);
+            float depth = w.Depth(p);
+            if (depth < 1.6f) continue; // no float stands there
+            float eager = Appetite.At(Wildlife.Kind(p), depth, Save.Clock());
+            wait /= Mathf.Clamp(eager, 1, 2.5f);
+            if (Random.value < Appetite.Shows(eager)) Rise(p, depth);
             return;
         }
     }
 
-    public void Rise(Vector3 p)
+    public void Rise(Vector3 p) => Rise(p, w.Depth(p));
+
+    public void Rise(Vector3 p, float depth)
     {
-        float big = Random.Range(0.6f, 1.2f);
+        var spot = new Spot { waters = Wildlife.Kind(p), depth = depth, hour = Wildlife.Hour(), rain = Weather.Now.Rain };
+        var who = Species.Choose(spot, () => Random.value, s => Angler.Catches.Exists(c => c.kind == s.name), out float kg, out _);
+        if (who == null) return;
         p.y = w.WaterAt(p);
+        Appetite.Rose(p, Time.time);
+        // What keeps to the ground turns under the surface: a wide, low swell.
+        if (who.nature.hugs) { Drop(p, 2.6f, 0.45f); Wildlife.Say(WildSound.FishRise, p, 0.3f); return; }
+        float big = Mathf.Clamp(0.35f + 0.7f * Mathf.Pow(kg, 1 / 3f), 0.5f, 1.5f);
         Drop(p, 1.3f + big, big);
         if (big > 0.95f) Spray(p, 4);
         Wildlife.Say(WildSound.FishRise, p, big * 0.7f);
@@ -100,7 +109,7 @@ public class Shoal : Creature
         {
             if ((wait -= dt) > 0) return;
             wait = 1.5f;
-            if (Wildlife.During(5, 20.5f) > 0.5f && w.Feet.y < 6 && w.Hidden(6, 26, p => Shallow(p), 24) is Vector3 p) Settle(p);
+            if (Due && w.Feet.y < 6 && w.Hidden(6, 26, p => Good(p), 24) is Vector3 p) Settle(p);
             return;
         }
         if (Flat(centre, w.Feet) > 45) { foreach (var f in fish) Wildlife.Discard(f.body.gameObject); fish.Clear(); return; }
@@ -112,7 +121,7 @@ public class Shoal : Creature
         var lit = sun == Vector3.zero ? feet : feet - new Vector3(sun.x, 0, sun.z) / Mathf.Max(sun.y, 0.12f) * Mathf.Max(0, w.Feet.y);
 
         roam += dt; scared = Mathf.Max(0, scared - dt);
-        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.5f, 3.5f); if (Shallow(p)) centre = p; }
+        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.5f, 3.5f); if (Good(p)) centre = p; }
         foreach (var f in fish)
         {
             float near = Flat(f.at, w.Feet);
@@ -124,17 +133,24 @@ public class Shoal : Creature
         }
     }
 
-    bool Shallow(Vector3 p) { float g = w.GroundAt(p); return g < -0.3f && g > -1; }
+    protected virtual int Many => 16;
+    protected virtual bool Due => Wildlife.During(5, 20.5f) > 0.5f;
+    /// Over the stones by the shore; a high sun sends them deeper.
+    protected virtual bool Good(Vector3 p) { float g = w.GroundAt(p) + 0.9f * Appetite.Glare(Save.Clock()); return g < -0.3f && g > -1; }
+    /// Height it swims at over a floor of that height; `wave` from 0 to 1 wanders.
+    protected virtual float Depth(float floor, float wave) => floor + 0.1f - 0.45f * floor * wave;
+    protected virtual void Dress(Rig body) { }
 
     public void Settle(Vector3 p)
     {
         home = centre = p;
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < Many; i++)
         {
             var f = new Fish { body = w.Make(w.minnow, Random.Range(1.4f, 2.1f)), seed = Random.value * 100, yaw = Random.value * 360 };
             f.at = p + new Vector3(Random.Range(-0.7f, 0.7f), 0, Random.Range(-0.7f, 0.7f)); f.at.y = w.GroundAt(f.at) * 0.6f;
             f.going = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.1f;
             root = f.body["root"]; mid = f.body["mid"]; rear = f.body["rear"]; fin = f.body["fin"];
+            Dress(f.body);
             fish.Add(f);
         }
     }
@@ -169,7 +185,7 @@ public class Shoal : Creature
             wish = Vector3.ClampMagnitude(wish, scared > 0 ? 0.6f : 0.24f);
             grip = 2.2f;
         }
-        float floor = w.GroundAt(f.at), depth = Mathf.Min(floor + 0.1f - 0.45f * floor * (0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
+        float floor = w.GroundAt(f.at), depth = Mathf.Min(Depth(floor, 0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
         if (floor > -0.16f) wish += Level(home - f.at).normalized * 1.5f; // never onto the beach
         wish.y = (depth - f.at.y) * 2;
         f.going = Vector3.Lerp(f.going, wish, 1 - Mathf.Exp(-grip * dt));

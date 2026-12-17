@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// Two dancing clouds of midges over the shore, when the sun is low enough to light them from behind.
+/// Two dancing clouds of midges over the shore, when the sun is low enough to light them from behind, and low over the water when rain is coming.
 public class Midges : Creature
 {
     const int Each = 70;
@@ -25,7 +25,7 @@ public class Midges : Creature
 
     public override void Tick(float dt)
     {
-        float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20));
+        float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20), Appetite.Before(Save.Clock()));
         for (int c = 0; c < 2; c++)
         {
             float away = Flat(middle[c], w.Feet);
@@ -40,8 +40,8 @@ public class Midges : Creature
         for (int i = 0; i < 8; i++)
         {
             var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(4f, 15f);
-            float g = w.GroundAt(p);
-            if (g > -0.8f && g < 1.6f && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, Mathf.Max(g, 0) + 1.7f, p.z); }
+            float low = Appetite.Before(Save.Clock()), still = Wildlife.Still(p), g = w.GroundAt(p) - still;
+            if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z); }
         }
         return null;
     }

@@ -68,6 +68,9 @@ public static class ShallowsCheck
     public static void First() => Shoot(("start", 17.7f), ("cove", 17.7f), ("boat", 17.7f), ("ledge", 12), ("hollow", 12));
     public static void Second() => Shoot(("lilies", 17.7f), ("bay", 17.7f), ("boat", 12), ("lip", 12), ("start", 9));
 
+    /// `drawn` is `cove` again, but drawn in batches by the game's own code: both must look alike.
+    public static void Third() => Shoot(("cove", 17.7f), ("drawn", 17.7f), ("hollow", 12));
+
     static void Shoot(params (string name, float hour)[] which)
     {
         if (!Object.FindAnyObjectByType<Shallows>()) EditorSceneManager.OpenScene(Scene);
@@ -100,7 +103,7 @@ public static class ShallowsCheck
             Vector3 from, at;
             float fov = 65;
             if (name == "start") { from = GameObject.Find("Player").transform.position + Vector3.up * 1.65f; at = new Vector3(1005, 0, -10); }
-            else if (name == "cove") { at = Best(Shallows.Kind.Reed, 1020, -12); from = Ashore(at) + Vector3.Cross(Out(at), Vector3.up) * 7; from.y = Mathf.Max(Y(from.x, from.z), -0.6f) + 1.65f; at.y = 0.6f; }
+            else if (name is "cove" or "drawn") { at = Best(Shallows.Kind.Reed, 1020, -12); from = Ashore(at) + Vector3.Cross(Out(at), Vector3.up) * 7; from.y = Mathf.Max(Y(from.x, from.z), -0.6f) + 1.65f; at.y = 0.6f; }
             else if (name == "boat") { at = Best(Shallows.Kind.Reed, 1020, -12); for (from = at; s.stands.Any(t => t.at.y < 0.1f && (t.at - from).sqrMagnitude < 40);) from += Out(from) * 0.5f; from.y = 1.05f; at.y = 0.7f; }
             else if (name == "lilies") { at = Best(Shallows.Kind.Lily, 957, 382); from = at + Out(at) * 3.5f; from.y = 1.05f; at.y = 0; }
             else if (name == "ledge") { at = new Vector3(1017, -1, 215); from = Ashore(new Vector3(1040, 0, 215)); }
@@ -120,8 +123,10 @@ public static class ShallowsCheck
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
             cam.fieldOfView = fov;
             trees.Spawn();
-            var root = Plant(s, from);
-            for (int i = 0; i < 28; i++) cam.Render();
+            bool drawn = name == "drawn";
+            var root = drawn ? new GameObject() : Plant(s, from);
+            if (drawn) s.Sow();
+            for (int i = 0; i < 28; i++) { if (drawn) s.Draw(cam); cam.Render(); }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             File.WriteAllBytes($"{folder}/{name}-{hour:0}.jpg", image.EncodeToJPG(92));

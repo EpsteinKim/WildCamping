@@ -67,7 +67,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
-        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 4, 0, bent, dx, dy);
+        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.6, 0, bent, dx, dy);
         looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.62, 0.72, 0.5), float3(1, 0.95, 0.85), near.g);
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.1, 0.105, 0.045), 0.6 * saturate((away - 30) / 200));
@@ -142,7 +142,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
 
     // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest. The pond lies still and wets less.
-    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 1.7 : p.y;
+    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : p.y;
     float wet = smoothstep(0.75, 0.1, over + (near.b - 0.5) * 0.7 + k.mask.b * 0.25);
     k.colour *= lerp(1, 0.42, wet);
 

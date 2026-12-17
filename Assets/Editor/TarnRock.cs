@@ -154,7 +154,7 @@ public static class TarnRock
         {
             var foot = Foot(t, angle);
             if (out_ < foot.out_) break;
-            float past = out_ - foot.out_ - 1;
+            float past = out_ - foot.out_ - 2.6f; // set back, so that the gaps between the faces are corners and chimneys
             y = foot.y + Mathf.Clamp(past * 4.33f, 0, Tall[t]) + Mathf.Max(0, past - Tall[t] / 4.33f) * 0.4f;
             if (t == Tiers - 1) y += Mathf.Max(0, past - Tall[t] / 4.33f - 4) * 2.5f; // the mountain goes on as it is
         }
@@ -168,7 +168,7 @@ public static class TarnRock
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
         var all = new List<Slab>();
         for (int t = 0; t < Tiers; t++)
-            for (float angle = -2.1f + Any(0, 0.1f); angle < 1.35f;)
+            for (float angle = -1.8f + Any(0, 0.12f); angle < 1.35f;)
             {
                 var like = WallBuilder.Pitches[dice.Next(12)];
                 float size = Tall[t] * Any(0.95f, 1.15f) / like.high;
@@ -180,14 +180,14 @@ public static class TarnRock
                 var at = Tarn.Centre + way * far;
                 var slope = new Vector2(Tarn.Out(at + Vector2.right * 3) - Tarn.Out(at + Vector2.left * 3), Tarn.Out(at + Vector2.up * 3) - Tarn.Out(at + Vector2.down * 3)).normalized;
                 var s = new Slab { like = like, size = size, foot = new Vector3(at.x, y - 0.7f, at.y), into = Quaternion.Euler(0, Any(-16, 16), 0) * new Vector3(slope.x, 0, slope.y) };
-                angle += s.Wide * 0.84f / far;
+                angle += s.Wide * 0.72f / far;
                 bool fits = true;
                 for (int i = -2; i <= 2 && fits; i++)
                     for (int k = 0; k <= 2 && fits; k++)
                     {
                         var q = s.foot + s.Right * (i * s.Wide * 0.25f) + s.into * (k * 0.5f * (s.Depth + 1.5f));
                         var p = new Vector2(q.x, q.z);
-                        fits = gully(p) < 0.25f && path.All(c => (new Vector2(c.x, c.z) - p).magnitude > 5) && (k < 2 || natural(p) > s.foot.y + s.High * 0.8f);
+                        fits = gully(p) < 0.25f && path.All(c => (new Vector2(c.x, c.z) - p).magnitude > 5) && (k < 2 || natural(p) > s.foot.y + s.High * 0.5f);
                     }
                 if (fits) all.Add(s);
             }
@@ -202,12 +202,11 @@ public static class TarnRock
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
-            if (side > half + 4 || into < -1 || into > s.Depth + 1.2f) continue;
-            float cover = Noise(p.x / 2.9f, p.y / 2.9f + y / 5, 30) * 2;
-            float deep = Mathf.Lerp(1.4f, -0.7f, Soft(half - 2.2f + cover * 0.6f, half - 0.4f + cover * 0.6f, side));
-            float wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
-            y = Mathf.Lerp(y, wall, 1 - Soft(half + 0.8f, half + 4, side));
-            under |= side < half + 1.5f;
+            if (side > half + 1 || into < -1 || into > s.Depth + 1.2f) continue;
+            // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.
+            float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
+            y = under ? Mathf.Min(y, wall) : Mathf.Lerp(y, wall, 1 - Soft(half - 0.2f, half + 1, side));
+            under |= side < half;
         }
         return under;
     }

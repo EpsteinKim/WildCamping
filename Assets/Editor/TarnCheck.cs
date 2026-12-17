@@ -93,7 +93,7 @@ public static class TarnCheck
                 "turn" => (On(-168, 1796), On(-161, 1845, 0.5f), 70),
                 "start" => (On(-102.6f, 1843.6f), On(-112, 1848, 0.3f), 75),
                 "leaving" => (On(-114.5f, 1836.8f), On(-107, 1845.5f, 0.3f), 75),
-                "valley" => (On(Tarn.Centre.x - 4, Tarn.Centre.y + 27), Over(14, -60, -14), 75),
+                "valley" => (On(Tarn.Centre.x - 14, Tarn.Centre.y + 21), Over(14, -60, -14), 75),
                 "below" => (On(-340, 1500), Over(0, -25, 0), 50),
                 "west" => (Over(-110, -60, 40), Over(20, 0, 5), 60),
                 "camp" => (On(camp.x, camp.y), Over(-12, 8, -1), 70),

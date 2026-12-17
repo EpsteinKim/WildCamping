@@ -7,7 +7,7 @@ using UnityEngine;
 public static partial class CampLifePlay
 {
     /// Nothing solid and no reeds between the eye and something in the water.
-    public static bool Sees(Vector3 eye, Vector3 thing) => !Physics.Linecast(eye, thing + Vector3.up * 0.1f, ~0, QueryTriggerInteraction.Ignore) && Shallows.Open(eye, thing);
+    public static bool Sees(Vector3 eye, Vector3 thing) => !(Physics.Linecast(eye, thing + Vector3.up * 0.1f, out var hit, ~0, QueryTriggerInteraction.Ignore) && hit.collider is not CharacterController) && Shallows.Open(eye, thing);
 
     /// No lily pads over it.
     public static bool Uncovered(Vector3 thing) => !Shallows.Shaded(thing) && !Shallows.Shaded(thing + Vector3.right) && !Shallows.Shaded(thing + Vector3.left) && !Shallows.Shaded(thing + Vector3.forward) && !Shallows.Shaded(thing + Vector3.back);
@@ -147,12 +147,12 @@ public static partial class CampLifePlay
             // The trout of the brook, where the table and the pools put it.
             var run = Brook.Down;
             var pool = run.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
-            var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y);
+            var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.35f, pool.at.y);
             yield return Go(Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
             yield return Wait(1.5f);
             var trout = holding.groups.Find(o => o.habit == Habit.Current);
             Log(trout != null ? $"a trout was there by itself, {trout.fish[0].kg:0.00} kg" : "no trout there by itself, one is put in");
-            if (trout == null) { trout = holding.Put(Species.Of("산천어"), Waters.Stream, new(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y), pool.level, -new Vector3(pool.along.x, 0, pool.along.y)); holding.Join(trout, 0.25f, 3); }
+            if (trout == null) { trout = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y)); holding.Join(trout, 0.25f, 3); }
             Look(trout.fish[0].at); yield return Wait(1);
             Expect(trout.fish.Count > 0 && trout.fish[0].Seen, "a trout holds in the brook");
             yield return See("4-brook-trout", trout.fish[0].at, 18, true);

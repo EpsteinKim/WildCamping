@@ -83,7 +83,7 @@ public static class HoldingCheck
         Set(12);
         Clear();
         var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
-        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y);
+        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.35f, pool.at.y);
         Stand(CampLifePlay.Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
         for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
         g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));

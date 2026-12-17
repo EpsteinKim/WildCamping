@@ -6,6 +6,17 @@ using UnityEngine;
 [Flags]
 public enum Waters { Lake = 1, Bay = 2, Pond = 4, Fall = 8, Stream = 16, Island = 32, Middle = 64, Rocks = 128, Tarn = 256 }
 
+/// One landed fish as the notebook keeps it. The field names are in every save.
+[Serializable]
+public struct Catch
+{
+    public string kind;
+    public float kg;
+    public double hours; // in-game, since the first midnight
+    public string where;
+    public bool released;
+}
+
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.
 public enum Offer { Plain, Worm, Dough, Insect, SmallFish, Fly, Lure }
 

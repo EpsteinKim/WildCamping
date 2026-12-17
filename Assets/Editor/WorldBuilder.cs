@@ -63,6 +63,7 @@ public static class WorldBuilder
         BoatBuilder.Add(player, ground);
         MapBuilder.Add(player, ground);
         StoneBuilder.Add(player, ground);
+        BoulderBuilder.Add(player, ground);
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();

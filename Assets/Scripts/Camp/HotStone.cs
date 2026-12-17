@@ -15,7 +15,7 @@ public class HotStone : Chore
     public ParticleSystem steam;
     /// Whole, and after the first and second bite.
     public Mesh[] fillets;
-    public Material fillet;
+    public Material fillet, whiteFillet;
     public AudioClip sizzling;
     public AudioClip[] thuds, scrapes, pats, bites;
 
@@ -483,7 +483,7 @@ public class HotStone : Chore
             var mesh = piece.whole ? s.look.shape : fillets[0];
             var box = mesh.bounds;
             s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);
-            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : fillet);
+            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : Species.Of(piece.kind) is { white: true } ? whiteFillet : fillet);
             if (piece.whole)
             {
                 s.bones = Body("Bones", s.look.bones, s.look.skin);

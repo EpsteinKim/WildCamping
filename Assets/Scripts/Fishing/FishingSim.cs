@@ -41,6 +41,8 @@ public sealed class Nature
 public class FishingSim
 {
     public const float Leader = 0.8f, FloatHeight = 0.12f;
+    /// Speed of the shortest throw, m/s: it lands some five metres off.
+    public const float Flick = 3.2f;
     internal const float TopSpeed = 50;
 
     const float Step = 1 / 240f, Gravity = 9.81f;

@@ -76,6 +76,8 @@ public class Rings : Creature
         }
     }
 
+    public void Rise(Vector3 p) => Rise(p, w.Depth(p));
+
     public void Rise(Vector3 p, float depth)
     {
         var spot = new Spot { waters = Wildlife.Kind(p), depth = depth, hour = Wildlife.Hour(), rain = Weather.Now.Rain };

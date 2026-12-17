@@ -178,9 +178,9 @@ public class Smelt : Shoal
 
     protected override void Dress(Rig body)
     {
-        // The minnow's skin is made for pale stones; over the dark it has to shine.
+        // Darker it is lost over the deep water, brighter it glows.
         var silver = new MaterialPropertyBlock();
-        silver.SetColor(Tint, new Color(2.4f, 2.6f, 2.6f));
+        silver.SetColor(Tint, new Color(0.8f, 0.88f, 0.88f));
         foreach (var r in body.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(silver);
     }
 

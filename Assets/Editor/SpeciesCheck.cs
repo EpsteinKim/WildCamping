@@ -28,8 +28,8 @@ public static class SpeciesCheck
         player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         ground.terrainData = Object.Instantiate(ground.terrainData); // the heaps must not get into the saved one
-        BoulderBuilder.Lay(ground, heaps = BoulderBuilder.Heaps.Length > 0 && !ground.terrainData.treeInstances.Any(t => Near(t, BoulderBuilder.Heaps[0])) ? BoulderBuilder.Heaps : BoulderBuilder.Heaps.Length > 0 ? new Vector2[0] : Heaps());
-        if (heaps.Length == 0) heaps = BoulderBuilder.Heaps;
+        // A world built since has them already.
+        if (!ground.terrainData.treeInstances.Any(t => (new Vector2(t.position.x - 0.5f, t.position.z - 0.5f) * Landscape.Size - BoulderBuilder.Heaps[0]).magnitude < 0.1f)) BoulderBuilder.Add(player, ground);
         BodyBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
         life = Object.FindAnyObjectByType<Wildlife>();
@@ -39,13 +39,10 @@ public static class SpeciesCheck
         typeof(Angler).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
     }
 
-    static Vector2[] heaps;
-
-    static bool Near(TreeInstance t, Vector2 heap) => (new Vector2(t.position.x - 0.5f, t.position.z - 0.5f) * Landscape.Size - heap).magnitude < 0.1f;
-
     /// Places for heaps of rock near the first camp: steep enough that deep water is within a cast, away from the bay and from the boat's way.
-    static Vector2[] Heaps()
+    public static void Heaps()
     {
+        Open();
         var home = player.transform.position;
         var boat = Object.FindAnyObjectByType<Boat>().transform.position;
         Vector2 landing = new(boat.x, boat.z), out_ = Island.Centre - landing;
@@ -65,7 +62,6 @@ public static class SpeciesCheck
         var chosen = new List<(float worth, Vector2 at)>();
         foreach (var c in all.OrderByDescending(c => c.worth)) if (chosen.Count < 8 && chosen.All(o => (o.at - c.at).magnitude > 60)) chosen.Add(c);
         Debug.Log($"HEAPS of {all.Count}: {string.Join(" ", chosen.Select(c => $"({c.at.x:0.0}f, {c.at.y:0.0}f) {c.worth:0.0} {(c.at - new Vector2(home.x, home.z)).magnitude:0} m"))}");
-        return chosen.Take(4).Select(c => c.at).ToArray();
     }
 
     public static void Places()
@@ -79,6 +75,7 @@ public static class SpeciesCheck
         foreach (var (stand, target) in chosen) Try("산천어", stand, target, 0.05f);
         var all = CampLifePlay.Boulders(life.Woods, ground.terrainData.treeInstanceCount, Ground, player.transform.position);
         Debug.Log($"BOULDERS {all.Count}");
+        var heaps = BoulderBuilder.Heaps;
         for (int i = 0; i < heaps.Length; i++)
         {
             var near = all.Where(b => (new Vector2(b.rock.x, b.rock.z) - heaps[i]).magnitude < 5).ToList();
@@ -92,6 +89,7 @@ public static class SpeciesCheck
             Picture(cam, $"heap-{i}");
         }
         Smelt();
+        Stone();
         Debug.Log("SPECIES TRIED");
     }
 
@@ -160,6 +158,28 @@ public static class SpeciesCheck
             cam.transform.rotation = Quaternion.LookRotation(new Vector3(mid.x, mid.y * 0.5f, mid.z) - cam.transform.position);
             Picture(cam, "smelt-" + name);
         }
+    }
+
+    /// The new fish on the hot stone: a smelt and a masu whole, a white and a red fillet.
+    static void Stone()
+    {
+        StoneBuilder.Add(player, ground);
+        var stone = player.GetComponent<HotStone>();
+        stone.Begin(player.GetComponent<Camper>());
+        stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
+        void Do(string what, params object[] with) => typeof(HotStone).GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stone, with);
+        foreach (var (kind, kg, slot) in new[] { ("빙어", 0.02f, 0), ("산천어", 0.2f, 2), ("쏘가리", 0.17f, 4), ("무지개송어", 0.17f, 5) })
+        {
+            var piece = new Platter.Piece { food = Food.Fish, kind = kind, kg = kg, slot = slot, whole = slot < 4 };
+            var shown = typeof(HotStone).GetMethod("See", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stone, new object[] { piece });
+            Do("Rest", shown, 0);
+            Do("Paint", shown);
+        }
+        var cam = Camera.main;
+        cam.transform.position = stone.laid.position + stone.laid.rotation * new Vector3(0, 0.5f, -0.42f);
+        cam.transform.LookAt(stone.laid.position);
+        cam.fieldOfView = 50;
+        Picture(cam, "stone");
     }
 
     static RenderTexture rt;

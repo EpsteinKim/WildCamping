@@ -7,7 +7,7 @@ using UnityEngine;
 public static class BoulderBuilder
 {
     /// The middle of each heap, on ground one to two metres under water. Found with SpeciesCheck.Heaps.
-    public static readonly Vector2[] Heaps = { };
+    public static readonly Vector2[] Heaps = { new(1009, 160), new(1029, 236), new(941, -48), new(861, -188) };
 
     public static void Add(GameObject player, Terrain ground) => Lay(ground, Heaps);
 
@@ -32,7 +32,6 @@ public static class BoulderBuilder
                 // Trees.Stand sinks it on a slope by its width.
                 var up = data.GetInterpolatedNormal((at.x - origin.x) / data.size.x, (at.y - origin.z) / data.size.z);
                 size += wide * 0.4f * Mathf.Sqrt(Mathf.Max(0, 1 - up.y * up.y)) / up.y / box.max.y;
-                Debug.Log($"BOULDER {kind} of {box.size} high {box.max.y:0.00}, bed {bed:0.0}, size {size:0.0} by {wide:0.0}");
                 trees.Add(new TreeInstance
                 {
                     position = new Vector3((at.x - origin.x) / data.size.x, 0, (at.y - origin.z) / data.size.z), prototypeIndex = kind, rotation = R(0, Mathf.PI * 2),

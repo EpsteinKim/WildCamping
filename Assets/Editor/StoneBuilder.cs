@@ -92,8 +92,13 @@ public static class StoneBuilder
         (stone.slab, stone.laid, stone.embers) = (slab, laid, embers.gameObject);
         stone.steam = CampBuilder.Particles("Stone steam", camp, 1.9f, 0.5f, 0.05f, 0.3f, 0.09f);
         stone.fillets = new[] { 1, 0.64f, 0.32f }.Select((left, i) => Keep(Fillet(left), "fillet_" + i)).ToArray();
-        stone.fillet = CampBuilder.Skin("fillet", null, Color.white, 0.5f, heat: "_ROASTED");
-        stone.fillet.SetTexture("_BaseColorMap", Flesh());
+        Material Meat(string name, bool white)
+        {
+            var skin = CampBuilder.Skin(name, null, Color.white, 0.5f, heat: "_ROASTED");
+            skin.SetTexture("_BaseColorMap", Flesh(white));
+            return skin;
+        }
+        (stone.fillet, stone.whiteFillet) = (Meat("fillet", false), Meat("fillet_white", true));
         stone.sizzling = SoundBuilder.Clip("Camp/sizzle");
         stone.thuds = SoundBuilder.Takes("Steps/rock");
         stone.scrapes = SoundBuilder.Takes("Steps/cliff");
@@ -225,7 +230,7 @@ public static class StoneBuilder
     }
 
     /// Below the flesh of a trout with its flakes, above the skin.
-    static Texture2D Flesh()
+    static Texture2D Flesh(bool white)
     {
         const int w = 512, h = 256;
         var picture = new Texture2D(w, h, TextureFormat.RGBA32, true);
@@ -237,7 +242,7 @@ public static class StoneBuilder
                 if (y < h / 2)
                 {
                     float flake = Mathf.Abs(Mathf.Repeat(u * 17 - Mathf.Abs(v) * 1.6f + 0.5f * Noise(u * 9, v * 2), 1) - 0.5f) * 2;
-                    c = Color.Lerp(new Color(0.86f, 0.5f, 0.36f), new Color(0.96f, 0.76f, 0.63f), Mathf.SmoothStep(0, 1, (flake - 0.82f) / 0.18f) * 0.75f + Mathf.Exp(-v * v * 900) * 0.5f);
+                    c = Color.Lerp(white ? new Color(0.84f, 0.76f, 0.68f) : new Color(0.86f, 0.5f, 0.36f), white ? new Color(0.95f, 0.9f, 0.85f) : new Color(0.96f, 0.76f, 0.63f), Mathf.SmoothStep(0, 1, (flake - 0.82f) / 0.18f) * 0.75f + Mathf.Exp(-v * v * 900) * 0.5f);
                     c *= 1 + 0.16f * grain;
                 }
                 else
@@ -251,6 +256,6 @@ public static class StoneBuilder
             }
         picture.Apply();
         picture.anisoLevel = 4;
-        return Keep(picture, "flesh");
+        return Keep(picture, white ? "flesh_white" : "flesh");
     }
 }

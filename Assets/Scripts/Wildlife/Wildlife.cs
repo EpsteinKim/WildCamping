@@ -59,7 +59,7 @@ public class Wildlife : MonoBehaviour
         foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         last = Feet;
         Woods = new Thicket(ground);
-        all.AddRange(new Creature[] { new Rings(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Midges(), new Damselfly(), new Moths() });
+        all.AddRange(new Creature[] { new Rings(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Smelt(), new Signs(), new Midges(), new Damselfly(), new Moths() });
         foreach (var c in all) c.Join(this);
     }
 
@@ -94,12 +94,17 @@ public class Wildlife : MonoBehaviour
     /// Rise over run of the ground between two points a few metres apart.
     public float Slope(Vector3 p) { float h = GroundAt(p); return Mathf.Max(Mathf.Abs(GroundAt(p + Vector3.right * 3) - h), Mathf.Abs(GroundAt(p + Vector3.forward * 3) - h)) / 3; }
 
+    /// Height of the still water at a place, and how deep it is there; negative on land.
+    public static float Still(Vector3 p) => Tarn.Holds(p) ? Tarn.Level : 0;
+    public float Depth(Vector3 p) => Still(p) - GroundAt(p);
+    public static Waters Kind(Vector3 p) => Tarn.Holds(p) ? Waters.Tarn : (new Vector2(p.x, p.z) - Sites.Bay).magnitude < 75 ? Waters.Lake | Waters.Bay : Waters.Lake;
+
     WaterSearchParameters search;
     WaterSearchResult found;
     public float WaterAt(Vector3 p)
     {
         search.startPositionWS = p; search.targetPositionWS = p; search.error = 0.02f; search.maxIterations = 4;
-        return WaterLevel.Read(water, search, ref found);
+        return WaterLevel.Read(Tarn.Water && Tarn.Holds(p) ? Tarn.Water : water, search, ref found);
     }
 
     /// 1 between the two hours, fading over `soft` hours outside them. Works across midnight.
@@ -178,6 +183,7 @@ public class Thicket
     public TreeInstance this[int i] => trees[i];
     public Vector3 At(int i) => origin + Vector3.Scale(trees[i].position, size);
     public bool IsTree(int i) => trees[i].prototypeIndex < 3;
+    public bool IsRock(int i) => trees[i].prototypeIndex is >= 5 and < 18;
     public Vector3 Spot(int i, Vector3 local)
     {
         var t = trees[i];

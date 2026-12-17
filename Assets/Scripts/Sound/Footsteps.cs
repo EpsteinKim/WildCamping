@@ -57,7 +57,7 @@ public class Footsteps : MonoBehaviour
     {
         foot = -foot;
         var at = transform.position + transform.right * (foot * 0.13f);
-        float stream = Brook.Level(transform.position), depth = (float.IsNaN(stream) ? 0 : stream) - transform.position.y; // the lake is y = 0
+        float depth = WaterLevel.Still(transform.position) - transform.position.y;
         float wet = Mathf.InverseLerp(-0.06f, 0.12f, depth);
         if (wet > 0) Voices.Play(water, at, volume * wet * Mathf.Lerp(0.8f, 1.2f, depth), 2, pitch * Mathf.Lerp(1.08f, 0.8f, depth / 0.9f));
         if (wet > 0) Stream.Splash(at, volume);

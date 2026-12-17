@@ -82,7 +82,7 @@ public static class WallBuilder
 
     static Vector4 W(float x, float y, float z, float half = 1.9f) => new(x, y, z, half);
 
-    static Terrain ground;
+    internal static Terrain ground;
     static float Y(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;
 
     public static void Add(GameObject player, Terrain terrain)
@@ -292,14 +292,16 @@ public static class WallBuilder
 
     /// The same shells, smaller and sunk into the mountain beside the faces and along the ledges, so that a face is one broken place of many and not a square
     /// on a smooth cone. They stay clear of the way and of the faces.
-    static IEnumerable<MeshCollider> Outcrops(Transform root)
+    /// `spots` and `free` are for rock elsewhere: where to try, and what has to stay open.
+    internal static IEnumerable<MeshCollider> Outcrops(Transform root, List<(Vector3 at, float reach)> spots = null, Func<Vector3, bool> free = null)
     {
         var chance = new System.Random(5);
         float Any(float a, float b) => a + (b - a) * (float)chance.NextDouble();
-        var spots = new List<(Vector3 at, float reach)>();
-        foreach (var p in Pitches)
+        bool own = spots == null;
+        spots ??= new List<(Vector3 at, float reach)>();
+        if (own) foreach (var p in Pitches)
             for (int k = 0; k < 4; k++) spots.Add((p.At((k % 2 * 2 - 1) * (p.wide / 2 + 5), p.high * (0.2f + 0.45f * (k / 2)), -p.Depth / 2), 4));
-        foreach (var way in Ways)
+        if (own) foreach (var way in Ways)
             for (int i = 1; i < way.Length; i++)
                 if (Vector3.Distance(way[i - 1], way[i]) > 5)
                 {
@@ -328,7 +330,7 @@ public static class WallBuilder
                         for (int i = -5; i <= 5 && clear; i++)
                         {
                             var q = foot + turn * Local(i / 5f, j / 10f);
-                            clear = Clear(q);
+                            clear = (free ?? Clear)(q);
                             float above = q.y - Y(q.x, q.z);
                             if (j == 0 || Mathf.Abs(i) == 5) { if (above > 0.1f) open++; }
                             else if (above > 0) seen++;
@@ -453,7 +455,7 @@ public static class WallBuilder
     };
 
     /// A low wall against the wind, a bag, and a stone to sit on with the view ahead.
-    static Transform Bivouac(Transform root, Vector3 at, float yaw)
+    internal static Transform Bivouac(Transform root, Vector3 at, float yaw)
     {
         var turn = Quaternion.Euler(0, yaw, 0); // the way one looks
         GameObject Put(string asset, Vector3 off, float spin, float size = 1)

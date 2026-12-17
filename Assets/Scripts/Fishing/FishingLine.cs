@@ -13,7 +13,9 @@ class FishingLine
 
     public float Strain => Tension / Stiffness;
 
-    public FishingLine(Vector3 tip, Vector3 end)
+    public FishingLine(Vector3 tip, Vector3 end) => Lay(tip, end);
+
+    public void Lay(Vector3 tip, Vector3 end)
     {
         for (int i = 0; i < Points.Length; i++) Points[i] = Before[i] = Vector3.Lerp(tip, end, i / (Points.Length - 1f));
     }

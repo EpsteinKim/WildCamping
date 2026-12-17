@@ -38,6 +38,7 @@ PAGES = ["""9월 3일. 맑다가 저녁에 흐림.
 장작을 조금 썼고, 비가 그친 사이에 쓴 만큼 다시 패 두었다.
 등은 처마에 걸었다. 여기서 물가가 보이니 물가에서도 이게 보일 것이다.
 콩 통조림. 깡통은 씻어서 선반에 올렸다.
+비가 오기 전에 호수에 동그라미가 잔뜩 번졌다. 물고기가 먼저 안다.
 
 지붕이 한 군데 샌다. 양동이에 물 떨어지는 소리를 듣다가 잤다.""",
 """9월 19일. 맑고 추움.
@@ -63,7 +64,16 @@ PAGES = ["""9월 3일. 맑다가 저녁에 흐림.
 8월 20일. 소나기. 배를 뒤집어 놓고 그 밑에서 비를 피함. 젖은 건빵.
 10월 7일. 첫 서리. 미역국. 까마귀가 소나무에서 끝까지 안 내려옴.
 
-종이 남음. 연필은 깡통 바닥에."""]
+종이 남음. 연필은 깡통 바닥에.""",
+# The sheet under a stone at the tarn behind the summit. Saved as tarn_note_d.jpg.
+"""정상 너머 물. 온 사람은 적고 갈 것.
+
+7월 3일. 맑음. 한낮에는 물도 고기도 잠잠. 해가 턱에 걸리자 돌 곁까지 나옴.
+7월 4일. 깔따구가 낮게 날고 동그라미가 번지더니 비. 그 전이 제일 바빴음.
+7월 5일. 비 그침. 또 동그라미. 밥을 태움.
+8월 9일. 은빛 나는 놈 하나. 아래 호수에는 없는 것. 돌려보냄.
+
+내려가서 말하지 않기로 함."""]
 
 W, H, LEFT, TOP, LINE, SIZE = 1024, 1453, 118, 158, 76, 66
 font, out = sys.argv[1], sys.argv[2]
@@ -107,5 +117,5 @@ for k, text in enumerate(PAGES):
     # Pencil catches on the grain of the paper.
     a = (a * (.72 + .4 * np.clip(rng.normal(.5, .33, (H, W)), 0, 1)) * (.82 + .25 * soft(rng, 9)))[..., None]
     paper = paper * (1 - np.clip(a, 0, 1) * .86) + np.array([.16, .16, .18]) * np.clip(a, 0, 1) * .6
-    Image.fromarray((np.clip(paper, 0, 1) * 255).astype(np.uint8)).save(f'{out}/{"island_note" if k == 8 else f"page_{k}"}_d.jpg', quality=90)
+    Image.fromarray((np.clip(paper, 0, 1) * 255).astype(np.uint8)).save(f'{out}/{({8: "island_note", 9: "tarn_note"}).get(k, f"page_{k}")}_d.jpg', quality=90)
     print('page', k, row, 'lines')

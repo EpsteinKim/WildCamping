@@ -28,7 +28,7 @@ public static class Wary
     }
 
     /// Alarm per second from someone who moves at `pace` m/s so many metres away. Standing still one is a tree, until close by.
-    public static float Steps(float away, float pace, float shy) => 4 * Mathf.Clamp01(1 - away / (1.5f + pace * (1.3f + 0.9f * shy)));
+    public static float Steps(float away, float pace, float shy) => 4 * Mathf.Clamp01(1 - away / (1.5f + pace * (1.8f + shy)));
 
     /// Alarm per second from a shadow that lies over the fish; one that does not move soon counts as shade.
     public static float Shade(float pace, float shy) => Mathf.Clamp01(pace / 0.6f) * (1.2f + 1.5f * shy);

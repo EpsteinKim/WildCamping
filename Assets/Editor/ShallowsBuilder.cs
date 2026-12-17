@@ -249,7 +249,7 @@ public static class ShallowsBuilder
         bool card = picture != "shallows_d.png";
         var m = Forest.Surface(name, picture, card ? null : "shallows_n.jpg", true, Art, "WildCamping/Shallows");
         foreach (var k in new[] { "_WATER_PAD", "_WATER_WEED" }) if (k == moves) m.EnableKeyword(k); else m.DisableKeyword(k);
-        m.SetFloat("_Smoothness", moves == "_WATER_PAD" ? 0.42f : 0.25f);
+        m.SetFloat("_Smoothness", moves == "_WATER_PAD" ? 0.3f : 0.25f);
         m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.5f, 0.52f, 0.32f) : new Color(0.82f, 0.82f, 0.74f));
         EditorUtility.SetDirty(m);
         return m;

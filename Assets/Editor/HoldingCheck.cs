@@ -118,7 +118,7 @@ public static class HoldingCheck
             var p = middle + Quaternion.Euler(0, (float)dice.NextDouble() * 360, 0) * Vector3.forward * ((float)dice.NextDouble() * reach);
             float depth = -Ground(p);
             var c = Shallows.At(p);
-            bool good = kind switch { "붕어" => p.x > 800 && depth is > 0.88f and < 1.4f && c.weeds > 0.3f, "잉어" => depth is > 1.3f and < 2.4f, _ => depth > 1.3f };
+            bool good = kind switch { "붕어" => p.x > 800 && depth is > 0.88f and < 1.4f && c.weeds > 0.3f, "잉어" => depth is > 1.2f and < 2.4f && c.weeds < 0.3f, _ => depth > 1.3f };
             if (!good) continue;
             for (int a = 0; a < 36; a++)
                 for (float d = 6; d < 13; d += 0.5f)
@@ -159,7 +159,7 @@ public static class HoldingCheck
         Step(30);
         Must(g.fish.All(f => f.Seen && f.doing == Holding.Doing.Idle), $"they bear one who stands still at {(home - bank).magnitude:0.0} m");
         float strayed = g.fish.Max(f => new Vector2(f.at.x - home.x, f.at.z - home.z).magnitude);
-        Must(strayed < 2.2f && g.fish.All(f => f.at.y > Ground(f.at) && f.at.y < -0.1f), $"and stay in their weed, {strayed:0.0} m off at most");
+        Must(strayed < 2.2f && g.fish.All(f => f.at.y > Ground(f.at) && f.at.y < -0.1f && f.at.y > -0.9f), $"and stay in their weed, {strayed:0.0} m off at most");
         var start = player.transform.position;
         float went = 0, bolted = -1;
         Step(4, () => { if (bolted >= 0) return; went += 2.4f * Dt; player.transform.position = start + (home - bank).normalized * went; if (g.fish.Any(f => f.doing == Holding.Doing.Bolt)) bolted = (home - player.transform.position).magnitude; });
@@ -197,10 +197,10 @@ public static class HoldingCheck
             typeof(Angler).GetField("wait", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 99f); // nobody unseen
             if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
             {
-                angler.Reel = false; Step(0.6f);
+                Step(Dt * 2); angler.Reel = false; Step(0.6f); // the angler has to see it wound in before the button is let go
                 angler.Hold = true; Step(hold); angler.Hold = false; Step(3);
                 time += 4; casts++; lies = 0;
-                float off = new Vector2(angler.Sim.FloatPosition.x - bank.x, angler.Sim.FloatPosition.z - bank.z).magnitude, want = (home - bank).magnitude + 1.2f;
+                float off = new Vector2(angler.Sim.FloatPosition.x - bank.x, angler.Sim.FloatPosition.z - bank.z).magnitude, want = (home - bank).magnitude + 3;
                 hold = Mathf.Clamp(hold + (want - off) * 0.03f, 0.05f, 1);
                 if (casts < 5) Debug.Log($"HOLDING cast {casts}: {off:0.0} m of {want:0.0}, {string.Join(" ", g.fish.Select(f => $"{f.doing} {f.alarm:0.0}"))}, \"{angler.Note}\"");
                 continue;
@@ -248,7 +248,7 @@ public static class HoldingCheck
             var g = Settle(kind, waters, home, many, kg);
             for (float t = 0; t < 9; t += Dt) life.Tick(Dt);
             var mid = g.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / g.fish.Count;
-            var side = g.habit == Habit.Still ? Quaternion.Euler(0, -75, 0) * g.face : (bank - home).normalized; // the rock is behind a mandarin
+            var side = g.habit == Habit.Still ? Quaternion.Euler(0, -75, 0) * g.face : Quaternion.Euler(0, 110, 0) * new Vector3(life.Sunward.x, 0, life.Sunward.z).normalized; // the rock is behind a mandarin; the others with the sun from the side
             var from = mid + side * away; from.y = high;
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(mid - from));
             cam.fieldOfView = lens;
@@ -262,9 +262,9 @@ public static class HoldingCheck
             Object.DestroyImmediate(plants);
             Debug.Log($"HOLDING picture {folder}/{name}: {kind} {string.Join(" ", g.fish.Select(f => $"{f.kg:0.0} kg at {f.at}"))}, floor {Ground(mid):0.0}, from {from}");
         }
-        Shot("1-crucian-bank", "붕어", Waters.Lake, 7.8f, 3, 0.6f, 5, 1.8f, 65);
-        Shot("2-crucian-close", "붕어", Waters.Lake, 10, 3, 0.6f, 2.2f, 1.6f, 45);
-        Shot("3-carp-boat", "잉어", Waters.Lake | Waters.Bay, 13.5f, 2, 4, 4, 1.15f, 65);
+        Shot("1-crucian-bank", "붕어", Waters.Lake, 8.8f, 3, 0.8f, 4, 1.8f, 60);
+        Shot("2-crucian-close", "붕어", Waters.Lake, 10, 3, 0.8f, 1.8f, 1.5f, 45);
+        Shot("3-carp-boat", "잉어", Waters.Lake | Waters.Bay, 13.5f, 2, 4, 3, 1.15f, 60);
         Shot("4-carp-evening", "잉어", Waters.Lake | Waters.Bay, 17.5f, 2, 4, 5, 2, 50);
         Shot("5-mandarin-rock", "쏘가리", Waters.Lake | Waters.Rocks, 18, 1, 1.4f, 2.6f, 2, 50);
     }

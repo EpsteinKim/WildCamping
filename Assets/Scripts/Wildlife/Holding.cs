@@ -108,7 +108,7 @@ public class Holding : Creature
         var waters = Wildlife.Kind(best);
         w.Woods.Near(best, 7, stones);
         if (stones.Exists(Great)) waters |= Waters.Rocks;
-        if (dice.NextDouble() > 0.18f * Appetite.At(waters, depth, Save.Clock())) return;
+        if (dice.NextDouble() > 0.08f + 0.1f * Appetite.At(waters, depth, Save.Clock())) return;
         Choose(key, dice, waters, best, level, depth, default, cover);
     }
 
@@ -151,6 +151,7 @@ public class Holding : Creature
                 float depth = w.Depth(q);
                 q.y = level - Mathf.Min(depth - 0.22f, 0.75f);
                 if (depth < most || Physics.CheckSphere(q, 0.24f)) continue;
+                if (Physics.Raycast(q, Vector3.up + out_ * 0.8f, 4)) break; // under another stone nobody sees it
                 // Along the stone, not away from it.
                 (most, p, face, found) = (depth, q, Quaternion.Euler(0, 75, 0) * out_, true);
                 break;
@@ -195,11 +196,11 @@ public class Holding : Creature
         if (f == keen) keen = null;
     }
 
-    /// Where it swims over that ground: crucians with the mouth at the bottom, cruisers where one sees their backs.
+    /// Where it swims over that ground, so high that one sees its back: crucians half way up the stems, cruisers a little deeper.
     float High(Group g, Vector3 p)
     {
         float depth = g.level - w.GroundAt(p);
-        return g.level - (g.habit == Habit.Nose ? Mathf.Max(0.25f, depth - 0.12f) : Mathf.Clamp(depth * 0.4f, 0.22f, 0.65f));
+        return g.level - Mathf.Clamp(depth * 0.4f, 0.22f, g.habit == Habit.Nose ? 0.5f : 0.6f);
     }
 
     Vector3 Station(Group g, One f, bool first)
@@ -321,7 +322,7 @@ public class Holding : Creature
                 break;
             case Habit.Nose:
                 if (Flat(f.at, f.goal) > 0.12f) { Swim(g, f, f.goal, 0.16f, dt); break; }
-                // Head down in the mud, now and then on its side: that is the flash one sees.
+                // Head down between the stems, now and then on its side: that is the flash one sees.
                 Hold(f, f.way + Vector3.down * (0.55f + 0.2f * Wave(f.seed, w.Now * 0.8f)), dt);
                 if (f.time > 0) break;
                 f.time = Random.Range(3f, 9f);

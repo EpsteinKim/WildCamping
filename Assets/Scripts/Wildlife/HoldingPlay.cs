@@ -98,11 +98,11 @@ public static class HoldingPlay
                 var sim = angler.Sim;
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
-                    angler.Reel = false; yield return new WaitForSeconds(0.5f);
+                    yield return null; yield return null; angler.Reel = false; yield return new WaitForSeconds(0.5f); // it has to see the line wound in first
                     angler.Hold = true; yield return new WaitForSeconds(hold); angler.Hold = false; yield return new WaitForSeconds(3);
                     var f = angler.Sim.FloatPosition; float off = new Vector2(f.x - bank.x, f.z - bank.z).magnitude;
                     Log($"float {off:0.0} m out, fish at {way.magnitude:0.0}");
-                    hold = Mathf.Clamp(hold + (way.magnitude + 1 - off) * 0.03f, 0.05f, 1); lies = 0;
+                    hold = Mathf.Clamp(hold + (way.magnitude + 3 - off) * 0.03f, 0.05f, 1); lies = 0;
                     continue;
                 }
                 lies += Time.deltaTime;

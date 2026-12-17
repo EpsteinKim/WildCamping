@@ -174,9 +174,10 @@ public static class TarnRock
         for (int side = -1; side <= 1; side += 2)
             for (float up = 17; up < 66;)
             {
+                if (Tarn.Out(middle(up)) < 9) { up += 1; continue; } // the mouth of it stays wide
                 Vector2 at = middle(up), along = (middle(up + 2) - middle(up - 2)).normalized, way = new Vector2(along.y, -along.x) * side;
                 var like = WallBuilder.Pitches[dice.Next(12)];
-                at += way * (5.2f + up * 0.05f + Any(-0.6f, 0.9f));
+                at += way * (5.8f + up * 0.05f + Any(-0.6f, 0.9f));
                 float out_ = Tarn.Out(at), y = L + 0.04f + out_ * 0.3f + Mathf.Max(0, out_ - 4) * 0.5f, high = Any(10, 17);
                 var into = Quaternion.Euler(0, Any(-12, 12), 0) * new Vector3(way.x, 0, way.y);
                 float Over(float tall, float aside) { var q = at + way * (tall * like.Slope + 2 * tall / like.high) + along * aside; return natural(q) - y - tall; }
@@ -319,8 +320,9 @@ public static class TarnRock
             var way = rise.normalized;
             float high = first ? Any(4, 11) : Any(6, 12);
             // Lower it until its top ends in the mountain.
-            while (high >= 3.4f && up(p + way * (high * like.Slope + 2.2f * high / like.high)) < up(p) - 0.6f + high * 0.96f - (first ? 0.8f : 0)) high -= 1;
-            if (high < 3.4f) continue;
+            float least = first ? 2.4f : 4.5f;
+            while (high >= least && up(p + way * (high * like.Slope + 2.2f * high / like.high)) < up(p) - 0.6f + high * (first ? 0.8f : 0.96f)) high -= first ? 0.5f : 1;
+            if (high < least) continue;
             var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y), soft = apart < 49 };
             bool fits = true;
             for (int a = -2; a <= 2 && fits; a++)
@@ -328,7 +330,7 @@ public static class TarnRock
                 {
                     var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
                     var at = new Vector2(q.x, q.z);
-                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f)) && (b < 2 || up(at) > up(p) + high * 0.72f);
+                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f)) && (b < 2 || up(at) > up(p) + high * (p.x < Tarn.Centre.x - 6 ? 0.85f : 0.3f)); // in the west it would stand against the sky as a horn
                 }
             if (fits) all.Add(s);
         }

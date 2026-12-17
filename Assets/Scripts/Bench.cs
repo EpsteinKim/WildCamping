@@ -137,6 +137,8 @@ public static class Bench
                 var draw = new double[400];
                 long made = 0, held = System.GC.GetTotalMemory(false);
                 int swept = System.GC.CollectionCount(0);
+                var mirror = typeof(Mirror).GetField("drawing", (System.Reflection.BindingFlags)40);
+                var slow = new System.Collections.Generic.List<string>();
                 var timing = new FrameTiming[1];
                 for (int i = 0; i < ms.Length; i++)
                 {
@@ -146,6 +148,7 @@ public static class Bench
                     if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) (gpu[i], cpu[i], draw[i]) = (timing[0].gpuFrameTime, timing[0].cpuMainThreadFrameTime, timing[0].cpuRenderThreadFrameTime);
                     long now = System.GC.GetTotalMemory(false);
                     made += System.Math.Max(0, now - held); // what a collection takes away is not counted
+                    if (ms[i] > 25) slow.Add($"{ms[i]:0} ms at frame {i} ({System.DateTime.Now:HH:mm:ss.f}, main thread {cpu[i]:0}, gpu {gpu[i]:0}, garbage {(now - held) / 1024} KB, collections {System.GC.CollectionCount(0) - swept}{(mirror?.GetValue(null) is Mirror m && m ? ", mirror drawing" : "")})");
                     held = now;
                 }
                 swept = System.GC.CollectionCount(0) - swept;
@@ -157,6 +160,7 @@ public static class Bench
                 System.Array.Sort(draw);
                 report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  cpu {cpu[200]:0.0}, p95 {cpu[380]:0.0}  render thread {draw[200]:0.0}  garbage {made / 400 / 1024.0:0.0} KB a frame, {swept} collections  | {run} | gpu {frames}");
                 File.WriteAllText(Path.Combine(folder, "now.txt"), "");
+                foreach (var one in slow) report.WriteLine($"{name,-9} SLOW {one}");
                 for (int shot = 0; shot < 2; shot++)
                 {
                     Save(rt, $"{name}-{shot}");

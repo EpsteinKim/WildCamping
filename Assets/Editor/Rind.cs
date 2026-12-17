@@ -16,7 +16,7 @@ class Rind : AssetPostprocessor
     public const float Most = 0.006f;
 
     /// Raise this with every change below, or faces that are already imported stay as they were. It imports all models of the project again.
-    public override uint GetVersion() => 2;
+    public override uint GetVersion() => 3;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Corner { public float3 at; public uint normal, tangent, colour; public float2 uv; }
@@ -29,6 +29,7 @@ class Rind : AssetPostprocessor
             var look = filter.GetComponent<MeshRenderer>();
             var sizes = look.sharedMaterials.Select(m => m.name.StartsWith("mountainside") ? 2048f : 4096).ToArray();
             var skin = new Skin(filter.sharedMesh, sizes);
+            skin.Blunt(filter.sharedMesh);
             if (filter.name.EndsWith("_LOD0"))
             {
                 var near = new GameObject(filter.name.Replace("_LOD0", "_NEAR"));
@@ -89,6 +90,47 @@ class Rind : AssetPostprocessor
                         normals[a] += Vector3.Cross(u, v).normalized * Vector3.Angle(u, v);
                     }
             for (int i = 0; i < normals.Length; i++) normals[i].Normalize();
+        }
+
+        /// Thinning the scans left needles and blades no thicker than paper. Each point that stands out too far from those around it goes back to where broken rock would end.
+        public void Blunt(Mesh mesh)
+        {
+            const float Most = 0.5f; // of the length of the edges around it: a square corner of a block has less
+            var around = new HashSet<int>[at.Count];
+            for (int i = 0; i < around.Length; i++) around[i] = new();
+            foreach (var t in tris)
+                for (int i = 0; i < t.Count; i++)
+                {
+                    int a = place[t[i]], b = place[t[i % 3 == 2 ? i - 2 : i + 1]];
+                    if (a != b) { around[a].Add(b); around[b].Add(a); }
+                }
+            var moved = new HashSet<int>();
+            for (int pass = 0; pass < 6; pass++)
+            {
+                Normals();
+                var to = at.ToArray();
+                for (int i = 0; i < to.Length; i++)
+                {
+                    if (around[i].Count < 3) continue;
+                    var mean = Vector3.zero;
+                    float length = 0;
+                    foreach (int k in around[i]) { mean += at[k]; length += Vector3.Distance(at[k], at[i]); }
+                    var off = at[i] - mean / around[i].Count;
+                    float far = off.magnitude, most = length / around[i].Count * Most;
+                    if (far <= most || Vector3.Dot(off, normals[i]) < far * 0.5f) continue; // along the rim, or a hollow
+                    to[i] -= off * (1 - most / far);
+                    moved.Add(i);
+                }
+                for (int i = 0; i < to.Length; i++) at[i] = to[i];
+            }
+            Normals();
+            for (int i = 0; i < at.Count; i++) flat[i] = at[i];
+            var touched = new HashSet<int>(moved.SelectMany(i => around[i]).Concat(moved));
+            var bent = mesh.normals;
+            for (int i = 0; i < bent.Length; i++) if (touched.Contains(place[i])) bent[i] = normals[place[i]];
+            mesh.vertices = place.Select(i => at[i]).ToArray();
+            mesh.normals = bent;
+            Debug.Log($"BLUNT {mesh.name}: {moved.Count} of {at.Count}");
         }
 
         static float Noise(Vector3 p) => Mathf.PerlinNoise(p.x * 23 + p.y * 7 + 300, p.z * 23 - p.y * 11 + 300) + Mathf.PerlinNoise(p.y * 23 + p.z * 9 + 300, p.x * 19 + p.z * 5 + 300) - 1;

@@ -84,7 +84,7 @@ public static class ShallowsBuilder
             Plant("weed_0", Shallows.Kind.Weed, weeds, weeds, 7, 18, 55), Plant("weed_1", Shallows.Kind.Weed, weeds, weeds, 7, 18, 55),
         };
         (s.stands, s.haunts) = (stands.ToArray(), haunts.ToArray());
-        s.rustles = SoundBuilder.Takes("Steps/grass");
+        s.rustles = SoundBuilder.Takes("Water/reed");
         Calm();
         AssetDatabase.SaveAssets();
         Debug.Log($"SHALLOWS ADDED {stands.Count} stands ({string.Join(" ", s.plants.Select((p, k) => p.kind + ":" + stands.Count(t => t.plant == k)))}), {haunts.Count} haunts, way to the island {(Clear(landing, isle) ? "open" : "BLOCKED")}");

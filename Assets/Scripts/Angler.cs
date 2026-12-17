@@ -21,6 +21,8 @@ public partial class Angler : MonoBehaviour
     public FishingSim Sim { get; private set; }
     public string Note { get; private set; } = "왼쪽 버튼을 눌렀다 놓으면 던집니다";
     public float CaughtKg { get; private set; }
+    /// Of the fish that is at the bait, on the hook or in the hand.
+    public float Kilograms => kg;
     /// Every fish of this journey, oldest first.
     public static List<Catch> Catches { get; private set; } = new();
 

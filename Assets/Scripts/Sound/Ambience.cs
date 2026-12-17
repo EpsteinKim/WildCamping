@@ -7,7 +7,7 @@ public class Ambience : MonoBehaviour
 {
     public Terrain ground;
     public AudioClip treesSoft, treesStrong, windOpen, windHigh, lakeCalm, lakeWaves, crickets;
-    public AudioClip[] birds, owls, loons;
+    public AudioClip[] birds, owls, loons, trunks;
 
     /// The hour of the day, 0..24. The day clock sets this: Ambience.Hour = () => clock.Hour;
     public static Func<float> Hour = () => 18.5f;
@@ -54,7 +54,7 @@ public class Ambience : MonoBehaviour
     readonly AudioSource[] soft = new AudioSource[Sides], strong = new AudioSource[Sides], swarms = new AudioSource[Swarms];
     readonly float[] dense = new float[Sides];
     Singer[] singers;
-    float rough = 0.5f, bare, moved;
+    float rough = 0.5f, bare, moved, sheltered, hush, chorus;
 
     void Start()
     {
@@ -78,18 +78,21 @@ public class Ambience : MonoBehaviour
             swarms[i].transform.position = Vector3.down * 1000; // too far, so it is placed when first needed
         }
 
-        singers = new Singer[8];
+        singers = new Singer[9];
         for (int i = 0; i < 6; i++)
         {
             float shy = i / 6f; // fewer sing outside the dawn chorus
             singers[i] = new Singer
             {
-                songs = birds, awake = () => Mathf.Clamp01(Mathf.Max(Between(4, 9, 1), 0.35f * Between(8, 18, 1), 0.5f * Between(17, 20.5f, 1)) - shy * 0.6f),
+                songs = birds, // Before rain they fall silent one after the other; as it clears they all begin at once.
+                awake = () => Mathf.Clamp01(Mathf.Max(Between(4, 9, 1), 0.35f * Between(8, 18, 1), 0.5f * Between(17, 20.5f, 1), 0.85f * chorus * Between(4.5f, 20, 0.5f)) - shy * 0.6f) * (1 - hush),
                 pause = new Vector2(2.5f, 8), rest = new Vector2(6, 40), away = new Vector2(14, 75), most = 8, volume = 0.75f, near = 20, high = 9,
             };
         }
         singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 60, high = 11 };
         singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
+        // Trunks that lean on one another, now and then, when a gust moves the crowns: most of what is heard of a wood at night.
+        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2 };
         foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
     }
 
@@ -114,10 +117,19 @@ public class Ambience : MonoBehaviour
             Voices.Run(strong[i], loud * Mathf.Pow(Mathf.Clamp01((blow - 0.35f) / 0.6f), 1.5f));
         }
 
-        if ((moved -= dt) < 0 || ease == 1) { moved = 0.5f; bare = Bareness(here); }
-        Voices.Run(open, level * (0.15f + 0.75f * gust) * (1 - 0.75f * around) * (1 - 0.6f * bare));
+        if ((moved -= dt) < 0 || ease == 1)
+        {
+            moved = 0.5f;
+            bare = Bareness(here);
+            // The tarn lies in a hollow that the wind goes over; Waterside has it up on the ridge.
+            sheltered = Mathf.InverseLerp(130, 70, Vector3.Distance(here, new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y)));
+            double clock = Save.Clock();
+            float before = Appetite.Before(clock);
+            (hush, chorus) = (0.95f * before * before, Appetite.After(clock));
+        }
+        Voices.Run(open, level * (0.15f + 0.75f * gust) * (1 - 0.75f * around) * (1 - 0.6f * bare) * (1 - 0.5f * sheltered));
         high.pitch = 0.92f + 0.16f * gust;
-        Voices.Run(high, level * bare * (0.2f + 0.75f * gust) * (1 - 0.5f * around));
+        Voices.Run(high, level * bare * (0.2f + 0.75f * gust) * (1 - 0.5f * around) * (1 - 0.6f * sheltered));
 
         float shore = Shore(here, out var edge);
         rough = Mathf.Lerp(rough, Wind.Gust(edge) * force, 1 - Mathf.Exp(-0.25f * dt));
@@ -147,7 +159,7 @@ public class Ambience : MonoBehaviour
     void Insects(Vector3 here, float dt, float level)
     {
         // Too cold for them high up.
-        float night = Between(19.5f, 5, 1.5f) * Mathf.InverseLerp(380, 200, here.y) * Mathf.Clamp01(1 - 3 * Weather.Now.Rain) * level * 0.4f;
+        float night = Between(19.5f, 5, 1.5f) * Mathf.InverseLerp(380, 200, here.y) * Mathf.Clamp01(1 - 3 * Weather.Now.Rain) * (1 - 0.6f * hush) * level * 0.4f;
         foreach (var s in swarms)
         {
             bool far = (s.transform.position - here).sqrMagnitude > 45 * 45;

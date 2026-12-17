@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
-public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch }
+public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take }
 
 /// The two other rods. The fly line and the lure lead to a fish on the line; from there on the fight, the landing and the letting go are those of the float.
 public partial class Angler
@@ -62,6 +62,7 @@ public partial class Angler
     const float Pull = 0.5f, PullSeconds = 0.85f; // metres of line and seconds for one pull of the hand and its way back
 
     FlyLine cast;
+    public FlyLine FlyCast => cast;
     Chase chase;
     Species comer;
     Tackle next;
@@ -278,7 +279,7 @@ public partial class Angler
         if (Way == Tackle.Lure)
         {
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
-            Did?.Invoke(TackleSound.Bump, lure.position);
+            Did?.Invoke(TackleSound.Take, lure.position);
             Teach("lure-take", "덜컥 물었다! 왼쪽 버튼으로 챕니다");
             return;
         }

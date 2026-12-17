@@ -397,7 +397,7 @@ public class Holding : Creature
         }
         if (!any) return;
         g.back = w.Now + Random.Range(70f, 160f);
-        Wildlife.Say(WildSound.FishScatter, g.home, 0.5f);
+        Wildlife.Say(WildSound.FishBolt, g.home, 0.5f);
         // A boil where they stood.
         var top = g.fish[0].at; top.y = g.level;
         w.Get<Rings>().Drop(top, 0.9f, 0.35f);

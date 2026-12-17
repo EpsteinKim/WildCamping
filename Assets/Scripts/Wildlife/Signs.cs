@@ -43,6 +43,7 @@ public class Signs : Creature
             if (w.Now < s.at) continue;
             soon.RemoveAt(i);
             rings.Drop(s.where, s.reach, s.force);
+            if (s.force < 0.3f) Wildlife.Say(WildSound.FishDimple, s.where, 0.5f);
         }
         if ((wait -= dt) < 0) { wait = Random.Range(7f, 18f); Lake(); }
         Fall(dt);
@@ -162,5 +163,6 @@ public class Smelt : Shoal
         var at = fish[Random.Range(0, fish.Count)].at;
         at.y = 0;
         w.Get<Rings>().Drop(at, Random.Range(0.2f, 0.4f), 0.2f);
+        Wildlife.Say(WildSound.FishDimple, at, 0.4f);
     }
 }

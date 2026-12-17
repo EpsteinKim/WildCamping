@@ -99,10 +99,13 @@ public static class StoneBuilder
             return skin;
         }
         (stone.fillet, stone.whiteFillet) = (Meat("fillet", false), Meat("fillet_white", true));
-        stone.sizzling = SoundBuilder.Clip("Camp/sizzle");
+        var sounds = new GameObject("Stone sounds").AddComponent<StoneSounds>();
+        (sounds.stone, sounds.camper) = (stone, player.GetComponent<Camper>());
+        (sounds.wet, sounds.fat, sounds.dance, sounds.rain) = (SoundBuilder.Clip("Camp/fry_wet"), SoundBuilder.Clip("Camp/fry_fat"), SoundBuilder.Clip("Camp/dance"), SoundBuilder.Clip("Rain/stone"));
+        (sounds.peels, sounds.pops) = (SoundBuilder.Takes("Camp/peel"), SoundBuilder.Takes("Camp/pop"));
         stone.thuds = SoundBuilder.Takes("Steps/rock");
         stone.scrapes = SoundBuilder.Takes("Steps/cliff");
-        stone.pats = SoundBuilder.Takes("Fishing/land");
+        stone.pats = SoundBuilder.Takes("Camp/lay");
         stone.bites = SoundBuilder.Takes("Camp/bite");
         AssetDatabase.SaveAssets();
         Debug.Log($"STONE ADDED {top - CampBuilder.OnGround(at).y:0.000} m over the ground, coals {heap}, waits {away:0.00} m away");

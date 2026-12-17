@@ -27,6 +27,12 @@ public static class SoundBuilder
         place.birds = Takes("Ambience/bird");
         place.owls = Takes("Ambience/owl");
         place.loons = Takes("Ambience/loon");
+        place.trunks = Takes("Ambience/trunk");
+
+        var side = place.gameObject.AddComponent<Waterside>();
+        (side.glide, side.ripple, side.reeds, side.ridge) = (Clip("Water/glide"), Clip("Stream/trickle"), Clip("Water/reeds"), Clip("Ambience/ridge"));
+        side.blades = Takes("Water/reed");
+        place.gameObject.AddComponent<FishWater>().marks = Enum.GetNames(typeof(FishWater.Mark)).Select(m => new FishWater.Set { takes = Takes("Rise/" + m.ToLower()) }).ToArray();
 
         var animals = place.gameObject.AddComponent<AnimalSounds>();
         animals.loons = place.loons;
@@ -34,7 +40,6 @@ public static class SoundBuilder
         animals.raptors = Takes("Ambience/raptor");
         animals.wings = Takes("Fishing/cast");
         animals.splashes = Takes("Fishing/plop");
-        animals.rises = Takes("Fishing/nibble");
         animals.hooves = Takes("Steps/forest");
         animals.paws = Takes("Steps/grass");
 
@@ -50,11 +55,16 @@ public static class SoundBuilder
         tackle.takes = Takes("Fishing/take");
         tackle.thrashes = Takes("Fishing/thrash");
         tackle.landings = Takes("Fishing/land");
-        tackle.snap = new[] { Clip("Fishing/snap") };
+        tackle.snap = Takes("Fishing/snap");
         tackle.slack = new[] { Clip("Fishing/slack") };
         tackle.reel = Clip("Fishing/reel");
         tackle.drag = Clip("Fishing/drag");
         tackle.strain = Clip("Fishing/strain");
+        tackle.hum = Clip("Fishing/hum");
+        (tackle.lineAir, tackle.flyReel, tackle.flyRun, tackle.throb) = (Clip("Fishing/line_air"), Clip("Fishing/flyreel"), Clip("Fishing/flyrun"), Clip("Fishing/throb"));
+        (tackle.strokes, tackle.tugs, tackle.strips, tackle.pickups, tackle.flyDowns) = (Takes("Fishing/stroke"), Takes("Fishing/tug"), Takes("Fishing/strip"), Takes("Fishing/pickup"), Takes("Fishing/flydown"));
+        (tackle.spoons, tackle.minnows, tackle.knocks, tackle.gear, tackle.baits) = (Takes("Fishing/spoon"), Takes("Fishing/minnow"), Takes("Fishing/knock"), Takes("Fishing/gear"), Takes("Fishing/bait"));
+        (tackle.snags, tackle.shakes, tackle.frees, tackle.tears, tackle.twigs) = (Takes("Fishing/snag"), Takes("Fishing/shake"), Takes("Fishing/free"), Takes("Fishing/tear"), Takes("Water/reed"));
 
         var fire = Object.FindAnyObjectByType<Campfire>();
         var camper = player.GetComponent<Camper>();

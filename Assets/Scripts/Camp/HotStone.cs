@@ -16,7 +16,6 @@ public class HotStone : Chore
     /// Whole, and after the first and second bite.
     public Mesh[] fillets;
     public Material fillet, whiteFillet;
-    public AudioClip sizzling;
     public AudioClip[] thuds, scrapes, pats, bites;
 
     public const float Wide = 0.56f, Deep = 0.36f, Thick = 0.045f;
@@ -53,11 +52,10 @@ public class HotStone : Chore
     MaterialPropertyBlock block;
     Renderer[] looks;
     Collider solid;
-    AudioSource pan;
     Transform tip;
     Pose lies, from, start;
     Act act;
-    float t, kneel, spit, heard, shownWet = -1;
+    float t, kneel, spit, shownWet = -1;
     bool was, done, kneeling;
     int bitten;
 
@@ -81,7 +79,6 @@ public class HotStone : Chore
 
     void Start()
     {
-        pan = Voices.Source("Stone", slab, sizzling, 1.4f);
         Save.Part("stone", () => On, p =>
         {
             On = p ?? new();
@@ -428,13 +425,7 @@ public class HotStone : Chore
 
         spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
         // Water on a hot stone dances and is gone.
-        float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0, level = Mathf.Clamp01(Mathf.Max(On.Sizzle * 0.85f, Mathf.Max(spit, dancing)));
-        heard = Mathf.Lerp(heard, level, 1 - Mathf.Exp(-7 * dt));
-        if (pan)
-        {
-            pan.pitch = Mathf.Lerp(Mathf.Lerp(0.95f, 1.12f, heard), 1.45f, Mathf.Max(dancing, spit * 0.6f));
-            Voices.Run(pan, heard < 0.01f ? 0 : SoundLevels.Effects * 0.8f * heard);
-        }
+        float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0;
         if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;
         var rate = steam.emission;
         rate.rateOverTime = On.Steam * 12 + On.Smoke * 24 + dancing * 26;

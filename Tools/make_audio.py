@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -363,20 +363,22 @@ def fishing():
             put(x, band(slap, 200) / np.abs(slap).max() * 0.35, t, 1.2 - t / 2)
             t += rng.uniform(0.09, 0.24)
         save(f"Fishing/land_{i}", edges(x, 0.002, 0.3), -19)
-    body = noise(1, 300, 2200) * 0.012 * (1 + 0.5 * np.sin(2 * np.pi * 2 * np.arange(SR) / SR))
-    save("Fishing/reel", clicks(16, 1, 1, (2100, 3900, 6300), True) * 0.35 + body, -24, loop=True)
-    save("Fishing/drag", clicks(40, 1, 1.5, (1700, 3300, 5200), False) * 0.35 + noise(1, 900, 6000) * 0.02, -22, loop=True)
+    # Five seconds, so that no one click comes round often enough to be known again.
+    body = noise(5, 300, 2200) * 0.012 * (1 + 0.5 * np.sin(2 * np.pi * 2 * np.arange(5 * SR) / SR))
+    save("Fishing/reel", clicks(80, 5, 1, (2100, 3900, 6300), True) * 0.35 + body, -24, loop=True)
+    save("Fishing/drag", clicks(200, 5, 1.5, (1700, 3300, 5200), False) * 0.35 + noise(5, 900, 6000) * 0.02, -22, loop=True)
     # A loaded line sings in the wind and the blank groans; both loop because the noise is circular.
     t = np.arange(6 * SR) / SR
     sing = sum(a * noise(6, f * 0.985, f * 1.015, 8) for f, a in ((740, 1), (1115, 0.55), (1490, 0.3))) * (0.7 + 0.3 * np.sin(2 * np.pi * t / 3))
     x = sing * 0.1 + noise(6, 120, 420) * 0.05
     for k in range(7): put(x, creak(rng.uniform(0.25, 0.5), 38, 70, (310, 690, 1250)), 0.85 * k + rng.uniform(0, 0.3), 0.3, wrap=True)
     save("Fishing/strain", x, -22, loop=True)
-    x = put(silence(0.9), ring([1900, 3100, 5300], [0.004, 0.003, 0.002], [1, 0.8, 0.8], 0.1), 0, 1.2)
     n = np.arange(int(0.5 * SR)) / SR
-    put(x, np.sin(2 * np.pi * np.cumsum(620 * np.exp(-n * 5)) / SR) * np.exp(-n / 0.07), 0.003, 0.5)
-    put(x, sweep([(0, 3500, 0.6), (0.3, 1800, 1), (1, 900, 0)], 0.7, 0.4), 0.03, 0.25)
-    save("Fishing/snap", edges(x, 0.0003, 0.2), -18)
+    for i, k in enumerate((1, 0.88, 1.12)):
+        x = put(silence(0.9), ring([1900 * k, 3100 * k, 5300], [0.004, 0.003, 0.002], [1, 0.8, 0.8], 0.1), 0, 1.2)
+        put(x, np.sin(2 * np.pi * np.cumsum(620 * k * np.exp(-n * 5)) / SR) * np.exp(-n / 0.07), 0.003, 0.5)
+        put(x, sweep([(0, 3500, 0.6), (0.3, 1800, 1), (1, 900, 0)], 0.7, 0.4), 0.03, 0.25)
+        save(f"Fishing/snap_{i}", edges(x, 0.0003, 0.2), -18)
     x = put(silence(0.6), np.sin(2 * np.pi * np.cumsum(300 * np.exp(-n * 4)) / SR) * np.exp(-n / 0.06), 0, 0.5)
     save("Fishing/slack", edges(put(x, sweep([(0, 1500, 1), (1, 700, 0)], 0.7, 0.3), 0, 0.3), 0.001, 0.1), -26)
 
@@ -531,7 +533,169 @@ def boat():
     save("Boat/hull", looped(flatten(flatten(tame(band(along, 220), 7), 0.9, 0.5), 0.8, 4)), -24, loop=True)
 
 
-for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring):
+def pitched(x, by):
+    """Played faster, as a smaller thing of the same shape sounds."""
+    return np.interp(np.arange(0, len(x) - 1, by), np.arange(len(x)), x)
+
+def fade(seconds, decay): return np.exp(-np.arange(int(seconds * SR)) / SR / decay)
+
+def splash(n): return load(SRC + f"oneshot/splash/splash_{n:02}.ogg")
+
+def unit(x): return x / np.abs(x).max()
+
+def tackle():
+    """Fly line, lure and bait: what the hands feel through the rod, heard as if it came up the blank."""
+    # Line in the air. The game plays it as fast and as loud as the quickest of it flies, so the rhythm is the caster's own.
+    save("Fishing/line_air", noise(9, 900, 3400, 1.2) + 0.35 * noise(9, 2100, 2900, 3), -24, loop=True)
+    for i in range(3): save(f"Fishing/stroke_{i}", sweep([(0, 260, 0), (0.3, 900 + 120 * i, 1), (0.5, 650, 0.3), (1, 380, 0)], 0.75, 0.55), -24)
+    for i in range(2):
+        x = put(silence(0.35), ring([92, 188, 405, 760], [0.05, 0.035, 0.02, 0.01], [0.5, 1, 0.8, 0.35], 0.3), 0)
+        save(f"Fishing/tug_{i}", edges(put(x, noise(0.05, 2200, 6000) * fade(0.05, 0.006), 0.004, 0.08), 0.002, 0.1), -23)
+    for i in range(4):
+        long = rng.uniform(0.36, 0.46)
+        x = sweep([(0, 2400, 0), (0.2, 4300, 1), (0.75, 3500, 0.75), (1, 2200, 0)], 0.6, long) * (1 + 0.35 * noise(long, 18, 45))
+        for k in range(3): put(x, ring([3300, 5600], [0.002, 0.0015], [1, 0.6], 0.02), rng.uniform(0.06, long - 0.08), np.abs(x).max() * 0.5)
+        save(f"Fishing/strip_{i}", x, -28)
+    for i in range(3):
+        long = rng.uniform(0.26, 0.36)
+        x = put(silence(0.8), noise(long, 1300, 8000) * np.linspace(0.15, 1, int(long * SR)) ** 2 * 0.25, 0)
+        for _ in range(7): put(x, bubble(rng.uniform(1300, 3400), 0.06, rng.uniform(0.004, 0.01), 0.06), long + 0.35 * rng.random() ** 1.5, 0.5 * rng.random())
+        save(f"Fishing/pickup_{i}", edges(x, 0.01, 0.1), -26)
+    for i in range(3): save(f"Fishing/flydown_{i}", edges(put(noise(0.12, 2500, 9000) * fade(0.12, 0.004) * 0.3, bubble(rng.uniform(1900, 2700), 0.06, 0.006, 0.08), 0.004, 0.5), 0.001, 0.05), -30)
+    save("Fishing/flyreel", clicks(60, 5, 2.4, (940, 2150, 3900), False) * 0.4, -24, loop=True)
+    save("Fishing/flyrun", clicks(210, 5, 1.8, (1040, 2350, 4200), False) * 0.4 + noise(5, 500, 2500) * 0.012, -22, loop=True)
+    for i, n in enumerate((15, 12, 14)):
+        x = put(silence(0.6), unit(band(splash(n), 500)), 0, 0.8)
+        save(f"Fishing/spoon_{i}", edges(put(put(x, bubble(rng.uniform(1050, 1450), 0.08, 0.02), 0.012, 0.35), ring([5300, 8100], [0.004, 0.003], [1, 0.6], 0.04), 0, 0.12), 0.0008, 0.1), -21)
+    for i, n in enumerate((10, 9, 3)):
+        x = put(silence(0.7), unit(pitched(band(splash(n), 150), 0.8)), 0, 0.8)
+        save(f"Fishing/minnow_{i}", edges(put(put(x, bubble(rng.uniform(360, 500), 0.08, 0.04), 0.015, 0.4), wood(0.45, 0.2), 0, 0.2), 0.0008, 0.12), -21)
+    x = silence(4)
+    for k in range(35):
+        beat = put(ring([118, 236, 395, 790], [0.03, 0.02, 0.012, 0.006], [0.5, 1, 0.8, 0.3], 0.1), noise(0.03, 2000, 5000) * fade(0.03, 0.004), 0.004, 0.04)
+        put(x, edges(beat, 0.003, 0.02), k / 8.75 + rng.uniform(-0.006, 0.006), rng.uniform(0.6, 1), wrap=True)
+    save("Fishing/throb", x, -26, loop=True)
+    def knock(k=1): return ring(np.array([168, 342, 705, 1240]) * k, [0.032, 0.022, 0.01, 0.006], [1, 0.8, 0.45, 0.25], 0.25)
+    for i in range(4):
+        x = put(put(silence(0.45), knock(), 0), knock(1.1), rng.uniform(0.06, 0.12), rng.uniform(0.4, 0.8))
+        save(f"Fishing/knock_{i}", edges(x, 0.0015, 0.1), -22)
+    for i in range(2):
+        x = put(silence(0.8), ring([84, 171, 338], [0.07, 0.04, 0.015], [1, 0.8, 0.4], 0.4), 0)
+        save(f"Fishing/snag_{i}", edges(put(x, creak(0.4, 26, 52, (240, 530, 990)), 0.06, 0.3), 0.003, 0.15), -23)
+    for i in range(3):
+        x = put(sweep([(0, 400, 0), (0.3, 1100, 1), (1, 500, 0)], 0.7, 0.3), knock(0.8), 0.12, 0.5 * 0.05)
+        save(f"Fishing/shake_{i}", x, -26)
+    for i in range(2):
+        # The blank springs back and swings out.
+        long = 0.7
+        x = noise(long, 160, 700) * fade(long, 0.13) * (0.55 + 0.45 * np.cos(2 * np.pi * 12.5 * np.arange(int(long * SR)) / SR))
+        save(f"Fishing/free_{i}", edges(put(x, sweep([(0, 700, 0), (0.25, 2300, 1), (1, 900, 0)], 0.7, 0.25), 0, 1.5), 0.002, 0.1), -23)
+    leaf = fetched("water", WATER["leaf"])
+    for i, at in enumerate((58.0, 36.5)):
+        x = put(silence(1), edges(unit(band(load(leaf, at, at + 0.55), 500)), 0.02, 0.3), 0, 0.8)
+        for _ in range(9): put(x, bubble(rng.uniform(500, 1500), 0.08, rng.uniform(0.008, 0.02), 0.1), 0.2 + 0.5 * rng.random(), 0.35 * rng.random())
+        save(f"Fishing/tear_{i}", edges(x, 0.01, 0.15), -24)
+    for i in range(3):
+        x = silence(0.5)
+        for k in range(3): put(x, sweep([(0, 600, 0), (0.4, 1250, 1), (1, 700, 0)], 0.8, 0.09), 0.02 + 0.14 * k + rng.uniform(0, 0.03), 1); put(x, noise(0.04, 1500, 5000) * fade(0.04, 0.003), 0.08 + 0.14 * k, 0.06)
+        save(f"Fishing/bait_{i}", edges(x, 0.01, 0.08), -31)
+    # Real gear being handled on a river bank; above the hum of the road and an ambulance.
+    gear = load(SRC + "oneshot/fishing_rod-casting-river.mp3", 130, 150)
+    gear = denoise(band(gear, 1400))
+    for i, (a, b) in enumerate(((144.36, 144.6), (144.98, 145.4), (138.78, 139.1), (142.3, 142.6))): save(f"Fishing/gear_{i}", edges(gear[int((a - 130) * SR):int((b - 130) * SR)], 0.003, 0.08), -24)
+    # Close to breaking a line whistles, thin and unsteady.
+    t = np.arange(6 * SR) / SR
+    sing = sum(a * noise(6, f * 0.994, f * 1.006, 8) for f, a in ((1180, 1), (1775, 0.6), (2370, 0.35)))
+    save("Fishing/hum", sing * (0.65 + 0.35 * np.sin(2 * np.pi * 7 * t + 1.5 * np.sin(2 * np.pi * t / 2))), -24, loop=True)
+
+WATER = {"leaf": "aporee_16540_19196/nendre.mp3", "reeds": "aporee_14890_17361/reedsinthewind.mp3", "stones": "aporee_30928_35561/Stonesplashing.mp3",
+    "glide": "aporee_65196_75293/20240906petitRuisseauLinkebeekDPA4060binauralZoomF3.wav"}
+
+def rises():
+    """How a fish shows itself, from a nose that takes a fly to the slap of the great one, and what it does on the line, at the bank and out of the hand.
+    Real rises (small fish jumping at night, aporee_32939_37843, looked at and not used) are a smear of noise some 15 ms long with hardly a tone in it, and a real bubble keeps its pitch."""
+    def bubbles(x, count, low, high, decay, start, spread, level):
+        for _ in range(count): put(x, bubble(rng.uniform(low, high), rng.uniform(0.03, 0.14), decay * rng.uniform(0.6, 1.4)), start + spread * rng.random() ** 1.5, level * rng.uniform(0.3, 1))
+        return x
+    for i in range(4):
+        x = put(silence(0.4), noise(0.035, 900, 3200) * np.linspace(0, 1, int(0.035 * SR)) ** 2, 0, 0.2)
+        put(x, bubble(rng.uniform(900, 1350), 0.12, 0.016), 0.033, 0.8)
+        save(f"Rise/sip_{i}", edges(bubbles(x, 2, 1300, 2000, 0.009, 0.07, 0.12, 0.3), 0.004, 0.08), -25)
+        x = put(silence(0.3), noise(0.06, 1500, 6500, 2) * fade(0.06, 0.009), 0, 0.4)
+        save(f"Rise/pop_{i}", edges(put(put(x, bubble(rng.uniform(1700, 2600), 0.06, 0.012), 0.004, 0.35), bubble(rng.uniform(2300, 3300), 0.06, 0.006), rng.uniform(0.07, 0.13), 0.2), 0.0008, 0.05), -26)
+        save(f"Rise/dimple_{i}", edges(bubbles(silence(0.2), 2, 2300, 3900, 0.005, 0, 0.1, 0.8), 0.001, 0.04), -30)
+    for i in range(3):
+        long = rng.uniform(0.8, 1.1)
+        swell = np.sin(np.linspace(0, np.pi, int(long * SR))) ** 2
+        x = put(silence(1.5), noise(long, 130, 620, 2) * swell, 0, 0.16)
+        save(f"Rise/swirl_{i}", edges(bubbles(x, 9, 170, 420, 0.05, 0.1, 0.7, 0.22), 0.04, 0.3), -25)
+        x = put(silence(1.4), unit(band(splash((2, 11, 13)[i]), 180, 3200)), 0.12, 0.55)
+        put(x, noise(0.6, 150, 800, 2) * np.sin(np.linspace(0, np.pi, int(0.6 * SR))) ** 2, 0, 0.1)
+        save(f"Rise/roll_{i}", edges(bubbles(x, 8, 260, 800, 0.03, 0.15, 0.6, 0.2), 0.06, 0.25), -23)
+        x = put(silence(1.5), unit(band(splash((7, 5, 8)[i]), 130)), 0, 0.8)
+        save(f"Rise/burst_{i}", edges(bubbles(x, 12, 350, 1200, 0.025, 0.04, 0.6, 0.2), 0.001, 0.25), -20)
+        # A stone as long as a forearm thrown flat into a pond is the nearest there is to a broad tail.
+        a = (36.28, 32.14, 40.64)[i]
+        stone = denoise(band(load(fetched("water", WATER["stones"]), a - 1, a + 2.2), 170))[int(0.98 * SR):]
+        x = put(silence(2.4), unit(pitched(stone, 0.72)), 0, 0.9)
+        put(x, noise(0.3, 55, 260) * fade(0.3, 0.055), 0.002, 0.3)
+        put(x, unit(band(splash(1), 900)), 0.28, 0.16)
+        save(f"Rise/slap_{i}", edges(bubbles(x, 12, 150, 500, 0.05, 0.05, 0.9, 0.2), 0.0008, 0.5), -18)
+        x = put(silence(0.9), noise(0.35, 160, 1100, 2) * fade(0.35, 0.07) * np.minimum(1, np.arange(int(0.35 * SR)) / SR / 0.012), 0, 0.3)
+        save(f"Rise/bolt_{i}", edges(bubbles(x, 8, 400, 1300, 0.018, 0.05, 0.4, 0.18), 0.002, 0.15), -23)
+        x = silence(1)
+        for _ in range(16): put(x, put(noise(0.05, 1600, 6500, 2) * fade(0.05, 0.007) * 0.35, bubble(rng.uniform(1700, 3000), 0.06, 0.009, 0.05), 0, 0.4), 0.55 * rng.beta(1.3, 2.2), rng.uniform(0.2, 1))
+        save(f"Rise/patter_{i}", edges(x, 0.001, 0.1), -24)
+        x = put(silence(1.1), sweep([(0, 350, 0), (0.3, 800, 1), (1, 420, 0)], 0.9, 0.6), 0, 1.5)
+        save(f"Rise/dip_{i}", edges(bubbles(x, 7, 500, 1300, 0.02, 0.15, 0.6, 0.1), 0.03, 0.2), -27)
+
+def edges_of_water():
+    """Reeds and the quiet stretches of the brook."""
+    def bed(name, x, knocks=12): save("Water/" + name, looped(flatten(tame(x, knocks), 0.8)), -23, loop=True)
+    bed("reeds", band(load(fetched("water", WATER["reeds"]), 72, 147), 1500))
+    # A lorry and a plane lie under 450 Hz.
+    bed("glide", tilt(band(load(fetched("water", WATER["glide"]), 6, 104), 520), 1900, 2, -6), 7)
+    raw = load(fetched("water", WATER["leaf"]))
+    clean = denoise(band(raw, 900))
+    for i, (a, b) in enumerate(((21.66, 22.4), (58.85, 59.1), (70.9, 71.66), (37.55, 38.1), (36.58, 37.09), (48.56, 49.29), (53.84, 54.19), (57.75, 58.64))):
+        save(f"Water/reed_{i}", edges(clean[int((a - 0.05) * SR):int((b + 0.25) * SR)], 0.04, 0.4), -23)
+
+def weather():
+    """Wind over a far ridge, trunks that lean on one another, and the first and the last drops of rain."""
+    top = load(SRC + "ambience/wind_summit-canigou.wav", 36, 110)
+    save("Ambience/ridge", looped(flatten(band(top, 110, 700, 1.5), 0.6)), -23, loop=True)
+    trunks = load(SRC + "ambience/conifer_trunks-touching.mp3", 50, 60)
+    trunks = denoise(band(trunks, 160, 3500))
+    for i, (a, b) in enumerate(((4.6, 5.1), (6.4, 6.85))): save(f"Ambience/trunk_{i}", edges(trunks[int(a * SR):int(b * SR)], 0.01, 0.15), -24)
+    for i in range(2, 5): save(f"Ambience/trunk_{i}", band(creak(rng.uniform(0.6, 1.1), 17, rng.uniform(26, 36), (185, 430, 880)), 0, 2200), -24)
+    for i in range(8):
+        x = put(silence(0.16), noise(0.09, rng.uniform(250, 500), rng.uniform(2200, 5200)) * fade(0.09, rng.uniform(0.004, 0.009)), 0, 0.5)
+        save(f"Rain/drop_{i}", edges(put(x, ring([rng.uniform(190, 420)], [0.01], [1], 0.08), 0, 0.35), 0.0005, 0.04), -24)
+
+def stone():
+    """Cooking on hot stone, in three voices that the game mixes: water boiling off, fat spitting, and drops dancing."""
+    fat = load(SRC + "oneshot/cook_potatoes-wood-stove.wav", 38, 62)
+    save("Camp/fry_fat", looped(tame(band(fat, 900), 14), 3), -24, loop=True)
+    pan = load(SRC + "oneshot/cook_bacon-frying.mp3", 5, 35)
+    pan = looped(band(pan, 350), 3)
+    n = len(pan) / SR
+    pan = tilt(pan / rms(pan), 2200, 5, -8) * (1 + 0.3 * noise(n, 22, 60))
+    for _ in range(int(n * 26)): put(pan, bubble(rng.uniform(420, 1300), 0.15, rng.uniform(0.006, 0.016), 0.08), rng.random() * n, 1.6 * rng.random() ** 2, wrap=True)
+    save("Camp/fry_wet", pan, -24, loop=True)
+    x = silence(12)
+    for _ in range(150):
+        long = rng.uniform(0.04, 0.28)
+        # A drop skates on its own steam: hiss that jumps in strength as it touches down.
+        hiss = noise(long, rng.uniform(2200, 4200), rng.uniform(7000, 11000)) * np.abs(np.sin(np.pi * np.arange(int(long * SR)) / SR * rng.uniform(16, 42))) * np.linspace(1, 0, int(long * SR))
+        put(x, edges(hiss, 0.002, 0.02), rng.random() * 12, rng.random() ** 2 + 0.05, wrap=True)
+    save("Camp/dance", x, -25, loop=True)
+    for i in range(3):
+        x = put(silence(0.5), noise(0.12, 160, 1900, 2) * fade(0.12, 0.018), 0, 0.5)
+        save(f"Camp/lay_{i}", edges(put(x, ring([rng.uniform(130, 170), 320], [0.03, 0.015], [1, 0.5], 0.15), 0, 0.9), 0.001, 0.1), -24)
+        save(f"Camp/peel_{i}", crunch(rng.uniform(0.22, 0.32), 46, 1400, 8000), -28)
+
+
+for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

@@ -97,6 +97,7 @@ public static class WorldBuilder
         s.supportSSR = true;
         s.supportSSRTransparent = true;
         s.supportSSAO = true;
+        s.supportDistortion = true; // the hot air over the campfire (the second pass of Flame.shader)
         s.supportDecals = false; // none are placed, and only being ready for them costs up to 0.9 ms; rings and wakes on the water are another feature
         s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
         s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;

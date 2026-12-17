@@ -42,6 +42,8 @@ public class Campfire : MonoBehaviour
 
     readonly List<Wood> woods = new();
     MaterialPropertyBlock block;
+    Material burning;
+    readonly Dictionary<Renderer, Vector4> painted = new();
     Light sun;
     Vector3 twig;
     int placed;
@@ -60,6 +62,7 @@ public class Campfire : MonoBehaviour
             Sim.Restore(k.fire);
             foreach (var w in woods) Discard(w.body.gameObject);
             woods.Clear();
+            painted.Clear();
             placed = 0;
             foreach (var log in Sim.Logs) Show(log, null);
             since = k.hours;
@@ -152,7 +155,7 @@ public class Campfire : MonoBehaviour
         for (int i = woods.Count - 1; i >= 0; i--)
         {
             var w = woods[i];
-            if (w.log.Burnt >= 1) { Discard(w.body.gameObject); woods.RemoveAt(i); continue; }
+            if (w.log.Burnt >= 1) { if (w.looks.Length > 0) painted.Remove(w.looks[0]); Discard(w.body.gameObject); woods.RemoveAt(i); continue; }
             var (at, turn) = Rest(w);
             if (w.air > 0)
             {
@@ -183,11 +186,12 @@ public class Campfire : MonoBehaviour
         var breeze = new Vector3(wind.x, 0, wind.y) * (wind.z * (0.12f + 0.4f * gust));
 
         Shader.SetGlobalFloat(TimeId, clock);
-        flame.GetPropertyBlock(block);
-        block.SetVector(FireId, new Vector4(flames, coals, breeze.x * 0.24f, breeze.z * 0.24f));
-        block.SetVector(BoxId, flame.transform.lossyScale);
-        flame.SetPropertyBlock(block);
-        flame.enabled = flames + coals > 0.02f;
+        // Its own material and not a property block: a renderer that changes every frame makes the engine sort every tree again.
+        if (!burning) flame.sharedMaterial = burning = new Material(flame.sharedMaterial);
+        burning.SetVector(FireId, new Vector4(flames, coals, breeze.x * 0.24f, breeze.z * 0.24f));
+        burning.SetVector(BoxId, flame.transform.lossyScale);
+        bool burns = flames + coals > 0.02f;
+        if (flame.enabled != burns) flame.enabled = burns;
 
         float flicker = 0.72f + 0.38f * Mathf.PerlinNoise(clock * 5.3f, 0.5f) + 0.18f * (Mathf.PerlinNoise(clock * 13, 4.5f) - 0.5f);
         float candela = Candela * (flames * flicker + coals * 0.12f);
@@ -220,8 +224,11 @@ public class Campfire : MonoBehaviour
 
     void Paint(Renderer[] looks, float burnt, float glowing, float seed, float loose = 0)
     {
+        var look = new Vector4(burnt, glowing, seed, loose);
+        if (looks.Length == 0 || painted.TryGetValue(looks[0], out var was) && Mathf.Abs(was.x - burnt) < 0.004f && Mathf.Abs(was.y - glowing) < 0.004f) return;
+        painted[looks[0]] = look;
         block.Clear();
-        block.SetVector(BurnId, new Vector4(burnt, glowing, seed, loose));
+        block.SetVector(BurnId, look);
         foreach (var r in looks) r.SetPropertyBlock(block);
     }
 

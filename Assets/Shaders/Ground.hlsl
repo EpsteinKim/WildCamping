@@ -11,7 +11,7 @@
 #include "Assets/Shaders/Stone.hlsl"
 TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
 float _Canopy;
-float4 _Pond; // x, z, how far its shore reaches, height of its water
+float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 
 #ifdef ENABLE_TERRAIN_PERPIXEL_NORMAL
 // How steeply the ground climbs between the four samples around a point.
@@ -142,7 +142,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
 
     // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest. The pond lies still and wets less.
-    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : p.y;
+    float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : distance(p.xz, _Tarn.xy) < _Tarn.z ? max(0, p.y - _Tarn.w) * 2.6 : p.y;
     // Soaked where waves reach, between and over the stones alike; above that damp, drying first on top of the stones.
     float wet = max(smoothstep(0.68, 0.46, over + (near.b - 0.5) * 0.35 + k.mask.b * 0.1), 0.6 * smoothstep(1.15, 0.5, over + (near.b - 0.5) * 0.6 + k.mask.b * 0.3));
     k.colour *= lerp(1, 0.38, wet);

@@ -10,6 +10,8 @@ public class Rings : Creature
     ParticleSystem spray;
     float wait = 2;
     int next;
+    /// For the play test: feeding fish seen so far.
+    public int Shown { get; private set; }
 
     protected override void Begin()
     {
@@ -62,18 +64,9 @@ public class Rings : Creature
             if (o.age > o.life) o.decal.gameObject.SetActive(false); else Shape(o);
         }
         if ((wait -= dt) > 0) return;
-        wait = Random.Range(1.5f, 7);
-        if (w.Feet.y - Wildlife.Still(w.Feet) > 12) return;
-        for (int i = 0; i < 6; i++)
-        {
-            var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(5f, 21f);
-            float depth = w.Depth(p);
-            if (depth < 1.6f) continue; // no float stands there
-            float eager = Appetite.At(Wildlife.Kind(p), depth, Save.Clock());
-            wait /= Mathf.Clamp(eager, 1, 2.5f);
-            if (Random.value < Appetite.Shows(eager)) Rise(p, depth);
-            return;
-        }
+        wait = Appetite.Beat;
+        if (w.Feet.y - Wildlife.Around(w.Feet) > 12) return;
+        if (Appetite.Rises(w.Feet, w.Depth, Wildlife.Kind, Save.Clock(), () => Random.value, out var at, out float deep)) Rise(at, deep);
     }
 
     public void Rise(Vector3 p) => Rise(p, w.Depth(p));
@@ -83,6 +76,7 @@ public class Rings : Creature
         var spot = new Spot { waters = Wildlife.Kind(p), depth = depth, hour = Wildlife.Hour(), rain = Weather.Now.Rain, weeds = Shallows.At(p).weeds, timber = Shallows.At(p).timber };
         var who = Species.Choose(spot, () => Random.value, s => Angler.Catches.Exists(c => c.kind == s.name), out float kg, out _);
         if (who == null) return;
+        Shown++;
         p.y = w.WaterAt(p);
         Appetite.Rose(p, Time.time);
         // What keeps to the ground turns under the surface: a wide, low swell.

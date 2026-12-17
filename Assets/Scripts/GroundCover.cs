@@ -14,13 +14,16 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
 
     const float Cell = 8, Spacing = 1.15f;
-    static readonly float[] LodEnds = { 6, 16 };
+    static readonly float[] LodEnds = { 10, 20 };
     static readonly int WalkerId = Shader.PropertyToID("_Walker");
 
     class Patch { public Matrix4x4[][] at; public Bounds bounds; }
 
     readonly Dictionary<Vector2Int, Patch> cells = new();
     readonly List<Vector2Int> old = new();
+    /// Cells around the camera, nearest first: what is behind near blades is then dropped before it is shaded.
+    readonly List<Vector2Int> rings = new();
+    int ringed;
     readonly Plane[] frustum = new Plane[6];
     Matrix4x4[][] batch;
     int[] count;
@@ -44,29 +47,52 @@ public class GroundCover : MonoBehaviour
         GeometryUtility.CalculateFrustumPlanes(eye, frustum);
         var here = new Vector2Int(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
         int far = Mathf.CeilToInt(Reach / Cell), grown = 0;
-        for (int z = -far; z <= far; z++)
-            for (int x = -far; x <= far; x++)
+        if (ringed != far)
+        {
+            ringed = far;
+            rings.Clear();
+            for (int z = -far; z <= far; z++) for (int x = -far; x <= far; x++) rings.Add(new Vector2Int(x, z));
+            rings.Sort((a, b) => a.sqrMagnitude - b.sqrMagnitude);
+        }
+        foreach (var ring in rings)
+        {
+            var key = here + ring;
+            var mid = new Vector2((key.x + 0.5f) * Cell, (key.y + 0.5f) * Cell);
+            float away = Mathf.Max(0, Vector2.Distance(mid, new Vector2(p.x, p.z)) - Cell * 0.5f);
+            if (away > Reach) continue;
+            if (!cells.TryGetValue(key, out var patch))
             {
-                var key = here + new Vector2Int(x, z);
-                var mid = new Vector2((key.x + 0.5f) * Cell, (key.y + 0.5f) * Cell);
-                float away = Mathf.Max(0, Vector2.Distance(mid, new Vector2(p.x, p.z)) - Cell * 0.5f);
-                if (away > Reach) continue;
-                if (!cells.TryGetValue(key, out var patch))
-                {
-                    // Spread new growth over frames, except right at the feet.
-                    if (grown > 6 && away > 20) continue;
-                    cells[key] = patch = Grow(key);
-                    grown++;
-                }
-                if (patch == null || !GeometryUtility.TestPlanesAABB(frustum, patch.bounds)) continue;
-                int lod = away < LodEnds[0] ? 0 : away < LodEnds[1] ? 1 : 2;
-                for (int k = 0; k < plants.Length; k++) Queue(k, lod, patch.at[k]);
+                // Spread new growth over frames, except right at the feet.
+                if (grown > 6 && away > 20) continue;
+                cells[key] = patch = Grow(key);
+                grown++;
             }
+            if (patch == null || !GeometryUtility.TestPlanesAABB(frustum, patch.bounds)) continue;
+            // Near plants have thousands of faces each, so there every single one is chosen by its own distance and left out beside the picture.
+            bool close = away < LodEnds[1];
+            for (int k = 0; k < plants.Length; k++) if (close) Pick(k, patch.at[k], p); else Queue(k, 2, patch.at[k]);
+        }
         for (int i = 0; i < batch.Length; i++) Draw(i);
 
         old.Clear();
         foreach (var key in cells.Keys) if (Mathf.Max(Mathf.Abs(key.x - here.x), Mathf.Abs(key.y - here.y)) > far + 2) old.Add(key);
         foreach (var key in old) cells.Remove(key);
+    }
+
+    void Pick(int plant, Matrix4x4[] at, Vector3 from)
+    {
+        const float around = 1.8f; // metres from the root that a plant with its sway never leaves
+        for (int i = 0; i < at.Length; i++)
+        {
+            var root = new Vector3(at[i].m03, at[i].m13, at[i].m23);
+            bool seen = true;
+            for (int f = 0; f < 4 && seen; f++) seen = frustum[f].GetDistanceToPoint(root) > -around;
+            if (!seen) continue;
+            float away = (root - from).sqrMagnitude;
+            int slot = plant * 3 + (away < LodEnds[0] * LodEnds[0] ? 0 : away < LodEnds[1] * LodEnds[1] ? 1 : 2);
+            if (count[slot] == 1023) Draw(slot);
+            batch[slot][count[slot]++] = at[i];
+        }
     }
 
     void Queue(int plant, int lod, Matrix4x4[] at)

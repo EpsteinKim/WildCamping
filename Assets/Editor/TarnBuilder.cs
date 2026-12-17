@@ -51,6 +51,9 @@ public static class TarnBuilder
         TarnRock.Peaks(ground.terrainData, steps);
         var slabs = Cut(steps);
         TarnRock.Shade(ground, X0, Z0, W);
+        // Its edge is dark and wet like the lake's.
+        ground.materialTemplate.SetVector("_Tarn", new Vector4(Tarn.Centre.x, Tarn.Centre.y, Tarn.Reach + 4, L));
+        EditorUtility.SetDirty(ground.materialTemplate);
         var root = new GameObject("Tarn").transform;
         Open(steps);
         var water = Water(root);
@@ -90,8 +93,10 @@ public static class TarnBuilder
         }
         // Towards the mountain fallen stone, and above it cliffs and ledges; but for one gully, where a tongue of old snow reaches the water. Round the camp the bank is lower.
         float angle = Mathf.Atan2(way.x, way.y), shore = L + 0.04f + out_ * Mathf.Lerp(0.3f, 0.14f, beach);
-        float bank = shore + Mathf.Max(0, out_ - Mathf.Lerp(4, 13, beach)) * 1.15f;
-        float ceiling = Mathf.Lerp(bank, TarnRock.Steps(p), Soft(1.6f, 1.3f, angle) * Soft(-2.5f, -2.2f, angle));
+        float bank = shore + Mathf.Max(0, out_ - Mathf.Lerp(3, 14, beach)) * Mathf.Lerp(0.36f, 0.5f, beach) + Mathf.Max(0, out_ - 24) * 1.2f;
+        float ceiling = Mathf.Lerp(bank, TarnRock.Steps(p), Soft(1.6f, 1.3f, angle) * Soft(-2.3f, -1.9f, angle));
+        // Nothing stands between the water and the view over the valley.
+        ceiling = Mathf.Lerp(ceiling, shore + Mathf.Max(0, out_ - 4) * 0.2f, Mathf.Max(Soft(-1.9f, -2.2f, angle), Soft(2.5f, 2.8f, angle)));
         ceiling = Mathf.Lerp(ceiling, L + 0.04f + out_ * 0.3f + Mathf.Max(0, out_ - 4) * 0.5f, Tongue(p));
         float sill = L + Mathf.Min(0.04f + out_ * Mathf.Lerp(0.3f, 0.14f, beach), 1.3f) + Mathf.Min(1, out_ * 0.2f) * (rough * 1.2f + 0.25f) * (1 - beach), edge = 8 + 7 * beach + 4 * (Noise(p, 11, 8) - 0.5f);
         // The step down is broken by ribs and gullies and by beds that stand out.
@@ -113,6 +118,7 @@ public static class TarnBuilder
         h = (float[,])h.Clone();
         float Natural(Vector2 p) => TarnRock.Up(mountain[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
         var slabs = TarnRock.Slabs(Natural, Tongue, steps);
+        slabs.AddRange(TarnRock.Gully(up => Tarn.Centre + new Vector2(9 + 0.22f * up - 2.5f * Mathf.Sin(up / 9), up), Natural, steps));
         var loose = new float[D, W];
         var near = new float[D, W];
         var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: (Vector3)a, b: (Vector3)b))).Where(s => s.a.x < -80 && s.a.z > 1800).ToArray();
@@ -133,8 +139,9 @@ public static class TarnBuilder
                 for (int k = 1; k < steps.Length; k++)
                     if (Mathf.Abs(steps[k].x - p.x) < 30 && Mathf.Abs(steps[k].z - p.y) < 30) apart = Mathf.Min(apart, (new Vector2(steps[k].x, steps[k].z) - p).magnitude);
                 float y = Basin(p, Mathf.Lerp(broad[j, i] * Landscape.Height + Landscape.Bottom, was, Soft(8, 22, apart)));
+                y = TarnRock.Before(slabs, p, y);
                 bool under = TarnRock.Behind(slabs, p, ref y);
-                float steep = Mathf.Lerp(2.6f, 5, Noise(p, 10, 14)), most = float.MaxValue, least = float.MinValue, least_ = float.MaxValue, mixed = 0, shares = 0, flat = 0, share = 0;
+                float steep = Mathf.Lerp(2.6f, 5, Noise(p, 10, 14)) * Mathf.Lerp(0.3f, 1, Soft(8, 19, (p - Camp).magnitude)), most = float.MaxValue, least = float.MinValue, least_ = float.MaxValue, mixed = 0, shares = 0, flat = 0, share = 0;
                 for (int k = 1; k < steps.Length; k++)
                 {
                     Vector3 a = steps[k - 1], b = steps[k];
@@ -154,15 +161,18 @@ public static class TarnBuilder
                 // Level ground for the camp.
                 float camp = (p - Camp).magnitude, out_ = Tarn.Out(p);
                 // Broken beds wherever nobody walks.
-                if (!under) y += TarnRock.Beds(p, y) * 0.75f * Soft(0.8f, 6, least_) * Soft(6, 13, out_) * (1 - Soft(70, 90, out_)) * Soft(8, 16, camp) * (1 - 0.85f * Tongue(p));
-                y = Mathf.Lerp(L + CampUp, y, Soft(3.6f, 8, camp));
+                float ring = Mathf.Atan2(p.x - Tarn.Centre.x, p.y - Tarn.Centre.y), cliffs = Soft(1.5f, 1.2f, ring) * Soft(-2, -1.7f, ring) * Soft(80, 65, out_); // there the faces are the rock
+                float climbs = new Vector2(Natural(p + Vector2.right * 3) - Natural(p + Vector2.left * 3), Natural(p + Vector2.up * 3) - Natural(p + Vector2.down * 3)).magnitude / 6;
+                if (!under) y += TarnRock.Beds(p, y) * (0.5f + 0.45f * Mathf.Min(climbs, 2.5f)) * Soft(0.6f, 4, least_) * Soft(6, 13, out_) * Mathf.Max(1 - Soft(70, 90, out_), 1 - Soft(25, 45, least_)) * Soft(7, 14, camp) * (1 - 0.7f * Tongue(p)) * Mathf.Lerp(1, 0.3f, cliffs);
+                y = Mathf.Lerp(L + CampUp, y, Soft(4.4f, 8, camp));
                 // What the climb stands on stays, and the path leaves it without a step.
                 float own = 0;
                 foreach (var (a, b) in climb)
                 {
                     float off = Off(p, new(a.x, a.z), new(b.x, b.z), out float t);
-                    own = Mathf.Max(own, 1 - (least_ < 1 ? Soft(1.6f, 2, off) : Soft(3, 6, off)));
-                    if (least_ < 1 && off < 5) y = Mathf.Lerp(Mathf.Lerp(a.y, b.y, t), y, Soft(1.6f, 5, off));
+                    float beyond = Soft(0.4f, 4.5f, least_); // the two rules run into each other, or the ground would drop between them
+                    own = Mathf.Max(own, 1 - Mathf.Lerp(Soft(1.6f, 2, off), Soft(3, 6, off), beyond));
+                    if (off < 5) y = Mathf.Lerp(y, Mathf.Lerp(Mathf.Lerp(a.y, b.y, t), y, Soft(1.6f, 5, off)), 1 - beyond);
                 }
                 y = Mathf.Lerp(y, was, own);
                 near[j, i] = Mathf.Min(least_, camp - 3.5f);
@@ -170,6 +180,44 @@ public static class TarnBuilder
                 h[j, i] = (y - Landscape.Bottom) / Landscape.Height;
             }
         });
+        // Where the path has cut the mountain, faces of rock stand too.
+        var cut = (float[,])h.Clone();
+        float Ground(Vector2 p)
+        {
+            float x = Mathf.Clamp((p.x - X0) / cell, 0, W - 1.01f), z = Mathf.Clamp((p.y - Z0) / cell, 0, D - 1.01f);
+            int i = (int)x, j = (int)z;
+            return TarnRock.Up(Mathf.Lerp(Mathf.Lerp(cut[j, i], cut[j, i + 1], x - i), Mathf.Lerp(cut[j + 1, i], cut[j + 1, i + 1], x - i), z - j));
+        }
+        bool Taken(Vector2 p) => Tarn.Out(p) < 3 || Tongue(p) > 0.3f || (p - Camp).magnitude < 7 || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f)
+            || slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * 0.4f && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth; });
+        var beside = TarnRock.Beside(steps, Half, Ground, Taken);
+        Parallel.For(0, D, j =>
+        {
+            for (int i = 0; i < W; i++)
+            {
+                if (near[j, i] < 0.35f) continue;
+                var p = new Vector2(X0 + i * cell, Z0 + j * cell);
+                float was = TarnRock.Up(h[j, i]), y = TarnRock.Before(beside, p, was);
+                if (TarnRock.Behind(beside, p, ref y)) loose[j, i] = 0;
+                h[j, i] = TarnRock.Down(Mathf.Lerp(was, y, Soft(0.35f, 1, near[j, i])));
+            }
+        });
+        slabs.AddRange(beside);
+        cut = (float[,])h.Clone();
+        bool Kept(Vector2 p) => Tarn.Out(p) < 4 || Tongue(p) > 0.5f || (p - Camp).magnitude < 4.8f || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f);
+        var patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs, 240);
+        Parallel.For(0, D, j =>
+        {
+            for (int i = 0; i < W; i++)
+            {
+                if (near[j, i] < 0.8f) continue;
+                float y = TarnRock.Up(h[j, i]);
+                if (TarnRock.Behind(patches, new Vector2(X0 + i * cell, Z0 + j * cell), ref y)) loose[j, i] = 0;
+                h[j, i] = TarnRock.Down(y);
+            }
+        });
+        Debug.Log($"TARN {beside.Count} faces beside the path, {patches.Count} patches");
+        slabs.AddRange(patches);
         // The grid makes flutes of steep cuts; a little weathering takes them away.
         for (int pass = 0; pass < 3; pass++)
         {
@@ -208,19 +256,21 @@ public static class TarnBuilder
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) steep = Mathf.Max(steep, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float way = 1 - Soft(0, 1.2f, near[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
                 // Within the hollow everything is laid anew; on the way down only the path and what it has laid bare.
-                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), wall = Soft(38, 48, steep), mine = Mathf.Max(hollow, way);
+                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), round = 16 * (1 - Soft(10, 17, (p - Camp).magnitude)), wall = Soft(38 + round, 48 + round, steep), mine = Mathf.Max(hollow, way);
                 var now = new float[layers];
                 float left = 1;
                 float Take(float amount) { float t = left * Mathf.Clamp01(amount); left -= t; return t; }
-                float old = Take(Soft(52, 44, here) * Soft(0.35f, 0.6f, Tongue(p) + (Noise(p, 3, 91) - 0.5f) * 0.5f) * Soft(0.4f, 2, out_) * hollow * (1 - way));
+                float old = Take(Soft(52, 44, here) * Soft(0.35f, 0.6f, Tongue(p) + (Noise(p, 5, 91) - 0.5f) * 0.9f + (Noise(p, 2.1f, 95) - 0.5f) * 0.6f) * Soft(0.4f, 2, out_) * hollow * (1 - way) * Mathf.Clamp01(0.35f + 1.15f * Noise(p, 3.3f, 99) - 0.12f * Mathf.Abs(Mathf.Sin(p.x * 0.9f + p.y * 0.35f))));
                 float bare = Take(wall * (1 - way * Soft(38, 30, here))); // the path keeps its gravel where a wall touches it, but none hangs on the wall
-                float snow = Take(hollow > way ? (Noise(p, 7, 33) - 0.75f + Soft(L + 14, L + 60, y) * 0.55f) / 0.2f : Soft(880, 1060, y) * (0.75f - Noise(p, 3.1f, 5) * 0.5f - 0.5f * way));
+                float snow = Take(hollow > way ? (Noise(p, 7, 33) - 0.75f + Soft(L + 14, L + 60, y) * 0.55f) / 0.2f * Soft(L + 7, L + 14, y) : Soft(880, 1060, y) * (0.75f - Noise(p, 3.1f, 5) * 0.5f - 0.5f * way));
                 float gravel = Take(Mathf.Max(way * 0.75f, 1 - Soft(2, 11, out_ + (Noise(p, 4, 44) - 0.5f) * 4)) * (0.65f + 0.5f * Noise(p, 6, 51)));
                 float grass = Take((Noise(p, 7, 61) * 0.6f + Noise(p, 2.6f, 71) * 0.4f - 0.4f) / 0.3f * Soft(34, 22, steep) * (1 - way) * 0.6f * hollow * Soft(16, 9, out_));
+                // What is not too steep lies under stone that the frost has broken.
+                float broken = 0.92f * Soft(38 + round, 30 + round, here);
                 float strata = Soft(0.2f, 0.8f, Mathf.PerlinNoise(p.x / 37 + 60, y / 14 + p.y / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f); // beds, not stripes down the wall
-                (now[Snow], now[Pebble], now[Grass]) = (snow + old, gravel + left * 0.3f, grass);
-                now[Litter] = left * 0.12f;
-                (now[Rock], now[Cliff]) = ((bare + left * 0.58f) * (1 - strata), (bare + left * 0.58f) * strata);
+                (now[Snow], now[Pebble], now[Grass]) = (snow + old, gravel + left * broken, grass);
+                now[Litter] = 0;
+                (now[Rock], now[Cliff]) = ((bare + left * (1 - broken)) * (1 - strata), (bare + left * (1 - broken)) * strata);
                 for (int l = 0; l < layers; l++) paint[j, i, l] = Mathf.Lerp(paint[j, i, l], now[l], mine);
             }
         data.SetAlphamaps(x0, z0, paint);
@@ -293,7 +343,7 @@ public static class TarnBuilder
         // Rings, as on the lake.
         water.deformation = true;
         water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution512;
-        water.decalRegionSize = new Vector2(46, 46);
+        water.decalRegionSize = new Vector2(60, 60);
         water.enabled = false; // Tarn switches it on
         return water;
     }
@@ -307,14 +357,31 @@ public static class TarnBuilder
         var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
         go.transform.SetPositionAndRotation(On(at, -sink * size), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.6f) * Quaternion.Euler(0, R(0, 360), 0));
         go.transform.localScale = Vector3.one * size;
+        // The forest's stones are brown with lichen and moss. Up here they are of the mountain's grey.
+        foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Grey(r.sharedMaterial);
         return go;
+    }
+
+    static Material Grey(Material stone)
+    {
+        if (stone.name.StartsWith("tarn_")) return stone;
+        string path = World + "tarn_" + stone.name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(stone), path);
+        m.CopyPropertiesFromMaterial(stone);
+        m.SetColor("_BaseColor", new Color(0.66f, 0.75f, 0.96f));
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     static float Steep(Vector2 p) => ground.terrainData.GetSteepness((p.x + Landscape.Size / 2) / Landscape.Size, (p.y + Landscape.Size / 2) / Landscape.Size);
 
     static void Stones(Transform root, Vector3[] steps, List<TarnRock.Slab> slabs)
     {
-        bool Open(Vector2 p, float room) => (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room);
+        var ledges = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < -60).ToArray();
+        bool Ledge(Vector2 p, float room) => ledges.Any(s => (p - Vector2.Lerp(s.a, s.b, Mathf.Clamp01(Vector2.Dot(p - s.a, s.b - s.a) / Mathf.Max(0.01f, (s.b - s.a).sqrMagnitude)))).magnitude < 2 + room);
+        bool Open(Vector2 p, float room) => (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
         bool Beach(Vector2 p) => Vector2.Dot((p - Tarn.Centre).normalized, ToCamp) > 0.86f;
         // Blocks from the headwall crowd the mountain's side; small ones line the rest. The gravel by the camp stays free for feet and float.
         int put = 0;
@@ -335,8 +402,25 @@ public static class TarnBuilder
             Stone(root, p, R(0.6f, 1.7f), 0.25f);
             sunk++;
         }
+        // Broken stone round the camp, where the level ground ends.
+        for (int i = 0, lies = 0; i < 300 && lies < 34; i++)
+        {
+            var p = Camp + new Vector2(R(-10, 10), R(-10, 10));
+            if ((p - Camp).magnitude < 4.6f || Tarn.Out(p) < 4 || steps.Any(s => (new Vector2(s.x, s.z) - p).magnitude < Half + 0.5f) || Steep(p) > 55) continue;
+            Stone(root, p, R(0.12f, 0.35f) + Mathf.Pow(R(0, 1), 4) * 0.7f, 0.25f);
+            lies++;
+        }
+        // Stones that came down on the snow.
+        for (int i = 0, down = 0; i < 400 && down < 26; i++)
+        {
+            var p = Tarn.Centre + new Vector2(R(2, 34), R(18, 75));
+            if (Tongue(p) < 0.45f || Tarn.Out(p) < 1 || Steep(p) > 48) continue;
+            Stone(root, p, R(0.12f, 0.3f) + Mathf.Pow(R(0, 1), 5) * 0.9f, 0.3f);
+            down++;
+        }
         // The cliffs themselves, blocks that fell from them, and smaller broken rock wherever the ground between stands steep, also beside the path.
-        var rocks = slabs.Select(s => WallBuilder.Shell(s.like.name, root, s.foot, Quaternion.LookRotation(-s.into), s.size)).ToList();
+        var faces = slabs.Select(s => WallBuilder.Shell(s.like.name, root, s.foot, Quaternion.LookRotation(-s.into), s.size)).ToArray();
+        var rocks = faces.Where((_, i) => !slabs[i].soft).ToList();
         int fallen = 0;
         foreach (var s in slabs)
             for (int k = 0; k < 4; k++)
@@ -349,11 +433,11 @@ public static class TarnBuilder
                 fallen++;
             }
         var spots = new List<(Vector3, float)>();
-        foreach (var s in steps.Where((_, i) => i % 5 == 2))
-            for (int side = -1; side <= 1; side += 2) spots.Add((s + Quaternion.Euler(0, R(0, 360), 0) * Vector3.forward * R(5, 9), 4));
-        for (int i = 0; i < 110; i++)
+        foreach (var s in steps.Where((_, i) => i % 6 == 1))
+            for (int side = -1; side <= 1; side += 2) spots.Add((s + Quaternion.Euler(0, R(0, 360), 0) * Vector3.forward * R(4.5f, 9), 3));
+        for (int i = 0; i < 60; i++)
         {
-            float a = R(0, Mathf.PI * 2), far = R(26, 105);
+            float a = R(0, Mathf.PI * 2), far = R(26, 95);
             spots.Add((new Vector3(Tarn.Centre.x + Mathf.Sin(a) * far, 0, Tarn.Centre.y + Mathf.Cos(a) * far), 4));
         }
         bool Off(Vector3 q, TarnRock.Slab s) { var d = q - s.foot; return Mathf.Abs(Vector3.Dot(d, s.Right)) > s.Wide * 0.4f || Vector3.Dot(d, s.into) < -1 || Vector3.Dot(d, s.into) > s.Depth; }
@@ -362,7 +446,7 @@ public static class TarnBuilder
             var p = new Vector2(q.x, q.z);
             return Tarn.Out(p) > 2 && Tongue(p) < 0.3f && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 1.2f || Mathf.Abs(s.y + 1 - q.y) > 5) && (p - Camp).magnitude > 8 && slabs.All(s => Off(q, s));
         }));
-        Debug.Log($"TARN {slabs.Count} cliffs, {rocks.Count - slabs.Count} outcrops, {fallen} fallen blocks");
+        Debug.Log($"TARN {slabs.Count} cliffs, {rocks.Count - slabs.Count(s => !s.soft)} outcrops, {fallen} fallen blocks");
         var crags = Object.FindAnyObjectByType<Crags>();
         crags.faces = crags.faces.Concat(rocks).ToArray();
         // Dwarfed pines in the lee of the blocks, no taller than a man.
@@ -372,7 +456,7 @@ public static class TarnBuilder
             var p = Camp + new Vector2(R(-32, 12), R(-14, 22));
             if (Tarn.Out(p) < 3 || Tarn.Out(p) > 14 || !Open(p, 1) || Steep(p) > 28) continue;
             var tree = BoatBuilder.Model(Places + "bent_tree.fbx", root, n => World + (n == "twig" ? "bent_twig.mat" : "bent_bark.mat"));
-            float size = R(0.17f, 0.3f);
+            float size = R(0.11f, 0.2f);
             tree.transform.SetPositionAndRotation(On(p, -0.12f), Quaternion.Euler(0, 180 - Wind.Heading + R(-25, 25), 0));
             tree.transform.localScale = new Vector3(size * 1.5f, size * R(0.4f, 0.6f), size * 1.5f * (trees % 2 == 0 ? 1 : -1));
             BoatBuilder.Lods(tree, 0.3f, 0.12f, 0.008f);

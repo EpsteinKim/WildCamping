@@ -353,7 +353,7 @@ public partial class Angler
             var p = cast.Points[i];
             float ground = GroundAt(p), level = Level(p);
             cast.Water[i] = level > ground - 0.35f ? level : float.NaN; // the stream's bed is drawn a little above the map's ground
-            cast.Flow[i] = level > ground && p.y < level + 0.5f ? Brook.Push(new Vector3(p.x, level - 0.6f, p.z), out _) * Mathf.Clamp01((level - ground) / 0.3f) : Vector3.zero;
+            cast.Flow[i] = level > ground && p.y < level + 0.5f ? Brook.Drift(new Vector3(p.x, level, p.z)) * Mathf.Clamp01((level - ground) / 0.3f) : Vector3.zero;
             if (p.y - ground < 2.2f && Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var under, 0.6f, ~0, QueryTriggerInteraction.Ignore) && under.collider != self) ground = Mathf.Max(ground, under.point.y);
             cast.Ground[i] = ground + 0.008f;
         }

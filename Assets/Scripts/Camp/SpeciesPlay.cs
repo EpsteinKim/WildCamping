@@ -39,6 +39,18 @@ public static partial class CampLifePlay
     /// How far from the feet a click throws, standing so high over the water.
     public static float Flicked(float up) => 5 + up * 0.5f;
 
+    /// Where one stands at the plunge pool with the feet nearly in it, so that a fish can be let go there.
+    public static Vector3 FallStand(System.Func<Vector3, float> ground)
+    {
+        for (float out_ = 14; out_ < 24; out_ += 0.1f)
+        {
+            var p = new Vector3(Brook.Place(-6, out_).x, 0, Brook.Place(-6, out_).y);
+            p.y = ground(p);
+            if (p.y > Brook.Floor - 0.1f) return p;
+        }
+        throw new System.Exception("no stand at the fall");
+    }
+
     /// Boulders in the lake with water for a mandarin fish beside them that a cast reaches from dry or wadable ground, the nearest to `from` first.
     public static List<(Vector3 stand, Vector3 target, Vector3 rock)> Boulders(Thicket woods, int count, System.Func<Vector3, float> ground, Vector3 from)
     {
@@ -117,7 +129,7 @@ public static partial class CampLifePlay
                     FindAnyObjectByType<Day>().Show(24 + 19);
                     var (bank, pool) = BrookStands(Ground, FindAnyObjectByType<Wildlife>().Sunward).First();
                     return (bank, pool, 19);
-                case "lenok": return (new(Brook.Place(-6, 19.5f).x, 0, Brook.Place(-6, 19.5f).y), Brook.Pool, 6);
+                case "lenok": return (FallStand(Ground), Brook.Pool, 6);
                 case "taimen": return (new(800, 0, 40), new(780, 0, 40), 22);
             }
             throw new System.ArgumentException(model);
@@ -143,11 +155,11 @@ public static partial class CampLifePlay
             else yield return Go(stand, new Vector3(target.x, Ground(stand) + 1.2f, target.z));
             yield return Wait(1);
             var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
-            float far = Vector3.Distance(stand, target), hold = s.model == "masu" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
+            float far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude, hold = s.model == "masu" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
             int plucks = 0, leaps = 0, casts = 0;
             FishingSim watched = null;
             var last = FishState.None;
-            Log($"{s.name}: stands at {player.transform.position}, the place is {far:0.0} m off and {-Ground(target):0.0} m deep");
+            Log($"{s.name}: stands at {player.transform.position}, the place is {far:0.0} m off and the ground there at {Ground(target):0.0} m");
             while (angler.Sim.Fish != FishState.Landed)
             {
                 var sim = angler.Sim;
@@ -208,10 +220,17 @@ public static partial class CampLifePlay
             foreach (var s in Species.All)
                 for (int i = 0; i < (s.single ? 1 : 3); i++)
                     Angler.Catches.Add(new Catch { kind = s.name, kg = Mathf.Lerp(s.haunts[0].small, s.haunts[0].large, (float)dice.NextDouble()), hours = 24 + s.haunts[0].from + 0.6f, where = "섬", released = s.spared || i == 1 });
+            while (On<Walker>().HandsFull) yield return null; // the first sight of the lake, with nothing in the hands
             yield return Wait(1);
+            bool Shown() => On<Notebook>().Body && On<Notebook>().Body.gameObject.activeInHierarchy;
             yield return Press(Key.N); yield return Wait(2);
-            for (int i = 0; i < Notebook.Spreads; i++) { yield return Big($"notebook-{i + 1}", 1); yield return Press(Key.E); yield return Wait(1); }
-            Expect(!On<Walker>().HandsFull, "closed after the last page");
+            for (int i = 0; i <= Notebook.Spreads; i++)
+            {
+                Expect(Shown(), i < Notebook.Spreads ? $"spread {i + 1} of the fish" : "the map after them");
+                yield return Big($"notebook-{i + 1}", 1);
+                yield return Press(Key.E); yield return Wait(1);
+            }
+            Expect(!Shown() && !On<Walker>().HandsFull, "closed after the last page");
         }
 
         IEnumerator ShowSigns()

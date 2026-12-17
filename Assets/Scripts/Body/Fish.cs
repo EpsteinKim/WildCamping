@@ -173,6 +173,31 @@ public class Fish : MonoBehaviour
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(hung * Mathf.Lerp(2.2f, 5.5f, Life))) + effort * 6);
     }
 
+    /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
+    public void Carry(Vector3 at, Quaternion lie, float dt)
+    {
+        if (!hanging) { hanging = true; (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
+        hung += dt;
+        Life = Mathf.Exp(-hung / 25);
+        flap = Mathf.Max(0, flap - dt / 1.7f);
+        if ((nextFlap -= dt) < 0) { (flap, flapSide) = (1, -flapSide); nextFlap = Random.Range(4f, 7.5f); }
+        Kick = Mathf.Sin(Mathf.PI * flap) * Mathf.Lerp(0.4f, 1, Life);
+        transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, lie, 1 - Mathf.Exp(-5 * dt)));
+        (lastAt, moved) = (at, true);
+        for (int k = 0; k < Bones; k++)
+        {
+            float t = (k + 1f) / Bones;
+            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t);
+        }
+        Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(hung * 2.1f) + Kick * 5);
+    }
+
+    /// How hard it kicks in the hands just now, 0 to 1.
+    public float Kick { get; private set; }
+
+    /// The thin part before the tail fin, and the way from there to the head.
+    public Pose Stem => new(spine[7].position, Quaternion.LookRotation(spine[5].position - spine[7].position, transform.up));
+
     void Bend(float dt, float stiffness, float damping, float nod, float open)
     {
         float drag = 2 * damping * Mathf.Sqrt(stiffness);

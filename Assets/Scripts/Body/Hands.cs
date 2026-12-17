@@ -2,6 +2,7 @@ using UnityEngine;
 
 /// The player's two arms. On the wall they follow Climber.Hands; with the rod out, the right hand holds it and the left one
 /// turns the reel, helps with the cast, holds the line over a landed fish, or lies under one that is let go.
+/// A big fish takes both: the right one leaves the rod to the crook of the arm and grips the stem of the tail.
 /// In camp they hold what Camper.Held says. Otherwise they are out of sight.
 [DefaultExecutionOrder(61)]
 public class Hands : MonoBehaviour
@@ -11,14 +12,14 @@ public class Hands : MonoBehaviour
     enum Job { Crank, Butt, Line, Water, Strip }
     const float Crossing = 0.32f; // seconds for the left hand to go from one thing to the next
 
-    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), now = new(), from = new(), holding = new();
+    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), now = new(), from = new(), holding = new();
     Arm[] arms;
     Angler angler;
     Climber climber;
     Camper camper;
     Transform eye, rod, knob;
     Job job;
-    float crossed = 1, raised, raisedSpeed;
+    float crossed = 1, tailThick, raised, raisedSpeed;
 
     void Start() => Setup();
     void LateUpdate() => Draw(Mathf.Min(Time.deltaTime, 0.1f));
@@ -62,7 +63,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += ((1 - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Kneeling ? Job.Water : angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly ? Job.Strip : Job.Crank;
+        var want = angler.Kneeling || angler.Big && angler.Lifted > 0.6f ? Job.Water : angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly ? Job.Strip : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -70,6 +71,7 @@ public class Hands : MonoBehaviour
         // A heavier pull closes the fist.
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = onRod.Bend[f, j] + (j == 2 ? squeeze : 0);
+        if (angler.Carried > 0) Tail(holding, Mathf.SmoothStep(0, 1, angler.Carried));
         Reach(holding, 1);
         arms[1].Pose(holding);
 
@@ -100,6 +102,22 @@ public class Hands : MonoBehaviour
         Copy(now.Bend, made.Bend);
         Reach(made, -1);
         arms[0].Pose(made);
+    }
+
+    /// From the rod, `t` of the way to a fist round the thin part before the tail fin, thumb and index finger towards the head.
+    void Tail(HandPose to, float t)
+    {
+        if (tailThick != angler.StemThick)
+        {
+            tailThick = angler.StemThick;
+            Hold(onTail, 1, Vector3.zero, Vector3.forward, new Vector3(-0.55f, 0.8f, 0), tailThick, 1, 0.1f, 0.002f, 0.088f, 0, 1);
+        }
+        var stem = angler.Stem;
+        float open = Mathf.Sin(t * Mathf.PI) + angler.Opened;
+        to.Wrist = Vector3.Lerp(to.Wrist, stem.position + stem.rotation * onTail.Wrist, t) + eye.rotation * new Vector3(0.05f, 0.03f, 0) * open;
+        to.Rotation = Quaternion.Slerp(to.Rotation, stem.rotation * onTail.Rotation, t);
+        to.Thumb = Vector3.Slerp(to.Thumb, onTail.Thumb, t);
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], onTail.Bend[f, j], t) - open * (j == 0 ? 12 : 22);
     }
 
     /// The open palm under the belly, fingers ahead and a little up the far side. Letting go, it draws back a little and flattens.

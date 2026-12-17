@@ -25,6 +25,7 @@ public class Mirror : MonoBehaviour
     HDAdditionalReflectionData probe;
     Transform eye;
     Vector3 from;
+    double hour; // of the picture
     float age = float.MaxValue, look;
     int busy;
 
@@ -56,11 +57,13 @@ public class Mirror : MonoBehaviour
             return; // all faces must come from one place
         }
         if (!probe.enabled || look > 0 || drawing) return;
-        bool due = age > Period || Day.Skipping || age > Soonest && (eye.position - from).sqrMagnitude > Step * Step;
+        // After a leap in time, by a loaded save, the old picture would lie on the water: that of the night black in the day.
+        bool due = age > Period || Day.Skipping || System.Math.Abs(Save.Clock() - hour) > 0.2 || age > Soonest && (eye.position - from).sqrMagnitude > Step * Step;
         if (!due) return;
         look = 0.2f;
         if (!Seen()) return;
         from = eye.position;
+        hour = Save.Clock();
         age = 0;
         busy = Frames;
         drawing = this;

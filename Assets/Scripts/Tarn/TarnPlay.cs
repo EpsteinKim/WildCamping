@@ -99,7 +99,7 @@ public static class TarnPlay
         IEnumerator Walk()
         {
             // From beside the cairn over the last stretch of the climb, where the path leaves it, to the camp and the water.
-            var line = new Vector2[] { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-117, 1835.5f), new(-110, 1840), new(-103, 1843.9f) }.Concat(Tarn.Way).ToArray();
+            var line = new Vector2[] { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-117, 1835.5f), new(-110, 1840), new(-103, 1843.9f) }.Concat(Tarn.Curve()).ToArray();
             Put(On(line[0], 0.2f));
             foreach (bool back in new[] { false, true })
             {

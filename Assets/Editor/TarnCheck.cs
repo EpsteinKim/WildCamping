@@ -98,7 +98,7 @@ public static class TarnCheck
         var body = player.GetComponent<CharacterController>();
         var crags = Object.FindAnyObjectByType<Crags>();
         var line = new List<Vector2> { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-116.4f, 1835.7f) };
-        line.AddRange(Tarn.Way);
+        line.AddRange(Tarn.Curve());
         foreach (bool back in new[] { false, true })
         {
             if (back) line.Reverse();
@@ -118,7 +118,8 @@ public static class TarnCheck
                     if (time - since > 2.5f)
                     {
                         stuck++;
-                        Debug.Log($"TARN stuck at {player.position} on the way to {line[i]}, ground there {Y(line[i]):0.0}");
+                        var at = new Vector2(player.position.x, player.position.z);
+                        Debug.Log($"TARN stuck at {player.position} on the way to {line[i]}, touching {string.Join(", ", System.Linq.Enumerable.Select(Physics.OverlapCapsule(player.position + Vector3.up * 0.4f, player.position + Vector3.up * 1.4f, 0.55f), c => c.name))}, ahead {string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, 12), k => Y(at + to.normalized * (k * 0.5f)).ToString("0.0")))}");
                         body.enabled = false; player.position = new Vector3(line[i].x, Y(line[i]) + 0.1f, line[i].y); body.enabled = true;
                         break;
                     }

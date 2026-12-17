@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
@@ -16,6 +17,24 @@ public class Tarn : MonoBehaviour
         new(-219, 1799), new(-229, 1800), new(-236, 1814), new(-242, 1830), new(-251, 1845), new(-265, 1852), new(-278, 1844), new(-282, 1828), new(-284, 1812), new(-283, 1797),
         new(-288, 1789), new(-296, 1794), new(-301, 1808), new(-306, 1817), new(-312, 1813), new(-310, 1800), new(-308, 1788), new(-314, 1782), new(-322, 1783),
     };
+
+    /// The path in steps of about two metres, rounded at the turns.
+    public static List<Vector2> Curve()
+    {
+        var line = new List<Vector2>();
+        for (int i = 0; i < Way.Length - 1; i++)
+        {
+            Vector2 a = Way[Mathf.Max(0, i - 1)], b = Way[i], c = Way[i + 1], d = Way[Mathf.Min(Way.Length - 1, i + 2)];
+            int n = Mathf.CeilToInt((c - b).magnitude / 2);
+            for (int k = 0; k < n; k++)
+            {
+                float t = k / (float)n;
+                line.Add(0.5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * (t * t) + (3 * b - a - 3 * c + d) * (t * t * t)));
+            }
+        }
+        line.Add(Way[^1]);
+        return line;
+    }
 
     public Transform player, ring;
     public Terrain ground;

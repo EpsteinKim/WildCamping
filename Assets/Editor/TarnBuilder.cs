@@ -25,23 +25,20 @@ public static class TarnBuilder
     static float Soft(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
     static float Noise(Vector2 p, float wide, float seed) => Mathf.PerlinNoise(p.x / wide + seed + 100, p.y / wide + seed + 100);
 
-    /// The path in steps of about two metres, rounded at the turns, with its heights.
+    /// The path with its heights.
     public static Vector3[] Steps()
     {
-        var line = new List<Vector2>();
-        for (int i = 0; i < Tarn.Way.Length - 1; i++)
-        {
-            Vector2 a = Tarn.Way[Mathf.Max(0, i - 1)], b = Tarn.Way[i], c = Tarn.Way[i + 1], d = Tarn.Way[Mathf.Min(Tarn.Way.Length - 1, i + 2)];
-            int n = Mathf.CeilToInt((c - b).magnitude / 2);
-            for (int k = 0; k < n; k++)
-            {
-                float t = k / (float)n;
-                line.Add(0.5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * (t * t) + (3 * b - a - 3 * c + d) * (t * t * t)));
-            }
-        }
-        line.Add(Tarn.Way[^1]);
+        var line = Tarn.Curve();
         var run = new float[line.Count];
-        for (int i = 1; i < run.Length; i++) run[i] = run[i - 1] + (line[i] - line[i - 1]).magnitude;
+        float gone = 0;
+        for (int i = 1; i < run.Length; i++)
+        {
+            float step = (line[i] - line[i - 1]).magnitude;
+            gone += step;
+            // It goes round the turns nearly level, for their inner side would be too steep to walk, and leaves the climb level too.
+            float bend = Vector2.Angle(line[i] - line[Mathf.Max(0, i - 3)], line[Mathf.Min(run.Length - 1, i + 2)] - line[i - 1]);
+            run[i] = run[i - 1] + step * Mathf.Lerp(1, 0.3f, Soft(12, 55, bend)) * Soft(2, 10, gone);
+        }
         return line.Select((p, i) => new Vector3(p.x, Mathf.Lerp(From, L + CampUp, run[i] / run[^1]), p.y)).ToArray();
     }
 
@@ -101,7 +98,7 @@ public static class TarnBuilder
         var broad = Landscape.Blur(h, 6);
         var loose = new float[D, W];
         var near = new float[D, W];
-        var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < -80 && s.a.y > 1800).ToArray();
+        var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: (Vector3)a, b: (Vector3)b))).Where(s => s.a.x < -80 && s.a.z > 1800).ToArray();
         static float Off(Vector2 p, Vector2 a, Vector2 b, out float t)
         {
             var along = b - a;
@@ -139,10 +136,14 @@ public static class TarnBuilder
                 // Level ground for the camp.
                 float camp = (p - Camp).magnitude;
                 y = Mathf.Lerp(L + CampUp, y, Soft(3.6f, 8, camp));
-                // What the climb stands on stays, but for the place where the path leaves it.
+                // What the climb stands on stays, and the path leaves it without a step.
                 float own = 0;
-                foreach (var (a, b) in climb) own = Mathf.Max(own, 1 - Soft(3, 6, Off(p, a, b, out _)));
-                if (least_ < 1) own = 0;
+                foreach (var (a, b) in climb)
+                {
+                    float off = Off(p, new(a.x, a.z), new(b.x, b.z), out float t);
+                    own = Mathf.Max(own, 1 - (least_ < 1 ? Soft(1.6f, 2, off) : Soft(3, 6, off)));
+                    if (least_ < 1 && off < 5) y = Mathf.Lerp(Mathf.Lerp(a.y, b.y, t), y, Soft(1.6f, 5, off));
+                }
                 y = Mathf.Lerp(y, was, own);
                 near[j, i] = Mathf.Min(least_, camp - 3.5f);
                 loose[j, i] = Mathf.Abs(y - was) < 0.02f || own > 0 || near[j, i] < 0.8f ? 0 : Soft(0.5f, 4, Mathf.Abs(Tarn.Out(p)));

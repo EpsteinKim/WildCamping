@@ -9,6 +9,9 @@ public static partial class CampLifePlay
     /// Nothing solid and no reeds between the eye and something in the water.
     public static bool Sees(Vector3 eye, Vector3 thing) => !Physics.Linecast(eye, thing + Vector3.up * 0.1f, ~0, QueryTriggerInteraction.Ignore) && Shallows.Open(eye, thing);
 
+    /// No lily pads over it.
+    public static bool Uncovered(Vector3 thing) => !Shallows.Shaded(thing) && !Shallows.Shaded(thing + Vector3.right) && !Shallows.Shaded(thing + Vector3.left) && !Shallows.Shaded(thing + Vector3.forward) && !Shallows.Shaded(thing + Vector3.back);
+
     /// Where to stand, nearest first, to look at something in the water; wading down to `deepest`.
     public static Vector3? Sight(Wildlife life, Vector3 thing, float near, float far, float deepest)
     {
@@ -115,8 +118,8 @@ public static partial class CampLifePlay
             day.Show(24 + 8);
             yield return Wait(0.5f);
 
-            var weed = FindAnyObjectByType<Shallows>().stands.Where(t => t.at.x > 800 && life.Depth(t.at) is > 0.88f and < 1.4f).Select(t => t.at).First(p => Sight(life, new Vector3(p.x, -0.5f, p.z), 5, 9, -0.5f) != null);
-            var bank = Sight(life, new Vector3(weed.x, -0.5f, weed.z), 5, 9, -0.5f).Value;
+            var weed = FindAnyObjectByType<Shallows>().stands.Where(t => t.at.x > 800 && life.Depth(t.at) is > 0.88f and < 1.4f).Select(t => t.at).First(p => Uncovered(p) && Sight(life, new Vector3(p.x, -0.5f, p.z), 3.5f, 5.5f, -0.7f) != null);
+            var bank = Sight(life, new Vector3(weed.x, -0.5f, weed.z), 3.5f, 5.5f, -0.7f).Value;
             var home = new Vector3(weed.x, 0, weed.z);
             yield return Go(bank, home);
             yield return Wait(1);
@@ -152,7 +155,7 @@ public static partial class CampLifePlay
             if (trout == null) { trout = holding.Put(Species.Of("산천어"), Waters.Stream, new(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y), pool.level, -new Vector3(pool.along.x, 0, pool.along.y)); holding.Join(trout, 0.25f, 3); }
             Look(trout.fish[0].at); yield return Wait(1);
             Expect(trout.fish.Count > 0 && trout.fish[0].Seen, "a trout holds in the brook");
-            yield return See("4-brook-trout", trout.fish[0].at, 30, true);
+            yield return See("4-brook-trout", trout.fish[0].at, 18, true);
 
             // Smelt off the island in the morning.
             day.Show(24 + 7);

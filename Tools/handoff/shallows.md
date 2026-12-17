@@ -22,6 +22,7 @@ Cove south of the camp (1020,-12) with its ledge; ledge with weed (1040,215); no
 - Shallows.cs draws 16 m cells with RenderMeshInstanced, three levels, reeds as two crossed cards from 42 m. Only reeds within 38 m cast shadows, from the cards.
 - Shaders/Shallows.hlsl moves them: wind, walker (_Walker of GroundCover), hull, float. The second UV holds each stem's root.
 - The waterMask (512 px) takes the waves out around plants, so leaves do not drown and beds show as smooth patches.
+- The mud under the plants is painted as forest floor; GroundCover leaves out everything below the lake's surface, or ferns grow there.
 - Minnows, the damselfly and rises are called to the plants through Shoal.Settle, Damselfly.Settle and Rings.Rise.
 - Models: Tools/make_shallows.py (sources in CREDITS.md). Shader: Tools/make_shallows_shader.py, after make_foliage_shader.py.
 
@@ -36,28 +37,22 @@ No line in WorldBuilder.Build: Wildlife makes the creature itself.
 - Angler: `Meet(who, kg, strength, from)` beside Choose, and `Shaded` is public. Nothing else; a float with no seen fish near it waits and bites as before.
 - A fish that takes is moved by FishingSim from then on; Holding shows its body until the take, Angler from the take on.
 
-## With the tackle (merged)
-- `Angler.Meet` returns null unless `Way == Tackle.Float`, and only a float is noticed. Fly and lure still bring the fish of Chase, not one in sight; they frighten by their splash. To join them: start Chase with the place, kind and weight of the nearest Holding.One.
-- The bait counts: Holding asks `Species.Taste(angler.Offered)`, so a crucian in sight comes to dough and leaves a fly alone.
+## With the tackle
+- Float: `Angler.Meet`. Fly and lure: Holding.Work decides who goes for them, `Angler.Pursue` starts the Chase from that very fish, the angler shows the body while it follows, and Holding takes it back (Return) when it turns away. `Angler.Yield` puts the angler's body out of sight.
+- Fly: a fish that faces the current sees what drifts down its lane (Wary.InLane: 3.2 m up, 0.9 m aside), a cruiser what lies within 2.5 m. Dragged, it is refused; then Chase's own rule goes on. A struck or pricked fish bolts, one that only turned away is back in its lane after some seconds and looks again after 10 to 30 s.
+- The line (without its leader) across a fish frightens it: Wary.Line.
+- Lure (Wary.ToLure): within 1.6 m of its rock a mandarin darts (Chase `bold`), further off it does not stir; trout follow from 3 m; whoever does not eat lures flees from 2 m.
+- While a calm fish that would eat it is in sight, no unseen one comes to the fly or the lure (Holding.Watched). With none in sight everything is as before.
 
 ## For the species agent
 - Signs.Pool is gone, `fish-signs` puts its trout there through Holding.
-- Wish: `Haunt.weeds` (least Shallows.At(p).weeds, 0 for none) for 붕어 and `Haunt.timber` for 잉어, with the two numbers in Spot. Then unseen bites keep to the cover as the seen ones do already.
+- Done in the table: `Haunt.weedy` (붕어) and `timbered` (잉어) multiply the chance by 0.7 on open water to 1.4 in the thick of it. Every Spot for the lake has to carry `weeds` and `timber` from Shallows.At (Angler.Here, Rings.Rise and Holding do); without them it counts as open water.
+- Shallows.At now knows the drowned firs of the bay as timber.
 - ShallowsBuilder leaves 8 m around BoulderBuilder.Heaps free of plants and does not raise the bed there.
 
 ## Looking at it
 `Tools/unity.sh HoldingCheck.Whole "HOLDING SEEN"`: unit tests, world, who stands where at four hours, the stalk as numbers, one landed with the real rod, five pictures in Logs/holding/<date>. `HoldingCheck.Look` does the same on the saved world. Look for WRONG in its log.
 
-`HoldingCheck.Rock`: unit tests and the mandarin alone.
+`HoldingCheck.Rock`: the mandarin alone. `.Heights`: the same crucians from bank, boulder and boat. `.Rods`: who is about at six hours, and fly and lure with the real rods. `.Sights`: what the play test looks at, from the same stands. `.RodsAndGame`: Rods and a player build in one turn.
 
-## State 2026-12-17
-Merged with integrate up to the fly and the lure; 123 unit tests pass, HoldingCheck.Whole without WRONG. In edit mode: three crucians bear a still watcher, go at 4 m when he walks up, come back after a few minutes; one of the three is landed with the real rod and is then missing from the weed. Crucian, carp and mandarin seen in pictures.
-- Found by the search at 17 places beside cover: 10 at 5:30, none at 9:30 and 13:00, 11 at 18:48. If that is too many or too few, the one number is in Holding.Ask (0.08 + 0.1 * appetite).
-- Not seen: anything in motion, whether a bait other than the plain float changes what they do, the brook trout in its new home, smelt taking a float (Holding.Nip), the boat frightening them, sound, frame time, a built game.
-- Stones are shells to the physics: ask Holding.Clear, not CheckSphere, whether a place is free of them.
-- Weak: from the shore fish show only within some eight metres, beyond that the sky's reflection covers them. Reeds and logs do not hide a bolting fish, it dives and is put away after some 3 s.
-
-# Play tests, not run
-After the merged build (`APP=<name>` for another one than WildCamping.app), each into a new Logs/shallows/run-NN, report without WRONG:
-- `Tools/check_shallows.sh shallows`: 1 and 2, the reeds part around the walker; 4, lilies give way to the hull and none stands inside the boat.
-- `Tools/check_shallows.sh holding`: 1-nosing-0 to 3, three crucians with the head down, shadow on the bottom, sometimes one on its side; 2, they are off; 4, one before the hook; 5, no jump of the body when the float goes under; 6, the weight of one of the three.
+@@STATE@@

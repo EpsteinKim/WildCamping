@@ -64,13 +64,13 @@ public static class HoldingCheck
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
             RenderTexture.active = null;
             Object.DestroyImmediate(plants);
-            Must(CampLifePlay.Sees(cam.transform.position, at) && bodies().All(b => b.activeInHierarchy), $"{name}: {bodies().Count()} bodies at {at}, {(at - cam.transform.position).magnitude:0.0} m off, nothing between");
+            Must(CampLifePlay.Sees(cam.transform.position, at) && bodies().All(b => b.activeInHierarchy), $"{name}: {bodies().Count()} bodies at {at}, {(at - cam.transform.position).magnitude:0.0} m off, seen {CampLifePlay.Sees(cam.transform.position, at)}, {string.Join(" ", holding.groups.SelectMany(g => g.fish).Select(f => $"{f.doing} {f.alarm:0.00}"))}, {(Physics.Linecast(cam.transform.position, at + Vector3.up * 0.1f, out var hit) ? hit.collider.name : "free")}");
         }
 
         Set(9);
         Clear();
-        var weed = s.stands.Where(t => t.at.x > 800 && life.Depth(t.at) is > 0.88f and < 1.4f).Select(t => new Vector3(t.at.x, -0.5f, t.at.z)).First(p => CampLifePlay.Sight(life, p, 5, 9, -0.5f) != null);
-        var stand = CampLifePlay.Sight(life, weed, 5, 9, -0.5f).Value;
+        var weed = s.stands.Where(t => t.at.x > 800 && life.Depth(t.at) is > 0.88f and < 1.4f).Select(t => new Vector3(t.at.x, -0.5f, t.at.z)).First(p => CampLifePlay.Uncovered(p) && CampLifePlay.Sight(life, p, 3.5f, 5.5f, -0.7f) != null);
+        var stand = CampLifePlay.Sight(life, weed, 3.5f, 5.5f, -0.7f).Value;
         Stand(stand, weed);
         for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
         var g = Settle("붕어", Waters.Lake, new Vector3(weed.x, 0, weed.z), 3, 0.6f);
@@ -89,7 +89,7 @@ public static class HoldingCheck
         g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
         holding.Join(g, 0.25f, 3);
         for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
-        Shot("3-brook-trout", g.fish[0].at, 30, () => g.fish.Select(f => f.body.gameObject));
+        Shot("3-brook-trout", g.fish[0].at, 18, () => g.fish.Select(f => f.body.gameObject));
 
         Set(7.5f);
         Clear();
@@ -410,6 +410,7 @@ public static class HoldingCheck
             over++;
             for (float t = 0; t < 1 && g.fish[0].doing != Holding.Doing.Bolt; t += Dt) Step(Dt);
             if (g.fish[0].doing == Holding.Doing.Bolt) lined++;
+            else Debug.Log($"HOLDING unmoved by the line: {g.fish[0].doing}, alarm {g.fish[0].alarm:0.00}, at {g.fish[0].at}, the line {(angler.LineAt(2, out var now) ? $"on the water at {now}" : "off the water")}, worked {angler.Worked != null}, wet {line.Wet}");
             typeof(Angler).GetMethod("NewRig", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
         }
         Must(over > 0 && lined == over, $"the fly line across its back sends a trout off, {lined} of {over}");

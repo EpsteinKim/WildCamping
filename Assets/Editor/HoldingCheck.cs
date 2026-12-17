@@ -102,6 +102,16 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// The world anew, and all but Heights, with the pictures of Sights.
+    public static void Everything()
+    {
+        WorldBuilder.Build();
+        ShallowsCheck.Ask();
+        Rods();
+        Stalk();
+        Sights();
+    }
+
     /// The two rods and the pictures of Sights.
     public static void RodsAndSights() { Rods(); Sights(); }
 

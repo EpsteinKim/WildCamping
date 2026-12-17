@@ -427,7 +427,8 @@ public class Holding : Creature
         f.speed = Mathf.Max(1.1f, f.speed - 1.5f * dt);
         var next = f.at + f.way * (f.speed * dt);
         float floor = w.GroundAt(next), deep = g.level - floor;
-        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(floor + 0.15f, g.level - 2.6f), (f.time > 2.7f ? 0.25f : 0.9f) * dt); // first away, then down, or nobody would see it go next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
+        // First away, then down, or nobody would see it go.
+        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(floor + 0.15f, g.level - 2.6f), (f.time > 2.7f ? 0.25f : 0.9f) * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
         else f.way = Quaternion.Euler(0, 200 * dt, 0) * f.way; // along the bank until there is water again
         Pose(f, f.at, f.way, dt, 0.7f);
         if (f.time > 0 && (g.level - f.at.y < 1.9f || Flat(f.at, g.home) < 4)) return;

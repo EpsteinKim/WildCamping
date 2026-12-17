@@ -2,7 +2,7 @@
 
 TEXTURE2D(_StreamNoise); // xy: slope of ripples, z: their height, w: foam, dense where it holds longest
 SAMPLER(sampler_StreamNoise);
-float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds
+float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down
 
 // The pattern is carried along by the current. Two copies take turns, so that it never shears for long.
 float4 Carried(float2 uv, float2 way, float scale, float time, float life)
@@ -13,13 +13,18 @@ float4 Carried(float2 uv, float2 way, float scale, float time, float life)
     return lerp(one, two, abs(a * 2 - 1));
 }
 
-// Uv0: metres across and along the stream. Vertex colour red: speed / 5, green: broken water, blue: how round the flow turns (pool), alpha: where the sheet begins and ends.
+// Uv0: metres across the stream, and how far along the pattern is (Brook.Node.laid; in the hot spring metres). Vertex colour red: speed / 5, green: broken water, blue: how round the flow turns (pool), alpha: where the sheet begins and ends.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]);
     float3 along = normalize(input.tangentToWorld[0].xyz), aside = normalize(cross(n, along));
-    float speed = input.color.r * 5, broken = input.color.g * lerp(0.75, 1.15, saturate(_Brook.x - 0.6)), time = _Brook.y, away = length(posInput.positionWS);
+    float speed = input.color.r * 5, broken = input.color.g * lerp(0.75, 1.15, saturate(_Brook.x - 0.6)), away = length(posInput.positionWS);
+#ifdef WARM
+    float time = _Brook.y;
+#else
+    float time = _Brook.z;
+#endif
     float2 uv = input.texCoord0.xy, way = float2(0, speed);
 
     // In the pool the water runs outwards from the fall, so there the pattern lies on the map instead of along the stream.
@@ -27,10 +32,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (pool) { uv = p.xz; way = along.xz * speed; aside = float3(1, 0, 0); along = float3(0, 0, 1); }
 
     // Ripples lie across quick water and everywhere on slow.
+#ifdef WARM
     float quick = saturate(speed / 2.2);
-    float2 drawn = float2(1, pool ? 1 : lerp(1, 0.55, quick));
-    float4 big = Carried(uv * drawn, way * drawn, 0.21, time, 1.4), small = 0.5;
-    UNITY_BRANCH if (away < 60) small = lerp(0.5, Carried(uv.yx * drawn.yx + 3.1, way.yx * drawn.yx, 0.62, time, 0.9), saturate((60 - away) / 15));
+    float2 drawn = float2(1, pool ? 1 : lerp(1, 0.55, quick)), laid = uv * drawn;
+#else
+    // Never uv times a share that changes with the speed: far down the stream that presses the pattern into lines. The mesh holds the sum of it.
+    float quick = saturate(speed / 1.7);
+    float2 drawn = float2(1, pool ? 1 : lerp(1, 0.55, quick)), laid = uv;
+#endif
+    float4 big = Carried(laid, way * drawn, 0.21, time, 1.4), small = 0.5;
+    UNITY_BRANCH if (away < 60) small = lerp(0.5, Carried(laid.yx + 3.1, way.yx * drawn.yx, 0.62, time, 0.9), saturate((60 - away) / 15));
     float rough = lerp(0.1, 0.55, quick) + 0.5 * broken, calm = 1 / (1 + away * 0.018);
     float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * 1.1;
     slope *= rough * calm;
@@ -77,7 +88,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
-    float2 pulled = float2(1, pool ? 1 : lerp(0.8, 0.55, quick)); // quick water draws its foam out into strings
+#ifdef WARM
+    float2 pulled = float2(1, pool ? 1 : lerp(0.8, 0.55, quick)), torn = uv * pulled; // quick water draws its foam out into strings
+#else
+    float2 pulled = float2(1, pool ? 1 : 0.8), torn = laid * pulled;
+    pulled *= drawn;
+#endif
     float seam = smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25);
     float white = broken + seam * 0.55;
     float foam = 0, thick = 0;
@@ -85,7 +101,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (white > 0.02)
     {
         // Rafts of it, and the bubbles they are made of. Even in the whitest water there are rents where the dark shows.
-        float4 rafts = Carried(uv * pulled, way * pulled, 0.33, time, 1.1), bubbles = Carried(uv.yx * pulled.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
+        float4 rafts = Carried(torn, way * pulled, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
         foam = smoothstep(from, from + 0.16, foamy) * saturate(white * 4);
         thick = smoothstep(from + 0.04, from + 0.42, foamy);

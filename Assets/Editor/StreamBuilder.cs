@@ -40,6 +40,8 @@ public static class StreamBuilder
         Wall();
         Firs();
         Boulders();
+        var rocks = stones.Where(s => s.size > 0.15f).Select(s => new Vector3(s.at.x, s.size, s.at.y)).ToArray();
+        Brook.Rocks = rocks;
         Reach("Lower", Brook.Down);
         Reach("Upper", Brook.Up);
         Pool();
@@ -47,6 +49,7 @@ public static class StreamBuilder
         Left(player);
 
         var stream = root.gameObject.AddComponent<Stream>();
+        stream.rocks = rocks;
         stream.sheets = Sheets("sheets", 12, 90);
         stream.farSheets = Sheets("sheets_far", 3, 24);
         stream.sheet = Air("sheet", true);
@@ -54,6 +57,22 @@ public static class StreamBuilder
         stream.roar = Clip("roar"); stream.rumble = Clip("rumble"); stream.cave = Clip("cave"); stream.trickle = Clip("trickle"); stream.rush = Clip("rush");
         AssetDatabase.SaveAssets();
         Debug.Log($"STREAM ADDED {Brook.Down[^1].s:0} m below the fall, {stones.Count} stones");
+    }
+
+    /// Stones and water once more into a scene that has them, to look at them without building the world. The stones come to lie elsewhere than in the world.
+    internal static void Again(Terrain terrain)
+    {
+        ground = terrain;
+        rng = new System.Random(29);
+        stones.Clear();
+        root = GameObject.Find("Stream").transform;
+        foreach (Transform part in root.Cast<Transform>().ToArray()) if (part.name.StartsWith("Stones") || part.name.StartsWith("Lower") || part.name.StartsWith("Upper") || part.name == "Plunge pool") Object.DestroyImmediate(part.gameObject);
+        Skins();
+        Boulders();
+        Brook.Rocks = stones.Where(s => s.size > 0.15f).Select(s => new Vector3(s.at.x, s.size, s.at.y)).ToArray();
+        Reach("Lower", Brook.Down);
+        Reach("Upper", Brook.Up);
+        Pool();
     }
 
     static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>(Audio + name + ".wav");
@@ -398,6 +417,7 @@ public static class StreamBuilder
         float t = i - a;
         Brook.Node k = run[a], n = run[a + 1];
         (k.at, k.along, k.s) = (Vector2.Lerp(k.at, n.at, t), Vector2.Lerp(k.along, n.along, t).normalized, Mathf.Lerp(k.s, n.s, t));
+        (k.pace, k.laid) = (Mathf.Lerp(k.pace, n.pace, t), Mathf.Lerp(k.laid, n.laid, t));
         (k.level, k.half, k.deep, k.speed, k.drop) = (Mathf.Lerp(k.level, n.level, t), Mathf.Lerp(k.half, n.half, t), Mathf.Lerp(k.deep, n.deep, t), Mathf.Lerp(k.speed, n.speed, t), Mathf.Lerp(k.drop, n.drop, t));
         return k;
     }
@@ -450,9 +470,6 @@ public static class StreamBuilder
             float above = run[Mathf.Max(i - 1, 0)].level, below = run[Mathf.Min(i + 1, run.Length - 1)].level, gap = run[Mathf.Min(i + 1, run.Length - 1)].s - run[Mathf.Max(i - 1, 0)].s;
             var along = new Vector3(k.along.x, (below - above) / gap, k.along.y).normalized;
             float ends = lower ? Ease(0, 1.6f, k.s) * Ease(run[^1].s, run[^1].s - 5, k.s) : 1;
-            // The pattern must not speed up within its own length, nor run faster in the middle, or it is pressed into lines like the teeth of a comb.
-            float pace = 0;
-            for (int b = -5; b <= 5; b++) pace += run[Mathf.Clamp(i + b, 0, run.Length - 1)].speed / 11;
             float calm = Ease(0, 3, k.s) * Ease(0, 3, run[^1].s - k.s); // meets the pool, the lake and the lip evenly
             for (int a = 0; a < across; a++)
             {
@@ -478,9 +495,9 @@ public static class StreamBuilder
                 }
                 s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
-                s.uvs.Add(new Vector2(off, k.s));
+                s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.55f, 1.05f, chute) * Mathf.Lerp(0.6f, 1, mid);
-                s.colours.Add(new Color(pace / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f)), 0, ends));
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f)), 0, ends));
             }
         }
         s.Weave(0, rows, across);
@@ -521,7 +538,7 @@ public static class StreamBuilder
                     s.normals.Add(Vector3.up);
                     s.tangents.Add(new Vector4(away.x, 0, away.y, 1));
                     s.uvs.Add(new Vector2(a * 24f / around, from));
-                    float speed = 1.9f / (1 + from * 0.42f), white = Mathf.Max(Ease(3.4f, 1.4f, from), 0.62f * Ease(8, 2.5f, from));
+                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(3.4f, 1.4f, from), 0.62f * Ease(8, 2.5f, from));
                     // Towards the outflow it draws together and the sheet of the stream takes over.
                     s.colours.Add(new Color(speed / 5, white, 1, 1));
                 }

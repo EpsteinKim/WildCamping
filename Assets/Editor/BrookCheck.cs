@@ -1,0 +1,63 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// The lower brook from where one stands to fish, without play mode, at 1440p, in a new folder Logs/brook/NN-<name>. Stones and water are made anew in the saved scene, which is not saved.
+/// Tools/unity.sh BrookCheck.Noon "BROOK SEEN", and the same with Dusk: five pictures a run.
+public static class BrookCheck
+{
+    static Terrain ground;
+
+    static Vector3 On(Vector2 p)
+    {
+        float y = ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
+        if (Physics.Raycast(new Vector3(p.x, y + 2, p.y), Vector3.down, out var hit, 4) && hit.collider is not CharacterController) y = Mathf.Max(y, hit.point.y);
+        return new Vector3(p.x, y + 1.65f, p.y);
+    }
+
+    /// From a bank `s` metres down the brook to its water `ahead` metres further up. `later`: seconds on.
+    static void Look(string name, double hour, params (string name, float s, float side, float ahead, float later)[] places)
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        StreamBuilder.Again(ground);
+        UnityEngine.Object.FindAnyObjectByType<Trees>().Spawn();
+        UnityEngine.Object.FindAnyObjectByType<Day>().Show(hour);
+        Physics.SyncTransforms();
+        var cam = Camera.main;
+        foreach (Transform child in cam.transform.Cast<Transform>().ToArray()) child.gameObject.SetActive(false);
+        var rt = cam.targetTexture = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.fieldOfView = 65;
+        string folder;
+        int n = 1;
+        while (Directory.Exists(folder = $"Logs/brook/{n:00}-{name}")) n++;
+        Directory.CreateDirectory(folder);
+        foreach (var (title, s, side, ahead, later) in places)
+        {
+            var k = Brook.Down.First(d => d.s >= s);
+            var to = Brook.Down.First(d => d.s >= Mathf.Max(0, s - ahead));
+            var at = On(k.at + new Vector2(k.along.y, -k.along.x) * (side * (k.half + 0.4f)));
+            cam.transform.root.position = at - Vector3.up * 1.65f;
+            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(new Vector3(to.at.x, to.level, to.at.y) - at));
+            for (int i = 0; i < 26; i++)
+            {
+                float time = 37 + later + i / 60f;
+                Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
+                cam.Render();
+            }
+            RenderTexture.active = rt;
+            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = null;
+            File.WriteAllBytes($"{folder}/{title}.jpg", image.EncodeToJPG(92));
+            UnityEngine.Object.DestroyImmediate(image);
+            Debug.Log($"BROOK {title}: {k.deep:0.00} m deep, surface {to.pace:0.00} m/s, {Brook.Pace(Brook.Down, to, 0, to.at):0.00} in the middle");
+        }
+        Debug.Log($"BROOK SEEN {Path.GetFullPath(folder)}");
+    }
+
+    public static void Noon() => Look("noon", 12.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("steps", 150, 1, 8, 0));
+    public static void Dusk() => Look("dusk", 18.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("down", 340, -1, -14, 0));
+}

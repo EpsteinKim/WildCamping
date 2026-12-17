@@ -75,7 +75,8 @@ public class Rower : Chore
     }
 
     /// No fish and no line out: the rod can be put down.
-    bool Loose => !angler || angler.Sim == null || angler.Sim.Fish == FishState.None && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling;
+    /// Or a lure caught somewhere: it may be rowed round, the rod laid across the thwart.
+    bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish == FishState.None && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling;
 
     void TakeOars() { oarsIn = false; resting = 0; Go(Act.Row); Hint.Once("row", "W S  노 젓기      A D  돌기"); }
 
@@ -226,7 +227,8 @@ public class Rower : Chore
         // A fish on the line draws the boat after it.
         var sim = angler ? angler.Sim : null;
         boat.Sim.Pull = Vector3.zero;
-        if (sim is { Fish: FishState.Hooked } && sim.Line.Length > 1) boat.Sim.Pull = Vector3.ProjectOnPlane(sim.Line[1] - sim.Line[0], Vector3.up).normalized * Mathf.Min(sim.Tension, 30);
+        // So does one hauled in against something that does not give.
+        if (sim is { Fish: FishState.Hooked } or { Stuck: true, LineBroken: false } && sim.Line.Length > 1) boat.Sim.Pull = Vector3.ProjectOnPlane(sim.Line[1] - sim.Line[0], Vector3.up).normalized * Mathf.Min(sim.Tension, 30);
     }
 
     void Sit(float dt)

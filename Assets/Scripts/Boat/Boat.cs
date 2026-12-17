@@ -239,6 +239,17 @@ public class Boat : MonoBehaviour
         return to.magnitude < Rail(to.sqrMagnitude < 1e-4f ? Vector3.forward : to) + 0.12f;
     }
 
+    const float RailTop = 0.4f, Keel = -0.3f;
+
+    /// A point of a line that would lie in the wood or the well of the boat: over the rail if it is above the water, under the keel if not.
+    public Vector3 Round(Vector3 p)
+    {
+        float y = p.y - Sim.At.y;
+        if (y is > RailTop or < Keel || !Covers(p)) return p;
+        p.y = Sim.At.y + (y > -0.04f ? RailTop : Keel);
+        return p;
+    }
+
     /// A foot on the boards, the oars laid on the thwarts.
     public void Bump(float hard) => Knocked?.Invoke(transform.position, hard);
 }

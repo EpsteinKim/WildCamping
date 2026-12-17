@@ -43,9 +43,10 @@ class FishingLine
             Tension = Stiffness * Mathf.Max(0, distance / (Length + leader) - 1);
         }
         if (Tension <= BreakingLoad) return;
-        Broken = true;
-        Tension = 0;
+        Break();
     }
+
+    public void Break() { Broken = true; Tension = 0; }
 
     public void Settle(Vector3 tip, Vector3 end, float water, float h)
     {

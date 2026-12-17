@@ -74,11 +74,10 @@ public partial class Angler
     LineRenderer loose;
     Material flyLine, flyBlank, lureBlank;
     Matrix4x4 lastEye;
-    Vector3 lastLure, freedFrom, lastStood;
+    Vector3 lastLure, lastStood;
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
-    int jerks;
-    bool lies, sunkIn, tugged;
+    bool lies, tugged;
     CharacterController self;
 
     void MakeTackle()
@@ -157,7 +156,7 @@ public partial class Angler
         line.sharedMaterial = Way == Tackle.Fly ? flyLine : lineSkin;
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
-        lure.gameObject.SetActive(inHand && Way == Tackle.Lure);
+        lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
         spoon.gameObject.SetActive(!Wooden);
         minnowLure.gameObject.SetActive(Wooden);
         if (Way != Tackle.Float) bobber.gameObject.SetActive(false);
@@ -169,7 +168,8 @@ public partial class Angler
     /// With every new rig: nothing follows, nothing is stuck, and the line hangs from the tip.
     void Settle()
     {
-        (chase, parting, jerks, lies, sunkIn, strip) = (null, 0, 0, false, false, 0);
+        (chase, parting, lies, strip) = (null, 0, false, 0);
+        (chafe, warned) = (0, false);
         patience = Way == Tackle.Fly ? Random.Range(4f, 11f) : Random.Range(5f, 14f);
         lastLure = tip;
         cast?.Reset(tip);
@@ -189,8 +189,8 @@ public partial class Angler
     /// Ties on the other lure, with the same short movement.
     public bool Tie(bool wooden)
     {
-        if (Way != Tackle.Lure || Wooden == wooden || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
-        (next, nextWooden, change) = (Way, wooden, 0);
+        if (Way != Tackle.Lure || Wooden == wooden && !Bare || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
+        (next, nextWooden, tying, change) = (Way, wooden, true, 0);
         Did?.Invoke(TackleSound.Change, rod.position);
         return true;
     }
@@ -216,7 +216,8 @@ public partial class Angler
         if (Sim.Fish != FishState.None) return true;
         if (Way == Tackle.Lure)
         {
-            if (Sim.Stuck && (++jerks > 3 || Random.value < 0.35f)) Free();
+            if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에서 새로 달 수 있습니다"); return false; }
+            if (Sim.Stuck) Shake();
             if (chase?.State == ChaseState.Taken) Strike();
             return true;
         }
@@ -352,8 +353,10 @@ public partial class Angler
     }
 
     /// Without the movement, for a save that is read.
-    public void TakeUp(Tackle to, bool quiet = false, bool wooden = false)
+    public void TakeUp(Tackle to, bool quiet = false, bool wooden = false, bool bare = false)
     {
+        Bare = quiet ? bare : Bare && !tying;
+        tying = false;
         (Way, Wooden, change) = (to, quiet ? wooden : nextWooden, quiet ? 1 : change);
         NewRig();
         Dress();
@@ -471,7 +474,8 @@ public partial class Angler
             int k = i / Between;
             float t = i % Between / (float)Between;
             Vector3 a = At(k - 1), b = At(k), c = At(k + 1), d = At(k + 2);
-            line.SetPosition(i, b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))));
+            var p = b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+            line.SetPosition(i, Rower.Under && i > 0 ? Rower.Under.Round(p) : p);
         }
         // A thin ribbon catches little light of its own; a dyed one gives back more than falls on it, and nothing at night.
         float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
@@ -516,6 +520,7 @@ public partial class Angler
     void LureDown()
     {
         (deep, Sim.Spooling) = (true, !Wooden);
+        if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 감다가 멈추고, 왼쪽 버튼으로 톡 채 보세요");
     }
@@ -529,7 +534,7 @@ public partial class Angler
         if (!splashed || at.y > waterAt + (Wooden ? 0.05f : 0)) return;
         Snag(at, ground, dt);
         // The blade beats as it is drawn through the water, down to the hand.
-        if (Reel && !Sim.Stuck) bendSpeed += Vector3.up * (Mathf.Sin(clock * 55) * 9 * Mathf.Min(moving, 1) * dt);
+        if ((Reel || Rower.Under) && !Sim.Stuck) bendSpeed += Vector3.up * (Mathf.Sin(clock * 55) * 9 * Mathf.Min(moving, 1) * dt);
         if (chase?.State == ChaseState.Taken)
         {
             Sim.Carry(chase.At, tip, waterAt);
@@ -543,43 +548,17 @@ public partial class Angler
         if ((patience -= dt * good * Hunger(at)) < 0 && Sim.LineLength > 5) Come(at);
     }
 
-    static readonly Collider[] touched = new Collider[6];
-
-    void Snag(Vector3 at, float ground, float dt)
-    {
-        if (Sim.Stuck)
-        {
-            if ((transform.position - freedFrom).magnitude > 5) Free(); // from another side it slips out
-            return;
-        }
-        if (!Reel || moving > 3 || Sim.LineLength < 4) return;
-        bool caught = false;
-        for (int i = Physics.OverlapSphereNonAlloc(at, 0.09f, touched, ~0, QueryTriggerInteraction.Ignore) - 1; i >= 0; i--)
-            caught |= touched[i] is MeshCollider && !(Rower.Under && touched[i].GetComponentInParent<Boat>());
-        // What lies sunken in the bay is not all to be seen.
-        caught |= at.y < ground + 0.12f && Random.value < dt * ((new Vector2(at.x, at.z) - Sites.Bay).magnitude < 90 ? 0.25f : 0.03f);
-        if (!caught || sunkIn) { if (!caught) sunkIn = false; return; }
-        (Sim.Stuck, jerks, freedFrom) = (true, 0, transform.position);
-        Did?.Invoke(TackleSound.Snag, at);
-        Teach("snag", "바닥에 걸렸다. 감기를 멈추고 왼쪽 버튼으로 톡톡 털어 보세요", "걸렸다");
-    }
-
-    void Free()
-    {
-        (Sim.Stuck, sunkIn, jerks) = (false, true, 0);
-        Did?.Invoke(TackleSound.Change, tip);
-        Say("빠져나왔다");
-    }
-
     void ShowLure(float dt)
     {
         if (Way == Tackle.Fly)
         {
-            fly.position = Sim.HookPosition;
+            // In the corner of the mouth, no larger than it is; the rest of the way it hangs on the line.
+            fly.SetPositionAndRotation(Sim.Fish == FishState.Landed ? Mouth : Sim.HookPosition, Quaternion.LookRotation((tip - Sim.HookPosition).normalized + Vector3.up * 0.001f));
+            fly.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, fly.position) / 1.6f, 1, 7);
             Slack();
             return;
         }
-        bool held = Sim.Fish is FishState.Hooked or FishState.Landed || Kneeling;
+        bool held = Sim.Fish is FishState.Hooked or FishState.Landed; // let go again it hangs at the end of the line
         var at = held ? Sim.HookPosition : Sim.FloatPosition;
         if (Sim.Fish == FishState.Landed) at = Mouth;
         var along = (Sim.Line[^2] - Sim.Line[^1]).normalized;
@@ -593,7 +572,7 @@ public partial class Angler
         lureTurn = Quaternion.Slerp(lureTurn, want, 1 - Mathf.Exp(-25 * dt));
         lure.SetPositionAndRotation(at - lureTurn * Vector3.forward * 0.027f, lureTurn);
         lure.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, at) / 5, 1, 2.5f);
-        if (!held) ShowChase(dt);
+        if (!held && !Kneeling) ShowChase(dt);
     }
 
     void ShowChase(float dt)

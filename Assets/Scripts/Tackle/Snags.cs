@@ -1,0 +1,104 @@
+using UnityEngine;
+
+/// What the line meets besides fish: sunken wood, reeds and stones that hold a lure, and the hull that a fish runs under.
+public partial class Angler
+{
+    enum Grab { Wood, Weed, Ground }
+
+    /// The lure is lost, and the line ends in nothing. Another hangs at the rod rest.
+    public bool Bare { get; private set; }
+
+    const float Parts = 20, Warning = 12; // newtons: the line's breaking load, and when one is told
+    static readonly Collider[] touched = new Collider[8];
+    Grab hold;
+    Vector3 caughtWay;
+    float chafe, strain, spared;
+    bool tying, warned;
+
+    void LoseLure()
+    {
+        Bare = true;
+        lure.gameObject.SetActive(false);
+        Say("줄이 끊어졌다. 루어를 잃었다. 새 루어는 야영지의 낚싯대 받침에 있다");
+    }
+
+    /// Whether something takes hold of the lure, and how what has it lets go.
+    void Snag(Vector3 at, float ground, float dt)
+    {
+        if (Sim.Stuck) { Held(at, dt); return; }
+        Sim.Drag = 8;
+        if ((spared -= dt) > 0 || moving is < 0.15f or > 3 || Sim.LineLength < 4) return;
+        bool Chance(float perSecond) => Random.value < dt * perSecond;
+        Grab? by = null;
+        for (int i = Physics.OverlapSphereNonAlloc(at, 0.09f, touched, ~0, QueryTriggerInteraction.Ignore) - 1; i >= 0; i--)
+            if (touched[i] is not (TerrainCollider or CharacterController) && !touched[i].GetComponentInParent<Boat>()) by = touched[i].name.Contains("rock") ? Grab.Ground : Grab.Wood;
+        bool low = at.y < ground + 0.12f;
+        if (by == null && last == water)
+        {
+            var cover = Shallows.At(at);
+            if (cover.weeds > 0.45f && Chance(0.3f * cover.weeds)) by = Grab.Weed;
+            // Sunken wood has more arms than one sees.
+            else if (cover.timber > 0.97f && at.y < ground + 0.7f && Chance(0.3f)) by = Grab.Wood;
+        }
+        if (by == null && low && Chance((new Vector2(at.x, at.z) - Sites.Bay).magnitude < 90 ? 0.2f : 0.03f)) by = Grab.Ground;
+        if (by == null) return;
+        (hold, Sim.Stuck, strain, warned, caughtWay) = (by.Value, true, 0, false, Flat(tip - at));
+        if (chase != null && chase.State != ChaseState.Taken) Lose();
+        bendSpeed += (at - tip).normalized * 5;
+        Did?.Invoke(TackleSound.Snag, at);
+        if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다");
+        else Teach("snag", "무언가에 걸렸다. 감기를 멈추고 왼쪽 버튼으로 톡톡 털거나, 돌아가서 반대쪽에서 당겨 보세요. 세게 감으면 줄이 끊어집니다", "걸렸다");
+    }
+
+    static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+
+    void Held(Vector3 at, float dt)
+    {
+        // Hauled in, the hand on the spool: nothing slips any more, and the line takes all of it.
+        Sim.Drag = Reel ? Parts * 1.5f : 8;
+        float pull = Sim.Tension;
+        bendSpeed += (at - tip).normalized * ((Mathf.PerlinNoise(clock * 7, 11) - 0.5f) * pull * 0.8f * dt * 60 * 0.15f);
+        strain = pull > 5 ? strain + dt : Mathf.Max(0, strain - dt);
+        if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다" : "줄이 운다. 더 감으면 끊어진다"); }
+        if (hold == Grab.Weed && strain > 1) { Free("물풀이 뜯겨 나왔다"); return; }
+        // From another side, or from right above, the hook slips out as it went in.
+        var way = Flat(tip - at);
+        if (way.magnitude < 0.7f * (tip.y - at.y) || Vector3.Angle(way, caughtWay) > 55) Free("다른 쪽에서 당기니 빠져나왔다");
+    }
+
+    /// The rod tip twitched. On a line that is hauled tight it does nothing.
+    void Shake()
+    {
+        bendSpeed += (Sim.FloatPosition - tip).normalized * 6;
+        Did?.Invoke(TackleSound.Snag, tip);
+        if (Reel) return;
+        if (Random.value < (hold == Grab.Wood ? 0.2f : 0.4f)) Free("빠져나왔다");
+    }
+
+    void Free(string how)
+    {
+        (Sim.Stuck, Sim.Drag, spared) = (false, 8, 2.5f);
+        bendSpeed += (tip - Sim.FloatPosition).normalized * 5; // the rod springs back
+        Did?.Invoke(TackleSound.Change, tip);
+        Say(how);
+    }
+
+    /// From the boat: a fish on fly or lure makes for the shadow of the hull, and the line then saws at the keel until the rod goes over to its side.
+    void Hull(float dt)
+    {
+        var boat = Way == Tackle.Float ? null : Rower.Under;
+        (Sim.Shelter, Sim.Barred) = (null, false);
+        if (!boat || Sim.Fish != FishState.Hooked) { chafe = 0; return; }
+        Sim.Shelter = boat.Sim.At;
+        for (int i = 1; i < 10 && !Sim.Barred; i++)
+        {
+            var p = Vector3.Lerp(tip, Sim.FishPosition, i / 10f);
+            Sim.Barred = boat.Round(p) != p;
+        }
+        if (!Sim.Barred) { chafe = Mathf.Max(0, chafe - dt * 0.5f); return; }
+        Teach("keel", "물고기가 배 밑으로 들어가 줄이 배에 쓸린다. 물고기 쪽으로 몸을 돌리고, 감기를 늦추세요", chafe == 0 ? "배 밑으로 들어갔다" : null);
+        chafe += dt * Sim.Tension / 6;
+        bendSpeed += Random.insideUnitSphere * (Mathf.Min(Sim.Tension, 12) * 2.5f * dt);
+        if (chafe > 7) Sim.Break();
+    }
+}

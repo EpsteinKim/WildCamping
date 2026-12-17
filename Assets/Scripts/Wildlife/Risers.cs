@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// The look of a rise: how much of the fish comes through the surface, the rings and the sound. When, where and which fish is the business of Rings.
+public class Risers : Creature
+{
+    class One { public Fish body; public string model; public Rise how; public Vector3 at, way; public float s, speed, from, to, top, round, said; public int dropped; public bool first; }
+
+    readonly List<One> all = new();
+    Angler angler;
+
+    protected override void Begin() => angler = w.walker.GetComponent<Angler>();
+
+    public void Show(Vector3 p, Species who, float kg)
+    {
+        var how = Rises.Of(who, kg, Save.Clock());
+        var rings = w.Get<Rings>();
+        if (how == Rise.Swirl) { rings.Drop(p, 2.6f, 0.45f); Wildlife.Say(WildSound.FishRise, p, 0.3f); return; }
+        // Minnows seldom come alone.
+        for (int i = how == Rise.Pop ? Random.Range(1, 4) : 1; i > 0; i--)
+        {
+            var o = all.Find(a => a.body && !a.body.gameObject.activeSelf && a.model == who.model);
+            if (o == null)
+            {
+                if (all.Count > 9) return;
+                o = new One { model = who.model, body = Object.Instantiate(angler.fishes[System.Array.IndexOf(Species.Models, who.model)], w.transform) };
+                Bounce.On(o.body);
+                all.Add(o);
+            }
+            o.body.Weigh(kg);
+            o.body.Dye(who.tint);
+            float l = o.body.Length;
+            (o.how, o.dropped, o.said, o.first) = (how, 0, 0, i == 1); // one sound for them all
+            o.at = how == Rise.Pop ? p + new Vector3(Random.Range(-0.5f, 0.5f), 0, Random.Range(-0.5f, 0.5f)) : p;
+            // Rather across the view than towards it, where a back is only a dot.
+            var aside = Vector3.Cross(Vector3.up, Level(p - w.Feet)).normalized * (Random.value < 0.5f ? -1 : 1);
+            o.way = Quaternion.Euler(0, Random.Range(-40f, 40f), 0) * (aside == Vector3.zero ? Vector3.forward : aside);
+            // The snout runs along an arch whose top is `top` over the water; the rounder, the steeper the fish goes down again.
+            (o.top, o.round, o.speed) = how switch
+            {
+                Rise.Sip => (0.09f * l, 0.5f * l, 0.28f),
+                Rise.Roll => (0.1f * l, 1.5f * l, 0.75f * l + 0.15f),
+                Rise.Splash => (0.22f * l, 0.9f * l, 2.4f),
+                Rise.Pop => (0.35f * l, 0.5f * l, 0.8f),
+                Rise.Back => (-0.07f * l, 2.6f * l, 0.5f * l + 0.1f),
+                _ => (0.12f * l, 1.7f * l, 1.1f),
+            };
+            // From as deep as it cannot be seen to as deep again; a pop waits a moment for the one before it.
+            o.from = -Mathf.Sqrt(2 * o.round * (o.top + 0.35f + 0.2f * l)) - (how == Rise.Pop ? i * 0.35f : 0);
+            o.to = how == Rise.Sip ? 0.12f * l : l + Mathf.Sqrt(2 * o.round * (o.top + 0.3f + 0.2f * l));
+            o.s = o.from;
+            o.body.gameObject.SetActive(true);
+        }
+        if (how is Rise.Sip or Rise.Roll && Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("rises", "조용한 고리는 날벌레를 먹는 물고기, 튀는 물보라는 작은 물고기를 쫓는 물고기입니다");
+    }
+
+    static Vector3 On(One o, float s) => o.at + o.way * s + Vector3.up * (o.top - s * s / (2 * o.round));
+
+    public override void Tick(float dt)
+    {
+        foreach (var o in all)
+        {
+            if (!o.body || !o.body.gameObject.activeSelf) continue;
+            float l = o.body.Length;
+            o.s += o.speed * dt;
+            if (o.s > o.to)
+            {
+                // A nose does not go over: it slides back the way it came.
+                if (o.how != Rise.Sip || (o.said += dt) > 0.9f) { o.body.gameObject.SetActive(false); continue; }
+                o.s = o.to;
+            }
+            Vector3 snout = On(o, o.s), along = snout - On(o, o.s - l);
+            if (o.how == Rise.Sip)
+            {
+                along = o.way * 0.75f + Vector3.up;
+                snout.y -= o.said * o.said * 0.6f;
+            }
+            o.body.Swim(snout, o.how is Rise.Splash or Rise.Slap ? 0.8f : 0.1f, dt);
+            o.body.transform.rotation = Quaternion.LookRotation(along);
+            Wet(o, l);
+        }
+    }
+
+    /// Rings where the snout comes through, and where the tail goes down.
+    void Wet(One o, float l)
+    {
+        var rings = w.Get<Rings>();
+        void Drop(float s, float reach, float force) { var p = o.at + o.way * s; rings.Drop(p, reach, force); }
+        if (o.dropped == 0 && o.s > -0.1f * l)
+        {
+            o.dropped = 1;
+            switch (o.how)
+            {
+                case Rise.Sip: Drop(0, 0.9f, 0.4f); Wildlife.Say(WildSound.FishRise, o.at, 0.2f); break;
+                case Rise.Roll: Drop(0, 1.3f, 0.5f); Wildlife.Say(WildSound.FishRise, o.at, 0.35f); break;
+                case Rise.Splash: Drop(0, 1.5f + l, 1); rings.Spray(o.at, 5 + (int)(8 * l)); Wildlife.Say(WildSound.FishRise, o.at, 0.9f); break;
+                case Rise.Pop: Drop(0, 0.45f, 0.4f); if (o.first) Wildlife.Say(WildSound.FishRise, o.at, 0.15f); break;
+                case Rise.Back: Drop(0, 1.4f, 0.3f); Wildlife.Say(WildSound.FishRise, o.at, 0.2f); break;
+                case Rise.Slap: Drop(0, 4, 1.1f); Wildlife.Say(WildSound.FishRise, o.at, 1); break;
+            }
+        }
+        if (o.dropped != 1 || o.s < 0.9f * l) return;
+        o.dropped = 2;
+        var tail = o.at + o.way * (0.2f * l);
+        switch (o.how)
+        {
+            case Rise.Roll: Drop(0.2f * l, 0.9f, 0.35f); break;
+            case Rise.Splash: rings.Spray(tail, 4); Drop(l, 1.2f, 0.6f); break;
+            case Rise.Back: Drop(0.6f * l, 2, 0.3f); break;
+            case Rise.Slap: rings.Spray(tail, 14); Drop(0.3f * l, 3.2f, 1.3f); Wildlife.Say(WildSound.Splash, tail, 1); break;
+        }
+    }
+}

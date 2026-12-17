@@ -19,6 +19,7 @@ public static class GroundBuilder
         Retouch(data, false);
         var noise = Clouds(); // once: making it again deletes the one the first ground holds
         Dress(ground, "Ground", false, noise);
+        MeadowBuilder.Add(ground);
 
         var backdrop = GameObject.Find("Distant mountains").GetComponent<Terrain>();
         var wide = backdrop.terrainData;

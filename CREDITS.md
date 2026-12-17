@@ -134,3 +134,5 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
 
 온천: 장화는 Poly Haven rubber_boots, CC0. 돌이 된 숟가락은 위의 wooden_spoon을 다시 썼다. 다리, 가지, 실, 찌는 직접 만들었다(Tools/make_spring.py). 물, 김, 광물 껍질, 웅덩이 모양은 직접 만들었다(SpringBuilder). 물과 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
+
+물가의 풀(갈대, 사초, 수련, 가래, 물속 풀): ambientCG (ambientcg.com)의 Foliage001(잎), Foliage002(갈대 이삭), LeafSet022(가래 잎) 사진, CC0. 줄기, 수련 잎과 꽃, 모양과 거리별 모델은 Tools/make_shallows.py로 직접 만들었다. 물풀 셰이더는 HDRP의 Lit을 Tools/make_foliage_shader.py와 Tools/make_shallows_shader.py로 고친 것이다, Unity Companion License. 가라앉은 나무와 속이 빈 바위는 위의 모델을 다시 썼다.

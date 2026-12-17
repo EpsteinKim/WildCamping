@@ -284,7 +284,7 @@ public partial class Angler
         var at = cast.Fly;
         at.y = waterAt;
         Did?.Invoke(TackleSound.Rise, at);
-        if (life && last == water) { life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f); }
+        if (life && (last == water || last && last == Tarn.Water)) { life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f); }
         if (life) life.Get<Rings>().Spray(at, 5);
         Teach("rise", "물고기가 파리를 삼켰다. 한 박자 쉬고 왼쪽 버튼으로 챕니다");
     }
@@ -402,6 +402,9 @@ public partial class Angler
     /// Height of the water at a place, the waves of the lake taken as they are at the fly.
     float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
+    /// How soon a fish comes to what hangs there, for every rod.
+    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time);
+
     void Drift(Vector3 at, float dt)
     {
         var slip = cast.FlySpeed - cast.Flow[0];
@@ -416,10 +419,10 @@ public partial class Angler
         }
         lies = down;
         if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
-        // Evening and early morning are the hours of the hatch, when fish look up.
+        // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
-        float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.8f : hour is > 21 or < 4.3 ? 0.4f : 1;
-        if ((patience -= dt * looking) < 0) Come(at);
+        float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
+        if ((patience -= dt * looking * Hunger(at)) < 0) Come(at);
     }
 
     void ShowFly(float dt)
@@ -503,7 +506,7 @@ public partial class Angler
         // By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
         double hour = Save.Clock() % 24;
         float depth = waterAt - at.y, good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
-        if ((patience -= dt * good) < 0 && Sim.LineLength > 5) Come(at);
+        if ((patience -= dt * good * Hunger(at)) < 0 && Sim.LineLength > 5) Come(at);
     }
 
     static readonly Collider[] touched = new Collider[6];

@@ -221,6 +221,7 @@ public partial class Angler : MonoBehaviour
     string Where()
     {
         if (last == pond && pond) return "거울 못";
+        if (last && last == Tarn.Water) return "산정 호수";
         if (Brook.InPool(Sim.FloatPosition)) return "폭포 아래";
         if (InStream) return "개울";
         var p = new Vector2(transform.position.x, transform.position.z);
@@ -324,7 +325,7 @@ public partial class Angler : MonoBehaviour
         if (Kneeling) LetGo(dt);
         Swap(dt);
         if (Way != Tackle.Float) TackleTick(dt, pressed);
-        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * (1 + Mathf.Min(1, Weather.Now.Rain * 2)) * (Bait == None ? 1 : 1.7f)) < 0) Send(); // rain brings the fish up
+        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f)) < 0) Send();
         Show(dt);
     }
 
@@ -371,6 +372,7 @@ public partial class Angler : MonoBehaviour
         while (only != null && who?.name != only && tries++ < 400);
         if (only != null && who?.name != only) who = null;
         if (who != null) (kind, fish, kg) = (who.name, shoal[System.Array.IndexOf(Species.Models, who.model)], weight);
+        if (who != null) fish.Dye(who.tint);
         return who;
     }
 
@@ -379,6 +381,7 @@ public partial class Angler : MonoBehaviour
     Waters Kinds()
     {
         if (last == pond && pond) return Waters.Pond;
+        if (last && last == Tarn.Water) return Waters.Tarn;
         var f = Sim.FloatPosition;
         if (!float.IsNaN(Basins.Level(f))) return 0; // the hot spring
         if (Brook.InPool(f)) return Waters.Fall;
@@ -430,7 +433,7 @@ public partial class Angler : MonoBehaviour
     /// Height of the water at rest.
     float Still(Vector3 p) => Brook.InPool(p) ? Brook.Floor : Surface(p).transform.position.y;
 
-    WaterSurface Surface(Vector3 p) => pond && pond.enabled && Vector3.Distance(p, pond.transform.position) < 45 ? pond : water;
+    WaterSurface Surface(Vector3 p) => Tarn.Water && Tarn.Holds(p) ? Tarn.Water : pond && pond.enabled && Vector3.Distance(p, pond.transform.position) < 45 ? pond : water;
 
     float WaterAt(Vector3 p)
     {
@@ -650,14 +653,14 @@ public partial class Angler : MonoBehaviour
         var at = Sim.FishPosition;
         at.y = waterAt;
         if (!life) return;
-        if (last == water) life.Get<Rings>().Drop(at, reach, 1);
+        if (last == water || last && last == Tarn.Water) life.Get<Rings>().Drop(at, reach, 1);
         life.Get<Rings>().Spray(at, drops);
     }
 
     void Ripple(float reach, float force, int drops)
     {
         Wildlife.Say(force < 1 ? WildSound.FishRise : WildSound.Splash, bank, force * 0.7f);
-        if (!life || last != water) return; // rings are drawn on the lake only
+        if (!life || last != water && (!last || last != Tarn.Water)) return; // rings are drawn on the lake and the tarn only
         life.Get<Rings>().Drop(bank, reach, force);
         if (drops > 0) life.Get<Rings>().Spray(bank, drops);
     }

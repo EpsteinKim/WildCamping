@@ -344,7 +344,7 @@ public static class BoatBuilder
         return m;
     }
 
-    static GameObject Model(string file, Transform root, System.Func<string, string> look)
+    internal static GameObject Model(string file, Transform root, System.Func<string, string> look)
     {
         var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(file), root);
         go.name = System.IO.Path.GetFileNameWithoutExtension(file);
@@ -355,7 +355,7 @@ public static class BoatBuilder
         return go;
     }
 
-    static void Lods(GameObject go, params float[] until)
+    internal static void Lods(GameObject go, params float[] until)
     {
         var parts = go.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.Contains("_LOD")).OrderBy(r => r.name).ToArray();
         var group = go.AddComponent<LODGroup>();

@@ -31,38 +31,40 @@ public static class MirrorBuilder
         AfterWater(angler.rodSkin);
         foreach (var r in angler.handle.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) AfterWater(m);
         foreach (var old in Object.FindObjectsByType<Mirror>(FindObjectsInactive.Include)) Object.DestroyImmediate(old.gameObject); // BuildCheck opens a scene that has them
-        foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) })
+        foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) }) Reflect(water, reach, ground);
+    }
+
+    internal static void Reflect(WaterSurface water, float reach, Terrain ground)
+    {
+        var go = new GameObject(water.name + " mirror", typeof(ReflectionProbe), typeof(HDAdditionalReflectionData));
+        var probe = go.GetComponent<HDAdditionalReflectionData>();
+        probe.influenceVolume.shape = InfluenceShape.Box;
+        probe.influenceVolume.boxSize = new Vector3(reach, 10, reach);
+        probe.influenceVolume.boxBlendDistancePositive = Vector3.up * (Mirror.Above * 0.75f);
+        ref var s = ref probe.settingsRaw;
+        (s.mode, s.realtimeMode, s.timeSlicing) = (ProbeSettings.Mode.Realtime, ProbeSettings.RealtimeMode.OnDemand, true);
+        s.proxySettings.useInfluenceVolumeAsProxyVolume = false; // as if all stood infinitely far
+        s.cubeResolution.useOverride = true;
+        s.cubeResolution.@override = CubeReflectionResolution.CubeReflectionResolution1024;
+        s.lighting.fadeDistance = 100000;
+        // The rod, the hands and the grass at the feet move; leave them to the screen.
+        s.cameraSettings.frustum.nearClipPlaneRaw = 8;
+        s.cameraSettings.frustum.farClipPlaneRaw = 20000;
+        s.cameraSettings.customRenderingSettings = true;
+        void Set(FrameSettingsField field, bool on)
         {
-            var go = new GameObject(water.name + " mirror", typeof(ReflectionProbe), typeof(HDAdditionalReflectionData));
-            var probe = go.GetComponent<HDAdditionalReflectionData>();
-            probe.influenceVolume.shape = InfluenceShape.Box;
-            probe.influenceVolume.boxSize = new Vector3(reach, 10, reach);
-            probe.influenceVolume.boxBlendDistancePositive = Vector3.up * (Mirror.Above * 0.75f);
-            ref var s = ref probe.settingsRaw;
-            (s.mode, s.realtimeMode, s.timeSlicing) = (ProbeSettings.Mode.Realtime, ProbeSettings.RealtimeMode.OnDemand, true);
-            s.proxySettings.useInfluenceVolumeAsProxyVolume = false; // as if all stood infinitely far
-            s.cubeResolution.useOverride = true;
-            s.cubeResolution.@override = CubeReflectionResolution.CubeReflectionResolution1024;
-            s.lighting.fadeDistance = 100000;
-            // The rod, the hands and the grass at the feet move; leave them to the screen.
-            s.cameraSettings.frustum.nearClipPlaneRaw = 8;
-            s.cameraSettings.frustum.farClipPlaneRaw = 20000;
-            s.cameraSettings.customRenderingSettings = true;
-            void Set(FrameSettingsField field, bool on)
-            {
-                probe.frameSettingsOverrideMask.mask[(uint)field] = true;
-                probe.frameSettings.SetEnabled(field, on);
-            }
-            foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.TransparentObjects, FrameSettingsField.Decals, FrameSettingsField.SubsurfaceScattering, FrameSettingsField.MotionVectors, FrameSettingsField.CustomPass, FrameSettingsField.ContactShadows, FrameSettingsField.Refraction, FrameSettingsField.Distortion }) Set(off, false);
-            foreach (var on in new[] { FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.ShadowMaps }) Set(on, true);
-            // Half as many pixels to a degree as the screen, so trees may switch to lighter models twice as near.
-            Set(FrameSettingsField.LODBias, true);
-            Set(FrameSettingsField.LODBiasMode, true);
-            (probe.frameSettings.lodBiasMode, probe.frameSettings.lodBias) = (LODBiasMode.ScaleQualitySettings, 0.5f);
-            var mirror = go.AddComponent<Mirror>();
-            (mirror.water, mirror.ground) = (water, ground);
-            probe.enabled = false; // Mirror switches it on, or the first frames would draw it unasked
+            probe.frameSettingsOverrideMask.mask[(uint)field] = true;
+            probe.frameSettings.SetEnabled(field, on);
         }
+        foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.TransparentObjects, FrameSettingsField.Decals, FrameSettingsField.SubsurfaceScattering, FrameSettingsField.MotionVectors, FrameSettingsField.CustomPass, FrameSettingsField.ContactShadows, FrameSettingsField.Refraction, FrameSettingsField.Distortion }) Set(off, false);
+        foreach (var on in new[] { FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.ShadowMaps }) Set(on, true);
+        // Half as many pixels to a degree as the screen, so trees may switch to lighter models twice as near.
+        Set(FrameSettingsField.LODBias, true);
+        Set(FrameSettingsField.LODBiasMode, true);
+        (probe.frameSettings.lodBiasMode, probe.frameSettings.lodBias) = (LODBiasMode.ScaleQualitySettings, 0.5f);
+        var mirror = go.AddComponent<Mirror>();
+        (mirror.water, mirror.ground) = (water, ground);
+        probe.enabled = false; // Mirror switches it on, or the first frames would draw it unasked
     }
 
     /// Draws a solid thing after the picture that the water mirrors is taken, or the turning view leaves copies of it in the reflection.

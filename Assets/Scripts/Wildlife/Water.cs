@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
-/// Rings that spread on the lake, and the fish that make them at dawn and dusk.
+/// Rings that spread on the water, and the fish that make them. They rise where and when they would bite, see Appetite; the one that shows is one that could be caught there.
 public class Rings : Creature
 {
     class One { public WaterDecal decal; public float age = 9, life, reach, height; }
@@ -31,7 +31,7 @@ public class Rings : Creature
         if (Flat(at, w.Feet) > 30) return; // the rippling patch of the lake ends there
         var o = pool[next++ % pool.Length];
         o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = 0.055f * force;
-        o.decal.transform.position = new Vector3(at.x, 0, at.z);
+        o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);
     }
@@ -61,24 +61,33 @@ public class Rings : Creature
             o.age += dt;
             if (o.age > o.life) o.decal.gameObject.SetActive(false); else Shape(o);
         }
-        float hour = Mathf.Max(Wildlife.During(4.8f, 7.5f), Wildlife.During(17.5f, 20.8f), Wildlife.Raining ? 1 : 0);
         if ((wait -= dt) > 0) return;
-        wait = Random.Range(1.5f, 7) / (1 + 1.5f * Weather.Now.Rain);
-        if (hour < 0.5f || w.Feet.y > 12) return;
+        wait = Random.Range(1.5f, 7);
+        if (w.Feet.y - Wildlife.Still(w.Feet) > 12) return;
         for (int i = 0; i < 6; i++)
         {
             var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(5f, 21f);
-            if (w.GroundAt(p) > -0.7f) continue;
-            p.y = 0;
-            Rise(p);
+            float depth = w.Depth(p);
+            if (depth < 1.6f) continue; // no float stands there
+            float eager = Appetite.At(Wildlife.Kind(p), depth, Save.Clock());
+            wait /= Mathf.Clamp(eager, 1, 2.5f);
+            if (Random.value < Appetite.Shows(eager)) Rise(p, depth);
             return;
         }
     }
 
-    public void Rise(Vector3 p)
+    public void Rise(Vector3 p) => Rise(p, w.Depth(p));
+
+    public void Rise(Vector3 p, float depth)
     {
-        float big = Random.Range(0.6f, 1.2f);
+        var spot = new Spot { waters = Wildlife.Kind(p), depth = depth, hour = Wildlife.Hour(), rain = Weather.Now.Rain };
+        var who = Species.Choose(spot, () => Random.value, s => Angler.Catches.Exists(c => c.kind == s.name), out float kg, out _);
+        if (who == null) return;
         p.y = w.WaterAt(p);
+        Appetite.Rose(p, Time.time);
+        // What keeps to the ground turns under the surface: a wide, low swell.
+        if (who.nature.hugs) { Drop(p, 2.6f, 0.45f); Wildlife.Say(WildSound.FishRise, p, 0.3f); return; }
+        float big = Mathf.Clamp(0.35f + 0.7f * Mathf.Pow(kg, 1 / 3f), 0.5f, 1.5f);
         Drop(p, 1.3f + big, big);
         if (big > 0.95f) Spray(p, 4);
         Wildlife.Say(WildSound.FishRise, p, big * 0.7f);
@@ -126,7 +135,8 @@ public class Shoal : Creature
 
     protected virtual int Many => 16;
     protected virtual bool Due => Wildlife.During(5, 20.5f) > 0.5f;
-    protected virtual bool Good(Vector3 p) { float g = w.GroundAt(p); return g < -0.3f && g > -1; }
+    /// Over the stones by the shore; a high sun sends them deeper.
+    protected virtual bool Good(Vector3 p) { float g = w.GroundAt(p) + 0.9f * Appetite.Glare(Save.Clock()); return g < -0.3f && g > -1; }
     /// Height it swims at over a floor of that height; `wave` from 0 to 1 wanders.
     protected virtual float Depth(float floor, float wave) => floor + 0.1f - 0.45f * floor * wave;
     protected virtual void Dress(Rig body) { }

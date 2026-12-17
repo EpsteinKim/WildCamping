@@ -94,10 +94,8 @@ public partial class Angler
             m.SetFloat("_Metallic", metal);
             return m;
         }
-        // Pale straw: seen against dark water, and no brighter than the evening sky.
-        flyLine = Paint(rodSkin, new Color(0.95f, 0.92f, 0.6f), 0.2f);
-        // A thin ribbon catches no light of its own accord; this little keeps it in sight at dusk.
-        flyLine.SetColor("_EmissiveColor", new Color(0.95f, 0.92f, 0.6f) * 0.2f);
+        // The yellow that such lines are dyed in to be seen against forest, water and sky; ShowFly lets it shine by day.
+        flyLine = Paint(rodSkin, lineYellow, 0.2f);
         flyLine.SetFloat("_EmissiveExposureWeight", 0);
         // In the air it crosses many times its own width in a frame, and the blending with earlier frames would wipe it out.
         // HDRP leaves only things out of that which it draws as transparent; the rod's material is one already (MirrorBuilder.AfterWater).
@@ -427,10 +425,21 @@ public partial class Angler
 
     void ShowFly(float dt)
     {
-        int n = cast.Count;
+        // A smooth curve through the points of the chain.
+        const int Between = 3;
+        int n = cast.Count * Between;
+        Vector3 At(int i) => i <= 0 ? tip : cast.Points[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;
-        line.SetPosition(0, tip);
-        for (int i = 0; i < n; i++) line.SetPosition(i + 1, cast.Points[n - 1 - i]);
+        for (int i = 0; i <= n; i++)
+        {
+            int k = i / Between;
+            float t = i % Between / (float)Between;
+            Vector3 a = At(k - 1), b = At(k), c = At(k + 1), d = At(k + 2);
+            line.SetPosition(i, b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))));
+        }
+        // A thin ribbon catches little light of its own; a dyed one gives back more than falls on it, and nothing at night.
+        float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
+        flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day));
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // Never much thinner than a pixel, so that the loop can be followed in the air and the line on the water at dusk.
@@ -438,7 +447,7 @@ public partial class Angler
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.2f : 1.2f) / high));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.8f : 1.5f) / high));
         }
         line.widthCurve = new AnimationCurve(widths);
 
@@ -450,6 +459,7 @@ public partial class Angler
         ShowChase(dt);
     }
 
+    static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
     readonly Keyframe[] widths = new Keyframe[7];
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.

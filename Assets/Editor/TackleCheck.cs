@@ -99,7 +99,7 @@ public static class TackleCheck
         }
     });
 
-    public static void Line() => Run("line", 17, () =>
+    public static void Line() => Run("line", 18.3, () =>
     {
         angler.TakeUp(Tackle.Fly, true);
         void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
@@ -127,12 +127,15 @@ public static class TackleCheck
             }
         }
         var shore = Shore();
-        Cast(shore, shore + new Vector3(-10, 2, 0), "sky-water", new[] { 0.45f, 0.6f, 0.8f });
+        Cast(shore, shore + new Vector3(-10, 2, 0), "sky-water", new[] { 0.6f, 0.8f });
         var node = Brook.Down[^140];
         var bank = new Vector2(-node.along.y, node.along.x) * (node.half + 0.5f);
         var stand = node.at + node.along * 4 + bank;
         var aim = node.at - node.along * 8;
+        Object.FindAnyObjectByType<Day>().Show(12);
         Cast(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, node.level + 1.5f, aim.y), "brook", new[] { 0.6f, 3 });
+        Object.FindAnyObjectByType<Day>().Show(23);
+        Cast(shore, shore + new Vector3(-10, 2, 0), "night", new[] { 3f });
     });
 
     /// What lies under stone and wood with the hands at it, and both lures: on the rest and on the line.

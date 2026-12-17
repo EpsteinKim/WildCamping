@@ -20,10 +20,10 @@ public static class ShallowsBuilder
     static readonly Bed[] Beds =
     {
         // The cove south of the camp, in sight of the first cast: reeds and lilies on a wide ledge with a dark lip.
-        new() { at = new(1000, -10), lip = 30, shelf = 1.25f },
+        new() { at = new(1000, -10), lip = 30, shelf = 0.75f },
         new() { at = new(1020, -12), reach = 27, grows = Grows.Reeds | Grows.Sedge | Grows.Lilies | Grows.Weed },
         // On the way to the bay, a ledge with weed in clear water.
-        new() { at = new(1040, 215), lip = 21, reach = 19, shelf = 1.4f, grows = Grows.Pondweed | Grows.Weed | Grows.Sedge },
+        new() { at = new(1040, 215), lip = 21, reach = 19, shelf = 0.6f, grows = Grows.Pondweed | Grows.Weed | Grows.Sedge },
         // Among the drowned firs: the quiet north shore, and weed on the floor between the trunks.
         new() { at = new(957, 382), reach = 25, grows = Grows.Reeds | Grows.Lilies | Grows.Pondweed },
         new() { at = new(1026, 350), reach = 14, grows = Grows.Sedge | Grows.Pondweed },
@@ -138,10 +138,10 @@ public static class ShallowsBuilder
                 {
                     var p = new Vector2((x0 + i) * cell - half, (z0 + j) * cell - half);
                     float y = h[j, i] * Landscape.Height + Landscape.Bottom;
-                    // A lake's ledge is neither level nor straight: hollows, and a lip that comes and goes.
+                    // Shallow enough for its pale stones to show against the dark beyond. A lake's ledge is neither level nor straight: hollows, and a lip that comes and goes.
                     float shelf = -b.shelf + (Cloud(p, 9, 3) - 0.5f) * 0.7f, off = (p - b.at).magnitude + (Cloud(p, 11, 9) - 0.5f) * 11;
                     if (y >= shelf) continue;
-                    h[j, i] = (Mathf.Lerp(shelf, y, Soft(b.lip - 3, b.lip + 5, off)) - Landscape.Bottom) / Landscape.Height;
+                    h[j, i] = (Mathf.Lerp(shelf, y, Soft(b.lip - 2, b.lip + 4, off)) - Landscape.Bottom) / Landscape.Height;
                 }
             data.SetHeights(x0, z0, h);
             Lip(b);
@@ -309,7 +309,7 @@ public static class ShallowsBuilder
 
     static void Stone(Transform root, Vector2 p, float y, float size, Vector2 fall, float lean)
     {
-        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + "rock_" + rng.Next(13) + "_look.prefab"), root);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + "rock_" + rng.Next(6) + "_look.prefab"), root);
         go.transform.SetPositionAndRotation(new Vector3(p.x, y - 0.1f * size, p.y), Quaternion.AngleAxis(lean, new Vector3(fall.y, 0, -fall.x)) * Quaternion.Euler(0, R(0, 360), 0));
         go.transform.localScale = new Vector3(size, size * R(0.75f, 0.95f), size);
     }

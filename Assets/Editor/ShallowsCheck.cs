@@ -45,7 +45,7 @@ public static class ShallowsCheck
         Ask();
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), Scene, true);
         AssetDatabase.SaveAssets();
-        First();
+        Shoot(("ledge", 12), ("lip", 12), ("weed", 12), ("hull", 17.7f), ("bay", 17.7f));
     }
 
     /// The question gives cover where it was put and none before the camp.
@@ -104,6 +104,16 @@ public static class ShallowsCheck
             else if (name == "boat") { at = Best(Shallows.Kind.Reed, 1020, -12); for (from = at; s.stands.Any(t => t.at.y < 0.1f && (t.at - from).sqrMagnitude < 40);) from += Out(from) * 0.5f; from.y = 1.05f; at.y = 0.7f; }
             else if (name == "lilies") { at = Best(Shallows.Kind.Lily, 957, 382); from = at + Out(at) * 3.5f; from.y = 1.05f; at.y = 0; }
             else if (name == "ledge") { at = new Vector3(1017, -1, 215); from = Ashore(new Vector3(1040, 0, 215)); }
+            else if (name == "weed") { at = Best(Shallows.Kind.Weed, 1020, -12); from = at + new Vector3(2, 0, 1); from.y = 1.35f; }
+            else if (name == "hull")
+            {
+                // The boat among the lilies; what it touches has to give way.
+                at = Best(Shallows.Kind.Lily, 957, 382); at.y = 0;
+                var ahead = Vector3.Cross(Out(at), Vector3.up);
+                GameObject.Find("Boat").transform.SetPositionAndRotation(at, Quaternion.LookRotation(ahead));
+                Shader.SetGlobalVector("_ShallowsHull", new Vector4(at.x, at.z, ahead.x, ahead.z));
+                from = at + Out(at) * 4 + ahead * 2 + Vector3.up * 2;
+            }
             else if (name == "lip") { at = new Vector3(974, -1, -10); from = new Vector3(985, 1.35f, -16); }
             else if (name == "bay") { at = new Vector3(957, 0, 380); from = new Vector3(985, 1.05f, 352); }
             else { var h = s.haunts.First(t => t.kind == Shallows.Holds.Stones); var mid = (h.from + h.to) / 2; at = new Vector3(mid.x, 0.2f, mid.y); var o = Out(at); from = at + o * 7 + Vector3.Cross(o, Vector3.up) * 5; from.y = 1.05f; at -= o * 3; }

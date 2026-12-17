@@ -155,8 +155,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     // Cooking turns the skin dull and creamy, then gold from the thin parts inwards, then black in spots that join up.
     float3 done = lerp(skin, dot(skin, 0.33) * 0.8 + float3(0.24, 0.185, 0.105), 0.8);
-    float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4;
+    // A cut piece (_Spine.x below 0, see HotStone) keeps its own drawing: the flakes, the scales, the gills. Its picture says in alpha how near the edge it is.
+    float cutPiece = step(_Spine.x, -0.5);
+    done = lerp(done, lerp(skin, skin * 0.5 + float3(0.33, 0.275, 0.19), 0.75), cutPiece);
+    float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 1.2 * mottle) * cutPiece;
+    thin *= lerp(1, saturate(mottle * 1.6), cutPiece);
     float brown = flank.z * (0.62 + 0.75 * mottle) + flank.z * thin * 0.5;
+    brown *= lerp(1, 0.72 + 0.6 * Grain(p * _Low.w * 2.2 + 3), cutPiece);
     float3 colour = lerp(skin, done, saturate(flank.y * 1.5));
     colour = lerp(colour, float3(0.36, 0.165, 0.045), smoothstep(0.15, 0.95, brown) * 0.85);
     colour = lerp(colour, float3(0.13, 0.045, 0.014), smoothstep(0.85, 1.5, brown + (speck - 0.5) * 0.45) * 0.85);

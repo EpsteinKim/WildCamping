@@ -102,10 +102,13 @@ public class SpeciesTests
     public void AFishReachesABaitThatRidesOnWaves()
     {
         var slow = new System.Collections.Generic.List<string>();
+        // Out where the camp lies, a kilometre from the middle of the map, floats are coarse.
+        foreach (var at in new[] { Vector3.zero, new Vector3(1031, 0, 230), new Vector3(-1900, 0, 1500) })
         foreach (float high in new[] { 0, 0.03f, 0.08f })
             for (int seed = 1; seed < 16; seed++)
             {
-                var sim = new FishingSim(new Vector3(0, 2.5f, 0), 0, seed);
+                var tip = at + new Vector3(0, 2.5f, 0);
+                var sim = new FishingSim(tip, 0, seed);
                 float took = 0;
                 sim.Happened += e => { if (e == FishingEvent.Take && took == 0) took = 1; };
                 int i = 0;
@@ -114,11 +117,31 @@ public class SpeciesTests
                     if (i == 60) sim.Cast(new Vector3(2, 6, 9));
                     if (i == 600) sim.SendFish(sim.FloatPosition + Quaternion.Euler(0, seed * 24, 0) * new Vector3(0, -1.2f, 6), 1, 14, Species.Of("쏘가리").nature);
                     float t = i / 60f;
-                    sim.Tick(1 / 60f, new Vector3(0, 2.5f, 0), high * (Mathf.Sin(t * 2.1f) + 0.4f * Mathf.Sin(t * 3.7f + seed)), 0);
+                    // The rod is never quite still in the hand; see Angler.PoseRod.
+                    var sway = new Vector3(Mathf.PerlinNoise(t * 0.45f, 4) - 0.5f, Mathf.PerlinNoise(t * 0.45f, 3) - 0.5f) * 0.08f;
+                    sim.Tick(1 / 60f, tip + sway, high * (Mathf.Sin(t * 2.1f) + 0.4f * Mathf.Sin(t * 3.7f + seed)), 0);
                 }
-                if (i > 600 + 60 * 30) slow.Add($"waves {high} seed {seed}: {sim.Fish}, {(sim.FishPosition - sim.HookPosition).magnitude:0.000} m");
+                if (i > 600 + 60 * 30) slow.Add($"at {at} waves {high} seed {seed}: {sim.Fish}, {(sim.FishPosition - sim.HookPosition).magnitude:0.000} m");
             }
         Assert.That(slow, Is.Empty);
+    }
+
+    [Test]
+    public void ItFishesTheSameEverywhere()
+    {
+        Vector3 Landing(Vector3 start, Vector3 at)
+        {
+            var sim = new FishingSim(start + Vector3.up * 2.5f, 0, 1);
+            for (int i = 0; i < 3600; i++) sim.Tick(1 / 60f, Vector3.Lerp(start, at, i / 3599f) + Vector3.up * 2.5f, 0, 4); // carried there with the line wound in
+            for (int i = 0; i < 60; i++) sim.Tick(1 / 60f, at + Vector3.up * 2.5f, 0, 4);
+            Assert.That(sim.Cast(new Vector3(2, 8, 13)));
+            for (int i = 0; i < 300; i++) sim.Tick(1 / 60f, at + Vector3.up * 2.5f, 0, 0);
+            Assert.That((sim.Line[^1] - sim.FloatPosition).magnitude, Is.LessThan(0.05f));
+            return sim.FloatPosition - at;
+        }
+        var here = Landing(Vector3.zero, Vector3.zero);
+        Assert.That((Landing(new Vector3(1031, 0, 230), new Vector3(1031, 0, 230)) - here).magnitude, Is.LessThan(0.05f));
+        Assert.That((Landing(new Vector3(1031, 0, 230), new Vector3(900, 0, 100)) - here).magnitude, Is.LessThan(0.3f), "after a walk along the shore");
     }
 
     [Test]

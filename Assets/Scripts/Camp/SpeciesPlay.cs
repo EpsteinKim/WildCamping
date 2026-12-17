@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 public static partial class CampLifePlay
 {
     /// Where to stand for the trout of the brook and where the float then falls, the best first: a click throws this far, up the water from the bank below the pool.
-    public static List<(Vector3 stand, Vector3 target)> BrookStands(System.Func<Vector3, float> ground)
+    public static List<(Vector3 stand, Vector3 target)> BrookStands(System.Func<Vector3, float> ground, Vector3 sun)
     {
         var all = new List<(float worth, Vector3 stand, Vector3 target)>();
         var run = Brook.Down;
@@ -28,6 +28,8 @@ public static partial class CampLifePlay
                     var stand = new Vector3(at.x, 0, at.y);
                     stand.y = ground(stand);
                     float up = stand.y - n.level, far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude;
+                    // With the sun in the back one's shadow lies on the water and nothing comes.
+                    if (Vector3.Angle(new Vector3(sun.x, 0, sun.z), new Vector3(stand.x - target.x, 0, stand.z - target.z)) < 35 && sun != Vector3.zero) continue;
                     if (up is > -1 and < 1.2f) all.Add((least - Mathf.Abs(far - Flicked(up)) * 0.4f, stand, target));
                 }
         }
@@ -112,7 +114,8 @@ public static partial class CampLifePlay
                     var (by, beside, _) = Boulders(FindAnyObjectByType<Wildlife>().Woods, Land.terrainData.treeInstanceCount, Ground, player.transform.position).First();
                     return (by, beside, 18.8f);
                 case "masu":
-                    var (bank, pool) = BrookStands(Ground).First();
+                    FindAnyObjectByType<Day>().Show(24 + 19);
+                    var (bank, pool) = BrookStands(Ground, FindAnyObjectByType<Wildlife>().Sunward).First();
                     return (bank, pool, 19);
                 case "lenok": return (new(Brook.Place(-6, 19.5f).x, 0, Brook.Place(-6, 19.5f).y), Brook.Pool, 6);
                 case "taimen": return (new(800, 0, 40), new(780, 0, 40), 22);
@@ -153,6 +156,7 @@ public static partial class CampLifePlay
                 if (sim.Fish != last) { if (sim.Fish == FishState.Taking) took = Time.time; if (sim.Fish == FishState.Hooked) hooked = Time.time; last = sim.Fish; }
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
+                    yield return null; yield return null; // the angler has to see it wound in before the button is let go
                     angler.Reel = false;
                     yield return Wait(0.5f);
                     Time.timeScale = 1;

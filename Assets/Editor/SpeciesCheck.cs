@@ -6,7 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// World and player in one go for Tools/check_species.sh: Tools/unity.sh SpeciesCheck.Build "PLAYER BUILT"
-/// Without play mode, on the saved lake, which is not saved again: Brook and Boulders ("SPECIES TRIED") fish where the two difficult kinds live, Smelt ("SMELT SEEN") takes pictures from the boat's height.
+/// Without play mode, on the saved lake, which is not saved again: Places ("SPECIES TRIED") fishes where the two difficult kinds live, lays the heaps of BoulderBuilder, and takes pictures of them and of the smelt from the boat's height to Logs/species.
 public static class SpeciesCheck
 {
     static Angler angler;
@@ -27,6 +27,9 @@ public static class SpeciesCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        ground.terrainData = Object.Instantiate(ground.terrainData); // the heaps must not get into the saved one
+        BoulderBuilder.Lay(ground, heaps = BoulderBuilder.Heaps.Length > 0 && !ground.terrainData.treeInstances.Any(t => Near(t, BoulderBuilder.Heaps[0])) ? BoulderBuilder.Heaps : BoulderBuilder.Heaps.Length > 0 ? new Vector2[0] : Heaps());
+        if (heaps.Length == 0) heaps = BoulderBuilder.Heaps;
         BodyBuilder.Add(player, ground);
         WildlifeBuilder.Add(player, ground);
         life = Object.FindAnyObjectByType<Wildlife>();
@@ -36,26 +39,59 @@ public static class SpeciesCheck
         typeof(Angler).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(angler, null);
     }
 
-    public static void Brook()
+    static Vector2[] heaps;
+
+    static bool Near(TreeInstance t, Vector2 heap) => (new Vector2(t.position.x - 0.5f, t.position.z - 0.5f) * Landscape.Size - heap).magnitude < 0.1f;
+
+    /// Places for heaps of rock near the first camp: steep enough that deep water is within a cast, away from the bay and from the boat's way.
+    static Vector2[] Heaps()
     {
-        Open();
-        var stands = CampLifePlay.BrookStands(Ground);
-        Debug.Log($"BROOK {stands.Count} places");
-        // A few well apart from each other along the brook.
-        var chosen = new List<(Vector3 stand, Vector3 target)>();
-        foreach (var s in stands) if (chosen.Count < 6 && chosen.All(c => (c.target - s.target).magnitude > 15)) chosen.Add(s);
-        Random.InitState(3);
-        foreach (var (stand, target) in chosen) Try("산천어", stand, target, 0.05f);
-        Debug.Log("SPECIES TRIED");
+        var home = player.transform.position;
+        var boat = Object.FindAnyObjectByType<Boat>().transform.position;
+        Vector2 landing = new(boat.x, boat.z), out_ = Island.Centre - landing;
+        var all = new List<(float worth, Vector2 at)>();
+        for (float x = -320; x <= 320; x += 4)
+            for (float z = -320; z <= 320; z += 4)
+            {
+                var at = new Vector3(home.x + x, 0, home.z + z);
+                var flat = new Vector2(at.x, at.z);
+                if (x * x + z * z is < 45 * 45 or > 320 * 320 || Ground(at) is < -1.9f or > -1.2f || (flat - Sites.Bay).magnitude < 95 || (flat - landing).magnitude < 35) continue;
+                float along = Mathf.Clamp01(Vector2.Dot(flat - landing, out_) / out_.sqrMagnitude);
+                if ((flat - landing - out_ * along).magnitude < 25) continue;
+                float deepest = Enumerable.Range(0, 16).Max(a => -Ground(at + Quaternion.Euler(0, a * 22.5f, 0) * Vector3.forward * 4.5f));
+                float shore = Enumerable.Range(0, 24).SelectMany(a => new[] { 9f, 11, 13 }.Select(r => (r, y: Ground(at + Quaternion.Euler(0, a * 15, 0) * Vector3.forward * r)))).Where(p => p.y is > 0.1f and < 1.2f).Select(p => p.r).DefaultIfEmpty(99).Min();
+                if (shore < 99) all.Add((deepest - shore * 0.05f, flat));
+            }
+        var chosen = new List<(float worth, Vector2 at)>();
+        foreach (var c in all.OrderByDescending(c => c.worth)) if (chosen.Count < 8 && chosen.All(o => (o.at - c.at).magnitude > 60)) chosen.Add(c);
+        Debug.Log($"HEAPS of {all.Count}: {string.Join(" ", chosen.Select(c => $"({c.at.x:0.0}f, {c.at.y:0.0}f) {c.worth:0.0} {(c.at - new Vector2(home.x, home.z)).magnitude:0} m"))}");
+        return chosen.Take(4).Select(c => c.at).ToArray();
     }
 
-    public static void Boulders()
+    public static void Places()
     {
         Open();
-        var all = CampLifePlay.Boulders(life.Woods, ground.terrainData.treeInstanceCount, Ground, player.transform.position);
-        Debug.Log($"BOULDERS {all.Count}, nearest {string.Join(" ", all.Take(12).Select(b => $"({b.rock.x:0},{b.rock.z:0}) {Vector3.Distance(b.rock, player.transform.position):0} m"))}");
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        var stands = CampLifePlay.BrookStands(Ground, life.Sunward);
+        var chosen = new List<(Vector3 stand, Vector3 target)>();
+        foreach (var s in stands) if (chosen.Count < 4 && chosen.All(c => (c.target - s.target).magnitude > 15)) chosen.Add(s);
         Random.InitState(3);
-        foreach (var (stand, target, _) in all.Take(4)) Try("쏘가리", stand, target, Mathf.Clamp(Vector3.Distance(stand, target) * 0.045f - 0.2f, 0.14f, 1.1f));
+        foreach (var (stand, target) in chosen) Try("산천어", stand, target, 0.05f);
+        var all = CampLifePlay.Boulders(life.Woods, ground.terrainData.treeInstanceCount, Ground, player.transform.position);
+        Debug.Log($"BOULDERS {all.Count}");
+        for (int i = 0; i < heaps.Length; i++)
+        {
+            var near = all.Where(b => (new Vector2(b.rock.x, b.rock.z) - heaps[i]).magnitude < 5).ToList();
+            if (near.Count == 0) { Debug.Log($"TRIED nothing: no stand at heap {heaps[i]}"); continue; }
+            var (stand, target, rock) = near[0];
+            Try("쏘가리", stand, target, 0.2f);
+            if (i > 1) continue;
+            var cam = Camera.main;
+            player.transform.position = stand;
+            cam.transform.rotation = Quaternion.LookRotation(new Vector3(heaps[i].x, 0, heaps[i].y) - cam.transform.position);
+            Picture(cam, $"heap-{i}");
+        }
+        Smelt();
         Debug.Log("SPECIES TRIED");
     }
 
@@ -75,12 +111,13 @@ public static class SpeciesCheck
         Step(1);
         var before = Angler.Catches.Count;
         float lies = 0, taking = 0;
+        var said = new List<string>();
         while (time < 240 && landed < 3)
         {
             var sim = angler.Sim;
             if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
             {
-                angler.Reel = false; Step(0.6f);
+                Step(dt * 2); angler.Reel = false; Step(0.6f);
                 angler.Hold = true; Step(hold); angler.Hold = false; Step(2.5f);
                 var f = angler.Sim.FloatPosition;
                 casts++; lies = 0;
@@ -91,6 +128,7 @@ public static class SpeciesCheck
                 continue;
             }
             lies += dt;
+            if (said.Count == 0 || said[^1] != angler.Note) said.Add(angler.Note);
             taking = sim.Fish == FishState.Taking ? taking + dt : 0;
             if (taking > 0.35f) { taking = 0; angler.Hold = true; Step(dt * 2); angler.Hold = false; }
             angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && lies > 20;
@@ -99,17 +137,11 @@ public static class SpeciesCheck
             if (sim.Fish == FishState.Landed) { landed++; Step(2); angler.Reel = false; angler.Hold = true; Step(dt * 2); angler.Hold = false; Step(1); }
             Step(dt);
         }
-        Debug.Log($"TRIED {kind} from ({stand.x:0.0},{stand.y:0.0},{stand.z:0.0}) to ({target.x:0.0},{target.z:0.0}), {new Vector2(target.x - stand.x, target.z - stand.z).magnitude:0.0} m: {landed} landed in {time:0} s, {casts} casts ({dry} dry), {lost} broken, throws/depth{throws}; {string.Join(", ", Angler.Catches.Skip(before).Select(c => $"{c.kind} {c.kg:0.00} {c.where}"))}; last words \"{angler.Note}\"");
+        Debug.Log($"TRIED {kind} from ({stand.x:0.0},{stand.y:0.0},{stand.z:0.0}) to ({target.x:0.0},{target.z:0.0}), {new Vector2(target.x - stand.x, target.z - stand.z).magnitude:0.0} m: {landed} landed in {time:0} s, {casts} casts ({dry} dry), {lost} broken, throws/depth{throws}; {string.Join(", ", Angler.Catches.Skip(before).Select(c => $"{c.kind} {c.kg:0.00} {c.where}"))}; said {string.Join(" / ", said.Take(14))}");
     }
 
-    public static void Smelt()
+    static void Smelt()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
-        player = GameObject.Find("Player");
-        ground = GameObject.Find("Ground").GetComponent<Terrain>();
-        WildlifeBuilder.Add(player, ground);
-        life = Object.FindAnyObjectByType<Wildlife>();
-        life.Begin();
         Wildlife.Hour = () => 7;
         var cam = Camera.main;
         life.water.decalRegionAnchor = cam.transform;
@@ -121,20 +153,29 @@ public static class SpeciesCheck
         for (int i = 0; i < 480; i++) life.Tick(1 / 60f);
         var mid = shoal.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / shoal.fish.Count;
         Debug.Log($"SMELT {shoal.fish.Count} at {mid}, ground {Ground(mid):0.0}, spread {shoal.fish.Max(f => (f.at - mid).magnitude):0.0} m");
-        Directory.CreateDirectory("Logs/species");
-        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        cam.targetTexture = rt;
         foreach (var (name, away, high) in new[] { ("near", 2.5f, 1.25f), ("far", 6, 1.25f), ("rocks", 4, 2.6f) })
         {
-            cam.transform.position = new Vector3(mid.x, high, mid.z) + (mid - middle).normalized * away;
+            var sun = life.Sunward;
+            cam.transform.position = new Vector3(mid.x, high, mid.z) + (name == "far" ? (mid - middle).normalized : new Vector3(sun.x, 0, sun.z).normalized) * away;
             cam.transform.rotation = Quaternion.LookRotation(new Vector3(mid.x, mid.y * 0.5f, mid.z) - cam.transform.position);
-            cam.fieldOfView = 60;
-            BodyCheck.Render(cam, 30);
-            RenderTexture.active = rt;
-            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            File.WriteAllBytes($"Logs/species/smelt-{name}.jpg", image.EncodeToJPG(92));
+            Picture(cam, "smelt-" + name);
         }
-        Debug.Log("SMELT SEEN");
+    }
+
+    static RenderTexture rt;
+
+    static void Picture(Camera cam, string name)
+    {
+        Directory.CreateDirectory("Logs/species");
+        if (!rt) rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt;
+        BodyCheck.Render(cam, 24);
+        RenderTexture.active = rt;
+        var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        File.WriteAllBytes($"Logs/species/{name}.jpg", image.EncodeToJPG(92));
+        Object.DestroyImmediate(image);
+        RenderTexture.active = null;
+        cam.targetTexture = null;
     }
 }

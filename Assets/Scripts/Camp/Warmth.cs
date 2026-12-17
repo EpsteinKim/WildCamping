@@ -12,24 +12,40 @@ public class Warmth : MonoBehaviour
 
     public ParticleSystem vapour;
 
+    /// 0 to 1, how deep the warmth of a bath has gone. While any of it is left, what warms lasts three times as long.
+    public static float Deep { get; private set; }
+    /// 0 to 1, how wet the clothes are after it: breath and body steam in the cold until they have dried.
+    public static float Wet;
+
+    const float DeepLasts = 900, Dries = 100;
+
     static float cold;
     Transform eye;
     Climber climber;
     float breath;
 
+    /// Warm water round the body for a while.
+    public static void Steep(float seconds)
+    {
+        Add(seconds / 25);
+        Deep = Mathf.Clamp01(Deep + seconds / 40);
+        Wet = 1;
+    }
+
     public static void Add(float amount) => Level = Mathf.Clamp01(Level + amount);
 
-    void Awake() => Level = 0;
+    void Awake() => Level = Deep = Wet = 0;
 
     void Start()
     {
         eye = GetComponentInChildren<Camera>().transform;
         climber = GetComponent<Climber>();
         Save.Part("warmth", () => Level, v => Level = Mathf.Clamp01(v));
+        Save.Part("warmthDeep", () => Deep, v => Deep = Mathf.Clamp01(v));
     }
 
     /// Nights, early mornings and heights are cold.
-    static float ColdAt(float height)
+    public static float ColdAt(float height)
     {
         float night = 0.5f + 0.5f * Mathf.Cos((Wildlife.Hour() - 3.5f) * Mathf.PI / 12);
         return Mathf.Clamp01(night * 1.1f - 0.25f + Mathf.Max(0, height) / 700);
@@ -39,12 +55,14 @@ public class Warmth : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0) return;
-        Level = Mathf.Max(0, Level - dt / Lasts);
+        Level = Mathf.Max(0, Level - dt / Lasts * (Deep > 0 ? 0.33f : 1));
+        Deep = Mathf.Max(0, Deep - dt / DeepLasts);
+        Wet = Mathf.Max(0, Wet - dt / Dries);
         cold = ColdAt(eye.position.y);
         float effort = climber && climber.Climbing ? climber.Sim.Effort : 0;
         if ((breath += dt * Mathf.Lerp(0.24f, 0.7f, effort)) < 1) return;
         breath -= 1;
-        float seen = Mathf.Clamp01(cold * 1.3f - 0.2f) * (1 - 0.85f * Level);
+        float seen = Mathf.Clamp01(cold * 1.3f - 0.2f) * Mathf.Max(1 - 0.85f * Level, 1.3f * Wet);
         if (seen < 0.05f) return;
         vapour.transform.SetPositionAndRotation(eye.TransformPoint(0, -0.13f, 0.3f), eye.rotation);
         var puff = new ParticleSystem.EmitParams { startColor = new Color(0.9f, 0.92f, 0.95f, 0.22f * seen), applyShapeToPosition = true };

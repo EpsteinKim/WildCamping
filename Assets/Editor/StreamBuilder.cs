@@ -149,9 +149,15 @@ public static class StreamBuilder
                 }
                 // Green banks, ferns and litter in the shade of the hollow, gravel at the water.
                 if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Ease(8, 3, off) * Ease(0.55f, 0.45f, patch)); }
+                // The hollow before the fall: moss and grass with litter blown together in heaps, running out unevenly.
+                float hollow = Ease(1.15f, 0.65f, new Vector2(local.x / 27, (local.y - 13) / 22).magnitude + (Noise(p.x / 8 + 40, p.y / 8) - 0.5f) * 0.9f), heap = Noise(p.x / 3.7f, p.y / 3.7f + 60) * 0.6f + patch * 0.4f;
+                if (hollow > 0)
+                {
+                    Put(Grass, 0.85f * hollow);
+                    Put(Litter, 0.85f * hollow * Ease(0.43f, 0.58f, heap));
+                }
                 if (Mathf.Abs(local.x) < 30 && local.y > -6 && local.y < 34)
                 {
-                    Put(Litter, 0.8f * Ease(30, 22, Mathf.Abs(local.x)));
                     Put(Pebble, 0.9f * Ease(5, 1.5f, off + patch * 2));
                     if (Mathf.Abs(local.x) < 20 && local.y < Brook.WallAt(local.x) + 5) Put(Rock, 1);
                 }

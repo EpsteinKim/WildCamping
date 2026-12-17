@@ -1,6 +1,6 @@
 # Handoff: the water of the lower brook
 
-Branch worktree-agent-a37970846b364c4e6, on integrate 6ac9075. Needs a world build: the water meshes carry a new coordinate, and Stream a list of stones.
+Branch worktree-agent-a37970846b364c4e6, on integrate a138462. Needs a world build: the water meshes carry a new coordinate, and Stream a list of stones.
 
 ## Cause of the stripes
 StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share that changes with the speed. The further down, the more each small change of speed pressed the pattern together: 2 times at the pool, 58 to 67 times at 400 m. The builder stored the speed in steps of a whole node, so pressed and whole bands took turns every 25 cm.

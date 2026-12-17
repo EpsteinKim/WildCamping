@@ -17,12 +17,37 @@ public static class BrookCheck
         return new Vector3(p.x, y + 1.65f, p.y);
     }
 
+    /// What is drawn runs as fast as what drifts on it, and its ripples are nowhere pressed together.
+    static void Agrees()
+    {
+        float worst = 0, least = 9, most = 0;
+        for (int i = 1; i < Brook.Down.Length; i++)
+        {
+            float share = (Brook.Down[i].laid - Brook.Down[i - 1].laid) / (Brook.Down[i].s - Brook.Down[i - 1].s);
+            (least, most) = (Mathf.Min(least, share), Mathf.Max(most, share));
+        }
+        foreach (var water in GameObject.Find("Stream").GetComponentsInChildren<MeshFilter>().Where(m => m.name == "water" && m.transform.parent.name.StartsWith("Lower")))
+        {
+            var mesh = water.sharedMesh;
+            var (points, colours, uvs) = (mesh.vertices, mesh.colors, mesh.uv);
+            for (int i = 0; i < points.Length; i++)
+            {
+                var drift = Brook.Drift(points[i]);
+                if (drift == Vector3.zero) continue; // the sheet reaches a little over the bank
+                worst = Mathf.Max(worst, Mathf.Abs(drift.magnitude / Stream.Flow - colours[i].r * 5));
+            }
+        }
+        Debug.Log($"BROOK pattern on a metre {least:0.00} to {most:0.00}, drawn and drifting differ by at most {worst:0.00} m/s");
+        if (least < 0.5f || most > 1.05f || worst > 0.4f) throw new Exception("the surface and what drifts on it do not agree");
+    }
+
     /// From a bank `s` metres down the brook to its water `ahead` metres further up. `later`: seconds on.
     static void Look(string name, double hour, params (string name, float s, float side, float ahead, float later)[] places)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         StreamBuilder.Again(ground);
+        Agrees();
         UnityEngine.Object.FindAnyObjectByType<Trees>().Spawn();
         UnityEngine.Object.FindAnyObjectByType<Day>().Show(hour);
         Physics.SyncTransforms();

@@ -93,6 +93,20 @@ public class TackleTests
         }
     }
 
+    /// In a stream the bait drifts on, and the fish with it, so that it still gets there.
+    [Test]
+    public void AFishReachesABaitThatDrifts()
+    {
+        var sim = new FishingSim(Rod, 0, 1);
+        sim.Cast(new Vector3(0, 6, 10));
+        for (int f = 0; f < 240; f++) sim.Tick(1 / 60f, Rod, 0, 0);
+        sim.Current = Vector3.forward * 0.4f;
+        for (int f = 0; f < 60; f++) sim.Tick(1 / 60f, Rod, 0, -0.5f);
+        Assert.That(sim.SendFish(sim.HookPosition + new Vector3(2, 0, 2), 0.3f, 4));
+        for (int f = 0; f < 900 && sim.Fish == FishState.Approaching; f++) sim.Tick(1 / 60f, Rod, 0, -0.5f);
+        Assert.That(sim.Fish, Is.EqualTo(FishState.Nibbling));
+    }
+
     [Test]
     public void ABranchSpoilsTheCast()
     {

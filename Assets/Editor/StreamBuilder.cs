@@ -569,7 +569,8 @@ public static class StreamBuilder
         finish.Clear();
 
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot)>();
-        void Stone(Vector2 p, float size, float level, float sunk = 0.3f)
+        // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that.
+        void Stone(Vector2 p, float size, float level, float sunk = 0.3f, float above = 0)
         {
             // On the shoulder above the fall a block would stand against the sky like a cone.
             if (Brook.Local(p).y < 2 && Brook.Local(p).y > -34) (size, sunk) = (Mathf.Min(size, 0.4f), 0.6f);
@@ -577,7 +578,13 @@ public static class StreamBuilder
             int kind = rng.Next(13);
             float flat = R(0.75f, 1.1f);
             var turn = Quaternion.Euler(R(-14, 14), R(0, 360), R(-14, 14));
-            var b = shapes[kind][1].mesh.bounds;
+            if (above > 0)
+            {
+                var (mesh, own) = shapes[kind][1];
+                var m = Matrix4x4.TRS(Vector3.zero, turn, new Vector3(1, flat, 1)) * Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale);
+                float top = mesh.vertices.Max(v => m.MultiplyPoint3x4(v).y);
+                size = Mathf.Max(size, (level + above - y) / (top - sunk * 0.6f));
+            }
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - size * sunk * 0.6f, p.y), turn, new Vector3(size, size * flat, size)), level, p));
             stones.Add((p, size * 0.75f));
         }
@@ -600,9 +607,9 @@ public static class StreamBuilder
         {
             var k = Brook.Down[i];
             if (k.deep < 0.4f || k.drop > 0.05f) continue;
-            float size = 0.55f + 0.35f * (float)own.NextDouble(), side = own.Next(2) * 2 - 1;
+            float size = 0.7f + 0.3f * (float)own.NextDouble(), side = own.Next(2) * 2 - 1;
             Blocks.Add(k.at + Across(k) * (side * k.half * (0.25f + 0.2f * (float)own.NextDouble())));
-            Stone(Blocks[^1], size, k.level, 0.1f);
+            Stone(Blocks[^1], size, k.level, 0.1f, 0.12f + 0.18f * (float)own.NextDouble());
             i += own.Next(20, 34);
         }
         // Blocks that fell from the wall lie around the pool, the path to the ledge stays open.

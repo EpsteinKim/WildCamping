@@ -150,6 +150,7 @@ public static class HoldingCheck
             var with = new object[] { home, face };
             Must((bool)typeof(Holding).GetMethod("Beside", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(holding, with), "room beside the rock");
             (home, face) = ((Vector3)with[0], (Vector3)with[1]);
+            Must(Holding.Clear(home) && Holding.Clear(home - face * 0.45f), $"and it is not inside a stone, {home}");
         }
         var g = holding.Put(who, waters, home, 0, face);
         for (int i = 0; i < many; i++) holding.Join(g, kg * (1 - 0.2f * i), who.might + who.pull * kg);

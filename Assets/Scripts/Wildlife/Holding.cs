@@ -130,37 +130,35 @@ public class Holding : Creature
         for (int i = 0; i < 12 && g.fish.Count < many; i++) if (Roll(out kg, out strength) == who) Join(g, kg, strength);
     }
 
-    /// Out of the nearest great rock until the body is free of it, on the side where the water is deep and the low sun falls in: in the shade of the stone nobody would see it.
+    /// At the flank of the nearest great rock, on the side where the water is deep and the low sun falls in: in the shade of the stone nobody would see it.
     bool Beside(ref Vector3 p, ref Vector3 face)
     {
-        var from = p;
+        var near = p;
         int rock = -1;
         w.Woods.Near(p, 7, stones);
         foreach (int i in stones)
-            if (Great(i) && (rock < 0 || Flat(w.Woods.At(i), from) < Flat(w.Woods.At(rock), from))) rock = i;
+            if (Great(i) && (rock < 0 || Flat(w.Woods.At(i), near) < Flat(w.Woods.At(rock), near))) rock = i;
         if (rock < 0) return false;
         var middle = w.Woods.At(rock);
-        float level = Wildlife.Still(p), most = float.MinValue;
         var sun = Level(w.Sunward).normalized;
-        bool found = false;
-        for (int a = 0; a < 12; a++)
+        float level = Wildlife.Still(p), most = float.MinValue;
+        for (int a = 0; a < 16; a++)
         {
-            var out_ = Quaternion.Euler(0, a * 30, 0) * Vector3.forward;
-            for (float d = 0.5f; d < 3.2f; d += 0.25f)
-            {
-                var q = middle + out_ * d;
-                float depth = w.Depth(q);
-                q.y = level - Mathf.Min(depth - 0.22f, 0.55f);
-                float worth = Mathf.Min(depth, 2.5f) + 1.5f * Vector3.Dot(out_, sun);
-                var along = Quaternion.Euler(0, 75, 0) * out_; // beside the stone, not away from it
-                if (depth < 1.2f || worth < most || Physics.CheckCapsule(q + along * 0.1f, q - along * 0.55f, 0.16f)) continue; // the whole body, from the snout back
-                if (Physics.Raycast(q, Vector3.up + out_ * 0.8f, 4)) break; // under another stone nobody sees it
-                (most, p, face, found) = (worth, q, along, true);
-                break;
-            }
+            var out_ = Quaternion.Euler(0, a * 22.5f, 0) * Vector3.forward;
+            middle.y = level - 0.5f;
+            // Stones are shells to the physics and their inside counts as free, so the way is measured from outside.
+            if (!Physics.Raycast(middle + out_ * 4, -out_, out var hit, 4) || hit.collider is TerrainCollider) continue;
+            var q = hit.point + out_ * 0.32f;
+            var along = Quaternion.Euler(0, 75, 0) * out_; // beside the stone, not away from it
+            float depth = w.Depth(q), worth = Mathf.Min(depth, 2.5f) + 1.5f * Vector3.Dot(out_, sun);
+            if (depth < 1.2f || worth < most || !Clear(q) || !Clear(q - along * 0.5f) || Physics.CheckCapsule(q + along * 0.1f, q - along * 0.55f, 0.14f)) continue;
+            (most, p, face) = (worth, q, along);
         }
-        return found;
+        return most > float.MinValue;
     }
+
+    /// Nothing between a place in the water and the sky.
+    public static bool Clear(Vector3 p) => !Physics.Raycast(p + Vector3.up * 5, Vector3.down, 4.9f);
 
     /// A group without fish yet. Pictures and play tests set one where they need it.
     public Group Put(Species who, Waters waters, Vector3 home, float level, Vector3 face)

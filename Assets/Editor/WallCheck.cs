@@ -137,6 +137,44 @@ public static class WallCheck
         Debug.Log("WALL CLIMBED");
     }
 
+    /// What hands and feet find, metre by metre from the foot up, on the pitches named in Logs/wall/survey.txt: the best hand hold in each metre of width,
+    /// tenths of its quality, and how many of the 0.35 m squares offer a hand (over 0.3) or a foot (over 0.4) something.
+    public static void Survey()
+    {
+        Open();
+        foreach (var name in File.ReadAllText("Logs/wall/survey.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = WallBuilder.Find(name);
+            Object.FindAnyObjectByType<Crags>().Wake(p.foot);
+            Physics.SyncTransforms();
+            for (float up = p.high - 0.5f; up > 0; up -= 1)
+            {
+                string row = "", shape = "";
+                int hands = 0, feet = 0, all = 0;
+                for (float side = -p.wide / 2 + 2; side < p.wide / 2 - 2; side += 1)
+                {
+                    float best = 0;
+                    for (int k = 0; k < 9; k++)
+                    {
+                        if (!Physics.Raycast(p.At(side + k % 3 * 0.35f, up + k / 3 * 0.35f, -up * p.Slope + 2.5f), p.into, out var hit, 5)) continue;
+                        float hand = Holds.Best(hit.point, -p.into, HoldUse.Hand, 0.16f).Quality, foot = Holds.Best(hit.point, -p.into, HoldUse.Foot, 0.2f).Quality;
+                        all++;
+                        if (hand > 0.3f) hands++;
+                        if (foot > 0.4f) feet++;
+                        best = Mathf.Max(best, hand);
+                    }
+                    row += " " + Mathf.Min(9, (int)(best * 10));
+                    // How far the rock stands out from the even lean there, in decimetres: a belly, or a hollow where negative.
+                    float out_ = 0;
+                    for (int k = 0; k < 9; k++) if (Physics.Raycast(p.At(side + k % 3 * 0.35f, up + k / 3 * 0.35f, -up * p.Slope + 2.5f), p.into, out var deep, 5)) out_ += (2.5f - deep.distance) / 0.9f;
+                    shape += $"{out_,4:0}";
+                }
+                Debug.Log($"WALLHOLDS {name} {up,4:0.0} m:{row}   hands {100 * hands / Mathf.Max(1, all)} %, feet {100 * feet / Mathf.Max(1, all)} %   out{shape}");
+            }
+        }
+        Debug.Log("WALL SURVEYED");
+    }
+
     /// Walks every stretch between the pitches with the player's own body, there and back.
     public static void Walk()
     {

@@ -1,0 +1,37 @@
+# 다듬기 인계 (2026-12-17)
+
+브랜치 worktree-agent-ad9cf0796b52c8041, 작업 트리 /Users/epstein/Desktop/Games/WildCamping/.claude/worktrees/agent-ad9cf0796b52c8041. integrate dd989d7까지 합쳤다.
+
+## 합치는 법
+- 세계를 새로 만들어야 보인다: `./shoot.sh -b`. Builder 순서는 그대로다. Rind.cs의 번호가 올라 모델 전체를 한 번 다시 들여온다.
+- 새 작업 폴더에 그림 파일이 LFS 포인터로만 있으면 먼저 `git lfs checkout`.
+
+## 된 것
+- 먼 산: Landscape.Valleys와 Drain. 물이 모이는 양만큼 골이 패고, 바위가 버티는 기울기에서 멈춘다. 높이 310m 위만, 북벽과 산정 호수 자리, 못, 오두막, 온천 길은 그대로(Landscape.Remote, Sites.SpringWay).
+- 눈: 가파른 바위에서 미끄러지고 골에 쌓인다. 북쪽 비탈은 더 낮은 데까지(GroundBuilder.Retouch).
+- 거울 못: 거친 비탈, 돌이 쌓인 물가, 젖은 띠(Ground.hlsl의 _Pond).
+- 꼬치: 손이 늘 꼬챙이에 닿는다(Camper.Roast, Hands.Grasp). 꼬챙이는 1.44m로 그린다. 먹을 때는 손이 생선 쪽으로 옮겨 쥔다.
+- 북벽의 얇은 날: Rind.Blunt가 들여올 때 무디게 하고, 껍질 바위의 가장자리가 땅 위로 나오지 않는다.
+- 곧장 오르는 두 길: 잡을 곳은 모자라지 않았다(1m마다 손잡이 45~90%). 튀어나온 배가 머리 위로 넘어와 팔이 풀렸고, 첫 길(d03)은 위쪽 오른편을 521m 턱이 덮고 있었다. 배를 눕히고(Rind.Bellies) 턱을 물렸다. 자동 등반가도 같은 높이에서 손만 바꾸던 것을 고쳤다.
+  - 성공: d03 12번 중 4번(평균 757초), d11 12번 중 7번(515초). 견줌: p07 11번(246초), p11 8번(387초). 안전한 길 전체는 5명 중 4명이 정상.
+- 땅: 풀과 낙엽의 경계를 넓게 섞고, 낙엽을 실제 크기로(Ground.hlsl).
+- 빛: 하늘빛을 1.3배, 해가 낮으면 더(Day.Show의 bounce). 그늘이 새까맣지 않게.
+- CampCheck.Run이 끝까지 돈다.
+
+## 보는 도구
+- `Tools/unity.sh PolishCheck.Several "POLISH (ok|FAILED|DONE)"`: Logs/polish/run.txt에 적은 검사를 한 번에.
+- PolishCheck.Shoot: Logs/polish/shots.txt에 적은 자리와 시각. 다섯 장까지.
+- WallCheck.Survey: 잡을 곳을 1m마다 센다.
+- WallCheck.Walk, Climb, Line: 북벽 걷기와 오르기.
+
+## 플레이 시험에서 볼 것
+- 사진 도구는 편집기에서 찍어 폭포 물과 풀이 없고, 새벽과 밤은 앞 사진의 하늘빛이 남아 믿을 수 없다. 새벽과 밤의 그늘 밝기는 게임에서 본다: `Tools/check_day.sh`.
+- 앉아서 굽기, 돌리기, 먹기까지 손과 꼬챙이: `Tools/check_camp.sh`. 생선이 예전보다 조금 비스듬히 보인다.
+- 산이 거칠어져 땅의 삼각형이 늘 수 있다. 전망과 물가에서 gpu ms를 전과 견준다: `./bench.sh -s -views overlook,shore`. 재 보지 않았다.
+- 온천까지 걷기: `Tools/check_spring.sh springwalk`. 길 둘레 60m는 그대로 두었지만 걸어 보지 않았다.
+
+## 남은 일
+- 숲 바닥의 2m 격자가 만든 뾰족한 흙더미(물가에서 먼 낮은 땅). Refine이 일부러 그대로 둔다: 먼저 놓인 물건이 뜨기 때문이다.
+- 북벽 멀리서 보면 길의 턱이 네모난 계단처럼 보인다.
+- 북벽 옆의 바위 껍질이 74개에서 35개로 줄었다(날이 서는 자리를 뺐다).
+- 산정 호수의 물가에도 젖은 띠를 주려면 Ground.hlsl의 _Pond처럼 자리를 하나 더 넣는다.

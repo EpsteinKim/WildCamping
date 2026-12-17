@@ -20,7 +20,7 @@ class WallBot
     readonly List<Vector3> bad = new();
     const float dt = 1 / 30f;
     Vector3 look;
-    float lastPiton, best, since;
+    float lastPiton, best, since, stood;
     int drift, seen, lost;
 
     public WallBot(int seed, Climber climber = null)
@@ -61,13 +61,17 @@ class WallBot
     void Wait(float seconds, ClimbInput input = default) { for (float end = time + seconds; time < end && Going;) Tick(input); }
 
     /// Climbs from the ledge to the top of a pitch. False when dead or hopeless.
-    public bool Climb(WallBuilder.Pitch p, float most = 900)
+    public bool Climb(WallBuilder.Pitch p)
     {
+        float most = p.high * 48; // a longer pitch is given longer
         float start = time;
         while (time - start < most)
         {
             if (!(sim.StandAt.y > p.foot.y + 1 && Again()) && !Start(p)) { log += " no start;"; return false; }
-            lastPiton = sim.Hips.y + 1; best = sim.Hips.y; since = time; drift = 0; bad.Clear();
+            lastPiton = sim.Hips.y + 1; best = sim.Hips.y; since = time; bad.Clear();
+            // Back on the shelf he left: the way up is not right above it.
+            drift = stood > 0 && Mathf.Abs(sim.StandAt.y - stood) < 0.8f ? rng.Next(2) * 2 - 1 : 0;
+            stood = sim.StandAt.y;
             while (Going && time - start < most)
             {
                 if (sim.State == ClimbState.OnWall) Move(p);
@@ -142,11 +146,11 @@ class WallBot
         float y = sim.Hips.y;
         if (y > best + 0.25f) { best = y; since = time; drift = 0; bad.Clear(); }
         // Stuck: try along the wall for a while.
-        if (time - since > 25) { since = time - 8; drift = rng.Next(2) * 2 - 1; bad.Clear(); }
+        if (time - since > 16) { since = time - 4; drift = rng.Next(2) * 2 - 1; bad.Clear(); }
 
         // Tired arms: hang low on straight arms as long as that helps.
         float tired = Mathf.Min(l[0].Strength, l[1].Strength);
-        if (tired < 0.45f && l[0].On && l[1].On)
+        if (tired < (Mathf.Min(l[0].Hold.Quality, l[1].Hold.Quality) > 0.45f ? 0.75f : 0.45f) && l[0].On && l[1].On)
         {
             for (float was = tired; tired < 0.9f;)
             {
@@ -211,7 +215,10 @@ class WallBot
             seen++;
             float seems = Mathf.Clamp01(h.Quality + Off(0.12f));
             float score = seems * 1.1f + Mathf.Clamp(up, -0.4f, 0.6f) * 1.3f - Mathf.Abs(across - 0.36f) * 0.5f + drift * Vector3.Dot(h.Point - sim.Hips, sim.Right) * 1.2f + Off(0.1f);
-            if (seems < 0.22f) score -= 0.5f;
+            if (seems < 0.35f) score -= seems < 0.22f ? 0.7f : 0.35f;
+            // Changing one hold for another at the same height only tires the arms.
+            var mine = sim.Limbs[hand];
+            if (mine.On && h.Point.y < mine.At.y + 0.1f && seems < mine.Hold.Quality + 0.2f) score -= 0.6f - 0.6f * Mathf.Abs(drift);
             if (score <= top || Vector3.Distance(h.Point, sim.Limbs[hand].At) < 0.08f && sim.Limbs[hand].On) continue;
             top = score;
             at = h.Point;

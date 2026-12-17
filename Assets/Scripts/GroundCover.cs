@@ -116,6 +116,7 @@ public class GroundCover : MonoBehaviour
                 var up = data.GetInterpolatedNormal(u, v);
                 if (kind < 0 || up.y < 0.8f) continue;
                 float y = data.GetInterpolatedHeight(u, v) + origin.y;
+                if (y < -0.02f) continue; // the mud of the lake is painted like the floor of the wood, but no fern grows there
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y);
                 lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z),
                     Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), new Vector3(size, size * (0.8f + pick * 0.5f), size)));

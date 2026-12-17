@@ -36,6 +36,75 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// What `-campcheck holding` looks at, from the same stands.
+    public static void Sights()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Physics.SyncTransforms();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-sights";
+        Directory.CreateDirectory(folder);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        Shader.SetGlobalVector("_Walker", new Vector4(1e6f, 0, 1e6f, 55));
+        Shader.SetGlobalVector("_ShallowsHull", new Vector4(1e6f, 1e6f, 0, 1));
+        var cam = Camera.main;
+        var s = Object.FindAnyObjectByType<Shallows>();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Shot(string name, Vector3 at, float lens, System.Func<IEnumerable<GameObject>> bodies)
+        {
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = lens;
+            cam.targetTexture = rt;
+            var plants = ShallowsCheck.Plant(s, cam.transform.position);
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            Object.DestroyImmediate(plants);
+            Must(CampLifePlay.Sees(cam.transform.position, at) && bodies().All(b => b.activeInHierarchy), $"{name}: {bodies().Count()} bodies at {at}, {(at - cam.transform.position).magnitude:0.0} m off, nothing between");
+        }
+
+        Set(9);
+        Clear();
+        var weed = s.stands.Where(t => t.at.x > 800 && life.Depth(t.at) is > 0.88f and < 1.4f).Select(t => new Vector3(t.at.x, -0.5f, t.at.z)).First(p => CampLifePlay.Sight(life, p, 5, 9, -0.5f) != null);
+        var stand = CampLifePlay.Sight(life, weed, 5, 9, -0.5f).Value;
+        Stand(stand, weed);
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        var g = Settle("붕어", Waters.Lake, new Vector3(weed.x, 0, weed.z), 3, 0.6f);
+        for (float t = 0; t < 4; t += Dt) life.Tick(Dt);
+        Shot("1-nosing", g.fish[0].at, 30, () => g.fish.Select(f => f.body.gameObject));
+        typeof(Holding).GetMethod("Scatter", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(holding, new object[] { g, stand });
+        for (float t = 0; t < 0.45f; t += Dt) life.Tick(Dt);
+        Shot("2-fleeing", g.fish[0].at, 30, () => g.fish.Select(f => f.body.gameObject));
+
+        Set(12);
+        Clear();
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y);
+        Stand(CampLifePlay.Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+        holding.Join(g, 0.25f, 3);
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        Shot("3-brook-trout", g.fish[0].at, 30, () => g.fish.Select(f => f.body.gameObject));
+
+        Set(7.5f);
+        Clear();
+        var (shore, smelt) = CampLifePlay.SmeltStand(life, new Vector3(Island.Centre.x, 0, Island.Centre.y));
+        Stand(shore, smelt);
+        var shoal = life.Get<Smelt>();
+        shoal.Settle(smelt);
+        for (float t = 0; t < 3; t += Dt) life.Tick(Dt);
+        Shot("4-smelt", shoal.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / shoal.fish.Count, 40, () => shoal.fish.Select(f => f.body.gameObject));
+        Debug.Log("HOLDING SEEN");
+    }
+
+    /// The two rods and the pictures of Sights.
+    public static void RodsAndSights() { Rods(); Sights(); }
+
     /// The two rods, and the game for Tools/check_shallows.sh in the same turn.
     public static void RodsAndGame()
     {

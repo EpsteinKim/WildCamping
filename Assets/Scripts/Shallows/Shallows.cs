@@ -218,6 +218,15 @@ public class Shallows : MonoBehaviour
     /// Whether lily pads shade the water there.
     public static bool Shaded(Vector3 p) => here && here.Near(p, 1.3f, s => here.plants[s.plant].kind == Kind.Lily) > 0;
 
+    /// Whether one can look from one place to another without reeds or sedge between.
+    public static bool Open(Vector3 from, Vector3 to)
+    {
+        if (!here) return true;
+        float far = Vector3.Distance(from, to);
+        for (float d = 0.5f; d < far; d += 0.6f) if (here.Near(Vector3.Lerp(from, to, d / far), 0.9f, s => here.plants[s.plant].kind <= Kind.Sedge) > 0) return false;
+        return true;
+    }
+
     /// 1 within `reach` metres of the line between two points, 0 from four metres further out.
     public static float Nearness(Vector2 p, Vector2 from, Vector2 to, float reach)
     {

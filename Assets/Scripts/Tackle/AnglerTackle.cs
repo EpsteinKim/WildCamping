@@ -251,9 +251,37 @@ public partial class Angler
         patience = Random.Range(6f, 15f);
     }
 
+    /// The fly or the lure while a fish can see it at work, else null.
+    public Vector3? Worked => chase != null || Sim.Fish != FishState.None || over != 0 || Changing || Kneeling ? null
+        : Way == Tackle.Fly ? lies ? cast.Fly : null : Way == Tackle.Lure && splashed && !Sim.Stuck && moving > 0.15f ? Sim.FloatPosition : null;
+    /// How fast the fly is pulled across the water by its line, m/s.
+    public float Dragging => drag;
+    /// The fly line where it lies on the water, without the leader, which is too fine to frighten; false for a piece in the air.
+    public bool LineAt(int i, out Vector3 at) { at = default; int k = i + 9; if (Way != Tackle.Fly || !lies || k >= cast.Count) return false; at = cast.Points[k]; return at.y < cast.Water[k] + 0.05f; }
+    public Chase Pursuit => chase;
+
+    /// A fish in sight goes after the fly or the lure. Returns the body it wears from now on, or null when it cannot.
+    public Fish Pursue(Species who, float weight, float strength, Vector3 from, bool bold)
+    {
+        if (Worked is not { } bait || only != null && only != who.name) return null;
+        Be(who, weight);
+        (comer, might) = (who, strength);
+        Begin(from, bait, bold);
+        return fish;
+    }
+
+    /// It is seen to again by whoever sent it.
+    public void Yield()
+    {
+        parting = 0;
+        if (Sim.Fish == FishState.None) fish.gameObject.SetActive(false);
+    }
+
     /// Somebody has seen the fly or the lure.
     void Come(Vector3 bait)
     {
+        // The one that holds there in plain sight is the one it is about.
+        if (life && life.Get<Holding>().Watched(bait)) { patience = 3; return; }
         comer = Choose(waterAt - GroundAt(bait), out might);
         patience = 4;
         if (comer == null) return;
@@ -263,13 +291,18 @@ public partial class Angler
             float ground = GroundAt(from);
             if (ground > waterAt - 0.3f) continue;
             from.y = Mathf.Max(ground + 0.12f, Mathf.Min(bait.y, waterAt) - 1.2f);
-            chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue));
-            chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
-            chase.Took += Took;
-            fish.Weigh(kg);
-            (lift, parting) = (0, 0);
+            Begin(from, bait, false);
             return;
         }
+    }
+
+    void Begin(Vector3 from, Vector3 bait, bool bold)
+    {
+        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold);
+        chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
+        chase.Took += Took;
+        fish.Weigh(kg);
+        (lift, parting) = (0, 0);
     }
 
     void Took()

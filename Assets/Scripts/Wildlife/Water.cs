@@ -80,7 +80,7 @@ public class Rings : Creature
 
     public void Rise(Vector3 p, float depth)
     {
-        var spot = new Spot { waters = Wildlife.Kind(p), depth = depth, hour = Wildlife.Hour(), rain = Weather.Now.Rain };
+        var spot = new Spot { waters = Wildlife.Kind(p), depth = depth, hour = Wildlife.Hour(), rain = Weather.Now.Rain, weeds = Shallows.At(p).weeds, timber = Shallows.At(p).timber };
         var who = Species.Choose(spot, () => Random.value, s => Angler.Catches.Exists(c => c.kind == s.name), out float kg, out _);
         if (who == null) return;
         p.y = w.WaterAt(p);

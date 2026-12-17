@@ -3,6 +3,8 @@ using UnityEngine;
 /// How a kind spends its time where it can be seen.
 public enum Habit { Cruise, Nose, Still, Current }
 
+public enum Lured { Ignores, Follows, Darts, Flees }
+
 /// What fish that can be seen make of steps, splashes and a bait. Numbers only; Holding moves the fish.
 /// Alarm runs from 0 to 1: from Uneasy on a fish looks at nothing but the danger, at 1 it bolts.
 public static class Wary
@@ -35,6 +37,23 @@ public static class Wary
 
     /// Alarm at once from a float that comes down at `speed` m/s.
     public static float Splash(float away, float speed, float shy) => Mathf.Clamp01(1.4f - away / (0.35f + speed * (0.16f + 0.08f * shy)));
+
+    /// Alarm at once from a fly line that falls on the water or drifts over the fish.
+    public static float Line(float away, float shy) => Mathf.Clamp01((1 - away / 0.9f) * (1.2f + shy));
+
+    /// Whether a fly that drifts comes down the lane of a fish that looks up the current. `to`: from the fish to the fly.
+    public static bool InLane(Vector3 to, Vector3 facing)
+    {
+        to.y = facing.y = 0;
+        float ahead = Vector3.Dot(to, facing.normalized);
+        return ahead is > -0.2f and < 3.2f && (to - facing.normalized * ahead).magnitude < 0.9f;
+    }
+
+    /// What a fish does about a lure that runs past so many metres away.
+    public static Lured ToLure(Habit habit, float taste, float away) =>
+        taste <= 0.05f ? away < 1.6f ? Lured.Flees : Lured.Ignores
+        : habit == Habit.Still ? away < 1.6f ? Lured.Darts : Lured.Ignores
+        : away < 3 ? Lured.Follows : Lured.Ignores;
 
     /// The chance that a fish that has noticed a bait swims up to it.
     public static float Comes(float taste, float appetite, float alarm) => alarm > Uneasy ? 0 : Mathf.Clamp(taste * (0.35f + 0.4f * appetite), 0, 0.95f);

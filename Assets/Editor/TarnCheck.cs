@@ -165,4 +165,13 @@ public static class TarnCheck
         }
         Debug.Log("TARN WALK DONE");
     }
+
+    /// The tarn anew, the walk, and the pictures named in Logs/tarn/shots.txt, five at most, in one run. Tools: copy the two files of Logs/tarn-base back first.
+    public static void Round()
+    {
+        TarnBuilder.Again();
+        Walk();
+        Shoot(File.ReadAllText("Logs/tarn/shots.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries));
+        Debug.Log("TARN ROUND DONE");
+    }
 }

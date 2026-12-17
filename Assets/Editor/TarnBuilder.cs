@@ -451,7 +451,7 @@ public static class TarnBuilder
         without = true;
         WorldBuilder.Build();
         System.IO.Directory.CreateDirectory("Logs/tarn-base");
-        foreach (var file in new[] { "Assets/World/Ground.asset", "Assets/Scenes/Lake.unity" }) System.IO.File.Copy(file, "Logs/tarn-base/" + System.IO.Path.GetFileName(file), true);
+        foreach (var file in new[] { "Assets/World/Ground.asset", "Assets/World/Ground shape.asset", "Assets/Scenes/Lake.unity" }) System.IO.File.Copy(file, "Logs/tarn-base/" + System.IO.Path.GetFileName(file), true);
         Debug.Log("TARN BASE KEPT");
     }
 

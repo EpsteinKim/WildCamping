@@ -183,7 +183,7 @@ public static class TarnRock
                 far += Any(-1.8f, 1.8f);
                 var at = Tarn.Centre + way * far;
                 var slope = new Vector2(Tarn.Out(at + Vector2.right * 3) - Tarn.Out(at + Vector2.left * 3), Tarn.Out(at + Vector2.up * 3) - Tarn.Out(at + Vector2.down * 3)).normalized;
-                var s = new Slab { like = like, size = size, foot = new Vector3(at.x, y - 0.7f, at.y), into = Quaternion.Euler(0, Any(-16, 16), 0) * new Vector3(slope.x, 0, slope.y) };
+                var s = new Slab { like = like, size = size, foot = new Vector3(at.x, y - 0.7f, at.y), into = Quaternion.Euler(0, Any(-16, 16), 0) * new Vector3(slope.x, 0, slope.y), apron = 5.5f, end = y - 2.4f };
                 angle += s.Wide * 0.72f / far;
                 bool fits = true;
                 for (int i = -2; i <= 2 && fits; i++)
@@ -284,19 +284,20 @@ public static class TarnRock
             var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * share && Vector3.Dot(d, s.into) is var into && into > -0.5f && into < s.Depth + 0.5f;
         });
-        for (int i = 0; i < 9000 && all.Count < most; i++)
+        for (int i = 0; i < 16000 && all.Count < most; i++)
         {
+            bool first = i < 7000; // what is seen from the water comes first
             var p = from + new Vector2(Any(6, size - 6), Any(6, size - 6));
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
-            if (out_ < 5 || out_ > 78 && apart > 22 * 22 || apart < 3.2f * 3.2f || taken(p) || Covered(p, 0.34f)) continue;
+            if (out_ < 5 || out_ > (first ? 42 : 78) && (first || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || Covered(p, 0.34f)) continue;
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
             if (rise.magnitude < 1.15f) continue;
             var like = WallBuilder.Pitches[dice.Next(12)];
             var way = rise.normalized;
-            float high = Any(6, 12);
+            float high = first ? Any(4, 11) : Any(6, 12);
             // Lower it until its top ends in the mountain.
-            while (high >= 4.5f && up(p + way * (high * like.Slope + 2.2f * high / like.high)) < up(p) - 0.6f + high * 0.96f) high -= 1;
-            if (high < 4.5f) continue;
+            while (high >= 3.4f && up(p + way * (high * like.Slope + 2.2f * high / like.high)) < up(p) - 0.6f + high * 0.96f) high -= 1;
+            if (high < 3.4f) continue;
             var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y), soft = apart < 49 };
             bool fits = true;
             for (int a = -2; a <= 2 && fits; a++)
@@ -304,7 +305,7 @@ public static class TarnRock
                 {
                     var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
                     var at = new Vector2(q.x, q.z);
-                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * 0.8f);
+                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.3f : 0.8f));
                 }
             if (fits) all.Add(s);
         }

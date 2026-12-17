@@ -95,7 +95,6 @@ public static class TackleCheck
         foreach (var (at, lens) in new[] { (0.6f, 65f), (1.2f, 30), (1.7f, 30), (2.15f, 30), (2.2f, 65) })
         {
             for (; t < at; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
-            var turn = cam.transform.localRotation;
             Shot($"{at:0.00}-{lens}", lens);
         }
     });

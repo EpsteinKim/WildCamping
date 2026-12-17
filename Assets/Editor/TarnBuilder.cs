@@ -204,7 +204,7 @@ public static class TarnBuilder
                 float Take(float amount) { float t = left * Mathf.Clamp01(amount); left -= t; return t; }
                 float old = Take(Soft(0.35f, 0.6f, Tongue(p) + (Noise(p, 3, 91) - 0.5f) * 0.5f) * Soft(0.4f, 2, out_) * hollow * (1 - way));
                 float bare = Take(wall * (1 - 0.85f * way)); // the path keeps its gravel where a wall touches it
-                float snow = Take(hollow > way ? (Noise(p, 13, 33) - 0.62f + 0.012f * Mathf.Max(0, out_ - 12)) / 0.2f * Soft(2, 6, out_) : Soft(880, 1060, y) * (0.75f - Noise(p, 3.1f, 5) * 0.5f));
+                float snow = Take(hollow > way ? (Noise(p, 13, 33) - 0.62f + 0.012f * Mathf.Max(0, out_ - 12)) / 0.2f * Soft(2, 6, out_) : Soft(880, 1060, y) * (0.75f - Noise(p, 3.1f, 5) * 0.5f - 0.5f * way));
                 float gravel = Take(Mathf.Max(way * 0.75f, 1 - Soft(1.5f, 5, out_ + (Noise(p, 4, 44) - 0.5f) * 3)) * (0.65f + 0.5f * Noise(p, 6, 51)));
                 float grass = Take((Noise(p, 7, 61) * 0.6f + Noise(p, 2.6f, 71) * 0.4f - 0.4f) / 0.3f * Soft(34, 22, steep) * (1 - way) * 0.6f * hollow);
                 float strata = Soft(0.2f, 0.8f, Mathf.PerlinNoise(p.x / 37 + 60, y / 14 + p.y / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f); // beds, not stripes down the wall
@@ -348,19 +348,26 @@ public static class TarnBuilder
             BoatBuilder.Lods(tree, 0.3f, 0.12f, 0.008f);
             trees++;
         }
-        // Small piles where the path turns, for the way back in mist.
-        for (int i = 1; i < Tarn.Way.Length - 1; i++)
+        // Small piles where the path turns, for the way back in mist, and a taller one where it leaves the climb.
+        void Pile(Vector2 at, int high, float size)
         {
-            Vector2 a = (Tarn.Way[i] - Tarn.Way[i - 1]).normalized, b = (Tarn.Way[i + 1] - Tarn.Way[i]).normalized;
-            if (Vector2.Dot(a, b) > 0.75f && i % 5 != 0) continue;
-            var at = Tarn.Way[i] + (a - b).normalized * (Half - 0.1f);
-            for (int k = 0; k < 4; k++)
+            float up = 0;
+            for (int k = 0; k < high; k++)
             {
-                var s = Stone(root, at, 0.18f - 0.034f * k, 0, 6 + rng.Next(7));
-                s.transform.SetPositionAndRotation(On(at, 0.12f * k - 0.012f * k * k), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
+                float wide = size * (1 - 0.7f * k / high);
+                var s = Stone(root, at, wide, 0, 6 + rng.Next(7));
+                s.transform.SetPositionAndRotation(On(at, up), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
+                up += wide * 0.62f;
                 foreach (var c in s.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
             }
         }
+        for (int i = 1; i < Tarn.Way.Length - 1; i++)
+        {
+            Vector2 a = (Tarn.Way[i] - Tarn.Way[i - 1]).normalized, b = (Tarn.Way[i + 1] - Tarn.Way[i]).normalized;
+            if (Vector2.Dot(a, b) < 0.75f || i % 5 == 0) Pile(Tarn.Way[i] + (a - b).normalized * (Half - 0.1f), 4, 0.27f);
+        }
+        var leaves = (Tarn.Way[1] - Tarn.Way[0]).normalized;
+        Pile(Tarn.Way[0] + leaves * 5 + new Vector2(-leaves.y, leaves.x) * 1.5f, 7, 0.42f);
         Debug.Log($"TARN {put} stones, {trees} pines");
     }
 

@@ -35,7 +35,9 @@ public static class TarnCheck
     }
 
     // At most five pictures in one run, for memory is only freed between runs.
-    public static void ShootFar() => Shoot("summit", "above", "path", "start", "west");
+    public static void ShootFar() => Shoot("start", "turn", "path");
+    /// The one that lives only here, above a common char of the same weight.
+    public static void ShootFish() => Shoot("fish");
     public static void ShootNear() => Shoot("camp", "shore", "headwall", "resting", "valley");
 
     static void Shoot(params string[] names)
@@ -63,12 +65,26 @@ public static class TarnCheck
         var camp = TarnBuilder.Camp;
         foreach (var name in names)
         {
+            if (name == "fish")
+            {
+                var angler = Object.FindAnyObjectByType<Angler>();
+                foreach (var (kind, up) in new[] { (Species.Silver, 0.14f), ("곤들매기", -0.14f) })
+                {
+                    var who = Species.Of(kind);
+                    var fish = Object.Instantiate(angler.fishes[System.Array.IndexOf(Species.Models, who.model)]);
+                    fish.Weigh(1);
+                    fish.Dye(who.tint);
+                    fish.transform.SetPositionAndRotation(On(camp.x, camp.y) + new Vector3(0.23f, up, 1), Quaternion.Euler(0, 90, 0));
+                }
+            }
             var (from, to, lens) = name switch
             {
                 "summit" => (Beside(), Over(0, 0, 0), 60f),
                 "above" => (Over(95, -75, 70), Over(0, 0, 0), 60),
                 "path" => (On(-236, 1814), Over(10, 0, 0), 70),
-                "start" => (On(-103.5f, 1844.2f), On(-133, 1828, 0.5f), 75),
+                "fish" => (On(camp.x, camp.y), On(camp.x, camp.y + 1), 34),
+                "turn" => (On(-168, 1796), On(-161, 1845, 0.5f), 70),
+                "start" => (On(-99, 1841.6f), On(-112, 1848.5f, 0.3f), 70),
                 "valley" => (On(Tarn.Centre.x - 4, Tarn.Centre.y + 27), Over(14, -60, -14), 75),
                 "below" => (On(-340, 1500), Over(0, -25, 0), 50),
                 "west" => (Over(-110, -60, 40), Over(20, 0, 5), 60),

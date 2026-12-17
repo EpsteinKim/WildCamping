@@ -185,7 +185,7 @@ public sealed class Species
         new()
         {
             // Lives in the tarn behind the summit and nowhere else. Out in the deep by day; with a low sun it comes in to the stones. Circles the bait, takes it softly, then goes a long way.
-            name = Silver, model = "char", tint = new(0.72f, 0.88f, 1.12f), lengthAtKg = 0.49f, pull = 15, might = 3, shy = 0.6f, taste = new[] { 1, 0.7f, 0, 1, 0.6f, 1, 0.7f },
+            name = Silver, model = "char", tint = new(1.2f, 1.33f, 1.62f), lengthAtKg = 0.49f, pull = 15, might = 3, shy = 0.6f, taste = new[] { 1, 0.7f, 0, 1, 0.6f, 1, 0.7f },
             remark = "정상 너머 찬물에만 산다. 해가 낮을 때 돌 곁으로 온다.",
             nature = new() { look = new(1.5f, 4.5f), pause = new(1, 2.4f), fewest = 0, most = 2, pluck = new(0.008f, 0.016f), keeps = new(1.1f, 1.8f), takes = 0.12f, runs = new(3, 7), rests = new(1, 2), resting = 0.35f, tires = 16, pace = 1.25f, veers = 45, level = 0.9f },
             haunts = new Haunt[]

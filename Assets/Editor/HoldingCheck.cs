@@ -255,7 +255,7 @@ public static class HoldingCheck
             Clear();
             Set(hour);
             var (home, bank) = Place(kind);
-            Stand(bank + (bank - home).normalized * 30, home); // nobody near
+            Stand(bank + (bank - home).normalized * 15, home); // nobody near, and not so far that they are put away
             for (float t = 0; t < 2; t += Dt) life.Tick(Dt); // being set down there was no walk
             var g = Settle(kind, waters, home, many, kg);
             for (float t = 0; t < 9; t += Dt) life.Tick(Dt);

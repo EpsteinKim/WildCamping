@@ -135,7 +135,7 @@ public class Day : MonoBehaviour
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
         fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.45f, weather.Rain);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
-        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), high) * (1 + 0.9f * mist);
+        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.75f * mist)) * (1 + 0.9f * mist); // morning mist is blue against the first warm light, or all of it turns one brown
         fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
         fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
         wisps.gameObject.SetActive(Misty = mist > 0.02f);

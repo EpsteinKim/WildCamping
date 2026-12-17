@@ -156,7 +156,7 @@ public static partial class CampLifePlay
                 if (sim.Fish != last) { if (sim.Fish == FishState.Taking) took = Time.time; if (sim.Fish == FishState.Hooked) hooked = Time.time; last = sim.Fish; }
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
-                    yield return null; yield return null; // the angler has to see it wound in before the button is let go
+                    angler.Reel = true; yield return null; yield return null; // the angler has to see it wound in before the button is let go
                     angler.Reel = false;
                     yield return Wait(0.5f);
                     Time.timeScale = 1;

@@ -104,11 +104,11 @@ public class SpeciesTests
         var slow = new System.Collections.Generic.List<string>();
         // Out where the camp lies, a kilometre from the middle of the map, floats are coarse.
         foreach (var at in new[] { Vector3.zero, new Vector3(1031, 0, 230), new Vector3(-1900, 0, 1500) })
-        foreach (float high in new[] { 0, 0.03f, 0.08f })
+        foreach (var (high, current) in new (float, float)[] { (0, 0), (0.03f, 0), (0.08f, 0), (0, 0.1f), (0, 0.25f) })
             for (int seed = 1; seed < 16; seed++)
             {
                 var tip = at + new Vector3(0, 2.5f, 0);
-                var sim = new FishingSim(tip, 0, seed);
+                var sim = new FishingSim(tip, 0, seed) { Current = new Vector3(0.4f, 0, -0.9f) * current };
                 float took = 0;
                 sim.Happened += e => { if (e == FishingEvent.Take && took == 0) took = 1; };
                 int i = 0;
@@ -121,7 +121,7 @@ public class SpeciesTests
                     var sway = new Vector3(Mathf.PerlinNoise(t * 0.45f, 4) - 0.5f, Mathf.PerlinNoise(t * 0.45f, 3) - 0.5f) * 0.08f;
                     sim.Tick(1 / 60f, tip + sway, high * (Mathf.Sin(t * 2.1f) + 0.4f * Mathf.Sin(t * 3.7f + seed)), 0);
                 }
-                if (i > 600 + 60 * 30) slow.Add($"at {at} waves {high} seed {seed}: {sim.Fish}, {(sim.FishPosition - sim.HookPosition).magnitude:0.000} m");
+                if (i > 600 + 60 * 30) slow.Add($"at {at} waves {high} current {current} seed {seed}: {sim.Fish}, {(sim.FishPosition - sim.HookPosition).magnitude:0.000} m");
             }
         Assert.That(slow, Is.Empty);
     }

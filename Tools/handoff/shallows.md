@@ -26,7 +26,7 @@ Cove south of the camp (1020,-12) with its ledge; ledge with weed (1040,215); no
 - Models: Tools/make_shallows.py (sources in CREDITS.md). Shader: Tools/make_shallows_shader.py, after make_foliage_shader.py.
 
 ## Looking at it
-`Tools/compile.sh` compiles everything in 12 s without a Unity turn. `Tools/unity.sh ShallowsCheck.World "SURVEYED"` builds the world and asks the question; `ShallowsCheck.First`, `.Second`, `.Third` ("SHALLOWS SEEN") take pictures into a new Logs/shallows/<date>.
+`Tools/unity.sh ShallowsCheck.World "SURVEYED"` builds the world and asks the question; `ShallowsCheck.First`, `.Second`, `.Third` ("SHALLOWS SEEN") take pictures into a new Logs/shallows/<date>.
 
 # Fish one can see
 

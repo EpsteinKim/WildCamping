@@ -28,12 +28,7 @@ public class Baiting : Chore
     public override string Offer(CampSpot spot) => "";
     public override void Use(CampSpot spot) { }
 
-    public override void Begin(Camper owner)
-    {
-        base.Begin(owner);
-        angler = GetComponent<Angler>();
-        pouch = GetComponent<Pouch>();
-    }
+    void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>()); // Start asks it, and may come before Begin
 
     void Start() => Save.Part("bait", () => (int)angler.Bait, bait => angler.PutOn(bait > 0 && bait < pouch.shapes.Length ? (Food)bait : Angler.None));
 
@@ -50,6 +45,7 @@ public class Baiting : Chore
         leader.positionCount = 12;
         leader.widthMultiplier = 0.0007f;
         leader.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        leader.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
         onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);

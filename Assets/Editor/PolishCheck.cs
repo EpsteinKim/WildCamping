@@ -37,8 +37,13 @@ public static class PolishCheck
         var day = Object.FindAnyObjectByType<Day>();
         var trees = Object.FindAnyObjectByType<Trees>();
         // What the fall's shaders are told when the game starts.
-        if (Object.FindAnyObjectByType<Stream>() is { } stream)
-            try { typeof(Stream).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stream, null); } catch (System.Exception e) { Debug.Log("POLISH stream: " + e.InnerException?.Message); }
+        static void Call(object on, string what, params object[] with)
+        {
+            try { on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(on, with); } catch (System.Exception e) { Debug.Log($"POLISH {what}: {e.InnerException ?? e}"); }
+        }
+        Object.FindAnyObjectByType<Campfire>().Begin();
+        var fall = Object.FindAnyObjectByType<Stream>();
+        Call(fall, "Start");
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
@@ -57,7 +62,15 @@ public static class PolishCheck
             var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
             if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
             if (profile.TryGet(out Fog fog)) Heights.Sea(fog, at.y);
-            for (int i = 0; i < 30; i++) cam.Render();
+            Call(Object.FindAnyObjectByType<Campfire>(), "LightSmoke", 0f); // tells every shader the sun
+            Call(fall, "Light", true);
+            for (int i = 0; i < 30; i++)
+            {
+                Shader.SetGlobalVector("_Brook", new Vector4(0.85f, 20 + i / 60f));
+                Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
+                Call(fall, "Draw", Vector3.Distance(at, Brook.Pool));
+                cam.Render();
+            }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             File.WriteAllBytes($"{folder}/{w[0]}.jpg", image.EncodeToJPG(90));

@@ -11,6 +11,7 @@ public static class Brook
         public Vector2 at, along;
         public float level, half, deep; // height of the water, half its width, depth in the middle
         public float s, speed, drop;    // metres from the start, m/s, fall per metre
+        public float pace, laid;        // how fast the surface runs in the middle; how far along the pattern of its ripples is there
     }
 
     /// The rock wall's foot in the middle of the fall, and which way it looks.
@@ -136,7 +137,72 @@ public static class Brook
             k.speed = Mathf.Min(Water / (2 * k.half * k.deep * 0.7f) + k.drop * 2.2f, 4.5f);
             nodes[i] = k;
         }
+        for (int i = 0; i < n; i++)
+        {
+            var k = nodes[i];
+            for (int b = -5; b <= 5; b++) k.pace += nodes[Mathf.Clamp(i + b, 0, n - 1)].speed / 11;
+            k.pace *= Mathf.Lerp(0.75f, 1, Mathf.InverseLerp(1.2f, 3, k.pace));
+            // Summed up from step to step. Multiplying the metres from the spring by a share that changes with the speed pressed the pattern together, the more the further down.
+            k.laid = i == 0 ? 0 : nodes[i - 1].laid + Step * (Drawn(nodes[i - 1].pace) + Drawn(k.pace)) / 2;
+            nodes[i] = k;
+        }
         return nodes.ToArray();
+    }
+
+    // ---- how the surface runs: what is drawn, and what the float and the fly drift with
+
+    /// Quick water draws its ripples out along the stream: how much of the pattern lies on a metre. StreamWater.hlsl has the same line.
+    public static float Drawn(float speed) => Mathf.Lerp(1, 0.55f, speed / 1.7f);
+
+    /// Stones in the water: x and z on the map, y their size. Stream hands them over, the builder before it makes the water.
+    public static Vector3[] Rocks { set { wakes[0] = Wakes(Down, value); wakes[1] = Wakes(Up, value); } }
+    static readonly List<Vector3>[][] wakes = new List<Vector3>[2][];
+    const float Patch = 4; // metres of the stream that share a list of stones
+
+    static List<Vector3>[] Wakes(Node[] run, Vector3[] rocks)
+    {
+        var lists = new List<Vector3>[(int)(run[^1].s / Patch) + 1];
+        foreach (var r in rocks)
+        {
+            Closest(run, new Vector2(r.x, r.z), out var k, out float off);
+            if (off > k.half + r.y) continue;
+            for (int i = Mathf.Max(0, (int)((k.s - r.y * 2 - 1) / Patch)); i <= Mathf.Min(lists.Length - 1, (int)((k.s + r.y * 5 + 1) / Patch)); i++) (lists[i] ??= new()).Add(r);
+        }
+        return lists;
+    }
+
+    /// Speed of the surface in m/s on a dry day, `off` metres from the middle: slower along the banks, and almost still behind a stone.
+    public static float Pace(Node[] run, in Node k, float off, Vector2 at)
+    {
+        float t = Mathf.Min(1, Mathf.Abs(off) / k.half), still = 0;
+        if (wakes[run == Down ? 0 : 1]?[Mathf.Clamp((int)(k.s / Patch), 0, (int)(run[^1].s / Patch))] is { } near)
+            foreach (var r in near)
+            {
+                var away = at - new Vector2(r.x, r.z);
+                float after = Vector2.Dot(away, k.along), aside = Mathf.Abs(away.x * k.along.y - away.y * k.along.x), wide = r.y * (1.1f - 0.12f * Mathf.Max(0, after) / r.y);
+                still = Mathf.Max(still, Ease(wide, wide * 0.45f, aside) * Ease(-r.y, 0, after) * Ease(r.y * 5, r.y * 1.5f, after));
+            }
+        return k.pace * Mathf.Lerp(1, 0.35f, t * t * t * t) * (1 - 0.8f * still);
+    }
+
+    /// The same in the plunge pool, so many metres from where the fall lands.
+    public static float PoolPace(float from) => 1.9f / (1 + from * from / 4);
+
+    /// Where whatever floats at a place is carried, in m/s. Nothing where there is no stream.
+    public static Vector3 Drift(Vector3 p)
+    {
+        var at = new Vector2(p.x, p.z);
+        if (at.x < 700 || at.x > 1070 || at.y < -890 || at.y > -450 || !Wet(p, out _)) return Vector3.zero;
+        if (InPool(p))
+        {
+            var off = at - Place(0, Landing);
+            float from = off.magnitude;
+            off *= PoolPace(from) / Mathf.Max(from, 0.1f) * Stream.Flow;
+            return new Vector3(off.x, 0, off.y);
+        }
+        var run = Local(at).y < LipOut && p.y > Lip - 2 ? Up : Down;
+        Closest(run, at, out var k, out float away);
+        return new Vector3(k.along.x, 0, k.along.y) * (Pace(run, k, away, at) * Stream.Flow);
     }
 
     // ---- the ground
@@ -196,7 +262,7 @@ public static class Brook
         float t = Mathf.Clamp(Vector2.Dot(at - node.at, node.along) / Step, -1, 1);
         var other = run[Mathf.Clamp(best + (t < 0 ? -1 : 1), 0, run.Length - 1)];
         t = Mathf.Abs(t);
-        (node.level, node.half, node.deep) = (Mathf.Lerp(node.level, other.level, t), Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t));
+        (node.level, node.half, node.deep, node.pace) = (Mathf.Lerp(node.level, other.level, t), Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t), Mathf.Lerp(node.pace, other.pace, t));
         off = (Vector2.Lerp(node.at, other.at, t) - at).magnitude;
         return true;
     }

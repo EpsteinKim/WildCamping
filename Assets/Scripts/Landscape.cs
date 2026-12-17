@@ -77,6 +77,32 @@ public static class Landscape
         Slump(h, size, 60, 0.8f, 2.1f, Free);
         Crags(h, size, drops / 2, seed + 1);
         Valleys(h, size, seed + 2);
+        if (size == Size) Settle(h);
+    }
+
+    /// Soil creeps: the heaps and pits that single drops left on walkable ground, one or two cells wide, go. Hills, banks and rock keep their shape.
+    static void Settle(float[,] h)
+    {
+        int n = h.GetLength(0);
+        float cell = Size / (n - 1);
+        for (int pass = 0; pass < 8; pass++)
+        {
+            var was = (float[,])h.Clone();
+            Parallel.For(1, n - 1, z =>
+            {
+                for (int x = 1; x < n - 1; x++)
+                {
+                    float y = was[z, x] * Height + Bottom;
+                    // The shore stays, and everything up to the height where the old paths begin.
+                    float soil = Mathf.SmoothStep(0, 1, (y - 3) / 3) * Mathf.SmoothStep(0, 1, (300 - y) / 60);
+                    if (soil == 0) continue;
+                    float gx = was[z, x + 1] - was[z, x - 1], gz = was[z + 1, x] - was[z - 1, x], steep = Mathf.Sqrt(gx * gx + gz * gz) * Height / (2 * cell);
+                    soil *= 1 - Mathf.SmoothStep(0, 1, (steep - 0.75f) / 0.35f);
+                    float mean = (was[z, x] * 4 + (was[z, x - 1] + was[z, x + 1] + was[z - 1, x] + was[z + 1, x]) * 2 + was[z - 1, x - 1] + was[z - 1, x + 1] + was[z + 1, x - 1] + was[z + 1, x + 1]) / 16;
+                    h[z, x] = Mathf.Lerp(was[z, x], mean, soil);
+                }
+            });
+        }
     }
 
     /// 1 on the high ground that nobody stands on, 0 where a place, a path or the long climb counts on its heights.
@@ -155,7 +181,7 @@ public static class Landscape
         Slump(h, size, 4, 1.3f, 2.6f, Free);
     }
 
-    static void Drain(float[] y, float[] goal, float[] hold, float[] dip, float[] share, int m, float cell, int rounds, int seed)
+    public static void Drain(float[] y, float[] goal, float[] hold, float[] dip, float[] share, int m, float cell, int rounds, int seed)
     {
         const float wear = 0.03f, grow = 0.02f;
         var moving = new System.Collections.Generic.List<int>();

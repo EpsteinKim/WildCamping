@@ -4,7 +4,7 @@
 cd "${0:a:h}/.."; D=$PWD/Logs/polish/$1; mkdir -p $D; shift
 for stage in "$@"; do
   [[ $stage == *2 ]] || rm -rf $D/save
-  while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 3; done # both taken: somebody is measuring
+  while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 3; done # one run holds both: it is measuring
   # The game ends by itself after three minutes or at an exception; should it hang, this ends it.
   ( sleep 200; pkill -f -- "-campcheck $D $stage" ) & watch=$!
   open -g -j -n -W -a "$PWD/Builds/${APP:-WildCamping}.app" --args -campcheck $D $stage -logFile $PWD/Logs/polish-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720

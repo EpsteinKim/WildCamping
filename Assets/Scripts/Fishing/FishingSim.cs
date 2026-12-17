@@ -127,12 +127,12 @@ public class FishingSim
     public bool Cast(Vector3 velocity)
     {
         if (line.Broken || casting || Biting || line.Length > FishingLine.Shortest * 2 || !Finite(velocity)) return false;
-        if (new Vector2(tip.x, tip.z).magnitude > 50) Move(new Vector3(Mathf.Round(tip.x), 0, Mathf.Round(tip.z))); // walked on since
         bob.Velocity = hook.Velocity = velocity;
         casting = true;
         return true;
     }
 
+    /// Takes the origin along with an angler who walks or rows on.
     void Move(Vector3 by)
     {
         origin += by;
@@ -212,6 +212,12 @@ public class FishingSim
         if (!(dt > 0)) return;
         dt = Mathf.Min(dt, 0.25f); // after a hitch, slow down instead of catching up
         rodTip = Finite(rodTip) ? rodTip - origin : tip;
+        if (new Vector2(rodTip.x, rodTip.z).magnitude > 50)
+        {
+            var by = new Vector3(Mathf.Round(rodTip.x), 0, Mathf.Round(rodTip.z));
+            Move(by);
+            rodTip -= by;
+        }
         if (!Finite(Vector3.up * waterHeight)) waterHeight = water;
         if (!Finite(Vector3.up * reel)) reel = 0;
 
@@ -336,7 +342,7 @@ public class FishingSim
                 var gap = hook.At - fish.At;
                 if (Fish == FishState.Approaching)
                 {
-                    var want = Vector3.ClampMagnitude(gap * 1.5f, 0.6f);
+                    var want = Vector3.ClampMagnitude(gap * 1.5f, 0.6f) + (Current == Vector3.zero ? Current : new Vector3(hook.Velocity.x, 0, hook.Velocity.z)); // in a stream it keeps up with the bait, which drifts or hangs on its line
                     fish.Velocity = Vector3.Lerp(fish.Velocity, want, 3 * h);
                     if (gap.magnitude > 0.02f) return;
                     Fish = FishState.Nibbling;

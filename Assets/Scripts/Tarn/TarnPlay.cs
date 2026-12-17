@@ -143,6 +143,7 @@ public static class TarnPlay
             transform.localRotation = Quaternion.Euler(8, 0, 0);
             yield return null; yield return null;
             angler.enabled = true;
+            while (angler.Sim == null) yield return null; // its line is laid only once it runs
             foreach (string kind in new[] { null, Species.Silver })
             {
                 angler.only = kind;
@@ -184,27 +185,25 @@ public static class TarnPlay
             angler.enabled = false;
         }
 
-        /// How often fish show in a minute and a half, here and at the first camp, at hours that should differ; and a picture before the rain.
+        /// How many feeding fish show in half a minute, here and at the drowned trees. One run is chance; AppetiteTests has the proof over many.
         IEnumerator Signs(Vector2 camp)
         {
-            int rose = 0;
-            void Heard(WildSound what, Vector3 where, float loud) { if (what == WildSound.FishRise) rose++; }
-            Wildlife.Heard += Heard;
+            var rings = FindAnyObjectByType<Wildlife>().Get<Rings>();
             double rain = Weather.Of(1).Start, clears = rain + Weather.Of(1).Long;
             var lake = On(new Vector2(1010, 392));
-            foreach (var (name, hour, at) in new[] { ("drowned trees, noon", 12.5, lake), ("drowned trees, night", 23.0, lake), ("drowned trees, before rain", rain - 0.5, lake), ("drowned trees, after rain", clears + 0.6, lake), ("tarn, dawn", 5.8, On(camp)), ("tarn, noon", 12.5, On(camp)) })
+            var seen = new System.Collections.Generic.List<int>();
+            foreach (var (name, hour, at) in new[] { ("drowned trees, noon", 12.5, lake), ("drowned trees, night", 23.0, lake), ("drowned trees, before rain", rain - 0.5, lake), ("drowned trees, after rain", clears + 0.6, lake), ("tarn, noon", 12.5, On(camp)), ("tarn, before rain", rain - 0.5, On(camp)) })
             {
-                rose = 0;
                 player.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.ProjectOnPlane((at == lake ? new Vector3(Sites.Bay.x, 0, Sites.Bay.y) : Over(0, 0, 0)) - at, Vector3.up)));
                 transform.localRotation = Quaternion.Euler(9, 0, 0);
-                Time.timeScale = 4;
-                for (float t = 0; t < 90; t += Time.deltaTime) { day.Show(hour); yield return null; }
-                Time.timeScale = 1;
-                yield return new WaitForSeconds(1.5f);
-                report.WriteLine($"{name}: {rose} rises in a minute and a half, appetite {Appetite.At(Wildlife.Kind(at), 2.5f, hour):0.00}");
-                if (name.Contains("rain") || name.Contains("dawn")) Save("signs-" + name.Replace(", ", "-").Replace(' ', '-'));
+                int before = rings.Shown;
+                // At its own pace: the animals' clock takes no more than a twentieth of a second a frame.
+                for (float t = 0; t < 30; t += Mathf.Min(Time.deltaTime, 0.05f)) { day.Show(hour); yield return null; }
+                seen.Add(rings.Shown - before);
+                report.WriteLine($"{name}: {seen[^1]} rises in half a minute, {Appetite.PerMinute(Appetite.At(Wildlife.Kind(at == lake ? at : Over(0, 0, 0)), 2.5f, hour)) / 2:0.0} expected");
+                if (name.Contains("rain")) Save("signs-" + name.Replace(", ", "-").Replace(' ', '-'));
             }
-            Wildlife.Heard -= Heard;
+            report.WriteLine($"signs: {(Mathf.Min(seen[2], seen[3]) > seen[0] + 1 && seen[5] > seen[4] + 1 ? "ok" : "WRONG")}");
         }
 
         IEnumerator Gpu(Vector3 eye)

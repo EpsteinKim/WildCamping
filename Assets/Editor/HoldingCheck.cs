@@ -36,6 +36,16 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// The unit tests and the mandarin's picture alone.
+    public static void Rock()
+    {
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null);
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Pictures("쏘가리");
+        Debug.Log("HOLDING SEEN");
+    }
+
     static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
     static void Must(bool good, string what) => Debug.Log((good ? "HOLDING ok " : "HOLDING WRONG ") + what);
 
@@ -224,7 +234,7 @@ public static class HoldingCheck
         angler.enabled = false;
     }
 
-    static void Pictures()
+    static void Pictures(string only = null)
     {
         Directory.CreateDirectory("Logs/holding");
         string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm");
@@ -240,9 +250,10 @@ public static class HoldingCheck
 
         void Shot(string name, string kind, Waters waters, float hour, int many, float kg, float away, float high, float lens)
         {
+            if (only != null && kind != only) return;
             Clear();
-            var (home, bank) = Place(kind);
             Set(hour);
+            var (home, bank) = Place(kind);
             Stand(bank + (bank - home).normalized * 30, home); // nobody near
             var g = Settle(kind, waters, home, many, kg);
             for (float t = 0; t < 9; t += Dt) life.Tick(Dt);
@@ -265,6 +276,7 @@ public static class HoldingCheck
         Shot("2-crucian-close", "붕어", Waters.Lake, 10, 3, 0.8f, 1.8f, 1.5f, 45);
         Shot("3-carp-boat", "잉어", Waters.Lake | Waters.Bay, 13.5f, 2, 4, 3, 1.15f, 60);
         Shot("4-carp-evening", "잉어", Waters.Lake | Waters.Bay, 17.5f, 2, 4, 5, 2, 50);
-        Shot("5-mandarin-rock", "쏘가리", Waters.Lake | Waters.Rocks, 18, 1, 1.4f, 2.6f, 2, 50);
+        Shot("5-mandarin-rock", "쏘가리", Waters.Lake | Waters.Rocks, 17.6f, 1, 1.4f, 2.6f, 2, 50);
+        if (only != null) Shot("6-mandarin-close", "쏘가리", Waters.Lake | Waters.Rocks, 17.6f, 1, 1.4f, 1.4f, 1.6f, 45);
     }
 }

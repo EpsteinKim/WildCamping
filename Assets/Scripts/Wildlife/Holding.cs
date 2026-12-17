@@ -130,7 +130,7 @@ public class Holding : Creature
         for (int i = 0; i < 12 && g.fish.Count < many; i++) if (Roll(out kg, out strength) == who) Join(g, kg, strength);
     }
 
-    /// Out of the nearest great rock until the body is free of it, on the side of the deep water.
+    /// Out of the nearest great rock until the body is free of it, on the side where the water is deep and the low sun falls in: in the shade of the stone nobody would see it.
     bool Beside(ref Vector3 p, ref Vector3 face)
     {
         var from = p;
@@ -140,7 +140,8 @@ public class Holding : Creature
             if (Great(i) && (rock < 0 || Flat(w.Woods.At(i), from) < Flat(w.Woods.At(rock), from))) rock = i;
         if (rock < 0) return false;
         var middle = w.Woods.At(rock);
-        float level = Wildlife.Still(p), most = 1.2f;
+        float level = Wildlife.Still(p), most = float.MinValue;
+        var sun = Level(w.Sunward).normalized;
         bool found = false;
         for (int a = 0; a < 12; a++)
         {
@@ -149,11 +150,12 @@ public class Holding : Creature
             {
                 var q = middle + out_ * d;
                 float depth = w.Depth(q);
-                q.y = level - Mathf.Min(depth - 0.22f, 0.75f);
+                q.y = level - Mathf.Min(depth - 0.22f, 0.55f);
+                float worth = Mathf.Min(depth, 2.5f) + 1.5f * Vector3.Dot(out_, sun);
                 var along = Quaternion.Euler(0, 75, 0) * out_; // beside the stone, not away from it
-                if (depth < most || Physics.CheckCapsule(q + along * 0.1f, q - along * 0.55f, 0.16f)) continue; // the whole body, from the snout back
+                if (depth < 1.2f || worth < most || Physics.CheckCapsule(q + along * 0.1f, q - along * 0.55f, 0.16f)) continue; // the whole body, from the snout back
                 if (Physics.Raycast(q, Vector3.up + out_ * 0.8f, 4)) break; // under another stone nobody sees it
-                (most, p, face, found) = (depth, q, along, true);
+                (most, p, face, found) = (worth, q, along, true);
                 break;
             }
         }

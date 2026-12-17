@@ -76,3 +76,33 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 ## How it is made
 - Tools/make_audio.py, groups tackle, rises, edges_of_water, weather, stone (and fishing again for the longer loops). Downloads go to Sources/water once.
 - Where a fish does something to the water: FishWater.Say(mark, place, kilograms, loudness). Weight sets pitch (0.68 to 1.4) and how far it carries.
+
+## State on 2026-12-17: stopped by the user, not finished
+The table's "Now" says what the code does, not what was heard. One run of a built game (world built anew, `Tools/check_sound.sh -w -new`, Logs/sound/run-01: sound.txt and recordings). It compiles. The unit tests were not run. The recordings were not analysed beyond their level.
+
+| Measured in the game | Result |
+|---|---|
+| Fly casting | 5 tugs in 5 back casts, 2 lifts off the water, 4 strips, nothing of the float's; the air moves from 2 m before to 8 m behind the angler, but falls nearly silent only 0.6 s in all: strokes may run into one another |
+| Fly fight, 0.45 kg trout | landed at up to 7.0 N; fly reel and its drag play |
+| Spoon, minnow | own splash, beat in the rod at 0.48 and 0.35, no drag while sinking |
+| Large fish at 8 N, breaking at 19.9 N | strain at 0.24; hum and snap: see sound.txt |
+| Stone | boiling 0.44 falls as it dries, fat takes over, boils anew after turning; drops dance at 0.60 |
+| Level (rms dB) | shore -33.4, reeds -31.1, glide -31.8, riffle -30.1, tarn -32.7, wood -30.3, after rain -28.8, night wood -30.4 |
+| Seams of the 14 new or longer loops | step at most 1.48 times the 99th percentile step (flyreel); bands within 4.1 dB of the rest (glide, lowest band) |
+
+Two checks said WRONG, the same for spoon and minnow: snag 2, shake 0, free 0, gear 3. Cause not proven; likely the check sets Sim.Stuck without Angler's `freedFrom`, so that Angler frees the lure at once. Until shown otherwise, shake, free and tear count as not working.
+
+## Left
+1. **Every sound of FishWater was silent in the run** (marks, rises, slaps, patter, the thrashing of small and large fish, at the bank). The check switches off the Ambience object, and FishWater sits on it. In play that object stays on, so it should sound, but nobody has seen it do so. In SoundCheckNew disable the components Ambience and Waterside instead of the object, and run again.
+2. The stages before-rain and first-drops were already in full rain (weather reaches a place earlier or later than the camp, Rain.Late), so the hush of the birds and the first drops are untested. RainSounds times the drops by the camp's clock and may be off by the same amount elsewhere. After-rain had drip 0: its single drops are untested too.
+3. At the tarn the lapping plays at up to 0.99, more than Tarn.cs asks (0.65): the main lake's voice of the same clip is in that number; check which.
+4. Night wood was as loud as the wood by day: look at what plays there.
+5. Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`.
+6. Not made: fish in the hand, deer's alarm, camera.
+7. The old full check (`Tools/check_sound.sh` without -new) now stops after 170 s; set LIMIT=900 for it. Not run.
+
+## A human has to listen, in this order
+Fly casting from the camp's shore (rhythm, the tug); a rise at dusk with the eyes shut; a heavy fish near breaking; the hot stone from raw to brown; reeds and the brook's glides; the tarn.
+
+## Leftovers, not in git
+Builds/SoundCheck.app, Logs/sound/run-01, Sources/water, the regenerated Assets/World, Assets/Scenes, HDRPDefaultResources and Assets/Art/Fish/char_bones, char_still.

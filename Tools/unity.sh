@@ -5,6 +5,7 @@ cd "${0:a:h}/.."; mkdir -p Logs
 main=$(git worktree list --porcelain | head -1 | cut -d' ' -f2-)
 # A fresh worktree clones the imported library instead of importing for minutes.
 [[ -d Library || $main == $PWD ]] || cp -Rc "$main/Library" Library
+source Tools/turn.sh; queue
 while :; do
   for n in 1 2; do
     lock=/tmp/wildcamping-unity-$n
@@ -13,6 +14,7 @@ while :; do
   done
   sleep 3
 done
+served
 trap "rm -rf $lock" EXIT INT TERM
 log=$PWD/Logs/$1.log; rm -f $log
 # An editor script that renders in a loop can eat all memory; stop it before the Mac starts swapping.

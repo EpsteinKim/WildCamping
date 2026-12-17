@@ -42,6 +42,7 @@ public static class Bench
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             var home = transform.position;
             var report = new StringWriter();
+            report.WriteLine($"first frame after {Time.realtimeSinceStartup:0.0} s");
 
             if (Has("-lastpage"))
             {
@@ -79,6 +80,8 @@ public static class Bench
                 yield break;
             }
 
+            if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
+
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
             string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
             var day = FindAnyObjectByType<Day>();
@@ -106,19 +109,29 @@ public static class Bench
                 }
                 var ms = new float[400];
                 var gpu = new double[400];
+                var cpu = new double[400];
+                var draw = new double[400];
+                long made = 0, held = System.GC.GetTotalMemory(false);
+                int swept = System.GC.CollectionCount(0);
                 var timing = new FrameTiming[1];
                 for (int i = 0; i < ms.Length; i++)
                 {
                     if (timings) FrameTimingManager.CaptureFrameTimings();
                     yield return null;
                     ms[i] = Time.unscaledDeltaTime * 1000;
-                    if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) gpu[i] = timing[0].gpuFrameTime;
+                    if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) (gpu[i], cpu[i], draw[i]) = (timing[0].gpuFrameTime, timing[0].cpuMainThreadFrameTime, timing[0].cpuRenderThreadFrameTime);
+                    long now = System.GC.GetTotalMemory(false);
+                    made += System.Math.Max(0, now - held); // what a collection takes away is not counted
+                    held = now;
                 }
+                swept = System.GC.CollectionCount(0) - swept;
                 var run = string.Join(" ", ms.Skip(200).Take(24).Select(m => m.ToString("0")));
                 var frames = string.Join(" ", gpu.Skip(100).Take(60).Select(g => g.ToString("0")));
                 System.Array.Sort(ms);
                 System.Array.Sort(gpu);
-                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  | {run} | gpu {frames}");
+                System.Array.Sort(cpu);
+                System.Array.Sort(draw);
+                report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  cpu {cpu[200]:0.0}, p95 {cpu[380]:0.0}  render thread {draw[200]:0.0}  garbage {made / 400 / 1024.0:0.0} KB a frame, {swept} collections  | {run} | gpu {frames}");
                 for (int shot = 0; shot < 2; shot++)
                 {
                     Save(rt, $"{name}-{shot}");
@@ -144,6 +157,54 @@ public static class Bench
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
             File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// `-who`: which renderers, meshes and materials change from frame to frame. Each change of a renderer that the GPU drawer holds makes it sort its whole list again.
+        IEnumerator Who(StringWriter report)
+        {
+            for (int i = 0; i < 400; i++) yield return null;
+            const System.Reflection.BindingFlags any = (System.Reflection.BindingFlags)52;
+            var type = typeof(Object).Assembly.GetType("UnityEngine.ObjectDispatcher");
+            var watch = System.Activator.CreateInstance(type);
+            var track = type.GetMethods(any).First(m => m.Name == "EnableTypeTracking" && m.IsGenericMethod && m.GetParameters().Length == 1);
+            var take = type.GetMethods(any).First(m => m.Name == "GetTypeChangesAndClear" && m.IsGenericMethod && m.ReturnType != typeof(void));
+            System.Type[] kinds = { typeof(MeshRenderer), typeof(Mesh), typeof(Material), typeof(LODGroup) };
+            object[] Fill(System.Reflection.MethodInfo m, params object[] first) => m.GetParameters().Select((p, i) => i < first.Length ? first[i] : p.DefaultValue).ToArray();
+            foreach (var kind in kinds) track.MakeGenericMethod(kind).Invoke(watch, Fill(track));
+            var seen = new System.Collections.Generic.Dictionary<string, int>();
+            int restless = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                yield return null;
+                bool any_ = false;
+                foreach (var kind in kinds)
+                {
+                    var data = take.MakeGenericMethod(kind).Invoke(watch, Fill(take, Unity.Collections.Allocator.TempJob));
+                    var changed = (Object[])(data.GetType().GetField("changed", any)?.GetValue(data) ?? data.GetType().GetProperty("changed", any).GetValue(data));
+                    ((System.IDisposable)data).Dispose();
+                    if (i == 0) continue;
+                    any_ |= kind == typeof(MeshRenderer) && changed.Length > 0;
+                    foreach (var o in changed)
+                    {
+                        string name = kind.Name + " " + (o is Component c ? c.transform.root.name + "/" + c.transform.parent?.name + "/" : "") + (o ? o.name : "gone");
+                        seen[name] = seen.TryGetValue(name, out int times) ? times + 1 : 1;
+                    }
+                }
+                if (any_) restless++;
+            }
+            report.WriteLine($"a renderer changed in {restless} of 299 frames");
+            foreach (var (name, times) in seen.OrderByDescending(s => s.Value).Take(80)) report.WriteLine($"{times,5}  {name}");
+            foreach (var name in new[] { "Total Used Memory", "Total Reserved Memory", "Gfx Used Memory", "Gfx Reserved Memory", "GC Used Memory", "GC Reserved Memory", "Audio Used Memory", "System Used Memory" })
+                using (var one = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, name))
+                {
+                    yield return null;
+                    report.WriteLine($"{name}: {one.LastValue >> 20} MB");
+                }
+            foreach (var group in Resources.FindObjectsOfTypeAll<Object>().Where(o => o is Mesh or Texture or AudioClip or TerrainData).GroupBy(o => o.GetType().Name + (o is Mesh { isReadable: true } or Texture2D { isReadable: true } ? " kept twice" : "")))
+            {
+                var all = group.Select(o => (size: UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(o), o)).OrderByDescending(o => o.size).ToArray();
+                report.WriteLine($"{group.Key}: {all.Length}, {all.Sum(a => a.size) >> 20} MB: " + string.Join(", ", all.Take(22).Select(a => $"{a.o.name} {a.size / 1048576.0:0.0}")));
+            }
         }
 
         /// `-try a,b,c`: switches one thing at a time off and on again, so that each is compared with the frames right before and after it.

@@ -42,7 +42,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float4 big = Carried(laid, way * drawn, 0.21, time, 1.4), small = 0.5;
     UNITY_BRANCH if (away < 60) small = lerp(0.5, Carried(laid.yx + 3.1, way.yx * drawn.yx, 0.62, time, 0.9), saturate((60 - away) / 15));
-    float rough = lerp(0.1, 0.55, quick) + 0.5 * broken, calm = 1 / (1 + away * 0.018);
+#ifdef WARM
+    float rough = lerp(0.1, 0.55, quick) + 0.5 * broken;
+#else
+    float rough = lerp(0.07, 0.6, smoothstep(0.15, 0.8, quick)) + 0.5 * broken; // a glide is nearly smooth, a riffle ruffled
+#endif
+    float calm = 1 / (1 + away * 0.018);
     float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * 1.1;
     slope *= rough * calm;
     float3 rings = 0;

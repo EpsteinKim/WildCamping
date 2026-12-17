@@ -21,6 +21,7 @@ public static class StreamBuilder
     static System.Random rng;
     static Material bedSkin, waterSkin, wallSkin;
     static readonly List<(Vector2 at, float size)> stones = new();
+    internal static readonly List<Vector2> Blocks = new(); // those that stand in the meadow water
 
     static float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
     static float Y(Vector2 p) => ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
@@ -482,7 +483,7 @@ public static class StreamBuilder
                 // Quick water stands in humps, falling water in ribs and lumps, and stones part it.
                 float hump = (Noise(off * 1.4f, k.s * 1.1f) - 0.5f) * 0.11f * Mathf.Clamp01(k.speed - 0.5f);
                 hump += broken * calm * ((chute - 0.55f) * 0.16f + (Noise(off * 3.3f + 5, k.s * 0.5f) - 0.5f) * 0.2f + (Noise(off * 2.6f, k.s * 2.4f + 17) - 0.5f) * 0.16f);
-                float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f);
+                float around = 0, quick = Mathf.Max(Mathf.Clamp01(k.speed * 0.55f - 0.15f), Mathf.Clamp01(k.pace * 0.9f - 0.05f));
                 foreach (var (at, size) in near)
                 {
                     var away = p - at;
@@ -497,7 +498,9 @@ public static class StreamBuilder
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.55f, 1.05f, chute) * Mathf.Lerp(0.6f, 1, mid);
-                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f)), 0, ends));
+                // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
+                float riffle = Ease(0.36f, 0.24f, k.deep) * Ease(0.55f, 1.1f, k.pace) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.5f;
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f, riffle)), 0, ends));
             }
         }
         s.Weave(0, rows, across);
@@ -590,6 +593,18 @@ public static class StreamBuilder
                 if (rng.NextDouble() < 0.09 && !brink) Stone(k.at + Across(k) * R(-0.7f, 0.7f) * k.half, R(0.16f, 0.4f), k.level);
                 if (rng.NextDouble() < 0.05 + 0.1 * steep && !brink) Stone(k.at + Across(k) * (side * (k.half + R(0.8f, 3.2f))), R(0.6f, 1.35f), k.level);
             }
+        // Down in the meadow a block stands in the deeper water every dozen metres: behind it the water is slack, with a seam on either side, and there the trout hold.
+        var own = new System.Random(5);
+        Blocks.Clear();
+        for (int i = 330; i < Brook.Down.Length - 50; i++)
+        {
+            var k = Brook.Down[i];
+            if (k.deep < 0.4f || k.drop > 0.05f) continue;
+            float size = 0.55f + 0.35f * (float)own.NextDouble(), side = own.Next(2) * 2 - 1;
+            Blocks.Add(k.at + Across(k) * (side * k.half * (0.25f + 0.2f * (float)own.NextDouble())));
+            Stone(Blocks[^1], size, k.level, 0.1f);
+            i += own.Next(20, 34);
+        }
         // Blocks that fell from the wall lie around the pool, the path to the ledge stays open.
         for (int i = 0; i < 70; i++)
         {

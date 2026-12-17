@@ -36,8 +36,10 @@ public static class BrookCheck
         Directory.CreateDirectory(folder);
         foreach (var (title, s, side, ahead, later) in places)
         {
-            var k = Brook.Down.First(d => d.s >= s);
-            var to = Brook.Down.First(d => d.s >= Mathf.Max(0, s - ahead));
+            var rock = StreamBuilder.Blocks[StreamBuilder.Blocks.Count / 2];
+            float from = title == "rock" ? Brook.Down.OrderBy(d => (d.at - rock).sqrMagnitude).First().s + 4 : s, on = title == "rock" ? 3 : ahead;
+            var k = Brook.Down.First(d => d.s >= from);
+            var to = Brook.Down.First(d => d.s >= Mathf.Max(0, from - on));
             var at = On(k.at + new Vector2(k.along.y, -k.along.x) * (side * (k.half + 0.4f)));
             cam.transform.root.position = at - Vector3.up * 1.65f;
             cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(new Vector3(to.at.x, to.level, to.at.y) - at));
@@ -58,6 +60,6 @@ public static class BrookCheck
         Debug.Log($"BROOK SEEN {Path.GetFullPath(folder)}");
     }
 
-    public static void Noon() => Look("noon", 12.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("steps", 150, 1, 8, 0));
+    public static void Noon() => Look("noon", 12.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("rock", 0, 1, 0, 0));
     public static void Dusk() => Look("dusk", 18.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("down", 340, -1, -14, 0));
 }

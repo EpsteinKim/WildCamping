@@ -23,7 +23,7 @@ public class FlyLine
     /// Line that the caster lets go as soon as the loop pulls at it, in metres.
     public float Shoot { get; private set; }
     /// How far the line is stretched out between tip and fly: 1 is straight.
-    public float Straight => Vector3.Distance(tip, Points[0]) / Length;
+    public float Straight => Vector3.Distance(origin + tip, Points[0]) / Length;
     public bool Wet => Points[0].y < Water[0] + 0.03f;
     /// The caster: no line passes through this upright post.
     public Vector3 Body { get; set; }
@@ -43,7 +43,7 @@ public class FlyLine
     readonly Vector3[] at = new Vector3[Room], before = new Vector3[Room], speed = new Vector3[Room];
     readonly float[] light = new float[Room], a = new float[Room], b = new float[Room], c = new float[Room], d = new float[Room];
     readonly Vector3[] way = new Vector3[Room];
-    Vector3 tip;
+    Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
     Vector3 heading;
     float haul, feed;
     float last, running, swingSpeed, since, pending;
@@ -54,7 +54,8 @@ public class FlyLine
     /// Hanging from the tip with as little line out as there can be.
     public void Reset(Vector3 rodTip)
     {
-        tip = rodTip;
+        origin = new Vector3(Mathf.Round(rodTip.x), 0, Mathf.Round(rodTip.z));
+        tip = rodTip - origin;
         Count = (int)(Least / Piece);
         last = Least - (Count - 1) * Piece;
         for (int i = 0; i < Room; i++)
@@ -85,13 +86,13 @@ public class FlyLine
             float rest = Back ? -72 : !Casting ? 0 : since < 0.75f ? -14 : 5;
             swingSpeed += ((rest - Swing) * 230 - swingSpeed * 24) * Step;
             Swing += swingSpeed * Step;
-            tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt)));
+            tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
             Advance(Step, pull);
             if (Casting && !Back && since > 0.6f && (Wet || since > 4)) Casting = false;
         }
         ahead -= dt;
-        tip = rodTip(Swing, 1);
+        tip = rodTip(Swing, 1) - origin;
         Show(1 - (float)(ahead / Step));
     }
 
@@ -158,7 +159,7 @@ public class FlyLine
             if (lies) at[i].y = Mathf.Min(Ground[i], at[i].y + 3 * h); // stones under it lift it, they do not throw it
             if (at[i].y < BodyTop)
             {
-                var off = at[i] - Body;
+                var off = at[i] + origin - Body;
                 off.y = 0;
                 const float round = 0.26f;
                 if (off.sqrMagnitude < round * round) at[i] += (off.sqrMagnitude > 1e-6f ? off.normalized : Vector3.right) * (round - off.magnitude);
@@ -221,7 +222,7 @@ public class FlyLine
 
     void Show(float alpha)
     {
-        for (int i = 0; i < Count; i++) Points[i] = Vector3.Lerp(before[i], at[i], alpha);
+        for (int i = 0; i < Count; i++) Points[i] = origin + Vector3.Lerp(before[i], at[i], alpha);
         FlySpeed = speed[0];
     }
 }

@@ -12,15 +12,16 @@ public class TackleTests
     }
 
     /// Back and forward strokes of the same length, then nothing. `each` sees the line after every frame.
-    static FlyLine Cast(int fps, float stroke, int strokes, Action<FlyLine, float> each = null)
+    static FlyLine Cast(int fps, float stroke, int strokes, Action<FlyLine, float> each = null, Vector3 where = default)
     {
-        var line = new FlyLine(Tip(0, 1));
+        Vector3 There(float swing, float t) => where + Tip(swing, t);
+        var line = new FlyLine(There(0, 1));
         for (int f = 0; f < 10 * fps; f++)
         {
             float t = f / (float)fps - 0.5f;
             int n = Mathf.FloorToInt((t + 1e-4f) / stroke);
             for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i]) = (0, -2);
-            line.Tick(1f / fps, Tip, t >= -1e-4f && n < strokes && n % 2 == 0, 0);
+            line.Tick(1f / fps, There, t >= -1e-4f && n < strokes && n % 2 == 0, 0);
             each?.Invoke(line, t);
         }
         return line;
@@ -67,6 +68,29 @@ public class TackleTests
         TestContext.WriteLine($"{gap} px, fly {fly}:{seen}");
         Assert.That(gap, Is.GreaterThan(250));
         Assert.That(Mathf.Abs(fly.x), Is.LessThan(1));
+    }
+
+    [Test]
+    public void TheCastIsTheSameFarFromTheMiddleOfTheMap()
+    {
+        var where = new Vector3(1031, 0, -1466);
+        Assert.That(Vector3.Distance(Cast(60, 1, 4, null, where).Fly - where, Cast(60, 1, 4).Fly), Is.LessThan(0.3f));
+    }
+
+    /// A fish that took the fly or the lure is fought where the angler stands, a kilometre off as well as at nought.
+    [Test]
+    public void AHookedFishStaysWhereItTook()
+    {
+        foreach (var where in new[] { Vector3.zero, new Vector3(1031, 0, 230) })
+        {
+            var sim = new FishingSim(where + Rod, 0, 1, true);
+            var at = where + new Vector3(0.5f, -0.5f, 9);
+            sim.Carry(at, where + Rod, 0);
+            Assert.That(sim.Hook(at, 0.5f, 6));
+            sim.Tick(1 / 60f, where + Rod, 0, 0);
+            Assert.That(Vector3.Distance(sim.FishPosition, at), Is.LessThan(0.1f));
+            Assert.That(Vector3.Distance(sim.Line[0], where + Rod), Is.LessThan(0.01f));
+        }
     }
 
     [Test]

@@ -164,8 +164,11 @@ public static class WallBuilder
                     before = Mathf.Max(before, 1 - Soft(0, 5, Mathf.Max(side - p.wide / 2, -7 - into, into - p.Depth - 2)));
                     if (side > p.wide / 2 + 8 || into < -1 || into > p.Depth + 1.2f) continue;
                     under |= side < p.wide / 2 + 2;
-                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
-                    float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f);
+                    // Beside the face the cut runs out unevenly, and the rock over it rises higher here than there: from across the valley an even one is a square step.
+                    float beside = Soft(p.wide / 2 + 1.5f, p.wide / 2 + 3.5f, side), uneven = beside * (Mathf.PerlinNoise(into / p.Slope / 6 + 80, x / 25 + 80) - 0.5f) * 7;
+                    float crown = beside * Mathf.Max(0, Mathf.PerlinNoise(x / 6 + 160, z / 6 + 160) - 0.3f) * 11;
+                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side + uneven), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
+                    float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f + crown);
                     y = Mathf.Lerp(y, wall, weight);
                     if (into < p.Depth + 0.4f) behind = Mathf.Max(behind, weight);
                 }
@@ -246,7 +249,7 @@ public static class WallBuilder
                 float wall = 0;
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) wall = Mathf.Max(wall, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float steep = Mathf.InverseLerp(40, 50, wall);
-                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow);
+                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow) * Mathf.Lerp(0.25f, 1, Soft(0.3f, 0.6f, patch)); // in patches, or a ledge would be drawn along the mountain as a line
                 void Blend(float amount, int a, int b, float share)
                 {
                     if (amount <= 0) return;

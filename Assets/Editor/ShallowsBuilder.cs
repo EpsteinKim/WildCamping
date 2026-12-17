@@ -108,6 +108,7 @@ public static class ShallowsBuilder
     static bool Open(Vector2 p, float margin = 0)
     {
         float Way(Vector2 a, Vector2 b) { float t = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / (b - a).sqrMagnitude); return (p - Vector2.Lerp(a, b, t)).magnitude; }
+        if (BoulderBuilder.Heaps.Any(h => (p - h).magnitude < 8 + margin)) return true; // the mandarins' rocks
         return (p - camp).magnitude < 26 + margin || (p - landing).magnitude < 16 + margin || (p - isle).magnitude < 18 + margin || Way(landing, isle) < 9 + margin;
     }
 
@@ -140,7 +141,7 @@ public static class ShallowsBuilder
                     float y = h[j, i] * Landscape.Height + Landscape.Bottom;
                     // Shallow enough for its pale stones to show against the dark beyond. A lake's ledge is neither level nor straight: hollows, and a lip that comes and goes.
                     float shelf = -b.shelf + (Cloud(p, 9, 3) - 0.5f) * 0.7f, off = (p - b.at).magnitude + (Cloud(p, 11, 9) - 0.5f) * 11;
-                    if (y >= shelf) continue;
+                    if (y >= shelf || BoulderBuilder.Heaps.Any(o => (p - o).magnitude < 7)) continue;
                     h[j, i] = (Mathf.Lerp(shelf, y, Soft(b.lip - 2, b.lip + 4, off)) - Landscape.Bottom) / Landscape.Height;
                 }
             data.SetHeights(x0, z0, h);

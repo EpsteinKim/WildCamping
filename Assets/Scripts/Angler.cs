@@ -362,9 +362,22 @@ public class Angler : MonoBehaviour
         do who = Species.Choose(Here(depth), () => Random.value, s => Catches.Exists(c => c.kind == s.name && (!c.released || Save.Clock() - c.hours < 12)), out weight, out strength);
         while (only != null && who?.name != only && tries++ < 400);
         if (only != null && who?.name != only) who = null;
-        if (who != null) (kind, fish, kg) = (who.name, shoal[System.Array.IndexOf(Species.Models, who.model)], weight);
-        if (who != null) fish.Dye(who.tint);
+        if (who != null) Be(who, weight);
         return who;
+    }
+
+    void Be(Species who, float weight)
+    {
+        (kind, fish, kg) = (who.name, shoal[System.Array.IndexOf(Species.Models, who.model)], weight);
+        fish.Dye(who.tint);
+    }
+
+    /// A fish that can be seen in the water takes the bait: from now on it is the one of this rig, as if Send had brought it. Returns the body it will wear, or null when nothing can bite now.
+    public Fish Meet(Species who, float weight, float strength, Vector3 from)
+    {
+        if (!deep || over != 0 || only != null && only != who.name || !Sim.SendFish(from, weight, strength, who.nature)) return null;
+        Be(who, weight);
+        return fish;
     }
 
     Spot Here(float depth) => new() { waters = Kinds(), depth = depth, hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain };
@@ -394,7 +407,7 @@ public class Angler : MonoBehaviour
     bool InStream => float.IsNaN(Basins.Level(Sim.FloatPosition)) && splashed && !last && !Brook.InPool(Sim.FloatPosition) && Brook.Level(Sim.FloatPosition) > 0.3f;
 
     /// Whether the angler's shadow lies on the water there.
-    bool Shaded(Vector3 p)
+    public bool Shaded(Vector3 p)
     {
         var sun = life ? life.Sunward : Vector3.zero;
         if (sun == Vector3.zero || Weather.Now.Cloud > 0.5f) return false;

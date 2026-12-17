@@ -1,0 +1,511 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+/// Fish that can be seen where they stand: crucians nosing in the weed, a carp among drowned trees, a mandarin beside its rock, a trout with its head to the current.
+/// Who is there follows from the species table for that place and hour, and stays the same for three hours, so a second look finds the same fish.
+/// They bolt from steps, shadows and a hard splash; a bait that lands softly near by they may look at, and the one that takes it is the fish on the angler's hook.
+public class Holding : Creature
+{
+    public enum Doing { Idle, Notice, Come, Look, Bolt, Away, OnHook }
+
+    public class One
+    {
+        public Fish body;
+        public Vector3 at, way, goal;
+        public float kg, strength, alarm, time, turned, roll, leans, speed, seed;
+        public Doing doing;
+        public bool Seen => body && body.gameObject.activeSelf;
+    }
+
+    public class Group
+    {
+        public Species who;
+        public Habit habit;
+        public Waters waters;
+        public Vector3 home, face;
+        public float level, back;
+        public int hours;
+        public Vector2Int key;
+        public readonly List<One> fish = new();
+    }
+
+    const int Most = 2;              // groups at a time
+    const float Cell = 8, Reach = 26, Forget = 45, Block = 3;
+    const float Notices = 4.5f, Stops = 0.35f;
+
+    public readonly List<Group> groups = new();
+    readonly Dictionary<string, Stack<Fish>> spare = new();
+    readonly HashSet<(Vector2Int, int)> fished = new(); // caught, or frightened for good: empty for those hours
+    readonly List<Brook.Node> pools = new();
+    readonly List<int> stones = new();
+    Angler angler;
+    One keen, hooked;                // the one busy with the bait, and the one that took it
+    Group of;
+    FishingSim rig;
+    Fish twin;                       // the angler's own body for it, which is shown from the take on
+    Vector3 bait;
+    float fall, drawn, nip = 4;
+    int turn;
+
+    protected override void Begin()
+    {
+        angler = w.walker.GetComponent<Angler>();
+        foreach (var n in Brook.Down) if (n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f && (pools.Count == 0 || n.s - pools[^1].s > 6)) pools.Add(n);
+    }
+
+    // ---------------------------------------------------------------- who stands where
+
+    static int Hours => (int)(Save.Clock() / Block);
+
+    /// One cell of the map a tick, round the walker.
+    void Search()
+    {
+        const int across = 2 * (int)(Reach / Cell) + 1;
+        turn = (turn + 1) % (across * across + pools.Count);
+        if (groups.Count >= Most) return;
+        if (turn < across * across)
+        {
+            var key = new Vector2Int(Mathf.FloorToInt(w.Feet.x / Cell) + turn % across - across / 2, Mathf.FloorToInt(w.Feet.z / Cell) + turn / across - across / 2);
+            if (Free(key)) Ask(key);
+        }
+        else
+        {
+            var node = pools[turn - across * across];
+            var key = new Vector2Int(int.MaxValue, turn);
+            var home = new Vector3(node.at.x, node.level - node.deep * 0.5f, node.at.y);
+            if (!Free(key) || !Comes(home)) return;
+            var dice = Dice(key);
+            if (dice.NextDouble() < 0.7f) Choose(key, dice, Waters.Stream, home, node.level, Mathf.Max(node.deep, 0.5f), -new Vector3(node.along.x, 0, node.along.y));
+        }
+    }
+
+    bool Free(Vector2Int key) => !fished.Contains((key, Hours)) && !groups.Exists(g => g.key == key);
+
+    /// Near enough to be seen, and not under the eye that would see it appear.
+    bool Comes(Vector3 p) => Vector3.Distance(p, w.Feet) is > 7 and < Reach && (Flat(p, w.Feet) > 17 || !w.InView(p, 1));
+
+    static System.Random Dice(Vector2Int key) { unchecked { return new System.Random(key.x * 73856093 ^ key.y * 19349663 ^ Hours * 83492791); } }
+
+    void Ask(Vector2Int key)
+    {
+        var dice = Dice(key);
+        Vector3 best = default;
+        Cover cover = default;
+        for (int i = 0; i < 5; i++)
+        {
+            var p = new Vector3((key.x + (float)dice.NextDouble()) * Cell, 0, (key.y + (float)dice.NextDouble()) * Cell);
+            float deep = w.Depth(p);
+            if (deep < 0.85f || deep > 8) continue;
+            var c = Shallows.At(p);
+            if (best != default && c.Any <= cover.Any) continue;
+            (best, cover) = (p, c);
+        }
+        if (best == default) return;
+        float level = Wildlife.Still(best), depth = w.Depth(best);
+        best.y = level;
+        if (!Comes(best)) return;
+        var waters = Wildlife.Kind(best);
+        w.Woods.Near(best, 7, stones);
+        if (stones.Exists(Great)) waters |= Waters.Rocks;
+        if (dice.NextDouble() > 0.3f * Appetite.At(waters, depth, Save.Clock())) return;
+        Choose(key, dice, waters, best, level, depth, default, cover);
+    }
+
+    bool Great(int i) => w.Woods.IsRock(i) && w.Woods[i].widthScale > 0.7f && w.Depth(w.Woods.At(i)) > 0.3f;
+
+    void Choose(Vector2Int key, System.Random dice, Waters waters, Vector3 home, float level, float depth, Vector3 face, Cover c = default)
+    {
+        var spot = new Spot { waters = waters, depth = depth, hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain };
+        Species Roll(out float kg, out float strength) => Species.Choose(spot, () => (float)dice.NextDouble(), _ => true, out kg, out strength); // the ones that are alone in the lake are never just seen
+        var who = Roll(out float kg, out float strength);
+        if (who == null || who.shoals || who.model == "minnow") return; // these have shoals of their own
+        var habit = Wary.HabitOf(who, waters);
+        if (!Wary.Suits(habit, waters, c.weeds, c.timber, c.stones, c.edge)) return;
+        if (habit == Habit.Still && !Beside(ref home, ref face)) return;
+        var g = Put(who, waters, home, level, face);
+        g.key = key;
+        int many = Wary.Together(habit, (float)dice.NextDouble());
+        Join(g, kg, strength);
+        for (int i = 0; i < 12 && g.fish.Count < many; i++) if (Roll(out kg, out strength) == who) Join(g, kg, strength);
+    }
+
+    /// Out of the nearest great rock until the body is free of it, on the side of the deep water.
+    bool Beside(ref Vector3 p, ref Vector3 face)
+    {
+        var from = p;
+        int rock = -1;
+        w.Woods.Near(p, 7, stones);
+        foreach (int i in stones)
+            if (Great(i) && (rock < 0 || Flat(w.Woods.At(i), from) < Flat(w.Woods.At(rock), from))) rock = i;
+        if (rock < 0) return false;
+        var middle = w.Woods.At(rock);
+        float level = Wildlife.Still(p), most = 1.2f;
+        bool found = false;
+        for (int a = 0; a < 12; a++)
+        {
+            var out_ = Quaternion.Euler(0, a * 30, 0) * Vector3.forward;
+            for (float d = 0.5f; d < 3.2f; d += 0.25f)
+            {
+                var q = middle + out_ * d;
+                float depth = w.Depth(q);
+                q.y = level - Mathf.Min(depth - 0.22f, 1.15f);
+                if (depth < most || Physics.CheckSphere(q, 0.24f)) continue;
+                // Along the stone, not away from it.
+                (most, p, face, found) = (depth, q, Quaternion.Euler(0, 75, 0) * out_, true);
+                break;
+            }
+        }
+        return found;
+    }
+
+    /// A group without fish yet. Pictures and play tests set one where they need it.
+    public Group Put(Species who, Waters waters, Vector3 home, float level, Vector3 face)
+    {
+        var g = new Group { who = who, waters = waters, habit = Wary.HabitOf(who, waters), home = home, level = level, hours = Hours, key = new Vector2Int(int.MinValue, groups.Count) };
+        g.face = face != Vector3.zero ? face.normalized : Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
+        groups.Add(g);
+        return g;
+    }
+
+    public One Join(Group g, float kg, float strength)
+    {
+        if (!spare.TryGetValue(g.who.model, out var pool)) spare[g.who.model] = pool = new();
+        Fish body;
+        if (pool.Count > 0) body = pool.Pop();
+        else
+        {
+            body = Object.Instantiate(angler.fishes[System.Array.IndexOf(Species.Models, g.who.model)], w.transform);
+            Bounce.On(body);
+        }
+        body.Dye(g.who.tint);
+        body.Weigh(kg);
+        var f = new One { body = body, kg = kg, strength = strength, seed = Random.value * 100, way = g.face };
+        f.at = f.goal = Station(g, f, g.fish.Count == 0);
+        body.transform.SetPositionAndRotation(f.at, Quaternion.LookRotation(f.way));
+        body.gameObject.SetActive(true);
+        g.fish.Add(f);
+        return f;
+    }
+
+    void Drop(One f, Group g)
+    {
+        f.body.gameObject.SetActive(false);
+        spare[g.who.model].Push(f.body);
+        if (f == keen) keen = null;
+    }
+
+    /// Where it swims over that ground: crucians with the mouth at the bottom, cruisers where one sees their backs.
+    float High(Group g, Vector3 p)
+    {
+        float depth = g.level - w.GroundAt(p);
+        return g.level - (g.habit == Habit.Nose ? Mathf.Max(0.25f, depth - 0.12f) : Mathf.Clamp(depth * 0.4f, 0.22f, 0.65f));
+    }
+
+    Vector3 Station(Group g, One f, bool first)
+    {
+        if (g.habit is Habit.Still or Habit.Current) return g.home;
+        float reach = g.habit == Habit.Nose ? 1.3f : 6;
+        for (int i = 0; i < 8; i++)
+        {
+            var p = g.home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (first ? 0.1f : Random.Range(0.35f, reach));
+            if (g.level - w.GroundAt(p) < 0.6f) continue;
+            p.y = High(g, p);
+            return p;
+        }
+        return new Vector3(g.home.x, High(g, g.home), g.home.z);
+    }
+
+    // ---------------------------------------------------------------- each tick
+
+    public override void Tick(float dt)
+    {
+        Bait(dt);
+        Search();
+        for (int i = groups.Count - 1; i >= 0; i--)
+        {
+            var g = groups[i];
+            float away = Flat(g.home, w.Feet);
+            bool over = g.hours != Hours && away > 14 && !g.fish.Exists(f => f.Seen && w.InView(f.at, 0.5f));
+            if (hooked != null && of == g) { }
+            else if (away > Forget || over || g.fish.Count == 0)
+            {
+                foreach (var f in g.fish) Drop(f, g);
+                groups.RemoveAt(i);
+                continue;
+            }
+            for (int k = g.fish.Count - 1; k >= 0; k--) Live(g, g.fish[k], dt);
+        }
+        Nip(dt);
+    }
+
+    void Live(Group g, One f, float dt)
+    {
+        if (f.doing == Doing.OnHook) return;
+        if (f.doing == Doing.Away)
+        {
+            // Back when all has been quiet for a while, out of the dark it went to.
+            if (w.Now < g.back || Flat(g.home, w.Feet) < 12 && w.pace > 0.5f) return;
+            (f.doing, f.alarm, f.time) = (Doing.Idle, 0, 0);
+            f.goal = Station(g, f, false);
+            f.body.Weigh(f.kg);
+            f.body.transform.SetPositionAndRotation(f.at, Quaternion.LookRotation(Level(g.home - f.at).sqrMagnitude > 0.01f ? Level(g.home - f.at) : f.way));
+            (f.leans, f.roll) = (0, 0);
+            f.body.gameObject.SetActive(true);
+            return;
+        }
+        f.time -= dt;
+        if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
+
+        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy);
+        if (angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
+        if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
+        f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
+        if (f.alarm >= 1) { Scatter(g, w.Feet); return; }
+        if (f.alarm > Wary.Uneasy && f.doing != Doing.Idle) Refuse(f);
+
+        switch (f.doing)
+        {
+            case Doing.Idle: Idle(g, f, dt); break;
+            case Doing.Notice:
+                // It stops, and turns to it.
+                Hold(f, bait - f.at, dt);
+                if (f.time > 0) break;
+                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm)) f.doing = Doing.Come; else Refuse(f);
+                break;
+            case Doing.Come:
+                var to = bait - f.at;
+                if (to.magnitude > Stops + 0.05f) { Swim(g, f, bait - to.normalized * Stops, to.magnitude > 1.5f ? 0.6f : 0.28f, dt); break; }
+                (f.doing, f.time) = (Doing.Look, Random.Range(0.6f, 2.2f) + g.who.nature.look.x * 0.5f);
+                break;
+            case Doing.Look:
+                Hold(f, bait - f.at, dt);
+                if ((bait - f.at).magnitude > Stops + 0.5f) { f.doing = Doing.Come; break; }
+                if (f.time > 0) break;
+                if (Random.value < Wary.Takes(Taste(g), Eager(g), shy) && angler.Meet(g.who, f.kg, f.strength, f.at) is { } body)
+                {
+                    (twin, rig, hooked, of, keen, f.doing) = (body, angler.Sim, f, g, null, Doing.OnHook);
+                    break;
+                }
+                Refuse(f);
+                break;
+        }
+    }
+
+    // shortcut: every bait counts as the plain float. When the tackle branch is merged, use the Offer that its Angler.Here() sets.
+    static float Taste(Group g) => g.who.Taste(Offer.Plain);
+    float Eager(Group g) => Appetite.At(g.waters, g.level - w.GroundAt(g.home), Save.Clock());
+
+    /// Turns away and lets it lie for a good while.
+    void Refuse(One f)
+    {
+        (f.doing, f.turned) = (Doing.Idle, w.Now + Random.Range(35f, 80f));
+        f.goal = f.at - Level(bait - f.at).normalized * 1.2f;
+        f.time = 3;
+        f.roll = 1;
+        if (f == keen) keen = null;
+    }
+
+    void Idle(Group g, One f, float dt)
+    {
+        switch (g.habit)
+        {
+            case Habit.Still:
+            case Habit.Current:
+                if (Flat(f.at, g.home) > 0.5f) { Swim(g, f, g.home, 0.5f, dt, false); break; }
+                // A trout is never quite at rest in the current; a mandarin moves nothing but its fins.
+                float sway = g.habit == Habit.Current ? 0.16f : 0.015f;
+                var p = g.home + new Vector3(Wave(f.seed, w.Now * 0.3f), Wave(f.seed + 5, w.Now * 0.2f) * 0.3f, Wave(f.seed + 7, w.Now * 0.3f)) * sway;
+                f.at = Vector3.MoveTowards(f.at, p, 0.25f * dt);
+                Pose(f, f.at, g.face, dt);
+                break;
+            case Habit.Nose:
+                if (Flat(f.at, f.goal) > 0.12f) { Swim(g, f, f.goal, 0.16f, dt); break; }
+                // Head down in the mud, now and then on its side: that is the flash one sees.
+                Hold(f, f.way + Vector3.down * (0.55f + 0.2f * Wave(f.seed, w.Now * 0.8f)), dt);
+                if (f.time > 0) break;
+                f.time = Random.Range(3f, 9f);
+                if (Random.value < 0.35f) f.roll = 1;
+                else f.goal = Station(g, f, false);
+                if (Random.value < 0.25f) { var up = f.at; up.y = g.level; w.Get<Rings>().Drop(up, 0.25f, 0.18f); }
+                break;
+            default:
+                if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
+                // The second keeps beside the first.
+                var goal = g.fish[0] != f && g.fish[0].doing == Doing.Idle ? g.fish[0].at - g.fish[0].way * 0.5f + Vector3.Cross(Vector3.up, g.fish[0].way) * 0.55f : f.goal;
+                Swim(g, f, goal, 0.3f + 0.1f * Wave(f.seed, w.Now * 0.2f), dt);
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------- moving
+
+    void Swim(Group g, One f, Vector3 to, float pace, float dt, bool keepsDepth = true)
+    {
+        var way = to - f.at;
+        if (keepsDepth && f.doing == Doing.Idle) way.y = High(g, f.at) - f.at.y;
+        f.speed = Mathf.MoveTowards(f.speed, Mathf.Min(pace, way.magnitude * 1.5f), 0.6f * dt);
+        // It swims where its head points, and the head comes round slowly.
+        if (way.sqrMagnitude > 1e-4f) f.way = Vector3.RotateTowards(f.way, way.normalized, (1.2f + f.speed * 2) * dt, 0);
+        var next = f.at + f.way * (f.speed * dt);
+        next.y = Mathf.Clamp(next.y, w.GroundAt(next) + 0.06f, g.level - 0.12f);
+        f.at = next;
+        Pose(f, f.at, f.way, dt);
+    }
+
+    void Hold(One f, Vector3 look, float dt)
+    {
+        f.speed = Mathf.MoveTowards(f.speed, 0, dt);
+        if (look.sqrMagnitude > 1e-4f) Pose(f, f.at, look.normalized, dt);
+        if (f.doing != Doing.Idle && Level(look).sqrMagnitude > 1e-4f) f.way = Vector3.RotateTowards(f.way, look.normalized, 2.5f * dt, 0);
+    }
+
+    /// The body rolls on its side for a moment when `roll` is set to 1, and the light flank shows.
+    void Pose(One f, Vector3 at, Vector3 way, float dt, float fight = 0)
+    {
+        var t = f.body.transform;
+        t.Rotate(0, 0, -f.leans, Space.Self);
+        if (f.speed > 0.05f) f.body.Swim(at, fight, dt); else f.body.Rest(at, way, dt);
+        f.roll = Mathf.Max(0, f.roll - dt / 0.8f);
+        f.leans = 55 * Mathf.Sin(f.roll * Mathf.PI) * (f.seed > 50 ? 1 : -1);
+        t.Rotate(0, 0, f.leans, Space.Self);
+    }
+
+    // ---------------------------------------------------------------- fright
+
+    void Scatter(Group g, Vector3 from)
+    {
+        bool any = false;
+        foreach (var f in g.fish)
+        {
+            if (f.doing is Doing.Bolt or Doing.Away or Doing.OnHook) continue;
+            if (f == keen) keen = null;
+            (f.doing, f.time, f.roll, any) = (Doing.Bolt, 3.5f, 1, true);
+            // Away from it, to where the water is deepest or the cover thickest.
+            float best = float.MinValue;
+            for (int a = 0; a < 12; a++)
+            {
+                var way = Quaternion.Euler(0, a * 30 + f.seed, 0) * Vector3.forward;
+                var p = f.at + way * 6;
+                float depth = g.level - w.GroundAt(p), off = Vector3.Dot(way, Level(f.at - from).normalized);
+                if (depth < 0.5f || g.level - w.GroundAt(f.at + way * 2.5f) < 0.35f) continue;
+                float worth = off * 2 + Mathf.Min(depth, 4) * 0.5f + (g.habit == Habit.Current ? Vector3.Dot(way, g.face) * 3 : Shallows.At(p).Any);
+                if (worth > best) (best, f.way) = (worth, way);
+            }
+            f.speed = 3.4f;
+        }
+        if (!any) return;
+        g.back = w.Now + Random.Range(70f, 160f);
+        Wildlife.Say(WildSound.FishScatter, g.home, 0.5f);
+        // A boil where they stood.
+        var top = g.fish[0].at; top.y = g.level;
+        w.Get<Rings>().Drop(top, 0.9f, 0.35f);
+    }
+
+    void Bolt(Group g, One f, float dt)
+    {
+        f.speed = Mathf.Max(1.1f, f.speed - 1.5f * dt);
+        var next = f.at + f.way * (f.speed * dt);
+        float floor = w.GroundAt(next), deep = g.level - floor;
+        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(floor + 0.15f, g.level - 2.6f), 0.9f * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
+        else f.way = Quaternion.Euler(0, 200 * dt, 0) * f.way; // along the bank until there is water again
+        Pose(f, f.at, f.way, dt, 0.7f);
+        if (f.time > 0 && (g.level - f.at.y < 1.9f || Flat(f.at, g.home) < 4)) return;
+        f.doing = Doing.Away;
+        f.body.gameObject.SetActive(false);
+    }
+
+    /// Something hit the water; how hard is told by the speed at which the float came down.
+    public override void Startle(Vector3 where, float reach)
+    {
+        foreach (var g in groups)
+        {
+            float most = 0;
+            foreach (var f in g.fish)
+            {
+                if (f.doing is Doing.Away or Doing.Bolt or Doing.OnHook) continue;
+                f.alarm = Mathf.Clamp01(f.alarm + Wary.Splash(Flat(f.at, where), fall, Mathf.Max(0.2f, g.who.shy)));
+                most = Mathf.Max(most, f.alarm);
+            }
+            if (most >= 1) Scatter(g, where);
+        }
+    }
+
+    // ---------------------------------------------------------------- the bait
+
+    void Bait(float dt)
+    {
+        if (hooked != null) OnHook(dt);
+        var sim = angler.Sim;
+        if (sim == null) return;
+        float moved = (sim.HookPosition - bait).magnitude / dt;
+        bait = sim.HookPosition;
+        // Update comes before the angler's, so the speed of the frame before counts too.
+        fall = Mathf.Min(25, Mathf.Max(moved, fall - 60 * dt));
+        bool lies = angler.isActiveAndEnabled && sim.Fish == FishState.None && !sim.LineBroken && sim.LineLength > 1.2f && bait.y < Surface(bait) && moved < 1.5f;
+        drawn = lies ? drawn + dt : 0;
+        if (drawn < 0.8f) { if (keen != null) Refuse(keen); return; }
+        if (keen != null)
+        {
+            // Jerked away before its nose.
+            if (moved > 0.5f && keen.doing is Doing.Look && (keen.alarm += 0.8f * dt) > Wary.Uneasy) Refuse(keen);
+            return;
+        }
+        float near = Notices;
+        foreach (var g in groups)
+            foreach (var f in g.fish)
+            {
+                float away = Vector3.Distance(f.at, bait);
+                if (f.doing != Doing.Idle || w.Now < f.turned || f.alarm > Wary.Uneasy || away > near) continue;
+                (near, keen) = (away, f);
+            }
+        if (keen != null) (keen.doing, keen.time) = (Doing.Notice, Random.Range(0.5f, 2));
+    }
+
+    static float Surface(Vector3 p) => Brook.Level(p) is var level && float.IsNaN(level) ? Wildlife.Still(p) : level;
+
+    /// From the take on the angler shows and moves it; before that it is this body, at the place where the bite code has it.
+    void OnHook(float dt)
+    {
+        var f = hooked;
+        var sim = angler.Sim;
+        if (sim != rig) { of.fish.Remove(f); Drop(f, of); fished.Add((of.key, of.hours)); hooked = null; return; } // landed, or the rig is gone and the fish with it
+        switch (sim.Fish)
+        {
+            case FishState.Approaching:
+            case FishState.Nibbling:
+                (f.at, f.speed) = (sim.FishPosition, 0);
+                Pose(f, f.at, f.way = Vector3.RotateTowards(f.way, (sim.HookPosition - f.at).sqrMagnitude > 1e-3f ? (sim.HookPosition - f.at).normalized : f.way, 3 * dt, 0), dt);
+                twin.transform.rotation = f.body.transform.rotation;
+                break;
+            case FishState.Leaving:
+            case FishState.None:
+                f.at = sim.FishPosition;
+                f.at.y = Mathf.Min(f.at.y, of.level - 0.12f);
+                f.body.Weigh(f.kg);
+                f.body.transform.SetPositionAndRotation(f.at, twin.transform.rotation);
+                (f.leans, f.speed) = (0, 0);
+                f.body.gameObject.SetActive(true);
+                (f.doing, hooked) = (Doing.Idle, null);
+                Scatter(of, w.Feet);
+                break;
+            default:
+                f.body.gameObject.SetActive(false);
+                break;
+        }
+    }
+
+    /// A float among the smelt is in the mouth of one of them before long.
+    void Nip(float dt)
+    {
+        var shoal = w.Get<Smelt>();
+        if (shoal.fish.Count == 0 || drawn < 1 || (nip -= dt) > 0) return;
+        nip = Random.Range(2f, 7f);
+        Shoal.Fish next = null;
+        foreach (var s in shoal.fish) if (Flat(s.at, bait) < 3 && (next == null || (s.at - bait).sqrMagnitude < (next.at - bait).sqrMagnitude)) next = s;
+        if (next == null) return;
+        var spot = new Spot { waters = Wildlife.Kind(bait) | Waters.Island, depth = w.Depth(bait), hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain };
+        var who = Species.Choose(spot, () => Random.value, _ => true, out float kg, out float strength);
+        if (who != null && who.shoals) angler.Meet(who, kg, strength, next.at);
+    }
+}

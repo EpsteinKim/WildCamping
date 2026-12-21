@@ -15,15 +15,16 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] wriggles, drips;
     // A big fish in the arms.
     public AudioClip[] armKicks, unhooks, woodSnags, sucks;
-    public AudioClip lineAir, flyReel, flyRun, throb;
+    public AudioClip lineAir, flyReel, flyRun, throb, shoot;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
 
     Angler angler;
     Baiting baiting;
     FishingSim sim;
-    AudioSource reeling, slipping, straining, singing, air, beating;
+    AudioSource reeling, slipping, straining, singing, air, beating, shooting;
     Transform eye;
+    float flyLength, shot;
     float length, turn, slip, load, swish, beat, thrash, pushed, kneaded, hung, twist, drip, kicked;
     bool flying, splashed, stuck, weed;
     Vector3 lure;
@@ -39,6 +40,8 @@ public class FishingSounds : MonoBehaviour
         straining = Voices.Source("Strain", eye, strain, 0);
         singing = Voices.Source("Line near breaking", eye, hum, 0);
         beating = Voices.Source("Lure at work", eye, throb, 0);
+        shooting = Voices.Source("Line shooting through the rings", eye, shoot, 0);
+        shooting.panStereo = 0.15f;
         air = Voices.Source("Fly line in the air", transform, lineAir, 4);
         reeling.panStereo = slipping.panStereo = beating.panStereo = 0.2f;
     }
@@ -218,6 +221,12 @@ public class FishingSounds : MonoBehaviour
         }
         else had = 0;
         if (sum > 1) air.transform.position = middle / sum;
+        // The final cast lets line go: it hisses off the fingers and rattles out through the rings, as fast as it runs.
+        float paid = line != null && had > 0 && line.Casting ? (line.Length - flyLength) / Mathf.Max(dt, 1e-4f) : 0;
+        flyLength = line != null ? line.Length : 0;
+        shot = Mathf.Lerp(shot, Mathf.InverseLerp(0.5f, 12, paid), 1 - Mathf.Exp(-25 * dt));
+        shooting.pitch = Mathf.Lerp(0.8f, 1.3f, shot);
+        Voices.Run(shooting, shot < 0.02f ? 0 : level * Mathf.Lerp(0.15f, 0.6f, shot));
         swish = Mathf.Lerp(swish, Mathf.InverseLerp(5, 26, fastest), 1 - Mathf.Exp(-22 * dt));
         air.pitch = Mathf.Lerp(0.55f, 1.5f, swish);
         Voices.Run(air, swish < 0.01f ? 0 : level * 0.75f * Mathf.Pow(swish, 1.4f));

@@ -159,6 +159,12 @@ The night-lantern check now looks for a lantern spot as Lamplight would accept i
 - Snag pull-free and line-break snaps already had their own sounds (free, tear, snap x3); unchanged.
 Checked: compile and unit tests only (166 passed); no build test this time, so none of it has been heard or measured in the game.
 
+## Fly line shooting, 2026-12-21
+Chosen as the most missed: of the four options the line in the air (Fishing/line_air by speed), the lure landing (spoon, minnow), the drag by line speed and the fish in the hand already had sounds; the line shooting out on a loaded cast had none, though it is the moment a fly caster listens for.
+- FishingSounds: while FlyCast is casting, how fast its Length grows is the speed of the line running out. From 0.5 m/s up to full at 12 m/s a loop (Fishing/shoot, generated: the coating hissing off the fingers and the line slapping through the rings) plays near the hands, 0.15 to 0.6 of the effects level, pitch 0.8 to 1.3.
+- TackleTests.ALoadedCastShootsLineQuicklyEnoughToBeHeard: four good strokes shoot 7.8 m, fastest 10.4 m/s.
+Not heard in the game; no build test this round.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

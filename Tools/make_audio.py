@@ -846,6 +846,9 @@ def kinds():
             put(x, creak(0.25, 45, 60, (300, 700, 1300)), t + 0.05, 0.35)
             t += rng.uniform(0.55, 0.8)
         save(f"Boat/rope_in_{i}", edges(x, 0.02, 0.2), -27)
+    # Fly line shooting: the coating hisses off the fingers and the line slaps through the rod rings. Loops; the game pitches it by line speed.
+    x = clicks(150, 3, 0.7, (2400, 4100, 6600), False) * 0.25 + noise(3, 1500, 7000, 2) * 0.06 * (1 + 0.3 * np.sin(2 * np.pi * 11 * np.arange(3 * SR) / SR))
+    save("Fishing/shoot", x, -27, loop=True)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

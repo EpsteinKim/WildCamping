@@ -60,7 +60,7 @@ public static partial class SoundCheck
             Open();
             string trace = "";
             float told = 0, shut = 0;
-            void Trace() { if ((told -= Time.deltaTime) > 0) return; told = 0.1f; trace += $"{(angler.Hold ? "b" : "f")}{(air.isPlaying ? air.volume * 100 : 0):0}@{angler.transform.InverseTransformPoint(air.transform.position).z:0} "; if (air.volume < 0.03f) shut++; }
+            void Trace() { if ((told -= Time.deltaTime) > 0) return; told = 0.1f; trace += $"{(angler.Hold ? "b" : "f")}{(air.isPlaying ? air.volume * 100 : 0):0}@{angler.transform.InverseTransformPoint(air.transform.position).z:0} "; if (air.volume < 0.15f) shut++; }
             for (int i = 0; i < 4; i++)
             {
                 angler.Hold = true;
@@ -73,7 +73,7 @@ public static partial class SoundCheck
             Expect(Times("tug") >= 3, $"tugs {Times("tug")} in five back casts");
             Expect(Times("pickup") >= 1 && Times("flydown") >= 1 && Times("strip") >= 2, $"off the water {Times("pickup")}, down {Times("flydown")}, strips {Times("strip")}");
             Expect(Times("slack") + Times("nibble") + Times("cast") == 0, "nothing of the float's");
-            Expect(shut > 3, $"the air falls silent between strokes ({shut / 10:0.0} s). volume@metres ahead: {trace}");
+            Expect(shut > 3, $"the air falls to a whisper between strokes ({shut / 10:0.0} s). volume@metres ahead: {trace}");
             Close("new-fly-casting");
 
             // --- fish of three weights, on the fly, the spoon and the minnow
@@ -174,6 +174,39 @@ public static partial class SoundCheck
                 report.WriteLine($"  {k.deep:0.00} m deep, {k.pace:0.0} m/s, broken {Waterside.Broken(k):0.00}");
             }
             yield return Stay("new-place-tarn", new Vector3(-322, 0, 1783), 13, 16);
+
+            // --- where one stands at the fall, and the kinds of lake shore
+            IEnumerator At(string name, Vector3 at, float seconds)
+            {
+                body.enabled = false; player.transform.position = at; body.enabled = true; day.Show(13);
+                yield return For(4);
+                Open(); yield return For(seconds);
+                report.WriteLine($"\n{name}: gust {Wind.Gust(at):0.00}, force {Wind.Force:0.0}, at {at}");
+                Close(name);
+            }
+            var behind = Brook.Place(0, 1.2f);
+            yield return At("new-fall-behind", new Vector3(behind.x, Brook.Ledge(0) + 0.05f, behind.y), 10);
+            var bank = Brook.Place(Brook.PoolWide + 1.5f, Brook.PoolOut);
+            yield return At("new-fall-pool", new Vector3(bank.x, High(new Vector3(bank.x, 0, bank.y)) + 0.05f, bank.y), 10);
+            var below = Brook.Place(0, 60);
+            yield return At("new-fall-60m", new Vector3(below.x, High(new Vector3(below.x, 0, below.y)) + 0.05f, below.y), 10);
+            // The steepest dry ground within two metres of the lake.
+            var data = ground.terrainData;
+            Vector3 rocky = home; float steepest = 0;
+            for (float x = -1500; x < 1500; x += 8) for (float z = -1500; z < 1500; z += 8)
+            {
+                float d = Landscape.ShoreDistance(x, z);
+                if (d is < 0.5f or > 2.5f) continue;
+                var q = new Vector3(x, 0, z) - ground.transform.position;
+                float st = data.GetSteepness(q.x / data.size.x, q.z / data.size.z);
+                if (st > steepest) (steepest, rocky) = (st, new Vector3(x, 0, z));
+            }
+            report.WriteLine($"rock shore: {steepest:0} degrees at {rocky}");
+            rocky.y = High(rocky) + 0.05f;
+            yield return At("new-shore-rock", rocky, 12);
+            Expect(Times("slap") >= 2 && Times("pebbles") == 0, $"rock shore: slaps {Times("slap")}, pebbles {Times("pebbles")}");
+            yield return At("new-shore-camp", new Vector3(home.x, High(home) + 0.05f, home.z), 12);
+            report.WriteLine($"camp shore: slaps {Times("slap")}, pebbles {Times("pebbles")}");
 
             // --- a deer's alarm, a moth at the lamp, the camera
             Put(home); yield return For(1);

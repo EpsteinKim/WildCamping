@@ -8,6 +8,8 @@ public class Ambience : MonoBehaviour
     public Terrain ground;
     public AudioClip treesSoft, treesStrong, windOpen, windHigh, lakeCalm, lakeWaves, crickets;
     public AudioClip[] birds, owls, loons, trunks;
+    /// Wavelets on a pebble beach and in hollows of rock; on sand, mud and grass only the lapping.
+    public AudioClip[] pebbles, slaps;
 
     /// The hour of the day, 0..24. The day clock sets this: Ambience.Hour = () => clock.Hour;
     public static Func<float> Hour = () => 18.5f;
@@ -54,7 +56,8 @@ public class Ambience : MonoBehaviour
     readonly AudioSource[] soft = new AudioSource[Sides], strong = new AudioSource[Sides], swarms = new AudioSource[Swarms];
     readonly float[] dense = new float[Sides];
     Singer[] singers;
-    float rough = 0.5f, bare, moved, sheltered, hush, chorus;
+    float rough = 0.5f, bare, moved, sheltered, hush, chorus, lap;
+    int beach = -1, pebbleLayer = -1; // beach: 0 soft, 1 pebbles, 2 rock
 
     void Start()
     {
@@ -141,9 +144,26 @@ public class Ambience : MonoBehaviour
         float stirs = Mathf.Lerp(0.4f, 1, Mathf.InverseLerp(0.05f, 0.35f, rough));
         Voices.Run(calm, level * stirs * Mathf.Lerp(1, 0.6f, choppy));
         Voices.Run(waves, level * stirs * Mathf.Lerp(0.15f, 1, choppy));
+        Wavelets(edge, shore, choppy, stirs * level, dt);
 
         Insects(here, dt, level);
         foreach (var s in singers) Sing(s, here, edge, shore, dt);
+    }
+
+    /// Now and then a wavelet on the stones of the nearest shore, more often and harder in a wind.
+    void Wavelets(Vector3 edge, float shore, float choppy, float loud, float dt)
+    {
+        if (shore > 14 || (lap -= dt) > 0) return;
+        lap = Random.Range(1.6f, 3.8f) / Mathf.Lerp(0.6f, 1.5f, choppy);
+        var data = ground.terrainData;
+        var q = edge - ground.transform.position;
+        Vector2 uv = new(q.x / data.size.x, q.z / data.size.z);
+        if (pebbleLayer < 0) pebbleLayer = System.Array.FindIndex(data.terrainLayers, l => l.name.Contains("pebble"));
+        var paint = data.GetAlphamaps(Mathf.Clamp((int)(uv.x * data.alphamapWidth), 0, data.alphamapWidth - 1), Mathf.Clamp((int)(uv.y * data.alphamapHeight), 0, data.alphamapHeight - 1), 1, 1);
+        beach = data.GetSteepness(uv.x, uv.y) > 28 ? 2 : pebbleLayer >= 0 && paint[0, 0, pebbleLayer] > 0.35f ? 1 : 0;
+        if (beach == 0) return;
+        var at = edge + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0, 3f);
+        Voices.Play(beach == 2 ? slaps : pebbles, at, loud * Mathf.Lerp(0.3f, 0.8f, choppy) * Random.Range(0.6f, 1), 2.5f, Random.Range(0.92f, 1.08f), 0.03f, true);
     }
 
     /// 0 down in the valley, 1 on high or exposed ground.

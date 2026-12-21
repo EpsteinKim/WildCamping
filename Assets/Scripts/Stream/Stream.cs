@@ -145,7 +145,7 @@ public class Stream : MonoBehaviour
         float still = Mathf.InverseLerp(5.4f, 3.4f, Wind.Force) * (1 - sky.Rain), evening = Mathf.Max(Ambience.Between(17, 8, 2), 0.35f);
         float carries = Mathf.Lerp(0.25f, 1, still * evening);
         Voices.Run(near, gap > 420 ? 0 : level * full * Mathf.Min(1, 15 / Mathf.Max(gap, 1)) * Mathf.Exp(-gap / 160) * (1 - 0.55f * inside));
-        Voices.Run(far, gap > 1600 ? 0 : level * full * Mathf.Min(0.75f, 90 / Mathf.Max(gap, 1)) * Mathf.Lerp(1, carries, Mathf.InverseLerp(120, 500, gap)) * Mathf.InverseLerp(1600, 1200, gap));
+        Voices.Run(far, gap > 1600 ? 0 : level * full * Mathf.Min(0.75f, 90 / Mathf.Max(gap, 1)) * Mathf.Lerp(1, carries, Mathf.InverseLerp(120, 500, gap)) * Mathf.InverseLerp(1600, 1200, gap) * Mathf.Lerp(0.3f, 1, Mathf.InverseLerp(25, 120, gap)));
         near.spread = far.spread = Mathf.Lerp(130, 12, gap / 90);
         Voices.Run(behind, level * full * 0.9f * inside);
         behind.spread = 150;

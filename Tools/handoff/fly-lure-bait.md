@@ -84,3 +84,22 @@ Merged integrate 72229b7 (Mirror.cs: integrate's side, which redraws after a lea
 
 ## Untested
 Everything since 593c11a has never run in a built game: the boat, snag, break and release changes, the new Roll, the pull needed to free a snag. Rings in wind at 7 m are still faint in the pictures (wind 1.0); their strength is the tarn agent's. Nothing rises in the brook. Sounds by ear, frame time.
+
+# Reading the water, 2026-12-21
+
+## Built
+- `Lies` and `Reading` (Scripts/Fishing/Lies.cs): seam (quick water within 1.1 m of slow, the slow side counts whole), drop (1.2 m of fall within 1.5 m, not the bank), shade (trees within 3.5 m, by day, most under a clear sky), wood (Shallows timber), inlet (within 8 to 26 m of Brook.Mouth). `Bites`: 1 over open water, the best lie adds up to 1.1, the others a quarter each, at most 2.4. Dry samples are left out, so a bank is no seam and no drop-off.
+- `Angler.Read` (Scripts/Tackle/Reading.cs) multiplies the fly's and the lure's patience; the float and `Hunger` are untouched. Re-read when the bait moved 0.7 m. On the first hook-up at each kind of lie a short hint names it (`lie-Seam` and so on).
+- `BrookRises` (Scripts/Wildlife/BrookRises.cs, added to Wildlife's list): fish rise in the brook's pools and runs and in the plunge pool, 6 to 25 m off, at a fifth of the lake's rate times the place's `Bites`; Risers draws them. No rings there: the stream water takes no decals.
+- Unit test `FishHoldWhereTheWaterChanges`. 136 pass.
+
+## Measured in edit mode (`Tools/unity.sh TackleCheck.Brooks "TACKLE SEEN"`, Logs/tackle-edit/02-brook for the pictures)
+- Across the whole brook 156 of 2900 places are seams and 230 drop-offs; of the places where it lets a fish rise near the test pool, 260 of 479 are better than 1.5, so rises gather at the lies.
+- The lake within 30 m of the camp shore: 7 of 428 places better than 1.5, all drop-offs. That shore is plain; wood, shade and the inlet lie elsewhere.
+- Pictures: masu sipping and rolling in a pool, a lenok in the plunge pool.
+
+## Play test
+`Tools/check_tackle.sh reading`: by a brook pool at 17:30 for 100 s. Look for: at least one rise counted in report.txt, reading-rise-N.jpg with a fish at the surface. Then `fly` and `pool` as before: a fish should come sooner when the fly drifts along a seam than in the middle of a run.
+
+## Untested
+Never run in a built game. The bite gain is not measured in play; the hints are never seen. The tarn has no inlet in this rule.

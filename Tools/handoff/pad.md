@@ -86,3 +86,5 @@
 - 패드를 꽂은 채 키보드로만 하면 안내 글은 키보드 글이지만 진동은 온다(진동 설정 0으로 끈다).
 - 휠과 달리기가 LB를 함께 쓴다: 주머니를 펴고 LB로 고르면 그 순간 걸어가던 중이면 달린다.
 - Switch Pro 패드는 단추 이름이 Xbox식으로 나오는데 A/B 자리가 반대다.
+- 새 어셈블리 WildCamping.Pad가 생겼다. 합친 뒤 `python3 Tools/compile.py`는 그 폴더에서 Unity가 한 번 컴파일하기 전까지 "no rsp WildCamping.Pad"를 내고 Assembly-CSharp에서 오류가 난다. Unity를 한 번 돌리면(예: `Tools/unity.sh TestRun.All "TESTS PASSED"`) 풀린다.
+- 사진기에서 LB RB를 누르고 있으면 계속 당겨지고, 한 번 누르면 휠 한 칸이다.

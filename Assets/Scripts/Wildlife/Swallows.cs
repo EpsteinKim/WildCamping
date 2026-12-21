@@ -80,10 +80,31 @@ public class Swallows : Creature
         for (int i = 0, n = Random.Range(4, 7); i < n; i++)
         {
             var b = new Bird(w, w.songbird, Random.Range(0.78f, 0.9f), false) { Place = over + new Vector3(Random.Range(-15f, 15f), Height, Random.Range(-15f, 15f)), Going = Random.onUnitSphere * 6 };
+            Swallow(b.Body);
             // Small and far: no shadow is worth its cost.
             foreach (var r in b.Body.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             birds.Add(new One { bird = b });
         }
+    }
+
+    /// The songbird made a swallow: long pointed hands and long narrow tail streamers, stretched along each bone from its parent.
+    static void Swallow(Rig body)
+    {
+        void Stretch(string name, string from, float along, float across)
+        {
+            var bone = body.bones[body[name]];
+            var way = bone.InverseTransformDirection(bone.position - body.bones[body[from]].position);
+            int axis = Mathf.Abs(way.x) > Mathf.Abs(way.y) ? Mathf.Abs(way.x) > Mathf.Abs(way.z) ? 0 : 2 : Mathf.Abs(way.y) > Mathf.Abs(way.z) ? 1 : 2;
+            var scale = Vector3.one * across;
+            scale[axis] = along;
+            bone.localScale = scale;
+        }
+        foreach (var side in new[] { "L", "R" })
+        {
+            Stretch("wrist" + side, "elbow" + side, 1.35f, 0.85f);
+            Stretch("finger" + side, "wrist" + side, 1.9f, 0.7f);
+        }
+        Stretch("tail", "root", 2.1f, 0.65f);
     }
 
     public IEnumerable<Vector3> Places { get { foreach (var o in birds) yield return o.bird.Place; } }

@@ -27,6 +27,7 @@ public static class SwallowCheck
         while (Directory.Exists(folder = $"Logs/swallows/{n:00}")) n++;
         Directory.CreateDirectory(folder);
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         var shore = player.transform.position;
         while (ground.SampleHeight(shore) + ground.transform.position.y > -0.05f) shore.x -= 0.3f;
         var swallows = w.Get<Swallows>();
@@ -43,11 +44,23 @@ public static class SwallowCheck
             cam.targetTexture = rt;
             BodyCheck.Render(cam, 20);
             RenderTexture.active = rt;
-            var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
             RenderTexture.active = null;
             Debug.Log($"SWALLOWS {name}: height {swallows.Height:0.0} m, birds at {string.Join(" ", swallows.Places.Select(p => p.y.ToString("0.0")))}");
+            if (cloud > 0)
+            {
+                // One close by, from the side, to see the shape.
+                var one = swallows.Places.First();
+                cam.transform.position = one + new Vector3(0.2f, 0.15f, 1.6f);
+                cam.transform.LookAt(one);
+                cam.fieldOfView = 35;
+                BodyCheck.Render(cam, 12);
+                RenderTexture.active = rt;
+                image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+                File.WriteAllBytes($"{folder}/3-close.jpg", image.EncodeToJPG(90));
+                RenderTexture.active = null;
+            }
             // Away before the next weather.
             Wildlife.Hour = () => 23; swallows.Tick(0.02f); Wildlife.Hour = () => 15;
         }

@@ -245,7 +245,7 @@ public class SpeciesTests
         foreach (var s in Species.All)
         {
             Assert.That(s.model, Is.Not.Empty, s.name);
-            Assert.That(s.lengthAtKg, Is.InRange(0.3f, 0.7f), s.name);
+            Assert.That(s.lengthAtKg, Is.InRange(0.3f, s.name == Species.Eel ? 0.95f : 0.7f), s.name); // an eel is long for its weight
             Assert.That(s.haunts, Is.Not.Empty, s.name);
             Assert.That(s.taste.Length, Is.EqualTo(Enum.GetValues(typeof(Offer)).Length - 1), s.name); // the hopper reads the caddis column
             foreach (var h in s.haunts)

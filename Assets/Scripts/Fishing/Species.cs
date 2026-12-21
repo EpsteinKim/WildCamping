@@ -229,8 +229,7 @@ public sealed class Species
         new()
         {
             // Up the brook from the lake on a dark night after rain, when the water is up and brown: it noses along the bed for worms and takes only what lies there.
-            // shortcut: drawn with the catfish's model until Tools/make_eel.py makes its own.
-            name = Eel, model = "catfish", lengthAtKg = 0.6f, pull = 14, nocturnal = true, white = true, taste = new[] { 0.3f, 1, 0.2f, 0.6f, 0.8f, 0, 0.1f },
+            name = Eel, model = "eel", lengthAtKg = 0.85f, pull = 14, nocturnal = true, white = true, taste = new[] { 0.3f, 1, 0.2f, 0.6f, 0.8f, 0, 0.1f },
             remark = "줄이 천천히 끌려갔다. 걸고 나니 바닥으로만 파고들었다.",
             nature = Nature.Eel,
             haunts = new Haunt[]

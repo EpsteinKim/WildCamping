@@ -15,6 +15,7 @@ public static class BodyCheck
     public static void Fish() => Run(a => Species(a, 0, 4));
     public static void Fish2() => Run(a => Species(a, 4, 4));
     public static void Fish3() => Run(a => Species(a, 8, 9));
+    public static void Eel() => Run(a => Species(a, System.Array.IndexOf(global::Species.Models, "eel"), 1));
     public static void Grip() => Run(Holding);
     public static void Catch() => Run(Play);
 

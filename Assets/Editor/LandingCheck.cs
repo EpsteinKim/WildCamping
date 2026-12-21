@@ -125,12 +125,13 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
-    static readonly (string kind, float kg)[] Close = { ("무지개송어", 0.8f), ("곤들매기", 0.6f), ("산천어", 0.3f), ("열목어", 1.3f), ("붕어", 0.5f), ("잉어", 2.5f), ("쏘가리", 0.8f), ("빙어", 0.02f), ("피라미", 0.06f), ("메기", 1.2f), ("자치", 6) };
+    static readonly (string kind, float kg)[] Close = { ("무지개송어", 0.8f), ("곤들매기", 0.6f), ("산천어", 0.3f), ("열목어", 1.3f), ("붕어", 0.5f), ("잉어", 2.5f), ("쏘가리", 0.8f), ("빙어", 0.02f), ("피라미", 0.06f), ("메기", 1.2f), ("자치", 6), ("뱀장어", 0.8f) };
 
     /// Each kind in the hands at arm's length, the camera a little closer, as one looks at a fish before letting it go. Five to a run: CloseUp0, CloseUp1, CloseUp2.
     public static void CloseUp0() => CloseUp(0);
     public static void CloseUp1() => CloseUp(5);
     public static void CloseUp2() => CloseUp(10);
+    public static void CloseUp3() => CloseUp(11);
 
     static void CloseUp(int from)
     {

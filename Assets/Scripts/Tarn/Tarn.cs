@@ -82,7 +82,7 @@ public class Tarn : MonoBehaviour
         water.enabled = away < 700 && p.y > Level - 4;
         Water = water.enabled ? water : null;
 
-        Voices.Run(shore, away < 260 ? SoundLevels.Ambience * 0.8f : 0);
+        Voices.Run(shore, away < 260 ? SoundLevels.Ambience * Mathf.Lerp(0.1f, 0.65f, Wind.Gust(p) * Wind.Force / Wind.Speed) : 0); // in a calm it lies like glass
         if (away < 260) Sounds(p);
 
         float far = (p - ring.position).magnitude;

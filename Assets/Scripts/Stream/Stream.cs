@@ -123,6 +123,7 @@ public class Stream : MonoBehaviour
             {
                 ref var k = ref run[i];
                 float d = new Vector3(k.at.x - here.x, k.level - here.y, k.at.y - here.z).sqrMagnitude + 1, force = k.drop * k.drop / d;
+                d *= 1 + 5 * (1 - Waterside.Broken(k)); // it sounds where it breaks, and a glide has a voice of its own (Waterside)
                 if (d < still) { still = d; calm = k.speed; quiet.transform.position = new Vector3(k.at.x, k.level, k.at.y); }
                 if (force > loud) { loud = force; step = new Vector3(k.at.x, k.level, k.at.y); drop = k.drop; }
             }

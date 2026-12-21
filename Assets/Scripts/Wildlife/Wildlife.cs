@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using Random = UnityEngine.Random;
 
-public enum WildSound { SongbirdCall, SongbirdWings, CrowCall, CrowWings, RaptorCall, LoonCall, LoonWings, Splash, FishRise, FishScatter, Hoof, DeerAlarm, HareRun, MothTap }
+public enum WildSound { SongbirdCall, SongbirdWings, CrowCall, CrowWings, RaptorCall, LoonCall, LoonWings, Splash, FishRise, FishScatter, Hoof, DeerAlarm, HareRun, MothTap, FishBolt, FishDimple }
 
 /// Keeps a few animals alive around the player and tells them what they can see, hear and smell.
 public class Wildlife : MonoBehaviour

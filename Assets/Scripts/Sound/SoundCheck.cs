@@ -7,8 +7,8 @@ using Unity.Collections;
 using UnityEngine;
 
 /// `-soundcheck <folder>`: plays through every place, surface and event faster than real time with the speakers off, records the
-/// mix to WAV files there and writes what sounded to sound.txt. Run it with Tools/check_sound.sh.
-public static class SoundCheck
+/// mix to WAV files there and writes what sounded to sound.txt. Run it with Tools/check_sound.sh. With `-new` only the rods, the fish, the waterside and the hot stone (SoundCheckNew).
+public static partial class SoundCheck
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Start()
@@ -25,7 +25,7 @@ public static class SoundCheck
     }
 
     [DefaultExecutionOrder(1000)]
-    class Runner : MonoBehaviour
+    partial class Runner : MonoBehaviour
     {
         public string folder;
 
@@ -35,6 +35,7 @@ public static class SoundCheck
         readonly List<string> order = new();
         readonly List<float> mix = new();
         AudioSource[] sources = Array.Empty<AudioSource>();
+        Transform ear;
         bool keep;
         float peak;
 
@@ -47,23 +48,29 @@ public static class SoundCheck
             if (Time.frameCount % 10 == 0) sources = FindObjectsByType<AudioSource>();
             foreach (var s in sources)
             {
-                if (!s || !s.clip || !s.isPlaying) continue;
+                if (!s || !s.clip || !s.isPlaying || s.mute) continue;
                 bool fresh = !seen.TryGetValue(s, out var old) || old.Item1 != s.clip || !s.loop && s.timeSamples < old.Item2;
                 seen[s] = (s.clip, s.timeSamples);
                 heard.TryGetValue(s.clip.name, out var h);
-                heard[s.clip.name] = (h.times + (fresh ? 1 : 0), Mathf.Max(h.loudest, s.volume));
+                // As loud as it reaches the ear: a loop on the far shore at full volume is not heard at full volume.
+                if (!ear) ear = FindAnyObjectByType<AudioListener>()?.transform;
+                float far = ear ? Vector3.Distance(s.transform.position, ear.position) : 0;
+                float reach = Mathf.Lerp(1, Mathf.Min(1, s.minDistance / Mathf.Max(far, 0.01f)), s.spatialBlend);
+                heard[s.clip.name] = (h.times + (fresh ? 1 : 0), Mathf.Max(h.loudest, s.volume * reach));
                 if (fresh && !s.loop) order.Add(s.clip.name);
             }
         }
 
         void Open() { heard.Clear(); order.Clear(); seen.Clear(); mix.Clear(); peak = 0; keep = true; }
 
-        void Close(string name)
+        /// Returns the level of the recording in dB.
+        double Close(string name)
         {
             keep = false;
             double power = 0;
             foreach (var v in mix) power += v * v;
-            report.WriteLine($"\n[{name}] {mix.Count / 2f / AudioSettings.outputSampleRate:0.0} s, rms {10 * Math.Log10(power / Math.Max(1, mix.Count) + 1e-12):0.0} dB, peak {20 * Mathf.Log10(peak + 1e-6f):0.0} dB");
+            double rms = 10 * Math.Log10(power / Math.Max(1, mix.Count) + 1e-12);
+            report.WriteLine($"\n[{name}] {mix.Count / 2f / AudioSettings.outputSampleRate:0.0} s, rms {rms:0.0} dB, peak {20 * Mathf.Log10(peak + 1e-6f):0.0} dB");
             foreach (var h in heard.OrderByDescending(h => h.Value.loudest)) report.WriteLine($"  {h.Key,-24} x{h.Value.times,-3} loudest {h.Value.loudest:0.00}");
             int twice = 0;
             for (int i = 1; i < order.Count; i++) if (order[i] == order[i - 1]) twice++;
@@ -73,6 +80,7 @@ public static class SoundCheck
             f.Write("RIFF".ToCharArray()); f.Write(36 + bytes); f.Write("WAVEfmt ".ToCharArray()); f.Write(16); f.Write((short)1); f.Write((short)2); f.Write(rate); f.Write(rate * 4); f.Write((short)4); f.Write((short)16); f.Write("data".ToCharArray()); f.Write(bytes);
             foreach (var v in mix) f.Write((short)(Mathf.Clamp(v, -1, 1) * 32767));
             File.WriteAllText(Path.Combine(folder, "so-far.txt"), report.ToString());
+            return rms;
         }
 
         static IEnumerator For(float seconds, Action each = null)
@@ -82,7 +90,7 @@ public static class SoundCheck
 
         IEnumerator Start()
         {
-            var work = Play();
+            var work = Array.IndexOf(Environment.GetCommandLineArgs(), "-new") < 0 ? Play() : New();
             // An exception must not leave a silent player behind.
             var stack = new Stack<IEnumerator>();
             stack.Push(work);

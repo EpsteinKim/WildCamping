@@ -21,6 +21,8 @@ public partial class Angler : MonoBehaviour
     public FishingSim Sim { get; private set; }
     public string Note { get; private set; } = "왼쪽 버튼을 눌렀다 놓으면 던집니다";
     public float CaughtKg { get; private set; }
+    /// Of the fish that is at the bait, on the hook or in the hand.
+    public float Kilograms => kg;
     /// Every fish of this journey, oldest first.
     public static List<Catch> Catches { get; private set; } = new();
 
@@ -240,7 +242,8 @@ public partial class Angler : MonoBehaviour
         return (p - Sites.Bay).magnitude < 90 ? "잠긴 나무 만" : (p - home).magnitude < 150 ? "동쪽 물가" : "먼 물가";
     }
 
-    float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
+    float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y is var y && (new Vector2(p.x, p.z) - Basins.Centre).sqrMagnitude < Basins.Rock * Basins.Rock ? Basins.Seen(new Vector2(p.x, p.z), y) : y;
 
     void LateUpdate()
     {
@@ -573,7 +576,7 @@ public partial class Angler : MonoBehaviour
             return;
         }
         var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(HangAt), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
-        fish.Hang(mouth, eye.position, dt);
+        fish.Hang(mouth, eye.position, dt, Who.nature.wriggle);
         ToMouth(n, t);
     }
 
@@ -662,7 +665,7 @@ public partial class Angler : MonoBehaviour
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
             var at = Vector3.Lerp(snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t);
-            if (t < 0.12f && !Big) fish.Hang(at, eye.position, dt); else fish.Rest(at, going, dt);
+            if (t < 0.12f && !Big) fish.Hang(at, eye.position, dt, Who.nature.wriggle); else fish.Rest(at, going, dt);
             if (!wet && at.y < bank.y + 0.02f) { wet = true; Ripple(0.9f, 0.4f, 0); }
             speed = 0;
             Cradle = fish.transform.TransformPoint(0, 0, Big ? -0.33f : -0.4f);

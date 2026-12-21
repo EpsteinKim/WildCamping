@@ -17,7 +17,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 오두막과 같은 Poly Haven wood_planks_grey, old_planks_02, CC0. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
-낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다. 소리는 새로 받지 않고 아래 Fishing 소리를 높낮이를 바꿔 쓴다.
+낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다.
 
 ## 소리와 음악
 
@@ -67,12 +67,26 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
   - Tiago CarvE: Pitões das Junias, Mountain Stream: Water Between Stones (aporee_69234_80476) → trickle
   - anguscarlyle: Slopes of Tromsdalstinden, First mountain stream (aporee_65128_75222) → rush
 
+- 물가와 물고기 (Assets/Audio/Water, Rise, 모두 radio aporee / archive.org, Public Domain Mark 1.0):
+  - Peter Cusack: Spremberg, Germany - Reeds hissing in the wind (aporee_14890_17361) → Water/reeds
+  - alas23/sala: Lithuania, Utena, reed leaves (aporee_16540_19196) → Water/reed, Fishing/tear
+  - Flavien Gillié: Vallée des artistes, Linkebeek, Belgique - Small stream, petit ruisseau (aporee_65196_75293) → Water/glide
+  - gabrielle.fry21: Currumbin Waters, Australia - Stones splashing (aporee_30928_35561) → Rise/slap
+  - Rise/roll, burst와 Fishing/spoon, minnow는 위의 "40 CC0 water / splash / slime SFX"에 합성한 물방울을 섞었다.
+- maciej janasik: fishing, casting a rod into the river (aporee_61394_70611). (Fishing/gear)
+- Frank Schulte: Ulflingen, conifer forest, trees in the wind (aporee_14433_16800). (Ambience/trunk_0, 1)
+- David Lagarde: Sound of Wind on top of the Canigou Mountain, 위와 같은 녹음 (Ambience/ridge)
+- pedrolotti: Frying potatoes in a wood burning stove (aporee_56411_64528). (Camp/fry_fat)
+- joshvandreumel: Bacon frying, 위와 같은 녹음에 합성한 거품을 섞음 (Camp/fry_wet)
+
 - 온천 (Assets/Audio/Spring, 모두 radio aporee / archive.org, Public Domain Mark 1.0):
   - Pierrot Desperes: Zombie Spring, Wildwood, Missouri, Zombie Spring Source (aporee_59512_68326) → bubble, under
   - Peter Cusack: Yachats, Oregon, Musical bubbling creak next to the 500 year old Sitka Spruce (aporee_65239_75338) → spill
 
 ### 직접 합성
-- Fishing/cast, nibble, reel, drag, strain, snap, slack와 Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이)
+- Fishing/cast, nibble, reel, drag, strain, snap, slack, line_air, stroke, tug, strip, pickup, flydown, flyreel, flyrun, throb, knock, snag, shake, free, bait, hum
+- Rise/sip, pop, dimple, swirl, bolt, patter, dip, Ambience/trunk_2~4, Rain/drop
+- Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이), dance, lay, peel
 
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).
@@ -129,7 +143,7 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush. (빌베리 덤불, 반드시 표시)
 - 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
 - 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.
-- 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 소리는 위의 발소리, 지글거리는 소리, 물고기 내려놓는 소리를 다시 썼다.
+- 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 돌 옮기는 소리는 위의 발소리를 다시 썼다.
 
 개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
 

@@ -3,7 +3,7 @@ using UnityEngine;
 /// Gives the animals their sounds.
 public class AnimalSounds : MonoBehaviour
 {
-    public AudioClip[] loons, crows, raptors, wings, splashes, rises, hooves, paws;
+    public AudioClip[] loons, crows, raptors, wings, splashes, hooves, paws;
 
     void OnEnable() => Wildlife.Heard += Play;
     void OnDisable() => Wildlife.Heard -= Play;
@@ -19,9 +19,9 @@ public class AnimalSounds : MonoBehaviour
             case WildSound.RaptorCall: Voices.Play(raptors, at, loud * 0.45f, 24, 1, 0.03f, true); break;
             case WildSound.SongbirdWings: Voices.Play(wings, at, loud * 0.25f, 2, 2.2f, 0.2f, true); break;
             case WildSound.LoonWings: Voices.Play(wings, at, loud * 0.5f, 8, 1.1f, 0.1f, true); break;
-            case WildSound.Splash: Voices.Play(splashes, at, loud, 8, 0.85f, 0.1f, true); break;
-            case WildSound.FishRise: Voices.Play(rises, at, loud * 0.6f, 5, 1, 0.15f, true); break;
-            case WildSound.FishScatter: Voices.Play(rises, at, loud * 0.4f, 2, 1.5f, 0.2f, true); break;
+            // A loon's feet patter along; whatever falls in with its whole body crashes.
+            case WildSound.Splash when loud < 0.5f: Voices.Play(splashes, at, loud, 8, 0.85f, 0.1f, true); break;
+            case WildSound.Splash or WildSound.FishRise or WildSound.FishScatter or WildSound.FishBolt or WildSound.FishDimple: FishWater.Heard(what, at, loud); break;
             case WildSound.Hoof: Voices.Play(hooves, at, loud * 0.8f, 5, 0.75f, 0.1f, true); break;
             case WildSound.HareRun: Voices.Play(paws, at, loud * 0.3f, 2, 1.5f, 0.15f, true); break;
         }

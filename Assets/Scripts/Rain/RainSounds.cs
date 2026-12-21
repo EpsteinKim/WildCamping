@@ -5,7 +5,7 @@ public class RainSounds : MonoBehaviour
 {
     public Terrain ground;
     public AudioClip open, leaves, stone, water, tarp, roof, drip;
-    public AudioClip[] thunder;
+    public AudioClip[] thunder, drops;
     public Transform tent, hut;
 
     AudioSource field, crowns, hard, lake, cloth, boards, late;
@@ -57,6 +57,17 @@ public class RainSounds : MonoBehaviour
         Voices.Run(cloth, rain * 0.85f);
         Voices.Run(boards, rain * 0.9f);
         Voices.Run(late, level * 0.7f * sky.Drip * dense * outside * (1 - 0.6f * sky.Rain));
+
+        // The first heavy drops before it begins, one here and one there, and the last ones out of the trees.
+        double now = Save.Clock() - Rain.Late(here); // the rain reaches this place later than the camp
+        var spell = Weather.Near(now);
+        float until = spell.Comes && spell.Strength > 0 ? (float)(spell.Start - now) : 9;
+        float often = until is > 0 and < 0.16f ? 5 * Mathf.InverseLerp(0.16f, 0, until) : 2.5f * sky.Drip * dense * Mathf.Clamp01(1 - 4 * sky.Rain);
+        if (Random.value < often * outside * dt)
+        {
+            var at = here + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 7) + Vector3.down * 1.1f;
+            Voices.Play(drops, at, Mathf.Lerp(0.08f, 0.5f, Random.value * Random.value), 1.5f, 1, 0.2f, true);
+        }
 
         // Now and then in steady rain, with minutes between, always far off.
         if (sky.Rain < 0.75f) return;

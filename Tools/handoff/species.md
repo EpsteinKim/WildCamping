@@ -3,6 +3,14 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Seventeenth round (2026-12-21): swallows
+- Wildlife/Swallows.cs (a Creature, its own file, joined in Wildlife's list): 4 to 6 birds (songbird rig, 0.8 size, no shadows, its LODs) over open water 25 to 70 m from the walker, 6:00 to 19:30, not in rain.
+- Height: 22 m over the water in fair weather; 1.2 m when rain is coming (Tomorrow.Rain, or low cloud over 0.55 now) or a hatch is on (Hatches.Now). In a hatch they hold over the day's feeding ground (Grounds) when it is within 220 m, so they point to where the fish rise. When low they dip to the surface now and then and leave a small ring.
+- Flight: each bird steers to a new point within 26 m of the centre, 9 m/s, quick beats then glides (Bird.Fly).
+- Sound: none. WildSound has no swallow; a WildSound.SwallowCall with a few short twitter clips, said when a bird passes within 20 m, is the hookup for the sound agent.
+- Pictures: Tools/unity.sh SwallowCheck.See "SWALLOWS SEEN", Logs/swallows/02 (1 high in fair weather, 2 skimming the lake with rain coming).
+- Not seen: the dipping in a hatch, and in a built game at all.
+
 ## Sixteenth round (2026-12-21): who lives where, and when
 SpeciesTests.EveryWaterHasFishAtEveryHour prints the whole table to the test log (3000 draws per cell, float bait). Gaps found and filled:
 - The reed beds by day had nothing: crucian now also 8:30 to 20:30 among thick weeds (new Haunt.inWeeds, the least Spot.weeds it needs), 30 %.

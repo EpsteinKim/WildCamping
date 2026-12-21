@@ -35,6 +35,7 @@ public static partial class SoundCheck
         readonly List<string> order = new();
         readonly List<float> mix = new();
         AudioSource[] sources = Array.Empty<AudioSource>();
+        Transform ear;
         bool keep;
         float peak;
 
@@ -51,7 +52,11 @@ public static partial class SoundCheck
                 bool fresh = !seen.TryGetValue(s, out var old) || old.Item1 != s.clip || !s.loop && s.timeSamples < old.Item2;
                 seen[s] = (s.clip, s.timeSamples);
                 heard.TryGetValue(s.clip.name, out var h);
-                heard[s.clip.name] = (h.times + (fresh ? 1 : 0), Mathf.Max(h.loudest, s.volume));
+                // As loud as it reaches the ear: a loop on the far shore at full volume is not heard at full volume.
+                if (!ear) ear = FindAnyObjectByType<AudioListener>()?.transform;
+                float far = ear ? Vector3.Distance(s.transform.position, ear.position) : 0;
+                float reach = Mathf.Lerp(1, Mathf.Min(1, s.minDistance / Mathf.Max(far, 0.01f)), s.spatialBlend);
+                heard[s.clip.name] = (h.times + (fresh ? 1 : 0), Mathf.Max(h.loudest, s.volume * reach));
                 if (fresh && !s.loop) order.Add(s.clip.name);
             }
         }

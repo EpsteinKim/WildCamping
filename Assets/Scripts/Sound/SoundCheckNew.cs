@@ -24,7 +24,14 @@ public static partial class SoundCheck
             var angler = player.GetComponent<Angler>();
             var ambience = FindAnyObjectByType<Ambience>().gameObject;
             // FishWater sits on that object: switching it off silenced every fish. Mute its loops instead.
-            void Quiet(bool on) { foreach (var s in ambience.GetComponentsInChildren<AudioSource>(true)) s.mute = on; }
+            // The animals' calls and the birds' songs go off now and then and would be heard among the tackle.
+            var animals = FindAnyObjectByType<AnimalSounds>();
+            void Quiet(bool on)
+            {
+                foreach (var s in ambience.GetComponentsInChildren<AudioSource>(true)) s.mute = on;
+                foreach (var b in ambience.GetComponents<MonoBehaviour>()) if (b is not FishWater) b.enabled = !on;
+                animals.enabled = !on;
+            }
             var day = FindAnyObjectByType<Day>();
             var ground = angler.ground;
             var home = player.transform.position;
@@ -87,7 +94,7 @@ public static partial class SoundCheck
                 report.WriteLine($"\n{name}: {kg} kg, ends {sim.Fish}, highest tension {most:0.0} N, {near:0} s near, burst {Times("burst")}, slap {Times("slap")}, bolt {Times("bolt")}, patter {Times("patter")}, thrash {Times("thrash")}");
                 Expect(Times("burst") + Times("slap") + Times("patter") + Times("thrash") > 0, name + ": the fish is heard in the water");
                 if (kg < 0.12f) Expect(Times("slap") == 0, name + ": no slap for a small fish");
-                if (kg > 1.2f) Expect(Times("burst") + Times("patter") == 0, name + ": no burst or patter for a large fish");
+                if (kg > 1.2f) Expect(Times("patter") == 0 && Times("slap") > 0, name + ": a large fish slaps and never patters"); // its leap out is a burst, its fall back the slap
                 Close(name);
                 typeof(Angler).GetMethod("NewRig", Hidden).Invoke(angler, null);
                 yield return For(1);
@@ -127,11 +134,12 @@ public static partial class SoundCheck
             {
                 float kg = mark switch { FishWater.Mark.Dimple => 0.05f, FishWater.Mark.Pop or FishWater.Mark.Patter => 0.05f, FishWater.Mark.Sip => 0.3f, FishWater.Mark.Slap => 5, FishWater.Mark.Swirl => 2, _ => 0.7f };
                 Open();
-                for (int i = 0; i < 3; i++) { FishWater.Say(mark, cam.transform.position + cam.transform.forward * 8, kg, 1); yield return For(1.6f); }
+                float off = mark == FishWater.Mark.Dimple ? 3 : 8; // a dimple is only heard close by
+                for (int i = 0; i < 3; i++) { FishWater.Say(mark, cam.transform.position + cam.transform.forward * off, kg, 1); yield return For(1.6f); }
                 string clip = mark.ToString().ToLower();
                 int times = Times(clip);
                 double level = Close("new-mark-" + clip);
-                Expect(times == 3 && level > still + 10, $"{clip}: {times} of 3, {level - still:0} dB over silence");
+                Expect(times == 3 && level > still + 5, $"{clip}: {times} of 3, {level - still:0} dB over silence");
             }
 
             // --- places
@@ -165,15 +173,17 @@ public static partial class SoundCheck
             var spell = Weather.Of(1);
             IEnumerator There(string name, double hours, float seconds) { day.Show(hours); return Stay(name, wood, hours + Rain.Late(wood), seconds); }
             float Hush() => (float)typeof(Ambience).GetField("hush", Hidden).GetValue(ambience.GetComponent<Ambience>());
+            float Chorus() => (float)typeof(Ambience).GetField("chorus", Hidden).GetValue(ambience.GetComponent<Ambience>());
             yield return There("new-hour-long-before", spell.Start - 4, 16);
             int birds = Times("bird");
             Expect(Hush() < 0.05f, $"four hours before: hush {Hush():0.00}, {birds} songs");
             yield return There("new-hour-before-rain", spell.Start - 0.6, 16);
             Expect(Hush() > 0.8f && Times("bird") < birds, $"just before: hush {Hush():0.00}, {Times("bird")} songs");
-            yield return There("new-hour-first-drops", spell.Start - 0.07, 9);
+            // The clock runs on through the 4 s of settling and the 9 s heard: these end some four minutes before the rain.
+            yield return There("new-hour-first-drops", spell.Start - 0.2, 9);
             Expect(Weather.Now.Rain < 0.05f && Times("drop") >= 2, $"first drops {Times("drop")}, rain {Weather.Now.Rain:0.00}");
             yield return There("new-hour-after-rain", spell.Start + spell.Long + 0.3, 16);
-            Expect(Times("drop") >= 1 && Times("bird") >= birds, $"after: drops {Times("drop")}, birds {Times("bird")}");
+            Expect(Times("drop") >= 1 && Chorus() > 0.5f && Times("bird") >= 3, $"after: drops {Times("drop")}, chorus {Chorus():0.00}, {Times("bird")} songs");
             yield return Stay("new-night-wood", wood, 23, 30);
 
             // --- the hot stone

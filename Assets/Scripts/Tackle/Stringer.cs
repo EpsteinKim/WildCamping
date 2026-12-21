@@ -6,6 +6,9 @@ using UnityEngine;
 public class Stringer : MonoBehaviour
 {
     public Transform stake;
+    /// For the cords from the stake to each gill: thin and dark.
+    public Material cord;
+    readonly List<LineRenderer> cords = new();
     Camper camper;
     Angler angler;
     Transform eye;
@@ -33,6 +36,9 @@ public class Stringer : MonoBehaviour
             float a = i * 2.4f + Mathf.Sin(Time.time * 0.4f + i) * 0.15f;
             var mouth = new Vector3(stake.position.x + Mathf.Cos(a) * 0.12f, level + 0.03f - 0.02f * i, stake.position.z + Mathf.Sin(a) * 0.12f);
             hung[i].Hang(mouth, eye.position, dt, 0.03f);
+            // From the fork just above the water, along the surface, to the gill.
+            var from = new Vector3(stake.position.x, level + 0.06f, stake.position.z);
+            for (int k = 0; k < 4; k++) cords[i].SetPosition(k, Vector3.Lerp(from, mouth, k / 3f) + Vector3.down * (0.015f * Mathf.Sin(k / 3f * Mathf.PI)));
         }
     }
 
@@ -53,6 +59,14 @@ public class Stringer : MonoBehaviour
             body.Dye(who.tint);
             hung.Add(body);
         }
+        while (cords.Count < hung.Count)
+        {
+            var line = new GameObject("Stringer cord").AddComponent<LineRenderer>();
+            line.transform.SetParent(transform, false);
+            (line.positionCount, line.widthMultiplier, line.sharedMaterial, line.shadowCastingMode) = (4, 0.004f, cord, UnityEngine.Rendering.ShadowCastingMode.Off);
+            cords.Add(line);
+        }
+        for (int i = 0; i < cords.Count; i++) cords[i].gameObject.SetActive(i < hung.Count);
         shown = camper.FishInBag;
     }
 }

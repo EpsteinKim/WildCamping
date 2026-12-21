@@ -127,21 +127,41 @@ public static class LiesBuilder
         // The stringer: a stake knocked into the bed a step out from the shore beside the camp, for the evening's kept fish.
         var foot = Along(3.5f);
         for (int i = 0; i < 20 && Y(foot) > -0.45f; i++) foot += Fall(foot) * 0.2f; // knee deep, so the fish hang in water
-        var stake = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Object.DestroyImmediate(stake.GetComponent<Collider>());
-        stake.name = "Stringer stake";
+        var stake = new GameObject("Stringer stake", typeof(MeshFilter), typeof(MeshRenderer));
         stake.transform.SetParent(root, false);
-        stake.transform.SetPositionAndRotation(new Vector3(foot.x, (Y(foot) + 0.5f) / 2, foot.y), Quaternion.Euler(R(-6, 6), 0, R(-6, 6)));
-        stake.transform.localScale = new Vector3(0.045f, (0.5f - Y(foot)) / 2, 0.045f);
+        stake.transform.SetPositionAndRotation(new Vector3(foot.x, Y(foot) - 0.15f, foot.y), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
+        stake.GetComponent<MeshFilter>().sharedMesh = Branch(0.65f - Y(foot));
         var wood = stake.GetComponent<MeshRenderer>();
-        wood.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/lies_wood_dry.mat") ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/World/deadwood.mat");
+        wood.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/bark.mat");
         wood.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var top = new GameObject("Stringer").transform;
         top.SetParent(root, false);
         top.position = new Vector3(foot.x, 0.5f, foot.y);
-        top.gameObject.AddComponent<Stringer>().stake = top;
+        var stringer = top.gameObject.AddComponent<Stringer>();
+        (stringer.stake, stringer.cord) = (top, AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"));
         Tarn(root);
         Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, {Bank(lie):0.0} m from the bank, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}, old masu at {ledge}, {Brook.Floor - Y(ledge):0.0} m deep, in the pool {Brook.InPool(new Vector3(ledge.x, Brook.Floor, ledge.y))}");
+    }
+
+    /// A green branch cut for a stake, `tall` metres from the point in the bed: a little bent, thinner at the top, a short fork left on it
+    /// a hand below the top for the cord, the top cut off slanting. One mesh, saved with the world.
+    static Mesh Branch(float tall)
+    {
+        var stem = new System.Collections.Generic.List<Vector3>();
+        for (int i = 0; i <= 10; i++) { float t = i / 10f; stem.Add(new Vector3(Mathf.Sin(t * 2.2f) * 0.035f, t * tall, Mathf.Sin(t * 1.3f + 0.4f) * 0.02f)); }
+        var fork = new[] { stem[8], stem[8] + new Vector3(0.05f, 0.09f, 0.01f), stem[8] + new Vector3(0.085f, 0.13f, 0.015f) };
+        var point = new[] { stem[0] + Vector3.down * 0.12f, stem[0] }; // sharpened where it goes into the bed
+        var parts = new[]
+        {
+            new CombineInstance { mesh = Tube.Along(stem, t => Mathf.Lerp(0.022f, 0.016f, t) * (t > 0.97f ? 0.9f : 1), 9), transform = Matrix4x4.identity },
+            new CombineInstance { mesh = Tube.Along(fork, t => Mathf.Lerp(0.009f, 0.005f, t), 6), transform = Matrix4x4.identity },
+            new CombineInstance { mesh = Tube.Along(point, t => Mathf.Lerp(0.002f, 0.022f, t), 9), transform = Matrix4x4.identity },
+        };
+        var mesh = new Mesh { name = "Stringer stake" };
+        mesh.CombineMeshes(parts, true, true);
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, "Assets/World/lies_stake.asset");
+        return mesh;
     }
 
     /// The foam lane along the camp's shore, which the prevailing wind (Wind.Heading) blows onto: shore points 3 m apart some 120 m either way,

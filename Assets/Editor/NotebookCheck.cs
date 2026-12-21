@@ -31,6 +31,17 @@ public static class NotebookCheck
         Caught("산천어", 0.22f, 2 * day + 10, "개울 웅덩이");
         Caught("열목어", 1.6f, 5 * day + 7.5, "폭포 밑", true);
         Save.Clock = () => 7 * day;
+        // Fish held up to the camera: pictures from earlier checks stand in for the player's.
+        Save.Folder = Path.GetFullPath("Logs/notebook/save");
+        Directory.CreateDirectory(Path.Combine(Save.Folder, "photos"));
+        Photos.All.Clear();
+        foreach (var (kind, kg, picture) in new[] { ("잉어", 4.6f, "Logs/landing/16/1-carp.jpg"), ("무지개송어", 0.6f, "Logs/landing/22/dry-1-wet.jpg"), ("무지개송어", 1.35f, "Logs/landing/16/4-taimen-boat.jpg"), ("열목어", 1.6f, "Logs/landing/16/3-lenok-held-in-water.jpg") })
+        {
+            string file = Path.GetFileName(picture).Replace(".jpg", "") + "-" + kind.GetHashCode().ToString("x") + ".jpg";
+            File.Copy(picture, Path.Combine(Save.Folder, "photos", file), true);
+            Photos.All.Add(new Photo { file = file, hours = 3 * day, kind = kind, kg = kg });
+        }
+        Debug.Log($"NOTEBOOK best trout print {Photos.Best("무지개송어")?.file} (should be the 1.35 kg one), carp {Photos.Best("잉어")?.file}, char {Photos.Best("곤들매기")?.file ?? "none"}");
         Flavour.Tasted.Clear();
         foreach (var k in new[] { "무지개송어", "잉어", "쏘가리", "빙어" }) Flavour.Ate(k); // eaten, done right
         int n = 1; string folder;

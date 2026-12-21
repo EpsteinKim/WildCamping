@@ -23,6 +23,10 @@ public partial class Angler : MonoBehaviour
     public float CaughtKg { get; private set; }
     /// Of the fish that is at the bait, on the hook or in the hand.
     public float Kilograms => kg;
+    /// The kind of the fish on the line or in the hands.
+    public string Kind => kind;
+    /// A landed fish is in the hands, to be kept or let go.
+    public bool Holding => Sim != null && Sim.Fish == FishState.Landed;
     /// The model of the fish on the line, which tells its kind to the sounds.
     public string Model => Who.model;
     /// How hard a big fish in the arms kicks just now, 0 to 1.

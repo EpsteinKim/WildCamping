@@ -56,6 +56,13 @@ public class PhotoCamera : MonoBehaviour
     {
         if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         if (Busy && !walker.enabled) { PutAway(); return; } // fell, or took hold of a rock
+        // A fish in both hands: no viewfinder, the camera hangs at the chest and takes what the eyes see.
+        if (!up && TryGetComponent<Angler>(out var holder) && holder.Holding)
+        {
+            Hint.Once("catch photo", "C를 누르면 손에 든 물고기를 사진으로 남깁니다");
+            if (Controls.Pressed(Key.C) && !taking) StartCoroutine(Snap(holder.Kind, holder.Kilograms));
+            return;
+        }
         if (Controls.Pressed(Key.C))
         {
             if (up) PutAway();
@@ -129,6 +136,22 @@ public class PhotoCamera : MonoBehaviour
         float d = Physics.Raycast(ray, out var hit, 2000, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : 2000;
         if (ray.direction.y < -0.001f) d = Mathf.Min(d, -ray.origin.y / ray.direction.y); // the water has no collider
         return Mathf.Clamp(d + 0.3f, 0.4f, 2000);
+    }
+
+    IEnumerator Snap(string kind, float kg)
+    {
+        taking = true;
+        yield return new WaitForEndOfFrame();
+        int h = cam.pixelHeight, w = Mathf.Min(h * 3 / 2, cam.pixelWidth);
+        var picture = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        var before = RenderTexture.active;
+        RenderTexture.active = cam.targetTexture;
+        picture.ReadPixels(new Rect((cam.pixelWidth - w) / 2, 0, w, h), 0, 0);
+        RenderTexture.active = before;
+        Photos.Keep(picture.GetPixels32(), w, h, kind, kg);
+        Destroy(picture);
+        Shot?.Invoke();
+        taking = false;
     }
 
     IEnumerator Take()

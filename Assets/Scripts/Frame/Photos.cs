@@ -9,6 +9,9 @@ public struct Photo
 {
     public string file;
     public double hours; // in-game, since the first midnight
+    /// A fish held up to the camera: its kind and weight. Empty for any other picture.
+    public string kind;
+    public float kg;
 }
 
 /// The photos of this journey, oldest first. The pictures are files in the save folder; the list is part of the save.
@@ -21,9 +24,9 @@ public static class Photos
     public static void Register() => Save.Part("photos", () => All, list => All = list ?? new());
 
     /// Writes the picture on another thread. Pixels are rows from the bottom up.
-    public static void Keep(Color32[] pixels, int width, int height)
+    public static void Keep(Color32[] pixels, int width, int height, string kind = null, float kg = 0)
     {
-        var photo = new Photo { file = $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.jpg", hours = Save.Clock() };
+        var photo = new Photo { file = $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.jpg", hours = Save.Clock(), kind = kind, kg = kg };
         All.Add(photo);
         string folder = Folder;
         Task.Run(() =>
@@ -64,6 +67,14 @@ public static class Photos
         if (picture.LoadImage(File.ReadAllBytes(path), true)) return picture;
         UnityEngine.Object.Destroy(picture);
         return null;
+    }
+
+    /// The picture of the biggest fish of a kind that was held up to the camera, if any.
+    public static Photo? Best(string kind)
+    {
+        Photo? best = null;
+        foreach (var p in All) if (p.kind == kind && (best == null || p.kg > best.Value.kg)) best = p;
+        return best;
     }
 
     public static string When(double hours) => $"{(int)(hours / 24) + 1}일째 {(int)(hours % 24)}시 {(int)(hours * 60 % 60):00}분";

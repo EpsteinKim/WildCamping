@@ -79,6 +79,18 @@ public class Notebook : MonoBehaviour
     /// Where the ink of each drawing begins and ends, top to bottom, as shares of its height (PlacesBuilder reads them off the pictures). Missing: the usual margins.
     public float[] inkTop, inkBottom;
 
+    readonly Dictionary<string, Texture2D> prints = new();
+
+    void OnDestroy() { foreach (var t in prints.Values) if (t) Destroy(t); }
+
+    /// The picture of the biggest fish of that kind held up to the camera, loaded once.
+    Texture2D Print(int k)
+    {
+        if (Photos.Best(Kinds[k]) is not { } best) return null;
+        if (!prints.TryGetValue(best.file, out var look)) prints[best.file] = look = Photos.Load(best);
+        return look;
+    }
+
     float InkTop(int k) => inkTop != null && k < inkTop.Length ? inkTop[k] : 0.15f;
     float InkBottom(int k) => inkBottom != null && k < inkBottom.Length ? inkBottom[k] : 0.85f;
 
@@ -102,6 +114,24 @@ public class Notebook : MonoBehaviour
                 var picture = LastPage.Box(page, left, BoxTop(i), Long[k], high);
                 picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
                 if (met.Count == 0) continue;
+                // The print of the biggest one held up to the camera, taped on the right; the notes keep left of it.
+                float wide = 850;
+                if (Print(k) is { } look)
+                {
+                    float px = close ? 640 : 610, py = Mathf.Max(Top(i) + (close ? 190 : 280), BoxTop(i) + high * InkBottom(k) + 30), pw = close ? 300 : 330;
+                    var card = LastPage.Box(page, px, py, pw, pw * 2 / 3 + 30);
+                    card.style.backgroundColor = new Color(0.94f, 0.93f, 0.89f);
+                    card.style.rotate = new UnityEngine.UIElements.Rotate(i % 2 == 0 ? 3 : -3);
+                    var shot = LastPage.Box(card, 10, 10, pw - 20, (pw - 20) * 2 / 3);
+                    (shot.style.backgroundImage, shot.style.unityBackgroundScaleMode) = (look, ScaleMode.ScaleAndCrop);
+                    foreach (float tx in new[] { pw * 0.1f, pw * 0.7f })
+                    {
+                        var tape = LastPage.Box(card, tx, -14, pw * 0.22f, 28);
+                        tape.style.backgroundColor = new Color(0.86f, 0.82f, 0.68f, 0.7f);
+                        tape.style.rotate = new UnityEngine.UIElements.Rotate(tx < pw / 2 ? -8 : 6);
+                    }
+                    wide = px - 120;
+                }
                 // The ruler under the lowest fin, the name under the ruler, and the notes in a hand small enough to end before the next drawing begins.
                 float ruler = BoxTop(i) + high * InkBottom(k) + 8;
                 Ruler(page, left, ruler, Long[k], met);
@@ -109,10 +139,10 @@ public class Notebook : MonoBehaviour
                 float end = i + 1 < many ? BoxTop(i + 1) + Long[k + 1] / 2 * InkTop(k + 1) - 12 : LastPage.High - 30;
                 var lines = Notes(met).ToList();
                 int name = close ? 78 : 92, size = close ? 50 : 58;
-                float Tall(int n, int s) => LastPage.Height(Kinds[k], n, 850) - 30 + lines.Sum(l => LastPage.Height(l, s, 850) - 18);
+                float Tall(int n, int s) => LastPage.Height(Kinds[k], n, wide) - 30 + lines.Sum(l => LastPage.Height(l, s, wide) - 18);
                 while (size > 32 && y + Tall(name, size) > end) { size -= 3; name = Mathf.Max(60, name - 4); }
-                y += paper.Write(page, 100, y, 850, Kinds[k], name) - 30;
-                foreach (var line in lines) y += paper.Write(page, 100, y, 850, line, size) - 18;
+                y += paper.Write(page, 100, y, wide, Kinds[k], name) - 30;
+                foreach (var line in lines) y += paper.Write(page, 100, y, wide, line, size) - 18;
             }
         }
     }

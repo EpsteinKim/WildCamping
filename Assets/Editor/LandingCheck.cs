@@ -125,6 +125,32 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    static readonly (string kind, float kg)[] Close = { ("무지개송어", 0.8f), ("곤들매기", 0.6f), ("산천어", 0.3f), ("열목어", 1.3f), ("붕어", 0.5f), ("잉어", 2.5f), ("쏘가리", 0.8f), ("빙어", 0.02f), ("피라미", 0.06f), ("메기", 1.2f), ("자치", 6) };
+
+    /// Each kind in the hands at arm's length, the camera a little closer, as one looks at a fish before letting it go. Five to a run: CloseUp0, CloseUp1, CloseUp2.
+    public static void CloseUp0() => CloseUp(0);
+    public static void CloseUp1() => CloseUp(5);
+    public static void CloseUp2() => CloseUp(10);
+
+    static void CloseUp(int from)
+    {
+        Open(33.5);
+        for (int i = from; i < Mathf.Min(from + 5, Close.Length); i++)
+        {
+            var (kind, kg) = Close[i];
+            Land(kind, kg, 3);
+            var fish = Of<Fish>(angler, "fish");
+            // From beside the eyes, a little nearer than the arms hold it: the head and flank fill the view.
+            var middle = fish.transform.TransformPoint(0, 0, -0.35f);
+            var from3 = cam.transform.position;
+            cam.transform.position = Vector3.Lerp(from3, middle, 0.35f);
+            cam.transform.LookAt(middle);
+            Shot($"close-{i:00}-{Species.Of(kind).model}", 24, 40);
+            cam.transform.position = from3;
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

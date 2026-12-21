@@ -364,3 +364,7 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 ## Rod under load
 - BuildRod: the shape between butt and tip is t^shape, shape from load (|bend|/1.1): spinning 3 to 2.1, fly 2.2 to 1.75 (lower exponents drew a straight, drooping rod). curve(1) is 1, so the tip, the line and the guides end where they did. Near the breaking load (75 to 100 %) the blank shivers 14 mm at mid-length, tip fixed.
 - TackleCheck.Bend: side views from below against the sky at 1.5, 6 and 19 N for both rods; the line slack and tight from the eye.
+
+## Night float
+- Angler.Glow (each Show): the luminous tip 3.5x emissive by night, 0.4 by day; the fluorescent orange 0.08 by night, 0.45 by day (same day curve as the fly line). Bite timing untouched.
+- TackleCheck.NightKit: float at 8, 15, 25 m lantern lit, 15 m unlit, at midnight (moon) and 03:30 (moon set).

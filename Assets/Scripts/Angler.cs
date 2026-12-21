@@ -132,6 +132,7 @@ public partial class Angler : MonoBehaviour
         var paint = new Material(whiteSkin);
         paint.SetColor("_EmissiveColor", new Color(0.7f, 1, 0.2f) * 0.4f);
         paint.SetFloat("_EmissiveExposureWeight", 0);
+        (tipGlow, bodyGlow) = (paint, bright);
         if (tackle)
         {
             var black = new Material(whiteSkin);
@@ -607,8 +608,19 @@ public partial class Angler : MonoBehaviour
         return rod.TransformPoint(end);
     }
 
+    Material tipGlow, bodyGlow;
+
+    /// By night the fluorescent paint has no light to give back and the luminous tip is what is seen; by day the other way round.
+    void Glow()
+    {
+        float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
+        tipGlow.SetColor("_EmissiveColor", new Color(0.7f, 1, 0.2f) * Mathf.Lerp(3.5f, 0.4f, day));
+        bodyGlow.SetColor("_EmissiveColor", new Color(1, 0.16f, 0.02f) * Mathf.Lerp(0.08f, 0.45f, day));
+    }
+
     void Show(float dt)
     {
+        Glow();
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
         if (Flying) { ShowFly(dt); return; }

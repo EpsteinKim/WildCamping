@@ -1149,4 +1149,53 @@ public static class TackleCheck
         Object.DestroyImmediate(side.gameObject);
         Debug.Log("BEND END");
     });
+
+    /// The float's glowing tip at night from the eye: at 8, 15 and 25 m with the lantern lit at the water's edge, and at 15 m in the dark, unlit;
+    /// the top row under the moon (midnight), the bottom row after it has set (half past three). The float is set where a cast would put it.
+    public static void NightKit() => Run("nightkit", 0, () =>
+    {
+        var shore = Shore();
+        var lantern = player.GetComponent<global::Lantern>();
+        lantern.Begin(camper);
+        var edge = shore; while (Ground(edge) < 0) edge.x += 0.1f;
+        Call(lantern, "Drop", new Pose(new Vector3(edge.x + 0.2f, Ground(edge + new Vector3(0.2f, 0, 0)), edge.z), Quaternion.identity));
+        var stand = shore + new Vector3(2.2f, 0, 0);
+        stand.y = Ground(stand);
+        Stand(stand, shore + new Vector3(-10, 0, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 120; i++) Step();
+        angler.enabled = false;
+        var bobber = Of<Transform>(angler, "bobber");
+        var onWater = player.GetComponent<LampOnWater>();
+        var eye = cam.transform.position;
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        cam.fieldOfView = 40;
+        int k = 0;
+        foreach (double hour in new[] { 24.0, 27.5 })
+        {
+            Save.Clock = () => hour;
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            foreach (var (far, lit) in new[] { (8f, true), (15f, true), (25f, true), (15f, false) })
+            {
+                Call(lantern, "Light", lit);
+                Call(onWater, "Update");
+                Call(angler, "Glow");
+                var at = shore + new Vector3(-far + (stand.x - shore.x), 0, 0); at.y = 0;
+                bobber.gameObject.SetActive(true);
+                bobber.SetPositionAndRotation(at, Quaternion.identity);
+                bobber.localScale = Vector3.one * Mathf.Max(1, Vector3.Distance(eye, at) / 3.5f); // as Angler.Show keeps it in the eye
+                cam.transform.rotation = Quaternion.LookRotation(at + Vector3.up * 0.2f - cam.transform.position);
+                BodyCheck.Render(cam, 4);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+                k++;
+            }
+        }
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/night.jpg", sheet.EncodeToJPG(90));
+        Debug.Log("NIGHTKIT END");
+    });
 }

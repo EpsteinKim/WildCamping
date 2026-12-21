@@ -79,11 +79,13 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 
 ## State on 2026-12-21
 Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 135 passed, 0 failed.
-Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-08: 51 ok, 0 WRONG; a WAV of each part in that folder.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-11 (without -w, on a scene this branch had built): 52 ok, 0 WRONG, no exception in the player log. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
 
 What the check measures now:
 - "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.
-- Fishing parts mute the Ambience object's loops and stop Ambience, Waterside and AnimalSounds, but leave FishWater on. Each mark is said three times, must be heard three times and rise over a measured silence (-62 dB): dimple +6 dB at 3 m; pop +7, patter +11, dip +12, sip +15, bolt +17, swirl, roll and burst +25, slap +32 at 8 m.
+- Fishing parts mute the Ambience object's loops and stop Ambience, Waterside, AnimalSounds and Wildlife (Risers say rises to FishWater straight), but leave FishWater on. Silence is measured after the tackle has settled and must hold no one-shot. Each mark is said three times, must be heard three times, and its loudest 50 ms must stand 10 dB over the loudest 50 ms of silence (rms over the whole recording hid short sounds and moved with the floor): dimple +15 dB at 3 m; pop +16, dip, patter +17, sip, bolt +23, swirl +26, roll +28, burst +29, slap +36 at 8 m (run-11).
+- In the game the small marks carry a little further (FishWater.near: dimple 3, pop 6, dip 3.5, patter 5 m).
+- The camera is left on, drawn empty: switched off, Camera.main was null and Trees, Lamp and Trickle threw every frame.
 - Fights: a 0.04 kg fish patters and never slaps; a 6.5 kg fish slaps and never patters (its leap out is a burst). A landed 0.45 kg trout hanging from the line twisted 2 times and dripped 19 times in 6 s.
 - Snag, shake, free, gear once each on spoon and minnow, the snag set up as Snags makes it (held by the ground, in the line's direction). The old WRONG was the check's: it set Sim.Stuck without the rest, so the lure came free at once.
 - Rain hours by the wood's own clock (Rain.Late): four hours before hush 0.00, 13 songs; just before hush 0.95, 1 song; the last minutes before rain 15 single drops at rain 0.00; after it 31 drops, chorus 1.00, 8 songs.

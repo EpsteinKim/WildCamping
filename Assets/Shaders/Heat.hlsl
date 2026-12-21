@@ -158,6 +158,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // A cut piece (_Spine.x below 0, see HotStone) keeps its own drawing: the flakes, the scales, the gills. Its picture says in alpha how near the edge it is.
     float cutPiece = step(_Spine.x, -0.5);
     done = lerp(done, lerp(skin, skin * 0.5 + float3(0.33, 0.275, 0.19), 0.75), cutPiece);
+    // A mushroom (_Spine.y 1 on a cut piece) gives off its juice: darker, browner, see-through at the thin parts, and wet.
+    float shroom = cutPiece * step(0.5, _Spine.y);
+    done = lerp(done, skin * float3(0.70, 0.55, 0.38) * (0.85 + 0.3 * mottle), shroom);
     float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 1.2 * mottle) * cutPiece;
     thin *= lerp(1, saturate(mottle * 1.6), cutPiece);
     float brown = flank.z * lerp(0.6 + 0.8 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * 0.5;
@@ -167,10 +170,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour = lerp(colour, float3(0.60, 0.36, 0.12), smoothstep(0.1, 0.7, brown) * 0.75);
     colour = lerp(colour, float3(0.33, 0.15, 0.04), smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
     colour = lerp(colour, float3(0.11, 0.04, 0.012), smoothstep(1.1, 1.6, brown + (speck - 0.5) * 0.45) * 0.9);
+    // A mushroom browns by darkening what it is, so that its gills and skin still show: chestnut, then nearly black.
+    float3 fried = lerp(skin, done, saturate(flank.y * 1.5)) * lerp(1, float3(0.58, 0.44, 0.32), smoothstep(0.1, 0.9, brown));
+    fried *= lerp(1, 0.35, smoothstep(0.9, 1.6, brown + (speck - 0.5) * 0.4));
+    colour = lerp(colour, fried, shroom);
     float black = smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1);
     surfaceData.baseColor = lerp(colour, float3(0.012, 0.010, 0.009), black);
     float oil = smoothstep(0.2, 0.9, brown) * (0.35 + 0.65 * mottle);
     surfaceData.perceptualSmoothness = lerp(lerp(0.4, 0.82, saturate(flank.x * 1.3 - 0.3)), 0.72, oil) * (1 - 0.8 * black);
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.55, 0.86, smoothstep(0.35, 0.75, mottle)) * (1 - 0.7 * black), shroom * saturate(flank.y * 2));
     surfaceData.metallic *= 1 - saturate(flank.y * 2);
 
     // Blisters as it browns.

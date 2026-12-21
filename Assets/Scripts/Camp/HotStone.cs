@@ -554,7 +554,7 @@ public class HotStone : Chore
     }
 
     /// Tells Heat.hlsl that this is no whole fish.
-    static readonly Vector3 Cut = new(-1, 0, 0);
+    static readonly Vector3 Cut = new(-1, 0, 0), Shroom = new(-1, 1, 0);
 
     void Paint(Shown s)
     {
@@ -566,7 +566,7 @@ public class HotStone : Chore
         }
         if (p.food == Food.Mushroom)
         {
-            for (int i = 0; i < s.bodies.Length; i++) Camper.Paint(block, s.soft[i], p.Sim, slices[i].bounds, Cut, Vector4.zero, null);
+            for (int i = 0; i < s.bodies.Length; i++) Camper.Paint(block, s.soft[i], p.Sim, slices[i].bounds, Shroom, Vector4.zero, null);
             return;
         }
         foreach (var body in s.bodies)

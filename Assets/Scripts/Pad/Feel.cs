@@ -11,7 +11,8 @@ public class Feel : MonoBehaviour
     Chopper chopper;
     Falls falls;
     Boat boat;
-    bool stuck;
+    bool stuck, taut;
+    float sinking = -1; // seconds until the anchor stone touches bottom
 
     void Start()
     {
@@ -38,7 +39,7 @@ public class Feel : MonoBehaviour
         switch (what)
         {
             case TackleSound.Bump: Rumble.Kick(Kick.Bump); break;
-            case TackleSound.Take: Rumble.Kick(Kick.Knock, Mathf.Lerp(0.6f, 1, angler.Kilograms)); break;
+            case TackleSound.Take: if (angler.Jigging) Rumble.Kick(Kick.Tick); else Rumble.Kick(Kick.Knock, Mathf.Lerp(0.6f, 1, angler.Kilograms)); break;
         }
     }
 
@@ -71,6 +72,24 @@ public class Feel : MonoBehaviour
 
     void Rowed(Vector3 at, float hard) => Rumble.Kick(Kick.Oar, hard);
 
+    Vector3? anchored;
+
+    /// The stone sinks for a moment and knocks on the ground; later the rope comes tight as the boat drifts back on it.
+    void Anchor()
+    {
+        var sim = boat ? boat.Sim : null;
+        var at = sim?.Anchor;
+        if (at != anchored)
+        {
+            if (at is { } stone && anchored == null) (sinking, taut) = (Mathf.Max(0.2f, sim.Bow.y - stone.y) / 2.5f, true); // sinks at some 2.5 m/s; laid out slack
+            anchored = at;
+        }
+        if (at is not { } down) { sinking = -1; return; }
+        if (sinking >= 0 && (sinking -= Time.deltaTime) < 0) Rumble.Kick(Kick.Bottom);
+        float slack = sim.Rope - Vector3.Distance(sim.Bow, down);
+        if (taut != Buzz.Taut(taut, slack) && (taut = !taut)) Rumble.Kick(Kick.Taut);
+    }
+
     void Update()
     {
         if (climber && climber.Sim != climbing)
@@ -83,6 +102,7 @@ public class Feel : MonoBehaviour
             if (boat) boat.Dipped -= Rowed;
             if (boat = Rower.Under) boat.Dipped += Rowed;
         }
+        Anchor();
         if (!angler || !Rumble.On) return;
         if (angler.Sim != sim)
         {

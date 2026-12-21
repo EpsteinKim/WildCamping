@@ -20,6 +20,9 @@ public static class PadCheck
         "W 줄을 타고 오르기  /  S 내려가기  /  E 바위 잡기",
         "Q  손에 든 낚싯대와 등에 멘 낚싯대를 바꿉니다",
         "N  낚은 물고기를 적는 수첩",
+        "루어가 배 밑 바닥에 닿았다. 오른쪽 버튼으로 늘어진 줄을 감고, 왼쪽 버튼으로 툭 들었다 떨어뜨리세요",
+        "E  닻 내리기        C를 누르면 손에 든 물고기를 사진으로 남깁니다",
+        "물 위에 날벌레가 떼로 난다. 줄을 감아 들이고 휠로 파리를 고르세요",
     };
 
     public static void Hints()
@@ -39,7 +42,7 @@ public static class PadCheck
             GL.LoadPixelMatrix(0, w, 0, h);
             for (int i = 0; i < lines.Length; i++)
             {
-                float y = h - 90 - i * 75;
+                float y = h - 60 - i * 62;
                 // Dark on every side, as Hint draws it.
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dy = -1; dy <= 1; dy++)

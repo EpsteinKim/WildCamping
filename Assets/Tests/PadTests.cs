@@ -33,6 +33,10 @@ public class PadTests
         Assert.That(PadMap.Words("W S  노 젓기      A D  돌기", PadFamily.Xbox), Is.EqualTo("스틱↑↓  노 젓기      스틱←→  돌기"));
         Assert.That(PadMap.Words("Tab  펴 보기, T로 꺼내 마십니다, 휠  고르기", PadFamily.PlayStation), Is.EqualTo("△  펴 보기, 십자↓로 꺼내 마십니다, L1 R1  고르기"));
         Assert.That(PadMap.Words("Shift 와 버튼", PadFamily.Xbox), Is.EqualTo("LB 와 트리거"));
+        Assert.That(PadMap.Words("E  닻 내리기", PadFamily.PlayStation), Is.EqualTo("×  닻 내리기"));
+        Assert.That(PadMap.Words("C를 누르면 손에 든 물고기를 사진으로 남깁니다", PadFamily.Xbox), Is.EqualTo("십자↑를 누르면 손에 든 물고기를 사진으로 남깁니다"));
+        Assert.That(PadMap.Words("줄을 감아 들이고 휠로 파리를 고르세요", PadFamily.Xbox), Is.EqualTo("줄을 감아 들이고 LB RB로 파리를 고르세요"));
+        Assert.That(PadMap.Words("오른쪽 버튼으로 늘어진 줄을 감고, 왼쪽 버튼으로 툭 들었다 떨어뜨리세요", PadFamily.PlayStation), Is.EqualTo("L2로 늘어진 줄을 감고, R2로 툭 들었다 떨어뜨리세요"));
         Assert.That(PadMap.Words("E  바위 잡기   왼쪽 버튼  던지기   Space  뛰기", PadFamily.Nintendo), Is.EqualTo("B  바위 잡기   ZR  던지기   A  뛰기"), "Nintendo labels by position");
         Assert.That(PadMap.Words("T로 담고, 휠  고르기", PadFamily.Nintendo), Is.EqualTo("십자↓로 담고, L R  고르기"));
         Assert.That(PadMap.Words("물이 20°C, 1.5kg, RT", PadFamily.Xbox), Is.EqualTo("물이 20°C, 1.5kg, RT"), "only keys change");
@@ -98,6 +102,8 @@ public class PadTests
         Assert.That(Buzz.Fade(0.1f, 0.2f, false), Is.EqualTo(0.25f).Within(1e-5f));
         Assert.That(Buzz.Fade(0.3f, 0.2f, false), Is.Zero);
         Assert.That(Buzz.Warning(0.7f, 0), Is.EqualTo(Vector2.zero), "no shudder far from breaking");
+        Assert.That(Buzz.Of(Kick.Tick).hard && Buzz.Of(Kick.Tick).seconds < Buzz.Of(Kick.Knock).seconds, "a jig take is a sharp tick");
+        Assert.That(!Buzz.Taut(false, 0.3f) && Buzz.Taut(false, 0.05f) && Buzz.Taut(true, 0.3f) && !Buzz.Taut(true, 0.6f), "a rope goes tight once, not with every wave");
         Assert.That(Buzz.Warning(0.98f, 0).y, Is.GreaterThan(0.8f));
         foreach (Kick k in System.Enum.GetValues(typeof(Kick)))
         {

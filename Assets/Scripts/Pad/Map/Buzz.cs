@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// Something felt once through the pad.
-public enum Kick { Nibble, Take, Knock, Bump, Strike, Leap, Snag, Freed, Snap, Landed, Oar, Split, Wedged, Missed, Grab, Hammer, Slip, Knocked, Fall, Death }
+public enum Kick { Nibble, Tick, Bottom, Taut, Take, Knock, Bump, Strike, Leap, Snag, Freed, Snap, Landed, Oar, Split, Wedged, Missed, Grab, Hammer, Slip, Knocked, Fall, Death }
 
 /// The shapes of the rumble, as motor speeds from 0 to 1: low is the heavy motor, high the fine one. No devices here.
 public static class Buzz
@@ -10,6 +10,9 @@ public static class Buzz
     public static (float low, float high, float seconds, bool hard) Of(Kick k) => k switch
     {
         Kick.Nibble => (0, 0.2f, 0.06f, false),     // the float is touched
+        Kick.Tick => (0, 0.9f, 0.04f, true),        // a jig taken on the drop: sharp and short
+        Kick.Bottom => (0.45f, 0.1f, 0.12f, false), // the anchor stone on the ground
+        Kick.Taut => (0.55f, 0.05f, 0.3f, false),   // its rope comes tight and the boat swings to it
         Kick.Take => (0.35f, 0.3f, 0.2f, false),    // it goes under
         Kick.Knock => (0.6f, 0.5f, 0.15f, false),   // a fish hits the lure
         Kick.Bump => (0.1f, 0.3f, 0.07f, false),    // a fish nudges it
@@ -55,6 +58,9 @@ public static class Buzz
         float near = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1, load));
         return new Vector2(0.5f * near, near * (Mathf.Repeat(time * 12, 1) < 0.5f ? 1 : 0.3f));
     }
+
+    /// Whether a rope is tight: it must sag half a metre before it counts as slack again, so the waves do not kick it over and over.
+    public static bool Taut(bool was, float slack) => slack < (was ? 0.5f : 0.1f);
 
     /// What the motors get: the stronger of all, times the player's setting.
     public static Vector2 Mix(Vector2 a, Vector2 b) => Vector2.Max(a, b);

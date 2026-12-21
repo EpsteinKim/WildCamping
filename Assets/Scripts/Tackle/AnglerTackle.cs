@@ -349,6 +349,8 @@ public partial class Angler
     Material flyFeather;
     Pouch pouch;
     bool wrongFly, jigging;
+    /// The lure worked up and down on the bottom under the boat.
+    public bool Jigging => jigging;
 
     Insect Hatching => Hatches.Now(Save.Clock(), Weather.Now.Rain);
 

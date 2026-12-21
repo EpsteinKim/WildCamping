@@ -646,7 +646,10 @@ public static class TackleCheck
         var f = angler.Sim.FloatPosition;
         Debug.Log($"NIGHT lamp {Lamplight.At}, float {f - shore}, edge {Lamplight.Edge(f):0.00}");
         Stand(stand + new Vector3(1.5f, 0, 2.5f), f + Vector3.up * 0.3f); // a step back and aside: the lantern in the picture too
-        Shot("float-by-lantern", 60, Step, 8);
+        var onWater = player.GetComponent<LampOnWater>();
+        onWater.SendMessage("Update"); // not called outside play
+        Debug.Log($"NIGHT glow {onWater.glow.enabled} at {onWater.glow.transform.position - shore}");
+        Shot("float-by-lantern", 60, () => { Step(); onWater.SendMessage("Update"); }, 8);
         Debug.Log("NIGHT END");
     });
 }

@@ -37,6 +37,7 @@ public partial class Angler
             weed = Lies.WeedEdge(cover.weeds),
             stone = cover.stones,
             lamp = Lamplight.Edge(at),
+            foam = FoamLane.At(at),
             inlet = InStream ? 0 : Lies.Inlet(Rill.Far(at)),
         };
         // A brook in spate: the fish leave the quick middle for the slack along the banks and behind the stones.
@@ -64,6 +65,7 @@ public partial class Angler
             Lie.Weed => "물풀 가장자리에서 물었다. 물고기는 풀 속에 숨었다가 가장자리로 나옵니다",
             Lie.Stone => "물속 큰 바위 곁에서 물었다. 바위 그늘 밑에 물고기가 숨어 있습니다",
             Lie.Lamp => "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다",
+            Lie.Foam => "바람이 몰아붙인 거품 줄에서 물었다. 바람 받는 물가에 먹이가 모입니다",
             _ => "물이 흘러드는 곳에서 물었다. 새 물이 먹이를 실어 옵니다",
         });
     }

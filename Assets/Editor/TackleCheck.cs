@@ -669,4 +669,20 @@ public static class TackleCheck
         }
         Debug.Log($"SPATE pool at {pool.at}; first days {string.Join(" ", Enumerable.Range(0, 8).Select(h => global::Spate.At(h * 12 + 12).ToString("0.00")))}");
     });
+
+    /// The foam lane the prevailing wind lays along the camp's shore, seen from the bank at noon and from a little higher.
+    public static void Foam() => Run("foam", 13, () =>
+    {
+        var lane = Object.FindAnyObjectByType<FoamLane>();
+        var line = lane.line;
+        var mid = line[line.Length / 2];
+        var inland = mid + (Shore() - mid).normalized * 4; inland.y = 0;
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        Stand(inland, line[Mathf.Min(line.Length - 1, line.Length / 2 + 6)]);
+        Shot("along-the-shore", 55);
+        cam.transform.SetPositionAndRotation(mid + (inland - mid) * 1.5f + Vector3.up * 6, Quaternion.LookRotation(mid - (mid + (inland - mid) * 1.5f + Vector3.up * 6)));
+        Shot("from-above", 60);
+        Debug.Log($"FOAM {line.Length} points from {line[0]} to {line[^1]}");
+    });
 }

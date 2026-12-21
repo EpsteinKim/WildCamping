@@ -3,13 +3,13 @@ using UnityEngine;
 
 /// Where a fish holds, as an angler reads it off the water: the line where quick water meets slow, the lip where the bottom falls away,
 /// shade over the water, sunken wood, the edge of a weed bed, a boulder, and the mouth where a stream comes in. Each is 0 to 1.
-public enum Lie { None, Seam, Drop, Shade, Wood, Weed, Stone, Inlet, Lamp }
+public enum Lie { None, Seam, Drop, Shade, Wood, Weed, Stone, Inlet, Lamp, Foam }
 
 public struct Reading
 {
-    public float seam, drop, shade, wood, weed, stone, inlet, lamp;
+    public float seam, drop, shade, wood, weed, stone, inlet, lamp, foam;
 
-    readonly (Lie, float)[] All => new[] { (Lie.Seam, seam), (Lie.Drop, drop), (Lie.Shade, shade), (Lie.Wood, wood), (Lie.Weed, weed), (Lie.Stone, stone), (Lie.Inlet, inlet), (Lie.Lamp, lamp) };
+    readonly (Lie, float)[] All => new[] { (Lie.Seam, seam), (Lie.Drop, drop), (Lie.Shade, shade), (Lie.Wood, wood), (Lie.Weed, weed), (Lie.Stone, stone), (Lie.Inlet, inlet), (Lie.Lamp, lamp), (Lie.Foam, foam) };
 
     public readonly (Lie lie, float strength) Best
     {

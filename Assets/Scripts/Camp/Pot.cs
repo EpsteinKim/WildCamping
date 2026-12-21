@@ -197,12 +197,15 @@ public class Pot : MonoBehaviour
         Float();
     }
 
-    /// Takes the salmon colour out of the painted steak.
+    /// The cut face of a white-fleshed fish, see Tools/make_steak.py.
+    public Texture whiteSteak;
+
+    /// A white-fleshed fish shows its own cut face, not the trout's.
     public void Tint(Transform bit, Food food)
     {
-        if (food != Food.Fish || !White) return;
+        if (food != Food.Fish || !White || !whiteSteak) return;
         var pale = new MaterialPropertyBlock();
-        pale.SetColor("_BaseColor", new Color(0.88f, 1.1f, 1.1f));
+        pale.SetTexture("_BaseColorMap", whiteSteak); // a colour over the trout's picture would tint its skin rim teal too
         foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
     }
 

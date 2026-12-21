@@ -52,6 +52,7 @@ public static class CampLifeBuilder
         pot.steam = CampBuilder.Particles("Pot steam", pot.transform, 2.4f, 0.55f, 0.09f, 0.42f, 0.06f);
         pot.steam.transform.localPosition = Vector3.up * 0.13f;
         pot.bits = new[] { Bare("slice"), Bare("berries_loose"), Bare("garlic_loose"), null, Bare("steak") };
+        pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
         CampBuilder.Prop("lid", 1.22f, 78, 0);
 
         var water = CampBuilder.Asset("stream", "HDRP/Lit");

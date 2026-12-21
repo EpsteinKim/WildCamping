@@ -144,32 +144,39 @@ public static class FoodBuilder
     // ---- fish
 
     /// The lines between the flakes run in a V over the side. 1 on a line.
-    static float Seam(float u, float v)
+    static float Seam(float u, float v) => Seam(u, v, out _);
+    /// The same lines, wider, for where the flesh parts when cooked: the mesh has only a few points across one.
+    static float Split(float u, float v) => Seam(u, v, out _, 0.18f);
+
+    /// The flakes (myomeres) are bands a couple of centimetres wide that point along the body: each line runs forward from the middle line, back again
+    /// towards the back and the belly (a W), and they lie closer towards the tail. `own` is a shade of its own for the band the point lies in.
+    static float Seam(float u, float v, out float own, float sharp = 1)
     {
         float w = Mathf.Abs(v + 0.05f);
-        // Not straight chevrons: each line bends back again near the back and the belly (a W), and they lie closer towards the tail.
-        float a = u * 15 + 2.2f * u * u + w * 1.7f - 0.45f * Mathf.Pow(w, 3) + 0.9f * Noise(u * 3, 0.5f) + 0.35f * Noise(u * 7, v * 2), row = Mathf.Floor(a);
-        float own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
-        return Mathf.Pow(Mathf.Abs(Mathf.Repeat(a, 1) - 0.5f) * 2, Mathf.Lerp(7, 16, own)) * (0.3f + 0.9f * own) * (0.55f + 0.9f * Mathf.PerlinNoise(u * 9 + 3, v * 5 + 7));
+        float a = u * 8 + 1.6f * u * u + w * 3.2f - 1.6f * Mathf.Pow(w, 2.2f) + 0.45f * Noise(u * 3, 0.5f) + 0.2f * Noise(u * 7, v * 2), row = Mathf.Floor(a);
+        own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
+        // A thin white line of fat between the bands, not an even ridge.
+        return Mathf.Pow(Mathf.Abs(Mathf.Repeat(a, 1) - 0.5f) * 2, Mathf.Lerp(22, 36, own) * sharp) * (0.7f + 0.5f * own) * (0.65f + 0.7f * Mathf.PerlinNoise(u * 9 + 3, v * 5 + 7));
     }
 
     /// One side of a fish without its bones: thick along the back, thin at the belly, narrow to the tail. The flesh looks to -x, the skin to +x, the head end is at +z. `left` is the share that is not eaten yet.
     static Mesh Fillet(float left) => Shell(60, 22, (i, j, side) =>
     {
         float v = Mathf.Sin((j / 22f * 2 - 1) * Mathf.PI / 2), u = Mathf.Min(1, i / 60f * (left < 1 ? left + 0.018f * Noise(v * 4, left * 9) - 0.012f * Mathf.Abs(Mathf.Sin(v * 5)) : 1));
-        float wide = Mathf.Lerp(0.023f, 0.066f, Mathf.Pow(Ease(-0.12f, 0.8f, u), 0.9f)) * Mathf.Sqrt(Mathf.Clamp01(0.3f + u / 0.05f));
-        if (left == 1) wide *= 1 - 0.4f * Mathf.Pow(Mathf.InverseLerp(0.88f, 1, u), 2.5f);
+        float wide = Mathf.Lerp(0.017f, 0.066f, Mathf.Pow(Ease(-0.12f, 0.8f, u), 0.9f)) * Mathf.Sqrt(Mathf.Clamp01(0.3f + u / 0.05f));
+        if (left == 1) wide *= 1 - 0.12f * Mathf.Pow(Mathf.InverseLerp(0.88f, 1, u), 2.5f); // cut square behind the head
         float ends = Mathf.Sqrt(Mathf.Clamp01(Mathf.Min(u / 0.05f, left < 1 ? 1 : (1 - u) / 0.035f)));
         float y = v * wide / 2 * (v < 0 ? 1 + 0.14f * Mathf.Sin(u * Mathf.PI) : 1) + (0.004f * Noise(u * 7, v > 0 ? 3 : 9) + 0.0016f * Noise(u * 31, v > 0 ? 5 : 1)) * v * v;
         // The cut behind the head slants.
         float z = FilletLong * (u - 0.5f) - 0.016f * v * Ease(0.7f, 1, u);
-        float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(v), 3.2f)), 0.5f) * ends;
-        float thick = Mathf.Lerp(0.0075f, 0.0165f, Ease(0, 0.6f, u)) * Mathf.Lerp(0.38f, 1, Ease(-0.95f, 0.25f, v)) * rim;
+        // Flat, thickest along the back, thinning to the belly flap and to the tail; not a puffed oval.
+        float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(v), 2.2f)), 0.75f) * ends;
+        float thick = Mathf.Lerp(0.0045f, 0.0135f, Ease(0, 0.6f, u)) * Mathf.Lerp(0.3f, 1, Ease(-0.95f, 0.25f, v)) * rim;
         float seam = Seam(u, v) * rim, groove = Mathf.Exp(-Mathf.Pow((v + 0.05f) / 0.07f, 2)) * rim;
         float x = side > 0 ? 0.0014f * rim : -thick + 0.0002f * seam + 0.0012f * groove + 0.0016f * Noise(u * 9, v * 4) * rim;
         // The skin draws together and pulls the ends up on the side of the flesh, which swells, and its flakes part.
         float l = u * 2 - 1;
-        var cooked = new Vector3(side > 0 ? x : x * 1.14f + 0.0009f * seam, y * 0.92f, z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2));
+        var cooked = new Vector3(side > 0 ? x : x * 1.14f + 0.0022f * Split(u, v) * rim, y * 0.92f, z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2));
         return (new Vector3(x, y, z), cooked, new Vector2(u, 0.25f + 0.235f * v + (side > 0 ? 0.5f : 0)));
     }, left < 1);
 
@@ -182,13 +189,14 @@ public static class FoodBuilder
         float high;
         if (t < 0.5f)
         {
-            float seam = Seam(u, v), fibre = Noise(s * 46 + Mathf.Abs(v) * 9, v * 34);
+            float seam = Seam(u, v, out float own), fibre = Noise(s * 46 + Mathf.Abs(v) * 9, v * 34);
             Color meat = white ? new Color(0.80f, 0.735f, 0.645f) : new Color(0.80f, 0.42f, 0.285f), line = white ? new Color(0.93f, 0.895f, 0.84f) : new Color(0.90f, 0.66f, 0.54f), dark = white ? new Color(0.60f, 0.42f, 0.345f) : new Color(0.60f, 0.25f, 0.17f);
-            c = Color.Lerp(meat, line, seam * 0.5f + 0.3f * Ease(-0.35f, -0.95f, v));
+            c = Color.Lerp(meat, line, seam * 0.8f + 0.3f * Ease(-0.35f, -0.95f, v));
+            c *= 0.93f + 0.12f * own; // each band a shade of its own
             // The dark muscle under the side line.
             c = Color.Lerp(c, dark, 0.5f * Mathf.Exp(-Mathf.Pow((v + 0.05f + 0.03f * soft) / 0.055f, 2)) * Ease(1, 0.2f, u * 0.8f));
-            c *= 1 + 0.16f * fibre + 0.3f * soft + 0.12f * fine;
-            high = -0.4f * seam + 0.14f * fibre + 0.5f * soft;
+            c *= 1 + 0.04f * fibre + 0.25f * soft + 0.03f * fine;
+            high = 0.08f * seam + 0.03f * fibre + 0.5f * soft + 0.25f * own; // the fat lines lie flush: white, not grooves
         }
         else
         {
@@ -198,9 +206,9 @@ public static class FoodBuilder
             if (!white) c = Color.Lerp(c, new Color(0.72f, 0.42f, 0.40f), 0.45f * Mathf.Exp(-Mathf.Pow((v - 0.02f) / 0.16f, 2)));
             float spot = Noise(s * 44, t * 24);
             if (!white && v > -0.15f) c = Color.Lerp(c, new Color(0.06f, 0.06f, 0.05f), Ease(0.2f, 0.27f, spot));
-            c *= 0.82f + 0.28f * scale + 0.12f * fine;
+            c *= 0.9f + 0.12f * scale + 0.05f * fine; // scales too small to stand out as lines
             c *= 1 + 0.3f * soft;
-            high = 0.16f * scale + 0.5f * soft;
+            high = 0.06f * scale + 0.5f * soft;
         }
         c.a = 1 - edge;
         return (c, high);

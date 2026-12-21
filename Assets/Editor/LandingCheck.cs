@@ -320,7 +320,7 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
-    /// Two fillets on the stone, close: the white one of a mandarin fish and the red one of a trout, raw, half cooked, done on the side that lay down and then turned, and burnt. A fifth picture shows the skin side.
+    /// Two fillets on the stone, close: the white one of a mandarin fish and the red one of a trout, raw flesh up, the skin side after 30 s on the stone, done skin side up, burnt, done flesh side up.
     public static void Fillets()
     {
         Open(33.5);
@@ -333,7 +333,7 @@ public static class LandingCheck
         angler.Rod.gameObject.SetActive(false);
         foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
         var call = typeof(HotStone);
-        foreach (var (name, first, second, turn) in new[] { ("1-raw", 0, 0, true), ("2-half-on-the-down-side", 30, 0, true), ("3-done", 60, 55, true), ("4-burnt", 190, 60, true), ("5-done-skin-up", 60, 55, false) })
+        foreach (var (name, first, second, turn) in new[] { ("1-raw", 0, 0, true), ("2-skin-side-after-30s", 30, 0, true), ("3-done-skin-side", 60, 55, true), ("4-burnt", 190, 60, true), ("5-done-flesh-side", 60, 55, false) })
         {
             var made = new System.Collections.Generic.List<GameObject>();
             foreach (var (kind, slot) in new[] { ("쏘가리", 0), ("무지개송어", 1) })
@@ -370,6 +370,7 @@ public static class LandingCheck
         var pot = player.GetComponent<Kettle>().pot;
         foreach (var name in new[] { "Awake", "Start" }) typeof(Pot).GetMethod(name, Own)?.Invoke(pot, null);
         player.transform.position = pot.transform.position + Vector3.back * 0.6f;
+        if (!pot.whiteSteak) pot.whiteSteak = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg"); // the scene is older than CampLifeBuilder
         foreach (var (kind, white) in new[] { ("무지개송어", false), ("쏘가리", true) })
         {
             pot.Sim.pieces.Clear();

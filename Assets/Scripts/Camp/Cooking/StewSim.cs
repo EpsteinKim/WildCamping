@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public enum Food { Mushroom, Berries, Garlic, Twigs, Fish, Caddis, Worm, Hopper, Scrap } // the last four are bait; saves hold the numbers
@@ -8,7 +9,7 @@ public enum Food { Mushroom, Berries, Garlic, Twigs, Fish, Caddis, Worm, Hopper,
 [Serializable]
 public class StewSim
 {
-    [Serializable] public class Piece { public Food food; public float cooked; } // 1 done, over 2.2 falling apart
+    [Serializable] public class Piece { public Food food; public float cooked; public string kind = ""; } // cooked: 1 done, over 2.2 falling apart; kind: of fish, see Flavour
 
     public const int Most = 6;
     const float Air = 12, Step = 0.1f, Bowl = 0.3f;
@@ -52,10 +53,10 @@ public class StewSim
         temperature = Air;
     }
 
-    public bool Add(Food food)
+    public bool Add(Food food, string kind = "")
     {
         if (food == Food.Twigs || pieces.Count >= Most || water < 0.1f) return false;
-        pieces.Add(new Piece { food = food });
+        pieces.Add(new Piece { food = food, kind = kind ?? "" });
         temperature = Mathf.Max(Air, temperature - (food == Food.Fish ? 14 : 4));
         return true;
     }
@@ -134,6 +135,10 @@ public class StewSim
         return true;
     }
 
+    static bool Closed(string word) => word.Length > 0 && word[^1] >= 0xAC00 && word[^1] <= 0xD7A3 && (word[^1] - 0xAC00) % 28 != 0;
+    static string With(string word) => Closed(word) ? "과" : "와";
+    static string Subject(string word) => Closed(word) ? "이" : "가";
+
     public string Taste()
     {
         bool fish = Has(Food.Fish), mushroom = Has(Food.Mushroom), garlic = Has(Food.Garlic), berries = Has(Food.Berries);
@@ -141,6 +146,11 @@ public class StewSim
         if (pieces.Exists(p => p.food == Food.Fish && p.cooked < 0.8f)) return "생선 속이 아직 차다. 조금 더 끓일 걸 그랬다";
         if (temperature < 45) return "다 식어 버렸다. 그래도 맛은 남아 있다";
         if (pieces.Exists(p => p.food == Food.Fish && p.cooked > 2.2f)) return "너무 오래 끓었다. 살이 다 풀어져 걸쭉하다";
+        // What the fish themselves gave: the mud of a carp goes only with long simmering or wild garlic, oily ones make it rich, two kinds make it deep.
+        var kinds = pieces.Where(p => p.food == Food.Fish && p.kind != "").Select(p => p.kind).Distinct().ToList();
+        if (pieces.Exists(p => p.food == Food.Fish && Flavour.For(p.kind).muddy > 0.5f && p.cooked < 1.6f) && !garlic) return "국물에서 흙내가 난다. 더 오래 끓이거나 산마늘을 넣을 걸 그랬다";
+        if (kinds.Count >= 2) return $"{kinds[0]}{With(kinds[0])} {kinds[1]}{(kinds.Count > 2 ? " 들이" : Subject(kinds[1]))} 한 냄비에서 섞였다. 국물이 여러 겹으로 깊다";
+        if (kinds.Count == 1 && Flavour.For(kinds[0]).oily >= 0.6f && !mushroom && !garlic && !berries) return $"{kinds[0]}{Subject(kinds[0])} 기름을 내어 국물이 진하고 고소하다";
         if (fish && mushroom && garlic) return "버섯 향이 밴 국물에 산마늘이 알싸하다. 더 바랄 것이 없다";
         if (fish && berries) return "베리가 터져 국물이 새콤하다. 생선과 뜻밖에 어울린다";
         if (fish && garlic) return "산마늘이 비린내를 걷어 갔다. 국물이 맑고 알싸하다";

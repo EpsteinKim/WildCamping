@@ -352,6 +352,7 @@ public static class TackleCheck
     public static void Waters() => Run("waters", 13, () =>
     {
         Save.Clock = () => 13;
+        Object.FindAnyObjectByType<Shallows>().Sow(); // play does it on enable; Shallows.At asks the last one sown
         foreach (var r in Object.FindObjectsByType<Rill>()) if (!Rill.Mouths.Contains(r.transform.position)) Rill.Mouths.Add(r.transform.position); // not enabled outside play
         var lake = Shore();
         Count(lake, 0, "lake by the camp");
@@ -359,6 +360,7 @@ public static class TackleCheck
         Call(angler, "Stow", false);
         var back = lake + new Vector3(3, 0, 0);
         Stand(back, lake + new Vector3(-8, -0.3f, 12)); Shot("lake-north", 55, () => Object.FindAnyObjectByType<Shallows>().Draw(cam), 26);
+        Stand(lake + new Vector3(4, 0, -12), lake + new Vector3(-4, 6, 9)); Shot("lake-firs", 60);
         var lies = GameObject.Find("Lies").transform;
         var rocks = lies.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("rock_") && t.parent == lies && t.position.y < 10).Take(3).Aggregate(Vector3.zero, (a, t) => a + t.position) / 3;
         var plants = Object.FindAnyObjectByType<Shallows>();

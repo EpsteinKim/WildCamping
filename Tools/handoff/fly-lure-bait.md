@@ -121,3 +121,10 @@ Supersedes parts of the round above: `Reading` now also has `weed` (the edge of 
 ## Weak, untested
 - Never in a built game. The tarn rings were not seen in edit mode (its surface's decals); the rill reads as a line of stones, no running water. Shade is nearly never the best lie: the water deeper than 0.4 m lies over 5 m from the trees. Shallows' Calm picture does not know the new weed bed, so its lilies sit on waves. Planting firs at the waterline changes Ground.asset.
 - Play test: `Tools/check_tackle.sh lure` and `fly` from the camp shore, casting to the fallen fir north of the camp; expect snags there and quicker takes than in the open lane.
+
+## Fixes after the first look (2026-12-21)
+- Fallen firs: each LOD mesh is cut by height where it lies (`LiesBuilder.Soaked`): `lies_wood_wet` (dark, glossy) below 0.12 m over the lake, `lies_wood_dry` (grey-brown) above; laid 0.05 m under the waterline at the butt and 0.3 m over the bed at the crown, so they lie half sunk. Add writes Assets/World/lies_fallen_*.asset and lies_wood_*.mat, like tackle_*: regenerated, not committed. The older firs of ShallowsBuilder still use the white `deadwood`.
+- Shore firs are terrain trees drawn by Trees from the forest's fir_*_look, so crowns, LODs and shadow meshes are the forest's own; seen whole in 16-waters/lake-firs.jpg.
+- `ShallowsBuilder.Calm(stands)` is public now and LiesBuilder calls it again, so the new pads lie on still water.
+- After this merge of integrate the committed scene did not open in edit checks (a roast material gone) until `Tools/unity.sh WorldBuilder.Build "WORLD BUILT"` was run here. The world files that were in this worktree before are in the stash "a37970846-regenerated-world-before-merge-2026-12-21".
+- Pictures: Logs/tackle-edit/16-waters. Counts unchanged: lake 12 %, tarn 14 %.

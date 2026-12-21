@@ -98,6 +98,7 @@ public static class LiesBuilder
 
         (shallows.stands, shallows.haunts) = (stands.ToArray(), haunts.ToArray());
         shallows.Sow();
+        ShallowsBuilder.Calm(stands); // so that the new pads lie on still water too
         EditorUtility.SetDirty(shallows);
 
         Tarn(root);
@@ -136,14 +137,53 @@ public static class LiesBuilder
     {
         var way = (Quaternion.Euler(0, 0, skew) * (Vector3)Fall(butt)).normalized;
         var top = butt + (Vector2)way * 8.5f;
-        var fir = Model("dead_fir_" + rng.Next(3), root, "deadwood", 0.5f, 0.2f, 0.004f);
-        var from = new Vector3(butt.x, Y(butt) + 0.12f, butt.y);
-        var to = new Vector3(top.x, Mathf.Max(Y(top) + 0.5f, -5), top.y);
+        int kind = rng.Next(3);
+        var fir = Model("dead_fir_" + kind, root, "deadwood", 0.5f, 0.2f, 0.004f);
+        var from = new Vector3(butt.x, Y(butt) - 0.05f, butt.y);
+        var to = new Vector3(top.x, Mathf.Max(Y(top) + 0.3f, -5), top.y);
         fir.transform.SetPositionAndRotation(from, Quaternion.FromToRotation(Vector3.up, to - from) * Quaternion.Euler(0, R(0, 360), 0));
         fir.transform.localScale = new Vector3(1.9f, (to - from).magnitude / 9, 1.9f);
         var trunk = fir.AddComponent<CapsuleCollider>();
         (trunk.radius, trunk.height, trunk.center) = (0.14f, 9, Vector3.up * 4.5f);
         haunts.Add(new Shallows.Haunt { kind = Shallows.Holds.Timber, from = butt, to = top, reach = 1.5f });
+        Soaked(fir, $"lies_fallen_{haunts.Count}");
+    }
+
+    /// Dark, soaked bark under the water and a hand above it, grey and dry higher up: each mesh cut in two by height where it now lies.
+    static void Soaked(GameObject tree, string name)
+    {
+        var wet = Wood("lies_wood_wet", new Color(0.34f, 0.29f, 0.24f), 0.5f);
+        var dry = Wood("lies_wood_dry", new Color(0.62f, 0.58f, 0.52f), 0.12f);
+        foreach (var f in tree.GetComponentsInChildren<MeshFilter>())
+        {
+            var src = f.sharedMesh;
+            var world = src.vertices.Select(v => f.transform.TransformPoint(v).y).ToArray();
+            var tris = src.triangles;
+            var under = new System.Collections.Generic.List<int>();
+            var over = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < tris.Length; i += 3)
+                (world[tris[i]] + world[tris[i + 1]] + world[tris[i + 2]] < 3 * 0.12f ? under : over).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
+            var mesh = Object.Instantiate(src);
+            mesh.name = name + "_" + f.name;
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(under, 0);
+            mesh.SetTriangles(over, 1);
+            string path = $"Assets/World/{mesh.name}.asset";
+            AssetDatabase.CreateAsset(mesh, path);
+            f.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            f.GetComponent<MeshRenderer>().sharedMaterials = new[] { wet, dry };
+        }
+    }
+
+    static Material Wood(string name, Color colour, float smooth)
+    {
+        string path = $"Assets/World/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/World/deadwood.mat")), path);
+        m.SetColor("_BaseColor", colour);
+        m.SetFloat("_Smoothness", smooth);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     static GameObject Model(string file, Transform root, string material, params float[] until)

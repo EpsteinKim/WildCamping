@@ -453,7 +453,7 @@ public static class TackleCheck
     public static void Old() => Run("old-trout", 19.2, () =>
     {
         Save.Clock = () => 19.2;
-        var old = Object.FindAnyObjectByType<OldTrout>();
+        var old = Object.FindObjectsByType<OldTrout>().First(o => o.kind == "무지개송어");
         var lie = old.transform.position;
         var bank = Enumerable.Range(0, 400).Select(i => lie + Quaternion.Euler(0, i % 36 * 10, 0) * Vector3.forward * (0.5f + i / 36 * 1.5f)).Where(p => Ground(p) > 0.05f).OrderBy(p => (p - lie).sqrMagnitude).First();
         Debug.Log($"OLD lie {lie}, {-Ground(lie):0.0} m deep, bank {Vector3.Distance(bank, lie):0.0} m off, about {Wise.About(19.2, 0)}");
@@ -466,7 +466,7 @@ public static class TackleCheck
         var risers = life.Get<Risers>();
         foreach (float late in new[] { 0.3f, 0.8f })
         {
-            float after = risers.Show(lie, Species.Of(OldTrout.Kind), OldTrout.Kg) + late;
+            float after = risers.Show(lie, Species.Of(old.kind), old.kg) + late;
             for (float t = 0; t < after - 8 / 60f; t += 1 / 60f) Tick();
             Shot($"roll-{late:0.0}", 40, Tick, 8);
             for (int i = 0; i < 300; i++) Tick();

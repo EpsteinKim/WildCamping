@@ -241,7 +241,7 @@ public partial class Angler
             thrown = splashed = deep = true; // before it is hooked: the place is noted then
             Sim.Hook(at, kg, might, comer.nature);
             TeachLie(at);
-            if (oldOne) OldTrout.Here?.Hooked();
+            if (oldOne) oldOne.Hooked();
             return;
         }
         Say(rose ? "너무 빨랐다. 입을 다물기 전에 채고 말았다" : "너무 일렀다. 물고기가 달아났다");
@@ -287,14 +287,14 @@ public partial class Angler
     {
         // The one that holds there in plain sight is the one it is about.
         if (life && life.Get<Holding>().Watched(bait)) { patience = 3; return; }
-        if (OldTrout.Here is { } old && old.Takes(bait, Way))
+        if (OldTrout.Taking(bait, Way) is { } old)
         {
-            comer = Species.Of(OldTrout.Kind);
-            Be(comer, OldTrout.Kg);
-            might = comer.might + comer.pull * OldTrout.Kg;
-            oldOne = true;
+            comer = Species.Of(old.kind);
+            Be(comer, old.kg);
+            might = comer.might + comer.pull * old.kg;
+            oldOne = old;
         }
-        else (comer, oldOne) = (Choose(waterAt - GroundAt(bait), out might), false);
+        else (comer, oldOne) = (Choose(waterAt - GroundAt(bait), out might), null);
         patience = 4;
         if (comer == null) return;
         for (int i = 0; i < 16; i++)

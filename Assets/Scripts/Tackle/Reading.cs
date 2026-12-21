@@ -9,7 +9,7 @@ public partial class Angler
     static readonly List<int> overhead = new();
     Reading reading;
     Vector3 readAt = Vector3.positiveInfinity;
-    bool oldOne; // the fish coming is the old trout
+    OldTrout oldOne; // the old fish of a lie, when it is the one coming
 
     Reading Read(Vector3 at)
     {

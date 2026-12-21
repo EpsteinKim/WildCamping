@@ -371,7 +371,11 @@ public partial class Angler
             might = comer.might + comer.pull * old.kg;
             oldOne = old;
         }
-        else (comer, oldOne) = (Choose(waterAt - GroundAt(bait), out might), null);
+        else
+        {
+            (comer, oldOne) = (Choose(waterAt - GroundAt(bait), out might), null);
+            foreach (var o in OldTrout.All) o.Tried(bait); // at its lie but not at its hour: a clue for the notebook
+        }
         patience = 4;
         if (comer == null) return;
         for (int i = 0; i < 16; i++)

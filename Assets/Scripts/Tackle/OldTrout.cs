@@ -12,8 +12,11 @@ public class OldTrout : MonoBehaviour
     /// Kinds whose old one has been seen rolling near by: the notebook then remembers it on that kind's page.
     public static readonly HashSet<string> Seen = new();
 
-    [System.Serializable] struct State { public double away; public bool seen; }
-    double away;
+    [System.Serializable] struct State { public double away, released, hooked; public bool seen, kept; public float kg; public int clues, catches; }
+    double away, released = -1, hooked = -1; // hours since the first midnight; -1 never
+    bool kept;
+    int clues, catches;
+    float first;
     float wait = 15;
     Angler angler;
     Wildlife life;
@@ -28,26 +31,76 @@ public class OldTrout : MonoBehaviour
         life = FindAnyObjectByType<Wildlife>();
         eye = Camera.main.transform;
         if (angler) angler.Did += Heard;
-        Save.Part("old " + kind, () => new State { away = away, seen = Seen.Contains(kind) }, a => { away = a.away; if (a.seen) Seen.Add(kind); else Seen.Remove(kind); });
+        first = kg;
+        catches = Angler.Catches.Count;
+        Save.Part("old " + kind, () => new State { away = away, seen = Seen.Contains(kind), released = released, hooked = hooked, kept = kept, kg = kg, clues = clues, catches = catches },
+            a => { away = a.away; if (a.seen) Seen.Add(kind); else Seen.Remove(kind); (released, hooked, kept, clues, catches) = (a.released == 0 && a.kg == 0 ? -1 : a.released, a.kg == 0 ? -1 : a.hooked, a.kept, a.clues, a.catches); kg = a.kg > 0 ? a.kg : first; });
+    }
+
+    /// Running water: a spate is its time too.
+    bool Brook => kind == "산천어";
+    void Learn(Wise.Clue c) => clues |= (int)c;
+
+    /// The notebook's further lines about this kind's old one, as they were earned: at most two, the later in this order (hour before loss before return), so the page stays short.
+    public static IEnumerable<string> Clues(string kind)
+    {
+        var old = All.Find(o => o.kind == kind);
+        if (!old || old.kept) yield break;
+        var lines = new List<string>();
+        if ((old.clues & (int)Wise.Clue.Spooked) != 0) lines.Add("가까이 가거나 바로 위에 떨구면 한동안 자취를 감춘다. 멀리서 살며시 내려놓아야 한다.");
+        if ((old.clues & (int)Wise.Clue.WrongHour) != 0) lines.Add(old.Brook ? "한낮의 맑은 물에서는 거들떠보지 않았다. 해 뜰 녘과 해 질 녘, 아니면 비에 물이 불어 흐려졌을 때다." : "한낮에 그 자리에 던져도 아무 일 없었다. 해 뜰 녘과 해 질 녘에만 먹는 듯하다.");
+        if ((old.clues & (int)Wise.Clue.Lost) != 0) lines.Add($"{old.place}의 큰 놈을 걸었다가 놓쳤다. 한 번 혼난 놈은 이틀은 나오지 않는다.");
+        if ((old.clues & (int)Wise.Clue.Returned) != 0) lines.Add($"놓아준 {old.place}의 큰 놈이 돌아왔다. 전보다 굵어졌다.");
+        for (int i = System.Math.Max(0, lines.Count - 2); i < lines.Count; i++) yield return lines[i];
+    }
+
+    /// A cast within its reach when it does not feed: it learns nothing, the angler a little.
+    public void Tried(Vector3 bait)
+    {
+        if (!Home || Flat(bait, Lie) > Wise.Reach * 2 || Mathf.Abs(bait.y - Lie.y) > 4) return;
+        double now = Save.Clock();
+        if (now >= away && !About) Learn(Wise.Clue.WrongHour);
+    }
+
+    /// What became of it after it was hooked: kept, let go, or lost. Read off the catches the angler writes down.
+    void Outcome()
+    {
+        var all = Angler.Catches;
+        // The last one is written when it is landed and marked let go only at the water: wait till it is out of the hands.
+        bool settled = !angler || angler.Sim == null || angler.Sim.Fish != FishState.Landed && !angler.Kneeling;
+        for (; catches < all.Count - (settled ? 0 : 1); catches++)
+        {
+            var c = all[catches];
+            if (c.kind != kind || Mathf.Abs(c.kg - kg) > 0.001f || hooked < 0) continue;
+            hooked = -1;
+            if (!c.released) { kept = true; continue; }
+            released = c.hours;
+            kg *= Wise.Grows; // a year older when it is met again
+        }
+        if (catches > all.Count) catches = all.Count; // a new game
+        // Hooked and neither landed nor on the line any more: it got away.
+        if (hooked >= 0 && Save.Clock() - hooked > 0.05 && angler && angler.Sim.Fish == FishState.None) { hooked = -1; Learn(Wise.Clue.Lost); }
     }
 
     /// The line the notebook writes under this kind once its old one was seen and not yet landed.
     public static string Note(string kind, IEnumerable<Catch> met)
     {
         var old = All.Find(o => o.kind == kind);
-        if (!old || !Seen.Contains(kind)) return null;
+        if (!old || !Seen.Contains(kind) || old.kept) return null;
         foreach (var c in met) if (c.kg >= old.kg - 0.01f) return null;
         return $"{old.place}에서 저녁마다 크게 구르는 놈이 있다.";
     }
 
     /// The place name of the old fish whose lie this is near, or null.
-    public static string Near(Vector3 at) => All.Find(o => o && Flat(at, o.Lie) < 6 && Mathf.Abs(at.y - o.Lie.y) < 4)?.place; // 6 m: the spot round the lie, wider than the fish's own reach
+    public static string Near(Vector3 at) => All.Find(o => o && !o.kept && Flat(at, o.Lie) < 6 && Mathf.Abs(at.y - o.Lie.y) < 4)?.place; // 6 m: the spot round the lie, wider than the fish's own reach
 
     public static OldTrout Taking(Vector3 bait, Tackle way) => All.Find(o => o.Takes(bait, way));
 
     Vector3 Lie => transform.position;
     static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
-    bool About => Wise.About(Save.Clock(), away);
+    /// At its lie at all: not kept, and back if it was let go.
+    bool Home => !kept && Wise.Home(Save.Clock(), released);
+    bool About => Home && Wise.About(Save.Clock(), away, Brook ? Spate.At(Save.Clock()) : 0);
 
     public bool Takes(Vector3 bait, Tackle way) => way != Tackle.Float && About && Flat(bait, Lie) < Wise.Reach && Mathf.Abs(bait.y - Lie.y) < 4;
 
@@ -55,6 +108,7 @@ public class OldTrout : MonoBehaviour
     public void Hooked()
     {
         away = Save.Clock() + Wise.Learnt;
+        hooked = Save.Clock();
         Hint.Once("old " + kind + " on", $"{place}의 큰 {kind}다. 버티세요");
     }
 
@@ -66,12 +120,14 @@ public class OldTrout : MonoBehaviour
     void Fright()
     {
         away = Save.Clock() + Wise.Down;
+        Learn(Wise.Clue.Spooked);
         life?.Get<Rings>()?.Drop(Lie, 3.2f, 0.9f); // the bow wave of a big fish going down
         Wildlife.Say(WildSound.FishScatter, Lie, 0.6f);
     }
 
     void Update()
     {
+        Outcome();
         if (!About || !eye) return;
         float far = Flat(eye.position, Lie);
         if (Mathf.Abs(eye.position.y - Lie.y) < 6 && Wise.Frightened(float.MaxValue, far)) { Fright(); return; }
@@ -82,6 +138,7 @@ public class OldTrout : MonoBehaviour
         Appetite.Rose(Lie, Time.time);
         if (far >= 35) return;
         Seen.Add(kind);
+        if (released >= 0) Learn(Wise.Clue.Returned); // the one let go, rolling at its lie again
         Hint.Once("old " + kind, $"{place}에서 큰 {kind}가 천천히 솟았다. 놀라게 하지 말고 그 앞에 가만히 내려놓아 보세요");
     }
 }

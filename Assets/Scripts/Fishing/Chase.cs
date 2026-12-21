@@ -22,14 +22,15 @@ public class Chase
     readonly System.Random random;
     readonly bool fly;
     Vector3 bait, last;
-    float timer, still, dragged, mood, keen;
+    float timer, still, dragged, mood, keen, picky, nip;
     double ahead;
-    bool moved;
+    bool moved, refusing;
 
-    /// `bold`: it has made up its mind and darts at it.
-    public Chase(Vector3 from, Vector3 bait, bool fly, int seed, bool bold = false)
+    /// `bold`: it has made up its mind and darts at it. `picky`: the chance that it comes up under a fly, looks it over and goes down again.
+    public Chase(Vector3 from, Vector3 bait, bool fly, int seed, bool bold = false, float picky = 0)
     {
         random = new System.Random(seed);
+        this.picky = picky;
         (At, last, this.bait, this.fly) = (from, from, bait, fly);
         keen = Range(0.7f, 1.6f);
         timer = 9;
@@ -48,7 +49,7 @@ public class Chase
         {
             ahead += Step;
             bait = Vector3.Lerp(from, to, Mathf.Clamp01((float)(ahead / dt)));
-            Think(Step, speed, moving);
+            Think(Step, speed, moving, floor);
             var next = At + Velocity * Step;
             next.y = Mathf.Max(next.y, Mathf.Min(floor + 0.06f, bait.y));
             At = next;
@@ -57,9 +58,10 @@ public class Chase
         bait = to;
     }
 
-    void Think(float h, Vector3 speed, float moving)
+    void Think(float h, Vector3 speed, float moving, float floor)
     {
         timer -= h;
+        nip -= h;
         // Drift: what a fly dragged by its line looks like. Still: a lure that nobody moves.
         dragged = Mathf.Clamp(dragged + (moving > 0.22f ? h : -h), 0, 1);
         still = moving > 0.12f ? 0 : still + h;
@@ -71,17 +73,28 @@ public class Chase
                 want = Beside(speed);
                 most = fly ? 1.1f : 2.2f;
                 if ((want - At).magnitude < 0.15f) { State = ChaseState.Near; timer = fly ? Range(0.3f, 1.1f) : 1; }
-                if (timer < 0) Leave();
+                if (timer < 0 || !fly && bait.y - floor < 0.18f) Leave();
                 break;
             case ChaseState.Near:
                 want = Beside(speed);
                 most = fly ? 1.4f : 2.4f;
-                if (fly) { if (timer < 0) State = ChaseState.Rising; break; }
+                if (fly)
+                {
+                    // Up under it, nose almost touching, drifting back with it; then down again without it.
+                    if (refusing) { want = bait + Vector3.down * 0.07f; most = 0.6f; if (timer < 0) Leave(); break; }
+                    if (timer < 0 && random.NextDouble() < picky) (refusing, timer) = (true, Range(0.8f, 1.8f));
+                    else if (timer < 0) State = ChaseState.Rising;
+                    break;
+                }
+                // Followed into water too shallow for it, at the bank or the angler's feet: it sheers off.
+                if (bait.y - floor < 0.18f) { Leave(); break; }
+                // A nip: a quick touch at the tail of the lure, and back.
+                if (nip > 0) { want = bait; most = 3; }
                 // A lure that stops after it ran is what it cannot bear.
                 if (moving > 0.3f) moved = true;
                 else if (moved && still > 0.15f) { moved = false; mood += 0.6f; }
                 mood += 0.12f * h;
-                if (timer < 0 && mood > keen * 0.5f) { timer = Range(1.2f, 3); if (random.NextDouble() < 0.6) Bumped?.Invoke(); mood += 0.1f; }
+                if (timer < 0 && mood > keen * 0.5f) { timer = Range(1.2f, 3); if (random.NextDouble() < 0.6) { Bumped?.Invoke(); nip = 0.25f; } mood += 0.1f; }
                 if (mood > keen) State = ChaseState.Rising;
                 if (still > 3.5f) Leave();
                 break;

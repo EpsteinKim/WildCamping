@@ -212,7 +212,9 @@ public class Shoal : Creature
             var to = centre - f.at; to.y = 0;
             var apart = Vector3.zero; var with = Vector3.zero;
             foreach (var o in fish) { if (o == f) continue; var d = f.at - o.at; float m = d.magnitude; if (m < 0.22f) apart += d / Mathf.Max(m, 0.02f) * (0.22f - m) * 4; else if (m < 0.8f) with += o.going; }
-            wish = to * 0.22f + apart + with * 0.06f + new Vector3(Wave(f.seed, time * 0.35f), 0, Wave(f.seed + 4, time * 0.35f)) * 0.16f;
+            // One heading for the whole shoal, that wanders slowly; each keeps to its neighbours' way, so they turn together.
+            var shared = new Vector3(Wave(7, time * 0.12f), 0, Wave(11, time * 0.12f)) * 0.2f;
+            wish = to * 0.22f + apart + with * 0.2f + shared + new Vector3(Wave(f.seed, time * 0.35f), 0, Wave(f.seed + 4, time * 0.35f)) * 0.04f;
             wish = Vector3.ClampMagnitude(wish, scared > 0 ? 0.6f : 0.24f);
             grip = 2.2f;
         }

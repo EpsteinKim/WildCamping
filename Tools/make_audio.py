@@ -789,6 +789,18 @@ def kinds():
     for i in range(2):
         x = put(silence(0.8), wood(rng.uniform(1.4, 1.8), 0.5, 0.5), 0)
         save(f"Fishing/snagwood_{i}", edges(put(x, creak(0.35, 30, 55, (190, 420, 800)), 0.07, 0.25), 0.002, 0.15), -24)
+    # A wavelet on a pebble beach: the run up and the backwash drawing the small stones after it.
+    for i in range(4):
+        long = rng.uniform(0.9, 1.3)
+        x = noise(long, 300, 2500) * np.sin(np.pi * np.linspace(0, 1, int(long * SR))) ** 2 * 0.25
+        x = put(silence(long + 0.3), x, 0)
+        put(x, crunch(long * 0.6, 90, 2500, 9000), long * 0.35, 0.7)
+        save(f"Water/pebbles_{i}", edges(x, 0.05, 0.2), -27)
+    # A wavelet into a hollow of rock: a hollow clop and the gulp of the air it shuts in.
+    for i in range(4):
+        x = put(silence(0.6), noise(0.08, 300, 2200) * fade(0.08, 0.02) * 0.6, 0)
+        put(x, bubble(rng.uniform(140, 260), 0.25, 0.05, 0.35), 0.01, 1)
+        save(f"Water/slap_{i}", edges(put(x, bubble(rng.uniform(380, 600), 0.2, 0.02), rng.uniform(0.06, 0.12), 0.4), 0.003, 0.12), -26)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

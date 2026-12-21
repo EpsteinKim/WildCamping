@@ -109,6 +109,29 @@ Taken, both CC0, level-matched to -20 like the rest by make_audio.py (music grou
 Not taken: Sunrise (Sudocolon, piano solo but 13 000 clipped samples, 1 min), pure morning (20 000 clipped), Sunrise Over Water (clipped, built from loops), November Snow (clipped, onsets 43: a beat), Bluebonnet and Catmint (clipped peaks), Calm Piano 1 (144 bpm), Waiting II (in a "Bittersweet" collection), Style of Harp (1.4 min, almost no dynamics: kept in mind), Lost in the Meadows (licence mixed with OGA-BY), Peaceful Forest (1 min), Blue Sunrise (licence unclear, onsets 10 with a 15 dB range), Piano Melody Solo 17 (-38 dB with onsets 49: sparse and hard).
 Credits: CREDITS.md and Assets/Art/Frame/Resources/credits.txt. The other music files come out re-encoded when the music group runs; they were not committed.
 
+## Water by where one stands, measured 2026-12-21 (run-16 before, run-17/18 after)
+Recordings of 10 to 16 s at 13:00, bands of the whole mix (Blender's decoder):
+
+| Place | rms dB | centroid Hz | <200 % | >4 kHz % | heard most |
+|---|---|---|---|---|---|
+| behind the fall | -23.7 | 1716 | 15 | 12 | cave 0.72, rumble 0.60, roar 0.35 |
+| plunge pool bank | -23.8 | 1069 | 13 | 4 | roar 0.74, rumble 0.60 |
+| 60 m below the fall | -23.9 | 774 | 16 | 1 | rumble 0.60 |
+| riffle | -26.1 | 1128 | 11 | 4 | trickle 0.42 |
+| glide | -28.2 | 1003 | 16 | 2 | glide, trickle 0.21 |
+| rock shore (34 degrees) | -25.0 | 1472 | 3 | 7 | lapping 0.92 |
+| camp shore | -27.2 | 1254 | 8 | 7 | lapping 0.62 |
+| reeds | -28.5 | 1034 | 12 | 4 | lapping, waves, reeds 0.20 |
+| tarn | -27.0 | 231 | 70 | 0 | ridge wind 0.69 |
+
+The fall's three places already differ (cave hiss behind it, the roar at the pool, a rumble further off), and so do riffle and glide (2 dB, brighter). What was wrong:
+- The distant rumble played at its full 0.60 at the pool and behind the fall, so near and far sounded alike underneath. Now it falls to 30 % within 25 m and is whole again from 120 m (Stream.Sound, one factor). Pool now: roar 0.74 and no rumble among the loudest.
+- The lake's edge sounded the same on every shore. Now Ambience.Wavelets plays, within 14 m of the water, a wavelet now and then by the shore at the nearest edge: over 28 degrees of slope a hollow clop of rock (Water/slap), on the pebble layer the run-up and the backwash through the stones (Water/pebbles), on sand, mud or grass only the lapping. Every 1.6 to 3.8 s, up to 2.5 times as often and twice as loud in a wind. Rock shore: 3 slaps, no pebbles; camp shore: 3 pebbles, no slaps.
+- The tarn was 70 % below 200 Hz: the ridge wind over its hollow at 0.69 was a constant low roar. Halved: 0.28 at the ear, the tarn -35.4 dB.
+Not changed: behind the fall is bright (the curtain's hiss); a human should say if it wants more boom.
+
+The fly-casting check had begun to fail after 44bc69b (fly aimed where one looks): between strokes the line keeps about 9 m/s, so the air never falls under 0.1 now. Plausible for a line that unrolls; the check now asks for a whisper (under 0.15) instead of silence.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.
@@ -120,7 +143,7 @@ Credits: CREDITS.md and Assets/Art/Frame/Resources/credits.txt. The other music 
 
 ## State on 2026-12-21
 Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 137 passed, 0 failed (SoundTests: the voice of each kind).
-Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-15: 59 ok, 0 WRONG, no exception in the player log (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-18: 60 ok, 0 WRONG, no exception in the player log. Before it run-15: 59 ok (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
 
 What the check measures now:
 - "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.

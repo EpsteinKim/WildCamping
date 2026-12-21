@@ -90,7 +90,7 @@ public class Waterside : MonoBehaviour
             over.transform.position = rim;
             float blow = Blow(rim);
             over.pitch = 0.85f + 0.3f * blow;
-            Voices.Run(over, level * Mathf.InverseLerp(150, 60, tarn) * (0.12f + 0.7f * Mathf.Pow(Mathf.Clamp01(blow), 1.4f)));
+            Voices.Run(over, level * Mathf.InverseLerp(150, 60, tarn) * (0.06f + 0.35f * Mathf.Pow(Mathf.Clamp01(blow), 1.4f))); // halved: the hollow is still, the wind only passes over
         }
         else Voices.Run(over, 0);
     }

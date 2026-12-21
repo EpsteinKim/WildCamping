@@ -223,6 +223,20 @@ public class TackleTests
     }
 
     [Test]
+    public void TheFishFeedSomewhereElseFromDayToDay()
+    {
+        Assert.That(Feeding.Today(3, 0.6f, 1), Is.EqualTo(Feeding.Ground.Mouth), "after rain, where the brook brings food in");
+        Assert.That(Feeding.Today(3, 0, 1.3f), Is.EqualTo(Feeding.Ground.Downwind), "a strong wind");
+        var days = System.Linq.Enumerable.Range(0, 12).Select(d => Feeding.Today(d, 0, 1)).ToList();
+        TestContext.WriteLine(string.Join(" ", days));
+        Assert.That(days.Distinct().Count(), Is.GreaterThanOrEqualTo(3), "ordinary days differ");
+        Assert.That(System.Linq.Enumerable.Range(0, 11).Count(d => days[d] == days[d + 1]), Is.LessThan(5), "and seldom twice running");
+        Assert.That(Feeding.Today(0, 0, 1), Is.EqualTo(Feeding.Ground.Downwind), "the first day by the camp");
+        Assert.That(Feeding.Near(10), Is.EqualTo(1));
+        Assert.That(Feeding.Near(60), Is.Zero);
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

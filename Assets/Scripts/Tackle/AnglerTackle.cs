@@ -83,6 +83,7 @@ public partial class Angler
 
     void MakeTackle()
     {
+        Save.Part("fly", () => Pattern, p => Tie(p));
         self = GetComponent<CharacterController>();
         cast = new FlyLine(eye.position + Vector3.up);
         lastEye = eye.localToWorldMatrix;
@@ -117,7 +118,7 @@ public partial class Angler
 
         // A dry fly: a brown body, a hackle that stands on the water, and a white wing that shows it to the angler.
         fly = new GameObject("Fly").transform;
-        var feather = Paint(whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
+        var feather = flyFeather = Paint(whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
         Part("Hook", Tube.Hook(0.011f), steel, fly);
         Part("Body", Tube.Along(new[] { new Vector3(0, 0, -0.011f), new Vector3(0, 0.0002f, -0.008f), new Vector3(0, 0.0004f, -0.004f), Vector3.zero }, t => 0.0011f + 0.0008f * t, 8), feather, fly);
         for (int i = 0; i < 14; i++)
@@ -310,7 +311,9 @@ public partial class Angler
 
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
-        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, comer != null ? 0.35f * comer.shy : 0); // the wary kinds look a fly over and often leave it
+        wrongFly = Way == Tackle.Fly && !Hatches.Matches(Pattern, Hatching);
+        // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
+        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0));
         chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
         chase.Took += Took;
         fish.Weigh(kg);
@@ -335,8 +338,38 @@ public partial class Angler
     }
 
     /// Everything about the other rods that goes on after the line has moved.
+    /// The fly on the line, an index into Hatches.Flies.
+    public int Pattern { get; private set; }
+    Material flyFeather;
+    Pouch pouch;
+    bool wrongFly;
+
+    Insect Hatching => Hatches.Now(Save.Clock(), Weather.Now.Rain);
+
+    /// Ties on one of the three flies: its body and hackle are coloured and sized like the insect it stands for.
+    public void Tie(int pattern)
+    {
+        Pattern = (pattern % Hatches.Flies.Length + Hatches.Flies.Length) % Hatches.Flies.Length;
+        if (!flyFeather) return;
+        flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), _ => new Color(0.33f, 0.2f, 0.1f) });
+        fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, _ => 1 });
+    }
+
+    /// With the fly in the hand, the wheel goes through the box.
+    void ChooseFly()
+    {
+        if (!pouch) pouch = GetComponent<Pouch>();
+        if (Way != Tackle.Fly || !Idle || cast.Casting || cast.Wet || (pouch && pouch.Open)) return;
+        float wheel = Controls.Wheel;
+        if (wheel == 0) return;
+        Tie(Pattern + (wheel > 0 ? 1 : -1));
+        Did?.Invoke(TackleSound.Change, tip);
+        Say(Hatches.Flies[Pattern] + "를 달았다");
+    }
+
     void TackleTick(float dt, bool pressed)
     {
+        ChooseFly();
         float pace = (transform.position - lastStood).magnitude / dt;
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;
@@ -356,6 +389,7 @@ public partial class Angler
         if (chase.State != ChaseState.Gone) return;
         if (had) Say(Way == Tackle.Fly ? "늦었다. 파리를 뱉어 버렸다" : "늦었다. 루어를 뱉어 버렸다");
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
+        else if (wrongFly) Teach("match", "물고기가 파리를 보고 돌아섰다. 물 위의 날벌레와 다른 파리다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
         else if (Way == Tackle.Fly && drag > 0.22f) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
         Lose();
     }
@@ -478,6 +512,7 @@ public partial class Angler
         {
             Did?.Invoke(TackleSound.FlyDown, at);
             if (Silent(at)) { lies = down; return; }
+            if (Hatching != Insect.None) Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
@@ -488,6 +523,7 @@ public partial class Angler
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
+        if (Hatching != Insect.None && Hatches.Matches(Pattern, Hatching)) looking *= 1.8f; // the fly they are looking for
         if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0) Come(at);
     }
 

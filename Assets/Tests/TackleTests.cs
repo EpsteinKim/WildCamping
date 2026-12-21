@@ -239,6 +239,20 @@ public class TackleTests
     }
 
     [Test]
+    public void AHatchWantsAFlyLikeIt()
+    {
+        Assert.That(Hatches.Now(13, 0), Is.EqualTo(Insect.None), "noon");
+        Assert.That(Hatches.Now(19, 0.5f), Is.EqualTo(Insect.None), "rain");
+        var evenings = System.Linq.Enumerable.Range(0, 10).Select(d => Hatches.Now(d * 24 + 19, 0)).ToList();
+        TestContext.WriteLine(string.Join(" ", evenings));
+        Assert.That(evenings, Has.Member(Insect.Midge).And.Member(Insect.Mayfly));
+        Assert.That(Hatches.Now(3 * 24 + 6, 0), Is.EqualTo(Hatches.Now(3 * 24 + 19, 0)), "one kind all day");
+        Assert.That(Hatches.Matches(1, Insect.Midge) && Hatches.Matches(2, Insect.Mayfly), Is.True);
+        Assert.That(Hatches.Matches(0, Insect.Midge) || Hatches.Matches(2, Insect.Midge) || Hatches.Matches(0, Insect.Mayfly), Is.False);
+        Assert.That(Hatches.Matches(0, Insect.None), Is.True, "out of a hatch the brown fly does");
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

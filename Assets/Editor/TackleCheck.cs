@@ -504,4 +504,36 @@ public static class TackleCheck
         }
         Debug.Log("DAYS END");
     });
+
+    /// A midge evening and a mayfly evening over the water by the camp, and the colour and size of the three flies.
+    public static void Hatch() => Run("hatch", 19, () =>
+    {
+        int Day(Insect kind) => Enumerable.Range(1, 30).First(d => Hatches.Now(d * 24 + 19, 0) == kind);
+        var shore = Shore();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        foreach (var kind in new[] { Insect.Midge, Insect.Mayfly })
+        {
+            double clock = Day(kind) * 24 + 18.6;
+            Save.Clock = () => clock;
+            Object.FindAnyObjectByType<Day>().Show(clock);
+            Stand(shore, shore + new Vector3(-8, 0.8f, 0));
+            for (int i = 0; i < 600; i++) life.Tick(1 / 60f);
+            var midges = life.Get<Midges>();
+            var middle = ((Vector3[])typeof(Midges).GetField("middle", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(midges))[0];
+            Stand(shore, middle);
+            Debug.Log($"HATCH {kind} on day {Day(kind)}, cloud at {middle - shore}, weather rain {Weather.Now.Rain:0.00}");
+            Shot($"evening-{kind}", 45, () => life.Tick(1 / 60f), 26);
+        }
+        // The flies themselves: the colour and size each is tied with (a close picture of the fly came out empty in edit mode).
+        angler.enabled = true;
+        angler.TakeUp(Tackle.Fly, true);
+        var fly = Of<Transform>(angler, "fly");
+        for (int k = 0; k < 3; k++)
+        {
+            angler.Tie(k);
+            Debug.Log($"HATCH fly {k} {Hatches.Flies[k]}: colour {Of<Material>(angler, "flyFeather").GetColor("_BaseColor")}, size {fly.localScale.x:0.0}");
+        }
+        Debug.Log("HATCH END");
+    });
 }

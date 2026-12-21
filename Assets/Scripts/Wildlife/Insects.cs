@@ -49,9 +49,10 @@ public class Midges : Creature
 
     void Draw(int c)
     {
-        float t = w.Now, pixel = 2 * Mathf.Tan(w.eye.fieldOfView * Mathf.Deg2Rad / 2) / w.eye.pixelHeight;
+        bool mayfly = Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.Mayfly;
+        float t = w.Now * (mayfly ? 0.45f : 1), pixel = 2 * Mathf.Tan(w.eye.fieldOfView * Mathf.Deg2Rad / 2) / w.eye.pixelHeight;
         var drift = w.Breeze.normalized * 0.25f * Wave(c + 9, t * 0.3f);
-        int n = Mathf.RoundToInt(Each * shown[c]);
+        int n = Mathf.RoundToInt(Each * shown[c] * (mayfly ? 0.35f : 1));
         for (int i = 0; i < n; i++)
         {
             var s = seeds[i];
@@ -59,7 +60,8 @@ public class Midges : Creature
             float bounce = Mathf.Abs(Mathf.Sin(t * (1.6f + s.x * 0.012f) + s.y));
             var p = middle[c] + drift + new Vector3(Wave(s.x, t * 0.7f) * 0.7f + Wave(s.z, t * 2.3f) * 0.14f, bounce * 0.55f + Wave(s.y, t * 0.5f) * 0.6f, Wave(s.z + 5, t * 0.7f) * 0.7f + Wave(s.y + 5, t * 2.1f) * 0.14f);
             // Never thinner than a pixel or they flicker.
-            float size = Mathf.Max(0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 2.2f);
+            // On a mayfly evening they are larger and few, and climb and drop more slowly: what a fish rises to, and the fly to match.
+            float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 2.2f);
             at[c][i].prevObjectToWorld = at[c][i].objectToWorld;
             at[c][i].objectToWorld = Matrix4x4.TRS(p, Quaternion.Euler(20, s.x * 40 + t * 90 * Wave(s.y, t), 0), Vector3.one * size);
         }

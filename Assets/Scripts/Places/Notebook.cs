@@ -116,11 +116,13 @@ public class Notebook : MonoBehaviour
                 if (met.Count == 0) continue;
                 // The print of the biggest one held up to the camera, taped over the tail end of the drawing on the right, its foot level with the name: the notes below keep the whole width.
                 const float wide = 850;
+                float under = 0, beside = wide; // lines above the foot of the print end before it
                 if (Print(k) is { } look)
                 {
                     float pw = close ? 270 : 320, ph = pw * 2 / 3 + 30, px = 1024 - pw - 50;
                     float py = Mathf.Max(Top(i) + (close ? 195 : 285), BoxTop(i) + high * InkBottom(k) + 12) + (close ? 70 : 85) - ph;
                     var card = LastPage.Box(page, px, py, pw, pw * 2 / 3 + 30);
+                    (under, beside) = (py + ph + 10, px - 100 - 30);
                     card.style.backgroundColor = new Color(0.94f, 0.93f, 0.89f);
                     card.style.rotate = new UnityEngine.UIElements.Rotate(i % 2 == 0 ? 3 : -3);
                     var shot = LastPage.Box(card, 10, 10, pw - 20, (pw - 20) * 2 / 3);
@@ -141,11 +143,15 @@ public class Notebook : MonoBehaviour
                 int name = close ? 78 : 92, size = close ? 50 : 58;
                 float Tall(int n, int s) => LastPage.Height(Kinds[k], n, wide) - 30 + lines.Sum(l => LastPage.Height(l, s, wide) - 18);
                 while (size > 32 && y + Tall(name, size) > end) { size -= 3; name = Mathf.Max(60, name - 4); }
+                while (lines.Count > 3 && y + Tall(name, size) > end) lines.RemoveAt(lines.Count - 1); // the taste or the remark gives way before it runs into the next drawing
                 y += paper.Write(page, 100, y, wide, Kinds[k], name) - 30;
-                foreach (var line in lines) y += paper.Write(page, 100, y, wide, line, size) - 18;
+                foreach (var line in lines) y += paper.Write(page, 100, y, y < under ? beside : wide, Widow(line), size) - 18;
             }
         }
     }
+
+    /// The last two words held together, so that a line never ends with one word alone below it.
+    static string Widow(string line) => line.LastIndexOf(' ') is var i and > 0 ? line[..i] + "\u00a0" + line[(i + 1)..] : line;
 
     static readonly Color Ink = new(0.1f, 0.1f, 0.14f, 0.75f);
 
@@ -177,36 +183,31 @@ public class Notebook : MonoBehaviour
 
     static int Clock(double hours) => ((int)(hours % 24) + 11) % 12 + 1;
 
+    /// What was learnt first: how big, what it took, where and when, the big one still there; then how they went back, and the taste or a remark.
     public static IEnumerable<string> Notes(List<Catch> met)
     {
         int free = met.Count(c => c.released);
         var best = met.OrderByDescending(c => c.kg).First();
         float cm = Length(best);
-        string size = cm > 0 ? $", {Mathf.RoundToInt(cm)}cm" : "";
-        yield return met.Count == 1 ? $"한 마리, {Angler.Weight(met[0].kg)}{size}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(best.kg)}{size}.";
+        string size = cm > 0 ? $",\u00a0{Mathf.RoundToInt(cm)}cm" : ""; // weight and length stay on one line
         // Where it was met most; more would not fit under the drawing.
         var places = met.Select(c => c.where).Where(w => !string.IsNullOrEmpty(w)).GroupBy(w => w).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToArray();
         string usual = Parts.OrderByDescending(p => met.Count(c => PartOf(c.hours) == p.name)).First().name;
-        // The best one where and when they usually come: one line says both.
-        if (met.Count > 1 && places.Length == 1 && places[0] == best.where && met.All(c => PartOf(c.hours) == usual))
-            yield return $"{places[0]}에서, {Sky(best.hours)} {usual} {Clock(best.hours)}시 무렵.";
-        else
-        {
-            // The day of the best one, as it is remembered.
-            if (met.Count > 1) yield return $"{Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시에 낚은 것이 가장 크다.";
-            yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
-        }
+        // The best one where and when they usually come: one line says both, and the first need not tell its day.
+        bool together = met.Count > 1 && places.Length == 1 && places[0] == best.where && met.All(c => PartOf(c.hours) == usual);
+        yield return met.Count == 1 ? $"한 마리, {Angler.Weight(best.kg)}{size}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(best.kg)}{size}" + (together ? "." : $", {Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시.");
+        if (Retrieve.Note(met[0].kind) is { } way) yield return way;
+        yield return together ? $"{places[0]}에서, {Sky(best.hours)} {usual} {Clock(best.hours)}시 무렵." : (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
+        if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;
         var kind = Species.Of(met[0].kind);
-        // How they went: off with a kick, or spent from too long in the air.
+        // How they went: only a fish spent from too long in the air is worth a word.
         int weak = met.Count(c => c.released && c.weak);
-        string went = weak == 0 ? " 힘차게 돌아갔다." : weak == free ? (free == 1 ? " 지쳐서 비틀거리며 돌아갔다." : " 모두 지쳐서 비틀거렸다.") : $" {Many(weak)}는 지쳐서 비틀거렸다.";
+        string went = weak == 0 ? "" : weak == free ? (free == 1 ? " 지쳐서 비틀거리며 돌아갔다." : " 모두 지쳐서 비틀거렸다.") : $" {Many(weak)}는 지쳐서 비틀거렸다.";
         if (free > 1 && kind is { spared: true }) yield return $"{Many(free)}를 만나 모두 물로 돌려보냈다.{went}";
         else if (free == 1 && kind is { spared: true } && weak > 0) yield return went.Trim();
         if (free > 0 && kind is not { spared: true }) yield return (met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.") + went;
         if (Flavour.Tasted.Contains(met[0].kind)) yield return Flavour.For(met[0].kind).line + ".";
         else if (kind?.remark != null) yield return kind.remark;
-        if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;
-        if (Retrieve.Note(met[0].kind) is { } way) yield return way;
     }
 
     static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";
@@ -215,9 +216,10 @@ public class Notebook : MonoBehaviour
 
     public static string PartOf(double hours) => Parts.First(p => hours % 24 >= p.from && hours % 24 < p.to).name;
 
+    /// The two parts of the day they came most, each with the hour they came most often.
     static string Hours(List<Catch> met) => string.Join(", ", Parts.OrderByDescending(p => met.Count(c => c.hours % 24 >= p.from && c.hours % 24 < p.to)).Take(2).Select(p =>
     {
         var hours = met.Select(c => (int)(c.hours % 24)).Where(h => h >= p.from && h < p.to).ToArray();
-        return hours.Length == 0 ? null : hours.Min() == hours.Max() ? $"{p.name} {Clock(hours[0])}시" : $"{p.name} {Clock(hours.Min())}시부터 {Clock(hours.Max())}시";
+        return hours.Length == 0 ? null : $"{p.name} {Clock(hours.GroupBy(h => h).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key)}시";
     }).Where(t => t != null)) + " 무렵";
 }

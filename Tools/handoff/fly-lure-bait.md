@@ -343,3 +343,6 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - TackleCheck.Kit: 8 tiles (reel both sides, spinning grip, butt guide, fly butt, fly stripping guide, snake guide, worm on hook).
 
 - Camp rack rods: guides and wraps from Angler.SpinRings / FlyRings (shared lists), on the straight blank; TackleCheck.Rack photographs them.
+
+## Notebook as a record
+- Notes order: size (and the best one's sky and hour), the lure and retrieve learnt, where and when (hour most often per part of day), the old one still there, how they went back (only tired ones get a word), taste or remark. Lines above the foot of a print end before it; weight and length and the last two words are held together with no-break spaces; the taste/remark line is dropped before notes run into the next drawing. NotebookCheck.Pages fills a fuller season (tired releases, retrieves, both old ones seen, a taimen) and prints all three spreads.

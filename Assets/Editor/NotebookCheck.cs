@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,7 +17,7 @@ public static class NotebookCheck
         (book.inkTop, book.inkBottom) = PlacesBuilder.Ink(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(Notebook.Kinds, k => k == Species.Old ? "old_char" : Species.Of(k).model)));
         double day = 24;
         Angler.Catches.Clear();
-        void Caught(string kind, float kg, double hours, string where, bool free = false) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = hours, where = where, released = free });
+        void Caught(string kind, float kg, double hours, string where, bool free = false, bool weak = false) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = hours, where = where, released = free, weak = weak });
         Caught("무지개송어", 0.42f, day + 6.5, "야영지 앞");
         Caught("무지개송어", 1.35f, 2 * day + 18.2, "쓰러진 전나무 끝");
         Caught("무지개송어", 0.6f, 3 * day + 7.1, "야영지 앞", true);
@@ -30,6 +31,20 @@ public static class NotebookCheck
         Caught("쏘가리", 0.7f, 6 * day + 19.4, "큰 바위 곁");
         Caught("산천어", 0.22f, 2 * day + 10, "개울 웅덩이");
         Caught("열목어", 1.6f, 5 * day + 7.5, "폭포 밑", true);
+        // A well-filled book: let go tired, kept in the shade, and the big ones not landed yet.
+        Caught("무지개송어", 0.5f, 4 * day + 19.1, "쓰러진 전나무 끝", true, true);
+        Caught("곤들매기", 0.65f, 3 * day + 5.9, "섬 앞", true);
+        Caught("곤들매기", 0.9f, 6 * day + 6.1, "섬 앞");
+        Caught("산천어", 0.3f, 4 * day + 9.4, "개울 웅덩이", true, true);
+        Caught("산천어", 0.18f, 6 * day + 8.2, "폭포 밑", true);
+        Caught(Species.Taimen, 9.5f, 6 * day + 20.3, "깊은 물 끝", true);
+        Retrieve.Learnt.Clear();
+        foreach (var l in new[] { "무지개송어|3|1", "무지개송어|3|1", "무지개송어|1|0", "쏘가리|4|0", "곤들매기|2|0", "곤들매기|2|0", Species.Taimen + "|2|1" }) Retrieve.Learnt.Add(l);
+        OldTrout.All.Clear();
+        OldTrout.All.AddRange(Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include));
+        OldTrout.Seen.Clear();
+        foreach (var o in OldTrout.All) OldTrout.Seen.Add(o.kind);
+        Debug.Log("NOTEBOOK old ones " + string.Join(", ", OldTrout.All.ConvertAll(o => $"{o.kind} {o.kg}kg {o.place}")));
         Save.Clock = () => 7 * day;
         // Fish held up to the camera: pictures from earlier checks stand in for the player's.
         Save.Folder = Path.GetFullPath("Logs/notebook/save");
@@ -37,8 +52,12 @@ public static class NotebookCheck
         Photos.All.Clear();
         foreach (var (kind, kg, picture) in new[] { ("잉어", 4.6f, "Logs/landing/16/1-carp.jpg"), ("무지개송어", 0.6f, "Logs/landing/22/dry-1-wet.jpg"), ("무지개송어", 1.35f, "Logs/landing/16/4-taimen-boat.jpg"), ("열목어", 1.6f, "Logs/landing/16/3-lenok-held-in-water.jpg") })
         {
+            // In a worktree the pictures are in the main checkout's Logs.
+            string from = File.Exists(picture) ? picture : Path.Combine(Path.GetFullPath("."), "../../..", picture);
+            if (!File.Exists(from)) from = Directory.GetFiles("Logs", "*.jpg", SearchOption.AllDirectories).FirstOrDefault(f => !f.Contains("notebook")); // any picture: the print only has to stand where it stands
+            if (from == null) { Debug.Log("NOTEBOOK no picture " + picture); continue; }
             string file = Path.GetFileName(picture).Replace(".jpg", "") + "-" + kind.GetHashCode().ToString("x") + ".jpg";
-            File.Copy(picture, Path.Combine(Save.Folder, "photos", file), true);
+            File.Copy(from, Path.Combine(Save.Folder, "photos", file), true);
             Photos.All.Add(new Photo { file = file, hours = 3 * day, kind = kind, kg = kg });
         }
         Debug.Log($"NOTEBOOK best trout print {Photos.Best("무지개송어")?.file} (should be the 1.35 kg one), carp {Photos.Best("잉어")?.file}, char {Photos.Best("곤들매기")?.file ?? "none"}");
@@ -49,7 +68,7 @@ public static class NotebookCheck
         Directory.CreateDirectory(folder);
         var draw = typeof(Notebook).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic);
         var runtime = System.Type.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility, UnityEngine.UIElementsModule");
-        for (int at = 0; at < 2; at++)
+        for (int at = 0; at < Notebook.Spreads; at++)
         {
             var spread = LastPage.Blank(LastPage.Wide * 2);
             int page = at;

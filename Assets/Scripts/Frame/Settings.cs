@@ -34,6 +34,8 @@ public static class Settings
     }
 
     // By quality. Width against 67% of 1440p, the size the game is tuned for; metres of shadow; metres of grass.
+    /// Shadow maps of the sun and moon. Three instead of four: the same near shadows, about 0.4 ms less in the deep forest (2026-12-21); FarShadows draws the last one every other frame.
+    public const int Cascades = 3;
     static readonly float[] Detail = { 0.8f, 1, 1.25f }, Shadows = { 450, 900, 1300 }, Grass = { 35, 55, 75 };
 
     static string Path => System.IO.Path.Combine(Save.Folder, "settings.json");
@@ -73,7 +75,11 @@ public static class Settings
             shadows.priority = 10;
             shadows.profile.Add<HDShadowSettings>();
         }
-        if (shadows.profile.TryGet(out HDShadowSettings s)) s.maxShadowDistance.Override(Shadows[Now.quality]);
+        if (shadows.profile.TryGet(out HDShadowSettings s))
+        {
+            s.maxShadowDistance.Override(Shadows[Now.quality]);
+            s.cascadeShadowSplitCount.Override(Cascades);
+        }
         Fit(cam.pixelWidth, cam.pixelHeight);
     }
 

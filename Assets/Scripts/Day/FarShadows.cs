@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
-/// The two wide shadow maps of the sun or the moon take turns, one a frame; the two near ones, where trees sway before the eye, are drawn in every frame.
+/// The wide shadow maps of the sun or the moon are drawn every other frame (with four, the two take turns); the two near ones, where trees sway before the eye, in every frame.
 public class FarShadows : MonoBehaviour
 {
     HDAdditionalLightData more;
@@ -23,6 +23,7 @@ public class FarShadows : MonoBehaviour
         if (!turns) return;
         more.RequestSubShadowMapRendering(0);
         more.RequestSubShadowMapRendering(1);
-        more.RequestSubShadowMapRendering(2 + Time.frameCount % 2);
+        if (Settings.Cascades == 4) more.RequestSubShadowMapRendering(2 + Time.frameCount % 2);
+        else if (Time.frameCount % 2 == 0) more.RequestSubShadowMapRendering(2);
     }
 }

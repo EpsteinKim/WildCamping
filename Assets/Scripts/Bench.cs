@@ -26,6 +26,7 @@ public static class Bench
             // Switches for finding what a slowdown comes from.
             bool Has(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
+            Spikes.Install();
             if (Has("-no-upscale")) GetComponent<HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
             if (Has("-no-turns")) foreach (var f in FindObjectsByType<FarShadows>(FindObjectsInactive.Include, FindObjectsSortMode.None)) f.enabled = false;
@@ -82,6 +83,7 @@ public static class Bench
                 yield break;
             }
 
+            if (Has("-dispatch")) { yield return Dispatch(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
 
             if (Has("-survey")) { yield return Survey(ground, report, int.Parse(After("-survey"))); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
@@ -157,7 +159,7 @@ public static class Bench
                     if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) (gpu[i], cpu[i], draw[i]) = (timing[0].gpuFrameTime, timing[0].cpuMainThreadFrameTime, timing[0].cpuRenderThreadFrameTime);
                     long now = System.GC.GetTotalMemory(false);
                     made += System.Math.Max(0, now - held); // what a collection takes away is not counted
-                    if (ms[i] > 25) slow.Add($"{ms[i]:0} ms at frame {i} ({System.DateTime.Now:HH:mm:ss.f}, main thread {cpu[i]:0}, gpu {gpu[i]:0}, garbage {(now - held) / 1024} KB, collections {System.GC.CollectionCount(0) - swept}{(mirror?.GetValue(null) is Mirror m && m ? ", mirror drawing" : "")})");
+                    if (ms[i] > 25) slow.Add($"{ms[i]:0} ms at frame {i} ({System.DateTime.Now:HH:mm:ss.f}, main thread {cpu[i]:0}, gpu {gpu[i]:0}, garbage {(now - held) / 1024} KB, collections {System.GC.CollectionCount(0) - swept}{(mirror?.GetValue(null) is Mirror m && m ? ", mirror drawing" : "")}; {Spikes.Worst()})");
                     held = now;
                 }
                 swept = System.GC.CollectionCount(0) - swept;
@@ -188,7 +190,7 @@ public static class Bench
                         yield return null;
                         if (look) Save(rt, $"{name}-turn-{(i - 480) * 3 / 4:000}");
                         if (i < 480 && FrameTimingManager.GetLatestTimings(1, timing) > 0) turning.Add(timing[0].gpuFrameTime);
-                        if (i < 480) { float t = Time.unscaledDeltaTime * 1000; worst.Add(t); if (t > 25) report.WriteLine($"{name,-9} SLOW turning {t:0} ms at {yaw + i * 0.75f:0} degrees ({System.DateTime.Now:HH:mm:ss.f}, main thread {timing[0].cpuMainThreadFrameTime:0}, gpu {timing[0].gpuFrameTime:0})"); }
+                        if (i < 480) { float t = Time.unscaledDeltaTime * 1000; worst.Add(t); if (t > 25) report.WriteLine($"{name,-9} SLOW turning {t:0} ms at {yaw + i * 0.75f:0} degrees ({System.DateTime.Now:HH:mm:ss.f}, main thread {timing[0].cpuMainThreadFrameTime:0}, gpu {timing[0].gpuFrameTime:0}; {Spikes.Worst()})"); }
                     }
                     turning.Sort();
                     report.WriteLine($"{name,-9} turning: {1000 / worst.Average():0} fps, gpu {turning.Average():0.0} ms, p95 {turning[turning.Count * 95 / 100]:0.0} ms, {worst.Count(t => t > 20)} frames over 20 ms");
@@ -233,6 +235,35 @@ public static class Bench
             found.Sort((a, b) => b.gpu.CompareTo(a.gpu));
             report.WriteLine($"{found.Count} views: middle {found[found.Count / 2].gpu:0.0} ms, p95 {found[found.Count / 20].gpu:0.0} ms");
             foreach (var (gpu, at, yaw) in found.Take(15)) report.WriteLine($"{gpu,6:0.0} ms  at {at.x:0} {at.y:0} {at.z:0} yaw {yaw}");
+        }
+
+        /// `-dispatch`: what switching renderers on costs the main thread in the frame after (the GPU drawer takes in changes in ObjectDispatcherPostLateUpdate).
+        IEnumerator Dispatch(StringWriter report)
+        {
+            for (int i = 0; i < 900; i++) yield return null; // the near trees have grown
+            var near = GameObject.Find("Forest").transform.Cast<Transform>().Where(t => t.name == "Near trees" && t.gameObject.activeSelf).ToArray();
+            var one = near[0].GetChild(0).gameObject;
+            IEnumerator Cost(string what, System.Action act)
+            {
+                var ms = new System.Collections.Generic.List<double>();
+                for (int round = 0; round < 6; round++)
+                {
+                    act();
+                    yield return null;
+                    yield return null; // Spikes reports the last whole frame
+                    ms.Add(Spikes.Step("ObjectDispatcherPostLateUpdate"));
+                    for (int i = 0; i < 20; i++) yield return null;
+                }
+                ms.Sort();
+                report.WriteLine($"{what,-40} {ms[3]:0.00} ms (from {ms[0]:0.00} to {ms[5]:0.00})");
+            }
+            int renderers(GameObject g) => g.GetComponentsInChildren<MeshRenderer>(true).Length;
+            yield return Cost("nothing", () => { });
+            yield return Cost("one tree", () => one.SetActive(!one.activeSelf));
+            yield return Cost($"one cell ({renderers(near[0].gameObject)} renderers)", () => near[0].gameObject.SetActive(!near[0].gameObject.activeSelf));
+            var four = near.Take(4).Select(t => t.gameObject).ToArray();
+            yield return Cost($"four cells ({four.Sum(renderers)} renderers)", () => { foreach (var g in four) g.SetActive(!g.activeSelf); });
+            report.WriteLine($"{near.Length} near cells, {near.Sum(t => renderers(t.gameObject))} renderers");
         }
 
         /// `-who`: which renderers, meshes and materials change from frame to frame. Each change of a renderer that the GPU drawer holds makes it sort its whole list again.
@@ -374,6 +405,36 @@ public static class Bench
                 var was = cover.plants;
                 cover.plants = was.Take(int.Parse(what[7..])).ToArray();
                 return () => cover.plants = was;
+            }
+            if (what is "shadow16" or "shadowlow")
+            {
+                // The pipeline's own shadow settings; setting them rebuilds the pipeline.
+                var asset = (HDRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+                var was = asset.currentPlatformRenderPipelineSettings;
+                var s = was;
+                if (what == "shadow16") s.hdShadowInitParams.directionalShadowsDepthBits = UnityEngine.Rendering.DepthBits.Depth16;
+                else s.hdShadowInitParams.directionalShadowFilteringQuality = HDShadowFilteringQuality.Low;
+                asset.currentPlatformRenderPipelineSettings = s;
+                return () => asset.currentPlatformRenderPipelineSettings = was;
+            }
+            if (what.StartsWith("coverlod:"))
+            {
+                // Where ground cover changes to its next level, `coverlod:6/14` for 6 and 14 m.
+                var ends = (float[])typeof(GroundCover).GetField("LodEnds", (System.Reflection.BindingFlags)40).GetValue(null);
+                var was = (float[])ends.Clone();
+                var to = what[9..].Split('/');
+                for (int i = 0; i < ends.Length; i++) ends[i] = float.Parse(to[i], System.Globalization.CultureInfo.InvariantCulture);
+                return () => was.CopyTo(ends, 0);
+            }
+            if (what.StartsWith("beyond:"))
+            {
+                // `beyond:Far trees=800`: hides the renderers of that name farther than 800 m.
+                var part = what[7..].Split('=');
+                float far = float.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture);
+                var eye = Camera.main.transform.position;
+                var gone = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.name == part[0] && r.enabled && Vector3.Distance(r.bounds.center, eye) > far).ToArray();
+                foreach (var r in gone) r.forceRenderingOff = true;
+                return () => { foreach (var r in gone) r.forceRenderingOff = false; };
             }
             if (what.StartsWith("set:"))
             {

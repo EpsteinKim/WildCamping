@@ -213,3 +213,8 @@ Shared files touched: Angler, Notebook, Journal, Kettle, CampBuilder, BodyBuilde
 - HotStone: white fillets for white fish (Species.white). Every kind that can be kept lies on it: up to 0.25 kg whole, else two fillets.
 - `Catch` lives in Species.cs, so that SaveTests can load a save from before the new fish, the map and the stone.
 - Reeds, weed and logs (Assets/Scripts/Shallows) should leave 8 m around each of BoulderBuilder.Heaps free.
+
+## Twenty-fourth round: the fish up close
+- LandingCheck.CloseUp0/1/2: each of the 11 kinds held at arm's length, camera a little nearer (5 per run). Before: Logs/landing/36-38. After (char): Logs/landing/41.
+- Judged: trout, masu, crucian, carp, mandarin, lenok, taimen hold up close (scan textures, scale sheen and wet coat already good, fins translucent). Smelt, minnow and catfish are fine at their size or darkness.
+- Weakest was the char: its lower fins had no white leading edge. Tools/make_fish_marks.py (Blender, background) paints, by the mesh's own fin islands and UVs, a white leading edge, a dark line behind it and an orange fin onto char_d.jpg. Mesh, bones, gill bones, sizes and pivots untouched. The original picture is in Logs/old/fish-textures/char_d.jpg; to redo, copy it back first, then run the script once.

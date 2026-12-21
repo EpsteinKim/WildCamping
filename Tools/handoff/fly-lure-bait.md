@@ -371,3 +371,8 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 
 ## Place names
 - Angler.Where uses the map's names: 폭포 밑 (was 폭포 아래), 잠긴 나무 (was 잠긴 나무 만); within 6 m of an old fish's lie it is that spot's own name (OldTrout.Near), so the where line and the big-one line share it. Saved catches with the two old names are renamed on load.
+
+## Night ledger (two commits)
+- FishingSim(ledger: true): 25 g lead to the Floor, Hang 0.05, slack taken up once down; everything else is the float's code. FishingTests.TheFloatPathIsUnchanged fingerprints the float path (taken before the change).
+- Angler: Ledger (saved "ledger"), wheel at the hand on the float rod (ChooseRig), Ledgering 1.6 by night / 0.8 by day on the wait only, knocks while Nibbling and a pull while Taking added to the bend, Catch.by "ledger[:food]", notebook "지렁이로 바닥낚시".
+- make_tackle.py: sinker, rest (forked hazel, origin in the crotch, scaled down to the ground), bead (tipGlow). Rest() puts the rest under the rod 0.95 m from the butt while it waits and drops it when a fish takes. TackleCheck.Ledger photographs it. No bell sound (no clip made).

@@ -300,4 +300,24 @@ s.lathe([(-.016, .001), (-.012, .014), (0, .019), (.012, .014), (.016, .001)], '
 s.ring(tuple(top + np.array((0, .045, 0))), (0, 0, 1), .033, .008, 'anchor_rope', steps=28)  # the eye
 made.append(s.done('anchorstone', 50))
 
+# ---------------------------------------------------------------- the ledger: a pear lead of 25 g on a swivel (origin in its middle, the swivel up, towards the line),
+# a forked hazel rest pushed into the bank (origin in the crotch of the fork, the shaft down 1 m), a glowing bead clipped to the rod tip (origin in its middle)
+s = Solid()
+s.lathe([(-.013, 0), (-.0125, .004), (-.009, .0085), (-.002, .0095), (.006, .007), (.011, .0035), (.0125, .0015), (.013, 0)], 'lead', 20, 1)
+s.ring((0, .0155, 0), (1, 0, 0), .0025, .0005, 'steel', steps=14)
+s.tube([(0, .018, 0), (0, .023, 0)], .0012, 'steel', 8)
+s.ring((0, .0255, 0), (0, 0, 1), .0024, .0005, 'steel', steps=14)
+made.append(s.done('sinker', 40))
+s = Solid()
+wob = lambda t: (math.sin(t * 9) * .004, 0, math.cos(t * 7) * .004)
+s.tube([np.add((0, -1.0 + t * 0.985, 0), wob(t)) for t in np.linspace(0, 1, 16)], lambda t: .011 - .002 * t, 'hazel', 10)
+for side in (-1, 1):
+    s.tube([(0, -.015, 0), (side * .022, .02, 0), (side * .04, .065, .004)], lambda t: .0085 - .0035 * t, 'hazel', 8)
+s.tube([(0, -1.02, 0), (0, -.97, 0)], .0115, 'hazel_cut', 10)  # the cut end, pale
+made.append(s.done('rest', 40))
+s = Solid()
+s.lathe([(-.005, 0), (-.0045, .0022), (0, .0032), (.0045, .0022), (.005, 0)], 'glow', 16, 2)
+s.ring((0, 0, -.006), (0, 0, 1), .0022, .0004, 'steel', steps=12)
+made.append(s.done('bead', 50))
+
 export(made)

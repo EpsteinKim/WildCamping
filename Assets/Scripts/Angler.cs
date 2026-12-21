@@ -652,7 +652,9 @@ public partial class Angler : MonoBehaviour
         if (!landed)
         {
             fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
-            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash));
+            // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
+            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)));
+            if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
         fish.Veil(0);
@@ -824,6 +826,45 @@ public partial class Angler : MonoBehaviour
         (letting, sunk, Opened) = (-1, 0, 0);
         if (!unhooked) NewRig();
     }
+
+    /// Where the line goes into the water: it tears off spray as the fish drags it through. A fish running just under the surface pushes up a bulge and a wake.
+    void Cut(float dt)
+    {
+        var rings = life.Get<global::Rings>();
+        var l = Sim.Line;
+        int i = 1;
+        while (i < l.Length && l[i].y > waterAt) i++;
+        Cutting = 0;
+        if (i < l.Length && l[i - 1].y > waterAt)
+        {
+            var at = Vector3.Lerp(l[i - 1], l[i], (l[i - 1].y - waterAt) / Mathf.Max(l[i - 1].y - l[i].y, 1e-4f));
+            var moved = at - cutWas; moved.y = 0;
+            cutWas = at;
+            // A jump of the crossing from one point of the line to the next is not a movement.
+            if (moved.magnitude < 0.3f) Cutting = moved.magnitude / dt;
+            if (Cutting > 0.6f && Sim.Tension > 1 && (cutIn -= dt) < 0)
+            {
+                cutIn = Random.Range(0.04f, 0.09f);
+                rings.Cut(at, moved.normalized, Mathf.Min(Cutting, 4), 1);
+            }
+        }
+        var swim = Sim.FishVelocity; swim.y = 0;
+        float under = waterAt - Sim.FishPosition.y, fast = swim.magnitude;
+        if (under is > 0 and < 0.25f && fast > 0.6f && (wakeIn -= dt) < 0)
+        {
+            // Nearer the surface, the more it breaks it.
+            float near = 1 - under / 0.25f;
+            wakeIn = Random.Range(0.05f, 0.1f);
+            var back = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
+            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), (1 + 2 * Mathf.Sqrt(kg)) * near);
+            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = 5; rings.Drop(back, 0.5f + fish.Length, 0.35f * near); }
+        }
+    }
+
+    /// How fast the line's way into the water moves, m/s; for the checks.
+    public float Cutting { get; private set; }
+    Vector3 cutWas;
+    float cutIn, wakeIn, bulgeIn;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

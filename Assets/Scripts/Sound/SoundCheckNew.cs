@@ -195,6 +195,22 @@ public static partial class SoundCheck
             Expect(Times("water") == 3, $"wet stones at the waterline ({WaterLevel.Still(shoreline) - High(shoreline):0.00} m): water {Times("water")}, pebble {Times("pebble")}, grass {Times("grass")}");
             Close("new-steps-waterline");
 
+            // --- a lit lantern by the water at night: its hiss, and moths falling on the water
+            var lamp = player.GetComponent<Lantern>();
+            var night = FindAnyObjectByType<NightWater>();
+            if (lamp && night)
+            {
+                day.Show(23);
+                lamp.lantern.position = shoreline + Vector3.up * 0.1f;
+                typeof(Lantern).GetMethod("Light", Hidden).Invoke(lamp, new object[] { true });
+                yield return For(1);
+                Open();
+                for (int i = 0; i < 6; i++) { typeof(NightWater).GetField("next", Hidden).SetValue(night, 0f); yield return For(4); }
+                Expect(Loudest("lantern") > 0.05f && Times("moth") >= 2, $"by the lantern at night: hiss {Loudest("lantern"):0.00}, moths on the water {Times("moth")}, dimples {Times("dimple")}, force {Wind.Force:0.0}");
+                Close("new-night-lantern");
+                typeof(Lantern).GetMethod("Light", Hidden).Invoke(lamp, new object[] { false });
+            }
+
             // --- where one stands at the fall, and the kinds of lake shore
             IEnumerator At(string name, Vector3 at, float seconds)
             {

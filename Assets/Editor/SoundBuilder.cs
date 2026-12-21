@@ -70,6 +70,8 @@ public static class SoundBuilder
         (tackle.snags, tackle.shakes, tackle.frees, tackle.tears, tackle.twigs) = (Takes("Fishing/snag"), Takes("Fishing/shake"), Takes("Fishing/free"), Takes("Fishing/tear"), Takes("Water/reed"));
         (tackle.wriggles, tackle.drips, tackle.armKicks, tackle.unhooks) = (Takes("Fishing/wriggle"), Takes("Rain/drop"), Takes("Fishing/armkick"), Takes("Fishing/unhook"));
         tackle.woodSnags = Takes("Fishing/snagwood");
+        tackle.sucks = Takes("Fishing/suck");
+        place.gameObject.AddComponent<NightWater>().moths = Takes("Ambience/moth");
         player.AddComponent<ClimbSounds>().Set(Takes("Climb/clip"), Takes("Climb/rip"), Takes("Climb/rope"), Takes("Climb/bump"));
         var photo = player.AddComponent<PhotoSounds>();
         (photo.shutters, photo.focus, photo.straps, photo.advance) = (Takes("Frame/shutter"), Takes("Frame/focus"), Takes("Frame/strap"), Clip("Frame/advance"));

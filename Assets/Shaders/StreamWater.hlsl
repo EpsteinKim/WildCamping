@@ -10,6 +10,9 @@ float _RiseForce[8];
 float3 RiseRings(float3 p)
 {
     float2 slope = 0;
+    // Metres a pixel covers here. Far off, low over the water, a pixel spans more than one of the 20 cm ripples and they would flicker into nothing:
+    // there the ripples are drawn longer and the packet wider, never finer than about three pixels a wave, so the ring still shows as a ring.
+    float footprint = max(length(fwidth(p.xz)), 1e-4), wave = min(31, 2.1 / footprint), wide = max(0.15, footprint * 1.3);
     [unroll] for (int i = 0; i < 8; i++)
     {
         float4 r = _RiseRings[i];
@@ -17,8 +20,8 @@ float3 RiseRings(float3 p)
         {
             float life = 1.1 + r.w * 1.1, t = saturate(r.z / life), front = lerp(0.25, r.w, 1 - (1 - t) * (1 - t));
             float2 d = p.xz - r.xy;
-            float away = length(d), behind = front - away, packet = exp(-pow((behind - 0.13) / 0.15, 2));
-            slope += d / max(away, 0.02) * sin(behind * 31) * packet * _RiseForce[i] * (1 - t) * (1 - t) * smoothstep(0, 0.05, r.z) / (1 + 0.5 * front);
+            float away = length(d), behind = front - away, packet = exp(-pow((behind - 0.13) / wide, 2));
+            slope += d / max(away, 0.02) * sin(behind * wave) * packet * _RiseForce[i] * (1 - t) * (1 - t) * smoothstep(0, 0.05, r.z) / (1 + 0.5 * front);
         }
     }
     return float3(slope.x, 0, slope.y);

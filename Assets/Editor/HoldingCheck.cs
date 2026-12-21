@@ -359,6 +359,89 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// Reading the brook from its bank at dawn and dusk: a sip ring 10 and 25 m off on running water, a masu's feeding flash at each distance, and the midges.
+    /// Tools/unity.sh HoldingCheck.BrookDawn "HOLDING SEEN" (and BrookDusk); pictures in Logs/holding/<time>-brook-<hour>.
+    public static void BrookDawn() => Reading(5.6f);
+    public static void BrookDusk() => Reading(19.3f);
+
+    static void Reading(float hour)
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-brook-{hour:0.0}";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Set(hour);
+        // A long reach of the lower brook: stand on its bank beside one node and look down the water to the nodes 10 and 25 m on.
+        var run = global::Brook.Down;
+        // Where rings are looked for: smooth glides and pools, not riffles. The 10 and 25 m points both on slow water, the reach as straight as can be.
+        global::Brook.Node After(int i, float m) => run.First(n => n.s > run[i].s + m);
+        int from = Enumerable.Range(0, run.Length).Where(i => run.Any(n => n.s > run[i].s + 26) && After(i, 10).speed < 0.6f && After(i, 25).speed < 0.6f && After(i, 10).half > 1 && After(i, 25).half > 1)
+            .OrderBy(i => Vector2.Angle(run[i].along, After(i, 25).at - run[i].at)).First();
+        var node = run[from];
+        var side = new Vector3(-node.along.y, 0, node.along.x);
+        var stand = new Vector3(node.at.x, 0, node.at.y);
+        for (int k = 0; k < 80 && Ground(stand) < node.level + 0.05f; k++) stand += side * 0.1f;
+        Vector3 On(float metres) { var n = run.First(q => q.s > node.s + metres); return new Vector3(n.at.x, n.level, n.at.y); }
+        var near = On(10); var far_ = On(25);
+        Stand(stand, (near + far_) / 2);
+        foreach (var s in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) s.decalRegionAnchor = cam.transform;
+        cam.fieldOfView = 50;
+        cam.targetTexture = rt;
+        cam.transform.rotation = Quaternion.LookRotation((near + far_) / 2 - cam.transform.position);
+        void Shot(string name)
+        {
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            Object.DestroyImmediate(image);
+            RenderTexture.active = null;
+        }
+        Debug.Log($"HOLDING brook from node {from} ({node.s:0} m, {node.half:0.0} m half wide, speeds {On(10)} {run.First(q => q.s > node.s + 10).speed:0.00} {run.First(q => q.s > node.s + 25).speed:0.00} m/s), eye {cam.transform.position}, 10 m at {cam.WorldToViewportPoint(near)}, 25 m at {cam.WorldToViewportPoint(far_)}");
+        var rings = life.Get<Rings>();
+        typeof(Rings).GetField("wait", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rings, 1e9f);
+        Clear();
+        for (int i = 0; i < 30; i++) cam.Render();
+        rings.Drop(near, 0.9f, 0.4f); rings.Drop(far_, 0.9f, 0.4f);
+        for (float t = 0; t < 0.8f; t += Dt) life.Tick(Dt);
+        Shot("1-sips-10-25m");
+        for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        rings.Drop(near, 1.6f, 1); rings.Drop(far_, 1.6f, 1);
+        for (float t = 0; t < 0.6f; t += Dt) life.Tick(Dt);
+        Shot("2-rises-10-25m");
+        // A masu at each distance, feeding in its lane: pictured as it turns to take.
+        foreach (var (name, at) in new[] { ("3-masu-flash-10m", near), ("4-masu-flash-25m", far_) })
+        {
+            Clear();
+            var lane = at + Vector3.down * 0.3f;
+            var g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, at.y, -new Vector3(node.along.x, 0, node.along.y));
+            var masu = holding.Join(g, 0.3f, 4);
+            masu.feed = 3;
+            float waited = 0;
+            for (; waited < 30 && !(masu.taking > 0 && masu.taking < 0.3f); waited += Dt) life.Tick(Dt);
+            Debug.Log($"HOLDING {name}: took {masu.taking > 0} after {waited:0.0} s, roll {masu.roll:0.00}, flash {masu.body.Flash:0.00}");
+            Shot(name);
+        }
+        Clear();
+        // The midges: one cloud over the water 10 m off, the other 25 m off, as Midges.Find puts them at dusk.
+        var midges = life.Get<Midges>();
+        var middle = (Vector3[])typeof(Midges).GetField("middle", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(midges);
+        var shown = (float[])typeof(Midges).GetField("shown", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(midges);
+        (middle[0], middle[1]) = (near + Vector3.up * 1.2f, far_ + Vector3.up * 1.2f);
+        var look = cam.transform.rotation;
+        cam.transform.rotation = Quaternion.Euler(-89, 0, 0); // queued drawings pile up outside play: look away until the frame that counts
+        for (float t = 0; t < 3; t += Dt) { shown[0] = shown[1] = 1; life.Tick(Dt); }
+        cam.transform.rotation = look;
+        life.Tick(Dt);
+        Debug.Log($"HOLDING midges at {middle[0]} {middle[1]}, shown {shown[0]:0.00} {shown[1]:0.00}");
+        Shot("5-midges-10-25m");
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

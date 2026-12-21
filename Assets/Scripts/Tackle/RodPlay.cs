@@ -150,7 +150,7 @@ public static partial class TacklePlay
                 var off = Quaternion.Euler(0, a * 4, 0) * (stand - around);
                 var p = around + off; p.y = Mathf.Max(Ground(p), -0.6f) + 0.05f;
                 player.GetComponent<Walker>().enabled = player.GetComponent<CharacterController>().enabled = false; player.transform.position = p; Look(around);
-                yield return Wait(0.12f);
+                angler.Reel = true; yield return Wait(0.12f); angler.Reel = false; yield return Wait(0.12f); // a slack line frees nothing: take it in a little
                 freed = !angler.Sim.Stuck;
                 if (freed) Expect(true, $"came free {a * 4} degrees round: {angler.Note}");
             }

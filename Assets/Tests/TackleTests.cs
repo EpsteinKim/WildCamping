@@ -147,6 +147,19 @@ public class TackleTests
     }
 
     [Test]
+    public void AStuckHookComesOutFromTheOtherSideWhenPulled()
+    {
+        var caught = new Vector3(0, 0, 20);
+        Vector3 Round(float degrees) => Quaternion.Euler(0, degrees, 0) * caught;
+        Assert.That(Snag.Slips(Round(30), caught, 1.5f, 6, false), Is.False);
+        Assert.That(Snag.Slips(Round(60), caught, 1.5f, 6, false), Is.True);
+        Assert.That(Snag.Slips(Round(60), caught, 1.5f, 6, true), Is.False, "wood holds from more sides");
+        Assert.That(Snag.Slips(Round(80), caught, 1.5f, 6, true), Is.True);
+        Assert.That(Snag.Slips(Round(80), caught, 1.5f, 0.3f, true), Is.False, "slack");
+        Assert.That(Snag.Slips(new Vector3(0, 0, 1), caught, 3, 6, true), Is.True, "from right above");
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

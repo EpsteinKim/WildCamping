@@ -62,8 +62,7 @@ public partial class Angler
         if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다" : "줄이 운다. 더 감으면 끊어진다"); }
         if (hold == Grab.Weed && strain > 1) { Free("물풀이 뜯겨 나왔다"); return; }
         // From another side, or from right above, the hook slips out as it went in.
-        var way = Flat(tip - at);
-        if (way.magnitude < 0.7f * (tip.y - at.y) || Vector3.Angle(way, caughtWay) > 55) Free("다른 쪽에서 당기니 빠져나왔다");
+        if (global::Snag.Slips(Flat(tip - at), caughtWay, tip.y - at.y, pull, hold == Grab.Wood)) Free("다른 쪽에서 당기니 빠져나왔다");
     }
 
     /// The rod tip twitched. On a line that is hauled tight it does nothing.

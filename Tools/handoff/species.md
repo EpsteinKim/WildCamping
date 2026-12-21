@@ -1,7 +1,18 @@
 # Fish species: handoff
 
-State 2026-12-17. Branch worktree-agent-afbf5d79e7f31ba6b, holds fc18a43 (tarn's merge) and integrate ca46c4b. 90 unit tests pass. The built game was only ever run for `crucian`.
-World files are not committed: the merged game needs one world build (BoulderBuilder is new in WorldBuilder.Build, after StoneBuilder).
+State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
+Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
+
+## Fourth round (2026-12-21)
+Seen in edit mode and working:
+- Big fish in two hands (carp on the bank, taimen in the boat), the silver smelt on the line, the lenok held in the water, the taimen let go over the side with the head bent down: Logs/landing/16 and 17, `Tools/unity.sh LandingCheck.Hold "LANDING SEEN"`.
+- Food on the hot stone: raw, first side, done, burnt, and a close look at mushrooms and garlic: Logs/landing/15, `Tools/unity.sh LandingCheck.Food "LANDING SEEN"`. Heat.hlsl compiles. Cooking now goes gold, then deep brown at the edges and thin parts, then black; whole fish keep more of their skin pattern; blisters are milder.
+- Why the earlier food pictures looked pale and plastic: in edit mode Campfire.Awake never set the global `_Grain` noise, so browning and char had none. LandingCheck.Food sets it now. The black lumps of wood behind the stone are the same thing for the fire's `_Burn` (camp side, not mine).
+- Wild garlic was invisible: a NaN at the leaf tip (Pow of a tiny negative sine). Mushroom slices sank their caps into the stone when cooked; their rim now only rises.
+- BodyCheck.Render copies per-material property blocks too, so the garlic's tint shows in pictures.
+- A fish hanging out of the water flaps as its kind does: Fish.Hang takes Nature.wriggle (carp 0.5, crucian 0.7, mandarin 0.8 hang heavier and flap less often), and small fish beat faster (smelt about 1.5 times). Trout, masu, lenok and char are as before.
+Untested: all of it in a built game. Turning and eating the new shapes, the bitten fillet, cooked garlic wilting in motion. The stew still uses the old slices and garlic. No new sound.
+Play test after the world build: `Tools/check_species.sh crucian carp smelt mandarin masu lenok taimen notebook`, `Tools/check_polish.sh <name> stone stone2 stoneeat`. Look at: the stone pictures (gold to brown, not pale, not spotted like toast; mushrooms lying flat; garlic green then dark and limp), carp and taimen in two hands, the smelt trembling quickly on the line, a carp hanging heavy.
 
 ## Fish (Assets/Scripts/Fishing/Species.cs is the truth)
 | Fish, model | Place and time | Character |
@@ -17,7 +28,7 @@ World files are not committed: the merged game needs one world build (BoulderBui
 ## Done
 Table, natures in FishingSim (the first five proved unchanged by SpeciesTests), models, drawings, notebook: three spreads of fish, then the map (E turns, N closes), stick, pot, signs on the water (Wildlife/Signs.cs), automatic catches (Camp/SpeciesPlay.cs).
 
-## Left: the one run on the merged game
+## How the play tests run
 `Tools/unity.sh SpeciesCheck.Build "PLAYER BUILT"`, then `Tools/check_species.sh crucian carp smelt mandarin masu lenok taimen notebook signs`.
 Each name is a game of its own that ends within 3 minutes and at the first exception. Reports and pictures: a new Logs/species/run-NN/<name>/. Look for lines with WRONG.
 - every fish: `the kind that was meant`; <name>-2-hand.jpg shows it at arm's length. lenok, taimen: `cannot be kept` and -3-let-go.jpg. The rest: `kept`, `read back from the save`, `on the stick` (-4-stick.jpg)

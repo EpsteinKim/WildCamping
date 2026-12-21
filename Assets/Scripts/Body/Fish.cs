@@ -121,7 +121,8 @@ public class Fish : MonoBehaviour
     }
 
     /// Out of the water, hanging by the mouth at `at`, one flank towards `viewer`. It flaps in bursts that get weaker and rarer.
-    public void Hang(Vector3 at, Vector3 viewer, float dt)
+    /// Lively: as Nature.wriggle, a carp hangs heavy and a trout fights on. A small fish beats faster.
+    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1)
     {
         float below = Length * 0.45f;
         if (!hanging)
@@ -140,10 +141,10 @@ public class Fish : MonoBehaviour
         {
             flap = 1;
             flapSide = Random.value < 0.5f ? -1 : 1;
-            nextFlap = Mathf.Lerp(7, 1.1f, Life) * Random.Range(0.7f, 1.3f);
-            twistSpeed += flapSide * 130 * Life;
+            nextFlap = Mathf.Lerp(7, 1.1f, Life) * Random.Range(0.7f, 1.3f) / lively;
+            twistSpeed += flapSide * 130 * Life * lively;
         }
-        float effort = Mathf.Sqrt(flap) * Mathf.Lerp(0.12f, 1, Life);
+        float effort = Mathf.Sqrt(flap) * Mathf.Lerp(0.12f, 1, Life) * Mathf.Lerp(0.5f, 1, lively);
 
         // A weight on a string: the body swings under the moving hand and settles.
         for (float left = dt; left > 1e-5f; left -= 1 / 240f)
@@ -164,7 +165,7 @@ public class Fish : MonoBehaviour
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
 
         // Each burst curls the body one way and back at about four beats a second.
-        float wave = hung * 26;
+        float wave = hung * 26 * Mathf.Clamp(Mathf.Sqrt(0.3f / Length), 0.8f, 1.7f);
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;

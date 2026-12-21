@@ -41,6 +41,7 @@ public static class LandingCheck
         angler = player.GetComponent<Angler>();
         hands = player.GetComponent<Hands>();
         angler.bot = true;
+        Object.FindAnyObjectByType<Wildlife>().Begin();
         typeof(Angler).GetMethod("Start", Own).Invoke(angler, null);
         hands.Setup();
         var p = player.transform.position;
@@ -51,12 +52,18 @@ public static class LandingCheck
         Step(1);
     }
 
-    static void Step(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) { angler.Tick(1 / 60f); hands.Draw(1 / 60f); } }
+    static void Step(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) 
+        {
+            angler.Tick(1 / 60f);
+            if (angler.Kneeling) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play
+            hands.Draw(1 / 60f);
+        }
+    }
 
-    static void Shot(string name, int frames = 24)
+    static void Shot(string name, int frames = 24, float lens = 60)
     {
         cam.targetTexture = rt;
-        cam.fieldOfView = 60;
+        cam.fieldOfView = lens;
         BodyCheck.Render(cam, frames);
         RenderTexture.active = rt;
         var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
@@ -77,6 +84,8 @@ public static class LandingCheck
         Set(angler, "fish", Of<Fish[]>(angler, "shoal")[System.Array.IndexOf(Species.Models, who.model)]);
         Set(angler, "over", 1e9f);
         Angler.Catches.Add(new Catch { kind = kind, kg = kg, released = who.spared });
+        Set(angler.Sim, "mass", kg); Set(angler.Sim, "strength", 10 * kg);
+        Set(angler.Sim, "fish", Of<object>(angler.Sim, "hook")); // it hangs there, or the line would break
         typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Landed);
         Step(wait);
         var fish = Of<Fish>(angler, "fish");
@@ -97,6 +106,7 @@ public static class LandingCheck
         Land("열목어", 1.9f, 3); Release(); Step(4); Shot("3-lenok-held-in-water");
         Step(12);
         var boat = Object.FindAnyObjectByType<Boat>();
+        typeof(Boat).GetMethod("Awake", Own).Invoke(boat, null);
         boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
         typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
         var seat = boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", Own).GetValue(null));
@@ -108,6 +118,55 @@ public static class LandingCheck
         Release(); Step(5); Shot("5-taimen-let-go");
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
+
+    /// The hot stone from where one kneels: raw, half done on one side, done, burnt; white and red fillets, a small fish, mushroom, garlic.
+    public static void Food()
+    {
+        Open(33.5);
+        StoneBuilder.Add(player, ground);
+        var stone = player.GetComponent<HotStone>();
+        var camper = player.GetComponent<Camper>();
+        Shader.SetGlobalTexture("_Grain", camper.fire.grain); // Campfire.Awake does this in play; without it browning and char lose their noise
+        stone.Begin(camper);
+        stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var call = typeof(HotStone);
+        foreach (var (name, first, second) in new[] { ("raw", 0, 0), ("first-side", 55, 4), ("done", 60, 55), ("burnt", 190, 60) })
+        {
+            var pieces = new[] { ("쏘가리", Food_.Fish, 0.17f, 0, false), ("무지개송어", Food_.Fish, 0.17f, 1, false), ("산천어", Food_.Fish, 0.2f, 2, true), ("", Food_.Mushroom, 0.05f, 4, false), ("", Food_.Garlic, 0.05f, 5, false) };
+            var made = new System.Collections.Generic.List<GameObject>();
+            foreach (var (kind, food, kg, slot, whole) in pieces)
+            {
+                var on = new Platter();
+                var piece = new Platter.Piece { food = (global::Food)food, kind = kind, kg = kg, slot = slot, whole = whole };
+                on.pieces.Add(piece);
+                for (int i = 0; i < first; i++) on.Tick(1, 220);
+                piece.turned = first > 0 && !piece.Herb;
+                for (int i = 0; i < second; i++) on.Tick(1, 220);
+                var shown = call.GetMethod("See", Own).Invoke(stone, new object[] { piece });
+                call.GetMethod("Soften", Own).Invoke(stone, new[] { shown });
+                var bodies = (Transform[])shown.GetType().GetField("bodies").GetValue(shown);
+                for (int i = 0; i < bodies.Length; i++) { call.GetMethod("Rest", Own).Invoke(stone, new[] { shown, i }); made.Add(bodies[i].gameObject); }
+                call.GetMethod("Paint", Own).Invoke(stone, new[] { shown });
+                Debug.Log($"LANDED {name} {food} {kind} turned {piece.turned} left {piece.left.Wet:0.00} {piece.left.Cooked:0.00} {piece.left.Brown:0.00} right {piece.right.Wet:0.00} {piece.right.Cooked:0.00} {piece.right.Brown:0.00} herb {piece.cooked:0.00}");
+            }
+            cam.transform.position = stone.laid.position + stone.laid.rotation * new Vector3(0, 0.46f, -0.36f);
+            cam.transform.LookAt(stone.laid.position + stone.laid.rotation * Vector3.forward * 0.01f);
+            Shot("food-" + name, 24, 46);
+            if (name == "done")
+            {
+                // Mushrooms and garlic close, as when leaning over to take one.
+                cam.transform.position = stone.slab.TransformPoint(new Vector3(0, 0.2f, -0.02f));
+                cam.transform.LookAt(stone.slab.TransformPoint(new Vector3(0, 0, 0.1f)));
+                Shot("food-done-close", 24, 40);
+            }
+            foreach (var go in made) Object.DestroyImmediate(go);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    enum Food_ { Mushroom = global::Food.Mushroom, Garlic = global::Food.Garlic, Fish = global::Food.Fish }
 
     /// The picture that the water mirrors is taken at night, then again by day; each time the lake is looked at by day.
     public static void Water()
@@ -125,15 +184,84 @@ public static class LandingCheck
         probe.enabled = true;
         var day = Object.FindAnyObjectByType<Day>();
         cam.targetTexture = rt;
-        foreach (var (name, hour) in new[] { ("night", 46.0), ("day", 33.5) })
+        if (!System.IO.File.Exists("Logs/landing/skip")) foreach (var (name, hour, up) in new[] { ("night", 46.0, high), ("day", 33.5, high), ("summit", 33.5, 1150) })
         {
             day.Show(hour);
+            mirror.transform.position = new Vector3(cam.transform.position.x, -up, cam.transform.position.z);
+            probe.influenceVolume.boxSize = new Vector3(probe.influenceVolume.boxSize.x, 2 * (up + Mirror.Above), probe.influenceVolume.boxSize.z);
             for (int i = 0; i < 6; i++) cam.Render();
             probe.RequestRenderNextUpdate();
-            for (int i = 0; i < 6; i++) cam.Render();
+            // Outside play all this is one frame to HDRP, and it draws a probe only once in a frame.
+            for (int i = 0; i < 6; i++) { typeof(UnityEngine.Rendering.HighDefinition.HDProbe).GetField("m_LastStepFrameCount", Own).SetValue(probe, -1); cam.Render(); }
+            Graphics.SetRenderTarget(probe.realtimeTexture, 0, CubemapFace.PositiveY);
+            var face = new Texture2D(64, 64, TextureFormat.RGBAFloat, false);
+            face.ReadPixels(new Rect(480, 480, 64, 64), 0, 0);
+            RenderTexture.active = null;
+            Debug.Log($"LANDED mirror of the {name}: drawn {typeof(UnityEngine.Rendering.HighDefinition.HDProbe).GetField("m_RealtimeRenderCount", Own).GetValue(probe)} times, the sky overhead {face.GetPixels().Average(c => c.grayscale):0.0000}");
+            if (name is not ("night" or "day" or "summit")) continue;
             day.Show(33.5);
             Shot($"mirror-of-the-{name}", 40);
         }
+        // Whether the water far below is noticed at all: by the old way of looking, level with the horizon, and by Mirror's.
+        Set(mirror, "eye", cam.transform);
+        var summit = new Vector3(Sites.Summit.x - 4.2f, 0, Sites.Summit.y + 1);
+        summit.y = Ground(summit) + 1.65f;
+        player.transform.position = summit - Vector3.up * 1.65f;
+        cam.transform.position = summit;
+        Physics.SyncTransforms();
+        var look = typeof(Mirror).GetMethod("Seen", Own);
+        var hit = new System.Collections.Generic.Dictionary<string, int>();
+        for (float x = 700; x < 1000; x += 20)
+            for (float z = 0; z < 600; z += 20)
+                if (Ground(new Vector3(x, 0, z)) < 0)
+                {
+                    string by = Physics.Linecast(summit + (new Vector3(x, 0, z) - summit).normalized * 2, new Vector3(x, 0, z), out var h) ? $"{h.collider.name} at {Mathf.Round(h.distance / 50) * 50}" : "open";
+                    hit[by] = hit.TryGetValue(by, out int n) ? n + 1 : 1;
+                }
+        Debug.Log($"LANDED the lake's east side from the summit: {string.Join(", ", hit.OrderByDescending(h => h.Value).Take(8).Select(h => $"{h.Key} {h.Value}"))}; line to the shore's middle {Physics.Linecast(summit + Vector3.up * 20, new Vector3(800, 0, 300))}");
+        foreach (var other in Object.FindObjectsByType<Mirror>())
+        {
+            Set(other, "eye", cam.transform);
+            int level = 0, now = 0, shown = 0;
+            for (int yaw = 0; yaw < 360; yaw += 10)
+                foreach (int pitch in new[] { 10, 25, 40 })
+                {
+                    cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0);
+                    bool sees = (bool)look.Invoke(other, null), old = Level(other), is_ = Visible(other);
+                    if (old) level++;
+                    if (sees) now++;
+                    if (is_) shown++;
+                }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 200; i++) look.Invoke(other, null);
+            Debug.Log($"LANDED {other.water.name} from the summit {summit}: in {shown} of 108 views, noticed before in {level}, now in {now}; {watch.Elapsed.TotalMilliseconds / 200:0.000} ms a look");
+        }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    static bool Wet(Mirror m, Vector3 p) => (bool)typeof(Mirror).GetMethod("Open", Own).Invoke(m, new object[] { p });
+
+    static bool Level(Mirror m)
+    {
+        for (int yaw = -50; yaw <= 50; yaw += 10)
+            for (float away = 4; away < 3000; away *= 1.6f)
+            {
+                var p = cam.transform.position + Quaternion.Euler(0, cam.transform.eulerAngles.y + yaw, 0) * Vector3.forward * away;
+                p.y = m.water.transform.position.y;
+                if (Wet(m, p) && !Physics.Linecast(cam.transform.position, p)) return true;
+            }
+        return false;
+    }
+
+    /// What is really in the picture, by many rays.
+    static bool Visible(Mirror m)
+    {
+        for (int x = -20; x <= 20; x++)
+            for (int y = -12; y <= 12; y++)
+            {
+                var way = cam.transform.rotation * new Vector3(x / 20f * 1.02f, y / 12f * 0.57f, 1);
+                if (way.y < -0.01f && Wet(m, cam.transform.position + way * ((m.water.transform.position.y - cam.transform.position.y) / way.y))) return true;
+            }
+        return false;
     }
 }

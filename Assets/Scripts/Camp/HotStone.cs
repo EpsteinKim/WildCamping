@@ -15,7 +15,10 @@ public class HotStone : Chore
     public ParticleSystem steam;
     /// Whole, and after the first and second bite.
     public Mesh[] fillets;
-    public Material fillet, whiteFillet;
+    /// Three slices of one mushroom, and a handful of wild garlic. All of these have a blend shape for being cooked; see FoodBuilder.
+    public Mesh[] slices;
+    public Mesh leaves;
+    public Material fillet, whiteFillet, slice, leaf;
     public AudioClip sizzling;
     public AudioClip[] thuds, scrapes, pats, bites;
 
@@ -41,6 +44,8 @@ public class HotStone : Chore
         public float round;        // radius that the fingers close on
         public Transform bones;
         public Camper.OnStick look;
+        public SkinnedMeshRenderer[] soft; // what shrinks and curls
+        public float high;         // of the places over the stone, as long as it is raw
         public int told;
         public Vector4 eaten;
     }
@@ -390,7 +395,7 @@ public class HotStone : Chore
     {
         if (s.piece.whole) s.eaten[bitten - 1] = 1;
         else if (s.bodies.Length > 1 || bitten >= fillets.Length) s.bodies[i].gameObject.SetActive(false);
-        else s.bodies[i].GetComponent<MeshFilter>().sharedMesh = fillets[bitten];
+        else s.soft[i].sharedMesh = fillets[bitten];
     }
 
     // --- the stone
@@ -422,6 +427,7 @@ public class HotStone : Chore
         {
             var s = See(p);
             for (int i = 0; i < s.bodies.Length; i++) if (!jobs.Any(j => j.thing == s && j.body == i) || act == Act.Turn && !(jobs.Peek().thing == s && jobs.Peek().body == i)) Rest(s, i);
+            Soften(s);
             Paint(s);
             Smell(s);
         }
@@ -450,6 +456,16 @@ public class HotStone : Chore
         block.SetColor(Colour, Color.Lerp(new Color(0.8f, 0.78f, 0.75f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
         block.SetFloat(Smooth, Mathf.Lerp(0.22f, 0.74f, wet));
         foreach (var r in looks) r.SetPropertyBlock(block);
+    }
+
+    /// Heat draws the water out: it shrinks, the flakes part, and the ends of a fillet rise on the side of the flesh. Lying on that side it stands on its ends.
+    void Soften(Shown s)
+    {
+        if (s.soft == null) return;
+        var p = s.piece;
+        float done = Mathf.SmoothStep(0, 1, p.Herb ? p.cooked / 1.2f : (p.left.Cooked + p.right.Cooked) * 0.55f);
+        foreach (var r in s.soft) r.SetBlendShapeWeight(0, done * 100);
+        for (int i = 0; i < s.places.Length; i++) s.places[i].y = s.high + done * s.size * (p.food == Food.Fish ? p.turned ? 0.0055f : 0.001f : p.food == Food.Mushroom ? 0.0015f : 0);
     }
 
     void Rest(Shown s, int i)
@@ -483,7 +499,8 @@ public class HotStone : Chore
             var mesh = piece.whole ? s.look.shape : fillets[0];
             var box = mesh.bounds;
             s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);
-            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : Species.Of(piece.kind) is { white: true } ? whiteFillet : fillet);
+            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : Species.Of(piece.kind) is { white: true } ? whiteFillet : fillet, !piece.whole);
+            if (!piece.whole) s.soft = body.GetComponents<SkinnedMeshRenderer>();
             if (piece.whole)
             {
                 s.bones = Body("Bones", s.look.bones, s.look.skin);
@@ -494,52 +511,69 @@ public class HotStone : Chore
             s.bodies = new[] { body };
             s.middle = box.center;
             s.rest = Quaternion.LookRotation(Vector3.left, Vector3.forward);
-            s.places = new[] { place + Vector3.up * (box.extents.x * s.size) };
+            s.high = box.extents.x * s.size;
+            s.places = new[] { place + Vector3.up * s.high };
             s.round = piece.whole ? 0.024f : 0.026f;
             s.far = box.extents.z * s.size - (piece.whole ? 0.28f * box.size.z * s.size : 0.022f);
             return s;
         }
-        int n = piece.Herb ? 1 : 3;
-        s.size = piece.Herb ? 0.52f : 0.8f;
-        s.rest = Quaternion.Euler(0, piece.Herb ? 40 * piece.slot : 8, 0);
-        (s.round, s.far) = piece.Herb ? (0.026f, 0.02f) : (0.024f, 0.004f);
-        s.bodies = new Transform[n];
-        s.places = new Vector3[n];
-        for (int i = 0; i < n; i++)
+        if (piece.food is Food.Mushroom or Food.Garlic)
         {
-            s.bodies[i] = Instantiate(camper.kettle.pot.bits[(int)piece.food]).transform;
-            s.bodies[i].localScale = Vector3.one * s.size;
-            s.places[i] = place + new Vector3(piece.Herb ? 0 : (i - 1) * 0.056f, piece.Herb ? 0.004f : 0.0024f, piece.Herb ? 0 : 0.006f * (i % 2 * 2 - 1));
+            bool leafy = piece.food == Food.Garlic;
+            s.size = leafy ? 1.1f : 1.25f;
+            s.rest = leafy ? Quaternion.Euler(0, piece.slot % 2 * 16 - 8, 0) : Quaternion.LookRotation(Vector3.left, Vector3.forward);
+            (s.round, s.far) = (0.024f, leafy ? 0.02f : 0.004f);
+            s.bodies = (leafy ? new[] { leaves } : slices).Select(m => Body(leafy ? "Garlic on the stone" : "Mushroom on the stone", m, leafy ? leaf : slice, true)).ToArray();
+            s.soft = s.bodies.Select(b => b.GetComponent<SkinnedMeshRenderer>()).ToArray();
+            foreach (var b in s.bodies) b.localScale = Vector3.one * s.size;
+            s.high = leafy ? 0.0005f : 0.0032f;
+            s.places = s.bodies.Select((_, i) => place + new Vector3(leafy ? 0 : (i - 1) * 0.07f, s.high, leafy ? 0 : 0.005f * (i % 2 * 2 - 1))).ToArray();
+            return s;
         }
+        s.size = 0.52f;
+        s.rest = Quaternion.Euler(0, 40 * piece.slot, 0);
+        (s.round, s.far) = (0.026f, 0.02f);
+        s.bodies = new[] { Instantiate(camper.kettle.pot.bits[(int)piece.food]).transform };
+        s.bodies[0].localScale = Vector3.one * s.size;
+        s.places = new[] { place + Vector3.up * 0.004f };
         return s;
     }
 
-    static Transform Body(string name, Mesh mesh, Material skin)
+    static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
+        if (soft)
+        {
+            var r = new GameObject(name).AddComponent<SkinnedMeshRenderer>();
+            (r.sharedMesh, r.sharedMaterial, r.localBounds) = (mesh, skin, new Bounds(mesh.bounds.center, mesh.bounds.size * 1.4f));
+            return r.transform;
+        }
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         go.GetComponent<MeshRenderer>().sharedMaterial = skin;
         return go.transform;
     }
 
+    /// Tells Heat.hlsl that this is no whole fish.
+    static readonly Vector3 Cut = new(-1, 0, 0);
+
     void Paint(Shown s)
     {
         var p = s.piece;
         if (p.food == Food.Fish)
         {
-            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : fillets[0].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : fillets[0].bounds, p.whole ? s.look.spine : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            return;
+        }
+        if (p.food == Food.Mushroom)
+        {
+            for (int i = 0; i < s.bodies.Length; i++) Camper.Paint(block, s.soft[i], p.Sim, slices[i].bounds, Cut, Vector4.zero, null);
             return;
         }
         foreach (var body in s.bodies)
         {
             Color tint;
             if (p.food == Food.Garlic) tint = Color.Lerp(Color.Lerp(Color.white, new Color(1.3f, 1.15f, 0.6f), p.cooked), new Color(0.12f, 0.08f, 0.05f), Mathf.InverseLerp(2.2f, 4.5f, p.cooked));
-            else if (p.food == Food.Berries) tint = Color.Lerp(new Color(1.2f, 0.9f, 1.1f), new Color(1.6f, 0.3f, 0.5f), p.cooked);
-            else
-            {
-                var up = Vector3.Dot(body.up, slab.up) > 0 == false ? p.right : p.left; // the first side down is the right one
-                tint = Color.Lerp(Color.Lerp(Color.Lerp(Color.white, new Color(0.86f, 0.76f, 0.62f), up.Cooked), new Color(0.62f, 0.36f, 0.16f), Mathf.Clamp01(up.Brown)), new Color(0.06f, 0.045f, 0.04f), Mathf.InverseLerp(1.1f, 2, up.Brown));
-            }
+            else tint = Color.Lerp(new Color(1.2f, 0.9f, 1.1f), new Color(1.6f, 0.3f, 0.5f), p.cooked);
             if (p.food == Food.Berries) body.localScale = new Vector3(1, Mathf.Lerp(1, 0.45f, p.cooked), 1) * s.size;
             foreach (var r in body.GetComponentsInChildren<Renderer>())
                 for (int m = 0; m < r.sharedMaterials.Length; m++)

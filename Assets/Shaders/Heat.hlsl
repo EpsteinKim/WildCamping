@@ -154,12 +154,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 skin = surfaceData.baseColor;
 
     // Cooking turns the skin dull and creamy, then gold from the thin parts inwards, then black in spots that join up.
-    float3 done = lerp(skin, dot(skin, 0.33) * 0.8 + float3(0.24, 0.185, 0.105), 0.8);
-    float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4;
-    float brown = flank.z * (0.62 + 0.75 * mottle) + flank.z * thin * 0.5;
+    float3 done = lerp(skin, dot(skin, 0.33) * 0.8 + float3(0.24, 0.185, 0.105), 0.65);
+    // A cut piece (_Spine.x below 0, see HotStone) keeps its own drawing: the flakes, the scales, the gills. Its picture says in alpha how near the edge it is.
+    float cutPiece = step(_Spine.x, -0.5);
+    done = lerp(done, lerp(skin, skin * 0.5 + float3(0.33, 0.275, 0.19), 0.75), cutPiece);
+    float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 1.2 * mottle) * cutPiece;
+    thin *= lerp(1, saturate(mottle * 1.6), cutPiece);
+    float brown = flank.z * lerp(0.6 + 0.8 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * 0.5;
+    brown *= lerp(1, 0.72 + 0.6 * Grain(p * _Low.w * 2.2 + 3), cutPiece);
     float3 colour = lerp(skin, done, saturate(flank.y * 1.5));
-    colour = lerp(colour, float3(0.36, 0.165, 0.045), smoothstep(0.15, 0.95, brown) * 0.85);
-    colour = lerp(colour, float3(0.13, 0.045, 0.014), smoothstep(0.85, 1.5, brown + (speck - 0.5) * 0.45) * 0.85);
+    // Gold first, then deep brown where it is thin or has lain longest, then black.
+    colour = lerp(colour, float3(0.60, 0.36, 0.12), smoothstep(0.1, 0.7, brown) * 0.75);
+    colour = lerp(colour, float3(0.33, 0.15, 0.04), smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
+    colour = lerp(colour, float3(0.11, 0.04, 0.012), smoothstep(1.1, 1.6, brown + (speck - 0.5) * 0.45) * 0.9);
     float black = smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1);
     surfaceData.baseColor = lerp(colour, float3(0.012, 0.010, 0.009), black);
     float oil = smoothstep(0.2, 0.9, brown) * (0.35 + 0.65 * mottle);
@@ -170,6 +177,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float e = 0.02, rough = 0.5 * saturate(brown);
     float3 s = p * _Low.w * 9;
     float3 slope = float3(Grain(s + float3(e, 0, 0)), Grain(s + float3(0, e, 0)), Grain(s + float3(0, 0, e))) - Grain(s);
-    surfaceData.normalWS = normalize(surfaceData.normalWS - TransformObjectToWorldDir(slope, false) * rough * 3 / max(length(TransformObjectToWorldDir(float3(0, 0, 1), false)), 1e-4));
+    surfaceData.normalWS = normalize(surfaceData.normalWS - TransformObjectToWorldDir(slope, false) * rough * 1.3 / max(length(TransformObjectToWorldDir(float3(0, 0, 1), false)), 1e-4));
 #endif
 }

@@ -573,7 +573,7 @@ public partial class Angler : MonoBehaviour
             return;
         }
         var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(HangAt), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
-        fish.Hang(mouth, eye.position, dt);
+        fish.Hang(mouth, eye.position, dt, Who.nature.wriggle);
         ToMouth(n, t);
     }
 
@@ -662,7 +662,7 @@ public partial class Angler : MonoBehaviour
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
             var at = Vector3.Lerp(snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t);
-            if (t < 0.12f && !Big) fish.Hang(at, eye.position, dt); else fish.Rest(at, going, dt);
+            if (t < 0.12f && !Big) fish.Hang(at, eye.position, dt, Who.nature.wriggle); else fish.Rest(at, going, dt);
             if (!wet && at.y < bank.y + 0.02f) { wet = true; Ripple(0.9f, 0.4f, 0); }
             speed = 0;
             Cradle = fish.transform.TransformPoint(0, 0, Big ? -0.33f : -0.4f);

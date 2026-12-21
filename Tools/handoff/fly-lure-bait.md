@@ -179,3 +179,4 @@ Left, in order: the lure strike window is 1.3 s and its hint appears in the same
 - Fly and lure casting hints are said at once (Teach) instead of queued, so the rest's offer can no longer push them out.
 - "바늘이 빠졌다" the first time says why: the line went slack (2.5 s, FishingSim.SlackLimit).
 - Left as they are, for a human to judge by hand: the float bite windows of the species table (산천어 takes 0.55 to 0.8 s after 0.05 to 0.3 s of looking, Species.cs:174; lake trout 0.9 to 1.5 s), the lure take window of 1.3 s (Chase.cs:93), the fly's 0.4 s breath before the strike (TheStrikeComesABreathAfterTheRise), and the slack limit of 2.5 s.
+- Fly and lure now say what the float says where nothing will come (`Silent`, on the fly landing and the lure splash): warm water, too shallow (under 0.3 m), or a quiet hour (Species.Bites false; in the brook "날이 밝으면 나오겠지").

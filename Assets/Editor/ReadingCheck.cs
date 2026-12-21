@@ -15,9 +15,23 @@ public static class ReadingCheck
     public static void Dawn() => Run(5.6);
     public static void Noon() => Run(12.5);
     public static void Dusk() => Run(19.3);
+    /// The same in a drizzle and in steady rain (Weather: 0.25 and 1), in the afternoon: can a rise be told from the drops?
+    public static void LightRain() => Run(15, 0.25f);
+    public static void HeavyRain() => Run(15, 1);
 
-    static void Run(double hour)
+    static Rain rain; // set by Raining, null when dry
+    /// Rain as it falls in play: the weather set, and Rain's drawing done once for each frame rendered.
+    public static void Raining(float how)
     {
+        Weather.Now = new Weather.Sky { Rain = how, Cloud = 0.6f + 0.4f * how, Wet = 1, Wind = 1 };
+        rain = Object.FindAnyObjectByType<Rain>();
+        typeof(Rain).GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(rain, null);
+    }
+    public static void RainFrame() { if (rain) typeof(Rain).GetMethod("Update", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(rain, null); }
+
+    static void Run(double hour, float wet = 0)
+    {
+        rain = null;
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
@@ -36,7 +50,8 @@ public static class ReadingCheck
         player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -90, 0));
         cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
         Physics.SyncTransforms();
-        w.water.deformationRes = WildlifeBuilder.LakeRings; // the scene may be older than the builder
+        w.water.deformationRes = WildlifeBuilder.LakeRings;
+        if (wet > 0) Raining(wet); // the scene may be older than the builder
         Debug.Log($"READING deformation {w.water.deformationRes} over {w.water.decalRegionSize}");
         w.Begin();
         var rings = w.Get<Rings>();
@@ -53,9 +68,9 @@ public static class ReadingCheck
         Vector3 At(float far, float angle) { var q = eye + Quaternion.Euler(0, angle, 0) * ahead * far; q.y = Wildlife.Still(q); return q; }
         var spots = new[] { At(10, -14), At(25, 4), At(50, 12) };
         cam.transform.LookAt(At(25, 0));
-        for (int i = 0; i < 30; i++) cam.Render(); // let the exposure settle
+        for (int i = 0; i < 30; i++) { RainFrame(); cam.Render(); } // let the exposure settle
         void Tick(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) w.Tick(1 / 60f); }
-        void Shot(string name) { BodyCheck.Render(cam, 24); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; }
+        void Shot(string name) { for (int i = 0; i < 23; i++) { RainFrame(); cam.Render(); } RainFrame(); BodyCheck.Render(cam, 1); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; }
 
         if (System.IO.File.Exists("Logs/reading/test"))
         {
@@ -75,6 +90,7 @@ public static class ReadingCheck
         var trout = Species.Of("무지개송어");
         float after = spots.Max(s => w.Get<Risers>().Show(s, trout, 1));
         Tick(after + 0.35f); Shot("2-rises-of-a-1kg-trout");
+        if (wet > 0) { Debug.Log("READING SEEN " + Path.GetFullPath(folder)); return; } // in rain the sips and the rises are the question
         Tick(4);
         // Small fry bursting apart (Signs: by a boulder), then a crucian's feeding dimples, as Signs lays them out.
         foreach (var s in spots)

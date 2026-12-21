@@ -27,10 +27,24 @@ void Rings_float(float3 P, out float3 N)
 #ifndef SHADERGRAPH_PREVIEW
     float away = distance(P, _WorldSpaceCameraPos);
     float near = 1 - smoothstep(14, 46, away);
-    UNITY_BRANCH if (_Rain.x > 0.01 && near > 0)
+    // Metres a pixel covers. The drops' rings are a few centimetres across: once a pixel is as wide they only glitter, and from some ten metres on
+    // the rain is drawn as what the eye sees there, the whole surface pocked and its mirror broken up, which a fish's single spreading ring stands out against.
+    float footprint = length(fwidth(P.xz)), blur = smoothstep(0.02, 0.06, footprint);
+    UNITY_BRANCH if (_Rain.x > 0.01 && near * (1 - blur) > 0)
     {
         float2 slope = RingLayer(P.xz, 0.31, 1) + RingLayer(P.xz + 0.137, 0.43, 2) + RingLayer(P.zx + 0.391, 0.23, 3) * 0.8;
-        N = float3(slope.x, 0, slope.y) * 0.42 * near;
+        N = float3(slope.x, 0, slope.y) * 0.42 * near * (1 - blur);
+    }
+    UNITY_BRANCH if (_Rain.x > 0.01 && blur > 0)
+    {
+        // Pocks: a soft random tilt over patches of a few centimetres, new several times a second, stronger as the rain is heavier.
+        float2 q = P.xz / 0.06, c = floor(q), f = q - c;
+        f = f * f * (3 - 2 * f);
+        uint beat = (uint)(_RainMove.w * 7) * 83492791u;
+        float2 tilt[4];
+        [unroll] for (int k = 0; k < 4; k++) { float2 o = float2(k & 1, k >> 1); tilt[k] = RainHash(asuint((int)(c.x + o.x)) * 73856093u ^ asuint((int)(c.y + o.y)) * 19349663u ^ beat) - 0.5; }
+        float2 pock = lerp(lerp(tilt[0], tilt[1], f.x), lerp(tilt[2], tilt[3], f.x), f.y);
+        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.3 * _Rain.x) * (1 - smoothstep(60, 120, away));
     }
 #endif
 }

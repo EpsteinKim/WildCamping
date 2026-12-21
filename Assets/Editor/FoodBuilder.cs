@@ -204,6 +204,8 @@ public static class FoodBuilder
             float a = s * 62, b = v * 15, row = Mathf.Floor(b), across = Mathf.Repeat(a + (Mathf.Repeat(row, 2) < 0.5f ? 0.5f : 0), 1) - 0.5f, down = b - row, scale = Mathf.Sqrt(across * across + down * down);
             c = Color.Lerp(white ? new Color(0.70f, 0.69f, 0.60f) : new Color(0.74f, 0.73f, 0.70f), white ? new Color(0.25f, 0.255f, 0.17f) : new Color(0.24f, 0.28f, 0.22f), Ease(-0.25f, 0.8f, v + 0.2f * soft));
             if (!white) c = Color.Lerp(c, new Color(0.72f, 0.42f, 0.40f), 0.45f * Mathf.Exp(-Mathf.Pow((v - 0.02f) / 0.16f, 2)));
+            // A white-fleshed fish's skin is mottled, darker blotches over the back and the flank, as the mandarin fish and the char are; not a plain wash.
+            if (white) c = Color.Lerp(c, new Color(0.16f, 0.15f, 0.09f), 0.65f * Ease(0.05f, 0.2f, Noise(s * 18, t * 10) + 0.6f * Noise(s * 6, t * 4) - 0.25f * v));
             float spot = Noise(s * 44, t * 24);
             if (!white && v > -0.15f) c = Color.Lerp(c, new Color(0.06f, 0.06f, 0.05f), Ease(0.2f, 0.27f, spot));
             c *= 0.9f + 0.12f * scale + 0.05f * fine; // scales too small to stand out as lines

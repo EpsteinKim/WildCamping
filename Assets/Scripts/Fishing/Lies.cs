@@ -72,4 +72,7 @@ public static class Lies
 
     /// From the distance in metres to where a stream runs into still water.
     public static float Inlet(float far) => Ease(26, 8, far);
+
+    /// Whether a lure hangs straight down from the rod tip, as when jigging: within some 1.5 m aside, or a third of the depth below the tip.
+    public static bool Under(Vector3 tip, Vector3 lure) => new Vector2(tip.x - lure.x, tip.z - lure.z).magnitude < Mathf.Max(1.5f, 0.35f * (tip.y - lure.y));
 }

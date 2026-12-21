@@ -572,4 +572,59 @@ public static class TackleCheck
         Shot("anchored-without-water", 60, () => cam.transform.SetPositionAndRotation(eyeAt, Quaternion.LookRotation(Vector3.Lerp(boat.Sim.Bow, stone, 0.6f) - eyeAt)), 8);
         Debug.Log("ANCHOR END");
     });
+
+    /// Jigging from the anchored boat at dawn over deep water: the lure flicked out, let down to the bed, lifted with a click every 1.6 s. No pictures.
+    public static void Jig() => Run("jig", 6, () =>
+    {
+        Save.Clock = () => 6;
+        var boat = Object.FindAnyObjectByType<global::Boat>();
+        Call(boat, "Awake");
+        var shore = Shore();
+        var spot = shore + new Vector3(-60, 0, 0); spot.y = 0;
+        for (int i = 0; i < 60 && Ground(spot) > -5; i++) spot.x -= 2;
+        boat.Lay(new Pose(spot, Quaternion.identity));
+        boat.Sim.Held = false;
+        const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        typeof(Rower).GetProperty("Under", any).SetValue(null, boat);
+        var seat = boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", any).GetValue(null));
+        player.GetComponent<Walker>().Seated = true;
+        cam.transform.localPosition = Vector3.up;
+        player.transform.SetPositionAndRotation(seat + Vector3.down, Quaternion.identity);
+        cam.transform.localRotation = Quaternion.Euler(50, 0, 0);
+        Physics.SyncTransforms();
+        var anchoring = player.GetComponent<Anchoring>();
+        anchoring.Begin(camper);
+        anchoring.Drop();
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 120; i++) { Step(); boat.Tick(1 / 60f); }
+        angler.Hold = true; for (int i = 0; i < 2; i++) { Step(); boat.Tick(1 / 60f); }
+        angler.Hold = false;
+        Debug.Log($"JIG depth {-Ground(spot):0.0}");
+        string seen = "";
+        bool taut = false;
+        float reeled = 0, settled = 0;
+        float t = 0;
+        for (; t < 90 && angler.Sim.Fish != FishState.Hooked; t += 1 / 60f)
+        {
+            var low = angler.Sim.FloatPosition;
+            bool bottom = low.y - Ground(low) < 1.5f || taut;
+            if (!bottom) typeof(Angler).GetField("patience", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 99f); // nothing before it is down: the jig is what is looked at
+            bool click = bottom && taut && (t % 1.6f) < 1 / 60f;
+            angler.Hold = click;
+            // Down on the bed, the slack is taken in once, as anyone does before the first lift.
+            // Down on the bed, a turn of the reel closes it and takes in the slack, as anyone does before the first lift.
+            if (!taut)
+            {
+                if (low.y - Ground(low) < 0.1f) settled += 1 / 60f;
+                angler.Reel = settled > 1;
+                if (angler.Reel && (reeled += 1 / 60f) > 0.3f) (taut, angler.Reel) = (true, false);
+            }
+            Step(); boat.Tick(1 / 60f); anchoring.Tick(1 / 60f, default);
+            var lure = angler.Sim.FloatPosition;
+            var chase = Of<Chase>(angler, "chase");
+            if ((bottom || t % 5 < 1 / 60f) && (int)(t * 4) != (int)((t - 1 / 60f) * 4)) Debug.Log($"JIG {t:0.0} s: lure {lure.y - Ground(lure):0.00} m over the bed, tension {angler.Sim.Tension:0.0}, line {angler.Sim.LineLength:0.0}, jigging {Of<bool>(angler, "jigging")}, fish {angler.Sim.Fish}, over {Of<float>(angler, "over"):0.0}, chase {chase?.State}, comer {Of<Species>(angler, "comer")?.name}");
+            if (chase?.State == ChaseState.Taken && !seen.Contains("taken")) { seen += "taken "; angler.Hold = true; Step(); angler.Hold = false; }
+        }
+        Debug.Log($"JIG END at {t:0.0} s, fish {angler.Sim.Fish}, {seen}");
+    });
 }

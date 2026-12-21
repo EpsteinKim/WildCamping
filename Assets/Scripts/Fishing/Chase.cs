@@ -20,16 +20,18 @@ public class Chase
     public event Action Bumped, Took;
 
     readonly System.Random random;
-    readonly bool fly;
+    readonly bool fly, jig;
     Vector3 bait, last;
     float timer, still, dragged, mood, keen, picky, nip;
     double ahead;
     bool moved, refusing;
 
     /// `bold`: it has made up its mind and darts at it. `picky`: the chance that it comes up under a fly, looks it over and goes down again.
-    public Chase(Vector3 from, Vector3 bait, bool fly, int seed, bool bold = false, float picky = 0)
+    /// `jig`: a lure lifted and let fall straight under a still boat, near the bed: the fish stays with it down there and takes it as it falls.
+    public Chase(Vector3 from, Vector3 bait, bool fly, int seed, bool bold = false, float picky = 0, bool jig = false)
     {
         random = new System.Random(seed);
+        this.jig = jig;
         this.picky = picky;
         (At, last, this.bait, this.fly) = (from, from, bait, fly);
         keen = Range(0.7f, 1.6f);
@@ -58,6 +60,16 @@ public class Chase
         bait = to;
     }
 
+    /// Under the jig: each fall draws it on, a lift teases it, and it takes only as the lure goes down; left lying on the bed too long it goes.
+    void Jigged(float h, Vector3 speed)
+    {
+        bool falling = speed.y < -0.08f;
+        mood += (falling ? 0.9f : 0.05f) * h;
+        if (falling && nip <= 0 && random.NextDouble() < 0.6 * h) { Bumped?.Invoke(); nip = 0.4f; } // a touch on the way down: the tick
+        if (mood > keen && falling) State = ChaseState.Rising;
+        if (still > 4) Leave();
+    }
+
     void Think(float h, Vector3 speed, float moving, float floor)
     {
         timer -= h;
@@ -73,7 +85,7 @@ public class Chase
                 want = Beside(speed);
                 most = fly ? 1.1f : 2.2f;
                 if ((want - At).magnitude < 0.15f) { State = ChaseState.Near; timer = fly ? Range(0.3f, 1.1f) : 1; }
-                if (timer < 0 || !fly && bait.y - floor < 0.18f) Leave();
+                if (timer < 0 || !fly && !jig && bait.y - floor < 0.18f) Leave();
                 break;
             case ChaseState.Near:
                 want = Beside(speed);
@@ -86,6 +98,7 @@ public class Chase
                     else if (timer < 0) State = ChaseState.Rising;
                     break;
                 }
+                if (jig) { Jigged(h, speed); break; }
                 // Followed into water too shallow for it, at the bank or the angler's feet: it sheers off.
                 if (bait.y - floor < 0.18f) { Leave(); break; }
                 // A nip: a quick touch at the tail of the lure, and back.

@@ -132,6 +132,11 @@ public class FishingSim
     }
 
     /// Throws the float. Only works with the float reeled in and nothing on the hook.
+    /// The rod snatched up with a lure hanging under it: the lure jumps that way and falls back on its own weight.
+    /// For `seconds` it rises at `speed` m/s, as fast as the rod tip sweeps up, whatever the water holds back.
+    public void Jerk(float speed, float seconds) { if (Lure && Fish == FishState.None && !Stuck && !line.Broken) (jerk, jerking) = (speed, seconds); }
+    float jerk, jerking;
+
     public bool Cast(Vector3 velocity)
     {
         if (line.Broken || casting || Biting || line.Length > FishingLine.Shortest * 2 || !Finite(velocity)) return false;
@@ -276,6 +281,7 @@ public class FishingSim
         bob.Velocity -= carried;
         Resist(ref bob.Velocity, weight, hold * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);
         bob.Velocity += carried;
+        if ((jerking -= h) > 0) bob.Velocity.y = Mathf.Max(bob.Velocity.y, jerk);
         if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, weight, 0, h);
         if (Stuck) bob.Velocity = Vector3.zero;
         bob.Move(h);

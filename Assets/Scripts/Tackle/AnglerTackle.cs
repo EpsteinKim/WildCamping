@@ -221,6 +221,7 @@ public partial class Angler
             if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에서 새로 달 수 있습니다"); return false; }
             if (Sim.Stuck) Shake();
             if (chase?.State == ChaseState.Taken) Strike();
+            else if (jigging) Sim.Jerk(1.8f, 0.3f); // lifted some 55 cm, to flutter down again
             return true;
         }
         if (chase == null) return false;
@@ -300,7 +301,7 @@ public partial class Angler
         if (comer == null) return;
         for (int i = 0; i < 16; i++)
         {
-            var from = bait + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (Way == Tackle.Fly ? Random.Range(1.2f, 2.4f) : 5);
+            var from = bait + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (Way == Tackle.Fly ? Random.Range(1.2f, 2.4f) : jigging ? 1.5f : 5);
             float ground = GroundAt(from);
             if (ground > waterAt - 0.3f) continue;
             from.y = Mathf.Max(ground + 0.12f, Mathf.Min(bait.y, waterAt) - 1.2f);
@@ -313,7 +314,7 @@ public partial class Angler
     {
         wrongFly = Way == Tackle.Fly && !Hatches.Matches(Pattern, Hatching);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
-        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0));
+        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0), jigging && Way == Tackle.Lure);
         chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
         chase.Took += Took;
         fish.Weigh(kg);
@@ -326,7 +327,8 @@ public partial class Angler
         {
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
-            Teach("lure-take", "덜컥! 채세요"); // the cue itself: what to do was told while it sank, the window is only 1.3 s
+            if (jigging) Hint.Say("툭! 채세요"); // jigged, the take comes on the fall: a tick through the rod
+            else Teach("lure-take", "덜컥! 채세요"); // the cue itself: what to do was told while it sank, the window is only 1.3 s
             return;
         }
         var at = cast.Fly;
@@ -342,7 +344,7 @@ public partial class Angler
     public int Pattern { get; private set; }
     Material flyFeather;
     Pouch pouch;
-    bool wrongFly;
+    bool wrongFly, jigging;
 
     Insect Hatching => Hatches.Now(Save.Clock(), Weather.Now.Rain);
 
@@ -619,11 +621,16 @@ public partial class Angler
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * (Mathf.PerlinNoise(clock * 9, 3) * 34 * dt);
             return;
         }
+        // Jigging: a still boat, the lure straight under the rod tip, deep, near the bed.
+        float deepHere = waterAt - ground;
+        jigging = !Wooden && Rower.Under && Rower.Under.Sim.Velocity.magnitude < 0.4f && deepHere > 3 && at.y - ground < 1.5f && Lies.Under(tip, at);
+        if (jigging) Hint.Once("jig", "루어가 배 밑 바닥에 닿았다. 오른쪽 버튼으로 늘어진 줄을 감고, 왼쪽 버튼으로 툭 들었다 떨어뜨리세요. 떨어질 때 툭 하고 물면 챕니다");
         if (chase != null || Sim.Stuck || moving < 0.15f) return;
         // By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
         double hour = Save.Clock() % 24;
         float depth = waterAt - at.y, good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
-        if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0 && Sim.LineLength > 5) Come(at);
+        if (jigging) good *= 2; // worked where the deep fish are, all the time it is in the water
+        if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
     }
 
     void ShowLure(float dt)

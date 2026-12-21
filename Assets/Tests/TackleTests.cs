@@ -252,6 +252,37 @@ public class TackleTests
         Assert.That(Hatches.Matches(0, Insect.None), Is.True, "out of a hatch the brown fly does");
     }
 
+    /// A lure lifted half a metre and let fall back to the bed, over and over: the jigging fish takes it on a fall; a cast lure moved like that near the bed is left.
+    [Test]
+    public void AJiggedLureIsTakenOnTheFall([Values(30, 120)] int fps)
+    {
+        Vector3 Lure(float t) { float k = t % 1.6f; return new Vector3(0, 0.05f + (k < 0.3f ? k / 0.3f : Mathf.Max(0, 1 - (k - 0.3f) / 1.1f)) * 0.5f, 0); }
+        (ChaseState state, bool falling, float when) Run(bool jig, int seed)
+        {
+            var c = new Chase(new Vector3(1.5f, 0.3f, 0), Lure(0), false, seed, false, 0, jig);
+            bool falling = false;
+            for (int f = 0; f < 40 * fps && c.State is not (ChaseState.Taken or ChaseState.Gone); f++)
+            {
+                float t = f / (float)fps;
+                falling = Lure(t + 1f / fps).y < Lure(t).y;
+                c.Tick(1f / fps, Lure(t + 1f / fps), (Lure(t + 1f / fps) - Lure(t)).magnitude * fps, 0);
+                if (c.State is ChaseState.Taken or ChaseState.Gone) return (c.State, falling, t);
+            }
+            return (c.State, falling, 40);
+        }
+        int taken = 0, onFall = 0, plain = 0;
+        for (int seed = 1; seed <= 10; seed++)
+        {
+            var (state, falling, _) = Run(true, seed);
+            if (state == ChaseState.Taken) { taken++; if (falling) onFall++; }
+            if (Run(false, seed).state == ChaseState.Taken) plain++;
+        }
+        TestContext.WriteLine($"jigged: {taken} of 10 taken, {onFall} on the fall; cast and worked near the bed: {plain} of 10");
+        Assert.That(taken, Is.GreaterThanOrEqualTo(7));
+        Assert.That(onFall, Is.EqualTo(taken));
+        Assert.That(plain, Is.LessThanOrEqualTo(2));
+    }
+
     [Test]
     public void TheRiseTellsWhatIsEaten()
     {

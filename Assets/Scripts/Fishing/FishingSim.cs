@@ -74,6 +74,10 @@ public class FishingSim
     public Vector3 Current { get; set; }
     /// Where the water is deeper for a fish that runs aground, as a direction; zero where it need not care.
     public Vector3 Open { get; set; }
+    /// The middle of a hull that a fish on the line may run under; null where there is none.
+    public Vector3? Shelter { get; set; }
+    /// Something lies between rod and fish over which it cannot be lifted.
+    public bool Barred { get; set; }
     /// From float to hook. Shorter where the water is shallow.
     public float Hang { get; set; } = Leader;
     /// 0 to 1 while a fish holds up the weight under the float.
@@ -192,6 +196,14 @@ public class FishingSim
         Line[0] = rodTip;
         tip = rodTip - origin;
         water = waterHeight;
+    }
+
+    /// The line parts, whatever it holds: sawn through, or pulled too hard.
+    public void Break()
+    {
+        if (line.Broken) return;
+        line.Break();
+        if (Biting) Leave(FishingEvent.LineBroke); else Happened?.Invoke(FishingEvent.LineBroke);
     }
 
     public void Strike()
@@ -376,6 +388,12 @@ public class FishingSim
                     running = !running;
                     timer = Range(running ? nature.runs : nature.rests);
                     if (running) wanted = Away(nature.veers);
+                    if (running && Shelter is { } hull)
+                    {
+                        var under = hull - origin - fish.At;
+                        under.y = 0;
+                        if (under.magnitude is > 0.3f and < 6 && random.NextDouble() < 0.6) { wanted = under.normalized; timer = Mathf.Max(timer, 1.6f); depth = Mathf.Max(depth, 1.1f); }
+                    }
                     if (nature.leaps > 0 && running && random.NextDouble() < nature.leaps * Stamina) leaping = 1.4f;
                     wedged = nature.wedges > 0 && !running && random.NextDouble() < nature.wedges && Stamina > 0.15f;
                 }
@@ -387,7 +405,7 @@ public class FishingSim
                 Stamina = Mathf.Clamp01(Stamina + h * (slack ? 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / nature.tires));
                 slackTime = slack ? slackTime + h : 0;
                 if (slackTime > SlackLimit && Stamina > 0.1f) Leave(FishingEvent.ThrewHook);
-                else if (Stamina <= 0.1f && Near(tip, fish.At))
+                else if (Stamina <= 0.1f && !Barred && Near(tip, fish.At))
                 {
                     Fish = FishState.Landed;
                     Happened?.Invoke(FishingEvent.Landed);

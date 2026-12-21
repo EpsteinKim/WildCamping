@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
 /// `-tacklecheck <folder> <stage>`: fishes with a fly, a lure or a bait in a built game and writes pictures and report.txt there. Ends by itself within 150 seconds and at the first exception.
-public static class TacklePlay
+public static partial class TacklePlay
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Begin()
@@ -21,7 +21,7 @@ public static class TacklePlay
         (runner.folder, runner.stage) = (args[at + 1], args[at + 2]);
     }
 
-    class Runner : MonoBehaviour
+    partial class Runner : MonoBehaviour
     {
         public string folder, stage;
         readonly StringWriter report = new();
@@ -101,7 +101,7 @@ public static class TacklePlay
             angler.bot = true;
             yield return new WaitForSecondsRealtime(3);
             Log($"{Time.unscaledDeltaTime * 1000:0} ms a frame, time scale {Time.timeScale}, rod {angler.enabled}");
-            yield return stage switch { "fly" => Fly(false), "pool" => Fly(true), "lure" => Lure(false), "minnow" => Lure(true), "bait" => Bait(), "rods" => Change(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "fly" => Fly(false), "pool" => Fly(true), "lure" => Lure(false), "minnow" => Lure(true), "bait" => Bait(), "rods" => Change(), "boat" => Afloat(), "snag" => Snagged(), "release" => Release(), "rises" => Risings(), _ => throw new ArgumentException(stage) };
             End();
         }
 

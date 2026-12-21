@@ -1335,4 +1335,37 @@ public static class TackleCheck
         File.WriteAllBytes($"{folder}/tie.jpg", sheet.EncodeToJPG(90));
         Debug.Log("TIE END");
     });
+
+    /// The nymph by day in the brook: drifting under its indicator, then a trout taking it and the indicator stopping, dipping and drawn off.
+    public static void Nymph() => Run("nymph", 13, () =>
+    {
+        Save.Clock = () => 13;
+        var node = global::Brook.Down.Where(n => n.half > 1.2f && n.speed < 1.4f).OrderByDescending(n => n.deep).First(); // the deepest run
+        var bank = new Vector2(-node.along.y, node.along.x) * (node.half + 0.5f);
+        var stand = node.at + node.along * 11 + bank * 0.9f; // up the run on its bank, casting down along it
+        var aim = node.at; // into the middle of the run, where it is deep
+        Debug.Log($"NYMPH pool {node.deep:0.0} m deep, {node.speed:0.0} m/s");
+        angler.TakeUp(Tackle.Fly, true);
+        typeof(Angler).GetProperty("Nymph").SetValue(angler, true);
+        Call(angler, "LookNymph");
+        Cast(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, node.level + 1.5f, aim.y), "nymph-drift", new[] { 1.5f, 3.5f });
+        var line = Of<FlyLine>(angler, "cast");
+        Debug.Log($"NYMPH fly {line.Fly.y - node.level:0.00} under the surface, indicator piece {line.Indicator} at {line.Points[Mathf.Max(0, line.Indicator)].y - node.level:0.00}");
+        Call(angler, "Come", line.Fly);
+        Debug.Log($"NYMPH comer {Of<Species>(angler, "comer")?.name ?? "none"}");
+        if (Of<Chase>(angler, "chase") == null) // nowhere deep enough round it for one to come from: bring it from below, as Come would
+            Call(angler, "Begin", line.Fly + new Vector3(node.along.x, 0, node.along.y) * -0.8f + Vector3.down * 0.15f, line.Fly, true);
+        var chase = Of<Chase>(angler, "chase");
+        for (int i = 0; i < 600 && chase != null && chase.State != ChaseState.Taken; i++) { Step(); chase = Of<Chase>(angler, "chase"); }
+        Debug.Log($"NYMPH chase {(chase == null ? "none" : chase.State.ToString())}");
+        var mark = Of<Transform>(angler, "indicator");
+        Debug.Log($"NYMPH indicator shown {mark.gameObject.activeInHierarchy}, on screen {cam.WorldToViewportPoint(mark.position)}, scale {mark.localScale.x:0.0}, renderers {mark.GetComponentsInChildren<Renderer>().Length}");
+        float y0 = mark.position.y;
+        Strip("nymph-take", 4, 0.2f, () => { Step(); Debug.Log($"NYMPH indicator {mark.position.y - y0:0.000} m, {mark.position - line.Points[line.Indicator]}"); }, 40);
+        angler.enabled = false;
+        var close = mark.position + new Vector3(node.along.x, 0, node.along.y) * 1.2f + Vector3.up * 0.35f;
+        cam.transform.SetPositionAndRotation(close, Quaternion.LookRotation(mark.position - close));
+        Shot("indicator-close", 35);
+        Debug.Log("NYMPH END");
+    });
 }

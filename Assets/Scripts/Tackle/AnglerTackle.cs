@@ -227,9 +227,9 @@ public partial class Angler
             // Black thread on the spinning rods, olive on the fly rod, as each is whipped.
             spinGuides = Guides("Guides", looks, Paint(rodSkin, SpinThread, 0.75f), SpinRings);
             flyGuides = Guides("Fly guides", looks, Paint(rodSkin, FlyThread, 0.7f), FlyRings);
-            flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks) };
-            flyLooks[1].gameObject.SetActive(false);
-            flyLooks[2].gameObject.SetActive(false);
+            looks["bead"] = Paint(rodSkin, new Color(0.85f, 0.62f, 0.25f), 0.85f, 1); // the nymph's gold bead
+            flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("nymph", fly, looks) };
+            for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             Piece("spoon", spoon, looks);
             Piece("minnow", minnowLure, looks);
         }
@@ -259,7 +259,8 @@ public partial class Angler
         yarn.SetColor("_BaseColor", new Color(1, 0.45f, 0.05f));
         yarn.SetColor("_EmissiveColor", new Color(1, 0.45f, 0.05f) * 0.25f);
         yarn.SetFloat("_EmissiveExposureWeight", 0);
-        Shape(PrimitiveType.Sphere, yarn, indicator, new Vector3(0, 0.006f, 0), new Vector3(0.022f, 0.016f, 0.022f), 0);
+        if (tackle) Piece("indicator", indicator, new() { ["yarn"] = yarn, ["rubber"] = Paint(whiteSkin, new Color(0.05f, 0.05f, 0.05f), 0.5f) });
+        else Shape(PrimitiveType.Sphere, yarn, indicator, new Vector3(0, 0.006f, 0), new Vector3(0.022f, 0.016f, 0.022f), 0);
         indicator.gameObject.SetActive(false);
         Bounce.On(indicator);
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
@@ -544,9 +545,9 @@ public partial class Angler
     void LookNymph()
     {
         if (!flyFeather) return;
-        flyFeather.SetColor("_BaseColor", new Color(0.3f, 0.25f, 0.13f));
+        flyFeather.SetColor("_BaseColor", new Color(0.3f, 0.25f, 0.13f)); // hare's ear
         fly.localScale = Vector3.one;
-        if (flyLooks != null) for (int i = 0; i < 3; i++) flyLooks[i].gameObject.SetActive(i == 1);
+        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == flyLooks.Length - 1);
     }
     Transform indicator;
 
@@ -571,7 +572,7 @@ public partial class Angler
         var paint = new Material(flyFeather);
         paint.SetColor("_BaseColor", Shade(d.shade));
         foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m);
-        if (flyLooks != null) for (int i = 0; i < 3; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
+        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
         copy.localScale = Vector3.one * d.size;
         return copy;
     }
@@ -593,10 +594,11 @@ public partial class Angler
     {
         int all = Hatches.Flies.Length + Tied.Count;
         Pattern = (pattern % all + all) % all;
+        Nymph = false; // a fly tied on takes the nymph's place
         if (!flyFeather) return;
         flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => Shade(Dressed.shade) });
         fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, 0 => 1, _ => Dressed.size });
-        if (flyLooks != null) for (int i = 0; i < 3; i++) flyLooks[i].gameObject.SetActive(i == LookOf(Dressed, Pattern < 3));
+        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == LookOf(Dressed, Pattern < 3));
     }
 
     /// With the float rod's hook at the hand, the wheel changes between the float and the lead on the bottom.
@@ -893,7 +895,7 @@ public partial class Angler
         {
             var on = cast.Points[cast.Indicator];
             indicator.position = on;
-            indicator.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, on) / 3, 1, 5); // a tuft of 2 cm, kept in the eye far off
+            indicator.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, on) / 1.2f, 1, 8); // a tuft of 2 cm, kept in the eye far off, as the float is
         }
         Slack();
         ShowChase(dt);

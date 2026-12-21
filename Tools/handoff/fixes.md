@@ -58,3 +58,28 @@
 - rill-near.jpg 앞쪽의 모서리가 곧은 밝은 판은 메시도 데칼도 아니다. 광선이 맞는 것은 지형뿐이고(물 높이에서 0.00~-0.09 m), 그 자리에 경계 상자가 걸리는 렌더러가 없다. 물 표면을 끄면 그대로이고(rill-near-nowater.jpg), 지형을 끄면 그 자리에는 물 표면만 보인다(rill-near-noground.jpg). 즉 골짜기 입구에서 지형이 수면 바로 아래 몇 cm에 평평하게 놓인 턱이고, 아주 얕은 물 너머로 그 턱이 밝게, 지형 칸의 곧은 모서리로 보이는 것이다. 바로 옆은 -0.6 m로 깊다.
 - 해 본 것(모두 되돌림): 물 메시를 1도마다, 실제 물가까지 6 m 더 넓힘(변화 없음). TarnBuilder.Basin에서 골짜기 앞 물속 비탈을 0.25로 완만하게(변화 없음).
 - 다음에 볼 곳: 그 턱이 어디서 수면 높이로 맞춰지는지(TarnBuilder.Cut의 Basin과 Tongue 섞기, TarnRock의 SetHeights). 고친다면 골짜기 바닥이 물가에서 끊기지 않고 같은 비탈로 물속까지 이어지게. 조사 도구: `Tools/unity.sh FixesCheck.Band "BAND PROBED"`(Logs/band.txt).
+
+## 비용 검토 (2026-12-21, 코드만 읽음)
+고친 것
+- Holding.Free: 매 틱 Search가 부르는데 `groups.Exists(g => g.key == key)`가 key를 잡는 람다라 매 프레임 할당(델리게이트와 클로저). 반복문으로 바꿈.
+
+괜찮은 것(바꾸지 않음)
+- Glimpse 가시 광선: 물고기마다 0.5~0.7초에 한 번, 80 m. 물고기 20마리면 초당 30번쯤, 무시할 만함.
+- Risers/BrookRises: BrookRises는 Appetite.Beat마다 한 번(최대 Pick 4번, Seam 람다 하나 할당), Risers.Wet의 지역 함수는 대리자로 바뀌지 않아 힙 할당 없음.
+- Rill: 0.45~0.8초에 한 번, Camera.main과 Rings는 한 번 찾아 둠(Wildlife가 없으면 0.5초마다 다시 찾음, 게임에는 늘 있음).
+- StoneSounds: 매 프레임 조각 반복(열거자 할당 없음), 조각이 빠질 때만 새 목록.
+- Ambience.Wavelets: 1.6~3.8초마다 GetAlphamaps 1x1 배열 할당 하나. Ambience.Insects는 밤에 벌레 소리 자리를 못 찾으면 프레임마다 woods.Tree를 다시 찾음(자리를 찾으면 멈춤).
+- Feel/Rumble, Controls: 매 프레임 할당 없음. Controls.Any는 패드가 있으면 매 프레임 버튼 50여 개를 훑음(약 1 µs).
+- Music: 1초에 한 번, Ask에서만 새 목록(곡을 고를 때).
+- Hint.OnGUI: Controls.Words가 사전에 담아 둠, 문자열 새로 만들지 않음.
+- 오늘 것 중 Renderer.enabled를 매 프레임 바꾸거나 property block을 쓰는 곳 없음.
+
+남은 것(추정)
+- Insects.Find: 날벌레 때인데 15 m 안에 물이 없으면 두 무리가 프레임마다 16곳씩 지형 높이를 읽음(프레임당 약 64번 SampleHeight, 0.05 ms 안팎). 0.5초에 한 번으로 줄이면 됨.
+- LiesBuilder.Model(물에 쓰러진 전나무): LOD0이 전체 메시로 그림자를 드리움. 뿌리판처럼 가벼운 그림자 메시를 따로 두면 그림자 패스에서 나무마다 수천 삼각형을 덜 그림(몇 그루뿐이라 0.05 ms 안팎).
+- LiesBuilder의 바위 더미(rock_N_look 프리팹)와 유입구 돌: 프리팹의 LOD를 그대로 쓰고, 유입구 돌은 그림자를 끔. 충돌체는 프리팹 것(유입구 돌은 걸을 때 발에 걸림, 의도).
+
+## 유입구 앞 밝은 판, 두 번째 조사 (2026-12-21, 아직 못 고침)
+- 앞서 적은 "평평한 턱"은 틀렸다. `FixesCheck.Shelf`(Logs/shelf.txt)로 1 m마다 재 보니 그 자리 지형은 물가에서 0.35~0.6 m/m로 고르게 기울고, 물가선이 동서로 8 m 넘게 곧게 뻗어 있을 뿐 턱은 없다.
+- 아닌 것: 물 표면(꺼도 남음), 렌더러와 데칼(경계 상자에 걸리는 것 없음, Decal/Excluder 컴포넌트 없음), Ground.hlsl의 산정 호수 젖은 띠(배율 2.6을 4로 바꿔도 그대로, 되돌림), _Tarn 반경(64 m, 띠는 29 m). 지형 높이맵을 끄면(drawHeightmap) 사라지므로 지형이 그리는 것이다.
+- 다음 후보: GroundTemplate.hlsl/Ground.shader에서 수면 아래 땅을 따로 칠하는 부분(물속 색이나 자갈 무늬가 수면 높이에서 딱 끊기는지), 지형 칠(TarnBuilder.Paint의 Pebble 층이 물가 아래에서 끊기는 곳). 사진 rill-near.jpg에서 띠 위쪽 경계가 물가선과 나란하니 높이나 Out으로 자르는 조건이 유력.

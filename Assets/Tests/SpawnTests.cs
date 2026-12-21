@@ -29,6 +29,7 @@ public class SpawnTests
         for (double clock = 30; clock < 24 * 60; clock += 7.3)
         {
             if (Spawn.Now(clock) != Spawn.Phase.None) continue;
+            if (Moonlit.Night((float)(clock % 24)) && Moonlit.Bite(Moon.Lit(clock)) != 1) continue; // the moon's nights have their own test
             checkedTimes++;
             foreach (var spot in Spots(r).Take(40))
             {

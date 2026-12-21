@@ -174,6 +174,8 @@ public class Rings : Creature
     {
         if (clock % 24 is > 19 and < 23.5 && Weather.Now.High > 0.4f && Weather.Now.Rain == 0 && Tomorrow.Rain(clock))
             Hint.Once("omen rain", "저녁 하늘에 엷은 구름이 번진다. 내일은 비가 오겠다");
+        if (clock % 24 is > 18.5 and < 22 && Moon.Named(clock) is { } moon)
+            Hint.Once($"omen moon {(int)(clock / 24 / Moon.Month)} {moon}", moon == "그믐" ? "오늘 밤은 그믐이다. 달이 없어 어둡다. 메기가 얕은 데까지 나와 먹을 밤이다" : "오늘 밤은 보름이다. 물가가 환해서 얕은 곳의 물고기가 사람을 일찍 알아챈다. 메기도 깊은 데로 물러난다");
         if (Spawn.Tomorrow(clock) && Weather.Now.Rain == 0) Hint.Once("omen spawn", "따뜻한 비가 그쳤다. 내일 아침 갈대밭이 시끄럽겠다");
         if (Tomorrow.Mist(clock) > 0.3f) Hint.Once("omen mist", "고요한 저녁 물 위에 안개가 앉는다. 내일 새벽엔 깔따구가 많이 나겠다");
     }

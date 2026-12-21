@@ -112,7 +112,9 @@ public class Day : MonoBehaviour
         sun.shadows = moonLeads ? LightShadows.None : LightShadows.Soft;
         moon.transform.rotation = Quaternion.LookRotation(-toMoon, Pole);
         moon.gameObject.SetActive(height < 5 && toMoon.y > -0.02f);
-        moon.intensity = Moonlight * Ease(5, -6, height);
+        float lit = Moon.Lit(clock);
+        moon.intensity = Moonlight * Ease(5, -6, height) * Moon.Light(lit); // as before at the half moon
+        moonMore.moonPhase = 1 - (float)(Moon.Age(clock) / Moon.Month); // HDRP's turn round the month: 0 new, 0.5 full; counted backwards, a waxing moon is lit on its right
         // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
         sunMore.lightDimmer = sunMore.volumetricDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;

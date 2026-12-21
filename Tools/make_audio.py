@@ -801,6 +801,10 @@ def kinds():
         x = put(silence(0.6), noise(0.08, 300, 2200) * fade(0.08, 0.02) * 0.6, 0)
         put(x, bubble(rng.uniform(140, 260), 0.25, 0.05, 0.35), 0.01, 1)
         save(f"Water/slap_{i}", edges(put(x, bubble(rng.uniform(380, 600), 0.2, 0.02), rng.uniform(0.06, 0.12), 0.4), 0.003, 0.12), -26)
+    # A boot on a lying trunk: the dull knock of a log full of wood and the bark giving under the sole.
+    for i in range(6):
+        x = put(silence(0.4), wood(rng.uniform(2.2, 3), 0.35, 0.35), 0, 0.8)
+        save(f"Steps/log_{i}", edges(put(x, crunch(rng.uniform(0.08, 0.14), 14, 900, 5000), 0.005, 0.35), 0.002, 0.06), -23)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

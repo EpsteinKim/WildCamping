@@ -132,6 +132,14 @@ Not changed: behind the fall is bright (the curtain's hiss); a human should say 
 
 The fly-casting check had begun to fail after 44bc69b (fly aimed where one looks): between strokes the line keeps about 9 m/s, so the air never falls under 0.1 now. Plausible for a line that unrolls; the check now asks for a whisper (under 0.15) instead of silence.
 
+## Footsteps on the new things, 2026-12-21
+Footsteps hears the painted ground, or, on any collider, rock for names starting "rock" and forest floor for all else. So a lying fir (dead_fir_*, LiesBuilder and ShallowsBuilder) sounded like leaf litter.
+- Lying trunks, logs, stumps and other wood (names with fir, log, trunk, wood, stump): Steps/log, a dull knock of a solid log and bark under the sole, at the level of the other steps. Checked: 3 of 3 on the fir nearest the camp.
+- Root plates: forest floor, as before (soil and roots); right.
+- Tarn inlet stones: rock_N_look prefabs, so rock; right.
+- At the waterline (0.06 to 0.3 m above the still water) a little water in every step, more the nearer the water: wet stones. Checked at -0.25 m: water with each step over the pebbles.
+Not done: ground wet after rain sounds dry (Weather.Now.Wet is not read).
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.
@@ -143,7 +151,7 @@ The fly-casting check had begun to fail after 44bc69b (fly aimed where one looks
 
 ## State on 2026-12-21
 Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 137 passed, 0 failed (SoundTests: the voice of each kind).
-Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-18: 60 ok, 0 WRONG, no exception in the player log. Before it run-15: 59 ok (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-19 (-w): 62 ok, 0 WRONG, no exception in the player log. Before it run-18: 60 ok. Before it run-15: 59 ok (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
 
 What the check measures now:
 - "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.

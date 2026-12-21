@@ -414,6 +414,19 @@ public class TackleTests
     }
 
     [Test]
+    public void SoftTakesComeFromWaryFishInColdWaterOnASlowBait()
+    {
+        float bold = SoftTakes.Chance(0.2f, false, 13, Waters.Lake, 0.8f), wary = SoftTakes.Chance(1, false, 6, Waters.Lake, 0.1f), tarn = SoftTakes.Chance(0.6f, false, 13, Waters.Tarn, 0.4f), carp = SoftTakes.Chance(0.3f, true, 14, Waters.Lake, 0.2f);
+        TestContext.WriteLine($"bold fish at noon on a quick lure {bold:0.00}, wary at dawn on a dead drift {wary:0.00}, the tarn {tarn:0.00}, a ground fish on a slow bait {carp:0.00}");
+        Assert.That(bold, Is.LessThan(0.2f));
+        Assert.That(wary, Is.EqualTo(0.8f), "capped: some still take hard");
+        Assert.That(tarn, Is.GreaterThan(bold + 0.25f));
+        Assert.That(carp, Is.GreaterThan(bold + 0.2f));
+        float noon = SoftTakes.Chance(0.5f, false, 13, Waters.Stream, 0.2f), night = SoftTakes.Chance(0.5f, false, 23, Waters.Stream, 0.2f);
+        Assert.That(night, Is.GreaterThan(noon), "cold water takes softly");
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

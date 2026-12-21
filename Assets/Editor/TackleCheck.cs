@@ -18,6 +18,7 @@ public static class TackleCheck
     static GameObject player;
     static Terrain ground;
     static string folder;
+    static Wildlife life;
 
     static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
     static void Call(object on, string what, params object[] with) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, with);
@@ -47,6 +48,9 @@ public static class TackleCheck
         hands.Setup();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or Rods)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
         camper.Begin();
+        life = Object.FindAnyObjectByType<Wildlife>();
+        life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+        life.Begin();
         look();
         Debug.Log($"TACKLE SEEN {Path.GetFullPath(folder)}");
     }
@@ -197,6 +201,7 @@ public static class TackleCheck
     public static void Boat() => Run("boat", 18.3, () =>
     {
         var boat = Object.FindAnyObjectByType<global::Boat>();
+        Call(boat, "Awake"); // not woken outside play
         boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
         const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         typeof(Rower).GetProperty("Under", any).SetValue(null, boat);
@@ -225,11 +230,9 @@ public static class TackleCheck
     public static void Rises() => Run("rises", 7.5, () =>
     {
         Save.Clock = () => 7.5;
-        var w = Object.FindAnyObjectByType<Wildlife>();
+        var w = life;
         var spray = w.GetComponentInChildren<ParticleSystem>();
         void Tick() { w.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); } // outside play the drops would hang where they were thrown
-        w.water.decalRegionAnchor = cam.transform;
-        w.Begin();
         var shore = Shore();
         var p = shore + new Vector3(-7, 0, 0);
         p.y = 0;

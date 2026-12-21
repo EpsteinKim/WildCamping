@@ -138,7 +138,7 @@ Footsteps hears the painted ground, or, on any collider, rock for names starting
 - Root plates: forest floor, as before (soil and roots); right.
 - Tarn inlet stones: rock_N_look prefabs, so rock; right.
 - At the waterline (0.06 to 0.3 m above the still water) a little water in every step, more the nearer the water: wet stones. Checked at -0.25 m: water with each step over the pebbles.
-Not done: ground wet after rain sounds dry (Weather.Now.Wet is not read).
+- After rain, on grass and forest floor, a soft wet squelch in each step by Weather.Now.Wet, so it dries as the ground does (Footsteps). Not in the sound check; compiled and unit tests only.
 
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.

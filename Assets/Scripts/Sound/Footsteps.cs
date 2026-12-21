@@ -82,8 +82,15 @@ public class Footsteps : MonoBehaviour
         int x = (int)(local.x / data.size.x * data.alphamapWidth), z = (int)(local.z / data.size.z * data.alphamapHeight);
         var paint = data.GetAlphamaps(Mathf.Clamp(x, 0, data.alphamapWidth - 1), Mathf.Clamp(z, 0, data.alphamapHeight - 1), 1, 1);
         // Where two grounds mix, both are heard.
+        float soft = 0;
         for (int i = 0; i < paint.GetLength(2); i++)
+        {
             if (paint[0, 0, i] > 0.25f) Voices.Play(Named(data.terrainLayers[i].name), at, dry * Mathf.Sqrt(paint[0, 0, i]), 2, pitch);
+            if (data.terrainLayers[i].name is "grass" or "forest") soft += paint[0, 0, i];
+        }
+        // Soaked grass and forest floor give a soft wet squelch under the sole, drying as the ground dries (Weather.Wet).
+        float soaked = Weather.Now.Wet * Mathf.Clamp01(soft);
+        if (soaked > 0.05f) Voices.Play(water, at, dry * 0.3f * soaked, 2, pitch * 1.5f);
     }
 
     AudioClip[] Named(string name) => Array.Find(surfaces, s => s.name == name)?.steps ?? Array.Empty<AudioClip>();

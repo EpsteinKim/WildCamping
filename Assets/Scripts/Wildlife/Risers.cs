@@ -41,7 +41,7 @@ public class Risers : Creature
             (o.top, o.round, o.speed) = how switch
             {
                 Rise.Sip => (0.09f * l, 0.5f * l, 0.28f),
-                Rise.Roll => (0.1f * l, 1.5f * l, 0.75f * l + 0.15f),
+                Rise.Roll => (0.04f * l, 0.8f * l, 0.75f * l + 0.15f), // head, back and tail over a tight arch: never the whole fish at once
                 Rise.Splash => (0.22f * l, 0.9f * l, 2.4f),
                 Rise.Pop => (0.35f * l, 0.5f * l, 0.8f),
                 Rise.Back => (-0.07f * l, 2.6f * l, 0.5f * l + 0.1f),

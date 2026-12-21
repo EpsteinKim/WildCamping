@@ -7,7 +7,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// Pictures of the tackle without play mode, at 1440p, in a new folder Logs/tackle-edit/NN-<name>. The scene is not saved.
-/// Tools/unity.sh TackleCheck.Baiting "TACKLE SEEN", and the same with Line and Finds: at most five pictures a run.
+/// Tools/unity.sh TackleCheck.Baiting "TACKLE SEEN", and the same with Line, Finds, Boat and Rises: at most five pictures a run.
 public static class TackleCheck
 {
     static Camera cam;
@@ -99,33 +99,42 @@ public static class TackleCheck
         }
     });
 
+    static void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
+
+    /// One fly cast of four strokes, with pictures at the given seconds after the last. Seated, only the body turns.
+    static void Cast(Vector3 from, Vector3 to, string name, float[] seen, bool seated = false)
+    {
+        if (seated)
+        {
+            var way = to - cam.transform.position;
+            player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 0);
+            cam.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg, 0, 0);
+        }
+        else Stand(from, to);
+        for (int i = 0; i < 90; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        float t = 0;
+        for (int stroke = 0; stroke < 4; stroke++)
+        {
+            angler.Hold = stroke % 2 == 0;
+            for (t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 3; t += 1 / 60f)
+            {
+                if (stroke == 3 && t >= seen[0] - 8 / 60f) break;
+                Step();
+            }
+        }
+        foreach (float at in seen)
+        {
+            for (; t < at - 8.5f / 60; t += 1 / 60f) Step();
+            Shot($"{name}-{at:0.00}", 65, Step, 8);
+            t += 8 / 60f;
+            Debug.Log($"LINE {name} {at}: straight {line.Straight:0.00}, length {line.Length:0.0}, loaded {line.Loaded:0.00}, fly {line.Fly - player.transform.position}");
+        }
+    }
+
     public static void Line() => Run("line", 18.3, () =>
     {
         angler.TakeUp(Tackle.Fly, true);
-        void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
-        void Cast(Vector3 from, Vector3 to, string name, float[] seen)
-        {
-            Stand(from, to);
-            for (int i = 0; i < 90; i++) Step();
-            var line = Of<FlyLine>(angler, "cast");
-            float t = 0;
-            for (int stroke = 0; stroke < 4; stroke++)
-            {
-                angler.Hold = stroke % 2 == 0;
-                for (t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 3; t += 1 / 60f)
-                {
-                    if (stroke == 3 && t >= seen[0] - 8 / 60f) break;
-                    Step();
-                }
-            }
-            foreach (float at in seen)
-            {
-                for (; t < at - 8.5f / 60; t += 1 / 60f) Step();
-                Shot($"{name}-{at:0.00}", 65, Step, 8);
-                t += 8 / 60f;
-                Debug.Log($"LINE {name} {at}: straight {line.Straight:0.00}, length {line.Length:0.0}, loaded {line.Loaded:0.00}, fly {line.Fly - player.transform.position}");
-            }
-        }
         var shore = Shore();
         Cast(shore, shore + new Vector3(-10, 2, 0), "sky-water", new[] { 0.6f, 0.8f });
         var node = Brook.Down[^140];
@@ -181,6 +190,61 @@ public static class TackleCheck
             }
             Shot($"{food}-lifted");
             for (int i = 0; i < 600 && forage.Busy; i++) forage.Tick(1 / 60f, default);
+        }
+    });
+
+    /// Sitting on the thwart: the fly cast over the rail, and the lure after it.
+    public static void Boat() => Run("boat", 18.3, () =>
+    {
+        var boat = Object.FindAnyObjectByType<global::Boat>();
+        boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
+        const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        typeof(Rower).GetProperty("Under", any).SetValue(null, boat);
+        var seat = boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", any).GetValue(null));
+        player.GetComponent<Walker>().Seated = true;
+        cam.transform.localPosition = Vector3.up;
+        player.transform.SetPositionAndRotation(seat + Vector3.down, Quaternion.Euler(0, -90, 0));
+        Physics.SyncTransforms();
+        angler.TakeUp(Tackle.Fly, true);
+        var ahead = seat + new Vector3(-10, 1.5f, 3);
+        Cast(seat, ahead, "fly", new[] { 0.6f, 3 }, true);
+        // From behind the oarsman, so that boat, rod and line are in one picture.
+        var (at, turn) = (cam.transform.position, cam.transform.rotation);
+        cam.transform.SetPositionAndRotation(seat + new Vector3(3.5f, 1.6f, -3.5f), Quaternion.LookRotation(ahead + Vector3.down * 1.5f - (seat + new Vector3(3.5f, 1.6f, -3.5f))));
+        Shot("fly-from-behind", 50);
+        cam.transform.SetPositionAndRotation(at, turn);
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 90; i++) Step();
+        angler.Hold = true; for (int i = 0; i < 40; i++) Step();
+        angler.Hold = false; for (int i = 0; i < 150; i++) Step();
+        Shot("lure-cast");
+        Debug.Log($"BOAT lure at {Of<Transform>(angler, "lure").position - seat}, line {angler.Sim.LineLength:0.0}");
+    });
+
+    /// Each kind of rise, a few frames after the snout breaks the surface, at 7 m.
+    public static void Rises() => Run("rises", 7.5, () =>
+    {
+        Save.Clock = () => 7.5;
+        var w = Object.FindAnyObjectByType<Wildlife>();
+        var spray = w.GetComponentInChildren<ParticleSystem>();
+        void Tick() { w.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); } // outside play the drops would hang where they were thrown
+        w.water.decalRegionAnchor = cam.transform;
+        w.Begin();
+        var shore = Shore();
+        var p = shore + new Vector3(-7, 0, 0);
+        p.y = 0;
+        Stand(shore, p);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var risers = w.Get<Risers>();
+        Debug.Log($"RISES wind {Weather.Now.Wind:0.00}, rain {Weather.Now.Rain:0.00}");
+        foreach (var (kind, kg, late) in new[] { ("무지개송어", 1.4f, 0.2f), ("무지개송어", 1.4f, 0.5f), ("무지개송어", 1.4f, 0.8f), ("쏘가리", 0.8f, 0.4f) })
+        {
+            var how = global::Rises.Of(Species.Of(kind), kg, 7.5);
+            float after = risers.Show(p, Species.Of(kind), kg) + late;
+            for (float t = 0; t < after - 8 / 60f; t += 1 / 60f) Tick();
+            Shot($"{how}-{kind}-{late:0.0}", 30, Tick, 8);
+            for (int i = 0; i < 240; i++) Tick(); // the last one gone, the rings spent
         }
     });
 }

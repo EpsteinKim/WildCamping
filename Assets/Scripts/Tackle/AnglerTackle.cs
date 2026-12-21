@@ -593,7 +593,7 @@ public partial class Angler
         float depth = waterAt - GroundAt(at);
         var spot = Here(depth);
         string why = spot.waters == 0 ? "따뜻한 물이다. 물고기는 살지 않는다" : depth < 0.3f ? "너무 얕습니다. 줄을 감아 더 깊은 곳으로 던지세요"
-            : !Species.Bites(spot) ? spot.waters == Waters.Stream ? "물이 조용하다. 날이 밝으면 나오겠지" : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다" : null;
+            : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다" : null;
         if (why != null) Say(why);
         return why != null;
     }

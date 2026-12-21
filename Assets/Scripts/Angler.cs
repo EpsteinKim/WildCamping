@@ -203,6 +203,14 @@ public partial class Angler : MonoBehaviour
         Note = text;
     }
 
+    /// Nothing bites in the brook here: by the same table, because of the hour or because the water is too thin for any fish.
+    public static string Quiet(Spot spot)
+    {
+        var noon = spot;
+        noon.hour = 12;
+        return Species.Bites(noon) ? "물이 조용하다. 날이 밝으면 나오겠지" : "물살이 얕다. 웅덩이 깊은 곳으로 던지세요";
+    }
+
     void On(FishingEvent e)
     {
         switch (e)
@@ -216,7 +224,7 @@ public partial class Angler : MonoBehaviour
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
                 if (deep) { Teach("float", "찌를 지켜보세요. 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다"); TeachSpate(); }
-                else if (spot.waters == Waters.Stream && spot.depth > 0.4f) Say("물이 조용하다. 날이 밝으면 나오겠지");
+                else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;

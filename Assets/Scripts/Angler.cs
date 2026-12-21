@@ -561,11 +561,17 @@ public partial class Angler : MonoBehaviour
         float bent = Mathf.Clamp01(local.magnitude / 0.8f);
         var plane = local.sqrMagnitude > 1e-6f ? (Vector2)local.normalized : Vector2.up;
         var aside = new Vector2(plane.x * 0.34f - plane.y * 0.94f, plane.x * 0.94f + plane.y * 0.34f) * (Mathf.Sign(plane.x + 0.001f) * 0.3f * bent * RodLength / 2.7f);
+        // Where it bends: a light fish only takes the tip round, a heavy one works the blank down towards the butt. The spinning blanks are fast
+        // and bend near the tip, the fly rod through its length. Only the shape between: butt and tip end where they did.
+        float load = Mathf.Clamp01(local.magnitude / 1.1f), shape = Way == Tackle.Fly ? Mathf.Lerp(2.2f, 1.75f, load) : Mathf.Lerp(3, 2.1f, load);
+        // Near the breaking load the blank shivers, as the reel's warning sounds.
+        float strain = Sim != null && Sim.BreakingLoad > 0 ? Mathf.InverseLerp(0.75f, 1, Sim.Tension / Sim.BreakingLoad) : 0;
+        var shiver = new Vector3(-plane.y, plane.x) * (0.014f * strain * Mathf.Sin(clock * 70));
         Vector3 end = default;
         Vector3 At(float t, out Vector3 bow)
         {
-            float curve = t * t * (0.35f + 0.65f * t);
-            bow = (Vector3)(aside * Mathf.Sin(Mathf.PI * t) * (1 - 0.4f * t)); // fullest a little below the middle, as a loaded blank is
+            float curve = Mathf.Pow(t, shape);
+            bow = (Vector3)(aside * Mathf.Sin(Mathf.PI * t) * (1 - 0.4f * t)) + shiver * Mathf.Sin(Mathf.PI * t); // fullest a little below the middle, as a loaded blank is
             return new Vector3(local.x * curve, local.y * curve, RodLength * t - drop * curve);
         }
         for (int r = 0; r < Rings; r++)

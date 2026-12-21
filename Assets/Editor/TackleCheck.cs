@@ -1091,4 +1091,62 @@ public static class TackleCheck
         Strip("float-eye", 8, 0.15f, () => { if (++frame == 30) angler.Hold = false; Step(); });
         Debug.Log("CASTING END");
     });
+
+    /// The rod under load, from the side: the spinning rod and the fly rod each at the pull of a 150 g fish, a 1 kg trout and a 9 kg taimen
+    /// (as Angler turns tension into bend), then the line slack and tight from the eye. The bend is set, not fought: only the drawing is seen.
+    public static void Bend() => Run("bend", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1, 0, 0), shore + new Vector3(-12, 0.5f, 0));
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+        var side = new GameObject("Side camera").AddComponent<Camera>();
+        side.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (side.nearClipPlane, side.fieldOfView) = (0.05f, 50);
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        int k = 0;
+        void Tile(Camera c)
+        {
+            c.targetTexture = small;
+            BodyCheck.Render(c, 3);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+            k++;
+            c.targetTexture = null;
+        }
+        var any = BindingFlags.Instance | BindingFlags.NonPublic;
+        void Load(float tension)
+        {
+            var toward = (angler.Sim.FloatPosition - angler.Rod.position).normalized + Vector3.down * 0.3f;
+            typeof(Angler).GetField("bend", any).SetValue(angler, toward.normalized * Mathf.Min(tension, 18) * 0.1f);
+            var line = typeof(FishingSim).GetField("line", any).GetValue(angler.Sim);
+            line.GetType().GetField("Tension").SetValue(line, tension); // for the shiver near the breaking load
+            typeof(Angler).GetField("tip", any).SetValue(angler, typeof(Angler).GetMethod("BuildRod", any).Invoke(angler, null));
+        }
+        foreach (var way in new[] { Tackle.Lure, Tackle.Fly })
+        {
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 150; i++) Step();
+            if (way == Tackle.Lure) { angler.Hold = true; for (int i = 0; i < 30; i++) Step(); angler.Hold = false; for (int i = 0; i < 240; i++) Step(); }
+            angler.enabled = false;
+            var rod = angler.Rod;
+            var mid = rod.TransformPoint(0, 0, 1.1f);
+            var eyeAt = mid + rod.right * 1.9f + Vector3.down * 0.7f; // from below, against the sky
+            side.transform.SetPositionAndRotation(eyeAt, Quaternion.LookRotation(mid + Vector3.up * 0.2f - eyeAt));
+            foreach (float t in new[] { 1.5f, 6f, 19f }) { Load(t); Tile(side); }
+            angler.enabled = true;
+            if (way == Tackle.Lure)
+            {
+                // Slack: the line let run; tight: reeled against the float, from the eye.
+                Load(0); Tile(cam);
+                angler.Reel = true; for (int i = 0; i < 40; i++) Step(); angler.Reel = false;
+                Load(6); Tile(cam);
+            }
+        }
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/bend.jpg", sheet.EncodeToJPG(90));
+        Object.DestroyImmediate(side.gameObject);
+        Debug.Log("BEND END");
+    });
 }

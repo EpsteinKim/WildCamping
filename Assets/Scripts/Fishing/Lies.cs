@@ -3,13 +3,13 @@ using UnityEngine;
 
 /// Where a fish holds, as an angler reads it off the water: the line where quick water meets slow, the lip where the bottom falls away,
 /// shade over the water, sunken wood, the edge of a weed bed, a boulder, and the mouth where a stream comes in. Each is 0 to 1.
-public enum Lie { None, Seam, Drop, Shade, Wood, Weed, Stone, Inlet }
+public enum Lie { None, Seam, Drop, Shade, Wood, Weed, Stone, Inlet, Lamp }
 
 public struct Reading
 {
-    public float seam, drop, shade, wood, weed, stone, inlet;
+    public float seam, drop, shade, wood, weed, stone, inlet, lamp;
 
-    readonly (Lie, float)[] All => new[] { (Lie.Seam, seam), (Lie.Drop, drop), (Lie.Shade, shade), (Lie.Wood, wood), (Lie.Weed, weed), (Lie.Stone, stone), (Lie.Inlet, inlet) };
+    readonly (Lie, float)[] All => new[] { (Lie.Seam, seam), (Lie.Drop, drop), (Lie.Shade, shade), (Lie.Wood, wood), (Lie.Weed, weed), (Lie.Stone, stone), (Lie.Inlet, inlet), (Lie.Lamp, lamp) };
 
     public readonly (Lie lie, float strength) Best
     {
@@ -75,4 +75,7 @@ public static class Lies
 
     /// Whether a lure hangs straight down from the rod tip, as when jigging: within some 1.5 m aside, or a third of the depth below the tip.
     public static bool Under(Vector3 tip, Vector3 lure) => new Vector2(tip.x - lure.x, tip.z - lure.z).magnitude < Mathf.Max(1.5f, 0.35f * (tip.y - lure.y));
+
+    /// At night, from the distance in metres to a lantern standing by the water: small things gather in its light, and the bigger fish hunt at its edge, 2.5 to 6 m out.
+    public static float LampEdge(float far) => Ease(1.2f, 2.5f, far) * Ease(8, 6, far);
 }

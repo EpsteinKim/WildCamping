@@ -46,7 +46,7 @@ public static class TackleCheck
         angler.bot = true;
         Call(angler, "Start");
         hands.Setup();
-        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or Rods or Anchoring)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or Rods or Anchoring or global::Lantern)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
         camper.Begin();
         life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
@@ -626,5 +626,27 @@ public static class TackleCheck
             if (chase?.State == ChaseState.Taken && !seen.Contains("taken")) { seen += "taken "; angler.Hold = true; Step(); angler.Hold = false; }
         }
         Debug.Log($"JIG END at {t:0.0} s, fish {angler.Sim.Fish}, {seen}");
+    });
+
+    /// Night by the camp shore: the lantern set down at the water's edge, the float cast into the edge of its light, its luminous tip.
+    public static void Night() => Run("night", 22.5, () =>
+    {
+        Save.Clock = () => 22.5;
+        var shore = Shore();
+        var lantern = player.GetComponent<global::Lantern>();
+        lantern.Begin(camper);
+        var stand = shore + new Vector3(2.2f, 0, 0);
+        stand.y = Ground(stand);
+        Call(lantern, "Drop", new Pose(shore + new Vector3(0.6f, Ground(shore + new Vector3(0.6f, 0, 0)) - shore.y, 1.2f), Quaternion.identity));
+        Call(lantern, "Light", true);
+        Stand(stand, shore + new Vector3(-6, 0, 0));
+        for (int i = 0; i < 90; i++) Step();
+        angler.Hold = true; for (int i = 0; i < 2; i++) Step(); // a flick, into the edge of the light
+        angler.Hold = false; for (int i = 0; i < 300; i++) Step();
+        var f = angler.Sim.FloatPosition;
+        Debug.Log($"NIGHT lamp {Lamplight.At}, float {f - shore}, edge {Lamplight.Edge(f):0.00}");
+        Stand(stand + new Vector3(1.5f, 0, 2.5f), f + Vector3.up * 0.3f); // a step back and aside: the lantern in the picture too
+        Shot("float-by-lantern", 60, Step, 8);
+        Debug.Log("NIGHT END");
     });
 }

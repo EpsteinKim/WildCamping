@@ -284,6 +284,15 @@ public class TackleTests
     }
 
     [Test]
+    public void TheEdgeOfALanternsLightIsALie()
+    {
+        Assert.That(Lies.LampEdge(0.5f), Is.Zero, "under the lantern, where everything sees the angler");
+        Assert.That(Lies.LampEdge(4), Is.EqualTo(1), "the edge of the light");
+        Assert.That(Lies.LampEdge(10), Is.Zero, "out in the dark");
+        Assert.That(new Reading { lamp = 1, drop = 0.4f }.Best.lie, Is.EqualTo(Lie.Lamp));
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

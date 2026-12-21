@@ -100,6 +100,25 @@ public class FlyLine
 
     const float Lifted = 7.5f, Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
 
+    /// A mend: the rod tip rolls the belly of the line lying on the water over to the `way` side (upstream), `metres` at the middle,
+    /// without moving the fly; the line then lies upstream of the fly and the current has to carry it round before it drags again.
+    /// Points are counted from the fly, so weight 0 at the fly and at the rod, most between.
+    public void Mend(Vector3 way, float metres)
+    {
+        if (Casting || Count < 6) return;
+        way.y = 0;
+        if (way.sqrMagnitude < 1e-4f) return;
+        way.Normalize();
+        for (int i = 1; i < Count; i++)
+        {
+            if (Water[i] - at[i].y < -0.05f && i > Count / 2) continue; // what hangs in the air from the rod is not moved
+            float t = i / (float)(Count - 1), weight = Mathf.Sin(Mathf.PI * t) * Mathf.SmoothStep(0, 1, t * 4);
+            at[i] += way * (metres * weight);
+            before[i] = at[i];
+            speed[i] = Flow[i];
+        }
+    }
+
     /// The line has touched something in the air: its speed is gone and the loop with it. The next stroke has to begin anew.
     public void Spoil()
     {

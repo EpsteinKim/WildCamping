@@ -826,4 +826,26 @@ public static class TackleCheck
             Shot(rain ? "before-rain" : "clear-night", 40);
         }
     });
+
+    /// The fly drifting across the brook: the belly the current draws downstream, a mend at the fourth frame, the line lying upstream after it. Seen from above the bank.
+    public static void Mend() => Run("mend", 12, () =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        // The plunge pool, cast across the outflow from its outer edge: wide enough for the whole line to lie on running water.
+        var edge = global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f);
+        var aim = global::Brook.Place(-1, global::Brook.PoolOut + 3.5f);
+        Cast(new Vector3(edge.x, 0, edge.y), new Vector3(aim.x, global::Brook.Floor + 1.2f, aim.y), "cast", new[] { 2f });
+        var node = new { at = global::Brook.Pool is var c ? new Vector2(c.x, c.z) : default, level = global::Brook.Floor, along = global::Brook.Face };
+        var stand = edge;
+        var line = Of<FlyLine>(angler, "cast");
+        var above = new Vector3(stand.x, node.level + 7, stand.y) - new Vector3(node.along.x, 0, node.along.y) * 3;
+        int frame = 0;
+        Strip("drift-and-mend", 8, 0.7f, () =>
+        {
+            if (++frame == 3 * 42) { Call(angler, "Mend"); Debug.Log("MEND now"); }
+            Step();
+            cam.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(node.at.x, node.level, node.at.y) - above));
+        }, 55);
+        Debug.Log($"MEND drag {Of<float>(angler, "drag"):0.00}, wet {line.Wet}, fly {line.Fly}");
+    });
 }

@@ -371,6 +371,33 @@ public class TackleTests
         Assert.That(Lies.LampWater(Beach, new Vector3(3, 0, 0), out _, out _), Is.False, "three metres up the beach is not by the water");
     }
 
+    /// Across a current the line bellies downstream and drags the fly; a mend upstream buys seconds of free drift.
+    [Test]
+    public void AMendUpstreamTakesTheDragOff([Values(30, 120)] int fps)
+    {
+        var current = new Vector3(0.9f, 0, 0);
+        float[] Drift(bool mend)
+        {
+            var line = Cast(fps, 0.9f, 4);
+            var slip = new float[12]; var n = new int[12];
+            for (int f = 0; f < 12 * fps; f++)
+            {
+                float t = f / (float)fps;
+                for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i], line.Flow[i]) = (0, -2, current);
+                if (mend && f == 4 * fps) line.Mend(-current, 1.5f);
+                line.Tick(1f / fps, (swing, _) => Tip(swing, 0), false, 0);
+                slip[(int)t] += new Vector2(line.FlySpeed.x - current.x, line.FlySpeed.z - current.z).magnitude; n[(int)t]++;
+            }
+            for (int i = 0; i < 12; i++) slip[i] /= n[i];
+            return slip;
+        }
+        var plain = Drift(false); var mended = Drift(true);
+        TestContext.WriteLine("drag each second, plain:  " + string.Join(" ", plain.Select(v => v.ToString("0.00"))));
+        TestContext.WriteLine("drag each second, mended: " + string.Join(" ", mended.Select(v => v.ToString("0.00"))));
+        float Mean(float[] a) => (a[5] + a[6] + a[7] + a[8]) / 4;
+        Assert.That(Mean(mended), Is.LessThan(Mean(plain) * 0.8f));
+    }
+
     [Test]
     public void TheRiseTellsWhatIsEaten()
     {

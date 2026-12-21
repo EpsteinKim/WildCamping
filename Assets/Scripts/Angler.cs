@@ -240,7 +240,8 @@ public partial class Angler : MonoBehaviour
         return (p - Sites.Bay).magnitude < 90 ? "잠긴 나무 만" : (p - home).magnitude < 150 ? "동쪽 물가" : "먼 물가";
     }
 
-    float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
+    float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y is var y && (new Vector2(p.x, p.z) - Basins.Centre).sqrMagnitude < Basins.Rock * Basins.Rock ? Basins.Seen(new Vector2(p.x, p.z), y) : y;
 
     void LateUpdate()
     {

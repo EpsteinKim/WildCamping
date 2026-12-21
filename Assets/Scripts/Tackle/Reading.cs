@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// What the water says where the fly or the lure is: a fish comes sooner to a seam, a drop-off, shade, sunken wood or the brook's mouth.
+/// What the water says where the fly or the lure is: a fish comes sooner to a seam, a drop-off, shade, sunken wood, a weed edge, a boulder or a stream mouth.
 /// The float is left as it was.
 public partial class Angler
 {
@@ -21,11 +21,13 @@ public partial class Angler
             seam = Lies.Seam(q => BrookRises.Speed(new Vector3(q.x, at.y, q.z)), at),
             drop = Mathf.Max(cover.edge, Lies.Drop(GroundAt, at, waterAt - GroundAt(at), waterAt)),
             wood = cover.timber,
-            inlet = InStream ? 0 : Lies.Inlet(Vector2.Distance(new Vector2(at.x, at.z), Brook.Mouth)),
+            weed = Lies.WeedEdge(cover.weeds),
+            stone = cover.stones,
+            inlet = InStream ? 0 : Lies.Inlet(Rill.Far(at)),
         };
         if (life)
         {
-            life.Woods.Near(at, 3.5f, overhead);
+            life.Woods.Near(at, 5, overhead);
             reading.shade = Lies.Shade(overhead.Count(i => !life.Woods.IsRock(i)), hour is > 6.5f and < 18.5f ? Weather.Now.Sun : 0);
         }
         return reading;
@@ -42,7 +44,9 @@ public partial class Angler
             Lie.Drop => "바닥이 갑자기 깊어지는 턱에서 물었다. 물빛이 짙어지는 곳을 노려 보세요",
             Lie.Shade => "나무 그늘 아래에서 물었다. 해가 높으면 물고기는 그늘에 숨습니다",
             Lie.Wood => "물에 잠긴 나무 곁에서 물었다. 걸리기 쉽지만 물고기가 모입니다",
-            _ => "개울이 흘러드는 곳에서 물었다. 새 물이 먹이를 실어 옵니다",
+            Lie.Weed => "물풀 가장자리에서 물었다. 물고기는 풀 속에 숨었다가 가장자리로 나옵니다",
+            Lie.Stone => "물속 큰 바위 곁에서 물었다. 바위 그늘 밑에 물고기가 숨어 있습니다",
+            _ => "물이 흘러드는 곳에서 물었다. 새 물이 먹이를 실어 옵니다",
         });
     }
 }

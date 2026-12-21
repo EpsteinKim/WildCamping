@@ -103,3 +103,31 @@ Everything since 593c11a has never run in a built game: the boat, snag, break an
 
 ## Untested
 Never run in a built game. The bite gain is not measured in play; the hints are never seen. The tarn has no inlet in this rule.
+
+# Structure to read before the camps, 2026-12-21
+
+Supersedes parts of the round above: `Reading` now also has `weed` (the edge of a bed: `Lies.WeedEdge`, the thick middle counts nothing) and `stone` (Shallows' Stones haunts); `Drop` is now a break of slope (the deep side at least 0.3 m per m steeper than the shallow side), so an even slope like the tarn's bowl is no drop-off; shade counts trees within 5 m; inlet is `Rill.Far`, the nearest of Brook.Mouth and the rills, a rill counting as if twice as far.
+
+## Built
+- `LiesBuilder.Add(player, ground)` (Assets/Editor/LiesBuilder.cs), called at the end of TackleBuilder.Add, after Shallows exists; a second call returns when a `Lies` object is there. Lake, along the shore from the camp, the lane straight out kept open for the float, the boat's landing (18 m) and the mandarins' heaps (10 m) avoided: two fallen firs (Timber haunts, LOD 1 and 2 without shadows), three boulders with their backs out (Stones haunt), a weed bed with lilies and pondweed appended to Shallows.stands, three firs planted at the waterline (terrain trees; an earlier call's are removed first). Tarn: a runnel of nine stones and a `Rill` (Scripts/Tackle/Rill.cs) that drops small rings where it enters, within 45 m of the eye.
+- Merging: no new world files beyond what Add writes into the scene and Ground.asset; no WorldBuilder change.
+
+## Measured (`Tools/unity.sh TackleCheck.Waters "WATER camp"`, maps in the log, pictures in Logs/tackle-edit/14-waters)
+- Lake, water within 20 m of the shore and 35 m along it from the camp: 37 of 317 better than 1.5 (12 %): wood 19, stone 10, weed 8. Before: 0.
+- Tarn by its camp: 78 of 540 (14 %): drop 54, inlet 24. Before the new drop rule: 85 % drop-off.
+- Brook with the new drop rule: 156 seams and 22 drop-offs of 2900 places; rises near the test pool are now mostly over plain water (31 of 476 better than 1.5). Tail-outs are not read.
+- Pictures: lake-north (fallen fir, firs over the water), lake-boulders, lake-weed (the south fir and lily pads), tarn-rill (stones to the water).
+
+## Weak, untested
+- Never in a built game. The tarn rings were not seen in edit mode (its surface's decals); the rill reads as a line of stones, no running water. Shade is nearly never the best lie: the water deeper than 0.4 m lies over 5 m from the trees. Shallows' Calm picture does not know the new weed bed, so its lilies sit on waves. Planting firs at the waterline changes Ground.asset.
+- Play test: `Tools/check_tackle.sh lure` and `fly` from the camp shore, casting to the fallen fir north of the camp; expect snags there and quicker takes than in the open lane.
+
+## Fixes after the first look (2026-12-21)
+- Fallen firs: each LOD mesh is cut by height where it lies (`LiesBuilder.Soaked`): `lies_wood_wet` (dark, glossy) below 0.12 m over the lake, `lies_wood_dry` (grey-brown) above; laid 0.05 m under the waterline at the butt and 0.3 m over the bed at the crown, so they lie half sunk. Add writes Assets/World/lies_fallen_*.asset and lies_wood_*.mat, like tackle_*: regenerated, not committed. The older firs of ShallowsBuilder still use the white `deadwood`.
+- Shore firs are terrain trees drawn by Trees from the forest's fir_*_look, so crowns, LODs and shadow meshes are the forest's own; seen whole in 16-waters/lake-firs.jpg.
+- `ShallowsBuilder.Calm(stands)` is public now and LiesBuilder calls it again, so the new pads lie on still water.
+- After this merge of integrate the committed scene did not open in edit checks (a roast material gone) until `Tools/unity.sh WorldBuilder.Build "WORLD BUILT"` was run here. The world files that were in this worktree before are in the stash "a37970846-regenerated-world-before-merge-2026-12-21".
+- Pictures: Logs/tackle-edit/16-waters. Counts unchanged: lake 12 %, tarn 14 %.
+
+- The shallows agent's fallen firs (ShallowsBuilder.Sink) go through LiesBuilder.Soaked too, as Assets/World/shallows_fallen_*.asset (regenerated). Seen in Logs/tackle-edit/17-waters/old-fallen.jpg.
+- The root plate is cut off at 0.45 m of the model and the trunk end capped with a splintered disc: seen end on it was a dark fin. Logs/tackle-edit/20-waters/old-fallen.jpg.

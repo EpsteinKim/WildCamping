@@ -28,6 +28,7 @@ public static class TackleBuilder
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         Rest(player, ground);
+        LiesBuilder.Add(player, ground);
         AssetDatabase.SaveAssets();
         Debug.Log("TACKLE ADDED");
     }

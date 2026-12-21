@@ -282,18 +282,7 @@ public static class TackleCheck
                 if (Lies.Seam(x => BrookRises.Speed(new Vector3(x.x, q.y, x.z)), q) > 0.5f) seams++;
                 if (Lies.Drop(Ground, q, k.level - Ground(q), q.y) > 0.5f) drops++;
             }
-        // The lake within a cast of the camp shore, as the angler reads it at a fly.
-        var read = typeof(Angler).GetMethod("Read", BindingFlags.Instance | BindingFlags.NonPublic);
-        int wet = 0, rich = 0; var kinds = new System.Collections.Generic.Dictionary<Lie, int>();
-        for (float x = -30; x <= 30; x += 2) for (float z = -30; z <= 30; z += 2)
-        {
-            var q = shore + new Vector3(x, 0, z); q.y = 0;
-            if (Ground(q) > -0.4f) continue;
-            typeof(Angler).GetField("waterAt", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 0f);
-            var r = (Reading)read.Invoke(angler, new object[] { q });
-            wet++; if (r.Bites > 1.5f) { rich++; kinds.TryGetValue(r.Best.lie, out int c); kinds[r.Best.lie] = c + 1; }
-        }
-        Debug.Log($"BROOK lake by the camp: {rich} of {wet} better than 1.5: {string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}"))}");
+        Count(shore, 0, "lake by the camp");
         Debug.Log($"BROOK of {n} places across the brook {seams} seams, {drops} drop-offs");
         Debug.Log($"BROOK places {found} of 2000, lie mean {sum / Mathf.Max(1, found):0.00}, best {best:0.00}, {good} better than 1.5");
         var risers = life.Get<Risers>();
@@ -314,5 +303,84 @@ public static class TackleCheck
         var edge = global::Brook.Place(-global::Brook.PoolWide - 1, global::Brook.PoolOut + 3);
         Stand(new Vector3(edge.x, 0, edge.y), new Vector3(under.x, global::Brook.Floor, under.y));
         Rise(new Vector3(under.x, global::Brook.Floor, under.y), "열목어", 1.2f, 0.2f, "plunge-pool");
+    });
+
+    /// Places within a cast of the shore near a place, 35 m either way along it, that the angler reads as better than plain water,
+    /// with a map: # land, . plain water, a letter the best lie, lower case outside the count.
+    static void Count(Vector3 shore, float level, string what)
+    {
+        var read = typeof(Angler).GetMethod("Read", BindingFlags.Instance | BindingFlags.NonPublic);
+        var water = typeof(Angler).GetField("waterAt", BindingFlags.Instance | BindingFlags.NonPublic);
+        var near = typeof(Angler).GetField("readAt", BindingFlags.Instance | BindingFlags.NonPublic);
+        const int half = 25; const float step = 2;
+        var land = new bool[2 * half + 1, 2 * half + 1];
+        for (int i = 0; i <= 2 * half; i++) for (int j = 0; j <= 2 * half; j++) land[i, j] = Ground(shore + new Vector3((i - half) * step, 0, (j - half) * step)) > level - 0.4f;
+        bool Cast(int i, int j)
+        {
+            if (new Vector2(i - half, j - half).magnitude * step > 35) return false;
+            for (int a = -10; a <= 10; a++) for (int b = -10; b <= 10; b++)
+                if (a * a + b * b <= 100 && i + a is >= 0 and <= 2 * half && j + b is >= 0 and <= 2 * half && land[i + a, j + b]) return true;
+            return false;
+        }
+        int wet = 0, rich = 0; var kinds = new System.Collections.Generic.Dictionary<Lie, int>();
+        var map = new System.Text.StringBuilder();
+        for (int j = 2 * half; j >= 0; j--)
+        {
+            for (int i = 0; i <= 2 * half; i++)
+            {
+                if (land[i, j]) { map.Append('#'); continue; }
+                var q = shore + new Vector3((i - half) * step, 0, (j - half) * step); q.y = level;
+                water.SetValue(angler, level);
+                near.SetValue(angler, Vector3.positiveInfinity);
+                var r = (Reading)read.Invoke(angler, new object[] { q });
+                bool within = Cast(i, j);
+                if (within) wet++;
+                if (r.Bites > 1.5f)
+                {
+                    char c = " sdhwgti"[(int)r.Best.lie]; c = char.ToUpper(c); // seam drop sHade wood weed(g) stone(t) inlet
+                    if (within) { rich++; kinds.TryGetValue(r.Best.lie, out int n); kinds[r.Best.lie] = n + 1; } else c = char.ToLower(c);
+                    map.Append(c);
+                }
+                else map.Append(within ? '.' : ' ');
+            }
+            map.Append('\n');
+        }
+        Debug.Log($"WATER {what} at {shore}: {rich} of {wet} within a cast better than 1.5 ({100f * rich / Mathf.Max(1, wet):0} %): {string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}"))}\nnorth up, east right, 2 m a letter\n{map}");
+    }
+
+    /// How much there is to read before the camp on the lake and on the tarn. No pictures.
+    public static void Waters() => Run("waters", 13, () =>
+    {
+        Save.Clock = () => 13;
+        Object.FindAnyObjectByType<Shallows>().Sow(); // play does it on enable; Shallows.At asks the last one sown
+        foreach (var r in Object.FindObjectsByType<Rill>()) if (!Rill.Mouths.Contains(r.transform.position)) Rill.Mouths.Add(r.transform.position); // not enabled outside play
+        var lake = Shore();
+        Count(lake, 0, "lake by the camp");
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var back = lake + new Vector3(3, 0, 0);
+        Stand(back, lake + new Vector3(-8, -0.3f, 12)); Shot("lake-north", 55, () => Object.FindAnyObjectByType<Shallows>().Draw(cam), 26);
+        // One of the shallows' own fallen firs, south of the camp.
+        var old = GameObject.Find("Shallows").GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("dead_fir")).OrderBy(g => (g.transform.position - new Vector3(985, 0, -42)).sqrMagnitude).First().transform.position;
+        Stand(old + new Vector3(6, 0, 5), old + new Vector3(-3, -0.5f, -2)); Shot("old-fallen", 50);
+        var lies = GameObject.Find("Lies").transform;
+        var rocks = lies.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("rock_") && t.parent == lies && t.position.y < 10).Take(3).Aggregate(Vector3.zero, (a, t) => a + t.position) / 3;
+        var plants = Object.FindAnyObjectByType<Shallows>();
+        Stand(rocks + new Vector3(4, 0, 6), rocks); Shot("lake-boulders", 50, () => plants.Draw(cam), 26);
+        var bed = Object.FindAnyObjectByType<Shallows>().stands[^1].at;
+        Stand(bed + new Vector3(9, 0, 6), bed + Vector3.down * 0.5f); Shot("lake-weed", 50, () => plants.Draw(cam), 26);
+        var tarn = new Vector3(Tarn.Way[^1].x, Tarn.Level, Tarn.Way[^1].y);
+        var to = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y) - tarn;
+        for (int i = 0; i < 300 && Tarn.Out(new Vector2(tarn.x, tarn.z)) > 0; i++) tarn += to.normalized * 0.5f;
+        Count(tarn, Tarn.Level, "tarn by its camp");
+        if (Object.FindAnyObjectByType<Rill>() is { } rill)
+        {
+            foreach (var surface in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) surface.decalRegionAnchor = cam.transform;
+            var to2 = rill.transform.position - tarn; to2.y = 0;
+            Stand(rill.transform.position - to2.normalized * 6, rill.transform.position + Vector3.down * 0.3f);
+            Shot("tarn-rill", 45, () => { rill.SendMessage("Update"); life.Tick(1 / 60f); }, 8);
+        }
+        var mouth = global::Brook.Mouth;
+        Debug.Log($"WATER camp {player.transform.position}, brook mouth {mouth}");
     });
 }

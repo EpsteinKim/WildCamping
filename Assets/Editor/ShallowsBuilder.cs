@@ -87,7 +87,7 @@ public static class ShallowsBuilder
         };
         (s.stands, s.haunts) = (stands.ToArray(), haunts.ToArray());
         s.rustles = SoundBuilder.Takes("Water/reed");
-        Calm();
+        Calm(stands);
         AssetDatabase.SaveAssets();
         Debug.Log($"SHALLOWS ADDED {stands.Count} stands ({string.Join(" ", s.plants.Select((p, k) => p.kind + ":" + stands.Count(t => t.plant == k)))}), {haunts.Count} haunts, way to the island {(Clear(landing, isle) ? "open" : "BLOCKED")}");
     }
@@ -288,6 +288,7 @@ public static class ShallowsBuilder
         var trunk = tree.AddComponent<CapsuleCollider>();
         (trunk.radius, trunk.height, trunk.center) = (0.14f, 9, Vector3.up * 4.5f);
         haunts.Add(new Shallows.Haunt { kind = Shallows.Holds.Timber, from = at, to = end, reach = 1.5f });
+        LiesBuilder.Soaked(tree, $"shallows_fallen_{haunts.Count}"); // wet and dark under the water, grey above
     }
 
     /// A great block that leans out over deep water on two others, with a dark room under it. The smaller ones are the terrain's own stones, so whoever asks those finds them too.
@@ -320,7 +321,8 @@ public static class ShallowsBuilder
     // ---------------------------------------------------------------- still water
 
     /// Plants take the waves out of the water. The lake reads how much from a picture of itself, so beds show as smooth patches from afar and leaves lie still on them.
-    static void Calm()
+    /// LiesBuilder calls it again with its own stands added.
+    public static void Calm(List<Shallows.Stand> stands)
     {
         if (stands.Count == 0) return;
         const int n = 512; // HDRP reads it back every frame, so no larger

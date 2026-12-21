@@ -4,6 +4,23 @@ using UnityEngine;
 public class WaryTests
 {
     [Test]
+    public void FishRememberAPlaceTheRestOfTheDayThenForget()
+    {
+        Memory.All = new();
+        var pool = new Vector3(10, 0, 10);
+        Memory.Add(pool, 24 + 9, 1); // hooked and let go at nine in the morning of the second day
+        Assert.That(Memory.Wariness(pool, 24 + 8), Is.Zero, "not before it happened");
+        Assert.That(Memory.Wariness(pool, 24 + 21), Is.EqualTo(1).Within(0.01f), "the rest of that day");
+        Assert.That(Memory.Wariness(pool + new Vector3(40, 0, 0), 24 + 10), Is.Zero, "another place is fresh");
+        float nextMorning = Memory.Wariness(pool, 48 + 8), dayAfter = Memory.Wariness(pool, 72 + 8);
+        Assert.That(nextMorning, Is.InRange(0.4f, 0.9f), "forgetting slowly");
+        Assert.That(dayAfter, Is.LessThan(nextMorning * 0.5f));
+        Memory.Add(pool, 24 + 9.5, 0.45f);
+        Assert.That(Memory.Wariness(pool, 24 + 10), Is.EqualTo(1), "it adds up, but never past 1");
+        Memory.All = new();
+    }
+
+    [Test]
     public void ABigFishIsCarefulByDayAndBoldAtDusk()
     {
         var trout = Species.Of("무지개송어");

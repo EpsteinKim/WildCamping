@@ -658,6 +658,7 @@ public partial class Angler : MonoBehaviour
     {
         var c = Catches[^1];
         c.released = true;
+        Memory.Add(hookedAt, Save.Clock(), 1); // the fish in sight there remember it
         Catches[^1] = c;
         (letting, sunk, Opened, unhooked, wet) = (0, 0, 0, false, false);
         // Every second out of the water it has to be given back in the water before it can go.

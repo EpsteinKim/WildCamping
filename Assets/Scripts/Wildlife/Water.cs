@@ -174,6 +174,7 @@ public class Rings : Creature
     {
         if (clock % 24 is > 19 and < 23.5 && Weather.Now.High > 0.4f && Weather.Now.Rain == 0 && Tomorrow.Rain(clock))
             Hint.Once("omen rain", "저녁 하늘에 엷은 구름이 번진다. 내일은 비가 오겠다");
+        if (Spawn.Tomorrow(clock) && Weather.Now.Rain == 0) Hint.Once("omen spawn", "따뜻한 비가 그쳤다. 내일 아침 갈대밭이 시끄럽겠다");
         if (Tomorrow.Mist(clock) > 0.3f) Hint.Once("omen mist", "고요한 저녁 물 위에 안개가 앉는다. 내일 새벽엔 깔따구가 많이 나겠다");
     }
 

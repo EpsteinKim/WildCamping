@@ -448,6 +448,47 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The crucian spawn (Spawn): on the first spawning morning, from the bank 10 m off thick reeds, the splashing; the evening before; and the next afternoon, when they feed.
+    /// Tools/unity.sh HoldingCheck.CrucianSpawn "HOLDING SEEN"; pictures in Logs/holding/<time>-spawn.
+    public static void CrucianSpawn()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-spawn";
+        Directory.CreateDirectory(folder);
+        int day = Enumerable.Range(3, 60).First(d => global::Spawn.Last(d) == d);
+        clock = day * 24 + 6.5;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        Debug.Log($"HOLDING spawn on day {day} after the rain of day {day - 1} ({Weather.Of(day - 1).Start % 24:0.0} h for {Weather.Of(day - 1).Long:0.0} h), now {(global::Spawn.Now(clock))}");
+        var cam = Camera.main;
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt; cam.fieldOfView = 50;
+        foreach (var s in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) s.decalRegionAnchor = cam.transform;
+        void Shot(string name) { BodyCheck.Render(cam, 22); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; }
+        // Thick reeds in water knee to thigh deep, and a dry place on the bank some ten metres off.
+        var sh = Object.FindAnyObjectByType<Shallows>();
+        var reeds = sh.stands.Select(t => t.at).Where(p => Shallows.At(p).weeds > 0.6f && life.Depth(p) is > 0.3f and < 1.1f).First(p => CampLifePlay.Sight(life, p, 9, 13, 0.3f) != null);
+        Stand(CampLifePlay.Sight(life, reeds, 9, 13, 0.3f).Value, reeds);
+        cam.transform.rotation = Quaternion.LookRotation(new Vector3(reeds.x, Wildlife.Still(reeds), reeds.z) - cam.transform.position);
+        for (int i = 0; i < 30; i++) cam.Render();
+        var signs = life.Get<Signs>();
+        var soon = (System.Collections.IList)typeof(Signs).GetField("soon", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(signs);
+        int shots = 0;
+        for (float t = 0; t < 120 && shots < 3; t += Dt)
+        {
+            int had = soon.Count;
+            life.Tick(Dt);
+            if (soon.Count > had + 1) { for (float k = 0; k < 0.35f; k += Dt) life.Tick(Dt); Shot($"{++shots}-spawning-{t:0}s"); }
+        }
+        Debug.Log($"HOLDING spawning splashes pictured {shots}");
+        // Their chance on a worm by the reeds at five in the evening: the usual day, then the day after the spawn.
+        var spot = new Spot { waters = Waters.Lake, depth = 1.2f, hour = 17, weeds = 0.8f, offer = Offer.Worm };
+        int Count(double at) { var s = spot; s.clock = at; var dice = new System.Random(9); return Enumerable.Range(0, 10000).Count(i => Species.Choose(s, () => (float)dice.NextDouble(), x => false, out float kg, out float pull)?.name == "붕어"); }
+        Debug.Log($"HOLDING crucians of 10000 bites by the reeds at 17:00: usual {Count(0)}, spawning morning at 7 {Count(day * 24 + 7)}, the evening after {Count(day * 24 + 17)}");
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

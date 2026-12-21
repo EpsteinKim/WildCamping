@@ -47,9 +47,38 @@ public class Signs : Creature
         }
         if ((wait -= dt) < 0) { wait = Random.Range(7f, 18f); Lake(); }
         Fall(dt);
+        Spawning(dt);
     }
 
     void Later(float after, Vector3 where, float reach, float force) => soon.Add((w.Now + after, where, reach, force));
+
+    float splash = 3;
+    /// The crucian spawn (Spawn): in the thick reeds before the walker, two or three fish at a time thrash through the surface with their backs out, and again a moment later.
+    void Spawning(float dt)
+    {
+        var phase = Spawn.Now(Save.Clock());
+        if (phase == Spawn.Phase.Hungry && w.Feet.y < 12 && Wildlife.Kind(w.Feet) != 0 && Out(Spawn.Kind, Waters.Lake, 1.2f))
+            Hint.Once("crucian hungry", "알을 낳고 난 붕어들이 갈대 가장자리 얕은 곳에서 허기진 듯 먹는다. 지금이 붕어 때다");
+        if (phase != Spawn.Phase.Spawning || w.Feet.y > 12 || (splash -= dt) > 0) return;
+        splash = Random.Range(2.5f, 6f);
+        for (int i = 0; i < 12; i++)
+        {
+            if (Before(6, 28, 0.25f, 1.2f) is not Vector3 p || Shallows.At(p).weeds < 0.4f) continue;
+            p.y = Wildlife.Still(p);
+            var rings = w.Get<Rings>();
+            int fish = Random.Range(2, 4);
+            for (int k = 0; k < fish; k++)
+            {
+                var at = p + new Vector3(Random.Range(-0.5f, 0.5f), 0, Random.Range(-0.5f, 0.5f));
+                Later(k * Random.Range(0.12f, 0.3f), at, Random.Range(0.9f, 1.4f), 0.8f);
+            }
+            rings.Spray(p, 4 + fish, Rings.Heft(0.5f, 1));
+            Later(0.9f + Random.value * 0.6f, p + new Vector3(Random.Range(-0.6f, 0.6f), 0, Random.Range(-0.6f, 0.6f)), 1, 0.6f); // and again
+            Wildlife.Say(WildSound.Splash, p, 0.45f);
+            if (Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("crucian spawn", "갈대밭에서 붕어들이 등을 내놓고 첨벙거린다. 알을 낳는 중이라 지금은 미끼를 거들떠보지 않는다");
+            return;
+        }
+    }
 
     void Lake()
     {
@@ -91,7 +120,7 @@ public class Signs : Creature
             Wildlife.Say(WildSound.FishRise, swirl, 0.25f);
             return;
         }
-        if (Out("붕어", Waters.Lake, 1.2f) && Before(4, 20, 0.9f, 1.7f) is Vector3 feeding)
+        if (Out("붕어", Waters.Lake, 1.2f) && Spawn.Now(Save.Clock()) != Spawn.Phase.Spawning && Before(4, 20, 0.9f, 1.7f) is Vector3 feeding) // spawning, they do not feed
             for (int k = 0; k < 8; k++) Later(k * 0.35f + Random.value * 0.2f, feeding + new Vector3(Random.Range(-0.3f, 0.3f), 0, k * 0.06f), 0.28f, 0.22f);
     }
 

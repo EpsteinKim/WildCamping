@@ -30,6 +30,7 @@ public struct Spot
     public float rain;        // 0 dry, 1 steady rain
     public Offer offer;
     public float weeds, timber; // cover there, 0 to 1, see Shallows.At
+    public double clock;        // hours since the first midnight, for Spawn; 0 where it does not matter
 }
 
 /// Where and when a kind is met, how often, and how large it is there. Of several, the first that fits counts.
@@ -241,7 +242,7 @@ public sealed class Species
             foreach (var h in s.haunts)
             {
                 if (!h.Fits(spot)) continue;
-                float chance = h.Chance(spot) * s.Taste(spot.offer);
+                float chance = Spawn.Chance(s.name, spot.clock, h.Chance(spot) * s.Taste(spot.offer));
                 if (chance < 1 && roll() >= chance || s.single && gone(s)) break;
                 kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(roll(), h.rare));
                 strength = s.might + (h.pull > 0 ? h.pull : s.pull) * kg;

@@ -11,6 +11,8 @@ public class FishingSounds : MonoBehaviour
     public AudioClip reel, drag, strain, hum;
     // Fly line and lure, and the bait on the hook.
     public AudioClip[] strokes, tugs, strips, pickups, flyDowns, spoons, minnows, knocks, snags, shakes, frees, tears, baits, gear, twigs;
+    // A landed fish hanging from the line.
+    public AudioClip[] wriggles, drips;
     public AudioClip lineAir, flyReel, flyRun, throb;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
@@ -20,7 +22,7 @@ public class FishingSounds : MonoBehaviour
     FishingSim sim;
     AudioSource reeling, slipping, straining, singing, air, beating;
     Transform eye;
-    float length, turn, slip, load, swish, beat, thrash, pushed, kneaded;
+    float length, turn, slip, load, swish, beat, thrash, pushed, kneaded, hung, twist, drip;
     bool flying, splashed, stuck, weed;
     Vector3 lure;
     readonly Vector3[] was = new Vector3[72];
@@ -182,6 +184,7 @@ public class FishingSounds : MonoBehaviour
         LureAtWork(dt, level, inHand);
         AtTheBank(dt, fight);
         BaitOn(dt);
+        Hanging(dt);
         stuck = sim.Stuck;
     }
 
@@ -236,6 +239,23 @@ public class FishingSounds : MonoBehaviour
         at.y = Mathf.Max(at.y, sim.Line[^1].y);
         float hard = Mathf.Lerp(0.35f, 0.9f, sim.Stamina) * Random.Range(0.6f, 1);
         FishWater.Say(Random.value < 0.4f ? FishWater.Mark.Bolt : kg > 1.2f && hard > 0.5f ? FishWater.Mark.Slap : FishWater.Mark.Burst, at, kg, hard, false);
+    }
+
+    /// Lifted in front of the angler it drips, less and less, and twists now and then, more seldom as it tires; the landing sound covers the first moments.
+    void Hanging(float dt)
+    {
+        if (sim.Fish != FishState.Landed || angler.Kneeling || angler.Lifted < 0.7f) { hung = 0; twist = 2.4f; return; }
+        hung += dt;
+        float kg = angler.Kilograms;
+        var at = sim.FishPosition;
+        if ((drip -= dt) < 0)
+        {
+            drip = Random.Range(0.12f, 0.45f) * (1 + hung / 5);
+            Voices.Play(drips, at + Vector3.down * 0.4f, Random.Range(0.04f, 0.14f) * Mathf.Clamp(kg * 2, 0.5f, 1.5f), 1, 1.25f, 0.2f);
+        }
+        if ((twist -= dt) > 0) return;
+        twist = Random.Range(1.4f, 3.5f) * (1 + hung / 12);
+        Voices.Play(wriggles, at, Mathf.Lerp(0.3f, 0.7f, Mathf.Sqrt(Mathf.Min(kg, 2) / 2)), 1.5f, FishWater.Tone(kg), 0.1f);
     }
 
     /// Two small pushes as it is worked onto the hook.

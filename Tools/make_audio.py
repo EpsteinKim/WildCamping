@@ -607,6 +607,16 @@ def tackle():
     t = np.arange(6 * SR) / SR
     sing = sum(a * noise(6, f * 0.994, f * 1.006, 8) for f, a in ((1180, 1), (1775, 0.6), (2370, 0.35)))
     save("Fishing/hum", sing * (0.65 + 0.35 * np.sin(2 * np.pi * 7 * t + 1.5 * np.sin(2 * np.pi * t / 2))), -24, loop=True)
+    # A fish hanging from the line twists: two to four quick wet flaps, and the drops it throws fall in below.
+    for i in range(3):
+        x, t = silence(0.9), 0.0
+        for k in range(int(rng.integers(2, 5))):
+            s = splash(int(rng.choice([9, 10, 14, 15])))
+            a = int(rng.uniform(0, 0.05) * SR)
+            put(x, edges(unit(band(s[a:a + int(0.05 * SR)], 700, 6000)), 0.002, 0.03), t, 0.5 * 0.8 ** k)
+            t += rng.uniform(0.07, 0.12)
+        for _ in range(5): put(x, bubble(rng.uniform(1800, 3600), 0.05, rng.uniform(0.004, 0.008), 0.05), t + 0.15 + 0.35 * rng.random(), 0.25 * rng.random())
+        save(f"Fishing/wriggle_{i}", edges(x, 0.002, 0.1), -27)
 
 WATER = {"leaf": "aporee_16540_19196/nendre.mp3", "reeds": "aporee_14890_17361/reedsinthewind.mp3", "stones": "aporee_30928_35561/Stonesplashing.mp3",
     "glide": "aporee_65196_75293/20240906petitRuisseauLinkebeekDPA4060binauralZoomF3.wav"}

@@ -251,4 +251,26 @@ public static class FixesCheck
         File.WriteAllText("Logs/band.txt", log.ToString());
         Debug.Log("BAND PROBED");
     }
+
+    /// Terrain heights over the tarn level round the pale band at the gully's mouth, 1 m apart, with Tarn.Out.
+    public static void Shelf()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        var log = new StringWriter();
+        var mid = new Vector2(-352.6f, 1836.8f);
+        for (int z = 6; z >= -6; z--)
+        {
+            var row = new System.Text.StringBuilder($"z{z,3}: ");
+            for (int x = -8; x <= 8; x++)
+            {
+                var p = mid + new Vector2(x, z);
+                float y = ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y - Tarn.Level;
+                row.Append($"{y,6:0.00}/{Tarn.Out(p),5:0.0} ");
+            }
+            log.WriteLine(row);
+        }
+        File.WriteAllText("Logs/shelf.txt", log.ToString());
+        Debug.Log("SHELF READ");
+    }
 }

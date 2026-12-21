@@ -161,3 +161,14 @@ Play test idea (not written): stand on the beach south of the fallen fir at 19:0
 - Learning it is there: each roll also plays a quiet heavy splash (WildSound.Splash 0.4), heard at the camp at dusk; once seen within 35 m the notebook's page of that kind gets "쓰러진 전나무 끝에서 저녁마다 크게 구르는 놈이 있다." until a fish that heavy is caught (`OldTrout.Note`, called from Notebook.Notes). Saved per kind ("old 무지개송어", "old 산천어").
 - `OldTrout` is now one component for any old fish (kind, kg, place); `OldTrout.Taking` is what Angler.Come asks. The second: an old 산천어 of 0.9 kg in the plunge pool under the ledge of the fall, Brook.Place(-4, Landing + 2.2), 2.2 m deep. Same rule (Wise): rolls at dawn and dusk, put down by a fly on its head or by wading within 6 m, away two days once hooked. The tarn already has the species agent's 늙은 곤들매기, so nothing was added there.
 - Not checked: Tools/compile.py fails on integrate's new Pad assemblies (Unity itself compiles; 145 tests pass), so compile through `Tools/unity.sh TestRun.All` until it is updated. Never played.
+
+# The first hour for a newcomer, 2026-12-21
+
+A read of the code path from the start to the first fish on each rod (float, fly, lure, bait) found ten places where a newcomer gets stuck; the worst three are fixed, with one more that cost two lines.
+1. A fish frightened by steps or a shadow said "너무 일렀다. 물고기가 달아났다" though nothing was pressed (Angler.cs, the wary check calls Sim.Strike), and with fly and lure it said nothing. Now it says "발소리에 놀라 달아났다" or "그림자가 물에 드리워 달아났다", and once: brook and pond fish hear steps and see shadows, stand still with the sun not behind you.
+2. The fly's drift hint told the player to strip with the right button, which drags the fly, and a dragged fly is refused (drag over 0.35 m/s, Chase leaves over 0.22) without a word. The hint now says to take in only the slack; a fish turning from a dragged fly says so (Teach "drag"); stripping the line too short says to cast again.
+3. Baiting was silently impossible unless the float rod was in hand and reeled in: the pouch now says why ("찌낚싯대에만 꿸 수 있습니다" / "찌를 감아 들이면 꿸 수 있습니다", `Baiting.Why`).
+4. Q did nothing before a rod was taken from the rest: it now says the other rods are at the rest by the camp, or to reel in first.
+Float timing and feel are unchanged. 145 unit tests pass; none of this has been played.
+
+Left, in order: the lure strike window is 1.3 s and its hint appears in the same frame (Chase.cs:93); 산천어 on the float takes for only 0.55 to 0.8 s (Species.cs:174, species agent's table); the float hint says "쑥 잠기면" but 붕어 lifts the float (Angler.cs:212); queued fly and lure casting hints can be dropped behind the rest's offer (Hint.cs:43); "바늘이 빠졌다" gives no cause (2.5 s of slack); the fly gets none of the float's "too shallow / not at this hour" lines.

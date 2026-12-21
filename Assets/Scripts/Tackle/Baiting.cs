@@ -24,6 +24,8 @@ public class Baiting : Chore
 
     /// The float hangs at the rod and can be baited.
     public bool Ready => angler.HookAtHand;
+    /// Why the hook cannot be baited now, in a word to the player; null when it can or when nothing could be said.
+    public string Why => Ready || !angler.isActiveAndEnabled ? null : angler.Way != Tackle.Float ? "찌낚싯대에만 꿸 수 있습니다" : angler.Sim.Fish != FishState.None ? null : "찌를 감아 들이면 꿸 수 있습니다";
     public override bool Busy => t >= 0;
     public override string Offer(CampSpot spot) => "";
     public override void Use(CampSpot spot) { }

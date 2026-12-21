@@ -16,6 +16,7 @@ public class Holding : Creature
         public float kg, strength, alarm, time, turned, roll, leans, speed, seed;
         public readonly Glimpse sight = new();
         public float slash; // seconds to the next rush into the small fish under a lamp
+        public float big;   // Wary.Bigness
         public bool dashing;
         public Doing doing;
         public bool Seen => body && body.gameObject.activeSelf;
@@ -207,7 +208,7 @@ public class Holding : Creature
         }
         body.Dye(g.who.tint);
         body.Weigh(kg);
-        var f = new One { body = body, kg = kg, strength = strength, seed = Random.value * 100, way = g.face };
+        var f = new One { body = body, kg = kg, strength = strength, seed = Random.value * 100, way = g.face, big = Wary.Bigness(g.who, kg) };
         f.at = f.goal = Station(g, f, g.fish.Count == 0);
         body.transform.SetPositionAndRotation(f.at, Quaternion.LookRotation(f.way));
         body.gameObject.SetActive(true);
@@ -223,24 +224,26 @@ public class Holding : Creature
     }
 
     /// Where it swims over that ground, so high that one sees its back: crucians half way up the stems, cruisers a little deeper.
-    float High(Group g, Vector3 p)
+    float High(Group g, Vector3 p, float big = 0)
     {
-        float depth = g.level - w.GroundAt(p);
-        return g.level - (g.rests ? Mathf.Clamp(depth * 0.55f, 0.3f, 0.85f) : Mathf.Clamp(depth * 0.4f, 0.22f, g.habit == Habit.Nose ? 0.5f : 0.6f));
+        float depth = g.level - w.GroundAt(p), down = Wary.BigDeeper(big, HighSun);
+        return g.level - (g.rests ? Mathf.Clamp(depth * (0.55f + down), 0.3f, 0.85f + down) : Mathf.Clamp(depth * (0.4f + down), 0.22f, (g.habit == Habit.Nose ? 0.5f : 0.6f) + down * 2));
     }
+
+    static float HighSun => Appetite.Glare(Save.Clock());
 
     Vector3 Station(Group g, One f, bool first)
     {
         if (g.habit is Habit.Still or Habit.Current) return g.home;
-        float reach = g.habit == Habit.Nose ? 1.3f : g.rests ? 2 : 6;
+        float reach = (g.habit == Habit.Nose ? 1.3f : g.rests ? 2 : 6) * Wary.BigStrays(f.big, HighSun);
         for (int i = 0; i < 8; i++)
         {
             var p = g.home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (first ? 0.1f : Random.Range(0.35f, reach));
             if (g.level - w.GroundAt(p) < 0.6f || g.fish.Exists(o => o != f && Flat(o.goal, p) < 0.5f)) continue;
-            p.y = High(g, p);
+            p.y = High(g, p, f.big);
             return p;
         }
-        return new Vector3(g.home.x, High(g, g.home), g.home.z);
+        return new Vector3(g.home.x, High(g, g.home, f.big), g.home.z);
     }
 
     // ---------------------------------------------------------------- each tick
@@ -284,7 +287,7 @@ public class Holding : Creature
         f.time -= dt;
         if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
 
-        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy);
+        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun);
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
         if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
@@ -403,7 +406,7 @@ public class Holding : Creature
     void Swim(Group g, One f, Vector3 to, float pace, float dt, bool keepsDepth = true)
     {
         var way = to - f.at;
-        if (keepsDepth && f.doing == Doing.Idle) way.y = High(g, f.at) - f.at.y;
+        if (keepsDepth && f.doing == Doing.Idle) way.y = High(g, f.at, f.big) - f.at.y;
         f.speed = Mathf.MoveTowards(f.speed, Mathf.Min(pace, way.magnitude * 1.5f), 0.6f * dt);
         // It swims where its head points, and the head comes round slowly.
         if (way.sqrMagnitude > 1e-4f) f.way = Vector3.RotateTowards(f.way, way.normalized, (1.2f + f.speed * 2) * dt, 0);
@@ -561,7 +564,7 @@ public class Holding : Creature
                     if (angler.Dragging > 0.35f) { f.turned = w.Now + Random.Range(6f, 12f); f.alarm += 0.15f; continue; }
                 }
                 else if (w.Now < f.turned) continue;
-                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g) && Pursue(g, f, does == Lured.Darts)) return;
+                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g) * Wary.BigTakes(f.big, HighSun) && Pursue(g, f, does == Lured.Darts)) return;
                 f.turned = w.Now + Random.Range(10f, 25f);
             }
     }

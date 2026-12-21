@@ -4,6 +4,21 @@ using UnityEngine;
 public class WaryTests
 {
     [Test]
+    public void ABigFishIsCarefulByDayAndBoldAtDusk()
+    {
+        var trout = Species.Of("무지개송어");
+        float big = Wary.Bigness(trout, 2.2f), small = Wary.Bigness(trout, 0.2f);
+        Assert.That(big, Is.GreaterThan(0.8f));
+        Assert.That(small, Is.LessThan(0.1f));
+        Assert.That(Wary.BigShy(big, 1), Is.GreaterThan(Wary.BigShy(small, 1) + 0.5f), "under a high sun it notices a walker sooner");
+        Assert.That(Wary.BigTakes(big, 1), Is.LessThan(0.6f));
+        Assert.That(Wary.BigTakes(big, 0), Is.GreaterThan(1.2f), "at dusk the big one is the boldest");
+        Assert.That(Wary.BigTakes(small, 1), Is.EqualTo(1).Within(0.05f), "a small one hardly changes");
+        Assert.That(Wary.BigDeeper(big, 1), Is.GreaterThan(Wary.BigDeeper(big, 0)));
+        Assert.That(Wary.BigStrays(big, 1), Is.LessThan(0.5f), "it keeps to its lie");
+    }
+
+    [Test]
     public void ByNightOnlyLamplightShowsAFish()
     {
         var eye = new Vector3(3, 1.7f, 0);

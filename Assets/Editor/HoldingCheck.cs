@@ -227,6 +227,48 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// A big and a small trout at the same place, at noon and at dusk: by day the big one lies deep and close to its lie, at dusk it comes up. Logs/holding/<time>-sizes.
+    public static void Sizes()
+    {
+        Open();
+        var camp = player.transform.position;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-sizes";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > -0.05f) shore.x -= 0.2f;
+        var home = shore;
+        while (Ground(home) > -1.6f && home.x > shore.x - 15) home.x -= 0.2f; // where it is deep enough for both
+        foreach (var (name, hour) in new[] { ("1-noon", 13f), ("2-dusk", 19.6f) })
+        {
+            Set(hour);
+            Clear();
+            var g = holding.Put(Species.Of("무지개송어"), Waters.Lake, home, 0, Vector3.left);
+            var big = holding.Join(g, 2.2f, 26);
+            var small = holding.Join(g, 0.25f, 3);
+            Stand(shore + Vector3.right * 2, home);
+            for (float t = 0; t < 12; t += Dt) life.Tick(Dt);
+            var middle = (big.at + small.at) / 2;
+            // From a little above, as from a high bank, so both can be seen through the surface.
+            cam.transform.position = middle + new Vector3(2.2f, 3.2f, 0.4f);
+            for (float t = 0; t < 1.5f; t += Dt) life.Tick(Dt); // their veils follow the new eye
+            cam.transform.rotation = Quaternion.LookRotation(middle - cam.transform.position);
+            cam.fieldOfView = 32;
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            Must(true, $"{name}: big {big.big:0.00} at depth {-big.at.y:0.00} m, {Flat(big.at - home):0.0} m from its lie; small {small.big:0.00} at depth {-small.at.y:0.00} m, {Flat(small.at - home):0.0} m off; water {-Ground(home):0.0} m");
+        }
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

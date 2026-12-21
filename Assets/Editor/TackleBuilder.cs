@@ -111,6 +111,8 @@ public static class TackleBuilder
             "lip" => Skin("minnow_lip", new Color(0.4f, 0.37f, 0.3f), 0.95f),
             "frame" => Skin("reel_frame", new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), "line" => Skin("reel_line", new Color(0.85f, 0.75f, 0.1f), 0.2f),
             "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
+            "insert" => Skin("guide_insert", new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f), "snake" => Skin("guide_snake", new Color(0.14f, 0.14f, 0.15f), 0.82f, 1),
+            "wrap" => Skin("wrap_spin", Angler.SpinThread, 0.75f),
             "wood" => Skin("seat_wood", new Color(0.24f, 0.13f, 0.06f), 0.75f), "cork" => AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/rod_cork.mat"),
             "worm" => Skin("worm", new Color(0.36f, 0.15f, 0.13f), 0.8f), "worm_belly" => Skin("worm_belly", new Color(0.55f, 0.3f, 0.27f), 0.8f),
             "worm_saddle" => Skin("worm_saddle", new Color(0.6f, 0.36f, 0.3f), 0.78f),
@@ -282,6 +284,20 @@ public static class TackleBuilder
                 foreach (var r in grip.GetComponentsInChildren<Renderer>()) r.enabled = false;
                 Model("flygrip", rod);
                 Model("flyreel", rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 0, 90);
+            }
+            // The guides as on the rods in the hand, on the straight blank.
+            bool flyRod = name == "Fly rod";
+            foreach (var (piece, t, size) in flyRod ? Angler.FlyRings : Angler.SpinRings)
+            {
+                float thick = Angler.Thick(t);
+                Model(piece, rod, new Vector3(0, -thick, length * t)).localScale = Vector3.one * size;
+                if (piece == "tiptop") continue;
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var wrap = Model("wrap", rod, new Vector3(0, 0, length * t + side * 0.0108f * size));
+                    wrap.localScale = new Vector3(thick + 0.0004f, thick + 0.0004f, 0.0075f * size);
+                    if (flyRod) wrap.GetComponent<Renderer>().sharedMaterial = Skin("wrap_fly", Angler.FlyThread, 0.7f);
+                }
             }
             var body = rod.gameObject.AddComponent<CapsuleCollider>();
             (body.direction, body.radius, body.height, body.center) = (2, 0.09f, 1.5f, Vector3.forward * 0.7f);

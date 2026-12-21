@@ -145,8 +145,8 @@ public partial class Angler
             rigHook = Piece("baithook", hooked, looks).parent;
             rigHook.gameObject.SetActive(false);
             // Black thread on the spinning rods, olive on the fly rod, as each is whipped.
-            spinGuides = Guides("Guides", looks, Paint(rodSkin, new Color(0.03f, 0.03f, 0.035f), 0.75f), ("guide", 0.22f, 1.6f), ("guide", 0.33f, 1.1f), ("guide", 0.44f, 0.8f), ("guide", 0.54f, 0.62f), ("guide", 0.63f, 0.52f), ("guide", 0.71f, 0.46f), ("guide", 0.79f, 0.42f), ("guide", 0.86f, 0.4f), ("guide", 0.93f, 0.38f), ("tiptop", 1, 1));
-            flyGuides = Guides("Fly guides", looks, Paint(rodSkin, new Color(0.16f, 0.17f, 0.07f), 0.7f), ("guide", 0.2f, 1.2f), ("guide", 0.27f, 0.9f), ("snake", 0.36f, 0.75f), ("snake", 0.45f, 0.68f), ("snake", 0.53f, 0.62f), ("snake", 0.61f, 0.57f), ("snake", 0.68f, 0.53f), ("snake", 0.75f, 0.5f), ("snake", 0.82f, 0.47f), ("snake", 0.88f, 0.45f), ("snake", 0.94f, 0.43f), ("tiptop", 1, 1));
+            spinGuides = Guides("Guides", looks, Paint(rodSkin, SpinThread, 0.75f), SpinRings);
+            flyGuides = Guides("Fly guides", looks, Paint(rodSkin, FlyThread, 0.7f), FlyRings);
             Piece("fly", fly, looks);
             Piece("spoon", spoon, looks);
             Piece("minnow", minnowLure, looks);
@@ -185,7 +185,11 @@ public partial class Angler
     Transform flyGrip, rigHook, spinGuides, flyGuides;
     Renderer[] corks;
     (Transform look, float t, float size, Transform[] wraps)[] guides;
-    static float Thick(float t) => Mathf.Lerp(0.0075f, 0.0012f, Mathf.Sqrt(t)); // the blank's radius from butt to tip
+    /// Each guide: the piece, its share of the rod's length, its size against the model's 10 mm ring. The camp's rods have the same (TackleBuilder).
+    public static readonly (string piece, float t, float size)[] SpinRings = { ("guide", 0.22f, 1.6f), ("guide", 0.33f, 1.1f), ("guide", 0.44f, 0.8f), ("guide", 0.54f, 0.62f), ("guide", 0.63f, 0.52f), ("guide", 0.71f, 0.46f), ("guide", 0.79f, 0.42f), ("guide", 0.86f, 0.4f), ("guide", 0.93f, 0.38f), ("tiptop", 1, 1) },
+        FlyRings = { ("guide", 0.2f, 1.2f), ("guide", 0.27f, 0.9f), ("snake", 0.36f, 0.75f), ("snake", 0.45f, 0.68f), ("snake", 0.53f, 0.62f), ("snake", 0.61f, 0.57f), ("snake", 0.68f, 0.53f), ("snake", 0.75f, 0.5f), ("snake", 0.82f, 0.47f), ("snake", 0.88f, 0.45f), ("snake", 0.94f, 0.43f), ("tiptop", 1, 1) };
+    public static readonly Color SpinThread = new(0.03f, 0.03f, 0.035f), FlyThread = new(0.16f, 0.17f, 0.07f);
+    public static float Thick(float t) => Mathf.Lerp(0.0075f, 0.0012f, Mathf.Sqrt(t)); // the blank's radius from butt to tip
 
     /// The guides of one rod, each at a share of its length and a size against the 10 mm ring of the model; BuildRod puts them on the blank.
     Transform Guides(string name, Dictionary<string, Material> looks, Material thread, params (string piece, float t, float size)[] list)

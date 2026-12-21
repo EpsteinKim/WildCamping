@@ -967,4 +967,34 @@ public static class TackleCheck
         File.WriteAllBytes($"{folder}/kit.jpg", sheet.EncodeToJPG(90));
         Debug.Log("KIT END");
     });
+
+    /// The rods on the camp's rack: the whole rack, the fly rod's butt, a spinning rod's butt guide, a snake guide of the fly rod.
+    public static void Rack() => Run("rack", 12, () =>
+    {
+        var rods = player.GetComponent<Rods>().resting;
+        foreach (var r in rods) r.SetActive(true);
+        cam.nearClipPlane = 0.01f;
+        cam.fieldOfView = 30;
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        int k = 0;
+        void Tile(Transform rod, Vector3 at, Vector3 from, float far)
+        {
+            var target = rod.TransformPoint(at);
+            from = rod.TransformDirection(from).normalized;
+            cam.transform.SetPositionAndRotation(target + from * far, Quaternion.LookRotation(-from, Vector3.up));
+            BodyCheck.Render(cam, 3);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), k++ * w, 0);
+        }
+        Tile(rods[1].transform, new Vector3(0, 0, 0.9f), new Vector3(-1, 0.4f, 0.3f), 2.4f);
+        Tile(rods[1].transform, new Vector3(0, -0.03f, 0.12f), new Vector3(-1, 0.6f, 0.1f), 0.45f);
+        Tile(rods[2].transform, new Vector3(0, -0.01f, 0.484f), new Vector3(-1, -0.4f, 0.15f), 0.22f);
+        Tile(rods[1].transform, new Vector3(0, -0.006f, 1.24f), new Vector3(-1, -0.4f, 0.15f), 0.12f);
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/rack.jpg", sheet.EncodeToJPG(90));
+        Debug.Log("RACK END");
+    });
 }

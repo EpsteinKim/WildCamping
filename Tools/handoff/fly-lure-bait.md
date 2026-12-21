@@ -341,3 +341,5 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - BodyBuilder.Handle: reel body dark anodised (metal 1, smooth 0.62), new rod_spool gold anodised for the spool's metal, line darker and glossier. The rod_*.mat and rod.prefab change on the next build and are left uncommitted.
 - TackleBuilder: the worm prefab is the model; the camp fly rod gets flygrip. The camp rods have no guides yet.
 - TackleCheck.Kit: 8 tiles (reel both sides, spinning grip, butt guide, fly butt, fly stripping guide, snake guide, worm on hook).
+
+- Camp rack rods: guides and wraps from Angler.SpinRings / FlyRings (shared lists), on the straight blank; TackleCheck.Rack photographs them.

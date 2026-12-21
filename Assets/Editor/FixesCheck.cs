@@ -1,0 +1,78 @@
+using System.IO;
+using System.Linq;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// Checks for the fixes: the walk onto the ledge behind the fall, in the saved scene, without a build.
+public static class FixesCheck
+{
+    /// The whole world anew and saved, then the walk.
+    public static void Build()
+    {
+        WorldBuilder.Build();
+        Ledge();
+    }
+
+    /// The stream anew in the saved scene, as StreamBuilder.Again does but without building a player, then the walk.
+    public static void Again()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Object.DestroyImmediate(GameObject.Find("Stream"));
+        var player = GameObject.Find("Player");
+        if (player.TryGetComponent<Dipper>(out var dipper)) Object.DestroyImmediate(dipper);
+        StreamBuilder.Add(player, GameObject.Find("Ground").GetComponent<Terrain>());
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+        Ledge();
+    }
+
+    public static void Ledge()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        var player = GameObject.Find("Player");
+        var body = player.GetComponent<CharacterController>();
+        var log = new StringWriter();
+        log.WriteLine($"body r {body.radius} h {body.height} step {body.stepOffset} slope {body.slopeLimit} skin {body.skinWidth}");
+        Vector2 At(Vector3 p) => new(p.x, p.z);
+        foreach (int side in new[] { 1, -1 })
+        {
+            // The ground along the way, as the feet find it.
+            for (float r = 18; r >= 0; r -= 0.5f)
+            {
+                float o = r > 14 ? Mathf.Lerp(5.8f, 11, (r - 14) / 3) : r > 11 ? Mathf.Lerp(3.6f, 5.8f, (r - 11) / 3) : r > 8 ? Mathf.Lerp(0.6f, 3.6f, (r - 8) / 3) : r > 4 ? Mathf.Lerp(-1, 0.6f, (r - 4) / 4) : -1.1f;
+                var p = Brook.Place(side * r, o);
+                var hits = Physics.RaycastAll(new Vector3(p.x, Brook.Floor + 12, p.y), Vector3.down, 16).OrderBy(h => h.distance).Take(3);
+                log.WriteLine($"{(side > 0 ? "R" : "L")} r {r:0.0} o {o:0.0}: " + string.Join(" | ", hits.Select(h => $"{h.point.y - Brook.Floor:0.00} {Vector3.Angle(h.normal, Vector3.up):0}deg {h.collider.name}")));
+            }
+            body.enabled = false;
+            var s = Brook.Place(side * 18, 17);
+            player.transform.position = new Vector3(s.x, Brook.Floor + 8, s.y);
+            body.enabled = true;
+            Physics.SyncTransforms();
+            body.Move(Vector3.down * 10);
+            foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f) })
+            {
+                var to = Brook.Place(side * r, o);
+                float left = 0;
+                for (int i = 0; i < 900 && (left = (to - At(player.transform.position)).magnitude) > 0.4f; i++)
+                {
+                    var way = (to - At(player.transform.position)).normalized * 2.4f;
+                    body.Move(new Vector3(way.x, -5, way.y) * (1 / 60f));
+                }
+                var here = player.transform.position;
+                var local = Brook.Local(At(here));
+                string what = "";
+                if (left > 0.4f)
+                {
+                    var dir = new Vector3(to.x - here.x, 0, to.y - here.y).normalized;
+                    var c = here + body.center;
+                    if (Physics.CapsuleCast(c + Vector3.up * (body.height / 2 - body.radius), c - Vector3.up * (body.height / 2 - body.radius), body.radius * 0.95f, dir, out var hit, 1, ~0, QueryTriggerInteraction.Ignore))
+                        what = $" blocked by {hit.collider.name} at {hit.point.y - Brook.Floor:0.00} above pool, normal {Vector3.Angle(hit.normal, Vector3.up):0}deg, local {Brook.Local(At(hit.point))}";
+                }
+                log.WriteLine($"{(side > 0 ? "R" : "L")} to ({r},{o}): {left:0.0} short at local {local} y {here.y - Brook.Floor:0.00}{what}");
+            }
+        }
+        File.WriteAllText("Logs/ledge.txt", log.ToString());
+        Debug.Log("LEDGE CHECKED\n" + log);
+    }
+}

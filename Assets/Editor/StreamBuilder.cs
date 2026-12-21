@@ -635,12 +635,14 @@ public static class StreamBuilder
             float far = (float)own.NextDouble(), small = (float)own.NextDouble();
             Stone(k.at + Across(k) * ((own.Next(2) * 2 - 1) * (k.half + 0.95f + far * far * 2.6f)), 0.1f + 0.26f * small * small, k.level, 0.55f);
         }
-        // Blocks that fell from the wall lie around the pool, the path to the ledge stays open.
+        // Blocks that fell from the wall lie around the pool, the path to the ledge stays open: on either side it climbs from the bank along the wall.
+        var path = new Vector2[] { new(18, 17), new(17, 11), new(14, 5.8f), new(11, 3.6f), new(8, 0.6f) };
+        bool OnPath(Vector2 l) => path.Zip(path.Skip(1), (a, b) => (new Vector2(Mathf.Abs(l.x), l.y) - Vector2.Lerp(a, b, Mathf.Clamp01(Vector2.Dot(new Vector2(Mathf.Abs(l.x), l.y) - a, b - a) / (b - a).sqrMagnitude))).magnitude).Min() < 2.6f;
         for (int i = 0; i < 70; i++)
         {
             float a = R(0, Mathf.PI * 2), far = R(0.97f, 1.5f);
             var local = new Vector2(Mathf.Cos(a) * Brook.PoolWide * far, Brook.PoolOut + Mathf.Sin(a) * Brook.PoolLong * far);
-            if (local.y < Brook.WallAt(local.x) + 3.5f || Mathf.Abs(local.x) < 3 && local.y > 14) continue;
+            if (local.y < Brook.WallAt(local.x) + 3.5f || Mathf.Abs(local.x) < 3 && local.y > 14 || OnPath(local)) continue;
             Stone(Brook.Place(local.x, local.y), far < 1.15f ? R(0.2f, 0.75f) : R(0.3f, 1.6f), Brook.Floor);
         }
 

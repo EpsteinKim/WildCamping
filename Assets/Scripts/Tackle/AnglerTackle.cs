@@ -323,7 +323,7 @@ public partial class Angler
         {
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
-            Teach("lure-take", "덜컥 물었다! 왼쪽 버튼으로 챕니다");
+            Teach("lure-take", "덜컥! 채세요"); // the cue itself: what to do was told while it sank, the window is only 1.3 s
             return;
         }
         var at = cast.Fly;
@@ -378,8 +378,9 @@ public partial class Angler
         NewRig();
         Dress();
         if (quiet) return;
-        if (Way == Tackle.Fly) Hint.Once("fly", "왼쪽 버튼을 누르면 줄을 뒤로, 놓으면 앞으로 던집니다. 줄이 다 펴졌을 때 바꾸면 멀리 갑니다");
-        else if (Way == Tackle.Lure) Hint.Once("lure", "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다");
+        // Said at once: queued behind the rest's own offer they were dropped unseen, and the fly cast is the least obvious thing in the game.
+        if (Way == Tackle.Fly) Teach("fly", "왼쪽 버튼을 누르면 줄을 뒤로, 놓으면 앞으로 던집니다. 줄이 다 펴졌을 때 바꾸면 멀리 갑니다");
+        else if (Way == Tackle.Lure) Teach("lure", "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다");
     }
 
     // --- the fly
@@ -547,7 +548,7 @@ public partial class Angler
         (deep, Sim.Spooling) = (true, !Wooden);
         if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
-        Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 감다가 멈추고, 왼쪽 버튼으로 톡 채 보세요");
+        Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다");
     }
 
     void Work(Vector3 at, float dt)

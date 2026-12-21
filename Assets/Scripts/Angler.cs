@@ -210,7 +210,7 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) Teach("float", "찌를 지켜보세요. 쑥 잠기면 왼쪽 버튼으로 챕니다");
+                if (deep) Teach("float", "찌를 지켜보세요. 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다");
                 else if (spot.waters == Waters.Stream && spot.depth > 0.4f) Say("물이 조용하다. 날이 밝으면 나오겠지");
                 else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
@@ -226,8 +226,9 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Spooked: Say(scared ?? "너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); PutOn(None); wait = Random.Range(6f, 16f); break;
-            case FishingEvent.ThrewHook: Say("바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 감지 않을 때도 줄은 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
+            case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Say("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
             case FishingEvent.Leapt: Burst(0.7f, 5); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9); break;
         }

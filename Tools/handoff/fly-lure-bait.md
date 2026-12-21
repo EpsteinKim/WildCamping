@@ -172,3 +172,10 @@ A read of the code path from the start to the first fish on each rod (float, fly
 Float timing and feel are unchanged. 145 unit tests pass; none of this has been played.
 
 Left, in order: the lure strike window is 1.3 s and its hint appears in the same frame (Chase.cs:93); 산천어 on the float takes for only 0.55 to 0.8 s (Species.cs:174, species agent's table); the float hint says "쑥 잠기면" but 붕어 lifts the float (Angler.cs:212); queued fly and lure casting hints can be dropped behind the rest's offer (Hint.cs:43); "바늘이 빠졌다" gives no cause (2.5 s of slack); the fly gets none of the float's "too shallow / not at this hour" lines.
+
+## Hint wording fixed (2026-12-21, second pass)
+- Float: "쑥 잠기거나 솟아 누우면"; the first crucian take (nature.lifts) says at once "찌가 솟아 눕는다. 붕어는 이렇게 문다". PadCheck's sample text follows.
+- Lure: the strike is taught while it sinks ("덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다"); at the take only "덜컥! 채세요", the cue itself. The old "톡 채 보세요" (twitch) is gone from that hint, so left is no longer taught as two things at once.
+- Fly and lure casting hints are said at once (Teach) instead of queued, so the rest's offer can no longer push them out.
+- "바늘이 빠졌다" the first time says why: the line went slack (2.5 s, FishingSim.SlackLimit).
+- Left as they are, for a human to judge by hand: the float bite windows of the species table (산천어 takes 0.55 to 0.8 s after 0.05 to 0.3 s of looking, Species.cs:174; lake trout 0.9 to 1.5 s), the lure take window of 1.3 s (Chase.cs:93), the fly's 0.4 s breath before the strike (TheStrikeComesABreathAfterTheRise), and the slack limit of 2.5 s.

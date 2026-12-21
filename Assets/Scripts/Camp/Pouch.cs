@@ -21,6 +21,8 @@ public class Pouch : Chore
     readonly List<Transform> lying = new();
     Grip held;
     bool open;
+    /// Open, the wheel chooses in it and nothing else.
+    public bool Open => open;
     float closing;
     int chosen;
     HandHold onCloth;

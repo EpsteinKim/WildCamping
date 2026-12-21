@@ -205,6 +205,69 @@ public class SpeciesTests
         }
     }
 
+    /// From the strike on: what happened, how deep it kept on average, and how it ended. `reel` is how hard the hand winds, given the line's tension.
+    static (string events, float deep, FishState end) Fought(Nature nature, float kg, float strength, int seed, Func<float, float> reel, float bottom = 6)
+    {
+        var sim = new FishingSim(new Vector3(0, 2.5f, 0), 0, seed) { Bottom = bottom };
+        string events = "";
+        float now = 0, took = -1, deep = 0;
+        int hooked = 0;
+        sim.Happened += e => { events += $"{e} "; if (e == FishingEvent.Take) took = now; };
+        for (int i = 0; i < 60 * 200 && sim.Fish is not (FishState.Landed or FishState.Leaving) && !sim.LineBroken; i++)
+        {
+            now = i / 60f;
+            if (i == 60) sim.Cast(new Vector3(2, 8, 13));
+            if (i == 600) sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), kg, strength, nature);
+            if (took > 0 && now > took + 0.6f) { sim.Strike(); took = -1; }
+            bool on = sim.Fish == FishState.Hooked;
+            sim.Tick(1 / 60f, new Vector3(0, 2.5f, 0), 0, on ? reel(sim.Tension) : 0);
+            if (on) { deep += -sim.FishPosition.y; hooked++; }
+        }
+        return (events, deep / Mathf.Max(1, hooked), sim.Fish);
+    }
+
+    [Test]
+    public void ARainbowTroutJumps()
+    {
+        int jumps = 0, plain = 0;
+        for (int seed = 1; seed < 7; seed++)
+        {
+            jumps += Fought(Species.Of("무지개송어").nature, 1, 12, seed, t => t < 7 ? 0.95f : 0).events.Split("Leapt").Length - 1;
+            plain += Fought(Nature.Plain, 1, 12, seed, t => t < 7 ? 0.95f : 0).events.Split("Leapt").Length - 1;
+        }
+        Assert.That(plain, Is.Zero);
+        Assert.That(jumps, Is.GreaterThanOrEqualTo(4), "a trout throws itself out now and then");
+    }
+
+    [Test]
+    public void ACharBoresDeepAndSlow()
+    {
+        float trout = 0, ch = 0;
+        for (int seed = 1; seed < 6; seed++)
+        {
+            trout += Fought(Species.Of("무지개송어").nature, 0.8f, 13, seed, t => t < 7 ? 0.95f : 0).deep;
+            ch += Fought(Species.Of("곤들매기").nature, 0.8f, 13, seed, t => t < 7 ? 0.95f : 0).deep;
+        }
+        Assert.That(ch / 5, Is.GreaterThan(trout / 5 + 0.8f), $"char {ch / 5:0.00} m, trout {trout / 5:0.00} m");
+    }
+
+    [Test]
+    public void AMandarinLeftAmongStonesIsLostThere()
+    {
+        var mandarin = Species.Of("쏘가리").nature;
+        int lostSoft = 0, lostHard = 0;
+        for (int seed = 1; seed < 7; seed++)
+        {
+            // A hand that only takes in what the fish gives.
+            if (Fought(mandarin, 0.8f, 14, seed, t => t < 1.5f ? 0.6f : 0, 2.5f).events.Contains("Snagged")) lostSoft++;
+            // One that keeps winding against it.
+            if (Fought(mandarin, 0.8f, 14, seed, _ => 1, 2.5f).events.Contains("Snagged")) lostHard++;
+        }
+        Assert.That(lostSoft, Is.GreaterThanOrEqualTo(3));
+        Assert.That(lostHard, Is.LessThan(lostSoft));
+        Assert.That(Fought(Nature.Plain, 0.8f, 14, 1, t => t < 1.5f ? 0.6f : 0, 2.5f).events, Does.Not.Contain("Snagged"));
+    }
+
     /// A whole catch by a fixed hand, in numbers. They were written down before the natures of fish moved into the table.
     static string Story(int seed, float kg, float strength, Nature nature)
     {

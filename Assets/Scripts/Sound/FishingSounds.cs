@@ -132,6 +132,7 @@ public class FishingSounds : MonoBehaviour
             case FishingEvent.Landed: Voices.Play(landings, Vector3.Lerp(fish, eye.position, 0.3f), Mathf.Lerp(0.4f, 1, Mathf.Sqrt(kg / 2)), 4, FishWater.Tone(kg)); break;
             case FishingEvent.Spooked: Thrash(fish, 0.4f); break;
             case FishingEvent.SpatHook: Voices.Play(plops, bob, 0.5f, 7, 0.85f); break;
+            case FishingEvent.Snagged: Voices.Play(slack, tip, 0.8f, 4); break;
             case FishingEvent.ThrewHook: Voices.Play(slack, tip, 0.8f, 4); Thrash(fish, 0.45f); break;
             case FishingEvent.Leapt: FishWater.Say(kg < 0.12f ? FishWater.Mark.Pop : FishWater.Mark.Burst, fish, kg, 0.5f, false, 1, angler.Model); break;
             case FishingEvent.FellBack: FishWater.Crash(fish, kg, 1, false, angler.Model); break;

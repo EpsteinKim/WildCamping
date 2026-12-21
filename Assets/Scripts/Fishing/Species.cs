@@ -79,6 +79,8 @@ public sealed class Species
         new()
         {
             name = "무지개송어", model = "trout", lengthAtKg = 0.44f, pull = 10, taste = new[] { 1, 1, 0.1f, 0.9f, 0.6f, 1, 1 },
+            // Bites as before (Nature.Plain); hooked it jumps, and turns more sharply.
+            nature = new() { leaps = 0.35f, veers = 85 },
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Fall, deeper = 1.6f, chance = 1, pull = 12, small = 0.15f, large = 0.8f, rare = 1.6f }, // small and quick, as in any cold brook
@@ -101,6 +103,8 @@ public sealed class Species
         new()
         {
             name = "곤들매기", model = "char", lengthAtKg = 0.46f, pull = 13, shy = 1, taste = new[] { 1, 1, 0, 0.9f, 0.8f, 0.9f, 0.9f },
+            // Bites as before; hooked it bores down to the cold deep and pulls long and slow, not far but hard to bring up.
+            nature = new() { hugs = true, pace = 0.75f, level = 0.7f, runs = new(3.5f, 7), rests = new(1.5f, 3), tires = 20, veers = 40 },
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Pond, deeper = 1.6f, chance = 1, small = 0.2f, large = 0.9f, rare = 2 },
@@ -159,7 +163,7 @@ public sealed class Species
             // Mandarin fish. Lies in wait between boulders, takes once and hard, and is back in its hole before one knows.
             name = "쏘가리", model = "mandarin", lengthAtKg = 0.42f, pull = 14, white = true, taste = new[] { 1, 0.4f, 0, 0.1f, 1, 0.3f, 1 },
             remark = "단번에 물고 바위틈에 버틴다.",
-            nature = new() { look = new(0.1f, 0.4f), fewest = 0, most = 0, keeps = new(0.75f, 1.1f), takes = 0.85f, runs = new(0.7f, 1.6f), rests = new(2, 4.5f), running = 1.15f, resting = 0.3f, tires = 13, level = 0.8f, veers = 110, hugs = true, wedges = 0.85f, wriggle = 0.8f },
+            nature = new() { look = new(0.1f, 0.4f), fewest = 0, most = 0, keeps = new(0.75f, 1.1f), takes = 0.85f, runs = new(0.7f, 1.6f), rests = new(2, 4.5f), running = 1.15f, resting = 0.3f, tires = 13, level = 0.8f, veers = 110, hugs = true, snags = true, wedges = 0.85f, wriggle = 0.8f },
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Rocks, from = 17.3f, to = 21.8f, deeper = 1.2f, chance = 0.55f, small = 0.3f, large = 2.3f, rare = 1.8f },

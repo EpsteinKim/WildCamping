@@ -306,6 +306,59 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// Fish feeding where one can see it: a masu moving aside in its lane for what drifts, its flank flashing, and a trout tipping down to the bottom. Logs/holding/<time>-feeding.
+    public static void Feeding()
+    {
+        Open();
+        var camp = player.transform.position;
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-feeding";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Shot(string name, Vector3 at, float lens)
+        {
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = lens;
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+        }
+        Set(8);
+        Clear();
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.35f, pool.at.y);
+        Stand(CampLifePlay.Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
+        var g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+        var masu = holding.Join(g, 0.3f, 4);
+        masu.feed = 3;
+        float waited = 0;
+        for (; waited < 30 && !(masu.taking > 0 && masu.taking < 0.3f); waited += Dt) life.Tick(Dt);
+        Shot("1-masu-takes-in-its-lane", masu.at, 18);
+        Must(masu.taking > 0, $"masu took after {waited:0.0} s, {Flat(masu.at - lane):0.00} m off its lie, roll {masu.roll:0.00}");
+
+        Set(8);
+        Clear();
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > -0.05f) shore.x -= 0.2f;
+        var home = shore + Vector3.left * 4;
+        var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, home, 0, Vector3.left);
+        var t1 = holding.Join(trout, 0.7f, 7);
+        t1.feed = 3;
+        Stand(shore + Vector3.right * 2, home);
+        waited = 0;
+        for (; waited < 40 && t1.taking <= 0.5f; waited += Dt) life.Tick(Dt);
+        cam.transform.position = t1.at + new Vector3(1.8f, 2.6f, 0.4f);
+        for (float t = 0; t < 0.3f; t += Dt) life.Tick(Dt);
+        Shot("2-trout-picks-off-the-bottom", t1.at, 30);
+        Must(t1.taking > 0, $"trout tipped down after {waited:0.0} s");
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

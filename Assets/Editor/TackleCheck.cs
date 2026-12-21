@@ -769,6 +769,6 @@ public static class TackleCheck
         stringer.SendMessage("Start");
         for (int i = 0; i < 60; i++) stringer.SendMessage("Update");
         Debug.Log($"STRINGER at {at}, {camper.FishInBag} in the bag, bed {Ground(at):0.00}");
-        Shot("three-kept", 45, () => stringer.SendMessage("Update"), 8);
+        Shot("three-kept", 30, () => stringer.SendMessage("Update"), 8);
     });
 }

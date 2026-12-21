@@ -45,6 +45,8 @@ public class FlyLine
     readonly Vector3[] way = new Vector3[Room];
     Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
     Vector3 heading;
+    /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
+    public Vector3 Aim { get; set; }
     float haul, feed;
     float last, running, swingSpeed, since, pending;
     double ahead;
@@ -116,6 +118,7 @@ public class FlyLine
         heading = at[0] - tip;
         heading.y = 0;
         heading = heading.sqrMagnitude > 0.5f ? -heading.normalized : Vector3.zero;
+        if (Aim.sqrMagnitude > 0.5f) heading = back ? -Aim : Aim; // a caster aims with the rod: the fly goes where he looks
     }
 
     void Advance(float h, float pull)
@@ -141,6 +144,8 @@ public class FlyLine
                 float fast = Vector3.Dot(v, heading), aim = Mathf.Lerp(9, 17, Loaded);
                 if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h);
                 if (fast > 3) v.y /= 1 + 2.5f * h;
+                // Aimed, the line hand keeps the running leg in line too: what the leaned rod throws aside dies away.
+                if (fast > 3 && Aim.sqrMagnitude > 0.5f) { var aside = Vector3.Cross(Vector3.up, heading); v -= aside * (Vector3.Dot(v, aside) * Mathf.Min(1, 4 * h)); }
             }
             if (wet > 0)
             {

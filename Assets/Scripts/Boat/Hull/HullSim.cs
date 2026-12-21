@@ -35,6 +35,11 @@ public class HullSim
     public float Lean;          // degrees the crew leans the boat to the right
     public bool Held;           // nobody aboard: it lies where it was left
     public bool Crew;
+    /// A stone on the bed tied to the bow: the rope pulls the bow back once it is drawn out, so the boat swings stern to the wind and stays.
+    public Vector3? Anchor;
+    public float Rope;          // metres of rope out
+    /// Where the rope leaves the bow.
+    public Vector3 Bow => At + Turn * Points[0];
 
     public Vector3 At => Vector3.Lerp(before.at, now.at, blend);
     public Quaternion Turn => Quaternion.Slerp(before.turn, now.turn, blend);
@@ -130,6 +135,24 @@ public class HullSim
         var pull = new Vector3(Pull.x, 0, Pull.z);
         force += pull;
         torque += 0.5f * Vector3.Dot(pull, right);
+        if (Anchor is { } stone)
+        {
+            // The rope reaches this far along the bed; drawn straighter than that it pulls, softly at first, as its sag comes out.
+            var bow = now.at + ahead_ * Points[0].z;
+            float deep = Mathf.Max(0, bow.y - stone.y), reach = Mathf.Sqrt(Mathf.Max(0.25f, Rope * Rope - deep * deep));
+            var off = new Vector3(stone.x - bow.x, 0, stone.z - bow.z);
+            float far = off.magnitude, over = far - reach;
+            // Held by the bow, the wind on the hull and on whoever sits in it swings the stern away downwind.
+            if (over > -0.5f) torque -= Points[0].z * 1.2f * across * Mathf.Abs(across);
+            if (over > 0 && far > 1e-3f)
+            {
+                var way = off / far;
+                float closing = -Vector3.Dot(velocity + right * (spin * Points[0].z), way); // how fast the bow goes away from the stone
+                var hold = way * Mathf.Max(0, 900 * over + 400 * Mathf.Max(0, closing));
+                force += hold;
+                torque += Points[0].z * Vector3.Dot(hold, right);
+            }
+        }
 
         if (Held) { velocity = Vector3.zero; spin = 0; }
         else if (Tow is { } hands) { velocity = Vector3.MoveTowards(velocity, hands, 1.1f * h); spin *= 1 - 3 * h; }

@@ -267,10 +267,7 @@ public static class ShallowsBuilder
         var parts = go.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.Contains("_LOD")).OrderBy(r => r.name).ToArray();
         var skin = AssetDatabase.LoadAssetAtPath<Material>(World + material + ".mat");
         foreach (var r in parts) r.sharedMaterials = r.sharedMaterials.Select(_ => skin).ToArray();
-        var group = go.AddComponent<LODGroup>();
-        group.SetLODs(parts.Select((r, i) => new LOD(until[i], new Renderer[] { r })).ToArray());
-        group.fadeMode = LODFadeMode.CrossFade;
-        group.RecalculateBounds();
+        LiesBuilder.Shaded(go, parts, until);
         return go;
     }
 

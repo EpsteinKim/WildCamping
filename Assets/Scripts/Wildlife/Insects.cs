@@ -23,13 +23,15 @@ public class Midges : Creature
         for (int i = 0; i < 2; i++) middle[i] = Vector3.down * 999;
     }
 
+    readonly float[] look = new float[2];
+
     public override void Tick(float dt)
     {
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20), Appetite.Before(Save.Clock()));
         for (int c = 0; c < 2; c++)
         {
             float away = Flat(middle[c], w.Feet);
-            if (away > 22 && hour > 0) middle[c] = Find(c) ?? middle[c];
+            if (away > 22 && hour > 0 && (look[c] -= dt) < 0) { look[c] = 0.5f; middle[c] = Find(c) ?? middle[c]; } // twice a second: away from water in a hatch none is found
             shown[c] = Mathf.MoveTowards(shown[c], away < 22 ? hour : 0, dt * 0.5f);
             // They are never drawn smaller than a pixel or two, so from far off the cloud would run together into one white patch.
             if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30) Draw(c);

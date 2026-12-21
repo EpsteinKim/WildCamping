@@ -32,3 +32,9 @@
 ## 사진
 - 북벽(고치기 전과 같음): Logs/wall/far-low.jpg, far-ledge.jpg, far-cone.jpg, far-below.jpg, far-air.jpg
 - 칠을 바꿔 본 것: Logs/wall-paint-try/far-low.jpg
+
+## 산정 호수 찌낚시 시험 (2026-12-21, 798ce66)
+- 까닭: Frame이 시험 실행으로 보는 인자 목록(-bench, -soundcheck, -raincheck, -mirrorcheck, -streamcheck)에 -tarncheck가 없었다. 그래서 시작 화면과 저장 불러오기("player")가 돌아, 낚시 단계가 산정 호숫가에 놓은 플레이어를 저장된 아래 호숫가 야영지로 옮겼다(fish-1-waiting 사진이 아래 호수). 찌는 아래 호수 높이에 있었고, 온천 GroundAt 고침과는 상관없다.
+- 고침: -tarncheck를 목록에 넣음. 이 작업 트리에서 빌드한 게임으로 `Tools/check_tarn.sh fish`: 곤들매기 0.18 kg, 은곤들매기 2.47 kg 모두 산정 호수, ok(Logs/tarn/run-01). `signs`: ok(Logs/tarn/run-02).
+- 남은 위험: -campcheck, -boatcheck, -daycheck, -tacklecheck, -framecheck도 목록에 없다. 이 시험들은 시작 화면을 거치고, 끝날 때 Save.Write로 사용자의 저장을 덮어쓸 수 있다. 온천 시험(springsaved)처럼 저장을 일부러 쓰는 것도 있어 건드리지 않았다.
+- 돌판 손끝(map and stone, lay-01 -100 mm): 끼임이 아니다. 돌판 두께가 45 mm라 -57 mm, -100 mm는 손끝이 돌 밑면 아래, 즉 가장자리를 밑에서 받쳐 쥔 것이다. lay-01, lay-02 사진에도 손가락이 돌을 뚫지 않는다. 고치지 않음.

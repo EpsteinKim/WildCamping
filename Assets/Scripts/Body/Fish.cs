@@ -16,6 +16,11 @@ public class Fish : MonoBehaviour
     readonly Vector3[] upright = new Vector3[Bones]; // the fish's up axis in the space of each bone's parent
     readonly float[] bend = new float[Bones], bendSpeed = new float[Bones], aim = new float[Bones];
     Transform head, jaw;
+    Transform[] gills = { };
+    Quaternion[] gillRest;
+    Vector3[] gillUp;
+    float[] gillOut;
+    float breath;
     Quaternion headRest, jawRest;
     Vector3 headUp, jawSide, lastAt, com, comSpeed, lastPivot;
 
@@ -48,6 +53,11 @@ public class Fish : MonoBehaviour
             rest[k] = t.localRotation;
             upright[k] = t.parent.InverseTransformDirection(transform.up);
         }
+        gills = GetComponentsInChildren<Transform>().Where(t => t.name is "gill_l" or "gill_r").ToArray();
+        gillRest = gills.Select(g => g.localRotation).ToArray();
+        gillUp = gills.Select(g => g.parent.InverseTransformDirection(transform.up)).ToArray();
+        // Turning about the fish's up axis, this sign takes the rear edge away from the middle (see make_gills.py).
+        gillOut = gills.Select(g => -Mathf.Sign(transform.InverseTransformPoint(g.position).x)).ToArray();
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
@@ -135,7 +145,8 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = Mathf.Sin(phase - t * 4.4f) * strength * Mathf.Lerp(1.5f, 11, t * t) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f;
         }
-        Bend(dt, 900, 0.6f, Mathf.Sin(phase + 1.2f) * strength * 1.5f + shake * 8, 2 + fight * 5 + 3 * Mathf.Sin(clock * 5 + seed));
+        Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
+        Bend(dt, 900, 0.6f, Mathf.Sin(phase + 1.2f) * strength * 1.5f + shake * 8, 2 + fight * 5 + 3 * Mathf.Sin(breath + 0.6f));
         hanging = false;
     }
 
@@ -199,7 +210,8 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * 1.1f) * 10 + Mathf.Sin(wave * 0.5f) * 4) * (0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
         }
-        Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(hung * Mathf.Lerp(2.2f, 5.5f, Life))) + effort * 6);
+        Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), Mathf.Lerp(7, 20, Life) + effort * 6);
+        Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);
     }
 
     /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
@@ -219,7 +231,17 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t);
         }
-        Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(hung * 2.1f) + Kick * 5);
+        Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(6, 16, Life) + Kick * 5);
+        Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5);
+    }
+
+    /// Mouth and gill covers in turn: the mouth opens to draw water (or air), then closes while the covers lift to let it out.
+    /// Pace in radians a second, flare in degrees at the rear edge. A fish just out of the water gasps quickly and wide; a tired one slowly.
+    public void Breathe(float dt, float pace, float flare)
+    {
+        breath += pace * dt;
+        float lift = flare * Mathf.Pow(Mathf.Max(0, -Mathf.Sin(breath - 0.5f)), 1.5f);
+        for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
     }
 
     /// How hard it kicks in the hands just now, 0 to 1.

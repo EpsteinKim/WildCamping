@@ -19,7 +19,8 @@ public static class FoodBuilder
         stone.whiteFillet = Skin("fillet_white", Flesh(true), 0.55f);
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
-        stone.slice = Skin("slice", cap, 0.45f);
+        stone.slice = Skin("slice", cap, 0.3f);
+        stone.slice.SetFloat("_CoatMask", 0); // raw mushroom is dry and matte; Heat.hlsl wets it as it cooks
         stone.leaves = Keep(Leaves(), "leaves");
         var leaf = Leaf();
         stone.leaf = Skin("leaf", leaf, 0.5f, false);
@@ -254,10 +255,10 @@ public static class FoodBuilder
         float high = 0.25f * fine + 0.12f * grain;
         // The gills, cut across: thin brown leaves side by side, each its own shade, ragged at the lower edge, dark in the gaps.
         float gill = Gills(z, y, 0.0008f * Noise(s * 40, 3));
-        float a = z * 900 + 1.4f * Noise(s * 25, t * 4) + 0.3f * Noise(s * 160, t * 50), lamella = Mathf.Repeat(a, 1), which = Mathf.Repeat(Mathf.Sin(Mathf.Floor(a) * 78.233f) * 43758.5f, 1);
+        float a = z * 1700 + 2.2f * Noise(s * 25, t * 4) + 0.5f * Noise(s * 160, t * 50), lamella = Mathf.Repeat(a, 1), which = Mathf.Repeat(Mathf.Sin(Mathf.Floor(a) * 78.233f) * 43758.5f, 1);
         float leafEdge = Ease(0.75f, 0.3f, Mathf.Abs(lamella - 0.5f) * 2);
         var leafColour = Color.Lerp(new Color(0.62f, 0.47f, 0.37f), new Color(0.78f, 0.64f, 0.52f), which) * (0.85f + 0.3f * Ease(0.0005f, 0.006f, y));
-        var gills = Color.Lerp(new Color(0.34f, 0.23f, 0.16f), leafColour, leafEdge);
+        var gills = Color.Lerp(leafColour * 0.62f, leafColour, leafEdge);
         flesh = Color.Lerp(flesh, gills, gill);
         high += gill * (leafEdge * 0.9f - 0.8f);
         // Fibres along the stem.
@@ -266,7 +267,7 @@ public static class FoodBuilder
         high += stem * thread * 0.6f;
         // The brown skin of the cap, thin and uneven, and a little of it where the stem meets the cap.
         float band = 0.0012f + 0.0006f * Noise(s * 30, t * 30);
-        float skin = y > 0.003f ? Ease(band, band * 0.4f, near) : 0.35f * Ease(0.001f, 0.0003f, near);
+        float skin = y > 0.003f ? Ease(band, band * 0.4f, near) : 0; // the foot of the stem was cut: flesh there
         flesh = Color.Lerp(flesh, new Color(0.36f, 0.21f, 0.11f) * (1 + 0.35f * soft + 0.2f * fine), skin);
         high += skin * 0.4f;
         flesh.a = 1 - Ease(0.005f, 0, near);

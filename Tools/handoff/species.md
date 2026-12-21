@@ -3,6 +3,13 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Sixth round (2026-12-21)
+- Gill covers: Tools/make_gills.py (Blender, on the exported fbx, no scans needed) gave every fish bones gill_l and gill_r under the head, weighted to the cover. Originals in Logs/old/fish-fbx. Fish.Breathe: mouth and covers in turn, quick and wide just landed (Life 1), slow when tired; gentle in the water. `Tools/unity.sh LandingCheck.Gills "LANDING SEEN"`, Logs/landing/24 (trout hanging, carp carried, shut and open). The opening shows stretched skin, not red gills.
+- Root plate of the fallen firs: Tools/make_rootplate.py makes Assets/Art/Places/root_plate.fbx (LOD0-2 and a shadow mesh). LiesBuilder.Soaked now cuts the model's own flare at 0.4 (no splintered cap) and puts the plate there (RootPlate), beside the tree rather than under it: a LODGroup inside another hides the outer. Soil, roots, stones, litter, each with a darker shining copy below 0.12 m. BoxCollider. Used by both LiesBuilder and ShallowsBuilder. `Tools/unity.sh RootCheck.See "ROOTS SEEN"`, Logs/roots/12.
+  In those pictures the trunk near the butt does not show: it lies in or under the ground there (also with the cut taken away), a matter of LiesBuilder.Fallen's placement, not the plate. Needs a world build to appear in the game.
+- Mushroom slices from a slanted view: finer gills, matte when raw. Logs/landing/26 food-raw-close.
+Logic tests: 137 passed.
+
 ## Fifth round (2026-12-21)
 Seen in edit mode:
 - Mushroom slices (FoodBuilder.Slice, Cap, Gills): cap skin, thin ragged gills of uneven shade (the slice is thinner there), stem fibres. Cooked: shrunk, wrinkled, rim curled up, chestnut brown that keeps the gills visible, wet shine (Heat.hlsl `shroom`, HotStone passes _Spine (-1, 1, 0) for mushrooms). Logs/landing/23 (food-raw-close, food-done-close).

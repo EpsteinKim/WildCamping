@@ -78,32 +78,61 @@ public static class PadMap
     }
 
     // Longest first: the first that matches at a place wins. Single keys only stand alone, so that "°C" or a word in Latin letters is left as it is.
+    // A particle stuck to the words is chosen again for the name that takes their place (Particle).
     static readonly (string from, string to)[] Rules =
     {
-        ("W A S D로", "왼쪽 스틱으로"), ("W A S D", "왼쪽 스틱"), ("마우스로", "오른쪽 스틱으로"),
+        ("W A S D", "왼쪽 스틱"), ("마우스", "오른쪽 스틱"),
         ("W S", "스틱↑↓"), ("A D", "스틱←→"),
         ("Shift 와 버튼", "{LeftShoulder} 와 트리거"), ("Shift", "{LeftStickPress}"),
-        ("왼쪽 / 오른쪽 버튼으로", "{RightTrigger} / {LeftTrigger}로"), ("왼쪽 / 오른쪽 버튼을", "{RightTrigger} / {LeftTrigger}를"),
         ("왼쪽 / 오른쪽 버튼", "{RightTrigger} / {LeftTrigger}"), ("왼쪽, 오른쪽 버튼", "{RightTrigger}, {LeftTrigger}"),
-        ("왼쪽 버튼으로", "{RightTrigger}로"), ("왼쪽 버튼을", "{RightTrigger}를"), ("왼쪽 버튼", "{RightTrigger}"),
-        ("오른쪽 버튼으로", "{LeftTrigger}로"), ("오른쪽 버튼을", "{LeftTrigger}를"), ("오른쪽 버튼", "{LeftTrigger}"),
+        ("왼쪽 버튼", "{RightTrigger}"), ("오른쪽 버튼", "{LeftTrigger}"),
         ("왼쪽 찍기", "{RightTrigger} 찍기"), ("오른쪽 초점", "{LeftTrigger} 초점"),
-        ("휠을 굴려", "{LeftShoulder}, {RightShoulder} 단추로"), ("휠을", "{LeftShoulder}, {RightShoulder} 단추를"), ("휠로", "{LeftShoulder} {RightShoulder}로"), ("휠", "{LeftShoulder} {RightShoulder}"),
+        ("휠을 굴려", "{LeftShoulder}, {RightShoulder} 단추로"), ("휠", "{LeftShoulder} {RightShoulder}"),
         ("Space", "{East}"), ("Esc", "{Start}"), ("Tab", "{North}"),
         ("E", "{South}"), ("F", "{West}"), ("Q", "{DpadLeft}"), ("C", "{DpadUp}"), ("T", "{DpadDown}"), ("P", "{DpadRight}"), ("N", "{Select}"), ("J", "{RightStickPress}"),
         ("W", "{StickUp}"), ("S", "{StickDown}"),
     };
 
-    static readonly Regex Pattern = new(string.Join("|", System.Array.ConvertAll(Rules, r => r.from.Length == 1 || r.from is "Space" or "Esc" or "Tab" or "Shift"
-        ? $"(?<![A-Za-z0-9°]){Regex.Escape(r.from)}(?![A-Za-z0-9])" : Regex.Escape(r.from))));
+    static readonly Regex Pattern = new("(?:" + string.Join("|", System.Array.ConvertAll(Rules, r => r.from.Length == 1 || r.from is "Space" or "Esc" or "Tab" or "Shift"
+        ? $"(?<![A-Za-z0-9°]){Regex.Escape(r.from)}(?![A-Za-z0-9])" : Regex.Escape(r.from))) + ")(?:(?<p>으로|로|을|를|이|가|은|는)(?![가-힣]))?"); // a particle ends a word: 이나, 로프 are left alone
     static readonly Dictionary<string, string> Lookup = new();
     static readonly Regex Slot = new(@"\{(\w+)\}");
 
     static PadMap() { foreach (var (from, to) in Rules) Lookup[from] = to; }
 
     /// Words that name keys and mouse buttons, with the pad's names in their place.
-    public static string Words(string text, PadFamily f) => string.IsNullOrEmpty(text) ? text :
-        Pattern.Replace(text, m => Slot.Replace(Lookup[m.Value], s => Name(System.Enum.Parse<PadInput>(s.Groups[1].Value), f)));
+    public static string Words(string text, PadFamily f) => string.IsNullOrEmpty(text) ? text : Pattern.Replace(text, m =>
+    {
+        var p = m.Groups["p"];
+        string name = Slot.Replace(Lookup[p.Success ? m.Value[..^p.Length] : m.Value], s => Name(System.Enum.Parse<PadInput>(s.Groups[1].Value), f));
+        return p.Success ? name + Particle(name, p.Value) : name;
+    });
+
+    /// How a name read aloud ends: 0 on a vowel, 1 on ㄹ, 2 on another consonant. Latin letters and digits as Koreans spell them (R 알, M 엠, 1 일, 3 삼), the PlayStation shapes by their names (× 엑스, ○ 동그라미).
+    public static int Ending(string name)
+    {
+        char c = name.TrimEnd()[^1];
+        if (c is >= '가' and <= '힣') { int tail = (c - '가') % 28; return tail == 0 ? 0 : tail == 8 ? 1 : 2; }
+        return char.ToUpperInvariant(c) switch
+        {
+            'L' or 'R' or '1' or '7' or '8' => 1,
+            'M' or 'N' or '0' or '3' or '6' or '←' or '→' => 2, // 엠, 엔, 영, 삼, 육, 왼쪽, 오른쪽
+            _ => 0,
+        };
+    }
+
+    /// The particle that goes after `name`, given either of its two forms.
+    public static string Particle(string name, string particle)
+    {
+        int end = Ending(name);
+        return particle switch
+        {
+            "을" or "를" => end == 0 ? "를" : "을",
+            "이" or "가" => end == 0 ? "가" : "이",
+            "은" or "는" => end == 0 ? "는" : "은",
+            _ => end == 2 ? "으로" : "로", // 으로, 로: ㄹ takes 로 as a vowel does
+        };
+    }
 
     // The right stick. Degrees per second at full tilt; the view turns faster after the stick has been held over for a while.
     public const float DeadZone = 0.15f, Across = 160, Upward = 110, Boost = 1.8f, BoostAfter = 0.3f, BoostTakes = 0.5f;

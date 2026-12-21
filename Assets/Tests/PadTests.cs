@@ -45,6 +45,21 @@ public class PadTests
     }
 
     [Test]
+    public void ParticlesFollowHowTheNameIsRead()
+    {
+        Assert.That(PadMap.Words("왼쪽 버튼을 눌렀다", PadFamily.Nintendo), Is.EqualTo("ZR을 눌렀다"), "제트알");
+        Assert.That(PadMap.Words("왼쪽 버튼으로 챕니다", PadFamily.Nintendo), Is.EqualTo("ZR로 챕니다"), "ㄹ takes 로");
+        Assert.That(PadMap.Words("E가 아니라 E는", PadFamily.Xbox), Is.EqualTo("A가 아니라 A는"), "에이");
+        Assert.That(PadMap.Words("휠을 돌리면", PadFamily.PlayStation), Is.EqualTo("L1 R1을 돌리면"), "알원");
+        Assert.That(PadMap.Words("휠을 돌리면", PadFamily.Xbox), Is.EqualTo("LB RB를 돌리면"));
+        Assert.That(PadMap.Words("P로 넣습니다", PadFamily.Xbox), Is.EqualTo("십자→으로 넣습니다"), "오른쪽");
+        Assert.That(PadMap.Words("F를 누르고", PadFamily.PlayStation), Is.EqualTo("□를 누르고"), "네모");
+        Assert.That(PadMap.Words("Esc은", PadFamily.Xbox), Is.EqualTo("메뉴 단추는"));
+        Assert.That(PadMap.Words("N이", PadFamily.Nintendo), Is.EqualTo("- 단추가"));
+        Assert.That(PadMap.Particle("L3", "을") + PadMap.Particle("R2", "을") + PadMap.Particle("OPTIONS", "로") + PadMap.Particle("스틱", "로"), Is.EqualTo("을를로으로"));
+    }
+
+    [Test]
     public void TheStickHasADeadZoneACurveAndSpeedsUpWhenHeldOver()
     {
         float held = 0;

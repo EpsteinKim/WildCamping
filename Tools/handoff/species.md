@@ -3,6 +3,13 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Tenth round (2026-12-21)
+- Glimpse (Holding.cs): the per-thing state of Wary.Sight (smoothed, mirrored-view raycast every half second), used by Holding fish, by each Shoal and by the angler's fish.
+- Shoal (smelt, minnows): one material for the whole shoal, faded at once from the first fish's place. Smelt's silver is now Shoal.Tint, not a property block.
+- The hooked or approaching fish (Angler, before landing): veiled too, but Fish.Flash (a fast turn, over 60 degrees a second) shows its flank through any glare for a moment. Landed fish are never veiled.
+- Lake pictures from standing height on the open shore below the camp, a trout 5 m out: Logs/holding/1221-1909-glare/3-lake-8.5.jpg (sun behind, faint but there, seen 0.61) and 3-lake-17.5.jpg (into the evening sun, gone, 0.24).
+- Crouching: there is no crouch in Walker, so no trade-off was made.
+
 ## Ninth round (2026-12-21): seeing fish depends on light
 The HDRP water already reflects by Fresnel, glints, absorbs with depth and roughens with wind, but a fish under it stayed equally plain. Now:
 - Wary.Sight(eye, fish, surface, sunward, sun share, rough, dark): what comes up from the fish (daylight, cloud, depth along the refracted path, ripple) against what the surface mirrors there (Fresnel, the sky brighter toward the sun, a sun glint that widens with roughness, a dark bank or trees mirrored instead of sky). 0 lost, 1 plain.

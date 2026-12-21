@@ -116,7 +116,11 @@ public static partial class SoundCheck
                 Expect(Times("drag") == 0, "no drag while it sinks");
                 Raise(TackleSound.Bump, angler.Sim.FloatPosition); yield return For(1);
                 Raise(TackleSound.Take, angler.Sim.FloatPosition); yield return For(1);
-                angler.Sim.Stuck = true; Set("freedFrom", player.transform.position); Raise(TackleSound.Snag, angler.Sim.FloatPosition); yield return For(1.2f);
+                // Caught on the ground in the line's own direction, so that Snags does not let it slip out at once.
+                var (tip, lure) = (angler.Sim.Line[0], angler.Sim.FloatPosition);
+                Set("hold", Enum.Parse(typeof(Angler).GetField("hold", Hidden).FieldType, "Ground"));
+                Set("caughtWay", new Vector3(tip.x - lure.x, 0, tip.z - lure.z));
+                angler.Sim.Stuck = true; Raise(TackleSound.Snag, angler.Sim.FloatPosition); yield return For(1.2f);
                 Raise(TackleSound.Snag, angler.Sim.Line[0]); yield return For(0.8f);
                 Raise(TackleSound.Change, angler.Sim.Line[0]); angler.Sim.Stuck = false; yield return For(1.2f);
                 Raise(TackleSound.Change, angler.Sim.Line[0]); yield return For(1);

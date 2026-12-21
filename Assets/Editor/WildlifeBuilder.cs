@@ -171,24 +171,52 @@ public static class WildlifeBuilder
         return m;
     }
 
-    static void Spray(Transform parent)
+    /// Drops stretched along their flight, ended where they fall back through the surface, and a child "Foam": the white burst where a fish breaks the water.
+    internal static void Spray(Transform parent)
     {
         var go = new GameObject("Spray");
         go.transform.SetParent(parent, false);
         go.transform.rotation = Quaternion.Euler(-90, 0, 0);
         var p = go.AddComponent<ParticleSystem>();
         var main = p.main;
-        main.playOnAwake = false; main.loop = false; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 120; main.gravityModifier = 1;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 2.1f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.003f, 0.011f);
+        main.playOnAwake = false; main.loop = false; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 160; main.gravityModifier = 1;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.8f); // long enough to come down again: the surface ends them
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 2.3f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.003f, 0.009f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1, 1, 1, 0.7f), Color.white);
         var emit = p.emission; emit.enabled = true; emit.rateOverTime = 0;
-        var shape = p.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 38; shape.radius = 0.05f;
+        var shape = p.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 42; shape.radius = 0.06f;
+        // The water surface, level with where the spray was thrown from.
+        var surface = new GameObject("Surface").transform;
+        surface.SetParent(go.transform, false);
+        surface.rotation = Quaternion.identity;
+        var hit = p.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.Planes; hit.SetPlane(0, surface); hit.lifetimeLoss = 1; hit.bounce = 0; hit.sendCollisionMessages = false;
         var look = go.GetComponent<ParticleSystemRenderer>();
-        look.renderMode = ParticleSystemRenderMode.Mesh;
-        look.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
-        look.sharedMaterial = Skin("drop", null, false, 0.95f, new Color(0.4f, 0.45f, 0.47f));
+        look.renderMode = ParticleSystemRenderMode.Stretch; look.velocityScale = 0.022f; look.lengthScale = 1.2f;
+        look.sharedMaterial = CampBuilder.Asset("spray", "WildCamping/Spray");
+        look.sharedMaterial.SetFloat("_Foam", 0);
         look.shadowCastingMode = ShadowCastingMode.Off;
+
+        var fgo = new GameObject("Foam");
+        fgo.transform.SetParent(go.transform, false);
+        var f = fgo.AddComponent<ParticleSystem>();
+        var fm = f.main;
+        fm.playOnAwake = false; fm.loop = false; fm.simulationSpace = ParticleSystemSimulationSpace.World; fm.maxParticles = 24; fm.gravityModifier = 0.6f;
+        fm.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f);
+        fm.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.6f);
+        fm.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.16f);
+        fm.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+        var fe = f.emission; fe.enabled = true; fe.rateOverTime = 0;
+        var fs = f.shape; fs.shapeType = ParticleSystemShapeType.Cone; fs.angle = 25; fs.radius = 0.05f;
+        var grow = f.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 0.5f, 1, 1.5f));
+        var fade = f.colorOverLifetime; fade.enabled = true;
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0.9f, 0), new GradientAlphaKey(0.6f, 0.4f), new GradientAlphaKey(0, 1) });
+        fade.color = g;
+        var flook = fgo.GetComponent<ParticleSystemRenderer>();
+        flook.sharedMaterial = CampBuilder.Asset("foam", "WildCamping/Spray");
+        flook.sharedMaterial.SetFloat("_Foam", 1);
+        flook.shadowCastingMode = ShadowCastingMode.Off;
     }
 
     /// Up to 60 spots on the upper side of branches, or on the top of a rock or trunk.

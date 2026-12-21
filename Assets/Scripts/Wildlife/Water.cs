@@ -12,7 +12,7 @@ public class Rings : Creature
     readonly float[] runningForce = new float[8], runningLevel = new float[8];
     int nextRunning;
     static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce");
-    ParticleSystem spray;
+    ParticleSystem spray, foam;
     float wait = 2;
     int next;
     /// For the play test: feeding fish seen so far.
@@ -29,7 +29,8 @@ public class Rings : Creature
             d.material = w.ring; d.resolution = new Vector2Int(256, 256);
             pool[i] = new One { decal = d };
         }
-        spray = w.GetComponentInChildren<ParticleSystem>();
+        spray = w.transform.Find("Spray").GetComponent<ParticleSystem>();
+        foam = spray.transform.Find("Foam") is { } f ? f.GetComponent<ParticleSystem>() : null;
         for (int i = 0; i < running.Length; i++) running[i].z = -1;
         Send();
     }
@@ -83,6 +84,7 @@ public class Rings : Creature
     {
         spray.transform.position = at;
         spray.Emit(drops * 3);
+        if (drops >= 4 && foam) foam.Emit(1 + drops / 4); // a fish through the surface, not a drip or a wading step
     }
 
     /// A single drop that falls from a wet thing.

@@ -33,7 +33,7 @@ def top(r, a):
 def under(r, a):
     x, y = r * math.cos(a), r * math.sin(a)
     # The ball of earth hangs below the stump; clods and hollows torn out of it.
-    return .42 - .48 * max(0, 1 - r * r) ** .8 - .1 * max(0, 1 - r) * (n1(x, y, 4, 2.2) + .5) - .04 * n1(x, y, 5, 6) - .016 * n1(x, y, 9, 17) - .07 * r * r * max(0, n1(x, y, 6, 1.3))
+    return .42 - .3 * max(0, 1 - r * r) ** .8 - .07 * max(0, 1 - r) * (n1(x, y, 4, 2.2) + .5) - .04 * n1(x, y, 5, 6) - .016 * n1(x, y, 9, 17) - .07 * r * r * max(0, n1(x, y, 6, 1.3))
 grid = {}
 for side in (0, 1):
     for i in range(RINGS + 1):

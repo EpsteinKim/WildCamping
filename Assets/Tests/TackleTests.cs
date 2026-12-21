@@ -322,6 +322,42 @@ public class TackleTests
     }
 
     [Test]
+    public void APickyFishLooksAtTheFlyAndGoesDownAgain()
+    {
+        for (int seed = 1; seed < 6; seed++)
+        {
+            var fish = new Chase(new Vector3(2, -1.5f, 2), Vector3.zero, true, seed, picky: 1);
+            float closest = 9;
+            for (float t = 0; t < 20 && fish.State != ChaseState.Gone; t += 1 / 60f)
+            {
+                var fly = Vector3.right * (0.3f * t);
+                fish.Tick(1 / 60f, fly, 0, -5);
+                Assert.That(fish.State, Is.Not.EqualTo(ChaseState.Taken));
+                closest = Mathf.Min(closest, (fish.At - fly).magnitude);
+            }
+            Assert.That(fish.State, Is.EqualTo(ChaseState.Gone));
+            Assert.That(closest, Is.LessThan(0.15f)); // it came right up to it first
+        }
+    }
+
+    [Test]
+    public void AFollowerSheersOffWhereTheWaterGetsShallow()
+    {
+        // A lure drawn in towards the bank; the ground rises under it to the surface.
+        var fish = new Chase(new Vector3(0, -1, -1), Vector3.zero, false, 3);
+        float gone = 99;
+        for (float t = 0; t < 12; t += 1 / 60f)
+        {
+            var lure = new Vector3(0, -0.1f, 0.5f * t);
+            fish.Tick(1 / 60f, lure, 0.5f, -1.5f + 0.25f * t);
+            if (fish.State == ChaseState.Taken) break;
+            if (fish.State == ChaseState.Gone) { gone = t; break; }
+        }
+        Assert.That(fish.State, Is.EqualTo(ChaseState.Gone));
+        Assert.That(gone, Is.InRange(4.5f, 6)); // where under 0.18 m is left
+    }
+
+    [Test]
     public void TheStrikeComesABreathAfterTheRise()
     {
         Chase Rise(float wait) { float since = 0; return Follow(60, 3, true, _ => Vector3.zero, _ => 0, (c, _) => c.State == ChaseState.Taken && (since += 1 / 60f) > wait, out _); }

@@ -310,7 +310,7 @@ public partial class Angler
 
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
-        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold);
+        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, comer != null ? 0.35f * comer.shy : 0); // the wary kinds look a fly over and often leave it
         chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
         chase.Took += Took;
         fish.Weigh(kg);

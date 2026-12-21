@@ -3,6 +3,16 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Eighth round (2026-12-21): fish one can see
+Already there and checked in code: bolting from steps, a moving shadow, a hard splash and a fly line over them (Holding, Wary); a trout holding its head up the current and taking only what drifts down its lane; a dragged fly refused; a lure followed, bumped, taken.
+Added:
+- Chase `picky` (0.35 times Species.shy, from AnglerTackle.Begin): a wary fish comes up under the fly nose to it, drifts back with it and goes down without it.
+- A lure follower sheers off where less than 0.18 m of water is left under the lure (the bank, the angler's feet), in Coming and Near.
+- A bump is a visible nip: 0.25 s at the lure, then back behind it.
+- Shoal (smelt and minnows): one slowly wandering heading for all and stronger alignment, so they point and turn together. Logs/holding/1221-1900-sights/4-smelt.jpg (before: 1221-1859).
+Tests: TackleTests.APickyFishLooksAtTheFlyAndGoesDownAgain, AFollowerSheersOffWhereTheWaterGetsShallow; 147 passed. Pictures of a refusal or a sheer-off in motion were not taken (they need the fly or lure rod in an edit-mode script).
+Root plate a little flatter (Logs/roots/15).
+
 ## Seventh round (2026-12-21)
 - Fallen firs (LiesBuilder.Fallen): the straight trunk was buried in the rounded bank near the butt. It is now lifted until it lies on the ground along its length (at most bedded 0.12 m), so it runs from the plate into the water. Plate at 0.8 (about four times the trunk across), dry pale earth on its highest part, lighter roots. RootCheck.See: from the shore at eye height and from the water, Logs/roots/14.
 - Red gills behind the covers: tried (faces at the cover's rear edge in a red material), but the band showed even with the cover shut and did not follow the painted edge. Reverted; covers stay as they were. A leftover Assets/Art/Fish/gills.mat is untracked and unused.

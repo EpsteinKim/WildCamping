@@ -164,14 +164,36 @@ public static partial class TacklePlay
             }
             else
             {
-                var n = Brook.Down.Where(k => k.s is > 300 and < 440 && k.deep > 0.5f && k.drop < 0.05f).OrderByDescending(k => k.half).First();
-                var side = new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f);
-                var stand = n.at + n.along * 4 + side;
-                // Up the stream, to the middle of the water a full line away: across it the fly would land on the far bank (2026-12-21).
-                var up = Brook.Down.Where(k => k.s < n.s && (k.at - stand).magnitude > 12).OrderByDescending(k => k.s).First();
-                var aim = up.at;
-                yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, up.level + 0.6f, aim.y));
-                Log($"up the stream from {stand} to {aim}, {(aim - stand).magnitude:0.0} m, the water {up.half * 2:0.0} m wide there");
+                // Up the stream, to the middle of the water a full line away, from a bank with no tree within reach of the back cast:
+                // across the brook the fly lands on the far bank, and under trees every cast is spoiled (2026-12-21).
+                var woods = FindAnyObjectByType<Wildlife>().Woods;
+                var near = new System.Collections.Generic.List<int>();
+                bool Clear(Vector2 from, Vector2 to)
+                {
+                    woods.Near(new Vector3(from.x, 0, from.y), 16, near);
+                    for (float t = 0; t <= 1; t += 0.05f)
+                    {
+                        var p = Vector2.Lerp(from, to, t);
+                        if (near.Exists(i => woods.IsTree(i) && Vector2.Distance(new Vector2(woods.At(i).x, woods.At(i).z), p) < 2.5f)) return false;
+                    }
+                    return true;
+                }
+                Vector2 stand = default, aim = default; float level = 0, wide = 0;
+                foreach (var n in Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+                {
+                    var up = Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
+                    if (up.half < 1) continue;
+                    foreach (float side in new[] { 1f, -1f })
+                    {
+                        var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
+                        var back = foot - (up.at - foot).normalized * 13;
+                        if (Clear(foot, up.at) && Clear(foot, back)) { (stand, aim, level, wide) = (foot, up.at, up.level, up.half * 2); break; }
+                    }
+                    if (stand != default) break;
+                }
+                Expect(stand != default, "a bank of the brook with room for the back cast");
+                yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, level + 0.6f, aim.y));
+                Log($"up the stream from {stand} to {aim}, {(aim - stand).magnitude:0.0} m, the water {wide:0.0} m wide there");
             }
             yield return Wait(2);
             yield return TakeUp(Tackle.Fly);

@@ -383,4 +383,31 @@ public static class TackleCheck
         var mouth = global::Brook.Mouth;
         Debug.Log($"WATER camp {player.transform.position}, brook mouth {mouth}");
     });
+
+    /// A lure caught on sunken wood and reeled in hard: how the load grows and when the line goes. No pictures.
+    public static void Haul() => Run("haul", 12, () =>
+    {
+        var lake = Shore();
+        Stand(lake, lake + new Vector3(-10, 0.5f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
+        for (int i = 0; i < 120; i++) Step();
+        angler.Hold = true; for (int i = 0; i < 40; i++) Step();
+        angler.Hold = false; for (int i = 0; i < 200; i++) Step();
+        var sim = angler.Sim;
+        var at = sim.FloatPosition;
+        Debug.Log($"HAUL lure at {at - lake}, line {sim.LineLength:0.0}");
+        var any = BindingFlags.Instance | BindingFlags.NonPublic;
+        sim.Stuck = true;
+        typeof(Angler).GetField("hold", any).SetValue(angler, System.Enum.ToObject(typeof(Angler).GetNestedType("Grab", any), 0));
+        typeof(Angler).GetField("caughtWay", any).SetValue(angler, new Vector3(1, 0, 0));
+        angler.Reel = true;
+        for (int f = 0; f < 60 * 8 && !angler.Bare; f++)
+        {
+            sim.Carry(at, (Vector3)typeof(Angler).GetField("tip", any).GetValue(angler), 0);
+            Step();
+            if (f % 15 == 0) Debug.Log($"HAUL {f / 60f:0.00} s: tension {sim.Tension:0.0}, drag {sim.Drag:0.0}, singing {typeof(Angler).GetField("singing", any).GetValue(angler)}, stuck {sim.Stuck}, broken {sim.LineBroken}, line {sim.LineLength:0.00}");
+        }
+        Debug.Log($"HAUL END bare {angler.Bare}");
+    });
 }

@@ -17,7 +17,7 @@ public static class Controls
     /// The pad was touched after the keyboard and the mouse.
     public static bool PadLast { get { Update(); return padLast; } }
 
-    public static PadFamily Family => Pad is DualShockGamepad ? PadFamily.PlayStation : PadFamily.Xbox;
+    public static PadFamily Family => Pad is DualShockGamepad ? PadFamily.PlayStation : Pad != null && Pad.GetType().Name.StartsWith("SwitchPro") ? PadFamily.Nintendo : PadFamily.Xbox;
 
     static void Update()
     {
@@ -79,8 +79,8 @@ public static class Controls
         };
     }
 
-    /// Running: Shift, the left shoulder, or a click of the left stick that holds while it is pushed.
-    public static bool Running { get { Update(); return Held(Key.LeftShift) || sprint; } }
+    /// Running: Shift, or a click of the left stick that holds while it is pushed. Never a shoulder: those turn the wheel and move the climber's feet.
+    public static bool Running { get { Update(); return Keyboard.current is { leftShiftKey: { isPressed: true } } || sprint; } }
 
     /// Mouse movement and the right stick since the last frame, in degrees before sensitivity: x to the right, y up. The same answer all through one frame.
     public static Vector2 Look(float mouse, float stick)

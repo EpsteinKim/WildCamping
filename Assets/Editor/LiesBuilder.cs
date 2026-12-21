@@ -55,7 +55,14 @@ public static class LiesBuilder
 
         // Firs fallen from the bank, either side of the camp, their crowns down the slope.
         var butt = Along(14);
-        foreach (var (at, skew) in new[] { (butt, -20f), (Along(-12), 15f) }) Fallen(root, at, skew, haunts);
+        var crown = Fallen(root, butt, -20, haunts);
+        Fallen(root, Along(-12), 15, haunts);
+        // The old trout keeps the dark water just past the crown.
+        var lie = crown + Fall(crown) * 1.5f;
+        for (int i = 0; i < 25 && Y(lie) > -1.5f; i++) lie += Fall(lie) * 0.3f; // deep enough to be dark
+        var old = new GameObject("Old trout", typeof(OldTrout)).transform;
+        old.SetParent(root, false);
+        old.position = new Vector3(lie.x, 0, lie.y);
 
         // Boulders to the north, their backs out of the water.
         var heap = Along(25);
@@ -102,7 +109,7 @@ public static class LiesBuilder
         EditorUtility.SetDirty(shallows);
 
         Tarn(root);
-        Debug.Log($"LIES ADDED fir at {butt}, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}");
+        Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}");
     }
 
     /// A trickle off the scree into the tarn, along the shore from its camp: a runnel of wet stones and the stir where it enters.
@@ -168,7 +175,8 @@ public static class LiesBuilder
         StreamBuilder.Put(root, "Rill water", mesh, AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_water.mat"), false);
     }
 
-    static void Fallen(Transform root, Vector2 butt, float skew, System.Collections.Generic.List<Shallows.Haunt> haunts)
+    /// Returns where its crown lies.
+    static Vector2 Fallen(Transform root, Vector2 butt, float skew, System.Collections.Generic.List<Shallows.Haunt> haunts)
     {
         var way = (Quaternion.Euler(0, 0, skew) * (Vector3)Fall(butt)).normalized;
         var top = butt + (Vector2)way * 8.5f;
@@ -182,6 +190,7 @@ public static class LiesBuilder
         (trunk.radius, trunk.height, trunk.center) = (0.14f, 9, Vector3.up * 4.5f);
         haunts.Add(new Shallows.Haunt { kind = Shallows.Holds.Timber, from = butt, to = top, reach = 1.5f });
         Soaked(fir, $"lies_fallen_{haunts.Count}");
+        return top;
     }
 
     /// Broken off above the roots; dark, soaked bark under the water and a hand above it (lake level 0), grey and dry higher up: each mesh cut by height where it now lies.

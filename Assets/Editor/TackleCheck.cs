@@ -448,4 +448,29 @@ public static class TackleCheck
             Throw($"standing, turned {yaw}", shore + Quaternion.Euler(0, yaw, 0) * new Vector3(-12, 0, 0) + Vector3.up * 0.5f);
         Debug.Log($"AIM END mean {errors.Average():0.0}, worst {errors.Max(Mathf.Abs):0.0} degrees");
     });
+
+    /// The old trout's lie by the fallen fir: how deep, how far from the bank, and its roll at dusk seen from the bank.
+    public static void Old() => Run("old-trout", 19.2, () =>
+    {
+        Save.Clock = () => 19.2;
+        var old = Object.FindAnyObjectByType<OldTrout>();
+        var lie = old.transform.position;
+        var bank = Enumerable.Range(0, 400).Select(i => lie + Quaternion.Euler(0, i % 36 * 10, 0) * Vector3.forward * (0.5f + i / 36 * 1.5f)).Where(p => Ground(p) > 0.05f).OrderBy(p => (p - lie).sqrMagnitude).First();
+        Debug.Log($"OLD lie {lie}, {-Ground(lie):0.0} m deep, bank {Vector3.Distance(bank, lie):0.0} m off, about {Wise.About(19.2, 0)}");
+        var spray = life.GetComponentInChildren<ParticleSystem>();
+        void Tick() { life.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); }
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var stand = bank + (bank - lie).normalized * 2 + Vector3.Cross(Vector3.up, bank - lie).normalized * 4;
+        Stand(stand, lie + Vector3.up * 0.3f);
+        var risers = life.Get<Risers>();
+        foreach (float late in new[] { 0.3f, 0.8f })
+        {
+            float after = risers.Show(lie, Species.Of(OldTrout.Kind), OldTrout.Kg) + late;
+            for (float t = 0; t < after - 8 / 60f; t += 1 / 60f) Tick();
+            Shot($"roll-{late:0.0}", 40, Tick, 8);
+            for (int i = 0; i < 300; i++) Tick();
+        }
+        Debug.Log("OLD END");
+    });
 }

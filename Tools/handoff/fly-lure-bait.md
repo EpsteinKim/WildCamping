@@ -140,3 +140,18 @@ Supersedes parts of the round above: `Reading` now also has `weed` (the edge of 
 - `Tools/check_tackle.sh snag fly pool` with Builds/WildCamping.app from this worktree: all ok (Logs/tackle/snag-11, fly-11, pool-06; pool-05 had a lenok let go).
 - Reading stage: the float lay on the grass because the rod stayed in hand from the stage before and its rig hung where it was left. The stage now puts the rod away (Angler disabled) while it watches, and photographs each rise through a long lens at `BrookRises.Last`, 0.6 s after it is counted. Not run since: by the user's plan the built game is tested once at the end of the week. Command: `Tools/check_tackle.sh reading fly pool snag` after `Tools/unity.sh Builder.All "PLAYER BUILT"`, with `APP=$PWD/Builds/WildCamping.app`.
 - Fly direction (game): `FlyLine.Aim`, set each frame from the eye, drives the running leg of the loop that way and damps what the leaned rod throws aside; the animation is unchanged. Edit mode `Tools/unity.sh TackleCheck.Aim "AIM END"`: 1.6 to 2.2 degrees right of the look in four casts (before: 10 to 25 left). Unit test `AnAimedFlyLandsWhereOneLooks`.
+
+# A fish worth going back for, 2026-12-21
+
+## Why this one
+After an hour a fisher here has learnt the rods and the water, and every fish is one of the table's: what is missing is a reason to come back to one place at one hour with care. Moving between waters already has reasons (Appetite by hour, rises, the lies), and the notebook already keeps kind, weight, hour and place of each catch. So the single best addition is one known fish: the old trout of the fallen fir north of the camp. It uses what was built before (lies, rises, fly aim, drift) and asks for all of it at once.
+
+## Built
+- `Wise` (Scripts/Fishing/Wise.cs, pure): about only at the hatch (Rises.Hatch) and when not put down; a fly landing within 0.7 m of it, or somebody within 6 m, puts it down for 2 hours; once hooked, landed or lost, it keeps away 48 hours. Unit test `TheOldTroutFeedsAtTheHatchAndIsEasilyPutDown`. 140 tests pass.
+- `OldTrout` (Scripts/Tackle/OldTrout.cs) on "Old trout" under `Lies`, placed by LiesBuilder past the crown of the north fallen fir, 1.5 m deep, 15.5 m from the nearest bank: a slow roll (Risers, 2.6 kg 무지개송어) every 35 to 80 s at dawn and dusk within 45 m, a hint once; a bow wave and scatter sound when frightened; saved as "old trout" (the hour it is back).
+- `Angler.Come`: a fly or lure (not the float) that comes within 1.8 m of its lie while it is about brings the old trout instead of the table's fish; `Strike` tells it it was hooked.
+- Edit mode `Tools/unity.sh TackleCheck.Old "OLD END"`: depth and distance, two pictures of its roll at 19:12 (Logs/tackle-edit/02-old-trout; dark at that hour; the white tangle on the right is the edit-mode spray, not part of it).
+
+## Untested
+Never played. Whether 15.5 m from the bank is reachable with the fly without wading closer than 6 m: the fly line reaches about 14 m, so the angler must wade a little or take the boat; check in play. The hint texts are never seen.
+Play test idea (not written): stand on the beach south of the fallen fir at 19:00, cast the fly to the lie, expect "the old trout" in the log within a few minutes; cast onto it and expect no more rolls for two hours.

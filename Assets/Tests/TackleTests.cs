@@ -210,6 +210,19 @@ public class TackleTests
     }
 
     [Test]
+    public void TheOldTroutFeedsAtTheHatchAndIsEasilyPutDown()
+    {
+        Assert.That(Wise.About(19, 0), Is.True, "an evening");
+        Assert.That(Wise.About(13, 0), Is.False, "deep at noon");
+        Assert.That(Wise.About(19, 19.5), Is.False, "frightened half an hour ago");
+        Assert.That(Wise.About(24 + 19, 19 + Wise.Learnt), Is.False, "hooked yesterday evening");
+        Assert.That(Wise.About(48 + 19.5, 19 + Wise.Learnt), Is.True, "two days on");
+        Assert.That(Wise.Frightened(0.4f, 20), Is.True, "the fly on its head");
+        Assert.That(Wise.Frightened(1.2f, 20), Is.False, "a fly just beside it");
+        Assert.That(Wise.Frightened(9, 4), Is.True, "wading over to it");
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

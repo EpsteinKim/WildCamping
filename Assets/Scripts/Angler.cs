@@ -86,7 +86,8 @@ public partial class Angler : MonoBehaviour
     Wildlife life;
     readonly Glimpse sight = new();
     bool wound, unhooked, wet;
-    float letting = -1, sunk, facing, pitching, speed;
+    float letting = -1, sunk, facing, pitching, speed, reviving, tired;
+    float air; // seconds the landed fish has been out of the water
     Vector3 bank, going, snout, upright;
     Vector2 home;
 
@@ -234,6 +235,7 @@ public partial class Angler : MonoBehaviour
                 (taken, hookedAt) = (Where(), Sim.FishPosition); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 CaughtKg = kg;
+                air = 0;
                 PutOn(None);
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared });
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
@@ -278,6 +280,7 @@ public partial class Angler : MonoBehaviour
 
     public void Tick(float dt)
     {
+        if (Sim != null && Sim.Fish == FishState.Landed && !Kneeling) air += dt;
         if (!bot)
         {
             Hold = Controls.LeftHeld && Cursor.lockState == CursorLockMode.Locked;
@@ -656,6 +659,12 @@ public partial class Angler : MonoBehaviour
         c.released = true;
         Catches[^1] = c;
         (letting, sunk, Opened, unhooked, wet) = (0, 0, 0, false, false);
+        // Every second out of the water it has to be given back in the water before it can go.
+        tired = Revival.Tired(air + Down, Big);
+        reviving = Revival.Holding(tired, !float.IsNaN(Brook.Level(bank)));
+        c.weak = Revival.Weak(tired);
+        Catches[^1] = c;
+        if (tired > 0.3f) Teach("revive", "오래 물 밖에 있던 물고기는 물속에서 한동안 받쳐 주어야 기운을 차린다", null);
         walker.Seated = true;
         upright = eye.localPosition;
         snout = Mouth;
@@ -676,13 +685,13 @@ public partial class Angler : MonoBehaviour
     }
 
     /// When it leaves the hands, counted from the beginning of kneeling. A big fish is held until it wants to go.
-    float Swims => Down + (Catches[^1].kind is Old or Species.Taimen ? 8 : Big ? 5 : 2.6f);
+    float Swims => Down + (Catches[^1].kind is Old or Species.Taimen ? 8 : Big ? 5 : 2.6f) + reviving;
 
     /// Down to the water, a rest in the hand, away with a flick, and up again. The old char takes its time.
     void LetGo(float dt)
     {
         bool old = Catches[^1].kind is Old or Species.Taimen, taimen = old && Catches[^1].kind != Old;
-        float free = Swims, gone = free + (old ? 5.5f : Big ? 3 : 1.7f);
+        float free = Swims, gone = free + (old ? 5.5f : Big ? 3 : 1.7f) + (Catches[^1].weak ? 2 : 0);
         letting += dt;
         float before = sunk;
         sunk = letting < gone ? Mathf.SmoothStep(0, 1, letting / Down) : 1 - Mathf.SmoothStep(0, 1, (letting - gone) / Up);
@@ -708,6 +717,8 @@ public partial class Angler : MonoBehaviour
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
             var at = Vector3.Lerp(snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t);
+            // Reviving in still water: moved gently forwards and back so water runs over the gills.
+            if (reviving > 0 && float.IsNaN(Brook.Level(bank))) at += going * (Mathf.Sin(letting * 1.6f) * 0.035f * t);
             if (t < 0.12f && !Big) fish.Hang(at, eye.position, dt, Who.nature.wriggle); else fish.Rest(at, going, dt);
             if (!wet && at.y < bank.y + 0.02f) { wet = true; Ripple(0.9f, 0.4f, 0); }
             speed = 0;
@@ -720,13 +731,16 @@ public partial class Angler : MonoBehaviour
             if (since - dt <= 0 && !old && !Big) Ripple(1.7f, 1, 8);
             if (Big && !old && since >= 0.9f && since - dt < 0.9f) Ripple(1.5f, 0.6f, 3);
             // One flick and it is off; the old one only leans out of the hand and sinks away.
-            float quick = old ? 0.42f * Mathf.SmoothStep(0, 1, (since - 1.2f) / 2.5f) : Big ? 1.5f * Mathf.SmoothStep(0, 1, (since - 0.3f) / 1.4f) : since < 0.3f ? 2.6f * since / 0.3f : Mathf.Max(1.1f, 2.6f - (since - 0.3f) * 1.6f);
+            // Spent, it leans over and wobbles before it finds its way down.
+            bool weak = Catches[^1].weak;
+            float quick = weak ? 0.35f * Mathf.SmoothStep(0, 1, (since - 0.6f) / 2) : old ? 0.42f * Mathf.SmoothStep(0, 1, (since - 1.2f) / 2.5f) : Big ? 1.5f * Mathf.SmoothStep(0, 1, (since - 0.3f) / 1.4f) : since < 0.3f ? 2.6f * since / 0.3f : Mathf.Max(1.1f, 2.6f - (since - 0.3f) * 1.6f);
             speed = Mathf.Lerp(speed, quick, 1 - Mathf.Exp(-12 * dt));
             var way = Vector3.Slerp(going, transform.forward, Mathf.SmoothStep(0, 1, since / (old ? 3.5f : Big ? 2 : 0.7f)));
             var at = fish.transform.position + way * (speed * dt);
             float floor = GroundAt(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
             at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
-            if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || Big ? 0 : Mathf.Clamp01(1 - since / 0.5f), dt);
+            if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || Big || weak ? 0 : Mathf.Clamp01(1 - since / 0.5f), dt);
+            if (weak) fish.transform.Rotate(0, 0, 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3), Space.Self);
             Opened = Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : 0.2f));
         }
         else if (fish.gameObject.activeSelf)

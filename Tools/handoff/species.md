@@ -3,6 +3,14 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Eighteenth round (2026-12-21): releasing well
+- Angler counts `air`, seconds the landed fish is out of the water (held, photographed). Revival (Fishing/Revival.cs): Tired = (air - 12 s, 20 s for a big one) / 40, 0 to 1; Holding = tired times 7 s extra in the hand in the water, divided by 1.6 in a brook; Weak over 0.8 (about a minute in the hands for a small trout).
+- Angler.Swims adds that time: the fish lies longer on the open hand; in still water it is moved gently forwards and back. A weak one leans on its side and wobbles off slowly (2 s more); a fresh one kicks away as before.
+- Catch.weak (saved; old saves read false). Notebook: "...놓아주었다. 힘차게 돌아갔다." or "지쳐서 비틀거리며 돌아갔다" / "N 마리는 지쳐서 비틀거렸다".
+- Teach once when a tired fish is let go: "오래 물 밖에 있던 물고기는 물속에서 한동안 받쳐 주어야 기운을 차린다". No other penalty.
+- Pictures: Tools/unity.sh LandingCheck.Revive "LANDING SEEN", Logs/landing/31 (1 held reviving, 2 spent and wobbling on its side, 3 a fresh one kicking away). Test SpeciesTests.AFishLongOutOfTheWaterNeedsLongerInIt.
+- Not done: facing the fish into the current in the brook (it only revives faster there).
+
 ## Seventeenth round (2026-12-21): swallows
 - Wildlife/Swallows.cs (a Creature, its own file, joined in Wildlife's list): 4 to 6 birds (songbird rig, 0.8 size, no shadows, its LODs) over open water 25 to 70 m from the walker, 6:00 to 19:30, not in rain.
 - Height: 22 m over the water in fair weather; 1.2 m when rain is coming (Tomorrow.Rain, or low cloud over 0.55 now) or a hatch is on (Hatches.Now). In a hatch they hold over the day's feeding ground (Grounds) when it is within 220 m, so they point to where the fish rise. When low they dip to the surface now and then and leave a small ring.

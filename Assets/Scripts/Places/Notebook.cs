@@ -197,8 +197,12 @@ public class Notebook : MonoBehaviour
             yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
         }
         var kind = Species.Of(met[0].kind);
-        if (free > 1 && kind is { spared: true }) yield return $"{Many(free)}를 만나 모두 물로 돌려보냈다.";
-        if (free > 0 && kind is not { spared: true }) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";
+        // How they went: off with a kick, or spent from too long in the air.
+        int weak = met.Count(c => c.released && c.weak);
+        string went = weak == 0 ? " 힘차게 돌아갔다." : weak == free ? (free == 1 ? " 지쳐서 비틀거리며 돌아갔다." : " 모두 지쳐서 비틀거렸다.") : $" {Many(weak)}는 지쳐서 비틀거렸다.";
+        if (free > 1 && kind is { spared: true }) yield return $"{Many(free)}를 만나 모두 물로 돌려보냈다.{went}";
+        else if (free == 1 && kind is { spared: true } && weak > 0) yield return went.Trim();
+        if (free > 0 && kind is not { spared: true }) yield return (met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.") + went;
         if (Flavour.Tasted.Contains(met[0].kind)) yield return Flavour.For(met[0].kind).line + ".";
         else if (kind?.remark != null) yield return kind.remark;
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;

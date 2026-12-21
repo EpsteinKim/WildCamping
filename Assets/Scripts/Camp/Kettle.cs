@@ -85,7 +85,7 @@ public class Kettle : Chore
             return;
         }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return;
-        if (Fishable) { pot.White = Species.Of(camper.TakeFish().kind) is { white: true }; Drop(Food.Fish); }
+        if (Fishable) { var kind = camper.TakeFish().kind; pot.White = Species.Of(kind) is { white: true }; if (pot.Sim.Add(Food.Fish, kind)) Dropped?.Invoke(); }
         else if (sim.Edible) { Go(Act.Ladle); bowlHeld = Raise(bowl, new Vector3(-0.3f, -0.8f, 0.3f)); stir = 0; }
         else
         {

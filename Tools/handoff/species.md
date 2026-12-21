@@ -256,3 +256,10 @@ Shared files touched: Angler, Notebook, Journal, Kettle, CampBuilder, BodyBuilde
 - Heat.hlsl: cooked flesh keeps more of its picture (skin x 0.6 + 0.38), so the bands still show; the skin side cooks darker.
 - Pot: Pot.whiteSteak (CampLifeBuilder loads Assets/Art/Camp/steak_white_d.jpg, Tools/make_steak.py paints it) replaces the colour Tint, which had turned the trout steak's skin rim teal.
 - Still: the skin side up, curled by the cooked blend shape, is a smooth golden dome; it reads as crisp skin from above but plainly.
+
+## Thirty-first round: reading the water from the bank
+- Assets/Editor/ReadingCheck.cs (Dawn, Noon, Dusk): from the usual bank, rings laid at 10, 25 and 50 m as Risers and Signs lay them (a sip, a 1 kg trout's rise through Risers.Show, fry bursting by a boulder, a crucian's dimples), pictures in Logs/reading/NN. The check anchors the decal patch on the camera, as WildlifeCheck does; without that no ring is drawn outside play.
+- Found: at 512 texels over the 60 m patch (12 cm a texel) a sip's ripples, some 15 cm apart, fell between the texels: no sip, fry or dimple ring showed even at 10 m (Logs/reading/04, noon). 50 m never shows anything, by design: Rings.Drop stops at 30 m and Appetite.Rises chooses 5 to 29 m.
+- Now: WildlifeBuilder.LakeRings = 2048 (3 cm a texel; 1024 was tried, Logs/reading/06: the 10 m ring soft, 25 m gone). Rings stand 0.09 x force high instead of 0.055 (the drawn ripples are longer than real ones), capped at the old highest 0.19 m. After: Logs/reading/10 (noon), 09 (dawn), 07 and 08 (dawn, dusk with the old height). Timing, where and how often: unchanged.
+- Cost: the lake's deformation map is 16 times larger (2048 squared); measure with Tools/check_all.sh -s in the merged build. If it shows, 1024 with the higher rings is the fallback.
+- Not covered: midge swarms and Holding's feeding flashes (not in this check), the stream (StreamWater.hlsl draws its own rings).

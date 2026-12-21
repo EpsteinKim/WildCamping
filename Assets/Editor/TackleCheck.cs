@@ -1286,6 +1286,7 @@ public static class TackleCheck
         var pouch = player.GetComponent<Pouch>();
         var tying = player.GetComponent<global::Tying>();
         Call(tying, "Awake"); // not woken outside play
+        Call(player.GetComponent<global::Baiting>(), "Awake");
         Debug.Log($"TIE here {tying.Here}, shapes {pouch.shapes.Length}");
         const int w = 640, h = 480;
         var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
@@ -1320,6 +1321,16 @@ public static class TackleCheck
         Debug.Log($"TIE offer: {tying.Offer(null)}");
         tying.Use(null);
         Debug.Log($"TIE tied: {angler.FlyName}, pattern {angler.Pattern}, tied {angler.Tied.Count}, dressed {angler.Dressed.shade} {angler.Dressed.size}");
+        // Two more, and the pouch opened on the cloth with them lying among the rest.
+        angler.Keep(new Dressing(0, 0.7f)); angler.Keep(new Dressing(0.35f, 1));
+        pouch.Put(Food.Worm); pouch.Put(Food.Berries);
+        typeof(Pouch).GetField("open", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pouch, true);
+        pouch.cloth.gameObject.SetActive(true);
+        pouch.cloth.SetPositionAndRotation(cam.transform.TransformPoint(0, -0.12f, 0.42f), Quaternion.Euler(0, cam.transform.eulerAngles.y, 0) * Quaternion.Euler(-28, 0, 0));
+        Call(pouch, "Lay");
+        cam.transform.LookAt(pouch.cloth.position);
+        Tile();
+        Debug.Log($"TIE pouch offer at the last: {string.Join(" / ", Enumerable.Range(0, 5).Select(i => { typeof(Pouch).GetField("chosen", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pouch, i); return pouch.Offer(null); }))}");
         RenderTexture.active = null;
         File.WriteAllBytes($"{folder}/tie.jpg", sheet.EncodeToJPG(90));
         Debug.Log("TIE END");

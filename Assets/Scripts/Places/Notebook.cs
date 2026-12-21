@@ -226,10 +226,16 @@ public class Notebook : MonoBehaviour
     static string Learnt(List<Catch> met)
     {
         string line = Retrieve.Note(met[0].kind, out int most);
-        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
+        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by.StartsWith("tied:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
         {
             if (g.Count() <= most) break;
             var (way, n) = (g.Key.Split(':'), g.Count());
+            if (way[0] == "tied") // a fly tied at camp, named by how it was dressed
+            {
+                if (way.Length < 3 || !float.TryParse(way[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float shade) || !float.TryParse(way[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float size)) continue;
+                (line, most) = (Hatches.Name(new Dressing(shade, size)) + "를 흘려서 물었다" + (n > 1 ? $" ({n}번)." : "."), n);
+                continue;
+            }
             int i = -1;
             if (way.Length > 1 && !int.TryParse(way[1], out i)) continue;
             string how = way[0] == "ledger" ? " 바닥낚시" : " 찌낚시";

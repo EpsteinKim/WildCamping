@@ -320,4 +320,32 @@ s.lathe([(-.005, 0), (-.0045, .0022), (0, .0032), (.0045, .0022), (.005, 0)], 'g
 s.ring((0, 0, -.006), (0, 0, 1), .0022, .0004, 'steel', steps=12)
 made.append(s.done('bead', 50))
 
+# ---------------------------------------------------------------- flies tied at camp, by size (Angler picks by the size chosen, and paints the feather the shade chosen):
+# a small one dressed like a midge, slim with a sparse hackle and no wings; a large one like a mayfly, with long tails and tall wings. Their own numbers.
+frng = np.random.default_rng(31)
+def tied(name, tails, tail_long, body_r, hackle_n, hackle_r, wing_tall):
+    s = Solid(); H = .011
+    hook(s, H, (0, 0, 0), up=-1, wire=.00028)
+    for i in range(tails):
+        q = (i - (tails - 1) / 2) * (.16 if tails < 4 else .09)
+        s.tube([(0, .0001, -H + .0008), (math.sin(q) * tail_long, .0013, -H - tail_long * math.cos(q))], lambda t: .00011 * (1 - .8 * t), 'feather', 4)
+    body = [(0, .0004 + .0001 * t, -H + .0006 + t * .0074) for t in np.linspace(0, 1, 14)]
+    s.tube(body, lambda t: body_r * (.5 + .5 * math.sin(math.pi * min(1, t * .9 + .1)) ** .6), 'feather', 10)
+    s.tube([(math.cos(a) * body_r, .0004 + math.sin(a) * body_r, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
+    s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)
+    if wing_tall > 0:
+        for side in (-1, 1):
+            leaf = []
+            for t in np.linspace(0, 1, 12):
+                root = np.array((side * .0005, .0010, -.0034)); tip = np.array((side * .0028, wing_tall, -.0048))
+                p = root + (tip - root) * t; w = .0022 * math.sin(math.pi * (t * .92 + .04)) ** .8 + .0002
+                leaf.append([p + (0, 0, w * .5), p + (side * .00045, 0, w * .25), p + (side * .0006, 0, 0), p + (side * .00045, 0, -w * .25), p + (0, 0, -w * .5), p + (side * .0003, 0, 0)])
+            s.loft(leaf, 'wing')
+    for i in range(hackle_n):
+        a = i * TAU / hackle_n + frng.normal(0, .05); r = hackle_r + frng.normal(0, .0005); z0 = -.0024 + (i % 3) * .00045
+        d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)
+    made.append(s.done(name, 60))
+tied('fly_small', 0, 0, .00075, 22, .0042, 0)
+tied('fly_large', 3, .014, .00085, 48, .0066, .0125)
+
 export(made)

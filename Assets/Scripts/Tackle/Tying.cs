@@ -17,6 +17,7 @@ public class Tying : Chore
     HandHold onHook, onBobbin;
     Material feather;
     int shade = 1, size = 1;
+    Dressing shown;
     float t = -1;
     bool held;
 
@@ -37,14 +38,10 @@ public class Tying : Chore
         hook = new GameObject("Fly in the vice").transform;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
+        // Held by the eye, as Baiting holds its hook: the body, hackle and wings stand out of the fingers.
         onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);
-        // The fly on the line copied, its feather paint its own.
-        look = Instantiate(angler.FlyLook.gameObject, hook).transform;
-        look.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(0, 0, 180));
-        look.gameObject.SetActive(true); // the one on the line is put away with the rod
         feather = new Material(angler.FlyFeather);
-        foreach (var r in look.GetComponentsInChildren<Renderer>())
-            r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == angler.FlyFeather ? feather : m);
+        feather.SetColor("_BaseColor", new Color(0.12f, 0.1f, 0.08f)); // the thread
         bobbin = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
         Destroy(bobbin.GetComponent<Collider>());
         bobbin.localScale = new Vector3(0.012f, 0.008f, 0.012f);
@@ -64,7 +61,13 @@ public class Tying : Chore
 
         grip.Hold(dt, new Vector3(-0.07f, -0.01f, 0.34f), Upright); // up and to the left, so that the right hand winding does not hide it
         float grown = Mathf.SmoothStep(0.15f, 1, t / Wound);
-        feather.SetColor("_BaseColor", Angler.Shade(Now.shade));
+        if (!look || shown.shade != Now.shade || shown.size != Now.size)
+        {
+            if (look) Pot.Discard(look.gameObject);
+            shown = Now;
+            look = angler.FlyCopy(shown, hook);
+            look.localRotation = Quaternion.Euler(0, 0, 180);
+        }
         look.localScale = Vector3.one * (Shown * Now.size * grown);
         // The bobbin goes round the shank while it is wound, then hangs beside it.
         float a = t * 9, round = t < Wound ? 1 : 0.3f;

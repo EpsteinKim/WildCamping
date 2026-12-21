@@ -226,7 +226,9 @@ public partial class Angler
             // Black thread on the spinning rods, olive on the fly rod, as each is whipped.
             spinGuides = Guides("Guides", looks, Paint(rodSkin, SpinThread, 0.75f), SpinRings);
             flyGuides = Guides("Fly guides", looks, Paint(rodSkin, FlyThread, 0.7f), FlyRings);
-            Piece("fly", fly, looks);
+            flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks) };
+            flyLooks[1].gameObject.SetActive(false);
+            flyLooks[2].gameObject.SetActive(false);
             Piece("spoon", spoon, looks);
             Piece("minnow", minnowLure, looks);
         }
@@ -525,6 +527,23 @@ public partial class Angler
     public string FlyName => Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
     /// The look of the fly on the line, for the tying at camp to copy.
     public Transform FlyLook => fly;
+    Transform[] flyLooks; // the box's dry fly, and the small and large ones tied at camp (Tools/make_tackle.py)
+    /// Which of the looks a dressing wears: the box's flies their own, a tied one by its size.
+    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
+
+    /// A fly as dressed, for the vice and the pouch: a copy of the one on the line with its own paint, its size and look.
+    public Transform FlyCopy(Dressing d, Transform parent)
+    {
+        var copy = Instantiate(fly, parent, false);
+        copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        copy.gameObject.SetActive(true);
+        var paint = new Material(flyFeather);
+        paint.SetColor("_BaseColor", Shade(d.shade));
+        foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m);
+        if (flyLooks != null) for (int i = 0; i < 3; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
+        copy.localScale = Vector3.one * d.size;
+        return copy;
+    }
     public Material FlyFeather => flyFeather;
     /// A new fly from the camp's vice: kept with the others and tied on.
     public void Keep(Dressing d) { Tied.Add(new Vector2(d.shade, d.size)); Tie(3 + Tied.Count - 1); }
@@ -546,6 +565,7 @@ public partial class Angler
         if (!flyFeather) return;
         flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => Shade(Dressed.shade) });
         fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, 0 => 1, _ => Dressed.size });
+        if (flyLooks != null) for (int i = 0; i < 3; i++) flyLooks[i].gameObject.SetActive(i == LookOf(Dressed, Pattern < 3));
     }
 
     /// With the float rod's hook at the hand, the wheel changes between the float and the lead on the bottom.

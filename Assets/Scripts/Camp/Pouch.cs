@@ -28,6 +28,12 @@ public class Pouch : Chore
     HandHold onCloth;
     Baiting baiting;
     Tying tying;
+    Angler angler;
+    /// The flies tied at camp lie on the cloth too, after the rest; they stay in the pouch when one is tied on.
+    int Flies => angler ? angler.Tied.Count : 0;
+    int All => things.Count + Flies;
+    bool OnFly => chosen >= things.Count;
+    Dressing FlyAt(int i) => new(angler.Tied[i].x, angler.Tied[i].y);
     bool Tyes(Food food) => food is Food.Feather or Food.Hair;
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
@@ -42,6 +48,7 @@ public class Pouch : Chore
         base.Begin(owner);
         baiting = GetComponent<Baiting>();
         tying = GetComponent<Tying>();
+        angler = GetComponent<Angler>();
         cloth.gameObject.SetActive(false);
         onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
     }
@@ -71,7 +78,8 @@ public class Pouch : Chore
     public override string Offer(CampSpot spot)
     {
         if (!open) return "";
-        if (things.Count == 0) return "비어 있습니다   Tab  접기";
+        if (All == 0) return "비어 있습니다   Tab  접기";
+        if (OnFly) return Hatches.Name(FlyAt(chosen - things.Count)) + "   E  플라이 낚싯대에 달기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         string name = Name(things[chosen]);
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
@@ -83,7 +91,13 @@ public class Pouch : Chore
 
     public override void Use(CampSpot spot)
     {
-        if (!open || things.Count == 0 || !held.There) return;
+        if (!open || All == 0 || !held.There) return;
+        if (OnFly)
+        {
+            angler.Tie(3 + chosen - things.Count);
+            Hint.Say(angler.FlyName + "를 플라이 낚싯대에 달았다");
+            return;
+        }
         var food = things[chosen];
         if (Tyes(food))
         {
@@ -137,7 +151,7 @@ public class Pouch : Chore
         if (!open) return;
         // Tilted a little towards the eyes, so that nothing hides behind the first row.
         held.Hold(dt, new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
-        if (things.Count > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : things.Count - 1)) % things.Count;
+        if (All > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : All - 1)) % All;
         for (int i = 0; i < lying.Count; i++)
         {
             var at = Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
@@ -156,15 +170,15 @@ public class Pouch : Chore
     /// Laid out from the middle; a full cloth piles up a little.
     Vector3 Place(int i)
     {
-        float a = i * 2.4f + 0.6f, r = 0.036f * Mathf.Sqrt(i + 0.35f * Mathf.Min(1, things.Count - 1));
-        return new Vector3(Mathf.Cos(a) * r, (things[i] == Food.Mushroom ? 0.024f : 0.003f) + 0.0022f * i, Mathf.Sin(a) * r);
+        float a = i * 2.4f + 0.6f, r = 0.036f * Mathf.Sqrt(i + 0.35f * Mathf.Min(1, All - 1));
+        return new Vector3(Mathf.Cos(a) * r, (i < things.Count && things[i] == Food.Mushroom ? 0.024f : 0.003f) + 0.0022f * i, Mathf.Sin(a) * r);
     }
 
     void Lay()
     {
         foreach (var t in lying) Pot.Discard(t.gameObject);
         lying.Clear();
-        chosen = Mathf.Clamp(chosen, 0, Mathf.Max(0, things.Count - 1));
+        chosen = Mathf.Clamp(chosen, 0, Mathf.Max(0, All - 1));
         for (int i = 0; i < things.Count; i++)
         {
             var t = Instantiate(shapes[(int)things[i]], cloth).transform;
@@ -173,6 +187,13 @@ public class Pouch : Chore
             t.localRotation = things[i] == Food.Mushroom ? Quaternion.Euler(0, turn, 0) * Quaternion.Euler(84, 0, 0) : Quaternion.Euler(0, turn, 0);
             t.localScale = Vector3.one * (things[i] == Food.Mushroom ? 0.72f : 0.85f);
             t.localPosition = Place(i);
+            lying.Add(t);
+        }
+        for (int i = 0; i < Flies; i++)
+        {
+            var t = angler.FlyCopy(FlyAt(i), cloth);
+            t.localScale *= 1.6f; // the cloth is seen from arm's length
+            t.SetLocalPositionAndRotation(Place(things.Count + i), Quaternion.Euler(0, i * 137 + 20, 0));
             lying.Add(t);
         }
     }

@@ -168,6 +168,14 @@ Not heard in the game; no build test this round.
 ## The mend, 2026-12-21
 Looked over cast, hook, fight, land, release and cook again on integrate e6aa15c. The one wrong sound found: the new mend (AnglerTackle.Mend, methods agent) said TackleSound.Strip, so rolling the line over on the water sounded like a hand stripping line, at the rod tip. Now TackleSound.Mend at the middle of the line: the belly peels off the water with a short tear and is laid down upstream with a soft flat slap 0.3 to 0.4 s later (Fishing/mend, generated). Everything else in the loop has its own sound (see the tables above). Compile and unit tests only.
 
+## Sounds for the new water effects, 2026-12-22 (integrate b59e4ce)
+- Line slicing the water (Rings.Cut from the line): none before. A thin zip loop (Fishing/cut) at Angler.CutAt (new, one line), from 0.6 m/s up to full at 4 m/s of Angler.Cutting, only with the line taut (tension over 1 N); pitch 0.85 to 1.3.
+- A fish's wake just under the surface (Rings.Cut from its back): none before. A soft rip and gurgle loop (Fishing/wake) over the fish, by how near the surface (0 to 0.25 m) and how fast (0.6 to 3.5 m/s), louder and lower for a heavier fish.
+- Drips from a lifted fish (Rings.Drip): FishingSounds.Hanging already dripped, but on its own clock and without end. Now on Angler's: interval 0.5 to 1.5 x (0.05 + 0.035 s per second out), fainter, and none after 30 s.
+- Splash crown (Rings.Heft): the fall back after a leap and the leap itself now sound as loud as Heft (kg, speed down) makes the spray, 0.35 to 1; the same for a rising fish's slap (Risers). Which sound (patter, burst, slap) was already by weight.
+- Fillets skin-down or flesh-down: not done; the cooking model has no skin side for a fillet (only left and right flanks of a whole fish), so there is nothing to follow. Whole fish already crackle as the browned skin comes off when turned.
+Compile and unit tests (176) only.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

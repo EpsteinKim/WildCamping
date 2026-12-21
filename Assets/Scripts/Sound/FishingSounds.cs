@@ -15,16 +15,16 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] wriggles, drips;
     // A big fish in the arms.
     public AudioClip[] armKicks, unhooks, woodSnags, sucks, mends;
-    public AudioClip lineAir, flyReel, flyRun, throb, shoot;
+    public AudioClip lineAir, flyReel, flyRun, throb, shoot, cut, wake;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
 
     Angler angler;
     Baiting baiting;
     FishingSim sim;
-    AudioSource reeling, slipping, straining, singing, air, beating, shooting;
+    AudioSource reeling, slipping, straining, singing, air, beating, shooting, slicing, ripping;
     Transform eye;
-    float flyLength, shot;
+    float flyLength, shot, waking;
     float length, turn, slip, load, swish, beat, thrash, pushed, kneaded, hung, twist, drip, kicked;
     bool flying, splashed, stuck, weed;
     Vector3 lure;
@@ -42,6 +42,8 @@ public class FishingSounds : MonoBehaviour
         beating = Voices.Source("Lure at work", eye, throb, 0);
         shooting = Voices.Source("Line shooting through the rings", eye, shoot, 0);
         shooting.panStereo = 0.15f;
+        slicing = Voices.Source("Line slicing the water", transform, cut, 3);
+        ripping = Voices.Source("Wake of a fish under the surface", transform, wake, 5);
         air = Voices.Source("Fly line in the air", transform, lineAir, 4);
         reeling.panStereo = slipping.panStereo = beating.panStereo = 0.2f;
     }
@@ -142,8 +144,9 @@ public class FishingSounds : MonoBehaviour
             case FishingEvent.SpatHook: Voices.Play(plops, bob, 0.5f, 7, 0.85f); break;
             case FishingEvent.Snagged: Voices.Play(slack, tip, 0.8f, 4); break;
             case FishingEvent.ThrewHook: Voices.Play(slack, tip, 0.8f, 4); Thrash(fish, 0.45f); break;
-            case FishingEvent.Leapt: FishWater.Say(kg < 0.12f ? FishWater.Mark.Pop : FishWater.Mark.Burst, fish, kg, 0.5f, false, 1, angler.Model); break;
-            case FishingEvent.FellBack: FishWater.Crash(fish, kg, 1, false, angler.Model); break;
+            // As loud as the spray is high (Rings.Heft): a fingerling's fall is a patter, a big fish's a slap.
+            case FishingEvent.Leapt: FishWater.Say(kg < 0.12f ? FishWater.Mark.Pop : FishWater.Mark.Burst, fish, kg, 0.5f * Hefty(kg), false, 1, angler.Model); break;
+            case FishingEvent.FellBack: FishWater.Crash(fish, kg, Hefty(kg), false, angler.Model); break;
             case FishingEvent.LineBroke: Voices.Play(snap, tip, 1, 4); break;
         }
     }
@@ -198,6 +201,7 @@ public class FishingSounds : MonoBehaviour
         AtTheBank(dt, fight);
         BaitOn(dt);
         Hanging(dt);
+        InTheWater(dt, fight);
         stuck = sim.Stuck;
     }
 
@@ -267,10 +271,11 @@ public class FishingSounds : MonoBehaviour
         hung += dt;
         float kg = angler.Kilograms;
         var at = sim.FishPosition;
-        if ((drip -= dt) < 0)
+        // In step with the drops Angler lets fall: quick at first, then one now and then, dry after half a minute.
+        if (hung < 30 && (drip -= dt) < 0)
         {
-            drip = Random.Range(0.12f, 0.45f) * (1 + hung / 5);
-            Voices.Play(drips, at + Vector3.down * 0.4f, Random.Range(0.04f, 0.14f) * Mathf.Clamp(kg * 2, 0.5f, 1.5f), 1, 1.25f, 0.2f);
+            drip = Random.Range(0.5f, 1.5f) * (0.05f + hung * 0.035f);
+            Voices.Play(drips, at + Vector3.down * 0.4f, Random.Range(0.04f, 0.14f) * Mathf.Clamp(kg * 2, 0.5f, 1.5f) * Mathf.Lerp(1, 0.4f, hung / 30), 1, 1.25f, 0.2f);
         }
         // Too heavy to hang, it lies in the arms: each slow kick is heard against the jacket, as hard as the fish kicks.
         if (angler.Big)
@@ -287,6 +292,25 @@ public class FishingSounds : MonoBehaviour
 
     /// On a still night small sounds on the water carry further: up to half as far again in a calm.
     static float Carry => Day.IsNight ? Mathf.Lerp(1.5f, 1, Mathf.InverseLerp(2, 5, Wind.Force)) : 1;
+
+    float Hefty(float kg) => Mathf.Lerp(0.35f, 1, Mathf.InverseLerp(0.3f, 2.2f, Rings.Heft(kg, sim.FishVelocity.y)));
+
+    /// While a fish is on: the line zips through the water as fast as it is dragged, and a fish just under the surface tears it softly.
+    void InTheWater(float dt, bool fight)
+    {
+        float level = SoundLevels.Effects, quick = 1 - Mathf.Exp(-10 * dt);
+        float cutting = fight && sim.Tension > 1 ? Mathf.InverseLerp(0.6f, 4, angler.Cutting) : 0;
+        slicing.transform.position = angler.CutAt;
+        slicing.pitch = Mathf.Lerp(0.85f, 1.3f, cutting);
+        Voices.Run(slicing, cutting < 0.02f ? 0 : level * Mathf.Lerp(0.1f, 0.5f, cutting));
+        var at = sim.FishPosition;
+        float surface = Wildlife.Still(at), under = surface - at.y, fast = new Vector2(sim.FishVelocity.x, sim.FishVelocity.z).magnitude;
+        float wakes = fight && under is > 0 and < 0.25f ? (1 - under / 0.25f) * Mathf.InverseLerp(0.6f, 3.5f, fast) : 0;
+        waking = Mathf.Lerp(waking, wakes, quick);
+        ripping.transform.position = new Vector3(at.x, surface, at.z);
+        ripping.pitch = Mathf.Lerp(1.1f, 0.8f, Mathf.InverseLerp(0.2f, 3, angler.Kilograms));
+        Voices.Run(ripping, waking < 0.02f ? 0 : level * Mathf.Lerp(0.1f, 0.6f, waking) * Mathf.Clamp(Mathf.Sqrt(angler.Kilograms), 0.4f, 1.3f));
+    }
 
     /// Two small pushes as it is worked onto the hook.
     void BaitOn(float dt)

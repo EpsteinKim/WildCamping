@@ -111,7 +111,7 @@ public class Risers : Creature
             case Rise.Roll: Drop(0.2f * l, 0.9f, 0.35f); break;
             case Rise.Splash: rings.Spray(tail, 4); Drop(l, 1.2f, 0.6f); break;
             case Rise.Back: Drop(0.6f * l, 2, 0.3f); break;
-            case Rise.Slap: rings.Spray(tail, 14, Rings.Heft(o.kg, 1.5f)); Drop(0.3f * l, 3.2f, 1.3f); FishWater.Crash(tail, o.kg, 1, true, o.model); break;
+            case Rise.Slap: rings.Spray(tail, 14, Rings.Heft(o.kg, 1.5f)); Drop(0.3f * l, 3.2f, 1.3f); FishWater.Crash(tail, o.kg, Mathf.Lerp(0.35f, 1, Mathf.InverseLerp(0.3f, 2.2f, Rings.Heft(o.kg, 1.5f))), true, o.model); break; // as loud as its spray is high
         }
     }
 }

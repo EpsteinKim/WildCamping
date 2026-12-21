@@ -857,6 +857,12 @@ def kinds():
         slap = rng.uniform(0.3, 0.4)
         put(x, noise(0.07, 400, 3500) * fade(0.07, 0.015) * 0.5, long + slap)
         save(f"Fishing/mend_{i}", edges(x, 0.01, 0.1), -29)
+    # A taut line dragged through the water: a thin zip of the water parting on it. Loops; pitched by speed in the game.
+    save("Fishing/cut", noise(3, 2500, 9000, 3) * (1 + 0.4 * noise(3, 8, 30)) + 0.3 * noise(3, 900, 2200, 3), -30, loop=True)
+    # A fish's back just under the surface pushing a wake: a soft continual rip and gurgle.
+    x = noise(4, 250, 2200, 2) * (0.7 + 0.5 * noise(4, 2, 9))
+    for k in range(40): put(x, bubble(rng.uniform(300, 900), 0.2, rng.uniform(0.01, 0.03), 0.12), rng.random() * 4, 0.3 * rng.random(), wrap=True)
+    save("Fishing/wake", x, -28, loop=True)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

@@ -861,6 +861,9 @@ public partial class Angler : MonoBehaviour
         }
     }
 
+    /// Where the line goes into the water during a fight; with Cutting, for the sound of it slicing through.
+    public Vector3 CutAt => cutWas;
+
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;

@@ -13,7 +13,8 @@ public class Holding : Creature
     {
         public Fish body;
         public Vector3 at, way, goal;
-        public float kg, strength, alarm, time, turned, roll, leans, speed, seed;
+        public float kg, strength, alarm, time, turned, roll, leans, speed, seed, seen = 1, nextLook;
+        public bool dark;
         public Doing doing;
         public bool Seen => body && body.gameObject.activeSelf;
     }
@@ -383,12 +384,34 @@ public class Holding : Creature
     /// The body rolls on its side for a moment when `roll` is set to 1, and the light flank shows.
     void Pose(One f, Vector3 at, Vector3 way, float dt, float fight = 0)
     {
+        Glare(f, at, dt);
         var t = f.body.transform;
         t.Rotate(0, 0, -f.leans, Space.Self);
         if (f.speed > 0.05f) f.body.Swim(at, fight, dt); else f.body.Rest(at, way, dt);
         f.roll = Mathf.Max(0, f.roll - dt / 0.8f);
         f.leans = 55 * Mathf.Sin(f.roll * Mathf.PI) * (f.seed > 50 ? 1 : -1);
         t.Rotate(0, 0, f.leans, Space.Self);
+    }
+
+    /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
+    void Glare(One f, Vector3 at, float dt)
+    {
+        if (!w.eye) return;
+        var g = groups.Find(x => x.fish.Contains(f));
+        if (g == null) return;
+        var eye = w.eye.transform.position;
+        if (w.Now > f.nextLook)
+        {
+            // What the water mirrors there: sky, or the bank and the trees behind.
+            f.nextLook = w.Now + 0.5f + 0.2f * Random.value;
+            var through = eye + (at - eye) * ((eye.y - g.level) / Mathf.Max(eye.y - at.y, 1e-3f));
+            var look = (through - eye).normalized;
+            f.dark = eye.y > g.level && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
+        }
+        float rough = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7) + (g.habit == Habit.Current ? 0.35f : 0) + 0.4f * Weather.Now.Rain;
+        float seen = Wary.Sight(eye, at, g.level, w.Sunward, Weather.Now.Sun, Mathf.Clamp01(rough), f.dark || Shallows.Shaded(at));
+        f.seen = Mathf.MoveTowards(f.seen, seen, dt * 1.5f);
+        f.body.Veil(1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, f.seen)));
     }
 
     // ---------------------------------------------------------------- fright

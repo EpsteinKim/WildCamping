@@ -3,6 +3,23 @@ using UnityEngine;
 
 public class WaryTests
 {
+    [Test]
+    public void AFishIsSeenWithTheSunBehindAndLostInItsGlare()
+    {
+        var sun = new Vector3(1, 0.5f, 0).normalized; // low, to +x
+        var fish = new Vector3(0, -0.6f, 0);
+        float Seen(Vector3 eye, Vector3 sunward, float share = 1, float rough = 0, bool dark = false) => Wary.Sight(eye, fish, 0, sunward, share, rough, dark);
+        Vector3 intoSun = new(-4, 1.8f, 0), sunBehind = new(4, 1.8f, 0);
+        Assert.That(Seen(sunBehind, sun), Is.GreaterThan(0.75f));
+        Assert.That(Seen(intoSun, sun), Is.LessThan(0.45f));
+        Assert.That(Seen(intoSun, sun, dark: true), Is.GreaterThan(Seen(intoSun, sun))); // a dark bank mirrored over it
+        Assert.That(Seen(intoSun, sun, 0.1f), Is.GreaterThan(Seen(intoSun, sun))); // cloud takes the glare away
+        Assert.That(Seen(sunBehind, sun, rough: 0.7f), Is.LessThan(Seen(sunBehind, sun) - 0.05f)); // wind on the water
+        Assert.That(Seen(new Vector3(9, 1.8f, 0), sun), Is.LessThan(Seen(sunBehind, sun))); // far off, the surface is a mirror
+        Assert.That(Seen(sunBehind, Vector3.zero), Is.LessThan(0.3f)); // night
+        Assert.That(Wary.Sight(sunBehind, new Vector3(0, -2.5f, 0), 0, sun, 1, 0, false), Is.LessThan(Seen(sunBehind, sun))); // deeper
+    }
+
     const float Plain = 0.2f;
 
     /// Seconds until it bolts, and 99 for never.

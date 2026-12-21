@@ -172,6 +172,8 @@ public class TackleTests
         Assert.That(Lies.Seam(Banked, new Vector3(-0.4f, 0, 0)), Is.Zero, "the bank is no seam");
         float Bank(Vector3 p) => p.x > 0 ? 0.5f : -1.5f;
         Assert.That(Lies.Drop(Bank, new Vector3(-0.5f, 0, 0), 1.5f, 0), Is.Zero, "nor a drop-off");
+        float Bowl(Vector3 p) => -0.6f * p.z;
+        Assert.That(Lies.Drop(Bowl, new Vector3(0, 0, 4), 2.4f, 0), Is.Zero, "an even slope has no lip");
 
         // A shelf at 0.8 m that falls to 3 m from z = 10 on.
         float Shelf(Vector3 p) => p.z < 10 ? -0.8f : -0.8f - Mathf.Min(2.2f, (p.z - 10) * 1.5f);

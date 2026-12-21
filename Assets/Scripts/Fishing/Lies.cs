@@ -2,26 +2,35 @@ using System;
 using UnityEngine;
 
 /// Where a fish holds, as an angler reads it off the water: the line where quick water meets slow, the lip where the bottom falls away,
-/// shade over the water, sunken wood, and the mouth where the brook comes in. Each is 0 to 1.
-public enum Lie { None, Seam, Drop, Shade, Wood, Inlet }
+/// shade over the water, sunken wood, the edge of a weed bed, a boulder, and the mouth where a stream comes in. Each is 0 to 1.
+public enum Lie { None, Seam, Drop, Shade, Wood, Weed, Stone, Inlet }
 
 public struct Reading
 {
-    public float seam, drop, shade, wood, inlet;
+    public float seam, drop, shade, wood, weed, stone, inlet;
+
+    readonly (Lie, float)[] All => new[] { (Lie.Seam, seam), (Lie.Drop, drop), (Lie.Shade, shade), (Lie.Wood, wood), (Lie.Weed, weed), (Lie.Stone, stone), (Lie.Inlet, inlet) };
 
     public readonly (Lie lie, float strength) Best
     {
         get
         {
             var best = (Lie.None, 0.3f); // less than that nobody would point at
-            foreach (var (lie, v) in new[] { (Lie.Seam, seam), (Lie.Drop, drop), (Lie.Shade, shade), (Lie.Wood, wood), (Lie.Inlet, inlet) })
-                if (v > best.Item2) best = (lie, v);
+            foreach (var (lie, v) in All) if (v > best.Item2) best = (lie, v);
             return best;
         }
     }
 
     /// How much sooner a fish comes to a fly or lure here than over open, even water: the best lie counts whole, the others a little.
-    public readonly float Bites => Mathf.Min(2.4f, 1 + 1.1f * Mathf.Max(Mathf.Max(seam, drop), Mathf.Max(Mathf.Max(shade, wood), inlet)) + 0.25f * (seam + drop + shade + wood + inlet - Mathf.Max(Mathf.Max(seam, drop), Mathf.Max(Mathf.Max(shade, wood), inlet))));
+    public readonly float Bites
+    {
+        get
+        {
+            float top = 0, sum = 0;
+            foreach (var (_, v) in All) { top = Mathf.Max(top, v); sum += v; }
+            return Mathf.Min(2.4f, 1 + 1.1f * top + 0.25f * (sum - top));
+        }
+    }
 }
 
 public static class Lies
@@ -40,18 +49,27 @@ public static class Lies
         return Ease(0.3f, 0.8f, hi - lo) * (here < (lo + hi) / 2 ? 1 : 0.6f);
     }
 
-    /// From the height of the bottom round a place: a metre of fall within some 1.5 m, in water that is not too shallow to hold a fish.
-    /// Bottom above `level` is the bank, not a drop-off, and is left out.
+    /// From the height of the bottom round a place: the lip where a shallow, gently sloping bed breaks into a steep fall, in water not too shallow to hold a fish.
+    /// An even slope, however steep, is no lip. Bottom above `level` is the bank, not a drop-off.
     public static float Drop(Func<Vector3, float> ground, Vector3 p, float depth, float level)
     {
-        float lo = ground(p), hi = lo;
-        for (int i = 0; i < 8; i++) { float g = ground(p + Round(i, 1.5f)); if (g > level - 0.1f) continue; lo = Mathf.Min(lo, g); hi = Mathf.Max(hi, g); }
-        return Ease(0.5f, 1.2f, hi - lo) * Ease(0.3f, 0.8f, depth);
+        const float step = 1.5f;
+        float here = ground(p), low = here;
+        var down = Vector3.zero;
+        for (int i = 0; i < 8; i++) { var d = Round(i, step); float g = ground(p + d); if (g < low) (low, down) = (g, d); }
+        if (down == Vector3.zero) return 0;
+        float behind = ground(p - down);
+        if (behind > level - 0.1f) return 0;
+        float steeper = ((here - low) - (behind - here)) / step; // metres per metre more fall on the deep side than on the shallow one
+        return Ease(0.3f, 0.8f, steeper) * Ease(0.3f, 0.8f, depth);
     }
 
-    /// From the trees standing within reach of the water there: one may do, two are plenty. Shade is worth most under a high sun, and nothing at night.
+    /// From the trees standing within 5 m of the water there: one may do, two are plenty. Shade is worth most under a high sun, and nothing at night.
     public static float Shade(int trees, float sun) => Mathf.Min(1, trees / 2f) * Mathf.Lerp(0.5f, 1, sun) * (sun > 0 ? 1 : 0);
 
-    /// From the distance in metres to where the brook runs into still water.
+    /// From how thick the weed is there, 0 to 1: its edge holds fish, the middle of a thick bed only snags.
+    public static float WeedEdge(float weeds) => Mathf.Min(Ease(0.05f, 0.3f, weeds), Ease(1, 0.6f, weeds));
+
+    /// From the distance in metres to where a stream runs into still water.
     public static float Inlet(float far) => Ease(26, 8, far);
 }

@@ -3,6 +3,13 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Twenty-second round (2026-12-21): fish seen feeding
+Already there: rises (Rings, Risers, BrookRises), Signs (swirls in the drowned trees, bubbles over the shallows, fry bursting between boulders, the lenok's leap), crucian nosing and flashing in the weeds, the night rush at the lamp. Missing: the fish one can see doing nothing but hold, so nothing said "this one is feeding, here, on this".
+- Brook (Habit.Current): every 5 to 14 s divided by Appetite (1.6 times as often in a hatch) a calm fish moves 0.1 to 0.35 m up and up to 0.45 m aside to take something drifting, its flank flashing (roll), and goes back.
+- Lake cruisers: every 8 to 20 s divided by Appetite, where it is under 2.5 m deep, it tips its head down to the bottom for about a second, its side showing.
+- Hints, once each, when it happens within 14 m in sight: "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나 파리를 흘려 보라", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두면 좋다".
+- Pictures: Tools/unity.sh HoldingCheck.Feeding "HOLDING SEEN", Logs/holding/1221-2342-feeding (1 a masu off its lie taking, small in the frame; 2 a trout head down with its pink flank showing). No unit test: only timing in Holding.
+
 ## Twenty-first round (2026-12-21): weather and the fish in sight
 Already there, not repeated: Appetite (feeding before, in and after rain, dawn, dusk, high sun), Glimpse (how well one sees a fish through glare, ripple, rain), Spate.At (how brown the brook runs), Pressure.
 New, for Holding's own fish only (float bites and fights untouched):

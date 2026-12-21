@@ -1,24 +1,18 @@
 # Fish species: handoff
 
-State 2026-12-17, 14:10. Stopped at the user's word. Branch worktree-agent-afbf5d79e7f31ba6b, on top of integrate dec9c98.
-The merged game caught six of the seven new fish at the first cast; everything under "Third round" has never run in a built game. It needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
+State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
+Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
-## Third round
-Done and seen in edit mode (pictures in Logs/landing/05 and 08):
-- Fish from 1.5 kg (Angler.Heavy) lie in both hands: right hand round the tail, left under the belly, rod in the crook of the arm, a slow kick now and then (Fish.Carry, Hands.Tail, Angler.Carried). Carp on the bank, taimen in the boat.
-- The smelt is silver (BodyBuilder, colour and smoothness of its skin).
-- Lenok caught under the fall, five in two tries of four minutes. The play test had measured 51 m in 3D; it now counts level distance and stands at the water's edge (CampLifePlay.FallStand).
-- Mirror.cs, fc27d3d, merged already.
-Done, not seen:
-- Letting a big fish go: it runs without an error, but in the pictures the head did not bend down, so hands and fish under water were never seen. LandingCheck now bends it.
-- From the boat a fish can be let go over the side whichever way one looks (Angler.Bank). Before, looking to the bow, it could not: that was "kneels False", and not meant.
-- notebook stage: it pressed N while the first sight of the lake still holds the hands, and the book never opened. It now waits, and checks every spread and the map.
-Unfinished: food on the hot stone (Assets/Editor/FoodBuilder.cs, HotStone.See, Soften, Paint, Heat.hlsl).
-- First version seen in Logs/landing/09: shapes are right, but flakes too bold, outline too straight, cooked skin bland, burnt edge like a frame, black tips on the leaves.
-- Second version meant to cure these is committed but was never seen, and Heat.hlsl of it may not even compile. Look first: `Tools/unity.sh LandingCheck.Food "LANDING SEEN"`, four pictures in a new Logs/landing/NN.
-- Never seen at all: cooked garlic (wilting), the bitten fillet, turning and eating with the new shapes. The stew still uses the old slices and garlic. No new sound.
-Other pictures: LandingCheck.Hold and LandingCheck.Water (an empty file Logs/landing/skip leaves out its probe pictures). Logic tests: 119 passed before the second version of the food.
-Play stages to run after the world build: check_species.sh lenok taimen carp smelt notebook; check_polish.sh <name> stone stone2 stoneeat.
+## Fourth round (2026-12-21)
+Seen in edit mode and working:
+- Big fish in two hands (carp on the bank, taimen in the boat), the silver smelt on the line, the lenok held in the water, the taimen let go over the side with the head bent down: Logs/landing/16 and 17, `Tools/unity.sh LandingCheck.Hold "LANDING SEEN"`.
+- Food on the hot stone: raw, first side, done, burnt, and a close look at mushrooms and garlic: Logs/landing/15, `Tools/unity.sh LandingCheck.Food "LANDING SEEN"`. Heat.hlsl compiles. Cooking now goes gold, then deep brown at the edges and thin parts, then black; whole fish keep more of their skin pattern; blisters are milder.
+- Why the earlier food pictures looked pale and plastic: in edit mode Campfire.Awake never set the global `_Grain` noise, so browning and char had none. LandingCheck.Food sets it now. The black lumps of wood behind the stone are the same thing for the fire's `_Burn` (camp side, not mine).
+- Wild garlic was invisible: a NaN at the leaf tip (Pow of a tiny negative sine). Mushroom slices sank their caps into the stone when cooked; their rim now only rises.
+- BodyCheck.Render copies per-material property blocks too, so the garlic's tint shows in pictures.
+- A fish hanging out of the water flaps as its kind does: Fish.Hang takes Nature.wriggle (carp 0.5, crucian 0.7, mandarin 0.8 hang heavier and flap less often), and small fish beat faster (smelt about 1.5 times). Trout, masu, lenok and char are as before.
+Untested: all of it in a built game. Turning and eating the new shapes, the bitten fillet, cooked garlic wilting in motion. The stew still uses the old slices and garlic. No new sound.
+Play test after the world build: `Tools/check_species.sh crucian carp smelt mandarin masu lenok taimen notebook`, `Tools/check_polish.sh <name> stone stone2 stoneeat`. Look at: the stone pictures (gold to brown, not pale, not spotted like toast; mushrooms lying flat; garlic green then dark and limp), carp and taimen in two hands, the smelt trembling quickly on the line, a carp hanging heavy.
 
 ## Fish (Assets/Scripts/Fishing/Species.cs is the truth)
 | Fish, model | Place and time | Character |

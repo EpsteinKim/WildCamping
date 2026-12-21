@@ -345,11 +345,18 @@ public partial class Angler
         parting -= dt;
         if (chase == null) return;
         // The shy ones hear steps and see a shadow, as they do with the float.
-        if (chase.State != ChaseState.Taken && comer.shy > 0 && (pace > 1.2f / comer.shy || comer.shy == 1 && last != pond && Shaded(bait))) chase.Leave();
+        if (chase.State != ChaseState.Taken && comer.shy > 0 && (pace > 1.2f / comer.shy || comer.shy == 1 && last != pond && Shaded(bait)))
+        {
+            chase.Leave();
+            Say(pace > 1.2f / comer.shy ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다");
+            Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+        }
         bool had = chase.State == ChaseState.Taken;
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
         if (had) Say(Way == Tackle.Fly ? "늦었다. 파리를 뱉어 버렸다" : "늦었다. 루어를 뱉어 버렸다");
+        // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
+        else if (Way == Tackle.Fly && drag > 0.22f) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
         Lose();
     }
 
@@ -467,9 +474,11 @@ public partial class Angler
         if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
-            if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 오른쪽 버튼으로 늘어진 줄을 당깁니다");
-            else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼으로 줄을 당깁니다");
+            // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
+            if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
+            else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
+        if (down && cast.Length < FlyLine.Least + 0.8f) Hint.Once("fly short", "줄을 너무 많이 감았다. 다시 던지세요");
         lies = down;
         if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.

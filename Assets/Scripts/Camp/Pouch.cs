@@ -70,7 +70,7 @@ public class Pouch : Chore
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
-        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
 

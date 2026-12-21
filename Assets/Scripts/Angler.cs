@@ -63,6 +63,7 @@ public partial class Angler : MonoBehaviour
     Fish fish;
     Fish[] shoal;
     string kind, taken; // the kind, and where it was hooked: a fish from a brook is landed on the bank
+    string scared;      // why a fish fled that nobody struck at, while Sim.Strike reports it
     /// What is known of the kind that is at the bait or on the hook.
     public Species Who => Species.Of(kind) ?? Species.All[0];
     Vector3 stood;
@@ -223,7 +224,7 @@ public partial class Angler : MonoBehaviour
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}" + (Who.spared ? ". 지켜야 하는 물고기다" : ""));
                 break;
-            case FishingEvent.Spooked: Say("너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
+            case FishingEvent.Spooked: Say(scared ?? "너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); PutOn(None); wait = Random.Range(6f, 16f); break;
             case FishingEvent.ThrewHook: Say("바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
@@ -334,10 +335,15 @@ public partial class Angler : MonoBehaviour
         {
             bool wary = last == pond && pond || InStream, coming = Sim.Fish == FishState.Approaching;
             float pace = (transform.position - stood).magnitude / dt, shy = coming ? Who.shy : wary ? 1 : 0;
-            if (shy > 0 && pace > 1.2f / shy || shy == 1 && splashed && last != pond && Shaded(Sim.FloatPosition))
+            bool stepped = shy > 0 && pace > 1.2f / shy;
+            if (stepped || shy == 1 && splashed && last != pond && Shaded(Sim.FloatPosition))
             {
                 if (wary) wait = Mathf.Max(wait, 9);
+                // Nothing was pressed: say what frightened it, not that the strike came too soon.
+                scared = stepped ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다";
                 if (coming) Sim.Strike();
+                if (wary && splashed) Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+                scared = null;
             }
         }
         stood = transform.position;

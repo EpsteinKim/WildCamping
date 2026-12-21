@@ -20,7 +20,7 @@ public struct Catch
 }
 
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.
-public enum Offer { Plain, Worm, Dough, Insect, SmallFish, Fly, Lure }
+public enum Offer { Plain, Worm, Dough, Caddis, SmallFish, Fly, Lure, Hopper } // taste tables are in this order; a hopper tastes as a caddis, see Taste
 
 /// The moment a bait lies in the water.
 public struct Spot
@@ -75,7 +75,7 @@ public sealed class Species
     /// How gladly it takes each Offer, from 0 to 1, in the order of the enum. What is not listed counts as 1.
     public float[] taste = Array.Empty<float>();
 
-    public float Taste(Offer offer) => (int)offer < taste.Length ? taste[(int)offer] : 1;
+    public float Taste(Offer offer) => offer == Offer.Hopper ? Taste(Offer.Caddis) : (int)offer < taste.Length ? taste[(int)offer] : 1; // both are the insect column
 
     /// Asked from the last to the first, so the rare ones stand below and the one that comes when no other does on top.
     public static readonly Species[] All =
@@ -242,7 +242,8 @@ public sealed class Species
             foreach (var h in s.haunts)
             {
                 if (!h.Fits(spot)) continue;
-                float chance = Spawn.Chance(s.name, spot.clock, h.Chance(spot) * s.Taste(spot.offer));
+                float plain = h.Chance(spot) * s.Taste(spot.offer), timed = plain * BaitHours.Factor(spot.offer, spot);
+                float chance = Spawn.Chance(s.name, spot.clock, timed > plain ? Mathf.Max(plain, Mathf.Min(timed, 0.95f)) : timed); // its hour makes it likelier, never certain
                 if (chance < 1 && roll() >= chance || s.single && gone(s)) break;
                 kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(roll(), h.rare));
                 strength = s.might + (h.pull > 0 ? h.pull : s.pull) * kg;

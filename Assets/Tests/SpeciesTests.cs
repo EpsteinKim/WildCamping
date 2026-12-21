@@ -247,7 +247,7 @@ public class SpeciesTests
             Assert.That(s.model, Is.Not.Empty, s.name);
             Assert.That(s.lengthAtKg, Is.InRange(0.3f, 0.7f), s.name);
             Assert.That(s.haunts, Is.Not.Empty, s.name);
-            Assert.That(s.taste.Length, Is.EqualTo(Enum.GetValues(typeof(Offer)).Length), s.name);
+            Assert.That(s.taste.Length, Is.EqualTo(Enum.GetValues(typeof(Offer)).Length - 1), s.name); // the hopper reads the caddis column
             foreach (var h in s.haunts)
             {
                 Assert.That(h.small > 0 && h.large >= h.small && h.rare > 0 && h.waters != 0, s.name);

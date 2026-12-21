@@ -50,7 +50,7 @@ public partial class Angler
     public event System.Action<TackleSound, Vector3> Did;
 
     /// What the fish are offered; see Species.
-    public Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Bait switch { Food.Worm => Offer.Worm, Food.Caddis or Food.Hopper => Offer.Insect, Food.Scrap => Offer.SmallFish, _ => Offer.Plain };
+    public Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Bait switch { Food.Worm => Offer.Worm, Food.Caddis => Offer.Caddis, Food.Hopper => Offer.Hopper, Food.Scrap => Offer.SmallFish, _ => Offer.Plain };
 
     float RodLength => Way == Tackle.Fly ? 2.75f : Way == Tackle.Lure ? 2.2f : 2.6f;
     /// The fly line is out and nothing hangs on it yet.

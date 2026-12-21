@@ -201,6 +201,7 @@ public class Notebook : MonoBehaviour
         // The big one's place is left out when the line above has just named it.
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return places.FirstOrDefault(p => old.StartsWith(p + "에서 ")) is { } named ? old[(named + "에서 ").Length..] : old;
         foreach (var clue in OldTrout.Clues(met[0].kind)) yield return clue;
+        if (BaitTime(met) is { } hours) yield return hours;
         var kind = Species.Of(met[0].kind);
         // How they went: only a fish spent from too long in the air is worth a word.
         int weak = met.Count(c => c.released && c.weak);
@@ -213,6 +214,15 @@ public class Notebook : MonoBehaviour
     }
 
     /// What it took most often: the lure and how it was worked, the fly drifted, or the bait under the float.
+    /// Two or more of this kind on a natural bait in its hour (BaitHours): the angler has learnt when that bait works.
+    static string BaitTime(List<Catch> met)
+    {
+        int On(Food bait, Offer offer, Waters waters) => met.Count(c => (c.by == "bait:" + (int)bait || c.by == "ledger:" + (int)bait) && BaitHours.InItsHour(offer, waters, (float)(c.hours % 24)));
+        if (On(Food.Hopper, Offer.Hopper, Waters.Lake) >= 2) return "메뚜기는 오후 늦게부터 저녁까지 잘 먹었다. 그때 풀숲에서 물로 떨어진다.";
+        if (On(Food.Caddis, Offer.Caddis, Waters.Stream) >= 2) return "해 질 녘 개울에서는 날도래에 잘 물었다. 그 무렵 날도래가 물에서 날아오른다.";
+        return null;
+    }
+
     static string Learnt(List<Catch> met)
     {
         string line = Retrieve.Note(met[0].kind, out int most);

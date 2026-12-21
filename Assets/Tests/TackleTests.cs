@@ -707,4 +707,22 @@ public class TackleTests
         }
         Assert.That(sim.Fish, Is.EqualTo(FishState.Landed));
     }
+
+    /// The box's three flies match hatches exactly as they did when flies were numbers: the black one a midge hatch, the pale one a mayfly hatch,
+    /// any out of a hatch; a fly tied at camp is judged by its shade and size.
+    [Test]
+    public void TheThreeFliesMatchAsBefore()
+    {
+        bool Before(int fly, Insect on) => on switch { Insect.Midge => fly == 1, Insect.Mayfly => fly == 2, _ => true }; // the old rule
+        foreach (Insect on in System.Enum.GetValues(typeof(Insect)))
+            for (int fly = -1; fly < 5; fly++)
+            {
+                Assert.That(Hatches.Matches(fly, on), Is.EqualTo(Before(fly, on)), $"fly {fly} in {on}");
+                if (fly is >= 0 and < 3) Assert.That(Hatches.Matches(Hatches.Patterns[fly], on), Is.EqualTo(Before(fly, on)), $"dressed {fly} in {on}");
+            }
+        Assert.That(Hatches.Matches(new Dressing(0, 0.7f), Insect.Midge) && !Hatches.Matches(new Dressing(0, 1.3f), Insect.Midge), "a midge is small and dark");
+        Assert.That(Hatches.Matches(new Dressing(1, 1.3f), Insect.Mayfly) && !Hatches.Matches(new Dressing(1, 0.7f), Insect.Mayfly), "a mayfly is large and pale");
+        Assert.That(Hatches.Name(new Dressing(1, 0.7f)), Is.EqualTo("손수 맨 흰 작은 파리"));
+        Assert.That(Hatches.Name(new Dressing(0.35f, 1)), Is.EqualTo("손수 맨 갈색 파리"));
+    }
 }

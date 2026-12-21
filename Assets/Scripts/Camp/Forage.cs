@@ -180,6 +180,7 @@ public class Forage : Chore
             finds.Add(Make(food, ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | (long)i, at, up, turn, size, shape, seed, root.transform));
         }
         Bait(key, finds, paint, wide, root.transform);
+        Dressing(key, finds, paint, wide, root.transform);
         return (root, finds);
     }
 
@@ -224,6 +225,36 @@ public class Forage : Chore
                 find.gone = new[] { find.body };
                 finds.Add(Left(find));
             }
+        }
+    }
+
+    /// For tying flies, again with numbers of its own: a feather a bird let fall on the open shore, a tuft of deer hair caught low on a fir in the wood.
+    void Dressing(Vector2Int key, List<Find> finds, float[,,] paint, int wide, Transform root)
+    {
+        if (pouch.shapes.Length <= (int)Food.Hair || !pouch.shapes[(int)Food.Hair]) return;
+        var rng = new System.Random(key.x * 49979687 ^ key.y * 15485863 ^ 17);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        long Key(int i) => ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | (long)i;
+        bool feather = false, hair = false;
+        for (int i = 0; i < 12; i++)
+        {
+            float u = R(0, 1), v = R(0, 1), turn = R(0, 360), luck = R(0, 1);
+            var at = new Vector3((key.x + u) * Cell, 0, (key.y + v) * Cell);
+            at.y = Height(at);
+            var up = Up(at);
+            if (up.y < 0.9f || (at - camper.fire.transform.position).sqrMagnitude < 6 * 6) continue;
+            float forest = paint[(int)(v * wide), (int)(u * wide), 1];
+            trees.Near(at, 4, near);
+            float gap = 99;
+            foreach (int k in near) gap = Mathf.Min(gap, Flat(trees.At(k), at) - (trees.IsTree(k) ? 0 : 1.2f));
+            Food food;
+            if (!feather && gap > 3 && at.y is > 0.15f and < 3 && luck < 0.25f) (food, feather) = (Food.Feather, true);
+            else if (!hair && gap is > 0.5f and < 1.6f && forest > 0.4f && luck > 0.85f) (food, hair) = (Food.Hair, true);
+            else continue;
+            var find = new Find { food = food, key = Key(300 + i), at = at + up * 0.02f, wide = 0.18f };
+            find.body = Set(pouch.shapes[(int)food], at, turn, 1.3f, -0.004f, 1, root);
+            find.gone = new[] { find.body };
+            finds.Add(Left(find));
         }
     }
 
@@ -429,6 +460,7 @@ public class Forage : Chore
         Pot.Discard(inHand.gameObject);
         pouch.Put(picking.food);
         if (Baiting.Is(picking.food)) Hint.Once("bait", "Tab  주머니를 펴서 미끼를 바늘에 꿸 수 있습니다");
+        if (picking.food is Food.Feather or Food.Hair) Hint.Once("tying stuff", "깃털과 사슴 털이 모이면 모닥불 곁에서 Tab  주머니를 펴 플라이를 맬 수 있습니다");
         taken[picking.key] = Save.Clock() + 26 + picking.key % 37; // hours
         picking.food = (Food)(-1);
         picking = null;

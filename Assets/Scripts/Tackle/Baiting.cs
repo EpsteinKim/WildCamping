@@ -20,7 +20,7 @@ public class Baiting : Chore
     float half; // of the bait's length
     float t = -1;
 
-    public static bool Is(Food food) => food > Food.Fish;
+    public static bool Is(Food food) => food is > Food.Fish and <= Food.Scrap;
 
     /// The float hangs at the rod and can be baited.
     public bool Ready => angler.HookAtHand;

@@ -156,6 +156,7 @@ public partial class Angler
 
     void MakeTackle()
     {
+        Save.Part("tied flies", () => Tied, list => { Tied.Clear(); if (list != null) Tied.AddRange(list); }); // before the fly on the line, which may be one of them
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
         Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); });
@@ -470,7 +471,7 @@ public partial class Angler
 
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
-        wrongFly = Way == Tackle.Fly && !Hatches.Matches(Pattern, Hatching);
+        wrongFly = Way == Tackle.Fly && !Hatches.Matches(Dressed, Hatching);
         soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
         chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0), jigging && Way == Tackle.Lure);
@@ -514,8 +515,21 @@ public partial class Angler
     }
 
     /// Everything about the other rods that goes on after the line has moved.
-    /// The fly on the line, an index into Hatches.Flies.
+    /// The fly on the line: 0 to 2 the box's own (Hatches.Flies), from 3 on the ones tied at camp, in the order they were tied.
     public int Pattern { get; private set; }
+    /// Flies tied at camp, as dressed (x the shade, y the size), saved.
+    public readonly List<Vector2> Tied = new();
+    /// How the fly on the line is dressed.
+    public Dressing Dressed => Pattern < Hatches.Patterns.Length ? Hatches.Patterns[Pattern] : new Dressing(Tied[Pattern - 3].x, Tied[Pattern - 3].y);
+    /// Its name, for hints and the notebook.
+    public string FlyName => Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
+    /// The look of the fly on the line, for the tying at camp to copy.
+    public Transform FlyLook => fly;
+    public Material FlyFeather => flyFeather;
+    /// A new fly from the camp's vice: kept with the others and tied on.
+    public void Keep(Dressing d) { Tied.Add(new Vector2(d.shade, d.size)); Tie(3 + Tied.Count - 1); }
+    /// The feather's colour for a shade, the box's three exactly as before.
+    public static Color Shade(float shade) => shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
     Pouch pouch;
     bool wrongFly, jigging;
@@ -527,10 +541,11 @@ public partial class Angler
     /// Ties on one of the three flies: its body and hackle are coloured and sized like the insect it stands for.
     public void Tie(int pattern)
     {
-        Pattern = (pattern % Hatches.Flies.Length + Hatches.Flies.Length) % Hatches.Flies.Length;
+        int all = Hatches.Flies.Length + Tied.Count;
+        Pattern = (pattern % all + all) % all;
         if (!flyFeather) return;
-        flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), _ => new Color(0.33f, 0.2f, 0.1f) });
-        fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, _ => 1 });
+        flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => Shade(Dressed.shade) });
+        fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, 0 => 1, _ => Dressed.size });
     }
 
     /// With the float rod's hook at the hand, the wheel changes between the float and the lead on the bottom.
@@ -558,7 +573,7 @@ public partial class Angler
         if (cast.Wet) { Mend(); return; } // on the water the same wheel mends the line
         Tie(Pattern + (wheel > 0 ? 1 : -1));
         Did?.Invoke(TackleSound.Change, tip);
-        Say(Hatches.Flies[Pattern] + "를 달았다");
+        Say(FlyName + "를 달았다");
     }
 
     float mended;
@@ -770,7 +785,7 @@ public partial class Angler
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
-        if (Hatching != Insect.None && Hatches.Matches(Pattern, Hatching)) looking *= 1.8f; // the fly they are looking for
+        if (Hatching != Insect.None && Hatches.Matches(Dressed, Hatching)) looking *= 1.8f; // the fly they are looking for
         looking *= SeenFly;
         if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0) Come(at);
     }

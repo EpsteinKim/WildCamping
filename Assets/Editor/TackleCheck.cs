@@ -47,7 +47,7 @@ public static class TackleCheck
         if (primitives) angler.tackle = null;
         Call(angler, "Start");
         hands.Setup();
-        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or Rods or Anchoring or global::Lantern)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
         camper.Begin();
         life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
@@ -1270,5 +1270,58 @@ public static class TackleCheck
         File.WriteAllBytes($"{folder}/ledger.jpg", sheet.EncodeToJPG(90));
         Object.DestroyImmediate(side.gameObject);
         Debug.Log("LEDGER END");
+    });
+
+    /// Tying a fly by the camp fire: the feather and the deer hair as they are found, the winding, the shades and sizes chosen, the fly tied on.
+    public static void Tie() => Run("tie", 12, () =>
+    {
+        var fire = camper.fire.transform.position;
+        var stand = fire + new Vector3(1.5f, 0, 0); stand.y = Ground(stand);
+        Stand(stand, fire + Vector3.up * 0.5f);
+        cam.transform.localPosition = Vector3.up * 1.6f;
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 30; i++) Step();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var pouch = player.GetComponent<Pouch>();
+        var tying = player.GetComponent<global::Tying>();
+        Call(tying, "Awake"); // not woken outside play
+        Debug.Log($"TIE here {tying.Here}, shapes {pouch.shapes.Length}");
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        int k = 0;
+        void Tile() { cam.targetTexture = small; cam.fieldOfView = 34; BodyCheck.Render(cam, 3); RenderTexture.active = small; sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h); k++; cam.targetTexture = null; }
+        // As found: on the shore and in the needles.
+        var keep = cam.transform.rotation;
+        foreach (var food in new[] { Food.Feather, Food.Hair })
+        {
+            var at = stand + new Vector3(-0.4f, 0, food == Food.Feather ? 0.25f : -0.25f); at.y = Ground(at) + 0.002f;
+            Object.Instantiate(pouch.shapes[(int)food], at, Quaternion.Euler(0, 30, 0)).transform.localScale = Vector3.one * 1.3f;
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = 12;
+            cam.targetTexture = small; BodyCheck.Render(cam, 3); RenderTexture.active = small; sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h); k++; cam.targetTexture = null;
+        }
+        cam.transform.rotation = keep;
+        cam.transform.localRotation = Quaternion.Euler(18, 0, 0);
+        tying.Begin();
+        float t = 0;
+        void Run(float until, float push = 0, bool hold = false)
+        {
+            for (; t < until; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; tying.Tick(1 / 60f, new Chore.Press { push = push, hold = hold }); push = 0; hold = false; hands.Draw(1 / 60f); }
+        }
+        Run(0.6f); Tile();                       // the brown, half wound
+        Run(1.4f, -1); Tile();                   // black
+        Run(2.0f, 0, true); Tile();              // black and large
+        Run(2.9f, 1); Run(3.0f, 1); Run(3.1f, 0, true); Tile(); // pale and small, wound
+        Run(3.25f, 0, true); Run(3.4f, 0, true); Tile(); // pale and large: a mayfly
+        var look = Of<Transform>(tying, "look");
+        Debug.Log($"TIE look {cam.transform.InverseTransformPoint(look.position)} scale {look.lossyScale.x:0.00} renderers {look.GetComponentsInChildren<Renderer>().Length}");
+        Debug.Log($"TIE offer: {tying.Offer(null)}");
+        tying.Use(null);
+        Debug.Log($"TIE tied: {angler.FlyName}, pattern {angler.Pattern}, tied {angler.Tied.Count}, dressed {angler.Dressed.shade} {angler.Dressed.size}");
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/tie.jpg", sheet.EncodeToJPG(90));
+        Debug.Log("TIE END");
     });
 }

@@ -19,7 +19,7 @@ public static class TackleBuilder
         made.Clear();
         player.GetComponent<Angler>().tackle = Models();
         var pouch = player.GetComponent<Pouch>();
-        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap() }).ToArray();
+        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap(), Feather(), Hair() }).ToArray();
         var forage = player.GetComponent<Forage>();
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
@@ -28,6 +28,7 @@ public static class TackleBuilder
         forage.wood = Scaled("Assets/World/camp_round.prefab", "wood", 0.34f);
         forage.blade = Blade();
         player.AddComponent<Baiting>();
+        if (!player.GetComponent<Tying>()) player.AddComponent<Tying>();
         Rest(player, ground);
         var anchor = player.GetComponent<Anchoring>(); if (!anchor) anchor = player.AddComponent<Anchoring>();
         var sling = New("anchor_stone");
@@ -182,6 +183,32 @@ public static class TackleBuilder
         foreach (int side in new[] { -1, 1 })
             for (int i = 0; i < 3; i++)
                 Put(root, "leg", Tube.Along(new[] { new Vector3(side * 0.001f, 0.0028f, 0.005f + i * 0.0018f), new Vector3(side * 0.0035f, 0.003f, 0.007f + i * 0.002f), new Vector3(side * 0.004f, 0.0006f, 0.0085f + i * 0.0022f) }, t => 0.0003f * (1.3f - t), 4), Skin("caddis_head", new Color(0.12f, 0.07f, 0.03f), 0.75f));
+        return Keep(root);
+    }
+
+    /// A grey-brown body feather from a duck, the barbs a little apart at the tip; lying flat.
+    static GameObject Feather()
+    {
+        var root = New("feather");
+        Put(root, "quill", Tube.Along(Path(12, t => new Vector3(0, 0.002f + 0.0015f * t * t, -0.03f + t * 0.06f)), t => 0.0007f * (1.1f - t), 5), Skin("quill", new Color(0.78f, 0.74f, 0.66f), 0.4f));
+        foreach (int side in new[] { -1, 1 })
+            Put(root, "vane", Tube.Along(Path(14, t => new Vector3(side * 0.006f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t * 1.05f)), 0.0018f + 0.0015f * t * t, -0.026f + t * 0.055f)), t => 0.0062f * Mathf.Sin(Mathf.PI * (0.08f + t * 0.88f)), 6, 0.12f),
+                Skin("feather_vane", new Color(0.42f, 0.37f, 0.31f), 0.25f));
+        return Keep(root);
+    }
+
+    /// A tuft of deer hair: hollow, stiff, pale at the tips.
+    static GameObject Hair()
+    {
+        var root = New("hair");
+        var rng = new System.Random(7);
+        for (int i = 0; i < 26; i++)
+        {
+            float a = (float)rng.NextDouble() * 6.28f, lean = (float)rng.NextDouble() * 0.5f;
+            var dir = new Vector3(Mathf.Cos(a) * 0.25f, 0.1f + lean * 0.2f, 1).normalized;
+            var from = new Vector3(Mathf.Cos(a) * 0.002f, 0.0025f + Mathf.Sin(a) * 0.0015f, -0.012f);
+            Put(root, "hair", Tube.Along(Path(4, t => from + dir * (0.03f * t)), t => 0.00045f * (1.2f - t), 3), Skin(i % 3 == 0 ? "hair_tip" : "hair", i % 3 == 0 ? new Color(0.72f, 0.64f, 0.5f) : new Color(0.45f, 0.33f, 0.22f), 0.3f));
+        }
         return Keep(root);
     }
 

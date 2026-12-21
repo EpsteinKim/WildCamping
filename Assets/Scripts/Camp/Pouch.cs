@@ -15,7 +15,7 @@ public class Pouch : Chore
     public event Action<bool> Opened;
     public event Action<Food> Ate;
 
-    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각" };
+    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각", "새 깃털", "사슴 털" };
 
     readonly List<Food> things = new();
     readonly List<Transform> lying = new();
@@ -27,6 +27,9 @@ public class Pouch : Chore
     int chosen;
     HandHold onCloth;
     Baiting baiting;
+    Tying tying;
+    bool Tyes(Food food) => food is Food.Feather or Food.Hair;
+    bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
     public override bool Busy => open || closing > 0;
     public bool Full => things.Count >= Most;
@@ -38,6 +41,7 @@ public class Pouch : Chore
     {
         base.Begin(owner);
         baiting = GetComponent<Baiting>();
+        tying = GetComponent<Tying>();
         cloth.gameObject.SetActive(false);
         onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
     }
@@ -72,6 +76,7 @@ public class Pouch : Chore
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
+        if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
@@ -80,6 +85,16 @@ public class Pouch : Chore
     {
         if (!open || things.Count == 0 || !held.There) return;
         var food = things[chosen];
+        if (Tyes(food))
+        {
+            if (!CanTie) return;
+            things.Remove(Food.Feather);
+            things.Remove(Food.Hair);
+            Lay();
+            Fold();
+            tying.Begin();
+            return;
+        }
         if (Baiting.Is(food))
         {
             if (!baiting.Ready) return;

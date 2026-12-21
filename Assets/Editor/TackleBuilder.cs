@@ -42,9 +42,32 @@ public static class TackleBuilder
             (l.lightUnit, l.intensity, l.useColorTemperature, l.colorTemperature, l.shadows, l.enabled) = (UnityEngine.Rendering.LightUnit.Candela, 14, true, 2000, LightShadows.None, false);
             player.AddComponent<LampOnWater>().glow = l;
         }
+        Halo();
         LiesBuilder.Add(player, ground);
         AssetDatabase.SaveAssets();
         Debug.Log("TACKLE ADDED");
+    }
+
+    /// The ring round the moon before rain: one soft lens-flare ring on the moon's light, driven by MoonHalo.
+    static void Halo()
+    {
+        var day = Object.FindAnyObjectByType<Day>();
+        if (!day || !day.moon || day.moon.GetComponent<MoonHalo>()) return;
+        string path = Art + "moon_halo.asset";
+        var data = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.LensFlareDataSRP>(path);
+        if (!data) AssetDatabase.CreateAsset(data = ScriptableObject.CreateInstance<UnityEngine.Rendering.LensFlareDataSRP>(), path);
+        data.elements = new[]
+        {
+            new UnityEngine.Rendering.LensFlareDataElementSRP
+            {
+                flareType = UnityEngine.Rendering.SRPLensFlareType.Ring, position = 0, uniformScale = 9, ringThickness = 0.12f,
+                tint = new Color(0.75f, 0.8f, 0.9f), localIntensity = 1, fallOff = 0.6f, sdfRoundness = 0, edgeOffset = 0.25f,
+            },
+        };
+        EditorUtility.SetDirty(data);
+        var flare = day.moon.gameObject.AddComponent<UnityEngine.Rendering.LensFlareComponentSRP>();
+        (flare.lensFlareData, flare.intensity, flare.useOcclusion, flare.enabled) = (data, 0, true, false);
+        day.moon.gameObject.AddComponent<MoonHalo>();
     }
 
     static Material Skin(string name, Color colour, float smooth, float metal = 0)

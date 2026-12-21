@@ -790,4 +790,38 @@ public static class TackleCheck
             Shot(name, 65);
         }
     });
+
+    /// The moon on a night before rain, with its ring, and the same moon on a clear night.
+    public static void Halo() => Run("halo", 22, () =>
+    {
+        var day = Object.FindAnyObjectByType<Day>();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var shore = Shore();
+        var halo = day.moon.GetComponent<MoonHalo>();
+        foreach (bool rain in new[] { true, false })
+        {
+            double clock = 0;
+            for (int d = 2; d < 30 && clock == 0; d++)
+                for (double h = 20.5; h < 24 && clock == 0; h += 0.25)
+                {
+                    double c = d * 24 + h;
+                    if (Tomorrow.Rain(c) != rain || Weather.At(c).Cloud > 0.05f || (rain && Weather.At(c).High < 0.45f)) continue;
+                    Save.Clock = () => c;
+                    day.Show(c);
+                    if (day.moon.gameObject.activeSelf && -day.moon.transform.forward.y > 0.15f) clock = c;
+                }
+            Save.Clock = () => clock;
+            day.Show(clock);
+            var to = -day.moon.transform.forward;
+            Stand(shore + new Vector3(2, 0, 0), cam.transform.position + to * 100);
+            typeof(MoonHalo).GetField("flare", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(halo, halo.GetComponent<UnityEngine.Rendering.LensFlareComponentSRP>());
+            typeof(MoonHalo).GetField("shown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(halo, rain ? 1f : 0f); // eased in over minutes in play
+            halo.SendMessage("Update");
+            var fl = halo.GetComponent<UnityEngine.Rendering.LensFlareComponentSRP>();
+            Debug.Log($"HALO element size {fl.lensFlareData.elements[0].sizeXY}, scale {fl.lensFlareData.elements[0].uniformScale}, visible {fl.lensFlareData.elements[0].visible}, enabled {fl.enabled}");
+            Debug.Log($"HALO {(rain ? "before rain" : "clear")} at {clock:0.00}: high {Weather.Now.High:0.00}, flare {halo.GetComponent<UnityEngine.Rendering.LensFlareComponentSRP>().intensity:0.00}, moon up {to.y:0.00}");
+            Shot(rain ? "before-rain" : "clear-night", 40);
+        }
+    });
 }

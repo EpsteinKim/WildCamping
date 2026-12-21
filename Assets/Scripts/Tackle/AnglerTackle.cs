@@ -87,6 +87,7 @@ public partial class Angler
     void MakeTackle()
     {
         Save.Part("fly", () => Pattern, p => Tie(p));
+        Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); });
         self = GetComponent<CharacterController>();
         cast = new FlyLine(eye.position + Vector3.up);
         lastEye = eye.localToWorldMatrix;
@@ -506,7 +507,7 @@ public partial class Angler
     float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
     /// How soon a fish comes to what hangs there, for every rod.
-    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time);
+    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
 
     void Drift(Vector3 at, float dt)
     {
@@ -519,6 +520,7 @@ public partial class Angler
             Did?.Invoke(TackleSound.FlyDown, at);
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
+            TeachPressure(at);
             if (Hatching != Insect.None) Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
@@ -606,6 +608,7 @@ public partial class Angler
     {
         (deep, Sim.Spooling) = (true, !Wooden);
         if (Silent(Sim.FloatPosition)) return;
+        TeachPressure(Sim.FloatPosition);
         if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다");

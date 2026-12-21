@@ -262,3 +262,15 @@ Strips (8 frames each, left to right, top to bottom) from `Tools/unity.sh Tackle
 - Seen and left, because the fix would move the rod tip and so the line, its timing and forces: (1) in the fly's back cast the rod hand comes up to the face, the grip filling the corner (elbow high): the rod turns about a point low in the hand; keeping the hand at the shoulder would move the tip path. (2) With a fish on, the float rod is held at 38 degrees and its bend (up to 0.8 m at the tip) points along the line towards the eye, so it reads as straight; anglers hold it higher, which shows the arc, but that changes the line's angle to the water and with it the fight that the user set.
 - The reel hand holds the handle and goes round with it; the float and lure casts load back and throw through without a visible stop of the wrist, but at this distance from the eye that reads as natural.
 - Rod bend, drawn only (second pass): BuildRod bows the blank between the hand and the tip, out to the side of the pull (the bend direction turned 70 degrees about the rod), up to 0.3 m at full bend, fullest a little below the middle; the tip it returns and the butt are as before, so the line and the fight are untouched. All three rods share it. Logs/tackle-edit/07-arms/fish-on.jpg: the arc now reads. The fly back-cast elbow is left: the drawn hand holds the grip, so lowering the arm means moving the grip and with it the rod and its tip.
+
+# Pressure: fished-out spots, 2026-12-21
+
+## Three that a player would feel after a few evenings
+1. (Built) A spot fished all evening keeps biting as on the first cast, so there is no reason to move once a good lie is found. Now every fish landed makes its place warier.
+2. The evening's catch out of sight: kept fish go into a bag and the notebook. A stringer in the shallows by the camp, the kept fish hanging on it in the water, would make an evening's work something to look at, and a reason to keep or let go. Needs the camp agent (Camper.GiveFish) and fish bodies in water.
+3. Tomorrow is unreadable: the feeding ground (Feeding) and the hatch (Hatches) are chosen by the day without warning. The evening sky, the swallows low or high, a ring round the moon, could foretell tomorrow's wind and rain and so where the fish will be. Needs the day and wildlife agents.
+
+## Built
+- `Pressure` (Scripts/Fishing/Pressure.cs, pure): each fish landed adds a load at the place it was hooked, full within 10 m and gone at 25 m, fading to a third in 14 h; a place's readiness is 1 / (1 + 0.35 load), at least a quarter. Four fish in an evening leave 0.43 there, 0.64 next morning, 0.96 two days on, and nothing 60 m away. Unit test `ASpotFishedHardGrowsWaryAndRecovers`; 163 pass. Saved as "pressure" (the last 48 catches).
+- It multiplies `Hunger` (every rod: how soon, never how a fish bites; the fights are untouched) and the lake's rises (Water.cs), so a fished-out bay also goes quiet to the eye. Once, casting into a place under 0.55: "여기서 여러 마리를 낚았다. 남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요".
+- Untested in play: whether the camp front, where a new player fishes most, goes too quiet on the first evening (four fish halve it).

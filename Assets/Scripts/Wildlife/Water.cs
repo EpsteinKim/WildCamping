@@ -108,7 +108,7 @@ public class Rings : Creature
         if ((wait -= dt) > 0) return;
         wait = Appetite.Beat;
         if (w.Feet.y - Wildlife.Around(w.Feet) > 12) return;
-        if (Appetite.Rises(w.Feet, w.Depth, Wildlife.Kind, Save.Clock(), () => Random.value, out var at, out float deep, p => (1 + 0.8f * Grounds.In(p)) * (Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.None ? 1 : 2) * (1 + 2 * Lamplight.Edge(p)))) Rise(at, deep); // a hatch brings them up
+        if (Appetite.Rises(w.Feet, w.Depth, Wildlife.Kind, Save.Clock(), () => Random.value, out var at, out float deep, p => (1 + 0.8f * Grounds.In(p)) * (Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.None ? 1 : 2) * (1 + 2 * Lamplight.Edge(p)) * Pressure.Factor(p, Save.Clock()))) Rise(at, deep); // a hatch brings them up
     }
 
     public void Rise(Vector3 p) => Rise(p, w.Depth(p));

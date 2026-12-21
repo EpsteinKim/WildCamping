@@ -307,6 +307,22 @@ public class TackleTests
     }
 
     [Test]
+    public void ASpotFishedHardGrowsWaryAndRecovers()
+    {
+        Pressure.All.Clear();
+        var spot = new Vector3(10, 0, 10);
+        Assert.That(Pressure.Factor(spot, 20), Is.EqualTo(1));
+        for (int i = 0; i < 4; i++) Pressure.Add(spot + Vector3.right * i, 19 + i * 0.2);
+        float evening = Pressure.Factor(spot, 20), aside = Pressure.Factor(spot + Vector3.forward * 60, 20), morning = Pressure.Factor(spot, 20 + 12), later = Pressure.Factor(spot, 20 + 48);
+        TestContext.WriteLine($"after four fish {evening:0.00}, 60 m away {aside:0.00}, next morning {morning:0.00}, two days on {later:0.00}");
+        Assert.That(evening, Is.InRange(0.35f, 0.5f));
+        Assert.That(aside, Is.EqualTo(1));
+        Assert.That(morning, Is.GreaterThan(evening + 0.15f));
+        Assert.That(later, Is.GreaterThan(0.95f));
+        Pressure.All.Clear();
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

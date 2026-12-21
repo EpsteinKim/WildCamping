@@ -17,6 +17,12 @@ public partial class Angler
     /// In coloured water a large fly is seen and a small one lost.
     float SeenFly => !(InStream || Brook.InPool(cast.Fly)) ? 1 : Pattern switch { 2 => 1 + Stream.Muddy, 1 => 1 - 0.6f * Stream.Muddy, _ => 1 - 0.2f * Stream.Muddy };
 
+    /// Once, when a place has been fished hard.
+    void TeachPressure(Vector3 at)
+    {
+        if (Pressure.Factor(at, Save.Clock()) < 0.55f) Hint.Once("pressure", "여기서 여러 마리를 낚았다. 남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요");
+    }
+
     void TeachSpate()
     {
         if (Stream.Muddy > 0.3f && (InStream || Brook.InPool(Sim.FloatPosition)))

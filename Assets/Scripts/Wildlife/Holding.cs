@@ -227,11 +227,32 @@ public class Holding : Creature
     /// Where it swims over that ground, so high that one sees its back: crucians half way up the stems, cruisers a little deeper.
     float High(Group g, Vector3 p, float big = 0)
     {
-        float depth = g.level - w.GroundAt(p), down = Wary.BigDeeper(big, HighSun);
+        // On a cold morning they sink and wait for the sun.
+        float depth = g.level - w.GroundAt(p), down = Wary.BigDeeper(big, HighSun) + 0.3f * ColdNow;
         return g.level - (g.rests ? Mathf.Clamp(depth * (0.55f + down), 0.3f, 0.85f + down) : Mathf.Clamp(depth * (0.4f + down), 0.22f, (g.habit == Habit.Nose ? 0.5f : 0.6f) + down * 2));
     }
 
     static float HighSun => Appetite.Glare(Save.Clock());
+    static float ColdNow => Wary.Cold((float)(Save.Clock() % 24), Weather.At(Save.Clock() - (Save.Clock() % 24) - 2).Cloud);
+
+    /// How broken the surface is over a group in still water; a brook's own flow is reckoned with its habit.
+    float Surface(Group g) => g.habit == Habit.Current ? 0 : Wary.Ripple(Wind.Force * Weather.Now.Wind, Weather.Now.Rain);
+    static float Coloured(Group g) => (g.waters & (Waters.Stream | Waters.Fall)) != 0 ? Spate.At(Save.Clock()) : 0;
+
+    /// Where a brook fish lies: its place in clear water, nearer the shallower bank as the water colours.
+    Vector3 Edge(Group g)
+    {
+        float brown = Coloured(g);
+        if (brown < 0.05f) return g.home;
+        var side = Vector3.Cross(Vector3.up, g.face).normalized;
+        if (w.GroundAt(g.home + side) < w.GroundAt(g.home - side)) side = -side; // towards the shallower side
+        for (float r = 1.4f * brown; r > 0.1f; r -= 0.2f)
+        {
+            var p = g.home + side * r;
+            if (g.level - w.GroundAt(p) > 0.25f) return new Vector3(p.x, Mathf.Max(w.GroundAt(p) + 0.1f, g.home.y), p.z);
+        }
+        return g.home;
+    }
 
     Vector3 Station(Group g, One f, bool first)
     {
@@ -288,10 +309,14 @@ public class Holding : Creature
         f.time -= dt;
         if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
 
-        // Fish that remember being troubled here notice a walker sooner.
+        // Fish that remember being troubled here notice a walker sooner; a rippled surface or brown water hides him.
         float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun) * (1 + 1.2f * Remembers(g));
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
         if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
+        float hides = Wary.Unseen(Surface(g), Coloured(g));
+        rate *= hides;
+        if (hides < 0.65f && f.alarm < Wary.Uneasy && w.pace > 0.6f && Flat(f.at, w.Feet) < 5 && f.Seen)
+            Hint.Once(Coloured(g) > 0.3f ? "spate hides" : "ripple hides", Coloured(g) > 0.3f ? "흙탕물에서는 물고기가 가까이 가도 사람을 잘 못 본다" : "바람에 물결이 일면 물고기가 사람을 잘 못 본다. 다가가기 좋은 때다");
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
         // What a line or a lure has brought to 1 must not calm down before it is acted on.
         if (f.alarm < 1) f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
@@ -347,10 +372,12 @@ public class Holding : Creature
         {
             case Habit.Still:
             case Habit.Current:
-                if (Flat(f.at, g.home) > 0.5f) { Swim(g, f, g.home, 0.5f, dt, false); break; }
+                // In brown water after rain a trout leaves the heavy flow of the middle and lies in the slack at the edge.
+                var lie = g.habit == Habit.Current ? Edge(g) : g.home;
+                if (Flat(f.at, lie) > 0.5f) { Swim(g, f, lie, 0.5f, dt, false); break; }
                 // A trout is never quite at rest in the current; a mandarin moves nothing but its fins.
                 float sway = g.habit == Habit.Current ? 0.16f : 0.015f;
-                var p = g.home + new Vector3(Wave(f.seed, w.Now * 0.3f), Wave(f.seed + 5, w.Now * 0.2f) * 0.3f, Wave(f.seed + 7, w.Now * 0.3f)) * sway;
+                var p = lie + new Vector3(Wave(f.seed, w.Now * 0.3f), Wave(f.seed + 5, w.Now * 0.2f) * 0.3f, Wave(f.seed + 7, w.Now * 0.3f)) * sway;
                 f.at = Vector3.MoveTowards(f.at, p, 0.25f * dt);
                 Pose(f, f.at, g.face, dt);
                 break;
@@ -369,7 +396,8 @@ public class Holding : Creature
                 if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
                 // The second keeps beside the first.
                 var goal = g.fish[0] != f && g.fish[0].doing == Doing.Idle ? g.fish[0].at - g.fish[0].way * 0.5f + Vector3.Cross(Vector3.up, g.fish[0].way) * 0.55f : f.goal;
-                Swim(g, f, goal, (g.rests ? 0.12f : 0.3f) + 0.1f * Wave(f.seed, w.Now * 0.2f), dt);
+                Swim(g, f, goal, ((g.rests ? 0.12f : 0.3f) + 0.1f * Wave(f.seed, w.Now * 0.2f)) * (1 - 0.5f * ColdNow), dt);
+                if (ColdNow > 0.5f && f.Seen && Flat(f.at, w.Feet) < 12) Hint.Once("cold morning", "추운 아침이라 물고기가 깊이 가라앉아 굼뜨다. 해가 들면 올라온다");
                 break;
         }
     }

@@ -78,6 +78,17 @@ public static class Wary
         return signal / (signal + 1.5f * mirror * (sky + glint) + 0.04f);
     }
 
+    // Weather on the fish in sight. Appetite already says how gladly they feed before, in and after rain; these say where they lie and what they see.
+
+    /// 0 to 1: how broken the surface of still water is, by wind (m/s) and rain. Through a broken surface a fish sees little of a walker.
+    public static float Ripple(float wind, float rain) => Mathf.Clamp01(wind / 6 + rain * 0.6f);
+
+    /// Times the alarm a walker raises: a rippled surface hides him, brown water after rain hides him more.
+    public static float Unseen(float ripple, float spate) => (1 - 0.5f * ripple) * (1 - 0.6f * spate);
+
+    /// 0 to 1: a cold morning after a clear night, before the sun has warmed the shallows. `hour` 0 to 24, `cloud` the low cloud of the night.
+    public static float Cold(float hour, float cloud) => Mathf.Clamp01(Mathf.Min((hour - 4) / 1.5f, (9.5f - hour) / 2)) * (1 - cloud);
+
     /// How big a fish is for its kind, 0 the smallest that is met to 1 the largest.
     public static float Bigness(Species s, float kg)
     {

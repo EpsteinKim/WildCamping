@@ -27,6 +27,21 @@ public class TackleTests
         return line;
     }
 
+    /// FishingSounds lets the line hiss out through the rings as fast as Length grows during a cast: a loaded cast has to shoot line at a speed one hears.
+    [Test]
+    public void ALoadedCastShootsLineQuicklyEnoughToBeHeard()
+    {
+        float was = 0, fastest = 0, shot = 0;
+        Cast(60, 1, 4, (l, t) =>
+        {
+            float paid = l.Casting && was > 0 ? (l.Length - was) * 60 : 0;
+            (fastest, shot, was) = (Mathf.Max(fastest, paid), shot + Mathf.Max(0, paid) / 60, l.Length);
+        });
+        TestContext.WriteLine($"fastest {fastest:0.0} m/s, shot {shot:0.0} m");
+        Assert.That(fastest, Is.GreaterThan(2), "the shooting sound starts at 0.5 m/s and is full at 12");
+        Assert.That(shot, Is.GreaterThan(1));
+    }
+
     [Test]
     public void GoodTimingCarriesTheFlyFarAndBadTimingShort()
     {

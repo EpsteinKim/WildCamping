@@ -65,6 +65,7 @@ public static class SoundBuilder
         tackle.strain = Clip("Fishing/strain");
         tackle.hum = Clip("Fishing/hum");
         (tackle.lineAir, tackle.flyReel, tackle.flyRun, tackle.throb) = (Clip("Fishing/line_air"), Clip("Fishing/flyreel"), Clip("Fishing/flyrun"), Clip("Fishing/throb"));
+        tackle.shoot = Clip("Fishing/shoot");
         (tackle.strokes, tackle.tugs, tackle.strips, tackle.pickups, tackle.flyDowns) = (Takes("Fishing/stroke"), Takes("Fishing/tug"), Takes("Fishing/strip"), Takes("Fishing/pickup"), Takes("Fishing/flydown"));
         (tackle.spoons, tackle.minnows, tackle.knocks, tackle.gear, tackle.baits) = (Takes("Fishing/spoon"), Takes("Fishing/minnow"), Takes("Fishing/knock"), Takes("Fishing/gear"), Takes("Fishing/bait"));
         (tackle.snags, tackle.shakes, tackle.frees, tackle.tears, tackle.twigs) = (Takes("Fishing/snag"), Takes("Fishing/shake"), Takes("Fishing/free"), Takes("Fishing/tear"), Takes("Water/reed"));

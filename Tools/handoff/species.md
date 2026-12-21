@@ -3,6 +3,12 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Twentieth round (2026-12-21): fish that remember
+- Memory (Fishing/Memory.cs, saved as "fishMemory" by Holding): frights at places. Angler.Kneel adds the place a released fish was hooked (weight 1); Holding.Scatter adds a group's home when it bolts (0.45). Wariness(p, clock) 0..1 within 15 m: full the rest of that day, then exp(-(hours after midnight) / 18).
+- Holding reads it for its own fish only: the walker's alarm times (1 + 1.2 w), a splash times (1 + 0.5 w), coming to fly or lure times (1 - 0.65 w), and a bolted group stays away up to twice as long. Float bites (Holding's float path included) and fights do not read it; Pressure stays what it was.
+- Hint once, when a group bolts where it already remembers: "이곳 물고기들은 아까 일을 기억한다. 오늘은 쉽게 다가오지 않는다".
+- Test WaryTests.FishRememberAPlaceTheRestOfTheDayThenForget; 168 passed. No picture: nothing new to see but fish leaving sooner.
+
 ## Nineteenth round (2026-12-21): big fish hold differently
 - Wary.Bigness(species, kg) 0..1 over the kind's weights. With Appetite.Glare (high sun on open water): BigShy multiplies the alarm a walker raises (up to 1.8 for the biggest at noon), BigTakes multiplies coming to a fly or lure (0.55 at noon, 1.3 at dusk and night), BigDeeper sends it lower in the water, BigStrays keeps it close to its lie.
 - Holding: One.big; High, Station, the walker's alarm and Work (fly and lure) use them. The float is untouched: Holding's own float path (Notice, Come, Look) and every float bite keep their numbers.

@@ -196,3 +196,4 @@ Weather already changes the appetite (before and after rain, rain itself, the gl
 ## Untested
 Never played. Whether the loons read as "fish there" at 100 to 400 m, and whether the mouth (614 m) is too far on foot; rain often sends them there.
 - When `Silent` speaks (warm, shallow, quiet water), the first-cast teaching of that rod (lure-sink, minnow, drift) waits for a cast into living water, so neither line hides the other.
+- Fly aim, second version (the sound agent found the line no longer paused between false casts): Aim no longer drives the loop. On the forward stroke only, the level part of each running piece's velocity is turned (5 rad/s, never sped up) towards the point 13 m ahead of the eye, from the tip; the back cast is free. TackleCheck.Aim: 1.2 to 2.5 degrees in four casts; the line's speeds through the strokes are now those of the unaimed line.

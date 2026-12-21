@@ -431,11 +431,24 @@ public static class TackleCheck
             player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 0);
             cam.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg, 0, 0);
             for (int i = 0; i < 90; i++) Step();
+            var turns = new System.Collections.Generic.List<string>();
             for (int stroke = 0; stroke < 4; stroke++)
             {
                 angler.Hold = stroke % 2 == 0;
-                for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 3; t += 1 / 60f) Step();
+                // As the sound reads it: the fastest point of the line, and how low that falls within the stroke.
+                float least = float.MaxValue;
+                var was = (Vector3[])line.Points.Clone();
+                for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 3; t += 1 / 60f)
+                {
+                    Step();
+                    float fastest = 0;
+                    for (int i = 0; i < line.Count; i++) fastest = Mathf.Max(fastest, (line.Points[i] - was[i]).magnitude * 60);
+                    System.Array.Copy(line.Points, was, line.Count);
+                    if (t > 0.1f) least = Mathf.Min(least, fastest);
+                }
+                if (stroke < 3) turns.Add($"{least:0.0}");
             }
+            Debug.Log($"AIM {what}: slowest the line gets in each of the first three strokes {string.Join(", ", turns)} m/s");
             for (float t = 0; t < 3; t += 1 / 60f) Step();
             var me = player.transform.position;
             float off = Vector3.SignedAngle(Vector3.ProjectOnPlane(to - me, Vector3.up), Vector3.ProjectOnPlane(line.Fly - me, Vector3.up), Vector3.up);

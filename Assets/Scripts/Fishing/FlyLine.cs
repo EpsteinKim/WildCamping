@@ -44,7 +44,7 @@ public class FlyLine
     readonly float[] light = new float[Room], a = new float[Room], b = new float[Room], c = new float[Room], d = new float[Room];
     readonly Vector3[] way = new Vector3[Room];
     Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
-    Vector3 heading;
+    Vector3 heading, aimWay; // aimWay: the way the eye looks for this stroke, back or forward
     /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
     public Vector3 Aim { get; set; }
     float haul, feed;
@@ -104,7 +104,7 @@ public class FlyLine
     public void Spoil()
     {
         for (int i = 0; i < Count; i++) speed[i] *= 0.15f;
-        (Shoot, pending, running, Loaded, heading) = (0, 0, 0, 0, Vector3.zero);
+        (Shoot, pending, running, Loaded, heading, aimWay) = (0, 0, 0, 0, Vector3.zero, Vector3.zero);
     }
 
     /// One stroke ends and the other begins. The straighter the line lies behind or before the rod, the better it loads.
@@ -118,7 +118,9 @@ public class FlyLine
         heading = at[0] - tip;
         heading.y = 0;
         heading = heading.sqrMagnitude > 0.5f ? -heading.normalized : Vector3.zero;
-        if (Aim.sqrMagnitude > 0.5f) heading = back ? -Aim : Aim; // a caster aims with the rod: the fly goes where he looks
+        // A caster aims with the rod: the fly goes where he looks. Only the side of it: driving the line that way kept it running through the stroke ends (2026-12-21).
+        // The back cast is left free: held to a line it could not swing round behind from a line lying off to one side.
+        aimWay = Aim.sqrMagnitude > 0.5f && !back ? Aim : Vector3.zero;
     }
 
     void Advance(float h, float pull)
@@ -145,7 +147,13 @@ public class FlyLine
                 if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h);
                 if (fast > 3) v.y /= 1 + 2.5f * h;
                 // Aimed, the line hand keeps the running leg in line too: what the leaned rod throws aside dies away.
-                if (fast > 3 && Aim.sqrMagnitude > 0.5f) { var aside = Vector3.Cross(Vector3.up, heading); v -= aside * (Vector3.Dot(v, aside) * Mathf.Min(1, 4 * h)); }
+                if (aimWay != Vector3.zero && Vector3.Dot(v, aimWay) > 3)
+                {
+                    // Turned towards it, never sped up: the loop still dies away at the end of the stroke.
+                    var level = new Vector3(v.x, 0, v.z);
+                    level = Vector3.RotateTowards(level, aimWay * level.magnitude, 5 * h, 0);
+                    v = new Vector3(level.x, v.y, level.z);
+                }
             }
             if (wet > 0)
             {

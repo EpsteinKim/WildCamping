@@ -48,6 +48,7 @@ public static class SoundBuilder
         var feet = player.AddComponent<Footsteps>();
         feet.ground = ground;
         feet.surfaces = ground.terrainData.terrainLayers.Select(l => new Footsteps.Surface { name = l.name, steps = Takes("Steps/" + l.name) }).ToArray();
+        feet.log = Takes("Steps/log");
         feet.water = Takes("Steps/water");
 
         var tackle = player.AddComponent<FishingSounds>();

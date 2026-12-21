@@ -8,7 +8,7 @@ public class Footsteps : MonoBehaviour
     /// In the order of the ground's layers; the names are those of the layers.
     [Serializable] public class Surface { public string name; public AudioClip[] steps; }
     public Surface[] surfaces;
-    public AudioClip[] water;
+    public AudioClip[] water, log;
     public Terrain ground;
 
     CharacterController body;
@@ -59,6 +59,9 @@ public class Footsteps : MonoBehaviour
         var at = transform.position + transform.right * (foot * 0.13f);
         float depth = WaterLevel.Still(transform.position) - transform.position.y;
         float wet = Mathf.InverseLerp(-0.06f, 0.12f, depth);
+        // At the waterline the stones are wet: a little water in every step.
+        float edge = depth is > -0.3f and <= -0.06f ? Mathf.InverseLerp(-0.3f, -0.06f, depth) : 0;
+        if (edge > 0) Voices.Play(water, at, volume * 0.3f * edge, 2, pitch * 1.3f);
         if (wet > 0) Voices.Play(water, at, volume * wet * Mathf.Lerp(0.8f, 1.2f, depth), 2, pitch * Mathf.Lerp(1.08f, 0.8f, depth / 0.9f));
         if (wet > 0) Stream.Splash(at, volume);
         else if (Stream.Damp > 0) Voices.Play(water, at, volume * 0.22f * Stream.Damp, 2, pitch * 1.45f); // shoes full of water
@@ -68,7 +71,10 @@ public class Footsteps : MonoBehaviour
         // Boulders, dead wood and camp things lie on top of the painted ground.
         if (Physics.Raycast(transform.position + Vector3.up * 0.4f, Vector3.down, out var hit, 0.8f, ~0, QueryTriggerInteraction.Ignore) && hit.collider is not TerrainCollider)
         {
-            Voices.Play(Named(hit.collider.name.StartsWith("rock") ? "rock" : "forest"), at, dry, 2, pitch);
+            string what = hit.collider.name.ToLowerInvariant();
+            // Lying trunks and camp wood knock; the earth of a root plate and the rest are forest floor.
+            if (what.Contains("fir") || what.Contains("log") || what.Contains("trunk") || what.Contains("wood") || what.Contains("stump")) Voices.Play(log, at, dry, 2, pitch);
+            else Voices.Play(Named(what.StartsWith("rock") ? "rock" : "forest"), at, dry, 2, pitch);
             return;
         }
         var data = ground.terrainData;

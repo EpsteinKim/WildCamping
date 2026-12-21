@@ -175,6 +175,26 @@ public static partial class SoundCheck
             }
             yield return Stay("new-place-tarn", new Vector3(-322, 0, 1783), 13, 16);
 
+            // --- steps on a lying fir and on wet stones at the waterline
+            var feet = player.GetComponent<Footsteps>();
+            void Tread() => typeof(Footsteps).GetMethod("Step", Hidden).Invoke(feet, new object[] { 0.8f, 1f });
+            var log = FindObjectsByType<CapsuleCollider>().Where(c => c.name.StartsWith("dead_fir")).OrderBy(c => (c.transform.position - home).sqrMagnitude).FirstOrDefault();
+            if (log)
+            {
+                var top = log.ClosestPoint(log.bounds.center + Vector3.up * 5);
+                body.enabled = false; player.transform.position = top + Vector3.up * 0.02f; body.enabled = true;
+                yield return For(0.5f);
+                Open(); for (int i = 0; i < 3; i++) { Tread(); yield return For(0.5f); }
+                Expect(Times("log") == 3 && Times("forest") == 0, $"on a lying fir: log {Times("log")}, forest {Times("forest")}");
+                Close("new-steps-log");
+            }
+            var shoreline = home;
+            for (int i = 0; i < 400; i++, shoreline.x -= 0.1f) { float d = WaterLevel.Still(shoreline) - High(shoreline); if (d is > -0.25f and < -0.1f) break; }
+            Put(shoreline); yield return For(0.5f);
+            Open(); for (int i = 0; i < 3; i++) { Tread(); yield return For(0.5f); }
+            Expect(Times("water") == 3, $"wet stones at the waterline ({WaterLevel.Still(shoreline) - High(shoreline):0.00} m): water {Times("water")}, pebble {Times("pebble")}, grass {Times("grass")}");
+            Close("new-steps-waterline");
+
             // --- where one stands at the fall, and the kinds of lake shore
             IEnumerator At(string name, Vector3 at, float seconds)
             {

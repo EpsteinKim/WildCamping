@@ -1,4 +1,4 @@
-"""Compiles the scripts with Unity's own compiler in seconds, without a Unity turn: python3 Tools/compile.py. Prints errors, then COMPILES or the count. Needs a Library that Unity has used once."""
+"""Compiles the scripts with Unity's own compiler in seconds, without a Unity turn: python3 Tools/compile.py. Prints errors, then COMPILES or the count. Needs a Library that Unity has used once, and again after an .asmdef is added ("no rsp" or missing namespaces): then run Tools/unity.sh TestRun.All "TESTS PASSED" once."""
 import glob, os, re, subprocess, json
 U='/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/'
 D=max(glob.glob('Library/Bee/artifacts/*E.dag'),key=os.path.getmtime); O='Logs/cc'; os.makedirs(O,exist_ok=True)

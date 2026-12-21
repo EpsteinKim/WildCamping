@@ -122,4 +122,78 @@ public static class FixesCheck
         File.WriteAllText("Logs/lines.txt", log.ToString());
         Debug.Log("LINES PROBED\n" + log);
     }
+
+    static Camera cam;
+    static RenderTexture rt;
+
+    static void Shot(string name, Vector3 from, Vector3 to, float lens = 55)
+    {
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+        cam.fieldOfView = lens;
+        cam.targetTexture = rt;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Object.FindAnyObjectByType<Day>().Show(13);
+        for (int i = 0; i < 30; i++) cam.Render();
+        RenderTexture.active = rt;
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+        Directory.CreateDirectory("Logs/water");
+        File.WriteAllBytes($"Logs/water/{name}.jpg", image.EncodeToJPG(88));
+        Object.DestroyImmediate(image);
+    }
+
+    /// Rings of rising fish on the brook, a ring on the lake in a wind with and without the boost, and the trickle into the tarn.
+    public static void Water()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        cam = Camera.main;
+        rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        // On whatever is uppermost: the tarn's shore is rock laid over the terrain.
+        Vector3 On(Vector2 p, float up) => new(p.x, Mathf.Max(ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y, Physics.Raycast(new Vector3(p.x, 1500, p.y), Vector3.down, out var hit, 1600) ? hit.point.y : -99) + up, p.y);
+
+        // The brook: three rises at different ages in a pool, seen from 7 m up the bank.
+        var k = Brook.Down.Where(n => n.s > 200 && n.s < 380 && n.deep > 0.45f).OrderByDescending(n => n.deep).First();
+        var across = new Vector2(-k.along.y, k.along.x);
+        var rings = new Vector4[8];
+        var force = new float[8];
+        for (int i = 0; i < 8; i++) rings[i].z = -1;
+        var spots = new[] { (0f, 0f, 0.5f, 1f), (1.5f, -0.3f, 1.4f, 1), (-0.8f, 0.4f, 2.4f, 0.45f) };
+        for (int i = 0; i < spots.Length; i++) { var c = k.at + k.along * spots[i].Item1 + across * spots[i].Item2; rings[i] = new Vector4(c.x, c.y, spots[i].Item3, 1.2f); force[i] = spots[i].Item4; }
+        Shader.SetGlobalVectorArray("_RiseRings", rings);
+        Shader.SetGlobalFloatArray("_RiseForce", force);
+        var water = new Vector3(k.at.x, k.level, k.at.y);
+        var eye = On(k.at + across * (k.half + 6.5f) - k.along * 2, 1.65f);
+        Shot("brook-rises", eye, water);
+        for (int i = 0; i < 8; i++) rings[i].z = -1;
+        Shader.SetGlobalVectorArray("_RiseRings", rings);
+        Shot("brook-plain", eye, water);
+
+        // The lake in a strong wind: on the left a ring as before, on the right as it is now drawn, both 7 m out.
+        var lake = Object.FindAnyObjectByType<Angler>().water;
+        lake.largeWindSpeed = lake.ripplesWindSpeed = Wind.Speed * 1.8f;
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        // Where a new journey starts: on the east shore, looking out west.
+        var from = GameObject.Find("Player").transform.position + Vector3.up * 1.65f;
+        var out_ = Enumerable.Range(0, 32).Select(a => Quaternion.Euler(0, a * 11.25f, 0) * Vector3.forward).OrderBy(d => ground.SampleHeight(from + d * 7) + ground.transform.position.y).First();
+        foreach (var (side, height, reach) in new[] { (-2f, 0.055f, 1.6f), (2f, 0.055f * (1 + 1.6f), 1.6f * 1.25f) })
+        {
+            var d = new GameObject("Ring try").AddComponent<UnityEngine.Rendering.HighDefinition.WaterDecal>();
+            d.material = life.ring; d.resolution = new Vector2Int(256, 256);
+            d.transform.position = from + out_ * 7 + new Vector3(0, 0, side);
+            d.transform.position = new Vector3(d.transform.position.x, 0, d.transform.position.z);
+            float wide = Mathf.Lerp(0.25f, reach, 0.6f) * 2;
+            d.regionSize = new Vector2(wide, wide);
+            d.amplitude = height * 0.7f;
+        }
+
+        // The trickle into the tarn, seen from the water in front of it, near and from a cast away.
+        var mouth = GameObject.Find("Rill").transform.position;
+        var rill = GameObject.Find("Rill water").GetComponent<MeshRenderer>().bounds;
+        var into = mouth - rill.center; into.y = 0; into.Normalize();
+        Shot("rill-near", mouth + into * 3 + Vector3.up * 1.2f, rill.center);
+        Shot("rill-far", mouth + into * 8 + Vector3.up * 1.4f, rill.center);
+        Debug.Log("WATER SHOT");
+    }
 }

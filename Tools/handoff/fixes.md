@@ -38,3 +38,10 @@
 - 고침: -tarncheck를 목록에 넣음. 이 작업 트리에서 빌드한 게임으로 `Tools/check_tarn.sh fish`: 곤들매기 0.18 kg, 은곤들매기 2.47 kg 모두 산정 호수, ok(Logs/tarn/run-01). `signs`: ok(Logs/tarn/run-02).
 - 남은 위험: -campcheck, -boatcheck, -daycheck, -tacklecheck, -framecheck도 목록에 없다. 이 시험들은 시작 화면을 거치고, 끝날 때 Save.Write로 사용자의 저장을 덮어쓸 수 있다. 온천 시험(springsaved)처럼 저장을 일부러 쓰는 것도 있어 건드리지 않았다.
 - 돌판 손끝(map and stone, lay-01 -100 mm): 끼임이 아니다. 돌판 두께가 45 mm라 -57 mm, -100 mm는 손끝이 돌 밑면 아래, 즉 가장자리를 밑에서 받쳐 쥔 것이다. lay-01, lay-02 사진에도 손가락이 돌을 뚫지 않는다. 고치지 않음.
+
+## 물 읽기 표시 (2026-12-21)
+- 개울의 솟음 고리: 개울 물은 HDRP 물 표면이 아니라 메시라서 Rings의 물 데칼이 닿지 않았다. Rings.Drop이 개울(Brook.Level이 있는 곳, 폭포 웅덩이와 온천 포함)이면 고리를 `_RiseRings`/`_RiseForce` 전역 배열(8개)에 넣고, Tick마다 Brook.Drift로 흘려 보내며 나이를 먹인다. StreamWater.hlsl의 RiseRings가 호수 데칼과 같은 모양(앞머리 뒤의 짧은 물결 묶음, 퍼지며 사라짐)으로 법선을 기울인다.
+- 바람 속 호수 고리: Wind.Force가 3 m/s를 넘으면 높이를 최대 2.6배, 퍼짐을 최대 1.25배(9 m/s에서). 보통 오후(5 m/s)에는 1.5배. 바람이 셀 때 고리가 거품이나 선으로 그려지지 않고 물결만 커진다.
+- 산정 호수 유입구: LiesBuilder.Runnel이 돌줄을 따라 좁은 물 띠(개울과 같은 stream_water 재질, 가파른 곳은 빠르고 부서진 물)를 깔고, Rill이 trickle.wav를 작게(0.45, 1.2 m부터 줄어듦) 튼다. 띠는 큰 바위를 타고 내려와 앞에서는 바위 앞의 가는 폭포로 보이고 위쪽은 가려진다. 돌들이 가파른 벽을 따라 올라가 앞에서 보면 쌓인 것처럼 보인다(전부터 있던 배치).
+- 확인: `Tools/unity.sh FixesCheck.Water "WATER SHOT"`(세계를 지은 뒤), 사진 Logs/water/brook-rises.jpg와 brook-plain.jpg(같은 자리, 고리 없이), rill-near.jpg, rill-far.jpg. 단위 시험 `Tools/unity.sh TestRun.All "TESTS PASSED"` 136개 통과.
+- 확인 못 한 것: 호수 데칼이 편집기에서 그려지지 않아 바람 속 고리는 사진으로 보지 못했다. 게임에서 볼 것: 바람 센 날 7 m 밖의 솟음, 개울에서 고리가 물살 따라 흘러가는지, 유입구 소리.

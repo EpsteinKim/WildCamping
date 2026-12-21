@@ -118,6 +118,7 @@ public static class LiesBuilder
         Physics.SyncTransforms();
         // The tarn's shore is rock laid over the terrain: stand the stones on whatever is uppermost.
         float Top(Vector2 q) => Physics.Raycast(new Vector3(q.x, global::Tarn.Level + 40, q.y), Vector3.down, out var hit, 80, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : Y(q);
+        Runnel(root, mouth, up, Top);
         for (int i = 0; i < 9; i++)
         {
             var q = mouth + up * (i * 0.9f + R(-0.2f, 0.2f)) + new Vector2(up.y, -up.x) * R(-0.45f, 0.45f);
@@ -129,8 +130,42 @@ public static class LiesBuilder
         }
         var rill = new GameObject("Rill", typeof(Rill)).transform;
         rill.SetParent(root, false);
+        rill.GetComponent<Rill>().trickle = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Stream/trickle.wav");
         rill.position = new Vector3(mouth.x, global::Tarn.Level, mouth.y) + (Vector3.right * fall.x + Vector3.forward * fall.y) * 0.6f;
         Debug.Log($"LIES tarn rill at {rill.position}, up the slope {up}, stones from {mouth} ground {Y(mouth):0.00}, top {Top(mouth):0.00}");
+    }
+
+    /// The water of the trickle: a narrow sheet of the brook's own water down between the stones and a little way into the tarn, quick and broken where it is steep.
+    static void Runnel(Transform root, Vector2 mouth, Vector2 up, System.Func<Vector2, float> top)
+    {
+        const int across = 4;
+        const float step = 0.3f, from = -0.9f, to = 8.6f;
+        var aside = new Vector2(up.y, -up.x);
+        var s = new StreamBuilder.Shape();
+        int rows = 0;
+        for (float a = to; a >= from - 1e-3f; a -= step, rows++)
+        {
+            // It wanders a little, and is wider where it slows near the bottom.
+            var mid = mouth + up * a + aside * ((Mathf.PerlinNoise(a * 0.35f, 7) - 0.5f) * 0.6f);
+            float half = Mathf.Lerp(0.32f, 0.17f, Mathf.Clamp01(a / to)) * (0.8f + 0.4f * Mathf.PerlinNoise(a * 0.9f, 3));
+            float steep = Mathf.Clamp01((top(mid + up * 0.5f) - top(mid - up * 0.5f)) / 0.6f), speed = Mathf.Lerp(0.5f, 1.3f, steep) * (a < 0 ? Mathf.Clamp01(1 + a) : 1);
+            float ends = Mathf.Clamp01((to - a) / 0.8f) * Mathf.Clamp01((a - from) / 0.6f);
+            for (int i = 0; i < across; i++)
+            {
+                float t = i / (across - 1f) * 2 - 1;
+                var q = mid + aside * (t * half);
+                float y = Mathf.Max(top(q) + 0.025f + 0.02f * (1 - t * t), global::Tarn.Level + 0.005f);
+                s.points.Add(new Vector3(q.x, y, q.y));
+                var down = new Vector3(-up.x, 0, -up.y);
+                s.tangents.Add(new Vector4(down.x, -steep * 0.3f, down.z, 1));
+                s.uvs.Add(new Vector2(t * half, to - a));
+                s.colours.Add(new Color(speed / 5, Mathf.Clamp01(steep * 0.9f + 0.25f * Mathf.PerlinNoise(a * 1.7f, t * 2 + 11) - 0.1f), 0, ends * Mathf.Lerp(0.6f, 1, 1 - t * t)));
+            }
+        }
+        s.Weave(0, rows, across);
+        var mesh = s.Save("rill_water");
+        if (mesh.normals.Average(n => n.y) < 0) { mesh.triangles = mesh.triangles.Reverse().ToArray(); mesh.RecalculateNormals(); }
+        StreamBuilder.Put(root, "Rill water", mesh, AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_water.mat"), false);
     }
 
     static void Fallen(Transform root, Vector2 butt, float skew, System.Collections.Generic.List<Shallows.Haunt> haunts)

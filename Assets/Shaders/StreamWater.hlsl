@@ -3,6 +3,26 @@
 TEXTURE2D(_StreamNoise); // xy: slope of ripples, z: their height, w: foam, dense where it holds longest
 SAMPLER(sampler_StreamNoise);
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down
+float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
+float _RiseForce[8];
+
+// Slope of the rings of rising fish: a packet of short ripples behind a front that spreads and dies, as the lake's decal.
+float3 RiseRings(float3 p)
+{
+    float2 slope = 0;
+    [unroll] for (int i = 0; i < 8; i++)
+    {
+        float4 r = _RiseRings[i];
+        UNITY_BRANCH if (r.z >= 0)
+        {
+            float life = 1.1 + r.w * 1.1, t = saturate(r.z / life), front = lerp(0.25, r.w, 1 - (1 - t) * (1 - t));
+            float2 d = p.xz - r.xy;
+            float away = length(d), behind = front - away, packet = exp(-pow((behind - 0.13) / 0.15, 2));
+            slope += d / max(away, 0.02) * sin(behind * 31) * packet * _RiseForce[i] * (1 - t) * (1 - t) * smoothstep(0, 0.05, r.z) / (1 + 0.5 * front);
+        }
+    }
+    return float3(slope.x, 0, slope.y);
+}
 
 // The pattern is carried along by the current. Two copies take turns, so that it never shears for long.
 float4 Carried(float2 uv, float2 way, float scale, float time, float life)
@@ -52,6 +72,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     slope *= rough * calm;
     float3 rings = 0;
     Rings_float(p, rings);
+    rings += RiseRings(p) * 3.5;
 #ifdef WARM
     rings += WarmRings(p);
 #endif

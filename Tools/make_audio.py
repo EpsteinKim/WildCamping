@@ -782,6 +782,10 @@ def kinds():
     for i in range(3):
         x = put(silence(0.45), noise(0.08, 200, 2500) * fade(0.08, 0.02) * 0.5, 0)
         save(f"Climb/bump_{i}", edges(put(put(x, ring([rng.uniform(90, 130), 240], [0.03, 0.015], [1, 0.4], 0.2), 0, 0.8), sweep([(0, 700, 0), (0.3, 1800, 1), (1, 900, 0)], 0.8, 0.25) * 0.3, 0.01), 0.002, 0.08), -24)
+    # A lure that sinks its hook into sunken wood: a dull hollow tock and the timber groaning as the line comes tight.
+    for i in range(2):
+        x = put(silence(0.8), wood(rng.uniform(1.4, 1.8), 0.5, 0.5), 0)
+        save(f"Fishing/snagwood_{i}", edges(put(x, creak(0.35, 30, 55, (190, 420, 800)), 0.07, 0.25), 0.002, 0.15), -24)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

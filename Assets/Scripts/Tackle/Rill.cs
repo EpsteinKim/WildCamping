@@ -10,9 +10,11 @@ public class Rill : MonoBehaviour
     Transform eye;
     float wait;
 
+    AudioSource sound;
+
     void Start()
     {
-        if (trickle) Voices.Run(Voices.Source("Rill", transform, trickle, 1.2f), 0.45f);
+        if (trickle) sound = Voices.Source("Rill", transform, trickle, 1.2f);
     }
 
     void OnEnable() => Mouths.Add(transform.position);
@@ -20,6 +22,8 @@ public class Rill : MonoBehaviour
 
     void Update()
     {
+        // Heard from a few steps, by the ambience setting, and resting when nobody is near.
+        if (sound) Voices.Run(sound, eye && (eye.position - transform.position).sqrMagnitude < 30 * 30 ? 0.45f * SoundLevels.Ambience : 0);
         if ((wait -= Time.deltaTime) > 0) return;
         wait = Random.Range(0.45f, 0.8f);
         if (!eye) eye = Camera.main ? Camera.main.transform : null;

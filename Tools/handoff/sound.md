@@ -76,20 +76,28 @@ Read from the code of integrate 1c4dcc1 and the pad worktree agent-ae92feafae012
 
 | Seen or touched | Sound | Verdict |
 |---|---|---|
-| A rill's mouth (Rill.Mouths: rings where a trickle enters still water) | none | FILLED: Stream/trickle at 1.35 pitch from the nearest mouth within 30 m (Waterside) |
+| A rill's mouth (Rill.Mouths: rings where a trickle enters still water) | none | FILLED: LiesBuilder gives Rill its own Stream/trickle; Rill now runs it by the ambience setting and rests it beyond 30 m (my Waterside copy taken out) |
 | Hook taken out at the let-go (Angler: unhooked) | none | FILLED: Fishing/unhook, new TackleSound.Unhook |
 | Let-go, from the bank or over the rail | Ripple says FishRise/Splash, FishWater.Heard turns it into dip, bolt and crash while kneeling | ok; over the rail not heard in a test |
-| Snag on wood, ground or weed; shake; free; break | snag (lower in weed), shake, free, tear in weed, snap | ok; wood and ground sound alike: GAP, small |
+| Snag on wood, ground or weed; shake; free; break | snag (lower in weed), shake, free, tear in weed, snap | FILLED: in sunken wood Fishing/snagwood, a hollow tock and the timber groaning (Angler.SnagOnWood) |
 | Fallen firs and weed beds | only through the lure (above) and the hull (lilies) | ok |
-| Boat runs onto a log | BoatSounds.Strike: knock and gravel | gravel on wood is borrowed: GAP, small |
+| Boat runs onto a log | BoatSounds.Strike: knock and gravel | FILLED: gravel only where a rock, stone or boulder is within 0.4 m, a lower knock on wood |
 | Stone: lay, turn, eat; mushroom and garlic | Camp/lay (higher for herbs), peel and fresh hiss, Camp/bite | ok |
 | Karabiner into a piton, piton torn out, rope catching a fall, body on rock | none | FILLED: ClimbSounds, Climb/clip, rip, rope, bump |
 | Breath on the wall (ClimbEvent.Breath) | none | GAP: left silent on purpose until someone listens; a voice is easy to get wrong |
-| Death after a fall (Falls.Died) | none | GAP; landing has Footsteps' thud |
+| Death after a fall (Falls.Died) | none | FILLED: a soft low knock, and a low-pass on the listener that follows Falls.Darkness down to 300 Hz and back as the light returns (ClimbSounds; the filter is the one Spring uses for sinking, found once it is first dark) |
 | Pad rumble moments (Feel.cs): bump, knock, nibble, take, strike, leap, snap, landed, axe split, wedged, missed, grab, slip, piton, rope, fall | each has a sound now | ok, except Death (above) |
 | Crows and buzzards calling at night | Birds lets them call | FIXED in AnimalSounds: silent at night |
 
 Night forest: it was -31 dB, louder than the wood by day, with owls at the ear (0.68) because an owl 45 m off played at full. Now owls carry 25 m at full (0.3 at the ear), crickets 0.3 instead of 0.4: -32.9 dB in a gust of 0.59, where trees in the wind are most of it, about the day wood (-33.1, gust 0.37). Judged right: the night is not quieter than the wind makes it, but nothing near calls.
+
+## Music, audited 2026-12-21 (read from Music.cs and its callers; nothing heard)
+Seven CC0 pieces, 17 minutes in all: dawn 1 (2.5 min), dusk 2 (2.2, 1.0), fire 2 (3.2, 2.0), view 2 (1.1, 5.6). A day is 40 minutes.
+- Silence: first piece after 70 to 160 s, then 6 to 13 minutes between pieces; a piece is not played again within 45 minutes. Never constant: right.
+- An hour of fishing at the camp shore covers a day and a half: dawn (about 5 min of real time) and dusk (about 5 min) are the only moments away from the fire, so two or three pieces an hour, none from 8 to 17:30. The water is the music then: right for this game.
+- Repetition: dawn has one piece, so it can play only every other morning (45 min rule); the view and fire pairs alternate. More pieces would help most at dawn. Not added: none chosen without listening.
+- Places: first arrival at the pass, the tarn (Pond) and the summit, the first bath in the spring, a summit stone, and landing an old fish ask for a piece. The north wall itself asks nothing; its top counts as a high place (View when still). Night had nothing but the fire.
+- What was wrong, and changed: a piece could begin with a fish on the line, in heavy rain or while the screen was dark after a fall; now none begins then (Music.Hushed, also for Ask). A fish hooked during a piece now ducks it to 35 % over 3 s and lets it back after. Late evening (20:30 to 23:30) standing still within 25 m of water is now a dusk moment.
 
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
@@ -102,7 +110,7 @@ Night forest: it was -31 dB, louder than the wood by day, with owls at the ear (
 
 ## State on 2026-12-21
 Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 137 passed, 0 failed (SoundTests: the voice of each kind).
-Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-13 (-w): 59 ok, 0 WRONG, no exception in the player log; it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-15: 59 ok, 0 WRONG, no exception in the player log (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
 
 What the check measures now:
 - "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.

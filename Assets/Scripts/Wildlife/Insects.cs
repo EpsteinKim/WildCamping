@@ -12,6 +12,12 @@ public class Midges : Creature
     readonly Speck[][] at = { new Speck[Each], new Speck[Each] };
     readonly Vector3[] seeds = new Vector3[Each];
     readonly float[] shown = new float[2];
+    // The frame each cloud was last drawn in, its place then, and how many specks: motion vectors only from one frame to the next.
+    readonly int[] drawnFrame = { -9, -9 }, drawnCount = new int[2];
+    readonly Vector3[] drawnMiddle = new Vector3[2];
+    readonly int[] queued = { -1, -1 };
+    static int renders;
+    static bool counting;
     Mesh speck;
 
     protected override void Begin()
@@ -61,6 +67,10 @@ public class Midges : Creature
         float t = w.Now * (mayfly ? 0.45f : 1), pixel = 2 * Mathf.Tan(w.eye.fieldOfView * Mathf.Deg2Rad / 2) / w.eye.pixelHeight;
         var drift = w.Breeze.normalized * 0.25f * Wave(c + 9, t * 0.3f);
         int n = Mathf.RoundToInt(Each * shown[c] * (mayfly ? 0.35f : 1));
+        // A cloud that is new or has moved on has no last frame to blur from: its old places would draw a streak for a frame.
+        bool fresh = drawnFrame[c] != Time.frameCount - 1 || (drawnMiddle[c] - middle[c]).sqrMagnitude > 0.01f;
+        int had = fresh ? 0 : drawnCount[c];
+        (drawnFrame[c], drawnCount[c], drawnMiddle[c]) = (Time.frameCount, n, middle[c]);
         for (int i = 0; i < n; i++)
         {
             var s = seeds[i];
@@ -70,8 +80,17 @@ public class Midges : Creature
             // Never thinner than a pixel or they flicker.
             // On a mayfly evening they are larger and few, and climb and drop more slowly: what a fish rises to, and the fly to match.
             float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 2.2f);
-            at[c][i].prevObjectToWorld = at[c][i].objectToWorld;
+            var before = at[c][i].objectToWorld;
             at[c][i].objectToWorld = Matrix4x4.TRS(p, Quaternion.Euler(20, s.x * 40 + t * 90 * Wave(s.y, t), 0), Vector3.one * size);
+            at[c][i].prevObjectToWorld = i < had ? before : at[c][i].objectToWorld;
+        }
+        // Outside play a frame does not end between ticks, and editor pictures tick for seconds before they render: every draw would pile up
+        // into the picture, each speck's whole path a white tangle. There one draw waits for each render.
+        if (!Application.isPlaying)
+        {
+            if (!counting) { counting = true; UnityEngine.Rendering.RenderPipelineManager.endContextRendering += (_, _) => renders++; }
+            if (queued[c] == renders) return;
+            queued[c] = renders;
         }
         Graphics.RenderMeshInstanced(new RenderParams(w.midge) { worldBounds = new Bounds(middle[c], Vector3.one * 4), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object }, speck, 0, at[c], n);
     }

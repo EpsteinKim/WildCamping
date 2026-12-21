@@ -278,4 +278,42 @@ public static class FixesCheck
         File.WriteAllText("Logs/shelf.txt", log.ToString());
         Debug.Log("SHELF READ");
     }
+
+    /// Midge clouds at dusk over the lake, the eye on them through ten seconds of ticks before the picture: the case that piled every draw into a white tangle. Logs/water/midges-dusk.jpg.
+    public static void Midges()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        Save.Clock = () => 19.4;
+        Wildlife.Hour = () => 19.4f;
+        cam = Camera.main;
+        rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        // To the water's edge west of where a journey starts: they hang over the water and the grass by it.
+        var player = GameObject.Find("Player").transform;
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        float Y(Vector3 q) => ground.SampleHeight(q) + ground.transform.position.y;
+        var feet = player.position;
+        while (Y(feet) > 0.1f) feet.x -= 0.25f;
+        feet.y = Y(feet);
+        player.position = feet + Vector3.right * 1.5f;
+        Physics.SyncTransforms();
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        life.Begin();
+        Object.FindAnyObjectByType<Day>().Show(19.4);
+        var midges = life.Get<global::Midges>();
+        var middle = (Vector3[])typeof(global::Midges).GetField("middle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(midges);
+        for (int i = 0; i < 600; i++) life.Tick(1 / 60f); // the clouds find their places and thicken
+        var eye = cam.transform.position;
+        var at = (middle[0] - eye).sqrMagnitude < (middle[1] - eye).sqrMagnitude ? middle[0] : middle[1];
+        cam.transform.rotation = Quaternion.LookRotation(at + Vector3.up * 0.3f - eye);
+        for (int i = 0; i < 600; i++) life.Tick(1 / 60f);
+        cam.targetTexture = rt;
+        BodyCheck.Render(cam, 22);
+        RenderTexture.active = rt;
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+        Directory.CreateDirectory("Logs/water");
+        File.WriteAllBytes("Logs/water/midges-dusk.jpg", image.EncodeToJPG(90));
+        Debug.Log($"MIDGES SHOT clouds at {middle[0] - eye} and {middle[1] - eye}, shown {string.Join(" ", (float[])typeof(global::Midges).GetField("shown", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(midges))}");
+    }
 }

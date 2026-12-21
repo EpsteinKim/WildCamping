@@ -354,4 +354,27 @@ s.lathe([(-.006, 0), (-.006, .0042), (-.0052, .0046), (-.0046, .0026), (.0046, .
 s.lathe([(-.0045, .0026)] + [(-.0045 + k * .0009, .0036 + .00012 * (k % 2)) for k in range(1, 10)] + [(.0045, .0026)], 'thread', 32, 1)
 made.append(s.done('bobbin', 40))
 
+# ---------------------------------------------------------------- the nymph on a size 14 hook, as the dry fly's: a gold bead at the eye, a dubbed body tapering back,
+# a dark wing case over the thorax, a few legs, short tails; and the indicator, a tuft of orange yarn on a little rubber ring (origin in its middle)
+s = Solid(); H = .011
+hook(s, H, (0, 0, 0), up=-1, wire=.00028)
+s.lathe([(-.0021, .0001), (-.0019, .0011), (-.0011, .0018), (-.0003, .0011), (-.0001, .0001)], 'bead', 18, 2, (0, .0002, -.0004))
+body = [(0, .0003, -H + .0004 + t * .0083) for t in np.linspace(0, 1, 16)]
+s.tube(body, lambda t: .0005 + .0009 * t ** 1.3 + .00012 * math.sin(t * 40), 'feather', 10)
+s.tube([(math.cos(a) * .0008, .0003 + math.sin(a) * .0008, -H + .0012 + a / TAU * .0012) for a in np.linspace(0, TAU * 4, 80)], .0001, 'rib', 4)
+s.tube([(0, .0014, -.0062), (0, .0018, -.0042), (0, .0014, -.0026)], (.0013, .00035), 'rib', 8)  # the wing case
+for side in (-1, 1):
+    for k in range(2):
+        z = -.0045 + k * .0012; s.tube([(side * .0008, -.0002, z), (side * .0028, -.0012, z - .0012), (side * .0034, -.0019, z - .0024)], lambda t: .00012 * (1 - .7 * t), 'feather', 3)
+for i in range(3):
+    q = (i - 1) * .3; s.tube([(0, .0003, -H + .0005), (math.sin(q) * .0035, .0006, -H - .0035)], lambda t: .0001 * (1 - .8 * t), 'feather', 3)
+made.append(s.done('nymph', 50))
+s = Solid()
+yrng = np.random.default_rng(41)
+for i in range(30):
+    d = yrng.normal(0, 1, 3); d[1] = abs(d[1]) * 1.2; d /= np.linalg.norm(d)
+    s.tube([(0, .002, 0), tuple(np.add((0, .002, 0), d * (.009 + yrng.normal(0, .0015))))], lambda t: .0011 * (1 - .5 * t), 'yarn', 5)
+s.ring((0, .001, 0), (0, 1, 0), .0022, .0009, 'rubber', steps=16)
+made.append(s.done('indicator', 50))
+
 export(made)

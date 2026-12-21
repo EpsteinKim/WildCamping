@@ -1353,8 +1353,7 @@ public static class TackleCheck
         Debug.Log($"NYMPH fly {line.Fly.y - node.level:0.00} under the surface, indicator piece {line.Indicator} at {line.Points[Mathf.Max(0, line.Indicator)].y - node.level:0.00}");
         Call(angler, "Come", line.Fly);
         Debug.Log($"NYMPH comer {Of<Species>(angler, "comer")?.name ?? "none"}");
-        if (Of<Chase>(angler, "chase") == null) // nowhere deep enough round it for one to come from: bring it from below, as Come would
-            Call(angler, "Begin", line.Fly + new Vector3(node.along.x, 0, node.along.y) * -0.8f + Vector3.down * 0.15f, line.Fly, true);
+        Debug.Log($"NYMPH come found a place: {Of<Chase>(angler, "chase") != null}");
         var chase = Of<Chase>(angler, "chase");
         for (int i = 0; i < 600 && chase != null && chase.State != ChaseState.Taken; i++) { Step(); chase = Of<Chase>(angler, "chase"); }
         Debug.Log($"NYMPH chase {(chase == null ? "none" : chase.State.ToString())}");

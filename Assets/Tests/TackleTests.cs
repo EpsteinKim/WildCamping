@@ -767,4 +767,40 @@ public class TackleTests
         Assert.That(Vector3.Distance(nymph.Fly, mouth), Is.LessThan(0.01f), "the fish has it");
         Assert.That(nymph.Points[k].y, Is.LessThan(before.y - 0.02f), "and the indicator dips");
     }
+
+    /// The narrow run the nymph was first tried in (TackleCheck.Nymph): a pocket 2.6 m across and 3.4 m long, 0.8 m deep in the middle, between
+    /// shallow riffles, at 0.3 m/s. In the brook itself the dry fly's rule (from 1.2 to 2.4 m round it, out of water 0.3 m deep) found no place there;
+    /// how often it does in this smoothed model is only written out. Along the drift line close by, a nymph anywhere in the deep middle is come to.
+    [Test]
+    public void ANymphInANarrowRunIsComeTo()
+    {
+        const float half = 1.3f, length = 1.7f, deep = 0.8f;
+        float Bed(Vector3 p) => -Mathf.Max(0.12f * (1 - Mathf.Min(1, (p.x / half) * (p.x / half))), deep * (1 - Mathf.Min(1, (p.x / half) * (p.x / half))) * (1 - Mathf.Min(1, (p.z / length) * (p.z / length)))) + Mathf.Max(0, Mathf.Abs(p.x) - half) * 0.5f;
+        var flow = new Vector3(0, 0, -0.3f);
+        var rng = new System.Random(5);
+        float R() => (float)rng.NextDouble();
+        int nymph = 0, dry = 0, tries = 0;
+        for (float x = -0.6f; x <= 0.61f; x += 0.1f)
+            for (int k = 0; k < 10; k++, tries++)
+            {
+                var at = new Vector3(x, 0, -0.6f + k * 0.13f); // the nymph drifting through the deep middle
+                var bait = new Vector3(x, Mathf.Max(Bed(at) + 0.05f, -0.6f), at.z);
+                if (Approach.Nymph(bait, 0, flow, Bed, R) is { } from)
+                {
+                    nymph++;
+                    Assert.That(Vector3.Distance(new Vector3(from.x, 0, from.z), new Vector3(bait.x, 0, bait.z)), Is.LessThan(0.9f), "close by");
+                    Assert.That(from.y, Is.GreaterThan(Bed(from)) & Is.LessThan(0), "in the water, off the bed");
+                }
+                // The dry fly's rule, as Angler.Come has it.
+                for (int i = 0; i < 16; i++)
+                {
+                    var p = bait + Quaternion.Euler(0, R() * 360, 0) * Vector3.forward * Mathf.Lerp(1.2f, 2.4f, R());
+                    if (Bed(p) > -0.3f) continue;
+                    dry++;
+                    break;
+                }
+            }
+        TestContext.WriteLine($"nymph {nymph}/{tries}, dry rule {dry}/{tries}");
+        Assert.That(nymph, Is.EqualTo(tries), "a nymph anywhere in the run is come to");
+    }
 }

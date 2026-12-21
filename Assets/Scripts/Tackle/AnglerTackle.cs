@@ -470,6 +470,11 @@ public partial class Angler
         }
         patience = 4;
         if (comer == null) return;
+        if (Way == Tackle.Fly && Nymph) // deep and close along the drift, not round it from the open water as for a dry fly
+        {
+            if (Approach.Nymph(bait, waterAt, cast.Flow[0], GroundAt, () => Random.value) is { } near) Begin(near, bait, false);
+            return;
+        }
         for (int i = 0; i < 16; i++)
         {
             var from = bait + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (Way == Tackle.Fly ? Random.Range(1.2f, 2.4f) : jigging ? 1.5f : 5);

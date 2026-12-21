@@ -30,7 +30,8 @@
 2. `Tools/check_new.sh > Logs/check_new-<날짜>.txt` 백그라운드. 이번 주 새 단계: tackle의 rises snag boat release reading, stream walk, sound.
 3. 그 밖에 담당이 적은 명령: `Tools/check_pad.sh`(PadCheck.Build 먼저), `Tools/check_tackle.sh reading fly pool snag`, 수첩 `NotebookCheck.Pages`, 빛 `HoldingCheck.Glare`, 각 Tools/handoff/*.md.
 4. `Tools/check_all.sh -s`로 성능. 저녁 54~56fps 세 곳과 새로 놓은 것들의 비용.
-5. 사진을 직접 본다. 통과하면 integrate를 main에 합치고 `Builds/Play`를 바꾼다.
+   - 12-22 새로 볼 것: 호수 고리 데칼 2048(WildlifeBuilder.LakeRings, 무거우면 1024), 물보라 입자 240/48, 새 채비와 물고기 그림은 WorldBuilder.Build 뒤에야 보임.
+5. 사진을 직접 본다. 게임에서 직접 볼 것: 걸린 물고기를 따라오는 무리, 산정 호수 어귀 밝은 띠(물 컴포넌트 끄고), 받침대 낚싯대 실감기, 안내 줄 두 개 배치, 약한 입질이 안내 없이 읽히는지. 통과하면 integrate를 main에 합치고 `Builds/Play`를 바꾼다.
 
 ## 시험하는 법 (요령)
 - **시험이 도는 동안 integrate 작업 폴더의 파일을 바꾸지 않는다.** 합치기는 시험이 끝난 뒤.

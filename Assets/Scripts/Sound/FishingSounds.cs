@@ -14,7 +14,7 @@ public class FishingSounds : MonoBehaviour
     // A landed fish hanging from the line.
     public AudioClip[] wriggles, drips;
     // A big fish in the arms.
-    public AudioClip[] armKicks, unhooks, woodSnags;
+    public AudioClip[] armKicks, unhooks, woodSnags, sucks;
     public AudioClip lineAir, flyReel, flyRun, throb;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
@@ -125,9 +125,12 @@ public class FishingSounds : MonoBehaviour
         float kg = angler.Kilograms;
         switch (e)
         {
-            case FishingEvent.Splash: splashed = true; Voices.Play(!sim.Lure ? plops : sim.Wooden ? minnows : spoons, bob, 1, 10); break;
-            case FishingEvent.Nibble: Voices.Play(nibbles, bob, 0.9f, 14, 1, 0.12f); break;
-            case FishingEvent.Take: Voices.Play(takes, bob, 1, 12, Mathf.Lerp(1, FishWater.Tone(kg), 0.5f)); break;
+            case FishingEvent.Splash: splashed = true; Voices.Play(!sim.Lure ? plops : sim.Wooden ? minnows : spoons, bob, 1, 10 * Carry); break;
+            // A catfish on the bottom sucks the bait in: the float hardly stirs, the rod feels a slow gulp.
+            case FishingEvent.Nibble when angler.Model == "catfish": Felt(sucks, 0.45f, 1, 0.08f); Voices.Play(nibbles, bob, 0.35f, 14 * Carry, 0.8f, 0.12f); break;
+            case FishingEvent.Take when angler.Model == "catfish": Felt(sucks, 0.7f, 0.85f, 0.06f); Voices.Play(takes, bob, 0.5f, 12 * Carry, FishWater.Tone(kg)); break;
+            case FishingEvent.Nibble: Voices.Play(nibbles, bob, 0.9f, 14 * Carry, 1, 0.12f); break;
+            case FishingEvent.Take: Voices.Play(takes, bob, 1, 12 * Carry, Mathf.Lerp(1, FishWater.Tone(kg), 0.5f)); break;
             case FishingEvent.Hooked: Thrash(fish, 1); if (sim.Lure || angler.Way == Tackle.Fly) Felt(knocks, 0.7f, 0.8f); break;
             case FishingEvent.Landed: Voices.Play(landings, Vector3.Lerp(fish, eye.position, 0.3f), Mathf.Lerp(0.4f, 1, Mathf.Sqrt(kg / 2)), 4, FishWater.Tone(kg)); break;
             case FishingEvent.Spooked: Thrash(fish, 0.4f); break;
@@ -270,6 +273,9 @@ public class FishingSounds : MonoBehaviour
         twist = Random.Range(1.4f, 3.5f) * (1 + hung / 12);
         Voices.Play(wriggles, at, Mathf.Lerp(0.3f, 0.7f, Mathf.Sqrt(Mathf.Min(kg, 2) / 2)), 1.5f, FishWater.Tone(kg), 0.1f);
     }
+
+    /// On a still night small sounds on the water carry further: up to half as far again in a calm.
+    static float Carry => Day.IsNight ? Mathf.Lerp(1.5f, 1, Mathf.InverseLerp(2, 5, Wind.Force)) : 1;
 
     /// Two small pushes as it is worked onto the hook.
     void BaitOn(float dt)

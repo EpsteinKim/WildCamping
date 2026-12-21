@@ -5,7 +5,9 @@ using UnityEngine;
 public class ChoreSounds : MonoBehaviour
 {
     public GameObject player;
-    public AudioClip bubbling;
+    public AudioClip bubbling, hiss;
+    Lantern lantern;
+    AudioSource burning;
     public AudioClip[] leaves, needles, snaps, picks, knocks, plops, pours, sips, cloths, clicks, rustles;
 
     AudioSource pot;
@@ -63,10 +65,12 @@ public class ChoreSounds : MonoBehaviour
         l.Took += () => Near(clicks, 0.4f, 1.2f);
         l.SetDown += () => Near(clicks, 0.45f, 0.9f);
         l.Lit += on => Near(clicks, 0.3f, on ? 1.7f : 1.5f);
+        (lantern, burning) = (l, Voices.Source("Lantern", l.lantern, hiss, 0.5f));
     }
 
     void Update()
     {
+        if (lantern) Voices.Run(burning, lantern.flame.enabled ? SoundLevels.Effects * 0.5f : 0);
         boilNow = Mathf.Lerp(boilNow, boil, 1 - Mathf.Exp(-2 * Time.deltaTime));
         pot.transform.position = kettle.transform.position;
         pot.pitch = Mathf.Lerp(0.42f, 0.6f, boilNow);

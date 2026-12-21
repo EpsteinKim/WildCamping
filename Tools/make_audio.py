@@ -805,6 +805,14 @@ def kinds():
     for i in range(6):
         x = put(silence(0.4), wood(rng.uniform(2.2, 3), 0.35, 0.35), 0, 0.8)
         save(f"Steps/log_{i}", edges(put(x, crunch(rng.uniform(0.08, 0.14), 14, 900, 5000), 0.005, 0.35), 0.002, 0.06), -23)
+    # The lantern burning: a thin, even hiss with the flame's slow flutter in it. Loops: the noise is circular.
+    t = np.arange(8 * SR) / SR
+    flutter = 0.8 + 0.12 * np.sin(2 * np.pi * t / 2) + 0.08 * np.sin(2 * np.pi * 3 * t / 8 + 1)
+    save("Camp/lantern", noise(8, 2500, 9000, 2) * flutter + 0.3 * noise(8, 300, 900) * flutter, -36, loop=True)
+    # A catfish sucks in the bottom bait: a low gulp, felt in the rod more than heard.
+    for i in range(3):
+        x = put(silence(0.6), bubble(rng.uniform(70, 110), 0.4, 0.09, 0.5), 0)
+        save(f"Fishing/suck_{i}", edges(put(x, noise(0.15, 120, 700) * fade(0.15, 0.05) * 0.3, 0, 1), 0.01, 0.15), -26)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

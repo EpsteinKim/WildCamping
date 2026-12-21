@@ -12,15 +12,53 @@ public static class FoodBuilder
     const string World = "Assets/World/food_";
     public const float FilletLong = 0.165f;
 
-    public static void Add(HotStone stone)
+    public static void Add(HotStone stone, Pot pot)
     {
         stone.fillets = Array.ConvertAll(new[] { 1, 0.64f, 0.34f }, left => Keep(Fillet(left), $"fillet_{left * 100:0}"));
         stone.fillet = Skin("fillet", Flesh(false), 0.55f);
         stone.whiteFillet = Skin("fillet_white", Flesh(true), 0.55f);
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
-        stone.slice = Skin("slice", Cap(), 0.35f);
+        var cap = Cap();
+        stone.slice = Skin("slice", cap, 0.45f);
         stone.leaves = Keep(Leaves(), "leaves");
-        stone.leaf = Skin("leaf", Leaf(), 0.5f, false);
+        var leaf = Leaf();
+        stone.leaf = Skin("leaf", leaf, 0.5f, false);
+        if (!pot) return;
+        // The stew shows the same mushroom and garlic, boiled: grey-brown and limp, wet all over.
+        var boiledCap = Skin("slice_boiled", cap, 0.8f, false);
+        boiledCap.SetColor("_BaseColor", new Color(0.66f, 0.55f, 0.44f));
+        var boiledLeaf = Skin("leaf_boiled", leaf, 0.75f, false);
+        boiledLeaf.SetColor("_BaseColor", new Color(0.62f, 0.62f, 0.38f));
+        pot.bits[(int)Food.Mushroom] = Bit("mushroom", Keep(Boiled(stone.slices[1]), "slice_boiled"), boiledCap, Quaternion.Euler(0, 0, 90), 1.1f);
+        pot.bits[(int)Food.Garlic] = Bit("garlic", Keep(Boiled(stone.leaves), "leaves_boiled"), boiledLeaf, Quaternion.identity, 0.75f);
+    }
+
+    /// The mesh as its blend shape has it when fully cooked.
+    static Mesh Boiled(Mesh raw)
+    {
+        var points = raw.vertices;
+        var move = new Vector3[points.Length];
+        raw.GetBlendShapeFrameVertices(0, 0, move, null, null);
+        for (int i = 0; i < points.Length; i++) points[i] += move[i];
+        var m = new Mesh { vertices = points, uv = raw.uv, triangles = raw.triangles };
+        m.RecalculateNormals();
+        m.RecalculateTangents();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    static GameObject Bit(string name, Mesh mesh, Material skin, Quaternion turn, float size)
+    {
+        var root = new GameObject("stew_" + name);
+        var body = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        body.transform.SetParent(root.transform, false);
+        body.transform.localRotation = turn;
+        body.transform.localScale = Vector3.one * size;
+        body.GetComponent<MeshFilter>().sharedMesh = mesh;
+        body.GetComponent<MeshRenderer>().sharedMaterial = skin;
+        var made = PrefabUtility.SaveAsPrefabAsset(root, $"Assets/World/stew_{name}.prefab");
+        UnityEngine.Object.DestroyImmediate(root);
+        return made;
     }
 
     static Material Skin(string name, (Texture2D colour, Texture2D normal) look, float smoothness, bool heat = true)
@@ -105,7 +143,14 @@ public static class FoodBuilder
     // ---- fish
 
     /// The lines between the flakes run in a V over the side. 1 on a line.
-    static float Seam(float u, float v) => Mathf.Pow(Mathf.Abs(Mathf.Repeat(u * 15 + Mathf.Abs(v + 0.05f) * 1.7f + 0.35f * Noise(u * 7, v * 2), 1) - 0.5f) * 2, 11) * (0.55f + 0.9f * Mathf.PerlinNoise(u * 9 + 3, v * 5 + 7));
+    static float Seam(float u, float v)
+    {
+        float w = Mathf.Abs(v + 0.05f);
+        // Not straight chevrons: each line bends back again near the back and the belly (a W), and they lie closer towards the tail.
+        float a = u * 15 + 2.2f * u * u + w * 1.7f - 0.45f * Mathf.Pow(w, 3) + 0.9f * Noise(u * 3, 0.5f) + 0.35f * Noise(u * 7, v * 2), row = Mathf.Floor(a);
+        float own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
+        return Mathf.Pow(Mathf.Abs(Mathf.Repeat(a, 1) - 0.5f) * 2, Mathf.Lerp(7, 16, own)) * (0.3f + 0.9f * own) * (0.55f + 0.9f * Mathf.PerlinNoise(u * 9 + 3, v * 5 + 7));
+    }
 
     /// One side of a fish without its bones: thick along the back, thin at the belly, narrow to the tail. The flesh looks to -x, the skin to +x, the head end is at +z. `left` is the share that is not eaten yet.
     static Mesh Fillet(float left) => Shell(60, 22, (i, j, side) =>
@@ -173,43 +218,60 @@ public static class FoodBuilder
         return Mathf.Lerp(stem, 0.0255f, Mathf.Pow(Ease(brim - 0.001f, brim + 0.0045f, y), 0.8f));
     }
 
+    /// 1 where the cut runs through the gills: under the cap, beside the stem.
+    static float Gills(float z, float y, float noise = 0)
+    {
+        float roof = 0.0105f + 0.0035f * Mathf.Cos(z / 0.0255f * 1.5f) + noise;
+        return Ease(0.0062f, 0.0085f, Mathf.Abs(z)) * Ease(roof, roof - 0.0016f, y) * Ease(0.0005f, 0.002f, y);
+    }
+
     static Mesh Slice(int kind)
     {
-        const int rows = 34, columns = 16;
+        const int rows = 46, columns = 44;
         float foot = kind == 1 ? -0.0225f : kind == 0 ? -0.019f : -0.0105f;
         return Shell(columns, rows, (i, j, side) =>
         {
             float y = Mathf.Lerp(foot, 0.0205f, j / (float)rows), s = Mathf.Sin((i / (float)columns * 2 - 1) * Mathf.PI / 2), half = Half(y, kind);
             float z = s * half + 0.0016f * (kind - 1) * Mathf.Sin(y * 90) + 0.0007f * Noise(y * 260, kind * 7 + s);
             float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(s), 6)), 0.5f) * Mathf.Sqrt(Mathf.Clamp01(Mathf.Min((y - foot) / 0.0012f, (0.0205f - y) / 0.0008f)));
-            float x = side * 0.0024f * rim, r = new Vector2(z, y).magnitude / 0.026f, turn = Mathf.Atan2(y, z);
-            // It gives off its water: smaller, thinner, and the rim rises in waves.
-            var cooked = new Vector3(x * 0.75f + 0.0026f * r * r * (0.6f + 0.4f * Mathf.Sin(turn * 3 + kind * 2.1f)), y * 0.8f, z * 0.78f); // only upwards: below it would sink into the stone
+            // The gills are thin leaves with air between: there the slice is thinner and ragged.
+            float gill = Gills(z, y), x = side * (0.0026f + 0.0003f * Noise(y * 300, z * 300 + kind)) * rim * (1 - 0.45f * gill * (0.7f + 0.6f * Noise(z * 900, y * 60))), r = new Vector2(z, y).magnitude / 0.026f, turn = Mathf.Atan2(y, z);
+            // It gives off its water: smaller, thinner, wrinkled, and the rim of the cap curls up in waves.
+            float wrinkle = side > 0 ? 0.00045f * Noise(y * 420 + kind, z * 380) : 0, curl = 0.0042f * Mathf.Pow(r, 3) * (0.6f + 0.4f * Mathf.Sin(turn * 3 + kind * 2.1f)) * Ease(-0.002f, 0.006f, y);
+            var cooked = new Vector3(x * 0.72f + wrinkle + curl + 0.0008f * r * r, y * 0.8f, z * 0.78f); // only upwards: below it would sink into the stone
             return (new Vector3(x, y, z), cooked, new Vector2(z / SliceWide + 0.5f, y / SliceWide + 0.5f));
         }, false);
     }
 
-    static (Texture2D, Texture2D) Cap() => Paint("mushroom", 512, 512, (s, t) =>
+    static (Texture2D, Texture2D) Cap() => Paint("mushroom", 1024, 1024, (s, t) =>
     {
-        float z = (s - 0.5f) * SliceWide, y = (t - 0.5f) * SliceWide, half = Half(y, 1), soft = Noise(s * 14, t * 14), fine = Noise(s * 90, t * 90);
+        float z = (s - 0.5f) * SliceWide, y = (t - 0.5f) * SliceWide, half = Half(y, 1), soft = Noise(s * 14, t * 14), fine = Noise(s * 90, t * 90), grain = Noise(s * 260, t * 230);
         // How far it is to the outline, roughly.
         float near = half - Mathf.Abs(z);
         for (int k = 1; k < 7; k++) near = Mathf.Min(near, Half(y + k * 0.0006f, 1) < Mathf.Abs(z) ? k * 0.0006f : 1);
-        var flesh = new Color(0.87f, 0.79f, 0.63f) * (1 + 0.14f * soft + 0.08f * fine);
-        float high = 0.2f * fine;
-        // The gills hang under the cap on both sides of the stem, cut across.
-        float roof = 0.0105f + 0.0035f * Mathf.Cos(z / 0.0255f * 1.5f), gill = Ease(0.0062f, 0.0085f, Mathf.Abs(z)) * Ease(roof, roof - 0.0016f, y) * Ease(0.0005f, 0.002f, y), blade = Mathf.Abs(Mathf.Repeat(z * 620 + 1.3f * Noise(s * 30, t * 5) + 0.5f * Noise(s * 140, t * 40), 1) - 0.5f) * 2;
-        flesh = Color.Lerp(flesh, Color.Lerp(new Color(0.20f, 0.12f, 0.065f), new Color(0.68f, 0.51f, 0.32f), Ease(0.2f, 0.7f, blade)), gill);
-        high += gill * blade * 1.2f;
+        // Firm white flesh, a little cottony, warmer deep in the cap.
+        var flesh = Color.Lerp(new Color(0.90f, 0.85f, 0.74f), new Color(0.84f, 0.75f, 0.60f), Ease(0.004f, 0.016f, y) * 0.5f + 0.25f * soft) * (1 + 0.06f * fine + 0.05f * grain);
+        float high = 0.25f * fine + 0.12f * grain;
+        // The gills, cut across: thin brown leaves side by side, each its own shade, ragged at the lower edge, dark in the gaps.
+        float gill = Gills(z, y, 0.0008f * Noise(s * 40, 3));
+        float a = z * 900 + 1.4f * Noise(s * 25, t * 4) + 0.3f * Noise(s * 160, t * 50), lamella = Mathf.Repeat(a, 1), which = Mathf.Repeat(Mathf.Sin(Mathf.Floor(a) * 78.233f) * 43758.5f, 1);
+        float leafEdge = Ease(0.75f, 0.3f, Mathf.Abs(lamella - 0.5f) * 2);
+        var leafColour = Color.Lerp(new Color(0.62f, 0.47f, 0.37f), new Color(0.78f, 0.64f, 0.52f), which) * (0.85f + 0.3f * Ease(0.0005f, 0.006f, y));
+        var gills = Color.Lerp(new Color(0.34f, 0.23f, 0.16f), leafColour, leafEdge);
+        flesh = Color.Lerp(flesh, gills, gill);
+        high += gill * (leafEdge * 0.9f - 0.8f);
         // Fibres along the stem.
-        float stem = Ease(0.004f, -0.001f, y), thread = Noise(s * 120, t * 7);
-        flesh *= 1 - stem * (0.1f - 0.26f * thread);
-        high += stem * thread * 0.7f;
-        float skin = y > 0.003f ? Ease(0.0017f, 0.0009f, near) : 0.45f * Ease(0.001f, 0.0003f, near);
-        flesh = Color.Lerp(flesh, new Color(0.30f, 0.145f, 0.06f) * (1 + 0.4f * soft), skin);
+        float stem = Ease(0.004f, -0.001f, y), thread = Noise(s * 140 + 3 * Noise(s * 9, t * 3), t * 9);
+        flesh *= 1 - stem * (0.08f - 0.2f * thread);
+        high += stem * thread * 0.6f;
+        // The brown skin of the cap, thin and uneven, and a little of it where the stem meets the cap.
+        float band = 0.0012f + 0.0006f * Noise(s * 30, t * 30);
+        float skin = y > 0.003f ? Ease(band, band * 0.4f, near) : 0.35f * Ease(0.001f, 0.0003f, near);
+        flesh = Color.Lerp(flesh, new Color(0.36f, 0.21f, 0.11f) * (1 + 0.35f * soft + 0.2f * fine), skin);
+        high += skin * 0.4f;
         flesh.a = 1 - Ease(0.005f, 0, near);
         return (flesh, high);
-    }, 1.6f);
+    }, 2.4f);
 
     // ---- wild garlic
 

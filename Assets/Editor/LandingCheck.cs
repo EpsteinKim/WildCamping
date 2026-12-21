@@ -132,7 +132,7 @@ public static class LandingCheck
         angler.Rod.gameObject.SetActive(false);
         foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
         var call = typeof(HotStone);
-        foreach (var (name, first, second) in new[] { ("raw", 0, 0), ("first-side", 55, 4), ("done", 60, 55), ("burnt", 190, 60) })
+        foreach (var (name, first, second) in new[] { ("raw", 0, 0), ("done", 60, 55), ("burnt", 190, 60) })
         {
             var pieces = new[] { ("쏘가리", Food_.Fish, 0.17f, 0, false), ("무지개송어", Food_.Fish, 0.17f, 1, false), ("산천어", Food_.Fish, 0.2f, 2, true), ("", Food_.Mushroom, 0.05f, 4, false), ("", Food_.Garlic, 0.05f, 5, false) };
             var made = new System.Collections.Generic.List<GameObject>();
@@ -154,15 +154,43 @@ public static class LandingCheck
             cam.transform.position = stone.laid.position + stone.laid.rotation * new Vector3(0, 0.46f, -0.36f);
             cam.transform.LookAt(stone.laid.position + stone.laid.rotation * Vector3.forward * 0.01f);
             Shot("food-" + name, 24, 46);
-            if (name == "done")
+            if (name != "burnt")
             {
                 // Mushrooms and garlic close, as when leaning over to take one.
                 cam.transform.position = stone.slab.TransformPoint(new Vector3(0, 0.2f, -0.02f));
                 cam.transform.LookAt(stone.slab.TransformPoint(new Vector3(0, 0, 0.1f)));
-                Shot("food-done-close", 24, 40);
+                Shot($"food-{name}-close", 24, 40);
             }
             foreach (var go in made) Object.DestroyImmediate(go);
         }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// A trout just out of the water, slimy and shining, and again after a minute and a half in the hand, dull.
+    public static void Dry()
+    {
+        Open(33.5);
+        Land("무지개송어", 0.6f, 2); Shot("dry-1-wet");
+        Step(88); Shot("dry-2-dull");
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Mushroom and wild garlic in the pot, as the stew shows them.
+    public static void Stew()
+    {
+        Open(33.5);
+        StoneBuilder.Add(player, ground);
+        Shader.SetGlobalTexture("_Grain", player.GetComponent<Camper>().fire.grain);
+        var pot = player.GetComponent<Kettle>().pot;
+        foreach (var name in new[] { "Awake", "Start" }) typeof(Pot).GetMethod(name, Own)?.Invoke(pot, null);
+        pot.Sim.Fill();
+        pot.Sim.Add(global::Food.Mushroom);
+        pot.Sim.Add(global::Food.Garlic);
+        player.transform.position = pot.transform.position + Vector3.back * 0.6f;
+        cam.transform.position = pot.transform.position + new Vector3(0.02f, 0.32f, -0.16f);
+        cam.transform.LookAt(pot.transform.position + Vector3.up * 0.06f);
+        for (int i = 0; i < 3; i++) typeof(Pot).GetMethod("Show", Own).Invoke(pot, new object[] { 0.1f });
+        Shot("stew", 24, 40);
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 

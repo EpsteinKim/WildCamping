@@ -91,7 +91,7 @@ public static class StoneBuilder
         var stone = player.AddComponent<HotStone>();
         (stone.slab, stone.laid, stone.embers) = (slab, laid, embers.gameObject);
         stone.steam = CampBuilder.Particles("Stone steam", camp, 1.9f, 0.5f, 0.05f, 0.3f, 0.09f);
-        FoodBuilder.Add(stone);
+        FoodBuilder.Add(stone, player.GetComponent<Kettle>() ? player.GetComponent<Kettle>().pot : null);
         stone.sizzling = SoundBuilder.Clip("Camp/sizzle");
         stone.thuds = SoundBuilder.Takes("Steps/rock");
         stone.scrapes = SoundBuilder.Takes("Steps/cliff");

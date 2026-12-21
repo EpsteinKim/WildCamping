@@ -77,13 +77,33 @@ public class Fish : MonoBehaviour
     /// Another kind that wears this one's shape.
     public void Dye(Color tint)
     {
-        var block = new MaterialPropertyBlock();
-        foreach (var r in GetComponentsInChildren<Renderer>(true))
-        {
-            r.GetPropertyBlock(block); // Bounce keeps its light in there
-            block.SetColor("_BaseColor", r.sharedMaterial.GetColor("_BaseColor") * tint);
-            r.SetPropertyBlock(block);
-        }
+        this.tint = tint;
+        shownVeil = -1;
+        Veil(veil);
+    }
+
+    Color tint = Color.white;
+    Color[] colours;
+    float veil, shownVeil = -1;
+    // What a fish lost in glare or dusk takes on: the water itself.
+    static readonly Color Water = new(0.05f, 0.1f, 0.1f);
+
+    /// 0 plain to see, 1 gone into the water: its colours go over to the water's (Holding, from Wary.Sight).
+    public void Veil(float hidden)
+    {
+        veil = hidden;
+        if (Mathf.Abs(hidden - shownVeil) < 0.02f) return;
+        shownVeil = hidden;
+        Own();
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, Water, hidden));
+    }
+
+    void Own()
+    {
+        if (skins != null) return;
+        skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
+        smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
+        colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
     }
 
     public void Weigh(float kg)
@@ -107,11 +127,7 @@ public class Fish : MonoBehaviour
         dry = Mathf.Clamp01(dry - by);
         if (Mathf.Abs(dry - shownDry) < 0.02f) return;
         shownDry = dry;
-        if (skins == null)
-        {
-            skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
-            smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
-        }
+        Own();
         for (int i = 0; i < skins.Length; i++)
         {
             skins[i].SetFloat("_Smoothness", Mathf.Lerp(Mathf.Min(0.92f, smooth[i] + 0.32f), smooth[i] * 0.7f, dry));

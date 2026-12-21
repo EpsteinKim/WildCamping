@@ -58,6 +58,25 @@ public static class Wary
     /// The chance that a fish that has noticed a bait swims up to it.
     public static float Comes(float taste, float appetite, float alarm) => alarm > Uneasy ? 0 : Mathf.Clamp(taste * (0.35f + 0.4f * appetite), 0, 0.95f);
 
+    /// How well a fish under the water stands out to an eye above it, 0 lost in the glare to 1 plain to see: what comes up from it against what the surface reflects.
+    /// `sunward` points at the sun (zero by night), `sun` is the share of it that gets through the cloud, `rough` 0 glassy to 1 broken by wind or current,
+    /// `dark` that the reflected view falls on a bank or trees rather than the sky.
+    public static float Sight(Vector3 eye, Vector3 fish, float surface, Vector3 sunward, float sun, float rough, bool dark)
+    {
+        if (eye.y <= surface + 0.05f) return 1;
+        var through = eye + (fish - eye) * ((eye.y - surface) / Mathf.Max(eye.y - fish.y, 1e-3f));
+        var look = (through - eye).normalized;
+        float cosI = Mathf.Clamp(-look.y, 0.02f, 1), mirror = 0.02f + 0.98f * Mathf.Pow(1 - cosI, 5);
+        var reflected = new Vector3(look.x, -look.y, look.z);
+        float up = Mathf.Max(0, sunward.y), day = Mathf.Clamp01(up * 4), light = day * (0.45f + 0.55f * sun) + 0.03f;
+        float toward = up > 0 ? Mathf.Max(0, Vector3.Dot(reflected, sunward)) : 0;
+        float sky = (dark ? 0.12f : 0.55f + 0.45f * toward * sun) * (0.2f + 0.8f * Mathf.Clamp01(day + 0.1f));
+        float glint = up > 0 ? sun * Mathf.Pow(toward, 60 - 52 * rough) * (8 - 6 * rough) : 0;
+        float sinR = Mathf.Sqrt(1 - cosI * cosI) / 1.33f, path = Mathf.Max(0, surface - fish.y) / Mathf.Sqrt(1 - sinR * sinR);
+        float signal = light * Mathf.Exp(-path / 2.5f) * (1 - mirror) * (1 - 0.7f * rough) * 0.5f;
+        return signal / (signal + 1.5f * mirror * (sky + glint) + 0.04f);
+    }
+
     /// The chance that it takes it once it has looked, and does not turn away.
     public static float Takes(float taste, float appetite, float shy) => Mathf.Clamp(taste * (0.3f + 0.3f * appetite) * (1 - 0.35f * shy), 0, 0.9f);
 }

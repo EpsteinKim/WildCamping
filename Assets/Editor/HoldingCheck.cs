@@ -102,6 +102,52 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// The same crucians from the side the sun is on and from the other: lost in the glare, then plain. Logs/holding/<time>-glare.
+    public static void Glare()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Physics.SyncTransforms();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-glare";
+        Directory.CreateDirectory(folder);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        Shader.SetGlobalVector("_Walker", new Vector4(1e6f, 0, 1e6f, 55));
+        var cam = Camera.main;
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Set(16.5f);
+        Clear();
+        var s = Object.FindAnyObjectByType<Shallows>();
+        // A clear brook pool, seen from either bank: the one across from the sun looks into its glare.
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var weed = new Vector3(pool.at.x, pool.level - pool.deep * 0.45f, pool.at.y);
+        var sun = life.Sunward;
+        var across = Vector3.Cross(Vector3.up, new Vector3(pool.along.x, 0, pool.along.y)).normalized;
+        var flat = across * Mathf.Sign(Vector3.Dot(across, new Vector3(sun.x, 0, sun.z)));
+        var g = holding.Put(Species.Of("산천어"), Waters.Stream, weed, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+        holding.Join(g, 0.3f, 3);
+        flat *= (pool.half + 1.8f) / 4.5f;
+        foreach (var (name, from) in new[] { ("1-into-the-sun", weed - flat * 4.5f), ("2-sun-behind", weed + flat * 4.5f) })
+        {
+            Stand(from, weed);
+            for (float t = 0; t < 3; t += Dt) life.Tick(Dt);
+            var at = g.fish[0].at;
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = 30;
+            cam.targetTexture = rt;
+            var plants = ShallowsCheck.Plant(s, cam.transform.position);
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            Object.DestroyImmediate(plants);
+            Must(true, $"{name}: seen {string.Join(" ", g.fish.Select(f => f.seen.ToString("0.00")))}, dark {g.fish[0].dark}, sun {sun}, eye {cam.transform.position}");
+        }
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

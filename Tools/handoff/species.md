@@ -3,6 +3,15 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Ninth round (2026-12-21): seeing fish depends on light
+The HDRP water already reflects by Fresnel, glints, absorbs with depth and roughens with wind, but a fish under it stayed equally plain. Now:
+- Wary.Sight(eye, fish, surface, sunward, sun share, rough, dark): what comes up from the fish (daylight, cloud, depth along the refracted path, ripple) against what the surface mirrors there (Fresnel, the sky brighter toward the sun, a sun glint that widens with roughness, a dark bank or trees mirrored instead of sky). 0 lost, 1 plain.
+- Holding.Glare per visible fish, every frame, smoothed; one raycast per fish every half second along the mirrored view decides `dark`. Rough: Wind.Force times the hour's wind, +0.35 in a stream, +0.4 in rain. Lily pads over a fish count as dark.
+- Fish.Veil(hidden): the fish's own material colours go over to the water's (0.05, 0.1, 0.1). Dye now tints its own materials too, instead of a property block, so the two do not fight.
+- Not for the smelt and minnow shoals (Rig bodies) or the hooked fish.
+Pictures: Tools/unity.sh HoldingCheck.Glare "HOLDING SEEN", Logs/holding/1221-1906-glare: the same masu in a brook pool from the bank across from the sun (lost in the glint, seen 0.38) and from the sun's side (plain, 0.63).
+Test WaryTests.AFishIsSeenWithTheSunBehindAndLostInItsGlare; 148 passed.
+
 ## Eighth round (2026-12-21): fish one can see
 Already there and checked in code: bolting from steps, a moving shadow, a hard splash and a fly line over them (Holding, Wary); a trout holding its head up the current and taking only what drifts down its lane; a dragged fly refused; a lure followed, bumped, taken.
 Added:

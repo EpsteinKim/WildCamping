@@ -29,7 +29,7 @@ done
 mkdir -p Logs/old; [[ -d Logs/bench ]] && mv Logs/bench Logs/old/bench-$(date +%m%d-%H%M%S); mkdir -p Logs/bench
 measure() {
 app=$PWD/$1; B=$PWD/$2; shift 2; mkdir -p $B; crowd=
-open -g -j -n -a $app --args -bench $B -logFile $PWD/Logs/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
+open -g -j -n -a $app --args -ApplePersistenceIgnoreState YES -bench $B -logFile $PWD/Logs/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
 # How busy the GPU really is. Unity's gpu ms runs from the first work of a frame to the last, waiting included: on 2026-12-17 it doubled while the load stayed the same.
 ( while [[ ! -f $B/bench.txt ]]; do [[ -s $B/now.txt ]] && echo "$(<$B/now.txt) $(ioreg -r -d 1 -w 0 -c IOAccelerator | grep -o 'Device Utilization %"=[0-9]*' | cut -d= -f2)" >> $B/load.txt; sleep 0.5; done ) & load=$!
 sleep 2

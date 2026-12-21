@@ -17,7 +17,7 @@ if [[ $1 == gpu ]]; then
 fi
 # Both turns taken means that somebody is measuring; and nobody can measure while this runs, so it ends after two and a half minutes at the latest.
 while [[ $1 != gpu ]] && cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
-open -g -j -n -a "$PWD/Builds/StreamCheck.app" --args -streamcheck $D $1 -logFile $PWD/Logs/stream-player.log -screen-fullscreen 0 -screen-width 320 -screen-height 180
+open -g -j -n -a "$PWD/Builds/StreamCheck.app" --args -ApplePersistenceIgnoreState YES -streamcheck $D $1 -logFile $PWD/Logs/stream-player.log -screen-fullscreen 0 -screen-width 320 -screen-height 180
 for i in {1..150}; do [[ -f $D/stream.txt ]] && break; sleep 1; (( i > 20 )) && ! pgrep -f "$PWD/Builds/StreamCheck.app" >/dev/null && break; done
 cat $D/stream.txt || { tail -30 Logs/stream-player.log; pkill -f "$PWD/Builds/StreamCheck.app"; exit 1 }
 echo "PICTURES $D"

@@ -87,6 +87,15 @@ public static class Bench
             if (Has("-survey")) { yield return Survey(ground, report, int.Parse(After("-survey"))); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
 
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
+            if (Has("-lamp") && GetComponentInParent<Lantern>() is { } lamp)
+            {
+                // Lit and set down on the bank a step from the water in front of the shore view, as a night angler would (Lamplight.At).
+                var stand = home;
+                while (ground.SampleHeight(stand) + Landscape.Bottom > Wildlife.Still(stand) && stand.x > home.x - 60) stand.x -= 0.25f;
+                stand.x += 1.5f;
+                lamp.lantern.position = new Vector3(stand.x, ground.SampleHeight(stand) + Landscape.Bottom + 0.1f, stand.z);
+                typeof(Lantern).GetMethod("Light", (System.Reflection.BindingFlags)36).Invoke(lamp, new object[] { true });
+            }
             var day = FindAnyObjectByType<Day>();
             double start = Day.Clock;
             float[] spot = After("-at")?.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); // x, z, yaw of a view the survey found

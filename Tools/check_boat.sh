@@ -8,7 +8,7 @@ for stage in "$@"; do
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 3; done # one run holds both: it is measuring
   # The game ends by itself after three minutes; should it hang, this ends it.
   ( sleep 200; pkill -f -- "-boatcheck $D $stage" ) & watch=$!
-  open -g -j -n -W -a "$PWD/Builds/Boat.app" --args -boatcheck $D $stage -logFile $D/player-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  open -g -j -n -W -a "$PWD/Builds/Boat.app" --args -ApplePersistenceIgnoreState YES -boatcheck $D $stage -logFile $D/player-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   pkill -P $watch; kill $watch 2>/dev/null
   echo "--- $stage"; cat $D/report-$stage.txt
 done

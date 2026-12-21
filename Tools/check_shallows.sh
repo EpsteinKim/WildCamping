@@ -8,7 +8,7 @@ for stage in "$@"; do
   mkdir -p $D/$stage
   # Both turns taken means that somebody is measuring.
   while [[ -e /tmp/wildcamping-unity-1 && -e /tmp/wildcamping-unity-2 ]]; do sleep 2; done
-  open -g -j -n -W -a "$PWD/Builds/${APP:-WildCamping}.app" --args -campcheck $D/$stage $stage -logFile $D/$stage/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  open -g -j -n -W -a "$PWD/Builds/${APP:-WildCamping}.app" --args -ApplePersistenceIgnoreState YES -campcheck $D/$stage $stage -logFile $D/$stage/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   echo "== $stage"; cat $D/$stage/report-$stage.txt || bad=1
   grep -q WRONG $D/$stage/report-$stage.txt && bad=1
   [[ -n $(print $D/$stage/5-*.jpg(N)) ]] || { echo "WRONG it did not get to the end"; bad=1; }

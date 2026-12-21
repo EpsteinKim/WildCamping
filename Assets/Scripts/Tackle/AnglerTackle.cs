@@ -475,6 +475,7 @@ public partial class Angler
         if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
+            Silent(at);
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
@@ -543,9 +544,20 @@ public partial class Angler
 
     // --- the lure
 
+    /// What the float says where nothing will come, said for the fly and the lure too: they were silent, and a newcomer waited in vain.
+    void Silent(Vector3 at)
+    {
+        float depth = waterAt - GroundAt(at);
+        var spot = Here(depth);
+        if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
+        else if (depth < 0.3f) Say("너무 얕습니다. 줄을 감아 더 깊은 곳으로 던지세요");
+        else if (!Species.Bites(spot)) Say(spot.waters == Waters.Stream ? "물이 조용하다. 날이 밝으면 나오겠지" : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다");
+    }
+
     void LureDown()
     {
         (deep, Sim.Spooling) = (true, !Wooden);
+        Silent(Sim.FloatPosition);
         if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다");

@@ -3,6 +3,15 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Fifth round (2026-12-21)
+Seen in edit mode:
+- Mushroom slices (FoodBuilder.Slice, Cap, Gills): cap skin, thin ragged gills of uneven shade (the slice is thinner there), stem fibres. Cooked: shrunk, wrinkled, rim curled up, chestnut brown that keeps the gills visible, wet shine (Heat.hlsl `shroom`, HotStone passes _Spine (-1, 1, 0) for mushrooms). Logs/landing/23 (food-raw-close, food-done-close).
+- Raw fillets: flake lines in a W, closer towards the tail, each its own strength (FoodBuilder.Seam).
+- Stew: pot.bits for mushroom and garlic are now FoodBuilder's slice and leaves, boiled (stew_mushroom.prefab, stew_garlic.prefab, made by StoneBuilder through FoodBuilder.Add(stone, pot)). The bowl uses them too. `Tools/unity.sh LandingCheck.Stew "LANDING SEEN"`, Logs/landing/21.
+- A fish out of the water shines with slime and dries dull in about 85 s, wet again in water (Fish.Dry, each fish has its own material instances). `Tools/unity.sh LandingCheck.Dry "LANDING SEEN"`, Logs/landing/22. The difference is real but quiet.
+Not done: dripping water and moving gill covers (the models have no gill bones; the jaw already gasps). Untested in a built game; in play look at a fish held for a minute and a half, and the stew with mushrooms.
+Logic tests: 135 passed.
+
 ## Fourth round (2026-12-21)
 Seen in edit mode and working:
 - Big fish in two hands (carp on the bank, taimen in the boat), the silver smelt on the line, the lenok held in the water, the taimen let go over the side with the head bent down: Logs/landing/16 and 17, `Tools/unity.sh LandingCheck.Hold "LANDING SEEN"`.

@@ -1,6 +1,7 @@
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 /// Things to read in the water before the two camps: a fallen fir, boulders and a weed bed off the lake camp, firs leaning over its shore,
 /// and on the tarn a trickle running in. Each lies to one side, so the water straight out from the camp stays open for the float.
@@ -198,29 +199,11 @@ public static class LiesBuilder
             var uvs = src.uv.ToList();
             var tangents = src.tangents.ToList();
             var tris = src.triangles;
-            // The root plate does not lie well (a dark fin seen end on): the trunk is broken off above it, with a splintered end.
-            const float cut = 0.45f;
+            // The model's own root flare lay badly (a dark fin seen end on): cut it off, and RootPlate puts a torn-up plate of roots and earth there instead.
+            const float cut = 0.4f;
             var kept = new System.Collections.Generic.List<int>();
             for (int i = 0; i < tris.Length; i += 3)
                 if (Mathf.Min(points[tris[i]].y, Mathf.Min(points[tris[i + 1]].y, points[tris[i + 2]].y)) > cut) kept.AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
-            var ring = Enumerable.Range(0, points.Count).Where(i => points[i].y > cut && points[i].y < cut + 0.12f).ToArray();
-            if (ring.Length > 8)
-            {
-                var mid = ring.Aggregate(Vector3.zero, (m, i) => m + points[i]) / ring.Length;
-                const int n = 14;
-                int centre = points.Count;
-                points.Add(new Vector3(mid.x, cut + 0.05f, mid.z)); normals.Add(Vector3.down); uvs.Add(uvs[ring[0]]); tangents.Add(new Vector4(1, 0, 0, 1));
-                for (int k = 0; k < n; k++)
-                {
-                    float a0 = k * Mathf.PI * 2 / n;
-                    // The bark at this side, a little in, and a splinter up or down.
-                    int edge = ring.OrderBy(i => Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(points[i].z - mid.z, points[i].x - mid.x) * Mathf.Rad2Deg, a0 * Mathf.Rad2Deg))).First();
-                    var p = Vector3.Lerp(new Vector3(mid.x, 0, mid.z), new Vector3(points[edge].x, 0, points[edge].z), 0.97f);
-                    p.y = cut + 0.02f + (k % 2 == 0 ? 0.09f : -0.01f) * (float)dice.NextDouble() * 1.5f;
-                    points.Add(p); normals.Add(Vector3.down); uvs.Add(uvs[edge]); tangents.Add(new Vector4(1, 0, 0, 1));
-                }
-                for (int k = 0; k < n; k++) kept.AddRange(new[] { centre, centre + 1 + k, centre + 1 + (k + 1) % n, centre, centre + 1 + (k + 1) % n, centre + 1 + k }); // both windings: no need to know which way the model turns
-            }
             var world = points.Select(v => f.transform.TransformPoint(v).y).ToArray();
             var under = new System.Collections.Generic.List<int>();
             var over = new System.Collections.Generic.List<int>();
@@ -237,6 +220,88 @@ public static class LiesBuilder
             f.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             f.GetComponent<MeshRenderer>().sharedMaterials = new[] { wet, dry };
         }
+        RootPlate(tree, name, dice);
+    }
+
+    /// The torn-up roots at the butt (Tools/make_rootplate.py): soil, roots, stones and forest floor, each darker and shining below the water and a hand above it.
+    static void RootPlate(GameObject tree, string name, System.Random dice)
+    {
+        var plate = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Places/root_plate.fbx"), tree.transform);
+        plate.name = "Root plate";
+        if (plate.TryGetComponent<LODGroup>(out var auto)) Object.DestroyImmediate(auto);
+        plate.transform.SetLocalPositionAndRotation(Vector3.up * 0.03f, Quaternion.Euler(0, (float)dice.NextDouble() * 360, 0));
+        plate.transform.localScale = Vector3.one;
+        // Beside the tree, not under it: a LODGroup inside another hides the outer one's meshes. Turned only about the trunk, so the tree's scale carries over without shear.
+        plate.transform.SetParent(tree.transform.parent, true);
+        string ground = "Ground/forest_d.jpg", bumps = "Ground/forest_n.jpg";
+        var looks = new[] { Earth("rootplate_soil", ground, bumps, new Color(0.40f, 0.31f, 0.23f), 0.12f), Wood("rootplate_root", new Color(0.36f, 0.28f, 0.21f), 0.15f),
+            Earth("rootplate_stone", "Ground/rock_d.jpg", "Ground/rock_n.jpg", new Color(0.62f, 0.60f, 0.56f), 0.25f), Earth("rootplate_litter", ground, bumps, new Color(0.62f, 0.60f, 0.46f), 0.1f) };
+        var soaked = looks.Select(m => Soaking(m)).ToArray();
+        var levels = new System.Collections.Generic.List<Renderer>[3];
+        Renderer shade = null;
+        foreach (var f in plate.GetComponentsInChildren<MeshFilter>())
+        {
+            var src = f.sharedMesh;
+            var world = src.vertices.Select(v => f.transform.TransformPoint(v).y).ToArray();
+            var mesh = new Mesh { name = $"{name}_{f.name}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(src.vertices); mesh.SetNormals(src.normals); mesh.SetUVs(0, src.uv); mesh.SetTangents(src.tangents);
+            var materials = new System.Collections.Generic.List<Material>();
+            var parts = new System.Collections.Generic.List<int[]>();
+            for (int k = 0; k < src.subMeshCount; k++)
+            {
+                var tris = src.GetTriangles(k);
+                var under = new System.Collections.Generic.List<int>();
+                var over = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < tris.Length; i += 3)
+                    (world[tris[i]] + world[tris[i + 1]] + world[tris[i + 2]] < 3 * 0.12f ? under : over).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
+                int which = System.Array.FindIndex(looks, m => f.GetComponent<MeshRenderer>().sharedMaterials[k].name.StartsWith(m.name));
+                if (which < 0) which = 0;
+                if (under.Count > 0) { parts.Add(under.ToArray()); materials.Add(soaked[which]); }
+                if (over.Count > 0) { parts.Add(over.ToArray()); materials.Add(looks[which]); }
+            }
+            mesh.subMeshCount = parts.Count;
+            for (int k = 0; k < parts.Count; k++) mesh.SetTriangles(parts[k], k);
+            mesh.RecalculateBounds();
+            string path = $"Assets/World/{mesh.name}.asset";
+            AssetDatabase.CreateAsset(mesh, path);
+            f.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            var r = f.GetComponent<MeshRenderer>();
+            r.sharedMaterials = materials.ToArray();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (f.name.Contains("shadow")) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly; shade = r; }
+            else (levels[f.name[^1] - '0'] ??= new()).Add(r);
+        }
+        if (shade) { levels[0].Add(shade); levels[1].Add(shade); }
+        var group = plate.AddComponent<LODGroup>();
+        group.SetLODs(new[] { new LOD(0.25f, levels[0].ToArray()), new LOD(0.07f, levels[1].ToArray()), new LOD(0.008f, levels[2].ToArray()) });
+        group.fadeMode = LODFadeMode.CrossFade;
+        group.RecalculateBounds();
+        var body = levels[0][0].GetComponent<MeshFilter>().sharedMesh.bounds;
+        var solid = plate.AddComponent<BoxCollider>();
+        (solid.center, solid.size) = (body.center, Vector3.Scale(body.size, new Vector3(0.75f, 0.8f, 0.75f)));
+    }
+
+    static Material Earth(string name, string colour, string normal, Color tint, float smooth)
+    {
+        var m = Forest.Surface(name, colour, normal, false, "Assets/Art/", "HDRP/Lit");
+        m.SetColor("_BaseColor", tint);
+        m.SetFloat("_Smoothness", smooth);
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    /// The same, soaked: darker, and shining.
+    static Material Soaking(Material dry)
+    {
+        string path = $"Assets/World/{dry.name}_wet.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(dry), path);
+        else m.CopyPropertiesFromMaterial(dry);
+        m.SetColor("_BaseColor", dry.GetColor("_BaseColor") * 0.55f);
+        m.SetFloat("_Smoothness", 0.62f);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     static Material Wood(string name, Color colour, float smooth)

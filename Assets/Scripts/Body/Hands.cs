@@ -36,7 +36,7 @@ public class Hands : MonoBehaviour
 
     public void Draw(float dt)
     {
-        bool climbing = climber && climber.Climbing, fishing = !climbing && angler && angler.enabled && angler.Rod;
+        bool climbing = climber && climber.Climbing, fishing = !climbing && angler && angler.enabled && angler.Rod && !angler.Laid;
         if (!fishing) raised = raisedSpeed = 0;
         bool camping = !climbing && !fishing && camper;
         for (int i = 0; i < 2; i++) arms[i].gameObject.SetActive(climbing || fishing || camping && camper.Held[i] != null);

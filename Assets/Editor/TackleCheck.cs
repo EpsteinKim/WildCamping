@@ -592,6 +592,7 @@ public static class TackleCheck
         cam.transform.localPosition = Vector3.up;
         player.transform.SetPositionAndRotation(seat + Vector3.down, Quaternion.identity);
         cam.transform.localRotation = Quaternion.Euler(50, 0, 0);
+        Step(); // the rod is a child of the eye: posed again after the eye turns
         Physics.SyncTransforms();
         var anchoring = player.GetComponent<Anchoring>();
         anchoring.Begin(camper);
@@ -1201,11 +1202,15 @@ public static class TackleCheck
 
     /// The ledger at night by the camp shore: the rod in its rest with the glowing bead, the rest and the bead up close, the knocks of a fish
     /// at the bait and the pull of the take from the eye, and the lead on the bed with the water left out.
-    public static void Ledger() => Run("ledger", 22, () =>
+    public static void Ledger() => Ledger(22);
+    /// The same by day, when the rest and the rod can be seen.
+    public static void LedgerDay() => Ledger(16);
+    static void Ledger(double hour) => Run(hour > 21 ? "ledger" : "ledger-day", hour, () =>
     {
-        Save.Clock = () => 22;
+        Save.Clock = () => hour;
         var shore = Shore();
         Stand(shore + new Vector3(2, 0, 0), shore + new Vector3(-10, -0.5f, 0));
+        cam.transform.localPosition = Vector3.up * 1.6f; // the eye at standing height: outside play Walker does not put it there
         angler.TakeUp(Tackle.Float, true);
         for (int i = 0; i < 90; i++) Step();
         typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
@@ -1233,23 +1238,34 @@ public static class TackleCheck
         void From(Vector3 at, Vector3 target) => side.transform.SetPositionAndRotation(at, Quaternion.LookRotation(target - at));
         var rest = Of<Transform>(angler, "rest"); var bead = Of<Transform>(angler, "bead");
         cam.fieldOfView = 60;
-        Tile(cam);                                                                                       // waiting in the rest
-        From(rest.position + angler.Rod.right * 0.9f + Vector3.up * 0.1f, rest.position + Vector3.down * 0.2f); Tile(side); // the rest
-        From(bead.position + angler.Rod.right * 0.25f + Vector3.down * 0.05f, bead.position); Tile(side);  // the bead at the tip
+        Call(angler, "Lay");
+        for (int i = 0; i < 60; i++) Step();
+        Debug.Log($"LEDGER laid {angler.Laid}, butt {angler.Rod.position - shore}, rest {rest.position - shore} scale {rest.localScale.y:0.00}, tip {bead.position - shore}");
+        cam.transform.localRotation = Quaternion.Euler(50, 0, 0);
+        Step(); // the rod is a child of the eye: posed again after the eye turns
+        Debug.Log($"LEDGER in view: rest {cam.WorldToViewportPoint(rest.position)}, butt {cam.WorldToViewportPoint(angler.Rod.position)}, rod active {angler.Rod.gameObject.activeInHierarchy}, blank {angler.Rod.GetComponentInChildren<MeshRenderer>().enabled}, eye {cam.transform.position - shore}");
+        Tile(cam);                                                                                       // laid down, from where it was put down
+        var behind = player.transform.position - player.transform.forward * 1.2f; behind.y = Ground(behind);
+        player.transform.position = behind; Physics.SyncTransforms();
+        cam.transform.localRotation = Quaternion.Euler(12, 0, 0);
+        for (int i = 0; i < 5; i++) Step();
+        cam.transform.LookAt(Of<Transform>(angler, "bead").position);
+        Step();
+        Tile(cam);                                                                                       // a step back: the bead watched
+        From(rest.position + angler.Rod.right * 0.8f + Vector3.up * 0.25f, rest.position + Vector3.up * 0.05f); Tile(side); // the rest and the butt
+        From(bead.position + angler.Rod.right * 0.3f, bead.position); Tile(side);                       // the bead at the tip
         var lead = Of<Transform>(angler, "sinker");
-        var waters = Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>();
-        foreach (var water in waters) water.enabled = false;
-        From(lead.position + new Vector3(0.12f, 0.08f, 0.1f), lead.position); Tile(side);               // the lead on the bed, the water left out
-        foreach (var water in waters) water.enabled = true;
         sim.SendFish(sim.HookPosition + new Vector3(1.5f, 0.3f, 0.5f), 1.2f, 6, Nature.Plain);
         for (int i = 0; i < 600 && sim.Fish != FishState.Nibbling; i++) Step();
-        for (int n = 0; n < 2; n++) { for (int i = 0; i < 9; i++) Step(); Tile(cam); }                     // knocks
+        for (int n = 0; n < 2; n++) { for (int i = 0; i < 9; i++) Step(); Tile(cam); }                     // knocks at the tip in the rest
         for (int i = 0; i < 900 && sim.Fish != FishState.Taking; i++) Step();
         for (int i = 0; i < 20; i++) Step();
         Tile(cam);                                                                                       // the take
-        Debug.Log($"LEDGER fish {sim.Fish}, tension {sim.Tension:0.00}");
-        for (int i = 0; i < 40; i++) Step();
-        Tile(cam);                                                                                       // still on
+        angler.Hold = true; Step(); angler.Hold = false;                                                   // the strike takes it up
+        for (int i = 0; i < 30; i++) Step();
+        Debug.Log($"LEDGER struck: laid {angler.Laid}, fish {sim.Fish}");
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+        Tile(cam);
         RenderTexture.active = null;
         File.WriteAllBytes($"{folder}/ledger.jpg", sheet.EncodeToJPG(90));
         Object.DestroyImmediate(side.gameObject);

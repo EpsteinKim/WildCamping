@@ -59,23 +59,21 @@ public class Walker : MonoBehaviour
 
     void Update()
     {
-        var keys = Keyboard.current;
-        var mouse = Mouse.current;
-        if (keys == null || mouse == null || Time.timeScale == 0) return;
+        if (Time.timeScale == 0) return;
 
         bool free = Cursor.lockState == CursorLockMode.Locked;
         if (free)
         {
-            var look = Settings.Look(mouse);
+            var look = Settings.Look();
             transform.Rotate(0, look.x, 0);
             pitch = Mathf.Clamp(pitch - look.y, -85, 85);
         }
         eye.localRotation = Quaternion.Euler(pitch, 0, 0);
         if (seated) { move = Vector3.zero; return; }
 
-        float Axis(Key plus, Key minus) => !free ? 0 : (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
+        float Axis(Key plus, Key minus) => !free ? 0 : Controls.Axis(plus, minus);
         var want = transform.rotation * Vector3.ClampMagnitude(new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.W, Key.S)), 1);
-        want *= keys.leftShiftKey.isPressed ? Run : Walk;
+        want *= Controls.Running ? Run : Walk;
         // The same pace along the ground on a slope, and slower the steeper it climbs.
         float rise = -Vector3.Dot(ground, want.normalized) / ground.y;
         want *= (1 - 0.35f * Mathf.Clamp01(rise)) / Mathf.Sqrt(1 + rise * rise);
@@ -84,7 +82,7 @@ public class Walker : MonoBehaviour
         want = want * (1 - 0.5f * Mathf.Clamp01(wading / 0.8f)) + push;
         move = Vector3.Lerp(move, want, 1 - Mathf.Exp(-8 * Time.deltaTime));
 
-        bool stood = body.isGrounded, jumps = stood && free && keys.spaceKey.wasPressedThisFrame;
+        bool stood = body.isGrounded, jumps = stood && free && Controls.Pressed(Key.Space);
         // Walking down a slope, the feet stay on it; stepping off an edge, the fall begins from rest.
         if (stood) fall = jumps ? Jump : -2 - move.magnitude * Steepest;
         else fall = (held ? 0 : fall) - 9.81f * Time.deltaTime;

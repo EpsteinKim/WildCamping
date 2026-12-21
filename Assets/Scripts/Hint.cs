@@ -54,8 +54,8 @@ public class Hint : MonoBehaviour
         if (Event.current.type != EventType.Repaint || Time.timeScale == 0) return;
         style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = Resources.Load<Font>("GowunBatang") };
         style.fontSize = Screen.height / 38;
-        Line(offer, shown, 0.84f);
-        Line(note, Mathf.Clamp01((Stays - noteAge) * 2) * (1 - shown), 0.84f);
+        Line(Controls.Words(offer), shown, 0.84f);
+        Line(Controls.Words(note), Mathf.Clamp01((Stays - noteAge) * 2) * (1 - shown), 0.84f);
     }
 
     void Line(string text, float alpha, float height)

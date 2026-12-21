@@ -162,8 +162,6 @@ public class Frame : MonoBehaviour
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         Measure(dt);
         Quieten(dt);
-        var keys = Keyboard.current;
-        var mouse = Mouse.current;
         if (phase == Phase.Title)
         {
             age += dt;
@@ -173,9 +171,9 @@ public class Frame : MonoBehaviour
         {
             if (walker.enabled && !walker.Seated && body.isGrounded) safe = new Pose(player.transform.position, player.transform.rotation);
             // Only once everything that closed the menu is let go, so that the same press does not also cast a line.
-            bool held = mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed) || keys != null && (keys.enterKey.isPressed || keys.spaceKey.isPressed || keys.escapeKey.isPressed);
+            bool held = Controls.LeftHeld || Controls.RightHeld || Controls.Held(Key.Enter) || Controls.Held(Key.Space) || Controls.Held(Key.Escape);
             if (Cursor.lockState != CursorLockMode.Locked && !held) Cursor.lockState = CursorLockMode.Locked;
-            if (keys == null || !keys.escapeKey.wasPressedThisFrame || falls.Darkness > 0) return;
+            if (!Controls.Pressed(Key.Escape) || falls.Darkness > 0) return;
             if (photos && photos.Busy) photos.PutAway();
             else Pause();
             return; // the same press would close the page again
@@ -375,6 +373,8 @@ public class Frame : MonoBehaviour
         page = new Page(words, "설정", new()
         {
             Slide("마우스 감도", () => v.sensitivity, x => v.sensitivity = x, 0.2f, 2.2f, x => $"{x:0.0}"),
+            Slide("패드 감도", () => v.padSensitivity, x => v.padSensitivity = x, 0.2f, 2.2f, x => $"{x:0.0}"),
+            Slide("패드 진동", () => v.rumble, x => v.rumble = x, 0, 1, x => x < 0.005f ? "끔" : Percent(x)),
             Choice("위아래 반전", _ => v.invertY = !v.invertY, () => v.invertY ? "켬" : "끔"),
             Slide("시야각", () => v.fieldOfView, x => v.fieldOfView = Mathf.Round(x), 50, 85, x => $"{x:0}"),
             Slide("머리 흔들림", () => v.headMovement, x => v.headMovement = x, 0, 1, Percent),
@@ -404,7 +404,7 @@ public class Frame : MonoBehaviour
 
     void Keys(Action back)
     {
-        static Page.Line Key(string name, string keys, bool gap = false) => new() { name = name, value = () => keys, off = true, gap = gap };
+        static Page.Line Key(string name, string keys, bool gap = false) => new() { name = name, value = () => Controls.Words(keys), off = true, gap = gap };
         page = new Page(words, "조작 안내", new()
         {
             Key("걷기 / 달리기", "W A S D / Shift"),

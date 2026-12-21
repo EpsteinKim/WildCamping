@@ -52,7 +52,7 @@ public class Rods : Chore
     public override void Tick(float dt, Press press)
     {
         if (bare != angler.Bare && angler.Idle) Hang(angler.Wooden);
-        if (Keyboard.current is { } keys && keys.qKey.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked) Swap();
+        if (Controls.Pressed(Key.Q) && Cursor.lockState == CursorLockMode.Locked) Swap();
     }
 
     public void Swap()

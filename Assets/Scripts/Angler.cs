@@ -60,7 +60,7 @@ public partial class Angler : MonoBehaviour
     Fish[] shoal;
     string kind, taken; // the kind, and where it was hooked: a fish from a brook is landed on the bank
     /// What is known of the kind that is at the bait or on the hook.
-    Species Who => Species.Of(kind) ?? Species.All[0];
+    public Species Who => Species.Of(kind) ?? Species.All[0];
     Vector3 stood;
     Mesh blank;
     readonly Vector3[] verts = new Vector3[Rings * Sides];
@@ -253,10 +253,10 @@ public partial class Angler : MonoBehaviour
 
     public void Tick(float dt)
     {
-        if (!bot && Mouse.current != null)
+        if (!bot)
         {
-            Hold = Mouse.current.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
-            Reel = Mouse.current.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
+            Hold = Controls.LeftHeld && Cursor.lockState == CursorLockMode.Locked;
+            Reel = Controls.RightHeld && Cursor.lockState == CursorLockMode.Locked;
         }
         bool pressed = Hold && !held, released = !Hold && held, letGo = Reel && !wound;
         (held, wound) = (Hold, Reel);

@@ -116,13 +116,11 @@ public class Prints : MonoBehaviour
     void LateUpdate()
     {
         if (!InHand || Time.timeScale == 0) return;
-        var keys = Keyboard.current;
-        var mouse = Mouse.current;
-        if (way == 0 && lift > 0.5f && keys != null && mouse != null && Cursor.lockState == CursorLockMode.Locked)
+        if (way == 0 && lift > 0.5f && Cursor.lockState == CursorLockMode.Locked)
         {
-            float wheel = mouse.scroll.ReadValue().y;
-            if ((mouse.leftButton.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame || wheel < 0) && at > 0) (way, slide) = (1, 0);
-            else if ((mouse.rightButton.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame || wheel > 0) && at < Photos.All.Count - 1)
+            float wheel = Controls.Wheel;
+            if ((Controls.LeftPressed || Controls.Pressed(Key.RightArrow) || wheel < 0) && at > 0) (way, slide) = (1, 0);
+            else if ((Controls.RightPressed || Controls.Pressed(Key.LeftArrow) || wheel > 0) && at < Photos.All.Count - 1)
             {
                 (way, slide) = (-1, 1);
                 Put(under, ++at);

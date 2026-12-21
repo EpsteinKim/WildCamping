@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.UIElements;
 
-/// One sheet of words over the world: a heading and lines to choose from, by keyboard or mouse.
+/// One sheet of words over the world: a heading and lines to choose from, by keyboard, mouse or pad.
 /// It reads the devices itself, so it needs no event system and nothing runs while it is closed.
 public class Page
 {
@@ -30,7 +30,7 @@ public class Page
     Line dragged;
     Vector2 pointer;
     float repeat;
-    KeyControl held; // pressed while this page was open; a key still down from walking does not count
+    ButtonControl held; // pressed while this page was open; a key still down from walking does not count
 
     public Page(VisualElement root, string heading, List<Line> lines, Action back, string style = "", string note = null, string body = null)
     {
@@ -100,14 +100,15 @@ public class Page
         }
     }
 
-    /// Reads keys and mouse once. Call it every frame the page is open.
+    /// Reads keys, mouse and pad once. Call it every frame the page is open.
     public void Tick()
     {
         var keys = Keyboard.current;
-        if (keys != null)
+        var pad = Gamepad.current;
+        if (keys != null || pad != null)
         {
-            if (keys.escapeKey.wasPressedThisFrame && back != null) { back(); return; }
-            int step = Held(keys.downArrowKey, keys.sKey) - Held(keys.upArrowKey, keys.wKey);
+            if ((keys != null && keys.escapeKey.wasPressedThisFrame || pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) && back != null) { back(); return; }
+            int step = Held(keys?.downArrowKey, keys?.sKey, pad?.dpad.down, pad?.leftStick.down) - Held(keys?.upArrowKey, keys?.wKey, pad?.dpad.up, pad?.leftStick.up);
             if (step != 0)
                 for (int i = 1; i <= lines.Count; i++)
                 {
@@ -116,18 +117,18 @@ public class Page
                     Pick(next);
                     break;
                 }
-            int side = Held(keys.rightArrowKey, keys.dKey) - Held(keys.leftArrowKey, keys.aKey);
+            int side = Held(keys?.rightArrowKey, keys?.dKey, pad?.dpad.right, pad?.leftStick.right) - Held(keys?.leftArrowKey, keys?.aKey, pad?.dpad.left, pad?.leftStick.left);
             if (side != 0) Turn(lines[at], side);
-            if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame) { Choose(lines[at]); return; }
+            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame) || pad != null && pad.buttonSouth.wasPressedThisFrame) { Choose(lines[at]); return; }
         }
         Point();
     }
 
-    /// 1 on the press, then again and again while it is held down.
-    int Held(KeyControl a, KeyControl b)
+    /// 1 on the press, then again and again while it is held down. Missing devices are null.
+    int Held(params ButtonControl[] any)
     {
-        if (a.wasPressedThisFrame || b.wasPressedThisFrame) { (held, repeat) = (a.wasPressedThisFrame ? a : b, -0.4f); return 1; }
-        if (held != a && held != b || !held.isPressed || (repeat += Time.unscaledDeltaTime) < 0.07f) return 0;
+        foreach (var a in any) if (a != null && a.wasPressedThisFrame) { (held, repeat) = (a, -0.4f); return 1; }
+        if (held == null || System.Array.IndexOf(any, held) < 0 || !held.isPressed || (repeat += Time.unscaledDeltaTime) < 0.07f) return 0;
         repeat = 0;
         return 1;
     }

@@ -13,6 +13,7 @@ public static class Settings
     {
         public float sensitivity = 1, fieldOfView = 65, headMovement = 1;
         public float master = 1, music = 1, ambience = 1, effects = 1;
+        public float padSensitivity = 1, rumble = 1; // the right stick; the pad's motors, 0 is off
         public bool invertY;
         public int quality = 1, frameLimit = 60;
     }
@@ -25,10 +26,10 @@ public static class Settings
     /// Turns slower through a long lens.
     public static float Steady = 1;
 
-    /// Mouse movement since the last frame in degrees: x to the right, y up.
-    public static Vector2 Look(Mouse mouse)
+    /// Mouse and right stick movement since the last frame in degrees: x to the right, y up.
+    public static Vector2 Look()
     {
-        var d = mouse.delta.ReadValue() * (0.08f * Now.sensitivity * Steady);
+        var d = Controls.Look(Now.sensitivity * Steady, Now.padSensitivity * Steady);
         return Now.invertY ? new Vector2(d.x, -d.y) : d;
     }
 
@@ -46,6 +47,8 @@ public static class Settings
         Now.sensitivity = Mathf.Clamp(Now.sensitivity, 0.2f, 3);
         Now.fieldOfView = Mathf.Clamp(Now.fieldOfView, 50, 85);
         Now.headMovement = Mathf.Clamp01(Now.headMovement);
+        Now.padSensitivity = Mathf.Clamp(Now.padSensitivity, 0.2f, 3);
+        Now.rumble = Mathf.Clamp01(Now.rumble);
         Now.quality = Mathf.Clamp(Now.quality, 0, 2);
         if (Now.frameLimit is not (30 or 60 or 120)) Now.frameLimit = 60;
     }

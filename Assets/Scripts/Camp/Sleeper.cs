@@ -75,7 +75,7 @@ public class Sleeper : Chore
                 break;
             case Act.Lie:
                 nap.Turn(press.push);
-                told = press.push != 0 || press.roll != 0 || Keyboard.current?.anyKey.wasPressedThisFrame == true ? Mathf.Max(told, 5) : told - dt;
+                told = press.push != 0 || press.roll != 0 || Keyboard.current?.anyKey.wasPressedThisFrame == true || Controls.Any() ? Mathf.Max(told, 5) : told - dt;
                 rolling = Mathf.Lerp(rolling, press.roll * 75, 1 - Mathf.Exp(-5 * dt));
                 transform.Rotate(0, rolling * dt, 0);
                 if (press.leave && press.roll == 0) { Go(Act.Up); rolling = 0; Lay?.Invoke(false); }

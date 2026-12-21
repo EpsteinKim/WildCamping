@@ -20,7 +20,9 @@
 3. 북벽의 희미한 직선
    - 찾은 것: WallCheck.Far의 far-low 사진(카메라 (75,520,1560)에서 아래로) 가운데의 밝은 가로줄은 x 47에서 64, z 1653, 높이 496.0 m의 걷는 길(WallBuilder.Ways) 윗면이다. 광선으로 보니 법선이 정확히 위(0도)이고, 위아래는 65도와 31도다(`FixesCheck.Lines`, Logs/lines.txt). 수평이고 곧은 평평한 띠가 해를 받아, 그늘진 북벽 위에 밝은 선으로 보인다. 그 끝에서 비스듬히 내려가는 밝은 선도 같은 길의 경사 구간이다.
    - 해 본 것: 평평한 칸의 밝은 절벽 층(5)을 어두운 바위와 풀로 바꿨지만 사진이 거의 그대로여서 되돌렸다(Logs/wall-paint-try). 칠이 아니라 모양과 빛이 원인이다.
-   - 제안(WallBuilder.Carve, 걷기 시험 WallCheck.Walk를 다시 돌려야 함): 길 가운데에서 0.8 m 넘는 바깥쪽 윗면을 15에서 25도 바깥으로 기울게 하거나, 길 바깥 가장자리를 따라 2에서 4 m마다 돌과 풀 무더기를 놓아 선을 끊는다.
+   - 2차로 해 본 것(2026-12-21, 모두 되돌림): (가) 길 가운데 0.9 m 바깥을 20도 바깥으로 기울임: 바깥쪽은 36도가 됐지만 밝은 띠는 길 가운데의 평평한 1.8 m라 그대로(Logs/wall-tilt/far-low.jpg는 고치기 전, Logs/wall/far-low.jpg 자리에 찍었던 것은 덮임). (나) 턱 끝 돌을 1.2에서 3.5 m마다, 0.45 m부터: 100 m 밖에서 돌이 2에서 3 화소라 선이 끊기지 않음(Logs/wall-stones/far-low.jpg).
+   - 남은 길: 걷는 가운데 자체가 수평 직선이라, 선을 없애려면 가운데 높이를 길이 방향으로 흔들거나(걷기 시험 필요) 땅 셰이더에서 평평한 면의 밝기를 낮춰야 한다(Ground.hlsl).
+   - 처음 제안(WallBuilder.Carve, 걷기 시험 WallCheck.Walk를 다시 돌려야 함): 길 가운데에서 0.8 m 넘는 바깥쪽 윗면을 15에서 25도 바깥으로 기울게 하거나, 길 바깥 가장자리를 따라 2에서 4 m마다 돌과 풀 무더기를 놓아 선을 끊는다.
 
 ## 시험 명령
 - 편집기(빌드 없이): `Tools/unity.sh FixesCheck.Again "LEDGE CHECKED"`(개울만 다시 짓고 걷기, Logs/ledge.txt), `Tools/unity.sh FixesCheck.Spring "SPRING GROUND CHECKED"`(Logs/spring-ground.txt).

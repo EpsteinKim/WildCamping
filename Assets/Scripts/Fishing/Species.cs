@@ -31,6 +31,8 @@ public struct Spot
     public Offer offer;
     public float weeds, timber; // cover there, 0 to 1, see Shallows.At
     public double clock;        // hours since the first midnight, for Spawn; 0 where it does not matter
+    public bool ledger;         // the bait lies on the bed by a lead, not under a float
+    public float spate;         // how far running water there is up and coloured (Spate.At); 0 on still water and where it does not matter
 }
 
 /// Where and when a kind is met, how often, and how large it is there. Of several, the first that fits counts.
@@ -44,19 +46,21 @@ public struct Haunt
     public bool weedy, timbered; // keeps to such cover: met twice as often in the thick of it as on open water
     public float inWeeds;        // only where the weeds are at least this thick (Spot.weeds), 0 anywhere
     public float pull;           // in newtons per kilogram, where it differs from the rest of the kind
+    public bool ledger;          // takes only a bait on the bed (Spot.ledger): never one under a float
+    public float spate;          // only when running water is up at least this much (Spot.spate), 0 any time
     public float small, large, rare; // kilograms, and how strongly the small ones outnumber the large
 
     float Cover(in Spot s) => weedy ? Mathf.Lerp(0.7f, 1.4f, s.weeds) : timbered ? Mathf.Lerp(0.7f, 1.4f, s.timber) : 1;
     public float Chance(in Spot s) => chance * Cover(s) * (rain > 0 ? Mathf.Lerp(1, rain, s.rain) : 1);
 
     public bool Fits(in Spot s) => (waters & s.waters) != 0 && s.depth > deeper && (shallower == 0 || s.depth < shallower)
-        && s.weeds >= inWeeds && (from == to || (from < to ? s.hour > from && s.hour < to : s.hour > from || s.hour < to));
+        && s.weeds >= inWeeds && (!ledger || s.ledger) && s.spate >= spate && (from == to || (from < to ? s.hour > from && s.hour < to : s.hour > from || s.hour < to));
 }
 
 /// One kind of fish. Adding one is an entry in All and a model of that name in Assets/Art/Fish.
 public sealed class Species
 {
-    public const string Old = "늙은 곤들매기", Catfish = "메기", Taimen = "자치", Silver = "은곤들매기";
+    public const string Old = "늙은 곤들매기", Catfish = "메기", Taimen = "자치", Silver = "은곤들매기", Eel = "뱀장어";
 
     public string name, model;
     public Color tint = Color.white; // over the model's own colours
@@ -220,6 +224,18 @@ public sealed class Species
                 new() { waters = Waters.Tarn, from = 4, to = 8.8f, deeper = 1.6f, chance = 0.5f, small = 0.45f, large = 2.7f, rare = 1.8f },
                 new() { waters = Waters.Tarn, from = 16.2f, to = 20.6f, deeper = 1.6f, chance = 0.45f, small = 0.45f, large = 2.7f, rare = 1.8f },
                 new() { waters = Waters.Tarn, deeper = 5, chance = 0.25f, small = 0.45f, large = 2, rare = 1.8f },
+            },
+        },
+        new()
+        {
+            // Up the brook from the lake on a dark night after rain, when the water is up and brown: it noses along the bed for worms and takes only what lies there.
+            // shortcut: drawn with the catfish's model until Tools/make_eel.py makes its own.
+            name = Eel, model = "catfish", lengthAtKg = 0.6f, pull = 14, nocturnal = true, white = true, taste = new[] { 0.3f, 1, 0.2f, 0.6f, 0.8f, 0, 0.1f },
+            remark = "줄이 천천히 끌려갔다. 걸고 나니 바닥으로만 파고들었다.",
+            nature = Nature.Eel,
+            haunts = new Haunt[]
+            {
+                new() { waters = Waters.Stream | Waters.Fall, from = 20.5f, to = 4.5f, deeper = 0.35f, ledger = true, spate = 0.3f, chance = 0.55f, small = 0.25f, large = 1.4f, rare = 1.8f },
             },
         },
     };

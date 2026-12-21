@@ -32,6 +32,11 @@ public sealed class Nature
     public bool snags;                                           // wedged and left there without a hard pull, it is lost among the stones
     public float wriggle = 1;                                    // how much the body is seen to fight
 
+    /// Mouths the worm a long while, then draws it slowly away along the bed; hooked it bores down and holds there, and goes on writhing in the hand.
+    public static readonly Nature Eel = new()
+    {
+        look = new(2, 4), fewest = 2, most = 5, pluck = new(0.004f, 0.009f), keeps = new(5, 8), takes = 0.015f, runs = new(2, 5), running = 0.7f, resting = 0.6f, tires = 26, pace = 0.35f, level = 0.5f, hugs = true, wriggle = 1.6f,
+    };
     public static readonly Nature Plain = new(), Digger = new()
     {
         look = new(1, 2.5f), fewest = 0, most = 0, keeps = new(3, 4.5f), takes = 0.025f, runs = new(3, 7), running = 0.8f, resting = 0.5f, tires = 22, pace = 0.5f, level = 0.6f, hugs = true, wriggle = 0.45f,

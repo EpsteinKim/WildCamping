@@ -274,6 +274,7 @@ public partial class Angler : MonoBehaviour
                 string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared, by = by });
+                if (kind == Species.Eel) Hint.Once("eel slips", "미끈거려 손에서 자꾸 빠져나간다. 두 손으로 감싸 쥐세요");
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
@@ -481,7 +482,7 @@ public partial class Angler : MonoBehaviour
         return fish;
     }
 
-    Spot Here(float depth) => new() { waters = Kinds(), depth = depth, hour = (float)(Save.Clock() % 24), clock = Save.Clock(), rain = Weather.Now.Rain, offer = Offered, weeds = Shallows.At(Sim.FloatPosition).weeds, timber = Shallows.At(Sim.FloatPosition).timber };
+    Spot Here(float depth) => new() { waters = Kinds(), depth = depth, hour = (float)(Save.Clock() % 24), clock = Save.Clock(), ledger = Sim != null && Sim.Ledger, spate = (Kinds() & (Waters.Stream | Waters.Fall)) != 0 ? Spate.At(Save.Clock()) : 0, rain = Weather.Now.Rain, offer = Offered, weeds = Shallows.At(Sim.FloatPosition).weeds, timber = Shallows.At(Sim.FloatPosition).timber };
 
     Waters Kinds()
     {

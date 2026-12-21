@@ -151,6 +151,67 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The water a fish throws, a couple of metres out from the bank, each a moment after it is made: SplashesA the take and the leap, SplashesB the rings spreading, the release kick and the drips from a lifted fish.
+    public static void SplashesA() => Splashes(false);
+    public static void SplashesB() => Splashes(true);
+
+    static void Splashes(bool second)
+    {
+        Open(33.5);
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        var rings = life.Get<Rings>();
+        Set(rings, "wait", 1e9f); // no rises of its own
+        if (!life.transform.Find("Spray/Foam"))
+        {
+            // The scene is older than the builder: put the new spray in, as WildlifeBuilder would.
+            Object.DestroyImmediate(life.transform.Find("Spray").gameObject);
+            WildlifeBuilder.Spray(life.transform);
+            typeof(Rings).GetMethod("Begin", Own).Invoke(rings, null);
+            Set(rings, "wait", 1e9f);
+        }
+        if (Object.FindAnyObjectByType<Campfire>() is { } fire) typeof(Campfire).GetMethod("LightSmoke", Own).Invoke(fire, new object[] { 0f });
+        var spray = Of<ParticleSystem>(rings, "spray");
+        var foam = Of<ParticleSystem>(rings, "foam");
+        var flat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+        var home = cam.transform.localPosition;
+        var at = cam.transform.position + flat * 6f;
+        at.y = Wildlife.Still(at);
+        var eye = at - flat * 2.6f + Vector3.up * 1.3f; // stood in the water, clear of the hands
+        void Look() { cam.transform.position = eye; cam.transform.LookAt(at + Vector3.up * 0.12f); }
+        Look();
+        void Run(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) { rings.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); } } // with its children, the foam
+        void One(string name, System.Action make, float after, float lens = 30)
+        {
+            spray.Clear(); Run(3); // the last rings gone
+            Look(); make(); Run(after);
+            Shot(name, 24, lens);
+        }
+        if (!second)
+        {
+            One("1-take-on-the-fly", () => { rings.Drop(at, 1.1f, 0.8f); rings.Spray(at, 5); }, 0.12f);
+            One("2-leap-out", () => rings.Spray(at, 5), 0.15f);
+            One("3-falls-back", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 0.12f);
+            One("4-falls-back-later", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 0.35f);
+            One("5-slap-at-a-rise", () => { rings.Drop(at, 3.2f, 1.3f); rings.Spray(at, 14); }, 0.1f);
+        }
+        else
+        {
+            One("6-rings-half-a-second", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 0.6f, 45);
+            One("7-rings-a-second-and-a-half", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 1.5f, 45);
+            One("8-release-kick", () => { rings.Drop(at, 1.7f, 0.99f); rings.Spray(at, 8); }, 0.1f);
+            spray.Clear();
+            cam.transform.SetLocalPositionAndRotation(home, Quaternion.Euler(6, 0, 0));
+            Land("무지개송어", 0.8f, 1.5f);
+            for (float t = 0; t < 0.4f; t += 1 / 60f) { angler.Tick(1 / 60f); hands.Draw(1 / 60f); spray.Simulate(1 / 60f, true, false, false); } // the drips Step left unplayed
+            var ps = new ParticleSystem.Particle[spray.particleCount]; spray.GetParticles(ps);
+            var f = Of<Fish>(angler, "fish");
+            Debug.Log($"LANDING drips at {string.Join(" ", ps.Select(q => q.position))}; fish at {f.transform.position}, its picture {f.Looks.bounds}, the tail {f.Stem.position}");
+            Shot("9-drips-from-a-lifted-fish", 24, 40);
+        }
+        Debug.Log($"LANDING spray alive {spray.particleCount}");
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

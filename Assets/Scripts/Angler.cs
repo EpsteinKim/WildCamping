@@ -89,6 +89,7 @@ public partial class Angler : MonoBehaviour
     bool wound, unhooked, wet;
     float letting = -1, sunk, facing, pitching, speed, reviving, tired;
     float air; // seconds the landed fish has been out of the water
+    float dripIn;
     Vector3 bank, going, snout, upright;
     Vector2 home;
 
@@ -654,6 +655,13 @@ public partial class Angler : MonoBehaviour
             return;
         }
         fish.Veil(0);
+        // Water runs off a fish just out of the lake, fast at first, then a drop now and then; after half a minute it is only damp.
+        if (life && air < 30 && (dripIn -= dt) < 0)
+        {
+            dripIn = Random.Range(0.5f, 1.5f) * (0.05f + air * 0.035f);
+            var box = fish.Looks.bounds;
+            life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
+        }
         // Lifted over on the line until it hangs in front of the angler.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, lift);

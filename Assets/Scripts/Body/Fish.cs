@@ -98,6 +98,10 @@ public class Fish : MonoBehaviour
         for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, Water, hidden));
     }
 
+    Renderer looks;
+    /// The nearest picture of the body, for where water runs off it.
+    public Renderer Looks => looks ? looks : looks = GetComponentInChildren<SkinnedMeshRenderer>();
+
     void Own()
     {
         if (skins != null) return;

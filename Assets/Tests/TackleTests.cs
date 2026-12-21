@@ -334,6 +334,28 @@ public class TackleTests
         Pressure.All.Clear();
     }
 
+    /// The evening signs say what tomorrow brings, and only then.
+    [Test]
+    public void TheEveningTellsTomorrow()
+    {
+        int rainy = 0, dry = 0, wrong = 0, misty = 0, midge = 0;
+        for (int d = 1; d < 40; d++)
+        {
+            double evening = d * 24 + 20.5;
+            bool rain = Tomorrow.Rain(evening), haze = Weather.At(evening).High > 0.4f;
+            if (rain) rainy++; else dry++;
+            if (!rain && haze && !Weather.Of(d).Comes) wrong++; // a haze with no rain coming
+            if (rain && !haze) wrong++;
+            if (Tomorrow.Mist(evening + 0.5) > 0.3f) { misty++; if (Tomorrow.Hatch(evening) != Insect.Midge) wrong++; }
+            if (Tomorrow.Hatch(evening) == Insect.Midge) midge++;
+        }
+        TestContext.WriteLine($"39 evenings: {rainy} before rain, {dry} before a dry day, {misty} misty, {midge} before a midge dawn, {wrong} wrong");
+        Assert.That(wrong, Is.Zero);
+        Assert.That(rainy, Is.GreaterThan(0));
+        Assert.That(misty, Is.EqualTo(midge));
+        Assert.That(Tomorrow.Mist(5 * 24 + 23.9), Is.LessThan(0.05f), "gone before midnight");
+    }
+
     [Test]
     public void TheRiseTellsWhatIsEaten()
     {

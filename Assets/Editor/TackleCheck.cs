@@ -771,4 +771,23 @@ public static class TackleCheck
         Debug.Log($"STRINGER at {at}, {camper.FishInBag} in the bag, bed {Ground(at):0.00}");
         Shot("three-kept", 30, () => stringer.SendMessage("Update"), 8);
     });
+
+    /// Evenings that tell tomorrow, over the lake from the camp: before rain (thin high cloud), before a dry day, and the mist before a midge dawn.
+    public static void Omens() => Run("omens", 20, () =>
+    {
+        int Find(System.Func<int, bool> fits) => Enumerable.Range(2, 30).First(fits);
+        int rainy = Find(d => Tomorrow.Rain(d * 24 + 20) && !Weather.Of(d).Comes), dry = Find(d => !Tomorrow.Rain(d * 24 + 20) && !Weather.Of(d).Comes && Tomorrow.Hatch(d * 24 + 20) != Insect.Midge);
+        int misty = Find(d => Tomorrow.Hatch(d * 24 + 20) == Insect.Midge && !Weather.Of(d).Comes);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var shore = Shore();
+        foreach (var (name, clock) in new[] { ("before-rain", rainy * 24 + 18.9), ("before-a-dry-day", dry * 24 + 18.9), ("mist-before-midges", misty * 24 + 21.6) })
+        {
+            Save.Clock = () => clock;
+            Object.FindAnyObjectByType<Day>().Show(clock);
+            Stand(shore + new Vector3(2, 0, 0), shore + new Vector3(-30, 3, 0));
+            Debug.Log($"OMENS {name}: day {(int)(clock / 24)}, high {Weather.At(clock).High:0.00}, mist {Day.Mist:0.00}, tomorrow rain {Tomorrow.Rain(clock)}, hatch {Tomorrow.Hatch(clock)}, ground {Tomorrow.Ground(clock)}");
+            Shot(name, 65);
+        }
+    });
 }

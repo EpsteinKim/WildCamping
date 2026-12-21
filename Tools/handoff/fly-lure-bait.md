@@ -287,3 +287,12 @@ What: the evening tells the next day. Signs an angler reads, each tied to what t
 Why: Feeding.Today and Hatches.Now already make days differ, but a player only learns the day by fishing it. Reading it the evening before makes the camp evening part of the fishing and gives a reason to plan where to go at dawn.
 Who: the day agent (sky, moon halo, mist), the wildlife agent (swallows' height), the fishing side only exposes `Feeding.Today(day + 1, …)` and `Hatches.Now(next dawn)`; no hints beyond one line the first time a sign is seen.
 - Stringer, second pass: the stake is a cut green branch (LiesBuilder.Branch: bent a little, tapering, a short fork a hand below the top, sharpened into the bed; bark.mat; Assets/World/lies_stake.asset), and a thin cord (rope.mat, 4 mm) runs from just above the water at the stake along the surface to each gill. Logs/tackle-edit/03-stringer/three-kept.jpg.
+
+# Reading tomorrow, built 2026-12-21
+
+- `Tomorrow` (Scripts/Fishing/Tomorrow.cs): `Rain(clock)` (Weather.Of of the next day), `Hatch(clock)` (Hatches at the next dawn), `Ground(clock)` (Feeding at 9 the next morning), `Mist(clock)`. For other agents: this is what tomorrow already is.
+- Signs, each true only when tomorrow is so (unit test `TheEveningTellsTomorrow` over 39 evenings: 20 before rain, 14 misty before 14 midge dawns, none wrong):
+  - Before a day of rain, thin high cloud spreads over the sunset and lasts the night (Weather.At, the day agent's file: `High` up to 0.55 from 17 to 19.5 h, fading in between 34 and 28 h before the rain and handing over to the rain's own cloud 5 h before; never the first evening and night, so WeatherTests' clear first evening and no-jump tests still hold). Day draws High as its veil, so the sunset is milky and the clouds dull: Logs/tackle-edit/02-omens/before-rain.jpg against before-a-dry-day.jpg.
+  - Before a midge dawn, mist settles on the water from 19.8 h and is gone before midnight (Day.Mist, the day agent's file, one line): 01-omens/mist-before-midges.jpg.
+  - Once each, the first evening it is there: "저녁 하늘에 엷은 구름이 번진다. 내일은 비가 오겠다" / "고요한 저녁 물 위에 안개가 앉는다. 내일 새벽엔 깔따구가 많이 나겠다" (Rings, Water.cs).
+- Not built: swallows low before rain (there are no swallows; a new creature for the wildlife agent: low over the water when `Tomorrow.Rain` or rain is near, high otherwise) and a moon halo (the day agent's sky). 164 tests pass.

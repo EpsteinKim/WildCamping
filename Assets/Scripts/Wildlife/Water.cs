@@ -107,8 +107,17 @@ public class Rings : Creature
         }
         if ((wait -= dt) > 0) return;
         wait = Appetite.Beat;
+        Omens(Save.Clock());
         if (w.Feet.y - Wildlife.Around(w.Feet) > 12) return;
         if (Appetite.Rises(w.Feet, w.Depth, Wildlife.Kind, Save.Clock(), () => Random.value, out var at, out float deep, p => (1 + 0.8f * Grounds.In(p)) * (Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.None ? 1 : 2) * (1 + 2 * Lamplight.Edge(p)) * Pressure.Factor(p, Save.Clock()))) Rise(at, deep); // a hatch brings them up
+    }
+
+    /// Once each, the first evening a sign of tomorrow is there to see (Tomorrow; the haze is Weather's, the mist Day's).
+    static void Omens(double clock)
+    {
+        if (clock % 24 is > 19 and < 23.5 && Weather.Now.High > 0.4f && Weather.Now.Rain == 0 && Tomorrow.Rain(clock))
+            Hint.Once("omen rain", "저녁 하늘에 엷은 구름이 번진다. 내일은 비가 오겠다");
+        if (Tomorrow.Mist(clock) > 0.3f) Hint.Once("omen mist", "고요한 저녁 물 위에 안개가 앉는다. 내일 새벽엔 깔따구가 많이 나겠다");
     }
 
     public void Rise(Vector3 p) => Rise(p, w.Depth(p));

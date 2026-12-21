@@ -202,6 +202,9 @@ Margin in dB (shore dry / light / heavy, stream dry / light / heavy):
 Changed: RainSounds.Duck(): at the plop, a nibble, a take (float, catfish, lure bump and take) and the strike every rain voice steps back to 0.56 (-5 dB) within 0.1 s and returns over 1.5 s; rain keeps its sound, only its level dips. The drag, which runs too long to duck under, is up to 1.4 times as loud in rain (sqrt of sky.Rain). Rises, the line cut and small splashes stay masked in heavy rain on purpose. A bite tick is only about level with the lapping even in dry weather by this measure; it was heard clearly in the built checks, being a transient.
 Compile and unit tests only.
 
+## Bite bell on the ledger tip, 2026-12-22 (integrate b3f34ae)
+Angler (where the ledger tip is knocked and drawn round) now says `Bell(knock, pull)` every frame while ledgering: knock is the same 0 to 1 that shakes the tip, pull 1 while a fish takes, tension / 10 while hooked. FishingSounds.Ring: a ting (Fishing/bell, a small brass bell, generated) each time the knock passes 0.5 going up, about 1.75 a second, and a jangle loop (Fishing/jangle) at the tip that follows the pull, 0.15 to 0.55, near 6 m. Only the knock was made a local in Angler and the call added; the rest of the ledger code is untouched. Compile and unit tests only.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

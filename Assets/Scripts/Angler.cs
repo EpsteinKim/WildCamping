@@ -24,6 +24,8 @@ public partial class Angler : MonoBehaviour
     public float CaughtKg { get; private set; }
     /// Of the fish that is at the bait, on the hook or in the hand.
     public float Kilograms => kg;
+    /// The ledger's tip: how hard it knocks just now (0 to 1, a fish mouthing the bait) and how hard it is drawn round (0 to 1). Every frame while ledgering.
+    public event System.Action<float, float> Bell;
     /// The kind of the fish on the line or in the hands.
     public string Kind => kind;
     /// A landed fish is in the hands, to be kept or let go.
@@ -372,8 +374,10 @@ public partial class Angler : MonoBehaviour
         var pull = Sim.Line.Length > 1 ? (Sim.Line[1] - Sim.Line[0]).normalized * Mathf.Min(Sim.Tension, 18) * 0.1f : Vector3.zero;
         if (Flying) pull = (cast.Points[cast.Count - 1] - tip).normalized * (Mathf.Min(cast.Tension, 3) * 0.3f);
         // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
-        if (Sim.Ledger && Sim.Fish == FishState.Nibbling) pull += Vector3.down * (0.3f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6));
+        float knock = Sim.Ledger && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
+        pull += Vector3.down * (0.3f * knock);
         if (Sim.Ledger && Sim.Fish == FishState.Taking && Sim.Line.Length > 1) pull += (Sim.Line[1] - Sim.Line[0]).normalized * 0.7f; // and drawn round as it moves off
+        if (Sim.Ledger) Bell?.Invoke(knock, Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
         if ((lastTip - straight).sqrMagnitude > 9) { lastTip = tip = straight; NewRig(); } // moved far at once, by waking at camp: line and float come along

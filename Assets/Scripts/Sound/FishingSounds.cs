@@ -15,14 +15,16 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] wriggles, drips;
     // A big fish in the arms.
     public AudioClip[] armKicks, unhooks, woodSnags, sucks, mends;
-    public AudioClip lineAir, flyReel, flyRun, throb, shoot, cut, wake;
+    public AudioClip lineAir, flyReel, flyRun, throb, shoot, cut, wake, jangle;
+    // The little bell on the ledger rod's tip.
+    public AudioClip[] tings;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
 
     Angler angler;
     Baiting baiting;
     FishingSim sim;
-    AudioSource reeling, slipping, straining, singing, air, beating, shooting, slicing, ripping;
+    AudioSource reeling, slipping, straining, singing, air, beating, shooting, slicing, ripping, ringing;
     Transform eye;
     float flyLength, shot, waking;
     float length, turn, slip, load, swish, beat, thrash, pushed, kneaded, hung, twist, drip, kicked;
@@ -44,12 +46,26 @@ public class FishingSounds : MonoBehaviour
         shooting.panStereo = 0.15f;
         slicing = Voices.Source("Line slicing the water", transform, cut, 8);
         ripping = Voices.Source("Wake of a fish under the surface", transform, wake, 8);
+        ringing = Voices.Source("Bell on the tip", transform, jangle, 6);
         air = Voices.Source("Fly line in the air", transform, lineAir, 4);
         reeling.panStereo = slipping.panStereo = beating.panStereo = 0.2f;
     }
 
-    void OnEnable() { angler = GetComponent<Angler>(); angler.Threw += OnThrow; angler.Did += OnDid; }
-    void OnDisable() { angler.Threw -= OnThrow; angler.Did -= OnDid; Watch(null); }
+    void OnEnable() { angler = GetComponent<Angler>(); angler.Threw += OnThrow; angler.Did += OnDid; angler.Bell += Ring; }
+    void OnDisable() { angler.Threw -= OnThrow; angler.Did -= OnDid; angler.Bell -= Ring; Watch(null); }
+
+    float knocked, jangling;
+
+    /// The bell on the ledger tip: a ting at each knock, as hard as it knocks; a jangle that follows the pull while a fish draws it round.
+    void Ring(float knock, float pull)
+    {
+        var at = sim != null ? sim.Line[0] : transform.position;
+        if (knock > 0.5f && knocked <= 0.5f) Voices.Play(tings, at, Mathf.Lerp(0.25f, 0.6f, Random.value), 6, 1, 0.04f);
+        knocked = knock;
+        jangling = Mathf.Lerp(jangling, pull, 1 - Mathf.Exp(-8 * Time.deltaTime));
+        ringing.transform.position = at;
+        Voices.Run(ringing, jangling < 0.03f ? 0 : SoundLevels.Effects * Mathf.Lerp(0.15f, 0.55f, jangling));
+    }
 
     void Watch(FishingSim next)
     {

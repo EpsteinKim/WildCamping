@@ -863,6 +863,14 @@ def kinds():
     x = noise(4, 250, 2200, 2) * (0.7 + 0.5 * noise(4, 2, 9))
     for k in range(40): put(x, bubble(rng.uniform(300, 900), 0.2, rng.uniform(0.01, 0.03), 0.12), rng.random() * 4, 0.3 * rng.random(), wrap=True)
     save("Fishing/wake", x, -28, loop=True)
+    # A small brass bite bell on a ledger rod's tip: a light ting, and the jangle of it shaken as a fish runs off.
+    def ting(k=1.0, seconds=0.7):
+        f = np.array([2870, 4630, 6910, 9120]) * k * rng.uniform(0.98, 1.02, 4)
+        return ring(f, [0.35, 0.22, 0.12, 0.07], [1, 0.6, 0.35, 0.2], seconds) * fade(seconds, 0.4)
+    for i in range(4): save(f"Fishing/bell_{i}", edges(ting(rng.uniform(0.97, 1.03)), 0.0005, 0.1), -30)
+    x = silence(3)
+    for k in range(40): put(x, ting(rng.uniform(0.96, 1.04), 0.4), rng.random() * 3, rng.uniform(0.2, 1), wrap=True)
+    save("Fishing/jangle", x, -29, loop=True)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

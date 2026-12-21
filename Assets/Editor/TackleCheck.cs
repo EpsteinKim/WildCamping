@@ -685,4 +685,74 @@ public static class TackleCheck
         Shot("from-above", 60);
         Debug.Log($"FOAM {line.Length} points from {line[0]} to {line[^1]}");
     });
+
+    /// One picture of `count` frames side by side, `gap` seconds of play between them (each frame 640x360, a few renders each).
+    static void Strip(string name, int count, float gap, Action step, float lens = 60)
+    {
+        const int w = 640, h = 360;
+        int across = Mathf.Min(count, 4), down = (count + 3) / 4;
+        var sheet = new Texture2D(w * across, h * down, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        cam.fieldOfView = lens;
+        for (int k = 0; k < count; k++)
+        {
+            if (k > 0) for (float t = 0; t < gap; t += 1 / 60f) step();
+            BodyCheck.Render(cam, 4);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % across) * w, (down - 1 - k / across) * h);
+        }
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
+        Object.DestroyImmediate(sheet);
+        small.Release();
+        cam.targetTexture = rt;
+        cam.fieldOfView = 65;
+    }
+
+    /// Strips of the arms while fishing, read left to right, top to bottom: the float cast, the fly's false casts, the lure cast and reeling.
+    public static void Arms() => Run("arms", 11, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1, 0, 0), shore + new Vector3(-10, 0.5f, 0));
+        cam.transform.localRotation = Quaternion.Euler(8, 0, 0);
+        for (int i = 0; i < 60; i++) Step();
+        // Float: held 0.5 s, let go, the throw.
+        angler.Hold = true;
+        int frame = 0;
+        Strip("float-cast", 8, 0.12f, () => { if (++frame == 30) angler.Hold = false; Step(); });
+        for (int i = 0; i < 200; i++) Step();
+        angler.Reel = true;
+        // Close on the reel: the hand on the handle should go round at the handle's radius.
+        var spool = Of<Transform>(angler, "crank");
+        Strip("float-reel", 8, 0.06f, () => { Step(); cam.transform.rotation = Quaternion.LookRotation(spool.position - cam.transform.position); }, 28);
+        cam.transform.localRotation = Quaternion.Euler(8, 0, 0);
+        angler.Reel = false;
+        for (int i = 0; i < 400; i++) { angler.Reel = true; Step(); }
+        angler.Reel = false;
+        // A fish on the float rod: the bend and the pumping as it is reeled when the pull allows.
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 90; i++) Step();
+        angler.Hold = true; for (int i = 0; i < 20; i++) Step();
+        angler.Hold = false; for (int i = 0; i < 240; i++) Step();
+        Call(angler, "Be", Species.Of("무지개송어"), 1.6f);
+        bool on = angler.Sim.Hook(angler.Sim.FloatPosition + Vector3.down * 0.5f, 1.6f, 30, Species.Of("무지개송어").nature);
+        Debug.Log($"ARMS hooked {on}, fish {angler.Sim.Fish}, float {angler.Sim.FloatPosition - shore}");
+        Strip("fish-on", 8, 0.35f, () => { angler.Reel = angler.Sim.Tension < 7; Step(); });
+        Debug.Log($"ARMS after: fish {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0}");
+        angler.Reel = false;
+        // Fly: back, forward, back, forward.
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 90; i++) Step();
+        float clock = 0;
+        Strip("fly-false-casts", 8, 0.22f, () => { clock += 1 / 60f; angler.Hold = clock % 1.6f < 0.8f; Step(); });
+        angler.Hold = false;
+        for (int i = 0; i < 300; i++) Step();
+        // Lure: a long throw.
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 90; i++) Step();
+        angler.Hold = true; frame = 0;
+        Strip("lure-cast", 8, 0.12f, () => { if (++frame == 40) angler.Hold = false; Step(); });
+        Debug.Log("ARMS END");
+    });
 }

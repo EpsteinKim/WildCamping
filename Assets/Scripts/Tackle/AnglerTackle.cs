@@ -56,7 +56,10 @@ public partial class Angler
     float Away => Changing ? Mathf.Pow(Mathf.Sin(change * Mathf.PI), 0.7f) : 0;
 
     /// The left hand on the fly line, and how far its fingers are opened.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn));
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul);
+    /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
+    float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
+    float hauled = -1;
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
     float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
     const float Pull = 0.5f, PullSeconds = 0.85f; // metres of line and seconds for one pull of the hand and its way back
@@ -429,8 +432,9 @@ public partial class Angler
         if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0)); }
         flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
-        if (back && !cast.Back) { Threw?.Invoke(0.35f); lies = false; }
-        if (!back && cast.Back) Threw?.Invoke(0.3f + 0.5f * cast.Loaded);
+        if (back && !cast.Back) { Threw?.Invoke(0.35f); lies = false; hauled = 0; }
+        if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
+        if (hauled >= 0) hauled += dt;
         if (back && chase != null && chase.State != ChaseState.Taken) Lose();
 
         // The hand draws line past the reel and goes back for more.

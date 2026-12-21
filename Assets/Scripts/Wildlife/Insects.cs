@@ -38,10 +38,16 @@ public class Midges : Creature
 
     Vector3? Find(int c)
     {
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 16; i++)
         {
             var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(4f, 15f);
             float low = Appetite.Before(Save.Clock()), still = Wildlife.Still(p), g = w.GroundAt(p) - still;
+            // In a hatch they come off the water itself: over it, low, where the fish rise to them.
+            if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
+            {
+                if (g < -0.5f && Wildlife.Kind(p) != 0 && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + 0.9f, p.z); }
+                continue;
+            }
             if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z); }
         }
         return null;

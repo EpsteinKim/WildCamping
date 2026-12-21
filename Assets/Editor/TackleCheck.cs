@@ -521,9 +521,13 @@ public static class TackleCheck
             for (int i = 0; i < 600; i++) life.Tick(1 / 60f);
             var midges = life.Get<Midges>();
             var middle = ((Vector3[])typeof(Midges).GetField("middle", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(midges))[0];
-            Stand(shore, middle);
-            Debug.Log($"HATCH {kind} on day {Day(kind)}, cloud at {middle - shore}, weather rain {Weather.Now.Rain:0.00}");
-            Shot($"evening-{kind}", 45, () => life.Tick(1 / 60f), 26);
+            // From the shore behind it, over the lake towards the low sun: backlit insects, and a fish rising under them.
+            var from = shore + new Vector3(3, 0, 0);
+            Stand(from, middle + Vector3.down * 0.6f);
+            life.Get<Rings>().Rise(new Vector3(middle.x - 1.5f, 0, middle.z + 1));
+            for (int i = 0; i < 40; i++) life.Tick(1 / 60f);
+            Debug.Log($"HATCH {kind} on day {Day(kind)}, cloud at {middle - shore}, {middle.y - Wildlife.Still(middle):0.0} m over the water, ground {Ground(middle):0.0}, rain {Weather.Now.Rain:0.00}");
+            Shot($"evening-{kind}", 40, () => life.Tick(0), 26); // held still: moving, the edit-mode history smears them into white blots
         }
         // The flies themselves: the colour and size each is tied with (a close picture of the fly came out empty in edit mode).
         angler.enabled = true;

@@ -139,11 +139,12 @@ public class Wildlife : MonoBehaviour
     public Vector3? LampOnWater(float near)
     {
         if (Lamplight.At is not Vector3 at || new Vector2(at.x - Feet.x, at.z - Feet.z).magnitude > near) return null;
-        for (float r = 0; r <= 3; r += 0.5f)
-            for (int a = 0; a < (r == 0 ? 1 : 8); a++)
+        // The same water Lamplight.ByWater found (deeper than 0.2 m within 2.5 m, every 30 degrees), the nearest of it, so fish gather where the bites come.
+        for (float r = 0.5f; r <= 2.5f; r += 0.5f)
+            for (int a = 0; a < 12; a++)
             {
-                var p = at + Quaternion.Euler(0, a * 45, 0) * Vector3.forward * r;
-                if (Depth(p) > 0.25f) { p.y = Still(p); return p; }
+                var p = at + Quaternion.Euler(0, a * 30, 0) * Vector3.forward * r;
+                if (Depth(p) > 0.2f) { p.y = Still(p); return p; }
             }
         return null;
     }

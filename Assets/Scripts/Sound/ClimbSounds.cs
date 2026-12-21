@@ -10,6 +10,7 @@ public class ClimbSounds : MonoBehaviour
     AudioLowPassFilter muffle;
     ClimbSim heard;
     float bumped;
+    bool wasDark;
 
     public void Set(AudioClip[] clip, AudioClip[] rip, AudioClip[] rope, AudioClip[] bump) => (clips, rips, ropes, bumps) = (clip, rip, rope, bump);
 
@@ -17,21 +18,24 @@ public class ClimbSounds : MonoBehaviour
     {
         climber = GetComponent<Climber>();
         falls = GetComponent<Falls>();
-        // As the eyes go dark the world sounds as through water, and comes back with the light.
-        var ear = FindAnyObjectByType<AudioListener>();
-        if (falls && ear) { muffle = ear.gameObject.AddComponent<AudioLowPassFilter>(); muffle.enabled = false; }
         if (falls) falls.Died += () => Voices.Play(bumps, transform.position, 0.5f, 1, 0.6f, 0.05f);
     }
 
     // The sim is made anew for each wall.
+    void LateUpdate()
+    {
+        // As the eyes go dark the world sounds as through water, and comes back with the light. The spring muffles the same
+        // ears when one sinks in it: the filter is shared, found or made only once it is first dark, and touched only then.
+        float dark = falls ? falls.Darkness : 0;
+        if (dark > 0 && !muffle && FindAnyObjectByType<AudioListener>() is { } ear && !ear.TryGetComponent(out muffle)) muffle = ear.gameObject.AddComponent<AudioLowPassFilter>();
+        if (!muffle) return;
+        if (dark > 0) { muffle.enabled = true; muffle.cutoffFrequency = Mathf.Lerp(22000, 300, Mathf.Pow(dark, 0.5f)); }
+        else if (wasDark) muffle.enabled = false;
+        wasDark = dark > 0;
+    }
+
     void Update()
     {
-        if (muffle)
-        {
-            float dark = falls.Darkness;
-            muffle.enabled = dark > 0;
-            muffle.cutoffFrequency = Mathf.Lerp(22000, 300, Mathf.Pow(dark, 0.5f));
-        }
         if (!climber || climber.Sim == heard) return;
         if (heard != null) heard.Happened -= On;
         if ((heard = climber.Sim) != null) heard.Happened += On;

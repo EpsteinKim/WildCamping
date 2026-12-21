@@ -85,7 +85,7 @@ Read from the code of integrate 1c4dcc1 and the pad worktree agent-ae92feafae012
 | Stone: lay, turn, eat; mushroom and garlic | Camp/lay (higher for herbs), peel and fresh hiss, Camp/bite | ok |
 | Karabiner into a piton, piton torn out, rope catching a fall, body on rock | none | FILLED: ClimbSounds, Climb/clip, rip, rope, bump |
 | Breath on the wall (ClimbEvent.Breath) | none | GAP: left silent on purpose until someone listens; a voice is easy to get wrong |
-| Death after a fall (Falls.Died) | none | FILLED: a soft low knock, and a low-pass on the listener that follows Falls.Darkness down to 300 Hz and back as the light returns (ClimbSounds) |
+| Death after a fall (Falls.Died) | none | FILLED: a soft low knock, and a low-pass on the listener that follows Falls.Darkness down to 300 Hz and back as the light returns (ClimbSounds; the filter is the one Spring uses for sinking, found once it is first dark) |
 | Pad rumble moments (Feel.cs): bump, knock, nibble, take, strike, leap, snap, landed, axe split, wedged, missed, grab, slip, piton, rope, fall | each has a sound now | ok, except Death (above) |
 | Crows and buzzards calling at night | Birds lets them call | FIXED in AnimalSounds: silent at night |
 
@@ -110,7 +110,7 @@ Seven CC0 pieces, 17 minutes in all: dawn 1 (2.5 min), dusk 2 (2.2, 1.0), fire 2
 
 ## State on 2026-12-21
 Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 137 passed, 0 failed (SoundTests: the voice of each kind).
-Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-13 (-w): 59 ok, 0 WRONG, no exception in the player log; it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-15: 59 ok, 0 WRONG, no exception in the player log (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
 
 What the check measures now:
 - "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.

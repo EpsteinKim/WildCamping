@@ -71,7 +71,7 @@ public class Frame : MonoBehaviour
         colour.saturation.Override(-22);
 
         // Measuring runs play at once, with the settings as shipped, and leave no trace.
-        scripted = Environment.GetCommandLineArgs().Any(a => a is "-bench" or "-soundcheck" or "-raincheck" or "-mirrorcheck" or "-streamcheck");
+        scripted = Environment.GetCommandLineArgs().Any(a => a is "-bench" or "-soundcheck" or "-raincheck" or "-mirrorcheck" or "-streamcheck" or "-tarncheck");
         if (!scripted) Settings.Load();
         Settings.Apply();
         if (scripted) { phase = Phase.Play; return; }

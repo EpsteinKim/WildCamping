@@ -149,8 +149,8 @@ public static class LiesBuilder
         Soaked(fir, $"lies_fallen_{haunts.Count}");
     }
 
-    /// Dark, soaked bark under the water and a hand above it, grey and dry higher up: each mesh cut in two by height where it now lies.
-    static void Soaked(GameObject tree, string name)
+    /// Dark, soaked bark under the water and a hand above it (lake level 0), grey and dry higher up: each mesh cut in two by height where it now lies.
+    public static void Soaked(GameObject tree, string name)
     {
         var wet = Wood("lies_wood_wet", new Color(0.34f, 0.29f, 0.24f), 0.5f);
         var dry = Wood("lies_wood_dry", new Color(0.62f, 0.58f, 0.52f), 0.12f);

@@ -288,6 +288,7 @@ public static class ShallowsBuilder
         var trunk = tree.AddComponent<CapsuleCollider>();
         (trunk.radius, trunk.height, trunk.center) = (0.14f, 9, Vector3.up * 4.5f);
         haunts.Add(new Shallows.Haunt { kind = Shallows.Holds.Timber, from = at, to = end, reach = 1.5f });
+        LiesBuilder.Soaked(tree, $"shallows_fallen_{haunts.Count}"); // wet and dark under the water, grey above
     }
 
     /// A great block that leans out over deep water on two others, with a dark room under it. The smaller ones are the terrain's own stones, so whoever asks those finds them too.

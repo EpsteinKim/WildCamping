@@ -360,7 +360,9 @@ public static class TackleCheck
         Call(angler, "Stow", false);
         var back = lake + new Vector3(3, 0, 0);
         Stand(back, lake + new Vector3(-8, -0.3f, 12)); Shot("lake-north", 55, () => Object.FindAnyObjectByType<Shallows>().Draw(cam), 26);
-        Stand(lake + new Vector3(4, 0, -12), lake + new Vector3(-4, 6, 9)); Shot("lake-firs", 60);
+        // One of the shallows' own fallen firs, south of the camp.
+        var old = GameObject.Find("Shallows").GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("dead_fir")).OrderBy(g => (g.transform.position - new Vector3(985, 0, -42)).sqrMagnitude).First().transform.position;
+        Stand(old + new Vector3(6, 0, 5), old + new Vector3(-3, -0.5f, -2)); Shot("old-fallen", 50);
         var lies = GameObject.Find("Lies").transform;
         var rocks = lies.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("rock_") && t.parent == lies && t.position.y < 10).Take(3).Aggregate(Vector3.zero, (a, t) => a + t.position) / 3;
         var plants = Object.FindAnyObjectByType<Shallows>();

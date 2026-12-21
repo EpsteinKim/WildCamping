@@ -128,3 +128,5 @@ Supersedes parts of the round above: `Reading` now also has `weed` (the edge of 
 - `ShallowsBuilder.Calm(stands)` is public now and LiesBuilder calls it again, so the new pads lie on still water.
 - After this merge of integrate the committed scene did not open in edit checks (a roast material gone) until `Tools/unity.sh WorldBuilder.Build "WORLD BUILT"` was run here. The world files that were in this worktree before are in the stash "a37970846-regenerated-world-before-merge-2026-12-21".
 - Pictures: Logs/tackle-edit/16-waters. Counts unchanged: lake 12 %, tarn 14 %.
+
+- The shallows agent's fallen firs (ShallowsBuilder.Sink) go through LiesBuilder.Soaked too, as Assets/World/shallows_fallen_*.asset (regenerated). Seen in Logs/tackle-edit/17-waters/old-fallen.jpg.

@@ -132,6 +132,9 @@ public class Shoal : Creature
     public readonly List<Fish> fish = new();
     Vector3 centre, home;
     float wait = 1, roam, scared;
+    readonly Glimpse sight = new();
+    Material skin; // one for the whole shoal, so that glare fades all of it at once
+    Color colour;
     int root, mid, rear, fin;
 
     public override void Tick(float dt)
@@ -162,6 +165,13 @@ public class Shoal : Creature
             if (shade) Scare(f, closest); else if (near < 1.6f + w.pace * 0.45f && w.pace > 0.2f) Scare(f, w.Feet);
             Swim(f, dt);
         }
+        if (skin)
+        {
+            var middle = fish[0].at;
+            float hidden = sight.Hidden(w, middle, Wildlife.Still(middle), 0, dt);
+            var now = Color.Lerp(colour, new Color(0.05f, 0.1f, 0.1f), hidden);
+            if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
+        }
     }
 
     protected virtual int Many => 16;
@@ -170,7 +180,8 @@ public class Shoal : Creature
     protected virtual bool Good(Vector3 p) { float g = w.GroundAt(p) + 0.9f * Appetite.Glare(Save.Clock()); return g < -0.3f && g > -1; }
     /// Height it swims at over a floor of that height; `wave` from 0 to 1 wanders.
     protected virtual float Depth(float floor, float wave) => floor + 0.1f - 0.45f * floor * wave;
-    protected virtual void Dress(Rig body) { }
+    /// Over the colour of the model.
+    protected virtual Color Tint => Color.white;
 
     public void Settle(Vector3 p)
     {
@@ -181,7 +192,11 @@ public class Shoal : Creature
             f.at = p + new Vector3(Random.Range(-0.7f, 0.7f), 0, Random.Range(-0.7f, 0.7f)); f.at.y = w.GroundAt(f.at) * 0.6f;
             f.going = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.1f;
             root = f.body["root"]; mid = f.body["mid"]; rear = f.body["rear"]; fin = f.body["fin"];
-            Dress(f.body);
+            foreach (var r in f.body.GetComponentsInChildren<Renderer>())
+            {
+                if (!skin) { skin = new Material(r.sharedMaterial); colour = skin.GetColor("_BaseColor") * Tint; }
+                r.sharedMaterial = skin;
+            }
             fish.Add(f);
         }
     }

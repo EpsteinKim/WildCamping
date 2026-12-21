@@ -138,7 +138,6 @@ public class Signs : Creature
 /// Pond smelt off the island on a cold morning: from the boat or the rocks a glinting cloud that keeps changing its shape, with small dimples over it.
 public class Smelt : Shoal
 {
-    static readonly int Tint = Shader.PropertyToID("_BaseColor");
     float dimple;
 
     protected override int Many => 48;
@@ -147,13 +146,8 @@ public class Smelt : Shoal
     // Under the deep water they can only be seen near the surface.
     protected override float Depth(float floor, float wave) => -0.16f - 0.34f * wave;
 
-    protected override void Dress(Rig body)
-    {
-        // Darker it is lost over the deep water, brighter it glows.
-        var silver = new MaterialPropertyBlock();
-        silver.SetColor(Tint, new Color(0.8f, 0.88f, 0.88f));
-        foreach (var r in body.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(silver);
-    }
+    // Darker it is lost over the deep water, brighter it glows.
+    protected override Color Tint => new(0.8f, 0.88f, 0.88f);
 
     public override void Tick(float dt)
     {

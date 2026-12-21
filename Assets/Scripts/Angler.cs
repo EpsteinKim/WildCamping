@@ -79,6 +79,7 @@ public partial class Angler : MonoBehaviour
 
     Walker walker;
     Wildlife life;
+    readonly Glimpse sight = new();
     bool wound, unhooked, wet;
     float letting = -1, sunk, facing, pitching, speed;
     Vector3 bank, going, snout, upright;
@@ -570,7 +571,13 @@ public partial class Angler : MonoBehaviour
         if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
         fish.gameObject.SetActive(alive || Following);
         if (!alive) return;
-        if (!landed) { fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt); return; }
+        if (!landed)
+        {
+            fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
+            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash));
+            return;
+        }
+        fish.Veil(0);
         // Lifted over on the line until it hangs in front of the angler.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, lift);

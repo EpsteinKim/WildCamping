@@ -13,8 +13,8 @@ public class Holding : Creature
     {
         public Fish body;
         public Vector3 at, way, goal;
-        public float kg, strength, alarm, time, turned, roll, leans, speed, seed, seen = 1, nextLook;
-        public bool dark;
+        public float kg, strength, alarm, time, turned, roll, leans, speed, seed;
+        public readonly Glimpse sight = new();
         public Doing doing;
         public bool Seen => body && body.gameObject.activeSelf;
     }
@@ -396,22 +396,9 @@ public class Holding : Creature
     /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
     void Glare(One f, Vector3 at, float dt)
     {
-        if (!w.eye) return;
         var g = groups.Find(x => x.fish.Contains(f));
         if (g == null) return;
-        var eye = w.eye.transform.position;
-        if (w.Now > f.nextLook)
-        {
-            // What the water mirrors there: sky, or the bank and the trees behind.
-            f.nextLook = w.Now + 0.5f + 0.2f * Random.value;
-            var through = eye + (at - eye) * ((eye.y - g.level) / Mathf.Max(eye.y - at.y, 1e-3f));
-            var look = (through - eye).normalized;
-            f.dark = eye.y > g.level && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
-        }
-        float rough = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7) + (g.habit == Habit.Current ? 0.35f : 0) + 0.4f * Weather.Now.Rain;
-        float seen = Wary.Sight(eye, at, g.level, w.Sunward, Weather.Now.Sun, Mathf.Clamp01(rough), f.dark || Shallows.Shaded(at));
-        f.seen = Mathf.MoveTowards(f.seen, seen, dt * 1.5f);
-        f.body.Veil(1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, f.seen)));
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt));
     }
 
     // ---------------------------------------------------------------- fright
@@ -617,5 +604,33 @@ public class Holding : Creature
         var spot = new Spot { waters = Wildlife.Kind(bait) | Waters.Island, depth = w.Depth(bait), hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain, offer = angler.Offered };
         var who = Species.Choose(spot, () => Random.value, _ => true, out float kg, out float strength);
         if (who != null && who.shoals) angler.Meet(who, kg, strength, next.at);
+    }
+}
+
+/// How plain something under the water is to the walker's eye just now, smoothed; for one fish or a whole shoal (Wary.Sight).
+public class Glimpse
+{
+    public float seen = 1;
+    public bool dark;
+    float next;
+
+    /// 0 plain to see to 1 gone into the water. `rough` is added to the wind's; below 0 it stands in shade (under lily pads), which mirrors no sky.
+    public float Hidden(Wildlife w, Vector3 at, float surface, float rough, float dt, float flash = 0)
+    {
+        if (!w.eye) return 0;
+        var eye = w.eye.transform.position;
+        if (w.Now > next)
+        {
+            // What the water mirrors there: sky, or the bank and the trees behind.
+            next = w.Now + 0.5f + 0.2f * Random.value;
+            var through = eye + (at - eye) * ((eye.y - surface) / Mathf.Max(eye.y - at.y, 1e-3f));
+            var look = (through - eye).normalized;
+            dark = eye.y > surface && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
+        }
+        float r = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7 + Mathf.Max(0, rough) + 0.4f * Weather.Now.Rain);
+        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0);
+        seen = Mathf.MoveTowards(seen, now, dt * 1.5f);
+        // A flank turned to the light shows for a moment through any glare.
+        return 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, Mathf.Max(seen, flash)));
     }
 }

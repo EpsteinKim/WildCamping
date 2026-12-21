@@ -260,6 +260,9 @@ public class Fish : MonoBehaviour
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
     }
 
+    /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
+    public float Flash => Mathf.Clamp01((Mathf.Abs(turn) - 60) / 180);
+
     /// How hard it kicks in the hands just now, 0 to 1.
     public float Kick { get; private set; }
 

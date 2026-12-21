@@ -47,7 +47,7 @@ public static partial class SoundCheck
             if (Time.frameCount % 10 == 0) sources = FindObjectsByType<AudioSource>();
             foreach (var s in sources)
             {
-                if (!s || !s.clip || !s.isPlaying) continue;
+                if (!s || !s.clip || !s.isPlaying || s.mute) continue;
                 bool fresh = !seen.TryGetValue(s, out var old) || old.Item1 != s.clip || !s.loop && s.timeSamples < old.Item2;
                 seen[s] = (s.clip, s.timeSamples);
                 heard.TryGetValue(s.clip.name, out var h);
@@ -58,12 +58,14 @@ public static partial class SoundCheck
 
         void Open() { heard.Clear(); order.Clear(); seen.Clear(); mix.Clear(); peak = 0; keep = true; }
 
-        void Close(string name)
+        /// Returns the level of the recording in dB.
+        double Close(string name)
         {
             keep = false;
             double power = 0;
             foreach (var v in mix) power += v * v;
-            report.WriteLine($"\n[{name}] {mix.Count / 2f / AudioSettings.outputSampleRate:0.0} s, rms {10 * Math.Log10(power / Math.Max(1, mix.Count) + 1e-12):0.0} dB, peak {20 * Mathf.Log10(peak + 1e-6f):0.0} dB");
+            double rms = 10 * Math.Log10(power / Math.Max(1, mix.Count) + 1e-12);
+            report.WriteLine($"\n[{name}] {mix.Count / 2f / AudioSettings.outputSampleRate:0.0} s, rms {rms:0.0} dB, peak {20 * Mathf.Log10(peak + 1e-6f):0.0} dB");
             foreach (var h in heard.OrderByDescending(h => h.Value.loudest)) report.WriteLine($"  {h.Key,-24} x{h.Value.times,-3} loudest {h.Value.loudest:0.00}");
             int twice = 0;
             for (int i = 1; i < order.Count; i++) if (order[i] == order[i - 1]) twice++;
@@ -73,6 +75,7 @@ public static partial class SoundCheck
             f.Write("RIFF".ToCharArray()); f.Write(36 + bytes); f.Write("WAVEfmt ".ToCharArray()); f.Write(16); f.Write((short)1); f.Write((short)2); f.Write(rate); f.Write(rate * 4); f.Write((short)4); f.Write((short)16); f.Write("data".ToCharArray()); f.Write(bytes);
             foreach (var v in mix) f.Write((short)(Mathf.Clamp(v, -1, 1) * 32767));
             File.WriteAllText(Path.Combine(folder, "so-far.txt"), report.ToString());
+            return rms;
         }
 
         static IEnumerator For(float seconds, Action each = null)

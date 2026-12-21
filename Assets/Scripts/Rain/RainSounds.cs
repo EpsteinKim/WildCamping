@@ -59,8 +59,9 @@ public class RainSounds : MonoBehaviour
         Voices.Run(late, level * 0.7f * sky.Drip * dense * outside * (1 - 0.6f * sky.Rain));
 
         // The first heavy drops before it begins, one here and one there, and the last ones out of the trees.
-        var spell = Weather.Near(Save.Clock());
-        float until = spell.Comes && spell.Strength > 0 ? (float)(spell.Start - Save.Clock()) : 9;
+        double now = Save.Clock() - Rain.Late(here); // the rain reaches this place later than the camp
+        var spell = Weather.Near(now);
+        float until = spell.Comes && spell.Strength > 0 ? (float)(spell.Start - now) : 9;
         float often = until is > 0 and < 0.16f ? 5 * Mathf.InverseLerp(0.16f, 0, until) : 2.5f * sky.Drip * dense * Mathf.Clamp01(1 - 4 * sky.Rain);
         if (Random.value < often * outside * dt)
         {

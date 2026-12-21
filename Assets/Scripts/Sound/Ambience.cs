@@ -123,7 +123,7 @@ public class Ambience : MonoBehaviour
             bare = Bareness(here);
             // The tarn lies in a hollow that the wind goes over; Waterside has it up on the ridge.
             sheltered = Mathf.InverseLerp(130, 70, Vector3.Distance(here, new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y)));
-            double clock = Save.Clock();
+            double clock = Save.Clock() - Rain.Late(here); // the rain reaches this place later than the camp
             float before = Appetite.Before(clock);
             (hush, chorus) = (0.95f * before * before, Appetite.After(clock));
         }

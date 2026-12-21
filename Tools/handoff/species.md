@@ -3,6 +3,14 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Fourteenth round (2026-12-21): fish at night
+- Wildlife.Lamplight(p) 0..1 from the lamps (w.lamps, the "Lantern light"s) and Wildlife.Glows, a list others add their lights to (a glowing float, a lamp on the boat): full in the near half of a light's range, gone at its end. Wildlife.LampOnWater(near): the water under or beside a burning lamp, by night.
+- Wary.Sight takes `lamp`; Glimpse passes the lamplight over the fish: by night a fish shows in the pool of light and is lost beyond it.
+- Shoal (minnows; not the smelt): by night they come up to a lamp by the water and keep within a metre of it, lit (their veil follows the lamplight); when it goes out they are gone.
+- Holding fish that eat small fish (Taste(SmallFish) > 0.5: trout, char, catfish) near such a lamp go round where its light fades, and every 10 to 25 s rush in: rings on the water, the minnows scatter, the flank shows in the light for that moment (Glimpse flash).
+- Eyes and silver flanks: the lantern is a real light, so they catch it already.
+Pictures: Tools/unity.sh HoldingCheck.Night "HOLDING SEEN", Logs/holding/1221-2014-night (1: minnows in the light, 2: the trout rushing in). Test WaryTests.ByNightOnlyLamplightShowsAFish.
+
 ## Thirteenth round (2026-12-21): taste by kind
 Before: stick and stone said the same for every fish (white fillets only looked different); the stew knows no kind.
 - Flavour (Camp/Cooking/Flavour.cs, Cooking assembly): per kind a line, oily 0..1 and muddy 0..1. Every kind that can be kept has one (test).

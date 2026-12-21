@@ -185,7 +185,7 @@ public class Shoal : Creature
         {
             var middle = fish[0].at;
             float hidden = sight.Hidden(w, middle, Wildlife.Still(middle), 0, dt);
-            if (Lamp != null) hidden = Mathf.Min(hidden, 1 - w.Lamplight(new Vector3(middle.x, Wildlife.Still(middle), middle.z))); // flashing silver in the lamplight
+            if (Lamp != null) hidden = Mathf.Min(hidden, 1 - w.LampLit(new Vector3(middle.x, Wildlife.Still(middle), middle.z))); // flashing silver in the lamplight
             var now = Color.Lerp(colour, new Color(0.05f, 0.1f, 0.1f), hidden);
             if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
         }

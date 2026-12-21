@@ -216,7 +216,7 @@ public static class HoldingCheck
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
             RenderTexture.active = null;
             var f = trout.fish[0];
-            Must(shoal.Lamp != null && shoal.fish.Count > 0, $"{name}: lamp {shoal.Lamp}, {shoal.fish.Count} small fish at {shoal.Centre}, trout at {f.at} {(f.dashing ? "rushing" : "round the edge")}, seen {f.sight.seen:0.00}, lamplight there {life.Lamplight(new Vector3(f.at.x, 0, f.at.z)):0.00}");
+            Must(shoal.Lamp != null && shoal.fish.Count > 0, $"{name}: lamp {shoal.Lamp}, {shoal.fish.Count} small fish at {shoal.Centre}, trout at {f.at} {(f.dashing ? "rushing" : "round the edge")}, seen {f.sight.seen:0.00}, lamplight there {life.LampLit(new Vector3(f.at.x, 0, f.at.z)):0.00}");
         }
         var water = shoal.Lamp ?? shore + Vector3.left;
         Shot("1-gathered", water + Vector3.down * 0.3f);

@@ -4,12 +4,13 @@ State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merg
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
 ## Fourteenth round (2026-12-21): fish at night
-- Wildlife.Lamplight(p) 0..1 from the lamps (w.lamps, the "Lantern light"s) and Wildlife.Glows, a list others add their lights to (a glowing float, a lamp on the boat): full in the near half of a light's range, gone at its end. Wildlife.LampOnWater(near): the water under or beside a burning lamp, by night.
+- Built on the methods agent's Lamplight (Tackle/Lamplight.cs): Lamplight.At, the lantern set by the water at night, decides where the small fish come (Wildlife.LampOnWater: the water beside it) and the predators' ring (2.5 to 5.5 m from the lantern, Lamplight.Edge's lit edge, only where it is water).
+- Wildlife.LampLit(p) 0..1, for sight: from the lamps (w.lamps) and Wildlife.Glows, a list others add their lights to (a glowing float): full in the near half of a light's range, gone at its end.
 - Wary.Sight takes `lamp`; Glimpse passes the lamplight over the fish: by night a fish shows in the pool of light and is lost beyond it.
 - Shoal (minnows; not the smelt): by night they come up to a lamp by the water and keep within a metre of it, lit (their veil follows the lamplight); when it goes out they are gone.
 - Holding fish that eat small fish (Taste(SmallFish) > 0.5: trout, char, catfish) near such a lamp go round where its light fades, and every 10 to 25 s rush in: rings on the water, the minnows scatter, the flank shows in the light for that moment (Glimpse flash).
 - Eyes and silver flanks: the lantern is a real light, so they catch it already.
-Pictures: Tools/unity.sh HoldingCheck.Night "HOLDING SEEN", Logs/holding/1221-2014-night (1: minnows in the light, 2: the trout rushing in). Test WaryTests.ByNightOnlyLamplightShowsAFish.
+Pictures: Tools/unity.sh HoldingCheck.Night "HOLDING SEEN", Logs/holding/1221-2018-night (1: minnows in the light, 2: the trout rushing in). Test WaryTests.ByNightOnlyLamplightShowsAFish.
 
 ## Thirteenth round (2026-12-21): taste by kind
 Before: stick and stone said the same for every fish (white fillets only looked different); the stew knows no kind.

@@ -205,6 +205,50 @@ public static class FixesCheck
         var into = mouth - course.center; into.y = 0; into.Normalize();
         Stand(mouth + into * 4 + Vector3.up * 1.5f);
         Shot("rill-near", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        var tarnWater = GameObject.Find("Tarn water");
+        tarnWater.SetActive(false);
+        Shot("rill-near-nowater", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        tarnWater.SetActive(true);
+        var land = GameObject.Find("Ground").GetComponent<Terrain>();
+        land.drawHeightmap = false;
+        Shot("rill-near-noground", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        land.drawHeightmap = true;
         Debug.Log("WATER SHOT");
+    }
+
+    /// What lies under the pale band in the foreground of rill-near.jpg: colliders hit, and every renderer whose bounds the ray passes.
+    public static void Band()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        var cam = Camera.main;
+        cam.targetTexture = new RenderTexture(1600, 900, 24);
+        var mouth = Object.FindAnyObjectByType<Rill>().transform.position;
+        var course = GameObject.Find("Rill water").GetComponent<MeshRenderer>().bounds;
+        var into = mouth - course.center; into.y = 0; into.Normalize();
+        var from = mouth + into * 4 + Vector3.up * 1.5f;
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(course.center + Vector3.down * 1.2f - from));
+        cam.fieldOfView = 60;
+        var log = new StringWriter();
+        var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        foreach (var (x, y) in new[] { (300, 820), (600, 780), (800, 740), (300, 690), (600, 690), (1200, 800) })
+        {
+            var ray = cam.ScreenPointToRay(new Vector3(x, 900 - y, 0));
+            var hits = Physics.RaycastAll(ray, 30).OrderBy(h => h.distance).Take(2).Select(h => $"{h.collider.name} {h.distance:0.0} m y {h.point.y - Tarn.Level:0.00}");
+            var boxes = all.Where(r => r.enabled && r.gameObject.activeInHierarchy && r.bounds.IntersectRay(ray, out float d) && d < 30).Select(r => { r.bounds.IntersectRay(ray, out float d); return (r, d); }).OrderBy(t => t.d).Take(6).Select(t => $"{t.r.name} ({t.r.GetType().Name}, {t.r.sharedMaterial?.name}) {t.d:0.0}");
+            log.WriteLine($"({x},{y}) hits: {string.Join(" | ", hits)}\n   bounds: {string.Join(" | ", boxes)}");
+        }
+        log.WriteLine($"camera at {from}, {from.y - Tarn.Level:0.00} over the tarn");
+        var spot = Physics.Raycast(cam.ScreenPointToRay(new Vector3(300, 80, 0)), out var at, 30) ? at.point : from;
+        foreach (var c in Object.FindObjectsByType<Component>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            string kind = c.GetType().Name;
+            if (!(kind.Contains("Water") || kind.Contains("Decal") || kind.Contains("Excluder") || kind.Contains("Calm") || kind.Contains("Shallows"))) continue;
+            float d = Vector3.Distance(c.transform.position, spot);
+            var b = c is Renderer r ? r.bounds : new Bounds(c.transform.position, c.transform.lossyScale);
+            if (d < 25 || b.SqrDistance(spot) < 4) log.WriteLine($"  {kind} on {c.name} at {c.transform.position} scale {c.transform.lossyScale}, {d:0.0} m from the band at {spot}");
+        }
+        File.WriteAllText("Logs/band.txt", log.ToString());
+        Debug.Log("BAND PROBED");
     }
 }

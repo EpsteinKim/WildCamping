@@ -121,6 +121,7 @@ public class Day : MonoBehaviour
 
         // Mist gathers before dawn in a thin layer over the water and burns off once the sun is well up.
         float mist = Ease(2.5f, 4.6f, hour) * (1 - Ease(6.4f, 8.5f, hour));
+        mist = Mathf.Max(mist, Tomorrow.Mist(clock)); // a still evening's mist on the water before a midge morning
         Mist = mist;
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);

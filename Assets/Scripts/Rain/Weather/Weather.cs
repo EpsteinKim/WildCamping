@@ -89,6 +89,18 @@ public static class Weather
             sky.Drip = Mathf.Max(sky.Drip, soaked * Ease(0.15, 0.7, t) * Ease(-1.5, 0, left));
             sky.Steam = Mathf.Max(sky.Steam, soaked * Ease(-0.45, 0.5, -left) * Ease(-3.4, -1.4, left));
         }
+        // The evening before a day of rain, thin high cloud spreads over the sunset: the old sign, read by anglers (Tomorrow.Rain).
+        // It thickens towards dusk and lasts the night, then gives way to the rain's own cloud; never on the first evening, which stays clear.
+        float first = Ease(30, 34, hours); // the first evening and night stay clear
+        if (first > 0)
+            for (int d = day - 1; d <= day + 2; d++) // every spell that could be within reach, so none appears at midnight
+            {
+                var next = Of(d);
+                if (!next.Comes || next.Strength <= 0) continue;
+                double until = next.Start - hours, h = hours % 24;
+                float evening = h >= 12 ? Ease(17, 19.5, h) : 1 - Ease(5, 9, h);
+                sky.High = Mathf.Max(sky.High, 0.55f * first * evening * Ease(34, 28, until) * Ease(1.5, 5, until));
+            }
         return sky;
     }
 

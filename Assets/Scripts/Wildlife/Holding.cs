@@ -61,6 +61,7 @@ public class Holding : Creature
     protected override void Begin()
     {
         angler = w.walker.GetComponent<Angler>();
+        Save.Part("fishMemory", () => Memory.All, list => Memory.All = list ?? new());
         foreach (var n in Brook.Down) if (n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f && (pools.Count == 0 || n.s - pools[^1].s > 6)) pools.Add(n);
     }
 
@@ -287,7 +288,8 @@ public class Holding : Creature
         f.time -= dt;
         if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
 
-        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun);
+        // Fish that remember being troubled here notice a walker sooner.
+        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun) * (1 + 1.2f * Remembers(g));
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
         if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
@@ -325,6 +327,7 @@ public class Holding : Creature
     }
 
     static float Will(Group g) => g.rests ? Unwilling : 1;
+    static float Remembers(Group g) => Memory.Wariness(g.home, Save.Clock());
     float Taste(Group g) => g.who.Taste(angler.Offered);
     float Eager(Group g) => Appetite.At(g.waters, g.level - w.GroundAt(g.home), Save.Clock());
 
@@ -469,7 +472,10 @@ public class Holding : Creature
             f.speed = 3.4f;
         }
         if (!any) return;
-        g.back = w.Now + Random.Range(70f, 160f);
+        float before = Remembers(g);
+        Memory.Add(g.home, Save.Clock(), 0.45f);
+        if (before > 0.3f) Hint.Once("fish remember", "이곳 물고기들은 아까 일을 기억한다. 오늘은 쉽게 다가오지 않는다");
+        g.back = w.Now + Random.Range(70f, 160f) * (1 + before); // and stay away longer where they remember
         Wildlife.Say(WildSound.FishBolt, g.home, 0.5f);
         // A boil where they stood.
         var top = g.fish[0].at; top.y = g.level;
@@ -499,7 +505,7 @@ public class Holding : Creature
             foreach (var f in g.fish)
             {
                 if (f.doing is Doing.Away or Doing.Bolt or Doing.OnHook) continue;
-                f.alarm = Mathf.Clamp01(f.alarm + Wary.Splash(Flat(f.at, where), fall, Mathf.Max(0.2f, g.who.shy)));
+                f.alarm = Mathf.Clamp01(f.alarm + Wary.Splash(Flat(f.at, where), fall, Mathf.Max(0.2f, g.who.shy)) * (1 + 0.5f * Remembers(g)));
                 most = Mathf.Max(most, f.alarm);
             }
             if (most >= 1) Scatter(g, where);
@@ -564,7 +570,7 @@ public class Holding : Creature
                     if (angler.Dragging > 0.35f) { f.turned = w.Now + Random.Range(6f, 12f); f.alarm += 0.15f; continue; }
                 }
                 else if (w.Now < f.turned) continue;
-                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g) * Wary.BigTakes(f.big, HighSun) && Pursue(g, f, does == Lured.Darts)) return;
+                if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g) * Wary.BigTakes(f.big, HighSun) * (1 - 0.65f * Remembers(g)) && Pursue(g, f, does == Lured.Darts)) return;
                 f.turned = w.Now + Random.Range(10f, 25f);
             }
     }

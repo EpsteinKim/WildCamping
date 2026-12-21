@@ -492,7 +492,8 @@ public partial class Angler : MonoBehaviour
     }
 
     /// Height of the water at rest.
-    float Still(Vector3 p) => Brook.InPool(p) ? Brook.Floor : Surface(p).transform.position.y;
+    // The brook's own water where it runs, so a fish can be let go back into its pool; the hot spring is no place for one.
+    float Still(Vector3 p) => Brook.InPool(p) ? Brook.Floor : float.IsNaN(Basins.Level(p)) && Brook.Level(p) is var run && !float.IsNaN(run) ? run : Surface(p).transform.position.y;
 
     WaterSurface Surface(Vector3 p) => Tarn.Water && Tarn.Holds(p) ? Tarn.Water : pond && pond.enabled && Vector3.Distance(p, pond.transform.position) < 45 ? pond : water;
 
@@ -671,6 +672,9 @@ public partial class Angler : MonoBehaviour
         var ahead = Vector3.ProjectOnPlane(bank - transform.position, Vector3.up);
         // The fish lies across the view with its head towards open water; a big one as it lay in the arms, the tail to the right hand.
         going = Quaternion.Euler(0, Big ? -62 : 62, 0) * ahead.normalized;
+        // In running water it is held facing upstream, so the current goes through its gills.
+        var flow = Vector3.ProjectOnPlane(Brook.Drift(bank), Vector3.up);
+        if (flow.magnitude > 0.05f) going = -flow.normalized;
         var from = Knees();
         facing = Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg);
         pitching = Mathf.DeltaAngle(walker.Pitch, Mathf.Atan2(transform.position.y + from.y - bank.y + 0.1f, ahead.magnitude - from.z) * Mathf.Rad2Deg - 6);

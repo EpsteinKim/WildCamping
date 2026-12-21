@@ -107,6 +107,20 @@ public static class LandingCheck
         Step(6.4f); Shot("2-spent-wobbling-off");
         Step(9);
         Land("무지개송어", 0.7f, 2); Release(); Step(4.4f); Shot("3-fresh-kicks-away");
+        Step(5); // the fresh one gone and the angler up again
+        // In the brook, from its bank: held facing the current.
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed > 0.3f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var side = new Vector3(-pool.along.y, 0, pool.along.x);
+        // Out from the middle to the first dry stone of the bank.
+        var stand = new Vector3(pool.at.x, 0, pool.at.y);
+        for (int k = 0; k < 60 && Ground(stand) < pool.level - 0.05f; k++) stand += side * 0.1f;
+        stand.y = Ground(stand);
+        player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(-side));
+        Physics.SyncTransforms();
+        Step(0.5f);
+        Of<Fish[]>(angler, "shoal")[System.Array.IndexOf(Species.Models, "masu")].Weigh(0.25f);
+        Land("산천어", 0.25f, 45); Release(); Step(5.5f); Shot("4-brook-facing-the-current");
+        Debug.Log($"LANDING flow {Brook.Drift(stand - side * 0.9f)}, fish looks {Of<Fish>(angler, "fish").transform.forward}");
         Debug.Log($"LANDING weak {string.Join(" ", Angler.Catches.Select(c => c.weak))}");
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }

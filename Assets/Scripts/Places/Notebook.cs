@@ -93,20 +93,57 @@ public class Notebook : MonoBehaviour
             picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
             if (met.Count == 0) continue;
             float y = top + (close ? 195 : 285);
+            Ruler(page, left, y - 4, Long[k], met);
             y += paper.Write(page, 100, y, 850, Kinds[k], close ? 78 : 92) - 30;
             var lines = Notes(met).ToList();
-            foreach (var line in lines) y += paper.Write(page, 100, y, 850, line, !close ? 58 : lines.Count > 3 ? 43 : 50) - 18;
+            foreach (var line in lines) y += paper.Write(page, 100, y, 850, line, !close ? lines.Count > 3 ? 50 : 58 : lines.Count > 3 ? 43 : 50) - 18;
         }
     }
+
+    static readonly Color Ink = new(0.1f, 0.1f, 0.14f, 0.75f);
+
+    /// A ruler laid along the drawing, as long as the biggest one was: a tick every 5 cm, longer every 10.
+    static void Ruler(UnityEngine.UIElements.VisualElement page, float left, float y, float drawn, List<Catch> met)
+    {
+        float cm = Length(met.OrderByDescending(c => c.kg).First());
+        if (cm <= 0) return;
+        float from = left + drawn * 0.06f, wide = drawn * 0.88f;
+        void Line(float x, float top, float w, float h) => LastPage.Box(page, x, top, w, h).style.backgroundColor = Ink;
+        Line(from, y, wide, 2);
+        float step = cm > 25 ? 5 : 1;
+        for (float c = 0; c <= cm + 0.01f; c += step)
+        {
+            bool big = Mathf.Abs(c % (step * 2)) < 0.01f;
+            Line(from + wide * c / cm - 1, y - (big ? 16 : 9), 2, big ? 16 : 9);
+        }
+        Line(from - 1, y - 22, 2, 22); // at the snout
+    }
+
+    /// Centimetres from snout to tail, as the model of its kind has it at that weight.
+    static float Length(Catch c) => Species.Of(c.kind) is { } kind ? kind.lengthAtKg * Mathf.Pow(c.kg, 1 / 3f) * 100 : 0;
+
+    static string Sky(double hours)
+    {
+        var sky = Weather.At(hours);
+        return sky.Rain > 0.5f ? "비 오는" : sky.Rain > 0.1f ? "이슬비 내리는" : sky.Cloud > 0.5f ? "흐린" : sky.Wind > 1.6f ? "바람 부는" : sky.High > 0.5f ? "엷게 흐린" : "맑은";
+    }
+
+    static int Clock(double hours) => ((int)(hours % 24) + 11) % 12 + 1;
 
     public static IEnumerable<string> Notes(List<Catch> met)
     {
         int free = met.Count(c => c.released);
-        yield return met.Count == 1 ? $"한 마리, {Angler.Weight(met[0].kg)}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(met.Max(c => c.kg))}.";
+        var best = met.OrderByDescending(c => c.kg).First();
+        float cm = Length(best);
+        string size = cm > 0 ? $", {Mathf.RoundToInt(cm)}cm" : "";
+        yield return met.Count == 1 ? $"한 마리, {Angler.Weight(met[0].kg)}{size}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(best.kg)}{size}.";
+        // The day of the best one, as it is remembered.
+        if (met.Count > 1) yield return $"{Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시에 낚은 것이다.";
         // Where it was met most; more would not fit under the drawing.
         var places = met.Select(c => c.where).Where(w => !string.IsNullOrEmpty(w)).GroupBy(w => w).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToArray();
         yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
         var kind = Species.Of(met[0].kind);
+        if (free > 1 && kind is { spared: true }) yield return $"{Many(free)}를 만나 모두 물로 돌려보냈다.";
         if (free > 0 && kind is not { spared: true }) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";
         if (kind?.remark != null) yield return kind.remark;
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;
@@ -121,7 +158,6 @@ public class Notebook : MonoBehaviour
     static string Hours(List<Catch> met) => string.Join(", ", Parts.OrderByDescending(p => met.Count(c => c.hours % 24 >= p.from && c.hours % 24 < p.to)).Take(2).Select(p =>
     {
         var hours = met.Select(c => (int)(c.hours % 24)).Where(h => h >= p.from && h < p.to).ToArray();
-        static int Clock(int h) => (h + 11) % 12 + 1;
         return hours.Length == 0 ? null : hours.Min() == hours.Max() ? $"{p.name} {Clock(hours[0])}시" : $"{p.name} {Clock(hours.Min())}시부터 {Clock(hours.Max())}시";
     }).Where(t => t != null)) + " 무렵";
 }

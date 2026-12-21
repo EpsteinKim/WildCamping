@@ -3,6 +3,15 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Eleventh round (2026-12-21): the notebook
+A species page already had: count and biggest weight, the two places met most and the hours, how many were let go, the kind's remark, and the old fish's line (OldTrout.Note) while it is not caught. Today's feeding ground (Grounds) is a thing of the day, not of a kind, so it stays off these pages (it is said by Reading's hint and shown by the loons).
+Added (Notebook.Notes, Ruler):
+- the biggest one's length in cm (Species.lengthAtKg times kg^(1/3)) after its weight, and a ruler drawn along the drawing as long as that fish: a tick every 5 cm, every 1 cm for small fish, a taller tick at the snout;
+- for more than one: "<weather> <part of day> <hour>시에 낚은 것이다." from Weather.At of the biggest one's hour;
+- for kinds that can only be let go, the count when more than one.
+Pictures without play mode: `Tools/unity.sh NotebookCheck.Pages "NOTEBOOK SEEN"` prints the first two spreads from a made-up season, Logs/notebook/06 (it pumps UIElementsRuntimeUtility by reflection; Unity internals, may need a new name in another Unity version).
+Weak: on a three-to-a-page side four lines come close to the next drawing (smelt over mandarin).
+
 ## Tenth round (2026-12-21)
 - Glimpse (Holding.cs): the per-thing state of Wary.Sight (smoothed, mirrored-view raycast every half second), used by Holding fish, by each Shoal and by the angler's fish.
 - Shoal (smelt, minnows): one material for the whole shoal, faded at once from the first fish's place. Smelt's silver is now Shoal.Tint, not a property block.

@@ -41,7 +41,8 @@ public class Baiting : Chore
         var steel = new Material(angler.rodSkin);
         steel.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.52f));
         steel.SetFloat("_Metallic", 1);
-        Angler.Part("Hook", Tube.Hook(Size), steel, hook);
+        if (angler.tackle) angler.Piece("baithook", hook, new() { ["steel"] = steel }).localScale = Vector3.one * (Size / 0.012f); // the float rig's hook, as large as Tube.Hook(Size)
+        else Angler.Part("Hook", Tube.Hook(Size), steel, hook);
         leader = new GameObject("Leader in hand").AddComponent<LineRenderer>();
         leader.sharedMaterial = angler.lineSkin;
         leader.positionCount = 12;

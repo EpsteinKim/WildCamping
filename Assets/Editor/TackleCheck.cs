@@ -755,4 +755,20 @@ public static class TackleCheck
         Strip("lure-cast", 8, 0.12f, () => { if (++frame == 40) angler.Hold = false; Step(); });
         Debug.Log("ARMS END");
     });
+
+    /// The stringer by the camp with three kept fish on it, from the shore.
+    public static void Stringer() => Run("stringer", 18.5, () =>
+    {
+        foreach (var (kg, kind) in new[] { (0.9f, "무지개송어"), (0.35f, "붕어"), (1.4f, "무지개송어") }) camper.GiveFish(kg, kind);
+        var stringer = Object.FindAnyObjectByType<global::Stringer>();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var at = stringer.transform.position;
+        var from = at + (Shore() - at).normalized * 2.2f;
+        Stand(from, new Vector3(at.x, -0.2f, at.z));
+        stringer.SendMessage("Start");
+        for (int i = 0; i < 60; i++) stringer.SendMessage("Update");
+        Debug.Log($"STRINGER at {at}, {camper.FishInBag} in the bag, bed {Ground(at):0.00}");
+        Shot("three-kept", 45, () => stringer.SendMessage("Update"), 8);
+    });
 }

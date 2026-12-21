@@ -41,6 +41,8 @@ public class Camper : MonoBehaviour
     }
 
     public int FishInBag => bag.Count;
+    /// The kept fish, the next to be cooked first: the stringer in the shallows shows them.
+    public IEnumerable<(float kg, string kind)> Bag => bag;
     public (float kg, string kind) TakeFish() => bag.Dequeue();
     public (float kg, string kind) NextFish => bag.Peek();
     public Kettle kettle { get; private set; }

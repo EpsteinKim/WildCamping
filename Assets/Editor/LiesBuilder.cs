@@ -124,6 +124,22 @@ public static class LiesBuilder
         EditorUtility.SetDirty(shallows);
 
         Foam(root, shore);
+        // The stringer: a stake knocked into the bed a step out from the shore beside the camp, for the evening's kept fish.
+        var foot = Along(3.5f);
+        for (int i = 0; i < 20 && Y(foot) > -0.45f; i++) foot += Fall(foot) * 0.2f; // knee deep, so the fish hang in water
+        var stake = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Object.DestroyImmediate(stake.GetComponent<Collider>());
+        stake.name = "Stringer stake";
+        stake.transform.SetParent(root, false);
+        stake.transform.SetPositionAndRotation(new Vector3(foot.x, (Y(foot) + 0.5f) / 2, foot.y), Quaternion.Euler(R(-6, 6), 0, R(-6, 6)));
+        stake.transform.localScale = new Vector3(0.045f, (0.5f - Y(foot)) / 2, 0.045f);
+        var wood = stake.GetComponent<MeshRenderer>();
+        wood.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/lies_wood_dry.mat") ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/World/deadwood.mat");
+        wood.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var top = new GameObject("Stringer").transform;
+        top.SetParent(root, false);
+        top.position = new Vector3(foot.x, 0.5f, foot.y);
+        top.gameObject.AddComponent<Stringer>().stake = top;
         Tarn(root);
         Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, {Bank(lie):0.0} m from the bank, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}, old masu at {ledge}, {Brook.Floor - Y(ledge):0.0} m deep, in the pool {Brook.InPool(new Vector3(ledge.x, Brook.Floor, ledge.y))}");
     }

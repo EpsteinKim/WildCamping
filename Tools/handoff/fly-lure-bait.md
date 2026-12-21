@@ -274,3 +274,15 @@ Strips (8 frames each, left to right, top to bottom) from `Tools/unity.sh Tackle
 - `Pressure` (Scripts/Fishing/Pressure.cs, pure): each fish landed adds a load at the place it was hooked, full within 10 m and gone at 25 m, fading to a third in 14 h; a place's readiness is 1 / (1 + 0.35 load), at least a quarter. Four fish in an evening leave 0.43 there, 0.64 next morning, 0.96 two days on, and nothing 60 m away. Unit test `ASpotFishedHardGrowsWaryAndRecovers`; 163 pass. Saved as "pressure" (the last 48 catches).
 - It multiplies `Hunger` (every rod: how soon, never how a fish bites; the fights are untouched) and the lake's rises (Water.cs), so a fished-out bay also goes quiet to the eye. Once, casting into a place under 0.55: "여기서 여러 마리를 낚았다. 남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요".
 - Untested in play: whether the camp front, where a new player fishes most, goes too quiet on the first evening (four fish halve it).
+- Softened (second pass): the floor is a half, a released fish counts half (half on landing, the other half when it is kept: Angler adds it on the keeping click), and the first in-game day has none. Four kept fish in an evening now leave 0.50.
+
+# The stringer, 2026-12-21
+
+- `Stringer` (Scripts/Tackle/Stringer.cs) on a stake LiesBuilder knocks in knee deep (0.3 to 0.45 m) 3.5 m north along the camp's shore: it shows the camper's bag, up to 8 fish, hanging by the gills round the stake with heads at the surface and stirring a little, restrung whenever the bag's count changes. Cooking takes from the bag as before (Camper.TakeFish, next first), so the stringer empties as the evening's fish are cooked. Camper.cs (camp agent) gained one read-only line: `Camper.Bag`. Updated only within 50 m of the eye.
+- Edit mode `Tools/unity.sh TackleCheck.Stringer "TACKLE SEEN"`: Logs/tackle-edit/02-stringer/three-kept.jpg (two trout and a crucian at dusk).
+- Untested in play. A save loads the bag, and the stringer follows on its first Update.
+
+# For PLAN: reading tomorrow (not built)
+What: the evening tells the next day. Signs an angler reads, each tied to what the game already decides by the day: a ring round the moon or high thin cloud at dusk before a rain spell (Weather.Of(day + 1).Comes); swallows feeding low over the water before rain and high in fair weather; a still, cold evening with mist before a midge morning (Hatches.Now for the next dawn); the wind falling at sunset before a calm day.
+Why: Feeding.Today and Hatches.Now already make days differ, but a player only learns the day by fishing it. Reading it the evening before makes the camp evening part of the fishing and gives a reason to plan where to go at dawn.
+Who: the day agent (sky, moon halo, mist), the wildlife agent (swallows' height), the fishing side only exposes `Feeding.Today(day + 1, …)` and `Hatches.Now(next dawn)`; no hints beyond one line the first time a sign is seen.

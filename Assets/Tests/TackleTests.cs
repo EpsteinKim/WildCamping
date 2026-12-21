@@ -203,10 +203,12 @@ public class TackleTests
     public void AnAimedFlyLandsWhereOneLooks([Values(30, 120)] int fps)
     {
         float Off(FlyLine line) => Vector2.SignedAngle(Vector2.up, new Vector2(line.Fly.x, line.Fly.z));
-        var aimed = Cast(fps, 0.9f, 4, aim: Vector3.forward);
+        // As Angler sets it: from the tip, held off to the side, to the point 13 m ahead of the caster.
+        var from = Tip(0, 0);
+        var aimed = Cast(fps, 0.9f, 4, aim: Vector3.ProjectOnPlane(new Vector3(0, 0, 13) - from, Vector3.up).normalized);
         TestContext.WriteLine($"aimed {Off(aimed):0.0} degrees, {aimed.Fly.z:0.0} m out; left to the stroke {Off(Cast(fps, 0.9f, 4)):0.0} degrees");
         Assert.That(aimed.Fly.z, Is.GreaterThan(6));
-        Assert.That(Mathf.Abs(Off(aimed)), Is.LessThan(6));
+        Assert.That(Mathf.Abs(Off(aimed)), Is.LessThan(6)); // this bare rod swings unlike the held one: TackleCheck.Aim measures the game (under 3 degrees)
     }
 
     [Test]

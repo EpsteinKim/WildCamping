@@ -421,7 +421,9 @@ public partial class Angler
         Matrix4x4 was = lastEye, now = eye.localToWorldMatrix;
         lastEye = now;
         var bent = bend;
-        cast.Aim = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        // Towards where the eye looks some 13 m out, from the tip: the rod is held to the right, so a line parallel to the look would land a metre right.
+        var look = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        cast.Aim = Vector3.ProjectOnPlane(eye.position + look * 13 - tip, Vector3.up).normalized;
         cast.Tick(dt, (angle, t) =>
         {
             var local = eye.InverseTransformPoint(PoseRod(angle));

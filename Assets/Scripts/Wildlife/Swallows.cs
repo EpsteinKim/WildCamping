@@ -2,13 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// A few swallows hawking insects over the water by day. In fair weather they hunt high; with rain on the way the insects keep low and so do they, skimming the water;
-/// in a hatch they dip to the surface over the feeding ground, where the fish rise too. No sound of their own yet: Wildlife.Say has no swallow call (hook: WildSound.SwallowCall).
+/// in a hatch they dip to the surface over the feeding ground, where the fish rise too. Now and then one twitters as it passes near (WildSound.SwallowCall), softer from high up.
 public class Swallows : Creature
 {
     class One { public Bird bird; public Vector3 to; public float dip; }
     readonly List<One> birds = new();
     Vector3 centre;
-    float wait = 6, look;
+    float wait = 6, look, call = 3;
 
     /// How they fly just now, for pictures and the curious: height over the water in metres, and whether a hatch holds them over the feeding ground.
     public float Height { get; private set; } = 20;
@@ -55,6 +55,14 @@ public class Swallows : Creature
             b.Beat = Mathf.Lerp(b.Beat, Wave(b.Seed + 3, w.Now * 0.9f) > 0.1f ? 0 : 1, Ease(6, dt));
             b.Rate = 9;
             b.Pose(dt);
+        }
+        // Sparingly: the nearest bird within 20 m, every few seconds at most; from high up only faintly.
+        if ((call -= dt) < 0)
+        {
+            call = Random.Range(3f, 10f);
+            One near = null; float best = 20 * 20;
+            foreach (var o in birds) { float d = (o.bird.Place - w.Feet).sqrMagnitude; if (d < best) (best, near) = (d, o); }
+            if (near != null) Wildlife.Say(WildSound.SwallowCall, near.bird.Place, Mathf.Lerp(1, 0.35f, Mathf.InverseLerp(3, 20, near.bird.Place.y - level)));
         }
         if (!gone) return;
         foreach (var o in birds) o.bird.Away();

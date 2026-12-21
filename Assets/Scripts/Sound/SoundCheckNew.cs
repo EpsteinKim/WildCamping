@@ -201,9 +201,21 @@ public static partial class SoundCheck
             if (lamp && night)
             {
                 day.Show(23);
-                // On the bank a step from water deep enough for Lamplight (0.2 m within 2.5 m).
-                var stand = edge + Vector3.right * 1.5f;
-                while (High(stand) < Wildlife.Still(stand) && stand.x < home.x) stand.x += 0.25f;
+                // On the bank nearest the camp with water deep enough for Lamplight (0.2 m within 2.5 m, every 30 degrees).
+                bool ByWater(Vector3 q)
+                {
+                    float lvl = Wildlife.Still(q), h = High(q);
+                    if (h < lvl + 0.02f || h > lvl + 0.6f) return false;
+                    for (int k = 0; k < 12; k++) if (High(q + Quaternion.Euler(0, k * 30, 0) * Vector3.forward * 2.5f) < lvl - 0.2f) return true;
+                    return false;
+                }
+                var stand = home; float nearest = float.MaxValue;
+                for (float x = -60; x <= 60; x += 0.5f) for (float z = -60; z <= 60; z += 0.5f)
+                {
+                    var q = home + new Vector3(x, 0, z);
+                    if (x * x + z * z < nearest && ByWater(q)) (nearest, stand) = (x * x + z * z, q);
+                }
+                report.WriteLine($"lantern spot {Mathf.Sqrt(nearest):0.0} m from the camp");
                 lamp.lantern.position = new Vector3(stand.x, High(stand) + 0.1f, stand.z);
                 Put(stand + Vector3.right * 1.5f);
                 typeof(Lantern).GetMethod("Light", Hidden).Invoke(lamp, new object[] { true });
@@ -211,6 +223,7 @@ public static partial class SoundCheck
                 Open();
                 for (int i = 0; i < 6; i++) { typeof(NightWater).GetField("next", Hidden).SetValue(night, 0f); yield return For(4); }
                 Expect(Lamplight.At.HasValue && Loudest("lantern") > 0.05f && Times("moth") >= 2, $"by the lantern at night (Lamplight {Lamplight.At.HasValue}): hiss {Loudest("lantern"):0.00}, moths on the water {Times("moth")}, dimples {Times("dimple")}, force {Wind.Force:0.0}");
+                report.WriteLine($"lantern: busy {lamp.Busy}, lit {lamp.flame.enabled}, at {lamp.lantern.position}, water {Wildlife.Still(lamp.lantern.position):0.00}, ground there {High(lamp.lantern.position):0.00}, clock {Save.Clock() % 24:0.0}");
                 Close("new-night-lantern");
                 typeof(Lantern).GetMethod("Light", Hidden).Invoke(lamp, new object[] { false });
             }
@@ -253,9 +266,10 @@ public static partial class SoundCheck
             Open();
             Wildlife.Say(WildSound.DeerAlarm, home + new Vector3(40, 1, 25), 0.8f); yield return For(2);
             Wildlife.Say(WildSound.MothTap, cam.transform.position + cam.transform.forward * 1.5f, 0.5f); yield return For(1);
+            Wildlife.Say(WildSound.SwallowCall, cam.transform.position + new Vector3(4, 5, 6), 0.8f); yield return For(1);
             var photo = player.GetComponent<PhotoCamera>();
             foreach (var e in new[] { "Raised", "Focused", "Shot", "Lowered" }) { ((Action)typeof(PhotoCamera).GetField(e, Hidden).GetValue(photo))?.Invoke(); yield return For(1); }
-            Expect(Times("deer") == 1 && Times("moth") == 1, $"deer {Times("deer")}, moth {Times("moth")}");
+            Expect(Times("deer") == 1 && Times("moth") == 1 && Times("swallow") >= 1, $"deer {Times("deer")}, moth {Times("moth")}, swallow {Times("swallow")}");
             Expect(Times("shutter") == 1 && Times("advance") == 1 && Times("focus") == 1 && Times("strap") == 2, $"shutter {Times("shutter")}, advance {Times("advance")}, focus {Times("focus")}, strap {Times("strap")}");
             Close("new-deer-moth-camera");
 

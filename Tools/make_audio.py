@@ -813,6 +813,18 @@ def kinds():
     for i in range(3):
         x = put(silence(0.6), bubble(rng.uniform(70, 110), 0.4, 0.09, 0.5), 0)
         save(f"Fishing/suck_{i}", edges(put(x, noise(0.15, 120, 700) * fade(0.15, 0.05) * 0.3, 0, 1), 0.01, 0.15), -26)
+    # A swallow's twitter in passing: a quick run of thin, sweeping chirps.
+    for i in range(5):
+        x, t = silence(0.9), 0.0
+        for k in range(int(rng.integers(4, 9))):
+            long = rng.uniform(0.018, 0.045)
+            n = np.arange(int(long * SR)) / SR
+            f0, f1 = rng.uniform(3200, 4600), rng.uniform(4800, 7000)
+            if rng.random() < 0.5: f0, f1 = f1, f0
+            chirp = np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(n))) / SR) * np.sin(np.pi * n / long) ** 2
+            put(x, chirp + 0.08 * noise(long, 3000, 8000) * np.sin(np.pi * n / long), t, rng.uniform(0.5, 1))
+            t += long + rng.uniform(0.02, 0.07)
+        save(f"Ambience/swallow_{i}", edges(x, 0.002, 0.05), -30)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

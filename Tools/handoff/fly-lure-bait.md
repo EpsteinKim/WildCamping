@@ -360,3 +360,7 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - Hint.Explain: first-time explanations (the Once queue, Teach, lift/slide/anchor) have their own line at 0.84 for 2.5 s + 1 s per 14 characters (6 to 9 s); news and offers that come meanwhile show above at 0.77 instead of wiping it. The Once queue waits until no explanation is being read.
 - HintCheck.Lines measures every literal hint with PadMap PlayStation names at 1920x1080, 2560x1080, 1680x1050, 1024x768 (all one line after shortening the longest) and draws the two longest over the lake.
 - Shortened: jig, retrieve ways, lure sink, retrieve learnt, snag. Plain-imperative endings in Holding made polite.
+
+## Rod under load
+- BuildRod: the shape between butt and tip is t^shape, shape from load (|bend|/1.1): spinning 3 to 2.1, fly 2.2 to 1.75 (lower exponents drew a straight, drooping rod). curve(1) is 1, so the tip, the line and the guides end where they did. Near the breaking load (75 to 100 %) the blank shivers 14 mm at mid-length, tip fixed.
+- TackleCheck.Bend: side views from below against the sky at 1.5, 6 and 19 N for both rods; the line slack and tight from the eye.

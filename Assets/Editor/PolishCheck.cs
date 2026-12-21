@@ -44,6 +44,8 @@ public static class PolishCheck
         Object.FindAnyObjectByType<Campfire>().Begin();
         var fall = Object.FindAnyObjectByType<Stream>();
         Call(fall, "Start");
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        Call(cover, "Start");
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
@@ -64,12 +66,17 @@ public static class PolishCheck
             if (profile.TryGet(out Fog fog)) Heights.Sea(fog, at.y);
             Call(Object.FindAnyObjectByType<Campfire>(), "LightSmoke", 0f); // tells every shader the sun
             Call(fall, "Light", true);
+            // The game makes the light of the sky anew twice a second. Here no time passes, so it is asked for, and waited for.
+            var pipeline = (HDRenderPipeline)RenderPipelineManager.currentPipeline;
             for (int i = 0; i < 30; i++)
             {
+                if (i < 24) pipeline?.RequestSkyEnvironmentUpdate();
+                Call(cover, "LateUpdate");
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, 20 + i / 60f));
                 Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
                 Call(fall, "Draw", Vector3.Distance(at, Brook.Pool));
                 cam.Render();
+                AsyncGPUReadback.WaitAllRequests();
             }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);

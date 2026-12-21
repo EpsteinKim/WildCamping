@@ -31,7 +31,8 @@ public class Midges : Creature
             float away = Flat(middle[c], w.Feet);
             if (away > 22 && hour > 0) middle[c] = Find(c) ?? middle[c];
             shown[c] = Mathf.MoveTowards(shown[c], away < 22 ? hour : 0, dt * 0.5f);
-            if (shown[c] > 0.02f && w.InView(middle[c], 1.5f)) Draw(c);
+            // They are never drawn smaller than a pixel or two, so from far off the cloud would run together into one white patch.
+            if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30) Draw(c);
         }
     }
 

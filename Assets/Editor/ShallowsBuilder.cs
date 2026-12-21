@@ -66,6 +66,8 @@ public static class ShallowsBuilder
         Shape();
         Paint();
         var root = new GameObject("Shallows").transform;
+        // The drowned firs that stand in the bay hold fish as the fallen ones do.
+        foreach (var fir in Object.FindObjectsByType<LODGroup>().Where(g => g.name.StartsWith("dead_fir"))) haunts.Add(new Shallows.Haunt { kind = Shallows.Holds.Timber, from = Flat(fir.transform.position), to = Flat(fir.transform.position), reach = 1.5f });
         foreach (var t in Trunks) { var at = Edge(t.at); var way = Fall(at); Sink(root, at, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg + t.skew, t.size); }
         foreach (var at in Hollows) Hollow(root, Edge(at));
         foreach (var bed in Beds.Where(b => b.reach > 0)) Sow(bed);

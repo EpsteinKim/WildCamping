@@ -15,6 +15,7 @@ public class Mirror : MonoBehaviour
     const float Period = 5, Step = 5, Soonest = 2;
     // Six faces and the filtering. The big terrain keeps 190 MB for every camera that draws it, and HDRP takes a camera back only after three frames:
     // a face a frame needs three cameras, a face every third frame always gets the same one.
+    const double Never = -1e9, Stale = 0.2, Wrong = 0.5; // hours: to draw it anew, and not to show it any more
     const int Gap = 3, Frames = 8 * Gap;
 
     /// HDRP draws no face of a probe in a frame that stands here already.
@@ -25,6 +26,7 @@ public class Mirror : MonoBehaviour
     HDAdditionalReflectionData probe;
     Transform eye;
     Vector3 from;
+    double hour, shown = Never; // of the picture that is being drawn, and of the one on the water
     float age = float.MaxValue, look;
     int busy;
 
@@ -37,13 +39,16 @@ public class Mirror : MonoBehaviour
     void LateUpdate()
     {
         if (RenderPipelineManager.currentPipeline is not HDRenderPipeline pipeline) return; // nothing is drawn yet
-        if (probe.enabled != water.isActiveAndEnabled)
+        if (probe.enabled && !water.isActiveAndEnabled)
         {
-            probe.enabled = water.isActiveAndEnabled;
-            if (!probe.enabled && probe.realtimeTexture) probe.realtimeTexture.Release(); // HDRP makes it anew when it is drawn again
-            (age, busy) = (float.MaxValue, 0);
+            probe.enabled = false;
+            if (probe.realtimeTexture) probe.realtimeTexture.Release(); // HDRP makes it anew when it is drawn again
+            (age, busy, shown) = (float.MaxValue, 0, Never);
             if (drawing == this) drawing = null;
         }
+        // After a leap in time, by sleep or a loaded save, the old picture would lie on the water, that of the night pitch-black in the morning.
+        // Until there is a new one the plain sky is mirrored. Without any weight HDRP would not draw the probe either.
+        probe.weight = System.Math.Abs(Save.Clock() - shown) < Wrong ? 1 : 0.001f;
         bool rests = Time.frameCount % Gap != 0;
         if (rests) Drawn?.SetValue(probe, Time.frameCount);
         age += Time.deltaTime;
@@ -52,15 +57,17 @@ public class Mirror : MonoBehaviour
         {
             // The probe's six cameras count time only while they draw, so left alone they would light the land with a sky minutes old.
             if (!rests) pipeline.RequestSkyEnvironmentUpdate();
-            if (--busy == 0) drawing = null;
+            if (--busy == 0) (drawing, shown) = (null, hour);
             return; // all faces must come from one place
         }
-        if (!probe.enabled || look > 0 || drawing) return;
-        bool due = age > Period || Day.Skipping || age > Soonest && (eye.position - from).sqrMagnitude > Step * Step;
+        if (!water.isActiveAndEnabled || look > 0 || drawing) return;
+        bool due = age > Period || Day.Skipping || System.Math.Abs(Save.Clock() - hour) > Stale || age > Soonest && (eye.position - from).sqrMagnitude > Step * Step;
         if (!due) return;
         look = 0.2f;
         if (!Seen()) return;
+        probe.enabled = true; // not before: HDRP draws a probe unasked when it is switched on, and at a place and an hour of its own
         from = eye.position;
+        hour = Save.Clock();
         age = 0;
         busy = Frames;
         drawing = this;
@@ -89,9 +96,30 @@ public class Mirror : MonoBehaviour
             {
                 var p = eye.position + Quaternion.Euler(0, eye.eulerAngles.y + yaw, 0) * Vector3.forward * away;
                 p.y = level;
-                if (Covers(p) && ground.SampleHeight(p) + ground.transform.position.y < level && !Physics.Linecast(eye.position, p)) return true;
+                if (Open(p)) return true;
+            }
+        // Far below, the water is small and not in line with the horizon: look where the eye looks, or at a pond itself.
+        if (eye.position.y - level < 30) return false;
+        if (water.geometryType != WaterGeometryType.Infinite)
+        {
+            var middle = water.transform.position;
+            return Vector3.Angle(middle - eye.position, eye.forward) < 60 && Open(middle);
+        }
+        for (int x = -2; x <= 2; x++)
+            for (int y = -2; y <= 1; y++)
+            {
+                var way = eye.rotation * new Vector3(x * 0.48f, y * 0.28f, 1);
+                if (way.y < -0.02f && Open(eye.position + way * ((level - eye.position.y) / way.y))) return true;
             }
         return false;
+    }
+
+    /// Water there, and nothing between. The eye sits within the player's own collider, which can stop the ray at once: then it starts in front of it.
+    bool Open(Vector3 p)
+    {
+        if (!Covers(p) || ground.SampleHeight(p) + ground.transform.position.y > p.y + 0.01f) return false;
+        if (!Physics.Linecast(eye.position, p, out var hit)) return true;
+        return hit.transform.root == eye.root && !Physics.Linecast(eye.position + (p - eye.position).normalized * 2, p);
     }
 
     bool Covers(Vector3 p)

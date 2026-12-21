@@ -1,9 +1,10 @@
 #!/bin/zsh
-# Weekly Claude usage, as last written by ~/.claude/statusline.mjs. Exit 0: go on, 1: wrap up (87 %), 2: stop (90 %), 3: unknown.
+# Weekly Claude usage, as last written by ~/.claude/statusline.mjs. Exit 0: go on, 1: wrap up (WRAP %), 2: stop (STOP %), 3: unknown. Limits set by the user for the week ending 2026-12-28.
 # Tools/usage.sh           prints it once
-# Tools/usage.sh -wait 87  returns when it reaches 87 %, at the end of Friday 2026-12-18, or when no new value came for an hour
+# Tools/usage.sh -wait 47  returns when it reaches 47 %, at the weekly reset, or when no new value came for an hour
 exec python3 - "$@" <<'P'
 import json, os, sys, time
+WRAP, STOP = 47, 50  # user, 2026-12-21: up to 50 % this week
 path = os.path.expanduser('~/.claude/statusline-ratelimits.json')
 def read():
     try:
@@ -16,15 +17,15 @@ def show(why=''):
     if not now: print('usage unknown', why); sys.exit(3)
     used, age, reset = now
     print(f"week {used:g} %, {age:.0f} min old, resets {time.strftime('%m-%d %H:%M', time.localtime(reset))} {why}")
-    sys.exit(3 if age > 60 else 2 if used >= 90 else 1 if used >= 87 else 0)
+    sys.exit(3 if age > 60 else 2 if used >= STOP else 1 if used >= WRAP else 0)
 if sys.argv[1:2] != ['-wait']: show()
 limit, missed = float(sys.argv[2]), 0
-end = time.mktime((2026, 12, 19, 0, 0, 0, 0, 0, -1))
+end = (read() or (0, 0, time.time() + 7 * 86400))[2]
 while True:
     now = read()
     missed = 0 if now else missed + 1
     if now and now[0] >= limit: show('LIMIT REACHED')
-    if time.time() >= end: show('END OF FRIDAY')
+    if time.time() >= end: show('WEEK RESET')
     if missed > 5 or now and now[1] > 60: show('NO NEW VALUE')
     time.sleep(30)
 P

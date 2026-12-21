@@ -320,7 +320,8 @@ public class Holding : Creature
         rate *= hides;
         if (hides < 0.65f && f.alarm < Wary.Uneasy && w.pace > 0.6f && Flat(f.at, w.Feet) < 5 && f.Seen)
             Hint.Once(Coloured(g) > 0.3f ? "spate hides" : "ripple hides", Coloured(g) > 0.3f ? "흙탕물에서는 물고기가 가까이 가도 사람을 잘 못 본다" : "바람에 물결이 일면 물고기가 사람을 잘 못 본다. 다가가기 좋은 때다");
-        if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4) rate += 1.5f;
+        // A hooked fish thrashing close by frightens the rest, unless they are of its own shoal: those come after it to see.
+        if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4 && Follows(g) == null) rate += 1.5f;
         // What a line or a lure has brought to 1 must not calm down before it is acted on.
         if (f.alarm < 1) f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
         if (f.alarm >= 1) { Scatter(g, w.Feet); return; }
@@ -355,6 +356,15 @@ public class Holding : Creature
     }
 
     static float Will(Group g) => g.rests ? Unwilling : 1;
+
+    /// Where the hooked fish is, when this group are of its kind, keep together and it is fighting within 8 m of them; else null.
+    Vector3? Follows(Group g)
+    {
+        var sim = angler.Sim;
+        if (sim == null || sim.Fish != FishState.Hooked || angler.Kind != g.who.name || !(g.who.shoals || g.habit is Habit.Nose or Habit.Cruise)) return null;
+        var at = sim.FishPosition;
+        return Flat(at, g.home) < 8 ? at : null;
+    }
     static float Remembers(Group g) => Memory.Wariness(g.home, Save.Clock());
     float Taste(Group g) => g.who.Taste(angler.Offered);
     float Eager(Group g) => Appetite.At(g.waters, g.level - w.GroundAt(g.home), Save.Clock());
@@ -371,6 +381,18 @@ public class Holding : Creature
 
     void Idle(Group g, One f, float dt)
     {
+        if (Follows(g) is Vector3 hooked)
+        {
+            // A length or so behind and beside it, as long as the water lets them; near the angler's feet they turn back.
+            var toFeet = Level(w.Feet - hooked).normalized;
+            var to = hooked - toFeet * 0.8f + Vector3.Cross(Vector3.up, toFeet) * (f.seed / 50 - 1);
+            if (Flat(hooked, w.Feet) > 3.5f && g.level - w.GroundAt(to) > 0.4f)
+            {
+                Swim(g, f, to, 0.9f, dt);
+                if (f.Seen && Flat(f.at, w.Feet) < 12) Hint.Once("followers", "걸린 물고기를 다른 물고기들이 따라왔다. 무리가 모여 있는 곳이다");
+                return;
+            }
+        }
         switch (g.habit)
         {
             case Habit.Still:

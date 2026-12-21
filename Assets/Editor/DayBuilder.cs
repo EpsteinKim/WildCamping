@@ -56,6 +56,17 @@ public static class DayBuilder
         day.wisps = Wisps();
     }
 
+    /// The disc lit from the side by a sun of its own (HDRP's manual shading), so that Day can set its phase (moonPhase); as bright as the emitted disc was.
+    public static void Phases(Light moon)
+    {
+        var more = moon.GetComponent<HDAdditionalLightData>();
+        more.celestialBodyShadingSource = HDAdditionalLightData.CelestialBodyShadingSource.Manual;
+        var so = new SerializedObject(more);
+        so.FindProperty("sunIntensity").floatValue = MoonSun;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+    public const float MoonSun = 18000; // the full disc about as bright as the emitted one was
+
     static Light Moon()
     {
         var go = new GameObject("Moon");
@@ -69,6 +80,7 @@ public static class DayBuilder
         moon.surfaceTint = Color.white * 0.013f; // a disc as bright as its light burns out to a second sun
         moon.surfaceTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Texture/MoonAlbedo.png");
         moon.flareMultiplier = 0;
+        Phases(go.GetComponent<Light>());
         moon.SetShadowResolutionOverride(true);
         moon.SetShadowResolution(2048);
         go.AddComponent<FarShadows>();

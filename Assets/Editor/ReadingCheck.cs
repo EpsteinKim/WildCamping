@@ -19,6 +19,61 @@ public static class ReadingCheck
     public static void LightRain() => Run(15, 0.25f);
     public static void HeavyRain() => Run(15, 1);
 
+    /// The moon through its month at 23:00: its face (MoonSky, the disc close with a long lens) and its light on the lake from the bank (MoonWater).
+    public static void MoonSky() => MoonShots(true);
+    public static void MoonWater() => MoonShots(false);
+
+    static void MoonShots(bool sky)
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        BodyBuilder.Add(player, ground);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        var p = player.transform.position;
+        while (ground.SampleHeight(p) + ground.transform.position.y > 0.05f) p.x -= 0.25f;
+        p.x += 1; p.y = ground.SampleHeight(p) + ground.transform.position.y;
+        player.transform.position = p;
+        cam = Camera.main;
+        rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt;
+        int n = 1;
+        while (Directory.Exists(folder = $"Logs/reading/moon-{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        var day = Object.FindAnyObjectByType<Day>();
+        DayBuilder.Phases(day.moon); // the scene may be older than DayBuilder
+        if (File.Exists("Logs/reading/moon-test"))
+        {
+            // Which way round HDRP's phase runs, and how bright the shaded disc is.
+            var more = day.moon.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>();
+            day.Show(25 * 24 + 23);
+            cam.fieldOfView = 4; cam.transform.rotation = Quaternion.LookRotation(-day.moon.transform.forward);
+            foreach (float ph in new[] { 0f, 0.25f, 0.5f })
+            {
+                more.moonPhase = ph;
+                for (int i = 0; i < 30; i++) cam.Render();
+                RenderTexture.active = rt; var im = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); im.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/test-phase-{ph:0.00}.jpg", im.EncodeToJPG(92)); Object.DestroyImmediate(im); RenderTexture.active = null;
+            }
+            Debug.Log("READING SEEN " + Path.GetFullPath(folder));
+            return;
+        }
+        // Nights in the first two months nearest to each share lit, dry ones.
+        var wanted = sky ? new[] { 0f, 0.25f, 0.5f, 0.75f, 1f } : new[] { 0f, 0.5f, 1f };
+        foreach (float want in wanted)
+        {
+            double clock = Enumerable.Range(1, 59).Select(d => d * 24 + 23.0).Where(c => Weather.At(c).Cloud < 0.2f).OrderBy(c => System.Math.Abs(Moon.Lit(c) - want)).First();
+            day.Show(clock);
+            var toMoon = -day.moon.transform.forward;
+            if (sky) { cam.fieldOfView = 4; cam.transform.rotation = Quaternion.LookRotation(toMoon); }
+            else { cam.fieldOfView = 60; var flat = new Vector3(toMoon.x, 0, toMoon.z).normalized; cam.transform.rotation = Quaternion.LookRotation(flat + Vector3.down * 0.12f); }
+            for (int i = 0; i < 40; i++) cam.Render();
+            BodyCheck.Render(cam, 1);
+            RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/lit-{Moon.Lit(clock):0.00}-day-{(int)(clock / 24)}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null;
+            Debug.Log($"READING moon on day {(int)(clock / 24)}: lit {Moon.Lit(clock):0.00}, light {day.moon.intensity:0.000} lux, high {Mathf.Asin(toMoon.y) * Mathf.Rad2Deg:0} degrees");
+        }
+        Debug.Log("READING SEEN " + Path.GetFullPath(folder));
+    }
+
     static Rain rain; // set by Raining, null when dry
     /// Rain as it falls in play: the weather set, and Rain's drawing done once for each frame rendered.
     public static void Raining(float how)

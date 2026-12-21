@@ -90,6 +90,8 @@ public static class WallBuilder
         ground = terrain;
         var root = new GameObject("North wall").transform;
         Carve();
+        // The ground's openness was worked out before the ledges were cut: a ledge notched into the wall kept the slope's light and showed as a pale ruled line from afar.
+        TarnRock.Shade(ground, Area.x, Area.y, Area.width);
         var crags = root.gameObject.AddComponent<Crags>();
         crags.player = player.transform;
         crags.faces = Pitches.Select(p => Shell(p.name, root, p.foot, Quaternion.LookRotation(-p.into), 1)).Concat(Outcrops(root)).ToArray(); // the models look along their own +z

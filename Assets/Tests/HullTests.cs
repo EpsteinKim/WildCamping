@@ -94,4 +94,28 @@ public class HullTests
         Run(s, 5, 60);
         Assert.That(s.Speed, Is.InRange(0.5f, 2.2f));
     }
+
+    /// A stone on the bed holds the bow: across the wind at first, the boat swings stern downwind and lies there; without it the wind takes it off.
+    [Test]
+    public void AnAnchorHoldsTheBowIntoTheWind([Values(30, 120)] int rate)
+    {
+        HullSim Windy(bool anchored)
+        {
+            var s = new HullSim { Crew = true, Ground = _ => -4, Wind = new Vector3(6, 0, 0) };
+            s.Put(Vector3.zero, 0); // bow to +z, across the wind
+            if (anchored) (s.Anchor, s.Rope) = (s.Bow + new Vector3(0, -4 - s.Bow.y, 0), 7);
+            Run(s, 120, rate);
+            return s;
+        }
+        var held = Windy(true);
+        var stone = held.Anchor.Value;
+        float reach = Mathf.Sqrt(7 * 7 - Mathf.Pow(held.Bow.y - stone.y, 2));
+        float far = new Vector2(held.Bow.x - stone.x, held.Bow.z - stone.z).magnitude;
+        var heading = held.Turn * Vector3.forward;
+        TestContext.WriteLine($"bow {far:0.00} m from the stone along the bed (rope reaches {reach:0.00}), heading {heading}, speed {held.Velocity.magnitude:0.000}");
+        Assert.That(far, Is.InRange(reach - 1.5f, reach + 0.4f), "the rope drawn out, not stretched");
+        Assert.That(Vector3.Angle(heading, Vector3.left), Is.LessThan(15), "bow into the wind");
+        Assert.That(held.Velocity.magnitude, Is.LessThan(0.15f), "lying still");
+        Assert.That(Windy(false).At.x, Is.GreaterThan(held.At.x + 6), "loose, the wind takes it on");
+    }
 }

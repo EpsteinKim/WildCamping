@@ -28,6 +28,11 @@ public static class TackleBuilder
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         Rest(player, ground);
+        if (!player.GetComponent<Anchoring>())
+        {
+            var anchor = player.AddComponent<Anchoring>();
+            (anchor.stone, anchor.rope) = (AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_3_look.prefab"), AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"));
+        }
         LiesBuilder.Add(player, ground);
         AssetDatabase.SaveAssets();
         Debug.Log("TACKLE ADDED");

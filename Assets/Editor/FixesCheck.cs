@@ -75,4 +75,29 @@ public static class FixesCheck
         File.WriteAllText("Logs/ledge.txt", log.ToString());
         Debug.Log("LEDGE CHECKED\n" + log);
     }
+
+    /// Whether what the angler takes for the ground at the hot spring is the rock one sees, and not the terrain under it.
+    public static void Spring()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        float worstTerrain = 0;
+        var off = new System.Collections.Generic.List<float>();
+        for (float x = -11; x <= 11; x += 0.37f)
+            for (float z = -11; z <= 11; z += 0.37f)
+            {
+                var p = Basins.Centre + new Vector2(x, z);
+                if (!Physics.Raycast(new Vector3(p.x, 420, p.y), Vector3.down, out var hit, 60, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) || !hit.collider.name.StartsWith("rock warm")) continue;
+                float terrain = ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
+                off.Add(Mathf.Abs(Basins.Seen(p, terrain) - hit.point.y));
+                worstTerrain = Mathf.Max(worstTerrain, hit.point.y - terrain);
+            }
+        // The model is a grid of 12.5 cm: on sharp rims it cuts corners, so the tail is looked at, not the worst point.
+        off.Sort();
+        float mean = off.Average(), most = off[(int)(off.Count * 0.95f)];
+        string line = $"spring ground: {off.Count} points on the rock, new ground off by {mean:0.000} m on average, {most:0.000} for 95 %, {off[^1]:0.00} at most; the terrain was up to {worstTerrain:0.00} m below, {(off.Count > 100 && mean < 0.03f && most < 0.1f ? "ok" : "FAILED")}";
+        File.WriteAllText("Logs/spring-ground.txt", line);
+        Debug.Log("SPRING GROUND CHECKED " + line);
+    }
 }

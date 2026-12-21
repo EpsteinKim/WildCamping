@@ -87,7 +87,13 @@ public class Holding : Creature
         }
     }
 
-    bool Free(Vector2Int key) => !fished.Contains((key, Hours)) && !groups.Exists(g => g.key == key);
+    // Asked every tick: a loop, not a lambda that would capture `key` and allocate each time.
+    bool Free(Vector2Int key)
+    {
+        if (fished.Contains((key, Hours))) return false;
+        foreach (var g in groups) if (g.key == key) return false;
+        return true;
+    }
 
     /// Near enough to be seen, and not under the eye that would see it appear.
     bool Comes(Vector3 p) => Vector3.Distance(p, w.Feet) is > 7 and < Reach && (Flat(p, w.Feet) > 17 || !w.InView(p, 1));

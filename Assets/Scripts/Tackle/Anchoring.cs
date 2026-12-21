@@ -5,6 +5,7 @@ using UnityEngine;
 public class Anchoring : Chore
 {
     public GameObject stone;
+    const float Tie = 0.21f; // the eye of the stone's sling above the bed (Tools/make_tackle.py); only the drawn rope ends there
     public Material rope;
 
     Rower rower;
@@ -64,7 +65,7 @@ public class Anchoring : Chore
         {
             line = new GameObject("Anchor rope").AddComponent<LineRenderer>();
             (line.positionCount, line.widthMultiplier, line.sharedMaterial, line.shadowCastingMode) = (9, 0.018f, rope, UnityEngine.Rendering.ShadowCastingMode.Off);
-            if (stone) { weight = Instantiate(stone).transform; weight.localScale = Vector3.one * 0.3f; }
+            if (stone) weight = Instantiate(stone).transform;
         }
         line.gameObject.SetActive(down);
         if (weight) weight.gameObject.SetActive(down);
@@ -83,7 +84,7 @@ public class Anchoring : Chore
         for (int i = 0; i < 9; i++)
         {
             float t = i / 8f;
-            line.SetPosition(i, Vector3.Lerp(bow, at, t) + Vector3.down * (slack * 0.5f * 4 * t * (1 - t)));
+            line.SetPosition(i, Vector3.Lerp(bow, at + Vector3.up * Tie, t) + Vector3.down * (slack * 0.5f * 4 * t * (1 - t)));
         }
     }
 }

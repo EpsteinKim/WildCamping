@@ -997,4 +997,68 @@ public static class TackleCheck
         File.WriteAllBytes($"{folder}/rack.jpg", sheet.EncodeToJPG(90));
         Debug.Log("RACK END");
     });
+
+    /// Fishing from the boat up close, anchored by the shore at noon: the seated view, down into the hull, a rowlock, the bow with the rope,
+    /// the anchor stone (water left out), the lure rod across the knees, jigging over the side, a fish over the gunwale.
+    public static void BoatKit() => Run("boatkit", 12, () =>
+    {
+        var boat = Object.FindAnyObjectByType<global::Boat>();
+        Call(boat, "Awake");
+        var shore = Shore();
+        var spot = shore + new Vector3(-25, 0, 0); spot.y = 0;
+        boat.Lay(new Pose(spot, Quaternion.Euler(0, -90, 0)));
+        const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        typeof(Rower).GetProperty("Under", any).SetValue(null, boat);
+        var anchoring = player.GetComponent<Anchoring>();
+        anchoring.Begin(camper);
+        anchoring.Drop();
+        for (int i = 0; i < 600; i++) { boat.Tick(1 / 60f); anchoring.Tick(1 / 60f, default); }
+        var seat = boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", any).GetValue(null));
+        player.GetComponent<Walker>().Seated = true;
+        player.transform.SetPositionAndRotation(seat + Vector3.down, boat.transform.rotation * Quaternion.Euler(0, 180, 0)); // facing the stern, as one rows
+        Physics.SyncTransforms();
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        var (eye, look) = (cam.transform.position, cam.transform.rotation);
+        cam.nearClipPlane = 0.01f;
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        int k = 0;
+        void Tile(Vector3 at, Quaternion turn, float lens)
+        {
+            cam.fieldOfView = lens;
+            cam.transform.SetPositionAndRotation(at, turn);
+            BodyCheck.Render(cam, 3);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+            k++;
+        }
+        void From(Vector3 at, Vector3 target, float lens) => Tile(at, Quaternion.LookRotation(target - at), lens);
+        Tile(eye, look, 60);                                                                   // as seated
+        Tile(eye, look * Quaternion.Euler(50, 0, 0), 60);                                      // down into the hull
+        var pin = boat.transform.TransformPoint(HullSim.LockX, 0.42f, HullSim.LockZ);
+        From(pin + boat.transform.TransformDirection(-0.35f, 0.3f, -0.3f), pin, 35);            // a rowlock and the oar in it
+        var bow = boat.Sim.Bow + boat.Sim.Turn * Vector3.up * 0.4f;
+        From(bow + boat.transform.TransformDirection(0.6f, 0.5f, -0.6f), bow + Vector3.down * 0.2f, 40); // the rope over the stem
+        From(eye + Vector3.down * 0.2f + boat.transform.TransformDirection(0.25f, 0, 0), angler.Rod.TransformPoint(0, -0.05f, 0.25f), 45); // the rod in the hands
+        var lure = Of<Transform>(angler, "lure");
+        lure.gameObject.SetActive(true);
+        var side = boat.transform.TransformPoint(0.9f, -0.25f, 0.1f);
+        lure.SetPositionAndRotation(side, boat.transform.rotation);
+        From(boat.transform.TransformPoint(0.55f, 0.75f, 0.1f), side, 45);                     // a lure jigged under the side
+        var fish = Object.Instantiate(angler.fishes[1]);
+        fish.gameObject.SetActive(true);
+        var over = boat.transform.TransformPoint(0.75f, 0.55f, 0.2f);
+        fish.transform.SetPositionAndRotation(over, boat.transform.rotation * Quaternion.Euler(0, 90, -20));
+        From(eye, over, 45);                                                                   // a fish over the gunwale
+        foreach (var water in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) water.enabled = false;
+        var stone = boat.Sim.Anchor.Value;
+        From(stone + new Vector3(0.5f, 0.45f, 0.5f), stone + Vector3.up * 0.1f, 40);           // the anchor stone on the bed, the water left out
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/boat.jpg", sheet.EncodeToJPG(90));
+        Debug.Log($"BOATKIT stone {Of<Transform>(anchoring, "weight")?.GetComponentInChildren<Renderer>()?.bounds.size}, depth {bow.y - stone.y:0.0}");
+        Debug.Log("BOATKIT END");
+    });
 }

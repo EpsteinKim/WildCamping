@@ -29,11 +29,10 @@ public static class TackleBuilder
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         Rest(player, ground);
-        if (!player.GetComponent<Anchoring>())
-        {
-            var anchor = player.AddComponent<Anchoring>();
-            (anchor.stone, anchor.rope) = (AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_3_look.prefab"), AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"));
-        }
+        var anchor = player.GetComponent<Anchoring>(); if (!anchor) anchor = player.AddComponent<Anchoring>();
+        var sling = New("anchor_stone");
+        Model("anchorstone", sling); // Tools/make_tackle.py: a stone in a rope sling
+        (anchor.stone, anchor.rope) = (Keep(sling), AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"));
         if (!player.GetComponent<LampOnWater>())
         {
             var glow = new GameObject("Lantern on the water");
@@ -113,6 +112,7 @@ public static class TackleBuilder
             "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
             "insert" => Skin("guide_insert", new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f), "snake" => Skin("guide_snake", new Color(0.14f, 0.14f, 0.15f), 0.82f, 1),
             "wrap" => Skin("wrap_spin", Angler.SpinThread, 0.75f),
+            "anchor_stone" => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_3_look.prefab").GetComponentInChildren<Renderer>().sharedMaterial, "anchor_rope" => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"),
             "wood" => Skin("seat_wood", new Color(0.24f, 0.13f, 0.06f), 0.75f), "cork" => AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/rod_cork.mat"),
             "worm" => Skin("worm", new Color(0.36f, 0.15f, 0.13f), 0.8f), "worm_belly" => Skin("worm_belly", new Color(0.55f, 0.3f, 0.27f), 0.8f),
             "worm_saddle" => Skin("worm_saddle", new Color(0.6f, 0.36f, 0.3f), 0.78f),

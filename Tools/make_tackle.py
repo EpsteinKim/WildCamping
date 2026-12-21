@@ -274,4 +274,30 @@ def worm_paint(p):
 s.loft(rings, 'worm', paint=worm_paint)
 made.append(s.done('worm', 60))
 
+# ---------------------------------------------------------------- the boat's anchor: a river stone of some 12 kg in a sling of rope, bands crossed under it and knotted on top
+# round an eye the anchor rope is tied to. It lies on the bed: the origin is under the stone; the rope goes through the eye 0.21 m above it (Anchoring.Tie).
+s = Solid(); RX, RY, RZ = .15, .07, .1
+def stone_r(d):
+    """Distance from the stone's middle to its skin along the unit direction d: a flattened, slightly lumpy pebble."""
+    e = (abs(d[0] / RX) ** 2.6 + abs(d[1] / RY) ** 2.6 + abs(d[2] / RZ) ** 2.6) ** (-1 / 2.6)
+    return e * (1 + .05 * math.sin(3 * d[0] + 1.3) * math.cos(4 * d[2] + .4) + .03 * math.sin(7 * d[1] + 5 * d[0]))
+middle = np.array((0, RY, 0))
+rings = []
+for lat in np.linspace(-math.pi / 2 + .02, math.pi / 2 - .02, 22):
+    ring = []
+    for lon in np.arange(36) * TAU / 36:
+        d = np.array((math.cos(lat) * math.cos(lon), math.sin(lat), math.cos(lat) * math.sin(lon)))
+        ring.append(middle + d * stone_r(d))
+    rings.append(ring)
+s.loft(rings, 'anchor_stone')
+for plane in ((1, 0), (0, 1)):  # the two bands of the sling, a little sunk into the stone where they bear
+    band = []
+    for a in np.linspace(0, TAU, 49)[:-1]:
+        d = np.array((math.sin(a) * plane[0], math.cos(a), math.sin(a) * plane[1])); band.append(middle + d * (stone_r(d) + .004))
+    s.tube(band + band[:1], .0075, 'anchor_rope', 8)
+top = middle + np.array((0, stone_r(np.array((0, 1, 0))) + .012, 0))
+s.lathe([(-.016, .001), (-.012, .014), (0, .019), (.012, .014), (.016, .001)], 'anchor_rope', 16, 1, tuple(top))  # the knot
+s.ring(tuple(top + np.array((0, .045, 0))), (0, 0, 1), .033, .008, 'anchor_rope', steps=28)  # the eye
+made.append(s.done('anchorstone', 50))
+
 export(made)

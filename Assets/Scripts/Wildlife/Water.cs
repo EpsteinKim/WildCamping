@@ -125,6 +125,26 @@ public class Rings : Creature
     /// A single drop that falls from a wet thing.
     public void Drip(Vector3 from) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = Vector3.down * 0.1f }, 1);
 
+    /// Water torn off by something drawn fast along the surface, going `way` at `speed`: a line (`size` 1), or the back of a fish (more).
+    public void Cut(Vector3 at, Vector3 way, float speed, float size)
+    {
+        spray.transform.position = at;
+        float lift = Mathf.Sqrt(Mathf.Min(speed, 3) / 2 * Mathf.Max(size, 0.5f));
+        var e = new ParticleSystem.EmitParams();
+        for (int i = 0, n = 1 + (int)(size * 1.5f); i < n; i++)
+        {
+            e.position = at + Random.insideUnitSphere * 0.02f * size;
+            e.velocity = way * (speed * Random.Range(0.2f, 0.6f)) + Random.insideUnitSphere * 0.3f + Vector3.up * (Random.Range(0.4f, 1f) * lift);
+            spray.Emit(e, 1);
+        }
+        if (!foam || Random.value > 0.3f * size) return;
+        // Left lying behind as a trail, longer than the foam of a splash.
+        var white = new ParticleSystem.EmitParams { startSize = Random.Range(0.025f, 0.045f) * Mathf.Max(size, 1), startLifetime = Random.Range(0.8f, 1.4f) };
+        white.position = at + Vector3.up * white.startSize * 0.4f;
+        white.velocity = way * speed * 0.1f + Vector3.up * 0.12f;
+        foam.Emit(white, 1);
+    }
+
     void Shape(One o)
     {
         // Ripples on water about this long travel at some 0.7 m/s and die out as they widen.

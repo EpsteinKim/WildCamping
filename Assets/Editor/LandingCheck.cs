@@ -155,20 +155,28 @@ public static class LandingCheck
     public static void SplashesA() => Splashes(false);
     public static void SplashesB() => Splashes(true);
 
+    /// The spray as WildlifeBuilder makes it now, if the scene is older; Rings without rises of their own; the spray lit as Campfire lights smoke.
+    static Rings NewSpray()
+    {
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        var rings = life.Get<Rings>();
+        var spray = life.transform.Find("Spray");
+        if (!spray.Find("Foam") || spray.GetComponent<ParticleSystem>().main.maxParticles < 240 || spray.Find("Foam").GetComponent<ParticleSystem>().main.gravityModifierMultiplier > 0.3f)
+        {
+            Object.DestroyImmediate(spray.gameObject);
+            WildlifeBuilder.Spray(life.transform);
+            typeof(Rings).GetMethod("Begin", Own).Invoke(rings, null);
+        }
+        Set(rings, "wait", 1e9f);
+        if (Object.FindAnyObjectByType<Campfire>() is { } fire) typeof(Campfire).GetMethod("LightSmoke", Own).Invoke(fire, new object[] { 0f });
+        return rings;
+    }
+
     static void Splashes(bool second)
     {
         Open(33.5);
+        var rings = NewSpray();
         var life = Object.FindAnyObjectByType<Wildlife>();
-        var rings = life.Get<Rings>();
-        Set(rings, "wait", 1e9f); // no rises of its own
-        if (!life.transform.Find("Spray/Foam") || life.transform.Find("Spray").GetComponent<ParticleSystem>().main.maxParticles < 240 || life.transform.Find("Spray/Foam").GetComponent<ParticleSystem>().main.gravityModifierMultiplier > 0.3f)
-        {
-            // The scene is older than the builder: put the new spray in, as WildlifeBuilder would.
-            Object.DestroyImmediate(life.transform.Find("Spray").gameObject);
-            WildlifeBuilder.Spray(life.transform);
-            typeof(Rings).GetMethod("Begin", Own).Invoke(rings, null);
-            Set(rings, "wait", 1e9f);
-        }
         if (Object.FindAnyObjectByType<Campfire>() is { } fire) typeof(Campfire).GetMethod("LightSmoke", Own).Invoke(fire, new object[] { 0f });
         var spray = Of<ParticleSystem>(rings, "spray");
         var foam = Of<ParticleSystem>(rings, "foam");
@@ -213,6 +221,52 @@ public static class LandingCheck
             Shot("9-drips-from-a-lifted-fish", 24, 40);
         }
         Debug.Log($"LANDING spray alive {spray.particleCount}");
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// A whole fight from the bank, played as BodyCheck.Play does, with pictures while the fish is on: early with the line cutting the water, then as it comes in at 7, 4 and 2 metres, and the last metre before it is lifted.
+    public static void Fight()
+    {
+        Open(33.5);
+        player.transform.rotation = Quaternion.Euler(0, -90, 0); // out over the lake, as BodyCheck.Catch
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+        Physics.SyncTransforms();
+        var spray = Of<ParticleSystem>(NewSpray(), "spray");
+        const float dt = 1 / 60f;
+        void Go(float seconds) { for (float t = 0; t < seconds; t += dt) { angler.Tick(dt); hands.Draw(dt); spray.Simulate(dt, true, false, false); } }
+        var shots = new System.Collections.Generic.HashSet<string>();
+        float time = 0, bite = 0, on = 0;
+        Go(1);
+        while (time < 1600)
+        {
+            var sim = angler.Sim;
+            if (sim.Fish == FishState.None && sim.LineLength < 1.2f && !angler.Kneeling) { angler.Reel = false; angler.Hold = true; Go(1.1f); angler.Hold = false; Go(4.5f); time += 5.6f; }
+            if (sim.Fish == FishState.Taking && (bite += dt) > 0.4f) { angler.Hold = true; Go(dt); angler.Hold = false; Go(0.08f); bite = 0; }
+            angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || angler.Note.StartsWith("너무 얕");
+            if (sim.Fish == FishState.Hooked)
+            {
+                on += dt;
+                var flat = sim.FishPosition - cam.transform.position; flat.y = 0;
+                var swim = sim.FishVelocity; swim.y = 0;
+                float under = Of<float>(angler, "waterAt") - sim.FishPosition.y;
+                string how = $"{Of<string>(angler, "kind")} {Of<float>(angler, "kg"):0.00} kg, {flat.magnitude:0.0} m off, {under:0.00} under the surface, swimming {swim.magnitude:0.0} m/s, line cutting {angler.Cutting:0.0} m/s, tension {sim.Tension:0.0}, stamina {sim.Stamina:0.00}, spray {spray.particleCount}, foam {spray.transform.Find("Foam").GetComponent<ParticleSystem>().particleCount}, wakes {Of<float>(angler, "bulgeIn"):0.0}, fish drawn at {Of<Fish>(angler, "fish").transform.position}, sim {sim.FishPosition}";
+                void Once(string name, bool now) { if (now && shots.Add(name)) { Debug.Log($"LANDING fight {name}: {how}"); var was = cam.transform.rotation; cam.transform.LookAt(sim.FishPosition); Shot(name, 24, 45); cam.transform.rotation = was; } } // looked at, as a player would
+                Once("1-early", on > 1.5f);
+                Once("2-line-cutting", on > 2 && angler.Cutting > 1.2f);
+                Once("3-running-shallow", under is > 0 and < 0.15f && swim.magnitude > 0.8f);
+                Once("4-at-8m", flat.magnitude < 8);
+                Once("5-last-metres", flat.magnitude < 8 && sim.Stamina < 0.15f);
+            }
+            if (sim.Fish == FishState.Landed)
+            {
+                if (Of<string>(angler, "kind") == "무지개송어" && Of<float>(angler, "kg") > 0.9f || time > 1500) break;
+                // Not the trout the pictures are for: let it go and cast again.
+                Debug.Log($"LANDING fight let go {Of<string>(angler, "kind")} {Of<float>(angler, "kg"):0.00} kg");
+                Go(2); Release(); Go(16); time += 18; on = 0; shots.Clear();
+            }
+            Go(dt); time += dt;
+        }
+        Debug.Log($"LANDING fight over after {time:0} s: {angler.Sim.Fish}, note {angler.Note}");
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 

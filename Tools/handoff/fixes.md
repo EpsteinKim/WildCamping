@@ -1,0 +1,34 @@
+# 고침 인계 (2026-12-21)
+
+브랜치 fixes-1221 (origin/integrate 72229b7에서), 작업 트리 /Users/epstein/Desktop/Games/WildCamping/.claude/worktrees/agent-ada679616fb320a1a.
+
+## 먼저 알 것
+- 새 작업 트리에는 fbx, jpg, wav, Assets/World/*.asset가 LFS 포인터로만 있다. 그대로 WorldBuilder.Build를 돌리면 Forest.cs:278에서 죽고 Rind.cs가 북벽 fbx마다 예외를 낸다. `git lfs checkout`(로컬 객체, 3초, 네트워크 없음)으로 채운다.
+- 저장된 Lake.unity는 커밋되지 않은 세계 파일을 가리키므로, 새 작업 트리에서는 먼저 세계를 지어야 한다: `Tools/unity.sh FixesCheck.Build "LEDGE CHECKED"`(4분쯤, 세계를 짓고 걷기까지 본다).
+
+## 고친 것
+1. 폭포 뒤 길, 오른쪽에서 막힘 (0eb7340)
+   - 까닭: 웅덩이 둘레에 흩어 놓은 떨어진 바위 하나(폭포 가운데에서 오른쪽 16.1 m, 벽에서 9.9 m, 웅덩이 위 1.1 m, 면이 85도)가 벽 쪽 비움 띠(WallAt + 3.5 = 9.67 m) 바로 바깥에 놓여 걷는 길을 막았다. 경사나 턱 높이 문제가 아니었다.
+   - 고침: StreamBuilder의 그 돌들을 걷는 길(양쪽 대칭, (18,17)에서 (8,0.6)까지)에서 2.6 m 떨어뜨린다. 그 뒤 난수 순서가 바뀌어 웅덩이 둘레 돌 배치가 조금 달라진다.
+   - 확인: `FixesCheck.Ledge`는 check_stream.sh walk와 같은 걸음을 편집기에서 한다(빌드 없이). 고치기 전 오른쪽 "5.1 m short, blocked by rock stones"(게임의 FAILED와 같은 거리), 고친 뒤 양쪽 모두 0.4 m, 턱 위 2.65 m.
+2. 온천에 던진 찌가 바위 밑으로 (3246780)
+   - 까닭: 온천 둘레의 땅은 바위 모델이고, 지형은 그 밑 1.5 m(가장 깊은 곳 1.96 m)에 묻혀 있다(Basins.Under). Angler.GroundAt은 지형만 읽어서 마른 바위에 떨어진 찌와 줄을 지형 높이에 그렸고, 물속 바늘 깊이도 지형까지로 쟀다.
+   - 고침: SpringBuilder.Seen(모델 높이 식)을 Basins.Seen(p, 지형 높이)으로 옮기고, GroundAt이 온천 반경 12.5 m 안에서는 그것을 쓴다. SpringBuilder의 결과는 같은 식이라 바뀌지 않는다.
+   - 확인: `FixesCheck.Spring`이 바위 충돌체에 2879곳 광선을 쏴 견준다: 평균 0.007 m, 95 %가 0.021 m 안(최대 0.37 m는 날카로운 테두리에서 12.5 cm 격자가 모서리를 자른 곳).
+
+## 못 고친 것
+3. 북벽의 희미한 직선
+   - 찾은 것: WallCheck.Far의 far-low 사진(카메라 (75,520,1560)에서 아래로) 가운데의 밝은 가로줄은 x 47에서 64, z 1653, 높이 496.0 m의 걷는 길(WallBuilder.Ways) 윗면이다. 광선으로 보니 법선이 정확히 위(0도)이고, 위아래는 65도와 31도다(`FixesCheck.Lines`, Logs/lines.txt). 수평이고 곧은 평평한 띠가 해를 받아, 그늘진 북벽 위에 밝은 선으로 보인다. 그 끝에서 비스듬히 내려가는 밝은 선도 같은 길의 경사 구간이다.
+   - 해 본 것: 평평한 칸의 밝은 절벽 층(5)을 어두운 바위와 풀로 바꿨지만 사진이 거의 그대로여서 되돌렸다(Logs/wall-paint-try). 칠이 아니라 모양과 빛이 원인이다.
+   - 2차로 해 본 것(2026-12-21, 모두 되돌림): (가) 길 가운데 0.9 m 바깥을 20도 바깥으로 기울임: 바깥쪽은 36도가 됐지만 밝은 띠는 길 가운데의 평평한 1.8 m라 그대로(Logs/wall-tilt/far-low.jpg는 고치기 전, Logs/wall/far-low.jpg 자리에 찍었던 것은 덮임). (나) 턱 끝 돌을 1.2에서 3.5 m마다, 0.45 m부터: 100 m 밖에서 돌이 2에서 3 화소라 선이 끊기지 않음(Logs/wall-stones/far-low.jpg).
+   - 남은 길: 걷는 가운데 자체가 수평 직선이라, 선을 없애려면 가운데 높이를 길이 방향으로 흔들거나(걷기 시험 필요) 땅 셰이더에서 평평한 면의 밝기를 낮춰야 한다(Ground.hlsl).
+   - 처음 제안(WallBuilder.Carve, 걷기 시험 WallCheck.Walk를 다시 돌려야 함): 길 가운데에서 0.8 m 넘는 바깥쪽 윗면을 15에서 25도 바깥으로 기울게 하거나, 길 바깥 가장자리를 따라 2에서 4 m마다 돌과 풀 무더기를 놓아 선을 끊는다.
+
+## 시험 명령
+- 편집기(빌드 없이): `Tools/unity.sh FixesCheck.Again "LEDGE CHECKED"`(개울만 다시 짓고 걷기, Logs/ledge.txt), `Tools/unity.sh FixesCheck.Spring "SPRING GROUND CHECKED"`(Logs/spring-ground.txt).
+- 합친 게임에서: `Tools/check_stream.sh walk` → "onto the ledge from right: ... ok"와 left도 ok. 온천: 탕 가장자리에 서서 찌를 물과 마른 바위 양쪽에 던져 볼 것. 물에서는 수면에 뜨고, 바위에서는 바위 위에 놓여야 한다. 사람이 볼 것: 바늘이 탕 바닥 위에 있는지.
+- 게임을 빌드해서 돌려 보지는 않았다.
+
+## 사진
+- 북벽(고치기 전과 같음): Logs/wall/far-low.jpg, far-ledge.jpg, far-cone.jpg, far-below.jpg, far-air.jpg
+- 칠을 바꿔 본 것: Logs/wall-paint-try/far-low.jpg

@@ -107,6 +107,74 @@ public class TackleTests
         Assert.That(sim.Fish, Is.EqualTo(FishState.Nibbling));
     }
 
+    /// Hauled in with the hand on the spool a stuck lure costs the line, after long enough to think better of it; with the drag on it costs nothing.
+    [Test]
+    public void AStuckLureBreaksTheLineOnlyWhenHauled([Values(30, 120)] int fps)
+    {
+        float Lasts(float drag)
+        {
+            var sim = new FishingSim(Rod, 0, 1, true) { Floor = -2 };
+            sim.Cast(new Vector3(0, 9, 16));
+            for (int f = 0; f < 6 * fps; f++) sim.Tick(1f / fps, Rod, 0, 0);
+            (sim.Stuck, sim.Drag) = (true, drag);
+            for (int f = 0; f < 20 * fps; f++) { sim.Tick(1f / fps, Rod, 0, 0.95f); if (sim.LineBroken) return f / (float)fps; }
+            return 99;
+        }
+        TestContext.WriteLine($"breaks after {Lasts(30)} s");
+        Assert.That(Lasts(30), Is.InRange(1.5f, 8));
+        Assert.That(Lasts(8), Is.EqualTo(99));
+    }
+
+    [Test]
+    public void AFishRunsUnderTheHullAndIsNotLiftedThroughIt()
+    {
+        int under = 0;
+        for (int seed = 1; seed < 16; seed++)
+        {
+            var sim = new FishingSim(Rod, 0, seed, true);
+            var at = new Vector3(0, -0.5f, 3.5f);
+            sim.Carry(at, Rod, 0);
+            sim.Hook(at, 0.8f, 9);
+            sim.Bottom = 9;
+            (sim.Shelter, sim.Barred) = (new Vector3(0, 0, -0.5f), true);
+            float near = 9;
+            for (int f = 0; f < 60 * 60 && sim.Fish == FishState.Hooked; f++) { sim.Tick(1 / 60f, Rod, 0, sim.Tension < 6 ? 0.95f : 0); near = Mathf.Min(near, sim.FishPosition.z); }
+            Assert.That(sim.Fish, Is.Not.EqualTo(FishState.Landed));
+            if (near < -0.5f) under++;
+        }
+        TestContext.WriteLine($"{under} of 15 went under");
+        Assert.That(under, Is.GreaterThan(5));
+    }
+
+    [Test]
+    public void AStuckHookComesOutFromTheOtherSideWhenPulled()
+    {
+        var caught = new Vector3(0, 0, 20);
+        Vector3 Round(float degrees) => Quaternion.Euler(0, degrees, 0) * caught;
+        Assert.That(Snag.Slips(Round(30), caught, 1.5f, 6, false), Is.False);
+        Assert.That(Snag.Slips(Round(60), caught, 1.5f, 6, false), Is.True);
+        Assert.That(Snag.Slips(Round(60), caught, 1.5f, 6, true), Is.False, "wood holds from more sides");
+        Assert.That(Snag.Slips(Round(80), caught, 1.5f, 6, true), Is.True);
+        Assert.That(Snag.Slips(Round(80), caught, 1.5f, 0.3f, true), Is.False, "slack");
+        Assert.That(Snag.Slips(new Vector3(0, 0, 1), caught, 3, 6, true), Is.True, "from right above");
+    }
+
+    [Test]
+    public void TheRiseTellsWhatIsEaten()
+    {
+        Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);
+        Assert.That(How("무지개송어", 0.3f, 19), Is.EqualTo(Rise.Sip));
+        Assert.That(How("무지개송어", 1.4f, 19), Is.EqualTo(Rise.Roll));
+        Assert.That(How("무지개송어", 1.4f, 13), Is.EqualTo(Rise.Splash));
+        Assert.That(How("산천어", 0.15f, 12), Is.EqualTo(Rise.Sip));
+        Assert.That(How("피라미", 0.06f, 12), Is.EqualTo(Rise.Pop));
+        Assert.That(How("빙어", 0.015f, 7), Is.EqualTo(Rise.Pop));
+        Assert.That(How("쏘가리", 0.8f, 19), Is.EqualTo(Rise.Splash));
+        Assert.That(How("잉어", 3, 14), Is.EqualTo(Rise.Back));
+        Assert.That(How(Species.Catfish, 1.5f, 22), Is.EqualTo(Rise.Swirl));
+        Assert.That(How(Species.Taimen, 7, 20), Is.EqualTo(Rise.Slap));
+    }
+
     [Test]
     public void ABranchSpoilsTheCast()
     {

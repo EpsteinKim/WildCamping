@@ -79,12 +79,7 @@ public class Rings : Creature
         Shown++;
         p.y = w.WaterAt(p);
         Appetite.Rose(p, Time.time);
-        // What keeps to the ground turns under the surface: a wide, low swell.
-        if (who.nature.hugs) { Drop(p, 2.6f, 0.45f); Wildlife.Say(WildSound.FishRise, p, 0.3f); return; }
-        float big = Mathf.Clamp(0.35f + 0.7f * Mathf.Pow(kg, 1 / 3f), 0.5f, 1.5f);
-        Drop(p, 1.3f + big, big);
-        if (big > 0.95f) Spray(p, 4);
-        Wildlife.Say(WildSound.FishRise, p, big * 0.7f);
+        w.Get<Risers>().Show(p, who, kg);
     }
 }
 

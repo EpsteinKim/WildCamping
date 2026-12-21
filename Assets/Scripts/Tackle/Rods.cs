@@ -13,13 +13,14 @@ public class Rods : Chore
 
     Angler angler;
     int spare = -1;
+    bool bare;
 
     void Awake() => angler = GetComponent<Angler>(); // Start asks it, and may come before Begin
 
-    void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, angler.Wooden ? 1 : 0 }, list =>
+    void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, angler.Bare ? 2 : angler.Wooden ? 1 : 0 }, list =>
     {
         bool good = list is { Count: >= 2 } && Enum.IsDefined(typeof(Tackle), list[0]) && list[0] != list[1];
-        angler.TakeUp(good ? (Tackle)list[0] : Tackle.Float, true, good && list.Count > 2 && list[2] == 1);
+        angler.TakeUp(good ? (Tackle)list[0] : Tackle.Float, true, good && list.Count > 2 && list[2] == 1, good && list.Count > 2 && list[2] == 2);
         spare = good && Enum.IsDefined(typeof(Tackle), list[1]) ? list[1] : -1;
         Lay((int)angler.Way);
         Hang(angler.Wooden);
@@ -28,16 +29,19 @@ public class Rods : Chore
     /// `hand` is the rod in the hand, or about to be.
     void Lay(int hand) { for (int i = 0; i < resting.Length; i++) resting[i].SetActive(i != hand && i != spare); }
 
-    void Hang(bool wooden) { lures[0].SetActive(wooden); lures[1].SetActive(!wooden); }
+    /// With none on the line both hang there. There is always another.
+    void Hang(bool wooden) { bare = angler.Bare; lures[0].SetActive(wooden || bare); lures[1].SetActive(!wooden || bare); }
     bool CanTie(CampSpot spot) => Is(spot, CampSpot.Kind.Lure) && angler.Way == Tackle.Lure;
+
+    bool Wood(CampSpot spot) => spot.transform == lures[1].transform;
 
     static int At(CampSpot spot) => Is(spot, CampSpot.Kind.Rod) ? spot.transform.GetSiblingIndex() : -1;
 
-    public override string Offer(CampSpot spot) => CanTie(spot) ? angler.Wooden ? "E  스푼 루어로 바꿔 달기" : "E  나무 루어로 바꿔 달기" : At(spot) switch { 0 => "E  찌낚싯대 들기", 1 => "E  플라이 낚싯대 들기", 2 => "E  루어 낚싯대 들기", _ => "" };
+    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") : At(spot) switch { 0 => "E  찌낚싯대 들기", 1 => "E  플라이 낚싯대 들기", 2 => "E  루어 낚싯대 들기", _ => "" };
 
     public override void Use(CampSpot spot)
     {
-        if (CanTie(spot)) { if (angler.Tie(!angler.Wooden)) Hang(!angler.Wooden); return; }
+        if (CanTie(spot)) { bool wood = Wood(spot); if (angler.Tie(wood)) { lures[0].SetActive(wood); lures[1].SetActive(!wood); } return; }
         int take = At(spot), had = (int)angler.Way;
         if (take < 0 || !angler.Change((Tackle)take)) return;
         // The first one taken leaves the old rod on the back; after that the one in the hand goes to the rest.
@@ -47,6 +51,7 @@ public class Rods : Chore
 
     public override void Tick(float dt, Press press)
     {
+        if (bare != angler.Bare && angler.Idle) Hang(angler.Wooden);
         if (Keyboard.current is { } keys && keys.qKey.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked) Swap();
     }
 

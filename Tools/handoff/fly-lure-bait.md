@@ -36,3 +36,51 @@ If no fish takes the fly: `drag` in the log must stay under 0.35 for some second
 All of this round: leaning cast, branch touch, minnow, hopper, pinch. From before: fishing from the boat, snag and release, letting go a fly-caught fish, sounds by ear, frame time.
 ## Weak
 The line touches tree trunks and crowns as plain cylinders, not real branches. The hopper jumps in a straight arc without opening its wings.
+
+# Round of 2026-12-17, stopped by the user before it was finished
+
+Merged in: integrate ca3f3bf, species up to c1535b2 (big fish in both arms), tarn 5b0f305 (rings), fish in sight (a8283e8bbbf937f20). Needs no new world parts; Rods.lures and the rest are as before.
+
+## Done
+- Boat: fly and lure from the thwart. `Boat.Round` leads the drawn line over the rail or under the keel. A fish on fly or lure may run under the hull (`FishingSim.Shelter`), the line then saws (`Snags.cs`, Hull) until one turns to its side, and it cannot be landed through the hull (`Barred`). The float does none of this. A lure trails behind the drifting boat once the reel was touched.
+- Snags (`Scripts/Tackle/Snags.cs`): trunks, logs, weeds, ground. Twitching shakes it free, a steady pull tears it out of weeds, pulling from more than 55 degrees round or from right above frees it. Hauling breaks the line after some 4 s, with a warning at 12 N. In the boat the line draws the hull along, and the oars can be taken with a stuck lure.
+- A broken line costs the lure (`Angler.Bare`). Both lures then hang at the rod rest, E ties one on. In the save: `rods`, third number 2.
+- Letting go from fly and lure uses the species agent's way. Fixed: the lure hung 0.8 m under its line, the fly kept its far-off size in the mouth, the fly line was flung about on getting up.
+- Rise: `Fishing/Rise.cs` decides the look by kind, weight and hour (nose, roll, splash, pop, back, swirl, slap), `Wildlife/Risers.cs` draws it. `Rings.Rise` calls `Risers.Show`; when and where stay with the tarn agent, who has agreed to this.
+
+## Seen in the built game (Logs/tackle boat-01, snag-01, release-01, rises-01, at 593c11a)
+Fly cast sitting, line over the rail, 1.9 kg landed into both arms and let go beside the boat, small and big fish let go from the shore, lure held by wood and by weeds, shaken free, freed from 60 degrees round, new lure tied on.
+
+## Not seen, or failed and only then changed
+- The last unit test run (593c11a) had 133 pass and 1 fail: the mandarin fish was sorted as Swirl. Corrected, tests not run again. Everything after 593c11a only compiles.
+- A fish under the hull: 0 times in the one play, 9 of 15 in the unit test; its chance was raised from 0.45 to 0.6 since.
+- Line broken on a snag, the bare line, the loss in the save and the weeds tearing out did not come about in the play: the test left the line slack. Test corrected.
+- Small fish let go from the lure: the test hooked it while the rod was still being changed. Test corrected.
+- Rises: the body was seen for Splash and Pop only, the pictures came too early for the others. The rings could not be made out in wind at 7.5 m; whether they are too weak is open. Nothing rises in the brook, its water draws no rings.
+- The trailing lure was watched for 3 s only. Rowing round to a stuck lure was never played; while the oars are out, rod and line are not drawn.
+- Sounds by ear, frame time.
+
+## Next
+`Tools/unity.sh TestRun.All "TESTS PASSED"`, a build, then `Tools/check_tackle.sh rises snag boat release`.
+
+# Round of 2026-12-21: finished without a play
+
+Merged integrate 72229b7 (Mirror.cs: integrate's side, which redraws after a leap in time). The fish agent's c1535b2 is in this branch unchanged; two-hand holding, smelt and stone food are theirs.
+
+## Done and checked
+- Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`, 135 pass, 0 fail (the mandarin fish is Splash now).
+- `Snag.Slips` (Scripts/Fishing/Snag.cs): a stuck hook comes out only under a pull of 1 N or more, from more than 55 degrees round on stone and ground, 70 on sunken wood, or from right above. Unit test `AStuckHookComesOutFromTheOtherSideWhenPulled`. RodPlay's snag stage now reels a little at each step round the trunk.
+- Roll rise: arch 0.04 l high and 0.8 l round (was 0.1 and 1.5): head, back and tail in turn, no longer the whole fish lying on the water.
+- Edit-mode pictures, new: `Tools/unity.sh TackleCheck.Rises "TACKLE SEEN"` (each rise at 7 m, 7:30) and `TackleCheck.Boat` (fly cast over the bow, from behind, lure cast). Seen: Splash body and spray, Roll in three moments with rings, carp back, Pop, Sip nose; fly loop over the boat, lure 24 m out. TackleCheck now begins the Wildlife (Kinds needs its Woods).
+
+## The play test, on the merged game
+`Tools/check_tackle.sh rises snag boat release`
+| Stage | Look for |
+|---|---|
+| rises | Roll shows head, back, tail, not a fish lying flat; Splash throws spray; rings readable at 7 m |
+| snag | held by the trunk, shaken free, "came free NN degrees round" with NN over 70, line broken after some 4 s of hauling, bare line, loss in the save |
+| boat | fly cast sitting, line over the rail; a fish under the hull at least once; lure trailing |
+| release | small and big fish let go from fly and lure |
+
+## Untested
+Everything since 593c11a has never run in a built game: the boat, snag, break and release changes, the new Roll, the pull needed to free a snag. Rings in wind at 7 m are still faint in the pictures (wind 1.0); their strength is the tarn agent's. Nothing rises in the brook. Sounds by ear, frame time.

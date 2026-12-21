@@ -17,3 +17,4 @@
 - Play tests happen once, on the merged game, run by the main session (user, 2026-12-16). You only compile, run the fast logic tests and look at edit-mode pictures. Write your play test, and list its command and what to look for in your handoff file. Only the optimisation agent measures built games.
 - A value that changes each frame goes into the object's own Material, never into a property block or `Renderer.enabled` on a MeshRenderer, and a mesh rewritten each frame passes `MeshUpdateFlags.DontNotifyMeshUsers`: otherwise the engine sorts the whole tree list every frame. `./bench.sh -s -who` names offenders.
 - `python3 Tools/compile.py` checks compilation in seconds without a Unity turn. Run it before every commit that touches scripts, and after every merge.
+- A fresh worktree holds only LFS pointer files (fbx, jpg, png, wav, Assets/World/*.asset) and WorldBuilder.Build fails on them: run `git lfs checkout` first (local objects, seconds, no network).

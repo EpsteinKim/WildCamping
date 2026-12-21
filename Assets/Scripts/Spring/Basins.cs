@@ -173,6 +173,17 @@ public static class Basins
         });
     }
 
+    /// Height of what one sees and stands on: the model of the rock, over the terrain that lies `Under` it.
+    public static float Seen(Vector2 p, float terrain)
+    {
+        float away = (p - Centre).magnitude, natural = terrain + Under(away);
+        if (away > Rock) return natural;
+        float y = Mathf.Lerp(Basins.Ground(p, natural), natural, Ease(7.5f, 10.5f, away)), off = Out(p);
+        // Broken surface, smoother where mineral lies on it and in the water.
+        y += ((Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.2f + (Noise(p.x / 0.21f, p.y / 0.21f) - 0.5f) * 0.07f) * Mathf.Lerp(0.25f, 1, Ease(0.4f, 2, off)) * Ease(0, 0.5f, Mathf.Abs(off) + 0.15f);
+        return y - 0.25f * Ease(11.4f, Rock, away);
+    }
+
     /// How far the terrain lies below the model: its wide grid would cut through the thin rims.
     public static float Under(float away) => 1.5f * Ease(Rock - 0.5f, Rock - 4, away);
 

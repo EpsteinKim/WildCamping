@@ -70,19 +70,8 @@ public static class SpringBuilder
         data.SetHeights(x0, z0, h);
     }
 
-    /// The ground as it would be without the model over it.
-    static float Natural(Vector2 p) => Y(p) + Under((p - Centre).magnitude);
-
     /// Height of what one sees and stands on.
-    static float Seen(Vector2 p)
-    {
-        float away = (p - Centre).magnitude, natural = Natural(p);
-        if (away > Rock) return natural;
-        float y = Mathf.Lerp(Basins.Ground(p, natural), natural, Ease(7.5f, 10.5f, away)), off = Out(p);
-        // Broken surface, smoother where mineral lies on it and in the water.
-        y += ((Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.2f + (Noise(p.x / 0.21f, p.y / 0.21f) - 0.5f) * 0.07f) * Mathf.Lerp(0.25f, 1, Ease(0.4f, 2, off)) * Ease(0, 0.5f, Mathf.Abs(off) + 0.15f);
-        return y - 0.25f * Ease(11.4f, Rock, away);
-    }
+    static float Seen(Vector2 p) => Basins.Seen(p, Y(p));
 
     /// Nothing grows on the warm stone, and the lake stays in sight from the water.
     static void Clear()

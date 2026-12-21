@@ -114,11 +114,12 @@ public class Notebook : MonoBehaviour
                 var picture = LastPage.Box(page, left, BoxTop(i), Long[k], high);
                 picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
                 if (met.Count == 0) continue;
-                // The print of the biggest one held up to the camera, taped on the right; the notes keep left of it.
-                float wide = 850;
+                // The print of the biggest one held up to the camera, taped over the tail end of the drawing on the right, its foot level with the name: the notes below keep the whole width.
+                const float wide = 850;
                 if (Print(k) is { } look)
                 {
-                    float px = close ? 640 : 610, py = Mathf.Max(Top(i) + (close ? 190 : 280), BoxTop(i) + high * InkBottom(k) + 30), pw = close ? 300 : 330;
+                    float pw = close ? 270 : 320, ph = pw * 2 / 3 + 30, px = 1024 - pw - 50;
+                    float py = Mathf.Max(Top(i) + (close ? 195 : 285), BoxTop(i) + high * InkBottom(k) + 12) + (close ? 70 : 85) - ph;
                     var card = LastPage.Box(page, px, py, pw, pw * 2 / 3 + 30);
                     card.style.backgroundColor = new Color(0.94f, 0.93f, 0.89f);
                     card.style.rotate = new UnityEngine.UIElements.Rotate(i % 2 == 0 ? 3 : -3);
@@ -130,7 +131,6 @@ public class Notebook : MonoBehaviour
                         tape.style.backgroundColor = new Color(0.86f, 0.82f, 0.68f, 0.7f);
                         tape.style.rotate = new UnityEngine.UIElements.Rotate(tx < pw / 2 ? -8 : 6);
                     }
-                    wide = px - 120;
                 }
                 // The ruler under the lowest fin, the name under the ruler, and the notes in a hand small enough to end before the next drawing begins.
                 float ruler = BoxTop(i) + high * InkBottom(k) + 8;

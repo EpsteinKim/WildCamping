@@ -115,23 +115,35 @@ public class LastPage : MonoBehaviour
     }
 
     /// How high Write will make it.
-    public static float Height(string text, int size, float wide)
+    public static float Height(string text, int size, float wide) => Lines(text, size, wide).Count * size * 1.2f + size * 0.3f;
+
+    /// The text broken into lines at spaces only, as a hand writes Korean: never inside a word.
+    public static System.Collections.Generic.List<string> Lines(string text, int size, float wide)
     {
         // A Korean letter of this hand is about 0.72 of its size wide, a space a third.
-        float length = text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f) * size;
-        return Mathf.CeilToInt(length / (wide * 0.94f)) * size * 1.2f + size * 0.3f;
+        static float Long(string s, int size) => s.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f) * size;
+        var lines = new System.Collections.Generic.List<string>();
+        string line = "";
+        foreach (var word in text.Split(' '))
+        {
+            string longer = line.Length == 0 ? word : line + " " + word;
+            if (line.Length > 0 && Long(longer, size) > wide * 0.94f) { lines.Add(line); line = word; }
+            else line = longer;
+        }
+        lines.Add(line);
+        return lines;
     }
 
     /// Returns the height the lines take.
     public float Write(VisualElement parent, float x, float y, float wide, string text, int size)
     {
         float high = Height(text, size, wide);
-        var label = new Label(text);
+        var label = new Label(string.Join("\n", Lines(text, size, wide)));
         Box(parent, x, y, wide, high).Add(label);
         label.style.unityFontDefinition = FontDefinition.FromFont(hand);
         label.style.fontSize = size;
         label.style.color = new Color(0.1f, 0.1f, 0.14f);
-        label.style.whiteSpace = WhiteSpace.Normal;
+        label.style.whiteSpace = WhiteSpace.NoWrap;
         label.style.width = wide;
         label.style.marginLeft = label.style.marginTop = label.style.paddingLeft = label.style.paddingTop = 0;
         return high;

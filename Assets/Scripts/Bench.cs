@@ -179,6 +179,7 @@ public static class Bench
                 {
                     // Once round at 45 degrees a second: first for the time, then again for pictures.
                     var turning = new System.Collections.Generic.List<double>();
+                    var worst = new System.Collections.Generic.List<float>();
                     for (int i = 0; i < 960; i++)
                     {
                         transform.rotation = Quaternion.Euler(pitch, yaw + i * 0.75f, 0);
@@ -187,9 +188,10 @@ public static class Bench
                         yield return null;
                         if (look) Save(rt, $"{name}-turn-{(i - 480) * 3 / 4:000}");
                         if (i < 480 && FrameTimingManager.GetLatestTimings(1, timing) > 0) turning.Add(timing[0].gpuFrameTime);
+                        if (i < 480) { float t = Time.unscaledDeltaTime * 1000; worst.Add(t); if (t > 25) report.WriteLine($"{name,-9} SLOW turning {t:0} ms at {yaw + i * 0.75f:0} degrees ({System.DateTime.Now:HH:mm:ss.f}, main thread {timing[0].cpuMainThreadFrameTime:0}, gpu {timing[0].gpuFrameTime:0})"); }
                     }
                     turning.Sort();
-                    report.WriteLine($"{name,-9} turning: gpu {turning.Average():0.0} ms, p95 {turning[turning.Count * 95 / 100]:0.0} ms");
+                    report.WriteLine($"{name,-9} turning: {1000 / worst.Average():0} fps, gpu {turning.Average():0.0} ms, p95 {turning[turning.Count * 95 / 100]:0.0} ms, {worst.Count(t => t > 20)} frames over 20 ms");
                 }
             }
             report.WriteLine($"{SystemInfo.graphicsDeviceName}, memory {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
@@ -364,6 +366,14 @@ public static class Bench
                 void Put(object value) { if (at != null) at.SetValue(on, value); else or.SetValue(on, value); }
                 Put(type.IsEnum ? System.Enum.Parse(type, text) : System.Convert.ChangeType(text, type, System.Globalization.CultureInfo.InvariantCulture));
                 return () => Put(was);
+            }
+            if (what.StartsWith("plants:"))
+            {
+                // Ground cover with only its first N plants (GroundCover.Flowers, .Stones).
+                var cover = FindAnyObjectByType<GroundCover>();
+                var was = cover.plants;
+                cover.plants = was.Take(int.Parse(what[7..])).ToArray();
+                return () => cover.plants = was;
             }
             if (what.StartsWith("set:"))
             {

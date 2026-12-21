@@ -39,6 +39,7 @@ public struct Haunt
     public float chance;         // that it is this kind and none of those further up in the table
     public float rain;           // times the chance in steady rain; 0 means no difference
     public bool weedy, timbered; // keeps to such cover: met twice as often in the thick of it as on open water
+    public float inWeeds;        // only where the weeds are at least this thick (Spot.weeds), 0 anywhere
     public float pull;           // in newtons per kilogram, where it differs from the rest of the kind
     public float small, large, rare; // kilograms, and how strongly the small ones outnumber the large
 
@@ -46,7 +47,7 @@ public struct Haunt
     public float Chance(in Spot s) => chance * Cover(s) * (rain > 0 ? Mathf.Lerp(1, rain, s.rain) : 1);
 
     public bool Fits(in Spot s) => (waters & s.waters) != 0 && s.depth > deeper && (shallower == 0 || s.depth < shallower)
-        && (from == to || (from < to ? s.hour > from && s.hour < to : s.hour > from || s.hour < to));
+        && s.weeds >= inWeeds && (from == to || (from < to ? s.hour > from && s.hour < to : s.hour > from || s.hour < to));
 }
 
 /// One kind of fish. Adding one is an entry in All and a model of that name in Assets/Art/Fish.
@@ -115,6 +116,8 @@ public sealed class Species
                 // Where dead trees lie in the water it has its holes; elsewhere it passes by.
                 new() { waters = Waters.Bay, from = 20.4f, to = 4, deeper = 1.6f, chance = 0.75f, small = 0.5f, large = 2.6f, rare = 1.6f },
                 new() { waters = Waters.Lake, from = 20.4f, to = 4, deeper = 1.6f, chance = 0.5f, small = 0.5f, large = 2.6f, rare = 1.6f },
+                // By night it comes up into the shallows and the reeds to hunt.
+                new() { waters = Waters.Lake, from = 21, to = 4, deeper = 0.6f, shallower = 1.6f, chance = 0.4f, small = 0.4f, large = 1.8f, rare = 1.8f },
             },
         },
         new()
@@ -132,6 +135,8 @@ public sealed class Species
             {
                 new() { waters = Waters.Lake, from = 4.2f, to = 8.3f, deeper = 0.85f, shallower = 1.7f, weedy = true, chance = 0.6f, rain = 0.5f, small = 0.08f, large = 0.95f, rare = 1.9f },
                 new() { waters = Waters.Bay, from = 4.2f, to = 9.5f, deeper = 0.85f, shallower = 2.2f, weedy = true, chance = 0.45f, small = 0.1f, large = 1.1f, rare = 1.7f },
+                // Through the day it stays among the stems and takes now and then; the open shallows are empty.
+                new() { waters = Waters.Lake, from = 8.3f, to = 20.5f, deeper = 0.6f, shallower = 1.7f, inWeeds = 0.4f, chance = 0.3f, small = 0.08f, large = 0.8f, rare = 2.1f },
             },
         },
         new()
@@ -175,6 +180,8 @@ public sealed class Species
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Stream, from = 4.5f, to = 20.5f, deeper = 0.4f, chance = 1, small = 0.05f, large = 0.38f, rare = 1.7f },
+                // After dark the bigger ones leave cover to feed in the tails of the pools.
+                new() { waters = Waters.Stream, from = 20.5f, to = 4.5f, deeper = 0.4f, chance = 0.45f, small = 0.12f, large = 0.45f, rare = 1.4f },
                 new() { waters = Waters.Fall, from = 4.5f, to = 20.5f, chance = 0.3f, small = 0.08f, large = 0.45f, rare = 1.6f },
             },
         },

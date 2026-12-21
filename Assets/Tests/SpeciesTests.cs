@@ -193,6 +193,40 @@ public class SpeciesTests
         foreach (var s in Species.All.Where(s => !s.spared)) Assert.That(Flavour.For(s.name).line, Is.Not.Null, s.name + " has no taste written");
     }
 
+    /// The waters of the map as the table knows them, at a depth one would fish there.
+    static readonly (string name, Waters waters, float depth)[] Places =
+    {
+        ("lake shore", Waters.Lake, 1.2f), ("lake drop-off", Waters.Lake, 3), ("reeds", Waters.Lake, 1.1f), ("bay of drowned trees", Waters.Lake | Waters.Bay, 2.5f),
+        ("boulders", Waters.Lake | Waters.Rocks, 2), ("off the island", Waters.Lake | Waters.Island, 4), ("middle", Waters.Lake | Waters.Middle, 12),
+        ("brook pool", Waters.Stream, 0.6f), ("plunge pool", Waters.Fall, 2), ("pond", Waters.Pond, 2), ("tarn", Waters.Tarn, 2.5f),
+    };
+    static readonly (string name, float hour)[] Parts = { ("dawn", 6), ("morning", 9.5f), ("noon", 14), ("evening", 19), ("night", 22.5f), ("deep night", 2) };
+
+    /// Who comes where and when, as shares of 3000 bites: written to the log as a table, and every water has somebody at every part of the day.
+    [Test]
+    public void EveryWaterHasFishAtEveryHour()
+    {
+        var empty = new System.Collections.Generic.List<string>();
+        var table = new System.Text.StringBuilder("WHO");
+        foreach (var (place, waters, depth) in Places)
+            foreach (var (part, hour) in Parts)
+            {
+                var dice = new System.Random(7);
+                var got = new System.Collections.Generic.Dictionary<string, int>();
+                int none = 0;
+                for (int i = 0; i < 3000; i++)
+                {
+                    var who = Species.Choose(new Spot { waters = waters, depth = depth, hour = hour, weeds = place == "reeds" ? 1 : 0 }, () => (float)dice.NextDouble(), _ => false, out _, out _);
+                    if (who == null) none++; else got[who.name] = got.TryGetValue(who.name, out int n) ? n + 1 : 1;
+                }
+                table.Append($"\n{place} {part}: " + string.Join(", ", got.OrderByDescending(g => g.Value).Select(g => $"{g.Key} {g.Value * 100 / 3000}%")) + (none > 0 ? $" (none {none * 100 / 3000}%)" : ""));
+                if (got.Count == 0) empty.Add($"{place} {part}");
+            }
+        Debug.Log(table);
+        // The open shallows by day are meant to be empty: one casts further, or into the reeds.
+        Assert.That(empty, Is.EquivalentTo(new[] { "lake shore morning", "lake shore noon", "lake shore evening" }));
+    }
+
     [Test]
     public void EveryEntryIsWhole()
     {

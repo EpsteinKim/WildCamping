@@ -3,6 +3,28 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Sixteenth round (2026-12-21): who lives where, and when
+SpeciesTests.EveryWaterHasFishAtEveryHour prints the whole table to the test log (3000 draws per cell, float bait). Gaps found and filled:
+- The reed beds by day had nothing: crucian now also 8:30 to 20:30 among thick weeds (new Haunt.inWeeds, the least Spot.weeds it needs), 30 %.
+- The shallows at night had nothing: catfish come up into them to hunt, 21 to 4, 40 %.
+- Brook pools at night had nothing: bigger masu feed in the tails of the pools, 20:30 to 4:30, 45 %.
+- Left empty on purpose: open lake water shallower than 1.6 m from 8:30 to dusk (one casts further, or into the reeds; EachKindComesWhereAndWhenItShould asks for it). The hot spring's outflow has no fish (Brook.Level counts it as a basin).
+The notebook remarks agree with this (crucian lifting the float, masu fleeing shadows, silver char at low sun by the stones of the tarn).
+
+| Water | dawn | morning | noon | evening | night |
+|---|---|---|---|---|---|
+| reeds, 1.1 m | crucian 84 % | crucian 29 % | crucian 29 % | crucian 29 % | catfish 40 % |
+| open shallows, 1.2 m | crucian 42 % | none | none | none | catfish 40 % |
+| lake past 1.6 m | trout, minnow | minnow, trout | minnow, trout | trout, minnow | catfish, trout, minnow |
+| bay of drowned trees | trout, minnow | minnow, trout | minnow, carp, trout | trout, carp | catfish, trout, carp |
+| boulders | trout, minnow | minnow, trout | minnow, trout | mandarin 54 %, trout | catfish, trout, mandarin |
+| off the island, 4 m | smelt 81 %, old char 2 % | smelt 80 % | minnow, trout | trout, minnow | catfish, trout |
+| middle, 12 m | trout, old char 15 % | minnow, trout | minnow, trout | trout, taimen 12 % | catfish, trout, taimen |
+| brook pool | masu | masu | masu | masu | masu 45 % (new) |
+| plunge pool | lenok 45 %, trout, masu | trout, masu | trout, masu | lenok, trout, masu | trout |
+| pond | char | char | char | char | char |
+| tarn | silver char 51 %, char | char | char | silver char 46 %, char | char |
+
 ## Fifteenth round (2026-12-21): the catch photographed
 - Holding a landed fish (Angler.Holding: Sim.Fish == Landed, also while kneeling to let it go), C takes a picture at once, no viewfinder (PhotoCamera.Snap): the whole height of the view, 3:2, with the kind and weight in the Photo (new fields kind, kg; old saves read them as empty). Hint once: "C를 누르면 손에 든 물고기를 사진으로 남깁니다". The usual camera (C with free hands) is unchanged.
 - Notebook: Photos.Best(kind), the heaviest one photographed, is taped as a small print right of the notes (they keep left of it and shrink to fit). Loaded once per file, freed with the notebook.
@@ -104,7 +126,7 @@ Play test after the world build: `Tools/check_species.sh crucian carp smelt mand
 ## Fish (Assets/Scripts/Fishing/Species.cs is the truth)
 | Fish, model | Place and time | Character |
 |---|---|---|
-| 붕어 crucian | shallows 0.85 to 1.7 m, dawn (bay too) | the float rises and leans instead of sinking; circles |
+| 붕어 crucian | shallows 0.85 to 1.7 m, dawn (bay too); in thick reeds all day, less | the float rises and leans instead of sinking; circles |
 | 잉어 carp | bay of drowned trees, 12:30 to dusk, rarer at night | 4 to 8 slow plucks, long runs |
 | 빙어 smelt | off the island, 4:20 to 10:30, over 2.2 m | float trembles, 6 to 22 g, the next bites soon |
 | 쏘가리 mandarin | a boulder within 7 m of the float (four heaps near the camp: BoulderBuilder.Heaps, the nearest at (1009, 160)), dusk, rarer at night | no plucks, float shot under, wedges itself |

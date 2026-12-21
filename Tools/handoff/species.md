@@ -3,6 +3,16 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Twenty-first round (2026-12-21): weather and the fish in sight
+Already there, not repeated: Appetite (feeding before, in and after rain, dawn, dusk, high sun), Glimpse (how well one sees a fish through glare, ripple, rain), Spate.At (how brown the brook runs), Pressure.
+New, for Holding's own fish only (float bites and fights untouched):
+- Wary.Ripple(wind m/s, rain) and Wary.Unseen(ripple, spate): the walker's alarm times (1 - 0.5 ripple)(1 - 0.6 spate). On still water only; a brook's flow is in its habit already.
+- In brown water (Spate.At over 0.05) a brook fish lies off the middle of its lane towards the shallower edge, up to 1.4 m at full spate (Holding.Edge).
+- Wary.Cold(hour, the night's cloud): after a clear night, 4:00 to 9:30, cruising fish lie 0.3 of the depth lower and cruise at half pace.
+- Hints, once each: "바람에 물결이 일면 물고기가 사람을 잘 못 본다. 다가가기 좋은 때다", "흙탕물에서는 물고기가 가까이 가도 사람을 잘 못 본다" (when a walker comes close and the fish stays), "추운 아침이라 물고기가 깊이 가라앉아 굼뜨다. 해가 들면 올라온다".
+- Pictures: Tools/unity.sh HoldingCheck.Brown "HOLDING SEEN", Logs/holding/1221-2338-spate: the same masu mid-lane on a clear day (0.08 m off) and 1.1 m towards the bank in the brown water after rain (dusk, so dark; the brook's brown colour itself only shows in play).
+- Test WaryTests.WeatherHidesTheAnglerAndColdSlowsTheFish; 172 passed.
+
 ## Twentieth round (2026-12-21): fish that remember
 - Memory (Fishing/Memory.cs, saved as "fishMemory" by Holding): frights at places. Angler.Kneel adds the place a released fish was hooked (weight 1); Holding.Scatter adds a group's home when it bolts (0.45). Wariness(p, clock) 0..1 within 15 m: full the rest of that day, then exp(-(hours after midnight) / 18).
 - Holding reads it for its own fish only: the walker's alarm times (1 + 1.2 w), a splash times (1 + 0.5 w), coming to fly or lure times (1 - 0.65 w), and a bolted group stays away up to twice as long. Float bites (Holding's float path included) and fights do not read it; Pressure stays what it was.

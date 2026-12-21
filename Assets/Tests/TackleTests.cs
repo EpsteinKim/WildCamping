@@ -160,6 +160,43 @@ public class TackleTests
     }
 
     [Test]
+    public void FishHoldWhereTheWaterChanges()
+    {
+        // A run of 1.2 m/s with slack water beside it from x = 0 on.
+        float Run(Vector3 p) => p.x < 0 ? 1.2f : 0.15f;
+        Assert.That(Lies.Seam(Run, new Vector3(0.4f, 0, 0)), Is.GreaterThan(0.9f), "on the slow side of the seam");
+        Assert.That(Lies.Seam(Run, new Vector3(-0.4f, 0, 0)), Is.InRange(0.4f, 0.7f), "on the quick side");
+        Assert.That(Lies.Seam(Run, new Vector3(-5, 0, 0)), Is.Zero, "in the middle of the run");
+        Assert.That(Lies.Seam(Run, new Vector3(5, 0, 0)), Is.Zero, "in the slack");
+        float Banked(Vector3 p) => p.x > 0 ? float.NaN : 1.2f;
+        Assert.That(Lies.Seam(Banked, new Vector3(-0.4f, 0, 0)), Is.Zero, "the bank is no seam");
+        float Bank(Vector3 p) => p.x > 0 ? 0.5f : -1.5f;
+        Assert.That(Lies.Drop(Bank, new Vector3(-0.5f, 0, 0), 1.5f, 0), Is.Zero, "nor a drop-off");
+
+        // A shelf at 0.8 m that falls to 3 m from z = 10 on.
+        float Shelf(Vector3 p) => p.z < 10 ? -0.8f : -0.8f - Mathf.Min(2.2f, (p.z - 10) * 1.5f);
+        Assert.That(Lies.Drop(Shelf, new Vector3(0, 0, 10), 0.8f, 0), Is.GreaterThan(0.9f), "on the lip");
+        Assert.That(Lies.Drop(Shelf, new Vector3(0, 0, 3), 0.8f, 0), Is.Zero, "on the flat shelf");
+        Assert.That(Lies.Drop(Shelf, new Vector3(0, 0, 30), 3, 0), Is.Zero, "out in the deep");
+        Assert.That(Lies.Drop(Shelf, new Vector3(0, 0, 10), 0.2f, 0), Is.Zero, "too shallow to hold one");
+
+        Assert.That(Lies.Shade(2, 1), Is.EqualTo(1));
+        Assert.That(Lies.Shade(3, 0), Is.Zero, "no shade at night");
+        Assert.That(Lies.Inlet(5), Is.EqualTo(1));
+        Assert.That(Lies.Inlet(40), Is.Zero);
+
+        var open = new Reading();
+        var seam = new Reading { seam = 1 };
+        var all = new Reading { seam = 1, drop = 1, shade = 1, wood = 1, inlet = 1 };
+        Assert.That(open.Bites, Is.EqualTo(1));
+        Assert.That(open.Best.lie, Is.EqualTo(Lie.None));
+        Assert.That(seam.Bites, Is.InRange(1.9f, 2.2f));
+        Assert.That(seam.Best.lie, Is.EqualTo(Lie.Seam));
+        Assert.That(all.Bites, Is.EqualTo(2.4f), "a ceiling, so one place is never the whole game");
+        Assert.That(new Reading { drop = 0.5f, wood = 0.8f }.Best.lie, Is.EqualTo(Lie.Wood));
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

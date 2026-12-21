@@ -250,4 +250,69 @@ public static class TackleCheck
             for (int i = 0; i < 240; i++) Tick(); // the last one gone, the rings spent
         }
     });
+
+    /// Rises in a pool of the brook and in the plunge pool, and how often the brook offers a place and how good the places are.
+    public static void Brooks() => Run("brook", 17.5, () =>
+    {
+        var shore = Shore(); // from the camp, before the walk to the brook, where no lake lies to the west
+        Save.Clock = () => 17.5;
+        var spray = life.GetComponentInChildren<ParticleSystem>();
+        void Tick() { life.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); }
+        var pool = global::Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).Skip(3).First();
+        var bank = pool.at + new Vector2(-pool.along.y, pool.along.x) * (pool.half + 1.5f) - pool.along * 5;
+        Stand(new Vector3(bank.x, 0, bank.y), new Vector3(pool.at.x, pool.level, pool.at.y));
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var rises = life.Get<BrookRises>();
+        var pick = typeof(BrookRises).GetMethod("Pick", BindingFlags.Instance | BindingFlags.NonPublic);
+        int found = 0, good = 0; float best = 0, sum = 0;
+        for (int i = 0; i < 2000; i++)
+        {
+            var with = new object[3];
+            if (pick.Invoke(rises, with) is float lie) { found++; sum += lie; best = Mathf.Max(best, lie); if (lie > 1.5f) good++; }
+        }
+        int n = 0, seams = 0, drops = 0;
+        foreach (var k in global::Brook.Down)
+            for (float o = -0.8f; o < 0.9f; o += 0.4f)
+            {
+                if (k.deep < 0.35f) continue;
+                var side = new Vector2(-k.along.y, k.along.x) * (o * k.half);
+                var q = new Vector3(k.at.x + side.x, k.level, k.at.y + side.y);
+                n++;
+                if (Lies.Seam(x => BrookRises.Speed(new Vector3(x.x, q.y, x.z)), q) > 0.5f) seams++;
+                if (Lies.Drop(Ground, q, k.level - Ground(q), q.y) > 0.5f) drops++;
+            }
+        // The lake within a cast of the camp shore, as the angler reads it at a fly.
+        var read = typeof(Angler).GetMethod("Read", BindingFlags.Instance | BindingFlags.NonPublic);
+        int wet = 0, rich = 0; var kinds = new System.Collections.Generic.Dictionary<Lie, int>();
+        for (float x = -30; x <= 30; x += 2) for (float z = -30; z <= 30; z += 2)
+        {
+            var q = shore + new Vector3(x, 0, z); q.y = 0;
+            if (Ground(q) > -0.4f) continue;
+            typeof(Angler).GetField("waterAt", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 0f);
+            var r = (Reading)read.Invoke(angler, new object[] { q });
+            wet++; if (r.Bites > 1.5f) { rich++; kinds.TryGetValue(r.Best.lie, out int c); kinds[r.Best.lie] = c + 1; }
+        }
+        Debug.Log($"BROOK lake by the camp: {rich} of {wet} better than 1.5: {string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}"))}");
+        Debug.Log($"BROOK of {n} places across the brook {seams} seams, {drops} drop-offs");
+        Debug.Log($"BROOK places {found} of 2000, lie mean {sum / Mathf.Max(1, found):0.00}, best {best:0.00}, {good} better than 1.5");
+        var risers = life.Get<Risers>();
+        void Rise(Vector3 p, string kind, float kg, float late, string name)
+        {
+            float after = risers.Show(p, Species.Of(kind), kg) + late;
+            for (float t = 0; t < after - 8 / 60f; t += 1 / 60f) Tick();
+            Stand(player.transform.position, p);
+            Shot(name, 22, Tick, 8);
+            var bodies = (System.Collections.IList)typeof(Risers).GetField("all", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(risers);
+            foreach (var o in bodies) { var f = (Fish)o.GetType().GetField("body").GetValue(o); if (f.gameObject.activeSelf) Debug.Log($"BROOK {name}: fish at {f.transform.position - p}, {Vector3.Distance(f.transform.position, cam.transform.position):0.0} m from the eye"); }
+            for (int i = 0; i < 240; i++) Tick();
+        }
+        var at = new Vector3(pool.at.x, pool.level, pool.at.y);
+        Rise(at, "산천어", 0.25f, 0.15f, "pool-sip");
+        Rise(at, "산천어", 0.6f, 0.4f, "pool-roll");
+        var under = global::Brook.Place(2.5f, global::Brook.PoolOut + 2);
+        var edge = global::Brook.Place(-global::Brook.PoolWide - 1, global::Brook.PoolOut + 3);
+        Stand(new Vector3(edge.x, 0, edge.y), new Vector3(under.x, global::Brook.Floor, under.y));
+        Rise(new Vector3(under.x, global::Brook.Floor, under.y), "열목어", 1.2f, 0.2f, "plunge-pool");
+    });
 }

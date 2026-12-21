@@ -58,11 +58,25 @@ public static class LiesBuilder
         var crown = Fallen(root, butt, -20, haunts);
         Fallen(root, Along(-12), 15, haunts);
         // The old trout keeps the dark water just past the crown.
-        var lie = crown + Fall(crown) * 1.5f;
-        for (int i = 0; i < 25 && Y(lie) > -1.5f; i++) lie += Fall(lie) * 0.3f; // deep enough to be dark
+        // Past the crown, as far from the nearest bank as a long, careful fly cast reaches: 11 to 13 m (the line holds some 14).
+        float Bank(Vector2 p)
+        {
+            for (float r = 0.5f; r < 30; r += 0.25f)
+                for (int k = 0; k < 36; k++) { var q = p + new Vector2(Mathf.Sin(k * 10 * Mathf.Deg2Rad), Mathf.Cos(k * 10 * Mathf.Deg2Rad)) * r; if (Y(q) > 0.05f) return r; }
+            return 30;
+        }
+        var lie = crown;
+        for (int i = 0; i < 40 && Bank(lie) < 11.5f; i++) lie += Fall(lie) * 0.25f;
         var old = new GameObject("Old trout", typeof(OldTrout)).transform;
         old.SetParent(root, false);
         old.position = new Vector3(lie.x, 0, lie.y);
+        // Its brother in the brook: an old masu where the plunge slackens under the ledge of the fall, beside the wall.
+        var masu = new GameObject("Old masu", typeof(OldTrout));
+        masu.transform.SetParent(root, false);
+        var ledge = Brook.Place(-4, Brook.Landing + 2.2f);
+        masu.transform.position = new Vector3(ledge.x, Brook.Floor, ledge.y);
+        var m = masu.GetComponent<OldTrout>();
+        (m.kind, m.kg, m.place) = ("산천어", 0.9f, "폭포 턱 밑");
 
         // Boulders to the north, their backs out of the water.
         var heap = Along(25);
@@ -109,7 +123,7 @@ public static class LiesBuilder
         EditorUtility.SetDirty(shallows);
 
         Tarn(root);
-        Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}");
+        Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, {Bank(lie):0.0} m from the bank, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}, old masu at {ledge}, {Brook.Floor - Y(ledge):0.0} m deep, in the pool {Brook.InPool(new Vector3(ledge.x, Brook.Floor, ledge.y))}");
     }
 
     /// Snowmelt into the tarn: it runs from the foot of the old snow down the floor of the gully, over and between stones that lie on it, and stirs the water where it enters.

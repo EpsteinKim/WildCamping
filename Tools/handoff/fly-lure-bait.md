@@ -155,3 +155,9 @@ After an hour a fisher here has learnt the rods and the water, and every fish is
 ## Untested
 Never played. Whether 15.5 m from the bank is reachable with the fly without wading closer than 6 m: the fly line reaches about 14 m, so the angler must wade a little or take the boat; check in play. The hint texts are never seen.
 Play test idea (not written): stand on the beach south of the fallen fir at 19:00, cast the fly to the lie, expect "the old trout" in the log within a few minutes; cast onto it and expect no more rolls for two hours.
+
+## Old fish, second round (2026-12-21)
+- The trout's lie is now found by stepping out from the crown until the nearest bank is 11.5 m off: 11.5 to 12.5 m from the bank, 1.1 m deep, within a long careful fly cast; the shore firs and the fallen fir's butt are the cover to come up behind. Wading or the boat still work.
+- Learning it is there: each roll also plays a quiet heavy splash (WildSound.Splash 0.4), heard at the camp at dusk; once seen within 35 m the notebook's page of that kind gets "쓰러진 전나무 끝에서 저녁마다 크게 구르는 놈이 있다." until a fish that heavy is caught (`OldTrout.Note`, called from Notebook.Notes). Saved per kind ("old 무지개송어", "old 산천어").
+- `OldTrout` is now one component for any old fish (kind, kg, place); `OldTrout.Taking` is what Angler.Come asks. The second: an old 산천어 of 0.9 kg in the plunge pool under the ledge of the fall, Brook.Place(-4, Landing + 2.2), 2.2 m deep. Same rule (Wise): rolls at dawn and dusk, put down by a fly on its head or by wading within 6 m, away two days once hooked. The tarn already has the species agent's 늙은 곤들매기, so nothing was added there.
+- Not checked: Tools/compile.py fails on integrate's new Pad assemblies (Unity itself compiles; 145 tests pass), so compile through `Tools/unity.sh TestRun.All` until it is updated. Never played.

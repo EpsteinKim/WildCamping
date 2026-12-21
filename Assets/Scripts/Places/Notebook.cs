@@ -109,6 +109,7 @@ public class Notebook : MonoBehaviour
         var kind = Species.Of(met[0].kind);
         if (free > 0 && kind is not { spared: true }) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";
         if (kind?.remark != null) yield return kind.remark;
+        if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;
     }
 
     static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";

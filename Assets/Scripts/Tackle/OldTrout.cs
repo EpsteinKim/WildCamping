@@ -1,21 +1,26 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-/// The old trout at the crown of the fallen fir north of the camp. It shows itself with a slow roll at dawn and dusk; a fly laid gently within reach of its lie it takes.
+/// An old fish that keeps a lie of its own: the trout at the crown of the fallen fir north of the camp, the masu under the ledge of the fall.
+/// It shows itself with a slow roll at dawn and dusk; a fly or lure laid gently within reach of its lie it takes.
 /// Angler.Come asks Takes, and Strike tells Hooked; a fly landing on its head (TackleSound.FlyDown) or somebody wading near puts it down. See Wise for the rule.
 public class OldTrout : MonoBehaviour
 {
-    public const string Kind = "무지개송어";
-    public const float Kg = 2.6f;
-    public static OldTrout Here { get; private set; }
+    public string kind = "무지개송어", place = "쓰러진 전나무 끝";
+    public float kg = 2.6f;
+    public static readonly List<OldTrout> All = new();
+    /// Kinds whose old one has been seen rolling near by: the notebook then remembers it on that kind's page.
+    public static readonly HashSet<string> Seen = new();
 
+    [System.Serializable] struct State { public double away; public bool seen; }
     double away;
     float wait = 15;
     Angler angler;
     Wildlife life;
     Transform eye;
 
-    void OnEnable() => Here = this;
-    void OnDisable() { if (Here == this) Here = null; }
+    void OnEnable() => All.Add(this);
+    void OnDisable() => All.Remove(this);
 
     void Start()
     {
@@ -23,20 +28,31 @@ public class OldTrout : MonoBehaviour
         life = FindAnyObjectByType<Wildlife>();
         eye = Camera.main.transform;
         if (angler) angler.Did += Heard;
-        Save.Part("old trout", () => away, a => away = a);
+        Save.Part("old " + kind, () => new State { away = away, seen = Seen.Contains(kind) }, a => { away = a.away; if (a.seen) Seen.Add(kind); else Seen.Remove(kind); });
     }
+
+    /// The line the notebook writes under this kind once its old one was seen and not yet landed.
+    public static string Note(string kind, IEnumerable<Catch> met)
+    {
+        var old = All.Find(o => o.kind == kind);
+        if (!old || !Seen.Contains(kind)) return null;
+        foreach (var c in met) if (c.kg >= old.kg - 0.01f) return null;
+        return $"{old.place}에서 저녁마다 크게 구르는 놈이 있다.";
+    }
+
+    public static OldTrout Taking(Vector3 bait, Tackle way) => All.Find(o => o.Takes(bait, way));
 
     Vector3 Lie => transform.position;
     static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
     bool About => Wise.About(Save.Clock(), away);
 
-    public bool Takes(Vector3 bait, Tackle way) => way != Tackle.Float && About && Flat(bait, Lie) < Wise.Reach;
+    public bool Takes(Vector3 bait, Tackle way) => way != Tackle.Float && About && Flat(bait, Lie) < Wise.Reach && Mathf.Abs(bait.y - Lie.y) < 4;
 
     /// It took: whether it is landed or not, it keeps away from here for two days.
     public void Hooked()
     {
         away = Save.Clock() + Wise.Learnt;
-        Hint.Once("old trout on", "쓰러진 나무 끝의 큰 송어다. 나무 쪽으로 파고들지 않게 버티세요");
+        Hint.Once("old " + kind + " on", $"{place}의 큰 {kind}다. 버티세요");
     }
 
     void Heard(TackleSound what, Vector3 at)
@@ -55,11 +71,14 @@ public class OldTrout : MonoBehaviour
     {
         if (!About || !eye) return;
         float far = Flat(eye.position, Lie);
-        if (Wise.Frightened(float.MaxValue, far)) { Fright(); return; }
+        if (Mathf.Abs(eye.position.y - Lie.y) < 6 && Wise.Frightened(float.MaxValue, far)) { Fright(); return; }
         if (far > 45 || (wait -= Time.deltaTime) > 0) return;
         wait = Random.Range(35f, 80f);
-        life?.Get<Risers>()?.Show(Lie, Species.Of(Kind), Kg);
+        life?.Get<Risers>()?.Show(Lie, Species.Of(kind), kg);
+        Wildlife.Say(WildSound.Splash, Lie, 0.4f); // under the roll, the heavier water of a big body: heard from the camp at dusk
         Appetite.Rose(Lie, Time.time);
-        if (far < 35) Hint.Once("old trout", "쓰러진 나무 끝에서 큰 송어가 천천히 솟았다. 놀라게 하지 말고 그 앞에 가만히 내려놓아 보세요");
+        if (far >= 35) return;
+        Seen.Add(kind);
+        Hint.Once("old " + kind, $"{place}에서 큰 {kind}가 천천히 솟았다. 놀라게 하지 말고 그 앞에 가만히 내려놓아 보세요");
     }
 }

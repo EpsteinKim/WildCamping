@@ -12,6 +12,11 @@ public partial class Angler
     public Tackle Way { get; private set; }
     /// Which lure is tied on: the wooden minnow, or else the spoon.
     public bool Wooden { get; private set; }
+    /// The float rod rigged with a lead on the bottom instead of the float.
+    public bool Ledger { get; private set; }
+    Transform sinker;
+    /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.
+    float Ledgering => Day.Hour is > 20 or < 5 ? 1.6f : 0.8f;
     /// On the hook of the float; None when it is bare, which fishes as it always did.
     public Food Bait { get; private set; } = None;
     public const Food None = (Food)(-1);
@@ -87,6 +92,7 @@ public partial class Angler
     void MakeTackle()
     {
         Save.Part("fly", () => Pattern, p => Tie(p));
+        Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
         Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); });
         Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
         self = GetComponent<CharacterController>();
@@ -231,7 +237,7 @@ public partial class Angler
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
         spoon.gameObject.SetActive(!Wooden);
         minnowLure.gameObject.SetActive(Wooden);
-        if (Way != Tackle.Float) bobber.gameObject.SetActive(false);
+        if (Way != Tackle.Float) { bobber.gameObject.SetActive(false); sinker.gameObject.SetActive(false); }
         if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         if (!inHand && chase != null) Lose();
         if (inHand && Way == Tackle.Fly && Sim != null && Sim.Fish == FishState.None) cast.Reset(PoseRod(0));
@@ -450,6 +456,21 @@ public partial class Angler
         fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, _ => 1 });
     }
 
+    /// With the float rod's hook at the hand, the wheel changes between the float and the lead on the bottom.
+    void ChooseRig()
+    {
+        if (Way != Tackle.Float || !HookAtHand) return;
+        if (!pouch) pouch = GetComponent<Pouch>();
+        if (pouch && pouch.Open) return;
+        if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
+        float wheel = Controls.Wheel;
+        if (wheel == 0) return;
+        Ledger = !Ledger;
+        NewRig();
+        Did?.Invoke(TackleSound.Change, tip);
+        Say(Ledger ? "봉돌을 달았다. 미끼가 바닥에 눕는다" : "찌를 달았다");
+    }
+
     /// With the fly in the hand, the wheel goes through the box.
     void ChooseFly()
     {
@@ -513,6 +534,7 @@ public partial class Angler
     void TackleTick(float dt, bool pressed)
     {
         ChooseFly();
+        ChooseRig();
         float pace = (transform.position - lastStood).magnitude / dt;
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;

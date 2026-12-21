@@ -133,6 +133,12 @@ public partial class Angler : MonoBehaviour
         paint.SetColor("_EmissiveColor", new Color(0.7f, 1, 0.2f) * 0.4f);
         paint.SetFloat("_EmissiveExposureWeight", 0);
         (tipGlow, bodyGlow) = (paint, bright);
+        // The ledger's lead, where the float would be.
+        sinker = new GameObject("Sinker").transform;
+        var lead = new Material(whiteSkin);
+        lead.SetColor("_BaseColor", new Color(0.22f, 0.23f, 0.25f));
+        Shape(PrimitiveType.Sphere, lead, sinker, new Vector3(0, 0.012f, 0), new Vector3(0.018f, 0.026f, 0.018f), 0);
+        sinker.gameObject.SetActive(false);
         if (tackle)
         {
             var black = new Material(whiteSkin);
@@ -209,7 +215,7 @@ public partial class Angler : MonoBehaviour
 
     void NewRig()
     {
-        Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue), Way == Tackle.Lure, Wooden);
+        Sim = new FishingSim(tip, waterAt, Random.Range(1, int.MaxValue), Way == Tackle.Lure, Wooden, Way == Tackle.Float && Ledger);
         Sim.Happened += On;
         Settle();
         taken = null;
@@ -245,7 +251,7 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) { Teach("float", "찌를 지켜보세요. 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다"); TeachSpate(); TeachPressure(f); }
+                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 대 끝이 톡톡 떨다가 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "찌를 지켜보세요. 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
@@ -256,7 +262,7 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.Landed:
                 CaughtKg = kg;
                 air = 0;
-                string by = Way == Tackle.Fly ? "fly:" + Pattern : Way == Tackle.Lure ? "lure" : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
+                string by = Way == Tackle.Fly ? "fly:" + Pattern : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared, by = by });
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
@@ -358,6 +364,9 @@ public partial class Angler : MonoBehaviour
         var straight = PoseRod(swing);
         var pull = Sim.Line.Length > 1 ? (Sim.Line[1] - Sim.Line[0]).normalized * Mathf.Min(Sim.Tension, 18) * 0.1f : Vector3.zero;
         if (Flying) pull = (cast.Points[cast.Count - 1] - tip).normalized * (Mathf.Min(cast.Tension, 3) * 0.3f);
+        // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
+        if (Sim.Ledger && Sim.Fish == FishState.Nibbling) pull += Vector3.down * (0.3f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6));
+        if (Sim.Ledger && Sim.Fish == FishState.Taking && Sim.Line.Length > 1) pull += (Sim.Line[1] - Sim.Line[0]).normalized * 0.7f; // and drawn round as it moves off
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
         if ((lastTip - straight).sqrMagnitude > 9) { lastTip = tip = straight; NewRig(); } // moved far at once, by waking at camp: line and float come along
@@ -396,7 +405,7 @@ public partial class Angler : MonoBehaviour
         if (Kneeling) LetGo(dt);
         Swap(dt);
         if (Way != Tackle.Float) TackleTick(dt, pressed);
-        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition))) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
+        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition)) * (Sim.Ledger ? Ledgering : 1)) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
         Show(dt);
     }
 
@@ -502,7 +511,8 @@ public partial class Angler : MonoBehaviour
     void Suit(float dt)
     {
         var f = Sim.FloatPosition;
-        if (splashed && Sim.Fish == FishState.None) Sim.Hang = Mathf.MoveTowards(Sim.Hang, Mathf.Clamp(waterAt - GroundAt(f) - 0.15f, 0.2f, FishingSim.Leader), dt * 0.4f);
+        if (Sim.Ledger) (Sim.Hang, Sim.Floor) = (0.05f, GroundAt(f) + 0.02f); // the bait lies by the lead on the bed
+        else if (splashed && Sim.Fish == FishState.None) Sim.Hang = Mathf.MoveTowards(Sim.Hang, Mathf.Clamp(waterAt - GroundAt(f) - 0.15f, 0.2f, FishingSim.Leader), dt * 0.4f);
         Sim.Open = Vector3.zero;
         if (Sim.Fish != FishState.Hooked || !InStream || Sim.Bottom > 0.4f) return;
         float least = float.MaxValue;
@@ -626,7 +636,9 @@ public partial class Angler : MonoBehaviour
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
         if (Flying) { ShowFly(dt); return; }
-        bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float);
+        bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
+        sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
+        if (Sim.Ledger) sinker.SetPositionAndRotation(Sim.FloatPosition, Quaternion.FromToRotation(Vector3.up, (Sim.Line[^2] - Sim.Line[^1]).normalized));
         // Upright when floating, hanging along the line otherwise.
         var along = (Sim.Line[^1] - Sim.Line[^2]).normalized;
         bool floating = Mathf.Abs(f.y - waterAt) < 0.3f;

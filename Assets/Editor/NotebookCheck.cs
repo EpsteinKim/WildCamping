@@ -105,6 +105,8 @@ public static class NotebookCheck
         Is("갈색 파리를 흘려서 물었다 (3번).", C("fly:0"), C("fly:0"), C("fly:0"), C("bait:6"));
         Is("지렁이로 찌낚시 (2번).", C("bait:6"), C("bait:6"), C("fly:1"));
         Is("생선 조각으로 찌낚시.", C("bait:8"));
+        Is("지렁이로 바닥낚시 (2번).", C("ledger:6"), C("ledger:6"), C("bait:6"));
+        Is("봉돌로 바닥낚시.", C("ledger"));
         Retrieve.Took("산천어", Style.Twitch); Retrieve.Took("산천어", Style.Twitch);
         Is("스푼으로 톡톡 채며 감기에 물었다 (2번).", C("bait:6"), C(null));
         Retrieve.Learnt.Clear();

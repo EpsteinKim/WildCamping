@@ -530,15 +530,21 @@ public partial class Angler : MonoBehaviour
         var local = rod.InverseTransformDirection(bend);
         local.z = 0;
         float drop = local.sqrMagnitude / (RodLength * 1.6f);
+        // Drawn only: the bend mostly points along the line, away from the eye, and would read edge-on as a straight rod. The blank is bowed
+        // between the hand and the tip, out to the side the line pulls, by as much as it is bent; butt and tip stay where the line has them.
+        float bent = Mathf.Clamp01(local.magnitude / 0.8f);
+        var plane = local.sqrMagnitude > 1e-6f ? (Vector2)local.normalized : Vector2.up;
+        var aside = new Vector2(plane.x * 0.34f - plane.y * 0.94f, plane.x * 0.94f + plane.y * 0.34f) * (Mathf.Sign(plane.x + 0.001f) * 0.3f * bent * RodLength / 2.7f);
         Vector3 end = default;
         for (int r = 0; r < Rings; r++)
         {
             float t = r / (Rings - 1f), curve = t * t * (0.35f + 0.65f * t), radius = Mathf.Lerp(0.0075f, 0.0012f, Mathf.Sqrt(t));
             end = new Vector3(local.x * curve, local.y * curve, RodLength * t - drop * curve);
+            var bow = (Vector3)(aside * Mathf.Sin(Mathf.PI * t) * (1 - 0.4f * t)); // fullest a little below the middle, as a loaded blank is
             for (int s = 0; s < Sides; s++)
             {
                 float a = s * Mathf.PI * 2 / Sides;
-                verts[r * Sides + s] = end + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+                verts[r * Sides + s] = end + bow + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius;
             }
         }
         // Quietly: a renderer that hears of a new shape makes the engine sort every tree again, every frame.

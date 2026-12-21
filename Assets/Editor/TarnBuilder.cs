@@ -71,6 +71,9 @@ public static class TarnBuilder
 
     const int X0 = -480, Z0 = 1618, W = 388, D = W; // metres and samples; square, for Landscape.Blur
 
+    /// The middle of the snow gully, `up` metres north of the tarn's middle.
+    internal static Vector2 Gully(float up) => Tarn.Centre + new Vector2(9 + 0.22f * up - 2.5f * Mathf.Sin(up / 9), up);
+
     /// 0 to 1: the gully in the headwall where the snow lies all summer. It winds a little.
     static float Tongue(Vector2 p)
     {
@@ -118,7 +121,7 @@ public static class TarnBuilder
         h = (float[,])h.Clone();
         float Natural(Vector2 p) => TarnRock.Up(mountain[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
         var slabs = TarnRock.Slabs(Natural, Tongue, steps);
-        slabs.AddRange(TarnRock.Gully(up => Tarn.Centre + new Vector2(9 + 0.22f * up - 2.5f * Mathf.Sin(up / 9), up), Natural, steps));
+        slabs.AddRange(TarnRock.Gully(Gully, Natural, steps));
         var loose = new float[D, W];
         var near = new float[D, W];
         var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: (Vector3)a, b: (Vector3)b))).Where(s => s.a.x < -80 && s.a.z > 1800).ToArray();

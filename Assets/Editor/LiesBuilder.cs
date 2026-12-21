@@ -105,64 +105,93 @@ public static class LiesBuilder
         Debug.Log($"LIES ADDED fir at {butt}, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}");
     }
 
-    /// A trickle off the scree into the tarn, along the shore from its camp: a runnel of wet stones and the stir where it enters.
+    /// Snowmelt into the tarn: it runs from the foot of the old snow down the floor of the gully, over and between stones that lie on it, and stirs the water where it enters.
     static void Tarn(Transform root)
     {
-        var camp = global::Tarn.Way[^1];
-        var p = camp;
-        for (int i = 0; i < 400 && global::Tarn.Out(p) > 0; i++) p += (global::Tarn.Centre - p).normalized * 0.5f;
-        var fall = (global::Tarn.Centre - p).normalized;
-        var side = new Vector2(fall.y, -fall.x);
-        var mouth = Edge(p + side * 13, global::Tarn.Level);
-        var up = -Fall(mouth);
+        // The way of the water, from the snow to a metre out into the tarn, every 0.3 m.
+        float Out(float up) => global::Tarn.Out(TarnBuilder.Gully(up));
+        float wet = 10, top = 10;
+        while (Out(wet) > -6 && wet > 0) wet -= 0.1f;
+        while (Out(top) < 10 && top < 60) top += 0.1f;
         Physics.SyncTransforms();
-        // The tarn's shore is rock laid over the terrain: stand the stones on whatever is uppermost.
-        float Top(Vector2 q) => Physics.Raycast(new Vector3(q.x, global::Tarn.Level + 40, q.y), Vector3.down, out var hit, 80, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : Y(q);
-        Runnel(root, mouth, up, Top);
-        for (int i = 0; i < 9; i++)
+        // The gully's floor is the terrain; slabs from TarnBuilder may lie on it. Stones of its own are not there yet.
+        float Top(Vector2 q) => Mathf.Max(Y(q), Physics.Raycast(new Vector3(q.x, global::Tarn.Level + 60, q.y), Vector3.down, out var hit, 120, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : -99);
+        // Water over the old snow is all but unseen, and melt runs off beside it: the way keeps to the gravel at the snow's edge, on one side all the way.
+        var data = ground.terrainData;
+        float Snow(Vector2 q)
         {
-            var q = mouth + up * (i * 0.9f + R(-0.2f, 0.2f)) + new Vector2(up.y, -up.x) * R(-0.45f, 0.45f);
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(6)}_look.prefab"), root);
-            float size = R(0.5f, 0.9f);
-            go.transform.SetPositionAndRotation(new Vector3(q.x, Mathf.Max(Top(q), global::Tarn.Level - 0.1f) + 0.12f * size, q.y), Quaternion.Euler(0, R(0, 360), 0));
-            go.transform.localScale = new Vector3(size, size * 0.6f, size);
+            int ax = Mathf.Clamp(Mathf.RoundToInt((q.x + Landscape.Size / 2) / data.size.x * data.alphamapResolution), 0, data.alphamapResolution - 1);
+            int az = Mathf.Clamp(Mathf.RoundToInt((q.y + Landscape.Size / 2) / data.size.z * data.alphamapResolution), 0, data.alphamapResolution - 1);
+            return data.GetAlphamaps(ax, az, 1, 1)[0, 0, 4];
+        }
+        Vector2 Across(float u) { var a = (TarnBuilder.Gully(u + 1) - TarnBuilder.Gully(u - 1)).normalized; return new Vector2(a.y, -a.x); }
+        float Edge(float u, int side) { for (float o = 0; o < 6; o += 0.25f) if (Snow(TarnBuilder.Gully(u) + Across(u) * (o * side)) < 0.3f) return o; return 6; }
+        int bare = Enumerable.Range(0, 20).Sum(i => (int)Mathf.Sign(Edge(Mathf.Lerp(wet, top, i / 19f), -1) - Edge(Mathf.Lerp(wet, top, i / 19f), 1))) >= 0 ? 1 : -1;
+        var offs = new System.Collections.Generic.List<float>();
+        for (float u = top; u > wet; u -= 0.3f) offs.Add(Edge(u, bare) + 0.45f);
+        var line = new System.Collections.Generic.List<Vector2>();
+        int n = 0;
+        for (float u = top; u > wet; u -= 0.3f, n++)
+        {
+            float o = 0, w = 0; // smoothed, so the edge of the paint does not show in the water's course
+            for (int k = -4; k <= 4; k++) if (n + k >= 0 && n + k < offs.Count) { o += offs[n + k]; w++; }
+            line.Add(TarnBuilder.Gully(u) + Across(u) * (bare * o / w) + Across(u) * ((Mathf.PerlinNoise(u * 0.3f, 4) - 0.5f) * 0.5f));
+            if (Top(line[^1]) < global::Tarn.Level - 0.06f) break; // the real water's edge, which Tarn.Out only draws roughly
+        }
+        Runnel(root, line, Top);
+        // Stones in it and along it, each sunk a third of its height into the ground under it.
+        for (int i = 2; i < line.Count - 4; i += 1 + rng.Next(3))
+        {
+            var d = (line[i + 1] - line[i - 1]).normalized;
+            var aside = new Vector2(d.y, -d.x);
+            float size = R(0.22f, 0.55f), off = rng.NextDouble() < 0.35 ? R(-0.15f, 0.15f) : (rng.Next(2) * 2 - 1) * R(0.35f, 0.7f);
+            if (Mathf.Abs(off) < 0.2f) size *= 0.6f; // in the water only small ones, or it would be dammed
+            var q = line[i] + aside * off;
+            float low = Mathf.Min(Top(q + aside * 0.2f), Top(q - aside * 0.2f));
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{6 + rng.Next(7)}_look.prefab"), root);
+            go.transform.SetPositionAndRotation(new Vector3(q.x, low - 0.12f * size, q.y), Quaternion.Euler(R(-10, 10), R(0, 360), R(-10, 10)));
+            go.transform.localScale = new Vector3(size, size * 0.7f, size);
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
+        var mouth = line[^1] + (line[^1] - line[^4]).normalized * 0.2f;
         var rill = new GameObject("Rill", typeof(Rill)).transform;
         rill.SetParent(root, false);
         rill.GetComponent<Rill>().trickle = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Stream/trickle.wav");
-        rill.position = new Vector3(mouth.x, global::Tarn.Level, mouth.y) + (Vector3.right * fall.x + Vector3.forward * fall.y) * 0.6f;
-        Debug.Log($"LIES tarn rill at {rill.position}, up the slope {up}, stones from {mouth} ground {Y(mouth):0.00}, top {Top(mouth):0.00}");
+        rill.position = new Vector3(mouth.x, global::Tarn.Level, mouth.y);
+        Debug.Log($"LIES tarn rill at {rill.position}, from {line[0]} at {Top(line[0]):0.0} m, {line.Count * 0.3f:0.0} m long");
     }
 
-    /// The water of the trickle: a narrow sheet of the brook's own water down between the stones and a little way into the tarn, quick and broken where it is steep.
-    static void Runnel(Transform root, Vector2 mouth, Vector2 up, System.Func<Vector2, float> top)
+    /// The water of the trickle: a narrow sheet of the brook's own water along `line` (from the top down), quick and broken where it is steep.
+    static void Runnel(Transform root, System.Collections.Generic.List<Vector2> line, System.Func<Vector2, float> top)
     {
-        const int across = 4;
-        const float step = 0.3f, from = -0.9f, to = 8.6f;
-        var aside = new Vector2(up.y, -up.x);
+        const int across = 5;
         var s = new StreamBuilder.Shape();
-        int rows = 0;
-        for (float a = to; a >= from - 1e-3f; a -= step, rows++)
+        float laid = 0;
+        for (int j = 0; j < line.Count; j++)
         {
-            // It wanders a little, and is wider where it slows near the bottom.
-            var mid = mouth + up * a + aside * ((Mathf.PerlinNoise(a * 0.35f, 7) - 0.5f) * 0.6f);
-            float half = Mathf.Lerp(0.32f, 0.17f, Mathf.Clamp01(a / to)) * (0.8f + 0.4f * Mathf.PerlinNoise(a * 0.9f, 3));
-            float steep = Mathf.Clamp01((top(mid + up * 0.5f) - top(mid - up * 0.5f)) / 0.6f), speed = Mathf.Lerp(0.5f, 1.3f, steep) * (a < 0 ? Mathf.Clamp01(1 + a) : 1);
-            float ends = Mathf.Clamp01((to - a) / 0.8f) * Mathf.Clamp01((a - from) / 0.6f);
+            var d = (line[Mathf.Min(j + 1, line.Count - 1)] - line[Mathf.Max(j - 1, 0)]).normalized;
+            var aside = new Vector2(d.y, -d.x);
+            if (j > 0) laid += (line[j] - line[j - 1]).magnitude;
+            float share = j / (line.Count - 1f);
+            float half = Mathf.Lerp(0.3f, 0.55f, share) * (0.8f + 0.4f * Mathf.PerlinNoise(j * 0.27f, 3));
+            float steep = Mathf.Clamp01((top(line[Mathf.Max(j - 1, 0)]) - top(line[Mathf.Min(j + 1, line.Count - 1)])) / 0.6f / 0.6f);
+            float ends = Mathf.Clamp01(j / 3f) * Mathf.Clamp01((line.Count - 1 - j) / 2f);
+            float speed = Mathf.Lerp(0.5f, 1.4f, steep) * Mathf.Clamp01((line.Count - 1 - j) / 3f + 0.2f);
+            var down = new Vector3(d.x, 0, d.y);
             for (int i = 0; i < across; i++)
             {
                 float t = i / (across - 1f) * 2 - 1;
-                var q = mid + aside * (t * half);
-                float y = Mathf.Max(top(q) + 0.025f + 0.02f * (1 - t * t), global::Tarn.Level + 0.005f);
+                var q = line[j] + aside * (t * half);
+                // Down the middle of the gully floor, the low line between the two sides.
+                // Well above the ground: the terrain is drawn coarser further off and would rise through a film.
+                float y = Mathf.Max(Mathf.Min(top(q), top(line[j]) + 0.08f) + 0.07f + 0.03f * (1 - t * t), global::Tarn.Level + 0.005f);
                 s.points.Add(new Vector3(q.x, y, q.y));
-                var down = new Vector3(-up.x, 0, -up.y);
-                s.tangents.Add(new Vector4(down.x, -steep * 0.3f, down.z, 1));
-                s.uvs.Add(new Vector2(t * half, to - a));
-                s.colours.Add(new Color(speed / 5, Mathf.Clamp01(steep * 0.9f + 0.25f * Mathf.PerlinNoise(a * 1.7f, t * 2 + 11) - 0.1f), 0, ends * Mathf.Lerp(0.6f, 1, 1 - t * t)));
+                s.tangents.Add(new Vector4(down.x, -steep * 0.4f, down.z, 1));
+                s.uvs.Add(new Vector2(t * half, laid));
+                s.colours.Add(new Color(speed / 5, Mathf.Clamp01(steep * 0.8f + 0.3f * Mathf.PerlinNoise(laid * 0.9f, t * 2 + 11) - 0.05f), 0, ends * Mathf.Lerp(0.5f, 1, 1 - t * t)));
             }
         }
-        s.Weave(0, rows, across);
+        s.Weave(0, line.Count, across);
         var mesh = s.Save("rill_water");
         if (mesh.normals.Average(n => n.y) < 0) { mesh.triangles = mesh.triangles.Reverse().ToArray(); mesh.RecalculateNormals(); }
         StreamBuilder.Put(root, "Rill water", mesh, AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_water.mat"), false);

@@ -126,14 +126,14 @@ public static class FixesCheck
     static Camera cam;
     static RenderTexture rt;
 
-    static void Shot(string name, Vector3 from, Vector3 to, float lens = 55)
+    static void Shot(string name, Vector3 from, Vector3 to, float lens = 55, System.Action each = null)
     {
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
         cam.fieldOfView = lens;
         cam.targetTexture = rt;
         Object.FindAnyObjectByType<Trees>().Spawn();
         Object.FindAnyObjectByType<Day>().Show(13);
-        for (int i = 0; i < 30; i++) cam.Render();
+        for (int i = 0; i < 30; i++) { each?.Invoke(); cam.Render(); }
         RenderTexture.active = rt;
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
@@ -188,12 +188,23 @@ public static class FixesCheck
             d.amplitude = height * 0.7f;
         }
 
-        // The trickle into the tarn, seen from the water in front of it, near and from a cast away.
-        var mouth = GameObject.Find("Rill").transform.position;
-        var rill = GameObject.Find("Rill water").GetComponent<MeshRenderer>().bounds;
-        var into = mouth - rill.center; into.y = 0; into.Normalize();
-        Shot("rill-near", mouth + into * 3 + Vector3.up * 1.2f, rill.center);
-        Shot("rill-far", mouth + into * 8 + Vector3.up * 1.4f, rill.center);
+        // The snowmelt into the tarn: from the shore by the camp, and close from the water in front of it, with the stir where it enters.
+        var rill = Object.FindAnyObjectByType<Rill>();
+        var mouth = rill.transform.position;
+        var course = GameObject.Find("Rill water").GetComponent<MeshRenderer>().bounds;
+        foreach (var surface in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) surface.decalRegionAnchor = cam.transform;
+        life.Begin();
+        var walker = GameObject.Find("Player").transform;
+        void Stir() { rill.SendMessage("Update"); life.Tick(1 / 20f); }
+        void Stand(Vector3 eye) { walker.position = eye - Vector3.up * 1.65f; Physics.SyncTransforms(); } // rings are drawn only near the feet; the camera hangs from them
+        var camp = new Vector3(Tarn.Way[^1].x, Tarn.Level, Tarn.Way[^1].y);
+        var inward = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y) - camp;
+        for (int i = 0; i < 300 && Tarn.Out(new Vector2(camp.x, camp.z)) > 0.5f; i++) camp += inward.normalized * 0.5f;
+        Stand(camp + Vector3.up * 1.65f);
+        Shot("rill-shore", camp + Vector3.up * 1.65f, course.center + Vector3.down * 1.5f, 40, Stir);
+        var into = mouth - course.center; into.y = 0; into.Normalize();
+        Stand(mouth + into * 4 + Vector3.up * 1.5f);
+        Shot("rill-near", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
         Debug.Log("WATER SHOT");
     }
 }

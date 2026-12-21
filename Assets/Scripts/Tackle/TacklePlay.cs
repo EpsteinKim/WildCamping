@@ -146,8 +146,9 @@ public static partial class TacklePlay
             Expect(angler.Sim.Fish == FishState.Landed, $"landed after {Time.time - begun:0} s: {angler.Note}");
             yield return Wait(1.6f); yield return Shot(name + "-landed");
             int had = player.GetComponent<Camper>().FishInBag;
+            bool spared = Species.Of((string)Of("kind"))?.spared == true; // a protected kind cannot be kept: the click lets it go
             yield return Click(); yield return Wait(1);
-            Expect(player.GetComponent<Camper>().FishInBag == had + 1, "kept");
+            Expect(player.GetComponent<Camper>().FishInBag == had + (spared ? 0 : 1), spared ? "a protected fish is not kept" : "kept");
             yield return Shot(name + "-after");
         }
 
@@ -166,8 +167,11 @@ public static partial class TacklePlay
                 var n = Brook.Down.Where(k => k.s is > 300 and < 440 && k.deep > 0.5f && k.drop < 0.05f).OrderByDescending(k => k.half).First();
                 var side = new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f);
                 var stand = n.at + n.along * 4 + side;
-                var aim = n.at - n.along * 1.5f; // across and up the stream, as one does it
-                yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, n.level + 0.6f, aim.y));
+                // Up the stream, to the middle of the water a full line away: across it the fly would land on the far bank (2026-12-21).
+                var up = Brook.Down.Where(k => k.s < n.s && (k.at - stand).magnitude > 12).OrderByDescending(k => k.s).First();
+                var aim = up.at;
+                yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, up.level + 0.6f, aim.y));
+                Log($"up the stream from {stand} to {aim}, {(aim - stand).magnitude:0.0} m, the water {up.half * 2:0.0} m wide there");
             }
             yield return Wait(2);
             yield return TakeUp(Tackle.Fly);

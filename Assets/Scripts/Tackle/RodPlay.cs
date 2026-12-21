@@ -129,7 +129,7 @@ public static partial class TacklePlay
                 yield return Cast(0.5f); yield return Wait(3);
                 for (float t = 0; t < 10 && !angler.Sim.Stuck; t += Time.deltaTime) { angler.Reel = true; angler.Sim.Carry(Beside() + Eye.right * Mathf.Sin(t * 5) * 0.03f, (Vector3)Of("tip"), 0); yield return null; }
                 angler.Reel = false;
-                Expect(angler.Sim.Stuck, "the trunk holds the lure: " + angler.Note);
+                Expect(angler.Sim.Stuck && !angler.Bare, "the trunk holds the lure: " + angler.Note);
                 typeof(Angler).GetField("hold", Hidden).SetValue(angler, Enum.ToObject(typeof(Angler).GetNestedType("Grab", Hidden), 0)); // wood, whatever grows beside it
             }
             yield return Hang();
@@ -151,6 +151,7 @@ public static partial class TacklePlay
                 var p = around + off; p.y = Mathf.Max(Ground(p), -0.6f) + 0.05f;
                 player.GetComponent<Walker>().enabled = player.GetComponent<CharacterController>().enabled = false; player.transform.position = p; Look(around);
                 angler.Reel = true; yield return Wait(0.12f); angler.Reel = false; yield return Wait(0.12f); // a slack line frees nothing: take it in a little
+                if (angler.Bare) { Expect(false, $"the line broke instead, {a * 4} degrees round: {angler.Note}"); break; }
                 freed = !angler.Sim.Stuck;
                 if (freed) Expect(true, $"came free {a * 4} degrees round: {angler.Note}");
             }
@@ -164,7 +165,7 @@ public static partial class TacklePlay
             for (float t = 0; t < 30 && !angler.Sim.LineBroken; t += Time.deltaTime) { if (angler.Sim.Tension > 1) long_ += Time.deltaTime; yield return null; }
             angler.Reel = false;
             yield return Shot("snag-20-broken");
-            Expect(angler.Bare, $"the line broke after {long_:0.0} s of pulling: {angler.Note}");
+            Expect(angler.Bare && long_ > 3, $"the line broke after {long_:0.0} s of pulling, not at once: {angler.Note}");
             yield return Wait(3.5f);
             yield return Click(); yield return Wait(0.5f); yield return Shot("snag-21-bare"); Log("a click now says: " + angler.Note);
             Save.Write(); Save.Continue(); yield return Wait(0.5f);

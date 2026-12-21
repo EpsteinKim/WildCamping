@@ -99,7 +99,7 @@ public static class SoundBuilder
         music.ground = ground;
         music.player = player.transform;
         music.hearth = fire;
-        music.dawn = new[] { Clip("Music/dawn_meadow-thoughts"), Clip("Music/dusk_morning-sky-piano") }; // its author meant it for morning or evening
+        music.dawn = new[] { Clip("Music/dawn_meadow-thoughts"), Clip("Music/dusk_morning-sky-piano"), Clip("Music/dawn_first-light-particles"), Clip("Music/dawn_daisy") }; // its author meant it for morning or evening
         music.dusk = new[] { Clip("Music/dusk_morning-sky-piano"), Clip("Music/dusk_snowfall") };
         music.fire = new[] { Clip("Music/fire_a-small-fire"), Clip("Music/fire_contemplation") };
         music.view = new[] { Clip("Music/view_derriere-les-nuages"), Clip("Music/view_beautiful-forest") };

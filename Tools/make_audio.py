@@ -423,6 +423,9 @@ MUSIC = {
     "fire_contemplation": "https://opengameart.org/sites/default/files/Contemplation.mp3",
     "view_beautiful-forest": "https://opengameart.org/sites/default/files/beautiful_forest_16bit_44.1khz_1.wav",
     "view_derriere-les-nuages": "https://archive.org/download/Monplaisir-Rose/Monplaisir_-_01_-_Derrire_les_nuages.mp3",
+    # Chosen unheard, by measure against the pieces above: soft attacks, warm spectrum, a narrow loudness range, no clipping, own fade-out.
+    "dawn_first-light-particles": "https://opengameart.org/sites/default/files/first_light_particles_0.wav",
+    "dawn_daisy": "https://opengameart.org/sites/default/files/daisy.wav",
 }
 
 def music():

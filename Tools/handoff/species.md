@@ -3,6 +3,11 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Twenty-third round (2026-12-21): the shoal follows a hooked fish
+- Holding.Follows: while the angler fights a fish of a group's own kind within 8 m of its home, and the group keeps together (Species.shoals, or Habit.Nose or Cruise: crucian, smelt, minnow, lake trout), the calm ones follow it 0.8 m behind, side by side, at 0.9 m/s, and are not frightened by it; within 3.5 m of the angler or in water under 0.4 m they turn back. Others (brook trout, mandarin, other kinds) are frightened by it as before.
+- Hint once: "걸린 물고기를 다른 물고기들이 따라왔다. 무리가 모여 있는 곳이다".
+- No picture and no unit test: a hooked fish cannot be set up in edit mode without the fight itself. Untested beyond compiling and the 175 tests.
+
 ## Twenty-second round (2026-12-21): fish seen feeding
 Already there: rises (Rings, Risers, BrookRises), Signs (swirls in the drowned trees, bubbles over the shallows, fry bursting between boulders, the lenok's leap), crucian nosing and flashing in the weeds, the night rush at the lamp. Missing: the fish one can see doing nothing but hold, so nothing said "this one is feeding, here, on this".
 - Brook (Habit.Current): every 5 to 14 s divided by Appetite (1.6 times as often in a hatch) a calm fish moves 0.1 to 0.35 m up and up to 0.45 m aside to take something drifting, its flank flashing (roll), and goes back.

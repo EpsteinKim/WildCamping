@@ -381,7 +381,7 @@ public class Holding : Creature
             var top = at; top.y = Wildlife.Still(at);
             w.Get<Rings>().Drop(top, 0.7f, 0.3f);
             shoal.Startle(at, 1.8f);
-            Wildlife.Say(WildSound.FishBolt, top, 0.4f);
+            NightWater.Slash(top, f.kg, g.who.model);
             (f.dashing, f.slash, f.roll) = (false, Random.Range(10f, 25f), 1);
             return;
         }

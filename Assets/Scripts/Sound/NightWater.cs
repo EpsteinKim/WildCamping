@@ -1,36 +1,35 @@
 using System.Collections;
 using UnityEngine;
 
-/// The water by a lit lantern at night: now and then a moth falls on it, and a small fish may come up under it. Sparse, and only
-/// within earshot. Slash is for whatever hunts at the edge of the light (the fish's own behaviour calls it, with rings of its own).
+/// The water by a lantern set at the water at night (Lamplight): now and then a moth falls on it, and a small fish may come up under it.
+/// Sparse, and only within earshot. Holding.Prowl calls Slash when a predator rushes the small fish at the edge of the light.
 public class NightWater : MonoBehaviour
 {
     public AudioClip[] moths;
 
-    Lantern lantern;
     Transform eye;
     Rings rings;
     float next = 12;
 
     void Start()
     {
-        lantern = FindAnyObjectByType<Lantern>();
         eye = Camera.main.transform;
     }
 
     void Update()
     {
-        if (!lantern || !lantern.flame.enabled || !Day.IsNight || (next -= Time.deltaTime) > 0) return;
+        if ((next -= Time.deltaTime) > 0 || Lamplight.At is not { } light) return;
         next = Random.Range(8f, 25f);
-        var light = lantern.lantern.position;
         // Moths stay down in a still night; a wind takes them away.
         if ((light - eye.position).sqrMagnitude > 40 * 40 || Wind.Force > 5.5f || Weather.Now.Rain > 0.05f) return;
         for (int i = 0; i < 6; i++)
         {
-            var off = Random.insideUnitCircle.normalized * Random.Range(1.2f, 4f);
-            var p = new Vector3(light.x + off.x, 0, light.z + off.y);
-            if (Landscape.ShoreDistance(p.x, p.z) > -0.4f) continue; // must be on water
-            p.y = WaterLevel.Still(p);
+            // Out over the water the lantern faces, where its light falls.
+            var p = light + Quaternion.Euler(0, Random.Range(-60f, 60f), 0) * Lamplight.Toward * Random.Range(1.2f, 4f);
+            float level = Wildlife.Still(p);
+            var ground = Terrain.activeTerrain;
+            if (!ground || ground.SampleHeight(p) + ground.transform.position.y > level - 0.1f) continue; // must be on water, the lake's or the tarn's
+            p.y = level;
             rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
             Voices.Play(moths, p, 0.3f, 0.8f, 0.8f, 0.1f, true); // its wings beating on the surface
             rings?.Drop(p, 0.3f, 0.15f);

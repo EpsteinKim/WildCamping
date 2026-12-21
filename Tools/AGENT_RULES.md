@@ -18,3 +18,4 @@
 - A value that changes each frame goes into the object's own Material, never into a property block or `Renderer.enabled` on a MeshRenderer, and a mesh rewritten each frame passes `MeshUpdateFlags.DontNotifyMeshUsers`: otherwise the engine sorts the whole tree list every frame. `./bench.sh -s -who` names offenders.
 - `python3 Tools/compile.py` checks compilation in seconds without a Unity turn. Run it before every commit that touches scripts, and after every merge.
 - A fresh worktree holds only LFS pointer files (fbx, jpg, png, wav, Assets/World/*.asset) and WorldBuilder.Build fails on them: run `git lfs checkout` first (local objects, seconds, no network).
+- Every MonoBehaviour or ScriptableObject class lives in its own file named after the class (Foo in Foo.cs). Unity cannot serialize one that shares a file, and the built player crashes at launch with "level0 is corrupted" (2026-12-21, LampOnWater in Lamplight.cs).

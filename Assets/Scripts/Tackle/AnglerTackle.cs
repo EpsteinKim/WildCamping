@@ -398,6 +398,8 @@ public partial class Angler
     }
 
     bool soft; // this take is a soft one (SoftTakes), decided when the fish came
+    /// A soft take is on: the fish has the fly or lure without a jolt.
+    public bool SoftTake => soft && chase?.State == ChaseState.Taken;
 
     /// A soft take: no ring, no jolt. The tip twitches along the line, a light knock through the hands, and the fly or lure just stops.
     void TookSoftly()

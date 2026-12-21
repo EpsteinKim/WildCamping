@@ -88,7 +88,7 @@ public static class PadMap
         ("왼쪽 버튼으로", "{RightTrigger}로"), ("왼쪽 버튼을", "{RightTrigger}를"), ("왼쪽 버튼", "{RightTrigger}"),
         ("오른쪽 버튼으로", "{LeftTrigger}로"), ("오른쪽 버튼을", "{LeftTrigger}를"), ("오른쪽 버튼", "{LeftTrigger}"),
         ("왼쪽 찍기", "{RightTrigger} 찍기"), ("오른쪽 초점", "{LeftTrigger} 초점"),
-        ("휠로", "{LeftShoulder} {RightShoulder}로"), ("휠", "{LeftShoulder} {RightShoulder}"),
+        ("휠을 굴려", "{LeftShoulder}, {RightShoulder} 단추로"), ("휠을", "{LeftShoulder}, {RightShoulder} 단추를"), ("휠로", "{LeftShoulder} {RightShoulder}로"), ("휠", "{LeftShoulder} {RightShoulder}"),
         ("Space", "{East}"), ("Esc", "{Start}"), ("Tab", "{North}"),
         ("E", "{South}"), ("F", "{West}"), ("Q", "{DpadLeft}"), ("C", "{DpadUp}"), ("T", "{DpadDown}"), ("P", "{DpadRight}"), ("N", "{Select}"), ("J", "{RightStickPress}"),
         ("W", "{StickUp}"), ("S", "{StickDown}"),

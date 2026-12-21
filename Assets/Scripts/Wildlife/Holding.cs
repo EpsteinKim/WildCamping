@@ -17,6 +17,8 @@ public class Holding : Creature
         public readonly Glimpse sight = new();
         public float slash; // seconds to the next rush into the small fish under a lamp
         public float big;   // Wary.Bigness
+        public float feed, taking; // seconds to the next take of food, and left of this one
+        public Vector3 take;       // where it goes for it, from its lie
         public bool dashing;
         public Doing doing;
         public bool Seen => body && body.gameObject.activeSelf;
@@ -209,7 +211,7 @@ public class Holding : Creature
         }
         body.Dye(g.who.tint);
         body.Weigh(kg);
-        var f = new One { body = body, kg = kg, strength = strength, seed = Random.value * 100, way = g.face, big = Wary.Bigness(g.who, kg) };
+        var f = new One { body = body, kg = kg, strength = strength, seed = Random.value * 100, way = g.face, big = Wary.Bigness(g.who, kg), feed = Random.Range(2f, 10f) };
         f.at = f.goal = Station(g, f, g.fish.Count == 0);
         body.transform.SetPositionAndRotation(f.at, Quaternion.LookRotation(f.way));
         body.gameObject.SetActive(true);
@@ -233,6 +235,7 @@ public class Holding : Creature
     }
 
     static float HighSun => Appetite.Glare(Save.Clock());
+    static bool Hatching => Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
     static float ColdNow => Wary.Cold((float)(Save.Clock() % 24), Weather.At(Save.Clock() - (Save.Clock() % 24) - 2).Cloud);
 
     /// How broken the surface is over a group in still water; a brook's own flow is reckoned with its habit.
@@ -378,7 +381,19 @@ public class Holding : Creature
                 // A trout is never quite at rest in the current; a mandarin moves nothing but its fins.
                 float sway = g.habit == Habit.Current ? 0.16f : 0.015f;
                 var p = lie + new Vector3(Wave(f.seed, w.Now * 0.3f), Wave(f.seed + 5, w.Now * 0.2f) * 0.3f, Wave(f.seed + 7, w.Now * 0.3f)) * sway;
-                f.at = Vector3.MoveTowards(f.at, p, 0.25f * dt);
+                // A trout in the current takes what the water brings it: a quick move aside or up, the flank flashing as it turns, and back to its lie.
+                if (g.habit == Habit.Current)
+                {
+                    if (f.taking > 0) { f.taking -= dt; p = lie + f.take; }
+                    else if ((f.feed -= dt * Eager(g) * (Hatching ? 1.6f : 1)) <= 0 && f.alarm < Wary.Uneasy)
+                    {
+                        var side = Vector3.Cross(Vector3.up, g.face).normalized;
+                        (f.feed, f.taking, f.roll) = (Random.Range(5f, 14f), 0.45f, 1);
+                        f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나 파리를 흘려 보라");
+                    }
+                }
+                f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
                 Pose(f, f.at, g.face, dt);
                 break;
             case Habit.Nose:
@@ -393,6 +408,13 @@ public class Holding : Creature
                 break;
             default:
                 if (w.Get<Shoal>().Lamp is Vector3 lamp && Flat(g.home, lamp) < 14 && g.who.Taste(Offer.SmallFish) > 0.5f) { Prowl(g, f, lamp, dt); break; }
+                // Now and then it tips down to pick something off the bottom, and its side flashes.
+                if (f.taking > 0) { f.taking -= dt; Hold(f, f.way + Vector3.down * 1.3f, dt); break; }
+                if ((f.feed -= dt * Eager(g)) <= 0 && f.alarm < Wary.Uneasy && g.level - w.GroundAt(f.at) < 2.5f)
+                {
+                    (f.feed, f.taking, f.roll) = (Random.Range(8f, 20f), Random.Range(0.8f, 1.5f), 0.6f);
+                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두면 좋다");
+                }
                 if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
                 // The second keeps beside the first.
                 var goal = g.fish[0] != f && g.fish[0].doing == Doing.Idle ? g.fish[0].at - g.fish[0].way * 0.5f + Vector3.Cross(Vector3.up, g.fish[0].way) * 0.55f : f.goal;

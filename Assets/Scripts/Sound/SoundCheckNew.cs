@@ -186,6 +186,25 @@ public static partial class SoundCheck
             Expect(Times("shutter") == 1 && Times("advance") == 1 && Times("focus") == 1 && Times("strap") == 2, $"shutter {Times("shutter")}, advance {Times("advance")}, focus {Times("focus")}, strap {Times("strap")}");
             Close("new-deer-moth-camera");
 
+            // --- unhooking, the climbing that had no sound, a rill's mouth
+            Open();
+            Raise(TackleSound.Unhook, cam.transform.position + cam.transform.forward * 0.4f); yield return For(1);
+            var climbing = player.GetComponent<ClimbSounds>();
+            foreach (var e in new[] { ClimbEvent.PitonSet, ClimbEvent.PitonRipped, ClimbEvent.RopeCaught, ClimbEvent.Bump })
+            { typeof(ClimbSounds).GetMethod("On", Hidden).Invoke(climbing, new object[] { e, cam.transform.position + cam.transform.forward, 3f }); yield return For(1.3f); }
+            Expect(Times("unhook") == 1 && Times("clip") == 1 && Times("rip") == 1 && Times("rope") == 1 && Times("bump") == 1, $"unhook {Times("unhook")}, karabiner {Times("clip")}, piton torn {Times("rip")}, rope {Times("rope")}, bump {Times("bump")}");
+            Close("new-unhook-climb");
+            report.WriteLine($"rill mouths {Rill.Mouths.Count}");
+            if (Rill.Mouths.Count > 0)
+            {
+                var mouth = Rill.Mouths[0];
+                var dry = mouth + (mouth - new Vector3(Tarn.Centre.x, mouth.y, Tarn.Centre.y)).normalized * 3;
+                Put(dry); yield return For(2);
+                Open(); yield return For(3);
+                Expect(Loudest("trickle") > 0.05f, $"a rill heard 3 m off, {Loudest("trickle"):0.00}");
+                Close("new-rill");
+            }
+
             // --- the hours round the first day's rain, in a wood, and a night there
             var woods = new Woods(ground);
             var wood = home; float dense = 0;

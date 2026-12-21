@@ -405,6 +405,7 @@ public partial class Angler
         Matrix4x4 was = lastEye, now = eye.localToWorldMatrix;
         lastEye = now;
         var bent = bend;
+        cast.Aim = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         cast.Tick(dt, (angle, t) =>
         {
             var local = eye.InverseTransformPoint(PoseRod(angle));

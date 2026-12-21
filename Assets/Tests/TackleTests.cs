@@ -12,10 +12,10 @@ public class TackleTests
     }
 
     /// Back and forward strokes of the same length, then nothing. `each` sees the line after every frame.
-    static FlyLine Cast(int fps, float stroke, int strokes, Action<FlyLine, float> each = null, Vector3 where = default)
+    static FlyLine Cast(int fps, float stroke, int strokes, Action<FlyLine, float> each = null, Vector3 where = default, Vector3 aim = default)
     {
         Vector3 There(float swing, float t) => where + Tip(swing, t);
-        var line = new FlyLine(There(0, 1));
+        var line = new FlyLine(There(0, 1)) { Aim = aim };
         for (int f = 0; f < 10 * fps; f++)
         {
             float t = f / (float)fps - 0.5f;
@@ -196,6 +196,17 @@ public class TackleTests
         Assert.That(seam.Best.lie, Is.EqualTo(Lie.Seam));
         Assert.That(all.Bites, Is.EqualTo(2.4f), "a ceiling, so one place is never the whole game");
         Assert.That(new Reading { drop = 0.5f, wood = 0.8f }.Best.lie, Is.EqualTo(Lie.Wood));
+    }
+
+    /// The rod leans out to the side as it casts; aimed, the fly still lands where the caster looks, here straight ahead.
+    [Test]
+    public void AnAimedFlyLandsWhereOneLooks([Values(30, 120)] int fps)
+    {
+        float Off(FlyLine line) => Vector2.SignedAngle(Vector2.up, new Vector2(line.Fly.x, line.Fly.z));
+        var aimed = Cast(fps, 0.9f, 4, aim: Vector3.forward);
+        TestContext.WriteLine($"aimed {Off(aimed):0.0} degrees, {aimed.Fly.z:0.0} m out; left to the stroke {Off(Cast(fps, 0.9f, 4)):0.0} degrees");
+        Assert.That(aimed.Fly.z, Is.GreaterThan(6));
+        Assert.That(Mathf.Abs(Off(aimed)), Is.LessThan(6));
     }
 
     [Test]

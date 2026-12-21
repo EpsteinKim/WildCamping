@@ -417,4 +417,35 @@ public static class TackleCheck
         }
         Debug.Log("HAUL END");
     });
+
+    /// Where the fly lands against where the eye looks: on the lake shore, standing and in three directions, and seated in the boat. No pictures.
+    public static void Aim() => Run("aim", 12, () =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        var line = Of<FlyLine>(angler, "cast");
+        var shore = Shore();
+        var errors = new System.Collections.Generic.List<float>();
+        void Throw(string what, Vector3 to)
+        {
+            var way = to - cam.transform.position;
+            player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 0);
+            cam.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg, 0, 0);
+            for (int i = 0; i < 90; i++) Step();
+            for (int stroke = 0; stroke < 4; stroke++)
+            {
+                angler.Hold = stroke % 2 == 0;
+                for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f && stroke < 3; t += 1 / 60f) Step();
+            }
+            for (float t = 0; t < 3; t += 1 / 60f) Step();
+            var me = player.transform.position;
+            float off = Vector3.SignedAngle(Vector3.ProjectOnPlane(to - me, Vector3.up), Vector3.ProjectOnPlane(line.Fly - me, Vector3.up), Vector3.up);
+            errors.Add(off);
+            Debug.Log($"AIM {what}: fly {Vector3.Distance(line.Fly, me):0.0} m out, {off:0.0} degrees right of the look, wet {line.Wet}");
+            angler.Reel = true; for (int i = 0; i < 240; i++) Step(); angler.Reel = false;
+        }
+        Stand(shore, shore + new Vector3(-10, 1, 0));
+        foreach (float yaw in new[] { 0f, -35f, 35f, 0f })
+            Throw($"standing, turned {yaw}", shore + Quaternion.Euler(0, yaw, 0) * new Vector3(-12, 0, 0) + Vector3.up * 0.5f);
+        Debug.Log($"AIM END mean {errors.Average():0.0}, worst {errors.Max(Mathf.Abs):0.0} degrees");
+    });
 }

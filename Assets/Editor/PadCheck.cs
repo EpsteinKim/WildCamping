@@ -27,7 +27,7 @@ public static class PadCheck
         Directory.CreateDirectory("Logs/pad");
         var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/Frame/Resources/GowunBatang.ttf");
         var ink = new Material(font.material);
-        foreach (var family in new[] { PadFamily.Xbox, PadFamily.PlayStation })
+        foreach (var family in new[] { PadFamily.Xbox, PadFamily.PlayStation, PadFamily.Nintendo })
         {
             const int w = 1600, h = 900, size = 30;
             var rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

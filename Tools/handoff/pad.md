@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 걷기 | W A S D | 왼쪽 스틱 (아날로그) | 왼쪽 스틱 |
 | 둘러보기 | 마우스 | 오른쪽 스틱 | 오른쪽 스틱 |
-| 달리기 | Shift | LS 누르기 (스틱을 놓을 때까지), 또는 LB | L3, 또는 L1 |
+| 달리기 | Shift | LS 누르기 (스틱을 놓을 때까지). 어깨 단추로는 달리지 않는다 | L3 |
 | 뛰기 / 바위에서 손 놓기 | Space | B | ○ |
 | 앉기, 불, 요리, 바위 잡기, 배 타기, 다음 장 | E | A | × |
 | 던지기, 채기, 챙기기, 젓기 (왼쪽 버튼) | 왼쪽 버튼 | RT | R2 |
@@ -35,7 +35,7 @@
 | 멈춤 | Esc | 메뉴 단추 | OPTIONS |
 | 메뉴: 고르기 / 바꾸기 / 정하기 / 뒤로 | 화살표, Enter, Esc | 십자나 왼쪽 스틱 / A / B 또는 메뉴 단추 | 십자나 왼쪽 스틱 / × / ○ |
 
-종류는 `Gamepad.current is DualShockGamepad`(DualSense 포함)면 PlayStation, 나머지(Xbox, 일반 패드, Switch Pro)는 Xbox 이름. 안내 글은 마지막으로 만진 장치를 따른다(패드 스틱이나 단추 → 패드 이름, 키보드나 마우스 → 원래 글).
+종류는 `Gamepad.current is DualShockGamepad`(DualSense 포함)면 PlayStation, 형식 이름이 SwitchPro로 시작하면 Nintendo, 나머지(Xbox, 일반 패드)는 Xbox 이름. 단추는 자리로 정해진다: Nintendo에서 아래 단추(B)가 상호작용, 오른쪽(A)이 뛰기와 뒤로, 왼쪽 Y, 위 X, L R ZL ZR, + 단추와 - 단추. 안내 글은 마지막으로 만진 장치를 따른다(패드 스틱이나 단추 → 패드 이름, 키보드나 마우스 → 원래 글).
 설정에 "패드 감도"(0.2~2.2)와 "패드 진동"(0이면 끔)이 생겼다. 위아래 반전은 둘 다에 걸린다.
 
 ## 진동표 (low = 무거운 모터, high = 가는 모터, 0~1)
@@ -68,7 +68,7 @@
 
 ## 시험
 - 단위 시험 (PadTests, 다섯 개: 키 대응, 안내 글, 스틱 곡선, 종마다 다른 싸움, 한 번의 느낌과 떨림): `Tools/unity.sh TestRun.All "TESTS PASSED"`
-- 안내 글 사진: `Tools/unity.sh PadCheck.Hints "PAD HINTS DRAWN"` → `Logs/pad/hints-xbox.png`, `Logs/pad/hints-playstation.png`
+- 안내 글 사진: `Tools/unity.sh PadCheck.Hints "PAD HINTS DRAWN"` → `Logs/pad/hints-xbox.png`, `hints-playstation.png`, `hints-nintendo.png`
 - 빌드한 게임에서 가짜 패드로 (InputSystem.AddDevice<Gamepad>, 키보드와 마우스는 건드리지 않음, 2분 남짓):
   `Tools/unity.sh PadCheck.Build "PAD PLAYER BUILT"` 그다음 `Tools/check_pad.sh` (또는 `APP=<합친 게임> Tools/check_pad.sh`, -padcheck 인자를 읽는 PadPlay가 들어 있는 빌드여야 한다).
   보는 것: report.txt의 줄이 모두 ok (시작, 걷기 2m 넘게, 시선 60도 넘게, 달리기 4m/s 넘게, 진동이 모터까지(창이 뒤에 있으면 skip이 맞다), 멈춤에 진동 0, 설정 슬라이더, B로 빠져나오기, RT로 던지고 LT로 감기). 사진 title, pause, settings, keys(조작 안내가 Xbox 이름으로), cast.
@@ -84,7 +84,6 @@
 
 ## 약한 곳
 - 패드를 꽂은 채 키보드로만 하면 안내 글은 키보드 글이지만 진동은 온다(진동 설정 0으로 끈다).
-- 휠과 달리기가 LB를 함께 쓴다: 주머니를 펴고 LB로 고르면 그 순간 걸어가던 중이면 달린다.
-- Switch Pro 패드는 단추 이름이 Xbox식으로 나오는데 A/B 자리가 반대다.
+- Switch Pro는 macOS에서 Unity가 알아보는지, 진동이 오는지 확인하지 않았다. 알아보지 못하면 일반 패드로 Xbox 이름이 나온다.
 - 새 어셈블리 WildCamping.Pad가 생겼다. 합친 뒤 `python3 Tools/compile.py`는 그 폴더에서 Unity가 한 번 컴파일하기 전까지 "no rsp WildCamping.Pad"를 내고 Assembly-CSharp에서 오류가 난다. Unity를 한 번 돌리면(예: `Tools/unity.sh TestRun.All "TESTS PASSED"`) 풀린다.
 - 사진기에서 LB RB를 누르고 있으면 계속 당겨지고, 한 번 누르면 휠 한 칸이다.

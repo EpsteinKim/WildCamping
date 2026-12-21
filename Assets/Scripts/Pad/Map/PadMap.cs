@@ -10,12 +10,13 @@ public enum PadInput
     Start, Select, DpadUp, DpadDown, DpadLeft, DpadRight, StickUp, StickDown, StickLeft, StickRight,
 }
 
-public enum PadFamily { Xbox, PlayStation }
+/// Named by the pad's own labels. Buttons are placed by position, so on a Nintendo pad the bottom button (B) is the one that interacts.
+public enum PadFamily { Xbox, PlayStation, Nintendo }
 
 /// Which pad control stands for which key or mouse button, what it is called on each pad, and how the right stick turns the view. No devices here.
 public static class PadMap
 {
-    /// The pad control that does what this key does. LeftShift is the climber's feet; walking also runs on a click of the left stick (Sprint).
+    /// The pad control that does what this key does. LeftShift is the climber's feet only; on the pad walking runs on a click of the left stick (Sprint).
     public static PadInput For(Key key) => key switch
     {
         Key.E or Key.Enter => PadInput.South,
@@ -43,6 +44,13 @@ public static class PadMap
     public static string Name(PadInput i, PadFamily f)
     {
         bool ps = f == PadFamily.PlayStation;
+        if (f == PadFamily.Nintendo && i switch
+            {
+                PadInput.South => "B", PadInput.East => "A", PadInput.West => "Y", PadInput.North => "X",
+                PadInput.LeftShoulder => "L", PadInput.RightShoulder => "R", PadInput.LeftTrigger => "ZL", PadInput.RightTrigger => "ZR",
+                PadInput.LeftStickPress => "L스틱 누르기", PadInput.RightStickPress => "R스틱 누르기", PadInput.Start => "+ 단추", PadInput.Select => "- 단추",
+                _ => null,
+            } is { } nintendo) return nintendo;
         return i switch
         {
             PadInput.South => ps ? "×" : "A",

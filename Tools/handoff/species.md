@@ -3,6 +3,12 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Nineteenth round (2026-12-21): big fish hold differently
+- Wary.Bigness(species, kg) 0..1 over the kind's weights. With Appetite.Glare (high sun on open water): BigShy multiplies the alarm a walker raises (up to 1.8 for the biggest at noon), BigTakes multiplies coming to a fly or lure (0.55 at noon, 1.3 at dusk and night), BigDeeper sends it lower in the water, BigStrays keeps it close to its lie.
+- Holding: One.big; High, Station, the walker's alarm and Work (fly and lure) use them. The float is untouched: Holding's own float path (Notice, Come, Look) and every float bite keep their numbers.
+- Pictures: Tools/unity.sh HoldingCheck.Sizes "HOLDING SEEN", Logs/holding/1221-2330-sizes: a 2.2 kg and a 0.25 kg trout at one place; at noon the big one 0.77 m down and out of sight, the small one 0.49 m; at dusk both near 0.36 m and the big one plain to see. (The white tangles in the first dusk try, 1221-2329, are the midge swarms of another feature seen close in edit mode.)
+- Test WaryTests.ABigFishIsCarefulByDayAndBoldAtDusk; 167 passed.
+
 ## Eighteenth round (2026-12-21): releasing well
 - Angler counts `air`, seconds the landed fish is out of the water (held, photographed). Revival (Fishing/Revival.cs): Tired = (air - 12 s, 20 s for a big one) / 40, 0 to 1; Holding = tired times 7 s extra in the hand in the water, divided by 1.6 in a brook; Weak over 0.8 (about a minute in the hands for a small trout).
 - Angler.Swims adds that time: the fish lies longer on the open hand; in still water it is moved gently forwards and back. A weak one leans on its side and wobbles off slowly (2 s more); a fresh one kicks away as before.

@@ -78,6 +78,27 @@ public static class Wary
         return signal / (signal + 1.5f * mirror * (sky + glint) + 0.04f);
     }
 
+    /// How big a fish is for its kind, 0 the smallest that is met to 1 the largest.
+    public static float Bigness(Species s, float kg)
+    {
+        float least = float.MaxValue, most = 0;
+        foreach (var h in s.haunts) { least = Mathf.Min(least, h.small); most = Mathf.Max(most, h.large); }
+        return most > least ? Mathf.Clamp01((kg - least) / (most - least)) : 0;
+    }
+
+    // A big fish got big by being careful. Under a high sun (`glare` 0 to 1, Appetite.Glare) it lies deep by its cover, notices a walker sooner
+    // and is hard to tempt; at dawn, dusk and by night it comes up and is the boldest of them.
+
+    /// Times the alarm a walker raises in it.
+    public static float BigShy(float big, float glare) => 1 + 0.8f * big * (0.4f + 0.6f * glare);
+
+    /// Times the chance that it comes to a fly or a lure and takes it.
+    public static float BigTakes(float big, float glare) => Mathf.Lerp(1, 0.55f, big * glare) * (1 + 0.3f * big * (1 - glare));
+
+    /// Share of the depth it keeps further down, and how far it strays from its lie, times the usual.
+    public static float BigDeeper(float big, float glare) => 0.35f * big * glare;
+    public static float BigStrays(float big, float glare) => 1 - 0.65f * big * (0.3f + 0.7f * glare);
+
     /// The chance that it takes it once it has looked, and does not turn away.
     public static float Takes(float taste, float appetite, float shy) => Mathf.Clamp(taste * (0.3f + 0.3f * appetite) * (1 - 0.35f * shy), 0, 0.9f);
 }

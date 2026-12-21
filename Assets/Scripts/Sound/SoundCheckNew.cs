@@ -15,7 +15,7 @@ public static partial class SoundCheck
         {
             yield return null;
             var cam = Camera.main;
-            cam.enabled = false;
+            cam.cullingMask = 0; // drawn empty but left on: Trees, Lamp and Trickle follow Camera.main, which an off camera is not
             Application.targetFrameRate = -1;
             var player = FindAnyObjectByType<Walker>().gameObject;
             player.GetComponent<Walker>().enabled = false;
@@ -26,11 +26,14 @@ public static partial class SoundCheck
             // FishWater sits on that object: switching it off silenced every fish. Mute its loops instead.
             // The animals' calls and the birds' songs go off now and then and would be heard among the tackle.
             var animals = FindAnyObjectByType<AnimalSounds>();
+            var wild = FindAnyObjectByType<Wildlife>();
             void Quiet(bool on)
             {
                 foreach (var s in ambience.GetComponentsInChildren<AudioSource>(true)) s.mute = on;
                 foreach (var b in ambience.GetComponents<MonoBehaviour>()) if (b is not FishWater) b.enabled = !on;
                 animals.enabled = !on;
+                wild.enabled = !on; // Risers say their rises to FishWater straight, past AnimalSounds
+
             }
             var day = FindAnyObjectByType<Day>();
             var ground = angler.ground;
@@ -72,9 +75,6 @@ public static partial class SoundCheck
             Expect(Times("slack") + Times("nibble") + Times("cast") == 0, "nothing of the float's");
             Expect(shut > 3, $"the air falls silent between strokes ({shut / 10:0.0} s). volume@metres ahead: {trace}");
             Close("new-fly-casting");
-
-            // What silence measures here, for the marks below.
-            Open(); yield return For(3); double still = Close("new-silence");
 
             // --- fish of three weights, on the fly, the spoon and the minnow
             IEnumerator Fight(string name, string kind, float kg, float far, float seconds, bool hold)
@@ -135,6 +135,10 @@ public static partial class SoundCheck
 
             // --- every mark on the water, eight metres off, for a fish that makes such a mark
             angler.enabled = false;
+            // What silence measures here, once the last of the tackle has settled, for the marks below.
+            yield return For(2);
+            Open(); yield return For(3); Close("new-silence"); double still = burst;
+            Expect(order.Count == 0, $"silence holds no one-shot ({string.Join(", ", order)})");
             foreach (FishWater.Mark mark in Enum.GetValues(typeof(FishWater.Mark)))
             {
                 float kg = mark switch { FishWater.Mark.Dimple => 0.05f, FishWater.Mark.Pop or FishWater.Mark.Patter => 0.05f, FishWater.Mark.Sip => 0.3f, FishWater.Mark.Slap => 5, FishWater.Mark.Swirl => 2, _ => 0.7f };
@@ -143,8 +147,8 @@ public static partial class SoundCheck
                 for (int i = 0; i < 3; i++) { FishWater.Say(mark, cam.transform.position + cam.transform.forward * off, kg, 1); yield return For(1.6f); }
                 string clip = mark.ToString().ToLower();
                 int times = Times(clip);
-                double level = Close("new-mark-" + clip);
-                Expect(times == 3 && level > still + 5, $"{clip}: {times} of 3, {level - still:0} dB over silence");
+                Close("new-mark-" + clip); double level = burst;
+                Expect(times == 3 && level > still + 10, $"{clip}: {times} of 3, its loudest 50 ms {level - still:0} dB over those of silence");
             }
 
             // --- places

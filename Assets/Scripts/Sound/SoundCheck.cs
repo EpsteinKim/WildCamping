@@ -37,6 +37,8 @@ public static partial class SoundCheck
         AudioSource[] sources = Array.Empty<AudioSource>();
         Transform ear;
         bool keep;
+        /// The loudest 50 ms of the last recording, in dB: a short sound in a long recording hardly moves its rms.
+        double burst;
         float peak;
 
         void Update()
@@ -70,7 +72,11 @@ public static partial class SoundCheck
             double power = 0;
             foreach (var v in mix) power += v * v;
             double rms = 10 * Math.Log10(power / Math.Max(1, mix.Count) + 1e-12);
-            report.WriteLine($"\n[{name}] {mix.Count / 2f / AudioSettings.outputSampleRate:0.0} s, rms {rms:0.0} dB, peak {20 * Mathf.Log10(peak + 1e-6f):0.0} dB");
+            int step = AudioSettings.outputSampleRate / 20 * 2;
+            double most = 0;
+            for (int a = 0; a + step <= mix.Count; a += step / 2) { double p = 0; for (int i = a; i < a + step; i++) p += mix[i] * mix[i]; most = Math.Max(most, p / step); }
+            burst = 10 * Math.Log10(most + 1e-12);
+            report.WriteLine($"\n[{name}] {mix.Count / 2f / AudioSettings.outputSampleRate:0.0} s, rms {rms:0.0} dB, loudest 50 ms {burst:0.0} dB, peak {20 * Mathf.Log10(peak + 1e-6f):0.0} dB");
             foreach (var h in heard.OrderByDescending(h => h.Value.loudest)) report.WriteLine($"  {h.Key,-24} x{h.Value.times,-3} loudest {h.Value.loudest:0.00}");
             int twice = 0;
             for (int i = 1; i < order.Count; i++) if (order[i] == order[i - 1]) twice++;

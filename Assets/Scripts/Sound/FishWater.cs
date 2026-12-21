@@ -15,8 +15,9 @@ public class FishWater : MonoBehaviour
     void OnEnable() => now = this;
     void OnDisable() { if (now == this) now = null; }
 
-    /// Metres up to which it is heard at full volume, for a fish of about half a kilogram.
-    static readonly float[] near = { 2, 4, 6, 2.5f, 4, 4, 6, 8, 12, 20 };
+    /// Metres up to which it is heard at full volume, for a fish of about half a kilogram. The small marks carry a little
+    /// further than their size would say: a minnow's pop at 8 m must stand out of the lapping, never loud.
+    static readonly float[] near = { 3, 6, 6, 3.5f, 5, 4, 6, 8, 12, 20 };
 
     /// How much lower than a half-kilogram fish this one sounds.
     public static float Tone(float kg) => Mathf.Clamp(Mathf.Pow(Mathf.Max(kg, 0.01f) / 0.5f, -0.14f), 0.68f, 1.4f);

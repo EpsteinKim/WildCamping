@@ -106,6 +106,7 @@ public static class HoldingCheck
     public static void Glare()
     {
         Open();
+        var camp = player.transform.position; // the water straight out from it is kept open
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
         string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-glare";
@@ -143,7 +144,33 @@ public static class HoldingCheck
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
             RenderTexture.active = null;
             Object.DestroyImmediate(plants);
-            Must(true, $"{name}: seen {string.Join(" ", g.fish.Select(f => f.seen.ToString("0.00")))}, dark {g.fish[0].dark}, sun {sun}, eye {cam.transform.position}");
+            Must(true, $"{name}: seen {string.Join(" ", g.fish.Select(f => f.sight.seen.ToString("0.00")))}, dark {g.fish[0].sight.dark}, sun {sun}, eye {cam.transform.position}");
+        }
+        // The lake from the open shore below the camp, standing: a trout three metres out, morning and evening.
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > -0.16f) shore.x -= 0.2f;
+        var dry = shore + Vector3.right * 1.6f;
+        var out3 = shore + Vector3.left * 3;
+        foreach (float hour in new[] { 8.5f, 17.5f })
+        {
+            Set(hour);
+            Clear();
+            var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, new Vector3(out3.x, 0, out3.z), 0, Vector3.left);
+            holding.Join(trout, 0.6f, 6);
+            Stand(dry, out3);
+            for (float t = 0; t < 3; t += Dt) life.Tick(Dt);
+            var at = trout.fish[0].at;
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = 30;
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/3-lake-{hour}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            Must(true, $"lake {hour}: seen {trout.fish[0].sight.seen:0.00}, dark {trout.fish[0].sight.dark}, sun {life.Sunward}, eye {cam.transform.position}, fish {at}");
         }
         Debug.Log("HOLDING SEEN");
     }

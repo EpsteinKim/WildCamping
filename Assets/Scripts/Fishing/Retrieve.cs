@@ -52,8 +52,11 @@ public static class Retrieve
     public static void Took(string kind, Style style, bool wooden = false) { if (style != Style.None) Learnt.Add(kind + "|" + (int)style + "|" + (wooden ? 1 : 0)); }
 
     /// The notebook's line for a kind: the lure and the way of working it that it was hooked on most often, or null when none.
-    public static string Note(string kind)
+    public static string Note(string kind) => Note(kind, out _);
+
+    public static string Note(string kind, out int most)
     {
+        most = 0;
         var times = new int[Names.Length, 2];
         foreach (var l in Learnt)
         {
@@ -64,6 +67,7 @@ public static class Retrieve
         (int st, int w, int n) best = (0, 0, 0);
         for (int i = 1; i < Names.Length; i++) for (int w = 0; w < 2; w++) if (times[i, w] > best.n) best = (i, w, times[i, w]);
         if (best.n == 0) return null;
+        most = best.n;
         return $"{(best.w == 1 ? "나무 루어로" : "스푼으로")} {Names[best.st]}에 물었다" + (best.n > 1 ? $" ({best.n}번)." : ".");
     }
 }

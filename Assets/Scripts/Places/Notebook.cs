@@ -196,9 +196,10 @@ public class Notebook : MonoBehaviour
         // The best one where and when they usually come: one line says both, and the first need not tell its day.
         bool together = met.Count > 1 && places.Length == 1 && places[0] == best.where && met.All(c => PartOf(c.hours) == usual);
         yield return met.Count == 1 ? $"한 마리, {Angler.Weight(best.kg)}{size}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(best.kg)}{size}" + (together ? "." : $", {Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시.");
-        if (Retrieve.Note(met[0].kind) is { } way) yield return way;
+        if (Learnt(met) is { } way) yield return way;
         yield return together ? $"{places[0]}에서, {Sky(best.hours)} {usual} {Clock(best.hours)}시 무렵." : (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
-        if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;
+        // The big one's place is left out when the line above has just named it.
+        if (OldTrout.Note(met[0].kind, met) is { } old) yield return places.FirstOrDefault(p => old.StartsWith(p + "에서 ")) is { } named ? old[(named + "에서 ").Length..] : old;
         var kind = Species.Of(met[0].kind);
         // How they went: only a fish spent from too long in the air is worth a word.
         int weak = met.Count(c => c.released && c.weak);
@@ -208,6 +209,30 @@ public class Notebook : MonoBehaviour
         if (free > 0 && kind is not { spared: true }) yield return (met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.") + went;
         if (Flavour.Tasted.Contains(met[0].kind)) yield return Flavour.For(met[0].kind).line + ".";
         else if (kind?.remark != null) yield return kind.remark;
+    }
+
+    /// What it took most often: the lure and how it was worked, the fly drifted, or the bait under the float.
+    static string Learnt(List<Catch> met)
+    {
+        string line = Retrieve.Note(met[0].kind, out int most);
+        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by.StartsWith("bait:"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
+        {
+            if (g.Count() <= most) break;
+            var (way, n) = (g.Key.Split(':'), g.Count());
+            if (!int.TryParse(way[1], out int i)) continue;
+            string what = way[0] == "fly" ? (i >= 0 && i < Hatches.Flies.Length ? Hatches.Flies[i] + "를 흘려서 물었다" : null)
+                : i >= 0 && i < System.Enum.GetValues(typeof(Food)).Length ? Pouch.Name((Food)i) + Ro(Pouch.Name((Food)i)) + " 찌낚시" : null;
+            if (what == null) continue;
+            (line, most) = (what + (n > 1 ? $" ({n}번)." : "."), n);
+        }
+        return line;
+    }
+
+    /// 로 after a vowel or ㄹ, 으로 after any other last sound.
+    static string Ro(string word)
+    {
+        int last = word[^1] - 0xAC00;
+        return last < 0 || last > 11171 || last % 28 == 0 || last % 28 == 8 ? "로" : "으로";
     }
 
     static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";

@@ -16,6 +16,7 @@ public struct Catch
     public string where;
     public bool released;
     public bool weak; // let go after too long out of the water: it wobbled off
+    public string by; // "fly:N" the pattern, "bait:N" the Food, "lure" or "float"; null in saves from before
 }
 
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.

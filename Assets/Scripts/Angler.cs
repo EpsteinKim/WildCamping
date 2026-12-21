@@ -254,8 +254,9 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.Landed:
                 CaughtKg = kg;
                 air = 0;
+                string by = Way == Tackle.Fly ? "fly:" + Pattern : Way == Tackle.Lure ? "lure" : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
-                Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared });
+                Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared, by = by });
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there

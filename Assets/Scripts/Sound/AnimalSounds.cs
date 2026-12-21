@@ -3,7 +3,7 @@ using UnityEngine;
 /// Gives the animals their sounds.
 public class AnimalSounds : MonoBehaviour
 {
-    public AudioClip[] loons, crows, raptors, wings, splashes, hooves, paws;
+    public AudioClip[] loons, crows, raptors, wings, splashes, hooves, paws, deer, moths;
 
     void OnEnable() => Wildlife.Heard += Play;
     void OnDisable() => Wildlife.Heard -= Play;
@@ -23,6 +23,9 @@ public class AnimalSounds : MonoBehaviour
             case WildSound.Splash when loud < 0.5f: Voices.Play(splashes, at, loud, 8, 0.85f, 0.1f, true); break;
             case WildSound.Splash or WildSound.FishRise or WildSound.FishScatter or WildSound.FishBolt or WildSound.FishDimple: FishWater.Heard(what, at, loud); break;
             case WildSound.Hoof: Voices.Play(hooves, at, loud * 0.8f, 5, 0.75f, 0.1f, true); break;
+            // Hoarse and far-carrying; it is the deer that is afraid, not a thing to startle the player.
+            case WildSound.DeerAlarm: Voices.Play(deer, at, loud * 0.55f, 15, 1, 0.06f, true); break;
+            case WildSound.MothTap: Voices.Play(moths, at, loud * 0.5f, 0.6f, 1, 0.15f, true); break;
             case WildSound.HareRun: Voices.Play(paws, at, loud * 0.3f, 2, 1.5f, 0.15f, true); break;
         }
     }

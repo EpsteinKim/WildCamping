@@ -3,7 +3,7 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Tools/make_audio.py [-- name ...]
 
 Blender only for numpy and its audio reader. Every file is trimmed, filtered, matched in loudness by type and measured; the
-table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone).
+table at the end is the check. Names after -- limit the run to those groups (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds).
 """
 import os, subprocess, sys, urllib.request, wave
 import aud
@@ -711,7 +711,56 @@ def stone():
         save(f"Camp/peel_{i}", crunch(rng.uniform(0.22, 0.32), 46, 1400, 8000), -28)
 
 
-for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone):
+def kinds():
+    """Water by kind of fish, a big fish kicking in the arms, the deer's alarm, moths at the lamp and the camera."""
+    # Carp and crucian: a broad, low wallow with gulps of air under it; and the suck of a mouth at the surface.
+    for i in range(3):
+        x = put(silence(1.1), unit(pitched(band(splash(int(rng.choice([1, 5, 7]))), 70, 1400), 0.7)), 0, 0.55)
+        for k in range(7): put(x, bubble(rng.uniform(140, 330), 0.15, rng.uniform(0.03, 0.06), 0.3), 0.05 + 0.5 * rng.random(), 0.5 * rng.uniform(0.4, 1))
+        save(f"Rise/wallow_{i}", edges(x, 0.01, 0.25), -22)
+    for i in range(4):
+        x = put(silence(0.45), sweep([(0, 300, 0), (0.6, 700, 1), (1, 450, 0)], 0.6, 0.12) * 0.5, 0)
+        put(x, bubble(rng.uniform(240, 420), 0.3, 0.035), 0.1, 0.9)
+        save(f"Rise/slurp_{i}", edges(put(x, bubble(rng.uniform(500, 800), 0.2, 0.015), 0.16 + 0.05 * rng.random(), 0.35), 0.004, 0.08), -25)
+    # The mandarin fish strikes: short, hard and bright, the water torn rather than pushed.
+    for i, n in enumerate((14, 15, 12)):
+        x = put(silence(0.5), unit(band(splash(n), 700)), 0, 0.8)
+        save(f"Rise/strike_{i}", edges(put(x, noise(0.02, 2000, 12000) * fade(0.02, 0.003), 0, 0.6), 0.0005, 0.12), -22)
+    # A big fish kicks in the arms: its body against the jacket, a wet knock and the cloth giving.
+    for i in range(3):
+        x = put(silence(0.8), sweep([(0, 600, 0), (0.25, 1600, 1), (1, 900, 0)], 0.8, 0.5) * 0.35, 0.02)
+        put(x, ring([rng.uniform(70, 95), 160, 300], [0.06, 0.035, 0.015], [1, 0.6, 0.3], 0.3), 0, 0.9)
+        put(x, noise(0.05, 300, 3000) * fade(0.05, 0.008) * 0.25, 0, 1)
+        save(f"Fishing/armkick_{i}", edges(x, 0.003, 0.15), -25)
+    # A roe deer's bark: a hoarse, falling shout, once or twice.
+    for i in range(3):
+        x = silence(1.4)
+        for k in range(1 + i % 2):
+            long = rng.uniform(0.22, 0.3)
+            t = np.arange(int(long * SR)) / SR
+            f0 = np.interp(t, [0, long * 0.3, long], [rng.uniform(330, 390), 300, 210])
+            pulses = sum(np.sin(2 * np.pi * np.cumsum(f0 * h) / SR) / h for h in range(1, 14))
+            voice = pulses * (1 + 0.6 * noise(long, 50, 300)) + 1.6 * noise(long, 500, 3000)
+            voice = band(voice, 450, 2600) * np.sin(np.pi * t / long) ** 0.6
+            put(x, voice, 0.02 + k * rng.uniform(0.6, 0.8))
+        save(f"Ambience/deer_{i}", edges(x, 0.01, 0.1), -21)
+    # A moth taps the lamp glass and flutters off.
+    for i in range(4):
+        x = put(silence(0.35), ring([rng.uniform(3200, 4200), 6900], [0.003, 0.0015], [1, 0.5], 0.03), 0, 0.5)
+        long = rng.uniform(0.15, 0.25)
+        flutter = noise(long, 1800, 6000) * (0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(35, 50) * np.arange(int(long * SR)) / SR)) * fade(long, long / 2)
+        save(f"Ambience/moth_{i}", edges(put(x, flutter * 0.15, 0.01), 0.0005, 0.05), -32)
+    # A small film camera: a two-part shutter, the advance lever ratcheting, the focus ring, the strap.
+    for i in range(3):
+        x = put(silence(0.3), ring([rng.uniform(2300, 2700), 4100, 6800], [0.004, 0.003, 0.002], [1, 0.7, 0.5], 0.05), 0)
+        put(x, ring([rng.uniform(1700, 2000), 3300, 5600], [0.005, 0.003, 0.002], [0.8, 0.6, 0.4], 0.05), rng.uniform(0.03, 0.05))
+        save(f"Frame/shutter_{i}", edges(put(x, noise(0.04, 600, 4000) * fade(0.04, 0.01) * 0.2, 0.005, 1), 0.0003, 0.05), -27)
+    save("Frame/advance", edges(put(clicks(9, 0.32, 0.8, (2600, 4300, 6900), True)[:int(0.32 * SR)] * 0.4, sweep([(0, 900, 0), (0.5, 1500, 1), (1, 900, 0)], 0.7, 0.32) * 0.05, 0), 0.003, 0.05), -30)
+    for i in range(2): save(f"Frame/focus_{i}", edges(clicks(3, 0.12, 0.6, (3100, 5200, 8300), False)[:int(0.12 * SR)], 0.002, 0.03), -34)
+    for i, (a, b) in enumerate(((500, 1700), (700, 2200))): save(f"Frame/strap_{i}", sweep([(0, a, 0), (0.4, b, 1), (1, a, 0)], 0.8, 0.35), -31)
+
+
+for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

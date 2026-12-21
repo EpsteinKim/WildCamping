@@ -23,6 +23,10 @@ public partial class Angler : MonoBehaviour
     public float CaughtKg { get; private set; }
     /// Of the fish that is at the bait, on the hook or in the hand.
     public float Kilograms => kg;
+    /// The model of the fish on the line, which tells its kind to the sounds.
+    public string Model => Who.model;
+    /// How hard a big fish in the arms kicks just now, 0 to 1.
+    public float Kick => fish ? fish.Kick : 0;
     /// Every fish of this journey, oldest first.
     public static List<Catch> Catches { get; private set; } = new();
 

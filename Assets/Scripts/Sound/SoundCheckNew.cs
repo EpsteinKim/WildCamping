@@ -175,6 +175,17 @@ public static partial class SoundCheck
             }
             yield return Stay("new-place-tarn", new Vector3(-322, 0, 1783), 13, 16);
 
+            // --- a deer's alarm, a moth at the lamp, the camera
+            Put(home); yield return For(1);
+            Open();
+            Wildlife.Say(WildSound.DeerAlarm, home + new Vector3(40, 1, 25), 0.8f); yield return For(2);
+            Wildlife.Say(WildSound.MothTap, cam.transform.position + cam.transform.forward * 1.5f, 0.5f); yield return For(1);
+            var photo = player.GetComponent<PhotoCamera>();
+            foreach (var e in new[] { "Raised", "Focused", "Shot", "Lowered" }) { ((Action)typeof(PhotoCamera).GetField(e, Hidden).GetValue(photo))?.Invoke(); yield return For(1); }
+            Expect(Times("deer") == 1 && Times("moth") == 1, $"deer {Times("deer")}, moth {Times("moth")}");
+            Expect(Times("shutter") == 1 && Times("advance") == 1 && Times("focus") == 1 && Times("strap") == 2, $"shutter {Times("shutter")}, advance {Times("advance")}, focus {Times("focus")}, strap {Times("strap")}");
+            Close("new-deer-moth-camera");
+
             // --- the hours round the first day's rain, in a wood, and a night there
             var woods = new Woods(ground);
             var wood = home; float dense = 0;

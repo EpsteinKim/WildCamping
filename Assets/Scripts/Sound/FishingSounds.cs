@@ -13,6 +13,8 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] strokes, tugs, strips, pickups, flyDowns, spoons, minnows, knocks, snags, shakes, frees, tears, baits, gear, twigs;
     // A landed fish hanging from the line.
     public AudioClip[] wriggles, drips;
+    // A big fish in the arms.
+    public AudioClip[] armKicks;
     public AudioClip lineAir, flyReel, flyRun, throb;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
@@ -22,7 +24,7 @@ public class FishingSounds : MonoBehaviour
     FishingSim sim;
     AudioSource reeling, slipping, straining, singing, air, beating;
     Transform eye;
-    float length, turn, slip, load, swish, beat, thrash, pushed, kneaded, hung, twist, drip;
+    float length, turn, slip, load, swish, beat, thrash, pushed, kneaded, hung, twist, drip, kicked;
     bool flying, splashed, stuck, weed;
     Vector3 lure;
     readonly Vector3[] was = new Vector3[72];
@@ -90,8 +92,8 @@ public class FishingSounds : MonoBehaviour
             case TackleSound.FlyDown: Voices.Play(flyDowns, at, 0.5f, 6, 1, 0.12f); break;
             case TackleSound.Rise:
                 float kg = angler.Kilograms;
-                FishWater.Say(kg < 0.15f ? FishWater.Mark.Pop : kg < 0.6f ? FishWater.Mark.Sip : FishWater.Mark.Roll, at, kg, 1, false, 2); // the one sound he waits for
-                FishWater.Say(FishWater.Mark.Bolt, at, kg, 0.45f, false);
+                FishWater.Say(kg < 0.15f ? FishWater.Mark.Pop : kg < 0.6f ? FishWater.Mark.Sip : FishWater.Mark.Roll, at, kg, 1, false, 2, angler.Model); // the one sound he waits for
+                FishWater.Say(FishWater.Mark.Bolt, at, kg, 0.45f, false, 1, angler.Model);
                 break;
             case TackleSound.Bump: Felt(knocks, 0.5f, 1.15f); break;
             case TackleSound.Take: Felt(knocks, 0.9f, Mathf.Lerp(0.85f, 1.1f, FishWater.Tone(angler.Kilograms) - 0.5f)); break;
@@ -129,8 +131,8 @@ public class FishingSounds : MonoBehaviour
             case FishingEvent.Spooked: Thrash(fish, 0.4f); break;
             case FishingEvent.SpatHook: Voices.Play(plops, bob, 0.5f, 7, 0.85f); break;
             case FishingEvent.ThrewHook: Voices.Play(slack, tip, 0.8f, 4); Thrash(fish, 0.45f); break;
-            case FishingEvent.Leapt: FishWater.Say(kg < 0.12f ? FishWater.Mark.Pop : FishWater.Mark.Burst, fish, kg, 0.5f, false); break;
-            case FishingEvent.FellBack: FishWater.Crash(fish, kg, 1, false); break;
+            case FishingEvent.Leapt: FishWater.Say(kg < 0.12f ? FishWater.Mark.Pop : FishWater.Mark.Burst, fish, kg, 0.5f, false, 1, angler.Model); break;
+            case FishingEvent.FellBack: FishWater.Crash(fish, kg, 1, false, angler.Model); break;
             case FishingEvent.LineBroke: Voices.Play(snap, tip, 1, 4); break;
         }
     }
@@ -139,7 +141,7 @@ public class FishingSounds : MonoBehaviour
     void Thrash(Vector3 at, float loud)
     {
         float kg = angler.Kilograms;
-        if (kg is < 0.12f or > 1.2f) FishWater.Crash(at, kg, loud, false);
+        if (kg is < 0.12f or > 1.2f || FishWater.As(FishWater.Mark.Burst, angler.Model) != FishWater.Mark.Burst) FishWater.Crash(at, kg, loud, false, angler.Model);
         else Voices.Play(thrashes, at, loud, 10, Mathf.Clamp(FishWater.Tone(kg), 0.88f, 1.15f));
     }
 
@@ -238,7 +240,7 @@ public class FishingSounds : MonoBehaviour
         thrash = Random.value < 0.6f ? Random.Range(0.14f, 0.3f) : Random.Range(0.9f, 2.4f);
         at.y = Mathf.Max(at.y, sim.Line[^1].y);
         float hard = Mathf.Lerp(0.35f, 0.9f, sim.Stamina) * Random.Range(0.6f, 1);
-        FishWater.Say(Random.value < 0.4f ? FishWater.Mark.Bolt : kg > 1.2f && hard > 0.5f ? FishWater.Mark.Slap : FishWater.Mark.Burst, at, kg, hard, false);
+        FishWater.Say(Random.value < 0.4f ? FishWater.Mark.Bolt : kg > 1.2f && hard > 0.5f ? FishWater.Mark.Slap : FishWater.Mark.Burst, at, kg, hard, false, 1, angler.Model);
     }
 
     /// Lifted in front of the angler it drips, less and less, and twists now and then, more seldom as it tires; the landing sound covers the first moments.
@@ -252,6 +254,14 @@ public class FishingSounds : MonoBehaviour
         {
             drip = Random.Range(0.12f, 0.45f) * (1 + hung / 5);
             Voices.Play(drips, at + Vector3.down * 0.4f, Random.Range(0.04f, 0.14f) * Mathf.Clamp(kg * 2, 0.5f, 1.5f), 1, 1.25f, 0.2f);
+        }
+        // Too heavy to hang, it lies in the arms: each slow kick is heard against the jacket, as hard as the fish kicks.
+        if (angler.Big)
+        {
+            float kick = angler.Kick;
+            if (kick > 0.2f && kicked < 0.05f) Voices.Play(armKicks, eye.position + eye.forward * 0.4f + Vector3.down * 0.3f, Mathf.Lerp(0.3f, 0.75f, kick) * Mathf.Clamp(kg / 3, 0.7f, 1.2f), 1, FishWater.Tone(kg), 0.08f);
+            kicked = kick;
+            return;
         }
         if ((twist -= dt) > 0) return;
         twist = Random.Range(1.4f, 3.5f) * (1 + hung / 12);

@@ -1,0 +1,106 @@
+using NUnit.Framework;
+using UnityEngine;
+
+public class WaryTests
+{
+    const float Plain = 0.2f;
+
+    /// Seconds until it bolts, and 99 for never.
+    static float Bolts(float away, float pace, float shy) { float rate = Wary.Steps(away, pace, shy); return rate > 0.01f ? 1 / rate : 99; }
+
+    [Test]
+    public void SoftStepsComeNearerThanFastOnes()
+    {
+        Assert.That(Bolts(6, 0, 1), Is.EqualTo(99), "who stands still is a tree");
+        Assert.That(Bolts(6, 0.8f, Plain), Is.EqualTo(99), "creeping");
+        Assert.That(Bolts(3.5f, 2.4f, Plain), Is.LessThan(3), "walking up to the edge");
+        Assert.That(Bolts(8, 6.2f, Plain), Is.LessThan(3), "running");
+        Assert.That(Bolts(5.5f, 2.4f, 1), Is.LessThan(Bolts(5.5f, 2.4f, Plain)), "a char before a carp");
+    }
+
+    [Test]
+    public void ABaitBeyondItDoesNotFrighten()
+    {
+        Assert.That(Wary.Splash(1, 15, Plain), Is.EqualTo(1), "a hard float on its head");
+        Assert.That(Wary.Splash(4.5f, 15, Plain), Is.LessThan(Wary.Uneasy), "the same a few metres further");
+        Assert.That(Wary.Splash(1.2f, FishingSim.Flick + 2, Plain), Is.LessThan(1), "a flicked one");
+    }
+
+    [Test]
+    public void AFrightenedFishDoesNotCome()
+    {
+        Assert.That(Wary.Comes(1, 2.5f, 0.6f), Is.Zero);
+        Assert.That(Wary.Comes(0, 2, 0), Is.Zero, "nor one that does not eat such a thing");
+        Assert.That(Wary.Takes(1, 1, 0), Is.InRange(0.4f, 0.8f), "some turn away");
+        Assert.That(Wary.Takes(1, 2, 0), Is.GreaterThan(Wary.Takes(1, 0.5f, 0)), "fewer when they feed");
+    }
+
+    [Test]
+    public void EachKindHasItsWay()
+    {
+        var lake = Waters.Lake;
+        Assert.That(Wary.HabitOf(Species.Of("붕어"), lake), Is.EqualTo(Habit.Nose));
+        Assert.That(Wary.HabitOf(Species.Of("쏘가리"), lake | Waters.Rocks), Is.EqualTo(Habit.Still));
+        Assert.That(Wary.HabitOf(Species.Of("잉어"), lake | Waters.Bay), Is.EqualTo(Habit.Cruise));
+        Assert.That(Wary.HabitOf(Species.Of("산천어"), Waters.Stream), Is.EqualTo(Habit.Current));
+        Assert.That(Wary.Suits(Habit.Nose, lake, 0, 1, 1, 1), Is.False, "no crucian without weed");
+        Assert.That(Wary.Suits(Habit.Cruise, lake, 0, 0, 0, 0), Is.False, "nobody over bare ground");
+        for (float r = 0; r < 1; r += 0.05f)
+        {
+            Assert.That(Wary.Together(Habit.Nose, r), Is.InRange(2, 4));
+            Assert.That(Wary.Together(Habit.Still, r), Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void AFlyComesDownTheLaneOrNotAtAll()
+    {
+        var up = Vector3.forward;
+        Assert.That(Wary.InLane(new Vector3(0.3f, 0.5f, 2), up), "just upstream");
+        Assert.That(Wary.InLane(new Vector3(1.4f, 0.5f, 1), up), Is.False, "too far aside");
+        Assert.That(Wary.InLane(new Vector3(0, 0.5f, -1), up), Is.False, "already past");
+        Assert.That(Wary.Line(0.1f, 1), Is.EqualTo(1), "the line on a trout's back");
+        Assert.That(Wary.Line(1, 1), Is.Zero, "a metre off");
+    }
+
+    [Test]
+    public void EachKindHasItsOwnMindAboutALure()
+    {
+        var lake = Waters.Lake;
+        Lured To(string kind, float away) { var s = Species.Of(kind); return Wary.ToLure(Wary.HabitOf(s, lake), s.Taste(Offer.Lure), away); }
+        Assert.That(To("쏘가리", 1), Is.EqualTo(Lured.Darts));
+        Assert.That(To("쏘가리", 2.5f), Is.EqualTo(Lured.Ignores));
+        Assert.That(To("잉어", 1), Is.EqualTo(Lured.Flees));
+        Assert.That(To("잉어", 3), Is.EqualTo(Lured.Ignores));
+        Assert.That(To("무지개송어", 2.5f), Is.EqualTo(Lured.Follows));
+    }
+
+    [Test]
+    public void ABoldOneIsThereBeforeOneKnows()
+    {
+        float Takes(bool bold)
+        {
+            var c = new Chase(new Vector3(1.4f, -0.5f, 0), Vector3.zero, false, 2, bold);
+            for (float t = 0; t < 20; t += 1 / 60f) { c.Tick(1 / 60f, Vector3.forward * (0.8f * t), 0.8f, -3); if (c.State == ChaseState.Taken) return t; }
+            return 99;
+        }
+        Assert.That(Takes(true), Is.LessThan(1.5f));
+        Assert.That(Takes(false), Is.GreaterThan(Takes(true)));
+    }
+
+    [Test]
+    public void CrucianAndCarpKeepToCoverButNotOnly()
+    {
+        float Share(string name, Waters waters, float depth, float hour, float weeds, float timber)
+        {
+            var dice = new System.Random(3);
+            int came = 0;
+            for (int i = 0; i < 4000; i++) if (Species.Choose(new Spot { waters = waters, depth = depth, hour = hour, weeds = weeds, timber = timber }, () => (float)dice.NextDouble(), _ => false, out _, out _)?.name == name) came++;
+            return came / 4000f;
+        }
+        float open = Share("붕어", Waters.Lake, 1.2f, 6, 0, 0), thick = Share("붕어", Waters.Lake, 1.2f, 6, 1, 0);
+        Assert.That(open, Is.GreaterThan(0.3f)); Assert.That(thick, Is.GreaterThan(1.6f * open));
+        open = Share("잉어", Waters.Lake | Waters.Bay, 2.5f, 16, 0, 0); thick = Share("잉어", Waters.Lake | Waters.Bay, 2.5f, 16, 0, 1);
+        Assert.That(open, Is.GreaterThan(0.2f)); Assert.That(thick, Is.GreaterThan(1.6f * open));
+    }
+}

@@ -156,7 +156,7 @@ public static class WallBuilder
                 float own = Mathf.Max(1 - Soft(6, 11, Vector2.Distance(new Vector2(x, z), Sites.Summit)), 1 - Soft(17, 22, Vector2.Distance(new Vector2(x, z), Sites.Foot))), old = h[j, i];
                 // Behind a face the ground follows the same lean, hidden under the rock in the middle and covering its sides, here more, there less.
                 bool under = false; // a face, or so close to its side that the two must fit
-                float behind = 0, before = 0, cover = Mathf.PerlinNoise(x / 2.9f + 30, z / 2.9f + y / 5 + 30) * 2.6f;
+                float behind = 0, before = 0, cover = Mathf.PerlinNoise(x / 2.9f + 30, z / 2.9f + y / 5 + 30) * 2.2f;
                 foreach (var p in Pitches)
                 {
                     var off = new Vector3(x, 0, z) - new Vector3(p.foot.x, 0, p.foot.z);
@@ -164,8 +164,11 @@ public static class WallBuilder
                     before = Mathf.Max(before, 1 - Soft(0, 5, Mathf.Max(side - p.wide / 2, -7 - into, into - p.Depth - 2)));
                     if (side > p.wide / 2 + 8 || into < -1 || into > p.Depth + 1.2f) continue;
                     under |= side < p.wide / 2 + 2;
-                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 1.9f + cover, p.wide / 2 - 0.1f + cover, side));
-                    float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f);
+                    // Beside the face the cut runs out unevenly, and the rock over it rises higher here than there: from across the valley an even one is a square step.
+                    float beside = Soft(p.wide / 2 + 1.5f, p.wide / 2 + 3.5f, side), uneven = beside * (Mathf.PerlinNoise(into / p.Slope / 6 + 80, x / 25 + 80) - 0.5f) * 7;
+                    float crown = beside * Mathf.Max(0, Mathf.PerlinNoise(x / 6 + 160, z / 6 + 160) - 0.3f) * 11;
+                    float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side + uneven), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 3.6f + cover, p.wide / 2 - 1.8f + cover, side));
+                    float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f + crown);
                     y = Mathf.Lerp(y, wall, weight);
                     if (into < p.Depth + 0.4f) behind = Mathf.Max(behind, weight);
                 }
@@ -187,6 +190,8 @@ public static class WallBuilder
                     float past = outside ? away - bulge : away;
                     // Cut and filled steeper than the mountain itself, so that both run out soon.
                     float here = Mathf.Lerp(a.y, b.y, t);
+                    // Beyond the way the lip sags, here more, there less: seen from below it is the lip that draws the ledge, and a level one draws a ruled line.
+                    if (outside) here -= Soft(0.15f, 1.6f, away) * Mathf.Max(0, Mathf.PerlinNoise(x / 4.3f + 170, z / 4.3f + 170) - 0.25f) * 3.2f * (1 - before);
                     float above = here + (outside ? 0.25f * Mathf.Max(0, past) + 2.5f * Mathf.Max(0, past - 13) : Bent(past)), below = here - Bent(past) * 0.7f;
                     most = Mathf.Min(most, above);
                     if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, below);
@@ -246,7 +251,7 @@ public static class WallBuilder
                 float wall = 0;
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) wall = Mathf.Max(wall, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float steep = Mathf.InverseLerp(40, 50, wall);
-                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow);
+                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow) * Mathf.Lerp(0.25f, 1, Soft(0.3f, 0.6f, patch)); // in patches, or a ledge would be drawn along the mountain as a line
                 void Blend(float amount, int a, int b, float share)
                 {
                     if (amount <= 0) return;
@@ -254,7 +259,7 @@ public static class WallBuilder
                     paint[j, i, a] += amount * share; paint[j, i, b] += amount * (1 - share);
                 }
                 Blend(steep * (1 - 0.7f * paint[j, i, 4]), 2, 5, 0.5f);
-                Blend(stone / Mathf.Max(0.01f, 1 - snow), 5, 2, patch * 0.4f);
+                Blend(stone / Mathf.Max(0.01f, 1 - snow), 2, 0, Mathf.Lerp(0.4f, 1, Mathf.Max(patch, Soft(700, 850, y)))); // the dark rock, and turf low down: the pale one shone from afar as a line
                 Blend(snow, 4, 4, 1);
             }
         data.SetAlphamaps(ax, az, paint);
@@ -262,7 +267,7 @@ public static class WallBuilder
 
     // ---- the faces ----
 
-    static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
+    internal static MeshCollider Shell(string name, Transform root, Vector3 at, Quaternion turn, float size)
     {
         var face = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"), root);
         face.name = (size == 1 ? "Face " : "Outcrop ") + name;
@@ -433,6 +438,18 @@ public static class WallBuilder
                     float size = 0.18f + Mathf.Pow(R(0, 1), 2.5f) * 0.75f;
                     if (Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < Mathf.Max(1.35f, 0.95f + size)).Any())) continue; // large ones reach further into the way
                     Stone(root, On(at, -0.12f * size), size);
+                }
+                // Blocks on the lip, beyond the feet, break its line.
+                for (float t = R(0, 4); t < length; t += R(2, 8))
+                {
+                    var mid = Vector3.Lerp(a, b, t / length);
+                    float half = Mathf.Lerp(way[i - 1].w, way[i].w, t / length), size = 0.35f + Mathf.Pow(R(0, 1), 2) * 0.8f;
+                    var down = Y(mid.x + side.x * (half + 2), mid.z + side.z * (half + 2)) < Y(mid.x - side.x * (half + 2), mid.z - side.z * (half + 2)) ? side : -side;
+                    var at = On(mid + down * (half + size * 0.4f + R(-0.1f, 0.5f)), -0.2f * size);
+                    if (at.y > mid.y + 0.6f || at.y < mid.y - 1.1f || Mathf.Abs(Y(at.x + down.x * 0.4f, at.z + down.z * 0.4f) - Y(at.x - down.x * 0.4f, at.z - down.z * 0.4f)) > 0.9f) continue;
+                    if (Pitches.Any(p => Mathf.Abs(Vector3.Dot(at - p.foot, p.Right)) < p.wide / 2 + 0.5f && Vector3.Dot(at - p.foot, p.into) > -5 && Vector3.Dot(at - p.foot, p.into) < p.Depth + 4 && at.y > p.foot.y - 2 && at.y < p.foot.y + p.high + 3)) continue;
+                    if (Camps.Any(c => Vector3.Distance(c.at, at) < 5) || Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < Mathf.Max(1.35f, 0.95f + size)).Any())) continue;
+                    Stone(root, at, size);
                 }
             }
     }

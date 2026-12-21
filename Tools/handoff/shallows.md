@@ -1,4 +1,4 @@
-# Shallows: handoff
+# Shallows, and the fish one can see: handoff
 
 Branch worktree-agent-a8283e8bbbf937f20. Reeds, sedge, lilies, pondweed, weed, sunken firs, hollow rocks, ledges with a lip.
 
@@ -22,17 +22,53 @@ Cove south of the camp (1020,-12) with its ledge; ledge with weed (1040,215); no
 - Shallows.cs draws 16 m cells with RenderMeshInstanced, three levels, reeds as two crossed cards from 42 m. Only reeds within 38 m cast shadows, from the cards.
 - Shaders/Shallows.hlsl moves them: wind, walker (_Walker of GroundCover), hull, float. The second UV holds each stem's root.
 - The waterMask (512 px) takes the waves out around plants, so leaves do not drown and beds show as smooth patches.
+- The mud under the plants is painted as forest floor; GroundCover leaves out everything below the lake's surface, or ferns grow there.
 - Minnows, the damselfly and rises are called to the plants through Shoal.Settle, Damselfly.Settle and Rings.Rise.
 - Models: Tools/make_shallows.py (sources in CREDITS.md). Shader: Tools/make_shallows_shader.py, after make_foliage_shader.py.
 
 ## Looking at it
-`Tools/unity.sh ShallowsCheck.Whole "SHALLOWS SEEN"` builds everything, asks the question and takes five pictures into a new Logs/shallows/<date>. After a change of the builder: copy Logs/shallows/base/Ground.asset to Assets/World and Lake.unity to Assets/Scenes, then `ShallowsCheck.Try`. `ShallowsCheck.First` and `.Second` only take pictures.
+`Tools/unity.sh ShallowsCheck.World "SURVEYED"` builds the world and asks the question; `ShallowsCheck.First`, `.Second`, `.Third` ("SHALLOWS SEEN") take pictures into a new Logs/shallows/<date>.
 
-## Play test, not run
-After the merged build: `Tools/check_shallows.sh`. Report without WRONG; 1 and 2: the reeds part around the walker; 4: lilies give way to the hull and none stands inside the boat.
+# Fish one can see
 
-## State 2026-12-17
-Done and seen in edit mode. `ShallowsCheck.Third` showed that the batches of the game look like the still objects that the other pictures use.
-Not seen: anything moving (wind, walker, hull while rowing, float), the rustle, minnows and damselfly among the plants, a built game, the frame time.
-Weak: from the shore the lip of a ledge shows only within some ten metres, beyond that the sky's reflection covers it; from the boat it is clear. The two ledges made the water there shallower (0.6 and 0.75 m), so fish of Species with a smallest depth are met past the lip.
-Leftovers in this worktree, not in git: Assets/Scenes/ShallowsTry.unity, Assets/World/shallows_*, Logs/shallows.
+No line in WorldBuilder.Build: Wildlife makes the creature itself.
+- `Scripts/Wildlife/Holding.cs`: groups of fish in cells of 8 m around the walker, two groups at most, bodies pooled by model. The dice of a cell hold for three hours of the game's clock, so the same fish stand there on a second look. Who, how heavy and whether at all: Species.Choose with Wildlife.Kind, depth, hour, rain, times Appetite.At. Where: Shallows.At and the great rocks of the terrain; pools of the brook (moved here from Signs). Minnows and smelt stay with their shoals; fish that are alone in the lake are never just seen.
+- `Scripts/Fishing/Wary.cs`: the rules as numbers (steps, shadow, splash, whether it comes, whether it takes), tested by Tests/WaryTests.cs.
+- Angler: `Meet(who, kg, strength, from)` beside Choose, and `Shaded` is public. Nothing else; a float with no seen fish near it waits and bites as before.
+- A fish that takes is moved by FishingSim from then on; Holding shows its body until the take, Angler from the take on.
+
+## With the tackle
+- Float: `Angler.Meet`. Fly and lure: Holding.Work decides who goes for them, `Angler.Pursue` starts the Chase from that very fish, the angler shows the body while it follows, and Holding takes it back (Return) when it turns away. `Angler.Yield` puts the angler's body out of sight.
+- Fly: a fish that faces the current sees what drifts down its lane (Wary.InLane: 3.2 m up, 0.9 m aside), a cruiser what lies within 2.5 m. Dragged, it is refused; then Chase's own rule goes on. A struck or pricked fish bolts, one that only turned away is back in its lane after some seconds and looks again after 10 to 30 s.
+- The line (without its leader) across a fish frightens it: Wary.Line.
+- Lure (Wary.ToLure): within 1.6 m of its rock a mandarin darts (Chase `bold`), further off it does not stir; trout follow from 3 m; whoever does not eat lures flees from 2 m.
+- While a calm fish that would eat it is in sight, no unseen one comes to the fly or the lure (Holding.Watched). With none in sight everything is as before.
+
+## For the species agent
+- Signs.Pool is gone, `fish-signs` puts its trout there through Holding.
+- Done in the table: `Haunt.weedy` (붕어) and `timbered` (잉어) multiply the chance by 0.7 on open water to 1.4 in the thick of it. Every Spot for the lake has to carry `weeds` and `timber` from Shallows.At (Angler.Here, Rings.Rise and Holding do); without them it counts as open water.
+- Shallows.At now knows the drowned firs of the bay as timber.
+- ShallowsBuilder leaves 8 m around BoulderBuilder.Heaps free of plants and does not raise the bed there.
+
+## Looking at it
+`Tools/unity.sh HoldingCheck.Whole "HOLDING SEEN"`: unit tests, world, who stands where at four hours, the stalk as numbers, one landed with the real rod, five pictures in Logs/holding/<date>. `HoldingCheck.Look` does the same on the saved world. Look for WRONG in its log.
+
+`HoldingCheck.Rock`: the mandarin alone. `.Heights`: the same crucians from bank, boulder and boat. `.Rods`: who is about at six hours, and fly and lure with the real rods. `.Sights`: what the play test looks at, from the same stands. `.RodsAndGame`: Rods and a player build in one turn.
+
+Merged with integrate up to the new brook. 130 unit tests pass; HoldingCheck.Everything in edit mode, and .Float after it, without WRONG except for a float trial that ran with the angler switched off and is mended.
+- Fly, over a trout put in its lane: 21 drifting, 15 rose, 10 took, each hooked as itself; 25 dragged in short strips, 2 took. The line across the back: 5 of 5 bolt.
+- Lure: a mandarin 1 m off goes for it in 3 to 7 of 8 casts and has it after 0.8 s, 3 m off never; a carp bolts in 7 of 8; a trout follows in half.
+- Fish at 17 places beside cover: 10 at 5:30, 2 at 9:36 and 11:00, 8 at 13:00, 9 at 15:30 and 18:48. By day the resting ones (Group.rests) lie deeper, under lilies first, and take at 0.3 of the usual readiness. The numbers are Midday and Unwilling in Holding.
+- Seeing them nine metres off: nothing from the bank (eye at 1.8 m), weed and fish from a boulder (3.4 m). The side of the light matters little, and the boat only helps by getting near. The water was left as it is. Whether the boulders can be climbed on foot was not tried.
+
+Seen in a built game (Logs/shallows/run-01, before the last changes): reeds part round the walker, lilies keep clear of the hull, the stems move. The game also showed ferns and grass growing under water (mended in GroundCover, not seen again in a game) and a float 10 m out beside crucians.
+The fish stage ran once too (run-02), but reeds and a boulder stood before the fish, so its pictures show none of them; the stands are chosen anew since and were only looked at in edit mode (HoldingCheck.Sights).
+The white patches over the reeds on the title picture: the two clouds of midges, seen from 70 m because the old test had put the player there while the title camera stayed at the camp. Specks are never drawn smaller than two pixels, so from far off a cloud closed up. Midges now leaves out clouds beyond 30 m from the eye.
+
+Not seen in a game: fish fleeing, the trout rising to a fly, the mandarin at a lure, brook trout, smelt, sound; frame time was 17 ms at 720p with the limit on, which says little.
+Weak: a fleeing fish is out of sight within half a second or so. Fly and lure from the boat were not tried.
+
+# Play tests
+`Tools/check_shallows.sh shallows holding` after a build (`APP=<name>` for another one than WildCamping.app), each stage under three minutes. They are stages of CampLifePlay (Camp/ShallowsPlay.cs), so they get past the title; a picture is WRONG when the eye is not the player's, when its subject is out of view, or, for fish, when a stone or reeds stand between.
+- shallows: 2, stems lean away from the feet; 4, no pad inside the boat; nowhere a fern under water.
+- holding: 1 crucians in the weed, 2 they flee, 4 a trout in the brook, 5 smelt, 6 one before the hook; the last line tells whether one was landed.

@@ -19,6 +19,7 @@ public static class GroundBuilder
         Retouch(data, false);
         var noise = Clouds(); // once: making it again deletes the one the first ground holds
         Dress(ground, "Ground", false, noise);
+        MeadowBuilder.Add(ground);
 
         var backdrop = GameObject.Find("Distant mountains").GetComponent<Terrain>();
         var wide = backdrop.terrainData;
@@ -33,7 +34,7 @@ public static class GroundBuilder
         Debug.Log("GROUND DRESSED");
     }
 
-    /// Call after every builder that changes heights. Doubles the height grid: rounds the waterline and the high rock, and leaves the ground between exactly as it was.
+    /// Call after every builder that changes heights. Doubles the height grid: rounds the waterline and the high rock, and the ground between by a few centimetres.
     public static void Refine(Terrain ground)
     {
         var data = ground.terrainData;
@@ -57,6 +58,8 @@ public static class GroundBuilder
                 float pond = new Vector2(px - Landscape.Size / 2 - Sites.Pond.x, pz - Landscape.Size / 2 - Sites.Pond.y).magnitude;
                 float shore = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(pond < PondShore ? y - Sites.PondLevel : y) - 1) / 1.5f), high = Mathf.SmoothStep(0, 1, (y - 480) / 80);
                 y = Mathf.Lerp(straight, round, Mathf.Max(shore, high)) * Landscape.Height + Landscape.Bottom;
+                // Elsewhere things already stand on the ground, so it is rounded by no more than their feet hide.
+                y += (1 - Mathf.Max(shore, high)) * Mathf.Clamp((round - straight) * Landscape.Height, -0.04f, 0.04f);
                 // Small coves and bars along the waterline.
                 y += shore * ((Mathf.PerlinNoise(px / 6.3f + 40, pz / 6.3f + 40) - 0.5f) * 0.22f + (Mathf.PerlinNoise(px / 2.3f + 90, pz / 2.3f + 90) - 0.5f) * 0.08f);
                 fine[j, i] = (y - Landscape.Bottom) / Landscape.Height;

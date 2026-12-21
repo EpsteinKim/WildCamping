@@ -66,12 +66,7 @@ public static class Forest
         forest.ground = ground;
         forest.looks = kinds.ConvertAll(k => AssetDatabase.LoadAssetAtPath<GameObject>(World + k.prefab.name + "_look.prefab")).ToArray();
         var firs = new[] { "fir_a", "fir_b", "fir_c" };
-        forest.cards = System.Array.ConvertAll(firs, f =>
-        {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(Art + f + ".fbx");
-            if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
-            return System.Array.Find(AssetDatabase.LoadAssetAtPath<GameObject>(Art + f + ".fbx").GetComponentsInChildren<MeshFilter>(), m => m.name.EndsWith("LOD3")).sharedMesh;
-        });
+        forest.cards = System.Array.ConvertAll(firs, f => AssetDatabase.LoadAssetAtPath<Mesh>(World + f + "_card.asset"));
         // Merged cells have no root per tree for the wind to bend around; at 300 m the sway is not visible.
         forest.farSkins = System.Array.ConvertAll(firs, f => Surface(f + "_far", f + "_card.png", null, true, Art, "HDRP/Lit"));
         Debug.Log("TREES " + trees.Count);
@@ -207,8 +202,67 @@ public static class Forest
         return mesh;
     }
 
+    /// The same card cut close to the tree in its picture: the empty corners cost as much to draw as needles do.
+    static Mesh Snug(string name, Mesh card)
+    {
+        var picture = new Texture2D(2, 2);
+        picture.LoadImage(System.IO.File.ReadAllBytes(Art + name + "_card.png"));
+        var pixels = picture.GetPixels32();
+        int w = picture.width, h = picture.height;
+        // For each side the slanted line with the least area that keeps every needle inside, and a little more for the small mips.
+        float low = 1, high = 0;
+        var left = new List<Vector2>();
+        var right = new List<Vector2>();
+        for (int j = 0; j < h; j++)
+        {
+            int from = System.Array.FindIndex(pixels, j * w, w, p => p.a > 25), to = System.Array.FindLastIndex(pixels, j * w + w - 1, w, p => p.a > 25);
+            if (from < 0) continue;
+            float v = (j + 0.5f) / h;
+            low = Mathf.Min(low, v); high = Mathf.Max(high, v);
+            left.Add(new Vector2(0.5f - (from - j * w) / (float)w, v));
+            right.Add(new Vector2((to + 1 - j * w) / (float)w - 0.5f, v));
+        }
+        Object.DestroyImmediate(picture);
+        low = Mathf.Max(0, low - 0.02f); high = Mathf.Min(1, high + 0.02f);
+        (float bottom, float top) Line(List<Vector2> side)
+        {
+            (float, float) best = (0.5f, 0.5f);
+            for (float m = -1; m < 2; m += 0.01f)
+            {
+                float b = side.Max(p => p.x + m * p.y) + 0.02f, bottom = Mathf.Min(0.5f, b - m * low), top = b - m * high;
+                if (top >= 0 && bottom + top < best.Item1 + best.Item2 && b - m * low <= 0.5f) best = (bottom, top);
+            }
+            return best;
+        }
+        var l = Line(left);
+        var r = Line(right);
+        var mesh = Object.Instantiate(card);
+        mesh.name = name + "_card";
+        Vector3[] points = mesh.vertices, normals = mesh.normals;
+        var uvs = mesh.uv;
+        var faces = mesh.triangles;
+        // Every card is two triangles of its own four corners.
+        for (int f = 0; f < faces.Length; f += 6)
+        {
+            var four = faces.Skip(f).Take(6).Distinct().ToArray();
+            int Corner(int u, int v) => System.Array.Find(four, i => uvs[i].x > 0.5f == (u == 1) && uvs[i].y > 0.5f == (v == 1));
+            int a = Corner(0, 0), b = Corner(1, 0), c = Corner(0, 1), d = Corner(1, 1);
+            Debug.Assert(four.Length == 4 && new[] { a, b, c, d }.Distinct().Count() == 4, name + " card is not made of quads");
+            Vector3 pa = points[a], across = points[b] - pa, up = points[c] - pa, na = normals[a], nx = normals[b] - na, ny = normals[c] - na;
+            foreach (var (i, u, v) in new[] { (a, 0.5f - l.bottom, low), (b, 0.5f + r.bottom, low), (c, 0.5f - l.top, high), (d, 0.5f + r.top, high) })
+                (points[i], normals[i], uvs[i]) = (pa + across * u + up * v, (na + nx * u + ny * v).normalized, new Vector2(u, v));
+        }
+        (mesh.vertices, mesh.normals, mesh.uv) = (points, normals, uvs);
+        mesh.RecalculateBounds();
+        Debug.Log($"CARD {name}: {(l.bottom + l.top + r.bottom + r.top) / 2 * (high - low):0.00} of the picture");
+        AssetDatabase.CreateAsset(mesh, World + name + "_card.asset");
+        return mesh;
+    }
+
     static GameObject Tree(string name, Material bark, Material twig, Material card)
     {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(Art + name + ".fbx");
+        if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
         float[] until = { 1.1f, 0.42f, 0.17f, 0.002f };
@@ -221,6 +275,8 @@ public static class Forest
             int level = r.name[^1] - '0';
             lods[level] = new LOD(until[level], new Renderer[] { r });
         }
+        var flat = lods[3].renderers[0].GetComponent<MeshFilter>();
+        flat.sharedMesh = Snug(name, flat.sharedMesh);
         // One light mesh casts the shadow at all three near levels: every tree is drawn again in each of the four shadow maps.
         var caster = new GameObject("shadow", typeof(MeshFilter), typeof(MeshRenderer));
         caster.transform.SetParent(lods[2].renderers[0].transform, false);

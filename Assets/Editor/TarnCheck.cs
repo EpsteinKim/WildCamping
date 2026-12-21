@@ -38,7 +38,9 @@ public static class TarnCheck
     public static void ShootFar() => Shoot("start", "leaving", "fish");
     /// The one that lives only here, above a common char of the same weight.
     public static void ShootFish() => Shoot("fish");
-    public static void ShootNear() => Shoot("camp", "shore", "headwall", "resting", "valley");
+    public static void ShootNear() => Shoot("shore", "headwall", "resting", "valley", "outlet");
+    /// What one sees with the rod in hand, through the day.
+    public static void ShootRod() => Shoot("rod-dawn", "rod-noon", "rod-evening", "wall-dawn", "wall-evening");
 
     static void Shoot(params string[] names)
     {
@@ -54,15 +56,17 @@ public static class TarnCheck
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var day = Object.FindAnyObjectByType<Day>();
         var cam = Camera.main;
+        var camp = TarnBuilder.Camp;
         // From where beside the cairn the water shows first.
         float edge = 1;
+        // At the end of the gravel, with the feet just in the water.
+        Vector3 Water() { var p = camp; while (Tarn.Out(p) > -0.6f) p += (Tarn.Centre - camp).normalized * 0.1f; return On(p.x, p.y); }
         Vector3 Beside() => On(Sites.Summit.x - edge, Sites.Summit.y + 1);
         while (edge < 30 && Physics.Linecast(Beside(), Over(0, 0, 0.3f))) edge += 0.5f;
         Debug.Log($"TARN seen from {edge} m west of the cairn, {Beside()}");
         var rt = cam.targetTexture = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         Directory.CreateDirectory("Logs/tarn");
-        var camp = TarnBuilder.Camp;
         foreach (var name in names)
         {
             if (name == "fish")
@@ -82,11 +86,14 @@ public static class TarnCheck
                 "summit" => (Beside(), Over(0, 0, 0), 60f),
                 "above" => (Over(95, -75, 70), Over(0, 0, 0), 60),
                 "path" => (On(-236, 1814), Over(10, 0, 0), 70),
+                _ when name.StartsWith("rod") => (Water(), Over(-30, 18, 12), 65),
+                _ when name.StartsWith("wall") => (Water(), Over(6, 34, 24), 65),
+                "outlet" => (Water(), Over(-60, -30, 4), 65),
                 "fish" => (On(camp.x, camp.y), On(camp.x, camp.y + 1), 34),
                 "turn" => (On(-168, 1796), On(-161, 1845, 0.5f), 70),
                 "start" => (On(-102.6f, 1843.6f), On(-112, 1848, 0.3f), 75),
                 "leaving" => (On(-114.5f, 1836.8f), On(-107, 1845.5f, 0.3f), 75),
-                "valley" => (On(Tarn.Centre.x - 4, Tarn.Centre.y + 27), Over(14, -60, -14), 75),
+                "valley" => (Over(34, 14, 2.2f), Over(-30, -40, -3), 75),
                 "below" => (On(-340, 1500), Over(0, -25, 0), 50),
                 "west" => (Over(-110, -60, 40), Over(20, 0, 5), 60),
                 "camp" => (On(camp.x, camp.y), Over(-12, 8, -1), 70),
@@ -98,7 +105,10 @@ public static class TarnCheck
             from.y = Mathf.Max(from.y, Tarn.Out(new Vector2(from.x, from.z)) < 0 ? Tarn.Level + 1.2f : from.y);
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
             cam.fieldOfView = lens;
-            day.Show(name == "camp" ? 18.2 : 15.5);
+            day.Show(name.EndsWith("dawn") ? 6.3 : name.EndsWith("noon") ? 12.5 : name.EndsWith("evening") || name == "camp" ? 18.2 : 15.5);
+            var profile = Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile;
+            if (profile.TryGet(out UnityEngine.Rendering.HighDefinition.Exposure exposure)) exposure.adaptationMode.Override(UnityEngine.Rendering.HighDefinition.AdaptationMode.Fixed);
+            if (profile.TryGet(out UnityEngine.Rendering.HighDefinition.Fog fog)) Heights.Sea(fog, from.y);
             for (int i = 0; i < 28; i++) { grow.Invoke(cover, null); cam.Render(); }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
@@ -154,5 +164,55 @@ public static class TarnCheck
             Debug.Log($"TARN WALKED {(back ? "back up" : "down")}: {time:0} s, stuck {stuck} of {line.Count}, worst tilt to the side {aside:0.00}");
         }
         Debug.Log("TARN WALK DONE");
+    }
+
+    /// The tarn anew, the walk, and the pictures named in Logs/tarn/shots.txt, five at most, in one run. Tools: copy the two files of Logs/tarn-base back first.
+    public static void Round()
+    {
+        TarnBuilder.Again();
+        Walk();
+        var land = GameObject.Find("Ground").GetComponent<Terrain>();
+        for (int z = 1826; z >= 1772; z -= 2)
+            Debug.Log($"TARN MAP {z} " + string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, 22), i => $"{land.SampleHeight(new Vector3(-336 + i * 2, 0, z)) + Landscape.Bottom - Tarn.Level,4:0}")));
+        Shoot(File.ReadAllText("Logs/tarn/shots.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries));
+        Debug.Log("TARN ROUND DONE");
+    }
+
+    /// Rises in half a minute on the real ground, the mean of 300 watchers at each water and hour, and then the unit tests.
+    public static void Signs()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Vector3 On(Vector2 p) => new(p.x, ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y, p.y);
+        float Depth(Vector3 p) => Wildlife.Still(p) - ground.SampleHeight(p) - ground.transform.position.y;
+        var home = GameObject.Find("Player").transform.position;
+        Vector2 Edge(Vector2 p) { while (Depth(On(p)) < 0.1f) p.x -= 0.2f; return p; }
+        var rain = Weather.Of(1);
+        int dry = 1;
+        while (Weather.Of(dry - 1).Comes || Weather.Of(dry).Comes || Weather.Of(dry + 1).Comes) dry++;
+        var hours = new (string, double)[] { ("noon", dry * 24 + 13), ("morning", dry * 24 + 9.5), ("dusk", dry * 24 + 18.5), ("night", dry * 24 + 23), ("before rain", rain.Start - 0.5), ("after rain", rain.Start + rain.Long + 0.6) };
+        bool good = true;
+        foreach (var (name, at) in new[] { ("first camp, at the water", Edge(new Vector2(home.x, home.z))), ("drowned trees", new Vector2(1010, 392)), ("tarn", TarnBuilder.Camp), ("pond", Sites.Pond + new Vector2(-17, -9.8f)) })
+        {
+            var feet = On(at);
+            var line = new List<string>();
+            float noon = 0;
+            foreach (var (when, clock) in hours)
+            {
+                float sum = 0;
+                for (int seed = 0; seed < 300; seed++)
+                {
+                    var dice = new System.Random(seed);
+                    for (float t = 0; t < 30; t += Appetite.Beat) if (Appetite.Rises(feet, Depth, Wildlife.Kind, clock, () => (float)dice.NextDouble(), out _, out _)) sum++;
+                }
+                if (when == "noon") noon = sum / 300;
+                else if (sum / 300 <= noon || when.Contains("rain") && sum / 300 < noon + 2) good = false;
+                line.Add($"{when} {sum / 300:0.0}");
+            }
+            if (feet.y - Wildlife.Around(feet) > 12) good = false;
+            Debug.Log($"TARN SIGNS {name}, {feet.y - Wildlife.Around(feet):0.0} m over the water: {string.Join(", ", line)}");
+        }
+        Debug.Log($"TARN SIGNS {(good ? "ok" : "WRONG")}");
+        System.Type.GetType("TestRun, WildCamping.Tests").GetMethod("All").Invoke(null, null); // this assembly does not know that one
     }
 }

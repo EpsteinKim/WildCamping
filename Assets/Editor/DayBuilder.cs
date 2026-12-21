@@ -51,6 +51,7 @@ public static class DayBuilder
 
         var day = volume.gameObject.AddComponent<Day>();
         day.sun = GameObject.Find("Sun").GetComponent<Light>();
+        day.sun.gameObject.AddComponent<FarShadows>();
         day.moon = Moon();
         day.wisps = Wisps();
     }
@@ -70,6 +71,7 @@ public static class DayBuilder
         moon.flareMultiplier = 0;
         moon.SetShadowResolutionOverride(true);
         moon.SetShadowResolution(2048);
+        go.AddComponent<FarShadows>();
         go.SetActive(false);
         return light;
     }

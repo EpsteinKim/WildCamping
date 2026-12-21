@@ -45,7 +45,7 @@ public partial class Angler
     public event System.Action<TackleSound, Vector3> Did;
 
     /// What the fish are offered; see Species.
-    Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Bait switch { Food.Worm => Offer.Worm, Food.Caddis or Food.Hopper => Offer.Insect, Food.Scrap => Offer.SmallFish, _ => Offer.Plain };
+    public Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Bait switch { Food.Worm => Offer.Worm, Food.Caddis or Food.Hopper => Offer.Insect, Food.Scrap => Offer.SmallFish, _ => Offer.Plain };
 
     float RodLength => Way == Tackle.Fly ? 2.75f : Way == Tackle.Lure ? 2.2f : 2.6f;
     /// The fly line is out and nothing hangs on it yet.
@@ -139,6 +139,7 @@ public partial class Angler
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
         loose.sharedMaterial = flyLine;
         loose.shadowCastingMode = ShadowCastingMode.Off;
+        loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
         loose.widthMultiplier = 0.002f;
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
@@ -251,9 +252,37 @@ public partial class Angler
         patience = Random.Range(6f, 15f);
     }
 
+    /// The fly or the lure while a fish can see it at work, else null.
+    public Vector3? Worked => chase != null || Sim.Fish != FishState.None || over != 0 || Changing || Kneeling ? null
+        : Way == Tackle.Fly ? lies ? cast.Fly : null : Way == Tackle.Lure && splashed && !Sim.Stuck && moving > 0.15f ? Sim.FloatPosition : null;
+    /// How fast the fly is pulled across the water by its line, m/s.
+    public float Dragging => drag;
+    /// The fly line where it lies on the water, without the leader, which is too fine to frighten; false for a piece in the air.
+    public bool LineAt(int i, out Vector3 at) { at = default; int k = i + 9; if (Way != Tackle.Fly || !lies || k >= cast.Count) return false; at = cast.Points[k]; return at.y < cast.Water[k] + 0.05f; }
+    public Chase Pursuit => chase;
+
+    /// A fish in sight goes after the fly or the lure. Returns the body it wears from now on, or null when it cannot.
+    public Fish Pursue(Species who, float weight, float strength, Vector3 from, bool bold)
+    {
+        if (Worked is not { } bait || only != null && only != who.name) return null;
+        Be(who, weight);
+        (comer, might) = (who, strength);
+        Begin(from, bait, bold);
+        return fish;
+    }
+
+    /// It is seen to again by whoever sent it.
+    public void Yield()
+    {
+        parting = 0;
+        if (Sim.Fish == FishState.None) fish.gameObject.SetActive(false);
+    }
+
     /// Somebody has seen the fly or the lure.
     void Come(Vector3 bait)
     {
+        // The one that holds there in plain sight is the one it is about.
+        if (life && life.Get<Holding>().Watched(bait)) { patience = 3; return; }
         comer = Choose(waterAt - GroundAt(bait), out might);
         patience = 4;
         if (comer == null) return;
@@ -263,13 +292,18 @@ public partial class Angler
             float ground = GroundAt(from);
             if (ground > waterAt - 0.3f) continue;
             from.y = Mathf.Max(ground + 0.12f, Mathf.Min(bait.y, waterAt) - 1.2f);
-            chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue));
-            chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
-            chase.Took += Took;
-            fish.Weigh(kg);
-            (lift, parting) = (0, 0);
+            Begin(from, bait, false);
             return;
         }
+    }
+
+    void Begin(Vector3 from, Vector3 bait, bool bold)
+    {
+        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold);
+        chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
+        chase.Took += Took;
+        fish.Weigh(kg);
+        (lift, parting) = (0, 0);
     }
 
     void Took()
@@ -353,7 +387,7 @@ public partial class Angler
             var p = cast.Points[i];
             float ground = GroundAt(p), level = Level(p);
             cast.Water[i] = level > ground - 0.35f ? level : float.NaN; // the stream's bed is drawn a little above the map's ground
-            cast.Flow[i] = level > ground && p.y < level + 0.5f ? Brook.Push(new Vector3(p.x, level - 0.6f, p.z), out _) * Mathf.Clamp01((level - ground) / 0.3f) : Vector3.zero;
+            cast.Flow[i] = level > ground && p.y < level + 0.5f ? Brook.Drift(new Vector3(p.x, level, p.z)) * Mathf.Clamp01((level - ground) / 0.3f) : Vector3.zero;
             if (p.y - ground < 2.2f && Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var under, 0.6f, ~0, QueryTriggerInteraction.Ignore) && under.collider != self) ground = Mathf.Max(ground, under.point.y);
             cast.Ground[i] = ground + 0.008f;
         }
@@ -444,12 +478,12 @@ public partial class Angler
         flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day));
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
-        // Never much thinner than a pixel, so that the loop can be followed in the air and the line on the water at dusk.
+        // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
         float high = eye.GetComponent<Camera>().pixelHeight;
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0016f, away * (t < 0.8f ? 3.8f : 1.5f) / high));
+            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * (t < 0.8f ? 2.5f : 1.3f) / high));
         }
         line.widthCurve = new AnimationCurve(widths);
 
@@ -462,7 +496,7 @@ public partial class Angler
     }
 
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
-    readonly Keyframe[] widths = new Keyframe[7];
+    readonly Keyframe[] widths = new Keyframe[16];
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     void Slack()

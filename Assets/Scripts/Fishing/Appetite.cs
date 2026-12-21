@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// How gladly fish feed at a place right now. The bites and every sign of them on the water read this one number, so what is seen there is what will come to the hook.
@@ -38,8 +39,27 @@ public static class Appetite
         return a * (1 + 0.9f * Before(clock) + 0.8f * After(clock) + Mathf.Min(1, Weather.At(clock).Rain * 2));
     }
 
-    /// How likely feeding fish are to break the surface at such an appetite: never when they lie still, always when they feed hard.
-    public static float Shows(float appetite) => Mathf.InverseLerp(0.75f, 1.35f, appetite);
+    /// How many feeding fish show themselves within sight in a minute: hardly one at bright noon, one every four seconds before rain.
+    public static float PerMinute(float appetite) => 0.3f * appetite + 10.5f * Mathf.Pow(Mathf.Max(0, appetite - 0.55f), 1.15f);
+
+    public const float Deep = 1.6f; // metres; no float stands in less
+    /// Seconds from one call of Rises to the next.
+    public const float Beat = 0.5f;
+
+    /// Whether a fish shows itself in this beat, and where, round somebody who stands at `feet`. Any deep enough place in sight may be asked; it answers by its own appetite,
+    /// so the places where they feed show more of them. `depth` is negative on land, `roll` gives numbers from 0 to 1.
+    public static bool Rises(Vector3 feet, Func<Vector3, float> depth, Func<Vector3, Waters> kind, double clock, Func<float> roll, out Vector3 at, out float deep)
+    {
+        (at, deep) = (default, 0);
+        for (int i = 0; i < 60; i++) // deep water may be a narrow strip far out
+        {
+            float a = roll() * Mathf.PI * 2, far = Mathf.Sqrt(Mathf.Lerp(5 * 5, 29 * 29, roll()));
+            at = feet + new Vector3(Mathf.Sin(a) * far, 0, Mathf.Cos(a) * far);
+            deep = depth(at);
+            if (deep >= Deep) return roll() * 60 < PerMinute(At(kind(at), deep, clock)) * Beat;
+        }
+        return false;
+    }
 
     // ---- where one has just shown itself
 
@@ -48,7 +68,7 @@ public static class Appetite
     static int next;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    public static void Forget() => System.Array.Fill(rises, (default, float.MinValue));
+    public static void Forget() => Array.Fill(rises, (default, float.MinValue));
 
     public static void Rose(Vector3 at, float now) => rises[next++ % rises.Length] = (at, now);
 

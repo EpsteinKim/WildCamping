@@ -4,6 +4,13 @@ using UnityEngine;
 
 public static class Builder
 {
+    /// The world and then the game from it, in one Unity turn instead of two.
+    public static void All()
+    {
+        WorldBuilder.Build();
+        Mac();
+    }
+
     public static void Mac()
     {
         PlayerSettings.enableFrameTimingStats = true;

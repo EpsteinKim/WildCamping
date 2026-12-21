@@ -44,17 +44,73 @@ public class AppetiteTests
         }
     }
 
+    /// A shore that runs north and south, with the bed falling away to the west; `steep` metres a metre. `level` is the height of the water.
+    static int Seen(Waters waters, float steep, float level, double clock, int seconds, int seed)
+    {
+        var dice = new System.Random(seed);
+        var feet = new Vector3(2, level + 0.3f, 0);
+        int seen = 0;
+        for (float t = 0; t < seconds; t += Appetite.Beat)
+            if (Appetite.Rises(feet, p => -p.x * steep, _ => waters, clock, () => (float)dice.NextDouble(), out _, out _)) seen++;
+        return seen;
+    }
+
+    static (string name, Waters waters, float steep, float level)[] Shores => new[] { ("lake", Lake, 0.2f, 0f), ("drowned trees", Bay, 0.12f, 0f), ("tarn", Waters.Tarn, 0.25f, 834f), ("pond", Waters.Pond, 0.3f, 380f) };
+
+    /// Over many watchers the mean follows the appetite, with noon the lowest, at every water.
     [Test]
-    public void TheWaterTellsWhatBites()
+    public void RingsFollowTheAppetite()
     {
         double day = DryDay();
-        Assert.That(Appetite.Shows(Appetite.At(Lake, 3, day + 13)), Is.EqualTo(0), "still at bright noon");
-        Assert.That(Appetite.Shows(Appetite.At(Lake, 3, day + 23)), Is.EqualTo(0), "open water sleeps");
-        Assert.That(Appetite.Shows(Appetite.At(Bay, 3, day + 23)), Is.GreaterThan(0.9f), "drowned trees by night");
-        Assert.That(Appetite.Shows(Appetite.At(Lake, 2, day + 6)), Is.GreaterThan(0.9f), "shallows at dawn");
-        Assert.That(Appetite.Shows(Appetite.At(Lake, 6, day + 6)), Is.LessThan(0.5f), "the deep at dawn");
         var rain = Weather.Of(1);
-        Assert.That(Appetite.Shows(Appetite.At(Lake, 3, rain.Start + rain.Long + 0.5)), Is.GreaterThan(0.9f), "as it clears");
+        var hours = new[] { day + 13, day + 9.5, day + 18.5, day + 23, rain.Start - 0.5, rain.Start + rain.Long + 0.6 };
+        foreach (var (name, waters, steep, level) in Shores)
+        {
+            var found = new System.Collections.Generic.List<(float appetite, float mean)>();
+            foreach (double h in hours)
+            {
+                float sum = 0;
+                for (int seed = 0; seed < 400; seed++) sum += Seen(waters, steep, level, h, 30, seed);
+                found.Add((Appetite.At(waters, 3, h), sum / 400));
+            }
+            TestContext.WriteLine($"{name}: " + string.Join(", ", System.Linq.Enumerable.Select(found, f => $"{f.appetite:0.00} {f.mean:0.0}")));
+            for (int i = 1; i < found.Count; i++) Assert.That(found[i].mean, Is.GreaterThan(found[0].mean), $"{name}: noon is the lowest");
+            found.Sort((a, b) => a.appetite.CompareTo(b.appetite));
+            for (int i = 1; i < found.Count; i++)
+                if (found[i].appetite > found[i - 1].appetite + 0.15f) Assert.That(found[i].mean, Is.GreaterThan(found[i - 1].mean), $"{name} at {found[i].appetite:0.00}");
+        }
+    }
+
+    /// Half a minute is enough to tell a dead noon from the hour before rain, for nearly everybody who looks.
+    [Test]
+    public void HalfAMinuteTells()
+    {
+        double noon = DryDay() + 13, rain = Weather.Of(1).Start - 0.5;
+        foreach (var (name, waters, steep, level) in Shores)
+        {
+            int told = 0, still = 0;
+            for (int seed = 0; seed < 1000; seed++)
+            {
+                int dead = Seen(waters, steep, level, noon, 30, seed), busy = Seen(waters, steep, level, rain, 30, seed + 5000);
+                if (busy >= dead + 2) told++;
+                if (dead == 0) still++;
+            }
+            TestContext.WriteLine($"{name}: told by {told} of 1000, {still} saw nothing at noon");
+            Assert.That(told, Is.GreaterThan(930), name);
+            Assert.That(still, Is.GreaterThan(700), name);
+        }
+    }
+
+    [Test]
+    public void TheyShowWhereTheyFeed()
+    {
+        // At dawn in the shallows rather than over the deep.
+        double dawn = DryDay() + 6;
+        int shallow = 0, deep = 0;
+        var dice = new System.Random(1);
+        for (int i = 0; i < 40000; i++)
+            if (Appetite.Rises(Vector3.zero, p => p.x > 0 ? 2 : 6, _ => Lake, dawn, () => (float)dice.NextDouble(), out _, out float d)) if (d < 3) shallow++; else deep++;
+        Assert.That(shallow, Is.GreaterThan(2 * deep));
     }
 
     [Test]

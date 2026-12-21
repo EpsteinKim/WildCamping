@@ -23,7 +23,13 @@ public static class WildlifeBuilder
         // Rings are ripples in the water itself, in a patch that follows the camera.
         w.water.deformation = true;
         w.water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution512;
-        w.water.decalRegionSize = new Vector2(46, 46);
+        w.water.decalRegionSize = new Vector2(60, 60); // as far as Rings.Drop and Appetite.Rises reach
+        // The pond shows the rings of its char too. It is small and only drawn from near.
+        if (GameObject.Find("Mirror pond") is { } mirror)
+        {
+            var pond = mirror.GetComponent<WaterSurface>();
+            (pond.deformation, pond.deformationRes, pond.decalRegionSize) = (true, WaterSurface.WaterDecalRegionResolution.Resolution256, new Vector2(60, 60));
+        }
 
         var eye = Skin("eye", null, false, 0.93f, new Color(0.012f, 0.009f, 0.007f));
         var coat = Skin("deer", "deer_d.jpg", false, 0.22f, Color.white, "deer_n.jpg");

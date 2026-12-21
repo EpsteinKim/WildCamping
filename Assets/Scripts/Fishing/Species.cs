@@ -27,6 +27,7 @@ public struct Spot
     public float depth, hour; // metres; 0 to 24
     public float rain;        // 0 dry, 1 steady rain
     public Offer offer;
+    public float weeds, timber; // cover there, 0 to 1, see Shallows.At
 }
 
 /// Where and when a kind is met, how often, and how large it is there. Of several, the first that fits counts.
@@ -37,8 +38,12 @@ public struct Haunt
     public float deeper, shallower; // than this many metres; 0 is no limit
     public float chance;         // that it is this kind and none of those further up in the table
     public float rain;           // times the chance in steady rain; 0 means no difference
+    public bool weedy, timbered; // keeps to such cover: met twice as often in the thick of it as on open water
     public float pull;           // in newtons per kilogram, where it differs from the rest of the kind
     public float small, large, rare; // kilograms, and how strongly the small ones outnumber the large
+
+    float Cover(in Spot s) => weedy ? Mathf.Lerp(0.7f, 1.4f, s.weeds) : timbered ? Mathf.Lerp(0.7f, 1.4f, s.timber) : 1;
+    public float Chance(in Spot s) => chance * Cover(s) * (rain > 0 ? Mathf.Lerp(1, rain, s.rain) : 1);
 
     public bool Fits(in Spot s) => (waters & s.waters) != 0 && s.depth > deeper && (shallower == 0 || s.depth < shallower)
         && (from == to || (from < to ? s.hour > from && s.hour < to : s.hour > from || s.hour < to));
@@ -125,8 +130,8 @@ public sealed class Species
             nature = new() { look = new(1.5f, 4), pause = new(0.8f, 2.2f), fewest = 1, most = 3, pluck = new(0.005f, 0.011f), keeps = new(2.4f, 3.6f), takes = 0.02f, lifts = true, runs = new(0.8f, 1.8f), rests = new(0.6f, 1.4f), resting = 0.4f, tires = 11, pace = 0.3f, veers = 105, wriggle = 0.7f },
             haunts = new Haunt[]
             {
-                new() { waters = Waters.Lake, from = 4.2f, to = 8.3f, deeper = 0.85f, shallower = 1.7f, chance = 0.6f, rain = 0.5f, small = 0.08f, large = 0.95f, rare = 1.9f },
-                new() { waters = Waters.Bay, from = 4.2f, to = 9.5f, deeper = 0.85f, shallower = 2.2f, chance = 0.45f, small = 0.1f, large = 1.1f, rare = 1.7f },
+                new() { waters = Waters.Lake, from = 4.2f, to = 8.3f, deeper = 0.85f, shallower = 1.7f, weedy = true, chance = 0.6f, rain = 0.5f, small = 0.08f, large = 0.95f, rare = 1.9f },
+                new() { waters = Waters.Bay, from = 4.2f, to = 9.5f, deeper = 0.85f, shallower = 2.2f, weedy = true, chance = 0.45f, small = 0.1f, large = 1.1f, rare = 1.7f },
             },
         },
         new()
@@ -137,8 +142,8 @@ public sealed class Species
             nature = new() { look = new(3, 7), pause = new(1.6f, 4.5f), fewest = 4, most = 8, pluck = new(0.006f, 0.022f), keeps = new(2.2f, 3.4f), takes = 0.07f, runs = new(6, 11), rests = new(2, 4), resting = 0.35f, tires = 17, pace = 0.85f, veers = 35, wriggle = 0.5f },
             haunts = new Haunt[]
             {
-                new() { waters = Waters.Bay, from = 12.5f, to = 20.4f, deeper = 1.2f, chance = 0.4f, rain = 1.3f, small = 1.4f, large = 6.5f, rare = 1.9f },
-                new() { waters = Waters.Bay, from = 20.4f, to = 24, deeper = 1.2f, chance = 0.15f, small = 1.4f, large = 6.5f, rare = 1.9f },
+                new() { waters = Waters.Bay, from = 12.5f, to = 20.4f, deeper = 1.2f, timbered = true, chance = 0.4f, rain = 1.3f, small = 1.4f, large = 6.5f, rare = 1.9f },
+                new() { waters = Waters.Bay, from = 20.4f, to = 24, deeper = 1.2f, timbered = true, chance = 0.15f, small = 1.4f, large = 6.5f, rare = 1.9f },
             },
         },
         new()
@@ -227,7 +232,7 @@ public sealed class Species
             foreach (var h in s.haunts)
             {
                 if (!h.Fits(spot)) continue;
-                float chance = h.chance * s.Taste(spot.offer) * (h.rain > 0 ? Mathf.Lerp(1, h.rain, spot.rain) : 1);
+                float chance = h.Chance(spot) * s.Taste(spot.offer);
                 if (chance < 1 && roll() >= chance || s.single && gone(s)) break;
                 kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(roll(), h.rare));
                 strength = s.might + (h.pull > 0 ? h.pull : s.pull) * kg;

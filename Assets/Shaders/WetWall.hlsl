@@ -22,6 +22,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Drench(input.color.b, streak, surfaceData);
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // What the fall, the mist and the sunlit side opposite throw back, which the light of the open sky does not know.
-    builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.2 * _FallShade.y);
+    // The valley floor before it lies in the sun even while the wall has none.
+    builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.07 + 0.13 * _FallShade.y);
 #endif
 }

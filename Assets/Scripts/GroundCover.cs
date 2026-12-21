@@ -12,15 +12,20 @@ public class GroundCover : MonoBehaviour
     public Plant[] plants;
     /// Metres of grass around the camera.
     public static float Reach = 55;
+    /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
+    public const int Flowers = 5, Stones = 8;
 
     const float Cell = 8, Spacing = 1.15f;
-    static readonly float[] LodEnds = { 6, 16 };
+    static readonly float[] LodEnds = { 10, 20 };
     static readonly int WalkerId = Shader.PropertyToID("_Walker");
 
     class Patch { public Matrix4x4[][] at; public Bounds bounds; }
 
     readonly Dictionary<Vector2Int, Patch> cells = new();
     readonly List<Vector2Int> old = new();
+    /// Cells around the camera, nearest first: what is behind near blades is then dropped before it is shaded.
+    readonly List<Vector2Int> rings = new();
+    int ringed;
     readonly Plane[] frustum = new Plane[6];
     Matrix4x4[][] batch;
     int[] count;
@@ -44,29 +49,52 @@ public class GroundCover : MonoBehaviour
         GeometryUtility.CalculateFrustumPlanes(eye, frustum);
         var here = new Vector2Int(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
         int far = Mathf.CeilToInt(Reach / Cell), grown = 0;
-        for (int z = -far; z <= far; z++)
-            for (int x = -far; x <= far; x++)
+        if (ringed != far)
+        {
+            ringed = far;
+            rings.Clear();
+            for (int z = -far; z <= far; z++) for (int x = -far; x <= far; x++) rings.Add(new Vector2Int(x, z));
+            rings.Sort((a, b) => a.sqrMagnitude - b.sqrMagnitude);
+        }
+        foreach (var ring in rings)
+        {
+            var key = here + ring;
+            var mid = new Vector2((key.x + 0.5f) * Cell, (key.y + 0.5f) * Cell);
+            float away = Mathf.Max(0, Vector2.Distance(mid, new Vector2(p.x, p.z)) - Cell * 0.5f);
+            if (away > Reach) continue;
+            if (!cells.TryGetValue(key, out var patch))
             {
-                var key = here + new Vector2Int(x, z);
-                var mid = new Vector2((key.x + 0.5f) * Cell, (key.y + 0.5f) * Cell);
-                float away = Mathf.Max(0, Vector2.Distance(mid, new Vector2(p.x, p.z)) - Cell * 0.5f);
-                if (away > Reach) continue;
-                if (!cells.TryGetValue(key, out var patch))
-                {
-                    // Spread new growth over frames, except right at the feet.
-                    if (grown > 6 && away > 20) continue;
-                    cells[key] = patch = Grow(key);
-                    grown++;
-                }
-                if (patch == null || !GeometryUtility.TestPlanesAABB(frustum, patch.bounds)) continue;
-                int lod = away < LodEnds[0] ? 0 : away < LodEnds[1] ? 1 : 2;
-                for (int k = 0; k < plants.Length; k++) Queue(k, lod, patch.at[k]);
+                // Spread new growth over frames, except right at the feet.
+                if (grown > 6 && away > 20) continue;
+                cells[key] = patch = Grow(key);
+                grown++;
             }
+            if (patch == null || !GeometryUtility.TestPlanesAABB(frustum, patch.bounds)) continue;
+            // Near plants have thousands of faces each, so there every single one is chosen by its own distance and left out beside the picture.
+            bool close = away < LodEnds[1];
+            for (int k = 0; k < plants.Length; k++) if (close) Pick(k, patch.at[k], p); else Queue(k, 2, patch.at[k]);
+        }
         for (int i = 0; i < batch.Length; i++) Draw(i);
 
         old.Clear();
         foreach (var key in cells.Keys) if (Mathf.Max(Mathf.Abs(key.x - here.x), Mathf.Abs(key.y - here.y)) > far + 2) old.Add(key);
         foreach (var key in old) cells.Remove(key);
+    }
+
+    void Pick(int plant, Matrix4x4[] at, Vector3 from)
+    {
+        const float around = 1.8f; // metres from the root that a plant with its sway never leaves
+        for (int i = 0; i < at.Length; i++)
+        {
+            var root = new Vector3(at[i].m03, at[i].m13, at[i].m23);
+            bool seen = true;
+            for (int f = 0; f < 4 && seen; f++) seen = frustum[f].GetDistanceToPoint(root) > -around;
+            if (!seen) continue;
+            float away = (root - from).sqrMagnitude;
+            int slot = plant * 3 + (away < LodEnds[0] * LodEnds[0] ? 0 : away < LodEnds[1] * LodEnds[1] ? 1 : 2);
+            if (count[slot] == 1023) Draw(slot);
+            batch[slot][count[slot]++] = at[i];
+        }
     }
 
     void Queue(int plant, int lod, Matrix4x4[] at)
@@ -112,10 +140,22 @@ public class GroundCover : MonoBehaviour
                 float s = (i + R()) / across, t = (j + R()) / across, u = u0 + s * span, v = v0 + t * span;
                 int a = Mathf.Min((int)(s * (wide - 1)), wide - 1), b = Mathf.Min((int)(t * (wide - 1)), wide - 1);
                 float grass = paint[b, a, 0], forest = paint[b, a, 1], roll = R(), pick = R(), turn = R() * 360, size = 0.75f + R() * 0.6f;
-                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * 0.95f + forest * 0.35f ? (int)(pick * 2.999f) : -1;
+                // Grass stands in tussocks with short turf between; each sort of flower keeps to its own places, and a few stones lie half in the ground.
+                float wx = origin.x + u * data.size.x + 5000, wz = origin.z + v * data.size.z + 5000;
+                float tussock = Mathf.Clamp01((Mathf.PerlinNoise(wx / 11, wz / 11) * 0.55f + Mathf.PerlinNoise(wx / 2.9f, wz / 2.9f) * 0.45f - 0.3f) * 2.4f);
+                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * Mathf.Lerp(0.7f, 1, tussock) + forest * 0.35f ? (int)(pick * 2.999f) : -1;
+                if (kind is >= 0 and < 3) size *= Mathf.Lerp(0.7f, 1.3f, tussock);
+                float rare = R();
+                if (grass > 0.45f && plants.Length > Stones)
+                {
+                    int sort = (int)(pick * 2.999f);
+                    if (rare < 0.8f * Mathf.Clamp01((Mathf.PerlinNoise(wx / 17 + sort * 37, wz / 17) - 0.58f) * 5)) (kind, size) = (Flowers + sort, 0.8f + 0.4f * roll);
+                    else if (rare > 0.975f) (kind, size) = (Stones + (pick < 0.5f ? 0 : 1), 0.16f + 0.34f * roll * roll);
+                }
                 var up = data.GetInterpolatedNormal(u, v);
                 if (kind < 0 || up.y < 0.8f) continue;
                 float y = data.GetInterpolatedHeight(u, v) + origin.y;
+                if (y < -0.02f) continue; // the mud of the lake is painted like the floor of the wood, but no fern grows there
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y);
                 lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z),
                     Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), new Vector3(size, size * (0.8f + pick * 0.5f), size)));

@@ -7,8 +7,11 @@ public class Lamp : MonoBehaviour
     public Renderer wick, halo;
 
     static readonly int Emissive = Shader.PropertyToID("_EmissiveColor"), Tint = Shader.PropertyToID("_UnlitColor");
-    MaterialPropertyBlock block;
+    /// Their own materials: touching a renderer itself every frame makes the engine sort every tree again.
+    Material ember, glare;
     float candela;
+
+    void OnDestroy() { Destroy(ember); Destroy(glare); }
 
     void LateUpdate()
     {
@@ -19,19 +22,22 @@ public class Lamp : MonoBehaviour
 
     public void Show(float night, Vector3 eye, float t)
     {
-        block ??= new MaterialPropertyBlock();
+        if (!ember)
+        {
+            wick.sharedMaterial = ember = new Material(wick.sharedMaterial);
+            halo.sharedMaterial = glare = new Material(halo.sharedMaterial);
+        }
         if (candela == 0) candela = flame.intensity;
         float burn = night * (0.9f + 0.1f * Mathf.PerlinNoise(t * 3, 0.5f) - 0.12f * Mathf.Max(0, Mathf.PerlinNoise(t * 0.8f, 7) - 0.7f));
-        flame.enabled = wick.enabled = halo.enabled = burn > 0.01f;
-        if (!flame.enabled) return;
+        bool burns = burn > 0.01f;
+        if (halo.enabled != burns) flame.enabled = wick.enabled = halo.enabled = burns;
+        if (!burns) return;
         flame.intensity = candela * burn;
-        block.SetColor(Emissive, new Color(1, 0.5f, 0.16f) * 900 * burn);
-        wick.SetPropertyBlock(block);
+        ember.SetColor(Emissive, new Color(1, 0.5f, 0.16f) * 900 * burn);
         // The flame itself is far below a pixel across the lake; its glare is what the eye sees.
         float away = Vector3.Distance(eye, halo.transform.position);
         halo.transform.localScale = Vector3.one * Mathf.Max(0.13f, away * 0.011f);
         halo.transform.rotation = Quaternion.LookRotation(halo.transform.position - eye);
-        block.SetColor(Tint, new Color(1, 0.56f, 0.22f, burn * Mathf.Lerp(0.15f, 1, away / 60) * Mathf.Exp(-away * Weather.Now.Rain / 900)));
-        halo.SetPropertyBlock(block);
+        glare.SetColor(Tint, new Color(1, 0.56f, 0.22f, burn * Mathf.Lerp(0.15f, 1, away / 60) * Mathf.Exp(-away * Weather.Now.Rain / 900)));
     }
 }

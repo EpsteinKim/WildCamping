@@ -194,7 +194,7 @@ public class Shallows : MonoBehaviour
         float floor = life.GroundAt(at);
         if (hidden && shoal != null && shoal.fish.Count == 0 && floor < -0.3f && floor > -1 && Wildlife.During(5, 20.5f) > 0.5f) shoal.Settle(new Vector3(at.x, floor, at.z));
         else if (hidden && fly != null && !fly.fly && !Wildlife.Raining && Wildlife.During(8.5f, 18.4f) > 0.5f) fly.Settle(new Vector3(at.x, floor, at.z));
-        else if (floor < -0.5f && Random.value < 0.12f * Mathf.Max(Wildlife.During(4.5f, 8), Wildlife.During(17.5f, 20.5f))) life.Get<Rings>()?.Rise(at);
+        else if (floor < -0.5f && Random.value < 0.12f * Mathf.Max(Wildlife.During(4.5f, 8), Wildlife.During(17.5f, 20.5f))) life.Get<Rings>()?.Rise(at, life.Depth(at));
     }
 
     // ---------------------------------------------------------------- the question
@@ -213,6 +213,18 @@ public class Shallows : MonoBehaviour
             else c.edge = Mathf.Max(c.edge, near);
         }
         return c;
+    }
+
+    /// Whether lily pads shade the water there.
+    public static bool Shaded(Vector3 p) => here && here.Near(p, 1.3f, s => here.plants[s.plant].kind == Kind.Lily) > 0;
+
+    /// Whether one can look from one place to another without reeds or sedge between.
+    public static bool Open(Vector3 from, Vector3 to)
+    {
+        if (!here) return true;
+        float far = Vector3.Distance(from, to);
+        for (float d = 0.5f; d < far; d += 0.6f) if (here.Near(Vector3.Lerp(from, to, d / far), 0.9f, s => here.plants[s.plant].kind <= Kind.Sedge) > 0) return false;
+        return true;
     }
 
     /// 1 within `reach` metres of the line between two points, 0 from four metres further out.

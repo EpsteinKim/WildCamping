@@ -141,13 +141,13 @@ Footsteps hears the painted ground, or, on any collider, rock for names starting
 - After rain, on grass and forest floor, a soft wet squelch in each step by Weather.Now.Wet, so it dries as the ground does (Footsteps). Not in the sound check; compiled and unit tests only.
 
 ## Night water, 2026-12-21
-Made, from what is in integrate 0fafe34 (the methods and fish agents' night work was not merged yet):
+Made on integrate 0fafe34, hooked to Lamplight (methods agent, c5833cb) on 893d565:
 - The lantern hisses while lit (Camp/lantern, a thin hiss with the flame's flutter, -36 LUFS, half the effects level, 0.5 m near; ChoreSounds).
-- NightWater (on Ambience): at night, a lit lantern within 40 m of the ear, wind under 5.5 and no rain, every 8 to 25 s a moth falls on the water 1.2 to 4 m from the lantern (its wings on the surface, Ambience/moth lower, and tiny rings); half of them are taken by a small fish 0.6 to 3 s later (Rise/dimple and rings). Checked: hiss 0.50, 3 moths and 1 dimple in 24 s when forced every 4 s.
+- NightWater (on Ambience): while Lamplight.At holds (lit, set down, by water, night), within 40 m of the ear, wind under 5.5 and no rain, every 8 to 25 s a moth falls on the water 1.2 to 4 m out on the side the lantern faces (Lamplight.Toward; lake or tarn); its wings on the surface (Ambience/moth lower) and tiny rings; half are taken by a small fish 0.6 to 3 s later (Rise/dimple and rings). Checked (run-23): Lamplight true, hiss 0.11 from 1.5 m, 6 moths and 3 dimples in 24 s when forced every 4 s.
 - On a still night the float's plop, plucks and take carry up to half as far again (FishingSounds.Carry, from wind 5 down to 2).
 - A catfish: plucks and take at the float are soft, and a low slow gulp is felt at the rod (Fishing/suck). Not in the check.
 - Loons call now and then deep in the night too (0.3 of the evening rate, 23:00 to 02:00); owls were already there.
-Hookup for the fish agent: a predator at the edge of the light calls `NightWater.Slash(at, kg, model)` (a burst by kind and weight that carries 1.3 times as far) and draws its own rings. Small fish of its own taking moths can call `FishWater.Say(FishWater.Mark.Dimple, at, kg, 0.8f)`; then drop NightWater's own dimple (Taken) to avoid doubles.
+- A predator's rush into the small fish at the edge of the light (Holding.Prowl) now calls `NightWater.Slash(top, f.kg, g.who.model)`: a burst by kind and weight (a carp wallows, a mandarin fish strikes) that carries 1.3 times as far, instead of a borrowed bolt at 0.8 kg. Not in the check (needs a prowling fish). If small fish of their own take the moths, call `FishWater.Say(FishWater.Mark.Dimple, at, kg, 0.8f)` there and drop NightWater.Taken.
 
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
@@ -160,7 +160,7 @@ Hookup for the fish agent: a predator at the edge of the light calls `NightWater
 
 ## State on 2026-12-21
 Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 137 passed, 0 failed (SoundTests: the voice of each kind).
-Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-21 (-w): 63 ok, 0 WRONG, no exception in the player log. Before it run-18: 60 ok. Before it run-15: 59 ok (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-23: 63 ok, 0 WRONG, no exception in the player log (world built in run-22). Before it run-18: 60 ok. Before it run-15: 59 ok (run-14, -w, the same). Earlier run-13 (-w) it also covers unhook, the four climbing sounds and a rill 3 m off (0.12 at the ear). Earlier run-12: Wallow +29 dB, slurp +24, strike +25 over silence at 8 m for 0.7 kg; deer, moth and the four camera sounds each heard once. A build from a saved scene older than the code (integrate run-01) throws in HotStone, Spring and others and is no measure: rebuild the world first; a WAV of each part in that folder.
 
 What the check measures now:
 - "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.

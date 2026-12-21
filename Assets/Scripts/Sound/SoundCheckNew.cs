@@ -201,12 +201,16 @@ public static partial class SoundCheck
             if (lamp && night)
             {
                 day.Show(23);
-                lamp.lantern.position = shoreline + Vector3.up * 0.1f;
+                // On the bank a step from water deep enough for Lamplight (0.2 m within 2.5 m).
+                var stand = edge + Vector3.right * 1.5f;
+                while (High(stand) < Wildlife.Still(stand) && stand.x < home.x) stand.x += 0.25f;
+                lamp.lantern.position = new Vector3(stand.x, High(stand) + 0.1f, stand.z);
+                Put(stand + Vector3.right * 1.5f);
                 typeof(Lantern).GetMethod("Light", Hidden).Invoke(lamp, new object[] { true });
                 yield return For(1);
                 Open();
                 for (int i = 0; i < 6; i++) { typeof(NightWater).GetField("next", Hidden).SetValue(night, 0f); yield return For(4); }
-                Expect(Loudest("lantern") > 0.05f && Times("moth") >= 2, $"by the lantern at night: hiss {Loudest("lantern"):0.00}, moths on the water {Times("moth")}, dimples {Times("dimple")}, force {Wind.Force:0.0}");
+                Expect(Lamplight.At.HasValue && Loudest("lantern") > 0.05f && Times("moth") >= 2, $"by the lantern at night (Lamplight {Lamplight.At.HasValue}): hiss {Loudest("lantern"):0.00}, moths on the water {Times("moth")}, dimples {Times("dimple")}, force {Wind.Force:0.0}");
                 Close("new-night-lantern");
                 typeof(Lantern).GetMethod("Light", Hidden).Invoke(lamp, new object[] { false });
             }

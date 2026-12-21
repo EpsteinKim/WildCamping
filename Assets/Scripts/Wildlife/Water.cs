@@ -80,11 +80,46 @@ public class Rings : Creature
         o.decal.gameObject.SetActive(true);
     }
 
-    public void Spray(Vector3 at, int drops)
+    /// How hard something hits the water: 1 a fish of a kilogram falling at 1.5 m/s; roughly as its momentum. Small fish stay small.
+    public static float Heft(float kg, float fall) => Mathf.Clamp(Mathf.Sqrt(kg) * (0.4f + 0.4f * Mathf.Abs(fall)), 0.3f, 2.2f);
+
+    /// Drops thrown up from `at`, more and higher with `heft` (see Heft). From 4 drops on it is something breaking the surface: white foam, and above heft 0.8 a crown of water round it.
+    public void Spray(Vector3 at, int drops, float heft = 1)
     {
         spray.transform.position = at;
-        spray.Emit(drops * 3);
-        if (drops >= 4 && foam) foam.Emit(1 + drops / 4); // a fish through the surface, not a drip or a wading step
+        float lift = Mathf.Sqrt(heft);
+        var e = new ParticleSystem.EmitParams();
+        for (int i = 0, n = Mathf.RoundToInt(drops * 3 * heft); i < n; i++)
+        {
+            var round = Quaternion.Euler(0, Random.Range(0, 360f), 0);
+            e.position = at + round * Vector3.forward * Random.Range(0, 0.06f * heft);
+            e.velocity = round * Quaternion.Euler(Random.Range(0, 42f), 0, 0) * Vector3.up * (Random.Range(0.7f, 2.3f) * lift);
+            spray.Emit(e, 1);
+        }
+        if (drops < 4 || !foam) return; // a drip or a wading step
+        var white = new ParticleSystem.EmitParams();
+        for (int i = 0; i < 1 + drops / 4; i++)
+        {
+            white.startSize = Random.Range(0.07f, 0.16f) * heft;
+            white.position = at + Random.insideUnitSphere * 0.04f * heft + Vector3.up * white.startSize * 0.4f; // a face-on blot cut by the surface shows a straight edge
+            white.velocity = Vector3.up * (Random.Range(0.15f, 0.6f) * lift);
+            foam.Emit(white, 1);
+        }
+        if (heft < 0.8f) return;
+        // The crown: a ring of water thrown up and out where the body went in, white at its foot.
+        int ring = Mathf.RoundToInt(14 * heft);
+        for (int i = 0; i < ring; i++)
+        {
+            var out_ = Quaternion.Euler(0, 360f * i / ring + Random.Range(-8f, 8f), 0) * Vector3.forward;
+            e.position = at + out_ * 0.08f * heft;
+            e.velocity = out_ * Random.Range(0.6f, 1.1f) * lift + Vector3.up * Random.Range(1.3f, 2.1f) * lift;
+            spray.Emit(e, 1);
+            if (i % 2 != 0) continue;
+            white.startSize = Random.Range(0.04f, 0.07f) * heft;
+            white.position = at + out_ * 0.09f * heft + Vector3.up * white.startSize * 0.4f;
+            white.velocity = out_ * 0.18f * lift + Vector3.up * Random.Range(0.5f, 0.8f) * lift;
+            foam.Emit(white, 1);
+        }
     }
 
     /// A single drop that falls from a wet thing.

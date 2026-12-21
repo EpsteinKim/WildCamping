@@ -67,6 +67,7 @@ public class FishingSim
     public Vector3 FloatPosition { get; private set; } // its middle
     public Vector3 HookPosition { get; private set; }
     public Vector3 FishPosition { get; private set; }
+    public Vector3 FishVelocity => fish.Velocity;
     public FishState Fish { get; private set; }
     public float Stamina { get; private set; }
     public float Tension => line.Tension;

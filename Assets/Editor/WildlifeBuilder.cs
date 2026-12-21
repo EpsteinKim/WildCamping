@@ -179,7 +179,7 @@ public static class WildlifeBuilder
         go.transform.rotation = Quaternion.Euler(-90, 0, 0);
         var p = go.AddComponent<ParticleSystem>();
         var main = p.main;
-        main.playOnAwake = false; main.loop = false; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 160; main.gravityModifier = 1;
+        main.playOnAwake = false; main.loop = false; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 240; main.gravityModifier = 1;
         main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.8f); // long enough to come down again: the surface ends them
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 2.3f);
         main.startSize = new ParticleSystem.MinMaxCurve(0.003f, 0.009f);
@@ -201,7 +201,7 @@ public static class WildlifeBuilder
         fgo.transform.SetParent(go.transform, false);
         var f = fgo.AddComponent<ParticleSystem>();
         var fm = f.main;
-        fm.playOnAwake = false; fm.loop = false; fm.simulationSpace = ParticleSystemSimulationSpace.World; fm.maxParticles = 24; fm.gravityModifier = 0.6f;
+        fm.playOnAwake = false; fm.loop = false; fm.simulationSpace = ParticleSystemSimulationSpace.World; fm.maxParticles = 48; fm.gravityModifier = 0.25f;
         fm.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f);
         fm.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.6f);
         fm.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.16f);

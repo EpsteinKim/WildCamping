@@ -161,7 +161,7 @@ public static class LandingCheck
         var life = Object.FindAnyObjectByType<Wildlife>();
         var rings = life.Get<Rings>();
         Set(rings, "wait", 1e9f); // no rises of its own
-        if (!life.transform.Find("Spray/Foam"))
+        if (!life.transform.Find("Spray/Foam") || life.transform.Find("Spray").GetComponent<ParticleSystem>().main.maxParticles < 240 || life.transform.Find("Spray/Foam").GetComponent<ParticleSystem>().main.gravityModifierMultiplier > 0.3f)
         {
             // The scene is older than the builder: put the new spray in, as WildlifeBuilder would.
             Object.DestroyImmediate(life.transform.Find("Spray").gameObject);
@@ -190,15 +190,19 @@ public static class LandingCheck
         {
             One("1-take-on-the-fly", () => { rings.Drop(at, 1.1f, 0.8f); rings.Spray(at, 5); }, 0.12f);
             One("2-leap-out", () => rings.Spray(at, 5), 0.15f);
-            One("3-falls-back", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 0.12f);
-            One("4-falls-back-later", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 0.35f);
-            One("5-slap-at-a-rise", () => { rings.Drop(at, 3.2f, 1.3f); rings.Spray(at, 14); }, 0.1f);
+            // As Angler.Burst on FishingEvent.FellBack: a trout of 1.5 kg back from a leap at 2.5 m/s, then a 150 g one.
+            float trout = Rings.Heft(1.5f, 2.5f), small = Rings.Heft(0.15f, 2f);
+            Debug.Log($"LANDING heft trout {trout:0.00}, small {small:0.00}");
+            One("3-trout-falls-back", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9, trout); }, 0.12f);
+            One("4-trout-falls-back-later", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9, trout); }, 0.3f);
+            One("5-small-fish-falls-back", () => { rings.Drop(at, 1.2f, 1); rings.Spray(at, 9, small); }, 0.12f);
         }
         else
         {
             One("6-rings-half-a-second", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 0.6f, 45);
             One("7-rings-a-second-and-a-half", () => { rings.Drop(at, 1.5f, 1); rings.Spray(at, 9); }, 1.5f, 45);
             One("8-release-kick", () => { rings.Drop(at, 1.7f, 0.99f); rings.Spray(at, 8); }, 0.1f);
+            One("5b-slap-at-a-rise", () => { rings.Drop(at, 3.2f, 1.3f); rings.Spray(at, 14, Rings.Heft(1.2f, 1.5f)); }, 0.1f);
             spray.Clear();
             cam.transform.SetLocalPositionAndRotation(home, Quaternion.Euler(6, 0, 0));
             Land("무지개송어", 0.8f, 1.5f);

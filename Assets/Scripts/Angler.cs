@@ -270,8 +270,8 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Say("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
             case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && Hint.First("slide"): Hint.Say("찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다"); break;
-            case FishingEvent.Leapt: Burst(0.7f, 5); break;
-            case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9); break;
+            case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
+            case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }
     }
 
@@ -826,13 +826,13 @@ public partial class Angler : MonoBehaviour
     }
 
     /// Where a fish goes through the surface.
-    void Burst(float reach, int drops)
+    void Burst(float reach, int drops, float heft)
     {
         var at = Sim.FishPosition;
         at.y = waterAt;
         if (!life) return;
         if (last == water || last && last == Tarn.Water) life.Get<Rings>().Drop(at, reach, 1);
-        life.Get<Rings>().Spray(at, drops);
+        life.Get<Rings>().Spray(at, drops, heft);
     }
 
     void Ripple(float reach, float force, int drops)

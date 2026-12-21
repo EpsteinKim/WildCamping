@@ -225,3 +225,8 @@ Shared files touched: Angler, Notebook, Journal, Kettle, CampBuilder, BodyBuilde
 - Now: Assets/Shaders/Spray.shader, lit by the sky and the sun like Smoke. WildlifeBuilder.Spray: drops are stretched billboards along their flight, ended by a collision plane level with where they were thrown (lifetime 0.5-0.8 s, so they come down instead of vanishing in the air), and a child Foam system: 1 + drops/4 white ragged puffs when drops >= 4 (fish, birds, the bather; not drips or wading steps). Particle caps 160 + 24.
 - Angler: while a landed fish is out of the water and not kneeling, drops fall from the lowest point of its picture (Fish.Looks bounds), every 0.05 s at first, slowing, none after 30 s of air. Timing, events and the fights are untouched.
 - The Lake scene needs WorldBuilder.Build for the new spray (spray.mat, foam.mat in Assets/World).
+
+## Twenty-sixth round: a splash as big as the fish
+- Rings.Heft(kg, fall) = clamp(sqrt(kg) * (0.4 + 0.4 * |fall|), 0.3, 2.2); Rings.Spray(at, drops, heft): drops x heft, throw speed x sqrt(heft) (height x heft), foam size x heft, and above heft 0.8 a crown: a ring of 14 x heft streaks thrown up and out plus small white puffs at its foot. Foam is lifted by 0.4 of its size and falls slower (gravity 0.25), or the surface cuts it with a straight edge.
+- Angler.Burst passes Heft(kg, FishingSim.FishVelocity.y) on FellBack and 0.6 of it on Leapt; Risers' slap passes Heft(kg, 1.5). Every other caller keeps heft 1. Caps 240 drops and 48 foam.
+- A 1.5 kg trout at 2.5 m/s is heft 1.71, a 150 g fish 0.46. Before: Logs/landing/50/3-falls-back; after: 53 (3 and 4 trout, 5 small fish), 52/5b-slap-at-a-rise.

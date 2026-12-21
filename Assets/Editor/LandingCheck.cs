@@ -87,6 +87,7 @@ public static class LandingCheck
         Set(angler.Sim, "mass", kg); Set(angler.Sim, "strength", 10 * kg);
         Set(angler.Sim, "fish", Of<object>(angler.Sim, "hook")); // it hangs there, or the line would break
         typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Landed);
+        Set(angler, "air", 0f); // the Landed event does this in play
         Step(wait);
         var fish = Of<Fish>(angler, "fish");
         Debug.Log($"LANDED {kind} {kg} kg, {fish.Length:0.00} m, big {angler.Big}, carried {angler.Carried:0.0}, stem {cam.transform.InverseTransformPoint(angler.Stem.position)}, belly {cam.transform.InverseTransformPoint(angler.Cradle)}");
@@ -96,6 +97,18 @@ public static class LandingCheck
     {
         angler.Reel = true; Step(1 / 60f); angler.Reel = false;
         Debug.Log($"LANDED kneels {angler.Kneeling}");
+    }
+
+    /// A trout held a minute in the air, then let go: held long in the water, moved gently, and off with a wobble. Then one let go at once, off with a kick.
+    public static void Revive()
+    {
+        Open(33.5);
+        Land("무지개송어", 0.7f, 60); Release(); Step(6); Shot("1-reviving-in-the-hand");
+        Step(6.4f); Shot("2-spent-wobbling-off");
+        Step(9);
+        Land("무지개송어", 0.7f, 2); Release(); Step(4.4f); Shot("3-fresh-kicks-away");
+        Debug.Log($"LANDING weak {string.Join(" ", Angler.Catches.Select(c => c.weak))}");
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
     public static void Hold()

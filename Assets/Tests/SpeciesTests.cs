@@ -228,6 +228,17 @@ public class SpeciesTests
     }
 
     [Test]
+    public void AFishLongOutOfTheWaterNeedsLongerInIt()
+    {
+        Assert.That(Revival.Tired(5, false), Is.Zero, "landed and let go at once");
+        Assert.That(Revival.Tired(30, false), Is.GreaterThan(Revival.Tired(30, true)), "a big fish lasts longer in the air");
+        Assert.That(Revival.Holding(Revival.Tired(40, false), false), Is.GreaterThan(Revival.Holding(Revival.Tired(20, false), false)));
+        Assert.That(Revival.Holding(0.5f, true), Is.LessThan(Revival.Holding(0.5f, false)), "running water revives it sooner");
+        Assert.That(Revival.Weak(Revival.Tired(25, false)), Is.False);
+        Assert.That(Revival.Weak(Revival.Tired(60, false)), Is.True, "a minute in the hands is too long for a small trout");
+    }
+
+    [Test]
     public void EveryEntryIsWhole()
     {
         Assert.That(Species.All.Select(s => s.name).Distinct().Count(), Is.EqualTo(Species.All.Length));

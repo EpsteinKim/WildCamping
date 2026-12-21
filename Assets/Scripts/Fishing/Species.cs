@@ -15,6 +15,7 @@ public struct Catch
     public double hours; // in-game, since the first midnight
     public string where;
     public bool released;
+    public bool weak; // let go after too long out of the water: it wobbled off
 }
 
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.

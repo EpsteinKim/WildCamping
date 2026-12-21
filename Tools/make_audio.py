@@ -764,7 +764,7 @@ def kinds():
     # The hook comes out of the jaw: a small wet give and the tick of the barb.
     for i in range(3):
         x = put(silence(0.25), noise(0.04, 800, 4000) * fade(0.04, 0.01) * 0.3, 0)
-        save(f"Fishing/unhook_{i}", edges(put(x, ring([rng.uniform(4200, 5600), 8300], [0.003, 0.0015], [1, 0.4], 0.03), rng.uniform(0.02, 0.04), 0.6), 0.001, 0.05), -33)
+        save(f"Fishing/unhook_{i}", edges(put(x, ring([rng.uniform(4200, 5600), 8300], [0.003, 0.0015], [1, 0.4], 0.03), rng.uniform(0.02, 0.04), 0.6), 0.001, 0.05),-27)
     # A karabiner snaps into the eye of a piton.
     for i in range(3):
         x = put(silence(0.35), ring([rng.uniform(2900, 3500), 5100, 7700], [0.012, 0.008, 0.004], [1, 0.6, 0.4], 0.3), 0)

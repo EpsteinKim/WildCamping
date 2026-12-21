@@ -176,6 +176,12 @@ Looked over cast, hook, fight, land, release and cook again on integrate e6aa15c
 - Fillets skin-down or flesh-down: not done; the cooking model has no skin side for a fillet (only left and right flanks of a whole fish), so there is nothing to follow. Whole fish already crackle as the browned skin comes off when turned.
 Compile and unit tests (176) only.
 
+## Loudness balance of the fishing loop, 2026-12-22 (integrate 1cec431)
+Measured: each clip's loudest 400 ms (momentary loudness, Blender's decoder), plus 20 log10 of the code's volume times the distance gain (near / distance beyond `near`), at typical places: hand 0.5 m, float 12 m, fish 10 m, line entry 8 m, bow 2.5 m. Reference at the camp shore: lapping -24 dB, open wind -30 dB.
+Within -45 to -24 and left alone: cast -37, fly stroke -39, shoot up to -38, line in the air up to -33, float plop -33, spoon -33, minnow -31, nibble -32, take -26, catfish suck -37, lure knock -31, strike thrash -31, reel -40, drag up to -31, fly drag up to -30, strain up to -24 (only near breaking), hum up to -32, 3 kg slap -24, landing -31, wriggle -43, arm kick -37, let-go dip -37 and bolt -34, strip -40, back-cast tug -34, snap -27, pickup -44, anchor plunge -29 and rope in -38, stone boil up to -32 and fat -35, spoon throb -33.
+Lost against the shore and raised (character unchanged): fly landing -49 to -40 (near 6 to 12 m, 0.5 to 0.7), line cut -51 to -41 (near 3 to 8 m, top 0.5 to 0.6), wake -42 to -38 (near 5 to 8 m), 0.05 kg fish falling back -55 to -46 and 0.5 kg -36 to -32 (one's own fish carries twice as far, as the awaited rise does; heft floor 0.35 to 0.5), drips -49 to -43 (0.04-0.14 to 0.1-0.3), unhook -50 to -37 (volume 0.45 to 1 and the file +6 dB), mend -53 to -40 (near 4 to 9 m, 0.5 to 1), anchor rope out -41 to -38 (0.5 to 0.7). Left quiet on purpose: the anchor's bottom knock (-45, felt more than heard).
+No outlier stood out loud. Compile and unit tests only.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

@@ -21,7 +21,7 @@ public class BoatSounds : MonoBehaviour
         if (down)
         {
             Voices.Play(now.plunges, bow, 0.8f, 3, 1, 0.06f);
-            Voices.Play(now.ropeOut, bow + Vector3.up * 0.3f, 0.5f, 1.5f, Mathf.Lerp(1.1f, 0.9f, Mathf.InverseLerp(1, 8, depth)), 0.05f);
+            Voices.Play(now.ropeOut, bow + Vector3.up * 0.3f, 0.7f, 1.5f, Mathf.Lerp(1.1f, 0.9f, Mathf.InverseLerp(1, 8, depth)), 0.05f);
             // It sinks at about a metre and a half a second; the knock comes up the rope into the hull.
             now.StartCoroutine(After(Mathf.Clamp(depth / 1.5f, 0.4f, 6), () => Voices.Play(now.bottoms, bow, 0.45f, 2, 1, 0.08f)));
         }

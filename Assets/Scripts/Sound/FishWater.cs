@@ -39,10 +39,10 @@ public class FishWater : MonoBehaviour
     }
 
     /// A fish that goes through the surface with force: small ones patter, the large ones slap it.
-    public static void Crash(Vector3 at, float kg, float loud, bool ambience = true, string model = null)
+    public static void Crash(Vector3 at, float kg, float loud, bool ambience = true, string model = null, float carry = 1)
     {
-        if (kg < 0.12f) Say(Mark.Patter, at, kg, loud * 0.7f, ambience, 1, model);
-        else Say(kg > 1.2f ? Mark.Slap : Mark.Burst, at, kg, loud, ambience, 1, model);
+        if (kg < 0.12f) Say(Mark.Patter, at, kg, loud * 0.7f, ambience, carry, model);
+        else Say(kg > 1.2f ? Mark.Slap : Mark.Burst, at, kg, loud, ambience, carry, model);
     }
 
     /// What the animals tell: only how loud it was is known, and each kind of rise has its own loudness (Risers).

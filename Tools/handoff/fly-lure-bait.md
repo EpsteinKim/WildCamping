@@ -319,3 +319,10 @@ What was there: the reel (right) brings the lure in and makes a spoon climb; a l
 - Controls are the existing ones (right and left on keyboard and pad). Hints: from the second lure cast on, once: "감는 방법: 오른쪽 버튼을 꾹 누르면 꾸준히, 끊어 누르면 멈췄다 감기, 감으며 왼쪽 버튼을 톡톡, 바닥까지 가라앉혀 바닥을 끌듯이"; on the first fish hooked on a worked lure, once: "…에 물었다. 물고기마다, 물이 찬지 따뜻한지에 따라 좋아하는 감기가 다르다. 수첩에 적어 둔다".
 - Notebook: each fish hooked on a worked lure is kept as kind and style (save part "retrieves"); the kind's page says "루어는 멈췄다 감기에 물었다 (3번)." for its most frequent style (`Retrieve.Note`, called from Notebook.Notes).
 - No picture: the styles are timing; untested in play whether the stop-and-go and slow roll are told apart as players do them.
+
+# The lure itself matters, and the spoon tells the bottom, 2026-12-22
+
+Why: of the three methods, the lure had the one choice without a consequence: the spoon and the wooden minnow differ in how they move, but every fish came to either alike; and the count-down the lure hint asks for ("속으로 세어 보고") had nothing to end it, so the depth was never read.
+- `Retrieve.LureLiking`: the upper-water hunters (무지개송어, 산천어, 열목어, 자치) want the minnow in low light (before 8.5 h, after 17.5 h, or cloud over 0.6) and the spoon in bright light; the fish of the bed and the deep always the spoon. 1.3 for the right lure, 0.85 for the other, on top of the retrieve style's liking. Notebook line now names the lure: "나무 루어로 멈췄다 감기에 물었다 (2번)." (old saves read as the spoon). Unit test `TheMinnowForLowLightTheSpoonForBright`; 176 pass.
+- The spoon reaching the bed after a cast: the tip springs back, TackleSound.Bump (a soft knock, a light rumble on the pad), and once: "툭, 루어가 바닥에 닿았다. 그때까지 센 수가 이곳의 깊이다". Once a cast; not for the floating minnow.
+- Nothing in float fishing or the fights changed. Untested in play.

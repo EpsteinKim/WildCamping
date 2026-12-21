@@ -1,0 +1,4 @@
+{
+    "name": "WildCamping.Pad",
+    "references": ["Unity.InputSystem"]
+}

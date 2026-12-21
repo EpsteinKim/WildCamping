@@ -205,7 +205,7 @@ public class Rower : Chore
 
     // ---- sitting in it
 
-    static float Axis(Key plus, Key minus) => Keyboard.current is not { } keys || Cursor.lockState != CursorLockMode.Locked ? 0 : (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
+    static float Axis(Key plus, Key minus) => Cursor.lockState != CursorLockMode.Locked ? 0 : Controls.Axis(plus, minus);
 
     void Steer(float dt)
     {

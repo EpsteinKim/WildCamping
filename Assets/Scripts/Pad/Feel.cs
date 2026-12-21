@@ -1,0 +1,106 @@
+using UnityEngine;
+
+/// What the hands feel, sent to the pad: the float, the fish and the line first, then oars, axe, rock and falls. Put on the player by Rumble.
+[DefaultExecutionOrder(100)] // after the Angler has moved the line
+public class Feel : MonoBehaviour
+{
+    Angler angler;
+    FishingSim sim;
+    ClimbSim climbing; // made in the Climber's own Start
+    Climber climber;
+    Chopper chopper;
+    Falls falls;
+    Boat boat;
+    bool stuck;
+
+    void Start()
+    {
+        angler = GetComponent<Angler>();
+        climber = GetComponent<Climber>();
+        chopper = GetComponent<Chopper>();
+        falls = GetComponent<Falls>();
+        if (angler) angler.Did += Did;
+        if (chopper)
+        {
+            chopper.Split += () => Rumble.Kick(Kick.Split);
+            chopper.Stuck += blow => Rumble.Kick(Kick.Wedged, 0.5f + 0.5f * blow);
+            chopper.Missed += () => Rumble.Kick(Kick.Missed);
+        }
+        if (falls)
+        {
+            falls.Landed += metres => Rumble.Kick(Kick.Fall, Mathf.InverseLerp(0, ClimbSim.DeadlyDrop, metres));
+            falls.Died += () => Rumble.Kick(Kick.Death);
+        }
+    }
+
+    void Did(TackleSound what, Vector3 at)
+    {
+        switch (what)
+        {
+            case TackleSound.Bump: Rumble.Kick(Kick.Bump); break;
+            case TackleSound.Take: Rumble.Kick(Kick.Knock, Mathf.Lerp(0.6f, 1, angler.Kilograms)); break;
+        }
+    }
+
+    void Climbed(ClimbEvent e, Vector3 at, float strength)
+    {
+        switch (e)
+        {
+            case ClimbEvent.Grab: Rumble.Kick(Kick.Grab, 0.6f + 0.4f * strength); break;
+            case ClimbEvent.Step: Rumble.Kick(Kick.Grab, 0.4f); break;
+            case ClimbEvent.Slip: Rumble.Kick(Kick.Slip, strength); break;
+            case ClimbEvent.PitonStrike: Rumble.Kick(Kick.Hammer); break;
+            case ClimbEvent.PitonRipped: Rumble.Kick(Kick.Snap); break;
+            case ClimbEvent.RopeCaught: Rumble.Kick(Kick.Fall, 0.8f); break;
+            case ClimbEvent.Bump: Rumble.Kick(Kick.Knocked, strength / 4); break;
+        }
+    }
+
+    void Fished(FishingEvent e)
+    {
+        switch (e)
+        {
+            case FishingEvent.Nibble: Rumble.Kick(Kick.Nibble); break;
+            case FishingEvent.Take: Rumble.Kick(Kick.Take); break;
+            case FishingEvent.Hooked: Rumble.Kick(Kick.Strike, Mathf.Lerp(0.6f, 1, angler.Kilograms / 2)); break;
+            case FishingEvent.Leapt: case FishingEvent.FellBack: Rumble.Kick(Kick.Leap); break;
+            case FishingEvent.LineBroke: Rumble.Kick(Kick.Snap); break;
+            case FishingEvent.Landed: Rumble.Kick(Kick.Landed, Mathf.Lerp(0.5f, 1, angler.Kilograms / 2)); break;
+        }
+    }
+
+    void Rowed(Vector3 at, float hard) => Rumble.Kick(Kick.Oar, hard);
+
+    void Update()
+    {
+        if (climber && climber.Sim != climbing)
+        {
+            if (climbing != null) climbing.Happened -= Climbed;
+            if ((climbing = climber.Sim) != null) climbing.Happened += Climbed;
+        }
+        if (Rower.Under != boat)
+        {
+            if (boat) boat.Dipped -= Rowed;
+            if (boat = Rower.Under) boat.Dipped += Rowed;
+        }
+        if (!angler || !Rumble.On) return;
+        if (angler.Sim != sim)
+        {
+            if (sim != null) sim.Happened -= Fished;
+            if ((sim = angler.Sim) != null) sim.Happened += Fished;
+            stuck = false;
+        }
+        if (sim == null || !angler.enabled) return;
+        if (sim.Stuck != stuck)
+        {
+            if (!sim.LineBroken) Rumble.Kick((stuck = sim.Stuck) ? Kick.Snag : Kick.Freed);
+            stuck = sim.Stuck;
+        }
+        float load = sim.BreakingLoad > 0 ? sim.Tension / sim.BreakingLoad : 0, t = Time.time;
+        var felt = Buzz.Warning(load, t);
+        if (sim.Fish == FishState.Hooked && angler.Who is { } who)
+            felt = Buzz.Mix(felt, Buzz.Fight(load, t, angler.Kilograms, who.nature.wriggle, who.nature.hugs, who.nature.pace));
+        else if (stuck) felt = Buzz.Mix(felt, new Vector2(0.5f * load, 0));
+        Rumble.Hold(felt);
+    }
+}

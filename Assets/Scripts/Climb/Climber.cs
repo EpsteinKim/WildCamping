@@ -110,33 +110,30 @@ public class Climber : MonoBehaviour
     void LateUpdate()
     {
         float dt = Time.deltaTime;
-        var keys = Keyboard.current;
-        var mouse = Mouse.current;
-        if (bot || keys == null || mouse == null || Time.timeScale == 0) return;
+        if (bot || Time.timeScale == 0) return;
         bool active = Cursor.lockState == CursorLockMode.Locked && !falls.Busy;
         Sim.Warm = Warmth.Level;
         if (!Climbing)
         {
             Sim.Rest(dt);
             Settle(dt);
-            if (active && walker.enabled && !walker.HandsFull && !walker.Seated && (!camper || camper.HandsFree)) Haul(dt, keys.fKey.isPressed);
+            if (active && walker.enabled && !walker.HandsFull && !walker.Seated && (!camper || camper.HandsFree)) Haul(dt, Controls.Held(Key.F));
             near = active && walker.enabled && !walker.Seated && !walker.HandsFull && (!camper || camper.HandsFree) && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider && !none[0].collider.GetComponentInParent<CampSpot>();
             if (near) Hint.Offer("E  바위 잡기");
-            if (near && keys.eKey.wasPressedThisFrame) Take();
+            if (near && Controls.Pressed(Key.E)) Take();
             return;
         }
         ClimbInput input = default;
         if (active)
         {
-            Turn(Settings.Look(mouse));
-            bool use = keys.eKey.wasPressedThisFrame, hand = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
+            Turn(Settings.Look());
+            bool use = Controls.Pressed(Key.E), hand = Controls.LeftPressed || Controls.RightPressed;
             if (Sim.State == ClimbState.OnRope && (use || hand) && !Sim.StepOff()) Regrab();
             else if (use) Sim.StepOff();
-            float Axis(Key plus, Key minus) => (keys[plus].isPressed ? 1 : 0) - (keys[minus].isPressed ? 1 : 0);
             input = new ClimbInput
             {
-                Left = mouse.leftButton.isPressed, Right = mouse.rightButton.isPressed, Feet = keys.leftShiftKey.isPressed, Piton = keys.fKey.isPressed,
-                Let = keys.spaceKey.wasPressedThisFrame, Lean = Axis(Key.D, Key.A), Rise = Axis(Key.W, Key.S),
+                Left = Controls.LeftHeld, Right = Controls.RightHeld, Feet = Controls.Held(Key.LeftShift), Piton = Controls.Held(Key.F),
+                Let = Controls.Pressed(Key.Space), Lean = Controls.Axis(Key.D, Key.A), Rise = Controls.Axis(Key.W, Key.S),
             };
         }
         Tick(dt, input);

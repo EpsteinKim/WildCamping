@@ -52,18 +52,17 @@ public class Journal : MonoBehaviour
 
     void Update()
     {
-        var keys = Keyboard.current;
-        if (keys == null || Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
+        if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || walker.HandsFull || walker.Seated ? -1 : Nearest();
         if (sheet && notebook && sheet == notebook.Body) { Hint.Offer(next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기"); }
         else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
         else if (near >= 0) Hint.Offer("E 읽기");
-        if (keys.eKey.wasPressedThisFrame)
+        if (Controls.Pressed(Key.E))
         {
             if (sheet) Turn();
             else if (near >= 0) Take(near);
         }
-        else if (keys.jKey.wasPressedThisFrame)
+        else if (Controls.Pressed(Key.J))
         {
             if (sheet) { next.Clear(); Turn(); }
             else if (kept.Count > 0 && Free())
@@ -73,7 +72,7 @@ public class Journal : MonoBehaviour
                 Turn();
             }
         }
-        else if (keys.nKey.wasPressedThisFrame)
+        else if (Controls.Pressed(Key.N))
         {
             if (sheet) { next.Clear(); Turn(); }
             else if (Free()) { for (int i = 0; i <= Notebook.Spreads; i++) next.Enqueue(Book + i); Turn(); }

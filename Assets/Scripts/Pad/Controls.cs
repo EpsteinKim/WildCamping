@@ -1,0 +1,107 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.DualShock;
+
+/// Keyboard and mouse, and the pad beside them: every question is asked in keys and mouse buttons, and the pad control that stands for it (PadMap) answers too.
+/// It also knows which of the two was used last, for the words on screen.
+public static class Controls
+{
+    static int frame = -1, lookFrame = -1;
+    static bool padLast, sprint;
+    static float held;
+    static Vector2 look;
+
+    public static Gamepad Pad => Gamepad.current;
+
+    /// The pad was touched after the keyboard and the mouse.
+    public static bool PadLast { get { Update(); return padLast; } }
+
+    public static PadFamily Family => Pad is DualShockGamepad ? PadFamily.PlayStation : PadFamily.Xbox;
+
+    static void Update()
+    {
+        if (frame == Time.frameCount) return;
+        frame = Time.frameCount;
+        var pad = Pad;
+        if (pad != null)
+        {
+            bool moved = pad.leftStick.ReadValue().sqrMagnitude > 0.09f || pad.rightStick.ReadValue().sqrMagnitude > 0.09f;
+            if (moved || Any()) padLast = true;
+            sprint = PadMap.Sprint(sprint, pad.leftStickButton.wasPressedThisFrame, pad.leftStick.ReadValue());
+        }
+        else padLast = sprint = false;
+        if (Keyboard.current is { anyKey: { wasPressedThisFrame: true } } || Mouse.current is { } m && (m.delta.ReadValue().sqrMagnitude > 4 || m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame)) padLast = false;
+    }
+
+    /// Any pad button pressed this frame.
+    public static bool Any()
+    {
+        if (Pad is not { } pad) return false;
+        foreach (var c in pad.allControls) if (c is ButtonControl b && !b.synthetic && b.wasPressedThisFrame) return true;
+        return false;
+    }
+
+    static ButtonControl Button(PadInput i) => Pad is not { } p ? null : i switch
+    {
+        PadInput.None => null,
+        PadInput.South => p.buttonSouth, PadInput.East => p.buttonEast, PadInput.West => p.buttonWest, PadInput.North => p.buttonNorth,
+        PadInput.LeftShoulder => p.leftShoulder, PadInput.RightShoulder => p.rightShoulder, PadInput.LeftTrigger => p.leftTrigger, PadInput.RightTrigger => p.rightTrigger,
+        PadInput.LeftStickPress => p.leftStickButton, PadInput.RightStickPress => p.rightStickButton, PadInput.Start => p.startButton, PadInput.Select => p.selectButton,
+        PadInput.DpadUp => p.dpad.up, PadInput.DpadDown => p.dpad.down, PadInput.DpadLeft => p.dpad.left, PadInput.DpadRight => p.dpad.right,
+        PadInput.StickUp => p.leftStick.up, PadInput.StickDown => p.leftStick.down, PadInput.StickLeft => p.leftStick.left, PadInput.StickRight => p.leftStick.right,
+        _ => null,
+    };
+
+    public static bool Held(Key k) => Keyboard.current is { } keys && keys[k].isPressed || Button(PadMap.For(k)) is { isPressed: true };
+    public static bool Pressed(Key k) => Keyboard.current is { } keys && keys[k].wasPressedThisFrame || Button(PadMap.For(k)) is { wasPressedThisFrame: true };
+
+    public static bool LeftHeld => Mouse.current is { leftButton: { isPressed: true } } || Button(PadMap.LeftButton) is { isPressed: true };
+    public static bool RightHeld => Mouse.current is { rightButton: { isPressed: true } } || Button(PadMap.RightButton) is { isPressed: true };
+    public static bool LeftPressed => Mouse.current is { leftButton: { wasPressedThisFrame: true } } || Button(PadMap.LeftButton) is { wasPressedThisFrame: true };
+    public static bool RightPressed => Mouse.current is { rightButton: { wasPressedThisFrame: true } } || Button(PadMap.RightButton) is { wasPressedThisFrame: true };
+
+    /// The wheel in notches, up is positive; a shoulder press is one notch.
+    public static float Wheel => (Mouse.current is { } m ? Mathf.Clamp(m.scroll.ReadValue().y, -1, 1) : 0)
+        + (Button(PadMap.WheelUp) is { wasPressedThisFrame: true } ? 1 : 0) - (Button(PadMap.WheelDown) is { wasPressedThisFrame: true } ? 1 : 0);
+
+    /// -1 to 1 from two keys, or from the left stick for W S and A D.
+    public static float Axis(Key plus, Key minus)
+    {
+        float keys = (Keyboard.current is { } k ? (k[plus].isPressed ? 1 : 0) - (k[minus].isPressed ? 1 : 0) : 0);
+        if (keys != 0 || Pad is not { } pad) return keys;
+        var walk = PadMap.Walk(pad.leftStick.ReadValue());
+        return (plus, minus) switch
+        {
+            (Key.W, Key.S) => walk.y, (Key.S, Key.W) => -walk.y, (Key.D, Key.A) => walk.x, (Key.A, Key.D) => -walk.x,
+            (Key.UpArrow, Key.DownArrow) => (pad.rightShoulder.isPressed ? 1 : 0) - (pad.leftShoulder.isPressed ? 1 : 0), // held shoulders keep turning the lens
+            _ => 0,
+        };
+    }
+
+    /// Running: Shift, the left shoulder, or a click of the left stick that holds while it is pushed.
+    public static bool Running { get { Update(); return Held(Key.LeftShift) || sprint; } }
+
+    /// Mouse movement and the right stick since the last frame, in degrees before sensitivity: x to the right, y up. The same answer all through one frame.
+    public static Vector2 Look(float mouse, float stick)
+    {
+        if (lookFrame == Time.frameCount) return look;
+        lookFrame = Time.frameCount;
+        look = Mouse.current is { } m ? m.delta.ReadValue() * (0.08f * mouse) : Vector2.zero;
+        if (Pad is { } pad) look += PadMap.Look(pad.rightStick.ReadValue(), Mathf.Min(Time.unscaledDeltaTime, 0.1f), ref held, stick);
+        return look;
+    }
+
+    /// The words with the pad's names, when the pad was used last.
+    public static string Words(string text)
+    {
+        if (!PadLast || string.IsNullOrEmpty(text)) return text;
+        var f = Family;
+        if (f != said || worded.Count > 300) { worded.Clear(); said = f; }
+        if (!worded.TryGetValue(text, out var shown)) worded[text] = shown = PadMap.Words(text, f);
+        return shown;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, string> worded = new(); // asked every frame by the hints
+    static PadFamily said;
+}

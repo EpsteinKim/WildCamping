@@ -1,0 +1,106 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class PadTests
+{
+    [Test]
+    public void EveryKeyTheGameReadsHasItsOwnPadControl()
+    {
+        var keys = new[] { Key.E, Key.Space, Key.F, Key.Tab, Key.Escape, Key.N, Key.J, Key.C, Key.T, Key.Q, Key.P, Key.LeftShift };
+        var pads = keys.Select(PadMap.For).ToArray();
+        Assert.That(pads, Has.None.EqualTo(PadInput.None));
+        Assert.That(pads.Distinct().Count(), Is.EqualTo(pads.Length), "two keys on one button");
+        Assert.That(pads, Has.None.EqualTo(PadMap.LeftButton).And.None.EqualTo(PadMap.RightButton).And.None.EqualTo(PadMap.WheelUp));
+        Assert.That(PadMap.For(Key.E), Is.EqualTo(PadInput.South));
+        Assert.That(PadMap.For(Key.Escape), Is.EqualTo(PadInput.Start));
+        Assert.That(PadMap.For(Key.Enter), Is.EqualTo(PadInput.South), "Enter takes a picture, like E");
+        Assert.That(PadMap.LeftButton, Is.EqualTo(PadInput.RightTrigger), "cast on the right trigger");
+    }
+
+    [Test]
+    public void HintsNameThePadsOwnButtons()
+    {
+        Assert.That(PadMap.Words("E  바위 잡기", PadFamily.Xbox), Is.EqualTo("A  바위 잡기"));
+        Assert.That(PadMap.Words("E  바위 잡기", PadFamily.PlayStation), Is.EqualTo("×  바위 잡기"));
+        Assert.That(PadMap.Words("왼쪽 버튼을 눌렀다 놓으면 던집니다", PadFamily.Xbox), Is.EqualTo("RT를 눌렀다 놓으면 던집니다"));
+        Assert.That(PadMap.Words("왼쪽 버튼을 눌렀다 놓으면 던집니다", PadFamily.PlayStation), Is.EqualTo("R2를 눌렀다 놓으면 던집니다"));
+        Assert.That(PadMap.Words("걸렸다! 오른쪽 버튼으로 감되", PadFamily.Xbox), Is.EqualTo("걸렸다! LT로 감되"));
+        Assert.That(PadMap.Words("왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기", PadFamily.PlayStation), Is.EqualTo("R2  챙기기        L2  놓아주기"));
+        Assert.That(PadMap.Words("W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다", PadFamily.Xbox), Is.EqualTo("왼쪽 스틱으로 걷고 오른쪽 스틱으로 둘러봅니다. 메뉴 단추에 조작 안내가 있습니다"));
+        Assert.That(PadMap.Words("W 줄을 타고 오르기  /  S 내려가기  /  E 바위 잡기", PadFamily.Xbox), Is.EqualTo("스틱↑ 줄을 타고 오르기  /  스틱↓ 내려가기  /  A 바위 잡기"));
+        Assert.That(PadMap.Words("W S  노 젓기      A D  돌기", PadFamily.Xbox), Is.EqualTo("스틱↑↓  노 젓기      스틱←→  돌기"));
+        Assert.That(PadMap.Words("Tab  펴 보기, T로 꺼내 마십니다, 휠  고르기", PadFamily.PlayStation), Is.EqualTo("△  펴 보기, 십자↓로 꺼내 마십니다, L1 R1  고르기"));
+        Assert.That(PadMap.Words("Shift 와 버튼", PadFamily.Xbox), Is.EqualTo("LB 와 트리거"));
+        Assert.That(PadMap.Words("물이 20°C, 1.5kg, RT", PadFamily.Xbox), Is.EqualTo("물이 20°C, 1.5kg, RT"), "only keys change");
+    }
+
+    [Test]
+    public void TheStickHasADeadZoneACurveAndSpeedsUpWhenHeldOver()
+    {
+        float held = 0;
+        Assert.That(PadMap.Look(new Vector2(0.1f, 0.05f), 0.016f, ref held, 1), Is.EqualTo(Vector2.zero));
+        var little = PadMap.Look(new Vector2(0.4f, 0), 1, ref held, 1).x;
+        var full = PadMap.Look(new Vector2(1, 0), 1, ref held, 1).x;
+        Assert.That(little, Is.GreaterThan(0).And.LessThan(full * 0.15f), "squared: fine aim near the middle");
+        held = 0;
+        Assert.That(PadMap.Look(Vector2.right, 0.1f, ref held, 1).x, Is.EqualTo(PadMap.Across * 0.1f).Within(0.01f), "full speed before it speeds up");
+        for (int i = 0; i < 20; i++) PadMap.Look(Vector2.right, 0.1f, ref held, 1);
+        Assert.That(PadMap.Look(Vector2.right, 0.1f, ref held, 1).x, Is.EqualTo(PadMap.Across * PadMap.Boost * 0.1f).Within(0.01f));
+        held = 0;
+        Assert.That(PadMap.Look(Vector2.up, 0.1f, ref held, 2).y, Is.EqualTo(PadMap.Upward * 0.2f).Within(0.01f), "slower upwards, sensitivity counts");
+        PadMap.Look(new Vector2(0.5f, 0), 0.1f, ref held, 1);
+        Assert.That(held, Is.Zero, "the boost is lost when the stick eases off");
+        Assert.That(PadMap.Walk(new Vector2(0.1f, 0.1f)), Is.EqualTo(Vector2.zero));
+        Assert.That(PadMap.Walk(new Vector2(0, 1)).y, Is.EqualTo(1).Within(1e-5f));
+        Assert.That(PadMap.Sprint(false, true, Vector2.up) && PadMap.Sprint(true, false, Vector2.up) && !PadMap.Sprint(true, false, Vector2.zero));
+    }
+
+    static (Vector2 mean, Vector2 peak, int beats) Felt(string kind, float kg, float load = 0.6f)
+    {
+        var n = Species.Of(kind).nature;
+        Vector2 sum = default, peak = default;
+        int beats = 0;
+        float was = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            var f = Buzz.Fight(load, i * 0.004f, kg, n.wriggle, n.hugs, n.pace);
+            sum += f;
+            peak = Vector2.Max(peak, f);
+            if (f.y > was * 2 && f.y > 0.01f) beats++;
+            was = f.y;
+        }
+        return (sum / 1000, peak, beats);
+    }
+
+    [Test]
+    public void EachKindFeelsItsOwnWay()
+    {
+        var mandarin = Felt("쏘가리", 1.2f);
+        var carp = Felt("잉어", 4);
+        var smelt = Felt("빙어", 0.015f);
+        Assert.That(mandarin.peak.y, Is.GreaterThan(carp.peak.y * 2).And.GreaterThan(smelt.peak.y * 2), "the mandarin shakes hard");
+        Assert.That(carp.mean.x, Is.GreaterThan(mandarin.mean.x * 1.5f).And.GreaterThan(smelt.mean.x * 3), "the carp pulls heavily");
+        Assert.That(smelt.beats, Is.GreaterThan(carp.beats * 2), "the smelt buzzes finely");
+        Assert.That(smelt.peak.y, Is.LessThan(0.35f), "and only faintly");
+        Assert.That(Buzz.Fight(0.9f, 0, 1, 1, false, 1).x, Is.GreaterThan(Buzz.Fight(0.2f, 0, 1, 1, false, 1).x), "more tension, more pull");
+    }
+
+    [Test]
+    public void KicksAndWarnings()
+    {
+        Assert.That(Buzz.Of(Kick.Take).low, Is.GreaterThan(Buzz.Of(Kick.Nibble).low), "going under is deeper than a touch");
+        Assert.That(Buzz.Of(Kick.Snag).hard, "a snag stops dead");
+        Assert.That(Buzz.Fade(0.1f, 0.14f, true), Is.EqualTo(1));
+        Assert.That(Buzz.Fade(0.1f, 0.2f, false), Is.EqualTo(0.25f).Within(1e-5f));
+        Assert.That(Buzz.Fade(0.3f, 0.2f, false), Is.Zero);
+        Assert.That(Buzz.Warning(0.7f, 0), Is.EqualTo(Vector2.zero), "no shudder far from breaking");
+        Assert.That(Buzz.Warning(0.98f, 0).y, Is.GreaterThan(0.8f));
+        foreach (Kick k in System.Enum.GetValues(typeof(Kick)))
+        {
+            var (low, high, seconds, _) = Buzz.Of(k);
+            Assert.That(low <= 1 && high <= 1 && seconds is > 0 and < 1, k.ToString());
+        }
+    }
+}

@@ -54,24 +54,22 @@ public class PhotoCamera : MonoBehaviour
 
     void Update()
     {
-        var keys = Keyboard.current;
-        var mouse = Mouse.current;
-        if (keys == null || mouse == null || Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
+        if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         if (Busy && !walker.enabled) { PutAway(); return; } // fell, or took hold of a rock
-        if (keys.cKey.wasPressedThisFrame)
+        if (Controls.Pressed(Key.C))
         {
             if (up) PutAway();
             else if (Free()) { PutAway(); Raise(); }
             else Hint.Say("지금은 손이 비어 있지 않습니다");
         }
-        else if (keys.pKey.wasPressedThisFrame)
+        else if (Controls.Pressed(Key.P))
         {
             if (prints.InHand) PutAway();
             else if (Photos.All.Count == 0) Hint.Say("아직 찍은 사진이 없습니다. C로 사진기를 꺼냅니다");
             else if (Free()) { PutAway(); prints.Take(); walker.HandsFull = true; }
             else Hint.Say("지금은 손이 비어 있지 않습니다");
         }
-        if (up) Work(keys, mouse);
+        if (up) Work();
     }
 
     void Raise()
@@ -103,16 +101,16 @@ public class PhotoCamera : MonoBehaviour
         Lowered?.Invoke();
     }
 
-    void Work(Keyboard keys, Mouse mouse)
+    void Work()
     {
         float dt = Time.deltaTime;
-        float turn = Mathf.Clamp(mouse.scroll.ReadValue().y, -1, 1) + ((keys.upArrowKey.isPressed ? 1 : 0) - (keys.downArrowKey.isPressed ? 1 : 0)) * dt * 8;
+        float turn = Controls.Wheel + Controls.Axis(Key.UpArrow, Key.DownArrow) * dt * 8;
         zoomTo = Mathf.Clamp(zoomTo * Mathf.Pow(1.12f, turn), Wide, Long);
         zoom = Mathf.Lerp(zoom, zoomTo, 1 - Mathf.Exp(-9 * dt));
         cam.focalLength = zoom;
         Settings.Steady = cam.fieldOfView / Settings.Now.fieldOfView;
 
-        if (mouse.rightButton.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame) { focusTo = Distance(); settled = 0.35f; Focused?.Invoke(); }
+        if (Controls.RightPressed || Controls.Pressed(Key.Tab)) { focusTo = Distance(); settled = 0.35f; Focused?.Invoke(); }
         // A lens ring turns evenly in the reciprocal of the distance.
         focus = 1 / Mathf.Lerp(1 / focus, 1 / focusTo, 1 - Mathf.Exp(-7 * dt));
         blur.focusDistance.Override(focus);
@@ -121,7 +119,7 @@ public class PhotoCamera : MonoBehaviour
         mark.EnableInClassList("focusing", settled > 0);
         length.text = $"{zoom:0}mm";
         count.text = $"{Photos.All.Count}장";
-        if (!taking && (mouse.leftButton.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) StartCoroutine(Take());
+        if (!taking && (Controls.LeftPressed || Controls.Pressed(Key.Enter))) StartCoroutine(Take());
     }
 
     /// To whatever is in the middle, the lake included.
@@ -170,7 +168,7 @@ public class PhotoCamera : MonoBehaviour
         window = Page.Add(middle, "window");
         var below = Page.Add(middle, "lid");
         length = Page.Write(below, "reading", "");
-        Page.Write(below, "reading", "왼쪽 찍기,  오른쪽 초점,  휠 당겨 보기,  C 넣기");
+        Page.Write(below, "reading", Controls.Words("왼쪽 찍기,  오른쪽 초점,  휠 당겨 보기,  C 넣기"));
         count = Page.Write(below, "reading", "");
         foreach (var corner in new[] { "top left", "top right", "bottom left", "bottom right" }) Page.Add(window, "corner " + corner);
         mark = Page.Add(window, "mark");

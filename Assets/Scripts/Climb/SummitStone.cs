@@ -42,7 +42,7 @@ public class SummitStone : MonoBehaviour
         var to = place.position - eye.position;
         if (Vector3.Dot(to.normalized, eye.forward) < 0.8f) return;
         Hint.Offer("E  돌 하나 얹기");
-        if (Cursor.lockState != CursorLockMode.Locked || Keyboard.current?.eKey.wasPressedThisFrame != true) return;
+        if (Cursor.lockState != CursorLockMode.Locked || !Controls.Pressed(Key.E)) return;
         Begin();
     }
 

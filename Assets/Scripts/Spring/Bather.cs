@@ -139,7 +139,7 @@ public class Bather : Chore
                 break;
             case Act.Soak:
                 nap.Turn(press.push);
-                told = press.push != 0 || press.hold || UnityEngine.InputSystem.Keyboard.current?.anyKey.wasPressedThisFrame == true ? Mathf.Max(told, 5) : told - dt;
+                told = press.push != 0 || press.hold || UnityEngine.InputSystem.Keyboard.current?.anyKey.wasPressedThisFrame == true || Controls.Any() ? Mathf.Max(told, 5) : told - dt;
                 Rest(dt, press.hold);
                 if (!press.leave || press.roll != 0) break;
                 Next(Act.Out);

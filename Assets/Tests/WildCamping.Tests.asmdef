@@ -1,6 +1,6 @@
 {
     "name": "WildCamping.Tests",
-    "references": ["WildCamping.Fishing", "WildCamping.Cooking", "WildCamping.Save", "WildCamping.Weather", "WildCamping.Hull", "WildCamping.Chart", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["WildCamping.Fishing", "WildCamping.Cooking", "WildCamping.Save", "WildCamping.Weather", "WildCamping.Hull", "WildCamping.Chart", "WildCamping.Pad", "Unity.InputSystem", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],

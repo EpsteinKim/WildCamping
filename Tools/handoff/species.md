@@ -3,6 +3,13 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Fifteenth round (2026-12-21): the catch photographed
+- Holding a landed fish (Angler.Holding: Sim.Fish == Landed, also while kneeling to let it go), C takes a picture at once, no viewfinder (PhotoCamera.Snap): the whole height of the view, 3:2, with the kind and weight in the Photo (new fields kind, kg; old saves read them as empty). Hint once: "C를 누르면 손에 든 물고기를 사진으로 남깁니다". The usual camera (C with free hands) is unchanged.
+- Notebook: Photos.Best(kind), the heaviest one photographed, is taped as a small print right of the notes (they keep left of it and shrink to fit). Loaded once per file, freed with the notebook.
+- Picture: Tools/unity.sh NotebookCheck.Pages "NOTEBOOK SEEN", Logs/notebook/09 (trout, carp, and a lenok photographed before it was let go). NotebookCheck writes into Logs/notebook/save, not the player's save.
+- No unit test: Photos and the notebook live in the main assembly, which the tests cannot reach; NotebookCheck logs which print Best picked.
+- Not tried in a built game: the snap's framing with the real view, and the shutter sound (Shot event) while holding a fish.
+
 ## Fourteenth round (2026-12-21): fish at night
 - Built on the methods agent's Lamplight (Tackle/Lamplight.cs): Lamplight.At, the lantern set by the water at night, decides where the small fish come (Wildlife.LampOnWater: the water beside it) and the predators' ring (2.5 to 5.5 m from the lantern, Lamplight.Edge's lit edge, only where it is water).
 - Wildlife.LampLit(p) 0..1, for sight: from the lamps (w.lamps) and Wildlife.Glows, a list others add their lights to (a glowing float): full in the near half of a light's range, gone at its end.

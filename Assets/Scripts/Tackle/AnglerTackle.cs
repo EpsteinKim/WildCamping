@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
@@ -16,23 +17,68 @@ public partial class Angler
     public bool Ledger { get; private set; }
     Transform sinker, rest, bead;
 
-    /// The ledger rod lies in a forked stick pushed into the bank while it waits, and wears a glowing bead on its tip to watch at night;
-    /// the stick is left behind as soon as a fish takes and the rod comes up.
+    /// The ledger rod wears a glowing bead on its tip, kept large enough in the eye to be watched from where the angler stands.
+    /// Laid down, it lies with its butt on the bank and its blank in a short forked stick pushed into the ground.
     void Rest()
     {
         if (!rest) return;
         bool on = Way == Tackle.Float && Sim.Ledger && rod.gameObject.activeSelf;
-        bool lying = on && splashed && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling;
-        rest.gameObject.SetActive(lying);
-        if (lying)
+        rest.gameObject.SetActive(on && layBlend > 0);
+        if (layBlend > 0)
         {
-            var at = rod.TransformPoint(0, -0.012f, 0.95f);
-            float down = Mathf.Max(0.2f, at.y - GroundAt(at) + 0.08f); // into the ground a little
-            rest.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.ProjectOnPlane(rod.forward, Vector3.up).normalized + Vector3.forward * 1e-4f, Vector3.up));
-            rest.localScale = new Vector3(1, down, 1);
+            rest.SetPositionAndRotation(layFork + Vector3.down * 0.008f, Quaternion.LookRotation(Flat(layTurn * Vector3.forward).normalized, Vector3.up));
+            rest.localScale = new Vector3(1, layFork.y - GroundAt(layFork) + 0.1f, 1); // pushed in a hand's breadth
         }
         bead.gameObject.SetActive(on);
         if (on) bead.SetPositionAndRotation(tip, rod.rotation);
+        if (on) bead.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, tip) / 0.7f, 1, 4);
+    }
+
+    bool laid;
+    float layBlend, wander;
+    Vector3 layButt, layFork;
+    Quaternion layTurn;
+    /// The rod is on the rest and the hands are free.
+    public bool Laid => layBlend > 0.5f;
+    bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
+        && !Kneeling && !Changing && rod.gameObject.activeSelf && !Rower.Under;
+
+    /// F (a face button on a pad) lays the waiting ledger rod down; the strike, reeling, F beside it or coming back to it takes it up again.
+    void Laying(float dt, bool pressed)
+    {
+        if (!laid && CanLay && !bot)
+        {
+            Hint.Offer("F  낚싯대 내려놓기");
+            if (Controls.Pressed(Key.F)) Lay();
+        }
+        else if (laid)
+        {
+            float from = Flat(transform.position - layButt).magnitude;
+            wander = Mathf.Max(wander, from);
+            if (from < 1.5f && !bot) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
+            bool back = wander > 1.6f && from < 0.8f;
+            if (pressed || Reel || back || from < 1.5f && !bot && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+        }
+        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
+    }
+
+    void Lay()
+    {
+        var feet = transform.position;
+        var way = Flat(Sim.FloatPosition - feet);
+        way = way.sqrMagnitude > 0.01f ? way.normalized : Flat(transform.forward).normalized;
+        // Laid a little across, to the right hand side and pointing out: from where the angler stands it is seen along its length, not end on.
+        var aside = Quaternion.Euler(0, 90, 0) * way;
+        way = Quaternion.Euler(0, -25, 0) * way;
+        feet += aside * 0.35f;
+        // The butt on the bank at the angler's side, the rest a step out at the water's edge.
+        layButt = feet - way * 0.35f;
+        layButt.y = GroundAt(layButt) + 0.03f;
+        layFork = feet + way * 0.55f;
+        layFork.y = Mathf.Max(GroundAt(layFork), layButt.y - 0.1f) + 0.45f; // a short rest, knee high
+        layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
+        (laid, wander) = (true, 0);
+        Did?.Invoke(TackleSound.Change, tip);
     }
     /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.
     float Ledgering => Day.Hour is > 20 or < 5 ? 1.6f : 0.8f;

@@ -327,6 +327,7 @@ public partial class Angler : MonoBehaviour
         bool pressed = Hold && !held, released = !Hold && held, letGo = Reel && !wound;
         (held, wound) = (Hold, Reel);
         if (Kneeling) pressed = released = false;
+        Laying(dt, pressed);
         if (Sim.Fish == FishState.Landed && !Kneeling)
         {
             bool near = lift > 0.7f && Bank(out bank);
@@ -571,6 +572,11 @@ public partial class Angler : MonoBehaviour
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             float t = Mathf.SmoothStep(0, 1, Carried);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.33f, -0.44f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-30, 27, 0), t));
+        }
+        if (layBlend > 0) // laid down on the bank and the rest, wherever the angler goes
+        {
+            float t = Mathf.SmoothStep(0, 1, layBlend);
+            rod.SetPositionAndRotation(Vector3.Lerp(rod.position, layButt, t), Quaternion.Slerp(rod.rotation, layTurn, t));
         }
         return rod.TransformPoint(0, 0, RodLength);
     }

@@ -19,9 +19,11 @@ public class Music : MonoBehaviour
 
     readonly Dictionary<AudioClip, float> played = new();
     AudioSource source;
+    Angler angler;
+    Falls falls;
     Mood moment;
     Vector3 was;
-    float quiet, age, held, check;
+    float quiet, age, held, check, duck = 1;
 
     public bool Playing => source.isPlaying || source.clip && AudioListener.pause;
 
@@ -32,13 +34,19 @@ public class Music : MonoBehaviour
         source.priority = 0;
         quiet = Random.Range(First.x, First.y);
         was = player.position;
+        angler = player.GetComponent<Angler>();
+        falls = player.GetComponent<Falls>();
     }
+
+    /// A fish on the line, hard rain or the dark after a fall: no piece begins then.
+    bool Hushed => Weather.Now.Rain > 0.4f || falls && falls.Busy || Fighting;
+    bool Fighting => angler && angler.Sim != null && angler.Sim.Fish is FishState.Hooked or FishState.Taking;
 
     /// Another feature wants a mood now, such as Music.Now.Ask(Mood.View) on a summit. It does not wait for the silence to
     /// end, but it never interrupts a piece or repeats one soon; then the answer is false and nothing changes.
     public bool Ask(Mood mood)
     {
-        if (Playing) return false;
+        if (Playing || Hushed) return false;
         var fresh = new List<AudioClip>();
         foreach (var piece in mood switch { Mood.Dawn => dawn, Mood.Dusk => dusk, Mood.Fire => fire, _ => view })
             if (!played.TryGetValue(piece, out float at) || Time.time - at > SameAgain) fresh.Add(piece);
@@ -57,7 +65,9 @@ public class Music : MonoBehaviour
         {
             // The slow endings are in the files.
             age += Time.deltaTime;
-            source.volume = Mathf.SmoothStep(0, 1, age / FadeIn) * Volume * SoundLevels.Music;
+            // A fish hooked during a piece: the piece steps back so that line, reel and water are heard.
+            duck = Mathf.MoveTowards(duck, Fighting ? 0.35f : 1, Time.deltaTime / 3);
+            source.volume = Mathf.SmoothStep(0, 1, age / FadeIn) * duck * Volume * SoundLevels.Music;
             return;
         }
         quiet -= Time.deltaTime;
@@ -78,6 +88,8 @@ public class Music : MonoBehaviour
         if (hearth && hearth.Sim.Flame > 0.3f && (hearth.transform.position - here).sqrMagnitude < 6 * 6) return Mood.Fire;
         if (Ambience.Between(4.8f, 8, 0.01f) > 0) return Mood.Dawn;
         if (Ambience.Between(17.5f, 20.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 60) return Mood.Dusk;
+        // Late in the evening, standing still at the water.
+        if (speed < 0.3f && Ambience.Between(20.5f, 23.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 25) return Mood.Dusk;
         return null;
     }
 

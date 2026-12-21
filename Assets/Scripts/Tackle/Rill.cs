@@ -25,7 +25,7 @@ public class Rill : MonoBehaviour
         if (!eye) eye = Camera.main ? Camera.main.transform : null;
         if (!eye || (eye.position - transform.position).sqrMagnitude > 45 * 45) return;
         rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
-        rings?.Drop(transform.position + (Vector3)(Random.insideUnitCircle * 0.25f), Random.Range(0.5f, 0.9f), 0.22f);
+        rings?.Drop(transform.position + (Vector3)(Random.insideUnitCircle * 0.25f), Random.Range(0.6f, 1.1f), 0.35f);
     }
 
     /// Metres to the nearest mouth, the brook's taken as one too, where a trickle counts as if it were twice as far.

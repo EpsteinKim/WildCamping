@@ -149,25 +149,54 @@ public static class LiesBuilder
         Soaked(fir, $"lies_fallen_{haunts.Count}");
     }
 
-    /// Dark, soaked bark under the water and a hand above it (lake level 0), grey and dry higher up: each mesh cut in two by height where it now lies.
+    /// Broken off above the roots; dark, soaked bark under the water and a hand above it (lake level 0), grey and dry higher up: each mesh cut by height where it now lies.
     public static void Soaked(GameObject tree, string name)
     {
         var wet = Wood("lies_wood_wet", new Color(0.34f, 0.29f, 0.24f), 0.5f);
         var dry = Wood("lies_wood_dry", new Color(0.62f, 0.58f, 0.52f), 0.12f);
+        var dice = new System.Random(name.Length * 31 + name[^1]); // ShallowsBuilder calls it too, before Add has its own
         foreach (var f in tree.GetComponentsInChildren<MeshFilter>())
         {
             var src = f.sharedMesh;
-            var world = src.vertices.Select(v => f.transform.TransformPoint(v).y).ToArray();
+            var points = src.vertices.ToList();
+            var normals = src.normals.ToList();
+            var uvs = src.uv.ToList();
+            var tangents = src.tangents.ToList();
             var tris = src.triangles;
+            // The root plate does not lie well (a dark fin seen end on): the trunk is broken off above it, with a splintered end.
+            const float cut = 0.45f;
+            var kept = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < tris.Length; i += 3)
+                if (Mathf.Min(points[tris[i]].y, Mathf.Min(points[tris[i + 1]].y, points[tris[i + 2]].y)) > cut) kept.AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
+            var ring = Enumerable.Range(0, points.Count).Where(i => points[i].y > cut && points[i].y < cut + 0.12f).ToArray();
+            if (ring.Length > 8)
+            {
+                var mid = ring.Aggregate(Vector3.zero, (m, i) => m + points[i]) / ring.Length;
+                const int n = 14;
+                int centre = points.Count;
+                points.Add(new Vector3(mid.x, cut + 0.05f, mid.z)); normals.Add(Vector3.down); uvs.Add(uvs[ring[0]]); tangents.Add(new Vector4(1, 0, 0, 1));
+                for (int k = 0; k < n; k++)
+                {
+                    float a0 = k * Mathf.PI * 2 / n;
+                    // The bark at this side, a little in, and a splinter up or down.
+                    int edge = ring.OrderBy(i => Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(points[i].z - mid.z, points[i].x - mid.x) * Mathf.Rad2Deg, a0 * Mathf.Rad2Deg))).First();
+                    var p = Vector3.Lerp(new Vector3(mid.x, 0, mid.z), new Vector3(points[edge].x, 0, points[edge].z), 0.97f);
+                    p.y = cut + 0.02f + (k % 2 == 0 ? 0.09f : -0.01f) * (float)dice.NextDouble() * 1.5f;
+                    points.Add(p); normals.Add(Vector3.down); uvs.Add(uvs[edge]); tangents.Add(new Vector4(1, 0, 0, 1));
+                }
+                for (int k = 0; k < n; k++) kept.AddRange(new[] { centre, centre + 1 + k, centre + 1 + (k + 1) % n, centre, centre + 1 + (k + 1) % n, centre + 1 + k }); // both windings: no need to know which way the model turns
+            }
+            var world = points.Select(v => f.transform.TransformPoint(v).y).ToArray();
             var under = new System.Collections.Generic.List<int>();
             var over = new System.Collections.Generic.List<int>();
-            for (int i = 0; i < tris.Length; i += 3)
-                (world[tris[i]] + world[tris[i + 1]] + world[tris[i + 2]] < 3 * 0.12f ? under : over).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
-            var mesh = Object.Instantiate(src);
-            mesh.name = name + "_" + f.name;
+            for (int i = 0; i < kept.Count; i += 3)
+                (world[kept[i]] + world[kept[i + 1]] + world[kept[i + 2]] < 3 * 0.12f ? under : over).AddRange(new[] { kept[i], kept[i + 1], kept[i + 2] });
+            var mesh = new Mesh { name = name + "_" + f.name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(points); mesh.SetNormals(normals); mesh.SetUVs(0, uvs); mesh.SetTangents(tangents);
             mesh.subMeshCount = 2;
             mesh.SetTriangles(under, 0);
             mesh.SetTriangles(over, 1);
+            mesh.RecalculateBounds();
             string path = $"Assets/World/{mesh.name}.asset";
             AssetDatabase.CreateAsset(mesh, path);
             f.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -205,3 +234,4 @@ public static class LiesBuilder
         return go;
     }
 }
+

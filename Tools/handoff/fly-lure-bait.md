@@ -130,3 +130,4 @@ Supersedes parts of the round above: `Reading` now also has `weed` (the edge of 
 - Pictures: Logs/tackle-edit/16-waters. Counts unchanged: lake 12 %, tarn 14 %.
 
 - The shallows agent's fallen firs (ShallowsBuilder.Sink) go through LiesBuilder.Soaked too, as Assets/World/shallows_fallen_*.asset (regenerated). Seen in Logs/tackle-edit/17-waters/old-fallen.jpg.
+- The root plate is cut off at 0.45 m of the model and the trunk end capped with a splintered disc: seen end on it was a dark fin. Logs/tackle-edit/20-waters/old-fallen.jpg.

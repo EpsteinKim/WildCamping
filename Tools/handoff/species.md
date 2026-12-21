@@ -3,6 +3,11 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Seventh round (2026-12-21)
+- Fallen firs (LiesBuilder.Fallen): the straight trunk was buried in the rounded bank near the butt. It is now lifted until it lies on the ground along its length (at most bedded 0.12 m), so it runs from the plate into the water. Plate at 0.8 (about four times the trunk across), dry pale earth on its highest part, lighter roots. RootCheck.See: from the shore at eye height and from the water, Logs/roots/14.
+- Red gills behind the covers: tried (faces at the cover's rear edge in a red material), but the band showed even with the cover shut and did not follow the painted edge. Reverted; covers stay as they were. A leftover Assets/Art/Fish/gills.mat is untracked and unused.
+- Tools/compile.py now fails on integrate's new Pad assembly (no rsp); Unity itself compiles, tests 145 passed.
+
 ## Sixth round (2026-12-21)
 - Gill covers: Tools/make_gills.py (Blender, on the exported fbx, no scans needed) gave every fish bones gill_l and gill_r under the head, weighted to the cover. Originals in Logs/old/fish-fbx. Fish.Breathe: mouth and covers in turn, quick and wide just landed (Life 1), slow when tired; gentle in the water. `Tools/unity.sh LandingCheck.Gills "LANDING SEEN"`, Logs/landing/24 (trout hanging, carp carried, shut and open). The opening shows stretched skin, not red gills.
 - Root plate of the fallen firs: Tools/make_rootplate.py makes Assets/Art/Places/root_plate.fbx (LOD0-2 and a shadow mesh). LiesBuilder.Soaked now cuts the model's own flare at 0.4 (no splintered cap) and puts the plate there (RootPlate), beside the tree rather than under it: a LODGroup inside another hides the outer. Soil, roots, stones, litter, each with a darker shining copy below 0.12 m. BoxCollider. Used by both LiesBuilder and ShallowsBuilder. `Tools/unity.sh RootCheck.See "ROOTS SEEN"`, Logs/roots/12.

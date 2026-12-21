@@ -228,6 +228,15 @@ public static class LiesBuilder
         var fir = Model("dead_fir_" + kind, root, "deadwood", 0.5f, 0.2f, 0.004f);
         var from = new Vector3(butt.x, Y(butt) - 0.05f, butt.y);
         var to = new Vector3(top.x, Mathf.Max(Y(top) + 0.3f, -5), top.y);
+        // A straight trunk over a rounded bank was buried near the butt: lift it until it lies on the ground along its whole length, half sunk at most.
+        const float bed = 0.12f;
+        float lift = 0;
+        for (float t = 0; t <= 1; t += 0.05f)
+        {
+            var at = Vector3.Lerp(from, to, t);
+            lift = Mathf.Max(lift, Y(new Vector2(at.x, at.z)) + bed * (1 - t * 0.6f) - at.y);
+        }
+        from.y += lift; to.y += lift * 0.5f;
         fir.transform.SetPositionAndRotation(from, Quaternion.FromToRotation(Vector3.up, to - from) * Quaternion.Euler(0, R(0, 360), 0));
         fir.transform.localScale = new Vector3(1.9f, (to - from).magnitude / 9, 1.9f);
         var trunk = fir.AddComponent<CapsuleCollider>();
@@ -282,13 +291,16 @@ public static class LiesBuilder
         plate.name = "Root plate";
         if (plate.TryGetComponent<LODGroup>(out var auto)) Object.DestroyImmediate(auto);
         plate.transform.SetLocalPositionAndRotation(Vector3.up * 0.03f, Quaternion.Euler(0, (float)dice.NextDouble() * 360, 0));
-        plate.transform.localScale = Vector3.one;
+        plate.transform.localScale = Vector3.one * 0.8f; // about four times the trunk across
         // Beside the tree, not under it: a LODGroup inside another hides the outer one's meshes. Turned only about the trunk, so the tree's scale carries over without shear.
         plate.transform.SetParent(tree.transform.parent, true);
         string ground = "Ground/forest_d.jpg", bumps = "Ground/forest_n.jpg";
-        var looks = new[] { Earth("rootplate_soil", ground, bumps, new Color(0.40f, 0.31f, 0.23f), 0.12f), Wood("rootplate_root", new Color(0.36f, 0.28f, 0.21f), 0.15f),
+        var looks = new[] { Earth("rootplate_soil", ground, bumps, new Color(0.40f, 0.31f, 0.23f), 0.12f), Wood("rootplate_root", new Color(0.55f, 0.47f, 0.38f), 0.28f),
             Earth("rootplate_stone", "Ground/rock_d.jpg", "Ground/rock_n.jpg", new Color(0.62f, 0.60f, 0.56f), 0.25f), Earth("rootplate_litter", ground, bumps, new Color(0.62f, 0.60f, 0.46f), 0.1f) };
         var soaked = looks.Select(m => Soaking(m)).ToArray();
+        // Earth that has stood in the sun since the fall dries pale; the highest part of the plate first.
+        var dried = Earth("rootplate_soil_dry", ground, bumps, new Color(0.66f, 0.58f, 0.48f), 0.05f);
+        float high = plate.transform.position.y + 0.35f;
         var levels = new System.Collections.Generic.List<Renderer>[3];
         Renderer shade = null;
         foreach (var f in plate.GetComponentsInChildren<MeshFilter>())
@@ -304,12 +316,17 @@ public static class LiesBuilder
                 var tris = src.GetTriangles(k);
                 var under = new System.Collections.Generic.List<int>();
                 var over = new System.Collections.Generic.List<int>();
-                for (int i = 0; i < tris.Length; i += 3)
-                    (world[tris[i]] + world[tris[i + 1]] + world[tris[i + 2]] < 3 * 0.12f ? under : over).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
+                var top = new System.Collections.Generic.List<int>();
                 int which = System.Array.FindIndex(looks, m => f.GetComponent<MeshRenderer>().sharedMaterials[k].name.StartsWith(m.name));
                 if (which < 0) which = 0;
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    float y = (world[tris[i]] + world[tris[i + 1]] + world[tris[i + 2]]) / 3;
+                    (y < 0.12f ? under : which == 0 && y > high ? top : over).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
+                }
                 if (under.Count > 0) { parts.Add(under.ToArray()); materials.Add(soaked[which]); }
                 if (over.Count > 0) { parts.Add(over.ToArray()); materials.Add(looks[which]); }
+                if (top.Count > 0) { parts.Add(top.ToArray()); materials.Add(dried); }
             }
             mesh.subMeshCount = parts.Count;
             for (int k = 0; k < parts.Count; k++) mesh.SetTriangles(parts[k], k);

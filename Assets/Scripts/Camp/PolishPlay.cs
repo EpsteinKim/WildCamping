@@ -215,9 +215,9 @@ public static partial class CampLifePlay
             while (true)
             {
                 var hint = FindAnyObjectByType<Hint>();
-                string note = "", offer = "";
-                if (hint && hint.enabled) { if (Of<float>(hint, "noteAge") < 6) note = Of<string>(hint, "note"); if (Of<float>(hint, "offerAge") < 0.25f) offer = Of<string>(hint, "offer"); }
-                string now = $"note [{note}] offer [{offer}]";
+                string note = "", offer = "", lesson = "";
+                if (hint && hint.enabled) { if (Of<float>(hint, "noteAge") < 6) note = Of<string>(hint, "note"); if (Of<float>(hint, "offerAge") < 0.25f) offer = Of<string>(hint, "offer"); if (Of<float>(hint, "lessonAge") < Of<float>(hint, "lessonLife")) lesson = Of<string>(hint, "lesson"); }
+                string now = $"lesson [{lesson}] note [{note}] offer [{offer}]";
                 if (now != told) Log($"{Time.time - begun,6:0.0}s {told = now}");
                 yield return null;
             }

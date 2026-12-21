@@ -220,7 +220,7 @@ public partial class Angler : MonoBehaviour
     /// `text` explains and is shown once in the life of a save; later it is only `later`, or nothing.
     void Teach(string key, string text, string later = null)
     {
-        if (Hint.First(key)) Hint.Say(text); else if (later != null) Hint.Say(later);
+        if (Hint.First(key)) Hint.Explain(text); else if (later != null) Hint.Say(later);
         Note = text;
     }
 
@@ -268,8 +268,8 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 세게 당겨 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 감지 않을 때도 줄은 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
-            case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Say("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
-            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && Hint.First("slide"): Hint.Say("찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다"); break;
+            case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Explain("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && Hint.First("slide"): Hint.Explain("찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }

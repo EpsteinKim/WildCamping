@@ -317,7 +317,7 @@ public partial class Angler
             if (Way == Tackle.Lure && !jigging && style != Style.None)
             {
                 Retrieve.Took(comer.name, style, Wooden);
-                Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 물고기마다, 물이 찬지 따뜻한지에 따라 좋아하는 감기가 다르다. 수첩에 적어 둔다");
+                Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 좋아하는 감기는 물고기와 물 온도마다 달라 수첩에 적어 둔다");
             }
             return;
         }
@@ -757,8 +757,8 @@ public partial class Angler
         if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         // The second cast on: the ways of working it, once the first has taught the reel and the strike.
-        if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "감는 방법: 오른쪽 버튼을 꾹 누르면 꾸준히, 끊어 누르면 멈췄다 감기, 감으며 왼쪽 버튼을 톡톡, 바닥까지 가라앉혀 바닥을 끌듯이");
-        else Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다");
+        if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "오른쪽 버튼을 꾹 또는 끊어 누르며 감고, 감으며 왼쪽 버튼으로 톡톡 채 보세요. 바닥에 가라앉혀 천천히 끌어도 됩니다");
+        else Teach("lure-sink", "루어가 가라앉습니다. 수를 세다가 오른쪽 버튼으로 감고, 덜컥하면 왼쪽 버튼으로 챕니다");
     }
 
     void Work(Vector3 at, float dt)
@@ -780,7 +780,7 @@ public partial class Angler
         // Jigging: a still boat, the lure straight under the rod tip, deep, near the bed.
         float deepHere = waterAt - ground;
         jigging = !Wooden && Rower.Under && Rower.Under.Sim.Velocity.magnitude < 0.4f && deepHere > 3 && at.y - ground < 1.5f && Lies.Under(tip, at);
-        if (jigging) Hint.Once("jig", "루어가 배 밑 바닥에 닿았다. 오른쪽 버튼으로 늘어진 줄을 감고, 왼쪽 버튼으로 툭 들었다 떨어뜨리세요. 떨어질 때 툭 하고 물면 챕니다");
+        if (jigging) Hint.Once("jig", "배 밑 바닥에 닿았다. 오른쪽 버튼으로 줄을 거두고 왼쪽 버튼으로 툭 들었다 놓으세요. 떨어질 때 물면 챕니다");
         if (chase != null || Sim.Stuck || moving < 0.15f) return;
         // By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
         double hour = Save.Clock() % 24;

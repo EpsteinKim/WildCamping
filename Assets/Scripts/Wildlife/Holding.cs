@@ -412,7 +412,7 @@ public class Holding : Creature
                         var side = Vector3.Cross(Vector3.up, g.face).normalized;
                         (f.feed, f.taking, f.roll) = (Random.Range(5f, 14f), 0.45f, 1);
                         f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나 파리를 흘려 보라");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나 파리를 흘려 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
@@ -435,7 +435,7 @@ public class Holding : Creature
                 if ((f.feed -= dt * Eager(g)) <= 0 && f.alarm < Wary.Uneasy && g.level - w.GroundAt(f.at) < 2.5f)
                 {
                     (f.feed, f.taking, f.roll) = (Random.Range(8f, 20f), Random.Range(0.8f, 1.5f), 0.6f);
-                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두면 좋다");
+                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두어 보세요");
                 }
                 if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
                 // The second keeps beside the first.

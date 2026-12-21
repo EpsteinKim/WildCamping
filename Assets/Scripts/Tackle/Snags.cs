@@ -50,7 +50,7 @@ public partial class Angler
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
         if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다");
-        else Teach("snag", "무언가에 걸렸다. 감기를 멈추고 왼쪽 버튼으로 톡톡 털거나, 돌아가서 반대쪽에서 당겨 보세요. 세게 감으면 줄이 끊어집니다", "걸렸다");
+        else Teach("snag", "무언가에 걸렸다. 감기를 멈추고 왼쪽 버튼으로 톡톡 털거나, 반대쪽으로 돌아가 당겨 보세요", "걸렸다");
     }
 
     static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);

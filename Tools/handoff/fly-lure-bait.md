@@ -355,3 +355,8 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 ## Casting audit
 - TackleCheck.Casting: strips from the eye (lure cast, fly false casts, fly laid out, float landing). Side cameras showed nothing at 6-9 m (the lines are thinner than a pixel there) and were dropped.
 - ShowFly smooths a copy of the chain (4 passes of 1-2-1) before the Catmull curve: the loop turned over in one 25 cm joint and was drawn as a sharp Z, now a U. FlyLine itself is untouched (Room made public for the buffer).
+
+## Hints audit
+- Hint.Explain: first-time explanations (the Once queue, Teach, lift/slide/anchor) have their own line at 0.84 for 2.5 s + 1 s per 14 characters (6 to 9 s); news and offers that come meanwhile show above at 0.77 instead of wiping it. The Once queue waits until no explanation is being read.
+- HintCheck.Lines measures every literal hint with PadMap PlayStation names at 1920x1080, 2560x1080, 1680x1050, 1024x768 (all one line after shortening the longest) and draws the two longest over the lake.
+- Shortened: jig, retrieve ways, lure sink, retrieve learnt, snag. Plain-imperative endings in Holding made polite.

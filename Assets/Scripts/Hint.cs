@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Short words on screen for every feature, one line at a time: news goes first for a moment, then what a key would do. Draws only while there is something to read, because an idle OnGUI still costs each frame.
+/// Short words on screen for every feature: news goes first for a moment, then what a key would do. A first-time explanation has a line of its own,
+/// kept long enough to be read; news that comes meanwhile shows above it instead of wiping it. Draws only while there is something to read, because an idle OnGUI still costs each frame.
 public class Hint : MonoBehaviour
 {
     static Hint self;
-    string note = "", offer = "";
-    float noteAge = 99, offerAge = 99, shown;
+    string note = "", offer = "", lesson = "";
+    float noteAge = 99, offerAge = 99, shown, lessonAge = 99, lessonLife;
     GUIStyle style;
 
     const float Stays = 6, Early = 2.5f, Waits = 15; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving
@@ -18,6 +19,11 @@ public class Hint : MonoBehaviour
 
     /// Something happened: shown for a few seconds.
     public static void Say(string text) { Self.note = text; Self.noteAge = 0; Self.enabled = true; }
+
+    /// Explains something now, on its own line, for as long as it takes to read: a few seconds and a little more for every word.
+    public static void Explain(string text) { Self.lesson = text; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
+
+    bool Reading => lessonAge < lessonLife;
 
     /// What a key would do right now: call every frame it applies.
     public static void Offer(string text) { Self.offer = text; Self.offerAge = 0; Self.enabled = true; }
@@ -40,13 +46,14 @@ public class Hint : MonoBehaviour
         if (Time.timeScale == 0) return;
         noteAge += Time.unscaledDeltaTime;
         offerAge += Time.unscaledDeltaTime;
+        lessonAge += Time.unscaledDeltaTime;
         while (waiting.TryPeek(out var old) && Time.unscaledTime - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
         bool offers = offerAge < 0.3f;
         // An offer takes the line over once the news has been read; the rest of the news is not repeated.
         if (offers && noteAge is > Early and < Stays - 1) noteAge = Stays - 1;
         shown = Mathf.MoveTowards(shown, offers && noteAge > Stays - 0.5f ? 1 : 0, Time.unscaledDeltaTime * 4);
-        if (noteAge > Stays && !offers && waiting.TryDequeue(out var next)) Say(next.text);
-        if (noteAge > Stays && !offers && shown == 0 && waiting.Count == 0) enabled = false;
+        if (noteAge > Stays && !offers && !Reading && waiting.TryDequeue(out var next)) Explain(next.text);
+        if (noteAge > Stays && !offers && !Reading && shown == 0 && waiting.Count == 0) enabled = false;
     }
 
     void OnGUI()
@@ -54,8 +61,10 @@ public class Hint : MonoBehaviour
         if (Event.current.type != EventType.Repaint || Time.timeScale == 0) return;
         style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = Resources.Load<Font>("GowunBatang") };
         style.fontSize = Screen.height / 38;
-        Line(Controls.Words(offer), shown, 0.84f);
-        Line(Controls.Words(note), Mathf.Clamp01((Stays - noteAge) * 2) * (1 - shown), 0.84f);
+        float news = Reading ? 0.77f : 0.84f; // above the explanation while one is read
+        Line(Controls.Words(lesson), Mathf.Clamp01((lessonLife - lessonAge) * 2) * Mathf.Clamp01(lessonAge * 4), 0.84f);
+        Line(Controls.Words(offer), shown, news);
+        Line(Controls.Words(note), Mathf.Clamp01((Stays - noteAge) * 2) * (1 - shown), news);
     }
 
     void Line(string text, float alpha, float height)

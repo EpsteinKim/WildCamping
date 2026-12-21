@@ -46,7 +46,7 @@ public class Anchoring : Chore
         Show(true);
         FindAnyObjectByType<Wildlife>()?.Get<Rings>()?.Drop(new Vector3(bow.x, 0, bow.z), 1.2f, 0.7f);
         BoatSounds.Anchor(true, bow, depth);
-        if (Hint.First("anchor")) Hint.Say("닻을 내렸다. 배가 뱃머리를 바람 쪽으로 돌리고 이 자리에 머뭅니다"); else Hint.Say("닻을 내렸다");
+        if (Hint.First("anchor")) Hint.Explain("닻을 내렸다. 배가 뱃머리를 바람 쪽으로 돌리고 이 자리에 머뭅니다"); else Hint.Say("닻을 내렸다");
     }
 
     public void Lift(string said)

@@ -449,7 +449,7 @@ public static class FrameCheck
                 day.Show(24 + 11); yield return Wait(2);
                 yield return Land("무지개송어", 0, 0.8f); yield return Shot("66-noon"); yield return Click();
             }
-            else Angler.Catches.AddRange(new[] { new Catch { kind = "무지개송어", kg = 1.4f, hours = 18.2, where = "동쪽 물가" }, new Catch { kind = "피라미", kg = 0.06f, hours = 11, where = "잠긴 나무 만", released = true } });
+            else Angler.Catches.AddRange(new[] { new Catch { kind = "무지개송어", kg = 1.4f, hours = 18.2, where = "동쪽 물가" }, new Catch { kind = "피라미", kg = 0.06f, hours = 11, where = "잠긴 나무", released = true } });
             Stand(home); Face(0); yield return Wait(1);
             yield return Press(Key.N); yield return Wait(1.4f);
             yield return Shot("70-notebook");

@@ -160,7 +160,7 @@ public partial class Angler : MonoBehaviour
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
-        Save.Part("catches", () => Catches, list => Catches = list ?? new());
+        Save.Part("catches", () => Catches, list => Catches = (list ?? new()).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
@@ -278,16 +278,18 @@ public partial class Angler : MonoBehaviour
 
     public static string Weight(float kg) => kg < 0.3f ? $"{kg * 1000:0}g" : $"{kg:0.0}kg";
 
+    /// The place of a catch, by the map's names; the lie of an old fish keeps its own, finer name, as the notebook's line about it has it.
     string Where()
     {
+        if (OldTrout.Near(Sim.FloatPosition) is { } spot) return spot;
         if (last == pond && pond) return "거울 못";
         if (last && last == Tarn.Water) return "산정 호수";
-        if (Brook.InPool(Sim.FloatPosition)) return "폭포 아래";
+        if (Brook.InPool(Sim.FloatPosition)) return "폭포 밑";
         if (InStream) return "개울";
         var p = new Vector2(transform.position.x, transform.position.z);
         if (Island.On(transform.position)) return "섬";
         if (Rower.Under && Landscape.ShoreDistance(p.x, p.y) < -60) return "호수 한가운데";
-        return (p - Sites.Bay).magnitude < 90 ? "잠긴 나무 만" : (p - home).magnitude < 150 ? "동쪽 물가" : "먼 물가";
+        return (p - Sites.Bay).magnitude < 90 ? "잠긴 나무" : (p - home).magnitude < 150 ? "동쪽 물가" : "먼 물가";
     }
 
     // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.

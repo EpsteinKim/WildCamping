@@ -368,3 +368,6 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 ## Night float
 - Angler.Glow (each Show): the luminous tip 3.5x emissive by night, 0.4 by day; the fluorescent orange 0.08 by night, 0.45 by day (same day curve as the fly line). Bite timing untouched.
 - TackleCheck.NightKit: float at 8, 15, 25 m lantern lit, 15 m unlit, at midnight (moon) and 03:30 (moon set).
+
+## Place names
+- Angler.Where uses the map's names: 폭포 밑 (was 폭포 아래), 잠긴 나무 (was 잠긴 나무 만); within 6 m of an old fish's lie it is that spot's own name (OldTrout.Near), so the where line and the big-one line share it. Saved catches with the two old names are renamed on load.

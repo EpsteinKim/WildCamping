@@ -18,26 +18,26 @@ public static class NotebookCheck
         double day = 24;
         Angler.Catches.Clear();
         void Caught(string kind, float kg, double hours, string where, bool free = false, bool weak = false, string by = null) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = hours, where = where, released = free, weak = weak, by = by });
-        Caught("무지개송어", 0.42f, day + 6.5, "야영지 앞");
+        Caught("무지개송어", 0.42f, day + 6.5, "동쪽 물가");
         Caught("무지개송어", 1.35f, 2 * day + 18.2, "쓰러진 전나무 끝");
-        Caught("무지개송어", 0.6f, 3 * day + 7.1, "야영지 앞", true);
-        Caught("곤들매기", 0.8f, 2 * day + 5.4, "섬 앞");
-        Caught("피라미", 0.03f, day + 13, "개울 어귀", true, by: "bait:5");
-        Caught("붕어", 0.35f, 4 * day + 5.2, "갈대밭", by: "bait:6");
-        Caught("붕어", 0.52f, 4 * day + 6.0, "갈대밭", by: "bait:6");
-        Caught("잉어", 4.6f, 5 * day + 14.5, "물에 잠긴 나무 사이");
-        Caught("빙어", 0.015f, 3 * day + 6.2, "섬 앞");
-        Caught("빙어", 0.021f, 3 * day + 6.3, "섬 앞");
-        Caught("쏘가리", 0.7f, 6 * day + 19.4, "큰 바위 곁");
-        Caught("산천어", 0.22f, 2 * day + 10, "개울 웅덩이", by: "fly:0");
+        Caught("무지개송어", 0.6f, 3 * day + 7.1, "동쪽 물가", true);
+        Caught("곤들매기", 0.8f, 2 * day + 5.4, "섬");
+        Caught("피라미", 0.03f, day + 13, "개울", true, by: "bait:5");
+        Caught("붕어", 0.35f, 4 * day + 5.2, "잠긴 나무", by: "bait:6");
+        Caught("붕어", 0.52f, 4 * day + 6.0, "잠긴 나무", by: "bait:6");
+        Caught("잉어", 4.6f, 5 * day + 14.5, "잠긴 나무");
+        Caught("빙어", 0.015f, 3 * day + 6.2, "섬");
+        Caught("빙어", 0.021f, 3 * day + 6.3, "섬");
+        Caught("쏘가리", 0.7f, 6 * day + 19.4, "먼 물가");
+        Caught("산천어", 0.22f, 2 * day + 10, "개울", by: "fly:0");
         Caught("열목어", 1.6f, 5 * day + 7.5, "폭포 밑", true);
         // A well-filled book: let go tired, kept in the shade, and the big ones not landed yet.
         Caught("무지개송어", 0.5f, 4 * day + 19.1, "쓰러진 전나무 끝", true, true);
-        Caught("곤들매기", 0.65f, 3 * day + 5.9, "섬 앞", true);
-        Caught("곤들매기", 0.9f, 6 * day + 6.1, "섬 앞");
-        Caught("산천어", 0.3f, 4 * day + 9.4, "개울 웅덩이", true, true, "fly:0");
-        Caught("산천어", 0.18f, 6 * day + 8.2, "폭포 밑", true, by: "fly:0");
-        Caught(Species.Taimen, 9.5f, 6 * day + 20.3, "깊은 물 끝", true);
+        Caught("곤들매기", 0.65f, 3 * day + 5.9, "섬", true);
+        Caught("곤들매기", 0.9f, 6 * day + 6.1, "섬");
+        Caught("산천어", 0.3f, 4 * day + 9.4, "개울", true, true, "fly:0");
+        Caught("산천어", 0.18f, 6 * day + 8.2, "폭포 턱 밑", true, by: "fly:0");
+        Caught(Species.Taimen, 9.5f, 6 * day + 20.3, "호수 한가운데", true);
         Retrieve.Learnt.Clear();
         foreach (var l in new[] { "무지개송어|3|1", "무지개송어|3|1", "무지개송어|1|0", "쏘가리|4|0", "곤들매기|2|0", "곤들매기|2|0", Species.Taimen + "|2|1" }) Retrieve.Learnt.Add(l);
         OldTrout.All.Clear();
@@ -96,7 +96,7 @@ public static class NotebookCheck
     {
         var keep = Retrieve.Learnt.ToList();
         Retrieve.Learnt.Clear();
-        Catch C(string by) => new Catch { kind = "산천어", kg = 0.2f, hours = 30, where = "개울 웅덩이", by = by };
+        Catch C(string by) => new Catch { kind = "산천어", kg = 0.2f, hours = 30, where = "개울", by = by };
         void Is(string want, params Catch[] met)
         {
             string got = Notebook.Notes(met.ToList()).ElementAt(1);
@@ -108,7 +108,7 @@ public static class NotebookCheck
         Retrieve.Took("산천어", Style.Twitch); Retrieve.Took("산천어", Style.Twitch);
         Is("스푼으로 톡톡 채며 감기에 물었다 (2번).", C("bait:6"), C(null));
         Retrieve.Learnt.Clear();
-        Is("개울 웅덩이에서", C(null), C(null)); // catches from old saves: no learnt line
+        Is("개울에서", C(null), C(null)); // catches from old saves: no learnt line
         Retrieve.Learnt.AddRange(keep);
         Debug.Log("NOTEBOOK learnt lines right");
         // The big one's line leaves out the place the line above it has named.

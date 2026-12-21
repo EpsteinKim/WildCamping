@@ -40,6 +40,9 @@ public class OldTrout : MonoBehaviour
         return $"{old.place}에서 저녁마다 크게 구르는 놈이 있다.";
     }
 
+    /// The place name of the old fish whose lie this is near, or null.
+    public static string Near(Vector3 at) => All.Find(o => o && Flat(at, o.Lie) < 6 && Mathf.Abs(at.y - o.Lie.y) < 4)?.place; // 6 m: the spot round the lie, wider than the fish's own reach
+
     public static OldTrout Taking(Vector3 bait, Tackle way) => All.Find(o => o.Takes(bait, way));
 
     Vector3 Lie => transform.position;

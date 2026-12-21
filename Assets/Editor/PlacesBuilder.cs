@@ -91,6 +91,27 @@ public static class PlacesBuilder
         Debug.Log("PLACES ADDED " + log);
     }
 
+    /// Where the ink of each drawing begins and ends, top to bottom, as shares of its height. The notebook lays its ruler and notes by these.
+    public static (float[] top, float[] bottom) Ink(string[] names)
+    {
+        var top = new float[names.Length];
+        var bottom = new float[names.Length];
+        for (int n = 0; n < names.Length; n++)
+        {
+            var t = new Texture2D(2, 2);
+            t.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Fish/drawing_{names[n]}.png"));
+            var px = t.GetPixels32();
+            int lo = t.height, hi = -1;
+            for (int y = 0; y < t.height; y++)
+                for (int x = 0; x < t.width; x += 2)
+                    if (px[y * t.width + x].a > 80) { lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y); break; }
+            // Rows count from the bottom in the picture.
+            (top[n], bottom[n]) = hi < 0 ? (0.15f, 0.85f) : (1 - (hi + 1f) / t.height, 1 - (float)lo / t.height);
+            Object.DestroyImmediate(t);
+        }
+        return (top, bottom);
+    }
+
     static void Notes(GameObject player)
     {
         Texture2D Drawing(string name)
@@ -105,6 +126,7 @@ public static class PlacesBuilder
         var names = Notebook.Kinds.Select(k => k == Species.Old ? "old_char" : Species.Of(k).model).ToArray();
         book.drawings = names.Select(Drawing).ToArray();
         book.outlines = names.Select(n => Drawing(n + "_outline")).ToArray();
+        (book.inkTop, book.inkBottom) = Ink(names);
         book.leaf = AssetDatabase.LoadAssetAtPath<Material>(World + "page_7.mat");
         book.cover = Plain("notebook_cover", new Color(0.32f, 0.18f, 0.095f), 0.35f);
         book.cover.SetFloat("_DoubleSidedEnable", 1);

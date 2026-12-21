@@ -13,6 +13,7 @@ public static class NotebookCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var book = Object.FindAnyObjectByType<Notebook>();
         var paper = book.GetComponent<LastPage>();
+        (book.inkTop, book.inkBottom) = PlacesBuilder.Ink(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(Notebook.Kinds, k => k == Species.Old ? "old_char" : Species.Of(k).model)));
         double day = 24;
         Angler.Catches.Clear();
         void Caught(string kind, float kg, double hours, string where, bool free = false) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = hours, where = where, released = free });

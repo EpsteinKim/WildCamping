@@ -18,6 +18,8 @@ public class FishingSounds : MonoBehaviour
     public AudioClip lineAir, flyReel, flyRun, throb, shoot, cut, wake, jangle;
     // The little bell on the ledger rod's tip.
     public AudioClip[] tings;
+    // The eel: it never breaks the surface; a heavy slow thump comes up the line, and in the hand it slithers.
+    public AudioClip[] thumps, slithers;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
 
@@ -168,9 +170,12 @@ public class FishingSounds : MonoBehaviour
     }
 
     /// The middling ones as they always sounded; the smallest only patter and the large ones slap.
+    bool Eel => angler.Model == "eel";
+
     void Thrash(Vector3 at, float loud)
     {
         float kg = angler.Kilograms;
+        if (Eel) { Felt(thumps, Mathf.Lerp(0.4f, 0.8f, loud), 0.9f); return; } // it bores down instead of splashing
         if (kg is < 0.12f or > 1.2f || FishWater.As(FishWater.Mark.Burst, angler.Model) != FishWater.Mark.Burst) FishWater.Crash(at, kg, loud, false, angler.Model);
         else Voices.Play(thrashes, at, loud, 10, Mathf.Clamp(FishWater.Tone(kg), 0.88f, 1.15f));
     }
@@ -216,6 +221,7 @@ public class FishingSounds : MonoBehaviour
         FlyLineInTheAir(dt, level);
         LureAtWork(dt, level, inHand);
         AtTheBank(dt, fight);
+        Boring(dt, fight);
         BaitOn(dt);
         Hanging(dt);
         InTheWater(dt, fight);
@@ -269,6 +275,7 @@ public class FishingSounds : MonoBehaviour
     /// A large fish led in close beats the water with its tail, less and less as it tires.
     void AtTheBank(float dt, bool fight)
     {
+        if (Eel) return; // it keeps down, nothing at the surface
         float kg = angler.Kilograms;
         var at = sim.FishPosition;
         var gap = at - sim.Line[0];
@@ -303,6 +310,7 @@ public class FishingSounds : MonoBehaviour
             return;
         }
         if ((twist -= dt) > 0) return;
+        if (Eel) { twist = Random.Range(0.6f, 1.6f) * (1 + hung / 20); Voices.Play(slithers, at, Mathf.Lerp(0.35f, 0.6f, Random.value), 1.5f, 1, 0.1f); return; } // never still in the hand
         twist = Random.Range(1.4f, 3.5f) * (1 + hung / 12);
         Voices.Play(wriggles, at, Mathf.Lerp(0.3f, 0.7f, Mathf.Sqrt(Mathf.Min(kg, 2) / 2)), 1.5f, FishWater.Tone(kg), 0.1f);
     }
@@ -327,6 +335,16 @@ public class FishingSounds : MonoBehaviour
         ripping.transform.position = new Vector3(at.x, surface, at.z);
         ripping.pitch = Mathf.Lerp(1.1f, 0.8f, Mathf.InverseLerp(0.2f, 3, angler.Kilograms));
         Voices.Run(ripping, waking < 0.02f ? 0 : level * Mathf.Lerp(0.1f, 0.6f, waking) * Mathf.Clamp(Mathf.Sqrt(angler.Kilograms), 0.4f, 1.3f));
+    }
+
+    float bored = 1;
+
+    /// An eel on the line bores for the bottom: slow heavy head-shakes felt in the rod, as hard as the line is loaded.
+    void Boring(float dt, bool fight)
+    {
+        if (!fight || !Eel || (bored -= dt) > 0) return;
+        bored = Random.Range(0.9f, 1.8f);
+        Felt(thumps, Mathf.Lerp(0.25f, 0.7f, Mathf.Clamp01(sim.Tension / 8)), Random.Range(0.85f, 1));
     }
 
     /// Two small pushes as it is worked onto the hook.

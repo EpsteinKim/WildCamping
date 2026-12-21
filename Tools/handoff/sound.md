@@ -205,6 +205,12 @@ Compile and unit tests only.
 ## Bite bell on the ledger tip, 2026-12-22 (integrate b3f34ae)
 Angler (where the ledger tip is knocked and drawn round) now says `Bell(knock, pull)` every frame while ledgering: knock is the same 0 to 1 that shakes the tip, pull 1 while a fish takes, tension / 10 while hooked. FishingSounds.Ring: a ting (Fishing/bell, a small brass bell, generated) each time the knock passes 0.5 going up, about 1.75 a second, and a jangle loop (Fishing/jangle) at the tip that follows the pull, 0.15 to 0.55, near 6 m. Only the knock was made a local in Angler and the call added; the rest of the ledger code is untouched. Compile and unit tests only.
 
+## Eel, nymph, fly tying, moon, 2026-12-22 (integrate 6e08ca8)
+- Eel (model "eel"): it borrowed surface splashes. The strike, a spooked fish and a thrown hook now give a heavy slow thump up the rod (Fishing/thump) instead of a splash; while hooked, a thump every 0.9 to 1.8 s as hard as the line is loaded (FishingSounds.Boring); no tail beats at the bank. In the hand it slithers (Fishing/slither, wet sliding and squelch) every 0.6 to 1.6 s instead of the flapping wriggle. The drips stay.
+- Fly tying (Tying): silent before. While the thread is wound (Tying.Winding, new) a soft whirring rasp at the bobbin's turn rate at the hands (Camp/thread, ChoreSounds); a snip-click when the fly is finished or the hook put down (Tying.Ended, new). Two small additions in Tying.cs, CampLifeBuilder one line.
+- Skipped: the nymph take (TackleSound.Bump, a knock felt in the rod, no splash) already fits "a tick with no splash"; the indicator has no motion of its own that would sound. The moon phases change nothing that moves or touches; nothing to add.
+Compile and unit tests (201) only.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

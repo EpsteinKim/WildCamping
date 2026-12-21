@@ -170,6 +170,7 @@ public static class CampLifeBuilder
         sounds.player = player;
         sounds.bubbling = SoundBuilder.Clip("Camp/sizzle");
         sounds.hiss = SoundBuilder.Clip("Camp/lantern");
+        sounds.thread = SoundBuilder.Clip("Camp/thread");
         sounds.leaves = sounds.rustles = SoundBuilder.Takes("Steps/grass");
         sounds.needles = SoundBuilder.Takes("Steps/forest");
         sounds.snaps = SoundBuilder.Takes("Fishing/snap");

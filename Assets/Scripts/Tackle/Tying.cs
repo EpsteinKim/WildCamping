@@ -32,6 +32,10 @@ public class Tying : Chore
 
     public override void Use(CampSpot spot) { if (t > Wound) End(true); }
 
+    /// For sound: the thread is being wound round the shank; and the fly finished (true) or put down (false).
+    public bool Winding => t >= 0 && t < Wound;
+    public event System.Action<bool> Ended;
+
     public void Begin()
     {
         t = 0;
@@ -89,6 +93,7 @@ public class Tying : Chore
     void End(bool made)
     {
         t = -1;
+        Ended?.Invoke(made);
         foreach (var thing in new[] { hook.gameObject, bobbin.gameObject }) Pot.Discard(thing);
         if (!made) { pouch.Put(Food.Feather); pouch.Put(Food.Hair); return; }
         angler.Keep(Now);

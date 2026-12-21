@@ -871,6 +871,21 @@ def kinds():
     x = silence(3)
     for k in range(40): put(x, ting(rng.uniform(0.96, 1.04), 0.4), rng.random() * 3, rng.uniform(0.2, 1), wrap=True)
     save("Fishing/jangle", x, -29, loop=True)
+    # An eel on the line: a heavy, slow head-shake coming up the rod, dull and low.
+    for i in range(3):
+        x = put(silence(0.7), ring([rng.uniform(55, 70), 118, 240], [0.09, 0.05, 0.02], [1, 0.45, 0.2], 0.6), 0)
+        save(f"Fishing/thump_{i}", edges(put(x, ring([rng.uniform(60, 75)], [0.07], [0.6], 0.5), rng.uniform(0.12, 0.2)), 0.008, 0.15), -25)
+    # An eel in the hand: slime and a long body sliding through the fingers, wet and squelching.
+    for i in range(3):
+        long = rng.uniform(0.5, 0.8)
+        n = int(long * SR)
+        x = noise(long, 180, 1600, 2) * np.sin(np.pi * np.arange(n) / n) * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(6, 9) * np.arange(n) / SR))
+        x = put(silence(long + 0.2), x * 0.4, 0)
+        for _ in range(6): put(x, bubble(rng.uniform(250, 700), 0.15, rng.uniform(0.01, 0.025), 0.1), long * rng.random(), 0.25 * rng.random())
+        save(f"Fishing/slither_{i}", edges(x, 0.02, 0.1), -30)
+    # Fly tying: thread running off the bobbin round a hook shank, a soft whirring rasp at the bobbin's turn rate. Loops.
+    t = np.arange(3 * SR) / SR
+    save("Camp/thread", noise(3, 1500, 6000, 2) * (0.5 + 0.5 * np.sin(2 * np.pi * 4 / 3 * t) ** 2) * 0.5 + 0.15 * noise(3, 400, 1200), -36, loop=True)  # 4 turns in the loop, near the bobbin's 1.43 a second
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

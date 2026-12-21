@@ -5,9 +5,10 @@ using UnityEngine;
 public class ChoreSounds : MonoBehaviour
 {
     public GameObject player;
-    public AudioClip bubbling, hiss;
+    public AudioClip bubbling, hiss, thread;
     Lantern lantern;
-    AudioSource burning;
+    AudioSource burning, winding;
+    Tying tying;
     public AudioClip[] leaves, needles, snaps, picks, knocks, plops, pours, sips, cloths, clicks, rustles;
 
     AudioSource pot;
@@ -66,11 +67,19 @@ public class ChoreSounds : MonoBehaviour
         l.SetDown += () => Near(clicks, 0.45f, 0.9f);
         l.Lit += on => Near(clicks, 0.3f, on ? 1.7f : 1.5f);
         (lantern, burning) = (l, Voices.Source("Lantern", l.lantern, hiss, 0.5f));
+        // Fly tying: the thread whirring off the bobbin round the shank, and a snip when it is done.
+        if (player.TryGetComponent(out tying))
+        {
+            winding = Voices.Source("Thread on the hook", eye, thread, 0.4f);
+            winding.transform.localPosition = new Vector3(-0.07f, -0.05f, 0.35f);
+            tying.Ended += made => Near(clicks, made ? 0.35f : 0.25f, made ? 2.2f : 1.4f);
+        }
     }
 
     void Update()
     {
         if (lantern) Voices.Run(burning, lantern.flame.enabled ? SoundLevels.Effects * 0.5f : 0);
+        if (tying) Voices.Run(winding, tying.Winding ? SoundLevels.Effects * 0.45f : 0);
         boilNow = Mathf.Lerp(boilNow, boil, 1 - Mathf.Exp(-2 * Time.deltaTime));
         pot.transform.position = kettle.transform.position;
         pot.pitch = Mathf.Lerp(0.42f, 0.6f, boilNow);

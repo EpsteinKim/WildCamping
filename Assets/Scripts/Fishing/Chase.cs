@@ -23,6 +23,8 @@ public class Chase
     readonly bool fly, jig;
     Vector3 bait, last;
     float timer, still, dragged, mood, keen, picky, nip;
+    /// How much a fish following a lure warms to the way it is worked (Retrieve.Liking); 1 knows nothing of it.
+    public float Liking { get; set; } = 1;
     double ahead;
     bool moved, refusing;
 
@@ -44,7 +46,7 @@ public class Chase
     {
         if (!(dt > 0) || State == ChaseState.Gone) return;
         dt = Mathf.Min(dt, 0.1f);
-        if (twitch && State == ChaseState.Near) mood += 0.4f;
+        if (twitch && State == ChaseState.Near) mood += 0.4f * Liking;
         var from = bait;
         var speed = (to - from) / dt;
         while (ahead < dt - 1e-6)
@@ -105,8 +107,8 @@ public class Chase
                 if (nip > 0) { want = bait; most = 3; }
                 // A lure that stops after it ran is what it cannot bear.
                 if (moving > 0.3f) moved = true;
-                else if (moved && still > 0.15f) { moved = false; mood += 0.6f; }
-                mood += 0.12f * h;
+                else if (moved && still > 0.15f) { moved = false; mood += 0.6f * Liking; }
+                mood += 0.12f * h * Liking;
                 if (timer < 0 && mood > keen * 0.5f) { timer = Range(1.2f, 3); if (random.NextDouble() < 0.6) { Bumped?.Invoke(); nip = 0.25f; } mood += 0.1f; }
                 if (mood > keen) State = ChaseState.Rising;
                 if (still > 3.5f) Leave();

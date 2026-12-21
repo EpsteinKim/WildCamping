@@ -88,6 +88,7 @@ public partial class Angler
     {
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); });
+        Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
         self = GetComponent<CharacterController>();
         cast = new FlyLine(eye.position + Vector3.up);
         lastEye = eye.localToWorldMatrix;
@@ -248,6 +249,11 @@ public partial class Angler
             Sim.Hook(at, kg, might, comer.nature);
             TeachLie(at);
             if (oldOne) oldOne.Hooked();
+            if (Way == Tackle.Lure && !jigging && style != Style.None)
+            {
+                Retrieve.Took(comer.name, style);
+                Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 물고기마다, 물이 찬지 따뜻한지에 따라 좋아하는 감기가 다르다. 수첩에 적어 둔다");
+            }
             return;
         }
         Say(rose ? "너무 빨랐다. 입을 다물기 전에 채고 말았다" : "너무 일렀다. 물고기가 달아났다");
@@ -407,6 +413,26 @@ public partial class Angler
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
 
+    float reeled, starts, twitches;
+    int lureCasts;
+    bool wasReeling;
+    Style style;
+
+    /// Reads how the lure is being worked over the last few seconds (Retrieve) and tells the fish following it.
+    void Work(float dt, bool pressed, Vector3 at)
+    {
+        float fade = Mathf.Exp(-dt / 3);
+        reeled = Mathf.Lerp(Reel ? 1 : 0, reeled, fade);
+        starts *= fade; twitches *= fade;
+        if (Reel && !wasReeling) starts++;
+        if (pressed && Sim.Fish == FishState.None) twitches++;
+        wasReeling = Reel;
+        style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - GroundAt(at));
+        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style);
+    }
+
+    bool Cold => Save.Clock() % 24 is < 8.5 or > 21 || (Kinds() & (Waters.Tarn | Waters.Fall)) != 0;
+
     void TackleTick(float dt, bool pressed)
     {
         ChooseFly();
@@ -414,6 +440,7 @@ public partial class Angler
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;
         var bait = Way == Tackle.Fly ? cast.Fly : Sim.FloatPosition;
+        if (Way == Tackle.Lure) Work(dt, pressed, bait);
         if (Way == Tackle.Fly) Drift(bait, dt); else Work(bait, dt);
         parting -= dt;
         if (chase == null) return;
@@ -646,7 +673,9 @@ public partial class Angler
         TeachPressure(Sim.FloatPosition);
         if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
-        Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다");
+        // The second cast on: the ways of working it, once the first has taught the reel and the strike.
+        if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "감는 방법: 오른쪽 버튼을 꾹 누르면 꾸준히, 끊어 누르면 멈췄다 감기, 감으며 왼쪽 버튼을 톡톡, 바닥까지 가라앉혀 바닥을 끌듯이");
+        else Teach("lure-sink", "루어가 가라앉습니다. 속으로 세어 보고 오른쪽 버튼으로 감으세요. 덜컥 무는 느낌이 오면 곧바로 왼쪽 버튼으로 챕니다");
     }
 
     void Work(Vector3 at, float dt)

@@ -206,6 +206,7 @@ public class Notebook : MonoBehaviour
         if (Flavour.Tasted.Contains(met[0].kind)) yield return Flavour.For(met[0].kind).line + ".";
         else if (kind?.remark != null) yield return kind.remark;
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return old;
+        if (Retrieve.Note(met[0].kind) is { } way) yield return way;
     }
 
     static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";

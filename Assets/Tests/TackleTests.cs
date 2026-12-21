@@ -427,6 +427,46 @@ public class TackleTests
     }
 
     [Test]
+    public void EachFishHasItsRetrieve()
+    {
+        Assert.That(Retrieve.Of(0.95f, 0, 0, 2), Is.EqualTo(Style.Steady));
+        Assert.That(Retrieve.Of(0.95f, 0, 0, 0.3f), Is.EqualTo(Style.SlowRoll));
+        Assert.That(Retrieve.Of(0.5f, 3, 0, 1.5f), Is.EqualTo(Style.StopGo));
+        Assert.That(Retrieve.Of(0.7f, 1, 3, 1.5f), Is.EqualTo(Style.Twitch));
+        Assert.That(Retrieve.Of(0.05f, 0, 0, 1), Is.EqualTo(Style.None), "not worked at all");
+        Assert.That(Retrieve.Liked("쏘가리", false), Is.EqualTo(Style.SlowRoll));
+        Assert.That(Retrieve.Liked("무지개송어", false), Is.Not.EqualTo(Retrieve.Liked("무지개송어", true)), "the water's warmth changes it");
+        Assert.That(Retrieve.Liking("산천어", false, Style.Twitch), Is.GreaterThan(Retrieve.Liking("산천어", false, Style.Steady)));
+        Assert.That(Retrieve.Liking("산천어", false, Style.None), Is.EqualTo(1));
+    }
+
+    /// A fish following a lure worked the way it likes takes it sooner and more often than one worked the way it does not.
+    [Test]
+    public void ALikedRetrieveIsTakenSooner()
+    {
+        (int taken, float seconds) Follow(float liking)
+        {
+            int taken = 0; float total = 0;
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                var c = new Chase(new Vector3(0, -1, -3), new Vector3(0, -1, 0), false, seed) { Liking = liking };
+                float t = 0;
+                for (; t < 20 && c.State is not (ChaseState.Taken or ChaseState.Gone); t += 1 / 60f)
+                {
+                    var bait = new Vector3(0, -1, t * 0.5f);
+                    c.Tick(1 / 60f, bait, 0.5f, -3);
+                }
+                if (c.State == ChaseState.Taken) { taken++; total += t; }
+            }
+            return (taken, taken > 0 ? total / taken : 99);
+        }
+        var liked = Follow(1.8f); var disliked = Follow(0.7f);
+        TestContext.WriteLine($"liked: {liked.taken} of 12 in {liked.seconds:0.0} s; disliked: {disliked.taken} of 12 in {disliked.seconds:0.0} s");
+        Assert.That(liked.taken, Is.GreaterThanOrEqualTo(disliked.taken));
+        Assert.That(liked.seconds, Is.LessThan(disliked.seconds));
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

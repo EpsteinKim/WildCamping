@@ -111,6 +111,9 @@ public static class TackleBuilder
             "lip" => Skin("minnow_lip", new Color(0.4f, 0.37f, 0.3f), 0.95f),
             "frame" => Skin("reel_frame", new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), "line" => Skin("reel_line", new Color(0.85f, 0.75f, 0.1f), 0.2f),
             "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
+            "wood" => Skin("seat_wood", new Color(0.24f, 0.13f, 0.06f), 0.75f), "cork" => AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/rod_cork.mat"),
+            "worm" => Skin("worm", new Color(0.36f, 0.15f, 0.13f), 0.8f), "worm_belly" => Skin("worm_belly", new Color(0.55f, 0.3f, 0.27f), 0.8f),
+            "worm_saddle" => Skin("worm_saddle", new Color(0.6f, 0.36f, 0.3f), 0.78f),
             _ => throw new Exception("no paint for " + m.name),
         }).ToArray();
         return go.transform;
@@ -148,6 +151,11 @@ public static class TackleBuilder
     static GameObject Worm()
     {
         var root = New("worm");
+        if (Models())
+        {
+            Model("worm", root); // Tools/make_tackle.py
+            return Keep(root);
+        }
         // Ringed, with the paler saddle a third of the way along.
         var path = Path(60, t => new Vector3(Mathf.Sin(t * 7) * 0.008f, 0.0024f, (t - 0.5f) * 0.068f));
         Put(root, "body", Tube.Along(path, t => 0.0023f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Clamp(t, 0.02f, 0.98f)), 0.35f) * (1 + 0.05f * Mathf.Sin(t * 190)), 10), Skin("worm", new Color(0.42f, 0.2f, 0.17f), 0.78f));
@@ -271,7 +279,8 @@ public static class TackleBuilder
             grip.transform.SetParent(rod, false);
             if (name == "Fly rod")
             {
-                foreach (var r in grip.GetComponentsInChildren<Renderer>()) if (!r.sharedMaterials.Any(m => m.name.Contains("cork"))) r.enabled = false;
+                foreach (var r in grip.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                Model("flygrip", rod);
                 Model("flyreel", rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 0, 90);
             }
             var body = rod.gameObject.AddComponent<CapsuleCollider>();

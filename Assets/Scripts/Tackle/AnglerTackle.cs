@@ -135,6 +135,18 @@ public partial class Angler
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             Piece("flyreel", flyReel, looks);
+            looks["insert"] = Paint(rodSkin, new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f);
+            looks["snake"] = Paint(rodSkin, new Color(0.14f, 0.14f, 0.15f), 0.82f, 1);
+            looks["wood"] = Paint(whiteSkin, new Color(0.24f, 0.13f, 0.06f), 0.75f);
+            corks = rod.GetComponentsInChildren<Renderer>().Where(r => r != blankLook && r.sharedMaterials.Any(m => m.name.Contains("cork"))).ToArray();
+            looks["cork"] = corks.SelectMany(r => r.sharedMaterials).First(m => m.name.Contains("cork")); // the same cork as the spinning grip
+            flyGrip = Piece("flygrip", rod, looks);
+            var hooked = new GameObject("Hook on the float rig").transform;
+            rigHook = Piece("baithook", hooked, looks).parent;
+            rigHook.gameObject.SetActive(false);
+            // Black thread on the spinning rods, olive on the fly rod, as each is whipped.
+            spinGuides = Guides("Guides", looks, Paint(rodSkin, new Color(0.03f, 0.03f, 0.035f), 0.75f), ("guide", 0.22f, 1.6f), ("guide", 0.33f, 1.1f), ("guide", 0.44f, 0.8f), ("guide", 0.54f, 0.62f), ("guide", 0.63f, 0.52f), ("guide", 0.71f, 0.46f), ("guide", 0.79f, 0.42f), ("guide", 0.86f, 0.4f), ("guide", 0.93f, 0.38f), ("tiptop", 1, 1));
+            flyGuides = Guides("Fly guides", looks, Paint(rodSkin, new Color(0.16f, 0.17f, 0.07f), 0.7f), ("guide", 0.2f, 1.2f), ("guide", 0.27f, 0.9f), ("snake", 0.36f, 0.75f), ("snake", 0.45f, 0.68f), ("snake", 0.53f, 0.62f), ("snake", 0.61f, 0.57f), ("snake", 0.68f, 0.53f), ("snake", 0.75f, 0.5f), ("snake", 0.82f, 0.47f), ("snake", 0.88f, 0.45f), ("snake", 0.94f, 0.43f), ("tiptop", 1, 1));
             Piece("fly", fly, looks);
             Piece("spoon", spoon, looks);
             Piece("minnow", minnowLure, looks);
@@ -170,6 +182,28 @@ public partial class Angler
         Dress();
     }
 
+    Transform flyGrip, rigHook, spinGuides, flyGuides;
+    Renderer[] corks;
+    (Transform look, float t, float size, Transform[] wraps)[] guides;
+    static float Thick(float t) => Mathf.Lerp(0.0075f, 0.0012f, Mathf.Sqrt(t)); // the blank's radius from butt to tip
+
+    /// The guides of one rod, each at a share of its length and a size against the 10 mm ring of the model; BuildRod puts them on the blank.
+    Transform Guides(string name, Dictionary<string, Material> looks, Material thread, params (string piece, float t, float size)[] list)
+    {
+        var parent = new GameObject(name).transform;
+        parent.SetParent(rod, false);
+        var whipped = new Dictionary<string, Material> { ["wrap"] = thread };
+        guides = (guides ?? new (Transform, float, float, Transform[])[0]).Concat(list.Select(g =>
+        {
+            var look = Piece(g.piece, parent, looks);
+            look.localScale = Vector3.one * g.size;
+            var wraps = g.piece == "tiptop" ? new Transform[0] : new[] { Piece("wrap", parent, whipped), Piece("wrap", parent, whipped) };
+            foreach (var r in look.GetComponentsInChildren<Renderer>().Concat(wraps.Select(w => w.GetComponent<Renderer>()))) r.shadowCastingMode = ShadowCastingMode.Off; // a few millimetres
+            return (look, g.t, g.size, wraps);
+        })).ToArray();
+        return parent;
+    }
+
     /// Shows the rod that is in the hand and hides the others.
     void Dress()
     {
@@ -177,6 +211,15 @@ public partial class Angler
         bool inHand = rod.gameObject.activeSelf;
         foreach (var r in spinning) r.enabled = Way != Tackle.Fly;
         flyReel.gameObject.SetActive(Way == Tackle.Fly);
+        if (flyGrip)
+        {
+            // The fly rod has its own butt; the spinning rods share theirs and their guides.
+            flyGrip.gameObject.SetActive(Way == Tackle.Fly);
+            foreach (var r in corks) r.enabled = Way != Tackle.Fly;
+            spinGuides.gameObject.SetActive(Way != Tackle.Fly);
+            flyGuides.gameObject.SetActive(Way == Tackle.Fly);
+            rigHook.gameObject.SetActive(inHand && Way == Tackle.Float);
+        }
         blankLook.sharedMaterial = Way == Tackle.Fly ? flyBlank : Way == Tackle.Lure ? lureBlank : rodSkin;
         line.sharedMaterial = Way == Tackle.Fly ? flyLine : lineSkin;
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);

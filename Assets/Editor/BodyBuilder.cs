@@ -159,14 +159,16 @@ public static class BodyBuilder
         }
         var looks = new System.Collections.Generic.Dictionary<string, Material>
         {
-            ["cork"] = Plain("cork", Color.white, 0.18f, 0), ["dark"] = Plain("dark", new Color(0.03f, 0.033f, 0.038f), 0.68f, 0.3f), ["metal"] = Plain("metal", new Color(0.62f, 0.63f, 0.65f), 0.72f, 1),
-            ["rubber"] = Plain("rubber", new Color(0.025f, 0.025f, 0.025f), 0.35f, 0), ["line"] = Plain("line", new Color(0.62f, 0.68f, 0.6f), 0.55f, 0),
+            // Anodised aluminium, dark: a metal that shows the sky only dimly. The spool is anodised too, in gold, so that it does not read as white plastic.
+            ["cork"] = Plain("cork", Color.white, 0.18f, 0), ["dark"] = Plain("dark", new Color(0.045f, 0.048f, 0.055f), 0.62f, 1), ["metal"] = Plain("metal", new Color(0.7f, 0.7f, 0.72f), 0.88f, 1),
+            ["rubber"] = Plain("rubber", new Color(0.025f, 0.025f, 0.025f), 0.35f, 0), ["line"] = Plain("line", new Color(0.36f, 0.44f, 0.36f), 0.8f, 0),
+            ["spool"] = Plain("spool", new Color(0.55f, 0.42f, 0.24f), 0.62f, 1),
         };
         looks["cork"].SetTexture("_BaseColorMap", Picture(HandArt + "cork_d.jpg", false, true));
         looks["cork"].SetTexture("_NormalMap", Picture(HandArt + "cork_n.jpg", true));
         Done(looks["cork"]);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(HandArt + "rod.fbx"));
-        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => looks[m.name]).ToArray();
+        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => looks[r.name == "spool" && m.name == "metal" ? "spool" : m.name]).ToArray();
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, HandArt + "rod.prefab");
         Object.DestroyImmediate(model);
         return prefab;

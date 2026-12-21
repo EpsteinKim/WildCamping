@@ -904,4 +904,67 @@ public static class TackleCheck
         File.WriteAllBytes($"{folder}/tackle.jpg", sheet.EncodeToJPG(90));
         Debug.Log("CLOSE END");
     });
+
+    /// The rods up close: the spinning reel from both sides, grip and reel seat, the first guides, the fly rod's reel seat and guides, and bait on the hook.
+    public static void Kit() => Run("kit", 12, () =>
+    {
+        var rod = angler.Rod;
+        var eye = rod.parent;
+        void Hold(Tackle way)
+        {
+            rod.SetParent(eye, true);
+            angler.enabled = true;
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 150; i++) Step();
+            angler.enabled = false;
+            rod.SetParent(null, true);
+            foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false; // arms and hands out of the way
+            foreach (var r in Object.FindObjectsByType<SkinnedMeshRenderer>()) r.enabled = false;
+        }
+        cam.nearClipPlane = 0.01f;
+        cam.fieldOfView = 30;
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        int k = 0;
+        void Tile(Vector3 at, Vector3 from, float far)
+        {
+            from = from.normalized;
+            cam.transform.SetPositionAndRotation(at + from * far, Quaternion.LookRotation(-from, Vector3.up));
+            BodyCheck.Render(cam, 3);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+            k++;
+        }
+        Vector3 R(float x, float y, float z) => rod.TransformPoint(x, y, z);
+        Vector3 D(float x, float y, float z) => rod.TransformDirection(x, y, z);
+        Hold(Tackle.Lure);
+        foreach (var r in rod.GetComponentsInChildren<MeshFilter>()) Debug.Log($"KIT PART {r.name} {rod.InverseTransformPoint(r.GetComponent<Renderer>().bounds.center):F3} local {r.transform.localPosition:F3} {r.transform.localEulerAngles:F0} mesh {r.sharedMesh.bounds.center:F3} {r.sharedMesh.bounds.size:F3}");
+        Tile(R(0, -0.07f, 0.17f), D(-1, -0.2f, -0.3f), 0.3f);  // the reel from the crank's side
+        Tile(R(0, -0.07f, 0.17f), D(1, -0.4f, 0.4f), 0.3f);    // and from the other, below
+        Tile(R(0, -0.02f, 0.17f), D(-0.8f, 0.7f, 0.1f), 0.5f); // grip and seat from above
+        Tile(R(0, -0.012f, 0.484f), D(1, -0.6f, 0.15f), 0.2f); // the butt guide
+        Hold(Tackle.Fly);
+        Tile(R(0, -0.03f, 0.12f), D(0.8f, 0.7f, 0.1f), 0.45f); // the fly rod's reel, seat and grip
+        Tile(R(0, -0.012f, 0.55f), D(-0.8f, 0.5f, 0.1f), 0.18f); // its stripping guide
+        Tile(R(0, -0.006f, 1.24f), D(1, -0.6f, 0.15f), 0.1f);  // and a snake guide
+        Hold(Tackle.Float);
+        var spot = Shore() + new Vector3(4, 1.4f, 0);
+        angler.PutOn(Food.Worm);
+        var on = Of<Transform>(angler, "onHook");
+        var rig = typeof(Angler).GetField("rigHook", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(angler) as Transform; // none before the float rig had a hook
+        on.gameObject.SetActive(true);
+        var look = new Vector3(0.3f, 0.2f, -1).normalized;
+        if (rig) // as Angler.Show hangs it
+        {
+            rig.gameObject.SetActive(true);
+            rig.SetPositionAndRotation(spot, Quaternion.LookRotation(Vector3.up, Vector3.Cross(Vector3.down, -look)));
+        }
+        on.SetPositionAndRotation(rig ? rig.TransformPoint(0, 0.0025f, -0.0125f) : spot, Quaternion.Euler(55, 30, 0));
+        Tile(spot + Vector3.down * 0.01f, look, 0.13f);
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/kit.jpg", sheet.EncodeToJPG(90));
+        Debug.Log("KIT END");
+    });
 }

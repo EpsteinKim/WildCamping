@@ -186,7 +186,7 @@ public partial class Angler : MonoBehaviour
     }
 
     /// One piece of the tackle model, its paints given by the names of its material slots.
-    Transform Piece(string name, Transform parent, Dictionary<string, Material> looks)
+    internal Transform Piece(string name, Transform parent, Dictionary<string, Material> looks)
     {
         var t = Instantiate(tackle.transform.Find(name).gameObject, parent, false).transform;
         var r = t.GetComponent<MeshRenderer>();
@@ -560,17 +560,38 @@ public partial class Angler : MonoBehaviour
         var plane = local.sqrMagnitude > 1e-6f ? (Vector2)local.normalized : Vector2.up;
         var aside = new Vector2(plane.x * 0.34f - plane.y * 0.94f, plane.x * 0.94f + plane.y * 0.34f) * (Mathf.Sign(plane.x + 0.001f) * 0.3f * bent * RodLength / 2.7f);
         Vector3 end = default;
+        Vector3 At(float t, out Vector3 bow)
+        {
+            float curve = t * t * (0.35f + 0.65f * t);
+            bow = (Vector3)(aside * Mathf.Sin(Mathf.PI * t) * (1 - 0.4f * t)); // fullest a little below the middle, as a loaded blank is
+            return new Vector3(local.x * curve, local.y * curve, RodLength * t - drop * curve);
+        }
         for (int r = 0; r < Rings; r++)
         {
-            float t = r / (Rings - 1f), curve = t * t * (0.35f + 0.65f * t), radius = Mathf.Lerp(0.0075f, 0.0012f, Mathf.Sqrt(t));
-            end = new Vector3(local.x * curve, local.y * curve, RodLength * t - drop * curve);
-            var bow = (Vector3)(aside * Mathf.Sin(Mathf.PI * t) * (1 - 0.4f * t)); // fullest a little below the middle, as a loaded blank is
+            float t = r / (Rings - 1f), radius = Thick(t);
+            end = At(t, out var bow);
             for (int s = 0; s < Sides; s++)
             {
                 float a = s * Mathf.PI * 2 / Sides;
                 verts[r * Sides + s] = end + bow + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius;
             }
         }
+        // The guides and their wraps go where the blank is drawn, under it.
+        if (guides != null)
+            foreach (var g in guides)
+            {
+                if (!g.look.gameObject.activeInHierarchy) continue;
+                var c = At(g.t, out var bow) + bow;
+                var ahead = At(Mathf.Min(1, g.t + 0.01f), out var b1) + b1 - At(Mathf.Max(0, g.t - 0.01f), out var b0) - b0;
+                var turn = Quaternion.LookRotation(ahead, Vector3.up);
+                float radius = Thick(g.t);
+                g.look.SetLocalPositionAndRotation(c + turn * new Vector3(0, -radius, 0), turn);
+                for (int i = 0; i < g.wraps.Length; i++)
+                {
+                    g.wraps[i].SetLocalPositionAndRotation(c + turn * new Vector3(0, 0, (i * 2 - 1) * 0.0108f * g.size), turn);
+                    g.wraps[i].localScale = new Vector3(radius + 0.0004f, radius + 0.0004f, 0.0075f * g.size);
+                }
+            }
         // Quietly: a renderer that hears of a new shape makes the engine sort every tree again, every frame.
         const MeshUpdateFlags quiet = MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontRecalculateBounds;
         blank.SetVertices(verts, 0, verts.Length, quiet);
@@ -603,7 +624,16 @@ public partial class Angler : MonoBehaviour
             line.SetPosition(i, p);
         }
         line.SetPosition(n, Sim.Lure && (Sim.LineBroken || Bare) ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition);
-        if (onHook) onHook.SetPositionAndRotation(Sim.HookPosition, Quaternion.Euler(55, 30, 0));
+        if (rigHook)
+        {
+            // The hook hangs from the line by its eye, its bend seen side on; the bait is threaded on the bend.
+            var shank = Sim.HookPosition - Sim.FloatPosition;
+            shank = shank.sqrMagnitude > 1e-6f ? shank.normalized : Vector3.down;
+            var across = Vector3.Cross(shank, (Sim.HookPosition - eye.position).normalized);
+            rigHook.SetPositionAndRotation(Sim.HookPosition, Quaternion.LookRotation(-shank, across.sqrMagnitude > 1e-6f ? across : Vector3.forward));
+            rigHook.gameObject.SetActive(bobber.gameObject.activeSelf);
+        }
+        if (onHook) onHook.SetPositionAndRotation(rigHook ? rigHook.TransformPoint(0, 0.0025f, -0.0125f) : Sim.HookPosition, Quaternion.Euler(55, 30, 0));
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen.
         line.widthCurve = AnimationCurve.Constant(0, 1, 1);
         line.startWidth = 0.0012f;

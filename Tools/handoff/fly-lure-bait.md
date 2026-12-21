@@ -332,3 +332,12 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - TackleBuilder.Add sets Angler.tackle; Angler.Piece puts a piece under the old transform and maps its slot names to runtime paints (flyFeather stays the "feather" slot, so Tie still recolours the fly; "line" is flyLine; float "bright"/"tip" keep the emissive paints). Without `tackle` (unit tests, or a scene not rebuilt since) the old primitives are made, so the committed scene shows the new models only after WorldBuilder.Build.
 - The camp rest lures and the fly rod's reel there use the same pieces with Skin assets.
 - TackleCheck.Close / CloseBefore: eight tiles a hand from each piece (CloseBefore forces the primitives). The spinning reel was already a Blender model (make_hands.py) and is unchanged.
+
+## Rods, reel paint and the float rig's hook (make_tackle.py, second round)
+- New pieces in tackle.fbx: guide (double-foot ring with insert, made for a 10 mm ring), snake (fly), tiptop, wrap (unit cylinder), flygrip (cap, walnut up-locking seat, knurled rings, full-wells cork, winding check, in the rod's frame: z from the butt), baithook (size 8, as Tube.Hook: eye at origin, shank -z, point up), worm. Solid now writes UVs (cork texture).
+- Angler.BuildRod: the blank's centre line is the local function At(t); the arithmetic is unchanged. Guides and their wraps are placed on it each time the blank is drawn (Guides(...) lists share and size; spin set for Lure and Float, fly set for Fly). No shadows on guides or wraps.
+- Fly rod: Dress hides the spinning handle (its cork renderers) and shows flygrip; spinning reel renderers as before.
+- Float rig: rigHook hangs by its eye at Sim.HookPosition, its shank away from the float, seen side on; the bait now sits on its bend (about 1 cm from HookPosition). Baiting's hook in hand is the same model scaled to Size. Without Angler.tackle everything is as before.
+- BodyBuilder.Handle: reel body dark anodised (metal 1, smooth 0.62), new rod_spool gold anodised for the spool's metal, line darker and glossier. The rod_*.mat and rod.prefab change on the next build and are left uncommitted.
+- TackleBuilder: the worm prefab is the model; the camp fly rod gets flygrip. The camp rods have no guides yet.
+- TackleCheck.Kit: 8 tiles (reel both sides, spinning grip, butt guide, fly butt, fly stripping guide, snake guide, worm on hook).

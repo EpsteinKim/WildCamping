@@ -13,7 +13,7 @@ rng = np.random.default_rng(5)
 TAU = 2 * math.pi
 
 class Solid:
-    def __init__(s): s.v, s.f, s.m, s.mats = [], [], [], []
+    def __init__(s): s.v, s.f, s.m, s.mats, s.uv = [], [], [], [], []
     def slot(s, name):
         if name not in s.mats: s.mats.append(name)
         return s.mats.index(name)
@@ -22,13 +22,18 @@ class Solid:
         `paint(centre)` may name another material face by face."""
         n, c, base = len(rings), len(rings[0]), len(s.v)
         for r in rings: s.v += [(-p[0], -p[2], p[1]) for p in r]  # Unity's axes into Blender's, as make_boat.py
-        def put(face):
+        along = [0]  # texture: u round the ring, v along the length, as make_hands.py lays the cork
+        for a, b in zip(rings, rings[1:] + rings[:1]): along.append(along[-1] + np.linalg.norm(np.mean(b, 0) - np.mean(a, 0)))
+        def put(face, cap=False, last=False):
             centre = np.mean([rings[q // c][q % c] for q in face], 0)
             s.f.append([base + q for q in face]); s.m.append(s.slot(paint(centre) if paint else mat))
+            ks = [q % c for q in face]; seam = 0 in ks and c - 1 in ks
+            if cap: s.uv.append([(rings[q // c][q % c][0] * 12, rings[q // c][q % c][1] * 12) for q in face]); return
+            s.uv.append([((c if seam and q % c == 0 else q % c) / c * 1.4, along[n if last and q // c == 0 else q // c] * 12) for q in face])
         for i in range(n if loop else n - 1):
-            for k in range(c): j = (k + 1) % c; i1 = (i + 1) % n; put((i * c + k, i * c + j, i1 * c + j, i1 * c + k))
+            for k in range(c): j = (k + 1) % c; i1 = (i + 1) % n; put((i * c + k, i * c + j, i1 * c + j, i1 * c + k), last=i == n - 1)
         if caps and not loop:
-            for i in (0, n - 1): put(tuple(i * c + k for k in range(c)))
+            for i in (0, n - 1): put(tuple(i * c + k for k in range(c)), True)
     def tube(s, points, radii, mat, sides=8, paint=None, caps=True):
         pts = [np.array(p, float) for p in points]; rings = []; side = None
         for i, p in enumerate(pts):
@@ -53,6 +58,7 @@ class Solid:
         s.tube(pts, wire, mat, sides)
     def done(s, name, smooth=40):
         m = bpy.data.meshes.new(name); m.from_pydata([tuple(map(float, v)) for v in s.v], [], s.f)
+        m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([c for f in s.uv for c in f], np.float32).ravel())
         for x in s.mats: m.materials.append(bpy.data.materials.get(x) or bpy.data.materials.new(x))
         m.polygons.foreach_set('material_index', s.m); m.update()
         b = bmesh.new(); b.from_mesh(m); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-7); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free()
@@ -60,14 +66,14 @@ class Solid:
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth)); return o
 
-def hook(s, size, eye_at=(0, 0, 0), turn=0, up=-1, wire=None, eye=True):
+def hook(s, size, eye_at=(0, 0, 0), turn=0, up=-1, wire=None, eye=True, gape=.36, leg=.42):
     """A hook with an eye at `eye_at`, shank along -z, the bend and point towards `up` (-1 down) turned `turn` degrees about z."""
     w = wire or size * .045; c, sn = math.cos(math.radians(turn)), math.sin(math.radians(turn))
     def P(x, y, z): y *= -up; return np.add(eye_at, (x * c - y * sn, x * sn + y * c, z))
-    gape = size * .36
+    gape = size * gape
     path = [P(0, 0, -size * i / 6) for i in range(7)]
     path += [P(0, -gape / 2 * (1 - math.cos(a)), -size - gape / 2 * math.sin(a) * 1.15) for a in np.linspace(.3, math.pi, 9)]
-    path += [P(0, -gape * (1 - .06 * t), -size + size * .42 * t) for t in np.linspace(.1, 1, 5)]
+    path += [P(0, -gape * (1 - .06 * t), -size + size * leg * t) for t in np.linspace(.1, 1, 5)]
     s.tube(path, lambda t: w * (1 if t < .78 else max(.25, (1 - t) / .22)), 'steel', 6)
     s.tube([P(0, -gape * .96, -size * .66), P(0, -gape * .8, -size * .74), P(0, -gape * .93, -size * .8)], lambda t: w * (.8 - .55 * t), 'steel', 5)  # the barb
     if eye: s.ring(P(0, size * .07, size * .02), P(1, 0, 0) - np.array(P(0, 0, 0)), size * .07, w * .8, 'steel', steps=14)
@@ -202,5 +208,70 @@ s.tube([(.026, -W, 0), (.026, -W - .006, 0), (.026, -W - .0175, 0)], lambda t: .
 s.tube([(R - .002, W - .006, 0), (R + .0055, W - .006, 0)], (.0035, .0045), 'frame', 8)  # the stem
 s.tube([(R + .006, W - .006, .022), (R + .0064, W - .006, 0), (R + .006, W - .006, -.022)], (.0012, .0045), 'frame', 8)  # the foot in the rod's seat
 made.append(s.done('flyreel', 40))
+
+# ---------------------------------------------------------------- rod guides, in the frame of the blank: the blank runs along +z through the origin's
+# line of feet, the guide hangs below (-y) from feet at y = 0, which the code puts on the underside of the blank.
+# Sizes are for a ring of 10 mm; the code scales each guide to its place. Wraps are one unit cylinder, scaled about the blank.
+def guide_ring(s, ri, H, z=0, legs=True):
+    """A ring with a hard insert, its centre H below the feet, on an A of two legs to flat feet along the blank."""
+    s.lathe([(z - .0012, ri + .0002), (z - .0012, ri + .0011), (z + .0012, ri + .0011), (z + .0012, ri + .0002), (z, ri - .0001)], 'insert', 32, 2, (0, -H, 0), loop=True)
+    s.lathe([(z - .0008, ri + .0011), (z - .0008, ri + .0018), (z + .0008, ri + .0018), (z + .0008, ri + .0011)], 'frame', 32, 2, (0, -H, 0), loop=True)
+    if not legs: return
+    top = -H + ri + .0016
+    for side in (-1, 1):
+        s.tube([(0, top, z + side * .0004), (0, top * .45, z + side * .005), (0, -.0004, z + side * .0085)], .00055, 'frame', 6)
+        s.tube([(0, -.0004, z + side * .0082), (0, -.0003, z + side * .0135)], (.0011, .00035), 'frame', 6)  # the foot, flat on the blank
+s = Solid(); guide_ring(s, .005, .0115); made.append(s.done('guide', 40))
+s = Solid()  # the snake guides of a fly rod: one wire twisted into a loop
+pts = []
+for u in np.linspace(0, 1, 40):
+    a = math.pi * u; pts.append((.0032 * math.sin(2 * a) * .9, -.0085 * math.sin(a) ** .8, -.0095 * math.cos(a)))
+s.tube([(0, -.0003, -.0135)] + pts + [(0, -.0003, .0135)], .00045, 'snake', 6)
+made.append(s.done('snake', 50))
+s = Solid()  # the tip top: a small ring on a tube over the end of the blank
+guide_ring(s, .0015, .0028, legs=False)
+s.tube([(0, .0012, -.009), (0, .0012, -.0004), (0, -.0004, .0002)], lambda t: .0019 - .0005 * t, 'frame', 10)
+s.tube([(0, .0001, 0), (0, -.0012, 0)], .0006, 'frame', 6)
+made.append(s.done('tiptop', 40))
+s = Solid()  # a thread wrap: radius 1, from z -0.5 to 0.5; the ends taper onto the blank
+s.lathe([(-.5, .98), (-.47, 1.0), (.47, 1.0), (.5, .98)], 'wrap', 16, 2)
+made.append(s.done('wrap', 50))
+
+# ---------------------------------------------------------------- the fly rod's own butt, in the rod's frame (z from the butt towards the tip, the reel below):
+# a cap, an up-locking reel seat of walnut between metal hoods under the fly reel, a full-wells cork grip, a winding check.
+s = Solid()
+s.lathe([(-.004, 0), (-.004, .009), (-.0025, .0118), (.006, .0122), (.006, 0)], 'frame', 32, 2)
+s.lathe([(.006, 0), (.006, .0098), (.058, .0098), (.058, 0)], 'wood', 32, 2)
+s.lathe([(.005, .0099), (.0055, .0122), (.016, .0122), (.019, .0099)], 'frame', 32, 2, loop=True)  # the fixed hood
+s.lathe([(.044, .0099), (.047, .0122), (.056, .0122), (.0565, .0099)], 'frame', 32, 2, loop=True)  # the sliding hood
+for z in (.057, .0605):  # two locking rings, knurled
+    s.lathe([(z, .0098)] + [(z + .0005 + k * .00025, .0128 + .0003 * (k % 2)) for k in range(12)] + [(z + .0035, .0098)], 'frame', 40, 2, loop=True)
+prof = [(.064, .0098), (.0645, .0112)] + [(z, .0112 + .0024 * math.sin(math.pi * min(1, (z - .064) / .06)) ** 2 * (z < .12) + (.0026 * math.sin(math.pi * (z - .12) / .13) if z >= .12 else 0) - .001 * max(0, (z - .22) / .03)) for z in np.linspace(.07, .248, 40)] + [(.2495, .0092), (.25, .006)]
+s.lathe(prof, 'cork', 40, 2)
+s.lathe([(.249, .006), (.249, .0088), (.255, .0084), (.256, .006)], 'steel', 32, 2, loop=True)
+made.append(s.done('flygrip', 40))
+
+# ---------------------------------------------------------------- the float rig's hook, size 8, as Tube.Hook has it: eye at the origin, shank along -z, point up
+s = Solid(); hook(s, .012, up=1, wire=.00042, gape=.56, leg=.28); made.append(s.done('baithook', 60))
+
+# ---------------------------------------------------------------- a worm 68 mm long, as TackleBuilder had it: ringed, darker on the back, the paler saddle a third along
+s = Solid()
+def worm_at(t): return np.array((math.sin(t * 7) * .008, .0024 + .0006 * math.sin(t * 11), (t - .5) * .068))
+def worm_r(t):
+    r = .0023 * max(0, math.sin(math.pi * min(max(t, .015), .985))) ** .32
+    r *= 1 + .06 * abs(math.sin(t * math.pi * 52))  # the rings
+    return r * (1.12 if .24 < t < .36 else 1) * (1 - .12 * max(0, (t - .8) / .2))
+ts = np.linspace(0, 1, 260)
+rings = []
+for k, t in enumerate(ts):
+    p = worm_at(t); d = worm_at(min(1, t + .004)) - worm_at(max(0, t - .004)); d /= np.linalg.norm(d)
+    side = np.cross(d, (0, 1, 0)); side /= np.linalg.norm(side); up = np.cross(side, d); r = worm_r(t)
+    rings.append([p + side * math.cos(q) * r * 1.05 + up * math.sin(q) * r * (.9 if t > .8 else 1) for q in np.arange(14) * TAU / 14])
+def worm_paint(p):
+    t = p[2] / .068 + .5
+    if .24 < t < .36: return 'worm_saddle'
+    return 'worm' if p[1] > worm_at(min(max(t, 0), 1))[1] - .0006 else 'worm_belly'
+s.loft(rings, 'worm', paint=worm_paint)
+made.append(s.done('worm', 60))
 
 export(made)

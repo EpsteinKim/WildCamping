@@ -227,31 +227,6 @@ public class SpeciesTests
     }
 
     [Test]
-    public void ARainbowTroutJumps()
-    {
-        int jumps = 0, plain = 0;
-        for (int seed = 1; seed < 7; seed++)
-        {
-            jumps += Fought(Species.Of("무지개송어").nature, 1, 12, seed, t => t < 7 ? 0.95f : 0).events.Split("Leapt").Length - 1;
-            plain += Fought(Nature.Plain, 1, 12, seed, t => t < 7 ? 0.95f : 0).events.Split("Leapt").Length - 1;
-        }
-        Assert.That(plain, Is.Zero);
-        Assert.That(jumps, Is.GreaterThanOrEqualTo(4), "a trout throws itself out now and then");
-    }
-
-    [Test]
-    public void ACharBoresDeepAndSlow()
-    {
-        float trout = 0, ch = 0;
-        for (int seed = 1; seed < 6; seed++)
-        {
-            trout += Fought(Species.Of("무지개송어").nature, 0.8f, 13, seed, t => t < 7 ? 0.95f : 0).deep;
-            ch += Fought(Species.Of("곤들매기").nature, 0.8f, 13, seed, t => t < 7 ? 0.95f : 0).deep;
-        }
-        Assert.That(ch / 5, Is.GreaterThan(trout / 5 + 0.8f), $"char {ch / 5:0.00} m, trout {trout / 5:0.00} m");
-    }
-
-    [Test]
     public void AMandarinLeftAmongStonesIsLostThere()
     {
         var mandarin = Species.Of("쏘가리").nature;

@@ -79,8 +79,6 @@ public sealed class Species
         new()
         {
             name = "무지개송어", model = "trout", lengthAtKg = 0.44f, pull = 10, taste = new[] { 1, 1, 0.1f, 0.9f, 0.6f, 1, 1 },
-            // Bites as before (Nature.Plain); hooked it jumps, and turns more sharply.
-            nature = new() { leaps = 0.35f, veers = 85 },
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Fall, deeper = 1.6f, chance = 1, pull = 12, small = 0.15f, large = 0.8f, rare = 1.6f }, // small and quick, as in any cold brook
@@ -103,8 +101,6 @@ public sealed class Species
         new()
         {
             name = "곤들매기", model = "char", lengthAtKg = 0.46f, pull = 13, shy = 1, taste = new[] { 1, 1, 0, 0.9f, 0.8f, 0.9f, 0.9f },
-            // Bites as before; hooked it bores down to the cold deep and pulls long and slow, not far but hard to bring up.
-            nature = new() { hugs = true, pace = 0.75f, level = 0.7f, runs = new(3.5f, 7), rests = new(1.5f, 3), tires = 20, veers = 40 },
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Pond, deeper = 1.6f, chance = 1, small = 0.2f, large = 0.9f, rare = 2 },

@@ -44,6 +44,7 @@ public static class TackleCheck
         hands = player.GetComponent<Hands>();
         camper = player.GetComponent<Camper>();
         angler.bot = true;
+        if (primitives) angler.tackle = null;
         Call(angler, "Start");
         hands.Setup();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or Rods or Anchoring or global::Lantern)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
@@ -847,5 +848,60 @@ public static class TackleCheck
             cam.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(node.at.x, node.level, node.at.y) - above));
         }, 55);
         Debug.Log($"MEND drag {Of<float>(angler, "drag"):0.00}, wet {line.Wet}, fly {line.Fly}");
+    });
+
+    /// The tackle close up, side by side in one picture: spoon, wooden minnow, the three flies, the float, the spinning reel, the fly reel.
+    /// Each is lifted out where it is, put in daylight a hand from the eye, and seen from its side.
+    public static void Close() => Close("close");
+    /// The same with the tackle of primitives it had before Tools/make_tackle.py.
+    public static void CloseBefore() { primitives = true; Close("close-before"); }
+    static bool primitives;
+    static void Close(string name) => Run(name, 12, () =>
+    {
+        var spot = Shore() + new Vector3(4, 1.4f, 0);
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 30; i++) Step();
+        var lure = Of<Transform>(angler, "lure");
+        var spoon = Of<Transform>(angler, "spoon");
+        var minnow = Of<Transform>(angler, "minnowLure");
+        var fly = Of<Transform>(angler, "fly");
+        var bobber = Of<Transform>(angler, "bobber");
+        var flyReel = Of<Transform>(angler, "flyReel");
+        var rod = angler.Rod;
+        angler.enabled = false;
+        rod.SetParent(null, true); // left where it was, out of the pictures of the small things
+        cam.nearClipPlane = 0.01f;
+        const int w = 640, h = 480;
+        var tiles = new (string name, Action show, Transform what, Vector3 from, float far)[]
+        {
+            ("spoon", () => { lure.gameObject.SetActive(true); spoon.gameObject.SetActive(true); minnow.gameObject.SetActive(false); }, lure, new Vector3(0.4f, 0.5f, -0.3f), 0.16f),
+            ("minnow", () => { lure.gameObject.SetActive(true); spoon.gameObject.SetActive(false); minnow.gameObject.SetActive(true); }, lure, new Vector3(0.3f, 0.3f, -1), 0.17f),
+            ("fly brown", () => { lure.gameObject.SetActive(false); fly.gameObject.SetActive(true); angler.Tie(0); }, fly, new Vector3(0.3f, 0.25f, -1), 0.06f),
+            ("fly black", () => angler.Tie(1), fly, new Vector3(-0.6f, 0.5f, -0.6f), 0.05f),
+            ("fly pale", () => angler.Tie(2), fly, new Vector3(0.3f, 0.25f, -1), 0.075f),
+            ("float", () => { fly.gameObject.SetActive(false); bobber.gameObject.SetActive(true); }, bobber, new Vector3(1, 0.2f, 0.3f), 0.32f),
+            ("spinning reel", () => { bobber.gameObject.SetActive(false); rod.gameObject.SetActive(true); foreach (var arm in player.GetComponentsInChildren<SkinnedMeshRenderer>()) arm.enabled = false; }, Of<Transform>(angler, "spool"), new Vector3(-1, -0.2f, 0.4f), 0.28f),
+            ("fly reel", () => flyReel.gameObject.SetActive(true), flyReel, new Vector3(-1, 0.15f, 0.4f), 0.2f),
+        };
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        cam.fieldOfView = 30;
+        for (int k = 0; k < tiles.Length; k++)
+        {
+            var t = tiles[k];
+            t.show();
+            if (t.what != fly && t.what != bobber && t.what != lure) { } else t.what.SetParent(null, true);
+            if (t.what == fly || t.what == bobber || t.what == lure) t.what.SetPositionAndRotation(spot, t.what == bobber ? Quaternion.identity : Quaternion.Euler(0, 90, 0));
+            var target = t.what.GetComponentsInChildren<Renderer>().Aggregate(new Bounds(t.what.position, Vector3.zero), (b, r) => { b.Encapsulate(r.bounds); return b; }).center;
+            cam.transform.SetPositionAndRotation(target + t.from.normalized * t.far, Quaternion.LookRotation(-t.from.normalized));
+            BodyCheck.Render(cam, 6);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+            Debug.Log($"CLOSE {t.name}: {t.what.GetComponentsInChildren<MeshFilter>().Sum(m => m.sharedMesh ? m.sharedMesh.vertexCount : 0)} vertices");
+        }
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/tackle.jpg", sheet.EncodeToJPG(90));
+        Debug.Log("CLOSE END");
     });
 }

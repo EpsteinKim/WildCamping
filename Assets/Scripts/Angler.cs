@@ -11,6 +11,7 @@ public partial class Angler : MonoBehaviour
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin;
     public Fish[] fishes; // one for each of Species.Models
     public GameObject handle;
+    public GameObject tackle; // spoon, minnow, fly, float and fly reel from Tools/make_tackle.py; without it they are made of primitives, as in the tests
     public Terrain ground;
     public WaterSurface water, pond;
 
@@ -121,20 +122,28 @@ public partial class Angler : MonoBehaviour
         }
 
         bobber = new GameObject("Float").transform;
-        Shape(PrimitiveType.Sphere, whiteSkin, bobber, new Vector3(0, -0.012f, 0), new Vector3(0.05f, 0.075f, 0.05f), 0);
         // Fluorescent: against the low sun plain red paint was a black speck. Without exposure in it, it shines as much by day as at dusk.
         var bright = new Material(redSkin);
         bright.SetColor("_BaseColor", new Color(1, 0.16f, 0.02f));
         bright.SetColor("_EmissiveColor", new Color(1, 0.16f, 0.02f) * 0.45f);
         bright.SetFloat("_EmissiveExposureWeight", 0);
-        Shape(PrimitiveType.Sphere, bright, bobber, new Vector3(0, 0.012f, 0), new Vector3(0.049f, 0.06f, 0.049f), 0);
-        Shape(PrimitiveType.Cylinder, bright, bobber, new Vector3(0, 0.065f, 0), new Vector3(0.011f, 0.035f, 0.011f), 0);
-
         // Luminous paint on the tip, as night anglers have it.
         var paint = new Material(whiteSkin);
         paint.SetColor("_EmissiveColor", new Color(0.7f, 1, 0.2f) * 0.4f);
         paint.SetFloat("_EmissiveExposureWeight", 0);
-        Shape(PrimitiveType.Cylinder, paint, bobber, new Vector3(0, 0.111f, 0), new Vector3(0.012f, 0.011f, 0.012f), 0);
+        if (tackle)
+        {
+            var black = new Material(whiteSkin);
+            black.SetColor("_BaseColor", new Color(0.03f, 0.03f, 0.03f));
+            Piece("float", bobber, new() { ["white"] = whiteSkin, ["bright"] = bright, ["tip"] = paint, ["band"] = black, ["stem"] = black, ["steel"] = black });
+        }
+        else
+        {
+            Shape(PrimitiveType.Sphere, whiteSkin, bobber, new Vector3(0, -0.012f, 0), new Vector3(0.05f, 0.075f, 0.05f), 0);
+            Shape(PrimitiveType.Sphere, bright, bobber, new Vector3(0, 0.012f, 0), new Vector3(0.049f, 0.06f, 0.049f), 0);
+            Shape(PrimitiveType.Cylinder, bright, bobber, new Vector3(0, 0.065f, 0), new Vector3(0.011f, 0.035f, 0.011f), 0);
+            Shape(PrimitiveType.Cylinder, paint, bobber, new Vector3(0, 0.111f, 0), new Vector3(0.012f, 0.011f, 0.012f), 0);
+        }
 
         Bounce.On(rod);
         Bounce.On(bobber);
@@ -174,6 +183,15 @@ public partial class Angler : MonoBehaviour
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         go.GetComponent<MeshRenderer>().sharedMaterial = skin;
         return go.transform;
+    }
+
+    /// One piece of the tackle model, its paints given by the names of its material slots.
+    Transform Piece(string name, Transform parent, Dictionary<string, Material> looks)
+    {
+        var t = Instantiate(tackle.transform.Find(name).gameObject, parent, false).transform;
+        var r = t.GetComponent<MeshRenderer>();
+        r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => looks[m.name]);
+        return t;
     }
 
     static Transform Shape(PrimitiveType type, Material skin, Transform parent, Vector3 at, Vector3 size, float pitch)

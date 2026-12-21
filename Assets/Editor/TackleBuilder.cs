@@ -17,6 +17,7 @@ public static class TackleBuilder
     public static void Add(GameObject player, Terrain ground)
     {
         made.Clear();
+        player.GetComponent<Angler>().tackle = Models();
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap() }).ToArray();
         var forage = player.GetComponent<Forage>();
@@ -81,6 +82,38 @@ public static class TackleBuilder
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;
+    }
+
+    /// Tools/make_tackle.py: the spoon, minnow, fly, float and fly reel, each about the point the code holds it by.
+    static GameObject Models()
+    {
+        const string path = "Assets/Art/Tackle/tackle.fbx";
+        var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+        (importer.importAnimation, importer.importCameras, importer.importLights, importer.isReadable) = (false, false, false, false);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+    }
+
+    /// A piece of the model at the camp, in paints kept as assets (in the hand Angler paints them itself).
+    static Transform Model(string name, Transform parent, Vector3 at = default)
+    {
+        var go = Object.Instantiate(Models().transform.Find(name).gameObject, parent, false);
+        go.name = name;
+        go.transform.localPosition = at;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterials = r.sharedMaterials.Select(m => m.name switch
+        {
+            "steel" => Skin("steel", new Color(0.55f, 0.55f, 0.56f), 0.8f, 1), "brass" => Skin("brass", new Color(0.8f, 0.56f, 0.24f), 0.86f, 1),
+            "nickel" => Skin("nickel", new Color(0.8f, 0.8f, 0.78f), 0.92f, 1), "red" => AssetDatabase.LoadAssetAtPath<Material>(Art + "red.mat"),
+            "back" => Skin("minnow_back", new Color(0.1f, 0.16f, 0.1f), 0.7f), "flank" => Skin("minnow_flank", new Color(0.72f, 0.66f, 0.46f), 0.7f),
+            "belly" => Skin("minnow_belly", new Color(0.88f, 0.84f, 0.72f), 0.7f), "gill" => Skin("minnow_gill", new Color(0.6f, 0.08f, 0.05f), 0.7f),
+            "eyewhite" => Skin("minnow_eye", new Color(0.9f, 0.72f, 0.15f), 0.85f), "pupil" => Skin("minnow_pupil", new Color(0.02f, 0.02f, 0.02f), 0.9f),
+            "lip" => Skin("minnow_lip", new Color(0.4f, 0.37f, 0.3f), 0.95f),
+            "frame" => Skin("reel_frame", new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), "line" => Skin("reel_line", new Color(0.85f, 0.75f, 0.1f), 0.2f),
+            "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
+            _ => throw new Exception("no paint for " + m.name),
+        }).ToArray();
+        return go.transform;
     }
 
     static void Put(Transform root, string name, Mesh mesh, Material skin, Vector3 at = default, Quaternion turn = default)
@@ -239,7 +272,7 @@ public static class TackleBuilder
             if (name == "Fly rod")
             {
                 foreach (var r in grip.GetComponentsInChildren<Renderer>()) if (!r.sharedMaterials.Any(m => m.name.Contains("cork"))) r.enabled = false;
-                Put(rod, "reel", Tube.Along(Path(9, t => new Vector3((t - 0.5f) * 0.028f, 0, 0)), t => t is < 0.13f or > 0.87f ? 0.038f : 0.03f, 20), steel, new Vector3(0, -0.052f, 0.02f));
+                Model("flyreel", rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 0, 90);
             }
             var body = rod.gameObject.AddComponent<CapsuleCollider>();
             (body.direction, body.radius, body.height, body.center) = (2, 0.09f, 1.5f, Vector3.forward * 0.7f);
@@ -261,21 +294,13 @@ public static class TackleBuilder
         }
         Stick(new(-0.6f, Bar, 0), new(0.6f, Bar, 0), 0.014f);
         // The lures on two nails at the end of the bar.
-        Material brass = Skin("brass", new Color(0.8f, 0.56f, 0.24f), 0.86f, 1), back = Skin("minnow_back", new Color(0.1f, 0.16f, 0.1f), 0.55f), belly = Skin("minnow_belly", new Color(0.8f, 0.74f, 0.58f), 0.55f);
         GameObject Lure(string name, float x)
         {
             var lure = New(name);
             lure.SetParent(rest, false);
             lure.SetLocalPositionAndRotation(new Vector3(x, Bar - 0.06f, -0.02f), Quaternion.Euler(0, x > 0 ? 0 : 90, 0) * Quaternion.Euler(-90, 0, 0)); // the flank of the minnow to the player
             Put(lure, "thread", Tube.Along(new[] { new Vector3(0, 0, 0.03f), new Vector3(0, 0, 0.065f) }, _ => 0.0006f, 4), steel);
-            if (x > 0) Put(lure, "blade", Tube.Spoon(0.055f), brass);
-            else
-            {
-                Vector3[] body = Path(41, t => new Vector3(0, 0, 0.034f - t * 0.068f));
-                Put(lure, "belly", Tube.Along(body, Tube.Carved, 16, 1.35f), belly);
-                Put(lure, "back", Tube.Along(body.Select((p, i) => p + Vector3.up * (Tube.Carved(i / 40f) * 0.42f)).ToArray(), t => Tube.Carved(t) * 0.96f, 16, 1.12f), back);
-            }
-            for (int i = 0; i < 3; i++) Put(lure, "hook", Tube.Hook(0.012f), steel, new Vector3(0, 0, -0.032f), Quaternion.Euler(0, 0, i * 120));
+            Model(x > 0 ? "spoon" : "minnow", lure);
             var body_ = lure.gameObject.AddComponent<SphereCollider>();
             body_.radius = 0.1f;
             lure.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Lure;

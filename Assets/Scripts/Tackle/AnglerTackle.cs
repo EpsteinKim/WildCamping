@@ -116,31 +116,49 @@ public partial class Angler
         flyReel = new GameObject("Fly reel").transform;
         flyReel.SetParent(rod, false);
         flyReel.SetLocalPositionAndRotation(new Vector3(0, -0.052f, 0.02f), Quaternion.Euler(0, 0, 90));
-        Transform Disc(Material m, float x, float wide, float thick) => Shape(PrimitiveType.Cylinder, m, flyReel, new Vector3(0, x, 0), new Vector3(wide, thick, wide), 0);
-        Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLine, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
-        Shape(PrimitiveType.Cube, steel, rod, new Vector3(0, -0.013f, 0.02f), new Vector3(0.008f, 0.012f, 0.05f), 0).SetParent(flyReel, true);
-        Shape(PrimitiveType.Cylinder, rodSkin, flyReel, new Vector3(0.026f, -0.022f, 0), new Vector3(0.009f, 0.008f, 0.009f), 0);
-
-        // A dry fly: a brown body, a hackle that stands on the water, and a white wing that shows it to the angler.
         fly = new GameObject("Fly").transform;
+        // A dry fly: a brown body, a hackle that stands on the water, and a white wing that shows it to the angler.
         var feather = flyFeather = Paint(whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
-        Part("Hook", Tube.Hook(0.011f), steel, fly);
-        Part("Body", Tube.Along(new[] { new Vector3(0, 0, -0.011f), new Vector3(0, 0.0002f, -0.008f), new Vector3(0, 0.0004f, -0.004f), Vector3.zero }, t => 0.0011f + 0.0008f * t, 8), feather, fly);
-        for (int i = 0; i < 14; i++)
-        {
-            var spoke = Quaternion.Euler(0, 0, i * 360 / 14f) * Vector3.up;
-            Part("Hackle", Tube.Along(new[] { new Vector3(0, 0, -0.002f), spoke * 0.007f + Vector3.back * (0.001f + 0.002f * (i % 2)) }, t => 0.00028f * (1.2f - t), 4), feather, fly);
-        }
-        foreach (int side in new[] { -1, 1 })
-            Part("Wing", Tube.Along(new[] { new Vector3(0, 0.001f, -0.002f), new Vector3(side * 0.0022f, 0.006f, -0.003f), new Vector3(side * 0.0038f, 0.0115f, -0.004f) }, t => 0.0018f * Mathf.Sin(0.5f + t * 2.4f), 6, 0.4f), whiteSkin, fly);
-
         lure = new GameObject("Lure").transform;
         (spoon, minnowLure) = (new GameObject("Spoon").transform, new GameObject("Minnow").transform);
         foreach (var one in new[] { spoon, minnowLure }) one.SetParent(lure, false);
-        Minnow(minnowLure, colour => Paint(whiteSkin, colour, 0.55f), steel);
-        Part("Blade", Tube.Spoon(0.055f), brass, spoon);
-        Shape(PrimitiveType.Sphere, redSkin, spoon, new Vector3(0, 0.0006f, 0.013f), new Vector3(0.009f, 0.0016f, 0.009f), 0);
-        for (int i = 0; i < 3; i++) Part("Hook", Tube.Hook(0.013f), steel, spoon).SetLocalPositionAndRotation(new Vector3(0, 0, -0.03f), Quaternion.Euler(0, 0, i * 120));
+        if (tackle)
+        {
+            Material Wood(Color colour, float smooth = 0.7f) => Paint(whiteSkin, colour, smooth);
+            var looks = new Dictionary<string, Material>
+            {
+                ["steel"] = steel, ["brass"] = brass, ["red"] = redSkin, ["nickel"] = Paint(rodSkin, new Color(0.8f, 0.8f, 0.78f), 0.92f, 1),
+                ["back"] = Wood(new Color(0.1f, 0.16f, 0.1f)), ["flank"] = Wood(new Color(0.72f, 0.66f, 0.46f)), ["belly"] = Wood(new Color(0.88f, 0.84f, 0.72f)),
+                ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
+                ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
+                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
+                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
+            };
+            Piece("flyreel", flyReel, looks);
+            Piece("fly", fly, looks);
+            Piece("spoon", spoon, looks);
+            Piece("minnow", minnowLure, looks);
+        }
+        else
+        {
+            Transform Disc(Material m, float x, float wide, float thick) => Shape(PrimitiveType.Cylinder, m, flyReel, new Vector3(0, x, 0), new Vector3(wide, thick, wide), 0);
+            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLine, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
+            Shape(PrimitiveType.Cube, steel, rod, new Vector3(0, -0.013f, 0.02f), new Vector3(0.008f, 0.012f, 0.05f), 0).SetParent(flyReel, true);
+            Shape(PrimitiveType.Cylinder, rodSkin, flyReel, new Vector3(0.026f, -0.022f, 0), new Vector3(0.009f, 0.008f, 0.009f), 0);
+            Part("Hook", Tube.Hook(0.011f), steel, fly);
+            Part("Body", Tube.Along(new[] { new Vector3(0, 0, -0.011f), new Vector3(0, 0.0002f, -0.008f), new Vector3(0, 0.0004f, -0.004f), Vector3.zero }, t => 0.0011f + 0.0008f * t, 8), feather, fly);
+            for (int i = 0; i < 14; i++)
+            {
+                var spoke = Quaternion.Euler(0, 0, i * 360 / 14f) * Vector3.up;
+                Part("Hackle", Tube.Along(new[] { new Vector3(0, 0, -0.002f), spoke * 0.007f + Vector3.back * (0.001f + 0.002f * (i % 2)) }, t => 0.00028f * (1.2f - t), 4), feather, fly);
+            }
+            foreach (int side in new[] { -1, 1 })
+                Part("Wing", Tube.Along(new[] { new Vector3(0, 0.001f, -0.002f), new Vector3(side * 0.0022f, 0.006f, -0.003f), new Vector3(side * 0.0038f, 0.0115f, -0.004f) }, t => 0.0018f * Mathf.Sin(0.5f + t * 2.4f), 6, 0.4f), whiteSkin, fly);
+            Minnow(minnowLure, colour => Paint(whiteSkin, colour, 0.55f), steel);
+            Part("Blade", Tube.Spoon(0.055f), brass, spoon);
+            Shape(PrimitiveType.Sphere, redSkin, spoon, new Vector3(0, 0.0006f, 0.013f), new Vector3(0.009f, 0.0016f, 0.009f), 0);
+            for (int i = 0; i < 3; i++) Part("Hook", Tube.Hook(0.013f), steel, spoon).SetLocalPositionAndRotation(new Vector3(0, 0, -0.03f), Quaternion.Euler(0, 0, i * 120));
+        }
 
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
         loose.sharedMaterial = flyLine;

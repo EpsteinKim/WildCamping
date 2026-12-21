@@ -100,8 +100,8 @@ public class FishingSounds : MonoBehaviour
                 FishWater.Say(kg < 0.15f ? FishWater.Mark.Pop : kg < 0.6f ? FishWater.Mark.Sip : FishWater.Mark.Roll, at, kg, 1, false, 2, angler.Model); // the one sound he waits for
                 FishWater.Say(FishWater.Mark.Bolt, at, kg, 0.45f, false, 1, angler.Model);
                 break;
-            case TackleSound.Bump: Felt(knocks, 0.5f, 1.15f); break;
-            case TackleSound.Take: Felt(knocks, 0.9f, Mathf.Lerp(0.85f, 1.1f, FishWater.Tone(angler.Kilograms) - 0.5f)); break;
+            case TackleSound.Bump: RainSounds.Duck(); Felt(knocks, 0.5f, 1.15f); break;
+            case TackleSound.Take: RainSounds.Duck(); Felt(knocks, 0.9f, Mathf.Lerp(0.85f, 1.1f, FishWater.Tone(angler.Kilograms) - 0.5f)); break;
             case TackleSound.Strip:
                 if (angler.FlyCast.Casting && angler.FlyCast.Back) Felt(tugs, 0.7f, 1, 0.03f);
                 else Voices.Play(strips, at, 0.7f, 1.2f, 1, 0.1f);
@@ -132,13 +132,13 @@ public class FishingSounds : MonoBehaviour
         float kg = angler.Kilograms;
         switch (e)
         {
-            case FishingEvent.Splash: splashed = true; Voices.Play(!sim.Lure ? plops : sim.Wooden ? minnows : spoons, bob, 1, 10 * Carry); break;
+            case FishingEvent.Splash: RainSounds.Duck(); splashed = true; Voices.Play(!sim.Lure ? plops : sim.Wooden ? minnows : spoons, bob, 1, 10 * Carry); break;
             // A catfish on the bottom sucks the bait in: the float hardly stirs, the rod feels a slow gulp.
-            case FishingEvent.Nibble when angler.Model == "catfish": Felt(sucks, 0.45f, 1, 0.08f); Voices.Play(nibbles, bob, 0.35f, 14 * Carry, 0.8f, 0.12f); break;
-            case FishingEvent.Take when angler.Model == "catfish": Felt(sucks, 0.7f, 0.85f, 0.06f); Voices.Play(takes, bob, 0.5f, 12 * Carry, FishWater.Tone(kg)); break;
-            case FishingEvent.Nibble: Voices.Play(nibbles, bob, 0.9f, 14 * Carry, 1, 0.12f); break;
-            case FishingEvent.Take: Voices.Play(takes, bob, 1, 12 * Carry, Mathf.Lerp(1, FishWater.Tone(kg), 0.5f)); break;
-            case FishingEvent.Hooked: Thrash(fish, 1); if (sim.Lure || angler.Way == Tackle.Fly) Felt(knocks, 0.7f, 0.8f); break;
+            case FishingEvent.Nibble when angler.Model == "catfish": RainSounds.Duck(); Felt(sucks, 0.45f, 1, 0.08f); Voices.Play(nibbles, bob, 0.35f, 14 * Carry, 0.8f, 0.12f); break;
+            case FishingEvent.Take when angler.Model == "catfish": RainSounds.Duck(); Felt(sucks, 0.7f, 0.85f, 0.06f); Voices.Play(takes, bob, 0.5f, 12 * Carry, FishWater.Tone(kg)); break;
+            case FishingEvent.Nibble: RainSounds.Duck(); Voices.Play(nibbles, bob, 0.9f, 14 * Carry, 1, 0.12f); break;
+            case FishingEvent.Take: RainSounds.Duck(); Voices.Play(takes, bob, 1, 12 * Carry, Mathf.Lerp(1, FishWater.Tone(kg), 0.5f)); break;
+            case FishingEvent.Hooked: RainSounds.Duck(); Thrash(fish, 1); if (sim.Lure || angler.Way == Tackle.Fly) Felt(knocks, 0.7f, 0.8f); break;
             case FishingEvent.Landed: Voices.Play(landings, Vector3.Lerp(fish, eye.position, 0.3f), Mathf.Lerp(0.4f, 1, Mathf.Sqrt(kg / 2)), 4, FishWater.Tone(kg)); break;
             case FishingEvent.Spooked: Thrash(fish, 0.4f); break;
             case FishingEvent.SpatHook: Voices.Play(plops, bob, 0.5f, 7, 0.85f); break;
@@ -188,7 +188,8 @@ public class FishingSounds : MonoBehaviour
         Voices.Run(reeling, turn < 0.03f ? 0 : level * 0.3f * Mathf.Clamp01(turn / 0.4f));
         // The drag gives at one load, so a harder pull is heard as a faster run of line; no fish runs evenly.
         slipping.pitch = Mathf.Clamp(slip / DragPace, 0.35f, 2.2f) * (0.95f + 0.1f * Mathf.PerlinNoise(Time.time * 6, 2));
-        Voices.Run(slipping, slip < 0.03f ? 0 : level * (0.4f * Mathf.Clamp01(slip / 0.5f) + 0.25f * Mathf.InverseLerp(0.5f, 3, slip)));
+        // The drag runs on for seconds, too long to duck the rain under: in rain it is a little louder instead (up to +3 dB).
+        Voices.Run(slipping, slip < 0.03f ? 0 : level * Mathf.Lerp(1, 1.4f, Mathf.Sqrt(Weather.Now.Rain)) * (0.4f * Mathf.Clamp01(slip / 0.5f) + 0.25f * Mathf.InverseLerp(0.5f, 3, slip)));
         straining.pitch = Mathf.Lerp(0.8f, 1.45f, load);
         Voices.Run(straining, load < 0.01f ? 0 : level * Mathf.Lerp(0.05f, 0.8f, load));
         // The last third before it breaks has a voice of its own.

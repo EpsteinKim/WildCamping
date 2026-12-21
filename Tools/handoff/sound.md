@@ -182,6 +182,26 @@ Within -45 to -24 and left alone: cast -37, fly stroke -39, shoot up to -38, lin
 Lost against the shore and raised (character unchanged): fly landing -49 to -40 (near 6 to 12 m, 0.5 to 0.7), line cut -51 to -41 (near 3 to 8 m, top 0.5 to 0.6), wake -42 to -38 (near 5 to 8 m), 0.05 kg fish falling back -55 to -46 and 0.5 kg -36 to -32 (one's own fish carries twice as far, as the awaited rise does; heft floor 0.35 to 0.5), drips -49 to -43 (0.04-0.14 to 0.1-0.3), unhook -50 to -37 (volume 0.45 to 1 and the file +6 dB), mend -53 to -40 (near 4 to 9 m, 0.5 to 1), anchor rope out -41 to -38 (0.5 to 0.7). Left quiet on purpose: the anchor's bottom knock (-45, felt more than heard).
 No outlier stood out loud. Compile and unit tests only.
 
+## Fishing cues in rain, 2026-12-22 (integrate 7db741f)
+Model: each cue's loudest 400 ms in four bands (0-0.5, 0.5-2, 2-5, 5-11 kHz) at the ear (as in the loudness table) against the steady bed in the same bands; the margin is the best band. Beds: shore = lapping 0.6 + rain open, on water and in the trees by RainSounds' own gains (dense 0.2); stream = trickle 0.6 + rain open and in trees (dense 0.5). Light rain sky.Rain 0.25, heavy 1. Beds came to about -33 dB light and -31 heavy.
+
+Margin in dB (shore dry / light / heavy, stream dry / light / heavy):
+| cue | before | heavy rain after |
+|---|---|---|
+| rise, sip at 8 m | -11 / -12 / -15, -11 / -12 / -13 | masked, as rain does: unchanged |
+| float plop | 6.6 / 3.5 / -0.5, 4.8 / 3.0 / -0.1 | 3.1 / 2.7 |
+| bite tick (nibble) | 1.6 / 0.4 / -1.8, 1.7 / 1.1 / -0.3 | 0.2 / 1.0 |
+| soft take (catfish) | 9.7 / 7.6 / 4.3, 5.3 / 4.7 / 3.5 | 7.3 / 4.6 |
+| take | 15.7 / 13.6 / 10.3 | 13.3 / 10.7 |
+| lure knock | 14.1 / 12.0 / 8.6 | 11.6 / 9.0 |
+| strike | 10.4 / 7.3 / 3.3, 8.6 / 6.8 / 3.7 | 6.9 / 6.5 |
+| drag | 1.1 / -1.7 / -4.0, -0.2 / -1.1 / -2.5 | about -1 |
+| line cut | 1.3 / -1.8 / -5.8 | masked, unchanged |
+| splash 0.5 kg / 3 kg | 4.9 / 1.8 / -2.2 ; 17.8 / 15.7 / 12.4 | unchanged |
+
+Changed: RainSounds.Duck(): at the plop, a nibble, a take (float, catfish, lure bump and take) and the strike every rain voice steps back to 0.56 (-5 dB) within 0.1 s and returns over 1.5 s; rain keeps its sound, only its level dips. The drag, which runs too long to duck under, is up to 1.4 times as loud in rain (sqrt of sky.Rain). Rises, the line cut and small splashes stay masked in heavy rain on purpose. A bite tick is only about level with the lapping even in dry weather by this measure; it was heard clearly in the built checks, being a transient.
+Compile and unit tests only.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

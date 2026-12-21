@@ -12,6 +12,10 @@ public class RainSounds : MonoBehaviour
     Transform ear;
     Woods woods;
     float dense, rock, look, storm = 90;
+    static float hold, ducked = 1;
+
+    /// A bite or a strike was heard: the rain steps back by 5 dB for a moment so it comes through, as an angler's ear picks it out of the rain.
+    public static void Duck() => hold = 0.8f;
 
     void Start()
     {
@@ -35,6 +39,10 @@ public class RainSounds : MonoBehaviour
         var here = ear.position;
         float dt = Mathf.Min(Time.deltaTime, 0.1f), level = SoundLevels.Ambience;
         // Twice the rain is not twice as loud.
+        // Down in a tenth of a second, back over one and a half.
+        hold -= dt;
+        ducked = Mathf.MoveTowards(ducked, hold > 0 ? 0.56f : 1, dt * (hold > 0 ? 4.4f : 0.3f));
+        level *= ducked;
         float rain = Mathf.Sqrt(sky.Rain) * level, under = Rain.Shelter;
         if ((look -= dt) < 0 && (rain > 0 || sky.Drip > 0.01f))
         {

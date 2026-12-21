@@ -202,6 +202,7 @@ public class Notebook : MonoBehaviour
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return places.FirstOrDefault(p => old.StartsWith(p + "에서 ")) is { } named ? old[(named + "에서 ").Length..] : old;
         foreach (var clue in OldTrout.Clues(met[0].kind)) yield return clue;
         if (BaitTime(met) is { } hours) yield return hours;
+        if (MoonTime(met) is { } moon) yield return moon;
         var kind = Species.Of(met[0].kind);
         // How they went: only a fish spent from too long in the air is worth a word.
         int weak = met.Count(c => c.released && c.weak);
@@ -214,6 +215,14 @@ public class Notebook : MonoBehaviour
     }
 
     /// What it took most often: the lure and how it was worked, the fly drifted, or the bait under the float.
+    /// A nocturnal kind caught two or more times on dark nights, or never yet on a bright one after trying: the moon's part is learnt.
+    static string MoonTime(List<Catch> met)
+    {
+        if (Species.Of(met[0].kind) is not { nocturnal: true }) return null;
+        int dark = met.Count(c => Moonlit.Night((float)(c.hours % 24)) && Moon.Lit(c.hours) < 0.3f), bright = met.Count(c => Moonlit.Night((float)(c.hours % 24)) && Moon.Lit(c.hours) > 0.7f);
+        return dark >= 2 && dark > 2 * bright ? "달 없는 어두운 밤에 잘 물었다. 보름 무렵에는 뜸했다." : null;
+    }
+
     /// Two or more of this kind on a natural bait in its hour (BaitHours): the angler has learnt when that bait works.
     static string BaitTime(List<Catch> met)
     {

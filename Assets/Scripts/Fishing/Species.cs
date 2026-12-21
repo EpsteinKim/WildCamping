@@ -69,6 +69,7 @@ public sealed class Species
     public bool white;            // flesh, in the pot and on the stick
     /// Protected, or too rare to take: it can only be let go.
     public bool spared;
+    public bool nocturnal;        // feeds by night and the darker the better: the moon's phase counts (Moonlit)
     public string remark;         // what the traveller writes under its drawing
     /// One alone in all this water. Kept, it is gone for good; let go, it may come again after half a day.
     public bool single;
@@ -113,7 +114,7 @@ public sealed class Species
         },
         new()
         {
-            name = Catfish, model = "catfish", lengthAtKg = 0.51f, pull = 13, nature = Nature.Digger, white = true, taste = new[] { 1, 1, 0.1f, 0.2f, 1, 0, 0.5f },
+            name = Catfish, model = "catfish", lengthAtKg = 0.51f, pull = 13, nature = Nature.Digger, nocturnal = true, white = true, taste = new[] { 1, 1, 0.1f, 0.2f, 1, 0, 0.5f },
             haunts = new Haunt[]
             {
                 // Where dead trees lie in the water it has its holes; elsewhere it passes by.
@@ -242,7 +243,7 @@ public sealed class Species
             foreach (var h in s.haunts)
             {
                 if (!h.Fits(spot)) continue;
-                float plain = h.Chance(spot) * s.Taste(spot.offer), timed = plain * BaitHours.Factor(spot.offer, spot);
+                float plain = h.Chance(spot) * s.Taste(spot.offer), timed = plain * BaitHours.Factor(spot.offer, spot) * Moonlit.Bites(s, spot);
                 float chance = Spawn.Chance(s.name, spot.clock, timed > plain ? Mathf.Max(plain, Mathf.Min(timed, 0.95f)) : timed); // its hour makes it likelier, never certain
                 if (chance < 1 && roll() >= chance || s.single && gone(s)) break;
                 kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(roll(), h.rare));

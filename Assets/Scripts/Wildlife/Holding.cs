@@ -316,6 +316,7 @@ public class Holding : Creature
         float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun) * (1 + 1.2f * Remembers(g));
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
         if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
+        rate *= Moonlit.Wary(Moon.Lit(Save.Clock()), Day.IsNight); // a bright moon shows a walker on the bank; a dark night hides him
         float hides = Wary.Unseen(Surface(g), Coloured(g));
         rate *= hides;
         if (hides < 0.65f && f.alarm < Wary.Uneasy && w.pace > 0.6f && Flat(f.at, w.Feet) < 5 && f.Seen)

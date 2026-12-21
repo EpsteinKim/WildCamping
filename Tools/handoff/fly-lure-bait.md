@@ -62,3 +62,25 @@ Fly cast sitting, line over the rail, 1.9 kg landed into both arms and let go be
 
 ## Next
 `Tools/unity.sh TestRun.All "TESTS PASSED"`, a build, then `Tools/check_tackle.sh rises snag boat release`.
+
+# Round of 2026-12-21: finished without a play
+
+Merged integrate 72229b7 (Mirror.cs: integrate's side, which redraws after a leap in time). The fish agent's c1535b2 is in this branch unchanged; two-hand holding, smelt and stone food are theirs.
+
+## Done and checked
+- Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`, 135 pass, 0 fail (the mandarin fish is Splash now).
+- `Snag.Slips` (Scripts/Fishing/Snag.cs): a stuck hook comes out only under a pull of 1 N or more, from more than 55 degrees round on stone and ground, 70 on sunken wood, or from right above. Unit test `AStuckHookComesOutFromTheOtherSideWhenPulled`. RodPlay's snag stage now reels a little at each step round the trunk.
+- Roll rise: arch 0.04 l high and 0.8 l round (was 0.1 and 1.5): head, back and tail in turn, no longer the whole fish lying on the water.
+- Edit-mode pictures, new: `Tools/unity.sh TackleCheck.Rises "TACKLE SEEN"` (each rise at 7 m, 7:30) and `TackleCheck.Boat` (fly cast over the bow, from behind, lure cast). Seen: Splash body and spray, Roll in three moments with rings, carp back, Pop, Sip nose; fly loop over the boat, lure 24 m out. TackleCheck now begins the Wildlife (Kinds needs its Woods).
+
+## The play test, on the merged game
+`Tools/check_tackle.sh rises snag boat release`
+| Stage | Look for |
+|---|---|
+| rises | Roll shows head, back, tail, not a fish lying flat; Splash throws spray; rings readable at 7 m |
+| snag | held by the trunk, shaken free, "came free NN degrees round" with NN over 70, line broken after some 4 s of hauling, bare line, loss in the save |
+| boat | fly cast sitting, line over the rail; a fish under the hull at least once; lure trailing |
+| release | small and big fish let go from fly and lure |
+
+## Untested
+Everything since 593c11a has never run in a built game: the boat, snag, break and release changes, the new Roll, the pull needed to free a snag. Rings in wind at 7 m are still faint in the pictures (wind 1.0); their strength is the tarn agent's. Nothing rises in the brook. Sounds by ear, frame time.

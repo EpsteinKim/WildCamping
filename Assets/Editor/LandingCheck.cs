@@ -157,8 +157,9 @@ public static class LandingCheck
             if (name != "burnt")
             {
                 // Mushrooms and garlic close, as when leaning over to take one.
-                cam.transform.position = stone.slab.TransformPoint(new Vector3(0, 0.2f, -0.02f));
-                cam.transform.LookAt(stone.slab.TransformPoint(new Vector3(0, 0, 0.1f)));
+                // Done: from above. Raw: low and slanted at the mushrooms, where their thickness shows.
+                cam.transform.position = stone.slab.TransformPoint(name == "done" ? new Vector3(0, 0.2f, -0.02f) : new Vector3(-0.07f, 0.07f, -0.02f));
+                cam.transform.LookAt(stone.slab.TransformPoint(name == "done" ? new Vector3(0, 0, 0.1f) : new Vector3(-0.118f, 0.005f, 0.1f)));
                 Shot($"food-{name}-close", 24, 40);
             }
             foreach (var go in made) Object.DestroyImmediate(go);

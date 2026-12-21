@@ -72,6 +72,7 @@ public static class BodyBuilder
             // Water on the skin: a thin clear layer over the scales.
             skin.SetFloat("_CoatMask", 0.5f);
             // The scan of the smelt is half as bright as the others, and this one is all silver.
+            if (name == "eel") skin.SetFloat("_CoatMask", 1); // all slime
             if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.9f, 2.05f, 2.2f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
         }
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins

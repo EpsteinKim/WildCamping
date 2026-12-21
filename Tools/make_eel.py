@@ -69,9 +69,12 @@ def noise(scale_u, scale_v, seed):
     fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
     return (g[j, i] * (1 - fx) + g[j, i + 1] * fx) * (1 - fy) + (g[j + 1, i] * (1 - fx) + g[j + 1, i + 1] * fx) * fy
 up = np.sin(v * 2 * math.pi)  # 1 on the back, -1 on the belly
-back, belly = np.array((0.10, 0.10, 0.055)), np.array((0.66, 0.62, 0.42))
-c = back + (belly - back) * ramp(-up, -0.35, 0.55)[..., None]
-c = c * (0.9 + 0.15 * noise(14, 4, 1)[..., None]) * (0.96 + 0.06 * noise(160, 40, 2)[..., None]) # soft blotches, no bands
+# Nearly plain: near-black olive over the back, through bronze on the flanks, to yellowish under the belly, smoothly; everything here
+# is a function of the angle round the body (up), so the picture meets itself where its two edges join (v 0 and 1) without a seam.
+back, bronze, belly = np.array((0.035, 0.035, 0.02)), np.array((0.30, 0.24, 0.10)), np.array((0.70, 0.64, 0.40))
+down = (1 - up) / 2  # 0 on the back, 1 under the belly
+c = np.where((down < 0.5)[..., None], back + (bronze - back) * ramp(down, 0.08, 0.5)[..., None], bronze + (belly - bronze) * ramp(down, 0.5, 0.88)[..., None])
+c = c * (0.97 + 0.03 * noise(9, 1, 1)[..., None])  # the faintest unevenness, along the body only
 fin = (np.abs(up) > 0.985) & (u > 0.3)
 c[fin] = c[fin] * 0.55 + np.array((0.12, 0.1, 0.05)) * 0.45
 # The eye: small and dark, a fifth of the way up the side, just behind the mouth.
@@ -80,18 +83,17 @@ for vc in (0.06, 0.44):
     c = np.where((d < 0.0055)[..., None], np.array((0.02, 0.02, 0.02)), np.where((d < 0.0075)[..., None], np.array((0.5, 0.45, 0.3)), c))
 # The lateral line, faint, along the middle of each flank.
 for vc in (0.0, 0.5, 1.0):
-    c = c * (1 - 0.15 * np.exp(-((v - vc) / 0.006) ** 2) * ramp(u, 0.12, 0.2))[..., None]
+    c = c * (1 - 0.05 * np.exp(-((v - vc) / 0.006) ** 2) * ramp(u, 0.12, 0.2))[..., None]
 def save(name, a, kind):
     j = bpy.data.images.new(name, W, H, alpha=True); o = np.ones((H, W, 4), np.float32); o[..., :a.shape[2]] = np.clip(a, 0, 1)
     j.colorspace_settings.name = 'sRGB' if name.endswith('_d') else 'Non-Color'
     j.pixels.foreach_set(o.ravel()); j.file_format = kind; j.filepath_raw = f'{out}/{name}.' + ('jpg' if kind == 'JPEG' else 'png'); j.save(quality=93) if kind == 'JPEG' else j.save()
 save('eel_d', c, 'JPEG')
 # No scales to speak of: the normal is flat but for a soft unevenness of the skin.
-h = noise(120, 30, 5)
-nx, ny = np.gradient(h, axis=1) * 1.5, np.gradient(h, axis=0) * 1.5
-save('eel_n', np.stack([0.5 - nx, 0.5 - ny, np.ones_like(h)], -1), 'JPEG')
+h = np.zeros_like(u)  # skin without scales, smooth: a flat normal (any noise across v would show the seam where the picture wraps)
+save('eel_n', np.stack([np.full_like(h, 0.5), np.full_like(h, 0.5), np.ones_like(h)], -1), 'JPEG')
 # Mask: no metal, no occlusion, slime: smooth all over, a little less on the fins.
-save('eel_m', np.stack([np.zeros_like(h), np.ones_like(h), np.zeros_like(h), np.where(fin, 0.7, 0.88)], -1), 'PNG')
+save('eel_m', np.stack([np.zeros_like(h), np.ones_like(h), np.zeros_like(h), np.where(fin, 0.75, 0.93)], -1), 'PNG')  # slime: very glossy
 
 # --- LODs and the rig, as make_fish.py does
 def copy(o, name, faces):

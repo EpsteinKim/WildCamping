@@ -317,6 +317,7 @@ public partial class Angler
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
         wrongFly = Way == Tackle.Fly && !Hatches.Matches(Pattern, Hatching);
+        soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
         chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0), jigging && Way == Tackle.Lure);
         chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
@@ -325,8 +326,21 @@ public partial class Angler
         (lift, parting) = (0, 0);
     }
 
+    bool soft; // this take is a soft one (SoftTakes), decided when the fish came
+
+    /// A soft take: no ring, no jolt. The tip twitches along the line, a light knock through the hands, and the fly or lure just stops.
+    void TookSoftly()
+    {
+        var at = Way == Tackle.Fly ? cast.Fly : lure.position;
+        bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * (Way == Tackle.Fly ? 1.2f : 1.8f);
+        Did?.Invoke(TackleSound.Bump, at);
+        if (life && Way == Tackle.Fly && (last == water || last && last == Tarn.Water)) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f);
+        if (Hint.First("soft")) Hint.Say("약한 입질! 채세요"); // short: it is the cue, the window is the same as any take's
+    }
+
     void Took()
     {
+        if (soft) { TookSoftly(); return; }
         if (Way == Tackle.Lure)
         {
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;

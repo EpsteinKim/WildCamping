@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
-public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook }
+public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend }
 
 /// The two other rods. The fly line and the lure lead to a fish on the line; from there on the fight, the landing and the letting go are those of the float.
 public partial class Angler
@@ -390,7 +390,7 @@ public partial class Angler
         mended = Time.time;
         cast.Mend(-current, 1.5f);
         bendSpeed += -current.normalized * 3 + Vector3.up * 2; // the flick that does it
-        Did?.Invoke(TackleSound.Strip, tip);
+        Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
 
     void TackleTick(float dt, bool pressed)

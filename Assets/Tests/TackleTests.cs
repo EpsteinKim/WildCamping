@@ -290,6 +290,7 @@ public class TackleTests
         Assert.That(Lies.LampEdge(4), Is.EqualTo(1), "the edge of the light");
         Assert.That(Lies.LampEdge(10), Is.Zero, "out in the dark");
         Assert.That(new Reading { lamp = 1, drop = 0.4f }.Best.lie, Is.EqualTo(Lie.Lamp));
+        Assert.That(new Reading { foam = 0.8f, weed = 0.5f }.Best.lie, Is.EqualTo(Lie.Foam));
     }
 
     [Test]

@@ -123,8 +123,87 @@ public static class LiesBuilder
         ShallowsBuilder.Calm(stands); // so that the new pads lie on still water too
         EditorUtility.SetDirty(shallows);
 
+        Foam(root, shore);
         Tarn(root);
         Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, {Bank(lie):0.0} m from the bank, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}, old masu at {ledge}, {Brook.Floor - Y(ledge):0.0} m deep, in the pool {Brook.InPool(new Vector3(ledge.x, Brook.Floor, ledge.y))}");
+    }
+
+    /// The foam lane along the camp's shore, which the prevailing wind (Wind.Heading) blows onto: shore points 3 m apart some 120 m either way,
+    /// kept where the shore faces into the wind, the lane 2 m out on the water as a strip of mesh 1.4 m wide.
+    static void Foam(Transform root, Vector2 shore)
+    {
+        var wind = new Vector2(Mathf.Cos(Wind.Heading * Mathf.Deg2Rad), Mathf.Sin(Wind.Heading * Mathf.Deg2Rad));
+        var points = new System.Collections.Generic.List<Vector3>();
+        var fall = Fall(shore);
+        var side = new Vector2(fall.y, -fall.x);
+        for (float d = -120; d <= 120; d += 3)
+        {
+            var at = Edge(shore + side * d, 0);
+            var into = Fall(at);
+            if (Vector2.Dot(into, wind) > -0.4f) { if (points.Count > 1) break; points.Clear(); continue; } // only where the wind comes off the water
+            var p = at + into * 2;
+            if (Y(p) > -0.15f) continue;
+            if (points.Count > 0 && Vector2.Distance(new Vector2(points[^1].x, points[^1].z), p) < 1.5f) continue;
+            points.Add(new Vector3(p.x, 0.02f, p.y));
+        }
+        if (points.Count < 4) { Debug.Log("LIES no foam lane: the shore does not face the wind"); return; }
+        var verts = new System.Collections.Generic.List<Vector3>();
+        var uvs = new System.Collections.Generic.List<Vector2>();
+        var tris = new System.Collections.Generic.List<int>();
+        float along = 0;
+        for (int i = 0; i < points.Count; i++)
+        {
+            var dir = (points[Mathf.Min(i + 1, points.Count - 1)] - points[Mathf.Max(i - 1, 0)]).normalized;
+            var across = Vector3.Cross(Vector3.up, dir) * 0.7f;
+            if (i > 0) along += Vector3.Distance(points[i], points[i - 1]);
+            verts.Add(points[i] - across); verts.Add(points[i] + across);
+            uvs.Add(new Vector2(along / 12, 0)); uvs.Add(new Vector2(along / 12, 1));
+            if (i > 0) { int k = i * 2; tris.AddRange(new[] { k - 2, k, k - 1, k - 1, k, k + 1 }); }
+        }
+        var mesh = new Mesh { name = "Foam lane" };
+        mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, "Assets/World/foam_lane_mesh.asset");
+        var go = new GameObject("Foam lane", typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(root, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = FoamSkin();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        go.AddComponent<FoamLane>().line = points.ToArray();
+        Debug.Log($"LIES foam lane of {points.Count} points, {along:0} m");
+    }
+
+    /// Streaks of scum: long along the lane, broken across it, thinner at both edges.
+    static Material FoamSkin()
+    {
+        const int w = 512, h = 64;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "foam lane", wrapMode = TextureWrapMode.Repeat };
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float v = y / (float)h, edge = Mathf.Sin(v * Mathf.PI);
+                // Patches and flecks, broken often, never a band: scum drifts in clots, with water between.
+                float clots = Mathf.PerlinNoise(x / 22f, y / 6f), flecks = Mathf.PerlinNoise(x / 5f + 50, y / 3f + 20);
+                float a = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.62f, 0.82f, clots * 0.75f + flecks * 0.4f)) * edge * 0.75f;
+                px[y * w + x] = new Color(0.82f, 0.78f, 0.66f, a);
+            }
+        t.SetPixels(px); t.Apply(true);
+        AssetDatabase.CreateAsset(t, "Assets/World/foam_lane.asset");
+        string path = "Assets/World/foam_lane.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
+        m.SetTexture("_BaseColorMap", t);
+        m.SetColor("_BaseColor", new Color(1, 1, 1, 0.6f));
+        m.SetFloat("_Smoothness", 0.05f); // a glossy strip would show its own edges as a lighter band on the water
+        HDMaterial.SetSurfaceType(m, true);
+        // Clipped where there is no scum: the strip's clear parts would otherwise lie on the water as a lighter band.
+        m.SetFloat("_AlphaCutoffEnable", 1);
+        m.SetFloat("_AlphaCutoff", 0.06f);
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     /// Snowmelt into the tarn: it runs from the foot of the old snow down the floor of the gully, over and between stones that lie on it, and stirs the water where it enters.

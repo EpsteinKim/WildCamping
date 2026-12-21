@@ -269,6 +269,43 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// A masu in a brook pool on a clear day and in the brown water after rain: in the spate it leaves the middle for the edge. Logs/holding/<time>-spate.
+    public static void Brown()
+    {
+        Open();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-spate";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.35f, pool.at.y);
+        int wet = 3;
+        while (!(Weather.Of(wet).Comes && Weather.Of(wet).Strength > 0.5f && Weather.Of(wet).Long > 3)) wet++;
+        var spell = Weather.Of(wet);
+        foreach (var (name, at) in new[] { ("1-clear", 12.0 + 24 * (wet - 2)), ("2-brown-after-rain", spell.Start + spell.Long + 3) })
+        {
+            clock = at;
+            Object.FindAnyObjectByType<Day>().Show(clock);
+            Clear();
+            Stand(CampLifePlay.Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
+            var g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+            var f = holding.Join(g, 0.3f, 4);
+            for (float t = 0; t < 8; t += Dt) life.Tick(Dt);
+            cam.transform.rotation = Quaternion.LookRotation(f.at - cam.transform.position);
+            cam.fieldOfView = 24;
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            Must(true, $"{name}: spate {Spate.At(clock):0.00}, fish {Flat(f.at - lane):0.00} m from the middle of its lane, pool half width {pool.half:0.0} m");
+        }
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

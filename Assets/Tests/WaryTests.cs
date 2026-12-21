@@ -4,6 +4,21 @@ using UnityEngine;
 public class WaryTests
 {
     [Test]
+    public void WeatherHidesTheAnglerAndColdSlowsTheFish()
+    {
+        Assert.That(Wary.Ripple(0, 0), Is.Zero, "a glassy lake shows everything");
+        Assert.That(Wary.Ripple(6, 0), Is.EqualTo(1), "a fresh breeze breaks it");
+        Assert.That(Wary.Ripple(1, 1), Is.GreaterThan(Wary.Ripple(1, 0)), "so does rain");
+        Assert.That(Wary.Unseen(0, 0), Is.EqualTo(1));
+        Assert.That(Wary.Unseen(1, 0), Is.EqualTo(0.5f).Within(1e-4f));
+        Assert.That(Wary.Unseen(0, 1), Is.LessThan(Wary.Unseen(1, 0)), "brown water hides more than a ripple");
+        Assert.That(Wary.Cold(6.5f, 0), Is.EqualTo(1).Within(1e-4f), "dawn after a clear night");
+        Assert.That(Wary.Cold(6.5f, 1), Is.Zero, "cloud kept the warmth in");
+        Assert.That(Wary.Cold(12, 0), Is.Zero, "the sun has warmed it");
+        Assert.That(Wary.Cold(2, 0), Is.Zero, "the night itself is another thing");
+    }
+
+    [Test]
     public void FishRememberAPlaceTheRestOfTheDayThenForget()
     {
         Memory.All = new();

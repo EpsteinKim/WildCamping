@@ -277,15 +277,18 @@ public static partial class TacklePlay
             var pool = Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).Skip(3).First();
             var bank = pool.at + new Vector2(-pool.along.y, pool.along.x) * (pool.half + 1.5f) - pool.along * 5;
             yield return Go(new Vector3(bank.x, 0, bank.y), new Vector3(pool.at.x, pool.level, pool.at.y));
+            // Only watching: the rod put away, or its float would hang wherever the last stage left it (it lay on the grass, 2026-12-21).
+            angler.enabled = false;
             var rises = FindAnyObjectByType<Wildlife>().Get<BrookRises>();
             int before = rises.Shown;
             for (float t = 0; t < 100; t += 0.5f)
             {
                 int was = rises.Shown;
                 yield return Wait(0.5f);
-                if (rises.Shown > was && rises.Shown - before <= 3) { yield return Wait(0.3f); yield return Shot($"reading-rise-{rises.Shown - before}"); }
+                if (rises.Shown > was && rises.Shown - before <= 3) { yield return Wait(0.6f); yield return Near($"reading-rise-{rises.Shown - before}", rises.Last, 25); Log($"rise {rises.Shown - before} at {rises.Last}, {Vector3.Distance(rises.Last, player.transform.position):0.0} m"); }
             }
             Expect(rises.Shown > before, $"{rises.Shown - before} rises in the brook in 100 s");
+            angler.enabled = true;
         }
     }
 }

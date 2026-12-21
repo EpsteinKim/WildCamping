@@ -138,3 +138,4 @@ Supersedes parts of the round above: `Reading` now also has `weed` (the edge of 
 - Pool: a protected fish (열목어) is expected not to be kept.
 - Angler.Dress no longer throws while the game closes.
 - `Tools/check_tackle.sh snag fly pool` with Builds/WildCamping.app from this worktree: all ok (Logs/tackle/snag-11, fly-11, pool-06; pool-05 had a lenok let go).
+- Reading stage: the float lay on the grass because the rod stayed in hand from the stage before and its rig hung where it was left. The stage now puts the rod away (Angler disabled) while it watches, and photographs each rise through a long lens at `BrookRises.Last`, 0.6 s after it is counted. Not run since: by the user's plan the built game is tested once at the end of the week. Command: `Tools/check_tackle.sh reading fly pool snag` after `Tools/unity.sh Builder.All "PLAYER BUILT"`, with `APP=$PWD/Builds/WildCamping.app`.

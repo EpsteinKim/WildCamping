@@ -7,6 +7,8 @@ public class BrookRises : Creature
     float wait = 3;
     /// For the play test: rises shown so far.
     public int Shown { get; private set; }
+    /// Where the last one came up.
+    public Vector3 Last { get; private set; }
 
     /// Surface speed of the brook in m/s, NaN where it is dry. In still water 0.
     public static float Speed(Vector3 p) => float.IsNaN(Brook.Level(p)) && Wildlife.Still(p) - 0.05f < p.y - 2 ? float.NaN : Brook.Drift(p).magnitude;
@@ -27,7 +29,7 @@ public class BrookRises : Creature
         var spot = new Spot { waters = waters, depth = deep, hour = Wildlife.Hour(), rain = Weather.Now.Rain };
         var who = Species.Choose(spot, () => Random.value, s => Angler.Catches.Exists(c => c.kind == s.name), out float kg, out _);
         if (who == null) return;
-        Shown++;
+        (Shown, Last) = (Shown + 1, p);
         Appetite.Rose(p, Time.time);
         w.Get<Risers>().Show(p, who, kg);
     }

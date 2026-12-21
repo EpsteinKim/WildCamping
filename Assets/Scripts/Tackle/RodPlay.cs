@@ -152,8 +152,10 @@ public static partial class TacklePlay
                 player.GetComponent<Walker>().enabled = player.GetComponent<CharacterController>().enabled = false; player.transform.position = p; Look(around);
                 // A slack line frees nothing: take it in until it pulls, then stop.
                 angler.Reel = a * 4 >= 48; // nearer round it holds whatever: no need to wait on it there
-                for (float t = 0; t < 2 && angler.Reel && angler.Sim.Stuck && angler.Sim.Tension < 3; t += Time.deltaTime) yield return null;
-                angler.Reel = false; yield return Wait(0.15f);
+                for (float t = 0; t < 8 && angler.Reel && angler.Sim.Stuck && angler.Sim.Tension < 3; t += Time.deltaTime) yield return null;
+                angler.Reel = false;
+                if (a * 4 >= 48) Log($"  {a * 4} degrees round: tension {angler.Sim.Tension:0.0} N, stuck {angler.Sim.Stuck}, line {angler.Sim.LineLength:0.0}, lure {angler.Sim.FloatPosition - around}");
+                yield return Wait(0.15f);
                 if (angler.Bare) { Expect(false, $"the line broke instead, {a * 4} degrees round: {angler.Note}"); break; }
                 freed = !angler.Sim.Stuck;
                 if (freed) Expect(true, $"came free {a * 4} degrees round: {angler.Note}");

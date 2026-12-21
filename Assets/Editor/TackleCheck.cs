@@ -395,19 +395,26 @@ public static class TackleCheck
         angler.Hold = true; for (int i = 0; i < 40; i++) Step();
         angler.Hold = false; for (int i = 0; i < 200; i++) Step();
         var sim = angler.Sim;
+        var any = BindingFlags.Instance | BindingFlags.NonPublic;
+        Vector3 Tip() => (Vector3)typeof(Angler).GetField("tip", any).GetValue(angler);
         var at = sim.FloatPosition;
         Debug.Log($"HAUL lure at {at - lake}, line {sim.LineLength:0.0}");
-        var any = BindingFlags.Instance | BindingFlags.NonPublic;
         sim.Stuck = true;
         typeof(Angler).GetField("hold", any).SetValue(angler, System.Enum.ToObject(typeof(Angler).GetNestedType("Grab", any), 0));
-        typeof(Angler).GetField("caughtWay", any).SetValue(angler, new Vector3(1, 0, 0));
-        angler.Reel = true;
-        for (int f = 0; f < 60 * 8 && !angler.Bare; f++)
+        typeof(Angler).GetField("caughtWay", any).SetValue(angler, new Vector3(Tip().x - at.x, 0, Tip().z - at.z));
+        // Round to the other side, then take it in.
+        foreach (float round in new[] { 40f, 80f })
         {
-            sim.Carry(at, (Vector3)typeof(Angler).GetField("tip", any).GetValue(angler), 0);
-            Step();
-            if (f % 15 == 0) Debug.Log($"HAUL {f / 60f:0.00} s: tension {sim.Tension:0.0}, drag {sim.Drag:0.0}, singing {typeof(Angler).GetField("singing", any).GetValue(angler)}, stuck {sim.Stuck}, broken {sim.LineBroken}, line {sim.LineLength:0.00}");
+            var feet = player.transform.position - at; feet.y = 0;
+            var to = at + Quaternion.Euler(0, round - (round == 80 ? 40 : 0), 0) * feet; to.y = player.transform.position.y;
+            player.transform.position = to; Physics.SyncTransforms();
+            angler.Reel = true;
+            int f = 0;
+            for (; f < 480 && sim.Stuck && sim.Tension < 3; f++) { sim.Carry(at, Tip(), 0); Step(); }
+            angler.Reel = false;
+            for (int g = 0; g < 10; g++) { sim.Carry(at, Tip(), 0); Step(); }
+            Debug.Log($"HAUL {round} degrees round: {f / 60f:0.0} s reeled, stuck {sim.Stuck}, tension {sim.Tension:0.0}, line {sim.LineLength:0.0}, tip to lure {Vector3.Distance(Tip(), at):0.0}, broken {sim.LineBroken}, note {angler.Note}");
         }
-        Debug.Log($"HAUL END bare {angler.Bare}");
+        Debug.Log("HAUL END");
     });
 }

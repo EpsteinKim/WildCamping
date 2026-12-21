@@ -156,6 +156,8 @@ public static partial class TacklePlay
         {
             FindAnyObjectByType<Day>().Show(pool ? 18.6 : 12);
             var shore = player.transform.position;
+            var target = Brook.Pool; // where the fly is meant to land
+            float correct = 0;       // degrees the eye is turned from it, learnt from where the fly fell
             if (pool)
             {
                 // At the outer edge of the plunge pool, looking in.
@@ -192,6 +194,7 @@ public static partial class TacklePlay
                     if (stand != default) break;
                 }
                 Expect(stand != default, "a bank of the brook with room for the back cast");
+                target = new Vector3(aim.x, level, aim.y);
                 yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, level + 0.6f, aim.y));
                 Log($"up the stream from {stand} to {aim}, {(aim - stand).magnitude:0.0} m, the water {wide:0.0} m wide there");
             }
@@ -223,6 +226,12 @@ public static partial class TacklePlay
                 if (angler.Sim.Fish == FishState.Hooked) { yield return Shot("fly-33-struck"); break; }
                 Log("no rise: " + angler.Note);
                 if (tries == 1) { angler.Reel = true; for (int i = 0; i < 4; i++) { yield return Wait(0.2f); yield return Shot("fly-25-strip-" + i); } angler.Reel = false; }
+                // As an angler does: look at the water again, as far to the other side of it as the fly fell off it.
+                var me = player.transform.position;
+                float off = cast.Wet ? 0 : Vector3.SignedAngle(Vector3.ProjectOnPlane(target - me, Vector3.up), Vector3.ProjectOnPlane(cast.Fly - me, Vector3.up), Vector3.up);
+                correct = Mathf.Clamp(correct - off, -35, 35);
+                Look(me + Quaternion.Euler(0, correct, 0) * (target - me) + Vector3.up * 0.6f);
+                if (off != 0) Log($"  the fly fell {off:0} degrees off the water: aim the other way");
                 yield return Cast(false);
             }
             Expect(angler.Sim.Fish == FishState.Hooked, "hooked on the fly");

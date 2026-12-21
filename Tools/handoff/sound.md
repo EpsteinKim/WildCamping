@@ -1,6 +1,6 @@
 # Sound: handoff
 
-Branch worktree-agent-a61bcec8dfa2391e2, on integrate e020e7b. Nobody has listened to any of it: everything here is measured.
+Branch worktree-agent-a61bcec8dfa2391e2, merged with integrate 38b927b on 2026-12-21. Nobody has listened to any of it: everything here is measured.
 
 ## What can be seen or touched, and what it sounded like at e020e7b
 Read from the code, not from play. ok: has its own sound or one that suits it. borrowed: plays the sound of something else. none: silent.
@@ -31,9 +31,9 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 | Hooked, thrashing, thrown hook, leap, fall back | thrash, plop, the same for every weight | no size | under 120 g patter, over 1.2 kg slap, between them as before |
 | A large fish tired out at the bank | none between its runs | none | over 0.7 kg within 6 m: beats of the tail in twos and threes, fewer as it tires (FishingSounds.AtTheBank) |
 | Landed | Fishing/land | no size | louder and lower with weight |
-| Fish in the hand or the arms | none | none | NOT MADE; Landed covers the first 2.4 s |
+| Fish hanging from the line after landing | none | none | Fishing/wriggle (two to four wet flaps), more seldom as it hangs on, and Rain/drop dripping off it (FishingSounds.Hanging) |
 | Let go | nibble going in, plop going off | borrowed | Rise/dip going in, bolt and burst or patter going off; the old char and the taimen leave in silence |
-| Rise: sip, pop, back, roll, splash, slap | Fishing/nibble for all, only louder | borrowed: every rise sounds like a bite at the float | six sounds (Rise/), chosen by loudness, see Merging |
+| Rise: sip, pop, back, roll, splash, slap | Fishing/nibble for all, only louder | borrowed: every rise sounds like a bite at the float | six sounds (Rise/); Risers calls FishWater with the kind and the weight |
 | Smelt and crucians at the surface | none | none, rings only | Rise/dimple, only close by |
 | Seen fish bolting | nibble at 1.5 pitch | borrowed | Rise/bolt; fry and shoals patter |
 
@@ -54,6 +54,7 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 | Rain, dripping, thunder | Rain | ok | unchanged |
 | Hour after rain | drip in the wood only; birds silent until the last drop | nothing returns | all birds at once (by day), single drops around the listener in the wood |
 | Boat | Boat | ok | unchanged |
+| Wing beats of crow, songbird, loon | Fishing/cast, the rod's whip | borrowed | Ambience/wing, a soft push of air, pitched by the bird |
 | Deer's alarm, moth at the lamp | said by the animals, played by nobody | none | NOT MADE |
 | Camera | none | none, not in this round | NOT MADE |
 
@@ -70,39 +71,35 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.
-- Risers.cs (worktree-agent-a37970846b364c4e6) tells each kind of rise by loudness only, and FishWater.Heard reads it back: Pop 0.15, Sip 0.2, Swirl 0.3, Roll 0.35, Splash 0.9. Only Back (0.2) comes out as a sip. After the merge put there, with the weight, which is better for all six: `FishWater.Say(FishWater.Mark.Swirl, o.at, kg, 0.5f)` for Back and Swirl, `Mark.Pop`, `Sip`, `Roll` (0.4 to 0.6), `FishWater.Crash(o.at, kg, 0.9f)` for Splash and Slap. Drop the six Say lines then.
-- Snags.cs there calls Did(Snag) for a twitch and Did(Change) when the lure comes free; FishingSounds tells them apart by Sim.Stuck one frame earlier. A broken line at a hull or a snag plays Fishing/snap like any other.
-
+- Risers.cs and Snags.cs of the fishing-methods branch are merged and hooked up: Risers calls FishWater.Say or FishWater.Crash with the fish's weight (One.kg); FishWater.Heard still turns FishRise from Signs and the let-go in Angler into sound. Snags calls Did(Snag) for a twitch and Did(Change) when the lure comes free; FishingSounds tells them apart by Sim.Stuck one frame earlier.
+- StoneBuilder: FoodBuilder.Add now makes the pieces; the old HotStone.sizzling is gone (StoneSounds plays the cooking).
 ## How it is made
 - Tools/make_audio.py, groups tackle, rises, edges_of_water, weather, stone (and fishing again for the longer loops). Downloads go to Sources/water once.
 - Where a fish does something to the water: FishWater.Say(mark, place, kilograms, loudness). Weight sets pitch (0.68 to 1.4) and how far it carries.
 
-## State on 2026-12-17: stopped by the user, not finished
-The table's "Now" says what the code does, not what was heard. One run of a built game (world built anew, `Tools/check_sound.sh -w -new`, Logs/sound/run-01: sound.txt and recordings). It compiles. The unit tests were not run. The recordings were not analysed beyond their level.
+## State on 2026-12-21
+Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`: 135 passed, 0 failed.
+Sound check: `LIMIT=400 Tools/check_sound.sh -w -new`. -w builds the world anew, needed whenever SoundBuilder or a clip list changes; without it the saved scene keeps the old clips. Last run Logs/sound/run-08: 51 ok, 0 WRONG; a WAV of each part in that folder.
 
-| Measured in the game | Result |
-|---|---|
-| Fly casting | 5 tugs in 5 back casts, 2 lifts off the water, 4 strips, nothing of the float's; the air moves from 2 m before to 8 m behind the angler, but falls nearly silent only 0.6 s in all: strokes may run into one another |
-| Fly fight, 0.45 kg trout | landed at up to 7.0 N; fly reel and its drag play |
-| Spoon, minnow | own splash, beat in the rod at 0.48 and 0.35, no drag while sinking |
-| Large fish at 8 N, breaking at 19.9 N | strain at 0.24; hum and snap: see sound.txt |
-| Stone | boiling 0.44 falls as it dries, fat takes over, boils anew after turning; drops dance at 0.60 |
-| Level (rms dB) | shore -33.4, reeds -31.1, glide -31.8, riffle -30.1, tarn -32.7, wood -30.3, after rain -28.8, night wood -30.4 |
-| Seams of the 14 new or longer loops | step at most 1.48 times the 99th percentile step (flyreel); bands within 4.1 dB of the rest (glide, lowest band) |
+What the check measures now:
+- "loudest" is the volume as it reaches the ear (source volume times minDistance over distance for 3D sources), not the source's own volume. The tarn's 0.99 was that mistake: there the lapping reaches the ear at 0.12, the ridge wind at 0.69.
+- Fishing parts mute the Ambience object's loops and stop Ambience, Waterside and AnimalSounds, but leave FishWater on. Each mark is said three times, must be heard three times and rise over a measured silence (-62 dB): dimple +6 dB at 3 m; pop +7, patter +11, dip +12, sip +15, bolt +17, swirl, roll and burst +25, slap +32 at 8 m.
+- Fights: a 0.04 kg fish patters and never slaps; a 6.5 kg fish slaps and never patters (its leap out is a burst). A landed 0.45 kg trout hanging from the line twisted 2 times and dripped 19 times in 6 s.
+- Snag, shake, free, gear once each on spoon and minnow, the snag set up as Snags makes it (held by the ground, in the line's direction). The old WRONG was the check's: it set Sim.Stuck without the rest, so the lure came free at once.
+- Rain hours by the wood's own clock (Rain.Late): four hours before hush 0.00, 13 songs; just before hush 0.95, 1 song; the last minutes before rain 15 single drops at rain 0.00; after it 31 drops, chorus 1.00, 8 songs.
+- Places: no rod's whip; wing beats 0 to 15 in 12 to 16 s, 131 in the 9 s before rain (birds making for shelter), at 0.02 at the ear.
 
-Two checks said WRONG, the same for spoon and minnow: snag 2, shake 0, free 0, gear 3. Cause not proven; likely the check sets Sim.Stuck without Angler's `freedFrom`, so that Angler frees the lure at once. Until shown otherwise, shake, free and tear count as not working.
+Fixed in the game too: the hush of the birds and the first drops followed the camp's clock; now the clock of the place (Ambience, RainSounds).
 
 ## Left
-1. **Every sound of FishWater was silent in the run** (marks, rises, slaps, patter, the thrashing of small and large fish, at the bank). The check switches off the Ambience object, and FishWater sits on it. In play that object stays on, so it should sound, but nobody has seen it do so. In SoundCheckNew disable the components Ambience and Waterside instead of the object, and run again.
-2. The stages before-rain and first-drops were already in full rain (weather reaches a place earlier or later than the camp, Rain.Late), so the hush of the birds and the first drops are untested. RainSounds times the drops by the camp's clock and may be off by the same amount elsewhere. After-rain had drip 0: its single drops are untested too.
-3. At the tarn the lapping plays at up to 0.99, more than Tarn.cs asks (0.65): the main lake's voice of the same clip is in that number; check which.
-4. Night wood was as loud as the wood by day: look at what plays there.
-5. Unit tests: `Tools/unity.sh TestRun.All "TESTS PASSED"`.
-6. Not made: fish in the hand, deer's alarm, camera.
-7. The old full check (`Tools/check_sound.sh` without -new) now stops after 170 s; set LIMIT=900 for it. Not run.
+1. Not made: deer's alarm, moth at the lamp, camera. A fish carried in the arms has no sound of its own.
+2. Night wood (-31 dB) is as loud as the wood by day: crickets 0.40 and trees 0.43 at the ear, owls up to 0.68. Measured, not judged.
+3. Splashes differ by weight only (pitch, slap or burst); a carp and a trout of one weight sound alike.
+4. The wild rises after the Risers hookup are not counted by the check (they come when Rings sends them); the marks they use are.
+5. The old full check (`Tools/check_sound.sh` without -new) stops after LIMIT s; set LIMIT=900 for it. Not run.
 
 ## A human has to listen, in this order
-Fly casting from the camp's shore (rhythm, the tug); a rise at dusk with the eyes shut; a heavy fish near breaking; the hot stone from raw to brown; reeds and the brook's glides; the tarn.
+Fly casting from the camp's shore (rhythm, the tug); a rise at dusk with the eyes shut (a small fish's pop at 8 m is only 7 dB over silence: heard or not); a heavy fish near breaking; a landed fish hanging from the line (the wriggle must not sound like a splash); the hot stone from raw to brown; reeds and the brook's glides; the tarn; a crow flying over; the wood in the last hour before rain.
 
 ## Leftovers, not in git
-Builds/SoundCheck.app, Logs/sound/run-01, Sources/water, the regenerated Assets/World, Assets/Scenes, HDRPDefaultResources and Assets/Art/Fish/char_bones, char_still.
+Builds/SoundCheck.app, Logs/sound/run-01 to run-08, Sources/water, the regenerated Assets/World, Assets/Scenes, HDRPDefaultResources and Assets/Art/Fish/char_bones, char_still.

@@ -489,6 +489,74 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The old masu's year, by its own methods and no pictures: a cast at noon, a spate, a fright, hooked and let go, back a month on, heavier, and the notebook's lines.
+    /// Tools/unity.sh HoldingCheck.OldFish "HOLDING SEEN".
+    public static void OldFish()
+    {
+        Open();
+        var masu = Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include).FirstOrDefault(o => o.kind == "산천어");
+        if (!masu)
+        {
+            // The scene is older than LiesBuilder's old masu: put it where LiesBuilder does.
+            masu = new GameObject("Old masu").AddComponent<OldTrout>();
+            var ledge = global::Brook.Place(-4, global::Brook.Landing + 2.2f);
+            masu.transform.position = new Vector3(ledge.x, global::Brook.Floor, ledge.y);
+            (masu.kind, masu.kg, masu.place) = ("산천어", 0.9f, "폭포 턱 밑");
+        }
+        OldTrout.All.Clear(); OldTrout.All.AddRange(Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include));
+        typeof(OldTrout).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(masu, null);
+        Angler.Catches.Clear();
+        var call = typeof(OldTrout);
+        object Get(string f) => call.GetField(f, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(masu);
+        void Tick() => call.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(masu, null);
+        var lie = masu.transform.position;
+        string Lines() => string.Join(" / ", OldTrout.Clues("산천어"));
+        // A dry noon: no take, and a clue.
+        int day = Enumerable.Range(3, 60).First(d => Spate.At(d * 24 + 13) < 0.05f);
+        clock = day * 24 + 13;
+        bool takes = masu.Takes(lie, Tackle.Fly);
+        masu.Tried(lie);
+        Must(!takes, "it takes a fly at a dry noon");
+        Must(Lines().Contains("물이 불어"), "no clue about the hour: " + Lines());
+        // A noon in a spate: it takes.
+        int wet = Enumerable.Range(3, 60).First(d => Spate.At(d * 24 + 13) >= Wise.Spate);
+        clock = wet * 24 + 13;
+        Must(masu.Takes(lie, Tackle.Fly), $"it does not take at noon on day {wet} in a spate of {Spate.At(clock):0.00}");
+        Must(!masu.Takes(lie, Tackle.Float), "it took a float");
+        // A fright.
+        call.GetMethod("Fright", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(masu, null);
+        Must(!masu.Takes(lie, Tackle.Fly), "it takes just after a fright");
+        Must(Lines().Contains("살며시"), "no clue about the fright: " + Lines());
+        // Hooked two days on, landed and let go.
+        clock += 50;
+        float was = masu.kg;
+        masu.Hooked();
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = was, hours = clock, released = true });
+        Tick();
+        Must(masu.kg > was, $"not heavier: {was} then {masu.kg}");
+        clock += 24 * 10;
+        Must(!masu.Takes(lie, Tackle.Fly) && OldTrout.Near(lie) != null, "back ten days after it was let go");
+        clock = (int)(clock / 24 + Wise.Back) * 24 + 19;
+        Must(masu.Takes(lie, Tackle.Fly), "not back a month on, at dusk");
+        // Seen rolling again: the notebook says it came back.
+        OldTrout.Seen.Add("산천어");
+        call.GetMethod("Learn", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(masu, new object[] { Wise.Clue.Returned });
+        Must(Lines().Contains("돌아왔다"), "no line about its return: " + Lines());
+        Debug.Log($"HOLDING old masu {was:0.00} kg then {masu.kg:0.00} kg; the notebook: {OldTrout.Note("산천어", Angler.Catches)} / {Lines()}");
+        // Hooked and lost: the line goes slack, nothing is landed.
+        masu.Hooked();
+        clock += 0.1;
+        Tick();
+        Must(Lines().Contains("놓쳤다"), "no line about the one that got away: " + Lines());
+        clock += 50;
+        // Kept this time: gone for good.
+        masu.Hooked();
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = masu.kg, hours = clock, released = false });
+        Tick();
+        Must(!masu.Takes(lie, Tackle.Fly) && OldTrout.Note("산천어", Angler.Catches) == null && !OldTrout.Clues("산천어").Any(), "still there after it was kept");
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

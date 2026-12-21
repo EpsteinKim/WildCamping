@@ -200,6 +200,7 @@ public class Notebook : MonoBehaviour
         yield return together ? $"{places[0]}에서, {Sky(best.hours)} {usual} {Clock(best.hours)}시 무렵." : (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
         // The big one's place is left out when the line above has just named it.
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return places.FirstOrDefault(p => old.StartsWith(p + "에서 ")) is { } named ? old[(named + "에서 ").Length..] : old;
+        foreach (var clue in OldTrout.Clues(met[0].kind)) yield return clue;
         var kind = Species.Of(met[0].kind);
         // How they went: only a fish spent from too long in the air is worth a word.
         int weak = met.Count(c => c.released && c.weak);

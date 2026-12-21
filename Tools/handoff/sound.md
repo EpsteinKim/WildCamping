@@ -153,6 +153,12 @@ Made on integrate 0fafe34, hooked to Lamplight (methods agent, c5833cb) on 893d5
 Swallows (fish agent) now say WildSound.SwallowCall: every 3 to 10 s the nearest bird within 20 m twitters (Ambience/swallow, generated: four to eight thin sweeping chirps between 3.2 and 7 kHz), from 35 % at 20 m up to full at 3 m over the water; AnimalSounds plays it at 0.4, near 6 m. Checked once (run-27).
 The night-lantern check now looks for a lantern spot as Lamplight would accept it: the straight run from the camp to the water was too flat (no 0.2 m of water within 2.5 m); the nearest good spot is 13 m from the camp.
 
+## Release by strength and the anchor, 2026-12-21 (integrate 2eb6a32)
+- Letting a fish go: how hard it kicks off follows Revival. Angler's kick-off ripple now takes vigour = 1 - 0.55 x tired (0.25 when weak): the rings, the spray (8 drops fresh, none spent) and the force FishWater.LetGo hears. A fresh fish bolts and crashes, a tired one only bolts softly, a weak one (force under 0.35 x 0.7) dips and is gone. Same for a big fish's later ripple.
+- The anchor no longer borrows a fish's splash (Wildlife.Say Splash read as a 1 kg burst). BoatSounds.Anchor, called by Anchoring: down: a deep plunge (Boat/plunge), the rope rasping out over the rail (Boat/rope_out, lower for deeper water), and after depth / 1.5 m/s a dull knock of the bottom (Boat/anchor_bottom, 0.4 to 6 s); up: rope hauled hand over hand (Boat/rope_in, 3 s) and, when the stone breaks the surface, a lift and drips.
+- Snag pull-free and line-break snaps already had their own sounds (free, tear, snap x3); unchanged.
+Checked: compile and unit tests only (166 passed); no build test this time, so none of it has been heard or measured in the game.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

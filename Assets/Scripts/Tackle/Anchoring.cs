@@ -44,7 +44,7 @@ public class Anchoring : Chore
         (sim.Anchor, sim.Rope) = (new Vector3(bow.x, bed, bow.z), depth * 1.5f + 2);
         Show(true);
         FindAnyObjectByType<Wildlife>()?.Get<Rings>()?.Drop(new Vector3(bow.x, 0, bow.z), 1.2f, 0.7f);
-        Wildlife.Say(WildSound.Splash, bow, 0.5f);
+        BoatSounds.Anchor(true, bow, depth);
         if (Hint.First("anchor")) Hint.Say("닻을 내렸다. 배가 뱃머리를 바람 쪽으로 돌리고 이 자리에 머뭅니다"); else Hint.Say("닻을 내렸다");
     }
 
@@ -53,7 +53,7 @@ public class Anchoring : Chore
         if (!Boat || Boat.Sim.Anchor == null) return;
         Boat.Sim.Anchor = null;
         Show(false);
-        Wildlife.Say(WildSound.Splash, Boat.Sim.Bow, 0.25f);
+        BoatSounds.Anchor(false, Boat.Sim.Bow, Boat.Sim.Rope);
         Hint.Say(said);
     }
 

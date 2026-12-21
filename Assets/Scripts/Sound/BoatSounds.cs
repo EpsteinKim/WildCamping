@@ -7,6 +7,32 @@ public class BoatSounds : MonoBehaviour
     public Boat boat;
     public AudioClip along;
     public AudioClip[] dips, lifts, drips, locks, knocks, gravel;
+    /// The stone anchor: in with a deep plunge and the rope running out over the rail, a dull knock when it finds the bottom; up hand over hand, dripping.
+    public AudioClip[] plunges, ropeOut, bottoms, ropeIn;
+
+    static BoatSounds now;
+    void Awake() => now = this;
+
+    /// Anchoring calls this. `depth` is metres of water when it goes down, metres of rope when it comes up.
+    public static void Anchor(bool down, Vector3 bow, float depth)
+    {
+        if (!now) return;
+        float level = SoundLevels.Effects;
+        if (down)
+        {
+            Voices.Play(now.plunges, bow, 0.8f, 3, 1, 0.06f);
+            Voices.Play(now.ropeOut, bow + Vector3.up * 0.3f, 0.5f, 1.5f, Mathf.Lerp(1.1f, 0.9f, Mathf.InverseLerp(1, 8, depth)), 0.05f);
+            // It sinks at about a metre and a half a second; the knock comes up the rope into the hull.
+            now.StartCoroutine(After(Mathf.Clamp(depth / 1.5f, 0.4f, 6), () => Voices.Play(now.bottoms, bow, 0.45f, 2, 1, 0.08f)));
+        }
+        else
+        {
+            Voices.Play(now.ropeIn, bow + Vector3.up * 0.3f, 0.55f, 1.5f, 1, 0.05f);
+            now.StartCoroutine(After(Mathf.Clamp(depth / 2.5f, 0.8f, 4), () => { Voices.Play(now.dips, bow, 0.35f, 2, 1.2f, 0.08f); Voices.Play(now.drips, bow, 0.5f, 1.6f, 1, 0.2f); }));
+        }
+    }
+
+    static System.Collections.IEnumerator After(float seconds, System.Action then) { yield return new WaitForSeconds(seconds); then(); }
 
     AudioSource hull;
     float loud, ground;

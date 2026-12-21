@@ -825,6 +825,27 @@ def kinds():
             put(x, chirp + 0.08 * noise(long, 3000, 8000) * np.sin(np.pi * n / long), t, rng.uniform(0.5, 1))
             t += long + rng.uniform(0.02, 0.07)
         save(f"Ambience/swallow_{i}", edges(x, 0.002, 0.05), -30)
+    # The stone anchor: a heavy plunge with the air it drags down, the rope rasping out over the rail, the bottom knocking up the rope,
+    # and the rope hauled in hand over hand.
+    for i in range(2):
+        x = put(silence(1.4), unit(pitched(band(splash(int(rng.choice([1, 5, 7]))), 60, 2500), 0.62)), 0, 0.7)
+        put(x, bubble(rng.uniform(70, 100), 0.5, 0.12, 0.6), 0.02, 0.9)
+        for k in range(6): put(x, bubble(rng.uniform(250, 600), 0.3, rng.uniform(0.02, 0.05), 0.2), 0.15 + 0.6 * rng.random(), 0.3 * rng.random())
+        save(f"Boat/plunge_{i}", edges(x, 0.003, 0.3), -20)
+    for i in range(2):
+        long = rng.uniform(1.4, 2.2)
+        x = creak(long, 60, 35, (330, 760, 1400)) * 0.5
+        save(f"Boat/rope_out_{i}", edges(put(x, sweep([(0, 900, 0.2), (0.2, 1600, 1), (1, 900, 0)], 0.9, long) * 0.5, 0), 0.02, 0.3), -27)
+    for i in range(2):
+        x = put(silence(0.5), ring([rng.uniform(55, 75), 140, 260], [0.08, 0.04, 0.02], [1, 0.5, 0.25], 0.4), 0)
+        save(f"Boat/anchor_bottom_{i}", edges(x, 0.004, 0.15), -27)
+    for i in range(2):
+        x, t = silence(3.2), 0.0
+        while t < 2.8:
+            put(x, sweep([(0, 700, 0), (0.3, 1500, 1), (1, 800, 0)], 0.8, 0.35) * 0.5, t)
+            put(x, creak(0.25, 45, 60, (300, 700, 1300)), t + 0.05, 0.35)
+            t += rng.uniform(0.55, 0.8)
+        save(f"Boat/rope_in_{i}", edges(x, 0.02, 0.2), -27)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

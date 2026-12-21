@@ -732,8 +732,10 @@ public partial class Angler : MonoBehaviour
         else if (letting < gone)
         {
             float since = letting - free;
-            if (since - dt <= 0 && !old && !Big) Ripple(1.7f, 1, 8);
-            if (Big && !old && since >= 0.9f && since - dt < 0.9f) Ripple(1.5f, 0.6f, 3);
+            // How hard it kicks off is how much it has left: a fresh fish flicks spray, a spent one only stirs the water (FishWater.LetGo hears the same).
+            float vigour = Catches[^1].weak ? 0.25f : 1 - 0.55f * tired;
+            if (since - dt <= 0 && !old && !Big) Ripple(Mathf.Lerp(0.8f, 1.7f, vigour), vigour * 0.99f, (int)(8 * vigour));
+            if (Big && !old && since >= 0.9f && since - dt < 0.9f) Ripple(1.5f * Mathf.Lerp(0.6f, 1, vigour), 0.6f * vigour, (int)(3 * vigour));
             // One flick and it is off; the old one only leans out of the hand and sinks away.
             // Spent, it leans over and wobbles before it finds its way down.
             bool weak = Catches[^1].weak;

@@ -439,14 +439,15 @@ public static class WallBuilder
                     if (Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < Mathf.Max(1.35f, 0.95f + size)).Any())) continue; // large ones reach further into the way
                     Stone(root, On(at, -0.12f * size), size);
                 }
-                // Blocks on the lip, beyond the feet, break its line.
-                for (float t = R(0, 4); t < length; t += R(2, 8))
+                // Blocks on the lip, beyond the feet, break its line. From across the valley a level way in the sun draws a pale ruled stroke over the shaded wall:
+                // only blocks of a metre or two stand out of it there, a few pixels ones did not.
+                for (float t = R(0, 2); t < length; t += R(1.5f, 3.5f))
                 {
                     var mid = Vector3.Lerp(a, b, t / length);
-                    float half = Mathf.Lerp(way[i - 1].w, way[i].w, t / length), size = 0.35f + Mathf.Pow(R(0, 1), 2) * 0.8f;
+                    float half = Mathf.Lerp(way[i - 1].w, way[i].w, t / length), size = 1 + Mathf.Pow(R(0, 1), 2) * 1;
                     var down = Y(mid.x + side.x * (half + 2), mid.z + side.z * (half + 2)) < Y(mid.x - side.x * (half + 2), mid.z - side.z * (half + 2)) ? side : -side;
                     var at = On(mid + down * (half + size * 0.4f + R(-0.1f, 0.5f)), -0.2f * size);
-                    if (at.y > mid.y + 0.6f || at.y < mid.y - 1.1f || Mathf.Abs(Y(at.x + down.x * 0.4f, at.z + down.z * 0.4f) - Y(at.x - down.x * 0.4f, at.z - down.z * 0.4f)) > 0.9f) continue;
+                    if (at.y > mid.y + 0.6f || at.y < mid.y - 1.1f || Mathf.Abs(Y(at.x + down.x * 0.4f, at.z + down.z * 0.4f) - Y(at.x - down.x * 0.4f, at.z - down.z * 0.4f)) > 1.4f) continue;
                     if (Pitches.Any(p => Mathf.Abs(Vector3.Dot(at - p.foot, p.Right)) < p.wide / 2 + 0.5f && Vector3.Dot(at - p.foot, p.into) > -5 && Vector3.Dot(at - p.foot, p.into) < p.Depth + 4 && at.y > p.foot.y - 2 && at.y < p.foot.y + p.high + 3)) continue;
                     if (Camps.Any(c => Vector3.Distance(c.at, at) < 5) || Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < Mathf.Max(1.35f, 0.95f + size)).Any())) continue;
                     Stone(root, at, size);

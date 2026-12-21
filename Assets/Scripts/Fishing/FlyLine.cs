@@ -48,6 +48,12 @@ public class FlyLine
     Vector3 heading, aimWay; // aimWay: the way the eye looks for this stroke, back or forward
     /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
     public Vector3 Aim { get; set; }
+    /// A nymph: the fly and the leader below the indicator hang this far under the surface while the indicator floats. 0 for a dry fly.
+    public float Sinks { get; set; }
+    /// The piece of the leader the indicator sits on, or -1 with a dry fly.
+    public int Indicator => Sinks > 0 ? Mathf.Min(Count - 1, Mathf.CeilToInt((Sinks + 0.15f) / Piece)) : -1;
+    /// Where a fish holds the nymph in its mouth: the fly goes where it goes and the indicator shows it. Null when nothing has it.
+    public Vector3? Mouth { get; set; }
     float haul, feed;
     float last, running, swingSpeed, since, pending;
     double ahead;
@@ -153,7 +159,9 @@ public class FlyLine
             var v = speed[i];
             var along = (i + 1 < n ? at[i + 1] : tip) - (i > 0 ? at[i - 1] : at[i]);
             along = along.sqrMagnitude > 1e-9f ? along.normalized : Vector3.up;
-            float wet = float.IsNaN(Water[i]) ? 0 : Mathf.Clamp01((Water[i] - at[i].y) / 0.02f + 0.5f);
+            float surface = Water[i];
+            if (Sinks > 0 && i < Indicator) surface -= Sinks * (1 - i / (float)Indicator); // the nymph and its tippet hang below the indicator
+            float wet = float.IsNaN(surface) ? 0 : Mathf.Clamp01((surface - at[i].y) / 0.02f + 0.5f);
             v.y -= Gravity * (Aloft * (1 - wet) - 0.9f * wet) * h; // a little lighter in the air than it is, which forgives a late stroke
             // Air holds a line across its length far more than along it; that keeps the loop up while it unrolls.
             float s = Vector3.Dot(v, along), thick = i < LeaderPieces ? Mathf.Lerp(2.2f, 1, i / (float)LeaderPieces) : 0.8f;
@@ -185,6 +193,7 @@ public class FlyLine
             speed[i] = v = Vector3.ClampMagnitude(v, TopSpeed);
             at[i] += v * h;
         }
+        if (Mouth is { } mouth) { at[0] = mouth - origin; speed[0] = Vector3.zero; }
         for (int pass = 0; pass < 3; pass++) Hold(n, h, pass == 0);
         for (int i = 0; i < n; i++)
         {

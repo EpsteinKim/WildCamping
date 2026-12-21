@@ -725,4 +725,46 @@ public class TackleTests
         Assert.That(Hatches.Name(new Dressing(1, 0.7f)), Is.EqualTo("손수 맨 흰 작은 파리"));
         Assert.That(Hatches.Name(new Dressing(0.35f, 1)), Is.EqualTo("손수 맨 갈색 파리"));
     }
+
+    /// The dry fly to the last digit: four strokes, the line laid on moving water and drifting with a mend, with fixed numbers. The nymph was added
+    /// beside it; these numbers were taken from the code before it and must not move.
+    [Test]
+    public void TheDryFlyPathIsUnchanged()
+    {
+        double sum = 0;
+        foreach (float stroke in new[] { 1f, 0.7f })
+        {
+            var line = Cast(60, stroke, 4, (l, t) =>
+            {
+                for (int i = 0; i < l.Count; i++) l.Flow[i] = new Vector3(0.6f, 0, -0.2f);
+                if (Mathf.Abs(t - 5) < 1e-3f) l.Mend(Vector3.left, 1.5f);
+            });
+            for (int i = 0; i < line.Count; i++) sum += line.Points[i].x * 1.7 + line.Points[i].y * 3.1 + line.Points[i].z * 0.7;
+            sum += line.Length + line.Tension + line.Count;
+        }
+        Assert.That(sum, Is.EqualTo(783.81730562448843).Within(1e-6), $"{sum:R}");
+    }
+
+    /// A nymph hangs some 60 cm down while the indicator rides the surface; held by a fish, the fly goes where the mouth goes and drags the indicator after it.
+    [Test]
+    public void TheNymphHangsUnderTheIndicator()
+    {
+        FlyLine nymph = null;
+        Cast(60, 1, 4, (l, t) => { nymph = l; l.Sinks = 0.6f; for (int i = 0; i < l.Count; i++) l.Flow[i] = new Vector3(0.4f, 0, 0); });
+        int k = nymph.Indicator;
+        TestContext.WriteLine($"fly {nymph.Fly.y:0.00}, indicator piece {k} at {nymph.Points[k].y:0.00}");
+        Assert.That(k, Is.InRange(2, 5));
+        Assert.That(nymph.Fly.y, Is.InRange(-0.75f, -0.4f), "the nymph down in the water");
+        Assert.That(nymph.Points[k].y, Is.InRange(-0.05f, 0.05f), "the indicator on the surface");
+        var before = nymph.Points[k];
+        var mouth = nymph.Fly + new Vector3(0, -0.3f, 0);
+        for (int f = 0; f < 60; f++)
+        {
+            for (int i = 0; i < nymph.Count; i++) (nymph.Water[i], nymph.Ground[i]) = (0, -2);
+            nymph.Mouth = mouth;
+            nymph.Tick(1 / 60f, (s, t) => Tip(s, t), false, 0);
+        }
+        Assert.That(Vector3.Distance(nymph.Fly, mouth), Is.LessThan(0.01f), "the fish has it");
+        Assert.That(nymph.Points[k].y, Is.LessThan(before.y - 0.02f), "and the indicator dips");
+    }
 }

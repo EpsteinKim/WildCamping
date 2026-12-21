@@ -226,10 +226,11 @@ public class Notebook : MonoBehaviour
     static string Learnt(List<Catch> met)
     {
         string line = Retrieve.Note(met[0].kind, out int most);
-        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by.StartsWith("tied:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
+        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by == "nymph" || c.by.StartsWith("tied:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
         {
             if (g.Count() <= most) break;
             var (way, n) = (g.Key.Split(':'), g.Count());
+            if (way[0] == "nymph") { (line, most) = ("님프를 깊이 흘려서 물었다" + (n > 1 ? $" ({n}번)." : "."), n); continue; }
             if (way[0] == "tied") // a fly tied at camp, named by how it was dressed
             {
                 if (way.Length < 3 || !float.TryParse(way[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float shade) || !float.TryParse(way[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float size)) continue;

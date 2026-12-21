@@ -158,6 +158,7 @@ public partial class Angler
     {
         Save.Part("tied flies", () => Tied, list => { Tied.Clear(); if (list != null) Tied.AddRange(list); }); // before the fly on the line, which may be one of them
         Save.Part("fly", () => Pattern, p => Tie(p));
+        Save.Part("nymph", () => Nymph, on => { Nymph = on; if (on) LookNymph(); });
         Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
         Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); });
         Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
@@ -253,6 +254,14 @@ public partial class Angler
             for (int i = 0; i < 3; i++) Part("Hook", Tube.Hook(0.013f), steel, spoon).SetLocalPositionAndRotation(new Vector3(0, 0, -0.03f), Quaternion.Euler(0, 0, i * 120));
         }
 
+        indicator = new GameObject("Indicator").transform;
+        var yarn = new Material(whiteSkin);
+        yarn.SetColor("_BaseColor", new Color(1, 0.45f, 0.05f));
+        yarn.SetColor("_EmissiveColor", new Color(1, 0.45f, 0.05f) * 0.25f);
+        yarn.SetFloat("_EmissiveExposureWeight", 0);
+        Shape(PrimitiveType.Sphere, yarn, indicator, new Vector3(0, 0.006f, 0), new Vector3(0.022f, 0.016f, 0.022f), 0);
+        indicator.gameObject.SetActive(false);
+        Bounce.On(indicator);
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
         loose.sharedMaterial = flyLine;
         loose.shadowCastingMode = ShadowCastingMode.Off;
@@ -473,7 +482,7 @@ public partial class Angler
 
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
-        wrongFly = Way == Tackle.Fly && !Hatches.Matches(Dressed, Hatching);
+        wrongFly = Way == Tackle.Fly && !Nymph && !Hatches.Matches(Dressed, Hatching); // a nymph is fished below what hatches
         soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
         chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0), jigging && Way == Tackle.Lure);
@@ -510,6 +519,12 @@ public partial class Angler
         }
         var at = cast.Fly;
         at.y = waterAt;
+        if (Nymph) // taken deep: nothing breaks the surface, the indicator tells it
+        {
+            Did?.Invoke(TackleSound.Bump, at);
+            Teach("nymph take", "털뭉치가 멈칫하거나, 잠기거나, 물살을 거슬러 끌리면 곧바로 왼쪽 버튼으로 챕니다");
+            return;
+        }
         Did?.Invoke(TackleSound.Rise, at);
         if (life && (last == water || last && last == Tarn.Water)) { life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f); }
         if (life) life.Get<Rings>().Spray(at, 5);
@@ -524,7 +539,23 @@ public partial class Angler
     /// How the fly on the line is dressed.
     public Dressing Dressed => Pattern < Hatches.Patterns.Length ? Hatches.Patterns[Pattern] : new Dressing(Tied[Pattern - 3].x, Tied[Pattern - 3].y);
     /// Its name, for hints and the notebook.
-    public string FlyName => Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
+    public string FlyName => Nymph ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
+    /// The nymph's look on the line, and the tuft of yarn above it.
+    void LookNymph()
+    {
+        if (!flyFeather) return;
+        flyFeather.SetColor("_BaseColor", new Color(0.3f, 0.25f, 0.13f));
+        fly.localScale = Vector3.one;
+        if (flyLooks != null) for (int i = 0; i < 3; i++) flyLooks[i].gameObject.SetActive(i == 1);
+    }
+    Transform indicator;
+
+    /// The box's fourth fly: a nymph under a tuft of yarn, fished deep in the stream by day. The other flies are kept as they were.
+    public bool Nymph { get; private set; }
+    /// The nymph's place on the wheel: after the box's three dry flies, before those tied at camp.
+    int Slot => Nymph ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
+    /// How much sooner a nymph is found: by day in the stream, where the fish keep low, more than a dry fly; elsewhere less.
+    float Nymphing => InStream || Brook.InPool(cast.Fly) ? (Save.Clock() % 24 is > 8.5 and < 17 ? 1.7f : 1.1f) : 0.8f;
     /// The look of the fly on the line, for the tying at camp to copy.
     public Transform FlyLook => fly;
     Transform[] flyLooks; // the box's dry fly, and the small and large ones tied at camp (Tools/make_tackle.py)
@@ -591,7 +622,10 @@ public partial class Angler
         float wheel = Controls.Wheel;
         if (wheel == 0) return;
         if (cast.Wet) { Mend(); return; } // on the water the same wheel mends the line
-        Tie(Pattern + (wheel > 0 ? 1 : -1));
+        int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
+        Nymph = to == 3;
+        if (!Nymph) Tie(to < 3 ? to : to - 1);
+        else { LookNymph(); Hint.Once("nymph rig", "님프는 털뭉치(인디케이터) 아래 가라앉아 흐릅니다. 한낮 개울 바닥의 물고기를 노립니다"); }
         Did?.Invoke(TackleSound.Change, tip);
         Say(FlyName + "를 달았다");
     }
@@ -737,6 +771,8 @@ public partial class Angler
         // Towards where the eye looks some 13 m out, from the tip: the rod is held to the right, so a line parallel to the look would land a metre right.
         var look = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         cast.Aim = Vector3.ProjectOnPlane(eye.position + look * 13 - tip, Vector3.up).normalized;
+        cast.Sinks = Nymph ? 0.6f : 0;
+        cast.Mouth = Nymph && chase?.State == ChaseState.Taken ? chase.At : null; // the fish has the nymph: the indicator stops, dips or is drawn off
         cast.Tick(dt, (angle, t) =>
         {
             var local = eye.InverseTransformPoint(PoseRod(angle));
@@ -805,7 +841,8 @@ public partial class Angler
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
-        if (Hatching != Insect.None && Hatches.Matches(Dressed, Hatching)) looking *= 1.8f; // the fly they are looking for
+        if (Nymph) looking *= Nymphing;
+        else if (Hatching != Insect.None && Hatches.Matches(Dressed, Hatching)) looking *= 1.8f; // the fly they are looking for
         looking *= SeenFly;
         if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0) Come(at);
     }
@@ -850,6 +887,14 @@ public partial class Angler
         bool taken = chase?.State == ChaseState.Taken;
         fly.SetPositionAndRotation(taken ? chase.At : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         fly.localScale = Vector3.one * Mathf.Clamp(far / 1.6f, 1, 7);
+        bool marked = Nymph && cast.Indicator > 0;
+        if (indicator.gameObject.activeSelf != marked) indicator.gameObject.SetActive(marked);
+        if (marked)
+        {
+            var on = cast.Points[cast.Indicator];
+            indicator.position = on;
+            indicator.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, on) / 3, 1, 5); // a tuft of 2 cm, kept in the eye far off
+        }
         Slack();
         ShowChase(dt);
     }

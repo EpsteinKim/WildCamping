@@ -184,7 +184,7 @@ public static class FoodBuilder
             float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(s), 6)), 0.5f) * Mathf.Sqrt(Mathf.Clamp01(Mathf.Min((y - foot) / 0.0012f, (0.0205f - y) / 0.0008f)));
             float x = side * 0.0024f * rim, r = new Vector2(z, y).magnitude / 0.026f, turn = Mathf.Atan2(y, z);
             // It gives off its water: smaller, thinner, and the rim rises in waves.
-            var cooked = new Vector3(x * 0.75f + 0.0034f * r * r * Mathf.Sin(turn * 3 + kind * 2.1f) - 0.0012f * r * r, y * 0.8f, z * 0.78f);
+            var cooked = new Vector3(x * 0.75f + 0.0026f * r * r * (0.6f + 0.4f * Mathf.Sin(turn * 3 + kind * 2.1f)), y * 0.8f, z * 0.78f); // only upwards: below it would sink into the stone
             return (new Vector3(x, y, z), cooked, new Vector2(z / SliceWide + 0.5f, y / SliceWide + 0.5f));
         }, false);
     }
@@ -198,7 +198,7 @@ public static class FoodBuilder
         var flesh = new Color(0.87f, 0.79f, 0.63f) * (1 + 0.14f * soft + 0.08f * fine);
         float high = 0.2f * fine;
         // The gills hang under the cap on both sides of the stem, cut across.
-        float roof = 0.0105f + 0.0035f * Mathf.Cos(z / 0.0255f * 1.5f), gill = Ease(0.0062f, 0.0085f, Mathf.Abs(z)) * Ease(roof, roof - 0.0016f, y) * Ease(0.0005f, 0.002f, y), blade = Mathf.Abs(Mathf.Repeat(z * 620 + 0.4f * Noise(s * 30, t * 5), 1) - 0.5f) * 2;
+        float roof = 0.0105f + 0.0035f * Mathf.Cos(z / 0.0255f * 1.5f), gill = Ease(0.0062f, 0.0085f, Mathf.Abs(z)) * Ease(roof, roof - 0.0016f, y) * Ease(0.0005f, 0.002f, y), blade = Mathf.Abs(Mathf.Repeat(z * 620 + 1.3f * Noise(s * 30, t * 5) + 0.5f * Noise(s * 140, t * 40), 1) - 0.5f) * 2;
         flesh = Color.Lerp(flesh, Color.Lerp(new Color(0.20f, 0.12f, 0.065f), new Color(0.68f, 0.51f, 0.32f), Ease(0.2f, 0.7f, blade)), gill);
         high += gill * blade * 1.2f;
         // Fibres along the stem.
@@ -231,7 +231,7 @@ public static class FoodBuilder
                     {
                         float u = i / (float)along, v = j / (float)across * 2 - 1;
                         // A thin stalk, then broad, then a point.
-                        float half = Mathf.Max(0.0016f * (1 - u) + 0.0004f, 0.0165f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.InverseLerp(0.16f, 1, u), 0.72f)), 0.8f)) * size;
+                        float half = Mathf.Max(0.0016f * (1 - u) + 0.0004f, 0.0165f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.InverseLerp(0.16f, 1, u), 0.72f))), 0.8f)) * size;
                         float ripple = Noise(u * 9 + n * 5, v * 2), x = (u - 0.5f) * 0.118f * size;
                         float y = 0.0008f + 0.0026f * Mathf.Abs(v) * half / 0.0165f + 0.0035f * Mathf.Sin(u * Mathf.PI) * (0.5f + ripple) + side * 0.0002f;
                         raw.Add(off + turn * new Vector3(x, y, v * half));
@@ -261,7 +261,7 @@ public static class FoodBuilder
         c = Color.Lerp(c, new Color(0.42f, 0.16f, 0.2f), Ease(0.2f, 0.05f, s) * 0.8f);
         c *= 1 + 0.18f * fine;
         c.a = 1;
-        return (c, -0.7f * vein - 1.4f * rib + 0.5f * soft);
+        return (c, -0.22f * vein - 1.2f * rib + 0.5f * soft);
     }, 1.5f);
 
     // ---- pictures

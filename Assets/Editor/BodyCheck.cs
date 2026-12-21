@@ -128,6 +128,8 @@ public static class BodyCheck
             var look = new MaterialPropertyBlock();
             s.GetPropertyBlock(look);
             copy.GetComponent<MeshRenderer>().SetPropertyBlock(look);
+            for (int m = 0; m < s.sharedMaterials.Length; m++)
+                { s.GetPropertyBlock(look, m); if (!look.isEmpty) copy.GetComponent<MeshRenderer>().SetPropertyBlock(look, m); }
             copy.GetComponent<MeshRenderer>().lightProbeUsage = s.lightProbeUsage;
             copy.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
             copy.transform.localScale = s.transform.lossyScale;

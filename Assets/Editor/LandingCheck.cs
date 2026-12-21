@@ -126,6 +126,7 @@ public static class LandingCheck
         StoneBuilder.Add(player, ground);
         var stone = player.GetComponent<HotStone>();
         var camper = player.GetComponent<Camper>();
+        Shader.SetGlobalTexture("_Grain", camper.fire.grain); // Campfire.Awake does this in play; without it browning and char lose their noise
         stone.Begin(camper);
         stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
         angler.Rod.gameObject.SetActive(false);
@@ -148,10 +149,18 @@ public static class LandingCheck
                 var bodies = (Transform[])shown.GetType().GetField("bodies").GetValue(shown);
                 for (int i = 0; i < bodies.Length; i++) { call.GetMethod("Rest", Own).Invoke(stone, new[] { shown, i }); made.Add(bodies[i].gameObject); }
                 call.GetMethod("Paint", Own).Invoke(stone, new[] { shown });
+                Debug.Log($"LANDED {name} {food} {kind} turned {piece.turned} left {piece.left.Wet:0.00} {piece.left.Cooked:0.00} {piece.left.Brown:0.00} right {piece.right.Wet:0.00} {piece.right.Cooked:0.00} {piece.right.Brown:0.00} herb {piece.cooked:0.00}");
             }
             cam.transform.position = stone.laid.position + stone.laid.rotation * new Vector3(0, 0.46f, -0.36f);
             cam.transform.LookAt(stone.laid.position + stone.laid.rotation * Vector3.forward * 0.01f);
             Shot("food-" + name, 24, 46);
+            if (name == "done")
+            {
+                // Mushrooms and garlic close, as when leaning over to take one.
+                cam.transform.position = stone.slab.TransformPoint(new Vector3(0, 0.2f, -0.02f));
+                cam.transform.LookAt(stone.slab.TransformPoint(new Vector3(0, 0, 0.1f)));
+                Shot("food-done-close", 24, 40);
+            }
             foreach (var go in made) Object.DestroyImmediate(go);
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));

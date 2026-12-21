@@ -137,7 +137,14 @@ public partial class Angler : MonoBehaviour
         sinker = new GameObject("Sinker").transform;
         var lead = new Material(whiteSkin);
         lead.SetColor("_BaseColor", new Color(0.22f, 0.23f, 0.25f));
-        Shape(PrimitiveType.Sphere, lead, sinker, new Vector3(0, 0.012f, 0), new Vector3(0.018f, 0.026f, 0.018f), 0);
+        if (tackle)
+        {
+            var swivel = new Material(rodSkin);
+            (swivel.color, swivel.name) = (new Color(0.5f, 0.5f, 0.52f), "swivel");
+            swivel.SetFloat("_Metallic", 1);
+            Piece("sinker", sinker, new() { ["lead"] = lead, ["steel"] = swivel });
+        }
+        else Shape(PrimitiveType.Sphere, lead, sinker, new Vector3(0, 0.012f, 0), new Vector3(0.018f, 0.026f, 0.018f), 0);
         sinker.gameObject.SetActive(false);
         if (tackle)
         {
@@ -639,6 +646,7 @@ public partial class Angler : MonoBehaviour
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
         if (Sim.Ledger) sinker.SetPositionAndRotation(Sim.FloatPosition, Quaternion.FromToRotation(Vector3.up, (Sim.Line[^2] - Sim.Line[^1]).normalized));
+        Rest();
         // Upright when floating, hanging along the line otherwise.
         var along = (Sim.Line[^1] - Sim.Line[^2]).normalized;
         bool floating = Mathf.Abs(f.y - waterAt) < 0.3f;

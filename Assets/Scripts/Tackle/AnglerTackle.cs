@@ -14,7 +14,26 @@ public partial class Angler
     public bool Wooden { get; private set; }
     /// The float rod rigged with a lead on the bottom instead of the float.
     public bool Ledger { get; private set; }
-    Transform sinker;
+    Transform sinker, rest, bead;
+
+    /// The ledger rod lies in a forked stick pushed into the bank while it waits, and wears a glowing bead on its tip to watch at night;
+    /// the stick is left behind as soon as a fish takes and the rod comes up.
+    void Rest()
+    {
+        if (!rest) return;
+        bool on = Way == Tackle.Float && Sim.Ledger && rod.gameObject.activeSelf;
+        bool lying = on && splashed && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling;
+        rest.gameObject.SetActive(lying);
+        if (lying)
+        {
+            var at = rod.TransformPoint(0, -0.012f, 0.95f);
+            float down = Mathf.Max(0.2f, at.y - GroundAt(at) + 0.08f); // into the ground a little
+            rest.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.ProjectOnPlane(rod.forward, Vector3.up).normalized + Vector3.forward * 1e-4f, Vector3.up));
+            rest.localScale = new Vector3(1, down, 1);
+        }
+        bead.gameObject.SetActive(on);
+        if (on) bead.SetPositionAndRotation(tip, rod.rotation);
+    }
     /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.
     float Ledgering => Day.Hour is > 20 or < 5 ? 1.6f : 0.8f;
     /// On the hook of the float; None when it is bare, which fishes as it always did.
@@ -141,6 +160,13 @@ public partial class Angler
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             Piece("flyreel", flyReel, looks);
+            looks["hazel"] = Paint(whiteSkin, new Color(0.3f, 0.23f, 0.15f), 0.3f);
+            looks["hazel_cut"] = Paint(whiteSkin, new Color(0.72f, 0.62f, 0.44f), 0.25f);
+            looks["glow"] = tipGlow; // bright by night, as the float's tip
+            rest = Piece("rest", new GameObject("Rod rest").transform, looks).parent;
+            bead = Piece("bead", new GameObject("Tip bead").transform, looks).parent;
+            rest.gameObject.SetActive(false);
+            bead.gameObject.SetActive(false);
             looks["insert"] = Paint(rodSkin, new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f);
             looks["snake"] = Paint(rodSkin, new Color(0.14f, 0.14f, 0.15f), 0.82f, 1);
             looks["wood"] = Paint(whiteSkin, new Color(0.24f, 0.13f, 0.06f), 0.75f);
@@ -237,8 +263,9 @@ public partial class Angler
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
         spoon.gameObject.SetActive(!Wooden);
         minnowLure.gameObject.SetActive(Wooden);
-        if (Way != Tackle.Float) { bobber.gameObject.SetActive(false); sinker.gameObject.SetActive(false); }
+        if (Way != Tackle.Float) { bobber.gameObject.SetActive(false); sinker.gameObject.SetActive(false); if (rest) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); } }
         if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
+        if (rest && !inHand) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); }
         if (!inHand && chase != null) Lose();
         if (inHand && Way == Tackle.Fly && Sim != null && Sim.Fish == FishState.None) cast.Reset(PoseRod(0));
     }

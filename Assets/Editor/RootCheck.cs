@@ -33,14 +33,17 @@ public static class RootCheck
             var trunk = plate.transform.up; // from the butt to the crown
             var flat = Vector3.ProjectOnPlane(trunk, Vector3.up).normalized;
             var side = Vector3.Cross(Vector3.up, flat);
-            foreach (var from in shot == 0 ? new[] { at - flat * 4.5f + side * 1.2f, at + side * 4f + flat * 1.5f, firs[0].GetComponentInChildren<MeshRenderer>().bounds.center + Vector3.up * 14 + side * 0.01f } : new[] { at - flat * 4.5f + side * 1.2f, at + side * 4f + flat * 1.5f })
+            // From the shore at eye height, from the water (as from the boat), and for the first one from high above the bank.
+            var views = new System.Collections.Generic.List<(Vector3 at, float eye)> { (at - flat * 3.5f + side * 3.5f, 1.6f), (at + flat * 7 + side * 3, 0.9f) };
+            if (shot == 0) views.Add((at - flat * 6 + side * 6 + Vector3.up * 6, 1.6f));
+            foreach (var (from, high) in views)
             {
-                var eye = from; eye.y = Mathf.Max(ground.SampleHeight(eye) + ground.transform.position.y, 0) + 1.6f + Mathf.Max(0, from.y - at.y);
+                var eye = from; eye.y = Mathf.Max(ground.SampleHeight(eye) + ground.transform.position.y, 0) + high + Mathf.Max(0, from.y - at.y);
                 cam.transform.position = eye;
-                cam.transform.LookAt(from.y - at.y > 5 ? firs[0].GetComponentInChildren<MeshRenderer>().bounds.center : at + Vector3.up * 0.3f);
+                cam.transform.LookAt(at + flat * 2 + Vector3.up * 0.2f);
                 cam.targetTexture = rt; cam.fieldOfView = 50;
                 // From above, without the lake's surface: what lies under the water.
-                var surfaces = from.y - at.y > 5 ? Object.FindObjectsByType<Renderer>().Where(r => r.enabled && r.sharedMaterial && (r.sharedMaterial.shader.name.Contains("Lake") || r.sharedMaterial.shader.name.Contains("Water"))).ToArray() : new Renderer[0];
+                var surfaces = false ? Object.FindObjectsByType<Renderer>().Where(r => r.enabled && r.sharedMaterial && (r.sharedMaterial.shader.name.Contains("Lake") || r.sharedMaterial.shader.name.Contains("Water"))).ToArray() : new Renderer[0];
                 foreach (var r in surfaces) r.enabled = false;
                 BodyCheck.Render(cam, 20);
                 foreach (var r in surfaces) r.enabled = true;

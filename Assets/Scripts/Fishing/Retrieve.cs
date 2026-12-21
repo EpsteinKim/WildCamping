@@ -31,6 +31,17 @@ public static class Retrieve
     /// How much a fish following the lure warms to it: more for the style it likes, less for one it does not, as before when nothing is known.
     public static float Liking(string kind, bool cold, Style style) => style == Style.None ? 1 : style == Liked(kind, cold) ? 1.8f : 0.7f;
 
+    /// The lure itself: a floating wooden minnow that swims just under the top is for low light, when the hunters of the upper water feed;
+    /// the sinking spoon flashes down deep in bright light, and is what the fish of the bed and the deep go for. 1.3 for the right one, 0.85 for the other.
+    public static float LureLiking(string kind, bool wooden, double clock, float cloud)
+    {
+        float hour = (float)(clock % 24);
+        bool dim = hour is < 8.5f or > 17.5f || cloud > 0.6f;
+        bool upper = kind is "무지개송어" or "산천어" or "열목어" or Species.Taimen;
+        bool wantsMinnow = upper && dim;
+        return wooden == wantsMinnow ? 1.3f : 0.85f;
+    }
+
     // ---- what the angler has learnt: the style each kind was hooked on, for the notebook
 
     public static readonly System.Collections.Generic.List<string> Learnt = new(); // "kind|style", one per fish hooked on a worked lure
@@ -38,15 +49,21 @@ public static class Retrieve
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Learnt.Clear();
 
-    public static void Took(string kind, Style style) { if (style != Style.None) Learnt.Add(kind + "|" + (int)style); }
+    public static void Took(string kind, Style style, bool wooden = false) { if (style != Style.None) Learnt.Add(kind + "|" + (int)style + "|" + (wooden ? 1 : 0)); }
 
-    /// The notebook's line for a kind: the way of working a lure it was hooked on most often, or null when none.
+    /// The notebook's line for a kind: the lure and the way of working it that it was hooked on most often, or null when none.
     public static string Note(string kind)
     {
-        int[] times = new int[Names.Length];
-        foreach (var l in Learnt) { var p = l.Split('|'); if (p.Length == 2 && p[0] == kind && int.TryParse(p[1], out int st) && st > 0 && st < times.Length) times[st]++; }
-        int best = 0;
-        for (int i = 1; i < times.Length; i++) if (times[i] > times[best]) best = i;
-        return times[best] == 0 ? null : $"루어는 {Names[best]}에 물었다" + (times[best] > 1 ? $" ({times[best]}번)." : ".");
+        var times = new int[Names.Length, 2];
+        foreach (var l in Learnt)
+        {
+            var p = l.Split('|');
+            if (p.Length < 2 || p[0] != kind || !int.TryParse(p[1], out int st) || st <= 0 || st >= Names.Length) continue;
+            times[st, p.Length > 2 && p[2] == "1" ? 1 : 0]++; // saves from before the lure was kept read as the spoon
+        }
+        (int st, int w, int n) best = (0, 0, 0);
+        for (int i = 1; i < Names.Length; i++) for (int w = 0; w < 2; w++) if (times[i, w] > best.n) best = (i, w, times[i, w]);
+        if (best.n == 0) return null;
+        return $"{(best.w == 1 ? "나무 루어로" : "스푼으로")} {Names[best.st]}에 물었다" + (best.n > 1 ? $" ({best.n}번)." : ".");
     }
 }

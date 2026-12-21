@@ -251,7 +251,7 @@ public partial class Angler
             if (oldOne) oldOne.Hooked();
             if (Way == Tackle.Lure && !jigging && style != Style.None)
             {
-                Retrieve.Took(comer.name, style);
+                Retrieve.Took(comer.name, style, Wooden);
                 Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 물고기마다, 물이 찬지 따뜻한지에 따라 좋아하는 감기가 다르다. 수첩에 적어 둔다");
             }
             return;
@@ -415,6 +415,7 @@ public partial class Angler
 
     float reeled, starts, twitches;
     int lureCasts;
+    bool bedded; // the spoon has reached the bed since this cast
     bool wasReeling;
     Style style;
 
@@ -428,7 +429,16 @@ public partial class Angler
         if (pressed && Sim.Fish == FishState.None) twitches++;
         wasReeling = Reel;
         style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - GroundAt(at));
-        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style);
+        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
+        // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
+        if (!Wooden && splashed && !bedded && at.y <= GroundAt(at) + 0.05f)
+        {
+            bedded = true;
+            bendSpeed -= (Sim.Line[1] - Sim.Line[0]).normalized * 1.5f;
+            Did?.Invoke(TackleSound.Bump, at);
+            Hint.Once("bottom", "툭, 루어가 바닥에 닿았다. 그때까지 센 수가 이곳의 깊이다");
+        }
+        if (!splashed) bedded = false;
     }
 
     bool Cold => Save.Clock() % 24 is < 8.5 or > 21 || (Kinds() & (Waters.Tarn | Waters.Fall)) != 0;

@@ -467,6 +467,19 @@ public class TackleTests
     }
 
     [Test]
+    public void TheMinnowForLowLightTheSpoonForBright()
+    {
+        Assert.That(Retrieve.LureLiking("무지개송어", true, 19.5, 0), Is.GreaterThan(Retrieve.LureLiking("무지개송어", false, 19.5, 0)), "a trout at dusk: the minnow");
+        Assert.That(Retrieve.LureLiking("무지개송어", false, 13, 0), Is.GreaterThan(Retrieve.LureLiking("무지개송어", true, 13, 0)), "at noon: the spoon");
+        Assert.That(Retrieve.LureLiking("무지개송어", true, 13, 0.8f), Is.GreaterThan(1), "under heavy cloud the minnow again");
+        Assert.That(Retrieve.LureLiking("쏘가리", false, 19.5, 0), Is.GreaterThan(Retrieve.LureLiking("쏘가리", true, 19.5, 0)), "a fish of the bed: the spoon");
+        Retrieve.Learnt.Clear();
+        Retrieve.Took("무지개송어", Style.StopGo, true); Retrieve.Took("무지개송어", Style.StopGo, true); Retrieve.Took("무지개송어", Style.Steady);
+        Assert.That(Retrieve.Note("무지개송어"), Is.EqualTo("나무 루어로 멈췄다 감기에 물었다 (2번)."));
+        Retrieve.Learnt.Clear();
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

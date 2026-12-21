@@ -60,7 +60,7 @@ public static partial class SoundCheck
             Open();
             string trace = "";
             float told = 0, shut = 0;
-            void Trace() { if ((told -= Time.deltaTime) > 0) return; told = 0.1f; trace += $"{(angler.Hold ? "b" : "f")}{(air.isPlaying ? air.volume * 100 : 0):0}@{angler.transform.InverseTransformPoint(air.transform.position).z:0} "; if (air.volume < 0.15f) shut++; }
+            void Trace() { if ((told -= Time.deltaTime) > 0) return; told = 0.1f; trace += $"{(angler.Hold ? "b" : "f")}{(air.isPlaying ? air.volume * 100 : 0):0}@{angler.transform.InverseTransformPoint(air.transform.position).z:0} "; if (air.volume < 0.03f) shut++; }
             for (int i = 0; i < 4; i++)
             {
                 angler.Hold = true;
@@ -73,7 +73,7 @@ public static partial class SoundCheck
             Expect(Times("tug") >= 3, $"tugs {Times("tug")} in five back casts");
             Expect(Times("pickup") >= 1 && Times("flydown") >= 1 && Times("strip") >= 2, $"off the water {Times("pickup")}, down {Times("flydown")}, strips {Times("strip")}");
             Expect(Times("slack") + Times("nibble") + Times("cast") == 0, "nothing of the float's");
-            Expect(shut > 3, $"the air falls to a whisper between strokes ({shut / 10:0.0} s). volume@metres ahead: {trace}");
+            Expect(shut > 3, $"the air falls silent between strokes ({shut / 10:0.0} s). volume@metres ahead: {trace}");
             Close("new-fly-casting");
 
             // --- fish of three weights, on the fly, the spoon and the minnow

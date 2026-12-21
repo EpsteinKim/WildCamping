@@ -11,10 +11,21 @@ public class Anchoring : Chore
     LineRenderer line;
     Transform weight;
 
+    [System.Serializable] struct Held { public bool down; public float rope; public Vector3 at; }
+    Boat boat;
+
     void Awake() => rower = GetComponent<Rower>();
 
-    static Boat Boat => Rower.Under;
-    bool Calm => Boat && rower && rower.Aboard && !rower.Busy;
+    void Start() => Save.Part("anchor", () => Boat && Boat.Sim.Anchor is { } at ? new Held { down = true, rope = Boat.Sim.Rope, at = at } : new Held(), h =>
+    {
+        if (!Boat) return;
+        (Boat.Sim.Anchor, Boat.Sim.Rope) = (h.down ? h.at : null, h.rope);
+        Show(h.down);
+    });
+
+    /// There is one boat; it keeps its anchor whether anybody sits in it or not.
+    Boat Boat => boat ? boat : boat = FindAnyObjectByType<Boat>();
+    bool Calm => Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
 
     public override string Offer(CampSpot spot) => !Calm || walker.Pitch > 15 ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";
 
@@ -48,6 +59,7 @@ public class Anchoring : Chore
 
     void Show(bool down)
     {
+        if (!Boat) return;
         if (!line)
         {
             line = new GameObject("Anchor rope").AddComponent<LineRenderer>();
@@ -64,7 +76,7 @@ public class Anchoring : Chore
         var boat = Boat;
         if (!boat || boat.Sim.Anchor is not { } at) { if (line && line.gameObject.activeSelf) Show(false); return; }
         // Rowing off takes it up, as anyone would before the first stroke.
-        if (rower && !rower.Aboard || boat.Sim.Now != HullSim.Beat.Rest) { Lift("닻을 올리고 노를 잡았다"); return; }
+        if (boat.Sim.Now != HullSim.Beat.Rest) { Lift("닻을 올리고 노를 잡았다"); return; } // stepping ashore leaves it down
         // The rope from the bow to the stone, sagging by as much as it is not drawn out.
         var bow = boat.Sim.Bow + boat.Sim.Turn * Vector3.up * 0.4f; // tied at the stem head, over the gunwale
         float slack = Mathf.Max(0, boat.Sim.Rope - Vector3.Distance(bow, at));

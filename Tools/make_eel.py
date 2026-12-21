@@ -71,12 +71,12 @@ def noise(scale_u, scale_v, seed):
 up = np.sin(v * 2 * math.pi)  # 1 on the back, -1 on the belly
 # Nearly plain: near-black olive over the back, through bronze on the flanks, to yellowish under the belly, smoothly; everything here
 # is a function of the angle round the body (up), so the picture meets itself where its two edges join (v 0 and 1) without a seam.
-back, bronze, belly = np.array((0.035, 0.035, 0.02)), np.array((0.30, 0.24, 0.10)), np.array((0.70, 0.64, 0.40))
+back, bronze, belly = np.array((0.035, 0.035, 0.02)), np.array((0.17, 0.15, 0.07)), np.array((0.50, 0.50, 0.44))  # olive-bronze flanks, a dull silver-grey belly with a hint of yellow
 down = (1 - up) / 2  # 0 on the back, 1 under the belly
 c = np.where((down < 0.5)[..., None], back + (bronze - back) * ramp(down, 0.08, 0.5)[..., None], bronze + (belly - bronze) * ramp(down, 0.5, 0.88)[..., None])
 c = c * (0.97 + 0.03 * noise(9, 1, 1)[..., None])  # the faintest unevenness, along the body only
 fin = (np.abs(up) > 0.985) & (u > 0.3)
-c[fin] = c[fin] * 0.55 + np.array((0.12, 0.1, 0.05)) * 0.45
+c[fin] = c[fin] * 0.8 + np.array((0.12, 0.1, 0.05)) * 0.2  # the fringe a shade darker, not a stripe
 # The eye: small and dark, a fifth of the way up the side, just behind the mouth.
 for vc in (0.06, 0.44):
     d = np.hypot((u - 0.045) * 1.0, (v - vc) * 0.14)

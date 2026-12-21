@@ -313,3 +313,4 @@ Shared files touched: Angler, Notebook, Journal, Kettle, CampBuilder, BodyBuilde
 
 ## Fortieth round: the eel's skin
 - The blotches came from noise across the body, and the seam from noise that did not meet itself where the picture wraps round (v 0 and 1, the right flank), in the colour and in the normal map. Now make_eel.py paints only by the angle round the body: near-black olive back, bronze flanks, yellowish belly, a 3 % unevenness along the body only, the lateral line at 5 %; the normal map is flat; smoothness 0.93, and BodyBuilder gives the eel's materials CoatMask 1. Before: Logs/old/eel (pictures and textures), Logs/landing/80/close-11-eel; after: Logs/landing/81/close-11-eel, Logs/body/fish-11-eel.
+- Then the belly: a dull silver-grey (0.50, 0.50, 0.44) with a hint of yellow, olive-bronze flanks (0.17, 0.15, 0.07), the fin fringe only a shade darker (it read as a stripe down the belly). Logs/landing/83/close-11-eel.

@@ -42,10 +42,19 @@ public class Tying : Chore
         onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);
         feather = new Material(angler.FlyFeather);
         feather.SetColor("_BaseColor", new Color(0.12f, 0.1f, 0.08f)); // the thread
-        bobbin = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
-        Destroy(bobbin.GetComponent<Collider>());
-        bobbin.localScale = new Vector3(0.012f, 0.008f, 0.012f);
-        bobbin.GetComponent<Renderer>().sharedMaterial = feather;
+        if (angler.tackle) // a turned wooden bobbin wound with the thread (Tools/make_tackle.py)
+        {
+            var wood = new Material(angler.whiteSkin);
+            wood.SetColor("_BaseColor", new Color(0.55f, 0.4f, 0.24f));
+            bobbin = angler.Piece("bobbin", new GameObject("Bobbin").transform, new() { ["spool_wood"] = wood, ["thread"] = feather }).parent;
+        }
+        else
+        {
+            bobbin = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            Destroy(bobbin.GetComponent<Collider>());
+            bobbin.localScale = new Vector3(0.012f, 0.008f, 0.012f);
+            bobbin.GetComponent<Renderer>().sharedMaterial = feather;
+        }
         onBobbin = HandHold.Pinch(bobbin, Vector3.zero, Vector3.up, Vector3.forward);
         Hint.Once("tying", "휠로 색을, 왼쪽 버튼으로 크기를 고릅니다. 물 위의 날벌레를 닮게 매면 물고기가 잘 뭅니다");
     }

@@ -348,4 +348,10 @@ def tied(name, tails, tail_long, body_r, hackle_n, hackle_r, wing_tall):
 tied('fly_small', 0, 0, .00075, 22, .0042, 0)
 tied('fly_large', 3, .014, .00085, 48, .0066, .0125)
 
+# ---------------------------------------------------------------- the bobbin of the fly-tying thread: a turned wooden spool wound with dark thread (origin in its middle, its axis along y)
+s = Solid()
+s.lathe([(-.006, 0), (-.006, .0042), (-.0052, .0046), (-.0046, .0026), (.0046, .0026), (.0052, .0046), (.006, .0042), (.006, 0)], 'spool_wood', 24, 1)
+s.lathe([(-.0045, .0026)] + [(-.0045 + k * .0009, .0036 + .00012 * (k % 2)) for k in range(1, 10)] + [(.0045, .0026)], 'thread', 32, 1)
+made.append(s.done('bobbin', 40))
+
 export(made)

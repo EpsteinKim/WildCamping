@@ -14,7 +14,7 @@ public class Waterside : MonoBehaviour
     Stream stream;
     Shallows shallows;
     Boat boat;
-    AudioSource murmur, parting, wind, over, rill;
+    AudioSource murmur, parting, wind, over;
     readonly AudioSource[] rushes = new AudioSource[2];
     readonly Vector3[] at = new Vector3[2];
     readonly float[] thick = new float[2];
@@ -36,8 +36,6 @@ public class Waterside : MonoBehaviour
         boat = FindAnyObjectByType<Boat>();
         murmur = Voices.Source("Glide", transform, glide, 1.6f);
         parting = Voices.Source("Water at a stone", transform, ripple, 0.8f);
-        rill = Voices.Source("Rill into still water", transform, ripple, 1.2f);
-        rill.pitch = 1.35f; // a thinner water than the brook's
         for (int i = 0; i < 2; i++) { rushes[i] = Voices.Source("Reeds " + i, transform, reeds, 2.5f); rushes[i].spread = 70; }
         over = Voices.Source("Wind on the ridge", transform, ridge, 300);
         over.spread = 100;
@@ -71,10 +69,6 @@ public class Waterside : MonoBehaviour
         Slide(parting, stone, dt);
         Voices.Run(murmur, far > 40 ? 0 : level * Mathf.Lerp(0.25f, 0.5f, full));
         parting.pitch = Mathf.Lerp(1.25f, 0.85f, size);
-        // Where a trickle runs into the lake or the tarn its rings are seen; it is heard from a few steps.
-        float toRill = 999;
-        foreach (var m in Rill.Mouths) if ((m - here).sqrMagnitude < toRill * toRill) (toRill, rill.transform.position) = ((m - here).magnitude, m);
-        Voices.Run(rill, toRill > 30 ? 0 : level * 0.35f);
         Voices.Run(parting, far > 25 || size == 0 ? 0 : level * Mathf.Lerp(0.15f, 0.4f, size) * Mathf.Lerp(0.8f, 1.2f, full));
 
         for (int i = 0; i < 2; i++)

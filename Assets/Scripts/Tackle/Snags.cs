@@ -12,6 +12,8 @@ public partial class Angler
     const float Patience = 3; // seconds of hauling past the warning before the line goes
     static readonly Collider[] touched = new Collider[8];
     Grab hold;
+    /// The lure hangs in sunken wood, not on stone or in weed.
+    public bool SnagOnWood => Sim.Stuck && hold == Grab.Wood;
     Vector3 caughtWay;
     float chafe, strain, spared, singing; // singing: seconds the line has been hauled past the warning
     bool tying, warned;

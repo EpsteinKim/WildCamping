@@ -6,16 +6,32 @@ public class ClimbSounds : MonoBehaviour
     public AudioClip[] clips, rips, ropes, bumps;
 
     Climber climber;
+    Falls falls;
+    AudioLowPassFilter muffle;
     ClimbSim heard;
     float bumped;
 
     public void Set(AudioClip[] clip, AudioClip[] rip, AudioClip[] rope, AudioClip[] bump) => (clips, rips, ropes, bumps) = (clip, rip, rope, bump);
 
-    void Start() => climber = GetComponent<Climber>();
+    void Start()
+    {
+        climber = GetComponent<Climber>();
+        falls = GetComponent<Falls>();
+        // As the eyes go dark the world sounds as through water, and comes back with the light.
+        var ear = FindAnyObjectByType<AudioListener>();
+        if (falls && ear) { muffle = ear.gameObject.AddComponent<AudioLowPassFilter>(); muffle.enabled = false; }
+        if (falls) falls.Died += () => Voices.Play(bumps, transform.position, 0.5f, 1, 0.6f, 0.05f);
+    }
 
     // The sim is made anew for each wall.
     void Update()
     {
+        if (muffle)
+        {
+            float dark = falls.Darkness;
+            muffle.enabled = dark > 0;
+            muffle.cutoffFrequency = Mathf.Lerp(22000, 300, Mathf.Pow(dark, 0.5f));
+        }
         if (!climber || climber.Sim == heard) return;
         if (heard != null) heard.Happened -= On;
         if ((heard = climber.Sim) != null) heard.Happened += On;

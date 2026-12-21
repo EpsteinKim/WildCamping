@@ -32,7 +32,17 @@ public class BoatSounds : MonoBehaviour
     void Drip(Vector3 at, float hard) => Voices.Play(drips, at, 0.4f * hard, 1.6f, 1, 0.25f);
     void Work(Vector3 at, float hard) => Voices.Play(locks, at, 0.45f * hard, 1.2f, 1, 0.1f);
     void Knock(Vector3 at, float hard) => Voices.Play(knocks, at, 0.5f * hard, 1.5f, 0.95f, 0.1f);
-    void Strike(Vector3 at, float hard) { Voices.Play(knocks, at, 0.4f + 0.6f * hard, 3, 0.75f, 0.08f); Voices.Play(gravel, at, 0.4f * hard, 2, 0.7f, 0.1f); }
+    static readonly Collider[] met = new Collider[4];
+
+    /// Planks on a log only knock; on a stone they scrape as well.
+    void Strike(Vector3 at, float hard)
+    {
+        bool stone = false;
+        for (int i = Physics.OverlapSphereNonAlloc(at, 0.4f, met, ~0, QueryTriggerInteraction.Ignore) - 1; i >= 0; i--)
+            stone |= met[i].name.Contains("rock") || met[i].name.Contains("stone") || met[i].name.Contains("boulder");
+        Voices.Play(knocks, at, 0.4f + 0.6f * hard, 3, stone ? 0.75f : 0.62f, 0.08f);
+        if (stone) Voices.Play(gravel, at, 0.4f * hard, 2, 0.7f, 0.1f);
+    }
 
     void LateUpdate()
     {

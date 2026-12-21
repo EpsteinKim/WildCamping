@@ -14,7 +14,7 @@ public class FishingSounds : MonoBehaviour
     // A landed fish hanging from the line.
     public AudioClip[] wriggles, drips;
     // A big fish in the arms.
-    public AudioClip[] armKicks, unhooks;
+    public AudioClip[] armKicks, unhooks, woodSnags;
     public AudioClip lineAir, flyReel, flyRun, throb;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
@@ -107,7 +107,8 @@ public class FishingSounds : MonoBehaviour
                 // A twitch on a lure that hangs, or the moment it catches.
                 if (stuck) { Felt(shakes, 0.5f); break; }
                 weed = Shallows.At(at).weeds > 0.45f;
-                Felt(snags, 0.7f, weed ? 0.85f : 1);
+                if (angler.SnagOnWood) Felt(woodSnags, 0.7f);
+                else Felt(snags, 0.7f, weed ? 0.85f : 1);
                 break;
             case TackleSound.Change:
                 if (!stuck) { Felt(gear, 0.4f, 1, 0.1f); break; }

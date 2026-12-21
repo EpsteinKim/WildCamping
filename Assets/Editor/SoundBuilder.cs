@@ -38,7 +38,7 @@ public static class SoundBuilder
         animals.loons = place.loons;
         animals.crows = Takes("Ambience/crow");
         animals.raptors = Takes("Ambience/raptor");
-        animals.wings = Takes("Fishing/cast");
+        animals.wings = Takes("Ambience/wing");
         animals.splashes = Takes("Fishing/plop");
         animals.hooves = Takes("Steps/forest");
         animals.paws = Takes("Steps/grass");

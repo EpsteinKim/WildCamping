@@ -151,6 +151,7 @@ public static partial class SoundCheck
                 yield return For(4);
                 Open(); yield return For(seconds);
                 report.WriteLine($"\n{name}: clock {Day.Clock:0.00}, gust {Wind.Gust(at):0.00}, force {Wind.Force:0.0}, rain {Weather.Now.Rain:0.00}, drip {Weather.Now.Drip:0.00}");
+                Expect(Times("cast") == 0, $"{name}: wings {Times("wing")}, and no rod's whip for them");
                 Close(name);
             }
             yield return Stay("new-place-shore", home, 17.8, 12);

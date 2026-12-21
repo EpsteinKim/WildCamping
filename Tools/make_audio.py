@@ -299,6 +299,12 @@ def wildlife():
     calls("Ambience/bird", a + "dawn_finch-lake-morning.mp3", 6, 1800, 7500, -20, above=16, start=60, end=960, order=9)
     calls("Ambience/owl", a + "night_tawny-owl-colombier.wav", 6, 500, 1800, -20, above=18, join=1.5)
     calls("Ambience/loon", SRC + "oneshot/loon_call.mp3", 5, 550, 2200, -20, above=14, join=0.8, least=1)
+    # One downstroke of a wing: a soft push of air with the feathers ticking in it. The game pitches it by the bird.
+    for i in range(4):
+        long = rng.uniform(0.13, 0.2)
+        n = int(long * SR)
+        push = noise(long, 220, 1700, 2) * np.sin(np.linspace(0, np.pi, n)) ** 1.5
+        save(f"Ambience/wing_{i}", edges(push + 0.12 * noise(long, 3000, 7500) * np.linspace(1, 0.2, n), 0.003, 0.04), -27)
 
 VOICES = {"crow": "aporee_15133_17657/1210270082.mp3", "raptor": "aporee_68716_81478/25041318061825lessstormpigsbuzzardcriesatendjayrainedit.mp3"}
 

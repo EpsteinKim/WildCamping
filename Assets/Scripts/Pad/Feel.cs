@@ -38,7 +38,7 @@ public class Feel : MonoBehaviour
     {
         switch (what)
         {
-            case TackleSound.Bump: Rumble.Kick(Kick.Bump); break;
+            case TackleSound.Bump: Rumble.Kick(angler.SoftTake ? Kick.Soft : Kick.Bump); break; // a nudge, the spoon on the bed, or a soft take
             case TackleSound.Take: if (angler.Jigging) Rumble.Kick(Kick.Tick); else Rumble.Kick(Kick.Knock, Mathf.Lerp(0.6f, 1, angler.Kilograms)); break;
         }
     }
@@ -81,7 +81,7 @@ public class Feel : MonoBehaviour
         var at = sim?.Anchor;
         if (at != anchored)
         {
-            if (at is { } stone && anchored == null) (sinking, taut) = (Mathf.Max(0.2f, sim.Bow.y - stone.y) / 2.5f, true); // sinks at some 2.5 m/s; laid out slack
+            if (at is { } stone && anchored == null) (sinking, taut) = (Mathf.Clamp((sim.Bow.y - stone.y) / 1.5f, 0.4f, 6), true); // when its knock is heard (AnchorSounds); laid out slack
             anchored = at;
         }
         if (at is not { } down) { sinking = -1; return; }
@@ -119,7 +119,7 @@ public class Feel : MonoBehaviour
         float load = sim.BreakingLoad > 0 ? sim.Tension / sim.BreakingLoad : 0, t = Time.time;
         var felt = Buzz.Warning(load, t);
         if (sim.Fish == FishState.Hooked && angler.Who is { } who)
-            felt = Buzz.Mix(felt, Buzz.Fight(load, t, angler.Kilograms, who.nature.wriggle, who.nature.hugs, who.nature.pace));
+            felt = Buzz.Mix(Buzz.Mix(felt, Buzz.Fight(load, t, angler.Kilograms, who.nature.wriggle, who.nature.hugs, who.nature.pace)), Buzz.Cut(angler.Cutting));
         else if (stuck) felt = Buzz.Mix(felt, new Vector2(0.5f * load, 0));
         Rumble.Hold(felt);
     }

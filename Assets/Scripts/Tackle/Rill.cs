@@ -5,9 +5,15 @@ using UnityEngine;
 public class Rill : MonoBehaviour
 {
     public static readonly List<Vector3> Mouths = new();
+    public AudioClip trickle;
     Rings rings;
     Transform eye;
     float wait;
+
+    void Start()
+    {
+        if (trickle) Voices.Run(Voices.Source("Rill", transform, trickle, 1.2f), 0.45f);
+    }
 
     void OnEnable() => Mouths.Add(transform.position);
     void OnDisable() => Mouths.Remove(transform.position);

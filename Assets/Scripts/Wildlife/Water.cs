@@ -7,6 +7,11 @@ public class Rings : Creature
 {
     class One { public WaterDecal decal; public float age = 9, life, reach, height; }
     readonly One[] pool = new One[14];
+    // Running water is a mesh of its own, which decals do not touch: its rings are drawn by StreamWater.hlsl and carried by the current.
+    readonly Vector4[] running = new Vector4[8];
+    readonly float[] runningForce = new float[8], runningLevel = new float[8];
+    int nextRunning;
+    static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce");
     ParticleSystem spray;
     float wait = 2;
     int next;
@@ -25,14 +30,50 @@ public class Rings : Creature
             pool[i] = new One { decal = d };
         }
         spray = w.GetComponentInChildren<ParticleSystem>();
+        for (int i = 0; i < running.Length; i++) running[i].z = -1;
+        Send();
+    }
+
+    void Send()
+    {
+        Shader.SetGlobalVectorArray(RunningId, running);
+        Shader.SetGlobalFloatArray(RunningForceId, runningForce);
+    }
+
+    /// Ages the rings on running water and lets the current take them along.
+    void Carry(float dt)
+    {
+        bool any = false;
+        for (int i = 0; i < running.Length; i++)
+        {
+            ref var r = ref running[i];
+            if (r.z < 0) continue;
+            any = true;
+            r.z += dt;
+            if (r.z > 1.1f + r.w * 1.1f) { r.z = -1; continue; }
+            var drift = Brook.Drift(new Vector3(r.x, runningLevel[i], r.y));
+            r.x += drift.x * dt; r.y += drift.z * dt;
+        }
+        if (any) Send();
     }
 
     /// A ring that grows to `reach` metres. `force` 1 is a fish breaking the surface.
     public void Drop(Vector3 at, float reach, float force)
     {
         if (Flat(at, w.Feet) > 30) return; // the rippling patch of the lake ends there
+        if (Brook.Level(at) is var level && !float.IsNaN(level))
+        {
+            int i = nextRunning++ % running.Length;
+            running[i] = new Vector4(at.x, at.z, 0, reach);
+            (runningForce[i], runningLevel[i]) = (force, level);
+            Send();
+            return;
+        }
+        // In a wind the lake's own ripples swallow a ring a few metres off: it stands higher and spreads a little further, as it does on choppy water.
+        float chop = Mathf.Clamp01((Wind.Force - 3) / 6); // Wind.Speed is an ordinary afternoon
+        reach *= 1 + 0.25f * chop;
         var o = pool[next++ % pool.Length];
-        o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = 0.055f * force;
+        o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = 0.055f * force * (1 + 1.6f * chop);
         o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);
@@ -57,6 +98,7 @@ public class Rings : Creature
 
     public override void Tick(float dt)
     {
+        Carry(dt);
         foreach (var o in pool)
         {
             if (o.age > o.life) continue;

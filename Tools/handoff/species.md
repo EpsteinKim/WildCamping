@@ -3,6 +3,14 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Thirteenth round (2026-12-21): taste by kind
+Before: stick and stone said the same for every fish (white fillets only looked different); the stew knows no kind.
+- Flavour (Camp/Cooking/Flavour.cs, Cooking assembly): per kind a line, oily 0..1 and muddy 0..1. Every kind that can be kept has one (test).
+- Stick (Camper.Finish) and stone (Platter.Taste): done right, the kind's line. Carp (muddy 1) and crucian (0.6) taste "흙내" unless both sides reached Cooked 1.3 (CookingSim tops at 1.5) or, on the stone, wild garlic lay beside. Warmth: stick 0.45 + 0.15 oily, stone 0.28 + 0.12 oily (catfish, char, trout warm longest).
+- Flavour.Tasted (saved as "tasted"): kinds eaten done right. The notebook writes their line instead of the species remark. Logs/notebook/08/spread-2.jpg (carp, smelt, mandarin tasted).
+- Not done: the stew (its pieces carry no kind), no visual change.
+Tests: StoneTests.EachKindTastesOfItself, SpeciesTests.EveryKindThatCanBeKeptHasATaste; 153 passed.
+
 ## Twelfth round (2026-12-21): fights by kind
 Before: rainbow trout, char and minnow all fought as Nature.Plain (no leaps, same pace); mandarin wedged but nothing came of leaving it there. Carp, catfish (Digger), taimen and smelt were already distinct.
 - Rainbow trout and char are float fish whose feel the user fixed: their own fights (trout leaps 0.35, veers 85; char hugs the bottom, pace 0.75, level 0.7, longer runs, tires 20) were taken back out and wait on branch fish-fights-trout-char, unmerged, for the user to choose.

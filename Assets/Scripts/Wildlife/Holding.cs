@@ -13,7 +13,7 @@ public class Holding : Creature
     {
         public Fish body;
         public Vector3 at, way, goal;
-        public float kg, strength, alarm, time, turned, lined, roll, leans, speed, seed;
+        public float kg, strength, alarm, time, turned, roll, leans, speed, seed;
         public Doing doing;
         public bool Seen => body && body.gameObject.activeSelf;
     }
@@ -79,7 +79,7 @@ public class Holding : Creature
         {
             var node = pools[turn - across * across];
             var key = new Vector2Int(int.MaxValue, turn);
-            var home = new Vector3(node.at.x, node.level - node.deep * 0.5f, node.at.y);
+            var home = new Vector3(node.at.x, node.level - node.deep * 0.35f, node.at.y);
             if (!Free(key) || !Comes(home)) return;
             var dice = Dice(key);
             if (dice.NextDouble() < 0.7f) Choose(key, dice, Waters.Stream, home, node.level, Mathf.Max(node.deep, 0.5f), -new Vector3(node.along.x, 0, node.along.y));
@@ -427,7 +427,8 @@ public class Holding : Creature
         f.speed = Mathf.Max(1.1f, f.speed - 1.5f * dt);
         var next = f.at + f.way * (f.speed * dt);
         float floor = w.GroundAt(next), deep = g.level - floor;
-        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(floor + 0.15f, g.level - 2.6f), 0.9f * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
+        // First away, then down, or nobody would see it go.
+        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(floor + 0.15f, g.level - 2.6f), (f.time > 2.7f ? 0.25f : 0.9f) * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
         else f.way = Quaternion.Euler(0, 200 * dt, 0) * f.way; // along the bank until there is water again
         Pose(f, f.at, f.way, dt, 0.7f);
         if (f.time > 0 && (g.level - f.at.y < 1.9f || Flat(f.at, g.home) < 4)) return;
@@ -490,10 +491,7 @@ public class Holding : Creature
         for (int i = groups.Count - 1; i >= 0; i--)
             foreach (var f in groups[i].fish)
                 for (int k = 0; f.doing == Doing.Idle && angler.LineAt(k, out var p); k += 2)
-                {
-                    if (w.Now - f.lined < 3 || Wary.Line(Flat(p, f.at), Mathf.Max(0.2f, groups[i].who.shy)) is var fright && fright <= 0.05f) continue;
-                    (f.lined, f.alarm) = (w.Now, Mathf.Clamp01(f.alarm + fright));
-                }
+                    f.alarm = Mathf.Max(f.alarm, Wary.Line(Flat(p, f.at), Mathf.Max(0.2f, groups[i].who.shy)));
         var shown = angler.Worked;
         drawn = shown != null ? drawn + dt : 0;
         if (hooked != null || shown is not { } at || drawn < 0.6f) return; // just come down, it still moves

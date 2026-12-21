@@ -1,6 +1,6 @@
 # 산정 호수와 때맞춘 입질: 인계
 
-브랜치 worktree-agent-a32ef8e32a65049f4, 작업 트리 /Users/epstein/Desktop/Games/WildCamping/.claude/worktrees/agent-a32ef8e32a65049f4. integrate fac6a6e와 어종 가지 2f99102까지 합쳤다.
+브랜치 worktree-agent-a32ef8e32a65049f4, 작업 트리 /Users/epstein/Desktop/Games/WildCamping/.claude/worktrees/agent-a32ef8e32a65049f4. integrate dbc7d2a까지 합쳤다(2026-12-17).
 
 ## 합치는 법
 - WorldBuilder.Build는 이미 TarnBuilder.Add를 부른다. 세계를 새로 만들면 보인다.
@@ -18,8 +18,8 @@
 - 글: 대피소 일지(page_4)에 한 줄, 호숫가 쪽지(tarn_note). 그림은 Tools/make_pages.py.
 
 ## 확인한 것
-- 단위 시험 95개 통과. AppetiteTests가 신호와 입질이 같은 값을 읽는지, 산정 호수에 제 물고기만 오는지 본다.
-- 편집 모드에서 플레이어의 몸으로 걷기: 돌탑에서 야영 자리까지 왕복, 걸림 0, 한쪽에 걸어서 약 4분. `Tools/unity.sh TarnCheck.Walk 'TARN WALK DONE'`
+- 단위 시험 125개 통과. AppetiteTests가 신호와 입질이 같은 값을 읽는지, 산정 호수에 제 물고기만 오는지 본다.
+- 편집 모드에서 플레이어의 몸으로 걷기: 돌탑에서 야영 자리까지 왕복, 걸림 0, 한쪽에 걸어서 247초. `Tools/unity.sh TarnCheck.Walk "TARN WALK DONE"`
 - 편집 모드 사진: Logs/tarn/*.png (이름은 TarnCheck.Shoot에 있다). 호수는 돌탑에서 서쪽으로 4m만 가면 보이고, 남쪽 골짜기에서는 보이지 않는다.
 
 ## 합친 게임에서 돌릴 것 (나는 돌리지 않았다)

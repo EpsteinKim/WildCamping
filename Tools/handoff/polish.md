@@ -1,6 +1,6 @@
 # 다듬기 인계 (2026-12-17)
 
-브랜치 worktree-agent-ad9cf0796b52c8041, 작업 트리 /Users/epstein/Desktop/Games/WildCamping/.claude/worktrees/agent-ad9cf0796b52c8041. integrate 6ac9075까지 합쳤다(42fec28).
+브랜치 worktree-agent-ad9cf0796b52c8041, 작업 트리 /Users/epstein/Desktop/Games/WildCamping/.claude/worktrees/agent-ad9cf0796b52c8041. integrate db07eb3 뒤까지 합쳤다.
 
 ## 합치는 법
 - 세계를 새로 만들어야 보인다: `./shoot.sh -b`. Builder 순서는 그대로다. Rind.cs의 번호가 올라 모델 전체를 한 번 다시 들여온다.
@@ -20,6 +20,10 @@
 - 숲 바닥의 흙더미: Landscape.Settle이 물건을 놓기 전에 한두 칸짜리 뾰족한 것만 가라앉힌다(높이 3~300m, 가파른 바위는 그대로). Refine은 나머지 땅도 4cm 안에서 둥글린다.
 - 북벽의 네모난 계단: 파낸 자리의 옆과 위를 들쭉날쭉하게, 턱의 자갈은 군데군데(WallBuilder.Carve, Paint).
 - 호숫가의 젖은 띠: 아래.
+- 폭포의 물안개: 게임에서도 납작한 판으로 보였다. 까닭은 둘이었다. (1) 희미한 겹이 수십 장이라 화면의 색 단계가 모자라 뒤의 바위가 뭉개졌다: 이제 알파가 0.06보다 작은 점은 확률로 골라 0.06으로 그린다(섞는 횟수도 준다). (2) 웅덩이는 깊이에 없어 물 위에서 선으로 잘렸다: 수면 위 1.4m까지 옅어진다. 안개에는 history를 막는 표시(_Mark)를 쓰지 않는다. 해를 마주 보면 빛난다.
+- 풀밭: MeadowBuilder가 꽃 셋과 돌 둘을 GroundCover.plants 끝에 더하고(Flowers, Stones 번호), 돌이 비치는 자리를 칠한다. 놓는 규칙은 GroundCover.Grow뿐이고 그리기 코드는 그대로다. 한 칸에 놓는 수는 전보다 많지 않다. 닳은 흙은 Ground.hlsl의 `worn`.
+- 빛: 낮 하늘빛은 1.1배로 되돌렸다(1.3은 잘못 나온 사진을 보고 정한 값이었다). 새벽 안개는 푸르게.
+- 북벽의 곧은 선: 껍질의 옆선을 바위가 덮고(잡을 수 있는 너비가 조금 준다), 턱은 어두운 바위와 풀, 턱 끝은 처지고 돌이 놓인다.
 - CampCheck.Run이 끝까지 돈다.
 
 ## 보는 도구
@@ -29,7 +33,8 @@
 - WallCheck.Walk, Climb, Line: 북벽 걷기와 오르기.
 
 ## 플레이 시험에서 볼 것
-- 사진 도구는 편집기에서 찍어 풀이 없고 폭포의 물안개는 실제보다 짙다. 새벽과 밤은 앞 사진의 하늘빛이 남아 믿을 수 없다. 새벽과 밤의 그늘 밝기는 게임에서 본다: `Tools/check_day.sh`.
+- 사진 도구(PolishCheck.Shoot)는 이제 그 시각의 하늘빛을 새로 만들고 풀과 폭포도 그린다. 새벽, 저녁, 밤을 믿어도 된다. 다만 한 번에 여러 시각을 찍으면 앞 사진의 햇빛이 구름이나 먼 산에 점으로 남을 수 있으니 밤을 먼저 찍는다. 물안개는 알갱이가 보이는데 게임에서는 부드럽다.
+- 게임 안 사진: `Tools/check_stream.sh 05,07,08,22,40,41,42,43,44,45`. 시각을 갑자기 바꾸므로 물가의 배와 돌에 앞 시각의 되비침이 몇 초 남는다(44번). 게임의 시간은 이렇게 뛰지 않는다.
 - 앉아서 굽기, 돌리기, 먹기까지 손과 꼬챙이: `Tools/check_camp.sh`. 생선이 예전보다 조금 비스듬히 보인다.
 - 산이 거칠어져 땅의 삼각형이 늘 수 있다. 전망과 물가에서 gpu ms를 전과 견준다: `./bench.sh -s -views overlook,shore`. 재 보지 않았다.
 - 온천까지 걷기: `Tools/check_spring.sh springwalk`. 길 둘레 60m는 그대로 두었지만 걸어 보지 않았다.

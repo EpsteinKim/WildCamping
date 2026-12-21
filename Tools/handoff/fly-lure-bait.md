@@ -195,3 +195,4 @@ Weather already changes the appetite (before and after rain, rain itself, the gl
 
 ## Untested
 Never played. Whether the loons read as "fish there" at 100 to 400 m, and whether the mouth (614 m) is too far on foot; rain often sends them there.
+- When `Silent` speaks (warm, shallow, quiet water), the first-cast teaching of that rod (lure-sink, minnow, drift) waits for a cast into living water, so neither line hides the other.

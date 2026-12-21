@@ -216,7 +216,9 @@ public partial class Angler : MonoBehaviour
                 else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
                 break;
-            case FishingEvent.Hooked: taken = Where(); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
+            case FishingEvent.Hooked:
+                if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
+                taken = Where(); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감되, 세게 당기면 놓아 주세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 CaughtKg = kg;
                 PutOn(None);
@@ -231,6 +233,7 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 감지 않을 때도 줄은 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Say("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && Hint.First("slide"): Hint.Say("찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9); break;
         }
@@ -353,7 +356,7 @@ public partial class Angler : MonoBehaviour
         if (Kneeling) LetGo(dt);
         Swap(dt);
         if (Way != Tackle.Float) TackleTick(dt, pressed);
-        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f)) < 0) Send();
+        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition))) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
         Show(dt);
     }
 

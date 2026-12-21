@@ -61,14 +61,15 @@ public static class Wary
     /// How well a fish under the water stands out to an eye above it, 0 lost in the glare to 1 plain to see: what comes up from it against what the surface reflects.
     /// `sunward` points at the sun (zero by night), `sun` is the share of it that gets through the cloud, `rough` 0 glassy to 1 broken by wind or current,
     /// `dark` that the reflected view falls on a bank or trees rather than the sky.
-    public static float Sight(Vector3 eye, Vector3 fish, float surface, Vector3 sunward, float sun, float rough, bool dark)
+    public static float Sight(Vector3 eye, Vector3 fish, float surface, Vector3 sunward, float sun, float rough, bool dark, float lamp = 0)
     {
         if (eye.y <= surface + 0.05f) return 1;
         var through = eye + (fish - eye) * ((eye.y - surface) / Mathf.Max(eye.y - fish.y, 1e-3f));
         var look = (through - eye).normalized;
         float cosI = Mathf.Clamp(-look.y, 0.02f, 1), mirror = 0.02f + 0.98f * Mathf.Pow(1 - cosI, 5);
         var reflected = new Vector3(look.x, -look.y, look.z);
-        float up = Mathf.Max(0, sunward.y), day = Mathf.Clamp01(up * 4), light = day * (0.45f + 0.55f * sun) + 0.03f;
+        // `lamp`: lamplight on the water over the fish, 0 to 1; by night that is all there is to see it by.
+        float up = Mathf.Max(0, sunward.y), day = Mathf.Clamp01(up * 4), light = Mathf.Max(day * (0.45f + 0.55f * sun), 0.75f * lamp) + 0.03f;
         float toward = up > 0 ? Mathf.Max(0, Vector3.Dot(reflected, sunward)) : 0;
         float sky = (dark ? 0.12f : 0.55f + 0.45f * toward * sun) * (0.2f + 0.8f * Mathf.Clamp01(day + 0.1f));
         float glint = up > 0 ? sun * Mathf.Pow(toward, 60 - 52 * rough) * (8 - 6 * rough) : 0;

@@ -141,6 +141,7 @@ public class Smelt : Shoal
     float dimple;
 
     protected override int Many => 48;
+    protected override bool Gathers => false; // off the island in the deep, far from any lamp
     protected override bool Due => (w.Feet - new Vector3(Island.Centre.x, 0, Island.Centre.y)).magnitude < Island.Reach + 60 && Wildlife.During(4.5f, 10.3f) > 0.5f;
     protected override bool Good(Vector3 p) => (new Vector2(p.x, p.z) - Island.Centre).magnitude < Island.Reach + 30 && w.GroundAt(p) is < -2.4f and > -9;
     // Under the deep water they can only be seen near the surface.

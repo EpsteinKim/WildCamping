@@ -33,6 +33,15 @@ public static class TackleBuilder
             var anchor = player.AddComponent<Anchoring>();
             (anchor.stone, anchor.rope) = (AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_3_look.prefab"), AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"));
         }
+        if (!player.GetComponent<LampOnWater>())
+        {
+            var glow = new GameObject("Lantern on the water");
+            var light = glow.AddHDLight(LightType.Point);
+            light.SetRange(9);
+            var l = glow.GetComponent<Light>();
+            (l.lightUnit, l.intensity, l.useColorTemperature, l.colorTemperature, l.shadows, l.enabled) = (UnityEngine.Rendering.LightUnit.Candela, 14, true, 2000, LightShadows.None, false);
+            player.AddComponent<LampOnWater>().glow = l;
+        }
         LiesBuilder.Add(player, ground);
         AssetDatabase.SaveAssets();
         Debug.Log("TACKLE ADDED");

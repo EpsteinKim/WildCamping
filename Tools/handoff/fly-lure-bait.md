@@ -225,3 +225,12 @@ Never played. Whether the loons read as "fish there" at 100 to 400 m, and whethe
 - Unit test `AJiggedLureIsTakenOnTheFall`: 10 of 10 jigged chases took on a fall, 0 of 10 cast chases moved the same way near the bed. 158 pass.
 - Edit mode `Tools/unity.sh TackleCheck.Jig "JIG END"`: anchored over 10.9 m at 6 h; the lure lifts 0.5 to 0.65 m a click and falls back; a 무지개송어 took on a fall after some 50 s of jigging and was hooked. No picture (under water nothing is drawn in edit mode).
 - Untested in play: the feel of the click as a lift, whether 50 s is too long, the pad's rumble on the tick.
+
+# Night fishing by the lantern, 2026-12-21
+
+- `Lamplight.At` (Scripts/Tackle/Lamplight.cs): the lantern's place when it is lit, set down, within 1.5 m of a still water's level with water 2.5 m off, and it is night (20.5 to 4.8 h); else null. Read twice a second. For the fish agent: this is the lit lantern by the water to gather fish to. `Lamplight.Edge(p)` is `Lies.LampEdge` of the distance: 0 within 1.2 m, 1 from 2.5 to 6 m, 0 past 8 m.
+- Effects: a new lie, `Lie.Lamp`, so fly and lure come sooner at the edge of the light; the float's wait goes up to 2.2 times faster there (how soon only: Send and every bite window are as they were); rises over the lake are up to 3 times as many there (Water.cs). The first fish hooked there says once "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다". Insects in the light were already there (Moths go to w.lamps).
+- Catfish: its bite on the float was already the slow slide (Nature.Digger: keeps 3 to 4.5 s, takes 0.025); the first one says once "찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다".
+- The float's tip already carries luminous paint (Angler, 0.4 exposure-free); seen in Logs/tackle-edit/03-night/float-by-lantern.jpg: lantern by the water at 22:30, the float flicked 2.6 m out into the edge of its light, its tip a bright point. Unit test `TheEdgeOfALanternsLightIsALie`; 159 pass.
+- Edit mode `Tools/unity.sh TackleCheck.Night "NIGHT END"`. Untested in play: whether the light pool reaches the water from where a player sets the lantern down, catfish actually coming to the lamp's edge (the table decides who comes).
+- Lantern on the water: TackleBuilder adds one point light "Lantern on the water" (14 cd, 2000 K, range 9, no shadows), placed by `LampOnWater` 2.2 m out from the lantern towards the water and 0.45 m over it, on only while Lamplight.At holds. Logs/tackle-edit/05-night: the shallows lit warm under the surface and a faint warm smear on it. The one extra light is the whole cost.

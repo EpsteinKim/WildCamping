@@ -114,13 +114,18 @@ public class LastPage : MonoBehaviour
         return e;
     }
 
-    /// Returns the height the lines take.
-    public float Write(VisualElement parent, float x, float y, float wide, string text, int size)
+    /// How high Write will make it.
+    public static float Height(string text, int size, float wide)
     {
         // A Korean letter of this hand is about 0.72 of its size wide, a space a third.
         float length = text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f) * size;
-        int rows = Mathf.CeilToInt(length / (wide * 0.94f));
-        float high = rows * size * 1.2f + size * 0.3f;
+        return Mathf.CeilToInt(length / (wide * 0.94f)) * size * 1.2f + size * 0.3f;
+    }
+
+    /// Returns the height the lines take.
+    public float Write(VisualElement parent, float x, float y, float wide, string text, int size)
+    {
+        float high = Height(text, size, wide);
         var label = new Label(text);
         Box(parent, x, y, wide, high).Add(label);
         label.style.unityFontDefinition = FontDefinition.FromFont(hand);

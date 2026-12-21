@@ -76,27 +76,44 @@ public class Notebook : MonoBehaviour
         return mesh;
     }
 
+    /// Where the ink of each drawing begins and ends, top to bottom, as shares of its height (PlacesBuilder reads them off the pictures). Missing: the usual margins.
+    public float[] inkTop, inkBottom;
+
+    float InkTop(int k) => inkTop != null && k < inkTop.Length ? inkTop[k] : 0.15f;
+    float InkBottom(int k) => inkBottom != null && k < inkBottom.Length ? inkBottom[k] : 0.85f;
+
     void Draw(UnityEngine.UIElements.VisualElement root, int at)
     {
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
-        for (int n = 0; n < 6; n++)
+        for (int side = 0; side < 2; side++)
         {
-            int side = n / 3, i = n % 3, k = Share.Take(at * 2 + side).Sum() + i;
-            if (i >= Share[at * 2 + side]) continue;
-            var met = Angler.Catches.Where(c => c.kind == Kinds[k]).ToList();
+            int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();
             // Three on a page stand closer together and in a smaller hand.
-            bool close = Share[at * 2 + side] == 3;
+            bool close = many == 3;
             var page = sheets[side];
-            float top = close ? 35 + i * 468 : Share[at * 2 + side] == 1 ? 330 : 55 + i * 695, high = Long[k] / 2, left = i % 2 == 0 ? 90 : 954 - Long[k];
-            var picture = LastPage.Box(page, left, top + (close ? 105 : 150) - high / 2, Long[k], high);
-            picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
-            if (met.Count == 0) continue;
-            float y = top + (close ? 195 : 285);
-            Ruler(page, left, y - 4, Long[k], met);
-            y += paper.Write(page, 100, y, 850, Kinds[k], close ? 78 : 92) - 30;
-            var lines = Notes(met).ToList();
-            foreach (var line in lines) y += paper.Write(page, 100, y, 850, line, !close ? lines.Count > 3 ? 50 : 58 : lines.Count > 3 ? 43 : 50) - 18;
+            float Top(int i) => close ? 35 + i * 468 : many == 1 ? 330 : 55 + i * 695;
+            float BoxTop(int i) => Top(i) + (close ? 105 : 150) - Long[first + i] / 4;
+            for (int i = 0; i < many; i++)
+            {
+                int k = first + i;
+                var met = Angler.Catches.Where(c => c.kind == Kinds[k]).ToList();
+                float high = Long[k] / 2, left = i % 2 == 0 ? 90 : 954 - Long[k];
+                var picture = LastPage.Box(page, left, BoxTop(i), Long[k], high);
+                picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
+                if (met.Count == 0) continue;
+                // The ruler under the lowest fin, the name under the ruler, and the notes in a hand small enough to end before the next drawing begins.
+                float ruler = BoxTop(i) + high * InkBottom(k) + 8;
+                Ruler(page, left, ruler, Long[k], met);
+                float y = Mathf.Max(Top(i) + (close ? 195 : 285), ruler + 4);
+                float end = i + 1 < many ? BoxTop(i + 1) + Long[k + 1] / 2 * InkTop(k + 1) - 12 : LastPage.High - 30;
+                var lines = Notes(met).ToList();
+                int name = close ? 78 : 92, size = close ? 50 : 58;
+                float Tall(int n, int s) => LastPage.Height(Kinds[k], n, 850) - 30 + lines.Sum(l => LastPage.Height(l, s, 850) - 18);
+                while (size > 32 && y + Tall(name, size) > end) { size -= 3; name = Mathf.Max(60, name - 4); }
+                y += paper.Write(page, 100, y, 850, Kinds[k], name) - 30;
+                foreach (var line in lines) y += paper.Write(page, 100, y, 850, line, size) - 18;
+            }
         }
     }
 
@@ -137,11 +154,18 @@ public class Notebook : MonoBehaviour
         float cm = Length(best);
         string size = cm > 0 ? $", {Mathf.RoundToInt(cm)}cm" : "";
         yield return met.Count == 1 ? $"한 마리, {Angler.Weight(met[0].kg)}{size}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(best.kg)}{size}.";
-        // The day of the best one, as it is remembered.
-        if (met.Count > 1) yield return $"{Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시에 낚은 것이다.";
         // Where it was met most; more would not fit under the drawing.
         var places = met.Select(c => c.where).Where(w => !string.IsNullOrEmpty(w)).GroupBy(w => w).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToArray();
-        yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
+        string usual = Parts.OrderByDescending(p => met.Count(c => PartOf(c.hours) == p.name)).First().name;
+        // The best one where and when they usually come: one line says both.
+        if (met.Count > 1 && places.Length == 1 && places[0] == best.where && met.All(c => PartOf(c.hours) == usual))
+            yield return $"{places[0]}에서, {Sky(best.hours)} {usual} {Clock(best.hours)}시 무렵.";
+        else
+        {
+            // The day of the best one, as it is remembered.
+            if (met.Count > 1) yield return $"{Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시에 낚은 것이 가장 크다.";
+            yield return (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
+        }
         var kind = Species.Of(met[0].kind);
         if (free > 1 && kind is { spared: true }) yield return $"{Many(free)}를 만나 모두 물로 돌려보냈다.";
         if (free > 0 && kind is not { spared: true }) yield return met[0].kind == Angler.Old && free == met.Count ? "놓아주었다. 또 만날지도 모른다." : met.Count == 1 ? "놓아주었다." : free == met.Count ? "모두 놓아주었다." : $"{Many(free)}는 놓아주었다.";

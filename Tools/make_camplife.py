@@ -213,7 +213,7 @@ export('garlic_loose', join('g', bits), (1800, 600))
 N = 256; y, x = np.mgrid[0:N, 0:N] / N * 2 - 1; r = np.hypot(x, y); a = np.arctan2(y, x)
 meat = flat((N, N), (.86, .62, .50)); flake = .5 + .5 * np.sin(r * 34 + 2.5 * np.sin(a * 2)); meat[..., :3] *= (.86 + .14 * flake)[..., None]; line_ = np.exp(-(x / .03) ** 2) * .25; meat[..., :3] = meat[..., :3] * (1 - line_[..., None]) + line_[..., None]
 skin = np.clip((r - .93) / .03, 0, 1)[..., None]; meat[..., :3] = meat[..., :3] * (1 - skin) + np.where(y[..., None] > .1, np.array([.36, .34, .25]), np.array([.66, .62, .54])) * skin; meat[..., 3] = 1
-save('steak_d.jpg', (N, N), meat)
+save('steak_d.jpg', (N, N), meat)  # replaced since by Tools/make_steak.py: run it after this script
 V, F, U = [], [], []; n = 22
 for z in (-.016, -.013, .013, .016):
     s = .94 if abs(z) > .014 else 1

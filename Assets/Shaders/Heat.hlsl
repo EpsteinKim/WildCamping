@@ -177,11 +177,25 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 fried = lerp(skin, done, saturate(flank.y * 1.5)) * lerp(1, float3(0.58, 0.44, 0.32), smoothstep(0.1, 0.9, brown));
     fried *= lerp(1, 0.35, smoothstep(0.9, 1.6, brown + (speck - 0.5) * 0.4));
     colour = lerp(colour, fried, shroom);
+    // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
+    // and the heat lays a golden, then brown crust over that, not a flat colour.
+    float fishCut = cutPiece * (1 - shroom);
+    float3 flesh = lerp(skin * float3(0.70, 0.72, 0.76), skin * 0.45 + float3(0.52, 0.48, 0.42), smoothstep(0.1, 0.9, flank.y)); // raw: grey and see-through-looking, cooked: white
+    flesh = lerp(flesh, flesh * float3(0.92, 0.62, 0.30) + float3(0.05, 0.02, 0), smoothstep(0.1, 0.8, brown) * 0.85);
+    flesh = lerp(flesh, flesh * float3(0.42, 0.24, 0.10), smoothstep(0.75, 1.35, brown + (speck - 0.5) * 0.25) * 0.85);
+    // Its skin side (the lower half of the picture) cooks as a whole fish does: the scales and spots stay, it goes tan, then gold and brown over them.
+    float3 crisp = lerp(skin, skin * float3(0.72, 0.60, 0.45) + 0.04, saturate(flank.y * 1.5));
+    crisp = lerp(crisp, crisp * float3(0.95, 0.62, 0.30) + float3(0.06, 0.03, 0), smoothstep(0.1, 0.7, brown) * 0.85);
+    crisp = lerp(crisp, crisp * float3(0.55, 0.32, 0.14), smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
+    float skinSide = step(0.5, input.texCoord0.y);
+    colour = lerp(colour, lerp(flesh, crisp, skinSide), fishCut);
     float black = smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1);
     surfaceData.baseColor = lerp(colour, float3(0.012, 0.010, 0.009), black);
     float oil = smoothstep(0.2, 0.9, brown) * (0.35 + 0.65 * mottle);
     surfaceData.perceptualSmoothness = lerp(lerp(0.4, 0.82, saturate(flank.x * 1.3 - 0.3)), 0.72, oil) * (1 - 0.8 * black);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.55, 0.86, smoothstep(0.35, 0.75, mottle)) * (1 - 0.7 * black), shroom * saturate(flank.y * 2));
+    // Raw flesh is wet and glassy, cooked flesh dull, the crust a little greasy.
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(0.8, lerp(0.45, 0.6, skinSide), smoothstep(0.1, 0.9, flank.y)), 0.62, smoothstep(0.2, 0.9, brown)) * (1 - 0.8 * black), fishCut);
     surfaceData.metallic *= 1 - saturate(flank.y * 2);
 
     // Blisters as it browns.

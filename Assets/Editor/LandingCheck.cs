@@ -320,6 +320,72 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Two fillets on the stone, close: the white one of a mandarin fish and the red one of a trout, raw, half cooked, done on the side that lay down and then turned, and burnt. A fifth picture shows the skin side.
+    public static void Fillets()
+    {
+        Open(33.5);
+        StoneBuilder.Add(player, ground);
+        var stone = player.GetComponent<HotStone>();
+        var camper = player.GetComponent<Camper>();
+        Shader.SetGlobalTexture("_Grain", camper.fire.grain);
+        stone.Begin(camper);
+        stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var call = typeof(HotStone);
+        foreach (var (name, first, second, turn) in new[] { ("1-raw", 0, 0, true), ("2-half-on-the-down-side", 30, 0, true), ("3-done", 60, 55, true), ("4-burnt", 190, 60, true), ("5-done-skin-up", 60, 55, false) })
+        {
+            var made = new System.Collections.Generic.List<GameObject>();
+            foreach (var (kind, slot) in new[] { ("쏘가리", 0), ("무지개송어", 1) })
+            {
+                var on = new Platter();
+                var piece = new Platter.Piece { food = global::Food.Fish, kind = kind, kg = 0.17f, slot = slot };
+                on.pieces.Add(piece);
+                for (int i = 0; i < first; i++) on.Tick(1, 220);
+                piece.turned = first > 0;
+                for (int i = 0; i < second; i++) on.Tick(1, 220);
+                piece.turned = turn ? piece.turned : !piece.turned;
+                var shown = call.GetMethod("See", Own).Invoke(stone, new object[] { piece });
+                call.GetMethod("Soften", Own).Invoke(stone, new[] { shown });
+                var bodies = (Transform[])shown.GetType().GetField("bodies").GetValue(shown);
+                for (int i = 0; i < bodies.Length; i++) { call.GetMethod("Rest", Own).Invoke(stone, new[] { shown, i }); made.Add(bodies[i].gameObject); }
+                call.GetMethod("Paint", Own).Invoke(stone, new[] { shown });
+                Debug.Log($"LANDING fillet {name} {kind} turned {piece.turned} left {piece.left.Wet:0.00} {piece.left.Cooked:0.00} {piece.left.Brown:0.00} right {piece.right.Wet:0.00} {piece.right.Cooked:0.00} {piece.right.Brown:0.00}");
+            }
+            var middle = (made[0].transform.position + made[^1].transform.position) / 2;
+            cam.transform.position = middle + stone.laid.rotation * new Vector3(0, 0.24f, -0.17f);
+            cam.transform.LookAt(middle);
+            Shot("fillet-" + name, 24, 40);
+            foreach (var go in made) Object.DestroyImmediate(go);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The stew with a trout in it, and with a mandarin fish, from over the rim.
+    public static void StewFish()
+    {
+        Open(33.5);
+        StoneBuilder.Add(player, ground);
+        Shader.SetGlobalTexture("_Grain", player.GetComponent<Camper>().fire.grain);
+        var pot = player.GetComponent<Kettle>().pot;
+        foreach (var name in new[] { "Awake", "Start" }) typeof(Pot).GetMethod(name, Own)?.Invoke(pot, null);
+        player.transform.position = pot.transform.position + Vector3.back * 0.6f;
+        foreach (var (kind, white) in new[] { ("무지개송어", false), ("쏘가리", true) })
+        {
+            pot.Sim.pieces.Clear();
+            pot.Sim.Fill();
+            pot.White = white;
+            pot.Sim.Add(global::Food.Fish, kind);
+            pot.Sim.Add(global::Food.Mushroom);
+            typeof(Pot).GetMethod("Refill", Own).Invoke(pot, null); // the count alone would not tell it the fish changed
+            cam.transform.position = pot.transform.position + new Vector3(0.02f, 0.3f, -0.14f);
+            cam.transform.LookAt(pot.transform.position + Vector3.up * 0.06f);
+            for (int i = 0; i < 3; i++) typeof(Pot).GetMethod("Show", Own).Invoke(pot, new object[] { 0.1f });
+            Shot("stew-" + (white ? "white" : "trout"), 24, 32);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

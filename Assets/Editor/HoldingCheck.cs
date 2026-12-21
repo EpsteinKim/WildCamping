@@ -175,6 +175,58 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// Night: the lantern set down at the water's edge below the camp, small fish gathered in its light, a trout going round its edge and rushing in. Logs/holding/<time>-night.
+    public static void Night()
+    {
+        Open();
+        var camp = player.transform.position;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-night";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Set(22.5f);
+        Clear();
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > -0.05f) shore.x -= 0.2f;
+        var lantern = Object.FindAnyObjectByType<Lantern>();
+        var on = new Vector3(shore.x + 0.6f, 0, shore.z);
+        on.y = Ground(on) + 0.02f;
+        lantern.lantern.position = on;
+        lantern.flame.enabled = true;
+        foreach (Transform c in lantern.flame.transform) c.gameObject.SetActive(true);
+        lantern.flame.intensity = Mathf.Max(lantern.flame.intensity, 2);
+        lantern.flame.range = 7;
+        Stand(shore + Vector3.right * 2.2f, shore + Vector3.left * 3);
+        var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, shore + Vector3.left * 5, 0, Vector3.left);
+        holding.Join(trout, 0.9f, 9);
+        trout.fish[0].slash = 60;
+        for (float t = 0; t < 8; t += Dt) life.Tick(Dt);
+        var shoal = life.Get<Shoal>();
+        void Shot(string name, Vector3 at)
+        {
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.fieldOfView = 40;
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+            var f = trout.fish[0];
+            Must(shoal.Lamp != null && shoal.fish.Count > 0, $"{name}: lamp {shoal.Lamp}, {shoal.fish.Count} small fish at {shoal.Centre}, trout at {f.at} {(f.dashing ? "rushing" : "round the edge")}, seen {f.sight.seen:0.00}, lamplight there {life.Lamplight(new Vector3(f.at.x, 0, f.at.z)):0.00}");
+        }
+        var water = shoal.Lamp ?? shore + Vector3.left;
+        Shot("1-gathered", water + Vector3.down * 0.3f);
+        trout.fish[0].slash = 0.01f;
+        for (float t = 0; t < 4 && !trout.fish[0].dashing; t += Dt) life.Tick(Dt);
+        for (float t = 0; t < 3 && trout.fish[0].dashing && Flat(trout.fish[0].at - shoal.Centre) > 0.7f; t += Dt) life.Tick(Dt);
+        Shot("2-rush", water + Vector3.down * 0.3f);
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {
@@ -227,6 +279,7 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
     static void Must(bool good, string what) => Debug.Log((good ? "HOLDING ok " : "HOLDING WRONG ") + what);
 

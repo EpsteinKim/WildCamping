@@ -15,6 +15,8 @@ public class Holding : Creature
         public Vector3 at, way, goal;
         public float kg, strength, alarm, time, turned, roll, leans, speed, seed;
         public readonly Glimpse sight = new();
+        public float slash; // seconds to the next rush into the small fish under a lamp
+        public bool dashing;
         public Doing doing;
         public bool Seen => body && body.gameObject.activeSelf;
     }
@@ -357,12 +359,41 @@ public class Holding : Creature
                 if (Random.value < 0.25f) { var up = f.at; up.y = g.level; w.Get<Rings>().Drop(up, 0.25f, 0.18f); }
                 break;
             default:
+                if (w.Get<Shoal>().Lamp is Vector3 lamp && Flat(g.home, lamp) < 14 && g.who.Taste(Offer.SmallFish) > 0.5f) { Prowl(g, f, lamp, dt); break; }
                 if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
                 // The second keeps beside the first.
                 var goal = g.fish[0] != f && g.fish[0].doing == Doing.Idle ? g.fish[0].at - g.fish[0].way * 0.5f + Vector3.Cross(Vector3.up, g.fish[0].way) * 0.55f : f.goal;
                 Swim(g, f, goal, (g.rests ? 0.12f : 0.3f) + 0.1f * Wave(f.seed, w.Now * 0.2f), dt);
                 break;
         }
+    }
+
+    /// By night round the edge of a lamp's light, where the small fish that gather in it can be seen against it; now and then a rush in among them.
+    void Prowl(Group g, One f, Vector3 lamp, float dt)
+    {
+        var shoal = w.Get<Shoal>();
+        if (f.slash <= 0 && !f.dashing) f.slash = Random.Range(4f, 12f);
+        if (f.dashing)
+        {
+            var at = shoal.Centre;
+            Swim(g, f, at, 2.4f, dt, false);
+            if (Flat(f.at, at) > 0.45f && f.speed > 0.2f) return;
+            var top = at; top.y = Wildlife.Still(at);
+            w.Get<Rings>().Drop(top, 0.7f, 0.3f);
+            shoal.Startle(at, 1.8f);
+            Wildlife.Say(WildSound.FishBolt, top, 0.4f);
+            (f.dashing, f.slash, f.roll) = (false, Random.Range(10f, 25f), 1);
+            return;
+        }
+        // Slowly round the ring, a little way out in the dark.
+        var from = Level(f.at - lamp);
+        float turn = Mathf.Atan2(from.z, from.x) + (f.seed > 50 ? 0.5f : -0.5f);
+        var way = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn));
+        // Where the light fades out on that side.
+        float edge = 2;
+        while (edge < 9 && w.Lamplight(lamp + way * edge) > 0.35f) edge += 0.5f;
+        Swim(g, f, lamp + way * edge, 0.35f, dt);
+        if ((f.slash -= dt) < 0 && shoal.fish.Count > 0) f.dashing = true;
     }
 
     // ---------------------------------------------------------------- moving
@@ -404,7 +435,9 @@ public class Holding : Creature
     {
         var g = groups.Find(x => x.fish.Contains(f));
         if (g == null) return;
-        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt));
+        // Rushing into the lamplight it shows at once: a flank turned to the light.
+        float flash = f.dashing ? 1.3f * w.Lamplight(new Vector3(at.x, g.level, at.z)) : 0;
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash));
     }
 
     // ---------------------------------------------------------------- fright
@@ -634,7 +667,7 @@ public class Glimpse
             dark = eye.y > surface && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
         }
         float r = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7 + Mathf.Max(0, rough) + 0.4f * Weather.Now.Rain);
-        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0);
+        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.Lamplight(new Vector3(at.x, surface, at.z)));
         seen = Mathf.MoveTowards(seen, now, dt * 1.5f);
         // A flank turned to the light shows for a moment through any glare.
         return 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, Mathf.Max(seen, flash)));

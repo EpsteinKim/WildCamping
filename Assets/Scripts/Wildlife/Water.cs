@@ -132,6 +132,9 @@ public class Shoal : Creature
     public readonly List<Fish> fish = new();
     Vector3 centre, home;
     float wait = 1, roam, scared;
+    /// The water under a burning lamp they have come to, by night.
+    public Vector3? Lamp { get; private set; }
+    public Vector3 Centre => centre;
     readonly Glimpse sight = new();
     Material skin; // one for the whole shoal, so that glare fades all of it at once
     Color colour;
@@ -144,7 +147,20 @@ public class Shoal : Creature
             if ((wait -= dt) > 0) return;
             wait = 1.5f;
             if (Due && w.Feet.y < 6 && w.Hidden(6, 26, p => Good(p), 24) is Vector3 p) Settle(p);
+            // Small fish come up out of the dark to a lamp by the water, and stay in its light.
+            else if (Gathers && w.LampOnWater(25) is Vector3 l)
+            {
+                var from = l + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * 3;
+                Settle(w.Depth(from) > 0.3f ? from : l);
+                (home, centre, Lamp) = (l, l, l);
+            }
             return;
+        }
+        if (Lamp != null)
+        {
+            Lamp = Gathers ? w.LampOnWater(45) : null;
+            if (Lamp is Vector3 still) home = still;
+            else if (!Due) { foreach (var f in fish) Wildlife.Discard(f.body.gameObject); fish.Clear(); return; } // the lamp went out: back into the dark
         }
         if (Flat(centre, w.Feet) > 45) { foreach (var f in fish) Wildlife.Discard(f.body.gameObject); fish.Clear(); return; }
 
@@ -155,7 +171,7 @@ public class Shoal : Creature
         var lit = sun == Vector3.zero ? feet : feet - new Vector3(sun.x, 0, sun.z) / Mathf.Max(sun.y, 0.12f) * Mathf.Max(0, w.Feet.y);
 
         roam += dt; scared = Mathf.Max(0, scared - dt);
-        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.5f, 3.5f); if (Good(p)) centre = p; }
+        if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (Lamp != null ? Random.Range(0.2f, 0.9f) : Random.Range(0.5f, 3.5f)); if (Lamp != null ? w.Depth(p) > 0.2f : Good(p)) centre = p; }
         foreach (var f in fish)
         {
             float near = Flat(f.at, w.Feet);
@@ -169,12 +185,15 @@ public class Shoal : Creature
         {
             var middle = fish[0].at;
             float hidden = sight.Hidden(w, middle, Wildlife.Still(middle), 0, dt);
+            if (Lamp != null) hidden = Mathf.Min(hidden, 1 - w.Lamplight(new Vector3(middle.x, Wildlife.Still(middle), middle.z))); // flashing silver in the lamplight
             var now = Color.Lerp(colour, new Color(0.05f, 0.1f, 0.1f), hidden);
             if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
         }
     }
 
     protected virtual int Many => 16;
+    /// Comes to a lamp by the water at night.
+    protected virtual bool Gathers => true;
     protected virtual bool Due => Wildlife.During(5, 20.5f) > 0.5f;
     /// Over the stones by the shore; a high sun sends them deeper.
     protected virtual bool Good(Vector3 p) { float g = w.GroundAt(p) + 0.9f * Appetite.Glare(Save.Clock()); return g < -0.3f && g > -1; }

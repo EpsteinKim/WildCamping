@@ -211,7 +211,7 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) Teach("float", "찌를 지켜보세요. 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다");
+                if (deep) { Teach("float", "찌를 지켜보세요. 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다"); TeachSpate(); }
                 else if (spot.waters == Waters.Stream && spot.depth > 0.4f) Say("물이 조용하다. 날이 밝으면 나오겠지");
                 else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
                 else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
@@ -356,7 +356,7 @@ public partial class Angler : MonoBehaviour
         if (Kneeling) LetGo(dt);
         Swap(dt);
         if (Way != Tackle.Float) TackleTick(dt, pressed);
-        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition))) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
+        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition))) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
         Show(dt);
     }
 

@@ -14,6 +14,8 @@ public class Stream : MonoBehaviour
 
     /// How much water runs: 0.85 in dry weather, up to 1.8 during and after steady rain.
     public static float Flow { get; private set; } = 0.85f;
+    /// How coloured the water runs after rain, 0 to 1 (Spate.At).
+    public static float Muddy { get; private set; }
     /// 1 with feet just out of the water, 0 once they have dried.
     public static float Damp { get; private set; }
 
@@ -35,7 +37,7 @@ public class Stream : MonoBehaviour
     int turn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { Flow = 0.85f; Damp = 0; life = null; }
+    static void Forget() { Flow = 0.85f; Muddy = 0; Damp = 0; life = null; }
 
     void Awake() => Brook.Rocks = rocks;
 
@@ -71,11 +73,13 @@ public class Stream : MonoBehaviour
         var sky = Weather.Now;
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
         // Rain reaches the stream slowly and runs off for hours; Puddles fill and drain at the same pace.
-        Flow = 0.85f + 0.7f * sky.Puddles + 0.25f * sky.Rain;
+        // The side streams keep it up and brown for a day and more after the rain (Spate).
+        Muddy = Spate.At(Save.Clock());
+        Flow = 0.85f + Mathf.Max(0.7f * sky.Puddles, 0.6f * Muddy) + 0.25f * sky.Rain;
         time += dt;
         run += dt * Flow; // what drifts on it is quicker after rain too
         float a = Wind.Heading * Mathf.Deg2Rad, blow = Wind.Force * 0.3f;
-        Shader.SetGlobalVector(BrookId, new Vector4(Flow, time, run, 0));
+        Shader.SetGlobalVector(BrookId, new Vector4(Flow, time, run, Muddy));
         Shader.SetGlobalVector(WindId, new Vector4(Mathf.Cos(a), Mathf.Sin(a)) * blow);
 
         Wade(dt);

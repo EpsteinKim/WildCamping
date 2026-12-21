@@ -514,6 +514,7 @@ public partial class Angler
         {
             Did?.Invoke(TackleSound.FlyDown, at);
             if (Silent(at)) { lies = down; return; }
+            TeachSpate();
             if (Hatching != Insect.None) Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
@@ -526,6 +527,7 @@ public partial class Angler
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
         if (Hatching != Insect.None && Hatches.Matches(Pattern, Hatching)) looking *= 1.8f; // the fly they are looking for
+        looking *= SeenFly;
         if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0) Come(at);
     }
 

@@ -293,6 +293,19 @@ public class TackleTests
     }
 
     [Test]
+    public void TheBrookRisesBrownAfterRainAndClearsInADayAndAHalf()
+    {
+        float Long(double t) => Spate.Of(t, 5, 1);
+        Assert.That(Long(-1), Is.Zero, "before it");
+        Assert.That(Long(1), Is.LessThan(Long(4)), "rising while it rains");
+        Assert.That(Long(5), Is.GreaterThan(0.85f), "full at the end of a long rain");
+        Assert.That(Long(5 + 12), Is.InRange(0.25f, 0.6f), "half a day on, still coloured");
+        Assert.That(Long(5 + Spate.Clears), Is.LessThan(0.02f), "clear a day and a half on");
+        Assert.That(Spate.Of(1, 0.5f, 0.4f), Is.LessThan(0.1f), "a shower hardly stirs it");
+        Assert.That(Spate.Of(3, 5, 0), Is.Zero, "a dry spell");
+    }
+
+    [Test]
     public void TheRiseTellsWhatIsEaten()
     {
         Rise How(string kind, float kg, double hour) => Rises.Of(Species.Of(kind), kg, hour);

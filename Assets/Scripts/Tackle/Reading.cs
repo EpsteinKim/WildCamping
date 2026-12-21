@@ -11,6 +11,18 @@ public partial class Angler
     Vector3 readAt = Vector3.positiveInfinity;
     OldTrout oldOne; // the old fish of a lie, when it is the one coming
 
+    /// After rain in the brook worms and grubs are washed in: bait is taken more readily, up to 2.5 times as soon.
+    float Washed => InStream || Brook.InPool(Sim.FloatPosition) ? 1 + 1.5f * Stream.Muddy : 1;
+
+    /// In coloured water a large fly is seen and a small one lost.
+    float SeenFly => !(InStream || Brook.InPool(cast.Fly)) ? 1 : Pattern switch { 2 => 1 + Stream.Muddy, 1 => 1 - 0.6f * Stream.Muddy, _ => 1 - 0.2f * Stream.Muddy };
+
+    void TeachSpate()
+    {
+        if (Stream.Muddy > 0.3f && (InStream || Brook.InPool(Sim.FloatPosition)))
+            Hint.Once("spate", "비로 개울이 불고 흐려졌다. 물고기는 물살이 느린 가장자리와 바위 뒤로 모이고, 미끼와 큰 파리를 잘 문다");
+    }
+
     Reading Read(Vector3 at)
     {
         if ((at - readAt).sqrMagnitude < 0.5f) return reading;
@@ -27,6 +39,8 @@ public partial class Angler
             lamp = Lamplight.Edge(at),
             inlet = InStream ? 0 : Lies.Inlet(Rill.Far(at)),
         };
+        // A brook in spate: the fish leave the quick middle for the slack along the banks and behind the stones.
+        if (Brook.Level(at) > 0.3f && Stream.Muddy > 0.1f) reading.seam = Mathf.Max(reading.seam, Stream.Muddy * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.6f, 0.15f, BrookRises.Speed(at))));
         if (life)
         {
             life.Woods.Near(at, 5, overhead);

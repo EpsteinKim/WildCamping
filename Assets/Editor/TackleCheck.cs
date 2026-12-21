@@ -652,4 +652,21 @@ public static class TackleCheck
         Shot("float-by-lantern", 60, () => { Step(); onWater.SendMessage("Update"); }, 8);
         Debug.Log("NIGHT END");
     });
+
+    /// A pool of the brook on a dry day and the day after a long rain: the bed through clear water, and brown water hiding it.
+    public static void Spate() => Run("spate", 12, () =>
+    {
+        var pool = global::Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).Skip(3).First();
+        var bank = pool.at + new Vector2(-pool.along.y, pool.along.x) * (pool.half + 1.2f) - pool.along * 3;
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        Stand(new Vector3(bank.x, 0, bank.y), new Vector3(pool.at.x, pool.level - 0.3f, pool.at.y));
+        var id = Shader.PropertyToID("_Brook");
+        foreach (var (name, flow, muddy) in new[] { ("clear", 0.85f, 0f), ("after-rain", 1.45f, 0.8f) })
+        {
+            Shader.SetGlobalVector(id, new Vector4(flow, 30, 30 * flow, muddy));
+            Shot(name, 55);
+        }
+        Debug.Log($"SPATE pool at {pool.at}; first days {string.Join(" ", Enumerable.Range(0, 8).Select(h => global::Spate.At(h * 12 + 12).ToString("0.00")))}");
+    });
 }

@@ -117,6 +117,42 @@ public class Wildlife : MonoBehaviour
         return Mathf.Clamp01(1 + (half - Mathf.Abs(Mathf.DeltaAngle(h * 15, mid * 15) / 15)) / soft);
     }
 
+    /// Lights by the water that are not lamps of the camp: a glowing float, a lamp on the boat. Whoever makes one adds it here.
+    public static readonly List<Light> Glows = new();
+
+    /// 0 to 1: how much lamplight falls on a place, from the lanterns and whatever glows. Only the lamp's near reach counts: beyond it the night is dark again.
+    public float Lamplight(Vector3 p)
+    {
+        float sum = 0;
+        void Add(Light l)
+        {
+            if (!l || !l.isActiveAndEnabled || l.intensity <= 0) return;
+            // Full in the near half of its range, gone at its end.
+            sum += Mathf.Clamp01((1 - Vector3.Distance(l.transform.position, p) / Mathf.Max(1, l.range)) * 1.6f);
+        }
+        if (lamps != null) foreach (var l in lamps) Add(l);
+        foreach (var l in Glows) Add(l);
+        return Mathf.Clamp01(sum);
+    }
+
+    /// The water a burning lamp stands at, within `near` metres of the walker: under it, or the nearest open water a step or two away; null if no lamp is by the water.
+    public Vector3? LampOnWater(float near)
+    {
+        if (lamps == null || During(20.3f, 5) < 0.3f) return null;
+        foreach (var l in lamps)
+        {
+            if (!l || !l.isActiveAndEnabled || new Vector2(l.transform.position.x - Feet.x, l.transform.position.z - Feet.z).magnitude > near) continue;
+            var at = l.transform.position;
+            for (float r = 0; r <= 3; r += 0.5f)
+                for (int a = 0; a < (r == 0 ? 1 : 8); a++)
+                {
+                    var p = at + Quaternion.Euler(0, a * 45, 0) * Vector3.forward * r;
+                    if (Depth(p) > 0.25f) { p.y = Still(p); return p; }
+                }
+        }
+        return null;
+    }
+
     /// Towards the sun, or zero when it is down.
     public Vector3 Sunward => sun && sun.isActiveAndEnabled && sun.transform.forward.y < -0.02f ? -sun.transform.forward : Vector3.zero;
 

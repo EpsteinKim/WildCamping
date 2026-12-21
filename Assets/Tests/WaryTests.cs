@@ -4,6 +4,17 @@ using UnityEngine;
 public class WaryTests
 {
     [Test]
+    public void ByNightOnlyLamplightShowsAFish()
+    {
+        var eye = new Vector3(3, 1.7f, 0);
+        var fish = new Vector3(0, -0.5f, 0);
+        float dark = Wary.Sight(eye, fish, 0, Vector3.zero, 1, 0, false), lit = Wary.Sight(eye, fish, 0, Vector3.zero, 1, 0, false, 1);
+        Assert.That(dark, Is.LessThan(0.25f));
+        Assert.That(lit, Is.GreaterThan(0.6f));
+        Assert.That(Wary.Sight(eye, fish, 0, Vector3.zero, 1, 0, false, 0.3f), Is.InRange(dark, lit));
+    }
+
+    [Test]
     public void AFishIsSeenWithTheSunBehindAndLostInItsGlare()
     {
         var sun = new Vector3(1, 0.5f, 0).normalized; // low, to +x

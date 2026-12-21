@@ -758,6 +758,30 @@ def kinds():
     save("Frame/advance", edges(put(clicks(9, 0.32, 0.8, (2600, 4300, 6900), True)[:int(0.32 * SR)] * 0.4, sweep([(0, 900, 0), (0.5, 1500, 1), (1, 900, 0)], 0.7, 0.32) * 0.05, 0), 0.003, 0.05), -30)
     for i in range(2): save(f"Frame/focus_{i}", edges(clicks(3, 0.12, 0.6, (3100, 5200, 8300), False)[:int(0.12 * SR)], 0.002, 0.03), -34)
     for i, (a, b) in enumerate(((500, 1700), (700, 2200))): save(f"Frame/strap_{i}", sweep([(0, a, 0), (0.4, b, 1), (1, a, 0)], 0.8, 0.35), -31)
+    # The hook comes out of the jaw: a small wet give and the tick of the barb.
+    for i in range(3):
+        x = put(silence(0.25), noise(0.04, 800, 4000) * fade(0.04, 0.01) * 0.3, 0)
+        save(f"Fishing/unhook_{i}", edges(put(x, ring([rng.uniform(4200, 5600), 8300], [0.003, 0.0015], [1, 0.4], 0.03), rng.uniform(0.02, 0.04), 0.6), 0.001, 0.05), -33)
+    # A karabiner snaps into the eye of a piton.
+    for i in range(3):
+        x = put(silence(0.35), ring([rng.uniform(2900, 3500), 5100, 7700], [0.012, 0.008, 0.004], [1, 0.6, 0.4], 0.3), 0)
+        save(f"Climb/clip_{i}", edges(put(x, ring([rng.uniform(1900, 2300), 4400], [0.02, 0.01], [0.7, 0.4], 0.3), rng.uniform(0.05, 0.08), 0.6), 0.0005, 0.08), -27)
+    # A piton torn out: the crack gives, the steel rings, grit runs after it.
+    for i in range(2):
+        x = put(silence(1.2), noise(0.06, 300, 5000) * fade(0.06, 0.012), 0, 0.8)
+        put(x, ring([rng.uniform(1500, 1900), 3700, 6100], [0.25, 0.12, 0.05], [1, 0.5, 0.3], 0.9), 0.01, 0.5)
+        save(f"Climb/rip_{i}", edges(put(x, crunch(0.6, 25, 1500, 7000), 0.08, 0.35), 0.0005, 0.2), -21)
+    # The rope takes a fall: it comes taut with a groan through the karabiner and thrums.
+    for i in range(2):
+        t = np.arange(int(0.9 * SR)) / SR
+        thrum = np.sin(2 * np.pi * rng.uniform(85, 110) * t) * np.exp(-t / 0.25) * (1 + 0.3 * np.sin(2 * np.pi * 7 * t))
+        x = put(silence(1.1), sweep([(0, 300, 0), (0.15, 900, 1), (1, 400, 0)], 0.8, 0.4) * 0.4, 0)
+        put(x, creak(0.3, 40, 70, (260, 610, 1100)), 0.02, 0.5)
+        save(f"Climb/rope_{i}", edges(put(x, thrum, 0.03, 0.8), 0.003, 0.2), -22)
+    # The body against rock: cloth and a dull knock.
+    for i in range(3):
+        x = put(silence(0.45), noise(0.08, 200, 2500) * fade(0.08, 0.02) * 0.5, 0)
+        save(f"Climb/bump_{i}", edges(put(put(x, ring([rng.uniform(90, 130), 240], [0.03, 0.015], [1, 0.4], 0.2), 0, 0.8), sweep([(0, 700, 0), (0.3, 1800, 1), (1, 900, 0)], 0.8, 0.25) * 0.3, 0.01), 0.002, 0.08), -24)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

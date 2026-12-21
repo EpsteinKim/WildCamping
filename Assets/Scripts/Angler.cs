@@ -660,6 +660,7 @@ public partial class Angler : MonoBehaviour
         if (letting > Down + 0.35f && !unhooked)
         {
             unhooked = true;
+            Did?.Invoke(TackleSound.Unhook, fish.transform.position);
             NewRig();
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }

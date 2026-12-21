@@ -24,20 +24,21 @@ public static class Lamplight
 
     static bool Night => Save.Clock() % 24 is > 20.5 or < 4.8;
 
+    /// Water within a step of it, as the player sees the edge; the lit water to fish is found out along that way (Lies.LampWater).
     static bool ByWater(Vector3 p)
     {
         float level = Wildlife.Still(p);
         if (Mathf.Abs(p.y - level) > 1.5f) return false;
         var ground = Terrain.activeTerrain;
         if (!ground) return false;
-        for (int i = 0; i < 12; i++)
-        {
-            var q = p + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * 2.5f;
-            if (ground.SampleHeight(q) + ground.transform.position.y < level - 0.2f) { Toward = q - p; Toward = new Vector3(Toward.x, 0, Toward.z).normalized; return true; }
-        }
-        return false;
+        if (!Lies.LampWater(q => level - (ground.SampleHeight(q) + ground.transform.position.y), p, out var toward, out var spot)) return false;
+        (Toward, Water) = (toward, new Vector3(spot.x, level, spot.z));
+        return true;
     }
 
+    /// The lit water deep enough for fish, on the water's surface: where they gather (Wildlife.LampOnWater) and the bites come.
+    public static Vector3 Water { get; private set; }
+
     /// How much of the lit edge a place on the water is in, 0 to 1.
-    public static float Edge(Vector3 p) => At is { } lamp ? Lies.LampEdge(new Vector2(p.x - lamp.x, p.z - lamp.z).magnitude) : 0;
+    public static float Edge(Vector3 p) => At is { } lamp ? Lies.LampLit(lamp, Water, p) : 0;
 }

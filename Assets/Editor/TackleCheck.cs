@@ -637,14 +637,16 @@ public static class TackleCheck
         lantern.Begin(camper);
         var stand = shore + new Vector3(2.2f, 0, 0);
         stand.y = Ground(stand);
-        Call(lantern, "Drop", new Pose(shore + new Vector3(0.6f, Ground(shore + new Vector3(0.6f, 0, 0)) - shore.y, 1.2f), Quaternion.identity));
+        // At the water's edge straight out from the camp, where a player sets it down: the first dry ground in from the shore point.
+        var edge = shore; while (Ground(edge) < 0) edge.x += 0.1f;
+        Call(lantern, "Drop", new Pose(new Vector3(edge.x + 0.2f, Ground(edge + new Vector3(0.2f, 0, 0)), edge.z), Quaternion.identity));
         Call(lantern, "Light", true);
         Stand(stand, shore + new Vector3(-6, 0, 0));
         for (int i = 0; i < 90; i++) Step();
         angler.Hold = true; for (int i = 0; i < 2; i++) Step(); // a flick, into the edge of the light
         angler.Hold = false; for (int i = 0; i < 300; i++) Step();
         var f = angler.Sim.FloatPosition;
-        Debug.Log($"NIGHT lamp {Lamplight.At}, float {f - shore}, edge {Lamplight.Edge(f):0.00}");
+        Debug.Log($"NIGHT lamp {Lamplight.At}, lit water {Lamplight.Water - shore} {-Ground(Lamplight.Water):0.00} m deep, float {f - shore}, edge {Lamplight.Edge(f):0.00}");
         Stand(stand + new Vector3(1.5f, 0, 2.5f), f + Vector3.up * 0.3f); // a step back and aside: the lantern in the picture too
         var onWater = player.GetComponent<LampOnWater>();
         onWater.SendMessage("Update"); // not called outside play

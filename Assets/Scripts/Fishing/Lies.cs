@@ -78,4 +78,39 @@ public static class Lies
 
     /// At night, from the distance in metres to a lantern standing by the water: small things gather in its light, and the bigger fish hunt at its edge, 2.5 to 6 m out.
     public static float LampEdge(float far) => Ease(1.2f, 2.5f, far) * Ease(8, 6, far);
+
+    /// A lantern set down by water: whether there is water within 1.5 m of it (the edge the player sees), which way it lies, and the lit water
+    /// out along that way where it first gets 0.6 m deep (at most 8 m out): there the fish gather and the bites come. `depth` is negative on land.
+    public static bool LampWater(Func<Vector3, float> depth, Vector3 lamp, out Vector3 toward, out Vector3 spot)
+    {
+        (toward, spot) = (Vector3.zero, lamp);
+        for (float r = 0.5f; r <= 1.5f && toward == Vector3.zero; r += 0.5f)
+        {
+            float best = 0.05f; // the way the water is deepest, which is the way the shore falls
+            for (int a = 0; a < 24; a++)
+            {
+                var way = Quaternion.Euler(0, a * 15, 0) * Vector3.forward;
+                float d = depth(lamp + way * r);
+                if (d > best) (best, toward) = (d, way);
+            }
+        }
+        if (toward == Vector3.zero) return false;
+        float deepest = -1;
+        for (float r = 1; r <= 8; r += 0.5f)
+        {
+            var p = lamp + toward * r;
+            float d = depth(p);
+            if (d > deepest) (deepest, spot) = (d, p);
+            if (d >= 0.6f) break;
+        }
+        return true;
+    }
+
+    /// How much of the lit water a place is in: the ring 2.5 to 6 m round the lantern, and round the deep enough water its light reaches.
+    public static float LampLit(Vector3 lamp, Vector3 spot, Vector3 p)
+    {
+        float ring = LampEdge(new Vector2(p.x - lamp.x, p.z - lamp.z).magnitude);
+        float pool = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(3.5f, 6, new Vector2(p.x - spot.x, p.z - spot.z).magnitude));
+        return Mathf.Max(ring, pool);
+    }
 }

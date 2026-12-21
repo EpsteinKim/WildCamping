@@ -356,6 +356,21 @@ public class TackleTests
         Assert.That(Tomorrow.Mist(5 * 24 + 23.9), Is.LessThan(0.05f), "gone before midnight");
     }
 
+    /// The camp's beach shelves 9 cm a metre: a lantern set a step up from the water's edge is by the water, and its lit water is found where it is deep enough.
+    [Test]
+    public void ALanternAtTheCampsEdgeLightsWaterDeepEnough()
+    {
+        float Beach(Vector3 p) => -0.09f * p.x; // water to -x, the edge at x = 0
+        var lamp = new Vector3(0.5f, 0, 0);
+        Assert.That(Lies.LampWater(Beach, lamp, out var toward, out var spot), Is.True, "half a metre up the beach");
+        TestContext.WriteLine($"toward {toward}, lit water {spot}, {Beach(spot):0.00} m deep");
+        Assert.That(Vector3.Angle(toward, Vector3.left), Is.LessThan(35));
+        Assert.That(Beach(spot), Is.GreaterThanOrEqualTo(0.6f));
+        Assert.That(Vector3.Distance(spot, lamp), Is.LessThanOrEqualTo(8));
+        Assert.That(Lies.LampLit(lamp, spot, spot), Is.EqualTo(1), "the fish are where the light reaches the deep enough water");
+        Assert.That(Lies.LampWater(Beach, new Vector3(3, 0, 0), out _, out _), Is.False, "three metres up the beach is not by the water");
+    }
+
     [Test]
     public void TheRiseTellsWhatIsEaten()
     {

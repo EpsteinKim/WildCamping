@@ -24,6 +24,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _FallWater:
+        m_Texture: {fileID: 2800000, guid: c8e5324a1003a4b788b99df3251996f7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _StreamNoise:
         m_Texture: {fileID: 2800000, guid: 01b78c95b609d4a3b8ce155e8e5985d6, type: 2}
         m_Scale: {x: 1, y: 1}
@@ -31,6 +35,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Kind: 0
+    - _Mark: 2
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

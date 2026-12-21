@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: pebble
   m_DiffuseTexture: {fileID: 2800000, guid: 6943f27203f5a46c88023dce76031299, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 5a2c3631bcc0343bc9c64a4673c2f539, type: 3}
-  m_MaskMapTexture: {fileID: 0}
+  m_MaskMapTexture: {fileID: 2800000, guid: 78403fcbecd11446b9832a5e69d29777, type: 3}
   m_TileSize: {x: 3, y: 3}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}

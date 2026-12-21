@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: forest
   m_DiffuseTexture: {fileID: 2800000, guid: d8106d034db834e9daaa370e33110901, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: fe4fd89116b9b42009b73094a6255992, type: 3}
-  m_MaskMapTexture: {fileID: 0}
+  m_MaskMapTexture: {fileID: 2800000, guid: f75789928a5ab474d9e009c218ef6c89, type: 3}
   m_TileSize: {x: 4, y: 4}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}

@@ -29,7 +29,7 @@ public class StoneSounds : MonoBehaviour
     {
         float dt = Mathf.Min(Time.deltaTime, 0.1f), level = SoundLevels.Effects;
         var fire = camper.fire.Sim;
-        float hot = stone.Laid ? Mathf.InverseLerp(85, 175, fire.SlabHeat) : 0, steam = 0, spit = 0;
+        float hot = fire.Slab ? Mathf.InverseLerp(85, 175, fire.SlabHeat) : 0, steam = 0, spit = 0;
         foreach (var p in stone.On.pieces)
         {
             bool was = held.TryGetValue(p, out bool h) && h;
@@ -58,9 +58,9 @@ public class StoneSounds : MonoBehaviour
         if (Random.value < fry * fry * 2.5f * dt) Voices.Play(pops, stone.slab.position + Random.insideUnitSphere * 0.1f, Mathf.Lerp(0.04f, 0.3f, Mathf.Pow(Random.value, 3)), 1.2f, 1.7f, 0.2f);
 
         // Water on a stone that is hot enough skates about on its own steam and is gone.
-        float drops = stone.Laid ? fire.SlabWet * Mathf.InverseLerp(70, 130, fire.SlabHeat) : 0;
+        float drops = fire.Slab ? fire.SlabWet * Mathf.InverseLerp(70, 130, fire.SlabHeat) : 0;
         dancing.pitch = Mathf.Lerp(0.85f, 1.15f, hot);
         Voices.Run(dancing, drops < 0.01f ? 0 : level * 0.6f * Mathf.Sqrt(drops));
-        Voices.Run(ticking, stone.Laid ? level * 0.3f * Mathf.Sqrt(fire.Rain) * (1 - hot) : 0);
+        Voices.Run(ticking, fire.Slab ? level * 0.3f * Mathf.Sqrt(fire.Rain) * (1 - hot) : 0);
     }
 }

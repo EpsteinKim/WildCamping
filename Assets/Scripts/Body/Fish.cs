@@ -81,12 +81,39 @@ public class Fish : MonoBehaviour
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
         (Life, hanging, moved) = (1, false, false);
+        Wet(1);
+    }
+
+    Material[] skins;
+    float[] smooth;
+    float dry, shownDry = -1;
+
+    /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.
+    public float Dry => dry;
+
+    // Each fish gets its own materials once, so that drying changes only it.
+    void Wet(float by)
+    {
+        dry = Mathf.Clamp01(dry - by);
+        if (Mathf.Abs(dry - shownDry) < 0.02f) return;
+        shownDry = dry;
+        if (skins == null)
+        {
+            skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
+            smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
+        }
+        for (int i = 0; i < skins.Length; i++)
+        {
+            skins[i].SetFloat("_Smoothness", Mathf.Lerp(Mathf.Min(0.92f, smooth[i] + 0.32f), smooth[i] * 0.7f, dry));
+            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", Mathf.Lerp(0.85f, 0.1f, dry));
+        }
     }
 
     /// In the water with the snout at `at`. `fight` is 0 for calm swimming, 1 for a hooked fish pulling with all it has.
     public void Swim(Vector3 at, float fight, float dt)
     {
         clock += dt;
+        if (dry > 0) Wet(dt * 3);
         if (!moved) { lastAt = at; moved = true; }
         var way = at - lastAt;
         lastAt = at;
@@ -136,6 +163,7 @@ public class Fish : MonoBehaviour
         }
         hung += dt;
         Life = Mathf.Exp(-hung / 9);
+        Wet(-dt / 85);
         flap = Mathf.Max(0, flap - dt / 0.75f);
         if ((nextFlap -= dt) < 0)
         {
@@ -180,6 +208,7 @@ public class Fish : MonoBehaviour
         if (!hanging) { hanging = true; (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
         Life = Mathf.Exp(-hung / 25);
+        Wet(-dt / 85);
         flap = Mathf.Max(0, flap - dt / 1.7f);
         if ((nextFlap -= dt) < 0) { (flap, flapSide) = (1, -flapSide); nextFlap = Random.Range(4f, 7.5f); }
         Kick = Mathf.Sin(Mathf.PI * flap) * Mathf.Lerp(0.4f, 1, Life);

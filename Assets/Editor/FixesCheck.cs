@@ -205,6 +205,11 @@ public static class FixesCheck
         var into = mouth - course.center; into.y = 0; into.Normalize();
         Stand(mouth + into * 4 + Vector3.up * 1.5f);
         Shot("rill-near", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        Debug.Log($"WETNESS {Shader.GetGlobalFloat("_Wetness")} rain eye {Shader.GetGlobalVector("_RainEye")}");
+        float wetness = Shader.GetGlobalFloat("_Wetness");
+        Shader.SetGlobalFloat("_Wetness", 0);
+        Shot("rill-near-dry", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        Shader.SetGlobalFloat("_Wetness", wetness);
         var tarnWater = GameObject.Find("Tarn water");
         tarnWater.SetActive(false);
         Shot("rill-near-nowater", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);

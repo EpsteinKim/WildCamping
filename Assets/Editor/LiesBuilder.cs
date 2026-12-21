@@ -394,13 +394,27 @@ public static class LiesBuilder
         for (int i = 0; i < parts.Length; i++)
         {
             parts[i].sharedMaterials = parts[i].sharedMaterials.Select(_ => skin).ToArray();
-            if (i > 0) parts[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
-        var group = go.AddComponent<LODGroup>();
-        group.SetLODs(parts.Select((r, i) => new LOD(until[i], new Renderer[] { r })).ToArray());
-        group.fadeMode = LODFadeMode.CrossFade;
-        group.RecalculateBounds();
+        Shaded(go, parts, until);
         return go;
     }
-}
 
+    /// Levels for a model whose meshes `parts` go from near to far. Only a copy of the second level casts the shadow, at the two near levels, as the forest's firs do: the near mesh would be drawn again in every shadow map.
+    internal static void Shaded(GameObject go, MeshRenderer[] parts, float[] until)
+    {
+        Renderer shade = null;
+        foreach (var r in parts) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (parts.Length > 1)
+        {
+            var copy = Object.Instantiate(parts[1].gameObject, parts[1].transform.parent);
+            copy.name = parts[1].name.Replace("_LOD", "_shadow");
+            shade = copy.GetComponent<MeshRenderer>();
+            shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        }
+        else if (parts.Length == 1) parts[0].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        var group = go.AddComponent<LODGroup>();
+        group.SetLODs(parts.Select((r, i) => new LOD(until[i], i < 2 && shade ? new Renderer[] { r, shade } : new Renderer[] { r })).ToArray());
+        group.fadeMode = LODFadeMode.CrossFade;
+        group.RecalculateBounds();
+    }
+}

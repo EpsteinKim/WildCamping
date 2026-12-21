@@ -162,7 +162,7 @@ public static class PlacesBuilder
             var tree = Model("dead_fir_" + stand % 3, Bare);
             tree.transform.SetPositionAndRotation(new Vector3(p.x, y - 0.35f, p.y), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)) * (stand % 6 == 5 ? Quaternion.Euler(17, 0, 0) : Quaternion.identity));
             tree.transform.localScale = new Vector3(girth, tall, girth);
-            Lods(tree, 0.5f, 0.2f, 0.004f);
+            LiesBuilder.Shaded(tree, tree.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray(), new[] { 0.5f, 0.2f, 0.004f });
             var trunk = tree.AddComponent<CapsuleCollider>();
             trunk.radius = 0.16f; trunk.height = 10; trunk.center = Vector3.up * 5;
             stand++;

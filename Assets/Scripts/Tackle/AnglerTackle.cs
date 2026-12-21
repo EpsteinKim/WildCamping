@@ -367,12 +367,30 @@ public partial class Angler
     void ChooseFly()
     {
         if (!pouch) pouch = GetComponent<Pouch>();
-        if (Way != Tackle.Fly || !Idle || cast.Casting || cast.Wet || (pouch && pouch.Open)) return;
+        if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Wheel;
         if (wheel == 0) return;
+        if (cast.Wet) { Mend(); return; } // on the water the same wheel mends the line
         Tie(Pattern + (wheel > 0 ? 1 : -1));
         Did?.Invoke(TackleSound.Change, tip);
         Say(Hatches.Flies[Pattern] + "를 달았다");
+    }
+
+    float mended;
+
+    /// The rod tip rolls the line's belly over upstream (FlyLine.Mend), once in a moment; on still water there is nothing to mend against.
+    void Mend()
+    {
+        if (Time.time - mended < 0.6f) return;
+        var current = Vector3.zero;
+        for (int i = 0; i < cast.Count; i++) current += cast.Flow[i];
+        current /= Mathf.Max(1, cast.Count);
+        current.y = 0;
+        if (current.magnitude < 0.15f) return;
+        mended = Time.time;
+        cast.Mend(-current, 1.5f);
+        bendSpeed += -current.normalized * 3 + Vector3.up * 2; // the flick that does it
+        Did?.Invoke(TackleSound.Strip, tip);
     }
 
     void TackleTick(float dt, bool pressed)
@@ -530,6 +548,7 @@ public partial class Angler
         }
         if (down && cast.Length < FlyLine.Least + 0.8f) Hint.Once("fly short", "줄을 너무 많이 감았다. 다시 던지세요");
         lies = down;
+        if (down && chase == null && drag > 0.25f && Brook.Level(at) > 0.3f) Hint.Once("mend", "줄이 물살에 휘어 파리를 끈다. 휠을 굴려 줄을 물살 위쪽으로 고쳐 놓으세요");
         if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;

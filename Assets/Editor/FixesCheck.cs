@@ -100,4 +100,26 @@ public static class FixesCheck
         File.WriteAllText("Logs/spring-ground.txt", line);
         Debug.Log("SPRING GROUND CHECKED " + line);
     }
+
+    /// What lies under the pale straight lines in WallCheck's far-low picture (1600 x 900, pixels from the top left).
+    public static void Lines()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        foreach (var c in GameObject.Find("North wall").GetComponentsInChildren<MeshCollider>(true)) c.enabled = true;
+        Physics.SyncTransforms();
+        var cam = Camera.main;
+        cam.targetTexture = new RenderTexture(1600, 900, 24);
+        Vector3 from = new(75, 520, 1560), to = new(70, 500, 1650);
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+        cam.fieldOfView = 70;
+        var log = new StringWriter();
+        foreach (var (x, y) in new[] { (650, 470), (700, 470), (760, 470), (700, 462), (700, 478), (870, 540), (900, 570), (700, 300), (850, 300), (700, 385), (900, 385), (650, 520), (650, 420) })
+        {
+            var ray = cam.ScreenPointToRay(new Vector3(x, 900 - y, 0));
+            var hits = Physics.RaycastAll(ray, 400).OrderBy(h => h.distance).Take(2);
+            log.WriteLine($"({x},{y}): " + string.Join(" | ", hits.Select(h => $"{h.collider.name} at {h.point} {h.distance:0.0} m, up {Vector3.Angle(h.normal, Vector3.up):0}deg")));
+        }
+        File.WriteAllText("Logs/lines.txt", log.ToString());
+        Debug.Log("LINES PROBED\n" + log);
+    }
 }

@@ -1,0 +1,91 @@
+using System.IO;
+using System.Linq;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// Reading the water from the bank: what a player scanning the lake sees of feeding fish at 10, 25 and 50 m, at dawn, noon and dusk.
+/// Tools/unity.sh ReadingCheck.Dawn "READING SEEN" (and Noon, Dusk): pictures in Logs/reading/NN. The scene is not saved.
+public static class ReadingCheck
+{
+    static Camera cam;
+    static Wildlife w;
+    static RenderTexture rt;
+    static string folder;
+
+    public static void Dawn() => Run(5.6);
+    public static void Noon() => Run(12.5);
+    public static void Dusk() => Run(19.3);
+
+    static void Run(double hour)
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        BodyBuilder.Add(player, ground);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        Wildlife.Hour = () => (float)(hour % 24);
+        w = Object.FindAnyObjectByType<Wildlife>();
+        cam = Camera.main;
+        w.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+        foreach (var s in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) s.decalRegionAnchor = cam.transform;
+        // On the usual bank, looking out over the lake.
+        var p = player.transform.position;
+        while (ground.SampleHeight(p) + ground.transform.position.y > 0.05f) p.x -= 0.25f;
+        p.x += 1; p.y = ground.SampleHeight(p) + ground.transform.position.y;
+        player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -90, 0));
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+        Physics.SyncTransforms();
+        w.water.deformationRes = WildlifeBuilder.LakeRings; // the scene may be older than the builder
+        Debug.Log($"READING deformation {w.water.deformationRes} over {w.water.decalRegionSize}");
+        w.Begin();
+        var rings = w.Get<Rings>();
+        typeof(Rings).GetField("wait", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(rings, 1e9f);
+        rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt;
+        cam.fieldOfView = 50;
+        int n = 1;
+        while (Directory.Exists(folder = $"Logs/reading/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+
+        var eye = cam.transform.position;
+        var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+        Vector3 At(float far, float angle) { var q = eye + Quaternion.Euler(0, angle, 0) * ahead * far; q.y = Wildlife.Still(q); return q; }
+        var spots = new[] { At(10, -14), At(25, 4), At(50, 12) };
+        cam.transform.LookAt(At(25, 0));
+        for (int i = 0; i < 30; i++) cam.Render(); // let the exposure settle
+        void Tick(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) w.Tick(1 / 60f); }
+        void Shot(string name) { BodyCheck.Render(cam, 24); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; }
+
+        if (System.IO.File.Exists("Logs/reading/test"))
+        {
+            var near = At(6, 0);
+            rings.Drop(near, 3, 1.3f);
+            Tick(0.4f);
+            var d = w.GetComponentsInChildren<UnityEngine.Rendering.HighDefinition.WaterDecal>(true).Where(x => x.gameObject.activeSelf).ToArray();
+            Debug.Log($"READING water {w.water.name} deformation {w.water.deformation} region {w.water.decalRegionSize} anchor {w.water.decalRegionAnchor}, decals on {d.Length}: {string.Join(" ", d.Select(x => $"{x.transform.position} {x.regionSize} amp {x.amplitude:0.000} mat {x.material?.name}"))}");
+            cam.transform.LookAt(near); Shot("0-test-near-ring");
+            cam.transform.LookAt(At(25, 0));
+        }
+        // A sip at each distance (Risers: a small trout taking a fly), seen half a second on.
+        foreach (var s in spots) rings.Drop(s, 0.9f, 0.4f);
+        Tick(0.8f); Shot("1-sips-10-25-50m");
+        Tick(4);
+        // A splashy rise of a trout of a kilo, as Risers draws it with its rings, a third of a second after it breaks the surface.
+        var trout = Species.Of("무지개송어");
+        float after = spots.Max(s => w.Get<Risers>().Show(s, trout, 1));
+        Tick(after + 0.35f); Shot("2-rises-of-a-1kg-trout");
+        Tick(4);
+        // Small fry bursting apart (Signs: by a boulder), then a crucian's feeding dimples, as Signs lays them out.
+        foreach (var s in spots)
+            for (int k = 0; k < 9; k++) rings.Drop(s + Quaternion.Euler(0, Random.Range(-50f, 50f), 0) * Vector3.forward * (1.2f + k * 0.16f), Random.Range(0.25f, 0.5f), 0.4f);
+        Tick(0.35f); Shot("3-fry-bursting");
+        Tick(4);
+        foreach (var s in spots)
+            for (int k = 0; k < 4; k++) rings.Drop(s + new Vector3(Random.Range(-0.3f, 0.3f), 0, k * 0.06f), 0.28f, 0.22f);
+        Tick(0.4f); Shot("4-dimples");
+        Debug.Log($"READING on screen {string.Join(" ", spots.Select(s => (Vector2)cam.WorldToViewportPoint(s)))}, risers {w.Get<Risers>() != null}");
+        Debug.Log($"READING at {hour}: spots {string.Join(" ", spots.Select(s => $"{Vector3.Distance(eye, s):0}m"))}");
+        Debug.Log("READING SEEN " + Path.GetFullPath(folder));
+    }
+}

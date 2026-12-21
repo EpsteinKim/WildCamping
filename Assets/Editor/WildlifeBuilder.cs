@@ -10,6 +10,9 @@ using UnityEngine.Rendering.HighDefinition;
 /// Imports the animals made by Tools/make_wildlife.py and puts their keeper into the scene. Call it after the forest, camp and cliff.
 public static class WildlifeBuilder
 {
+    /// 3 cm a texel over the 60 m patch: at 512 (12 cm) a sip's ripples, some 15 cm apart, fell between the texels and no ring showed beyond a few metres (Logs/reading).
+    public const WaterSurface.WaterDecalRegionResolution LakeRings = WaterSurface.WaterDecalRegionResolution.Resolution2048;
+
     const string Art = "Assets/Art/Wildlife/", World = "Assets/World/wild_";
 
     [Serializable] class PoseFile { public string[] bones; public PoseLine[] poses; }
@@ -22,7 +25,7 @@ public static class WildlifeBuilder
         w.water = GameObject.Find("Lake").GetComponent<WaterSurface>();
         // Rings are ripples in the water itself, in a patch that follows the camera.
         w.water.deformation = true;
-        w.water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution512;
+        w.water.deformationRes = LakeRings;
         w.water.decalRegionSize = new Vector2(60, 60); // as far as Rings.Drop and Appetite.Rises reach
         // The pond shows the rings of its char too. It is small and only drawn from near.
         if (GameObject.Find("Mirror pond") is { } mirror)

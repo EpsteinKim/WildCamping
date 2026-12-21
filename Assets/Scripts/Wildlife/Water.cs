@@ -74,7 +74,7 @@ public class Rings : Creature
         float chop = Mathf.Clamp01((Wind.Force - 3) / 6); // Wind.Speed is an ordinary afternoon
         reach *= 1 + 0.25f * chop;
         var o = pool[next++ % pool.Length];
-        o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = 0.055f * force * (1 + 1.6f * chop);
+        o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = Mathf.Min(0.09f * force * (1 + 1.6f * chop), 0.19f); // drawn longer than real ripples (3 cm texels), so they stand higher to slope as much; no higher than the biggest was before
         o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);

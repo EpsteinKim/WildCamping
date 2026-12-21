@@ -363,17 +363,20 @@ public static class HoldingCheck
     /// Tools/unity.sh HoldingCheck.BrookDawn "HOLDING SEEN" (and BrookDusk); pictures in Logs/holding/<time>-brook-<hour>.
     public static void BrookDawn() => Reading(5.6f);
     public static void BrookDusk() => Reading(19.3f);
+    /// The brook's rings in steady rain, in the afternoon.
+    public static void BrookRain() => Reading(15, 1);
 
-    static void Reading(float hour)
+    static void Reading(float hour, float wet = 0)
     {
         Open();
         Object.FindAnyObjectByType<Trees>().Spawn();
         foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
-        string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-brook-{hour:0.0}";
+        string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-brook-{hour:0.0}{(wet > 0 ? "-rain" : "")}";
         Directory.CreateDirectory(folder);
         var cam = Camera.main;
         var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         Set(hour);
+        if (wet > 0) ReadingCheck.Raining(wet);
         // A long reach of the lower brook: stand on its bank beside one node and look down the water to the nodes 10 and 25 m on.
         var run = global::Brook.Down;
         // Where rings are looked for: smooth glides and pools, not riffles. The 10 and 25 m points both on slow water, the reach as straight as can be.
@@ -393,7 +396,9 @@ public static class HoldingCheck
         cam.transform.rotation = Quaternion.LookRotation((near + far_) / 2 - cam.transform.position);
         void Shot(string name)
         {
-            BodyCheck.Render(cam, 22);
+            for (int i = 0; i < 21; i++) { ReadingCheck.RainFrame(); cam.Render(); }
+            ReadingCheck.RainFrame();
+            BodyCheck.Render(cam, 1);
             RenderTexture.active = rt;
             var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
@@ -413,6 +418,7 @@ public static class HoldingCheck
         rings.Drop(near, 1.6f, 1); rings.Drop(far_, 1.6f, 1);
         for (float t = 0; t < 0.6f; t += Dt) life.Tick(Dt);
         Shot("2-rises-10-25m");
+        if (wet > 0) { Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder)); return; }
         // A masu at each distance, feeding in its lane: pictured as it turns to take.
         foreach (var (name, at) in new[] { ("3-masu-flash-10m", near), ("4-masu-flash-25m", far_) })
         {

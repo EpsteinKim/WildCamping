@@ -61,6 +61,33 @@ public class StoneTests
         Assert.That(Cook(220, 60, 60, step: 1 / 25f).right.Brown, Is.EqualTo(Cook(220, 60, 60, step: 1 / 120f).right.Brown).Within(0.03f));
     }
 
+    static Platter.Piece Done(string kind, float cooked, float kg = 0.4f) => new()
+    {
+        food = Food.Fish, kind = kind, kg = kg,
+        left = new CookingSim.Side { Wet = 0, Cooked = cooked, Brown = 0.8f, Temperature = 80 },
+        right = new CookingSim.Side { Wet = 0, Cooked = cooked, Brown = 0.8f, Temperature = 80 },
+    };
+
+    [Test]
+    public void EachKindTastesOfItself()
+    {
+        Flavour.Tasted.Clear();
+        var on = new Platter();
+        var carp = Done("잉어", 1.0f);
+        on.pieces.Add(carp);
+        Assert.That(on.Taste(carp), Does.Contain("흙내"), "a carp cooked only just still tastes of the bottom");
+        Assert.That(Flavour.Tasted, Does.Not.Contain("잉어"));
+        carp.garlic = true;
+        Assert.That(on.Taste(carp), Does.Not.Contain("흙내"), "wild garlic takes it away");
+        Assert.That(on.Taste(Done("잉어", 1.5f)), Does.StartWith("잉어는"), "and so does long cooking");
+        Assert.That(on.Taste(Done("쏘가리", 1.0f)), Does.StartWith("쏘가리는 살이 희고 달다"));
+        Assert.That(Flavour.Tasted, Is.EquivalentTo(new[] { "잉어", "쏘가리" }));
+        Assert.That(on.Taste(Done("빙어", 1.0f, 0.02f)), Does.Contain("통째로"));
+        Assert.That(on.Warms(Done("메기", 1)), Is.GreaterThan(on.Warms(Done("쏘가리", 1))), "an oily fish keeps one warm longer");
+        Assert.That(on.Taste(Done("", 1)), Does.Contain("결대로"), "a kind without a line keeps the old words");
+        Flavour.Tasted.Clear();
+    }
+
     [Test]
     public void HerbsGiveTheirTasteToWhatLiesBesideThem()
     {

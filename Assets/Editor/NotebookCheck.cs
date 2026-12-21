@@ -31,6 +31,8 @@ public static class NotebookCheck
         Caught("산천어", 0.22f, 2 * day + 10, "개울 웅덩이");
         Caught("열목어", 1.6f, 5 * day + 7.5, "폭포 밑", true);
         Save.Clock = () => 7 * day;
+        Flavour.Tasted.Clear();
+        foreach (var k in new[] { "무지개송어", "잉어", "쏘가리", "빙어" }) Flavour.Ate(k); // eaten, done right
         int n = 1; string folder;
         while (Directory.Exists(folder = $"Logs/notebook/{n:00}")) n++;
         Directory.CreateDirectory(folder);

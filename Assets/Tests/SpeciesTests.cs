@@ -188,6 +188,12 @@ public class SpeciesTests
     }
 
     [Test]
+    public void EveryKindThatCanBeKeptHasATaste()
+    {
+        foreach (var s in Species.All.Where(s => !s.spared)) Assert.That(Flavour.For(s.name).line, Is.Not.Null, s.name + " has no taste written");
+    }
+
+    [Test]
     public void EveryEntryIsWhole()
     {
         Assert.That(Species.All.Select(s => s.name).Distinct().Count(), Is.EqualTo(Species.All.Length));

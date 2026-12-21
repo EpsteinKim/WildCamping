@@ -85,11 +85,13 @@ public class Platter
         if (pieces.Exists(h => h.Herb && h.cooked > 4)) return "잘 익었는데 곁에서 탄 풀 맛이 배었다";
         if (mushroom) return p.garlic ? "산마늘 향이 밴 버섯이 쫄깃하다. 숲 맛이 난다" : p.berries ? "구수한 버섯에 베리즙이 스며 달고 시다" : "물기가 빠진 버섯이 쫄깃하고 구수하다";
         if (p.garlic && p.berries) return "알싸하고 새콤한 즙이 살에 배었다. 손가락까지 핥게 된다";
-        if (p.garlic) return "산마늘 향이 기름에 배었다. 비린내가 하나도 없다";
+        if (p.garlic) { if (p.Sim.Is == Doneness.Right) Flavour.Ate(p.kind); return "산마늘 향이 기름에 배었다. 비린내가 하나도 없다"; }
         if (p.berries) return "터진 베리가 살에 스며 새콤하다. 뜻밖에 잘 어울린다";
+        if (Flavour.StillMuddy(p.kind, p.left.Cooked, p.right.Cooked, p.garlic)) return "익긴 했는데 흙내가 난다. 더 오래 익히거나 산마늘을 곁들일 걸 그랬다";
+        if (Flavour.For(p.kind).line is { } line) { Flavour.Ate(p.kind); return line; }
         return p.whole ? "돌에 닿은 껍질이 바삭하다. 작은 가시까지 씹힌다" : "겉은 노릇하고 속살이 결대로 떨어진다. 몸이 따뜻해진다";
     }
 
     /// What eating it adds to the player's warmth.
-    public float Warms(Piece p) => p.food == Food.Mushroom ? 0.12f : p.Sim.Is == Doneness.Raw ? 0.08f : 0.28f;
+    public float Warms(Piece p) => p.food == Food.Mushroom ? 0.12f : p.Sim.Is == Doneness.Raw ? 0.08f : 0.28f + 0.12f * Flavour.For(p.kind).oily;
 }

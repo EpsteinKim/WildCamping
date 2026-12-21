@@ -82,6 +82,7 @@ public class Camper : MonoBehaviour
     {
         Begin();
         Save.Part("bag", () => bag.Select(f => f.kg).ToList(), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue((kg, "")); });
+        Save.Part("tasted", () => Flavour.Tasted.ToList(), list => { Flavour.Tasted.Clear(); if (list != null) Flavour.Tasted.UnionWith(list); });
         // Of its own, after the weights: saves from before the catfish have only those.
         Save.Part("bagKinds", () => bag.Select(f => f.kind).ToList(), list =>
         {
@@ -242,9 +243,12 @@ public class Camper : MonoBehaviour
 
     // --- roasting
 
+    string roasting = "";
+
     void TakeStick((float kg, string kind) caught)
     {
         Cooking = new CookingSim(caught.kg);
+        roasting = caught.kind;
         roast = roasts.FirstOrDefault(r => r.kind == caught.kind);
         if (!roast.shape) roast = roasts[0];
         stick = Instantiate(stickShape).transform;
@@ -390,11 +394,15 @@ public class Camper : MonoBehaviour
     void Finish()
     {
         var (l, r, done) = (Cooking.Left.Is, Cooking.Right.Is, Cooking.Is);
-        Say(done == Doneness.Right ? "껍질은 바삭하고 속살은 촉촉하다. 몸이 따뜻해진다"
+        bool muddy = done == Doneness.Right && Flavour.StillMuddy(roasting, Cooking.Left.Cooked, Cooking.Right.Cooked, false);
+        if (done == Doneness.Right && !muddy) Flavour.Ate(roasting);
+        Say(muddy ? "익긴 했는데 흙내가 난다. 불에서 더 오래 돌릴 걸 그랬다"
+            : done == Doneness.Right && Flavour.For(roasting).line is { } line ? line + ". 몸이 따뜻해진다"
+            : done == Doneness.Right ? "껍질은 바삭하고 속살은 촉촉하다. 몸이 따뜻해진다"
             : l != r && done == Doneness.Burnt ? "한쪽이 새까맣게 탔다. 입안이 쓰다"
             : done == Doneness.Burnt ? "겉이 온통 탔다. 숯을 씹는 것 같다"
             : l != r ? "한쪽은 잘 익었는데 다른 쪽은 아직 물컹하다" : "거의 날것이다. 비리고 차갑다");
-        Warmth.Add(done == Doneness.Raw ? 0.1f : 0.45f);
+        Warmth.Add(done == Doneness.Raw ? 0.1f : 0.45f + 0.15f * Flavour.For(roasting).oily); // oily fish keep one warm longer
         var rate = steam.emission;
         rate.rateOverTime = 0;
         Discard(stick.gameObject);

@@ -311,13 +311,25 @@ public class TackleTests
     {
         Pressure.All.Clear();
         var spot = new Vector3(10, 0, 10);
-        Assert.That(Pressure.Factor(spot, 20), Is.EqualTo(1));
-        for (int i = 0; i < 4; i++) Pressure.Add(spot + Vector3.right * i, 19 + i * 0.2);
-        float evening = Pressure.Factor(spot, 20), aside = Pressure.Factor(spot + Vector3.forward * 60, 20), morning = Pressure.Factor(spot, 20 + 12), later = Pressure.Factor(spot, 20 + 48);
+        const double day = 24;
+        Assert.That(Pressure.Factor(spot, day + 20), Is.EqualTo(1));
+        Pressure.Add(spot, 19); Pressure.Add(spot, 19.5);
+        Assert.That(Pressure.Factor(spot, 20), Is.EqualTo(1), "the first day is free");
+        Pressure.All.Clear();
+        for (int i = 0; i < 4; i++) Pressure.Add(spot + Vector3.right * i, day + 19 + i * 0.2);
+        float evening = Pressure.Factor(spot, day + 20), aside = Pressure.Factor(spot + Vector3.forward * 60, day + 20), morning = Pressure.Factor(spot, day + 20 + 12), later = Pressure.Factor(spot, day + 20 + 48);
         TestContext.WriteLine($"after four fish {evening:0.00}, 60 m away {aside:0.00}, next morning {morning:0.00}, two days on {later:0.00}");
-        Assert.That(evening, Is.InRange(0.35f, 0.5f));
+        Assert.That(evening, Is.InRange(0.5f, 0.55f), "never below a half");
+        Pressure.All.Clear();
+        for (int i = 0; i < 2; i++) Pressure.Add(spot, day + 19, true);
+        float released = Pressure.Factor(spot, day + 19);
+        Pressure.All.Clear();
+        Pressure.Add(spot, day + 19);
+        Assert.That(released, Is.EqualTo(Pressure.Factor(spot, day + 19)).Within(0.01f), "two let go as one kept");
+        Pressure.All.Clear();
+        for (int i = 0; i < 4; i++) Pressure.Add(spot + Vector3.right * i, day + 19 + i * 0.2);
         Assert.That(aside, Is.EqualTo(1));
-        Assert.That(morning, Is.GreaterThan(evening + 0.15f));
+        Assert.That(morning, Is.GreaterThan(evening + 0.1f));
         Assert.That(later, Is.GreaterThan(0.95f));
         Pressure.All.Clear();
     }

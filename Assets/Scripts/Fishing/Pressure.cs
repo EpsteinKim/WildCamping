@@ -8,29 +8,32 @@ public static class Pressure
     public const float Reach = 25, Fades = 14; // metres round a catch; hours after which it is about a third of what it was
     const int Kept = 48;
 
-    [System.Serializable] public struct Taken { public Vector3 at; public double hours; }
+    [System.Serializable] public struct Taken { public Vector3 at; public double hours; public bool released; }
     public static List<Taken> All { get; private set; } = new();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => All = new();
 
-    public static void Add(Vector3 at, double clock)
+    /// A fish let go frightens the rest half as much as one kept.
+    public static void Add(Vector3 at, double clock, bool released = false)
     {
-        All.Add(new Taken { at = at, hours = clock });
+        All.Add(new Taken { at = at, hours = clock, released = released });
         if (All.Count > Kept) All.RemoveAt(0);
     }
 
-    /// How readily fish come here now, 1 untouched; each fish landed close by lately takes a share of it, down to a quarter.
+    /// How readily fish come here now, 1 untouched; each fish landed close by lately takes a share of it, down to a half.
+    /// The first day has none: a newcomer learns at the camp shore.
     public static float Factor(Vector3 p, double clock)
     {
+        if (clock < 24) return 1;
         float load = 0;
         foreach (var t in All)
         {
             double ago = clock - t.hours;
             if (ago < 0) continue;
             float near = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(Reach * 0.4f, Reach, new Vector2(p.x - t.at.x, p.z - t.at.z).magnitude));
-            load += near * Mathf.Exp(-(float)ago / Fades);
+            load += near * Mathf.Exp(-(float)ago / Fades) * (t.released ? 0.5f : 1);
         }
-        return Mathf.Max(0.25f, 1 / (1 + 0.35f * load));
+        return Mathf.Max(0.5f, 1 / (1 + 0.35f * load));
     }
 }

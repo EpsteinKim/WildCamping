@@ -175,6 +175,27 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Gill covers shut and lifted, close to the head of a hanging trout and a carried carp.
+    public static void Gills()
+    {
+        Open(33.5);
+        foreach (var (kind, kg) in new[] { ("무지개송어", 0.6f), ("잉어", 4.5f) })
+        {
+            Land(kind, kg, 3);
+            var fish = Of<Fish>(angler, "fish");
+            var headAt = fish.transform.TransformPoint(0, 0, -0.13f);
+            cam.transform.position = headAt + fish.transform.right * (fish.Length * 0.45f) + Vector3.up * 0.04f;
+            cam.transform.LookAt(headAt);
+            foreach (var (name, flare) in new[] { ("shut", 0f), ("open", 22f) })
+            {
+                Set(fish, "breath", 0.5f - Mathf.PI / 2);
+                fish.Breathe(0, 0, flare);
+                Shot($"gills-{kind}-{name}", 20, 30);
+            }
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Mushroom and wild garlic in the pot, as the stew shows them.
     public static void Stew()
     {

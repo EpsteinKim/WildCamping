@@ -257,5 +257,23 @@ public static partial class TacklePlay
                 }
             }
         }
+
+        /// Beside a pool of the brook in the evening: fish must rise there, where a fly would be taken.
+        IEnumerator Reading()
+        {
+            FindAnyObjectByType<Day>().Show(17.5f);
+            var pool = Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).Skip(3).First();
+            var bank = pool.at + new Vector2(-pool.along.y, pool.along.x) * (pool.half + 1.5f) - pool.along * 5;
+            yield return Go(new Vector3(bank.x, 0, bank.y), new Vector3(pool.at.x, pool.level, pool.at.y));
+            var rises = FindAnyObjectByType<Wildlife>().Get<BrookRises>();
+            int before = rises.Shown;
+            for (float t = 0; t < 100; t += 0.5f)
+            {
+                int was = rises.Shown;
+                yield return Wait(0.5f);
+                if (rises.Shown > was && rises.Shown - before <= 3) { yield return Wait(0.3f); yield return Shot($"reading-rise-{rises.Shown - before}"); }
+            }
+            Expect(rises.Shown > before, $"{rises.Shown - before} rises in the brook in 100 s");
+        }
     }
 }

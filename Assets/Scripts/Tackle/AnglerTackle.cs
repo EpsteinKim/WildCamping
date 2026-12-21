@@ -240,6 +240,7 @@ public partial class Angler
             Sim.Bottom = waterAt - GroundAt(at);
             thrown = splashed = deep = true; // before it is hooked: the place is noted then
             Sim.Hook(at, kg, might, comer.nature);
+            TeachLie(at);
             return;
         }
         Say(rose ? "너무 빨랐다. 입을 다물기 전에 채고 말았다" : "너무 일렀다. 물고기가 달아났다");
@@ -465,7 +466,7 @@ public partial class Angler
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
-        if ((patience -= dt * looking * Hunger(at)) < 0) Come(at);
+        if ((patience -= dt * looking * Hunger(at) * Read(at).Bites) < 0) Come(at);
     }
 
     void ShowFly(float dt)
@@ -551,7 +552,7 @@ public partial class Angler
         // By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
         double hour = Save.Clock() % 24;
         float depth = waterAt - at.y, good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
-        if ((patience -= dt * good * Hunger(at)) < 0 && Sim.LineLength > 5) Come(at);
+        if ((patience -= dt * good * Hunger(at) * Read(at).Bites) < 0 && Sim.LineLength > 5) Come(at);
     }
 
     void ShowLure(float dt)

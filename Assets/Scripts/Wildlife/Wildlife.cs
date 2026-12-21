@@ -59,7 +59,7 @@ public class Wildlife : MonoBehaviour
         foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         last = Feet;
         Woods = new Thicket(ground);
-        all.AddRange(new Creature[] { new Rings(), new Risers(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Smelt(), new Signs(), new Holding(), new Midges(), new Damselfly(), new Moths() });
+        all.AddRange(new Creature[] { new Rings(), new Risers(), new BrookRises(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Smelt(), new Signs(), new Holding(), new Midges(), new Damselfly(), new Moths() });
         foreach (var c in all) c.Join(this);
     }
 

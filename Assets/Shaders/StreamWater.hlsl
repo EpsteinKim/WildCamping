@@ -108,7 +108,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
 
     // After rain fine silt hides the bed within a hand or two and the water itself turns the colour of tea with milk.
-    float3 clear = exp(-path * (float3(0.62, 0.2, 0.24) + _Brook.w * float3(5.5, 6.5, 8.5))), depths = lerp(float3(0.012, 0.045, 0.042), float3(0.11, 0.085, 0.05), _Brook.w);
+    // Squared: what a real rain brings (about 0.5) is strong tea that still shows the bed at the edges; only the most is near opaque.
+    float silt = _Brook.w * _Brook.w;
+    float3 clear = exp(-path * (float3(0.62, 0.2, 0.24) + silt * float3(4.2, 5.2, 7.2))), depths = lerp(float3(0.012, 0.045, 0.042), float3(0.1, 0.07, 0.035), saturate(_Brook.w * 1.4));
 #ifdef WARM
     path = pool ? min(path + 0.25, 3) : min(path, 0.1); // over the lip there is nothing close behind the film
     clear = exp(-path * float3(0.95, 0.17, 0.17)); depths = float3(0.022, 0.16, 0.19); // fine silica in it scatters blue
@@ -123,6 +125,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float seam = smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25);
     float white = broken + seam * 0.55;
+#ifndef WARM
+    white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1); // a spate carries streaks of foam down its quick middle
+#endif
     float foam = 0, thick = 0;
     float3 lumps = normal;
     UNITY_BRANCH if (white > 0.02)

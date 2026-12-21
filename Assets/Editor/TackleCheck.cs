@@ -662,7 +662,7 @@ public static class TackleCheck
         Call(angler, "Stow", false);
         Stand(new Vector3(bank.x, 0, bank.y), new Vector3(pool.at.x, pool.level - 0.3f, pool.at.y));
         var id = Shader.PropertyToID("_Brook");
-        foreach (var (name, flow, muddy) in new[] { ("clear", 0.85f, 0f), ("after-rain", 1.45f, 0.8f) })
+        foreach (var (name, flow, muddy) in new[] { ("clear", 0.85f, 0f), ("after-rain-0.5", 1.15f, 0.5f), ("after-rain-1.0", 1.45f, 1f) })
         {
             Shader.SetGlobalVector(id, new Vector4(flow, 30, 30 * flow, muddy));
             Shot(name, 55);

@@ -215,13 +215,16 @@ public class Notebook : MonoBehaviour
     static string Learnt(List<Catch> met)
     {
         string line = Retrieve.Note(met[0].kind, out int most);
-        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by.StartsWith("bait:"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
+        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
         {
             if (g.Count() <= most) break;
             var (way, n) = (g.Key.Split(':'), g.Count());
-            if (!int.TryParse(way[1], out int i)) continue;
+            int i = -1;
+            if (way.Length > 1 && !int.TryParse(way[1], out i)) continue;
+            string how = way[0] == "ledger" ? " 바닥낚시" : " 찌낚시";
             string what = way[0] == "fly" ? (i >= 0 && i < Hatches.Flies.Length ? Hatches.Flies[i] + "를 흘려서 물었다" : null)
-                : i >= 0 && i < System.Enum.GetValues(typeof(Food)).Length ? Pouch.Name((Food)i) + Ro(Pouch.Name((Food)i)) + " 찌낚시" : null;
+                : way.Length == 1 ? "봉돌로" + how
+                : i >= 0 && i < System.Enum.GetValues(typeof(Food)).Length ? Pouch.Name((Food)i) + Ro(Pouch.Name((Food)i)) + how : null;
             if (what == null) continue;
             (line, most) = (what + (n > 1 ? $" ({n}번)." : "."), n);
         }

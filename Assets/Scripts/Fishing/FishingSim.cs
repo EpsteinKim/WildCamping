@@ -94,6 +94,8 @@ public class FishingSim
     public readonly bool Lure;
     /// A wooden minnow: it floats, and its lip draws it down as it is reeled.
     public readonly bool Wooden;
+    /// A float rod rigged for the bottom: a lead sinker instead of the float, lying on the bed with the bait beside it. Bites are the float's.
+    public readonly bool Ledger;
     /// Height of the ground under the lure.
     public float Floor { get; set; } = float.NegativeInfinity;
     /// The lure hangs in something and does not move.
@@ -115,11 +117,13 @@ public class FishingSim
     Nature nature = Nature.Plain;
     double ahead; // the simulation runs up to one step past the frame, and the frame is blended back from it
 
-    public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0, bool lure = false, bool wooden = false)
+    public FishingSim(Vector3 rodTip, float waterHeight, int seed = 0, bool lure = false, bool wooden = false, bool ledger = false)
     {
         Lure = lure;
         Wooden = lure && wooden;
-        if (Wooden) (weight, lift, hold) = (0.011f, 0.0135f, 0.12f);
+        Ledger = !lure && ledger;
+        if (Ledger) (weight, lift, hold) = (0.025f, 0.003f, 0.2f); // a 25 g lead goes straight down
+        else if (Wooden) (weight, lift, hold) = (0.011f, 0.0135f, 0.12f);
         else if (lure) (weight, lift, hold) = (0.014f, 0.005f, 0.16f); // sinks at about half a metre a second
         random = new System.Random(seed);
         origin = new Vector3(Mathf.Round(rodTip.x), 0, Mathf.Round(rodTip.z));
@@ -286,11 +290,12 @@ public class FishingSim
         if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, weight, 0, h);
         if (Stuck) bob.Velocity = Vector3.zero;
         bob.Move(h);
-        if (Lure && bob.At.y < Floor && !biting)
+        if ((Lure || Ledger) && bob.At.y < Floor && !biting)
         {
             bob.At.y = Mathf.Min(Floor, bob.At.y + 2 * h);
             bob.Velocity = new Vector3(bob.Velocity.x * 0.96f, 0, bob.Velocity.z * 0.96f);
         }
+        if (Ledger && !casting && !biting && bob.At.y < water - 0.2f) line.Length = Mathf.Min(line.Length, Vector3.Distance(tip, bob.At) * 1.01f); // the slack taken up once the lead is down, as a ledger is fished
         if (reel > 0) Spooling = false;
         if (Spooling && !casting && !biting) line.Length = Mathf.Clamp(Vector3.Distance(tip, bob.At) * 1.01f, line.Length, FishingLine.Spool);
 

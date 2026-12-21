@@ -354,4 +354,52 @@ public class FishingTests
         for (int i = 0; i < 6000; i++) sim.Tick(1 / 60f, Tip, 0, 0);
         Assert.That(Vector3.Distance(sim.FloatPosition, Tip), Is.LessThan(sim.LineLength + 0.5f));
     }
+
+    /// The float rig, to the last digit: a cast, a fish sent, plucks, the take, a strike and the fight, with fixed seeds. The ledger rig was added
+    /// beside it; these numbers were taken from the code before it and must not move.
+    [Test]
+    public void TheFloatPathIsUnchanged()
+    {
+        double sum = 0;
+        int events = 0;
+        foreach (int seed in new[] { 1, 7, 23 })
+        {
+            var a = new Angler(240, seed);
+            a.Sim.Happened += _ => events++;
+            a.Sim.Cast(new Vector3(-9, 6, 2));
+            a.Run(4);
+            a.Sim.SendFish(a.Sim.FloatPosition + new Vector3(3, -1.2f, 1), 0.8f, 6, Nature.Plain);
+            a.Run(8, () => a.Sim.Fish == FishState.Taking);
+            a.Sim.Strike();
+            a.Reel = 0.6f;
+            a.Run(6);
+            foreach (var p in new[] { a.Sim.FloatPosition, a.Sim.HookPosition, a.Sim.FishPosition }) sum += p.x * 1.3 + p.y * 2.7 + p.z * 0.9;
+            sum += a.Sim.Tension + a.Sim.LineLength + (int)a.Sim.Fish * 10 + a.Now;
+        }
+        Assert.That(events, Is.EqualTo(12));
+        Assert.That(sum, Is.EqualTo(-56.961799503769726).Within(1e-6), $"{sum:R}");
+    }
+
+    /// The ledger: the lead goes down and lies on the bed, and a fish that takes the bait pulls the line tight.
+    [Test]
+    public void TheLedgerLiesOnTheBedAndATakePulls()
+    {
+        var sim = new FishingSim(Tip, 0, 3, ledger: true) { Floor = -2.5f };
+        Assert.That(sim.Ledger && !sim.Lure);
+        sim.Cast(new Vector3(-9, 6, 2));
+        for (int i = 0; i < 60 * 8; i++) { sim.Hang = 0.05f; sim.Tick(1 / 60f, Tip, 0, 0); }
+        Assert.That(sim.FloatPosition.y, Is.EqualTo(-2.5f).Within(0.05f), "on the bed");
+        var bed = sim.FloatPosition;
+        Assert.That(sim.SendFish(bed + new Vector3(3, 0.3f, 1), 2, 10, Nature.Plain));
+        float most = 0, taken = 0, dragged = 0;
+        for (int i = 0; i < 60 * 30 && sim.Fish != FishState.Hooked; i++)
+        {
+            sim.Tick(1 / 60f, Tip, 0, 0);
+            if (sim.Fish != FishState.Taking) continue;
+            (most, dragged) = (Mathf.Max(most, sim.Tension), Mathf.Max(dragged, Vector3.Distance(sim.FloatPosition, bed)));
+            if ((taken += 1 / 60f) > 0.6f) sim.Strike();
+        }
+        Assert.That(most > 0.5f || dragged > 0.05f, $"the take is felt: tension {most}, lead moved {dragged}");
+        Assert.That(sim.Fish, Is.EqualTo(FishState.Hooked));
+    }
 }

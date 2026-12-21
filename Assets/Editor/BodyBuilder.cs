@@ -21,35 +21,38 @@ public static class BodyBuilder
         string[] moving = { "Campfire", "Woodpile", "pot", "thermos", "lantern", "cup", "kettle" };
         var camp = GameObject.Find("Camp");
         bounce.props = camp ? camp.GetComponentsInChildren<MeshRenderer>().Where(r => !r.GetComponentsInParent<Transform>().Any(t => moving.Any(m => t.name.IndexOf(m, System.StringComparison.OrdinalIgnoreCase) >= 0))).ToArray() : new Renderer[0];
-        if (player.TryGetComponent<Camper>(out var camper))
-        {
-            for (int k = 0; k < camper.roasts.Length; k++)
-            {
-                var kind = k == 0 ? Species.All[0] : Species.Of(camper.roasts[k].kind); // the first stands for every kind without a look of its own
-                var (name, model) = (kind.model, angler.fishes[System.Array.IndexOf(Species.Models, kind.model)]);
-                ref var roast = ref camper.roasts[k];
-                (roast.shape, roast.lengthAtKg) = (Still(model, name), model.lengthAtKg);
-                (roast.bones, roast.spine) = Skeleton(roast.shape, name);
-                roast.spine.z = kind.white ? 1 : 0;
-                var skin = roast.skin;
-                skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
-                skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
-                skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
-                // Bites are cut out of it, and the flesh is drawn on the inside of the far skin.
-                skin.SetFloat("_AlphaCutoffEnable", 1);
-                skin.SetFloat("_AlphaCutoff", 0.01f);
-                skin.SetFloat("_DoubleSidedEnable", 1);
-                // HDRP sets the keywords of its own shaders only.
-                var heat = skin.shader;
-                skin.shader = Shader.Find("HDRP/Lit");
-                HDMaterial.ValidateMaterial(skin);
-                skin.shader = heat;
-                skin.EnableKeyword("_ROASTED");
-                EditorUtility.SetDirty(skin);
-            }
-        }
+        if (player.TryGetComponent<Camper>(out var camper)) Roasts(camper, angler);
         AssetDatabase.SaveAssets();
         Debug.Log("BODY ADDED");
+    }
+
+    /// The meshes, bones and pictures of each look on the stick.
+    internal static void Roasts(Camper camper, Angler angler)
+    {
+        for (int k = 0; k < camper.roasts.Length; k++)
+        {
+            var kind = k == 0 ? Species.All[0] : Species.Of(camper.roasts[k].kind); // the first stands for every kind without a look of its own
+            var (name, model) = (kind.model, angler.fishes[System.Array.IndexOf(Species.Models, kind.model)]);
+            ref var roast = ref camper.roasts[k];
+            (roast.shape, roast.lengthAtKg) = (Still(model, name), model.lengthAtKg);
+            (roast.bones, roast.spine) = Skeleton(roast.shape, name);
+            roast.spine.z = kind.white ? 1 : 0;
+            var skin = roast.skin;
+            skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
+            skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
+            skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
+            // Bites are cut out of it, and the flesh is drawn on the inside of the far skin.
+            skin.SetFloat("_AlphaCutoffEnable", 1);
+            skin.SetFloat("_AlphaCutoff", 0.01f);
+            skin.SetFloat("_DoubleSidedEnable", 1);
+            // HDRP sets the keywords of its own shaders only.
+            var heat = skin.shader;
+            skin.shader = Shader.Find("HDRP/Lit");
+            HDMaterial.ValidateMaterial(skin);
+            skin.shader = heat;
+            skin.EnableKeyword("_ROASTED");
+            EditorUtility.SetDirty(skin);
+        }
     }
 
     static Fish FishPrefab(string name, float lengthAtKg)

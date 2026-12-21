@@ -251,8 +251,7 @@ public class Camper : MonoBehaviour
     {
         Cooking = new CookingSim(caught.kg);
         roasting = caught.kind;
-        roast = roasts.FirstOrDefault(r => r.kind == caught.kind);
-        if (!roast.shape) roast = roasts[0];
+        roast = RoastFor(roasts, caught.kind);
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
@@ -272,6 +271,9 @@ public class Camper : MonoBehaviour
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
         (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
     }
+
+    /// The look on the stick or the stone of a kind; the first stands for any kind without one of its own.
+    public static OnStick RoastFor(OnStick[] roasts, string kind) => roasts.FirstOrDefault(r => r.kind == kind) is { shape: { } } own ? own : roasts[0];
 
     /// The middle of the crooked stick at a distance from its thick end, in the model's space. Tools/make_camp.py draws it so.
     public static Vector3 StickAt(float from)

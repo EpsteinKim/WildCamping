@@ -44,8 +44,7 @@ public static class CampBuilder
         camper.ground = ground;
         camper.woodpile = pile;
         camper.stickShape = Model("stick");
-        camper.roasts = new[] { new Camper.OnStick { skin = Skin("fish", null, Color.white, 0.6f, heat: "_ROASTED") }, new Camper.OnStick { kind = Angler.Catfish, skin = Skin("catfish", null, Color.white, 0.6f, heat: "_ROASTED") } }
-            .Concat(Species.All.Skip(5).Where(s => !s.spared).Select(s => new Camper.OnStick { kind = s.name, skin = Skin(s.model, null, Color.white, 0.6f, heat: "_ROASTED") })).ToArray();
+        camper.roasts = Roasts();
         camper.steam = Particles("Steam", camp, 2.2f, 0.5f, 0.05f, 0.35f, 0.04f);
         Debug.Log("CAMP ADDED " + hearth);
     }
@@ -401,6 +400,10 @@ public static class CampBuilder
         m.EnableKeyword("_SOFT_PLANT");
         return skins[name] = m;
     }
+
+    /// A look on the stick for every kind that can be kept, after the first one that stands for any other.
+    internal static Camper.OnStick[] Roasts() => new[] { new Camper.OnStick { skin = Skin("fish", null, Color.white, 0.6f, heat: "_ROASTED") }, new Camper.OnStick { kind = Angler.Catfish, skin = Skin("catfish", null, Color.white, 0.6f, heat: "_ROASTED") } }
+        .Concat(Species.All.Skip(1).Where(s => !s.spared && s.name != Angler.Catfish).Select(s => new Camper.OnStick { kind = s.name, skin = Skin(s.model, null, Color.white, 0.6f, heat: "_ROASTED") })).ToArray();
 
     internal static Material Asset(string name, string shader)
     {

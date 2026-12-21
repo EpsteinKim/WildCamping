@@ -485,8 +485,7 @@ public class HotStone : Chore
         var place = Place(piece.slot, piece.whole);
         if (piece.food == Food.Fish)
         {
-            s.look = camper.roasts.FirstOrDefault(r => r.kind == piece.kind);
-            if (!s.look.shape) s.look = camper.roasts[0];
+            s.look = Camper.RoastFor(camper.roasts, piece.kind);
             var mesh = piece.whole ? s.look.shape : fillets[0];
             var box = mesh.bounds;
             s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);

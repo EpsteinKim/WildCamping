@@ -270,6 +270,56 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Every kind that can be kept, on the stick as Camper.TakeStick picks its look: raw, cooking, done and burnt side by side, on a dark ground in daylight. RoastA the first five kinds, RoastB the rest.
+    public static void RoastA() => Roast(0);
+    public static void RoastB() => Roast(5);
+
+    static void Roast(int from)
+    {
+        Open(33.5);
+        var camper = player.GetComponent<Camper>();
+        Shader.SetGlobalTexture("_Grain", camper.fire.grain);
+        if (camper.roasts.Length < CampBuilder.Roasts().Length) { camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler); } // the scene is older than CampBuilder
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var kinds = Species.All.Where(s => !s.spared).ToArray();
+        var block = new MaterialPropertyBlock();
+        var flat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+        var side = Vector3.Cross(Vector3.up, flat);
+        var middle = cam.transform.position + flat * 0.75f + Vector3.down * 0.25f;
+        for (int k = from; k < Mathf.Min(from + 5, kinds.Length); k++)
+        {
+            var kind = kinds[k];
+            var roast = Camper.RoastFor(camper.roasts, kind.name);
+            float kg = kind.name == "빙어" ? 0.02f : kind.name == "피라미" ? 0.06f : 0.5f;
+            var made = new System.Collections.Generic.List<GameObject>();
+            var box = roast.shape.bounds;
+            float size = Mathf.Pow(kg, 1 / 3f) * roast.lengthAtKg / box.size.z, length = box.size.z * size;
+            foreach (var (name, seconds, row) in new[] { ("raw", 0, 0), ("cooking", -1, 1), ("done", -2, 2), ("burnt", -3, 3) })
+            {
+                var sim = new CookingSim(kg);
+                int t = 0;
+                if (seconds <= -1) for (; t < 2000 && sim.Left.Cooked < 0.4f; t++) sim.Tick(1, 230, 230);
+                if (seconds <= -2) for (; t < 4000 && sim.Is != Doneness.Right; t++) sim.Tick(1, 230, 230);
+                if (seconds <= -3) for (; t < 6000 && sim.Is != Doneness.Burnt; t++) sim.Tick(1, 230, 230);
+                var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+                go.GetComponent<MeshFilter>().sharedMesh = roast.shape;
+                go.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
+                go.transform.localScale = Vector3.one * size;
+                // Lying along the view's sideways, flank up to the eye, one above the other.
+                go.transform.rotation = Quaternion.LookRotation(side, flat) * Quaternion.Euler(0, 0, 90) * Quaternion.Euler(-65, 0, 0);
+                go.transform.position = middle + Vector3.up * (0.21f - row * 0.14f) * Mathf.Max(1, length / 0.3f) - go.transform.rotation * box.center * size;
+                Camper.Paint(block, go.GetComponent<MeshRenderer>(), sim, box, roast.spine, Vector4.zero, null);
+                made.Add(go);
+                Debug.Log($"LANDING roast {kind.name} as {roast.kind ?? "(first)"} {name} after {t} s: cooked {sim.Left.Cooked:0.00} brown {sim.Left.Brown:0.00}");
+            }
+            cam.transform.LookAt(middle);
+            Shot($"roast-{k:00}-{kind.model}", 24, 40 * Mathf.Max(1, length / 0.3f));
+            foreach (var go in made) Object.DestroyImmediate(go);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

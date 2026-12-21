@@ -165,10 +165,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     thin *= lerp(1, saturate(mottle * 1.6), cutPiece);
     float brown = flank.z * lerp(0.6 + 0.8 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * 0.5;
     brown *= lerp(1, 0.72 + 0.6 * Grain(p * _Low.w * 2.2 + 3), cutPiece);
+    // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
+    float whole = 1 - cutPiece;
+    done = lerp(done, skin * float3(0.78, 0.68, 0.52) + dot(skin, 0.33) * 0.25 + float3(0.10, 0.08, 0.04), whole);
     float3 colour = lerp(skin, done, saturate(flank.y * 1.5));
     // Gold first, then deep brown where it is thin or has lain longest, then black.
-    colour = lerp(colour, float3(0.60, 0.36, 0.12), smoothstep(0.1, 0.7, brown) * 0.75);
-    colour = lerp(colour, float3(0.33, 0.15, 0.04), smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
+    colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), colour * float3(1.0, 0.66, 0.34) + float3(0.12, 0.06, 0), whole), smoothstep(0.1, 0.7, brown) * 0.75);
+    colour = lerp(colour, lerp(float3(0.33, 0.15, 0.04), colour * float3(0.55, 0.32, 0.14), whole), smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
     colour = lerp(colour, float3(0.11, 0.04, 0.012), smoothstep(1.1, 1.6, brown + (speck - 0.5) * 0.45) * 0.9);
     // A mushroom browns by darkening what it is, so that its gills and skin still show: chestnut, then nearly black.
     float3 fried = lerp(skin, done, saturate(flank.y * 1.5)) * lerp(1, float3(0.58, 0.44, 0.32), smoothstep(0.1, 0.9, brown));

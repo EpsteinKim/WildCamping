@@ -10,6 +10,6 @@ for n in 1 2; do
   echo $$ > $lock/pid
 done
 trap 'rm -rf /tmp/wildcamping-unity-1 /tmp/wildcamping-unity-2' EXIT INT TERM
-open -g -j -n -a "$PWD/Builds/MirrorCheck.app" --args -mirrorcheck $D -logFile $PWD/Logs/mirror-player.log -screen-fullscreen 0 -screen-width 320 -screen-height 180 "$@"
+open -g -j -n -a "$PWD/Builds/MirrorCheck.app" --args -ApplePersistenceIgnoreState YES -mirrorcheck $D -logFile $PWD/Logs/mirror-player.log -screen-fullscreen 0 -screen-width 320 -screen-height 180 "$@"
 for i in {1..700}; do [[ -f $D/mirror.txt ]] && break; sleep 1; (( i > 20 )) && ! pgrep -f "$PWD/Builds/MirrorCheck.app" >/dev/null && break; done
 cat $D/mirror.txt || { tail -30 Logs/mirror-player.log; pkill -f "$PWD/Builds/MirrorCheck.app"; exit 1 }

@@ -159,7 +159,7 @@ public sealed class Species
             // Mandarin fish. Lies in wait between boulders, takes once and hard, and is back in its hole before one knows.
             name = "쏘가리", model = "mandarin", lengthAtKg = 0.42f, pull = 14, white = true, taste = new[] { 1, 0.4f, 0, 0.1f, 1, 0.3f, 1 },
             remark = "단번에 물고 바위틈에 버틴다.",
-            nature = new() { look = new(0.1f, 0.4f), fewest = 0, most = 0, keeps = new(0.75f, 1.1f), takes = 0.85f, runs = new(0.7f, 1.6f), rests = new(2, 4.5f), running = 1.15f, resting = 0.3f, tires = 13, level = 0.8f, veers = 110, hugs = true, wedges = 0.85f, wriggle = 0.8f },
+            nature = new() { look = new(0.1f, 0.4f), fewest = 0, most = 0, keeps = new(0.75f, 1.1f), takes = 0.85f, runs = new(0.7f, 1.6f), rests = new(2, 4.5f), running = 1.15f, resting = 0.3f, tires = 13, level = 0.8f, veers = 110, hugs = true, snags = true, wedges = 0.85f, wriggle = 0.8f },
             haunts = new Haunt[]
             {
                 new() { waters = Waters.Rocks, from = 17.3f, to = 21.8f, deeper = 1.2f, chance = 0.55f, small = 0.3f, large = 2.3f, rare = 1.8f },

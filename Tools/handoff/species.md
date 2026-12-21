@@ -3,6 +3,13 @@
 State 2026-12-21. Branch worktree-agent-afbf5d79e7f31ba6b, origin/integrate merged in (d582ff6). Logic tests: 130 passed.
 Nothing below has run in a built game yet; it needs a world build (StoneBuilder, FoodBuilder, BodyBuilder).
 
+## Twelfth round (2026-12-21): fights by kind
+Before: rainbow trout, char and minnow all fought as Nature.Plain (no leaps, same pace); mandarin wedged but nothing came of leaving it there. Carp, catfish (Digger), taimen and smelt were already distinct.
+- Rainbow trout and char are float fish whose feel the user fixed: their own fights (trout leaps 0.35, veers 85; char hugs the bottom, pace 0.75, level 0.7, longer runs, tires 20) were taken back out and wait on branch fish-fights-trout-char, unmerged, for the user to choose.
+- 쏘가리: Nature.snags. FishingSim counts the seconds it lies wedged with the line under 0.35 of its strength (and pays back at half speed under a heavier pull); over SnagLimit (5 s) it is lost: FishingEvent.Snagged, Angler's hint "바위틈에 박혔다", the slack sound.
+- Nature.Plain and the recorded first-five fights are untouched (TheFirstFiveFightAsBefore passes); the bite of every kind is unchanged.
+Tests: AMandarinLeftAmongStonesIsLostThere (the trout and char tests are on the other branch). In play look for a mandarin lost when the reel is left alone after the strike.
+
 ## Eleventh round (2026-12-21): the notebook
 A species page already had: count and biggest weight, the two places met most and the hours, how many were let go, the kind's remark, and the old fish's line (OldTrout.Note) while it is not caught. Today's feeding ground (Grounds) is a thing of the day, not of a kind, so it stays off these pages (it is said by Reading's hint and shown by the loons).
 Added (Notebook.Notes, Ruler):

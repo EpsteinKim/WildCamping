@@ -11,7 +11,8 @@ public enum FishingEvent
     ThrewHook,  // slack line during the fight
     LineBroke,
     Leapt,      // broke the surface in the fight
-    FellBack
+    FellBack,
+    Snagged     // let lie wedged among stones, it is lost there
 }
 
 /// How one kind bites and fights. The values here are the trout's. Pairs of numbers are the least and the most; times are seconds.
@@ -28,6 +29,7 @@ public sealed class Nature
     public float tires = 15, pace = 1, level = 1, veers = 70;    // seconds of hard work it has in it; speed; how flat it pulls; degrees it turns by
     public float leaps, wedges;                                  // chance that a run goes through the surface, and that a rest is spent wedged on the ground
     public bool hugs;                                            // keeps to the ground
+    public bool snags;                                           // wedged and left there without a hard pull, it is lost among the stones
     public float wriggle = 1;                                    // how much the body is seen to fight
 
     public static readonly Nature Plain = new(), Digger = new()
@@ -48,6 +50,8 @@ public class FishingSim
     const float Step = 1 / 240f, Gravity = 9.81f;
     const float FloatMass = 0.012f, FloatLift = 0.0196f; // with sinker; kg of water displaced when fully under, so it rides 61% deep
     const float CastSlack = 1.03f, FishSpeed = 2.5f, LandingReach = 3, SlackLimit = 2.5f, TugTime = 0.3f;
+    /// Seconds wedged among stones without a heavy pull before the line is lost there.
+    public const float SnagLimit = 5;
 
     struct Body
     {
@@ -103,7 +107,7 @@ public class FishingSim
     readonly System.Random random;
     Body bob, hook, fish;
     Vector3 tip, heading, wanted;
-    float water, mass, strength, depth, timer, tug, slackTime, leaderStrain;
+    float water, mass, strength, depth, timer, tug, slackTime, leaderStrain, stuckFor;
     int nibblesLeft;
     bool casting, running, wedged, aloft;
     float leaping;
@@ -179,7 +183,7 @@ public class FishingSim
         line.Length = Mathf.Clamp(far - Leader, FishingLine.Shortest, FishingLine.Spool);
         line.Lay(tip, bob.At);
         casting = running = Stuck = Spooling = false;
-        timer = slackTime = leaderStrain = 0;
+        timer = slackTime = leaderStrain = stuckFor = 0;
         depth = water - at.y + 0.5f;
         heading = wanted = Away(60);
         Fish = FishState.Hooked;
@@ -213,7 +217,7 @@ public class FishingSim
         {
             Fish = FishState.Hooked;
             running = false;
-            timer = slackTime = 0;
+            timer = slackTime = stuckFor = 0;
             Happened?.Invoke(FishingEvent.Hooked);
         }
     }
@@ -404,7 +408,10 @@ public class FishingSim
                 // Rest only helps on a slack line: keeping it tight is what tires the fish.
                 Stamina = Mathf.Clamp01(Stamina + h * (slack ? 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / nature.tires));
                 slackTime = slack ? slackTime + h : 0;
-                if (slackTime > SlackLimit && Stamina > 0.1f) Leave(FishingEvent.ThrewHook);
+                // Every second it lies wedged without a heavy pull on it, the line chafes deeper into the rock.
+                stuckFor = nature.snags && wedged ? Mathf.Max(0, stuckFor + (line.Tension < strength * 0.35f ? h : -0.5f * h)) : Mathf.Max(0, stuckFor - h);
+                if (stuckFor > SnagLimit) Leave(FishingEvent.Snagged);
+                else if (slackTime > SlackLimit && Stamina > 0.1f) Leave(FishingEvent.ThrewHook);
                 else if (Stamina <= 0.1f && !Barred && Near(tip, fish.At))
                 {
                     Fish = FishState.Landed;

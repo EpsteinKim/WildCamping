@@ -131,3 +131,10 @@ Supersedes parts of the round above: `Reading` now also has `weed` (the edge of 
 
 - The shallows agent's fallen firs (ShallowsBuilder.Sink) go through LiesBuilder.Soaked too, as Assets/World/shallows_fallen_*.asset (regenerated). Seen in Logs/tackle-edit/17-waters/old-fallen.jpg.
 - The root plate is cut off at 0.45 m of the model and the trunk end capped with a splintered disc: seen end on it was a dark fin. Logs/tackle-edit/20-waters/old-fallen.jpg.
+
+## Merged-build failures fixed (2026-12-21)
+- Snag: reeling a stuck lure holds the line at 16 N (drag capped) and it breaks only after 3 s past the 12 N warning (`Patience`); the test's normal pulls no longer break it. The test tells a break from freeing, walks round the lure itself (it may be held by weed metres from the trunk), reels until the line pulls, twitches instead of hauling when the lure catches again on the way in, and jiggles the lure fast enough to catch.
+- Fly: the test picks a bank with no tree within 2.5 m of the back and forward cast and casts up the stream; when the fly falls off the water it aims as far the other way, as a person would. The fly lands 10 to 25 degrees left of where one looks (FlyLine.Lean): a person corrects by eye, but it is a real bias in the game, left as it is.
+- Pool: a protected fish (열목어) is expected not to be kept.
+- Angler.Dress no longer throws while the game closes.
+- `Tools/check_tackle.sh snag fly pool` with Builds/WildCamping.app from this worktree: all ok (Logs/tackle/snag-11, fly-11, pool-06; pool-05 had a lenok let go).

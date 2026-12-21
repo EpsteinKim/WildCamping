@@ -126,15 +126,16 @@ public static partial class TacklePlay
             }
             IEnumerator Hang()
             {
+                // The lure is jiggled at least 0.15 m/s on average beside the trunk: slower, nothing catches it.
                 yield return Cast(0.5f); yield return Wait(3);
-                for (float t = 0; t < 10 && !angler.Sim.Stuck; t += Time.deltaTime) { angler.Reel = true; angler.Sim.Carry(Beside() + Eye.right * Mathf.Sin(t * 5) * 0.03f, (Vector3)Of("tip"), 0); yield return null; }
+                for (float t = 0; t < 10 && !angler.Sim.Stuck; t += Time.deltaTime) { angler.Reel = true; angler.Sim.Carry(Beside() + Eye.right * Mathf.Sin(t * 5) * 0.08f, (Vector3)Of("tip"), 0); yield return null; }
                 angler.Reel = false;
-                Expect(angler.Sim.Stuck, "the trunk holds the lure: " + angler.Note);
+                Expect(angler.Sim.Stuck && !angler.Bare, "the trunk holds the lure: " + angler.Note);
                 typeof(Angler).GetField("hold", Hidden).SetValue(angler, Enum.ToObject(typeof(Angler).GetNestedType("Grab", Hidden), 0)); // wood, whatever grows beside it
             }
             yield return Hang();
             yield return Wait(0.4f); yield return Shot("snag-10-held");
-            angler.Reel = true; for (float t = 0; t < 25 && angler.Sim.Stuck && angler.Sim.Tension < 12.5f; t += Time.deltaTime) yield return null;
+            angler.Reel = true; for (float t = 0; t < 10 && angler.Sim.Stuck && angler.Sim.Tension < 12.5f; t += Time.deltaTime) yield return null;
             yield return Shot("snag-11-hauled"); Log($"hauled to {angler.Sim.Tension:0.0} N: {angler.Note}"); angler.Reel = false;
             yield return Wait(0.6f); Log($"let go again {angler.Sim.Tension:0.0} N");
             int twitches = 0;
@@ -144,13 +145,19 @@ public static partial class TacklePlay
 
             // Round to the other side.
             yield return Hang();
-            var around = trunk.bounds.center; bool freed = false;
+            var around = angler.Sim.FloatPosition; bool freed = false; // round what holds the lure: it may be weed some way from the trunk
             for (int a = 1; a < 26 && !freed; a++)
             {
-                var off = Quaternion.Euler(0, a * 4, 0) * (stand - around);
+                var off = Quaternion.Euler(0, a * 4, 0) * Vector3.ProjectOnPlane(stand - around, Vector3.up);
                 var p = around + off; p.y = Mathf.Max(Ground(p), -0.6f) + 0.05f;
                 player.GetComponent<Walker>().enabled = player.GetComponent<CharacterController>().enabled = false; player.transform.position = p; Look(around);
-                angler.Reel = true; yield return Wait(0.12f); angler.Reel = false; yield return Wait(0.12f); // a slack line frees nothing: take it in a little
+                // A slack line frees nothing: take it in until it pulls, then stop.
+                angler.Reel = a * 4 >= 48; // nearer round it holds whatever: no need to wait on it there
+                for (float t = 0; t < 8 && angler.Reel && angler.Sim.Stuck && angler.Sim.Tension < 3; t += Time.deltaTime) yield return null;
+                angler.Reel = false;
+                if (a * 4 >= 48) Log($"  {a * 4} degrees round: tension {angler.Sim.Tension:0.0} N, stuck {angler.Sim.Stuck}, line {angler.Sim.LineLength:0.0}, lure {angler.Sim.FloatPosition - around}");
+                yield return Wait(0.15f);
+                if (angler.Bare) { Expect(false, $"the line broke instead, {a * 4} degrees round: {angler.Note}"); break; }
                 freed = !angler.Sim.Stuck;
                 if (freed) Expect(true, $"came free {a * 4} degrees round: {angler.Note}");
             }
@@ -164,7 +171,7 @@ public static partial class TacklePlay
             for (float t = 0; t < 30 && !angler.Sim.LineBroken; t += Time.deltaTime) { if (angler.Sim.Tension > 1) long_ += Time.deltaTime; yield return null; }
             angler.Reel = false;
             yield return Shot("snag-20-broken");
-            Expect(angler.Bare, $"the line broke after {long_:0.0} s of pulling: {angler.Note}");
+            Expect(angler.Bare && long_ > 3, $"the line broke after {long_:0.0} s of pulling, not at once: {angler.Note}");
             yield return Wait(3.5f);
             yield return Click(); yield return Wait(0.5f); yield return Shot("snag-21-bare"); Log("a click now says: " + angler.Note);
             Save.Write(); Save.Continue(); yield return Wait(0.5f);
@@ -193,8 +200,13 @@ public static partial class TacklePlay
 
         IEnumerator Bring()
         {
-            angler.Reel = true;
-            for (float t = 0; t < 14 && angler.Sim.LineLength > 0.6f; t += Time.deltaTime) { if (angler.Sim.Stuck) yield return Click(); yield return null; }
+            // Caught again on the way in: stop reeling and twitch, as the hint says; hauling on would break the line.
+            for (float t = 0; t < 20 && angler.Sim.LineLength > 0.6f && !angler.Bare; t += Time.deltaTime)
+            {
+                angler.Reel = !angler.Sim.Stuck;
+                if (angler.Sim.Stuck) { yield return Click(); yield return Wait(0.3f); t += 0.3f; }
+                yield return null;
+            }
             angler.Reel = false; yield return Wait(0.4f);
         }
 

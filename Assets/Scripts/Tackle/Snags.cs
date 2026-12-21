@@ -9,10 +9,11 @@ public partial class Angler
     public bool Bare { get; private set; }
 
     const float Parts = 20, Warning = 12; // newtons: the line's breaking load, and when one is told
+    const float Patience = 3; // seconds of hauling past the warning before the line goes
     static readonly Collider[] touched = new Collider[8];
     Grab hold;
     Vector3 caughtWay;
-    float chafe, strain, spared;
+    float chafe, strain, spared, singing; // singing: seconds the line has been hauled past the warning
     bool tying, warned;
 
     void LoseLure()
@@ -42,7 +43,7 @@ public partial class Angler
         }
         if (by == null && low && Chance((new Vector2(at.x, at.z) - Sites.Bay).magnitude < 90 ? 0.2f : 0.03f)) by = Grab.Ground;
         if (by == null) return;
-        (hold, Sim.Stuck, strain, warned, caughtWay) = (by.Value, true, 0, false, Flat(tip - at));
+        (hold, Sim.Stuck, strain, singing, warned, caughtWay) = (by.Value, true, 0, 0, false, Flat(tip - at));
         if (chase != null && chase.State != ChaseState.Taken) Lose();
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
@@ -54,9 +55,10 @@ public partial class Angler
 
     void Held(Vector3 at, float dt)
     {
-        // Hauled in, the hand on the spool: nothing slips any more, and the line takes all of it.
-        Sim.Drag = Reel ? Parts * 1.5f : 8;
+        // Hauled in, the hand on the spool: the line sings for a while under the breaking load, and only goes when the reeling does not stop.
         float pull = Sim.Tension;
+        singing = Reel && pull > Warning ? singing + dt : Mathf.Max(0, singing - dt);
+        Sim.Drag = !Reel ? 8 : singing < Patience ? Warning + 4 : Parts * 1.5f;
         bendSpeed += (at - tip).normalized * ((Mathf.PerlinNoise(clock * 7, 11) - 0.5f) * pull * 0.8f * dt * 60 * 0.15f);
         strain = pull > 5 ? strain + dt : Mathf.Max(0, strain - dt);
         if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다" : "줄이 운다. 더 감으면 끊어진다"); }

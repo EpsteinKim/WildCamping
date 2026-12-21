@@ -37,6 +37,7 @@ public partial class Angler
     /// Once for each kind of place, when the first fish is hooked there.
     void TeachLie(Vector3 at)
     {
+        if (Grounds.In(at) > 0.5f) Hint.Once("ground " + Grounds.Now, $"오늘은 물고기들이 {Grounds.Name(Grounds.Now)}에 모여 먹는다. 날씨와 날에 따라 모이는 곳이 바뀐다");
         var (lie, _) = Read(at).Best;
         if (lie == Lie.None) return;
         Hint.Once("lie-" + lie, lie switch

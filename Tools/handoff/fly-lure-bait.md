@@ -180,3 +180,18 @@ Left, in order: the lure strike window is 1.3 s and its hint appears in the same
 - "바늘이 빠졌다" the first time says why: the line went slack (2.5 s, FishingSim.SlackLimit).
 - Left as they are, for a human to judge by hand: the float bite windows of the species table (산천어 takes 0.55 to 0.8 s after 0.05 to 0.3 s of looking, Species.cs:174; lake trout 0.9 to 1.5 s), the lure take window of 1.3 s (Chase.cs:93), the fly's 0.4 s breath before the strike (TheStrikeComesABreathAfterTheRise), and the slack limit of 2.5 s.
 - Fly and lure now say what the float says where nothing will come (`Silent`, on the fly landing and the lure splash): warm water, too shallow (under 0.3 m), or a quiet hour (Species.Bites false; in the brook "날이 밝으면 나오겠지").
+
+# A different day, 2026-12-21
+
+## Why this one
+Weather already changes the appetite (before and after rain, rain itself, the glare of noon) and the hatch the hour, so days differ in how much fish feed but not in where. Wind cannot be the driver here: its heading is fixed (Wind.Heading, used by water, rain, clouds and the boat) and its strength only moves near a rain front. A fly-pattern hatch needs a choice of flies, a new piece of tackle and its teaching. So: where the lake's fish feed together today, chosen by the weather first and by the day otherwise, seen from afar by the loons fishing there and near by more rises, and learnt from one hint the first time a fish is hooked there.
+
+## Built
+- `Feeding` (Scripts/Fishing/Feeding.cs, pure): water still wet from rain (Weather Wet over 0.5) sends them to the brook's mouth; a strong wind (over 1.15) to the downwind shore; the first day to that shore too, near the camp; otherwise a hash of the day, never the same place two days running. Grounds fade out between 25 and 50 m. Unit test `TheFishFeedSomewhereElseFromDayToDay`; 148 pass.
+- `Grounds` (Scripts/Tackle/Grounds.cs): the four places, on the map: the brook's mouth 15 m out (614 m from the camp), the lip of the cove's shelf south of the camp (968, -12; 2 m deep, 97 m), the drowned firs' bay (306 m), off the island's camp side (363 m).
+- Effects: fly and lure come up to 1.8 times sooner there (the float is untouched); Rings' rises are 1.8 times as many there (`Appetite.Rises` takes a `more`; Water.cs passes it); the loons settle on today's ground when it is 95 to 420 m off (Birds.cs, Loons), else as before; the first hooking there says "오늘은 물고기들이 …에 모여 먹는다".
+- Edit mode `Tools/unity.sh TackleCheck.Days "DAYS END"`: the eight first days at 9 and 21 h went cove, bay, mouth, cove, mouth (rain), bay, island, mouth.
+- Shared files touched: Appetite.cs (optional parameter), Wildlife/Water.cs (one argument), Wildlife/Birds.cs (loons settle there).
+
+## Untested
+Never played. Whether the loons read as "fish there" at 100 to 400 m, and whether the mouth (614 m) is too far on foot; rain often sends them there.

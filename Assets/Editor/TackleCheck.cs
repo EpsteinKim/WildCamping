@@ -473,4 +473,22 @@ public static class TackleCheck
         }
         Debug.Log("OLD END");
     });
+
+    /// Where the fish feed on the first days of a journey, morning and evening, with the weather that chose it, and whether the loons can sit there. No pictures.
+    public static void Days() => Run("days", 9, () =>
+    {
+        foreach (var g in (Feeding.Ground[])System.Enum.GetValues(typeof(Feeding.Ground)))
+        {
+            var at = Grounds.Where(g);
+            Debug.Log($"DAYS {g}: {at}, ground {Ground(new Vector3(at.x, 0, at.y)):0.0}, from the camp {Vector2.Distance(at, new Vector2(player.transform.position.x, player.transform.position.z)):0} m");
+        }
+        for (int k = 0; k < 12; k++) Debug.Log($"DAYS cove +{-k * 5} x: ground {Ground(new Vector3(1020 - k * 5, 0, -12)):0.0}");
+        for (double h = 9; h < 24 * 8; h += 12)
+        {
+            Save.Clock = () => h;
+            var sky = Weather.At(h);
+            Debug.Log($"DAYS day {(int)(h / 24)} {h % 24:00}h: {Grounds.Now}, wet {sky.Wet:0.00}, wind {sky.Wind:0.00}");
+        }
+        Debug.Log("DAYS END");
+    });
 }

@@ -47,8 +47,8 @@ public static class Appetite
     public const float Beat = 0.5f;
 
     /// Whether a fish shows itself in this beat, and where, round somebody who stands at `feet`. Any deep enough place in sight may be asked; it answers by its own appetite,
-    /// so the places where they feed show more of them. `depth` is negative on land, `roll` gives numbers from 0 to 1.
-    public static bool Rises(Vector3 feet, Func<Vector3, float> depth, Func<Vector3, Waters> kind, double clock, Func<float> roll, out Vector3 at, out float deep)
+    /// so the places where they feed show more of them. `depth` is negative on land, `roll` gives numbers from 0 to 1, `more` multiplies a place's appetite.
+    public static bool Rises(Vector3 feet, Func<Vector3, float> depth, Func<Vector3, Waters> kind, double clock, Func<float> roll, out Vector3 at, out float deep, Func<Vector3, float> more = null)
     {
         (at, deep) = (default, 0);
         for (int i = 0; i < 60; i++) // deep water may be a narrow strip far out
@@ -56,7 +56,7 @@ public static class Appetite
             float a = roll() * Mathf.PI * 2, far = Mathf.Sqrt(Mathf.Lerp(5 * 5, 29 * 29, roll()));
             at = feet + new Vector3(Mathf.Sin(a) * far, 0, Mathf.Cos(a) * far);
             deep = depth(at);
-            if (deep >= Deep) return roll() * 60 < PerMinute(At(kind(at), deep, clock)) * Beat;
+            if (deep >= Deep) return roll() * 60 < PerMinute(At(kind(at), deep, clock) * (more?.Invoke(at) ?? 1)) * Beat;
         }
         return false;
     }

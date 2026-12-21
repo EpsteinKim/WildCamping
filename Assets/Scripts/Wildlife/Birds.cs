@@ -325,7 +325,11 @@ public class Loons : Creature
         {
             if ((wait -= dt) > 0) return;
             wait = 4;
-            if (Wildlife.During(4.5f, 21) > 0 && w.Hidden(38, 95, p => p.y < -3.5f && p.y > -30) is Vector3 p) { Settle(p); wait = 120; }
+            // They fish where the fish feed today, which shows it from afar; too far or too near, anywhere out of sight.
+            var g = Grounds.Where(Grounds.Now);
+            var there = new Vector3(g.x, w.GroundAt(new Vector3(g.x, 0, g.y)), g.y);
+            if (Wildlife.During(4.5f, 21) > 0 && Flat(there, w.Feet) is > 95 and < 420 && there.y < -1.2f) { Settle(there); wait = 120; }
+            else if (Wildlife.During(4.5f, 21) > 0 && w.Hidden(38, 95, p => p.y < -3.5f && p.y > -30) is Vector3 p) { Settle(p); wait = 120; }
             return;
         }
         if ((call -= dt) < 0) { call = Random.Range(14f, 50f); if (pair[0].mode == Mode.Swim) Wildlife.Say(WildSound.LoonCall, pair[0].bird.Place, 1); }

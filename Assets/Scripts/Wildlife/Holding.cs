@@ -385,14 +385,16 @@ public class Holding : Creature
             (f.dashing, f.slash, f.roll) = (false, Random.Range(10f, 25f), 1);
             return;
         }
-        // Slowly round the ring, a little way out in the dark.
-        var from = Level(f.at - lamp);
-        float turn = Mathf.Atan2(from.z, from.x) + (f.seed > 50 ? 0.5f : -0.5f);
-        var way = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn));
-        // Where the light fades out on that side.
-        float edge = 2;
-        while (edge < 9 && w.Lamplight(lamp + way * edge) > 0.35f) edge += 0.5f;
-        Swim(g, f, lamp + way * edge, 0.35f, dt);
+        // Slowly round the lit edge (Lamplight.Edge, 2.5 to 6 m from the lantern), on the water's side of it; it turns back where the ring runs ashore.
+        var lantern = Lamplight.At ?? lamp;
+        var centre = new Vector3(lantern.x, lamp.y, lantern.z);
+        var from = Level(f.at - centre);
+        float radius = 3 + 2.5f * (f.seed / 100), turn = Mathf.Atan2(from.z, from.x);
+        Vector3 Ring(float by) => centre + new Vector3(Mathf.Cos(turn + by), 0, Mathf.Sin(turn + by)) * radius;
+        float by = f.seed > 50 ? 0.5f : -0.5f;
+        if (w.Depth(Ring(by)) < 0.3f) by = -by;
+        var to = Ring(by);
+        Swim(g, f, w.Depth(to) > 0.3f ? to : lamp + Level(lamp - centre).normalized * radius, 0.35f, dt);
         if ((f.slash -= dt) < 0 && shoal.fish.Count > 0) f.dashing = true;
     }
 
@@ -436,7 +438,7 @@ public class Holding : Creature
         var g = groups.Find(x => x.fish.Contains(f));
         if (g == null) return;
         // Rushing into the lamplight it shows at once: a flank turned to the light.
-        float flash = f.dashing ? 1.3f * w.Lamplight(new Vector3(at.x, g.level, at.z)) : 0;
+        float flash = f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0;
         f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash));
     }
 
@@ -667,7 +669,7 @@ public class Glimpse
             dark = eye.y > surface && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
         }
         float r = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7 + Mathf.Max(0, rough) + 0.4f * Weather.Now.Rain);
-        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.Lamplight(new Vector3(at.x, surface, at.z)));
+        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.LampLit(new Vector3(at.x, surface, at.z)));
         seen = Mathf.MoveTowards(seen, now, dt * 1.5f);
         // A flank turned to the light shows for a moment through any glare.
         return 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, Mathf.Max(seen, flash)));

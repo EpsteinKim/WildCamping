@@ -121,7 +121,7 @@ public class Wildlife : MonoBehaviour
     public static readonly List<Light> Glows = new();
 
     /// 0 to 1: how much lamplight falls on a place, from the lanterns and whatever glows. Only the lamp's near reach counts: beyond it the night is dark again.
-    public float Lamplight(Vector3 p)
+    public float LampLit(Vector3 p)
     {
         float sum = 0;
         void Add(Light l)
@@ -135,21 +135,16 @@ public class Wildlife : MonoBehaviour
         return Mathf.Clamp01(sum);
     }
 
-    /// The water a burning lamp stands at, within `near` metres of the walker: under it, or the nearest open water a step or two away; null if no lamp is by the water.
+    /// The water beside the lantern set down by it at night (Lamplight.At), within `near` metres of the walker; null otherwise.
     public Vector3? LampOnWater(float near)
     {
-        if (lamps == null || During(20.3f, 5) < 0.3f) return null;
-        foreach (var l in lamps)
-        {
-            if (!l || !l.isActiveAndEnabled || new Vector2(l.transform.position.x - Feet.x, l.transform.position.z - Feet.z).magnitude > near) continue;
-            var at = l.transform.position;
-            for (float r = 0; r <= 3; r += 0.5f)
-                for (int a = 0; a < (r == 0 ? 1 : 8); a++)
-                {
-                    var p = at + Quaternion.Euler(0, a * 45, 0) * Vector3.forward * r;
-                    if (Depth(p) > 0.25f) { p.y = Still(p); return p; }
-                }
-        }
+        if (Lamplight.At is not Vector3 at || new Vector2(at.x - Feet.x, at.z - Feet.z).magnitude > near) return null;
+        for (float r = 0; r <= 3; r += 0.5f)
+            for (int a = 0; a < (r == 0 ? 1 : 8); a++)
+            {
+                var p = at + Quaternion.Euler(0, a * 45, 0) * Vector3.forward * r;
+                if (Depth(p) > 0.25f) { p.y = Still(p); return p; }
+            }
         return null;
     }
 

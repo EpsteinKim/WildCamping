@@ -18,7 +18,8 @@ public static class Save
     /// Where the save, its copies, the settings and the photos live. Tests point it elsewhere.
     public static string Folder
     {
-        get => folder ??= Application.persistentDataPath;
+        // A test run (-bench, -tacklecheck, ...) never touches the player's own save and settings, even before its script points the folder elsewhere.
+        get => folder ??= Environment.GetCommandLineArgs().Any(a => a == "-bench" || a.StartsWith("-") && a.EndsWith("check")) ? Path.Combine(Application.temporaryCachePath, "test-save") : Application.persistentDataPath;
         set => folder = value;
     }
 

@@ -165,6 +165,9 @@ Chosen as the most missed: of the four options the line in the air (Fishing/line
 - TackleTests.ALoadedCastShootsLineQuicklyEnoughToBeHeard: four good strokes shoot 7.8 m, fastest 10.4 m/s.
 Not heard in the game; no build test this round.
 
+## The mend, 2026-12-21
+Looked over cast, hook, fight, land, release and cook again on integrate e6aa15c. The one wrong sound found: the new mend (AnglerTackle.Mend, methods agent) said TackleSound.Strip, so rolling the line over on the water sounded like a hand stripping line, at the rod tip. Now TackleSound.Mend at the middle of the line: the belly peels off the water with a short tear and is laid down upstream with a soft flat slap 0.3 to 0.4 s later (Fishing/mend, generated). Everything else in the loop has its own sound (see the tables above). Compile and unit tests only.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

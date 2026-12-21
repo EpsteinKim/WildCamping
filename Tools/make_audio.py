@@ -849,6 +849,14 @@ def kinds():
     # Fly line shooting: the coating hisses off the fingers and the line slaps through the rod rings. Loops; the game pitches it by line speed.
     x = clicks(150, 3, 0.7, (2400, 4100, 6600), False) * 0.25 + noise(3, 1500, 7000, 2) * 0.06 * (1 + 0.3 * np.sin(2 * np.pi * 11 * np.arange(3 * SR) / SR))
     save("Fishing/shoot", x, -27, loop=True)
+    # A mend: the belly of the line peels off the water with a short tear and is laid down again upstream with a soft flat slap.
+    for i in range(3):
+        long = rng.uniform(0.18, 0.26)
+        x = put(silence(0.8), noise(long, 1300, 7000) * np.linspace(0.2, 1, int(long * SR)) ** 2 * 0.2, 0)
+        for _ in range(4): put(x, bubble(rng.uniform(1500, 3200), 0.06, rng.uniform(0.004, 0.008), 0.05), long * rng.random(), 0.3 * rng.random())
+        slap = rng.uniform(0.3, 0.4)
+        put(x, noise(0.07, 400, 3500) * fade(0.07, 0.015) * 0.5, long + slap)
+        save(f"Fishing/mend_{i}", edges(x, 0.01, 0.1), -29)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

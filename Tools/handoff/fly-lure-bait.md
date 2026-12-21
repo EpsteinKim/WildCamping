@@ -351,3 +351,7 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 ## Boat audit
 - TackleCheck.BoatKit: 8 tiles from the anchored boat (seated, hull, rowlock, bow rope, rod, lure by the side, fish over the gunwale, stone with the water off). The lure under the side does not draw in edit mode.
 - Anchor: anchorstone in make_tackle.py (a 31 cm river stone in a crossed rope sling with a knot and an eye); TackleBuilder saves it as tackle_anchor_stone.prefab and always sets Anchoring.stone. The old rock was rock_3 at 0.3 scale, 64 cm. The drawn rope now ends at the eye (Anchoring.Tie 0.21 m above the bed); HullSim.Anchor is unchanged.
+
+## Casting audit
+- TackleCheck.Casting: strips from the eye (lure cast, fly false casts, fly laid out, float landing). Side cameras showed nothing at 6-9 m (the lines are thinner than a pixel there) and were dropped.
+- ShowFly smooths a copy of the chain (4 passes of 1-2-1) before the Catmull curve: the loop turned over in one 25 cm joint and was drawn as a sharp Z, now a U. FlyLine itself is untouched (Room made public for the buffer).

@@ -1061,4 +1061,34 @@ public static class TackleCheck
         Debug.Log($"BOATKIT stone {Of<Transform>(anchoring, "weight")?.GetComponentInChildren<Renderer>()?.bounds.size}, depth {bow.y - stone.y:0.0}");
         Debug.Log("BOATKIT END");
     });
+
+    /// Casting as it is seen, in strips from the eye: the lure cast, the fly's false casts and the line laid out, the float landing.
+    public static void Casting() => Run("casting", 11, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1, 0, 0), shore + new Vector3(-12, 0.5f, 0));
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+        int frame = 0;
+        // Lure: held 0.6 s and let go.
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 120; i++) Step();
+        angler.Hold = true;
+        Strip("lure-eye", 8, 0.1f, () => { if (++frame == 36) angler.Hold = false; Step(); });
+        for (int i = 0; i < 300; i++) Step();
+        // Fly: back, forward, back, forward.
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 120; i++) Step();
+        float clock = 0;
+        Strip("fly-false-casts", 8, 0.2f, () => { clock += 1 / 60f; angler.Hold = clock % 1.6f < 0.8f; Step(); });
+        // Then the last forward stroke let go, and the line laying out, from the eye.
+        angler.Hold = true; for (int i = 0; i < 48; i++) Step();
+        angler.Hold = false;
+        Strip("fly-eye", 8, 0.15f, Step);
+        // Float: held 0.5 s, let go, landing.
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 120; i++) Step();
+        angler.Hold = true; frame = 0;
+        Strip("float-eye", 8, 0.15f, () => { if (++frame == 30) angler.Hold = false; Step(); });
+        Debug.Log("CASTING END");
+    });
 }

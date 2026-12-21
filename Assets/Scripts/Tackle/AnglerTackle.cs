@@ -676,10 +676,17 @@ public partial class Angler
 
     void ShowFly(float dt)
     {
-        // A smooth curve through the points of the chain.
+        // A smooth curve through the points of the chain. The chain turns over in one joint of 25 cm, which drew the loop as a sharp Z;
+        // four passes of averaging round it into the U a real loop has. Drawing only: the fly and the end at the tip stay where they are.
         const int Between = 3;
         int n = cast.Count * Between;
-        Vector3 At(int i) => i <= 0 ? tip : cast.Points[Mathf.Max(0, cast.Count - i)];
+        System.Array.Copy(cast.Points, drawn, cast.Count);
+        for (int pass = 0; pass < 4; pass++)
+        {
+            var before = drawn[0];
+            for (int i = 1; i < cast.Count - 1; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + drawn[i + 1]) * 0.25f; before = here; }
+        }
+        Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;
         for (int i = 0; i <= n; i++)
         {
@@ -711,6 +718,7 @@ public partial class Angler
         ShowChase(dt);
     }
 
+    readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
     readonly Keyframe[] widths = new Keyframe[16];
 

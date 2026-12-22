@@ -85,6 +85,49 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Walking up to three firs that stand alone, eight steps over the distance where the card becomes the model: a strip of each.
+    public static void Walk()
+    {
+        Open();
+        Object.FindAnyObjectByType<Day>().Show(15);
+        cam.targetTexture = rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Trees_(l => l[2].fadeTransitionWidth = Forest.CardFade);
+        Stand("meadow", 15);
+        var all = trees.GetComponentsInChildren<LODGroup>().Where(g => g.lodCount == 4).ToArray();
+        var spots = all.Select(g => g.transform.position).ToArray();
+        float Up(Vector3 p) => ground.SampleHeight(p) + Landscape.Bottom;
+        var taken = new HashSet<string>();
+        const int wide = 320, high = 640;
+        foreach (var g in all)
+        {
+            string kind = g.GetLODs()[3].renderers[0].GetComponent<MeshFilter>().sharedMesh.name;
+            if (taken.Contains(kind)) continue;
+            var foot = g.transform.position;
+            float change = g.size * g.transform.lossyScale.y * QualitySettings.lodBias / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) * g.GetLODs()[2].screenRelativeTransitionHeight);
+            Vector3 Way(int a) => Quaternion.Euler(0, a * 20, 0) * Vector3.forward;
+            bool Clear(Vector3 way) => Enumerable.Range(1, 12).All(k => Up(foot + way * change * k / 10) is var y && y > 0.3f && Mathf.Abs(y - foot.y) < 6)
+                && spots.All(p => p == foot || Vector3.Dot(p - foot, way) is var along && (along < -25 || along > change * 1.2f || Vector3.Cross(p - foot, way).magnitude > 9));
+            int free = System.Array.FindIndex(Enumerable.Range(0, 18).ToArray(), a => Clear(Way(a)));
+            if (free < 0) continue;
+            taken.Add(kind);
+            var strip = new Texture2D(wide * 8, high, TextureFormat.RGB24, false);
+            for (int i = 0; i < 8; i++)
+            {
+                var at = foot + Way(free) * change * (1.03f - i * 0.03f);
+                cam.transform.position = new Vector3(at.x, Up(at) + 1.65f, at.z);
+                cam.transform.LookAt(g.transform.TransformPoint(g.localReferencePoint));
+                for (int k = 0; k < 10; k++) cam.Render();
+                RenderTexture.active = rt;
+                strip.ReadPixels(new Rect(rt.width / 2 - wide / 2, rt.height / 2 - high / 2, wide, high), i * wide, 0);
+                RenderTexture.active = null;
+            }
+            File.WriteAllBytes($"{folder}/walk-{kind}.jpg", strip.EncodeToJPG(93));
+            Debug.Log($"TREES walk {kind}: changes at {change:0} m, a step is {change * 0.03f:0.0} m");
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;

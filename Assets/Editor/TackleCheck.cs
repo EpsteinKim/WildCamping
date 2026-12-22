@@ -1974,6 +1974,26 @@ public static class TackleCheck
             }
             Debug.Log($"FRAMES {rate} flicked 12 ways: {far.Average():0.00} m on average, {far.Min():0.00} to {far.Max():0.00}");
 
+            // The rod swung round with the float out on the lake: 90 and 180 degrees in 0.3 s.
+            foreach (float round in new[] { 90f, 180f })
+            {
+                float fast = 0, gone = 0, longest = 0; const int Times = 8;
+                for (int k = 0; k < Times; k++)
+                {
+                    Ready(Tackle.Float, false, 1, lake, lake + new Vector3(-10, 0.6f, k - 4));
+                    angler.Hold = true; Wait(0.8f); angler.Hold = false; Wait(5);
+                    var from = angler.Sim.FloatPosition; var seen = from;
+                    for (float t = 0; t < 0.999f; t += dt)
+                    {
+                        if (t < 0.299f) player.transform.Rotate(0, round * dt / 0.3f, 0);
+                        Tick();
+                        fast = Mathf.Max(fast, (angler.Sim.FloatPosition - seen).magnitude / dt); seen = angler.Sim.FloatPosition;
+                    }
+                    float way1 = Flat(seen - from); gone += way1; longest = Mathf.Max(longest, way1);
+                }
+                Debug.Log($"FRAMES {rate} swung {round:0} degrees: the float at most {fast:0.0} m/s, dragged {gone / Times:0.00} m in a second, at most {longest:0.00} m");
+            }
+
             // To the bite, and how long it can be struck: let go by unstruck.
             foreach (var (what, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "spoon"), (Tackle.Fly, "fly on the brook"), (Tackle.Fly, "fly on the lake") })
             {

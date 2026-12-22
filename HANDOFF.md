@@ -1,16 +1,21 @@
-# 인계 (2026-12-23 1시)
+# 인계 (2026-12-23 1시 반)
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
-## 지금 멈춘 자리 (2026-12-23 1시. 가장 먼저 읽는다)
+## 지금 멈춘 자리 (2026-12-23 1시 반. 가장 먼저 읽는다)
 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량은 `Tools/usage.sh`(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).
 
 **어디에 무엇이 있나**
-- `main`과 `Builds/Play`는 **3cfc0d0b**(옛 것은 Builds/old/Play-b6200b4d.app, Play-9023cc02.app). 모두 push됨.
-- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 3cfc0d0b, `Builds/Before.app`은 b6200b4d.
+- `main`과 `Builds/Play`는 **54127c91**(옛 것은 Builds/old/Play-3cfc0d0b.app, Play-b6200b4d.app). 모두 push됨.
+- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 54127c91, `Builds/Before.app`은 3cfc0d0b.
 - 그 작업 폴더들에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
 - 다시 시작하면 `Tools/hide.sh`를 뒤에서 켠다.
 - 빌드한 게임이 ~/Desktop의 파일을 열면 맥이 허용 창을 띄우고, 그 창이 닫힐 때까지 게임도 유니티도 모두 멈춘다(2026-12-22 18:57~19:49). 창은 사용자만 답한다. 시험 폴더와 벤치는 `Tools/outside.sh`로 ~/Library/Caches/WildCampingRuns에 두고 Logs에는 바로가기만 남긴다.
+
+**54127c91 빌드의 시험 (2026-12-23 1시 20분)**
+- 통과, WRONG 없음: 단위 시험 270개, first(피라미 69 g), net, net-pad, fly(고치기 자리를 걷은 시험). 프레임: 물가 9.9, 9.9 ms(Before 9.9, 10.0).
+- 새로 든 것: 담근 뜰채가 옆자리로 0.3초에 옮겨 감(3ea365b3), 뜬 물고기가 테를 넘어 미끄러져 듦(625b81f3), 그물에 누운 채 챙기면 나온 뒤에 챙김(6e61aa98), 넘어지며 들고 있던 물고기를 놓친 말(d955bc7e), 고친 플라이 줄이 0.4초에 넘어감(a3d000ea). 이 다섯의 움직임은 편집기에서만 보았다(net 시험은 위를 보며 떠서 그물이 사진에 없음).
+- 산정 호수의 새벽 비가 갈색이던 것은 게임이 아니라 검사 사진의 흠(c46c41fb). 잠이나 불러오기 직후 잠깐 갈색일 수 있음: 보지 않음.
 
 **3cfc0d0b 빌드의 시험 (2026-12-23 0시 반. 바뀐 것만 돌림. net, net-pad, first-pad, hands-net, follow는 b6200b4d에서, ledger, old-save, 배는 9023cc02에서, lure와 pool은 23a382b2에서 통과)**
 - 통과: 단위 시험 270개, first(무지개송어 0.5 kg), spawn. 비 오는 먼 호수가 희고 검게 자글거리지 않는다.
@@ -34,9 +39,7 @@
 **사용자가 정할 것** (답을 기다리지 않고 지금 게임 그대로 둔다): 줄 굵기, 밑밥, 개울 버들치, 깊은 숲에서 보이는 것 덜기, `fish-fights-trout-char`(5ea47aa), 설정의 "초당 장면" 30을 직접 바꿨는지. 소리는 사람이 들어 봐야 한다(한낮 호숫가 2분).
 
 **담당이 하는 일** (작업 폴더는 .claude/worktrees 아래)
-- method(agent-a37970846b364c4e6): fly 시험에서 고치기 자리를 걷기.
-- shore(agent-aedfbc5440bc7af81, shore-1222): 산정 호수의 새벽 비가 갈색인 것.
-- review(agent-ae92feafae012dad5, review-1222): 담근 뜰채가 옆자리로 한 번에 옮겨지는 것.
+- method(agent-a37970846b364c4e6), shore(agent-aedfbc5440bc7af81, shore-1222), review(agent-ae92feafae012dad5, review-1222): 맡긴 일 모두 끝, 쉼.
 - fish(agent-afbf5d79e7f31ba6b), notebook(agent-a6e85f35b0e8ac238), hands(agent-a07abb83ffbe677b3), sound(agent-a61bcec8dfa2391e2): 쉼.
 
 ## 사용자가 정한 것

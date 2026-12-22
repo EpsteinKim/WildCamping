@@ -9,12 +9,12 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Change Small Big Lay), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
     const float Dt = 1 / 60f;
-    const int Wide = 800, High = 600, Columns = 4;
+    static int Wide = 800, High = 600, Columns = 4;
     static Camera cam;
     static RenderTexture rt;
     static Angler angler;
@@ -184,6 +184,25 @@ public static class HandsCheck
         // And as it then hangs on the float's rig.
         Chore(baiting, 0.5f); angler.enabled = true; Call(angler, "Stow", true); Set(angler, "over", 1e9f); Step(1.5f); Seen(); Near(angler.Sim.HookPosition, null, 5); Near(angler.Sim.HookPosition, new Vector3(0.25f, 0, 0), 24);
         Sheet("bait-rig");
+    });
+
+    /// A 1280x720 screen, pixel for pixel: the plain view, then the head bent over the work.
+    static void Screen() => Run(() =>
+    {
+        var (was, small) = (rt, (Wide, High, Columns));
+        (Wide, High, Columns) = (1280, 720, 2);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Away();
+        var baiting = player.GetComponent<Baiting>();
+        baiting.Begin(Food.Worm);
+        Chore(baiting, 1.5f); Seen(Settings.Now.fieldOfView); Seen(Eyes);
+        Chore(baiting, 3);
+        var tying = player.GetComponent<Tying>();
+        tying.Begin();
+        Chore(tying, 2); Seen(Settings.Now.fieldOfView); Seen(Eyes);
+        Call(tying, "End", false);
+        Sheet("screen");
+        (rt, (Wide, High, Columns)) = (was, small);
     });
 
     /// The other baits, on their way over the point, let go, and on the rig; and the small and the large fly half done and finished.

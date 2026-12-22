@@ -536,6 +536,7 @@ public class Holding : Creature
     {
         // Drawn never inside the stones one sees, however it got down there (a fish holding in the current is not moved by Swim); f.at stays as it is.
         at.y = Mathf.Max(at.y, Mathf.Min(Floor(g, at) + 0.03f, g.level - 0.05f));
+        f.body.Current = (g.waters & (Waters.Stream | Waters.Fall)) != 0 ? Brook.Drift(at) : Vector3.zero;
         Glare(g, f, at, dt);
         var t = f.body.transform;
         t.Rotate(0, 0, -f.leans, Space.Self);

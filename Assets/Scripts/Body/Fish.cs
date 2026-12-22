@@ -147,7 +147,7 @@ public class Fish : MonoBehaviour
     {
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
-        (Life, hanging, moved, Tired, leaveLeft) = (1, false, false, 0, 0);
+        (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
@@ -180,7 +180,8 @@ public class Fish : MonoBehaviour
         clock += dt;
         if (dry > 0) Wet(dt * 3);
         if (!moved) { (lastAt, lastYaw) = (at, transform.eulerAngles.y); moved = true; }
-        var way = at - lastAt;
+        // Through the water, not over the ground: holding in a current it swims against it, facing it and beating its tail for it.
+        var way = at - lastAt - Current * dt;
         lastAt = at;
         float speed = dt > 0 ? way.magnitude / dt : 0;
         if (!gaitKnown) { gait = Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind); gaitKnown = true; }
@@ -261,6 +262,9 @@ public class Fish : MonoBehaviour
         return false;
     }
     public void Stop() => leaveLeft = 0;
+
+    /// How the water it swims in moves, m/s (a brook's current, Brook.Drift); zero in still water. Set by whoever moves it, each frame.
+    public Vector3 Current { get; set; }
 
     float taking, takeHow = 1;
     /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.

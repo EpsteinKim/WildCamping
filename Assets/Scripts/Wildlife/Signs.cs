@@ -48,6 +48,47 @@ public class Signs : Creature
         if ((wait -= dt) < 0) { wait = Random.Range(7f, 18f); Lake(); }
         Fall(dt);
         Spawning(dt);
+        Breaking(dt);
+    }
+
+    // Spawning crucians thrashing in the reeds now and then show a back and its fin, or a tail, through the splash for half a second.
+    // At most three bodies, made once and kept; nothing drawn past 40 m.
+    readonly List<(Fish body, float left, Vector3 at, Vector3 go)> breaking = new();
+    readonly Stack<Fish> backs = new();
+    int backsMade;
+
+    void Break(Vector3 p)
+    {
+        Fish b;
+        if (backs.Count > 0) b = backs.Pop();
+        else if (backsMade < 3) { b = Make("붕어", 0.5f); backsMade++; }
+        else return;
+        b.Dye(Species.Of("붕어").tint);
+        b.Weigh(Random.Range(0.3f, 0.7f));
+        float l = b.Length;
+        var flat = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
+        bool tail = Random.value < 0.4f;
+        // A back: the body's line a little under the surface, so that the back and the dorsal stand out of it, slipping on. A tail: head down
+        // at 45 degrees, only its last third out above. Both in the middle of the splash.
+        var way = tail ? (flat * Mathf.Cos(45 * Mathf.Deg2Rad) + Vector3.down * Mathf.Sin(45 * Mathf.Deg2Rad)) : flat;
+        var at = new Vector3(p.x, p.y - (tail ? 0.5f : 0.1f) * l, p.z) - flat * (tail ? 0.35f * l : 0.5f * l);
+        b.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
+        b.Veil(0);
+        b.gameObject.SetActive(true);
+        breaking.Add((b, Random.Range(0.45f, 0.7f), at, way * (tail ? 0.12f : 0.45f)));
+    }
+
+    void Breaking(float dt)
+    {
+        for (int i = breaking.Count - 1; i >= 0; i--)
+        {
+            var (b, left, at, go) = breaking[i];
+            left -= dt;
+            at += go * dt;
+            if (left <= 0 || Flat(at, w.Feet) > 40) { b.gameObject.SetActive(false); backs.Push(b); breaking.RemoveAt(i); continue; }
+            b.Swim(at, 0.9f, dt);
+            breaking[i] = (b, left, at, go);
+        }
     }
 
     /// For the notebook: the walker saw it, though it tells nobody what it was.
@@ -78,6 +119,7 @@ public class Signs : Creature
             rings.Spray(p, 4 + fish, Rings.Heft(0.5f, 1));
             Later(0.9f + Random.value * 0.6f, p + new Vector3(Random.Range(-0.6f, 0.6f), 0, Random.Range(-0.6f, 0.6f)), 1, 0.6f); // and again
             Wildlife.Say(WildSound.Splash, p, 0.45f);
+            if (Random.value < 0.5f && Flat(p, w.Feet) < 40) Break(p);
             if (Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("crucian spawn", "갈대밭에서 붕어들이 등을 내놓고 첨벙거린다. 알을 낳는 중이라 지금은 미끼를 거들떠보지 않는다");
             return;
         }

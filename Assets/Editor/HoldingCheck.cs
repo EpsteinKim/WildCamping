@@ -1055,6 +1055,43 @@ public static class HoldingCheck
         var cam = Camera.main;
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        float gap = 0.35f;
+        var phaseOf = typeof(global::Fish).GetField("phase", flags);
+        // Over `seconds`, for every shown fish each frame: the angle between its body and its way through the water (the current taken off in a brook),
+        // how fast it turns when nearly still, and tail beats a second against body lengths a second through the water.
+        void Gaits(string name, Holding.Group g, float seconds, bool brook)
+        {
+            var last = g.fish.ToDictionary(f => f, f => (pos: f.body.transform.position, yaw: f.body.transform.eulerAngles.y, phase: (float)phaseOf.GetValue(f.body)));
+            int moving = 0, slips = 0, still = 0, spins = 0, beatsLow = 0, beatsHigh = 0, all = 0;
+            var lines = new List<string>();
+            for (float t = 0; t < seconds; t += Dt)
+            {
+                Step(Dt);
+                foreach (var f in g.fish)
+                {
+                    if (!f.Seen || !last.ContainsKey(f)) continue;
+                    var (pos, yaw, ph) = last[f];
+                    var now = f.body.transform.position;
+                    var through = (now - pos) / Dt - (brook ? Brook.Drift(now) : Vector3.zero);
+                    through.y = 0;
+                    float speed = through.magnitude, lengths = speed / f.body.Length;
+                    var axis = f.body.transform.forward; axis.y = 0;
+                    float slip = speed > 0.08f ? Vector3.Angle(axis, through) : 0, turn = Mathf.Abs(Mathf.DeltaAngle(yaw, f.body.transform.eulerAngles.y)) / Dt;
+                    float beats = ((float)phaseOf.GetValue(f.body) - ph) / (2 * Mathf.PI) / Dt;
+                    all++;
+                    if (speed > 0.08f) { moving++; if (slip > 25) slips++; }
+                    else { still++; if (turn > 60) spins++; }
+                    // A trout beats about 1 + 0.75 a body length a second; far less, the body glides on nothing; far more, it churns standing.
+                    float want = 1.1f + 0.75f * Mathf.Min(lengths, 6);
+                    if (beats < want * 0.5f && f.doing != Holding.Doing.Away) beatsLow++;
+                    if (beats > want * 2.2f) beatsHigh++;
+                    if (all % 600 == 1) lines.Add($"{f.doing} through the water {speed:0.00} m/s ({lengths:0.0} L/s), slip {slip:0} deg, turn {turn:0} deg/s, beats {beats:0.0}/s against {want:0.0}");
+                    last[f] = (now, f.body.transform.eulerAngles.y, (float)phaseOf.GetValue(f.body));
+                }
+            }
+            string Share(int n, int of) => of > 0 ? $"{100f * n / of:0}%" : "-";
+            Debug.Log($"HOLDING gaits {name}: {all} fish-frames; moving {moving}, of them sliding over 25 deg {Share(slips, moving)}; nearly still {still}, of them turning over 60 deg/s {Share(spins, still)}; tail beats under half of a real trout's {Share(beatsLow, all)}, over twice {Share(beatsHigh, all)}\n  {string.Join("\n  ", lines)}");
+        }
         void Strip(string name, System.Func<Vector3> aim, float lens, System.Func<string> state)
         {
             var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
@@ -1063,7 +1100,7 @@ public static class HoldingCheck
             var log = new List<string>();
             for (int i = 0; i < 8; i++)
             {
-                if (i > 0) Step(0.35f);
+                if (i > 0) Step(gap);
                 foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false; // the rod and the float are not looked at here
                 cam.transform.rotation = Quaternion.LookRotation(aim() - cam.transform.position);
                 BodyCheck.Render(cam, i == 0 ? 24 : 6);
@@ -1088,14 +1125,17 @@ public static class HoldingCheck
         var camp = player.transform.position;
         var shore = new Vector3(camp.x, 0, camp.z);
         while (Ground(shore) > -0.2f) shore.x -= 0.2f;
-        var out6 = shore + Vector3.left * 6;
+        var out6 = shore + Vector3.left * 4.5f;
         Clear();
         var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, new Vector3(out6.x, 0, out6.z), 0, Vector3.forward);
         holding.Join(trout, 0.8f, 8); holding.Join(trout, 0.6f, 6);
         Stand(shore + Vector3.right * 1.5f, out6);
         Step(6);
         Debug.Log($"HOLDING motion trout: habit {trout.habit}, {Vector3.Distance(cam.transform.position, Middle(trout)):0.0} m off, {life.Depth(out6):0.0} m deep");
-        Strip("1-cruising-trout", () => Middle(trout), 32, () => Fish(trout));
+        gap = 0.28f;
+        Strip("1-cruising-trout", () => Middle(trout), 25, () => Fish(trout));
+        gap = 0.35f;
+        Gaits("lake trout", trout, 30, false);
 
         // 2. A crucian shoal in its weed, one of them hooked close by: the others come after it.
         var (home, bank) = Place("붕어");
@@ -1115,22 +1155,48 @@ public static class HoldingCheck
         angler.Reel = false;
         typeof(Angler).GetMethod("NewRig", flags).Invoke(angler, null);
 
-        // 3. The crucians spawning in thick reeds knee deep, from a dry place some ten metres off, from the first splash on.
+        // 3. Masu holding in the current of the deepest slow brook pool: the same numbers, through the water.
+        Set(9);
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        Clear();
+        var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.5f, pool.at.y);
+        var masu = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+        holding.Join(masu, 0.3f, 3); holding.Join(masu, 0.25f, 2.5f);
+        Stand(lane + new Vector3(-pool.along.y, 0, pool.along.x) * (pool.half + 2), lane);
+        Step(5);
+        Gaits("brook masu", masu, 30, true);
+
+        // 4. The crucians spawning, as CrucianSpawn looks at them, and close up where the splash just was.
         int day = Enumerable.Range(3, 60).First(d => global::Spawn.Last(d) == d);
-        clock = day * 24 + 6.5;
+        clock = day * 24 + 8.5;
         Object.FindAnyObjectByType<Day>().Show(clock);
         Clear();
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        foreach (var sf in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) sf.decalRegionAnchor = cam.transform;
+        void Shot(string name, float lens) { cam.targetTexture = rt; cam.fieldOfView = lens; BodyCheck.Render(cam, 22); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; cam.targetTexture = null; }
         var sh = Object.FindAnyObjectByType<Shallows>();
         var reeds = sh.stands.Select(t => t.at).Where(p => Shallows.At(p).weeds > 0.6f && life.Depth(p) is > 0.3f and < 1.1f).First(p => CampLifePlay.Sight(life, p, 9, 13, 0.3f) != null);
         Stand(CampLifePlay.Sight(life, reeds, 9, 13, 0.3f).Value, reeds);
-        var dry = player.transform.position; dry.y = Mathf.Max(Ground(dry), Wildlife.Still(dry)) + 1.6f; // standing on the bank, the eye above the water
+        cam.transform.rotation = Quaternion.LookRotation(new Vector3(reeds.x, Wildlife.Still(reeds), reeds.z) - cam.transform.position);
+        for (int i = 0; i < 30; i++) cam.Render();
         var signs = life.Get<Signs>();
         var soon = (System.Collections.IList)typeof(Signs).GetField("soon", flags).GetValue(signs);
-        bool began = false;
-        for (float t = 0; t < 120 && !began; t += Dt) { int had = soon.Count; life.Tick(Dt); began = soon.Count > had + 1; }
-        var reedsAt = new Vector3(reeds.x, Wildlife.Still(reeds), reeds.z);
-        cam.transform.position = dry;
-        Strip("3-spawning", () => { cam.transform.position = dry; return reedsAt; }, 30, () => $"signs waiting {soon.Count}, groups {holding.groups.Count}");
+        var breaking = (System.Collections.IList)typeof(Signs).GetField("breaking", flags).GetValue(signs);
+        int shots = 0;
+        for (float t = 0; t < 150 && shots < 4; t += Dt)
+        {
+            int had = soon.Count;
+            life.Tick(Dt);
+            if (soon.Count <= had + 1) continue;
+            var where = ((System.ValueTuple<float, Vector3, float, float>)soon[soon.Count - 1]).Item2;
+            for (float k = 0; k < 0.2f; k += Dt) life.Tick(Dt);
+            var look = cam.transform.rotation;
+            Shot($"spawn-{++shots}-wide", 50);
+            cam.transform.rotation = Quaternion.LookRotation(where - cam.transform.position);
+            Shot($"spawn-{shots}-close", 16);
+            cam.transform.rotation = look;
+            Debug.Log($"HOLDING spawn {shots}: splash {Vector3.Distance(where, cam.transform.position):0.0} m off, bodies breaking the surface {breaking.Count}");
+        }
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 

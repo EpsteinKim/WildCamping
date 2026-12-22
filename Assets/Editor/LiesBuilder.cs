@@ -404,7 +404,7 @@ public static class LiesBuilder
             var points = src.vertices.ToList();
             var normals = src.normals.ToList();
             var uvs = src.uv.ToList();
-            var thick = src.uv2;
+            var (thick, begins) = (src.uv2, src.uv3);
             var tangents = src.tangents.ToList();
             var tris = src.triangles;
             // The model's own root flare lay badly (a dark fin seen end on): cut it off, and RootPlate puts a torn-up plate of roots and earth there instead.
@@ -418,7 +418,7 @@ public static class LiesBuilder
             for (int i = 0; i < kept.Count; i += 3)
                 (world[kept[i]] + world[kept[i + 1]] + world[kept[i + 2]] < 3 * 0.12f ? under : over).AddRange(new[] { kept[i], kept[i + 1], kept[i + 2] });
             var mesh = new Mesh { name = name + "_" + f.name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(points); mesh.SetNormals(normals); mesh.SetUVs(0, uvs); mesh.SetUVs(1, thick); mesh.SetTangents(tangents);
+            mesh.SetVertices(points); mesh.SetNormals(normals); mesh.SetUVs(0, uvs); mesh.SetUVs(1, thick); mesh.SetUVs(2, begins); mesh.SetTangents(tangents);
             mesh.subMeshCount = 2;
             mesh.SetTriangles(under, 0);
             mesh.SetTriangles(over, 1);

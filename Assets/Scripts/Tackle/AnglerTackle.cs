@@ -687,7 +687,7 @@ public partial class Angler
         if (!pouch) pouch = GetComponent<Pouch>();
         if (pouch && pouch.Open) return;
         if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
-        float wheel = Controls.Wheel;
+        float wheel = Controls.Step;
         // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
         // must not change it back and forth, so after a change the wheel must stand still for half a second (a Mac trackpad glides on for a second or two).
         if (wheel == 0) return;
@@ -706,7 +706,7 @@ public partial class Angler
     {
         if (!pouch) pouch = GetComponent<Pouch>();
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
-        float wheel = Controls.Wheel;
+        float wheel = Controls.Step;
         if (wheel == 0) return;
         if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;

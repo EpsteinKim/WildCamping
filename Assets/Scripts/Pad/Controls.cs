@@ -61,7 +61,23 @@ public static class Controls
     public static bool LeftPressed => Mouse.current is { leftButton: { wasPressedThisFrame: true } } || Button(PadMap.LeftButton) is { wasPressedThisFrame: true };
     public static bool RightPressed => Mouse.current is { rightButton: { wasPressedThisFrame: true } } || Button(PadMap.RightButton) is { wasPressedThisFrame: true };
 
-    /// The wheel in notches, up is positive; a shoulder press is one notch.
+    static readonly WheelSteps steps = new();
+    static int stepFrame = -1, step;
+    /// The wheel in whole steps for choosing one thing after another, the same however many read it in a frame: a mouse notch is a step,
+    /// a trackpad swipe one or two (WheelSteps); a shoulder press is one.
+    public static int Step
+    {
+        get
+        {
+            if (stepFrame == Time.frameCount) return step;
+            stepFrame = Time.frameCount;
+            step = steps.Step(Mouse.current is { } m ? m.scroll.ReadValue().y : 0, Time.unscaledTime);
+            step += (Button(PadMap.WheelUp) is { wasPressedThisFrame: true } ? 1 : 0) - (Button(PadMap.WheelDown) is { wasPressedThisFrame: true } ? 1 : 0);
+            return step;
+        }
+    }
+
+    /// The wheel in notches, up is positive; a shoulder press is one notch. For what turns smoothly (the camera's lens); to choose, Step.
     public static float Wheel => (Mouse.current is { } m ? Mathf.Clamp(m.scroll.ReadValue().y, -1, 1) : 0)
         + (Button(PadMap.WheelUp) is { wasPressedThisFrame: true } ? 1 : 0) - (Button(PadMap.WheelDown) is { wasPressedThisFrame: true } ? 1 : 0);
 

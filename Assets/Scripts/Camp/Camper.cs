@@ -116,7 +116,7 @@ public class Camper : MonoBehaviour
         if (Time.timeScale == 0) return;
         bool free = Cursor.lockState == CursorLockMode.Locked;
         bool leave = free && (Controls.Held(Key.W) || Controls.Held(Key.A) || Controls.Held(Key.S) || Controls.Held(Key.D));
-        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && Controls.Pressed(Key.E), free && Controls.LeftHeld, free ? Controls.Wheel : 0, leave, free && Controls.Pressed(Key.Tab), free && Controls.Pressed(Key.T),
+        Tick(Mathf.Min(Time.deltaTime, 0.1f), free && Controls.Pressed(Key.E), free && Controls.LeftHeld, free ? Controls.Step : 0, leave, free && Controls.Pressed(Key.Tab), free && Controls.Pressed(Key.T),
             free ? Controls.Axis(Key.D, Key.A) : 0);
     }
 

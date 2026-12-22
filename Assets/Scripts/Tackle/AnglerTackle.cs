@@ -574,8 +574,12 @@ public partial class Angler
         var copy = Instantiate(fly, parent, false);
         copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         copy.gameObject.SetActive(true);
-        var paint = new Material(flyFeather);
-        paint.SetColor("_BaseColor", Shade(d.shade));
+        // One for each shade: the pouch lays its flies out anew every time it is opened.
+        if (!feathers.TryGetValue(d.shade, out var paint))
+        {
+            feathers[d.shade] = paint = new Material(flyFeather);
+            paint.SetColor("_BaseColor", Shade(d.shade));
+        }
         foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
         copy.localScale = Vector3.one * d.size;
@@ -587,6 +591,7 @@ public partial class Angler
     /// The feather's colour for a shade, the box's three exactly as before.
     public static Color Shade(float shade) => shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
+    readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;
     bool wrongFly, jigging;
     /// The lure worked up and down on the bottom under the boat.

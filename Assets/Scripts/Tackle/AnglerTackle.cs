@@ -963,8 +963,11 @@ public partial class Angler
         if (marked)
         {
             var on = cast.Points[cast.Indicator];
+            float away = Vector3.Distance(eye.position, on);
+            // A tuft of 2 cm, kept as large in the eye far off as the float is, and so are its dips, or a take at the far side of a pool is not seen.
+            if (on.y < waterAt) on.y = waterAt + (on.y - waterAt) * Mathf.Max(1, away / 3.5f);
             indicator.position = on;
-            indicator.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, on) / 1.2f, 1, 8); // a tuft of 2 cm, kept in the eye far off, as the float is
+            indicator.localScale = Vector3.one * Mathf.Clamp(away / 0.9f, 1, 20);
         }
         Slack();
         ShowChase(dt);

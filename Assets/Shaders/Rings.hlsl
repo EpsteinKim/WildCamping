@@ -46,13 +46,14 @@ void Rings_float(float3 P, out float3 N)
         float flat = max(length(back.xz), 0.01);
         N += float3(back.x, 0, back.z) / flat * many * spread * spread / max(abs(back.y) / flat, spread);
         UNITY_BRANCH if (many >= 1) return;
+        // Less steep than the drops make them: at 0.4 a rise 8 m off was lost among them to the bare eye.
         float2 q = P.xz / 0.06, c = floor(q), f = q - c;
         f = f * f * (3 - 2 * f);
         uint beat = (uint)(_RainMove.w * 7) * 83492791u;
         float2 tilt[4];
         [unroll] for (int k = 0; k < 4; k++) { float2 o = float2(k & 1, k >> 1); tilt[k] = RainHash(asuint((int)(c.x + o.x)) * 73856093u ^ asuint((int)(c.y + o.y)) * 19349663u ^ beat) - 0.5; }
         float2 pock = lerp(lerp(tilt[0], tilt[1], f.x), lerp(tilt[2], tilt[3], f.x), f.y);
-        N += float3(pock.x, 0, pock.y) * blur * steep * (1 - many);
+        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (1 - many);
     }
 #endif
 }

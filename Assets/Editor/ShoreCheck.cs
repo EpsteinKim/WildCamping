@@ -223,6 +223,9 @@ public static class ShoreCheck
     /// Rain on the open lake from the reeds: afternoon, early morning, night, and the morning a little later.
     public static void Matte() => Strip("reeds-wet-rain", 38.8, 222.5, 1581.5, 222.9);
 
+    /// The tarn, on which the curtain lays no grey.
+    public static void MatteTarn() => Strip("tarn-wet-rain", 38.8, 222.5);
+
     static double[] moments;
     static void Strip(string name, params double[] hours)
     {

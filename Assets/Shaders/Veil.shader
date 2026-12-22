@@ -90,7 +90,7 @@ Shader "WildCamping/Veil"
                 float3 grey = lerp(Luminance(around) * float3(0.9, 1, 1.13), around, saturate(around.b / max(around.r, 1e-6) - 1.26)) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
                 float4 sum = float4(grey * (1 - thin), 1 - thin);
                 // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
-                float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(4, 20, len) : 0;
+                float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) : 0;
                 sum += float4(grey, 1) * dull * thin;
 
                 // The bow stands around the point opposite the sun; the second one is faint and turned about.

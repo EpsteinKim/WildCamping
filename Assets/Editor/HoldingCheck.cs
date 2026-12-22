@@ -1269,6 +1269,101 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The rings of Surface on the lake in real rain, its curtain and drops drawn, at noon and at dusk, with the float 12 m out; and all at once as the eye sees it. Logs/holding/<time>-rings-light, -full.
+    public static void LightRainRings() => RainRings("light", r => r is > 0.2f and < 0.36f);
+    public static void FullRainRings() => RainRings("full", r => r > 0.9f);
+
+    static void RainRings(string rain, System.Func<float, bool> wanted)
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-rings-" + rain;
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Tell(object on, string what, params object[] with) => on.GetType().GetMethod(what, flags).Invoke(on, with);
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        Tell(fire, "Begin");
+        var drops = Object.FindAnyObjectByType<Rain>();
+        drops.puddle = new Material(drops.puddle);
+        life.water.decalRegionAnchor = cam.transform;
+        life.water.deformationRes = WildlifeBuilder.LakeRings;
+        foreach (var sf in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) sf.decalRegionAnchor = cam.transform;
+        var profile = Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile;
+        if (profile.TryGet(out UnityEngine.Rendering.HighDefinition.Exposure exposure)) exposure.adaptationMode.Override(UnityEngine.Rendering.HighDefinition.AdaptationMode.Fixed);
+        var rings = life.Get<Rings>();
+        typeof(Rings).GetField("wait", flags).SetValue(rings, 1e9f);
+        var bobber = (Transform)typeof(Angler).GetField("bobber", flags).GetValue(angler);
+        bobber.SetParent(null);
+        foreach (var r in bobber.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+        var rt = cam.targetTexture = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+        var shore = new Vector3(player.transform.position.x, 0, player.transform.position.z);
+        while (Ground(shore) > 0.05f) shore.x -= 0.2f;
+        Stand(shore + Vector3.right * 1.5f, shore + Vector3.left * 10);
+        Vector3 At(float off, float aside) => new(shore.x - off, 0, shore.z + off * aside);
+        float seconds = 40;
+        bool asked = false;
+        foreach (var (hour, when) in new[] { (12f, "day"), (19.6f, "dusk") })
+        {
+            float late = Rain.Late(cam.transform.position);
+            clock = Enumerable.Range(2, 2000).Select(d => d * 24.0 + hour).First(c => wanted(Weather.At(c, late).Rain) && Weather.At(c, late).Cloud > 0.95f);
+            Object.FindAnyObjectByType<Day>().Show(clock);
+            Tell(fire, "LightSmoke", 0f);
+            var sky = Weather.Now;
+            var spell = Weather.Near(clock);
+            if (!asked)
+            {
+                Tell(drops, "Awake");
+                for (int i = 0; i < 20; i++) Tell(drops, "Chart", cam.transform.position);
+                Tell(drops, "Update"); // asked for once: no frame ends here, and the curtain would be painted over itself
+                asked = true;
+            }
+            Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
+            Shader.SetGlobalFloat("_Wetness", sky.Wet);
+            Shader.SetGlobalVector("_Spell", new Vector4((float)(clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
+            Debug.Log($"HOLDING rings {when}: clock {clock:0.0}, rain {sky.Rain:0.00}, cloud {sky.Cloud:0.00}");
+            var way = At(12, -0.12f);
+            bobber.gameObject.SetActive(true);
+            bobber.SetPositionAndRotation(way, Quaternion.identity);
+            bobber.localScale = Vector3.one * (Vector3.Distance(cam.transform.position, way) / 3.5f);
+            void Shot(string name, Vector3 at, float lens, int frames)
+            {
+                cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+                cam.fieldOfView = lens;
+                for (int i = 0; i < frames; i++)
+                {
+                    (UnityEngine.Rendering.RenderPipelineManager.currentPipeline as UnityEngine.Rendering.HighDefinition.HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                    var move = Shader.GetGlobalVector("_RainMove");
+                    Shader.SetGlobalVector("_RainMove", new Vector4(move.x, move.y - 0.1f, move.z, seconds += 1 / 60f));
+                    cam.Render();
+                    UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
+                }
+                RenderTexture.active = rt;
+                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                RenderTexture.active = null;
+                File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            }
+            void Tick(float t) { for (; t > 0; t -= Dt) life.Tick(Dt); }
+            Shot($"{when}-float-12m", way, 12, 24);
+            foreach (var off in new[] { 8f, 15f, 25f })
+            {
+                var at = At(off, 0.1f);
+                rings.Drop(at, 1.0f, 0.8f);
+                Tick(0.6f);
+                Shot($"{when}-ring-{off}m", at, off < 10 ? 20 : 12, 12);
+                Tick(4);
+            }
+            foreach (var off in new[] { 8f, 15f, 25f }) rings.Drop(At(off, 0.1f), 1.0f, 0.8f);
+            Tick(0.6f);
+            Shot($"{when}-all", At(15, 0), 65, 12);
+            Tick(4);
+        }
+        cam.targetTexture = null;
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The world built anew (the line's material as the build has it), then Coming.
     public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
 

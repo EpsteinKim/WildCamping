@@ -25,7 +25,8 @@ public partial class Angler
 
     void TeachSpate()
     {
-        if (Stream.Muddy > 0.3f && (InStream || Brook.InPool(Sim.FloatPosition)))
+        // Told at the lake too: one who fishes only by the camp would not know that the brook is worth going to now (the notebook writes it down).
+        if (Stream.Muddy > 0.3f)
             Hint.Once("spate", "비로 개울이 불고 흐려졌다. 물고기는 물살이 느린 가장자리와 바위 뒤로 모이고, 미끼와 큰 파리를 잘 문다");
     }
 

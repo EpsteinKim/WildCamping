@@ -22,11 +22,12 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | landing net | the left hand leaves the reel, brings the net round from behind the shoulder and holds the cork while the hoop lies on the water (Job.Net; Angler.OnNet, NetHold). To wind it goes back to the reel and the end of the pole leans on the hip under the forearm, the hoop unmoved (netHip); 0.4 s after the last winding it takes the pole again |
 | lift in the net | as long as the fish's own lift; the hand slides down the pole towards the hoop, the pole goes back past the hip; at 0.6 (hanging fish 0.7) of it the hand goes over to the fish and the net drops away to the left (Netting.Raise) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
-| small fish landed | left on the line above the mouth |
+| under 0.5 kg landed | comes up on the line, then lies in the open left hand, mouth to the right; the rod stays in the right hand |
+| 0.5 kg and more landed | comes up on the line (from 1.5 kg level), then lies across both hands: left under the belly, right round the tail's root, the rod in the crook of the arm (Angler.InArms). `Big` (1.5 kg) still sets the times and how it swims off |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
-| unhook | small: rod under the arm, the right hand turns the hook out. Big: the left does it, then goes under the belly. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
+| unhook | under 0.5 kg: rod under the arm, the right hand turns the hook out. 0.5 kg and more: the left does it, then goes under the belly. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
 | keep | the fish is lowered out of sight at the side (0.8 s, only drawn: the rig is new at once as before) |
-| let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, big, on the tail |
+| let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, from 0.5 kg, on the tail |
 
 Nothing here delays or moves the simulation: the timers `fitting`, `keeping`, `risen` and `Unhooking` only draw. `risen` lifts the rod into view for 0.4 s, and only with no line in the water, because the tip carries the line.
 

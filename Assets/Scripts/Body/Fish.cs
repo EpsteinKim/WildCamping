@@ -31,7 +31,7 @@ public class Fish : MonoBehaviour
     }
     Gait gait;
     bool gaitKnown;
-    float spinning, rolled, applied;
+    float spinning, rolled, applied, bank;
 
     const int Bones = 9;
     static readonly string[] names = { "spine_1", "spine_2", "spine_3", "spine_4", "spine_5", "spine_6", "spine_7", "tail_1", "tail_2" };
@@ -189,7 +189,9 @@ public class Fish : MonoBehaviour
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
         var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
         if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
-        applied = spinning + rolled;
+        // A fish leans into a quick turn, as a bird banks: its back towards the inside, more the faster it turns.
+        bank = Mathf.Lerp(bank, Mathf.Clamp(turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt));
+        applied = spinning + rolled + bank;
         transform.rotation = facing * Quaternion.Euler(0, 0, applied);
         transform.position = at;
         float yaw = transform.eulerAngles.y;
@@ -238,7 +240,7 @@ public class Fish : MonoBehaviour
         float below = Length * 0.45f;
         if (!hanging)
         {
-            (hanging, applied, spinning, rolled) = (true, 0, 0, 0);
+            (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0);
             (hung, flap, nextFlap, flapSide) = (0, 0, 0.25f, 1);
             com = transform.position - transform.forward * below;
             comSpeed = Vector3.zero;
@@ -294,7 +296,7 @@ public class Fish : MonoBehaviour
     /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
     public void Carry(Vector3 at, Quaternion lie, float dt)
     {
-        if (!hanging) { (hanging, applied, spinning, rolled) = (true, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
+        if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
         Life = Mathf.Exp(-hung / 25);
         Wet(-dt / 85);

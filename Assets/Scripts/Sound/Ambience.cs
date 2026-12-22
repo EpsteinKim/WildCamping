@@ -56,7 +56,7 @@ public class Ambience : MonoBehaviour
 
     Transform ear;
     Woods woods;
-    AudioSource open, high, calm, waves;
+    AudioSource open, high, calm, waves, shins;
     readonly AudioSource[] soft = new AudioSource[Sides], strong = new AudioSource[Sides], swarms = new AudioSource[Swarms];
     readonly float[] dense = new float[Sides];
     Singer[] singers;
@@ -71,6 +71,8 @@ public class Ambience : MonoBehaviour
         high = Voices.Source("High wind", transform, windHigh, 0);
         calm = Voices.Source("Lapping", transform, lakeCalm, 7);
         waves = Voices.Source("Waves", transform, lakeWaves, 7);
+        shins = Voices.Source("Lapping at the legs", transform, lakeCalm, 0.8f);
+        shins.pitch = 1.3f; // small water against a small thing
         for (int i = 0; i < Sides; i++)
         {
             // Always the same short way off, so distance must not change them.
@@ -151,6 +153,11 @@ public class Ambience : MonoBehaviour
         Voices.Run(calm, level * stirs * Mathf.Lerp(1, 0.6f, choppy));
         Voices.Run(waves, level * stirs * Mathf.Lerp(0.15f, 1, choppy));
         Wavelets(edge, shore, choppy, stirs * level, dt);
+        // Standing in the lake the small waves lap round the legs.
+        var feet = here + Vector3.down * 1.55f;
+        float deep = WaterLevel.Still(feet) - feet.y;
+        shins.transform.position = feet + Vector3.up * Mathf.Max(deep, 0);
+        Voices.Run(shins, deep < 0.05f || !float.IsNaN(Brook.Level(feet)) ? 0 : level * stirs * Mathf.Lerp(0.2f, 0.6f, Mathf.InverseLerp(0.05f, 0.5f, deep)) * Mathf.Lerp(0.6f, 1, choppy));
 
         Insects(here, dt, level);
         Bees(here, dt, level);

@@ -169,7 +169,7 @@ public static class InputPlay
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
             Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
             yield return Wait(4);
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" => First(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -274,6 +274,120 @@ public static class InputPlay
             yield return Notch(1);
             Expect(!angler.Ledger && !angler.Sim.Ledger, $"the wheel ties the float on again: \"{angler.Note}\"");
             yield return Shot("7-float");
+        }
+
+
+        // --- the first ten minutes of a new journey, as a newcomer plays them, and every word on the screen with its time
+
+        /// Start, walk to the shore, cast, let one bite go, strike the next, land it, keep it, cast again. Every news and explanation of Hint is
+        /// written with the second it appears and goes. WRONG: two explanations nearer than 5 s that do not answer something just done; one
+        /// while a fish is on (but the words for it); casting, striking or reeling not taught by the time each is needed.
+        IEnumerator First()
+        {
+            FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 10);
+            var hint = typeof(Hint).GetField("self", BindingFlags.NonPublic | BindingFlags.Static);
+            var lessonField = typeof(Hint).GetField("lesson", Hidden);
+            var noteField = typeof(Hint).GetField("note", Hidden);
+            var lessonAge = typeof(Hint).GetField("lessonAge", Hidden);
+            var noteAge = typeof(Hint).GetField("noteAge", Hidden);
+            float lastLesson = -99;
+            bool watching = true;
+            // Words that answer what the player just did, or belong to a fish on: they may follow closely.
+            string[] answers = { "걸렸다", "왼쪽 버튼으로 챕니다", "F로 뜰채", "늦었다", "너무 일렀다", "줄이 늘어져", "바위틈", "봉돌이", "약한 입질" };
+            IEnumerator Watch()
+            {
+                string lesson = "", note = "";
+                float lessonFrom = 0, noteFrom = 0;
+                while (watching)
+                {
+                    var h = hint.GetValue(null);
+                    if (h != null)
+                    {
+                        string l = (string)lessonField.GetValue(h), n = (string)noteField.GetValue(h);
+                        float la = (float)lessonAge.GetValue(h), na = (float)noteAge.GetValue(h);
+                        float now = Time.realtimeSinceStartup;
+                        if (l != lesson || la < 0.05f && now - lessonFrom > 0.5f)
+                        {
+                            if (lesson != "") Log($"  lesson gone after {now - lessonFrom:0.0} s: \"{lesson}\"");
+                            bool answer = answers.Any(l.StartsWith);
+                            Log($"  LESSON \"{l}\" (fish {angler.Sim.Fish})");
+                            if (now - lastLesson < 5 && !answer) Log($"WRONG two explanations {now - lastLesson:0.0} s apart");
+                            if (angler.Fighting && !answer) Log("WRONG an explanation while a fish is on");
+                            (lesson, lessonFrom, lastLesson) = (l, now, now);
+                        }
+                        if (n != note || na < 0.05f && now - noteFrom > 0.5f)
+                        {
+                            if (n != "") Log($"  news \"{n}\"");
+                            (note, noteFrom) = (n, now);
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            StartCoroutine(Watch());
+
+            // To the shore: the nearest flat edge of the lake with deep water a cast out.
+            var start = player.transform.position;
+            Vector3 stand = default, look = default;
+            for (float d = 0; d < 400 && stand == default; d += 0.5f)
+                for (int a = 0; a < 36 && stand == default; a++)
+                {
+                    var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                    var p = start + way * d;
+                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 8) < -1 && Ground(p + way * 12) < -1) (stand, look) = (p, way);
+                }
+            Expect(stand != default, $"a shore {Vector3.Distance(start, stand):0} m from the start");
+            if (stand == default) { watching = false; yield break; }
+            yield return Go(stand, stand + look * 10 + Vector3.down * 0.3f);
+            Expect(angler.isActiveAndEnabled && angler.Way == Tackle.Float, $"the float rod in the hand: {angler.Way}");
+            yield return Wait(5); // standing a moment with the rod: the words on casting come now
+            Expect(Hint.Told("cast"), "taught how to cast before the first cast");
+
+            // Cast: held a second, let go.
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(4);
+            Expect((bool)Of("splashed") && (bool)Of("deep"), $"the float out on deep water: \"{angler.Note}\"");
+
+            // One bite let go by.
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish != FishState.Taking && Time.realtimeSinceStartup - begun < 40;) { if (angler.Sim.Fish == FishState.None) Soon("wait"); yield return null; }
+            Expect(angler.Sim.Fish == FishState.Taking, "a bite");
+            Expect(Hint.Told("float"), "taught when to strike before the first bite");
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish != FishState.None && Time.realtimeSinceStartup - begun < 20;) yield return null;
+            Log($"let go: \"{angler.Note}\"");
+
+            // The next one struck.
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish != FishState.Taking && Time.realtimeSinceStartup - begun < 40;) { if (angler.Sim.Fish == FishState.None) Soon("wait"); yield return null; }
+            yield return Wait(0.4f);
+            yield return Click();
+            yield return Wait(0.5f);
+            Expect(angler.Sim.Fish == FishState.Hooked, $"struck: {angler.Sim.Fish}, \"{angler.Note}\"");
+            Expect(Hint.Told("hooked"), "taught how to reel when it was on");
+
+            // The fight, reeling while the line allows; the fish a little tired so that it takes no minute.
+            typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, Mathf.Min(angler.Sim.Stamina, 0.5f));
+            bool reels = false;
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish == FishState.Hooked && Time.realtimeSinceStartup - begun < 40;)
+            {
+                bool now = angler.Sim.Tension < 7;
+                if (now != reels) Set(MouseButton.Right, reels = now);
+                yield return null;
+            }
+            Set(MouseButton.Right, false);
+            Expect(angler.Sim.Fish == FishState.Landed, $"landed: {angler.Sim.Fish}, \"{angler.Note}\"");
+            yield return Wait(3);
+            yield return Shot("1-landed");
+
+            // Kept, and cast again.
+            var camper = player.GetComponent<Camper>();
+            int had = camper.FishInBag;
+            yield return Click();
+            yield return Wait(2);
+            Expect(camper.FishInBag == had + 1, "kept");
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(10);
+            yield return Shot("2-second-cast");
+            watching = false;
+            yield return null;
         }
 
         // --- the landing net: offered, never required

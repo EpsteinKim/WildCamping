@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
@@ -48,6 +49,30 @@ public static class BodyCheck
         foreach (var f in made) Object.DestroyImmediate(f.gameObject);
     });
     public static void Eel() => Run(a => Species(a, System.Array.IndexOf(global::Species.Models, "eel"), 1));
+    /// Every fish mesh as Unity imported it (fbx LODs, *_still, *_bones): the share of area whose winding faces away from the body's axis
+    /// (the model lies along z), and the share whose winding agrees with its vertex normals. An inward mesh draws black.
+    public static void Faces()
+    {
+        foreach (var path in Directory.GetFiles("Assets/Art/Fish").Where(f => f.EndsWith(".fbx") || f.EndsWith("_still.asset") || f.EndsWith("_bones.asset")).OrderBy(f => f))
+            foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>())
+            {
+                var (v, nv, t, c) = (mesh.vertices, mesh.normals, mesh.triangles, mesh.bounds.center);
+                double all = 0, outward = 0, agrees = 0;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    var (a, b, d) = (v[t[i]], v[t[i + 1]], v[t[i + 2]]);
+                    var n = Vector3.Cross(b - a, d - a);
+                    double area = n.magnitude; if (area <= 0) continue;
+                    var mid = (a + b + d) / 3;
+                    all += area;
+                    if (Vector3.Dot(n, mid - new Vector3(c.x, c.y, mid.z)) > 0) outward += area;
+                    if (nv.Length > 0 && Vector3.Dot(n, nv[t[i]] + nv[t[i + 1]] + nv[t[i + 2]]) > 0) agrees += area;
+                }
+                Debug.Log($"FACES {Path.GetFileName(path)} {mesh.name}: {t.Length / 3} triangles, {100 * outward / all:0}% outward, {100 * agrees / all:0}% agree with normals");
+            }
+        Debug.Log("FACES COUNTED");
+    }
+
     public static void Grip() => Run(Holding);
     public static void Catch() => Run(Play);
 

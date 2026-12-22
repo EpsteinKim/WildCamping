@@ -91,7 +91,8 @@ public static class BodyBuilder
         var group = root.AddComponent<LODGroup>();
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();
-        root.AddComponent<Fish>().lengthAtKg = lengthAtKg;
+        var made = root.AddComponent<Fish>();
+        (made.lengthAtKg, made.kind) = (lengthAtKg, name);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
         Object.DestroyImmediate(root);
         return prefab;

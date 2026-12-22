@@ -1,0 +1,435 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+/// `-inputcheck <folder> <stage>`: whether what the game teaches can be done with the keys. A made-up keyboard and mouse (or pad) does every step; the check only sets the hour, the place,
+/// what lies in the pouch and the rod in the hand. Writes <stage>.txt and pictures there and quits. Tools/check_input.sh runs it.
+/// Bites are hastened from here alone (Soon, Angler.only, the time scale): the game has no switch for it.
+public static class InputPlay
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Begin()
+    {
+        var args = Environment.GetCommandLineArgs();
+        int at = Array.IndexOf(args, "-inputcheck");
+        if (at < 0) return;
+        var runner = new GameObject("Input check").AddComponent<Runner>();
+        UnityEngine.Object.DontDestroyOnLoad(runner.gameObject);
+        (runner.folder, runner.stage) = (args[at + 1], args[at + 2]);
+        // The three launches of the saving play go on with one save; every other play begins anew.
+        Save.Folder = Path.Combine(runner.folder, runner.stage is "tying" or "threading" or "kept" ? "save" : "save-" + runner.stage);
+    }
+
+    class Runner : MonoBehaviour
+    {
+        const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        public string folder, stage;
+        readonly StringWriter report = new();
+        Keyboard keys;
+        Mouse mouse;
+        Gamepad pad;
+        MouseState buttons;
+        GamepadState held;
+        GameObject player;
+        Angler angler;
+        Walker walker;
+        Pouch pouch;
+        Terrain land;
+
+        static WaitForSecondsRealtime Wait(float s) => new(s);
+        void Log(string text) { report.WriteLine($"{Time.realtimeSinceStartup,6:0.0}  {text}"); File.WriteAllText(Path.Combine(folder, stage + ".txt"), report.ToString()); }
+        void Expect(bool good, string what) => Log((good ? "ok    " : "WRONG ") + what);
+        float Ground(Vector3 p) => land.SampleHeight(p) + land.transform.position.y;
+        object Of(string field) => typeof(Angler).GetField(field, Hidden).GetValue(angler);
+
+        void Update()
+        {
+            if (Time.realtimeSinceStartup < 150) return;
+            Log("WRONG not finished after two and a half minutes");
+            Application.Quit();
+            enabled = false;
+        }
+
+        // --- the devices
+
+        void Set(PadInput i, bool down)
+        {
+            if (i == PadInput.RightTrigger) held.rightTrigger = down ? 1 : 0;
+            else if (i == PadInput.LeftTrigger) held.leftTrigger = down ? 1 : 0;
+            else held = held.WithButton(i switch
+            {
+                PadInput.South => GamepadButton.South, PadInput.West => GamepadButton.West,
+                PadInput.LeftShoulder => GamepadButton.LeftShoulder, PadInput.RightShoulder => GamepadButton.RightShoulder,
+                _ => throw new ArgumentException(i.ToString()),
+            }, down);
+            InputSystem.QueueStateEvent(pad, held);
+        }
+        void Set(MouseButton b, bool down)
+        {
+            if (pad != null) { Set(b == MouseButton.Left ? PadMap.LeftButton : PadMap.RightButton, down); return; }
+            buttons = buttons.WithButton(b, down);
+            InputSystem.QueueStateEvent(mouse, buttons);
+        }
+        IEnumerator Press(Key k)
+        {
+            if (pad != null) Set(PadMap.For(k), true); else InputSystem.QueueStateEvent(keys, new KeyboardState(k));
+            yield return Wait(0.1f);
+            if (pad != null) Set(PadMap.For(k), false); else InputSystem.QueueStateEvent(keys, new KeyboardState());
+            yield return Wait(0.25f);
+        }
+        /// The left button down for two frames.
+        IEnumerator Click() { Set(MouseButton.Left, true); yield return null; yield return null; Set(MouseButton.Left, false); yield return null; yield return null; }
+        IEnumerator Notch(int way)
+        {
+            if (pad != null)
+            {
+                var i = way > 0 ? PadMap.WheelUp : PadMap.WheelDown;
+                Set(i, true); yield return Wait(0.1f); Set(i, false);
+            }
+            else
+            {
+                var turned = buttons;
+                turned.scroll = new Vector2(0, 120 * way);
+                InputSystem.QueueStateEvent(mouse, turned); // the mouse takes it back to 0 by itself in the next frame
+            }
+            yield return Wait(0.4f);
+        }
+
+        // --- the stage: hour, place, picture
+
+        IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            File.WriteAllBytes(Path.Combine(folder, stage + "-" + name + ".jpg"), image.EncodeToJPG(88));
+            Destroy(image);
+        }
+
+        void Look(Vector3 at)
+        {
+            var d = at - Camera.main.transform.position;
+            player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
+            walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+        }
+
+        IEnumerator Go(Vector3 to, Vector3 look)
+        {
+            to.y = Ground(to) + 0.05f;
+            var body = player.GetComponent<CharacterController>();
+            walker.enabled = body.enabled = false;
+            player.transform.position = to;
+            yield return Wait(0.1f);
+            walker.enabled = body.enabled = true;
+            yield return Wait(0.4f);
+            Look(look);
+            // The first sight of the lake keeps the hands empty until some steps were taken.
+            for (float begun = Time.realtimeSinceStartup; walker.HandsFull && Time.realtimeSinceStartup - begun < 18;) yield return null;
+            yield return Wait(1);
+        }
+
+        /// The next fish is not waited for longer than half a second.
+        void Soon(string field) { if ((float)Of(field) > 0.5f) typeof(Angler).GetField(field, Hidden).SetValue(angler, 0.5f); }
+
+        IEnumerator Start()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            Application.runInBackground = true;
+            Application.logMessageReceived += (text, stack, type) =>
+            {
+                if (type is not (LogType.Exception or LogType.Error)) return;
+                Log("WRONG " + text + " " + string.Join(" / ", stack.Split('\n').Take(6)));
+                if (type == LogType.Exception) Application.Quit();
+            };
+            // Whoever works at this Mac meanwhile must not play along.
+            foreach (var d in InputSystem.devices.ToArray()) InputSystem.DisableDevice(d);
+            if (stage.EndsWith("-pad")) pad = InputSystem.AddDevice<Gamepad>();
+            else (keys, mouse) = (InputSystem.AddDevice<Keyboard>(), InputSystem.AddDevice<Mouse>());
+            player = GameObject.Find("Player");
+            (angler, walker, pouch) = (player.GetComponent<Angler>(), player.GetComponent<Walker>(), player.GetComponent<Pouch>());
+            land = GameObject.Find("Ground").GetComponent<Terrain>();
+            yield return Wait(7);
+            yield return Press(Key.Enter); // a new journey, or the saved one when there is one
+            yield return Wait(5);
+            Expect(Cursor.lockState == CursorLockMode.Locked, "the journey began");
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), _ => throw new ArgumentException(stage) };
+            Log("done");
+            Application.Quit();
+        }
+
+        // --- 1. the ledger
+
+        IEnumerator Ledger()
+        {
+            double night = Enumerable.Range(3, 80).Select(d => d * 24 + 23.0).First(c => Spate.At(c) >= 0.45f && Weather.At(c).Rain < 0.3f);
+            FindAnyObjectByType<Day>().Show(night);
+            var (stand, target) = CampLifePlay.BrookStands(Ground, Vector3.zero).First(b => Ground(b.target) < Brook.Level(b.target) - 0.5f);
+            yield return Go(stand, new Vector3(target.x, Ground(stand) + 1.2f, target.z));
+            angler.only = Species.Eel;
+            float knocked = 0;
+            angler.Bell += (knock, pull) => knocked = Mathf.Max(knocked, knock);
+
+            yield return Notch(-1);
+            Expect(angler.Ledger && angler.Sim.Ledger, $"the wheel ties on the lead: \"{angler.Note}\"");
+            yield return Shot("1-lead");
+
+            for (int tries = 0; tries < 3 && angler.Sim.Fish != FishState.Landed; tries++)
+            {
+                yield return Click();
+                yield return Wait(3);
+                Expect((bool)Of("splashed") && (bool)Of("deep") && angler.Sim.LineLength > 2, $"cast into water that holds fish: line {angler.Sim.LineLength:0.0} m, \"{angler.Note}\"");
+                yield return Press(Key.F);
+                yield return Wait(0.8f);
+                Expect(angler.Laid, "the rod lies on its rest");
+                yield return Shot("2-laid");
+
+                knocked = 0;
+                Time.timeScale = 3;
+                float begun = Time.realtimeSinceStartup;
+                bool shown = false;
+                while (angler.Sim.Fish != FishState.Taking && Time.realtimeSinceStartup - begun < 30)
+                {
+                    if (angler.Sim.Fish == FishState.None) Soon("wait");
+                    if (knocked > 0.5f && !shown) { shown = true; Time.timeScale = 1; yield return Shot("3-bell"); Time.timeScale = 3; }
+                    yield return null;
+                }
+                Time.timeScale = 1;
+                Expect(knocked > 0.5f, "the bell rang while it plucked");
+                Expect(angler.Laid && angler.Sim.Fish == FishState.Taking, $"drawn away from the rod on its rest: {angler.Sim.Fish}, \"{angler.Note}\"");
+                yield return Wait(1.5f);
+                yield return Shot("4-drawn");
+                yield return Click();
+                yield return Wait(0.4f);
+                Expect(!angler.Laid && angler.Sim.Fish == FishState.Hooked, $"one press picks the rod up and strikes: {angler.Sim.Fish}, \"{angler.Note}\"");
+                yield return Shot("5-struck");
+
+                Time.timeScale = 3;
+                begun = Time.realtimeSinceStartup;
+                bool reels = false;
+                while (Time.realtimeSinceStartup - begun < 40 && (angler.Sim.Fish == FishState.Hooked || angler.Sim.Fish == FishState.None && (bool)Of("thrown")))
+                {
+                    bool now = angler.Sim.Fish == FishState.None || angler.Sim.Tension < 7; // lost: wound in for the next cast
+                    if (now != reels) Set(MouseButton.Right, reels = now);
+                    yield return null;
+                }
+                Set(MouseButton.Right, false);
+                Time.timeScale = 1;
+                yield return Wait(3); // a broken line is rigged anew
+                Log($"after the fight: {angler.Sim.Fish}, \"{angler.Note}\"");
+            }
+            Expect(angler.Sim.Fish == FishState.Landed && angler.Note.StartsWith(Species.Eel), "the eel is in the hand");
+            yield return Shot("6-hand");
+            var camper = player.GetComponent<Camper>();
+            int had = camper.FishInBag;
+            yield return Click();
+            yield return Wait(1.5f);
+            Expect(camper.FishInBag == had + 1, "and kept");
+            yield return Notch(1);
+            Expect(!angler.Ledger && !angler.Sim.Ledger, $"the wheel ties the float on again: \"{angler.Note}\"");
+            yield return Shot("7-float");
+        }
+
+        // --- 2. the lure and the pause menu
+
+        IEnumerator Lure()
+        {
+            FindAnyObjectByType<Day>().Show(16);
+            var edge = player.transform.position;
+            while (Ground(edge) > -0.16f) edge.x -= 0.1f;
+            yield return Go(edge, edge + new Vector3(-10, 1, 0));
+            Expect(angler.Change(Tackle.Lure), "the lure rod in the hand");
+            yield return Wait(1.6f);
+            bool followed = false;
+            for (int cast = 1; cast <= 4 && angler.Sim.Fish != FishState.Hooked; cast++)
+            {
+                Set(MouseButton.Left, true); yield return Wait(1.1f); Set(MouseButton.Left, false);
+                yield return Wait(4);
+                Log($"cast {cast}: line {angler.Sim.LineLength:0.0} m, \"{angler.Note}\"");
+                if (cast == 1)
+                {
+                    Expect((bool)Of("splashed") && angler.Sim.LineLength > 5, "the lure is out in the water");
+                    yield return Shot("1-out");
+                    yield return Press(Key.Escape);
+                    Expect(Time.timeScale == 0 && Cursor.lockState == CursorLockMode.None, "Esc opens the pause menu");
+                    yield return Wait(1);
+                    yield return Shot("2-pause");
+                    yield return Press(Key.Escape);
+                    yield return Wait(0.5f);
+                    Expect(Time.timeScale == 1 && Cursor.lockState == CursorLockMode.Locked, "and closes it");
+                    Expect(float.IsFinite((float)Of("moving")) && angler.Sim.LineLength > 5, $"the lure is as it was: {Of("moving")} m/s, line {angler.Sim.LineLength:0.0} m");
+                }
+                float begun = Time.time;
+                bool reels = false;
+                while (angler.Sim.Fish == FishState.None && angler.Sim.LineLength > 1.3f && Time.time - begun < 40)
+                {
+                    if (angler.Sim.Stuck) { Set(MouseButton.Right, reels = false); yield return Click(); yield return Wait(0.7f); continue; }
+                    var chase = Of("chase") as Chase;
+                    if (chase == null) Soon("patience");
+                    bool now = (Time.time - begun) % 3 < 2.1f; // wound and stopped by turns
+                    if (now != reels) Set(MouseButton.Right, reels = now);
+                    if (chase is { State: ChaseState.Near } && !followed) { followed = true; Log("ok    a fish follows"); yield return Shot("3-follows"); }
+                    if (chase is { State: ChaseState.Taken, Since: > 0.2f })
+                    {
+                        Log("ok    and takes it");
+                        yield return Shot("4-takes");
+                        yield return Click();
+                        yield return Wait(0.3f);
+                        Log($"struck: {angler.Sim.Fish}, \"{angler.Note}\"");
+                    }
+                    yield return null;
+                }
+                if (angler.Sim.Fish != FishState.Hooked)
+                {
+                    Set(MouseButton.Right, true);
+                    for (begun = Time.time; (bool)Of("thrown") && Time.time - begun < 25;) yield return null;
+                }
+                Set(MouseButton.Right, false);
+                yield return Wait(0.5f);
+            }
+            Expect(followed, "a fish followed after the pause");
+            Expect(angler.Sim.Fish == FishState.Hooked, "and hangs on the lure");
+            yield return Shot("5-hooked");
+        }
+
+        // --- 3. the fly: one wheel for the box and for the mend
+
+        IEnumerator Fly()
+        {
+            FindAnyObjectByType<Day>().Show(24 + 12);
+            var woods = FindAnyObjectByType<Wildlife>().Woods;
+            var near = new List<int>();
+            bool Clear(Vector3 from, Vector3 to) // of trees that spoil the cast
+            {
+                woods.Near(from, 16, near);
+                return !Enumerable.Range(0, 21).Any(k => { var p = Vector3.Lerp(from, to, k / 20f); return near.Exists(i => woods.IsTree(i) && new Vector2(woods.At(i).x - p.x, woods.At(i).z - p.z).magnitude < 2.5f); });
+            }
+            var (stand, target) = CampLifePlay.BrookStands(Ground, Vector3.zero).FirstOrDefault(b => Brook.Drift(b.target).magnitude > 0.35f && Clear(b.stand, b.target) && Clear(b.stand, b.stand + (b.stand - b.target).normalized * 12));
+            Expect(stand != default, "a bank at moving water with room for the back cast");
+            if (stand == default) yield break;
+            yield return Go(stand, target + Vector3.up * 0.6f);
+            Log($"at {stand}, the water runs {Brook.Drift(target).magnitude:0.00} m/s");
+            Expect(angler.Change(Tackle.Fly), "the fly rod in the hand");
+            yield return Wait(1.6f);
+            var cast = (FlyLine)Of("cast");
+            int mends = 0;
+            angler.Did += (what, _) => { if (what == TackleSound.Mend) mends++; };
+
+            // The line wound in: through the box to the nymph.
+            for (int i = 0; i < 4 && !angler.Nymph; i++)
+            {
+                string was = angler.FlyName;
+                yield return Notch(1);
+                Expect(angler.FlyName != was, $"the wheel ties on another fly: {was} to {angler.FlyName}");
+            }
+            Expect(angler.Nymph && mends == 0, "as far as the nymph");
+            yield return Shot("1-nymph");
+
+            // Cast out: the same wheel mends.
+            float turn = 0;
+            string tied = angler.FlyName;
+            for (int tries = 0; tries < 5 && mends == 0; tries++)
+            {
+                for (int stroke = 0; stroke < 4; stroke++)
+                {
+                    Set(MouseButton.Left, stroke % 2 == 0);
+                    float begun = Time.time;
+                    while (Time.time - begun < 0.45f || Time.time - begun < 1.7f && cast.Straight < 0.8f) yield return null;
+                }
+                for (float begun = Time.time; cast.Casting && Time.time - begun < 5;) yield return null;
+                var flow = Vector3.zero;
+                for (int i = 0; i < cast.Count; i++) flow += cast.Flow[i] / cast.Count;
+                Log($"cast {tries + 1}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s");
+                if (cast.Wet && cast.Length > FlyLine.Least + 0.8f && flow.magnitude > 0.2f)
+                {
+                    yield return Shot("2-before-mend");
+                    yield return Notch(1);
+                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it");
+                    yield return Shot("3-mended");
+                    break;
+                }
+                // As an angler does: look as far to the other side of the water as the fly fell off it.
+                var me = player.transform.position;
+                if (!cast.Wet) turn = Mathf.Clamp(turn - Vector3.SignedAngle(Vector3.ProjectOnPlane(target - me, Vector3.up), Vector3.ProjectOnPlane(cast.Fly - me, Vector3.up), Vector3.up), -35, 35);
+                Look(me + Quaternion.Euler(0, turn, 0) * (target - me) + Vector3.up * 0.6f);
+            }
+            Expect(mends > 0, "the line lay on moving water and was mended");
+
+            // Wound in again, the fly in the water at the feet: flies once more.
+            Set(MouseButton.Right, true);
+            for (float begun = Time.time; cast.Length > FlyLine.Least + 0.1f && Time.time - begun < 30;) yield return null;
+            Set(MouseButton.Right, false);
+            yield return Wait(1);
+            int before = mends;
+            Expect(cast.Length < FlyLine.Least + 0.8f, $"wound in: line {cast.Length:0.0} m, the fly in the water {cast.Wet}");
+            yield return Notch(-1);
+            Expect(angler.FlyName != tied && mends == before, $"the wheel ties on another fly at the water's edge: {tied} to {angler.FlyName}");
+            yield return Shot("4-other-fly");
+        }
+
+        // --- 4. saving with something from the pouch in the hands: three launches, each left through the menu
+
+        IEnumerator Choose(Food food)
+        {
+            yield return Press(Key.Tab);
+            yield return Wait(1.2f);
+            Expect(pouch.Open, "Tab opens the pouch");
+            var things = (List<Food>)typeof(Pouch).GetField("things", Hidden).GetValue(pouch);
+            int Chosen() => (int)typeof(Pouch).GetField("chosen", Hidden).GetValue(pouch);
+            for (int i = 0; i < Pouch.Most && things[Chosen()] != food; i++) yield return Notch(1);
+            Expect(things[Chosen()] == food, "the wheel finds: " + Pouch.Name(food));
+            yield return Shot("1-pouch");
+            yield return Press(Key.E);
+            yield return Wait(0.8f);
+        }
+
+        /// The last line of the pause menu ends the game, which saves.
+        IEnumerator Leave()
+        {
+            yield return Press(Key.Escape);
+            yield return Press(Key.UpArrow);
+            yield return Shot("3-menu");
+            Log("done");
+            yield return Press(Key.Enter);
+            yield return Wait(4);
+            Log("WRONG the menu did not end the game");
+        }
+
+        bool Whole => pouch.Count(Food.Feather) == 1 && pouch.Count(Food.Hair) == 1 && pouch.Count(Food.Worm) == 1;
+        string Holds => $"{pouch.Count(Food.Feather)} feather, {pouch.Count(Food.Hair)} hair, {pouch.Count(Food.Worm)} worm in the pouch";
+
+        IEnumerator Tying()
+        {
+            foreach (var food in new[] { Food.Worm, Food.Feather, Food.Hair }) pouch.Put(food);
+            var hearth = player.GetComponent<Camper>().fire.transform.position;
+            var stand = hearth + new Vector3(0.9f, 0, 0.9f);
+            yield return Go(stand, stand + new Vector3(8, 1.2f, 8));
+            yield return Choose(Food.Feather);
+            Expect(player.GetComponent<Tying>().Busy && pouch.Count(Food.Feather) == 0, "a fly is being tied, " + Holds);
+            yield return Shot("2-tying");
+            yield return Leave();
+        }
+
+        IEnumerator Threading()
+        {
+            Expect(Whole, "after leaving in the middle of the fly: " + Holds);
+            yield return Choose(Food.Worm);
+            Expect(player.GetComponent<Baiting>().Busy && pouch.Count(Food.Worm) == 0, "the worm is being threaded, " + Holds);
+            yield return Shot("2-threading");
+            yield return Leave();
+        }
+
+        IEnumerator Kept()
+        {
+            Expect(Whole && angler.Bait == Angler.None, $"after leaving with the worm in the fingers: {Holds}, on the hook {angler.Bait}");
+            yield return Press(Key.Tab);
+            yield return Wait(1.2f);
+            yield return Shot("1-pouch");
+        }
+    }
+}

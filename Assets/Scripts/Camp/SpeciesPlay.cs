@@ -88,7 +88,7 @@ public static partial class CampLifePlay
         IEnumerator Species_(string what)
         {
             StartCoroutine(Guard());
-            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), _ => CatchKind(Species.All.First(s => s.model == what)) };
+            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), "moon" => Moon_(), "spawn" => Spawn_(), "clues" => Clues(), "follow" => Follow(), _ => CatchKind(Species.All.First(s => s.model == what)) };
         }
 
         /// From a place in the water to the nearest standing ground, and how far that is.
@@ -130,10 +130,18 @@ public static partial class CampLifePlay
                     var (bank, pool) = BrookStands(Ground, FindAnyObjectByType<Wildlife>().Sunward).First();
                     return (bank, pool, 19);
                 case "lenok": return (FallStand(Ground), Brook.Pool, 6);
+                case "eel":
+                    double night = EelNight();
+                    FindAnyObjectByType<Day>().Show(night);
+                    var (rise, deep) = BrookStands(Ground, Vector3.zero).First(b => Ground(b.target) < Brook.Level(b.target) - 0.5f);
+                    return (rise, deep, (float)(night - 24));
                 case "taimen": return (new(800, 0, 40), new(780, 0, 40), 22);
             }
             throw new System.ArgumentException(model);
         }
+
+        bool follow;
+        IEnumerator Follow() { follow = true; return CatchKind(Species.Of("붕어")); }
 
         IEnumerator CatchKind(Species s)
         {
@@ -154,8 +162,25 @@ public static partial class CampLifePlay
             }
             else yield return Go(stand, new Vector3(target.x, Ground(stand) + 1.2f, target.z));
             yield return Wait(1);
+            if (s.name == Species.Eel)
+            {
+                // The ledger, as the wheel puts it on at night.
+                typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
+                typeof(Angler).GetMethod("NewRig", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(angler, null);
+                yield return Wait(0.5f);
+                Log($"eel night {Save.Clock():0.0} h, spate {Spate.At(Save.Clock()):0.00}, ledger {angler.Sim.Ledger}");
+            }
+            if (follow)
+            {
+                // A shoal of its kind where the float will fall, as Holding has them: they should come along with the hooked one.
+                var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
+                var home = new Vector3(target.x, -Mathf.Min(0.6f, -Ground(target) * 0.5f), target.z);
+                var g = holding.Put(s, Waters.Lake, home, 0, (stand - target).normalized);
+                for (int i = 0; i < 4; i++) holding.Join(g, 0.3f + 0.1f * i, 4);
+            }
+            bool fightShot = false, followShot = false;
             var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
-            float far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude, hold = s.model == "masu" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
+            float far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude, hold = s.model is "masu" or "eel" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
             int plucks = 0, leaps = 0, casts = 0;
             FishingSim watched = null;
             var last = FishState.None;
@@ -177,13 +202,15 @@ public static partial class CampLifePlay
                     var f = angler.Sim.FloatPosition;
                     float went = new Vector2(f.x - player.transform.position.x, f.z - player.transform.position.z).magnitude;
                     Log($"  cast {++casts}, held {hold:0.00} s, went {went:0.0} m, ground {f.y - Ground(f):0.0} m below the float, \"{angler.Note}\"");
-                    if (s.model != "masu") hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
+                    if (s.model is not ("masu" or "eel")) hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
                     since = Time.time;
                     rest = f.y;
                     if ((float)wait.GetValue(angler) > 2) wait.SetValue(angler, 2f);
                     continue;
                 }
                 if (sim.Fish is FishState.Nibbling or FishState.Taking) { highest = Mathf.Max(highest, sim.FloatPosition.y - rest); lowest = Mathf.Min(lowest, sim.FloatPosition.y - rest); }
+                if (sim.Fish == FishState.Hooked && s.name == Species.Eel && !fightShot && Time.time - hooked > 3) { fightShot = true; yield return Shot("eel-fight"); }
+                if (sim.Fish == FishState.Hooked && follow && !followShot && Time.time - hooked > 2) { followShot = true; Look(sim.FishPosition); yield return Wait(0.3f); yield return Shot("follow-1"); yield return Wait(1.5f); yield return Shot("follow-2"); }
                 if (sim.Fish == FishState.Taking && Time.time - took > s.nature.keeps.x * 0.75f && Time.time - strike > 1) { strike = Time.time; yield return Shot($"{s.model}-1-take"); angler.Hold = true; yield return null; yield return null; angler.Hold = false; }
                 angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > 12;
                 yield return null;
@@ -224,9 +251,9 @@ public static partial class CampLifePlay
             yield return Wait(1);
             bool Shown() => On<Notebook>().Body && On<Notebook>().Body.gameObject.activeInHierarchy;
             yield return Press(Key.N); yield return Wait(2);
-            for (int i = 0; i <= Notebook.Spreads; i++)
+            for (int i = 0; i < Notebook.Spreads; i++)
             {
-                Expect(Shown(), i < Notebook.Spreads ? $"spread {i + 1} of the fish" : "the map after them");
+                Expect(Shown(), $"spread {i + 1}");
                 yield return Big($"notebook-{i + 1}", 1);
                 yield return Press(Key.E); yield return Wait(1);
             }

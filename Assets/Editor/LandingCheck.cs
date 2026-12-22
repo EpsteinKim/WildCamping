@@ -661,6 +661,55 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A trout hanging at arm's length at 11:00, each flank to the eye, as it is and with one thing changed at a time; the mean colour of its
+    /// own pixels (a render without it tells which are its), and the shaded sleeve's beside it.
+    public static void Shade()
+    {
+        Open(35);
+        angler.Rod.gameObject.SetActive(false);
+        player.transform.rotation = Quaternion.Euler(0, -90, 0);
+        cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
+        Physics.SyncTransforms();
+        var eye = cam.transform;
+        var f = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>("Assets/Art/Fish/trout.prefab"));
+        f.Weigh(0.8f);
+        var mats = f.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Distinct().ToArray();
+        var at = eye.position + eye.forward * 0.8f;
+        Color Mean(string name)
+        {
+            Shot(name, 24, 40); var b = Pixels();
+            // A small window on the middle of the flank, a third of the way from the snout.
+            var mid = cam.WorldToScreenPoint(f.transform.TransformPoint(0, 0, -0.33f));
+            Color sum = default; int n = 0;
+            for (int y = (int)mid.y - 6; y <= (int)mid.y + 6; y++) for (int x = (int)mid.x - 4; x <= (int)mid.x + 4; x++) { sum += b[y * rt.width + x]; n++; }
+            return sum / n * 255;
+        }
+        Color[] Pixels() { RenderTexture.active = rt; var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); RenderTexture.active = null; var c = t.GetPixels(); Object.DestroyImmediate(t); return c; }
+        var sun = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).First(l => l.type == LightType.Directional && l.enabled);
+        foreach (var side in new[] { 1, -1 })
+        {
+            // Snout up, hanging from the jaw, a flank square to the eye.
+            f.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.up, Vector3.Cross(Vector3.up, -eye.forward).normalized * side));
+            string s = side > 0 ? "a" : "b";
+            float lit = Vector3.Dot(f.transform.right, -sun.transform.forward);
+            void Log(string how, Color c) => Debug.Log($"LANDING shade {s} (flank to the sun {lit:0.00}) {how}: fish {c.r:0} {c.g:0} {c.b:0}");
+            Log("as it is (wet)", Mean($"shade-{s}-wet"));
+            foreach (var m in mats) m.SetFloat("_CoatMask", 0); Log("coat 0", Mean($"shade-{s}-coat0"));
+            foreach (var m in mats) m.SetFloat("_CoatMask", 0.85f);
+            var normals = mats.Select(m => m.GetTexture("_NormalMap")).ToArray();
+            foreach (var m in mats) { m.SetTexture("_NormalMap", null); m.DisableKeyword("_NORMALMAP"); m.DisableKeyword("_NORMALMAP_TANGENT_SPACE"); } Log("no normal map", Mean($"shade-{s}-flat"));
+            for (int i = 0; i < mats.Length; i++) { mats[i].SetTexture("_NormalMap", normals[i]); mats[i].EnableKeyword("_NORMALMAP"); mats[i].EnableKeyword("_NORMALMAP_TANGENT_SPACE"); }
+            var masks = mats.Select(m => m.GetTexture("_MaskMap")).ToArray();
+            foreach (var m in mats) { m.SetTexture("_MaskMap", null); m.DisableKeyword("_MASKMAP"); m.SetFloat("_Smoothness", 0.5f); } Log("no mask map, smooth 0.5", Mean($"shade-{s}-nomask"));
+            for (int i = 0; i < mats.Length; i++) { mats[i].SetTexture("_MaskMap", masks[i]); mats[i].EnableKeyword("_MASKMAP"); }
+            foreach (var r in f.GetComponentsInChildren<Renderer>()) r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; Log("light probes off", Mean($"shade-{s}-noprobe"));
+            foreach (var r in f.GetComponentsInChildren<Renderer>()) r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.BlendProbes;
+            Debug.Log($"LANDING shade renderers: {string.Join(", ", f.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} probes {r.lightProbeUsage} anchor {(r.probeAnchor ? r.probeAnchor.name : "none")} layer {r.renderingLayerMask} enabled {r.enabled}"))}");
+        }
+        Debug.Log($"LANDING shade sun {sun.transform.forward}, eye forward {eye.forward}");
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

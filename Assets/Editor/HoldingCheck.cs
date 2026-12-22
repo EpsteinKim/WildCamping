@@ -607,6 +607,77 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A fish nosing at the float's bait, from the bank at the player's eye with the sun high: once a crucian that was seen before (Holding meets it
+    /// to the bait), once one the angler sends unseen. Each a sheet of 8 frames 0.3 s apart from the moment it comes; the report counts the fish
+    /// drawn within 1.5 m of the hook in every frame, which must be exactly one. Frames 0.45 s apart, struck at the take from the sixth on. Tools/unity.sh HoldingCheck.Nosing "HOLDING SEEN".
+    public static void Nosing()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        angler.enabled = true;
+        string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-nosing";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        Set(11.5f);
+        angler.Tick(Dt);
+        var (home, bank) = Place("붕어");
+        foreach (var (name, meet) in new[] { ("meet", true), ("send", false) })
+        {
+            angler.Reel = true; Step(4); angler.Reel = false; Step(1); // the last fish off the rig and out of Holding's hands before its bodies go
+            Clear();
+            Stand(bank, home);
+            if (meet) Settle("붕어", Waters.Lake, home, 3, 0.4f);
+            float hold = 0.2f, time = 0;
+            int casts = 0;
+            while (time < 400 && angler.Sim.Fish != FishState.Approaching)
+            {
+                var sim = angler.Sim;
+                if (meet) Set("wait", 99f); // only the seen ones
+                if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
+                {
+                    Step(Dt * 2); angler.Reel = false; Step(0.6f);
+                    angler.Hold = true; Step(hold); angler.Hold = false; Step(3);
+                    time += 4; casts++;
+                    float off = new Vector2(angler.Sim.FloatPosition.x - bank.x, angler.Sim.FloatPosition.z - bank.z).magnitude, want = (home - bank).magnitude + (meet ? 1.5f : 0);
+                    hold = Mathf.Clamp(hold + (want - off) * 0.03f, 0.05f, 1);
+                    if (!meet && Of<float>("wait") > 4) Set("wait", 4f);
+                    continue;
+                }
+                angler.Reel = sim.Fish == FishState.None && time % 50 > 45;
+                Step(Dt); time += Dt;
+            }
+            var hook = angler.Sim.HookPosition;
+            float deep = -Ground(hook);
+            int Near() => Object.FindObjectsByType<Fish>(FindObjectsInactive.Exclude).Count(f => f.gameObject.activeInHierarchy && Vector3.Distance(f.transform.position, angler.Sim.HookPosition) < 1.5f);
+            Debug.Log($"HOLDING nosing {name}: {Of<string>("kind")} comes after {time:0} s, {casts} casts; float {Vector3.Distance(cam.transform.position, hook):0.0} m off, {deep:0.00} m of water; shown by Holding {angler.Shown}");
+            cam.transform.LookAt(hook);
+            cam.fieldOfView = 40;
+            var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+            var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = small;
+            var counts = new System.Text.StringBuilder();
+            for (int k = 0; k < 8; k++)
+            {
+                Step(0.45f);
+                if (angler.Sim.Fish == FishState.Taking && k >= 5) { angler.Hold = true; Step(Dt * 2); angler.Hold = false; } // struck, to see it through the take
+                counts.Append($"{angler.Sim.Fish}:{Near()} ");
+                cam.transform.LookAt(angler.Sim.HookPosition);
+                BodyCheck.Render(cam, k == 0 ? 24 : 6);
+                RenderTexture.active = small;
+                var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                sheet.SetPixels(960 * (k % 4), 540 * (1 - k / 4), 960, 540, frame.GetPixels());
+                Object.DestroyImmediate(frame);
+            }
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            File.WriteAllBytes($"{folder}/nosing-{name}.jpg", sheet.EncodeToJPG(90));
+            Debug.Log($"HOLDING nosing {name} frames: {counts}");
+            Must(!counts.ToString().Split(' ').Where(c => c.Length > 0).Any(c => int.Parse(c[(c.IndexOf(':') + 1)..]) > 1), "never two fish at the bait (0 is one still on its way, or unseen)");
+        }
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Steps, splashes and the float alone, after the other rods were in the hand.
     public static void Float()
     {

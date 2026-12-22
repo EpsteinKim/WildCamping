@@ -8,7 +8,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 ## Done
 - Beds (Ground.hlsl for lake, pond and tarn; WetBed.hlsl for brook and plunge pool): lit under water instead of black and glittering, stones filmed brown, silt further down.
 - Brook: silt lies where `Brook.Pace` is slack, so the pale tail behind each of `StreamBuilder.Blocks` is where trout hold. No lie was moved. Vertex blue now means wetness up to 0.5 and depth above it; use `StreamBuilder.Damp`.
-- Foam lane (LiesBuilder.FoamSkin): torn rafts with needles in them instead of flat blobs.
+- Foam lane (LiesBuilder.Foam, FoamSkin): thin broken threads of bubbles 2 m out and at the water's edge, none where the boat is drawn up. FoamLane.line, which the fish read, is as it was. Editor pictures show it as at 5 m/s of wind, an ordinary afternoon; in the game it fades with the wind and is gone below 1.5 m/s.
 - ShoreBuilder: cobbles along the waterline of the camp's shore, the tarn and the plunge pool; a line of straw, leaves and twigs above the water; driftwood; sunk leaves behind the brook's stones. Models and grain come from Tools/make_shore.py, no source.
 - Bait stone (TackleBuilder.StreamStone): the stream's material cuts away meshes without vertex colours, so the stone in the hand was invisible. It has its own material now.
 - Dead firs (Tools/make_dead_firs.py, no longer in make_places.py): the old model had lost the branches that bore its twigs, at every level of detail, so all 26 trees had twigs in the air. Branches are now grown from inside the trunk, once per level. Positions, colliders and haunts are as they were.

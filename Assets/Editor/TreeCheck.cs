@@ -128,6 +128,43 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The tallest drowned fir from 20 to 80 m in twelve steps, to see its side twigs go; then the drowned wood at dusk and by moonlight.
+    public static void TwigsAway()
+    {
+        Open();
+        cam.targetTexture = rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Object.FindAnyObjectByType<Day>().Show(9.5);
+        var fir = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name.StartsWith("dead_fir") && (new Vector2(g.transform.position.x, g.transform.position.z) - Sites.Bay).magnitude < 65 && g.transform.up.y > 0.98f).OrderByDescending(g => g.transform.lossyScale.y).First();
+        var foot = fir.transform.position;
+        var way = Vector3.Normalize(new Vector3(1033 - foot.x, 0, 319 - foot.z));
+        trees.Spawn();
+        const int wide = 400, high = 400;
+        var strip = new Texture2D(wide * 6, high * 2, TextureFormat.RGB24, false);
+        for (int i = 0; i < 12; i++)
+        {
+            float away = 20 * Mathf.Pow(4, i / 11f);
+            cam.transform.position = new Vector3(foot.x, 1.65f, foot.z) + way * away;
+            cam.transform.LookAt(new Vector3(foot.x, 5, foot.z));
+            for (int k = 0; k < 10; k++) cam.Render();
+            RenderTexture.active = rt;
+            strip.ReadPixels(new Rect(rt.width / 2 - wide / 2, rt.height / 2 - high / 2, wide, high), i % 6 * wide, (1 - i / 6) * high);
+            RenderTexture.active = null;
+            Debug.Log($"TREES step {i}: {away:0} m");
+        }
+        File.WriteAllBytes($"{folder}/twigs-away.jpg", strip.EncodeToJPG(93));
+        cam.targetTexture = rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        cam.transform.position = new Vector3(1033, Mathf.Max(0, ground.SampleHeight(new Vector3(1033, 0, 319)) + Landscape.Bottom) + 1.65f, 319);
+        cam.transform.rotation = Quaternion.Euler(-3, Mathf.Atan2(Sites.Bay.x - 1033, Sites.Bay.y - 8 - 319) * Mathf.Rad2Deg, 0);
+        foreach (var (name, hours) in new[] { ("dusk", 19.0), ("moon", Moonlit) })
+        {
+            Object.FindAnyObjectByType<Day>().Show(hours);
+            Shot("twigs-" + name);
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;

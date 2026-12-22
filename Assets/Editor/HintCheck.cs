@@ -11,6 +11,23 @@ public static class HintCheck
 {
     static readonly (int w, int h)[] Screens = { (1920, 1080), (2560, 1080), (1680, 1050), (1024, 768) };
 
+    /// An explanation dropped before it could be read is given again the next time; one that was read is not. Tools/unity.sh HintCheck.Dropped "HINT DROPPED"
+    public static void Dropped()
+    {
+        const System.Reflection.BindingFlags Inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
+        bool Again(float read)
+        {
+            string key = "check " + read;
+            Hint.First(key);
+            Hint.Explain("걸렸다! 시험");
+            typeof(Hint).GetField("lessonAge", Inside).SetValue(typeof(Hint).GetField("self", Inside).GetValue(null), read);
+            Hint.Drop("걸렸다!", key);
+            return !Hint.Told(key);
+        }
+        bool early = Again(0.5f), late = Again(4);
+        Debug.Log($"HINT DROPPED {(early && !late ? "OK" : "WRONG")}: after 0.5 s told again {early}, after 4 s {late}");
+    }
+
     public static void Lines()
     {
         var font = Resources.Load<Font>("GowunBatang");

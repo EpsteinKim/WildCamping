@@ -74,6 +74,12 @@ public static class ReadingCheck
         Debug.Log("READING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The ring a released fish leaves (Angler.Ripple at full vigour: reach 1.7, force 0.99), seen kneeling at the water's edge a metre and a half off, at 0.3 and 0.8 s.
+    public static void RingNear()
+    {
+        Run(15, 0, close: true);
+    }
+
     static Rain rain; // set by Raining, null when dry
     /// Rain as it falls in play: the weather set, and Rain's drawing done once for each frame rendered.
     public static void Raining(float how)
@@ -84,7 +90,7 @@ public static class ReadingCheck
     }
     public static void RainFrame() { if (rain) typeof(Rain).GetMethod("Update", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(rain, null); }
 
-    static void Run(double hour, float wet = 0)
+    static void Run(double hour, float wet = 0, bool close = false)
     {
         rain = null;
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -136,6 +142,20 @@ public static class ReadingCheck
             Debug.Log($"READING water {w.water.name} deformation {w.water.deformation} region {w.water.decalRegionSize} anchor {w.water.decalRegionAnchor}, decals on {d.Length}: {string.Join(" ", d.Select(x => $"{x.transform.position} {x.regionSize} amp {x.amplitude:0.000} mat {x.material?.name}"))}");
             cam.transform.LookAt(near); Shot("0-test-near-ring");
             cam.transform.LookAt(At(25, 0));
+        }
+        if (close)
+        {
+            var ring = eye + ahead * 1.5f; ring.y = Wildlife.Still(ring);
+            cam.transform.position = new Vector3(eye.x, ring.y + 0.85f, eye.z); // kneeling
+            cam.transform.LookAt(ring);
+            foreach (float since in new[] { 0.3f, 0.8f })
+            {
+                for (int i = 0; i < 4 * 60; i++) w.Tick(1 / 60f); // the last ring gone
+                rings.Drop(ring, 1.7f, 0.99f);
+                Tick(since); Shot($"near-release-ring-{since:0.0}s");
+            }
+            Debug.Log("READING SEEN " + Path.GetFullPath(folder));
+            return;
         }
         // A sip at each distance (Risers: a small trout taking a fly), seen half a second on.
         foreach (var s in spots) rings.Drop(s, 0.9f, 0.4f);

@@ -394,6 +394,8 @@ public partial class Angler : MonoBehaviour
             Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && (letGo || spared && pressed)) Kneel();
             if (spared) pressed = false;
+            // Kept while it still lies in the net, it waits until it is lifted out over the rim: taken at once it went through the mesh.
+            if (netted && (toKeep |= pressed)) pressed = lift >= Clear;
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;

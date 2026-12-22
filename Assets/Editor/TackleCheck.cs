@@ -1775,6 +1775,94 @@ public static class TackleCheck
         Debug.Log(wrong == 0 ? "NET STONES OK" : $"NET STONES WRONG {wrong}");
     });
 
+    /// A fish netted while the hoop goes over to another side, and one kept at any moment of being lifted: it is not lost, does not leap and
+    /// comes out of the bag over the rim. Logs NET LIFT OK or NET LIFT WRONG.
+    public static void NetLift() => Run("net-lift", 11, () =>
+    {
+        int wrong = 0;
+        foreach (var w in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsSortMode.None)) if (w != angler.water && w != angler.pond) Object.DestroyImmediate(w); // the tarn's, never set up here: HDRP throws on it
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"{(so ? "ok   " : "WRONG")} {what}"); }
+        void Set(string field, object to) => typeof(Angler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, to);
+        var tired = typeof(FishingSim).GetProperty("Stamina");
+        var foot = Shore() + new Vector3(-0.2f, 0, 0); var way = Vector3.left; // open water on both sides, as in Net
+        cam.transform.localPosition = Vector3.up * 1.65f;
+        // On, tired, the net sunk and the fish led to within `near` of the hoop.
+        void Lead(string kind, float kg, float side, float near)
+        {
+            Stand(foot, foot + way * 10 + Vector3.down * 0.8f);
+            angler.Hold = angler.Reel = false;
+            cam.transform.localRotation = Quaternion.Euler(38, 0, 0); // looking down at the net
+            angler.TakeUp(Tackle.Float, true);
+            for (int i = 0; i < 90; i++) Step();
+            Call(angler, "Be", Species.Of(kind), kg);
+            angler.Sim.Hook(foot + way * 5 + Vector3.down * 0.6f, kg, 24, Species.Of(kind).nature);
+            Set("netDown", true); Set("netAside", side);
+            for (int i = 0; i < 60 * 30 && angler.Sim.Fish == FishState.Hooked && !(angler.Sim.Net is { } n && Flat(n - angler.Sim.FishPosition) < near); i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = true; Step(); }
+        }
+        Vector3 Middle() => angler.Caught.TransformPoint(0, 0, -0.5f * Of<Fish>(angler, "fish").Length);
+
+        foreach (var (from, to) in new[] { (0f, 0f), (0f, 10f), (10f, 0f), (20f, -20f), (-20f, 20f) })
+            foreach (float near in new[] { 0.9f, 0.6f, 0.45f, 0.33f })
+            {
+                Lead("무지개송어", 1.6f, from, near);
+                Set("netAside", to);
+                var at = Middle(); var hoop = Of<Transform>(angler, "net").position;
+                float leap = 0, landed = -1, moved = 0, atLanding = 0; string when = "";
+                bool lost = false;
+                for (int i = 0; i < 60 * 15 && (landed < 0 || i / 60f < landed + 1); i++)
+                {
+                    if (angler.Sim.Fish == FishState.Hooked) tired.SetValue(angler.Sim, 0.05f);
+                    Step();
+                    if (landed < 0 && angler.Sim.Fish == FishState.Landed) { landed = i / 60f; atLanding = Vector3.Distance(Middle(), at); }
+                    lost |= angler.Sim.Fish is not (FishState.Hooked or FishState.Landed);
+                    if (Vector3.Distance(Middle(), at) is var d && d > leap) (leap, when) = (d, $"{i / 60f - landed:0.00} s after landing");
+                    moved = Mathf.Max(moved, Vector3.Distance(Of<Transform>(angler, "net").position, hoop));
+                    (at, hoop) = (Middle(), Of<Transform>(angler, "net").position);
+                }
+                Must(!lost && landed >= 0 && leap < 0.1f, $"aside {from:0} -> {to:0} at {near:0.00} m: {(lost ? "LOST" : "landed")} after {landed:0.00} s, fish {leap * 100:0.0} cm in one frame at most ({when}), {atLanding * 100:0.0} cm on landing, net {moved * 100:0.0} cm, aside now {Of<float>(angler, "netAside"):0}");
+            }
+
+        foreach (var (kind, kg) in new[] { ("무지개송어", 1.2f), ("무지개송어", 2.4f), ("뱀장어", 1.2f) })
+        {
+            int plain = 0; // not kept at all: the bag springs up past the last of it as it is empty
+            foreach (float after in new[] { -1f, 0.05f, 0.2f, 0.4f, 0.6f, 0.7f, 0.8f, 0.9f, 1.1f, 1.3f, 1.6f })
+            {
+                Lead(kind, kg, 0, 0);
+                if (!angler.Holding) { Must(false, $"{kind} {kg}: not landed, {angler.Sim.Fish}"); continue; }
+                angler.Reel = false;
+                var net = Of<Transform>(angler, "net"); var bag = Of<Transform>(angler, "netBag");
+                // Every joint of its spine: how many leave the bag through the mesh, more than 3 cm under the rim, and how deep.
+                var spine = angler.Caught.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+                var inside = new bool[spine.Length];
+                int into = 0, through = 0; float deepest = 0, first = -1, kept = -1, leap = 0; var at = Middle();
+                void Frame(int i)
+                {
+                    angler.Hold = after >= 0 && i / 60f >= after && i / 60f < after + 0.1f;
+                    Step();
+                    if (kept < 0 && angler.Keeping) kept = i / 60f;
+                    if (!angler.Caught.gameObject.activeSelf) return;
+                    leap = Mathf.Max(leap, Vector3.Distance(Middle(), at)); at = Middle();
+                    if (!net.gameObject.activeSelf) return;
+                    for (int k = 0; k < spine.Length; k++)
+                    {
+                        var p = bag.InverseTransformPoint(spine[k].position);
+                        bool now = p.y < 0 && new Vector2(p.x, p.z).sqrMagnitude / (0.25f * 0.25f) + p.y * p.y / (0.43f * 0.43f) < 1;
+                        if (inside[k] != now && p.y < -0.03f && i < 0.35f * 60) into++;
+                        else if (inside[k] && !now && p.y < -0.03f) { through++; deepest = Mathf.Min(deepest, p.y); if (first < 0) first = i / 60f; }
+                        inside[k] = now;
+                    }
+                }
+                int f = 0;
+                if (after == 0.2f && kg != 1.2f || after == 0.4f && kg == 1.2f) Strip($"lift-{(kind == "뱀장어" ? "eel" : "trout")}-{kg}-{after}", 8, 0.067f, () => Frame(++f), 75);
+                while (f < 60 * 3) Frame(++f);
+                if (after < 0) plain = through;
+                Must((after < 0 || kept >= 0) && through <= plain + 1 && leap < 0.12f, $"{kind} {kg} kg, pressed at {after:0.00} s, kept at {kept:0.00} s: in the first 0.35 s {into} times in or out through the mesh, then out {through} joints of {spine.Length}, {-deepest * 100:0} cm under the rim, first at {first:0.00} s, {leap * 100:0.0} cm in one frame at most");
+            }
+        }
+        Debug.Log(wrong == 0 ? "NET LIFT OK" : $"NET LIFT WRONG {wrong}");
+    });
+
+
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>
     {

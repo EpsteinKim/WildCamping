@@ -536,6 +536,20 @@ public class TackleTests
         Assert.That(line.Fly.magnitude, Is.LessThan(30));
     });
 
+    /// Reeled in as far as it goes the fly still touches the water at the feet, so Wet alone cannot tell a cast line (the wheel mends) from one in the hand (the wheel changes the fly).
+    [Test]
+    public void AFlyReeledInAtTheWaterStillTouchesIt()
+    {
+        var line = Cast(60, 1, 2);
+        for (int f = 0; f < 60 * 20; f++)
+        {
+            for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i]) = (0, -2);
+            line.Tick(1 / 60f, (swing, t) => Tip(swing, t), false, 1);
+        }
+        Assert.That(line.Length, Is.LessThan(FlyLine.Least + 0.8f), "short enough for the wheel to change the fly");
+        Assert.That(line.Wet, "and yet on the water");
+    }
+
     [Test]
     public void TheFlyDriftsAndTheHandBringsItBack()
     {

@@ -52,7 +52,7 @@ public class Hint : MonoBehaviour
         // An offer takes the line over once the news has been read; the rest of the news is not repeated.
         if (offers && noteAge is > Early and < Stays - 1) noteAge = Stays - 1;
         shown = Mathf.MoveTowards(shown, offers && noteAge > Stays - 0.5f ? 1 : 0, Time.unscaledDeltaTime * 4);
-        if (noteAge > Stays && !offers && !Reading && waiting.TryDequeue(out var next)) Explain(next.text);
+        if (noteAge > Stays && !Reading && waiting.TryDequeue(out var next)) Explain(next.text); // beside an offer too: some stand all the time, as the anchor's does in the boat
         if (noteAge > Stays && !offers && !Reading && shown == 0 && waiting.Count == 0) enabled = false;
     }
 

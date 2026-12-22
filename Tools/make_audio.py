@@ -888,6 +888,13 @@ def kinds():
     # The lantern: 40 s and an unsteady flutter, so one sitting by it all evening never hears it come round.
     flutter = 0.8 + 0.15 * noise(40, 0.2, 1.2, 2) / 3
     save("Camp/lantern", noise(40, 2500, 9000, 2) * flutter + 0.3 * noise(40, 300, 900) * flutter, -36, loop=True)
+    # The small sounds of waiting: line flicked against the blank by a gust, the rod creaking in its forked rest, one click of the reel's pawl.
+    for i in range(3):
+        x = put(silence(0.3), ring([rng.uniform(3600, 4800), 7400], [0.004, 0.002], [1, 0.4], 0.05), 0, 0.6)
+        save(f"Fishing/linetick_{i}", edges(put(x, noise(0.08, 2500, 8000) * fade(0.08, 0.02) * 0.15, 0.005), 0.0005, 0.05), -34)
+    for i in range(3): save(f"Fishing/restcreak_{i}", edges(creak(rng.uniform(0.2, 0.35), rng.uniform(25, 40), rng.uniform(45, 70), (380, 860, 1500)), 0.01, 0.08), -33)
+    for i in range(3): save(f"Fishing/pawl_{i}", edges(put(silence(0.2), ring(np.array([2100, 3900, 6300]) * rng.uniform(0.97, 1.03), [0.004, 0.0025, 0.0015], [1, 0.8, 0.7], 0.04), 0), 0.0002, 0.03), -34)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

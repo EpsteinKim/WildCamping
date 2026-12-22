@@ -38,13 +38,13 @@ public partial class Angler
         var hoop = heavy ? NetHoop() : null;
         if (hoop == null) netDown = false;
         if (!heavy) Hint.Drop(NetWords); // landed or lost: the net is no longer to be had
-        else if (netDown || Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10) // once sunk it can always be taken back
+        else if (hoop is { } place && (netDown || Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)) // once sunk it can always be taken back
         {
             // Once, while it can be done: shown at once, not queued for later, when it may no longer apply.
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);
             if (netDown) Hint.Drop("걸렸다!"); // the reel is told by the offer under the net now
             Hint.Offer(netDown ? "오른쪽 버튼  감아 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
-            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
+            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, place); }
         }
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
         Sim.NetOnly = netDown;

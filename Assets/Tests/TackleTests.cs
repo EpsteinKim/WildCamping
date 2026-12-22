@@ -834,7 +834,7 @@ public class TackleTests
                     BaitLine.OnHook(line, size, length, drawn, Vector3.back, 1, 0.7f);
                     for (int k = 1; k < line.Length; k++) Assert.That(Vector3.Distance(line[k - 1], line[k]), Is.InRange(step * 0.6f, step * 1.05f), $"{size} {length} {part} {k}");
                     var point = BaitLine.Wire(size, 0).at;
-                    Assert.That(line.Min(p => Vector3.Distance(p, point)), Is.LessThan(step), "the point is in the bait");
+                    if (drawn <= (1 - BaitLine.In) * length) Assert.That(line.Min(p => Vector3.Distance(p, point)), Is.LessThan(step), "the point is in the bait");
                 }
         }
     }

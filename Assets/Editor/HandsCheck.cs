@@ -92,11 +92,13 @@ public static class HandsCheck
 
     static void Chore(Chore chore, float seconds)
     {
-        for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; chore.Tick(Dt, default); hands.Draw(Dt); }
+        for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; chore.Tick(Dt, default); Call(camper, "Bend", Dt); hands.Draw(Dt); }
     }
 
     static Vector3 Wrist(int i) => Of<Arm[]>(hands, "arms")[i].GetComponentsInChildren<Transform>().First(t => t.name == "middle_1").position;
 
+    /// How wide the player sees now, bent over fine work or not.
+    static float Eyes => Settings.Now.fieldOfView * Settings.Steady;
     /// As the player sees it.
     static void Seen(float lens = 60) => Shot(null, null, lens);
     /// The same eyes turned to a place, or a camera beside it: `from` is in the view's own axes.
@@ -177,11 +179,36 @@ public static class HandsCheck
         var baiting = player.GetComponent<Baiting>();
         baiting.Begin(Food.Worm);
         float t = 0;
-        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(50); Near(GameObject.Find("Hook in hand").transform.position, null, 18); }
+        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(Eyes); Near(GameObject.Find("Hook in hand").transform.position, null, 18); }
         Sheet("bait");
         // And as it then hangs on the float's rig.
         Chore(baiting, 0.5f); angler.enabled = true; Call(angler, "Stow", true); Set(angler, "over", 1e9f); Step(1.5f); Seen(); Near(angler.Sim.HookPosition, null, 5); Near(angler.Sim.HookPosition, new Vector3(0.25f, 0, 0), 24);
         Sheet("bait-rig");
+    });
+
+    /// The other baits, on their way over the point, let go, and on the rig; and the small and the large fly half done and finished.
+    static void Others() => Run(() =>
+    {
+        Away();
+        var baiting = player.GetComponent<Baiting>();
+        foreach (var food in new[] { Food.Caddis, Food.Hopper, Food.Scrap })
+        {
+            baiting.Begin(food);
+            float t = 0;
+            foreach (float at in new[] { 1.1f, 1.6f, 2.2f, 2.6f }) { Chore(baiting, at - t); t = at; Near(GameObject.Find("Hook in hand").transform.position, null, 14); }
+            Chore(baiting, 1);
+        }
+        Sheet("other-baits");
+        var tying = player.GetComponent<Tying>();
+        foreach (int size in new[] { 0, 2 })
+        {
+            tying.Begin();
+            Set(tying, "size", size); Set(tying, "shade", size);
+            float t = 0;
+            foreach (float at in new[] { 0.7f, 1.5f, 2, 2.9f }) { Chore(tying, at - t); t = at; Near(GameObject.Find("Fly in the vice").transform.position, null, 14); }
+            Call(tying, "End", false);
+        }
+        Sheet("other-flies");
     });
 
     static void Tie() => Run(() =>
@@ -190,7 +217,7 @@ public static class HandsCheck
         var tying = player.GetComponent<Tying>();
         tying.Begin();
         float t = 0;
-        foreach (float at in new[] { 0.4f, 0.8f, 1.1f, 1.25f, 1.45f, 1.65f, 1.85f, 2.05f, 2.25f, 2.6f, 3 }) { Chore(tying, at - t); t = at; Seen(50); Near(GameObject.Find("Fly in the vice").transform.position, null, 18); }
+        foreach (float at in new[] { 0.4f, 0.8f, 1.1f, 1.25f, 1.45f, 1.65f, 1.85f, 2.05f, 2.25f, 2.6f, 3 }) { Chore(tying, at - t); t = at; Seen(Eyes); Near(GameObject.Find("Fly in the vice").transform.position, null, 18); }
         Sheet("tie");
     });
 
@@ -231,7 +258,7 @@ public static class HandsCheck
 
     static void Landing(string kind, float kg)
     {
-        string size = kg < Angler.Heavy ? "small-" : "big-";
+        string size = kind == Species.Eel ? "eel-" : kg < Angler.Heavy ? "small-" : "big-";
         Land(kind, kg);
         float t = 0;
         foreach (float at in new[] { 0.3f, 0.6f, 0.8f, 1, 1.3f, 2.2f }) { Step(at - t); t = at; Seen(); Near(angler.Mouth); }
@@ -249,6 +276,7 @@ public static class HandsCheck
     }
 
     static void Small() => Run(() => Landing("무지개송어", 0.7f));
+    static void Eel() => Run(() => Landing(Species.Eel, 0.6f));
     static void Big() => Run(() => Landing("잉어", 2.8f));
 
     /// The ledger rod laid on its rest and taken up again.

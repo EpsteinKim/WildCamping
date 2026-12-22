@@ -11,7 +11,7 @@
 
 ## 저장소와 브랜치
 - 원격: EpsteinKim 개인 비공개 저장소 `WildCamping`.
-- `main`: 2026-12-17에 시험한 버전(`Builds/Play/WildCamping.app`). `integrate`: 그 뒤 전부. 합치기는 작업 폴더 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 한다.
+- `main`: 2026-12-22에 시험한 버전(`Builds/Play/WildCamping.app`, 게임 코드는 3ed493e). `integrate`: 그 뒤 전부. 합치기는 작업 폴더 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 한다.
 - 원래 폴더(`~/Desktop/Games/WildCamping`)는 `main`과 같다. 12-16의 합치다 만 상태는 `backup/spring-merge-1217`(로컬에만)에 담고 정리했다.
 - 담당 갈래(모두 integrate에 합침): `worktree-agent-afbf5d79e7f31ba6b`(물고기), `worktree-agent-a37970846b364c4e6`(낚시 방법), `worktree-agent-a61bcec8dfa2391e2`(소리), `fixes-1221`(고치기), `pad-1221`(패드).
 - **합치지 않은 것:** `fish-fights-trout-char` (5ea47aa). 무지개송어가 뛰어오르고 곤들매기가 깊이 버티는 싸움. 찌낚시 손맛을 바꾸므로 사용자가 고를 때까지 두었다.
@@ -32,6 +32,13 @@
 - 소리: 놓아주기 세기, 닻, 줄 풀림, 멘딩, 줄 물 가름, 물살, 방울, 크기 균형, 빗속 덕킹
 - 패드: 새 조작 모두, 조사(ZR을)
 - 사용자에게 물을 것(손맛에 닿아 보류): 줄 굵기 고르기, 뜰채, 밑밥, 개울 버들치, 깊은 숲 11ms를 위한 보이는 양보, fish-fights-trout-char
+
+## 시험한 것 (2026-12-22)
+통과한 것은 관련된 것이 바뀔 때만 다시 돌린다(사용자, 2026-12-22. Tools/AGENT_RULES.md).
+- e15e5ef: 단위 시험 201개, check_new.sh 전부(ok 187, WRONG 0), 저녁 프레임(`bench.sh -s`). GPU busy: 깊은 숲 14.0, 숲속 12.1, 바람 고개 11.2, 물가 10.5, 풀밭 10.3(12-21은 8.5), 야영지 9.9(8.7) ms. 정상에서 868ms 멈춤 한 번(FinishFrameRendering, 그때 컴파일도 돌았다. 원인 확인 안 함).
+- 4d13b30: check_pad.sh 12개 모두 통과. 첫 실행에서만 시점이 37도(다음은 87도), 까닭 모름.
+- 3ed493e: tackle release 통과. 놓아준 물고기 고리의 바깥 테두리에 꺾인 검은 선이 조금 남음(고치는 중).
+- 안 한 것: 밤과 북벽 프레임, check_boat.sh, 달/뱀장어/님프를 빌드에서 눈으로 보기.
 
 ## 마지막에 할 시험
 1. `Tools/unity.sh TestRun.All "TESTS PASSED"` (새 어셈블리가 생겼으면 compile.py 전에 한 번)

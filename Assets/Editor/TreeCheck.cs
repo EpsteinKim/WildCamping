@@ -53,6 +53,38 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The drowned firs from where the crucian is landed, while walking along, in a small window where they broke up worst: without Twigs.hlsl and with it, two frames of each.
+    public static void Twigs()
+    {
+        Open();
+        var wood = new[] { "deadwood", "lies_wood_wet", "lies_wood_dry" }.Select(n => UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/{n}.mat")).ToArray();
+        cam.targetTexture = rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Object.FindAnyObjectByType<Day>().Show(9.5);
+        var firs = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name.StartsWith("dead_fir") && (new Vector2(g.transform.position.x, g.transform.position.z) - Sites.Bay).magnitude < 65).ToArray();
+        var from = new Vector2(1033, 319);
+        var way = Sites.Bay + new Vector2(0, -8) - from;
+        void Put(float aside) => cam.transform.SetPositionAndRotation(new Vector3(from.x + aside, Mathf.Max(0, ground.SampleHeight(new Vector3(from.x, 0, from.y)) + Landscape.Bottom) + 1.65f, from.y), Quaternion.Euler(-3, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg, 0));
+        Put(0);
+        trees.Spawn();
+        foreach (var g in firs)
+        {
+            float away = (g.transform.position - cam.transform.position).magnitude, tall = g.size * g.transform.lossyScale.y / (2 * away * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2)) * QualitySettings.lodBias;
+            var lods = g.GetLODs();
+            int level = System.Array.FindIndex(lods, l => tall > l.screenRelativeTransitionHeight);
+            Debug.Log($"TREES {g.name} {away:0} m, level {level}, {lods[Mathf.Max(0, level)].renderers[0].GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3} triangles, a pixel is {away * 2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) / 720 * 100:0.0} cm");
+        }
+        foreach (bool whole in new[] { false, true })
+        {
+            foreach (var m in wood) if (whole) m.EnableKeyword("_TWIGS"); else m.DisableKeyword("_TWIGS");
+            for (int i = 0; i < 16; i++) { Put(i * 0.03f); cam.Render(); }
+            Shot(whole ? "twigs-kept" : "twigs-bare", 1);
+            Put(0.51f);
+            Shot(whole ? "twigs-kept-step" : "twigs-bare-step", 1);
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;
@@ -119,9 +151,9 @@ public static class TreeCheck
         trees.Spawn();
     }
 
-    static void Shot(string name)
+    static void Shot(string name, int frames = 16)
     {
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < frames; i++)
         {
             if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
             cam.Render();

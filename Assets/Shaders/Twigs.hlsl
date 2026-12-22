@@ -1,0 +1,29 @@
+// Dead branches one to three centimetres thick are thinner than a pixel from about 20 m on: a line was then drawn only where a pixel's middle happened to hit it, and fell apart into dashes.
+// The second UV holds a branch's radius in the model's metres (0: leave alone) and, for a side twig, the radius at its root (Tools/make_dead_firs.py).
+// A branch is never drawn thinner than a pixel; a twig that would have to grow much for that is left out whole, or the far trees would look bushy.
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+#if SHADERPASS != SHADERPASS_SHADOWS
+    if (input.uv1.x > 0 && IsPerspectiveProjection())
+    {
+        // Measured at the tree's foot, so that all corners of a twig go together. 0.55: a three-sided branch shows at least 1.5 radii.
+        float least = 0.55 * 2 * length(TransformObjectToWorld(float3(0, 0, 0)) - GetPrimaryCameraPosition()) / (abs(UNITY_MATRIX_P._m11) * _ScreenSize.y);
+        float3x3 turn = (float3x3)GetObjectToWorldMatrix();
+        if (input.uv1.y > 0 && least > 1.3 * input.uv1.y * length(turn._m00_m10_m20)) input.positionOS = 0;
+        else
+        {
+            float grow = least / (input.uv1.x * length(mul(turn, input.normalOS)));
+            input.positionOS += input.normalOS * input.uv1.x * (max(1, grow) - 1);
+            // Within one pixel lie the bright top and the dark underside, and the pixels of a line caught now one, now the other: the thinner, the more of it is lit as one, facing the eye and the sky.
+            float3 eye = GetPrimaryCameraPosition() - TransformObjectToWorld(float3(0, 0, 0));
+            float3 one = TransformWorldToObjectNormal(normalize(float3(normalize(eye.xz + 1e-4), 0.6).xzy));
+            float thin = saturate(1.5 * grow - 0.5);
+            input.normalOS = normalize(lerp(input.normalOS, one, thin));
+#ifdef ATTRIBUTES_NEED_COLOR
+            input.color.r = lerp(1, 0.6, thin) * clamp(1 / grow, 0.5, 1); // the underside's share, and what it grew; Wet.hlsl darkens by it
+#endif
+        }
+    }
+#endif
+    return input;
+}

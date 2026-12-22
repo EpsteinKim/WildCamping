@@ -406,6 +406,13 @@ for k in range(24):
 for t in np.linspace(.1, .88, 8):
     s.tube([bag(a, t) for a in np.linspace(0, TAU, 49)], .0016, 'cord', 4, caps=False)
 s.ring((0, -.004, 0), (0, 1, 0), HR, .0045, 'cord', steps=48, sides=6)  # the cord laced round the hoop
-made.append(s.done('netbag', 50))
+o = s.done('netbag', 100)
+# Its cords' radius in the second UV (y 0), as make_dead_firs.py has it: Assets/Shaders/Twigs.hlsl (the Wet shader with _TWIGS) keeps them a pixel
+# wide and lit as one, instead of breaking into dashes two metres off. The lace round the hoop is the thicker one.
+thick = o.data.uv_layers.new(name='thick', do_init=False); vs = o.data.vertices
+for poly in o.data.polygons:
+    c = poly.center; r = .0045 if math.hypot(c.x, c.y) > HR - .012 and abs(c.z) < .012 else .0017
+    for li in poly.loop_indices: thick.data[li].uv = (r, 0)
+made.append(o)
 
 export(made)

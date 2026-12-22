@@ -18,6 +18,7 @@ public static class TackleBuilder
     {
         made.Clear();
         player.GetComponent<Angler>().tackle = Models();
+        player.GetComponent<Angler>().cordSkin = Cord();
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap(), Feather(), Hair() }).ToArray();
         var forage = player.GetComponent<Forage>();
@@ -85,6 +86,17 @@ public static class TackleBuilder
         var flare = day.moon.gameObject.AddComponent<UnityEngine.Rendering.LensFlareComponentSRP>();
         (flare.lensFlareData, flare.intensity, flare.useOcclusion, flare.enabled) = (data, 0, true, false);
         day.moon.gameObject.AddComponent<MoonHalo>();
+    }
+
+    /// The landing net's cord: the Wet shader with _TWIGS reads each cord's radius from the second UV (make_tackle.py) and keeps it a pixel wide,
+    /// so it does not break into dashes two metres off. A material of the scene, so that the build keeps this variant of the shader.
+    static Material Cord()
+    {
+        var m = Skin("net_cord", new Color(0.5f, 0.47f, 0.36f), 0.15f);
+        m.shader = Shader.Find("WildCamping/Wet");
+        m.EnableKeyword("_TWIGS");
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     static Material Skin(string name, Color colour, float smooth, float metal = 0)

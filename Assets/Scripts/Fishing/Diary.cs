@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure" };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
@@ -65,11 +65,13 @@ public static class Diary
         var met = all.Where(c => Day(c.hours) == day).ToList();
         // The two places that gave most, or the biggest fish; as the day went.
         var places = met.GroupBy(c => c.where).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(c => c.kg)).Take(2).OrderBy(g => g.First().hours).ToList();
+        string sky = null; // said again only when it changed
         foreach (var place in places)
         {
             double when = place.ElementAt(place.Count() / 2).hours;
             var kinds = place.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Take(3).Select(g => $"{g.Key} {Many(g.Count())}");
-            text.Add($"{Sky(when)} {PartOf(when)}{(string.IsNullOrEmpty(place.Key) ? "" : $" {place.Key}에서")} {string.Join(", ", kinds)}.");
+            text.Add($"{(Sky(when) == sky ? "" : Sky(when) + " ")}{PartOf(when)}{(string.IsNullOrEmpty(place.Key) ? "" : $" {place.Key}에서")} {string.Join(", ", kinds)}.");
+            sky = Sky(when);
         }
         // One word on the best of them: the first of its kind, or bigger than all before it.
         foreach (var c in places.SelectMany(g => g).OrderByDescending(c => c.kg))
@@ -79,13 +81,14 @@ public static class Diary
             text.Add(before.Count == 0 ? $"{c.kind}는 처음이었다." : $"이제껏 가장 큰 {c.kind}였다.");
             break;
         }
-        text.AddRange(Seen.Where(s => Day(s.hours) == day).OrderByDescending(s => s.what.EndsWith(" on")).Select(s => Sight(s, all)).Where(t => t != null).Distinct().Take(met.Count > 0 ? 2 : 3));
+        text.AddRange(Seen.Where(s => Day(s.hours) == day).OrderBy(s => s.what.EndsWith(" on") ? 0 : s.what.StartsWith("glimpse ") ? 2 : 1).Select(s => Sight(s, all)).Where(t => t != null).Distinct().Take(met.Count > 0 ? 2 : 3));
         return text.Count == 0 ? null : $"{day + 1}일째. {string.Join(" ", text)}";
     }
 
     static string Sight(Sighting s, List<Catch> all)
     {
         if (Old(s, out string kind, out bool hooked)) return !hooked ? $"{PartOf(s.hours)}에 큰 {kind}가 구르는 것을 보았다." : Lost(s, kind, all) ? $"큰 {kind}를 걸었다가 놓쳤다." : null;
+        if (s.what.StartsWith("glimpse ")) return all.Exists(c => c.kind == s.what[8..]) ? null : Unknown(s.what[8..]);
         return s.what switch
         {
             "crucian spawn" => "갈대밭에서 붕어들이 첨벙거렸다.",
@@ -97,6 +100,20 @@ public static class Diary
             _ => s.what.StartsWith("ground ") && Enum.TryParse(s.what[7..], out Feeding.Ground g) ? $"물고기가 {Ground(g)}에 모여 먹었다." : null,
         };
     }
+
+    /// What a kind not met yet has shown of itself. It never says the name.
+    static string Unknown(string kind) => kind switch
+    {
+        "열목어" => "폭포를 거슬러 큰 물고기가 뛰어올랐다.",
+        "잉어" => "죽은 나무 사이에서 넓은 등이 물을 밀고 지나갔다.",
+        "쏘가리" => "물속 바위 곁에서 잔고기들이 갑자기 흩어졌다.",
+        "빙어" => "섬 둘레에서 잔물고기 떼가 은빛으로 번쩍였다.",
+        Species.Taimen => "호수 한가운데에서 무언가 큰 것이 물을 쳤다.",
+        _ => null,
+    };
+
+    /// For under its empty outline: when it last showed itself.
+    public static string Glimpse(string kind) => Unknown(kind) is { } sign && Seen.FindLastIndex(s => s.what == "glimpse " + kind) is var i and >= 0 ? $"{Day(Seen[i].hours) + 1}일째 {PartOf(Seen[i].hours)}, {sign}" : null;
 
     static string Ground(Feeding.Ground g) => g switch { Feeding.Ground.Mouth => "개울 어귀", Feeding.Ground.Downwind => "남쪽 물굽이", Feeding.Ground.Bay => "북쪽 만", _ => "섬 둘레" };
 

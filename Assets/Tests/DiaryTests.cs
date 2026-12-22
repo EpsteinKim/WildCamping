@@ -109,6 +109,19 @@ public class DiaryTests
         Assert.That(Line(new() { C("무지개송어", 2.6f, 4, 7) }), Does.Not.Contain("놓쳤다"));
     }
 
+    [Test]
+    public void AGlimpseNamesNobody()
+    {
+        Assert.That(Diary.Glimpse("열목어"), Is.Null);
+        foreach (var s in Species.All) Diary.Saw("glimpse " + s.name, 2 * 24 + 7);
+        foreach (var s in Species.All) if (Diary.Glimpse(s.name) is { } line) Assert.That(line, Does.StartWith("3일째 새벽, ").And.Not.Contain(s.name));
+        Assert.That(Diary.Glimpse("열목어"), Is.Not.Null);
+        Diary.Restore(null);
+        Diary.Saw("glimpse 열목어", 2 * 24 + 7);
+        Assert.That(Diary.Days(None, 8).Single(), Does.Contain("뛰어올랐다"));
+        Assert.That(Diary.Days(new() { C("열목어", 1, 4, 7) }, 8)[0], Does.Not.Contain("뛰어올랐다"), "known now");
+    }
+
     /// As the game wrote it before there was a diary: fish without `by`, the hints that were told, no "diary".
     const string Before = @"{""version"":1,""parts"":[
         {""name"":""catches"",""data"":""{\""value\"":[{\""kind\"":\""무지개송어\"",\""kg\"":1.5,\""hours\"":18.25,\""where\"":\""동쪽 물가\"",\""released\"":false},{\""kind\"":\""붕어\"",\""kg\"":0.4,\""hours\"":101.5,\""where\"":\""잠긴 나무\"",\""released\"":true}]}""},

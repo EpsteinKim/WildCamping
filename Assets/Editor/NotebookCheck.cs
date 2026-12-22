@@ -84,7 +84,7 @@ public static class NotebookCheck
         // The first leaf again in the evening before rain and in the morning after it; then on the first evening, with nothing in it but the first fish.
         var early = Angler.Catches.Where(c => c.hours < 24).ToList();
         early.Add(new Catch { kind = "무지개송어", kg = 0.42f, hours = 18.5, where = "동쪽 물가" });
-        for (int shot = 0; shot < Notebook.Spreads + 3; shot++)
+        for (int shot = 0; shot < Notebook.Spreads + 6; shot++)
         {
             if (shot == Notebook.MapAt) continue; // MapCheck draws it
             int at = shot < Notebook.Spreads ? shot : 0;
@@ -92,6 +92,8 @@ public static class NotebookCheck
             if (shot == 0) typeof(OldTrout).GetField("clues", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(OldTrout.All[0], 7);
             Save.Clock = () => shot < Notebook.Spreads ? 7 * day + 21 : now;
             if (shot == Notebook.Spreads + 2) { Diary.Restore(null); Angler.Catches.Clear(); Angler.Catches.AddRange(early); }
+            // Last, the outlines of a young journey, with the kinds only glimpsed so far.
+            if (shot > Notebook.Spreads + 2) { at = shot - Notebook.Spreads; foreach (var k in Notebook.Kinds) Diary.Saw("glimpse " + k, 18.6); }
             var spread = LastPage.Blank(LastPage.Wide * 2);
             int page = at;
             var print = paper.Print(spread, root => draw.Invoke(book, new object[] { root, page }));

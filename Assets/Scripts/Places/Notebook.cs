@@ -100,6 +100,9 @@ public class Notebook : MonoBehaviour
         Save.Part("diary", () => Seen, Restore);
     }
 
+    /// A sign of a kind on the water, as seen by somebody who may not know yet what made it.
+    public static void Glimpsed(string kind) => Saw("glimpse " + kind);
+
     static void Saw(string what) { if (Save.Open) Diary.Saw(what, Save.Clock()); }
 
     const float Side = 100, Broad = 980; // of the writing on the first spread; LastPage.Lines counts letters wider than they are, so it ends well inside the page
@@ -162,7 +165,13 @@ public class Notebook : MonoBehaviour
                 float high = Long[k] / 2, left = i % 2 == 0 ? 90 : 954 - Long[k];
                 var picture = LastPage.Box(page, left, BoxTop(i), Long[k], high);
                 picture.style.backgroundImage = met.Count > 0 ? drawings[k] : outlines[k];
-                if (met.Count == 0) continue;
+                if (met.Count == 0)
+                {
+                    float below = BoxTop(i) + high * InkBottom(k) + 30;
+                    if (Glimpse(Kinds[k]) is { } glimpse)
+                        foreach (var line in LastPage.Lines(Widow(glimpse), 56, 980)) { paper.Write(page, 100, below, 980, line, 56); below += 60; }
+                    continue;
+                }
                 // The print of the biggest one held up to the camera, taped over the tail end of the drawing on the right, its foot level with the name: the notes below keep the whole width.
                 const float wide = 850;
                 float under = 0, beside = wide; // lines above the foot of the print end before it

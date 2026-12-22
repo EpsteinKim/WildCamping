@@ -44,7 +44,7 @@ public partial class Angler
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);
             if (netDown) Hint.Drop("걸렸다!"); // the reel is told by the offer under the net now
             Hint.Offer(netDown ? "오른쪽 버튼  감아 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
-            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, place); }
+            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
         Sim.NetOnly = netDown;

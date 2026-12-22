@@ -148,11 +148,13 @@ public static class InputPlay
         {
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.runInBackground = true;
+            // The play goes on, so that one run tells everything; what goes wrong in every frame is told once. If it was the play itself, Update ends it.
+            var told = new HashSet<string>();
             Application.logMessageReceived += (text, stack, type) =>
             {
                 if (type is not (LogType.Exception or LogType.Error)) return;
-                Log("WRONG " + text + " " + string.Join(" / ", stack.Split('\n').Take(6)));
-                if (type == LogType.Exception) Application.Quit();
+                string at = string.Join(" / ", stack.Split('\n').Take(6));
+                if (told.Add(text + at)) Log("WRONG " + text + " " + at);
             };
             // Whoever works at this Mac meanwhile must not play along.
             foreach (var d in InputSystem.devices.ToArray()) InputSystem.DisableDevice(d);
@@ -289,7 +291,12 @@ public static class InputPlay
                     {
                         var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
                         var p = at + way * d;
-                        if (Ground(p) > low && Ground(p) < high && Open(p) && Ground(p + way * 1.4f) < -0.45f && Ground(p + way * 6) < -0.8f) return (p, way);
+                        if (Ground(p) <= low || Ground(p) >= high || !Open(p)) continue;
+                        for (int b = 0; b < 12; b++) // the shore need not face the way one came
+                        {
+                            var look = Quaternion.Euler(0, b * 30, 0) * way;
+                            if (Ground(p + look * 1.4f) < -0.45f && Ground(p + look * 6) < -0.8f) return (p, look);
+                        }
                     }
                 return null;
             }
@@ -320,7 +327,7 @@ public static class InputPlay
             var shown = typeof(Hint).GetField("offer", Hidden);
             Vector3 stand = default, way = default;
 
-            for (int round = 0; round < 4; round++)
+            for (int round = 0; round < 5; round++)
             {
                 if (round is 0 or 3)
                 {
@@ -333,7 +340,7 @@ public static class InputPlay
                     Log($"stands {player.transform.position.y:0.00} m over the lake, eye {Camera.main.transform.position.y:0.00}, looking {way}");
                 }
                 bool withNet = round is 0 or 3;
-                string how = round switch { 0 => "flat shore, with the net", 1 => "without the net", 2 => "net sunk and taken back", _ => "bank, with the net" };
+                string how = round switch { 0 => "flat shore, with the net", 1 => "without the net", 2 => "net sunk and taken back", 3 => "bank, with the net", _ => "turned to the land" };
                 Look(stand + way * 10 + Vector3.down * 0.3f);
                 yield return Wait(0.5f);
                 yield return Click();
@@ -350,6 +357,16 @@ public static class InputPlay
                     Set(MouseButton.Right, true); // reeled until the net is offered
                     for (float begun = Time.realtimeSinceStartup; Time.realtimeSinceStartup - begun < 15 && Flat(angler.Sim.FishPosition - player.transform.position) > 9;) yield return null;
                     Set(MouseButton.Right, false);
+                    if (round == 4)
+                    {
+                        // A heavy, tired fish near by and no water within the net's reach: F does nothing, and nothing breaks.
+                        Look(stand - way * 10);
+                        yield return Wait(0.3f);
+                        Expect(typeof(Angler).GetMethod("NetHoop", Hidden).Invoke(angler, null) == null && angler.Sim.Fish == FishState.Hooked, $"{how}: no water for the net, the fish on: {angler.Sim.Fish}");
+                        yield return Press(Key.F);
+                        Expect(!(bool)Of("netDown") && !angler.Sim.NetOnly, $"{how}: F leaves the net where it is");
+                        yield break;
+                    }
                     yield return Press(Key.F);
                     bool down = (bool)Of("netDown");
                     var eye = Camera.main.transform.position;
@@ -612,6 +629,8 @@ public static class InputPlay
             if (Angler.Catches.Count == 0) yield break;
             var last = Angler.Catches[^1];
             Expect(last.kind == Species.Old && last.released, $"the fish in the hands at quitting was let go: {last.kind}, released {last.released}");
+            // The parts are handed over while the rod is being made: the fly must look as it was tied.
+            Expect(angler.Pattern == 4 && angler.FlyFeather.GetColor("_BaseColor") == Angler.Shade(angler.Dressed.shade), $"the fly tied at camp is on the line and looks it: {angler.Pattern}, {angler.FlyFeather.GetColor("_BaseColor")}");
             var lamp = FindAnyObjectByType<Lantern>().lantern.position;
             Expect(Mathf.Abs(lamp.y - Ground(lamp)) < 0.5f, $"the lantern is {lamp.y - Ground(lamp):0.00} m over the ground at {lamp}");
             yield return Shot("1-begun");

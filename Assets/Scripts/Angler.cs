@@ -292,7 +292,7 @@ public partial class Angler : MonoBehaviour
     {
         Notebook.Fished(e, kg, Sim.LineLength);
         // The fight is over, landed or lost: what it said about reeling no longer applies, whatever is done with the fish now.
-        if (e is FishingEvent.Landed or FishingEvent.ThrewHook or FishingEvent.LineBroke or FishingEvent.Snagged or FishingEvent.Spooked or FishingEvent.SpatHook) Hint.Drop("걸렸다!");
+        if (e is FishingEvent.Landed or FishingEvent.ThrewHook or FishingEvent.LineBroke or FishingEvent.Snagged or FishingEvent.Spooked or FishingEvent.SpatHook) Hint.Drop("걸렸다!", "hooked");
         switch (e)
         {
             case FishingEvent.Splash:

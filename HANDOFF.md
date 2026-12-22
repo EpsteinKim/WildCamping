@@ -11,7 +11,7 @@
 
 ## 저장소와 브랜치
 - 원격: EpsteinKim 개인 비공개 저장소 `WildCamping`.
-- `main`: 2026-12-22에 시험한 버전(`Builds/Play/WildCamping.app`, 7fb4f35). `integrate`: 그 뒤 전부. 합치기는 작업 폴더 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 한다.
+- `main`: 2026-12-22에 시험한 버전(`Builds/Play/WildCamping.app`, 297302d). `integrate`: 그 뒤 전부. 합치기는 작업 폴더 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 한다.
 - 원래 폴더(`~/Desktop/Games/WildCamping`)는 `main`과 같다. 12-16의 합치다 만 상태는 `backup/spring-merge-1217`(로컬에만)에 담고 정리했다.
 - 담당 갈래(모두 integrate에 합침): `worktree-agent-afbf5d79e7f31ba6b`(물고기), `worktree-agent-a37970846b364c4e6`(낚시 방법), `worktree-agent-a61bcec8dfa2391e2`(소리), `fixes-1221`(고치기), `pad-1221`(패드).
 - **합치지 않은 것:** `fish-fights-trout-char` (5ea47aa). 무지개송어가 뛰어오르고 곤들매기가 깊이 버티는 싸움. 찌낚시 손맛을 바꾸므로 사용자가 고를 때까지 두었다.
@@ -40,7 +40,9 @@
 - 1fe1265: tackle release 통과. 놓아준 물고기 고리의 꺾인 검은 선이 빌드 사진에서 없어짐(release-05).
 - 7fb4f35: 단위 시험 214개, check_input.sh 일곱 모두 통과. 그래서 main과 Builds/Play가 이것이다(옛 것은 Builds/old/Play-1222-1242.app).
 - 950b91b: 단위 시험 215개, check_input.sh ledger와 fly, check_species.sh eel과 follow 통과. ledger-pad는 가짜 패드에 Select가 없어 멈춤(3c47cc0에서 고침, 다시 돌릴 것). 7fb4f35와 번갈아 두 번 잰 프레임: 11곳 모두 60fps, 새 물가 탓의 느려짐 없음(물가 11.2에서 10.9, 야영지 9.7에서 10.1 ms). 정상의 868ms 멈춤은 네 번 가운데 한 번도 없음.
-- 사진으로 증명되지 않은 것: 헤엄치는 모습, 따라오는 무리, 산란(멀거나 어두워 물고기가 안 보임. fish가 장면을 고침). 그믐밤 사진이 새까맘: 시각을 건너뛴 직후라서인지 297302d로 다시 볼 것.
+- 297302d: 단위 시험 224개, check_input.sh 일곱(패드 바닥낚시 포함), check_species.sh eel moon notebook 통과, 야영지와 물가 60fps. 그래서 main과 Builds/Play가 이것이다(옛 것은 Builds/old/Play-7fb4f35.app). 게임을 닫을 때만 나는 NullReference 하나(Angler.Dress)는 7b36229에서 고침. 그믐밤은 눈이 익으면 은하수와 물가가 보인다.
+- 뜰채(2477270)는 사용자가 2026-12-22에 넣기로 했다. method, hands가 완성하는 중. 빌드 시험 전.
+- 사진으로 증명되지 않은 것: 헤엄치는 모습, 따라오는 무리, 산란(멀거나 어두워 물고기가 안 보임. fish가 장면을 고침).
 - 안 한 것: 밤과 북벽 프레임, check_boat.sh, 달/뱀장어/님프를 빌드에서 눈으로 보기.
 
 ## 다음 빌드에서 꼭 볼 것 (2026-12-22부터 쌓는다)

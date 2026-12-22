@@ -430,6 +430,13 @@ public class TackleTests
     public void EachFishHasItsRetrieve()
     {
         Assert.That(Retrieve.Of(0.95f, 0, 0, 2), Is.EqualTo(Style.Steady));
+        // A stop every 2.5 s, half of the time reeling, is stop and go from the fourth stop on and not steady in between.
+        float starts = 0;
+        for (int i = 0; i < 1200; i++)
+        {
+            starts = Retrieve.Starts(starts, i % 150 == 0, 1 / 60f);
+            if (i >= 450) Assert.That(Retrieve.Of(0.5f, UnityEngine.Mathf.RoundToInt(starts), 0, 2), Is.EqualTo(Style.StopGo), $"{i / 60f:0.0} s");
+        }
         Assert.That(Retrieve.Of(0.95f, 0, 0, 0.3f), Is.EqualTo(Style.SlowRoll));
         Assert.That(Retrieve.Of(0.5f, 3, 0, 1.5f), Is.EqualTo(Style.StopGo));
         Assert.That(Retrieve.Of(0.7f, 1, 3, 1.5f), Is.EqualTo(Style.Twitch));

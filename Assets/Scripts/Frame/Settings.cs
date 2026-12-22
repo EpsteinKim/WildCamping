@@ -67,7 +67,7 @@ public static class Settings
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = Now.frameLimit;
         var cam = Camera.main;
-        if (!cam.usePhysicalProperties) cam.fieldOfView = Now.fieldOfView;
+        if (!cam.usePhysicalProperties) cam.fieldOfView = Now.fieldOfView * Steady; // as narrow as it was, if set during fine work
         GroundCover.Reach = Grass[Now.quality];
         if (!shadows)
         {

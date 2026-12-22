@@ -326,7 +326,7 @@ public static class TackleBuilder
             {
                 foreach (var r in grip.GetComponentsInChildren<Renderer>()) r.enabled = false;
                 Model("flygrip", rod);
-                Model("flyreel", rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 0, 90);
+                foreach (string part in new[] { "flyreel", "flyspool" }) Model(part, rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 180, 90);
             }
             // The guides as on the rods in the hand, on the straight blank.
             bool flyRod = name == "Fly rod";

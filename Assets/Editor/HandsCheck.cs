@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -170,6 +170,56 @@ public static class HandsCheck
         for (int i = 0; i < 5; i++) { Step(0.17f); Seen(); Near(Wrist(0), Left); }
         Sheet("fly");
     });
+
+    static void FightFloat() => Run(() => Fight(Tackle.Float));
+    static void FightLure() => Run(() => Fight(Tackle.Lure));
+    static void FightFly() => Run(() => Fight(Tackle.Fly));
+
+    /// What is seen most of all, for one rod: the wait, the cast, the strike, reeling in, a run while the button is held, and holding on through a run. Each time the view, then the left hand.
+    /// The log tells how far the handle went and how much line came in meanwhile.
+    static void Fight(Tackle way)
+    {
+        void Look() { Seen(); Near(Wrist(0), Left, 45); }
+        void Watch(string what, int times, float every)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                float line = angler.Sim.LineLength, turns = 0;
+                for (float t = 0; t < every - 1e-4f; t += Dt) { Step(Dt); turns += Of<float>(angler, "winding") * Dt; }
+                Debug.Log($"REEL {way} {what} {i}: line in {line - angler.Sim.LineLength:0.00} m, handle {turns:0.00} turns, load {angler.Sim.Tension:0.0} N");
+                Look();
+            }
+        }
+        if (way != Tackle.Float) angler.TakeUp(way, true);
+        Step(1.5f);
+        Look();
+        if (way == Tackle.Fly)
+        {
+            for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.12f); if (stroke > 1) Look(); Step(0.6f); }
+            angler.Hold = false; Step(2.5f);
+            angler.Reel = true; Watch("strip", 4, 0.2f); angler.Reel = false; Step(1);
+        }
+        else
+        {
+            angler.Hold = true; Step(0.9f); Look();
+            angler.Hold = false; Step(0.08f); Look(); Step(0.15f); Look(); Step(4); Look();
+        }
+        Call(angler, "Be", Species.Of("잉어"), 2.8f);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-9, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.5f;
+        if (!angler.Sim.Hook(at, 2.8f, 26)) Debug.LogError("Exception: not hooked");
+        void Run(bool runs) { Set(angler.Sim, "running", runs); Set(angler.Sim, "timer", 99f); }
+        Run(false);
+        Set(angler, "swingSpeed", 420f);
+        Watch("strike", 3, 0.12f);
+        Step(0.5f);
+        angler.Reel = true; Step(0.5f);
+        Watch("reel", 5, 0.15f);
+        Run(true); Watch("run against the handle", 3, 0.3f);
+        angler.Reel = false; Watch("run", 3, 0.4f);
+        Sheet("fight-" + way.ToString().ToLower());
+    }
 
     static void Away() { angler.enabled = false; Call(angler, "Stow", false); }
 

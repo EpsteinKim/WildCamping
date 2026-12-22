@@ -350,8 +350,8 @@ public partial class Angler : MonoBehaviour
     }
 
     // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
-    /// The stones one sees in a brook lie up to 0.3 m over the ground under them (as in Holding.Floor).
-    float SeenBed(Vector3 p, float level) => Brook.Bed(new Vector2(p.x, p.z), out float y) && y < level ? Mathf.Max(GroundAt(p), y + 0.08f) : GroundAt(p);
+    /// The ground as one sees it: the stones in and along a brook lie up to 0.3 m over the ground under them.
+    public float SeenBed(Vector3 p) => Brook.Bed(new Vector2(p.x, p.z), out float y) ? Mathf.Max(GroundAt(p), y + 0.08f) : GroundAt(p);
     float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y is var y && (new Vector2(p.x, p.z) - Basins.Centre).sqrMagnitude < Basins.Rock * Basins.Rock ? Basins.Seen(new Vector2(p.x, p.z), y) : y;
 
     void LateUpdate()
@@ -496,7 +496,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = new Vector3(InArms ? 0.01f : -0.1f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), (InArms ? 0.42f : 0.36f) + 0.18f * fish.Length);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(0.9f, 0.06f, 0.42f), new Vector3(0, 1, -0.28f));
+        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(0.9f, 0.06f, 0.42f), new Vector3(0, 1, 0.2f));
         return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
     }
 
@@ -880,7 +880,7 @@ public partial class Angler : MonoBehaviour
             for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.55f; far += 0.1f)
             {
                 at = transform.position + way * far;
-                if (level - GroundAt(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
+                if (level - SeenBed(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
                 at.y = level;
                 return true;
             }
@@ -953,7 +953,7 @@ public partial class Angler : MonoBehaviour
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         var rest = bank + Vector3.down * (0.05f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
-        rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f), bank.y) + 0.06f + fish.Length * 0.1f); // room for the hand under it
+        rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
         if (letting < free)
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
@@ -980,7 +980,7 @@ public partial class Angler : MonoBehaviour
             speed = Mathf.Lerp(speed, quick, 1 - Mathf.Exp(-12 * dt));
             var way = Vector3.Slerp(going, transform.forward, Mathf.SmoothStep(0, 1, since / (old ? 3.5f : Big ? 2 : 0.7f)));
             var at = fish.transform.position + way * (speed * dt);
-            float floor = SeenBed(at, bank.y) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
+            float floor = SeenBed(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
             at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || Big || weak ? 0 : Mathf.Clamp01(1 - since / 0.5f), dt);
             if (weak) fish.transform.Rotate(0, 0, 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3), Space.Self);

@@ -237,6 +237,18 @@ public static class HandShape
         return 0.05f;
     }
 
+    /// The same elbow turned about the line from shoulder to hand, only as far as it takes to be at `height`.
+    public static Vector3 Above(float height, Vector3 a, Vector3 c, Vector3 elbow)
+    {
+        if (elbow.y >= height) return elbow;
+        var line = (c - a).normalized;
+        var centre = a + Vector3.Project(elbow - a, line);
+        var off = elbow - centre;
+        var up = Vector3.ProjectOnPlane(Vector3.up, line); // its length: how much of the turn is a rise
+        float rise = Mathf.Clamp((height - centre.y) / Mathf.Max(1e-4f, off.magnitude * up.magnitude), -1, 1);
+        return centre + (up.normalized * rise + Vector3.ProjectOnPlane(off, up).normalized * Mathf.Sqrt(1 - rise * rise)) * off.magnitude;
+    }
+
     /// Two bones from a to c. The elbow or knee points towards `hint`.
     public static Vector3 Middle(Vector3 a, Vector3 c, float upper, float lower, Vector3 hint)
     {

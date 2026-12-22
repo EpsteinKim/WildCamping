@@ -275,6 +275,7 @@ public class Hands : MonoBehaviour
         var reach = pose.Wrist - shoulder;
         var loose = Vector3.ProjectOnPlane(ahead * new Vector3(side * 1.3f, -1, -0.1f), reach).normalized;
         pose.Elbow = HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, loose + Vector3.ProjectOnPlane(pose.Rotation * Vector3.back, reach.normalized));
+        if (angler.Kneeling) pose.Elbow = HandShape.Above(angler.SeenBed(pose.Elbow) + 0.09f, shoulder, pose.Wrist, pose.Elbow); // low over a bank of stones: not in them
     }
 
     static void Place(HandPose pose, Transform on, HandPose to)

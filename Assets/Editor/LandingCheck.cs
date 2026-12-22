@@ -644,8 +644,8 @@ public static class LandingCheck
         {
             var side = new Vector3(-pool.along.y, 0, pool.along.x) * bank;
             var stand = new Vector3(pool.at.x, 0, pool.at.y);
-            for (int k = 0; k < 60 && Ground(stand) < pool.level - 0.05f; k++) stand += side * 0.1f;
-            stand.y = Ground(stand);
+            for (int k = 0; k < 60 && angler.SeenBed(stand) < pool.level + 0.03f; k++) stand += side * 0.1f;
+            stand.y = angler.SeenBed(stand);
             player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(-side));
             cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
             Physics.SyncTransforms();
@@ -654,7 +654,13 @@ public static class LandingCheck
             Release();
             int n = 0;
             string name = $"brook-upstream-{(angler.Changed ? "right" : "left")}";
-            Strip(name, s => Step(++n < 6 ? 0.35f : 0.8f));
+            float low = 9; // of the elbows, over the stones
+            Strip(name, s =>
+            {
+                Step(++n < 6 ? 0.35f : 0.8f);
+                foreach (var arm in Of<Arm[]>(hands, "arms")) { var elbow = Of<Transform>(arm, "fore").position; low = Mathf.Min(low, elbow.y - angler.SeenBed(elbow)); }
+            });
+            Debug.Log($"LANDING {name}: {(low > 0.05f ? "ok" : "WRONG")}, the lowest elbow {low * 100:0} cm over the stones");
             Debug.Log($"LANDING {name}: stem {cam.transform.InverseTransformPoint(angler.Stem.position)}, belly {cam.transform.InverseTransformPoint(angler.Cradle)}");
             Step(10);
         }

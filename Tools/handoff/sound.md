@@ -261,7 +261,7 @@ Tools/sound/places_sim.py, mean of 8 runs:
 | lake shore, noon (lapping -24, wind -31) | 6.0 | 2.8 | 0 | 26 s | 0 | (no bouts) |
 | tarn, night (ridge wind -38, lapping -42) | 5.0 | 1.4 | 0 | 33 s | 0 | |
 | tarn, dusk | 4.4 | 1.4 | 0 | 33 s | 0 | |
-| night ledger, brook after rain (spate -27, crickets -38) | 7.5 | 0 | 0 | 26 s | 0 | |
+| night ledger, brook after rain (spate -27, crickets -38) | 7.5 | 0 | 0 | 26 s | 0.5 (a moth just before the first pluck, which no rule can foresee) | |
 | boat at anchor, breeze (hull -33, wind -30) | 5.9 | 2.4 | 0 | 25 s | 0 | |
 | plunge pool (roar -26, spray -38) | 2.8 | 0 | 0 | 61 s | 0 | |
 

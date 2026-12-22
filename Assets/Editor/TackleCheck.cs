@@ -893,7 +893,7 @@ public static class TackleCheck
         }
         var inside = BindingFlags.Instance | BindingFlags.NonPublic;
         for (int spot = 0; spot < spots.Count; spot++)
-            foreach (int turn in new[] { 15, 20, 25, 30, 35, 45, 60, 75, 90, 105, 115, 120, 125, 130, 135, 145 })
+            foreach (int turn in new[] { 0, 10, 15, 20, 25, 30, 35, 45, 60, 75, 90, 105, 115, 120, 125, 130, 135, 145 }) // 0 and 10 added
                 {
                     var (stand, aim, level, along) = spots[spot];
                     // Turned to the side the water is on.

@@ -544,7 +544,16 @@ public static class InputPlay
                 {
                     yield return Shot("2-before-mend");
                     yield return Notch(1);
-                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it");
+                    // As the words say when it lies along the current: cast again across it.
+                    if (mends == 0 && angler.Note.Contains("가로질러"))
+                    {
+                        Log($"  not mended: \"{angler.Note}\": cast again across the current");
+                        turn = Mathf.Clamp(turn + 50, -60, 60);
+                        var at = player.transform.position;
+                        Look(at + Quaternion.Euler(0, turn, 0) * (target - at) + Vector3.up * 0.6f);
+                        continue;
+                    }
+                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it, \"{angler.Note}\"");
                     yield return Shot("3-mended");
                     break;
                 }

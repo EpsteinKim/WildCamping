@@ -133,7 +133,7 @@ public static class PadPlay
             // At the water: the right trigger casts the float as the left mouse button does.
             var here = player.transform.position;
             var near = Enumerable.Range(0, 72 * 100).Select(i => here + Quaternion.Euler(0, i % 72 * 5, 0) * Vector3.forward * (2 + i / 72 * 2))
-                .FirstOrDefault(p => Landscape.ShoreDistance(p.x, p.z) is > 0.5f and < 2.5f);
+                .FirstOrDefault(p => Landscape.ShoreDistance(p.x, p.z) is > 0.5f and < 2.5f && InputPlay.Open(p));
             var water = Enumerable.Range(0, 36).Select(i => near + Quaternion.Euler(0, i * 10, 0) * Vector3.forward * 6).OrderBy(p => Landscape.ShoreDistance(p.x, p.z)).First();
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             near.y = ground.SampleHeight(near) + ground.transform.position.y + 0.05f;

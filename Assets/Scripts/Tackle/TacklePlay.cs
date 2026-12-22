@@ -71,6 +71,7 @@ public static partial class TacklePlay
 
         IEnumerator Go(Vector3 to, Vector3 look)
         {
+            if (!InputPlay.Open(to)) Log($"NOTE {to} is under or inside something");
             to.y = Ground(to) + 0.05f;
             var body = player.GetComponent<CharacterController>();
             var walker = player.GetComponent<Walker>();

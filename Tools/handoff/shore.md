@@ -20,7 +20,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 
 ## Weak
 - No light net on the lake's bed: HDRP's caustics made no visible difference in edit mode at band 2, intensity 1.
-- The tarn's edge is still one straight cut where the shelf is nearly level; cobbles only break it.
+- The walking check covers the camp's shore only, not the tarn or the plunge pool. Cobbles have no colliders; at the pool two pieces of driftwood do.
 - Undercut banks were left out on purpose: no fish holds there in the code.
 
 ## Checks

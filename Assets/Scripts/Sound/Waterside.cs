@@ -116,6 +116,7 @@ public class Waterside : MonoBehaviour
         var pool = new Vector3(landing.x, Brook.Floor + 1, landing.y);
         misting.transform.position = pool;
         float wet = Mathf.InverseLerp(30, 10, Vector3.Distance(here, pool));
+        Lull.Spacing = Mathf.Lerp(1, 4, Mathf.InverseLerp(70, 25, Vector3.Distance(here, pool))); // by the fall the roar is the place
         Voices.Run(misting, wet <= 0 ? 0 : level * 0.4f * wet * Mathf.InverseLerp(0.4f, 1.4f, Stream.Flow));
         // High water after rain rolls the stones of a riffle: dull knocks under the rush, the more often the higher it runs.
         float spate = Mathf.InverseLerp(1.15f, 1.7f, Stream.Flow);
@@ -137,7 +138,7 @@ public class Waterside : MonoBehaviour
         if (!day && !night)
         {
             // Dawn and dusk belong to the ptarmigan, croaking from the stones of the slopes round the water.
-            high = Random.Range(30f, 90f);
+            high = Random.Range(150f, 330f); // once every few minutes: the tarn's worth is its silence
             var c = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y);
             var w = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
             var slope = c + w * Random.Range(50, 120) + Vector3.up * Random.Range(10, 40);

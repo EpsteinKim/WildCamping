@@ -251,6 +251,22 @@ Rule (Lull, Assets/Scripts/Sound/Lull.cs): a rare sound takes its moment only if
 
 Also in this batch: Music's late-evening hold applies only while the ledger is out (line over 3 m), not merely tied on (review's find). The catfish's gulp in the shallows at night (Signs, fish agent) said FishRise 0.55, which FishWater turned into a 0.6 kg burst with spray; now a low heavy slurp of a 2.5 kg catfish that carries 1.6 times as far. A carp or crucian tailing in the shallows (Holding) slaps the surface softly with every third stir or so (Rise/dip by its weight, heard within a few metres). The eel spinning and the catfish or carp rolling on the line happen under the water: nothing a player on the bank would hear beyond the wake the fish already makes near the surface.
 
+## Thinner still, 2026-12-22 (lead's targets)
+Lull now: 15 s between rare sounds counted from the last call of a bout (Lull.Still), after three in a minute 30 s, never with a fish at the bait or 8 s after; by the plunge pool all rests are up to 4 times longer (Lull.Spacing, from 70 m in to 25 m). Every singer's bout (songbirds, owls, loons, trunks, woodpecker) takes one moment; songbird bouts rest 20 to 60 s and sing two to six songs; from 11:30 to 15:00 they wake at 0.4 of the day's rate. A sitting songbird's thin call is a rare sound too. The ptarmigan calls every 150 to 330 s. Grasshoppers stay 20 m and more from the lake and fade out within 30 to 10 m of it, at 0.3. A moth taken by a fish is not heard while a fish is at the bait.
+Tools/sound/places_sim.py, mean of 8 runs:
+
+| place (beds dB) | rare sounds or bouts in 2 min | telling ones (rises, gulps, stones) | pairs under 3 s | longest stretch of only water and wind | in the bite's band during a bite | shortest rest between bird bouts |
+|---|---|---|---|---|---|---|
+| brook, early morning (brook -30, trees -34) | 5.5 | 3.1 | 0 | 23 s | 0 | 30 s |
+| lake shore, noon (lapping -24, wind -31) | 6.0 | 2.8 | 0 | 26 s | 0 | (no bouts) |
+| tarn, night (ridge wind -38, lapping -42) | 5.0 | 1.4 | 0 | 33 s | 0 | |
+| tarn, dusk | 4.4 | 1.4 | 0 | 33 s | 0 | |
+| night ledger, brook after rain (spate -27, crickets -38) | 7.5 | 0 | 0 | 26 s | 0.5 (a moth just before the first pluck, which no rule can foresee) | |
+| boat at anchor, breeze (hull -33, wind -30) | 5.9 | 2.4 | 0 | 25 s | 0 | |
+| plunge pool (roar -26, spray -38) | 2.8 | 0 | 0 | 61 s | 0 | |
+
+No more sound work until a build has been heard (lead, 2026-12-22). The five moments to listen to are in HANDOFF.md under "다음 빌드에서 꼭 볼 것".
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

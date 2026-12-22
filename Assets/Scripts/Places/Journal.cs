@@ -28,6 +28,7 @@ public class Journal : MonoBehaviour
     Transform eye, sheet;
     Walker walker;
     Notebook notebook;
+    Angler angler;
     MaterialPropertyBlock block;
     Vector3 from;
     Quaternion fromTurn;
@@ -42,6 +43,7 @@ public class Journal : MonoBehaviour
         eye = GetComponentInChildren<Camera>().transform;
         walker = GetComponent<Walker>();
         notebook = GetComponent<Notebook>();
+        angler = GetComponent<Angler>();
         block = new MaterialPropertyBlock();
         Save.Part("journal", () => kept.ToList(), list =>
         {
@@ -53,7 +55,7 @@ public class Journal : MonoBehaviour
     void Update()
     {
         if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
-        near = sheet || walker.HandsFull || walker.Seated ? -1 : Nearest();
+        near = sheet || Fighting || walker.HandsFull || walker.Seated ? -1 : Nearest();
         if (sheet && notebook && sheet == notebook.Body) { Hint.Offer(next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기"); }
         else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
         else if (near >= 0) Hint.Offer("E 읽기");
@@ -79,9 +81,11 @@ public class Journal : MonoBehaviour
         }
     }
 
+    bool Fighting => angler && angler.Fighting;
+
     bool Free()
     {
-        bool free = !walker.HandsFull && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
+        bool free = !walker.HandsFull && !Fighting && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
         if (!free) Hint.Say("지금은 손이 비어 있지 않습니다");
         return free;
     }

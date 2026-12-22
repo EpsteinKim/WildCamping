@@ -42,6 +42,7 @@ public class NightWater : MonoBehaviour
     IEnumerator Taken(Vector3 at)
     {
         yield return new WaitForSeconds(Random.Range(0.6f, 3f));
+        if (Lull.Busy) yield break; // a fish at the bait: no small water sounds beside the float
         FishWater.Say(FishWater.Mark.Dimple, at, Random.Range(0.03f, 0.1f), 0.8f);
         rings?.Drop(at, 0.6f, 0.3f);
     }

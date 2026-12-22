@@ -910,6 +910,13 @@ def kinds():
         os.rename(raven + ".part", raven)
     calls("Ambience/raven", raven, 5, 300, 3500, -22, above=12, join=0.35, least=0.15, most=2.5)
 
+    # A bee going past on a warm day (NPS, Yosemite, public domain): its buzzes, each one pass.
+    bee = nps + "bee.mp3"
+    if not os.path.exists(bee):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-BeeYOSE.mp3", bee + ".part")
+        os.rename(bee + ".part", bee)
+    save("Ambience/bee_0", edges(denoise(band(load(bee), 120, 6000)), 0.15, 0.4), -27)  # one pass of 2.8 s; the game varies its pitch
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

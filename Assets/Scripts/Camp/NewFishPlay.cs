@@ -248,7 +248,7 @@ public static partial class CampLifePlay
                 yield return Wait(12);
                 Look(new Vector3(shallow.x, -0.35f, shallow.z));
                 Log($"moonlit lit {Moon.Lit(night):0.00}: seen {g.fish.Count(x => x.Seen)}, hidden {string.Join(" ", g.fish.Select(x => x.sight.seen.ToString("0.00")))}");
-                if (g.fish.Count > 0) InView(g.fish[0].at, 6, "a trout in the shallows");
+                if (g.fish.Count > 0) InView(g.fish[0].at, 8, "a trout in the shallows");
                 float shows = g.fish.Count > 0 ? g.fish.Max(x => x.sight.seen) : 0;
                 if (want > 0.5f) brightSeen = shows; else Expect(brightSeen > shows + 0.05f, $"seen better under the full moon ({brightSeen:0.00}) than the new ({shows:0.00})");
                 yield return Sheet($"moonlit-{(want > 0.5f ? "full" : "new")}", 0.3f);

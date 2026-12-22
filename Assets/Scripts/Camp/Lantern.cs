@@ -32,16 +32,24 @@ public class Lantern : Chore
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
 
-    void Start() => Save.Part("lantern", () =>
+    void Start()
+    {
+        var first = new Pose(lantern.position, lantern.rotation);
+        Save.Part("lantern", Keep, s =>
+        {
+            // Set down on the gravel in the plunge pool, which is gone since 2026-12-22, it would hang over deep water out of reach: back to the first camp.
+            if (Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
+            if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
+            Light(s.lit);
+        });
+    }
+
+    State Keep()
     {
         // Saved while carried, it stands where the player stood.
         var at = carried ? new Vector3(transform.position.x, camper.ground.SampleHeight(transform.position) + camper.ground.transform.position.y, transform.position.z) : lantern.position;
         return new State { at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled };
-    }, s =>
-    {
-        if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
-        Light(s.lit);
-    });
+    }
 
     void Light(bool on)
     {

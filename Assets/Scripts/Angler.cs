@@ -210,7 +210,7 @@ public partial class Angler : MonoBehaviour
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
-        Save.Part("catches", () => Catch.Saved(Catches, Holding && !Kneeling), list => Catches = (list ?? new()).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them
+        Save.Part("catches", () => Catch.Saved(Catches, Holding && !Kneeling), list => Catches = Catch.Loaded(list ?? new(), Pressure.All).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them; after "pressure" (MakeTackle), which Loaded reads
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.

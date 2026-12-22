@@ -79,7 +79,7 @@ public static class SoundBuilder
         (tackle.strokes, tackle.tugs, tackle.strips, tackle.pickups, tackle.flyDowns) = (Takes("Fishing/stroke"), Takes("Fishing/tug"), Takes("Fishing/strip"), Takes("Fishing/pickup"), Takes("Fishing/flydown"));
         (tackle.spoons, tackle.minnows, tackle.knocks, tackle.gear, tackle.baits) = (Takes("Fishing/spoon"), Takes("Fishing/minnow"), Takes("Fishing/knock"), Takes("Fishing/gear"), Takes("Fishing/bait"));
         (tackle.snags, tackle.shakes, tackle.frees, tackle.tears, tackle.twigs) = (Takes("Fishing/snag"), Takes("Fishing/shake"), Takes("Fishing/free"), Takes("Fishing/tear"), Takes("Water/reed"));
-        (tackle.wriggles, tackle.drips, tackle.armKicks, tackle.unhooks) = (Takes("Fishing/wriggle"), Takes("Rain/drop"), Takes("Fishing/armkick"), Takes("Fishing/unhook"));
+        (tackle.drips, tackle.armKicks, tackle.unhooks) = (Takes("Rain/drop"), Takes("Fishing/armkick"), Takes("Fishing/unhook"));
         tackle.woodSnags = Takes("Fishing/snagwood");
         tackle.sucks = Takes("Fishing/suck");
         place.gameObject.AddComponent<NightWater>().moths = Takes("Ambience/moth");

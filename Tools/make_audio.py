@@ -927,6 +927,21 @@ def kinds():
             t += 1 / (rate * (1 + 0.15 * k / count))
         save(f"Ambience/drum_{i}", edges(band(x, 250, 3000), 0.002, 0.3), -26)
 
+    # A small songbird near by: a thin contact call (one or two "tsip"), and the hard scolding run it gives as it is put up.
+    def tsip(f0, f1, long):
+        n = np.arange(int(long * SR)) / SR
+        return np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(n))) / SR) * np.sin(np.pi * n / long) ** 1.5
+    for i in range(6):
+        x = put(silence(0.4), tsip(rng.uniform(6500, 8000), rng.uniform(4800, 5800), rng.uniform(0.04, 0.07)), 0.01)
+        if i % 2: put(x, tsip(rng.uniform(6500, 8000), rng.uniform(4800, 5800), rng.uniform(0.04, 0.07)), rng.uniform(0.12, 0.2), 0.8)
+        save(f"Ambience/chip_{i}", edges(x, 0.002, 0.05), -30)
+    for i in range(3):
+        x, t = silence(0.9), 0.0
+        for k in range(int(rng.integers(4, 7))):
+            put(x, tsip(rng.uniform(4200, 5200), rng.uniform(2600, 3400), 0.035) + 0.2 * noise(0.035, 3000, 9000) * np.hanning(int(0.035 * SR)), t, rng.uniform(0.7, 1))
+            t += rng.uniform(0.07, 0.1)
+        save(f"Ambience/alarm_{i}", edges(x, 0.002, 0.08), -27)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

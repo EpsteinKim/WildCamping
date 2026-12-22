@@ -49,7 +49,8 @@ public class FishWater : MonoBehaviour
     public static void Heard(WildSound what, Vector3 at, float loud)
     {
         if (!angler) angler = FindAnyObjectByType<Angler>();
-        if (angler && angler.Kneeling) { LetGo(at, loud); return; }
+        // Only the water by the hands is the fish being let go; a rise or a splash further off stays what it is.
+        if (angler && angler.Kneeling && (at - angler.transform.position).sqrMagnitude < 4 * 4) { LetGo(at, loud); return; }
         switch (what)
         {
             case WildSound.FishDimple: Say(Mark.Dimple, at, 0.05f, loud); break;

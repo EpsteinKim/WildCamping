@@ -54,6 +54,9 @@ public static class CampLifeCheck
         Debug.Log(result.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "CAMP PLAYER BUILT" : "PLAYER FAILED");
     }
 
+    /// Every chore that shows the hands, in one run.
+    public static void Handwork() { Prepare(); Chop(); Tea(); Cooking(); Debug.Log("HANDWORK SEEN"); }
+
     static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))

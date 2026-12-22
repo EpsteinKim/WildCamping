@@ -64,11 +64,11 @@ public class FishingSounds : MonoBehaviour
     void Ring(float knock, float pull)
     {
         var at = sim != null ? sim.Line[0] : transform.position;
-        if (knock > 0.5f && knocked <= 0.5f) Voices.Play(tings, at, Mathf.Lerp(0.25f, 0.6f, Random.value), 6, 1, 0.04f);
+        if (knock > 0.5f && knocked <= 0.5f) Voices.Play(tings, at, Mathf.Lerp(0.55f, 0.9f, Random.value), 6, 1, 0.04f); // over the crickets and the lantern by night: +3 to +7 dB in its own band
         knocked = knock;
         jangling = Mathf.Lerp(jangling, pull, 1 - Mathf.Exp(-8 * Time.deltaTime));
         ringing.transform.position = at;
-        Voices.Run(ringing, jangling < 0.03f ? 0 : SoundLevels.Effects * Mathf.Lerp(0.15f, 0.55f, jangling));
+        Voices.Run(ringing, jangling < 0.03f ? 0 : SoundLevels.Effects * Mathf.Lerp(0.3f, 0.8f, jangling));
     }
 
     void Watch(FishingSim next)

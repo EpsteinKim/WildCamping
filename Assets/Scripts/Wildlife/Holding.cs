@@ -534,6 +534,8 @@ public class Holding : Creature
     /// The body rolls on its side for a moment when `roll` is set to 1, and the light flank shows.
     void Pose(One f, Vector3 at, Vector3 way, float dt, float fight = 0)
     {
+        // Drawn never inside the stones one sees, however it got down there (a fish holding in the current is not moved by Swim); f.at stays as it is.
+        if (groups.Find(x => x.fish.Contains(f)) is { } g) at.y = Mathf.Max(at.y, Mathf.Min(Floor(g, at) + 0.03f, g.level - 0.05f));
         Glare(f, at, dt);
         var t = f.body.transform;
         t.Rotate(0, 0, -f.leans, Space.Self);

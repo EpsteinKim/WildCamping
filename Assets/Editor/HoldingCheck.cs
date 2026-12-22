@@ -195,6 +195,38 @@ public static class HoldingCheck
             }
             Must(least > 0, $"pool {pool.deep:0.00} m deep: least gap over the seen stones {least:0.00} m, over the ground {under:0.00} m");
         }
+        // Then forced down: a fish pushed into the ground every second, in the brook and in the pool under the fall, must come up over the stones.
+        var floor = typeof(Holding).GetMethod("Floor", BindingFlags.Instance | BindingFlags.NonPublic);
+        var brookPool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var fall = Brook.Place(0, 8);
+        float fallLevel = Brook.Level(new Vector3(fall.x, Brook.Floor, fall.y));
+        foreach (var (name, waters, home, level) in new[] { ("brook", Waters.Stream, new Vector3(brookPool.at.x, brookPool.level - 0.3f, brookPool.at.y), brookPool.level), ("fall pool", Waters.Fall, new Vector3(fall.x, (float.IsNaN(fallLevel) ? Brook.Floor : fallLevel) - 0.4f, fall.y), float.IsNaN(fallLevel) ? Brook.Floor : fallLevel) })
+        {
+            Clear();
+            Stand(home + Vector3.right * 5, home);
+            Camera.main.transform.rotation = Quaternion.LookRotation(home - Camera.main.transform.position);
+            var g = holding.Put(Species.Of("산천어"), waters, home, level, Vector3.forward);
+            holding.Join(g, 0.3f, 3);
+            float worst = 9, inside = 0, forced = 0, near = 9;
+            for (float t = 0; t < 20; t += Dt)
+            {
+                var f = g.fish[0];
+                if ((t % 1) < Dt) { f.at.y = life.GroundAt(f.at) - 0.02f; forced++; }
+                life.Tick(Dt);
+                var drawn = f.body.transform.position; // what is seen: the body, not f.at
+                if ((t % 1) > 0.5f) near = Mathf.Min(near, Vector3.Distance(drawn, f.at));
+                if ((t % 1) > 0.5f && Brook.Bed(new Vector2(drawn.x, drawn.z), out float y) && y < level) { worst = Mathf.Min(worst, drawn.y - y); if (drawn.y < y) inside += Dt; }
+            }
+            int good = 0, all = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                var p = home + Quaternion.Euler(0, i * 37, 0) * Vector3.forward * (0.2f + 0.05f * i);
+                if (!Brook.Bed(new Vector2(p.x, p.z), out float y) || y >= level) continue;
+                all++;
+                if ((float)floor.Invoke(holding, new object[] { g, p }) >= y + 0.079f) good++;
+            }
+            Must(inside == 0 && good == all && all > 10, $"{name}, forced down {forced} times: the body half a second later at least {worst:0.00} m over the seen stones, {inside:0.0} s inside them, body and f.at as close as {near:0.00} m, shown {g.fish[0].Seen}; Floor over the stones at {good} of {all} points (level {level:0.00}, ground {life.GroundAt(home):0.00})");
+        }
         Debug.Log("HOLDING SEEN");
     }
 
@@ -946,6 +978,66 @@ public static class HoldingCheck
         angler.Reel = false; Step(2); angler.Hold = true; Step(Dt * 2); angler.Hold = false; Step(1);
         Must(g.fish.Count == 2, $"and is missing from the weed once it is kept, {g.fish.Count} left");
         angler.enabled = false;
+    }
+
+    /// Whether a shoal sent off by a splash comes back and takes again, or stays locked: four crucians in their weed at 10:30, the float cast
+    /// every 26 s to land inside Notices of them, 20 seeds of 6 minutes each, until the first take. Per seed the cast it came on, and for the
+    /// dead ones what every fish was doing at each cast. Tools/unity.sh HoldingCheck.Recast "HOLDING SEEN"
+    public static void Recast()
+    {
+        Open();
+        angler.enabled = true;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Set(10.5f);
+        angler.Tick(Dt);
+        var (home, bank) = Place("붕어");
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var back = new List<string>();
+        int bit = 0, seeds = 20;
+        for (int seed = 0; seed < seeds; seed++)
+        {
+            Random.InitState(seed * 7919 + 1);
+            Clear();
+            Memory.All.Clear();
+            Stand(bank, home);
+            var g = Settle("붕어", Waters.Lake, home, 4, 0.4f);
+            Step(20);
+            float time = 0, hold = 0.2f, lies = 0, took = -1;
+            int casts = 0, scatters = 0;
+            bool wasAway = false;
+            var log = new System.Text.StringBuilder();
+            while (time < 360 && took < 0)
+            {
+                var sim = angler.Sim;
+                typeof(Angler).GetField("wait", flags).SetValue(angler, 99f); // only the shoal, no unseen fish sent
+                if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
+                {
+                    Step(Dt * 2); angler.Reel = false; Step(0.6f);
+                    angler.Hold = true; Step(hold); angler.Hold = false; Step(3);
+                    time += 3.6f + hold; casts++; lies = 0;
+                    float off = new Vector2(angler.Sim.FloatPosition.x - bank.x, angler.Sim.FloatPosition.z - bank.z).magnitude, want = (home - bank).magnitude + 2;
+                    hold = Mathf.Clamp(hold + (want - off) * 0.03f, 0.05f, 1);
+                    float fromShoal = g.fish.Count > 0 ? g.fish.Min(f => Vector3.Distance(f.at, angler.Sim.HookPosition)) : -1;
+                    log.Append($"\n  cast {casts} at {time:0}s, float {fromShoal:0.0} m from the nearest, back in {g.back - life.Now:0}s, memory {Memory.Wariness(g.home, Save.Clock()):0.00}, keen {(typeof(Holding).GetField("keen", flags).GetValue(holding) != null)}, hooked {(typeof(Holding).GetField("hooked", flags).GetValue(holding) != null)}, fish: {string.Join(", ", g.fish.Select(f => $"{f.doing} alarm {f.alarm:0.00} turned {Mathf.Max(0, f.turned - life.Now):0}s {Vector3.Distance(f.at, g.home):0.0}m from home"))}");
+                    continue;
+                }
+                bool away = g.fish.Any(f => f.doing is Holding.Doing.Bolt or Holding.Doing.Away);
+                if (away && !wasAway) scatters++;
+                wasAway = away;
+                if (sim.Fish is FishState.Approaching or FishState.Nibbling or FishState.Taking) { took = time; break; }
+                lies += Dt;
+                angler.Reel = lies > 22;
+                Step(Dt); time += Dt;
+            }
+            if (took >= 0) bit++;
+            Debug.Log($"HOLDING recast seed {seed}: {(took >= 0 ? $"take after {took:0} s on cast {casts}" : $"no take in {casts} casts")}, scattered {scatters} times, groups {holding.groups.Count}{(took < 0 && seed < 6 ? log.ToString() : "")}");
+            // Let a take run out unstruck, so that no fish is left on the bait when the next seed clears them.
+            angler.Reel = false;
+            for (float t = 0; t < 60 && angler.Sim.Fish != FishState.None; t += 1) Step(1);
+            angler.Reel = true; Step(4); angler.Reel = false;
+        }
+        Debug.Log($"HOLDING recast: {bit} of {seeds} seeds had a take within 6 minutes");
+        Debug.Log("HOLDING SEEN");
     }
 
     static T Of<T>(string field) => (T)typeof(Angler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(angler);

@@ -224,7 +224,18 @@ public static class HandsCheck
     /// The landing net fetched, laid on the water, the hand to the reel and back, the fish lifted in it: a big one, then one that hangs from the line.
     static void Net() => Run(() =>
     {
-        for (int i = 0; i < 30 && typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) == null; i++) { player.transform.position += Vector3.left * 0.1f; Step(Dt); }
+        // Looking down at the net, out to where the water under the hoop is deep enough for it.
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        Step(Dt);
+        object Reached() => typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null);
+        for (int i = 0; i < 80 && Reached() == null; i++)
+        {
+            var p = player.transform.position + Vector3.left * 0.1f;
+            p.y = Ground(p);
+            player.transform.position = p;
+            Step(Dt);
+        }
+        if (Reached() == null) Debug.LogError("Exception: no water for the net");
         foreach (float kg in new[] { 2.4f, 1.2f })
         {
             Call(angler, "NewRig");
@@ -235,7 +246,7 @@ public static class HandsCheck
             at.y = Of<float>(angler, "waterAt") - 0.25f;
             if (!angler.Sim.Hook(at, kg, 26)) Debug.LogError("Exception: not hooked");
             var tired = typeof(FishingSim).GetProperty("Stamina");
-            void Go(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { tired.SetValue(angler.Sim, 0.05f); Step(Dt); } }
+            void Go(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { tired.SetValue(angler.Sim, Of<bool>(angler, "netDown") ? 0.05f : 0.2f); Step(Dt); } } // spent before the net is sunk, it would come out at the tip
             Go(0.5f); Seen();
             Set(angler, "netDown", true);
             foreach (float wait in new[] { 0.12f, 0.12f, 0.12f, 0.12f, 0.12f, 0.3f }) { Go(wait); Seen(); }
@@ -254,8 +265,29 @@ public static class HandsCheck
                 Set(angler, "air", 0f); Call(angler, "Netted");
             }
             angler.Reel = false; Seen();
-            foreach (float wait in new[] { 0.15f, 0.15f, 0.15f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.3f, 0.6f }) { Step(wait); Seen(); }
             Sheet($"net-{kg:0.0}");
+            // The lift, and closely the moment the fish goes from the bag to the hands: how far fish and hands move in one frame, to find a jump.
+            var body = Of<Fish>(angler, "fish").transform;
+            float gone = 0, most = 0, when = 0;
+            Vector3 last = body.position;
+            void Lift(float seconds)
+            {
+                for (float t = 0; t < seconds - 1e-4f; t += Dt)
+                {
+                    Step(Dt); gone += Dt;
+                    float moved = Vector3.Distance(body.position, last);
+                    if (gone > 0.1f && moved > most) (most, when) = (moved, gone);
+                    last = body.position;
+                }
+                Seen();
+                Debug.Log($"NETLIFT {kg} kg {gone:0.00} s: lift {angler.Lifted:0.00}, on net {angler.OnNet}, carried {angler.Carried:0.00}, fish {cam.transform.InverseTransformPoint(body.position)}, left {cam.transform.InverseTransformPoint(Wrist(0))}, right {cam.transform.InverseTransformPoint(Wrist(1))}");
+            }
+            Lift(0.3f);
+            Lift(kg < 1.5f ? 0.3f : 0.7f);
+            for (int i = 0; i < 10; i++) Lift(0.08f);
+            Lift(0.4f); Lift(0.6f);
+            Debug.Log($"NETLIFT {kg} kg: the fish moves at most {most * 100:0.0} cm in a frame, at {when:0.00} s");
+            Sheet($"net-lift-{kg:0.0}");
             angler.Hold = true; Step(Dt); angler.Hold = false; Step(2); // kept
         }
     });

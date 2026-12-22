@@ -38,13 +38,21 @@ void Rings_float(float3 P, out float3 N)
     UNITY_BRANCH if (_Rain.x > 0.01 && blur > 0)
     {
         // Pocks: a soft random tilt over patches of a few centimetres, new several times a second, stronger as the rain is heavier.
+        // Once a pixel holds several patches, one tilt drawn for it sparkles white and black. What is left of them there is their mean as seen aslant:
+        // the sides turned to the eye hide the others, so the water mirrors higher, even sky. Not by smoothness: under 0.9 the lake loses its
+        // screen reflections, along a line.
+        float many = smoothstep(0.05, 0.3, footprint), steep = 0.1 + 0.3 * _Rain.x, spread = steep * 0.4;
+        float3 back = _WorldSpaceCameraPos - P;
+        float flat = max(length(back.xz), 0.01);
+        N += float3(back.x, 0, back.z) / flat * many * spread * spread / max(abs(back.y) / flat, spread);
+        UNITY_BRANCH if (many >= 1) return;
         float2 q = P.xz / 0.06, c = floor(q), f = q - c;
         f = f * f * (3 - 2 * f);
         uint beat = (uint)(_RainMove.w * 7) * 83492791u;
         float2 tilt[4];
         [unroll] for (int k = 0; k < 4; k++) { float2 o = float2(k & 1, k >> 1); tilt[k] = RainHash(asuint((int)(c.x + o.x)) * 73856093u ^ asuint((int)(c.y + o.y)) * 19349663u ^ beat) - 0.5; }
         float2 pock = lerp(lerp(tilt[0], tilt[1], f.x), lerp(tilt[2], tilt[3], f.x), f.y);
-        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.3 * _Rain.x) * (1 - smoothstep(60, 120, away));
+        N += float3(pock.x, 0, pock.y) * blur * steep * (1 - many);
     }
 #endif
 }

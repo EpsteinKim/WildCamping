@@ -119,6 +119,7 @@ public static class ShoreCheck
                 return (On(Edge(h - along * (name == "group" ? 3 : 8)) - hf * 1.2f), heap);
             case "front": return (new Vector3(1011.64f, 50.7f, -795.92f), new Vector3(1011.64f, 50.7f, -795.92f) + Quaternion.Euler(10, 10, 0) * Vector3.forward);
             case "coming": return (On(shore), Water(shore + fall * 60) + Vector3.up * 1.7f);
+            case "reeds": return (new Vector3(1027.57f, 1.14f, 44.5f), new Vector3(1020.71f, 0.3f, 37.64f));
             case "bow": // from a boat, away from the evening sun
                 var boat = Water(shore + fall * 60, 1.7f);
                 var sun = Day.ToSun(41.3);
@@ -219,6 +220,9 @@ public static class ShoreCheck
     /// The last three: a low sun, rain, night. Without the sun there must be no net.
     public static void NetBrook() => Strip("block", 13, 13, 13, 13, 13, 18, 38.8, 47);
 
+    /// Rain on the open lake from the reeds: afternoon, early morning, night, and the morning a little later.
+    public static void Matte() => Strip("reeds-wet-rain", 38.8, 222.5, 1581.5, 222.9);
+
     static double[] moments;
     static void Strip(string name, params double[] hours)
     {
@@ -299,7 +303,7 @@ public static class ShoreCheck
                 Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
                 var spell = Weather.Near(Day.Clock);
                 bool night = name.Contains("night");
-                if (turn == 0 && night)
+                if (turn == 0 && (night || name.Contains("wet")))
                 {
                     rain.puddle = new Material(rain.puddle);
                     Tell(rain, "Awake");
@@ -307,6 +311,10 @@ public static class ShoreCheck
                     Tell(rain, "Update");
                 }
                 else if (turn == 0) Tell(rain, "Veil", Weather.Now);
+                var sky = Weather.Now;
+                Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
+                Shader.SetGlobalFloat("_Wetness", sky.Wet);
+                Debug.Log($"SHORE rain {sky.Rain:0.00}, cloud {sky.Cloud:0.00}, sun {sky.Sun:0.000}");
                 Shader.SetGlobalVector("_Spell", new Vector4(night && (turn is 0 or 3) ? -100 : (float)(Day.Clock - spell.Start), spell.Long, spell.Strength, Weather.Now.Steam));
                 if (night && (turn is 2 or 3))
                 {
@@ -321,6 +329,7 @@ public static class ShoreCheck
             }
             Tell(fall, "Light", true);
             var plants = ShallowsCheck.Plant(shallows, from);
+            if (turn > 0 && moments[turn] != moments[turn - 1]) HDCamera.GetOrCreate(cam).Reset(); // day's light left in the history glows at night
             for (int i = turn == 0 ? 0 : moments[turn] != moments[turn - 1] || name.EndsWith("rain") ? 14 : 27; i < 28 || moments != null && !name.EndsWith("rain") && turn > 0 && Time.realtimeSinceStartupAsDouble < shot + 0.2; i++)
             {
                 // The game makes the light of the sky anew twice a second. Here no time passes: without asking, all shade is black.

@@ -50,6 +50,9 @@ public class Signs : Creature
         Spawning(dt);
     }
 
+    /// For the notebook: the walker saw it, though it tells nobody what it was.
+    void Noted(string kind, Vector3 p) { if (Flat(p, w.Feet) < 30 && w.InView(p, 1)) Notebook.Glimpsed(kind); }
+
     void Later(float after, Vector3 where, float reach, float force) => soon.Add((w.Now + after, where, reach, force));
 
     float splash = 3;
@@ -90,6 +93,7 @@ public class Signs : Creature
             // Nobody who hears this takes it for a trout.
             if (Out(Species.Taimen, Waters.Middle, 12) && Random.value < 0.12f && Before(12, 26, 6, 99) is Vector3 far)
             {
+                Noted(Species.Taimen, far);
                 Later(0, far, 5, 1.3f); Later(0.5f, far + Vector3.right * 0.8f, 3.5f, 0.8f);
                 w.Get<Rings>().Spray(far, 12);
                 Wildlife.Say(WildSound.Splash, far, 1);
@@ -109,6 +113,7 @@ public class Signs : Creature
                     var p = rock + Quaternion.Euler(0, Random.Range(-50f, 50f), 0) * out_ * (1.2f + k * 0.16f);
                     if (w.GroundAt(p) < -0.2f) Later(k * 0.035f + Random.value * 0.05f, p, Random.Range(0.25f, 0.5f), 0.4f);
                 }
+                Noted("쏘가리", rock);
                 Wildlife.Say(WildSound.FishScatter, rock, 0.7f);
                 return;
             }
@@ -116,6 +121,7 @@ public class Signs : Creature
         if ((here - Sites.Bay).magnitude < 90 && Out("잉어", Waters.Bay, 2) && Before(6, 24, 1, 4) is Vector3 swirl)
         {
             // A broad back turns under the surface and does not break it.
+            Noted("잉어", swirl);
             Later(0, swirl, 2.6f, 0.45f); Later(0.7f, swirl + Vector3.forward * 0.5f, 2, 0.3f);
             Wildlife.Say(WildSound.FishRise, swirl, 0.25f);
             return;
@@ -162,6 +168,7 @@ public class Signs : Creature
             jumper.transform.rotation = Quaternion.LookRotation(push);
             jumper.gameObject.SetActive(true);
             flown = 0;
+            Noted("열목어", from);
             w.Get<Rings>().Spray(from + Vector3.up * 0.3f, 8);
         }
         flown += dt;
@@ -199,5 +206,6 @@ public class Smelt : Shoal
         at.y = 0;
         w.Get<Rings>().Drop(at, Random.Range(0.2f, 0.4f), 0.2f);
         Wildlife.Say(WildSound.FishDimple, at, 0.4f);
+        if (Flat(at, w.Feet) < 30 && w.InView(at, 1)) Notebook.Glimpsed("빙어");
     }
 }

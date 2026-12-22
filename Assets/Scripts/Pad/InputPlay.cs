@@ -27,6 +27,7 @@ public static class InputPlay
         (runner.folder, runner.stage) = (args[at + 1], args[at + 2]);
         // The three launches of the saving play go on with one save; every other play begins anew.
         Save.Folder = Path.Combine(runner.folder, runner.stage is "tying" or "threading" or "kept" ? "save" : "save-" + runner.stage);
+        if (runner.stage == "tarn") runner.SaveAtTarn(); // before the title looks whether there is a save
     }
 
     class Runner : MonoBehaviour
@@ -165,6 +166,7 @@ public static class InputPlay
             (angler, walker, pouch) = (player.GetComponent<Angler>(), player.GetComponent<Walker>(), player.GetComponent<Pouch>());
             land = GameObject.Find("Ground").GetComponent<Terrain>();
             yield return Wait(7);
+            if (stage == "tarn") { yield return TarnDawn(); Log("done"); Application.Quit(); yield break; }
             yield return Press(Key.Enter); // a new journey, or the saved one when there is one
             float pressed = Time.realtimeSinceStartup;
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
@@ -173,6 +175,105 @@ public static class InputPlay
             yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" => First(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
+        }
+
+        /// `count` pictures, `gap` seconds apart from now on, fewer when it is `over`, half as large on one sheet, four in a row from the top left.
+        IEnumerator Strip(string name, int count, float gap, Func<bool> over = null)
+        {
+            var taken = new List<Texture2D>();
+            for (float begun = Time.time; taken.Count < count && !(taken.Count > 0 && over != null && over());)
+            {
+                yield return new WaitForEndOfFrame();
+                if (Time.time - begun < taken.Count * gap) continue;
+                taken.Add(new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false));
+                taken[^1].ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                Log($"  {name} {taken.Count}: {Time.time - begun:0.00} s, net {Of("netUp"):0.00}, fish {Of("lift"):0.00} of the way up, kept {angler.Keeping}");
+            }
+            // Made small only now: it takes longer than a frame.
+            int w = Screen.width / 2, h = Screen.height / 2, rows = (taken.Count + 3) / 4;
+            var sheet = new Texture2D(w * 4, h * rows, TextureFormat.RGB24, false);
+            for (int k = 0; k < taken.Count; k++)
+            {
+                var from = taken[k].GetPixels32();
+                var to = new Color32[w * h];
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) to[y * w + x] = from[y * 2 * taken[k].width + x * 2];
+                sheet.SetPixels32(k % 4 * w, (rows - 1 - k / 4) * h, w, h, to);
+                Destroy(taken[k]);
+            }
+            File.WriteAllBytes(Path.Combine(folder, stage + "-" + name + ".jpg"), sheet.EncodeToJPG(88));
+            Destroy(sheet);
+        }
+
+        // --- the tarn at a rainy dawn, just loaded
+
+        /// The water's edge below the tarn's camp, a dawn with steady rain, looking over the water. The heights are the land's own (Frame.Take).
+        public void SaveAtTarn()
+        {
+            double dawn = Enumerable.Range(1, 200).Select(d => d * 24 + 5.9).First(c => Weather.At(c - 0.5).Rain > 0.6f && Weather.At(c + 0.5).Rain > 0.6f);
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            Directory.CreateDirectory(Save.Folder);
+            string stand = "{\\\"value\\\":{\\\"at\\\":{\\\"x\\\":-337.5,\\\"y\\\":0,\\\"z\\\":1792.7},\\\"camp\\\":{\\\"x\\\":-337.5,\\\"y\\\":0,\\\"z\\\":1792.7},\\\"yaw\\\":303,\\\"pitch\\\":8,\\\"campYaw\\\":303}}";
+            File.WriteAllText(Path.Combine(Save.Folder, "save.json"), "{\"version\":1,\"parts\":[{\"name\":\"day\",\"data\":\"{\\\"value\\\":" + dawn.ToString("R", c) + "}\"},{\"name\":\"player\",\"data\":\"" + stand + "\"}]}");
+        }
+
+        /// Nobody can sleep by the tarn, but a journey can be taken up there: does the water look otherwise as the dark lifts, before Mirror has its picture?
+        /// A picture every 0.2 s, how dark it still is, and the water's mean colour, near and far; the redness (red to blue) is held against that 8 s later.
+        IEnumerator TarnDawn()
+        {
+            Expect(Save.Exists, "a journey saved by the tarn");
+            yield return Press(Key.Enter);
+            for (float begun = Time.realtimeSinceStartup; !Save.Open && Time.realtimeSinceStartup - begun < 20;) yield return null;
+            Expect(Save.Open, "taken up again");
+            float loaded = Time.realtimeSinceStartup;
+            var frame = FindAnyObjectByType<Frame>();
+            float Dark() => frame.sheet.gameObject.activeSelf && typeof(Frame).GetField("black", Hidden).GetValue(frame) is UnityEngine.UIElements.VisualElement black ? black.style.opacity.value : 0;
+            while (Dark() >= 1 && Time.realtimeSinceStartup - loaded < 20) yield return null;
+            float back = Time.realtimeSinceStartup;
+            var eye = Camera.main;
+            var mirror = FindObjectsByType<Mirror>(FindObjectsSortMode.None).FirstOrDefault(m => Tarn.Water && m.water == Tarn.Water);
+            Expect(mirror, $"the tarn is there, {back - loaded:0.0} s after the journey was opened; {Day.Hour:0.0} h, rain {Weather.Now.Rain:0.00}, at {player.transform.position}");
+            if (!mirror) yield break;
+            // Open water in the picture, from the nearest up.
+            var spots = new List<Vector2Int>();
+            for (int y = 0; y < Screen.height; y += 8)
+                for (int x = 0; x < Screen.width; x += 8)
+                {
+                    var ray = eye.ScreenPointToRay(new Vector3(x, y));
+                    if (ray.direction.y > -0.001f) continue;
+                    var p = ray.GetPoint((Tarn.Level - ray.origin.y) / ray.direction.y);
+                    if (Tarn.Out(new Vector2(p.x, p.z)) < -2 && Ground(p) < Tarn.Level && !Physics.Linecast(ray.GetPoint(1), p)) spots.Add(new(x, y));
+                }
+            Expect(spots.Count > 100, $"{spots.Count} spots of open water in the picture");
+            if (spots.Count < 2) yield break;
+            var shots = new List<(string name, float dark, Color near, Color far, Texture2D image)>();
+            IEnumerator Take()
+            {
+                yield return new WaitForEndOfFrame();
+                var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                Color Mean(IEnumerable<Vector2Int> some) { var sum = Color.clear; int n = 0; foreach (var s in some) { sum += image.GetPixel(s.x, s.y); n++; } return sum / n; }
+                var (near, far) = (Mean(spots.Take(spots.Count / 2)), Mean(spots.Skip(spots.Count / 2)));
+                shots.Add(($"{shots.Count:00}", Dark(), near, far, image));
+                Log($"  {shots.Count - 1:00}: {Time.realtimeSinceStartup - back:0.00} s, dark {Dark():0.00}, Mirror's weight {mirror.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalReflectionData>().weight:0.000}, near ({near.r:0.000}, {near.g:0.000}, {near.b:0.000}), far ({far.r:0.000}, {far.g:0.000}, {far.b:0.000})");
+            }
+            for (int i = 0; i < 13; i++) // the dark lifts in 2.2 s
+            {
+                while (Time.realtimeSinceStartup - back < i * 0.2f) yield return null;
+                yield return Take();
+            }
+            yield return Wait(8);
+            yield return Take();
+            float Red(Color c) => c.r / Mathf.Max(c.b, 0.004f);
+            var end = shots[^1];
+            foreach (var s in shots)
+            {
+                File.WriteAllBytes(Path.Combine(folder, $"{stage}-{s.name}.jpg"), s.image.EncodeToJPG(88));
+                Destroy(s.image);
+            }
+            // Behind more than eight tenths of dark too little of the colour is left to be seen or measured.
+            var seen = shots.Where(s => s.dark < 0.8f).ToArray();
+            float near_ = seen.Max(s => Red(s.near)), far_ = seen.Max(s => Red(s.far));
+            Expect(near_ < Red(end.near) * 1.15f && far_ < Red(end.far) * 1.15f, $"the water is never browner than it stays: red to blue at most {near_:0.00} near and {far_:0.00} far, in the end {Red(end.near):0.00} and {Red(end.far):0.00}");
         }
 
         /// The camp's pot, full, comes before the eyes for a second. It is on its way back when this ends, and still looked at.
@@ -401,7 +502,7 @@ public static class InputPlay
 
         /// A tired trout of 1.5 kg on the float rod by day at a lake shore deep enough for the net: from the flat shore landed in the net with the eyes
         /// raised 45 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back (F twice): at the tip;
-        /// then from a bank about half a metre over the water, landed in the net again.
+        /// then from a bank about half a metre over the water, landed in the net again with the eyes on the hoop, and kept while it still lies in it.
         IEnumerator Net()
         {
             FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 11);
@@ -515,9 +616,14 @@ public static class InputPlay
                     Expect(down && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\""
                         + (down ? "" : $"; the game's hoop: {angler.NetWhy}; eye {eye.y - water:0.00} m over the water, ground {Ground(player.transform.position) - water:0.00}, bent {angler.NetBend:0.00}, stamina {angler.Sim.Stamina:0.00}, fish {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, offer \"{shown.GetValue(FindAnyObjectByType<Hint>())}\""));
                     yield return Wait(1);
-                    walker.Pitch = -45; // the eyes raised, as "over the net" invites; at 30 a stand level with the lake would have kept the net even when it hung on the view
+                    if (round == 3)
+                    {
+                        var to = ((Transform)Of("net")).position - Camera.main.transform.position;
+                        walker.Pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
+                    }
+                    else walker.Pitch = -45; // the eyes raised, as "over the net" invites; at 30 a stand level with the lake would have kept the net even when it hung on the view
                     yield return Wait(0.5f);
-                    if (down) Expect((bool)Of("netDown"), $"{how}: looking up 45 degrees leaves the net in the water");
+                    if (down && round != 3) Expect((bool)Of("netDown"), $"{how}: looking up 45 degrees leaves the net in the water");
                     yield return Shot($"{round}-sunk");
                     if (round == 2 && down)
                     {
@@ -540,12 +646,22 @@ public static class InputPlay
                 bool inNet = (bool)Of("netted");
                 Expect(angler.Sim.Fish == FishState.Landed, $"{how}: landed after {Time.realtimeSinceStartup - start:0.0} s: {angler.Sim.Fish}, \"{angler.Note}\"");
                 Expect(inNet == withNet, $"{how}: {(inNet ? "in the net" : "at the tip")}");
+                int had = camper.FishInBag;
+                if (round == 3)
+                {
+                    // How it slides in over the rim, and out over it and away, though the button is pressed after 0.6 s, while it lies in the net.
+                    IEnumerator Keep() { yield return new WaitForSeconds(0.6f); yield return Click(); Log("  the button was pressed"); }
+                    StartCoroutine(Keep());
+                    yield return Strip("3-in-the-net-and-kept", 28, 0.1f, () => camper.FishInBag > had && !angler.Keeping);
+                    Expect(camper.FishInBag == had + 1, $"{how}: kept");
+                    yield return Wait(1);
+                    continue;
+                }
                 yield return Wait(0.5f);
                 yield return Shot($"{round}-landed");
                 walker.Pitch = 10;
                 yield return Wait(2);
                 yield return Shot($"{round}-held");
-                int had = camper.FishInBag;
                 yield return Click();
                 yield return Wait(1.5f);
                 Expect(camper.FishInBag == had + 1, $"{how}: kept");

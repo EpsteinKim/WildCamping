@@ -110,6 +110,15 @@ public class DiaryTests
     }
 
     [Test]
+    public void TheMapKnowsWhatWasLandedWhere()
+    {
+        var met = new List<Catch> { C("열목어", 1, 2, 7, "폭포 밑"), C("산천어", 0.2f, 2, 8, "폭포 턱 밑"), C("산천어", 0.2f, 3, 8, "폭포 밑"), C("피라미", 0.02f, 3, 8, null), C("무지개송어", 1, 3, 8, "동쪽 물가") };
+        Assert.That(Diary.At("폭포", met), Is.EqualTo("산천어, 열목어"));
+        Assert.That(Diary.At("야영지", met), Is.EqualTo("무지개송어"));
+        Assert.That(Diary.At("섬", met), Is.Null);
+    }
+
+    [Test]
     public void AGlimpseNamesNobody()
     {
         Assert.That(Diary.Glimpse("열목어"), Is.Null);

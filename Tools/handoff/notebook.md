@@ -26,3 +26,8 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 ## Second round: glimpses under the empty outlines
 - Signs.cs notes five signs when they are in view within 30 m: `Notebook.Glimpsed(kind)`, key "glimpse <kind>". The kind's empty outline then has the day and what was seen, never the name; the day's note has it too until the kind is landed. Timing, number and dice of the signs are unchanged.
 - The sky is not repeated for a day's second place.
+
+## Third round: the map says what was landed where
+- Under a visited place's name, a row with up to three kinds landed there (`Diary.At`; the camp has the east shore and the fallen fir, the fall its ledge). Brook, far shore and mid-lake have no drawing and so no row.
+- Words are placed in three rounds instead of one, never nearer to another place's drawing than to their own; each row is written on its own line. By the summit there is still too little room: the north wall's note touches the mirror pond's drawing.
+- NotebookCheck.Pages now draws the map too (spread-2), with the real writing.

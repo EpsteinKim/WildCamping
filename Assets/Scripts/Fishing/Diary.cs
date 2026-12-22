@@ -117,6 +117,13 @@ public static class Diary
 
     static string Ground(Feeding.Ground g) => g switch { Feeding.Ground.Mouth => "개울 어귀", Feeding.Ground.Downwind => "남쪽 물굽이", Feeding.Ground.Bay => "북쪽 만", _ => "섬 둘레" };
 
+    /// For the map: the kinds landed at a place it names, those met most first; null when none was. The finer spots of the catches belong to the drawing nearest to them.
+    public static string At(string place, List<Catch> all)
+    {
+        var kinds = all.Where(c => (c.where is { } w && w.StartsWith("폭포") ? "폭포" : c.where is "동쪽 물가" or "쓰러진 전나무 끝" ? "야영지" : c.where) == place).GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
+        return kinds.Count == 0 ? null : string.Join(", ", kinds.Take(3)) + (kinds.Count > 3 ? " 들" : "");
+    }
+
     // ---- the old fish
 
     static bool Old(Sighting s, out string kind, out bool hooked)

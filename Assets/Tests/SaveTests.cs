@@ -141,4 +141,17 @@ public class SaveTests
         Save.Part("test-elsewhere", () => seven, v => seven = v);
         Assert.That(seven, Is.EqualTo(7));
     }
+
+    /// Quitting with a fish in the hands: in the file it was let go, in the running game nothing is decided yet.
+    [Test]
+    public void AFishStillInTheHandsIsSavedAsLetGo()
+    {
+        var all = new System.Collections.Generic.List<Catch> { new() { kind = "잉어", kg = 2 }, new() { kind = "산천어", kg = 0.6f } };
+        var file = Catch.Saved(all, true);
+        Assert.That(file.ConvertAll(c => c.released), Is.EqualTo(new[] { false, true }));
+        Assert.That(file[1].kg, Is.EqualTo(0.6f));
+        Assert.That(all[1].released, Is.False);
+        Assert.That(Catch.Saved(all, false), Is.SameAs(all));
+        Assert.That(Catch.Saved(new(), true), Is.Empty);
+    }
 }

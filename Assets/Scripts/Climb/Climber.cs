@@ -118,7 +118,7 @@ public class Climber : MonoBehaviour
             Sim.Rest(dt);
             Settle(dt);
             if (active && walker.enabled && !walker.HandsFull && !walker.Seated && (!camper || camper.HandsFree)) Haul(dt, Controls.Held(Key.F));
-            near = active && !(angler && angler.Fighting) && walker.enabled && !walker.Seated && !walker.HandsFull && (!camper || camper.HandsFree) && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider && !none[0].collider.GetComponentInParent<CampSpot>();
+            near = active && !(angler && angler.Engaged) && walker.enabled && !walker.Seated && !walker.HandsFull && (!camper || camper.HandsFree) && Physics.RaycastNonAlloc(eye.position, eye.forward, none, 1.3f, ~0, QueryTriggerInteraction.Ignore) > 0 && none[0].normal.y < 0.5f && none[0].collider is MeshCollider && !none[0].collider.GetComponentInParent<CampSpot>();
             if (near) Hint.Offer("E  바위 잡기");
             if (near && Controls.Pressed(Key.E)) Take();
             return;

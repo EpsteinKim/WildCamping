@@ -38,7 +38,7 @@ public partial class Angler
         var hoop = heavy ? NetHoop() : null;
         if (hoop == null) netDown = false;
         if (!heavy) Hint.Drop(NetWords); // landed or lost: the net is no longer to be had
-        else if (netDown || Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10) // once sunk it can always be taken back
+        else if (hoop != null && (netDown || Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)) // once sunk it can always be taken back
         {
             // Once, while it can be done: shown at once, not queued for later, when it may no longer apply.
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);

@@ -21,21 +21,26 @@ public static partial class CampLifePlay
         return (at, -side);
     }
 
-    /// The nearest level top of a rock or bank 0.4 to 0.75 m over the lake with open water before it, and the way to that water.
+    /// The nearest level top of a rock, wide enough for the feet, 0.4 to 0.75 m over the lake with open water before it, and the way to that water.
+    /// Every rock is felt all over: rays sent out from `near` met or missed these small tops by where one happened to stand.
     public static (Vector3 at, Vector3 ahead)? NetRock(Vector3 near)
     {
         static bool Top(Vector3 p, out RaycastHit hit) => Physics.Raycast(new Vector3(p.x, 4, p.z), Vector3.down, out hit, 12, ~0, QueryTriggerInteraction.Ignore) && !hit.collider.GetComponentInParent<Boat>() && hit.collider is not CharacterController;
-        for (float d = 1; d < 300; d += 0.5f)
-            for (int a = 0, n = Mathf.Min(180, 12 + (int)(d * 3)); a < n; a++)
-            {
-                var p = near + Quaternion.Euler(0, a * 360f / n, 0) * Vector3.forward * d;
-                if (!Top(p, out var top) || top.point.y is < 0.4f or > 0.75f || top.normal.y < 0.9f) continue;
-                for (int w = 0; w < 12; w++)
+        var rocks = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Select(c => c.bounds)
+            .Where(b => b.max.y > 0.4f && b.min.y < 0.75f && Mathf.Max(b.size.x, b.size.z) < 15 && (b.center - near).magnitude < 300).OrderBy(b => (b.center - near).sqrMagnitude);
+        foreach (var b in rocks)
+            for (float x = b.min.x; x < b.max.x; x += 0.2f)
+                for (float z = b.min.z; z < b.max.z; z += 0.2f)
                 {
-                    var way = Quaternion.Euler(0, w * 30, 0) * Vector3.forward;
-                    if (new[] { 1.1f, 1.4f, 1.7f, 3 }.All(f => Top(p + Quaternion.Euler(0, -9, 0) * way * f, out var bed) && bed.point.y < -0.4f)) return (top.point, way);
+                    var p = new Vector3(x, 0, z);
+                    if (!Top(p, out var top) || top.point.y is < 0.4f or > 0.75f || top.normal.y < 0.9f) continue;
+                    if (!new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back }.All(s => Top(p + s * 0.2f, out var by) && Mathf.Abs(by.point.y - top.point.y) < 0.12f)) continue;
+                    for (int w = 0; w < 24; w++)
+                    {
+                        var way = Quaternion.Euler(0, w * 15, 0) * Vector3.forward;
+                        if (new[] { 1.1f, 1.4f, 1.7f, 3 }.All(f => Top(p + Quaternion.Euler(0, -9, 0) * way * f, out var bed) && bed.point.y < -0.4f)) return (top.point, way);
+                    }
                 }
-            }
         return null;
     }
 
@@ -229,7 +234,7 @@ public static partial class CampLifePlay
             FindAnyObjectByType<Day>().Show(33.5);
             yield return Wait(1);
             var found = NetRock(player.transform.position);
-            Expect(found != null, $"a rock over deep water: {found}");
+            Expect(found != null, $"a rock over deep water from {player.transform.position}: {found}, {FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Length} mesh colliders");
             if (found is not var (at, ahead)) yield break;
             yield return StandOn(at, ahead);
             WatchHands();

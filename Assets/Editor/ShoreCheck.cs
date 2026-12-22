@@ -119,6 +119,10 @@ public static class ShoreCheck
                 return (On(Edge(h - along * (name == "group" ? 3 : 8)) - hf * 1.2f), heap);
             case "front": return (new Vector3(1011.64f, 50.7f, -795.92f), new Vector3(1011.64f, 50.7f, -795.92f) + Quaternion.Euler(10, 10, 0) * Vector3.forward);
             case "coming": return (On(shore), Water(shore + fall * 60) + Vector3.up * 1.7f);
+            case "bow": // from a boat, away from the evening sun
+                var boat = Water(shore + fall * 60, 1.7f);
+                var sun = Day.ToSun(41.3);
+                return (boat, boat + new Vector3(-sun.x, 0.25f, -sun.z));
             case "camp": return (On(shore - fall * 1.5f), Water(shore + fall * 14));
             case "feet": return (On(shore), Water(shore + fall * 3.2f));
             case "fir":
@@ -197,6 +201,31 @@ public static class ShoreCheck
     public static void LightNet() => Look("feet", "along", "bay", "tarnedge", "feet-evening");
     public static void Cobbles() => Look("along", "group", "groupafar", "bay", "group-evening");
 
+    /// The same place at several moments, all on one sheet, read left to right and down.
+    public static void Pass() => Strip("coming-rain", 35.4, 36.2, 36.6, 36.8, 36.82, 36.84, 36.9, 37.1);
+    public static void Bow() => Strip("bow-rain", 40.7, 40.9, 41.1, 41.2, 41.3, 41.5, 41.8, 42.2);
+    /// Without the curtain and with it, then with the lantern in the hand with it and without it; the last two at the end of the rain.
+    public static void Night()
+    {
+        // The night on which the rain lasts longest after the time looked at.
+        int day = Enumerable.Range(2, 200).Where(d => Weather.At(d * 24 + 21.5).Rain > 0.7f).OrderByDescending(d => { var s = Weather.Near(d * 24 + 21.5); return s.Start + s.Long - d * 24; }).First();
+        var spell = Weather.Near(day * 24 + 21.5);
+        double end = spell.Start + spell.Long, full = day * 24 + 21.5;
+        Debug.Log($"SHORE night of day {day}, rain {spell.Start:0.00} to {end:0.00}, {Weather.At(full).Rain:0.00} at the time looked at");
+        Strip("coming-night-rain", full, full, full, full, end - 0.2, end + 0.3);
+    }
+    /// A quarter of a second apart.
+    public static void NetLake() => Strip("feet", 13, 13, 13, 13, 13, 13, 13, 13);
+    /// The last three: a low sun, rain, night. Without the sun there must be no net.
+    public static void NetBrook() => Strip("block", 13, 13, 13, 13, 13, 18, 38.8, 47);
+
+    static double[] moments;
+    static void Strip(string name, params double[] hours)
+    {
+        moments = hours;
+        Look(Enumerable.Range(0, hours.Length).Select(i => $"{name}#{i}").ToArray());
+    }
+
     static void Look(params string[] names)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -218,7 +247,7 @@ public static class ShoreCheck
         Tell(fire, "Begin");
         Tell(fall, "Start");
         var cam = Camera.main;
-        var views = names.ToDictionary(n => n, n => View(n.Split('-')[0]));
+        var views = names.ToDictionary(n => n, n => View(n.Split('-', '#')[0]));
         foreach (Transform child in cam.transform.Cast<Transform>().ToArray()) child.gameObject.SetActive(false);
         foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
         Shader.SetGlobalVector("_ShallowsHull", new Vector4(1e6f, 1e6f, 0, 1));
@@ -232,9 +261,13 @@ public static class ShoreCheck
         // Asked for once: no frame ends here, and what is asked for again would be painted over itself until water and mist are a wall.
         Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
         if (names.Any(n => n[0] is 'p' or 'r' or 'o' or 's' or 'e' or 'f' && !n.StartsWith("feet"))) Tell(fall, "Draw", 20f);
-        foreach (var name in names)
+        var sheet = moments == null ? null : new Texture2D(1600, 450 * ((moments.Length + 1) / 2), TextureFormat.RGB24, false);
+        double shot = 0;
+        foreach (var full in names)
         {
-            var (from, to) = views[name];
+            string name = full.Split('#')[0];
+            int turn = moments == null ? 0 : System.Array.IndexOf(names, full);
+            var (from, to) = views[full];
             player.transform.position = from - Vector3.up * 1.65f;
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
             var waters = Object.FindObjectsByType<WaterSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -252,7 +285,7 @@ public static class ShoreCheck
                     m.SetColor("_BaseColor", aside < 0 ? new Color(0.03f, 0.03f, 0.03f) : Color.white);
                     box.GetComponent<Renderer>().sharedMaterial = m;
                 }
-            Object.FindAnyObjectByType<Day>().Show(name == "front-rain" ? 36.68 : name == "coming-rain" ? 35 : name.EndsWith("evening") ? 18 : 13);
+            Object.FindAnyObjectByType<Day>().Show(moments != null ? moments[turn] : name == "front-rain" ? 36.68 : name == "coming-rain" ? 35 : name.EndsWith("evening") ? 18 : 13);
             var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
             if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
             if (profile.TryGet(out Fog fog)) Heights.Sea(fog, from.y);
@@ -264,27 +297,57 @@ public static class ShoreCheck
                 var at = ground.transform.position;
                 Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture);
                 Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
-                Tell(rain, "Veil", Weather.Now);
+                var spell = Weather.Near(Day.Clock);
+                bool night = name.Contains("night");
+                if (turn == 0 && night)
+                {
+                    rain.puddle = new Material(rain.puddle);
+                    Tell(rain, "Awake");
+                    for (int i = 0; i < 20; i++) Tell(rain, "Chart", from);
+                    Tell(rain, "Update");
+                }
+                else if (turn == 0) Tell(rain, "Veil", Weather.Now);
+                Shader.SetGlobalVector("_Spell", new Vector4(night && (turn is 0 or 3) ? -100 : (float)(Day.Clock - spell.Start), spell.Long, spell.Strength, Weather.Now.Steam));
+                if (night && (turn is 2 or 3))
+                {
+                    var lantern = Object.FindAnyObjectByType<Lantern>();
+                    typeof(Lantern).GetField("carried", hidden).SetValue(lantern, true);
+                    var hang = Quaternion.Euler(0, 20, 0);
+                    lantern.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.3f, -0.4f, 0.62f)), Quaternion.Euler(0, cam.transform.eulerAngles.y, 0) * hang);
+                    foreach (var r in lantern.lantern.GetComponentsInChildren<Renderer>()) r.enabled = true;
+                    Tell(lantern, "Light", true);
+                }
+                else if (night) Tell(Object.FindAnyObjectByType<Lantern>(), "Light", false);
             }
             Tell(fall, "Light", true);
             var plants = ShallowsCheck.Plant(shallows, from);
-            for (int i = 0; i < 28; i++)
+            for (int i = turn == 0 ? 0 : moments[turn] != moments[turn - 1] || name.EndsWith("rain") ? 14 : 27; i < 28 || moments != null && !name.EndsWith("rain") && turn > 0 && Time.realtimeSinceStartupAsDouble < shot + 0.2; i++)
             {
                 // The game makes the light of the sky anew twice a second. Here no time passes: without asking, all shade is black.
-                if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
-                float time = 37 + i / 60f;
+                if (i < 24 || turn > 0) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                float time = moments == null ? 37 + i / 60f : 30 + Time.realtimeSinceStartup;
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 grow.Invoke(cover, null);
                 cam.Render();
                 AsyncGPUReadback.WaitAllRequests();
             }
+            shot = Time.realtimeSinceStartupAsDouble;
             Object.DestroyImmediate(plants);
             Object.DestroyImmediate(boxes);
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             RenderTexture.active = null;
-            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
-            Debug.Log($"SHORE {name} from {from} to {to}, yaw {cam.transform.eulerAngles.y:0}");
+            File.WriteAllBytes($"{folder}/{full.Replace('#', '_')}.jpg", image.EncodeToJPG(92));
+            if (sheet)
+            {
+                var small = RenderTexture.GetTemporary(800, 450, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(rt, small);
+                sheet.ReadPixels(new Rect(0, 0, 800, 450), turn % 2 * 800, sheet.height - 450 * (turn / 2 + 1));
+                RenderTexture.active = null;
+                RenderTexture.ReleaseTemporary(small);
+                File.WriteAllBytes($"{folder}/sheet.jpg", sheet.EncodeToJPG(92));
+            }
+            Debug.Log($"SHORE {name} from {from} to {to}, yaw {cam.transform.eulerAngles.y:0}, clock {Day.Clock:0.00}, at {shot:0.00} s");
         }
         Debug.Log("SHORE SEEN " + Path.GetFullPath(folder));
     }

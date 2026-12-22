@@ -639,14 +639,10 @@ public static class LandingCheck
     public static void BrookStrips()
     {
         Open(33.5);
-        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed > 0.3f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
         foreach (int bank in new[] { 1, -1 })
         {
-            var side = new Vector3(-pool.along.y, 0, pool.along.x) * bank;
-            var stand = new Vector3(pool.at.x, 0, pool.at.y);
-            for (int k = 0; k < 60 && angler.SeenBed(stand) < pool.level + 0.03f; k++) stand += side * 0.1f;
-            stand.y = angler.SeenBed(stand);
-            player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(-side));
+            var (stand, ahead) = CampLifePlay.BrookBank(bank, angler.SeenBed);
+            player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(ahead));
             cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
             Physics.SyncTransforms();
             Step(0.5f);
@@ -713,6 +709,84 @@ public static class LandingCheck
             Debug.Log($"LANDING shade renderers: {string.Join(", ", f.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} probes {r.lightProbeUsage} anchor {(r.probeAnchor ? r.probeAnchor.name : "none")} layer {r.renderingLayerMask} enabled {r.enabled}"))}");
         }
         Debug.Log($"LANDING shade sun {sun.transform.forward}, eye forward {eye.forward}");
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// A hooked fish fresh, half spent and spent (Stamina 1, 0.5, 0.1), from the walker's eye through a long lens, 4 m off and 30 cm down:
+    /// a spent one beats slowly and lies over on its side. Logs/landing/<n>/tired-<kind>-<stamina>.jpg
+    public static void Tired()
+    {
+        Open(35);
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var edge = player.transform.position;
+        for (int i = 0; i < 400 && Ground(edge) > 0.02f; i++) edge.x -= 0.1f;
+        var shallow = edge; for (int i = 0; i < 400 && Ground(shallow) > -0.8f; i++) shallow.x -= 0.1f;
+        var stand = shallow + Vector3.right * 4; stand.y = Ground(stand);
+        player.transform.position = stand;
+        Physics.SyncTransforms();
+        var fishAt = new Vector3(shallow.x, -0.3f, shallow.z);
+        var eye = cam.transform.position;
+        foreach (var (kind, kg) in new[] { ("trout", 1f), ("carp", 1.5f), ("catfish", 1.5f), ("eel", 0.8f) })
+            foreach (var stamina in new[] { 1f, 0.5f, 0.1f })
+            {
+                var g = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{kind}.prefab"));
+                g.Weigh(kg);
+                float clock = 0, fight = 0.35f + 0.65f * stamina, pace = 0.3f + 0.7f * stamina; // as Angler gives it, wriggle 1
+                Vector3 Path(float t) => fishAt + new Vector3(-0.25f * t * pace, 0, 0.6f * pace * Mathf.Sin(t * 1.6f));
+                cam.transform.position = eye; cam.transform.LookAt(fishAt); cam.fieldOfView = 12;
+                void Go(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f, clock += 1 / 60f) { g.Tired = 1 - stamina; g.Swim(Path(clock), fight, 1 / 60f); } }
+                Go(2);
+                Strip($"tired-{kind}-{stamina}", Go);
+                Object.DestroyImmediate(g.gameObject);
+            }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// What HandsPlay needs in the build, as far as the editor can tell: its places and the private names it calls. And how many standing places
+    /// along the brook offer letting go, by the ground under the stones (as before 298ae21) and by the stones one sees.
+    public static void HandsPlaces()
+    {
+        Open(33.5);
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        var missing = new[] { "thrown", "splashed", "deep" }.Where(f => typeof(Angler).GetField(f, hidden) == null).Concat(new[] { "waterAt", "netDown", "netted", "net" }.Where(f => typeof(Angler).GetField(f, Own) == null))
+            .Concat(new[] { "NewRig", "Be", "NetHoop" }.Where(f => typeof(Angler).GetMethod(f, hidden) == null)).ToArray();
+        Debug.Log($"PLACES names: {(missing.Length == 0 ? "ok" : "WRONG, missing " + string.Join(" ", missing))}");
+        Land("무지개송어", 1.5f, 0.1f); Step(1); // the water's height is known from the first tick
+        if (CampLifePlay.NetRock(player.transform.position) is var (rock, way))
+        {
+            player.transform.SetPositionAndRotation(rock, Quaternion.LookRotation(way));
+            Step(0.2f);
+            bool reaches = typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) != null;
+            Debug.Log($"PLACES rock: {(reaches && angler.NetBend > 0.15f ? "ok" : "WRONG")}, at {rock}, the net reaches {reaches}, bend {angler.NetBend:0.00}");
+            cam.transform.localRotation = Quaternion.Euler(35, 0, 0); Shot("rock");
+        }
+        else Debug.Log("PLACES rock: WRONG, none found");
+
+        foreach (float kg in new[] { 0.15f, 0.8f, 2 })
+        {
+            Land("산천어", kg, 0.1f); Of<Fish>(angler, "fish").Weigh(kg);
+            float need = 0.09f + Of<Fish>(angler, "fish").Length * 0.17f;
+            int all = 0, before = 0, after = 0;
+            for (int i = 8; i < Brook.Down.Length - 8; i += 4)
+                foreach (int bank in new[] { 1, -1 })
+                {
+                    var n = Brook.Down[i];
+                    var side = new Vector3(-n.along.y, 0, n.along.x) * bank;
+                    var edge = new Vector3(n.at.x, 0, n.at.y);
+                    for (int k = 0; k < 60 && angler.SeenBed(edge) - 0.08f < n.level; k++) edge += side * 0.1f;
+                    foreach (float back in new[] { -0.4f, -0.2f, 0, 0.2f, 0.4f })
+                    {
+                        var at = edge + side * back; at.y = angler.SeenBed(at) - 0.08f; // one stands on the stones
+                        player.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-side));
+                        float level = (float)typeof(Angler).GetMethod("Still", Own).Invoke(angler, new object[] { at - side });
+                        all++;
+                        if (at.y - level < 0.45f && Enumerable.Range(0, 10).Any(k => level - Ground(at - side * (0.6f + k * 0.1f)) >= need)) before++;
+                        if ((bool)typeof(Angler).GetMethod("Bank", Own).Invoke(angler, new object[] { null })) after++;
+                    }
+                }
+            Debug.Log($"PLACES brook, {kg} kg, {Of<Fish>(angler, "fish").Length:0.00} m: {(after * 3 >= before * 2 ? "ok" : "WRONG")}, letting go offered at {before} of {all} places before, {after} now");
+        }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 

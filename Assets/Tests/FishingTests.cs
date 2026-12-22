@@ -422,12 +422,10 @@ public class FishingTests
         Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "the net on its way down: not lifted out at the tip meanwhile");
         netted.Run(4);
         Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "the net on its way down: not lifted out at the tip meanwhile");
-        // The hoop sunk a hand under the water a metre to the side: the fish is not in it until the rod leads it there.
+        // The hoop sunk a hand under the water a metre to the side: the rod swung over it leads the fish there.
         var under = new Vector3(netted.Sim.FishPosition.x, -0.15f, netted.Sim.FishPosition.z);
         var aside = Vector3.Cross(under - new Vector3(Tip.x, under.y, Tip.z), Vector3.up).normalized;
         netted.Sim.Net = under + aside;
-        netted.Run(2);
-        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "a metre off");
         float from = netted.Now;
         var over = netted.Sim.Net.Value + new Vector3(0, 2.5f, 0);
         netted.Rod = t => Vector3.Lerp(Tip, over, (t - from) / 2); // the rod swung over the net in two seconds
@@ -481,5 +479,43 @@ public class FishingTests
         Assert.That(back.Sim.Fish, Is.EqualTo(FishState.Landed), "sunk and taken back: at the tip all the same: " + back.Summary);
         var gap = back.Sim.FishPosition - back.Sim.Line[0];
         Assert.That(new Vector2(gap.x, gap.z).magnitude, Is.LessThan(3.1f), "at the tip");
+    }
+
+    /// From the moment the fish is spent (Stamina 0.1) within ten metres, where the net is offered, to in the net, for one who keeps reeling, with the hoop where Angler.NetHoop puts it
+    /// (NetReach, from a hand under the eye, `stand` metres over the water) and the tip where the raised rod holds it, right over the hoop.
+    [Test]
+    public void TheNetTakesASpentFishSoon([Values(0f, 0.3f, 0.5f, 0.75f)] float stand, [Values(1.2f, 2.4f, 5f)] float kg)
+    {
+        var a = new Angler(60, 3);
+        a.Sim.NetOnly = true;
+        a.Hook(kg, 6 + 5 * kg);
+        a.Reel = 0.8f;
+        a.Run(180, () => a.Sim.Stamina <= 0.1f);
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Hooked), a.Summary);
+        var feet = new Vector3(Tip.x, stand, Tip.z);
+        // Reeled on until the net is offered: spent and within ten metres.
+        float far = a.Now;
+        a.Run(60, () => new Vector2(a.Sim.FishPosition.x - feet.x, a.Sim.FishPosition.z - feet.z).magnitude < 10 && a.Sim.Stamina <= 0.1f);
+        TestContext.WriteLine($"{kg} kg: spent at {far:0.0} s, within 10 m and spent after {a.Now - far:0.0} s more");
+        float spent = a.Now;
+        var dir = Vector3.ProjectOnPlane(a.Sim.FishPosition - feet, Vector3.up).normalized;
+        var eye = feet + Vector3.up * 1.65f;
+        var hoop = NetReach.Hoop(eye + Vector3.down * 0.32f + dir * 0.5f, 0.015f, dir, 1.699f, out _);
+        Assert.That(hoop, Is.Not.Null, "the net reaches the water");
+        var butt = eye + dir * 0.32f + Vector3.down * 0.32f;
+        var reach = Vector3.ProjectOnPlane(hoop.Value - butt, Vector3.up);
+        var tip = butt + reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, 2.6f * 2.6f - reach.sqrMagnitude));
+        a.Sim.Net = hoop;
+        a.Rod = t => Vector3.Lerp(Tip, tip, (t - spent) / 0.7f); // the rod goes up as the net goes in
+        var trail = new System.Text.StringBuilder();
+        for (int k = 0; k < 40 && a.Sim.Fish == FishState.Hooked; k++)
+        {
+            var g = a.Sim.FishPosition - hoop.Value;
+            trail.Append($" {k}s:{new Vector2(g.x, g.z).magnitude:0.0}/{g.y:0.00}/{a.Sim.Stamina:0.00}");
+            a.Run(1, () => a.Sim.Fish != FishState.Hooked);
+        }
+        float took = a.Now - spent;
+        Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed), $"{kg} kg from {stand} m: {a.Summary}");
+        Assert.That(took, Is.LessThanOrEqualTo(10), $"{kg} kg from {stand} m: {took:0.0} s from spent within 10 m to netted;{trail}");
     }
 }

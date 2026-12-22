@@ -1075,7 +1075,7 @@ public static class HoldingCheck
             File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
             Object.DestroyImmediate(sheet); small.Release();
         }
-        for (int seed = 0; seed < 6; seed++)
+        for (int seed = 0; seed < 12; seed++)
         {
             Random.InitState(seed * 31 + 7);
             Clear(); Memory.All.Clear();
@@ -1085,7 +1085,7 @@ public static class HoldingCheck
             // A soft cast that lands 2.5 m beyond the shoal, as a careful angler does.
             float hold = 0.08f, time = 0;
             bool shot = false;
-            for (int cast = 0; cast < 6 && !shot; cast++)
+            for (int cast = 0; cast < 8 && !shot; cast++)
             {
                 angler.Reel = true; for (float t = 0; t < 20 && angler.Sim.LineLength > 1.2f; t += Dt) Step(Dt); Step(Dt * 2); angler.Reel = false; Step(0.6f);
                 angler.Hold = true; Step(hold); angler.Hold = false; Step(3);
@@ -1099,18 +1099,54 @@ public static class HoldingCheck
                 {
                     typeof(Angler).GetField("wait", flags).SetValue(angler, 99f);
                     Step(Dt);
-                    if (g.fish.Any(f => f.doing == Holding.Doing.Notice))
+                    // The take: from the moment one has the bait (OnHook), 8 frames 0.15 s apart: the mouth at the bait and the float answering.
+                    if (g.fish.Any(f => f.doing == Holding.Doing.OnHook))
                     {
-                        Sheet($"seed{seed}-1-noticed", 1);
-                        for (float t = 0; t < 30 && angler.Sim.Fish == FishState.None && g.fish.Any(f => f.doing is Holding.Doing.Come or Holding.Doing.Look or Holding.Doing.Notice); t += Dt) { Step(Dt); if (g.fish.Any(f => f.doing == Holding.Doing.Look)) break; }
-                        Sheet($"seed{seed}-2-looking-and-taking", 0.5f);
-                        Debug.Log($"HOLDING coming seed {seed}, cast {cast + 1}: {string.Join(", ", g.fish.Select(f => f.doing))}, sim {angler.Sim.Fish}");
+                        Sheet($"seed{seed}-take", 0.15f);
+                        Debug.Log($"HOLDING coming seed {seed}, cast {cast + 1}: took; {string.Join(", ", g.fish.Select(f => f.doing))}, sim {angler.Sim.Fish}");
                         shot = true;
                     }
                 }
             }
             if (shot) break;
         }
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// One cast and the line under the float: each point's height against the water, and a picture at the game's lens. Logs/holding/<time>-line.
+    public static void LineProbe()
+    {
+        Open();
+        angler.enabled = true;
+        Set(10.5f);
+        angler.Tick(Dt);
+        var (home, bank) = Place("붕어");
+        bank = home + Vector3.Scale(bank - home, new Vector3(1, 0, 1)).normalized * 5.5f;
+        Clear();
+        Stand(bank, home);
+        Step(2);
+        angler.Reel = false; Step(0.6f); angler.Hold = true; Step(0.15f); angler.Hold = false; Step(4);
+        var line = Of<LineRenderer>("line");
+        float water = Of<float>("waterAt");
+        var ys = new List<string>();
+        for (int i = 0; i < line.positionCount; i++) ys.Add($"{line.GetPosition(i).y - water:0.00}");
+        Debug.Log($"HOLDING line: splashed {Of<bool>("splashed")}, water {water:0.00}, float {angler.Sim.FloatPosition.y - water:0.00}, hook {angler.Sim.HookPosition.y - water:0.00}, points over the water {string.Join(" ", ys)}, material {line.sharedMaterial.name} queue {line.sharedMaterial.renderQueue}");
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-line";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        foreach (var lens in new[] { 60f, 20f })
+        {
+            cam.targetTexture = rt; cam.fieldOfView = lens;
+            cam.transform.rotation = Quaternion.LookRotation(angler.Sim.FloatPosition - cam.transform.position);
+            BodyCheck.Render(cam, 24);
+            RenderTexture.active = rt;
+            var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            File.WriteAllBytes($"{folder}/float-{lens}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+        }
+        cam.targetTexture = null;
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 

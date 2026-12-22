@@ -98,8 +98,9 @@ public class Walker : MonoBehaviour
         bool outside = Mathf.Abs(p.x) > Edge || Mathf.Abs(p.z) > Edge;
         if (!tooDeep && !outside) return;
         body.enabled = false;
-        // Whoever fell into the plunge pool is washed to its outflow.
-        transform.position = tooDeep && !stood && !float.IsNaN(water) ? Vector3.MoveTowards(before, new Vector3(Brook.Down[4].at.x, before.y, Brook.Down[4].at.y), 1.8f * Time.deltaTime) : before;
+        // Whoever fell into the plunge pool is washed to its outflow, a little higher than Wade: with the feet set down right at that limit, every step out was taken back.
+        float afloat = Mathf.Max(before.y, water + Wade + 0.05f);
+        transform.position = tooDeep && !stood && !float.IsNaN(water) ? Vector3.MoveTowards(new Vector3(before.x, afloat, before.z), new Vector3(Brook.Down[4].at.x, afloat, Brook.Down[4].at.y), 1.8f * Time.deltaTime) : before;
         body.enabled = true;
         move = Vector3.zero;
     }

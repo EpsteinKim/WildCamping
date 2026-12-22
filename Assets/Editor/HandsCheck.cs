@@ -379,7 +379,7 @@ public static class HandsCheck
         Land(kind, kg);
         Step(3);
         Seen(); angler.Hold = true; Step(Dt); angler.Hold = false;
-        foreach (float wait in new[] { 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.4f }) { Step(wait); Seen(); }
+        for (int i = 0; i < 11; i++) { Step(0.1f); Seen(); }
         Sheet(size + "kept");
     }
 

@@ -154,9 +154,15 @@ public class Rings : Creature
         // Near the eye the water's mesh is finer than the ripples' heights allow for: a ring as high as it is drawn to read from afar
         // folds there into black zigzags (its waves, 3.6 to the radius, are only centimetres apart while it is small). So close by
         // no wave stands steeper than slope 1, about what the mesh there can follow; from 6 to 12 m off it is as high as before, which is where rises are read.
+        // The outermost wave is the steepest of a ring: it is the highest, and the ring's edge (WildlifeBuilder.Ring) closes it off within a sixth
+        // of the radius, which steepens it by about a third again. And rings that lie over one another add their slopes: a released fish
+        // leaves two at the same spot, one as it touches the water and one as it kicks off. Both count here.
         if (w.eye)
         {
-            float wave = wide / 2 / 3.6f, steepest = 1.0f * wave / (2 * Mathf.PI);
+            int over = 0;
+            foreach (var other in pool)
+                if (other.age <= other.life && Flat(other.decal.transform.position, o.decal.transform.position) < (other.decal.regionSize.x + wide) / 2) over++;
+            float wave = wide / 2 / 3.6f, steepest = 1.0f / 1.3f / Mathf.Max(1, over) * wave / (2 * Mathf.PI);
             float near = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6, 12, Flat(o.decal.transform.position, w.eye.transform.position)));
             height = Mathf.Lerp(height, Mathf.Min(height, steepest), near);
         }

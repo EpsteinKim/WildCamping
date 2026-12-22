@@ -148,11 +148,23 @@ public static class ReadingCheck
             var ring = eye + ahead * 1.5f; ring.y = Wildlife.Still(ring);
             cam.transform.position = new Vector3(eye.x, ring.y + 0.85f, eye.z); // kneeling
             cam.transform.LookAt(ring);
-            foreach (float since in new[] { 0.3f, 0.8f })
+            foreach (float since in new[] { 0.8f })
             {
                 for (int i = 0; i < 4 * 60; i++) w.Tick(1 / 60f); // the last ring gone
                 rings.Drop(ring, 1.7f, 0.99f);
                 Tick(since); Shot($"near-release-ring-{since:0.0}s");
+            }
+            // As Angler lets one go: the small ring where the fish first touches the water, then, a moment on, the kick's; seen late, when the kick's ring is wide.
+            var hands = ring; // in the water, under the kneeling player's hands
+            cam.transform.position = hands - ahead * 0.75f + Vector3.up * 0.85f;
+            cam.transform.LookAt(hands + ahead * 0.7f);
+            cam.fieldOfView = 70;
+            foreach (float since in new[] { 1.3f, 2.0f })
+            {
+                for (int i = 0; i < 5 * 60; i++) w.Tick(1 / 60f);
+                rings.Drop(hands, 0.9f, 0.4f); Tick(0.9f);
+                rings.Drop(hands, 1.7f, 0.99f);
+                Tick(since); Shot($"release-two-rings-{since:0.0}s");
             }
             Debug.Log("READING SEEN " + Path.GetFullPath(folder));
             return;

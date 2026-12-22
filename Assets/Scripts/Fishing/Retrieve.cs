@@ -17,6 +17,9 @@ public static class Retrieve
         return starts >= 2 && reeled < 0.8f ? Style.StopGo : Style.Steady;
     }
 
+    /// The stops of the last few seconds: 6 s of memory keep two of them in mind at a slow rhythm, up to 3 s from one stop to the next.
+    public static float Starts(float starts, bool began, float dt) => starts * Mathf.Exp(-dt / 6) + (began ? 1 : 0);
+
     /// The style each kind of fish answers best, and how that shifts with the water: cold water wants it slow and low.
     public static Style Liked(string kind, bool cold) => kind switch
     {

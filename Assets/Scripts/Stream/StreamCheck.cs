@@ -176,7 +176,7 @@ public static class StreamCheck
                     return false;
                 }
                 foreach (var s in stops.Skip(1)) if (!Reach(s)) { stuck++; report.WriteLine($"  stuck near {player.position} on the way to {s}"); Put(s); }
-                report.WriteLine($"up the {(side > 0 ? "left" : "right")} bank: stuck {stuck} of 42, {(stuck <= 3 ? "ok" : "FAILED")}");
+                report.WriteLine($"up the {(side > 0 ? "left" : "right")} bank: stuck {stuck} of 42, {(stuck <= 3 ? "ok" : "WRONG")}");
                 yield return null;
             }
             foreach (int side in new[] { 1, -1 })
@@ -184,7 +184,7 @@ public static class StreamCheck
                 Put(Brook.Place(side * 18, 17));
                 float worst = 0;
                 foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f) }) worst = Mathf.Max(worst, Go(Brook.Place(side * r, o)));
-                report.WriteLine($"onto the ledge from {(side > 0 ? "right" : "left")}: {worst:0.0} m short, now {player.position.y - Brook.Floor:0.0} m above the pool, {(worst < 1 && player.position.y > Brook.Floor + 1.5f ? "ok" : "FAILED")}");
+                report.WriteLine($"onto the ledge from {(side > 0 ? "right" : "left")}: {worst:0.0} m short, now {player.position.y - Brook.Floor:0.0} m above the pool, {(worst < 1 && player.position.y > Brook.Floor + 1.5f ? "ok" : "WRONG")}");
                 yield return null;
             }
             // Standing in a riffle, with Walker awake.
@@ -205,7 +205,7 @@ public static class StreamCheck
             yield return null;
             player.GetComponent<Walker>().enabled = body.enabled = true;
             yield return new WaitForSeconds(16);
-            report.WriteLine($"fallen into the pool: after 16 s at {Brook.Local(At(player.position))}, {player.position.y - Brook.Floor:0.0} m from its level, grounded {body.isGrounded}, {(body.isGrounded && !player.GetComponent<Falls>().Busy ? "ok" : "FAILED")}");
+            report.WriteLine($"fallen into the pool: after 16 s at {Brook.Local(At(player.position))}, {player.position.y - Brook.Floor:0.0} m from its level, grounded {body.isGrounded}, {(body.isGrounded && !player.GetComponent<Falls>().Busy ? "ok" : "WRONG")}");
             player.GetComponent<Walker>().enabled = false;
         }
 
@@ -237,7 +237,7 @@ public static class StreamCheck
                 if (t < 5 && t + Time.deltaTime >= 5) Save("cup-drink");
             }
             walker.enabled = false;
-            report.WriteLine($"cup: taken {busy}, back {(cup.position - stood).magnitude < 0.01f && !player.GetComponent<Dipper>().Busy}, {(busy ? "ok" : "FAILED")}");
+            report.WriteLine($"cup: taken {busy}, back {(cup.position - stood).magnitude < 0.01f && !player.GetComponent<Dipper>().Busy}, {(busy ? "ok" : "WRONG")}");
         }
 
         /// What is heard where: the volume of each of the stream's voices.
@@ -287,7 +287,7 @@ public static class StreamCheck
             Time.timeScale = 1;
             yield return new WaitForSeconds(1.5f);
             Save("fish-landed");
-            report.WriteLine($"fishing: {angler.Sim.Fish}, {angler.CaughtKg:0.00} kg, {(Angler.Catches.Count > 0 ? Angler.Catches[^1].kind + " " + Angler.Catches[^1].where : "none")}, {(angler.Sim.Fish == FishState.Landed ? "ok" : "FAILED")}");
+            report.WriteLine($"fishing: {angler.Sim.Fish}, {angler.CaughtKg:0.00} kg, {(Angler.Catches.Count > 0 ? Angler.Catches[^1].kind + " " + Angler.Catches[^1].where : "none")}, {(angler.Sim.Fish == FishState.Landed ? "ok" : "WRONG")}");
             angler.enabled = false;
         }
 

@@ -283,8 +283,10 @@ public partial class Angler
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             Piece("spoon", spoon, looks);
             Piece("minnow", minnowLure, looks);
-            looks["cord"] = Paint(whiteSkin, new Color(0.13f, 0.16f, 0.11f), 0.15f); // dark green knotted cord
+            looks["cord"] = netCord = Paint(whiteSkin, NetCordDry, 0.15f); // pale knotted cord, which reads against stones
+            looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
+            netBag = Piece("netbag", net, looks);
             net.gameObject.SetActive(false);
         }
         else
@@ -697,7 +699,7 @@ public partial class Angler
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Wheel;
         if (wheel == 0) return;
-        if (cast.Wet && cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out on the water the same wheel mends the line; hanging at the feet it still changes the fly
+        if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         fitting = FitSwap;
         Nymph = to == 3;
@@ -728,18 +730,22 @@ public partial class Angler
     int lureCasts;
     bool bedded; // the spoon has reached the bed since this cast
     bool wasReeling;
-    Style style;
+    Style style, lastStyle;
+    float styleHeld;
 
     /// Reads how the lure is being worked over the last few seconds (Retrieve) and tells the fish following it.
     void Work(float dt, bool pressed, Vector3 at)
     {
         float fade = Mathf.Exp(-dt / 3);
         reeled = Mathf.Lerp(Reel ? 1 : 0, reeled, fade);
-        starts *= fade; twitches *= fade;
-        if (Reel && !wasReeling) starts++;
+        starts = Retrieve.Starts(starts, Reel && !wasReeling, dt);
+        twitches *= fade;
         if (pressed && Sim.Fish == FishState.None) twitches++;
         wasReeling = Reel;
         style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - GroundAt(at));
+        // The first time each way of working it is kept up for a while, it is named: the four ways are learnt by doing them, not from a list.
+        (styleHeld, lastStyle) = (style == lastStyle ? styleHeld + dt : 0, style);
+        if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && Hint.First("style " + (int)style)) Hint.Say("지금 감는 법: " + Retrieve.Names[(int)style]);
         if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
         // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
         if (!Wooden && splashed && !bedded && at.y <= GroundAt(at) + 0.05f)
@@ -975,8 +981,11 @@ public partial class Angler
         if (marked)
         {
             var on = cast.Points[cast.Indicator];
+            float away = Vector3.Distance(eye.position, on);
+            // A tuft of 2 cm, kept as large in the eye far off as the float is, and so are its dips, or a take at the far side of a pool is not seen.
+            if (on.y < waterAt) on.y = waterAt + (on.y - waterAt) * Mathf.Max(1, away / 3.5f);
             indicator.position = on;
-            indicator.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, on) / 1.2f, 1, 8); // a tuft of 2 cm, kept in the eye far off, as the float is
+            indicator.localScale = Vector3.one * Mathf.Clamp(away / 0.9f, 1, 20);
         }
         Slack();
         ShowChase(dt);

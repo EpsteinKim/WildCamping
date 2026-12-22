@@ -317,18 +317,17 @@ public class FishingSounds : MonoBehaviour
             drip = Random.Range(0.5f, 1.5f) * (0.05f + hung * 0.035f);
             Voices.Play(drips, at + Vector3.down * 0.4f, Random.Range(0.1f, 0.3f) * Mathf.Clamp(kg * 2, 0.5f, 1.5f) * Mathf.Lerp(1, 0.4f, hung / 30), 1, 1.25f, 0.2f);
         }
-        // Too heavy to hang, it lies in the arms: each slow kick is heard against the jacket, as hard as the fish kicks.
-        if (angler.Big)
+        // It lies in the arms or, small, in the palm: each slow kick is heard against them, as hard as the fish kicks. Only an eel hangs.
+        if (!angler.Eel)
         {
             float kick = angler.Kick;
-            if (kick > 0.2f && kicked < 0.05f) Voices.Play(armKicks, eye.position + eye.forward * 0.4f + Vector3.down * 0.3f, Mathf.Lerp(0.3f, 0.75f, kick) * Mathf.Clamp(kg / 3, 0.7f, 1.2f), 1, FishWater.Tone(kg), 0.08f);
+            if (kick > 0.2f && kicked < 0.05f) Voices.Play(armKicks, eye.position + (angler.InArms ? eye.forward * 0.4f + Vector3.down * 0.3f : eye.forward * 0.35f + Vector3.down * 0.2f), Mathf.Lerp(0.15f, 0.75f, kick) * Mathf.Clamp(Mathf.Sqrt(kg / 2), 0.35f, 1.2f), 1, FishWater.Tone(kg), 0.08f);
             kicked = kick;
             return;
         }
         if ((twist -= dt) > 0) return;
-        if (Eel) { twist = Random.Range(0.6f, 1.6f) * (1 + hung / 20); Voices.Play(slithers, at, Mathf.Lerp(0.35f, 0.6f, Random.value), 1.5f, 1, 0.1f); return; } // never still in the hand
-        twist = Random.Range(1.4f, 3.5f) * (1 + hung / 12);
-        Voices.Play(wriggles, at, Mathf.Lerp(0.3f, 0.7f, Mathf.Sqrt(Mathf.Min(kg, 2) / 2)), 1.5f, FishWater.Tone(kg), 0.1f);
+        twist = Random.Range(0.6f, 1.6f) * (1 + hung / 20); // never still in the hand
+        Voices.Play(slithers, at, Mathf.Lerp(0.35f, 0.6f, Random.value), 1.5f, 1, 0.1f);
     }
 
     /// On a still night small sounds on the water carry further: up to half as far again in a calm.

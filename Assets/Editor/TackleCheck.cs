@@ -1372,22 +1372,22 @@ public static class TackleCheck
     public static void Net() => Run("net", 11, () =>
     {
         var shore = Shore();
-        Stand(shore + new Vector3(1.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
+        Stand(shore + new Vector3(-0.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
         cam.transform.localPosition = Vector3.up * 1.6f;
         angler.TakeUp(Tackle.Float, true);
         for (int i = 0; i < 90; i++) Step();
         angler.Hold = true; for (int i = 0; i < 20; i++) Step();
         angler.Hold = false; for (int i = 0; i < 240; i++) Step();
         var sim = angler.Sim;
-        Call(angler, "Be", Species.Of("무지개송어"), 1.6f);
-        bool on = sim.Hook(sim.FloatPosition + Vector3.down * 0.5f, 1.6f, 30, Species.Of("무지개송어").nature);
+        Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
+        bool on = sim.Hook(sim.FloatPosition + Vector3.down * 0.5f, 2.4f, 36, Species.Of("무지개송어").nature);
         var tired = typeof(FishingSim).GetProperty("Stamina");
         var grip = cam.transform.TransformPoint(new Vector3(-0.28f, -0.42f, 0.3f));
         Debug.Log($"NET kg {angler.Kilograms:0.00}, grip over water {grip.y - (-0.0f):0.00} (shore {shore.y:0.00}), hoop {Call2(angler, "NetHoop")}");
+        typeof(Angler).GetField("netDown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, true); // F: sunk early, or the tired fish comes out at the tip
         for (int i = 0; i < 60 * 40 && Flat(sim.FishPosition - player.transform.position) > 4; i++) { tired.SetValue(sim, 0.05f); angler.Reel = sim.Tension < 6; Step(); }
         angler.Reel = false;
         Debug.Log($"NET hooked {on}, fish {sim.Fish} at {Flat(sim.FishPosition - player.transform.position):0.0} m, net only {sim.NetOnly}");
-        typeof(Angler).GetField("netDown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, true);
         int k = 0;
         Strip("net", 8, 0.4f, () =>
         {
@@ -1396,7 +1396,7 @@ public static class TackleCheck
             cam.transform.localRotation = Quaternion.Euler(Mathf.MoveTowards(cam.transform.localEulerAngles.x > 180 ? cam.transform.localEulerAngles.x - 360 : cam.transform.localEulerAngles.x, 38, 0.3f), 0, 0); // looking down at the net
             if (k > 60) angler.Reel = true;
             Step();
-            if (k % 24 == 0) Debug.Log($"NET {k}: fish {sim.Fish}, from net {(sim.Net is { } n ? Flat(sim.FishPosition - n) : -1):0.00}, tip {Flat(angler.Rod.TransformPoint(0, 0, 2.7f) - player.transform.position):0.0}, held {angler.NetHeld:0.00}, hoop {Of<Transform>(angler, "net").position - player.transform.position} seen {cam.WorldToViewportPoint(Of<Transform>(angler, "net").position)}, fish {sim.FishPosition - player.transform.position}, line {sim.LineLength:0.00}, tension {sim.Tension:0.0}, bottom {sim.Bottom:0.00}");
+            if (k % 24 == 0) Debug.Log($"NET {k}: fish {sim.Fish}, from net {(sim.Net is { } n ? Flat(sim.FishPosition - n) : -1):0.00}, tip {Flat(angler.Rod.TransformPoint(0, 0, 2.7f) - player.transform.position):0.0}, hand on it {angler.OnNet}, hoop {Of<Transform>(angler, "net").position - player.transform.position} seen {cam.WorldToViewportPoint(Of<Transform>(angler, "net").position)}, fish {sim.FishPosition - player.transform.position}, line {sim.LineLength:0.00}, tension {sim.Tension:0.0}, bottom {sim.Bottom:0.00}");
         });
         for (int i = 0; i < 60 * 20 && sim.Fish == FishState.Hooked && (sim.Net is not { } m || Flat(sim.FishPosition - m) > 0.6f); i++) { tired.SetValue(sim, 0.05f); angler.Reel = true; Step(); }
         // From the side, low over the water: the hoop at the top of the water, the bag under it and the fish coming in.
@@ -1409,10 +1409,10 @@ public static class TackleCheck
         var keep = cam; cam = side; Shot("net-side", 50); cam = keep;
         Object.DestroyImmediate(side.gameObject);
         for (int i = 0; i < 60 * 20 && sim.Fish == FishState.Hooked; i++) { tired.SetValue(sim, 0.05f); angler.Reel = true; Step(); }
-        Debug.Log($"NET end: fish {sim.Fish}, held {angler.NetHeld:0.00}");
+        Debug.Log($"NET end: fish {sim.Fish}, hand on it {angler.OnNet}");
         cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
         k = 0;
-        Strip("netted", 4, 0.3f, Step);
+        Strip("netted", 8, 0.25f, Step);
         Debug.Log("NET END");
     });
 

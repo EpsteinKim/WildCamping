@@ -197,6 +197,7 @@ public static partial class CampLifePlay
                 yield return null;
             }
             angler.Reel = false;
+            Expect(looked || took, "one of them comes to the bait");
             Log(Angler.Catches.Count > had ? $"landed {Angler.Catches[^1].kind} {Angler.Catches[^1].kg:0.00} kg" : "none landed in the time that was left");
         }
     }

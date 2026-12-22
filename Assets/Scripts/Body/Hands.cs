@@ -9,10 +9,10 @@ public class Hands : MonoBehaviour
 {
     public Arm left, right;
 
-    enum Job { Crank, Butt, Line, Water, Strip, Unhook, Free, Fit, Neck }
+    enum Job { Crank, Butt, Water, Strip, Unhook, Free, Fit, Neck, Net }
     const float Crossing = 0.32f; // seconds for the left hand to go from one thing to the next
 
-    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onNeck = new(), now = new(), from = new(), holding = new();
+    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onNeck = new(), onNet = new(), now = new(), from = new(), holding = new();
     Arm[] arms;
     Angler angler;
     Climber climber;
@@ -67,7 +67,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += (((angler.Laid ? 0 : 1) - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Big && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Big && (angler.Lifted > 0.6f || angler.Keeping) ? Job.Water : angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : Job.Crank;
+        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.InArms && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -79,7 +79,7 @@ public class Hands : MonoBehaviour
         finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / 0.09f);
         for (int j = 0; j < 3; j++) holding.Bend[1, j] = Mathf.Lerp(holding.Bend[1, j], finger > 0 ? onLineFinger[j] : 6, Mathf.Abs(finger));
         if (angler.Carried > 0) Tail(holding, Mathf.SmoothStep(0, 1, angler.Carried));
-        else if (!angler.Big && angler.Unhooking > 0) Unhook(holding, 1, angler.Unhooking);
+        else if (!angler.InArms && angler.Unhooking > 0) Unhook(holding, 1, angler.Unhooking);
         if (angler.Lowered > 0)
         {
             // Lets go as the butt touches the ground.
@@ -109,6 +109,12 @@ public class Hands : MonoBehaviour
         else if (job == Job.Water) Under(made);
         else if (job == Job.Neck) Neck(made);
         else if (job == Job.Unhook) Unhook(made, -1, 1);
+        else if (job == Job.Net)
+        {
+            var pole = angler.NetHold;
+            (made.Wrist, made.Rotation, made.Thumb) = (pole.position + pole.rotation * onNet.Wrist, pole.rotation * onNet.Rotation, onNet.Thumb);
+            Copy(onNet.Bend, made.Bend);
+        }
         else if (job == Job.Fit)
         {
             // Lure, fly or float hangs from the fingertips.
@@ -130,7 +136,6 @@ public class Hands : MonoBehaviour
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 16 * angler.LineOpen;
             made.Wrist = angler.LineHand + eye.rotation * target.Wrist;
         }
-        else { Place(target, eye, made); made.Wrist = angler.Mouth + Vector3.up * 0.05f + eye.rotation * target.Wrist; }
         // Blend in the view's own space: turning the head must not drag the hand behind.
         float t = Mathf.SmoothStep(0, 1, crossed), open = Mathf.Sin(t * Mathf.PI);
         now.Wrist = Vector3.Lerp(from.Wrist, eye.InverseTransformPoint(made.Wrist), t) + new Vector3(-0.03f, -0.04f, 0) * open;
@@ -170,11 +175,11 @@ public class Hands : MonoBehaviour
         var fish = angler.Caught;
         // The thumb on the side the arm comes from.
         var back = Shoulder(eye, side) - fish.position;
-        var (easy, wrist) = HandHold.Pinched(side, -fish.forward, Vector3.ProjectOnPlane(back, fish.forward));
+        var (easy, wrist) = HandHold.Pinched(side, -angler.Out, Vector3.ProjectOnPlane(back, angler.Out));
         float drawn = angler.Drawing, twist = Mathf.Sin(Mathf.PI * drawn);
         var turned = fish.rotation * Quaternion.Euler(-28 * twist, 0, 24 * side * twist) * Quaternion.Inverse(fish.rotation);
         var turn = turned * easy;
-        var at = fish.position + fish.forward * (0.012f + 0.07f * drawn) + turned * wrist;
+        var at = fish.position + angler.Out * (0.012f + 0.07f * drawn) + turned * wrist;
         float open = Mathf.Sin(t * Mathf.PI);
         to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.04f * side, 0.05f, 0) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, turn, t);
@@ -268,6 +273,8 @@ public class Hands : MonoBehaviour
         Hold(onRod, 1, new Vector3(0, 0, 0.152f), Vector3.forward, new Vector3(0.985f, -0.17f, 0), 0.0125f, 1, 0.9f, 0.002f, 0.064f, 0, 1);
         // Left, for a two-handed cast: the same on the cork behind.
         Hold(onButt, -1, new Vector3(0, 0, 0.05f), Vector3.forward, new Vector3(-0.62f, -0.78f, 0), 0.0135f, 1, 0.75f, 0.002f, 0.084f, 0, 1);
+        // Left round the pole of the landing net, the thumb along it, the palm partly under it.
+        Hold(onNet, -1, Vector3.zero, Vector3.forward, new Vector3(-0.9f, -0.44f, 0), 0.0165f, 1, 0.8f, 0.002f, 0.07f, 0, 1);
         // Left on the crank: the knob between thumb, index and middle finger, a knob's width further open than for a hook.
         (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, new Vector3(0.93f, 0, -0.37f), new Vector3(0, 0.4f, -1));
         onCrank.Thumb = new Vector3(0.09f, -0.05f, 1);

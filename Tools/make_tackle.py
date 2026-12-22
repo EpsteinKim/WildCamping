@@ -389,18 +389,23 @@ made.append(s.done('indicator', 50))
 # and a soft bag of knotted cord. Origin in the middle of the hoop, the hoop flat in x z; the pole leaves the yoke at -z bent 40 degrees up
 # (as a net is held from a bank, the head then lies flat on the water); the end of the grip is at (0, 1.5 sin 40, -HR - 1.5 cos 40).
 s = Solid(); HR = .25
-s.ring((0, 0, 0), (0, 1, 0), HR, .0065, 'frame', steps=48, sides=8)
+s.ring((0, 0, 0), (0, 1, 0), HR, .008, 'netrim', steps=48, sides=8)  # bare aluminium: it catches the sky and reads on dark water and stones
 up = np.array((0, math.sin(math.radians(40)), -math.cos(math.radians(40)))); yoke = np.array((0, 0, -HR))
-s.tube([(0, 0, -HR + .03), yoke + (0, 0, -.025), yoke + up * .06], .011, 'frame', 10)  # the yoke where hoop and pole meet, bent
+s.tube([(0, 0, -HR + .03), yoke + (0, 0, -.025), yoke + up * .06], .011, 'netrim', 10)  # the yoke where hoop and pole meet, bent
 s.tube([yoke + up * .05, yoke + up * 1.5], lambda t: .0115 + .0015 * t, 'frame', 10)
 s.tube([yoke + up * 1.27, yoke + up * 1.51], .0165, 'cork', 12)
+made.append(s.done('net', 50))
+# The bag apart, with the same origin, so that the code can let it hang deeper under a fish's weight: knotted pale cord, a diamond-ish mesh of
+# 24 lines down and 8 round, a little thicker than real cord so that it reads at two metres against stones.
+s = Solid()
 def bag(a, t):  # a round the hoop, t from the rim (0) to the bottom (1): it sags back towards the pole a little
     r = HR * math.cos(t * math.pi / 2) ** .75
-    return (math.cos(a) * r, -.42 * math.sin(t * math.pi / 2) - .015, math.sin(a) * r - .04 * t)
-for k in range(20):
-    a = k * TAU / 20; s.tube([bag(a, t) for t in np.linspace(0, .97, 12)], .0014, 'cord', 4)
-for t in np.linspace(.12, .85, 6):
-    s.tube([bag(a, t) for a in np.linspace(0, TAU, 41)], .0012, 'cord', 4, caps=False)
-made.append(s.done('net', 50))
+    return (math.cos(a) * r, -.42 * math.sin(t * math.pi / 2) - .012, math.sin(a) * r - .04 * t)
+for k in range(24):
+    a = k * TAU / 24; s.tube([bag(a + .08 * math.sin(t * 9), t) for t in np.linspace(0, .97, 14)], .0018, 'cord', 4)
+for t in np.linspace(.1, .88, 8):
+    s.tube([bag(a, t) for a in np.linspace(0, TAU, 49)], .0016, 'cord', 4, caps=False)
+s.ring((0, -.004, 0), (0, 1, 0), HR, .0045, 'cord', steps=48, sides=6)  # the cord laced round the hoop
+made.append(s.done('netbag', 50))
 
 export(made)

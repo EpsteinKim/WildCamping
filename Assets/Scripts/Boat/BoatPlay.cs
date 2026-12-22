@@ -180,7 +180,7 @@ public static class BoatPlay
             int frames = Time.frameCount;
             var from = Here;
             while (Time.time - began < 14) { fastest = Mathf.Max(fastest, sim.Speed); yield return null; }
-            Log($"14 s of rowing: {(Here - from).magnitude:0.0} m, fastest {fastest:0.00} m/s, eye at most {worstStep:0.0} m/s, {(Time.time - began) / (Time.frameCount - frames) * 1000:0.0} ms a frame");
+            Expect((Here - from).magnitude > 8, $"14 s of rowing: {(Here - from).magnitude:0.0} m, fastest {fastest:0.00} m/s, eye at most {worstStep:0.0} m/s, {(Time.time - began) / (Time.frameCount - frames) * 1000:0.0} ms a frame");
             Ahead(62, 24);
             while (sim.Now != HullSim.Beat.Drive || sim.Phase < 0.6f) yield return null;
             yield return Shot("07-blade-pulling");
@@ -350,6 +350,7 @@ public static class BoatPlay
             }
             angler.Reel = false;
             Log($"fight ended {angler.Sim.Fish}, pulled with up to {pulled:0} N, the boat moved {(Here - start).magnitude:0.0} m, {Vector3.Dot(Here - start, way.normalized):0.0} m towards where it was hooked");
+            Expect(angler.Sim.Fish == FishState.Landed, "the old char landed");
             if (angler.Sim.Fish != FishState.Landed) yield break;
             for (float a = 0; a < 85; a += 60 * Time.deltaTime) { Ahead(a, 22); yield return null; } // turned at once, the line would be taken for lost
             yield return Wait(1.5f);

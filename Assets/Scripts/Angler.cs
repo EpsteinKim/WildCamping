@@ -437,7 +437,8 @@ public partial class Angler : MonoBehaviour
         if (Sim.Ledger) Bell?.Invoke(knock, Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
-        if ((lastTip - straight).sqrMagnitude > 9) { lastTip = tip = straight; NewRig(); } // moved far at once, by waking at camp: line and float come along
+        // Moved far at once, by waking at camp: line and float come along. The body too, not the tip alone: spun round within one slow frame it goes three metres, and a hooked fish was gone without a word.
+        if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { lastTip = tip = straight; NewRig(); }
         lastTip = straight;
         bendSpeed += ((pull + whip - bend) * 190 - bendSpeed * 16) * Mathf.Min(dt, 0.033f);
         bend = Vector3.ClampMagnitude(bend + bendSpeed * Mathf.Min(dt, 0.033f), 1.3f);

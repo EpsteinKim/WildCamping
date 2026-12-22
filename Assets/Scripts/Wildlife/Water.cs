@@ -151,9 +151,8 @@ public class Rings : Creature
         float t = o.age / o.life, wide = Mathf.Lerp(0.25f, o.reach, 1 - (1 - t) * (1 - t)) * 2;
         o.decal.regionSize = new Vector2(wide, wide);
         float height = o.height;
-        // Near the eye the water's mesh is finer than the ripples' heights allow for: a ring as high as it is drawn to read from afar
-        // folds there into black zigzags (its waves, 3.6 to the radius, are only centimetres apart while it is small). So close by
-        // no wave stands steeper than slope 1, about what the mesh there can follow; from 6 to 12 m off it is as high as before, which is where rises are read.
+        // No wave stands steeper than slope 0.45, near what a real ring has: steeper, its far slopes mirrored what lies below the horizon and it read as a
+        // black record on the water instead of sky (and near the eye it folded into black zigzags). From 12 to 25 m off up to 0.7, or a rise is not read from there.
         // The outermost wave is the steepest of a ring: it is the highest, and the ring's edge (WildlifeBuilder.Ring) closes it off within a sixth
         // of the radius, which steepens it by about a third again. And rings that lie over one another add their slopes: a released fish
         // leaves two at the same spot, one as it touches the water and one as it kicks off. Both count here.
@@ -162,11 +161,9 @@ public class Rings : Creature
             int over = 0;
             foreach (var other in pool)
                 if (other.age <= other.life && Flat(other.decal.transform.position, o.decal.transform.position) < (other.decal.regionSize.x + wide) / 2) over++;
-            // And at any distance no steeper than a real ring, slope 0.45: steeper, its far slopes mirrored what lies below the horizon and it read as a
-            // black record on the water instead of sky, lighter on one side of each wave and darker on the other.
             float wave = wide / 2 / 3.6f, steepest = 1.0f / 1.3f / Mathf.Max(1, over) * wave / (2 * Mathf.PI);
-            float near = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6, 12, Flat(o.decal.transform.position, w.eye.transform.position)));
-            height = Mathf.Min(Mathf.Lerp(height, Mathf.Min(height, steepest), near), steepest * 0.45f);
+            float slope = Mathf.Lerp(0.45f, 0.7f, Mathf.InverseLerp(12, 25, Flat(o.decal.transform.position, w.eye.transform.position)));
+            height = Mathf.Min(height, steepest * slope);
         }
         o.decal.amplitude = height * Mathf.Min(1, o.age * 12) * (1 - t) * (1 - t * 0.5f);
     }

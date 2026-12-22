@@ -102,7 +102,7 @@ public partial class Angler
         if (!Sim.Barred) { chafe = Mathf.Max(0, chafe - dt * 0.5f); return; }
         Teach("keel", "물고기가 배 밑으로 들어가 줄이 배에 쓸린다. 물고기 쪽으로 몸을 돌리고, 감기를 늦추세요", chafe == 0 ? "배 밑으로 들어갔다" : null);
         chafe += dt * Sim.Tension / 6;
-        bendSpeed += Random.insideUnitSphere * (Mathf.Min(Sim.Tension, 12) * 2.5f * dt);
+        bendSpeed += Random.insideUnitSphere * (Mathf.Min(Sim.Tension, 12) * 2.5f * Mathf.Sqrt(dt / 60)); // the root: thrown anew every frame, such knocks add up by it
         if (chafe > 7) Sim.Break();
     }
 }

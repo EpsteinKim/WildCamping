@@ -1912,6 +1912,144 @@ public static class TackleCheck
     });
 
 
+    /// Tools/unity.sh TackleCheck.Frames "FRAMES DONE": the same hands with the same dice at 30, 60 and 120 frames a second: the rod's bend while the
+    /// view turns and at a cast, how far a cast goes for the same hold, and the seconds to the bite and how long it lasts, for every rod.
+    public static void Frames() => Run("frames", 18.3, () =>
+    {
+        foreach (var w in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsSortMode.None)) if (w != angler.water && w != angler.pond) Object.DestroyImmediate(w); // the tarn's, never set up here
+        var inside = BindingFlags.Instance | BindingFlags.NonPublic;
+        void Set(string field, object to) => typeof(Angler).GetField(field, inside).SetValue(angler, to);
+        var lake = Shore(); var over = new Vector3(-10, 0.6f, 0);
+        var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f); // on the brook, accepted by MendStands
+        const float Turn = 60, Walk = 1.6f;
+        foreach (int rate in new[] { 30, 60, 120 })
+        {
+            float dt = 1f / rate;
+            void Tick() => angler.Tick(dt);
+            void Wait(float seconds) { for (int i = 0; i < Mathf.RoundToInt(seconds * rate); i++) Tick(); }
+            void Ready(Tackle what, bool wooden, int seed, Vector3 from, Vector3 to)
+            {
+                UnityEngine.Random.InitState(seed);
+                (angler.Hold, angler.Reel) = (false, false);
+                angler.TakeUp(what, true, wooden);
+                Stand(from, to);
+                Set("clock", 0f);
+                Wait(1.5f);
+            }
+            float Bent() => Of<Vector3>(angler, "bend").magnitude;
+
+            Ready(Tackle.Float, false, 1, lake, lake + over);
+            float most = 0, sum = 0; int n = 0;
+            for (int i = 0; i < rate; i++) { player.transform.Rotate(0, Turn * dt, 0); Tick(); most = Mathf.Max(most, Bent()); if (i >= rate / 2) { sum += Bent(); n++; } }
+            float after = 0;
+            for (int i = 0; i < rate / 2; i++) { Tick(); if (i > rate / 10) after = Mathf.Max(after, Bent()); }
+            Debug.Log($"FRAMES {rate} turning {Turn:0} deg/s: the rod's bend at most {most * 100:0.0} cm, steady {sum / n * 100:0.0} cm, springing after the stop {after * 100:0.0} cm");
+            Ready(Tackle.Float, false, 1, lake, lake + over);
+            (most, sum, n) = (0, 0, 0);
+            for (int i = 0; i < rate; i++) { player.transform.position += player.transform.right * (Walk * dt); Tick(); if (i >= rate / 2) { sum += Bent(); n++; } }
+            Debug.Log($"FRAMES {rate} walking {Walk} m/s: steady bend {sum / n * 100:0.0} cm");
+
+            foreach (var (what, wooden, name) in new[] { (Tackle.Float, false, "float"), (Tackle.Lure, false, "spoon"), (Tackle.Lure, true, "minnow") })
+                foreach (float hold in new[] { 0.1f, 0.4f, 0.8f, 1.2f })
+                {
+                    Ready(what, wooden, 1, lake, lake + over);
+                    angler.Hold = true; Wait(hold); float drawn = Bent(); angler.Hold = false;
+                    most = 0; float t = 0, whip = 0; Vector3 tipWas = Of<Vector3>(angler, "tip");
+                    while (t < 6 && !Of<bool>(angler, "splashed"))
+                    {
+                        Tick(); t += dt;
+                        var now = Of<Vector3>(angler, "tip"); whip = Mathf.Max(whip, (now - tipWas).magnitude / dt); tipWas = now;
+                        most = Mathf.Max(most, Bent());
+                    }
+                    Debug.Log($"FRAMES {rate} cast {name} held {hold}: {Flat(angler.Sim.FloatPosition - player.transform.position):0.00} m, down after {t:0.00} s, line {angler.Sim.LineLength:0.00} m, bend at most {most * 100:0} cm, tip at most {whip:0.0} m/s");
+                }
+
+            var far = new System.Collections.Generic.List<float>();
+            for (int k = 0; k < 12; k++)
+            {
+                Ready(Tackle.Float, false, 1, lake, lake + new Vector3(-10, 0.2f * k - 1, k - 6));
+                angler.Hold = true; Wait(0.1f); angler.Hold = false;
+                for (float t = 0; t < 6 && !Of<bool>(angler, "splashed"); t += dt) Tick();
+                far.Add(Flat(angler.Sim.FloatPosition - player.transform.position));
+            }
+            Debug.Log($"FRAMES {rate} flicked 12 ways: {far.Average():0.00} m on average, {far.Min():0.00} to {far.Max():0.00}");
+
+            // To the bite, and how long it can be struck: let go by unstruck.
+            foreach (var (what, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "spoon"), (Tackle.Fly, "fly on the brook"), (Tackle.Fly, "fly on the lake") })
+            {
+                int came = 0, took = 0, snagged = 0, hooked = 0; float toCome = 0, toTake = 0, window = 0, dragged = 0, laid = 0, laid2 = 0; int wet = 0;
+                const int Seeds = 40;
+                for (int seed = 1; seed <= Seeds; seed++)
+                {
+                    bool brook = name.EndsWith("brook"), fly = what == Tackle.Fly;
+                    // Every seed another cast: by the same hands the line would lie the same forty times.
+                    var to = stand + Quaternion.Euler(0, seed % 8 * 3 - 10, 0) * way * 11; to.y = global::Brook.Level(to) + 0.6f;
+                    float beat = 0.399f + seed / 5 * 0.0333333f;
+                    Ready(what, false, seed, brook ? stand : lake, brook ? to : lake + (fly ? Quaternion.Euler(0, seed % 8 * 3 - 10, 0) * over : over));
+                    var line = angler.FlyCast;
+                    if (fly)
+                        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; for (float s = 0; s < beat || s < 1.7f && line.Straight < 0.8f; s += dt) Tick(); }
+                    else { angler.Hold = true; Wait(0.9f); angler.Hold = false; Wait(3); }
+                    if (fly) { Wait(1.5f); float l = Flat(line.Fly - player.transform.position); laid += l; laid2 += l * l; }
+                    float t = 0, open = 0; bool coming = false, taken = false, snag = false;
+                    for (; t < (brook ? 20 : fly ? 40 : 60) && !taken; t += dt)
+                    {
+                        if (what == Tackle.Lure) angler.Reel = Mathf.Repeat(t, 2) < 1.2f && angler.Sim.LineLength > 4;
+                        Tick();
+                        snag |= angler.Sim.Stuck;
+                        if (fly && line.Wet && !line.Casting) { dragged += angler.Dragging; wet++; }
+                        bool now = what == Tackle.Float ? angler.Sim.Fish is FishState.Approaching or FishState.Nibbling : angler.Pursuit != null;
+                        if (now && !coming) { coming = true; came++; toCome += t; }
+                        taken = what == Tackle.Float ? angler.Sim.Fish == FishState.Taking : angler.Pursuit?.State == ChaseState.Taken;
+                    }
+                    if (snag) snagged++;
+                    if (!taken) continue;
+                    took++; toTake += t;
+                    angler.Reel = false;
+                    while (open < 10 && (what == Tackle.Float ? angler.Sim.Fish == FishState.Taking : angler.Pursuit?.State == ChaseState.Taken)) { Tick(); open += dt; }
+                    window += open;
+                }
+                Debug.Log($"FRAMES {rate} {name}: of {Seeds} came {came} after {toCome / Mathf.Max(1, came):0.00} s, took {took} after {toTake / Mathf.Max(1, took):0.00} s, open {window / Mathf.Max(1, took):0.000} s, snagged {snagged}" + (wet > 0 ? $", drag {dragged / wet:0.000} m/s, fly {laid / Seeds:0.00} m out, spread {Mathf.Sqrt(Mathf.Max(0, laid2 / Seeds - laid / Seeds * laid / Seeds)):0.00}" : ""));
+            }
+        }
+        Debug.Log("FRAMES DONE");
+    });
+
+
+    /// Tools/unity.sh TackleCheck.FlyFrames "FLYF DONE": how far the fly goes at five frame rates, thrown 150 times by hands that follow the straightened line a little late, never the same.
+    public static void FlyFrames() => Run("flyframes", 18.3, () =>
+    {
+        foreach (var w in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsSortMode.None)) if (w != angler.water && w != angler.pond) Object.DestroyImmediate(w);
+        var lake = Shore(); var over = new Vector3(-10, 0.6f, 0);
+        foreach (int rate in new[] { 30, 45, 60, 90, 120 })
+        {
+            float dt = 1f / rate; var all = new System.Collections.Generic.List<float>(); float loaded = 0, seconds = 0; int never = 0;
+            for (int seed = 0; seed < 150; seed++)
+            {
+                (angler.Hold, angler.Reel) = (false, false);
+                angler.TakeUp(Tackle.Fly, true);
+                var dice = new System.Random(seed); float Of01() => (float)dice.NextDouble();
+                Stand(lake, lake + Quaternion.Euler(0, Of01() * 30 - 15, 0) * new Vector3(-10, 1.4f * Of01() - 0.4f, 0));
+                typeof(Angler).GetField("clock", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 0f);
+                for (int i = 0; i < 1.5f * rate; i++) angler.Tick(dt);
+                var line = angler.FlyCast;
+                for (int stroke = 0; stroke < 4; stroke++)
+                {
+                    // The hands follow some time after the line has straightened, never the same.
+                    angler.Hold = stroke % 2 == 0; float late = 0.05f + 0.25f * Of01(), felt = -1, s = 0;
+                    for (; s < 0.4f || s < 2 && (felt < 0 || s < felt + late); s += dt) { angler.Tick(dt); if (felt < 0 && s > 0.3f && line.Straight > 0.8f) felt = s; }
+                    seconds += s; loaded += line.Loaded; if (felt < 0) never++;
+                }
+                for (int i = 0; i < 1.5f * rate; i++) angler.Tick(dt);
+                all.Add(Flat(line.Fly - player.transform.position));
+            }
+            all.Sort();
+            Debug.Log($"FLYF {rate}: average {all.Average():0.00} m, middle {all[75]:0.00}, loaded {loaded / 600:0.00}, never straight {never}, strokes {seconds / 600:0.00} s, a tenth under {all[15]:0.0}, a tenth over {all[135]:0.0}");
+        }
+        Debug.Log("FLYF DONE");
+    });
+
+
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>
     {

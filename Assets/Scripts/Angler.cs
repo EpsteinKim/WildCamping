@@ -442,15 +442,23 @@ public partial class Angler : MonoBehaviour
         // A soft take is a fish mouthing the lure or fly without turning away: small sharp taps down the line, two or three a second, for as long as it holds it.
         if (SoftTake && Sim.Line.Length > 1) pull += (Sim.Line[1] - Sim.Line[0]).normalized * (0.35f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 16)), 8));
         if (Sim.Ledger) Bell?.Invoke(knock, Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip
-        var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
+        // By the tip's speed, as at 60 frames a second: its way in one frame bent the rod twice as far at 30 and half as far at 120.
+        float sixtieth = 1 / 60f / dt;
+        if (Flying) sixtieth = Mathf.Min(sixtieth, 1); // not made more over 60: fly casts then collapsed far oftener (TackleCheck.FlyFrames), and without it go as far as at 60
+        var whip = Vector3.ClampMagnitude((lastTip - straight) * (0.8f * sixtieth), 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
         // Moved far at once, by waking at camp: line and float come along. The body too, not the tip alone: spun round within one slow frame it goes three metres, and a hooked fish was gone without a word.
         if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { fell ??= Fighting ? "넘어지며 물고기를 놓쳤다" : Holding && !Kneeling ? "넘어지며 들고 있던 물고기를 놓쳤다" : null; lastTip = tip = straight; NewRig(); }
         // Said once the picture is back: the dark lies over the words too.
         if (fell != null && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { Hint.Drop("걸렸다!", "hooked"); Say(fell); fell = null; }
         lastTip = straight;
-        bendSpeed += ((pull + whip - bend) * 190 - bendSpeed * 16) * Mathf.Min(dt, 0.033f);
-        bend = Vector3.ClampMagnitude(bend + bendSpeed * Mathf.Min(dt, 0.033f), 1.3f);
+        // In steps of about a sixtieth, one at 60 frames a second, so that it swings the same at any other.
+        int steps = Mathf.Max(1, Mathf.RoundToInt(dt * 60));
+        for (int i = 0; i < steps; i++)
+        {
+            bendSpeed += ((pull + whip - bend) * 190 - bendSpeed * 16) * (dt / steps);
+            bend = Vector3.ClampMagnitude(bend + bendSpeed * (dt / steps), 1.3f);
+        }
         tip = BuildRod();
 
         waterAt = WaterAt(Sim.FloatPosition);

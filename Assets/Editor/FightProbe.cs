@@ -61,4 +61,49 @@ public static class FightProbe
                 Debug.Log($"FIGHT {s.name} {kg:0.00} kg, {strength:0} N, {s.nature}: landed {landed}, hook thrown or lost {threw}, broke {broke}, strike missed {spat}, no take {other}" + (trace != null ? "\n" + trace : ""));
             }
     }
+
+    /// Tools/unity.sh FightProbe.Rates "RATES DONE": the same fights with the same dice at 30, 60 and 120 frames a second: landed, the seconds from
+    /// the bait's lying there to the take, how long the take may be struck, and the length of the fight.
+    public static void Rates()
+    {
+        const int Seeds = 20; // a fight is thousands of steps of the whole rope: 200 took four minutes a kind
+        foreach (var s in Species.All)
+            foreach (var h in s.haunts.Where(h => h.large > 0).GroupBy(h => h.ledger).Select(g => g.First()))
+            {
+                float kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(0.5f, h.rare)), strength = s.might + (h.pull > 0 ? h.pull : s.pull) * kg;
+                var line = $"RATES {s.name}{(h.ledger ? " ledger" : "")} {kg:0.00} kg:";
+                foreach (int rate in new[] { 30, 60, 120 })
+                {
+                    int landed = 0, broke = 0, takes = 0;
+                    float came = 0, window = 0, fought = 0;
+                    for (int seed = 1; seed <= Seeds; seed++)
+                    {
+                        FishingSim Taken(out float after)
+                        {
+                            var sim = new FishingSim(Tip, 0, seed, ledger: h.ledger) { Bottom = 3 };
+                            if (h.ledger) sim.Floor = -3;
+                            sim.Cast(new Vector3(2, 8, 13));
+                            for (int i = 0; i < 9 * rate; i++) sim.Tick(1f / rate, Tip, 0, 0);
+                            after = 0;
+                            if (!sim.SendFish(sim.HookPosition + new Vector3(2, h.ledger ? 0 : -0.5f, 2), kg, strength, s.nature)) return null;
+                            for (; after < 60 && sim.Fish != FishState.Taking; after += 1f / rate) sim.Tick(1f / rate, Tip, 0, 0);
+                            return sim.Fish == FishState.Taking ? sim : null;
+                        }
+                        if (Taken(out float wait) is not { } left) continue;
+                        takes++;
+                        came += wait;
+                        while (left.Fish == FishState.Taking) { left.Tick(1f / rate, Tip, 0, 0); window += 1f / rate; }
+                        var sim = Taken(out _);
+                        for (int i = 0; i < 0.4f * rate; i++) sim.Tick(1f / rate, Tip, 0, 0);
+                        sim.Strike();
+                        float t = 0;
+                        for (; t < 180 && sim.Fish == FishState.Hooked; t += 1f / rate) sim.Tick(1f / rate, Tip, 0, sim.Tension < 7 ? Angler.Winding : 0);
+                        if (sim.Fish == FishState.Landed) { landed++; fought += t; } else if (sim.LineBroken) broke++;
+                    }
+                    line += $"  | {rate}: takes {takes}, landed {landed}, broke {broke}, came {came / Mathf.Max(1, takes):0.00} s, window {window / Mathf.Max(1, takes):0.000} s, fight {fought / Mathf.Max(1, landed):0.0} s";
+                }
+                Debug.Log(line);
+            }
+        Debug.Log("RATES DONE");
+    }
 }

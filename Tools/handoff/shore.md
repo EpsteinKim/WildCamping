@@ -12,17 +12,22 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - ShoreBuilder: cobbles along the waterline of the camp's shore, the tarn and the plunge pool; a line of straw, leaves and twigs above the water; driftwood; sunk leaves behind the brook's stones. Models and grain come from Tools/make_shore.py, no source.
 - Bait stone (TackleBuilder.StreamStone): the stream's material cuts away meshes without vertex colours, so the stone in the hand was invisible. It has its own material now.
 - Dead firs (Tools/make_dead_firs.py, no longer in make_places.py): the old model had lost the branches that bore its twigs, at every level of detail, so all 26 trees had twigs in the air. Branches are now grown from inside the trunk, once per level. Positions, colliders and haunts are as they were.
+- Plunge pool: `Brook.Channel` had heaped a dry gravel bar into it, 2 to 5 m in from the outflow, where the pool is 1.5 to 2 m deep; every build so far has it. Gone, so the world must be built anew (terrain heights). The stream opens the sill, the bottom shows, soaked stones reach about a metre out of the water. The terrain under the pool lies 15 cm below the stones. SpeciesPlay and HoldingCheck stood on the bar and now stand on the bank (Place(-4, 18.8)).
+- Rock behind the fall: blocks run into each other (`Relief`) instead of ending a column wide, which drew black steps. Wet moss is matt and grows closer to the fall. The black wall in older pictures was ShoreCheck not telling the shaders the fall's light; it does now, and leaves out the mist, which needs a running game.
 
 ## Look for in the built game
+- Plunge pool: casting from the bank to the fall and landing a fish at the outflow, now that the bar is gone; the stance of SpeciesPlay's lenok picture; HoldingCheck's fly casts into the pool (not run).
 - Frame time at the camp's shore and at the tarn: not measured. Cobbles and litter cast no shadows, in 16 m pieces that stop at some 90 m and 30 m.
 - Pieces of litter or cobbles popping while walking.
 - The bait stone in the hands when turning stones for larvae.
 - The silt tails in rain and at dusk.
 
 ## Weak
+- Plunge pool at noon: the wall's shadow cuts the water in two and the shaded half stays dark; the sunlit shallows are very bright. The front of the ledge behind the fall is smooth.
+- A fish that holds right at the pool's floor may sink up to 9 cm into the stones, because fish read the terrain (in the brook it was so before).
 - No light net on the lake's bed in edit mode, although WorldBuilder.Lake has caustics on. Look for it in the built game before adding one to Ground.hlsl.
-- The walking check covers the camp's shore only, not the tarn or the plunge pool. Cobbles have no colliders; at the pool two pieces of driftwood do.
+- The walking check covers the camp's shore only, not the tarn. The way behind the fall: `ShoreCheck.Fallside`, passes on both sides. Cobbles have no colliders; at the pool two pieces of driftwood do.
 - Undercut banks were left out on purpose: no fish holds there in the code.
 
 ## Checks
-`Tools/unity.sh ShoreCheck.Lake "SHORE SEEN"`, `.Running`, `.Evening`: pictures. `Tools/unity.sh ShoreCheck.Walk "SHORE WALKED"`: the player's body along 100 steps of shore each way, with and without the new colliders.
+`Tools/unity.sh ShoreCheck.Lake "SHORE SEEN"`, `.Running`, `.Pool`, `.Evening`: pictures. `Tools/unity.sh ShoreCheck.Fallside "LEDGE CHECKED"`: results in Logs/ledge.txt. `Tools/unity.sh ShoreCheck.Walk "SHORE WALKED"`: the player's body along 100 steps of shore each way, with and without the new colliders.

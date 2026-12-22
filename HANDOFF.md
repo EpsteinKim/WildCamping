@@ -1,39 +1,42 @@
-# 인계 (2026-12-22 23시 반)
+# 인계 (2026-12-23 1시)
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
-## 지금 멈춘 자리 (2026-12-22 23시 반. 가장 먼저 읽는다)
+## 지금 멈춘 자리 (2026-12-23 1시. 가장 먼저 읽는다)
 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량은 `Tools/usage.sh`(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).
 
 **어디에 무엇이 있나**
-- `main`과 `Builds/Play`는 **b6200b4d**(옛 것은 Builds/old/Play-9023cc02.app, Play-23a382b2.app). 모두 push됨.
-- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 b6200b4d, `Builds/Before.app`은 9023cc02.
+- `main`과 `Builds/Play`는 **3cfc0d0b**(옛 것은 Builds/old/Play-b6200b4d.app, Play-9023cc02.app). 모두 push됨.
+- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 3cfc0d0b, `Builds/Before.app`은 b6200b4d.
 - 그 작업 폴더들에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
 - 다시 시작하면 `Tools/hide.sh`를 뒤에서 켠다.
 - 빌드한 게임이 ~/Desktop의 파일을 열면 맥이 허용 창을 띄우고, 그 창이 닫힐 때까지 게임도 유니티도 모두 멈춘다(2026-12-22 18:57~19:49). 창은 사용자만 답한다. 시험 폴더와 벤치는 `Tools/outside.sh`로 ~/Library/Caches/WildCampingRuns에 두고 Logs에는 바로가기만 남긴다.
 
-**b6200b4d 빌드의 시험 (2026-12-22 23시 반. 바뀐 것만 돌림. ledger, old-save, 배는 9023cc02에서, lure와 pool은 23a382b2에서 통과)**
-- 통과: 단위 시험 270개, `first`와 `first-pad`(피라미 72 g, 무지개송어 1.1 kg을 끌어올림. 안내는 모두 제때), `net`과 `net-pad` 전부(뭍으로 돌아서면 뜰채가 들어가지 않음), hands-net, follow, spawn.
-- WRONG 하나: `fly`의 받아들여지는 고치기. 고른 자리가 하나뿐이고 줄이 다 물에 놓이지 않았다. 빌드에서 고쳐지는 모습은 아직 아무도 못 봄.
-- 프레임: 물가 9.6, 9.9 ms(Before 9.8, 9.7).
-- 보지 않은 것: 산란하는 붕어의 등과 개울 고리의 저녁과 밤을 빌드에서, 구름이 닫히고 열릴 때 물의 반짝임이 한 번에 꺼지고 켜지는 순간, 진짜 마우스와 트랙패드의 휠. 산란 사진(비 오는 아침)에서 먼 물이 희게 자글거린다: shore가 보는 중.
+**3cfc0d0b 빌드의 시험 (2026-12-23 0시 반. 바뀐 것만 돌림. net, net-pad, first-pad, hands-net, follow는 b6200b4d에서, ledger, old-save, 배는 9023cc02에서, lure와 pool은 23a382b2에서 통과)**
+- 통과: 단위 시험 270개, first(무지개송어 0.5 kg), spawn. 비 오는 먼 호수가 희고 검게 자글거리지 않는다.
+- WRONG 하나: `fly`의 받아들여지는 고치기(고정한 네 자리를 시험이 물이 아니라고 읽음). 게임의 고치기는 편집기에서 132번 가운데 14번 받아들여졌다(MendStands). 더 쫓지 않기로 하고 그 부분을 시험에서 걷는 중.
+- 프레임: 물가 9.9, 10.0 ms(Before 9.8, 10.0), 비 오는 물가 10.8, 10.9(10.6, 10.8).
+- 보지 않은 것: 얕은 물에서 1분 기다리면 나오는 말(컴파일만), 빗속에서 퍼지는 고리의 움직임, 산란하는 붕어의 등, 개울 고리의 저녁과 밤, 구름이 닫히고 열릴 때 물의 반짝임이 한 번에 꺼지고 켜지는 순간, 진짜 마우스와 트랙패드의 휠.
 
-**사용자가 정할 손맛 둘 (2026-12-22에 물음. 답이 있을 때까지 넣지 않는다. 둘 다 넣기를 권했음)**
-- 감고 있는 동안은 늘어진 줄의 시간을 세지 않기(FishingSim의 slackTime, reel > 0). 안내대로 감기만 해도 가벼운 물고기가 다가오면 2.5초 뒤 바늘이 빠진다: 산천어 0.15 kg은 100번에 59번(FightProbe), 9023cc02의 first에서는 두 번 다(종은 적히지 않음). 넣으면 산천어 41에서 100, 나머지는 그대로.
-- 홱 돌 때 찌가 끌려옴(180도 0.25초에 33 m, 90도 0.3초에 5.9 m): 찌의 속도를 10 m/s로 막으면 4.0, 3.6 m. 개울 물살, 봉돌, 팽팽한 줄에서 헛챈 때는 재지 않음. 재는 코드와 기록은 review 폴더의 Logs/old/review-probe/DragProbe-*.
+**사용자가 정할 셋 (2026-12-22에 물음. 답이 있을 때까지 넣지 않는다)**: 가지 `feel-1223`에 커밋 하나씩, 시험까지 되어 있다. 답이 오면 그 커밋만 cherry-pick.
+- 25fab905 감고 있는 동안은 늘어진 줄로 바늘이 빠지지 않음(권함): 안내대로만 해도 0.15 kg 산천어를 100번에 59번 놓치던 것.
+- 9d71a296 홱 휘두른 대에 찌가 날아가지 않음, 10 m/s까지(권함): 90도 0.3초에 5.9 m 끌리던 것이 3.6 m.
+- 23d350cf 피라미가 낮에 1.6 m가 아니라 1.0 m부터(그대로 두기를 권함): 낮의 얕은 물가는 더 멀리 던지라고 일부러 비워 둔 것(SpeciesTests).
+
+**재어서 닫은 것**: 방법 사이의 균형(HoursProbe.Landed: 날벌레를 모르면 마른 파리는 가장 나은 다른 방법의 0.9배, 알면 1.2배. 바꾸지 않음). 줄 고치기를 권하는 말은 효과가 없어 걷음(4ee14c1f). 야영지 둘레에서 6 m 던지기의 86%는 한낮에 빈 물(DeadWater).
 
 **다음 빌드** (build-1222 폴더에서. 옛 앱은 먼저 `Builds/old/`로 mv, 지금 것은 Before.app으로)
 `export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 origin/integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh; Tools/check_species.sh; Tools/check_tackle.sh pool`, 배는 WildCamping.app을 `cp -Rc`로 Builds/Boat.app에 두고 `Tools/check_boat.sh -s launch fish home`, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views deep,shore`(비는 `-hour 36.68`).
 통과하면: Play가 실행 중이 아닌지 `pgrep -f "Builds/Play/WildCamping.app"`, 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:main`, 이 글 고치기.
 
-**그 뒤에 할 것**: 줄을 고칠 때 휜 부분이 한 프레임에 넘어가는 것, 담근 뜰채가 빙 돌 때 옆자리로 한 번에 옮겨지는 것, 뜬 지 0.2초에 챙긴 물고기가 그물을 뚫는 것.
+**그 뒤에 할 것**: 줄을 고칠 때 휜 부분이 한 프레임에 넘어가는 것, 뜬 지 0.2초에 챙긴 물고기가 그물을 뚫는 것.
 
 **사용자가 정할 것** (답을 기다리지 않고 지금 게임 그대로 둔다): 줄 굵기, 밑밥, 개울 버들치, 깊은 숲에서 보이는 것 덜기, `fish-fights-trout-char`(5ea47aa), 설정의 "초당 장면" 30을 직접 바꿨는지. 소리는 사람이 들어 봐야 한다(한낮 호숫가 2분).
 
 **담당이 하는 일** (작업 폴더는 .claude/worktrees 아래)
-- method(agent-a37970846b364c4e6, first-1223): fly 시험의 자리를 편집기에서 실제로 고쳐진 자리로 고정하기.
-- shore(agent-aedfbc5440bc7af81, shore-1222): 비 오는 날 먼 물의 희고 자글거리는 반짝임.
-- review(agent-ae92feafae012dad5, review-1222): 쉼.
+- method(agent-a37970846b364c4e6): fly 시험에서 고치기 자리를 걷기.
+- shore(agent-aedfbc5440bc7af81, shore-1222): 산정 호수의 새벽 비가 갈색인 것.
+- review(agent-ae92feafae012dad5, review-1222): 담근 뜰채가 옆자리로 한 번에 옮겨지는 것.
 - fish(agent-afbf5d79e7f31ba6b), notebook(agent-a6e85f35b0e8ac238), hands(agent-a07abb83ffbe677b3), sound(agent-a61bcec8dfa2391e2): 쉼.
 
 ## 사용자가 정한 것

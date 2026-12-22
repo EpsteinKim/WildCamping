@@ -292,6 +292,7 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
             // An eel is never straight: its rear half hooks up towards the wrist, one way and, slowly, the other.
+            if (writhes && k == 0) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
             if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(14, 26, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.35f) / 0.5f);
         }
         Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(7, 20, Life) + effort * 6) * gait.flare);
@@ -342,9 +343,10 @@ public class Fish : MonoBehaviour
 
     /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
     /// and up is the fish's back. As Stem is for the tail. For the eel above all.
-    public Pose Neck { get { Bind(); return new(spine[0].position, Quaternion.LookRotation(transform.position - spine[0].position, transform.up)); } }
+    /// It lies 0.17 of the length behind the snout (`hands`: there a fist round it does not cover the head), on the body's line, which is straight there.
+    public Pose Neck { get { Bind(); var at = transform.TransformPoint(0, 0, -0.17f); return new(at, Quaternion.LookRotation(transform.position - at, transform.up)); } }
     /// The body's half thickness there, metres: an eel's is about a fortieth of its length, a deep-bodied fish's far more.
-    public float NeckThick => Length * (Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind).waves > 8 ? 0.024f : 0.06f);
+    public float NeckThick => Length * (Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind).waves > 8 ? 0.0225f : 0.06f);
 
     void Bend(float dt, float stiffness, float damping, float nod, float open)
     {

@@ -134,26 +134,50 @@ public partial class Angler
     /// Where the left hand holds the end of the pole before it bends down (Stoop); the pitch of the view does not move it.
     Vector3 Grip => eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.22f, -0.32f, 0.5f);
 
-    /// The middle of the hoop in the water, at the end of the pole from the left hand and a little to the left; null where it cannot reach.
-    /// Free of the pitch of the view: looking up or down does not move it, turning and walking do.
+    /// The middle of the hoop in the water, at the end of the pole from the left hand and a little to the left, or beside a stone that lies there; null
+    /// where it cannot reach. Free of the pitch of the view: looking up or down does not move it, turning and walking do.
     Vector3? NetHoop()
     {
-        if (NetReach.Hoop(Grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } at)
-        {
-            NetWhy = $"none: the hand {Grip.y - waterAt:0.00} m over the water, out of reach even bent";
-            NetBend = 0;
-            return null;
-        }
+        var grip = Grip;
+        (NetBend, netDeep) = (0, float.NaN);
+        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } ahead) return null;
         NetBend = bend;
-        NetWhy = $"{(GroundAt(at) < waterAt - (netDown ? 0.12f : 0.22f) ? "at" : "none: too shallow at")} {at}, water {waterAt - GroundAt(at):0.00} m deep there, bent {bend:0.00}";
         // Shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before. Once sunk, a step on does not take it out.
-        return GroundAt(at) < waterAt - (netDown ? 0.12f : 0.22f) ? at : null;
+        float least = netDown ? 0.12f : 0.22f;
+        // Once in the water it stays on the side it was put, as long as there is room.
+        for (int i = netDown ? -1 : 0; i < Asides.Length; i++)
+        {
+            float aside = i < 0 ? netAside : Asides[i];
+            var at = grip + Quaternion.Euler(0, aside, 0) * (ahead - grip);
+            float deep = Room(at, least);
+            if (float.IsNaN(netDeep) || deep > least) (netAt, netDeep) = (at, deep);
+            if (deep <= least) continue;
+            netAside = aside;
+            return at;
+        }
+        return null;
+    }
+
+    static readonly float[] Asides = { 0, 10, -10, 20, -20 }; // degrees; to the right first, where the rod's tip is
+    static readonly Vector3[] Rim = System.Array.ConvertAll(new[] { -1, 0, 4, 2, 6, 1, 3, 5, 7 }, i => i < 0 ? Vector3.zero : Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 0.25f); // with four sides only, a stone's corner came in between
+    float netAside, netDeep;
+    Vector3 netAt;
+
+    /// How deep the water is over the bed and over any stone or log under the hoop, which the terrain does not know; no deeper than `least` is all that is asked.
+    float Room(Vector3 at, float least)
+    {
+        float deep = waterAt - GroundAt(at);
+        for (int i = 0; i < Rim.Length && deep > least; i++)
+            if (Physics.Raycast(at + Rim[i] + Vector3.up * 3, Vector3.down, out var hit, 3.25f, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) && hit.collider is not (TerrainCollider or CharacterController))
+                deep = Mathf.Min(deep, waterAt - hit.point.y);
+        return deep;
     }
 
     const string NetWords = "F로 뜰채를 담가 큰 물고기를 뜰 수도 있습니다";
 
     /// Where NetHoop put the hoop last, or why it could not: for the plays that check it.
-    public string NetWhy { get; private set; } = "not asked";
+    public string NetWhy => float.IsNaN(netDeep) ? $"none: the hand {Grip.y - waterAt:0.00} m over the water, out of reach even bent"
+        : $"{(netDeep > (netDown ? 0.12f : 0.22f) ? "at" : "none: too shallow at")} {netAt}, water {netDeep:0.00} m deep there, bent {NetBend:0.00}, aside {netAside:0}";
 
     /// How far down the angler bends to put the net in, in metres: from a rock or a high bank the hand goes lower (NetReach).
     public float NetBend { get; private set; }

@@ -9,6 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 public partial class Angler : MonoBehaviour
 {
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin;
+    public Material cordSkin; // the landing net's cord, kept a pixel wide far off (TackleBuilder.Cord)
     public Fish[] fishes; // one for each of Species.Models
     public GameObject handle;
     public GameObject tackle; // spoon, minnow, fly, float and fly reel from Tools/make_tackle.py; without it they are made of primitives, as in the tests
@@ -838,7 +839,8 @@ public partial class Angler : MonoBehaviour
         if (Big || bagged != null && !Eel) // out of the net straight into both hands, never onto the line
         {
             var (at, lie) = Armful();
-            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t), lie, dt);
+            // Out of the bag it is lifted up over the rim first, not drawn through the mesh.
+            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t) + Vector3.up * (bagged != null ? 0.4f * Mathf.Sin(Mathf.Min(1, t * 1.6f) * Mathf.PI) : 0), lie, dt);
             (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
             ToMouth(n, bagged != null ? 1 : t);
             return;

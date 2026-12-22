@@ -184,6 +184,43 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The drowned wood from 80, 120, 180 and 300 m, in a small window and at 1440p: the upper row without Twigs.hlsl, the lower with it.
+    public static void TwigsFar() => Far("noon", 12);
+    public static void TwigsFarDusk() => Far("dusk", 18.6);
+    static void Far(string name, double hours)
+    {
+        Open();
+        var wood = new[] { "deadwood", "lies_wood_wet", "lies_wood_dry" }.Select(n => UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/{n}.mat")).ToArray();
+        Object.FindAnyObjectByType<Day>().Show(hours);
+        var mid = new Vector3(Sites.Bay.x, 5, Sites.Bay.y);
+        var way = Vector3.Normalize(new Vector3(994.75f, 5, 105.58f) - mid);
+        cam.transform.position = mid + way * 180;
+        trees.Spawn();
+        foreach (var (w, h) in new[] { (1280, 720), (2560, 1440) })
+        {
+            cam.targetTexture = rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Settings.Fit(w, h);
+            int wide = w / 4, high = h / 4;
+            var strip = new Texture2D(wide * 4, high * 2, TextureFormat.RGB24, false);
+            for (int row = 0; row < 2; row++)
+            {
+                foreach (var m in wood) if (row == 1) m.EnableKeyword("_TWIGS"); else m.DisableKeyword("_TWIGS");
+                for (int i = 0; i < 4; i++)
+                {
+                    var at = mid + way * new[] { 80, 120, 180, 300 }[i];
+                    cam.transform.position = new Vector3(at.x, Mathf.Max(0, ground.SampleHeight(at) + Landscape.Bottom) + 1.65f, at.z);
+                    cam.transform.LookAt(mid);
+                    for (int k = 0; k < 10; k++) cam.Render();
+                    RenderTexture.active = rt;
+                    strip.ReadPixels(new Rect(w / 2 - wide / 2, h / 2 - high / 2, wide, high), i * wide, (1 - row) * high);
+                    RenderTexture.active = null;
+                }
+            }
+            File.WriteAllBytes($"{folder}/far-{name}-{h}.jpg", strip.EncodeToJPG(95));
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;

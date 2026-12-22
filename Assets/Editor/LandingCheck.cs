@@ -441,15 +441,17 @@ public static class LandingCheck
         Object.DestroyImmediate(sheet); small.Release();
     }
 
-    /// Fish in the hand from the player's eye, as sheets of 8 frames over two seconds: the eel, a trout, a carp, a minnow.
+    /// Fish in the hand from the player's eye, as sheets of 8 frames over two seconds, and held in the water until it swims off: small ones, trout and heavy ones.
     public static void HoldStrips()
     {
         Open(33.5);
-        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("잉어", 1.5f), ("피라미", 0.06f) })
+        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("곤들매기", 0.6f), ("잉어", 3.5f), ("메기", 3), ("피라미", 0.06f), ("빙어", 0.02f) })
         {
             Land(kind, kg, 0.6f);
             Strip($"hold-{Species.Of(kind).model}", s => Step(s));
-            Release(); Step(12);
+            Step(0.5f); Release(); Step(1.2f);
+            Strip($"water-{Species.Of(kind).model}", s => Step(s * 1.6f));
+            Step(12);
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }

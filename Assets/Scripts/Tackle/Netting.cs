@@ -36,7 +36,7 @@ public partial class Angler
         if (hoop == null) netDown = false;
         else if (Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)
         {
-            Hint.Once("net", "큰 물고기는 뜰채로: F로 담그고 감아 테 위로 이끄세요");
+            Hint.Once("net", "F로 뜰채를 담가 큰 물고기를 뜰 수도 있습니다");
             Hint.Offer(netDown ? "오른쪽 버튼  감기        대를 들어 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }

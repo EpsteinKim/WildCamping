@@ -270,7 +270,7 @@ public static class InputPlay
         // --- the landing net: offered, never required
 
         /// A tired trout of 1.5 kg on the float rod by day at a lake shore deep enough for the net: from the flat shore landed in the net with the eyes
-        /// raised 30 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back (F twice): at the tip;
+        /// raised 45 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back (F twice): at the tip;
         /// then from a bank about half a metre over the water, landed in the net again.
         IEnumerator Net()
         {
@@ -329,9 +329,9 @@ public static class InputPlay
                     Expect(down && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\""
                         + (down ? "" : $"; eye {eye.y - water:0.00} m over the water, ground {Ground(player.transform.position) - water:0.00}, bent {angler.NetBend:0.00}, stamina {angler.Sim.Stamina:0.00}, fish {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, offer \"{shown.GetValue(FindAnyObjectByType<Hint>())}\""));
                     yield return Wait(1);
-                    walker.Pitch = -30; // the eyes raised, as "over the net" invites
+                    walker.Pitch = -45; // the eyes raised, as "over the net" invites; at 30 a stand level with the lake would have kept the net even when it hung on the view
                     yield return Wait(0.5f);
-                    if (down) Expect((bool)Of("netDown"), $"{how}: looking up 30 degrees leaves the net in the water");
+                    if (down) Expect((bool)Of("netDown"), $"{how}: looking up 45 degrees leaves the net in the water");
                     yield return Shot($"{round}-sunk");
                     if (round == 2 && down)
                     {

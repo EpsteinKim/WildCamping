@@ -109,7 +109,7 @@ public partial class Angler : MonoBehaviour
     /// What is known of the kind that is at the bait or on the hook.
     public Species Who => Species.Of(kind) ?? Species.All[0];
     Vector3 stood;
-    bool fell; // with a fish on, and it has not been said yet
+    string fell; // what a fall lost, not said yet
     Mesh blank;
     readonly Vector3[] verts = new Vector3[Rings * Sides];
     LineRenderer line;
@@ -445,9 +445,9 @@ public partial class Angler : MonoBehaviour
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
         // Moved far at once, by waking at camp: line and float come along. The body too, not the tip alone: spun round within one slow frame it goes three metres, and a hooked fish was gone without a word.
-        if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { fell |= Fighting; lastTip = tip = straight; NewRig(); }
+        if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { fell ??= Fighting ? "넘어지며 물고기를 놓쳤다" : Holding && !Kneeling ? "넘어지며 들고 있던 물고기를 놓쳤다" : null; lastTip = tip = straight; NewRig(); }
         // Said once the picture is back: the dark lies over the words too.
-        if (fell && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { fell = false; Hint.Drop("걸렸다!", "hooked"); Say("넘어지며 물고기를 놓쳤다"); }
+        if (fell != null && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { Hint.Drop("걸렸다!", "hooked"); Say(fell); fell = null; }
         lastTip = straight;
         bendSpeed += ((pull + whip - bend) * 190 - bendSpeed * 16) * Mathf.Min(dt, 0.033f);
         bend = Vector3.ClampMagnitude(bend + bendSpeed * Mathf.Min(dt, 0.033f), 1.3f);

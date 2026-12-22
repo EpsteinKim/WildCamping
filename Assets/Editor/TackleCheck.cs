@@ -1907,23 +1907,28 @@ public static class TackleCheck
         // Dead of a fall, with a fish on and without.
         var falls = player.GetComponent<Falls>();
         falls.Setup();
-        foreach (bool fish in new[] { true, false })
+        foreach (var had in new[] { FishState.Hooked, FishState.Landed, FishState.None })
         {
+            bool fish = had != FishState.None;
             Stand(foot, foot + out_ * 10);
             angler.TakeUp(Tackle.Float, true);
             for (int i = 0; i < 60; i++) Step();
             if (fish) { Call(angler, "Be", trout, 1.5f); angler.Sim.Hook(angler.Sim.FloatPosition + out_ * 8 + Vector3.down, 1.5f, 24, trout.nature); for (int i = 0; i < 30; i++) Step(); }
-            Must(angler.Fighting == fish, $"before the fall: {angler.Sim.Fish}");
+            if (had == FishState.Landed) for (int i = 0; i < 60 * 40 && !(angler.Holding && angler.Lifted >= 1); i++) { if (angler.Fighting) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); angler.Reel = angler.Fighting; Step(); }
+            int noted = Angler.Catches.Count;
+            Must(angler.Sim.Fish == had, $"before the fall: {angler.Sim.Fish}");
             Hint.Say("");
             falls.Camp = foot + new Vector3(40, 2, 0);
             falls.Die();
-            float at = -1, dark = 1, t = 0;
+            string words = ""; float at = -1, dark = 1, t = 0; int times = 0;
             for (; t < 8; t += 1 / 60f)
             {
                 falls.Tick(1 / 60f); Step();
-                if (at < 0 && Note() != "") (at, dark) = (t, falls.Darkness);
+                if (Note() == "") continue;
+                if (at < 0) (at, dark) = (t, falls.Darkness);
+                if (Note().StartsWith("넘어지며")) { times++; words = Note(); Hint.Say(""); }
             }
-            if (fish) Must(Note() == "넘어지며 물고기를 놓쳤다" && dark <= 0.3f && angler.Sim.Fish == FishState.None, $"awake at the camp, told at {at:0.0} s, dark {dark:0.00}: \"{Note()}\"");
+            if (fish) Must(times == 1 && words == (had == FishState.Hooked ? "넘어지며 물고기를 놓쳤다" : "넘어지며 들고 있던 물고기를 놓쳤다") && dark <= 0.3f && angler.Sim.Fish == FishState.None && Angler.Catches.Count == noted, $"awake at the camp, told {times} times, at {at:0.0} s, dark {dark:0.00}: \"{words}\"");
             else Must(Note() == "", $"nothing was on: nothing new is said: \"{Note()}\"");
         }
         Debug.Log(wrong == 0 ? "UNSAID OK" : $"UNSAID WRONG {wrong}");

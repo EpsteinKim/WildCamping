@@ -205,9 +205,11 @@ public static partial class TacklePlay
             yield return Wait(2);
             yield return TakeUp(Tackle.Fly);
             yield return Cast(true);
+            int changes = 0;
             for (int tries = 0; tries < 14; tries++)
             {
                 var cast = (FlyLine)Of("cast");
+                if (tries > 0 && changes > 0) Log($"  cast {tries} with {angler.FlyName}, {changes} changes made");
                 if (tries == 0) { Look(cast.Fly + Vector3.up * 0.5f); yield return Wait(0.5f); } Log($"fly {Vector3.Distance(cast.Fly, player.transform.position):0.0} m out, line {cast.Length:0.0} m, wet {cast.Wet}, water {cast.Water[0]:0.00}, ground {Ground(cast.Fly):0.00}, drag {Of("drag"):0.00}");
                 if (tries == 0) yield return Shot("fly-20-drift");
                 Soon();
@@ -229,6 +231,20 @@ public static partial class TacklePlay
                 }
                 if (angler.Sim.Fish == FishState.Hooked) { yield return Shot("fly-33-struck"); break; }
                 Log("no rise: " + angler.Note);
+                // As the words say: reel in, turn the wheel to another fly, cast again; and note what came of it.
+                if (angler.Note.Contains("휠로 바꿔"))
+                {
+                    angler.Reel = true;
+                    for (float since = Time.time; Time.time - since < 8 && cast.Length > FlyLine.Least + 0.5f;) yield return null;
+                    angler.Reel = false;
+                    yield return Wait(0.5f);
+                    string was = angler.FlyName;
+                    yield return Notch(1);
+                    changes++;
+                    Log($"  the wheel: {was} -> {angler.FlyName} (change {changes}), hatching {Hatches.Now(Save.Clock(), Weather.Now.Rain)}, matches {Hatches.Matches(angler.Dressed, Hatches.Now(Save.Clock(), Weather.Now.Rain))}, line {cast.Length:0.0} m");
+                    yield return Cast(false);
+                    continue;
+                }
                 if (tries == 1) { angler.Reel = true; for (int i = 0; i < 4; i++) { yield return Wait(0.2f); yield return Shot("fly-25-strip-" + i); } angler.Reel = false; }
                 // As an angler does: look at the water again, as far to the other side of it as the fly fell off it.
                 var me = player.transform.position;

@@ -67,7 +67,7 @@ public class Music : MonoBehaviour
             // The slow endings are in the files.
             age += Time.deltaTime;
             // A fish hooked during a piece: the piece steps back so that line, reel and water are heard.
-            duck = Mathf.MoveTowards(duck, Fighting ? 0.35f : 1, Time.deltaTime / 3);
+            duck = Mathf.MoveTowards(duck, Fighting ? 0.35f : 1, Time.deltaTime / (Fighting ? 0.5f : 3)); // down at once for the first pluck, back slowly
             source.volume = Mathf.SmoothStep(0, 1, age / FadeIn) * duck * Volume * SoundLevels.Music;
             return;
         }
@@ -90,7 +90,8 @@ public class Music : MonoBehaviour
         if (Ambience.Between(4.8f, 8, 0.01f) > 0) return Mood.Dawn;
         if (Ambience.Between(17.5f, 20.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 60) return Mood.Dusk;
         // Late in the evening, standing still at the water.
-        if (speed < 0.3f && Ambience.Between(20.5f, 23.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 25) return Mood.Dusk;
+        // Not over a ledger set out in the dark, whose bell is all one listens for.
+        if (speed < 0.3f && Ambience.Between(20.5f, 23.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 25 && !(angler && angler.Sim != null && angler.Sim.Ledger)) return Mood.Dusk;
         return null;
     }
 

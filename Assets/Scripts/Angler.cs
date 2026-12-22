@@ -1088,19 +1088,40 @@ public partial class Angler : MonoBehaviour
         for (int k = last; k <= n; k++) line.SetPosition(k, Vector3.Lerp(Vector3.Lerp(a, b, 0.5f), b, (k - last + 1f) / (n - last + 1)));
     }
 
-    /// Slack line lying on the water rides over the ripples: drawn at the still level, every crest covered a piece of it, and from the bank it fell
-    /// into dashes that came and went under the float.
+    /// Slack line lying on the water rides the ripples: drawn at the still level, every crest covered a piece of it, and from the bank it fell into
+    /// dashes that came and went under the float; drawn a fixed height over it, it would stand clear of the troughs in a wind.
     void Afloat(int n)
     {
-        float lift = 0.015f + 0.035f * Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 6);
+        // Which points lie on the water (the sim keeps them at the still level, give or take the float's sag).
+        int first = -1, end = -1;
         for (int k = 1; k <= n; k++)
         {
-            var p = line.GetPosition(k);
-            if (p.y > waterAt + lift || p.y < waterAt - 0.03f) continue;
-            p.y = waterAt + lift;
-            line.SetPosition(k, p);
+            float y = line.GetPosition(k).y;
+            if (y > waterAt + 0.05f || y < waterAt - 0.05f) { if (first >= 0) break; continue; }
+            if (first < 0) first = k;
+            end = k;
+        }
+        if (first < 0 || !last) return;
+        // The water's own height under every fourth of them, at most six reads a frame, and between those in a straight line: on the crest and in the trough alike.
+        int step = Mathf.Max(4, (end - first) / 5);
+        float Height(Vector3 p)
+        {
+            floatSearch.startPositionWS = floatSearch.targetPositionWS = p;
+            (floatSearch.error, floatSearch.maxIterations) = (0.01f, 6);
+            return WaterLevel.Read(last, floatSearch, ref floatFound) + 0.005f;
+        }
+        int a = first;
+        float ha = Height(line.GetPosition(a));
+        while (a < end)
+        {
+            int b = Mathf.Min(end, a + step);
+            float hb = Height(line.GetPosition(b));
+            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); p.y = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)); line.SetPosition(k, p); }
+            (a, ha) = (b, hb);
         }
     }
+    WaterSearchParameters floatSearch;
+    WaterSearchResult floatFound;
     /// In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps a fish off: how far to lift it so that it
     /// is drawn over them (as Holding.Floor). Only ever up: a leap stays a leap.
     float Raised(Vector3 at) => Brook.Bed(new Vector2(at.x, at.z), out float bed) && bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + 0.08f, waterAt - 0.03f) - at.y) : 0;

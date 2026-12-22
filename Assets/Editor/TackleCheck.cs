@@ -964,6 +964,80 @@ public static class TackleCheck
         Debug.Log("MENDPROBE DONE");
     });
 
+    /// Where a player standing at the brook gets a mend accepted: the brook places of MendProbe and the pool's inflow and outflow, each heading
+    /// cast three times with the game's own cast (four strokes, as MendProbe), the line left on the water 1.2 s, then the wheel's mend.
+    /// Logs MSTAND with stand, heading, the strokes' hold, and whether it was mended or why not.
+    public static void MendStands() => Run("mendstands", 11, () =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        var woods = life.Woods;
+        var near = new System.Collections.Generic.List<int>();
+        bool Clear(Vector2 from, Vector2 to)
+        {
+            woods.Near(new Vector3(from.x, 0, from.y), 16, near);
+            for (float t = 0; t <= 1; t += 0.05f) { var p = Vector2.Lerp(from, to, t); if (near.Exists(k => woods.IsTree(k) && Vector2.Distance(new Vector2(woods.At(k).x, woods.At(k).z), p) < 2.5f)) return false; }
+            return true;
+        }
+        var stands = new System.Collections.Generic.List<(string where, Vector2 stand, Vector2 ahead, Vector2 middle)>();
+        foreach (var n in global::Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+        {
+            var up = global::Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
+            if (up.half < 1) continue;
+            foreach (float side in new[] { 1f, -1f })
+            {
+                var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
+                if (stands.Count(q => q.where == "brook") < 3 && stands.All(q => (q.stand - foot).magnitude > 25) && Clear(foot, up.at) && Clear(foot, foot - (up.at - foot).normalized * 13)) stands.Add(("brook", foot, up.at - foot, n.at - foot));
+            }
+        }
+        // The pool: from its outer edge across the outflow, and beside the inflow below the fall.
+        var pool = new Vector2(global::Brook.Pool.x, global::Brook.Pool.z);
+        foreach (var (where, s) in new[] { ("outflow", global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f)), ("outflow", global::Brook.Place(-5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f)), ("inflow", global::Brook.Place(4, global::Brook.PoolOut - 1)), ("inflow", global::Brook.Place(-4, global::Brook.PoolOut - 1)) })
+            stands.Add((where, s, pool - s, pool - s));
+        var inside = BindingFlags.Instance | BindingFlags.NonPublic;
+        var pat = typeof(Angler).GetField("patience", inside);
+        var line = Of<FlyLine>(angler, "cast");
+        int all = 0, done = 0;
+        for (int k = 0; k < stands.Count; k++)
+            foreach (int turn in stands[k].where == "brook" ? new[] { 90, 105, 115, 120, 125, 130, 135, 145 } : new[] { -60, -30, 0, 30, 60 })
+            {
+                var (where, stand, ahead, middle) = stands[k];
+                float hand = stands[k].where == "brook" ? Mathf.Sign(Vector3.Cross(new Vector3(ahead.x, 0, ahead.y), new Vector3(middle.x, 0, middle.y)).y) : 1;
+                var way = Quaternion.Euler(0, turn * hand, 0) * new Vector3(ahead.x, 0, ahead.y).normalized;
+                int ok = 0; string why = "";
+                for (int rep = 0; rep < 3; rep++)
+                {
+                    UnityEngine.Random.InitState(7 + rep);
+                    angler.TakeUp(Tackle.Fly, true);
+                    Stand(new Vector3(stand.x, 0, stand.y), new Vector3(stand.x + way.x * 11, global::Brook.Level(new Vector3(stand.x + way.x * 11, 0, stand.y + way.z * 11)) + 0.6f, stand.y + way.z * 11));
+                    for (int i = 0; i < 90; i++) Step();
+                    float held = 0;
+                    for (int stroke = 0; stroke < 4; stroke++)
+                    {
+                        angler.Hold = stroke % 2 == 0;
+                        float t = 0;
+                        for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step();
+                        if (stroke % 2 == 0) held += t;
+                    }
+                    float wet = 0;
+                    for (int f = 0; f < 420 && wet < 1.2f; f++) { pat.SetValue(angler, 99f); Step(); wet = line.Wet && !line.Casting ? wet + 1 / 60f : 0; }
+                    int mended = 0;
+                    void Count(TackleSound what, Vector3 _) { if (what == TackleSound.Mend) mended++; }
+                    angler.Did += Count;
+                    typeof(Angler).GetField("mended", inside).SetValue(angler, -9f);
+                    Call(angler, "Mend");
+                    angler.Did -= Count;
+                    var flow = Vector3.zero; int floats = 0;
+                    for (int i = 0; i < line.Count; i++) { flow += line.Flow[i] / line.Count; if (line.Flow[i].sqrMagnitude > 1e-4f) floats++; }
+                    all++; if (mended > 0) { ok++; done++; }
+                    why += mended > 0 ? " M" : $" r{line.MendRefused}/{flow.magnitude:0.00}/{floats}of{line.Count}";
+                    Debug.Log($"MSTAND {where} {k} turn {turn} rep {rep}: stand ({stand.x:0.00}, {stand.y:0.00}) heading ({way.x:0.000}, {way.z:0.000}) held {held:0.00} s, line {line.Length:0.0} m on water {wet:0.0} s, mean current {flow.magnitude:0.00}, on moving water {floats} of {line.Count}: {(mended > 0 ? "MENDED" : "refused " + line.MendRefused + " \"" + angler.Note + "\"")}");
+                    angler.Reel = true; for (int i = 0; i < 600; i++) Step(); angler.Reel = false; Step();
+                }
+                Debug.Log($"MSUM {where} {k} turn {turn}: {ok} of 3 ({why.Trim()}) stand ({stand.x:0.00}, {stand.y:0.00}) heading ({way.x:0.000}, {way.z:0.000})");
+            }
+        Debug.Log($"MSTAND all: {done} mended of {all} casts");
+    });
+
     /// The fly drifting across the brook: the belly the current draws downstream, a mend at the fourth frame, the line lying upstream after it. Seen from above the bank.
     public static void Mend() => Run("mend", 12, () =>
     {

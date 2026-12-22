@@ -112,16 +112,15 @@ public class FlyLine
     /// A mend: the rod tip rolls the belly of the line lying on the water over to the `way` side (upstream), `metres` at the middle,
     /// without moving the fly; the line then lies upstream of the fly and the current has to carry it round before it drags again.
     /// Points are counted from the fly, so weight 0 at the fly and at the rod, most between.
-    /// Whether a mend `way` would do anything. A line lying up or down the current has no belly to flip: shoving it along itself only bunches
-    /// it at the fly and stretches it at the rod, which then snatches the fly down the stream at metres a second. So only well across the line.
+    /// Whether a mend would do anything: the line lies on the water, long enough for a belly between the leader and the last metres at the rod.
+    /// (Before the mend kept the line's length it was refused when the current ran along the line, where it snatched the fly; now it is safe
+    /// at any angle: TackleTests.AMendDoesNotSnatchTheFly.)
     public bool CanMend(Vector3 way)
     {
         way.y = 0;
-        if (Casting || Count < 6 || way.sqrMagnitude < 1e-4f) return false;
-        var along = at[Count - 1] - at[0];
-        along.y = 0;
-        return along.sqrMagnitude < 1e-4f || Mathf.Abs(Vector3.Dot(way.normalized, along.normalized)) <= 0.85f;
+        return !Casting && way.sqrMagnitude > 1e-4f && Count - 1 - MendRod - LeaderPieces >= 4;
     }
+    const int MendRod = 8; // pieces at the rod's end a mend leaves: they hang in the air from it
 
     public bool Mend(Vector3 way, float metres)
     {
@@ -132,9 +131,7 @@ public class FlyLine
         // the difference from the lightest end, the fly: snatched metres at 30 m/s. Now the leader and the fly lie still, the belly between them and
         // the last metres at the rod is laid over upstream, and each piece is laid from the fly outwards at the length it had; what the belly
         // takes is given from the reel at the rod (last), so nothing is drawn back from the fly.
-        const int Rod = 8; // pieces at the rod's end not moved: they hang in the air from it
-        int first = LeaderPieces, end = Count - 1 - Rod;
-        if (end - first < 4) return false;
+        int first = LeaderPieces, end = Count - 1 - MendRod;
         var was = new Vector3[Count];
         System.Array.Copy(at, was, Count);
         for (int i = first; i < Count; i++)

@@ -179,7 +179,8 @@ public partial class Angler
     float hauled = -1;
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
     float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
-    const float Pull = 0.5f, PullSeconds = 0.85f; // metres of line and seconds for one pull of the hand and its way back
+    const float Pull = 0.5f, PullSeconds = 0.85f, QuickPull = 0.42f; // metres of line and seconds for one pull of the hand and its way back; quick, with nothing on
+    float stripping; // seconds the hand has been stripping without a break
 
     FlyLine cast;
     public FlyLine FlyCast => cast;
@@ -726,8 +727,8 @@ public partial class Angler
         var current = LineCurrent;
         if (current.magnitude < 0.15f) return;
         mended = Time.time;
-        // A key pressed for nothing must say why: the line lies with the current, and has no belly to mend.
-        if (!cast.Mend(-current, 1.5f)) { Say("줄이 물살과 나란히 놓여 고칠 휨이 없다. 물살을 가로질러 던지세요"); return; }
+        // A key pressed for nothing must say why: so little line is out that there is no belly to mend.
+        if (!cast.Mend(-current, 1.5f)) { Say("줄이 짧아 고칠 휨이 없다"); return; }
         bendSpeed += -current.normalized * 3 + Vector3.up * 2; // the flick that does it
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
@@ -859,7 +860,10 @@ public partial class Angler
         if (pulls || strip > 0)
         {
             if (strip == 0 && pulls) Did?.Invoke(TackleSound.Strip, LineHand);
-            strip += dt / PullSeconds;
+            // Nothing on and nothing coming, after a second of it the hand strips quickly, as an angler gathers line to cast again or change the
+            // fly: some 1.2 m a second instead of 0.6, the cast of 13 m in in about ten seconds. With a fish about, the slow even pulls as before.
+            stripping = pulls ? stripping + dt : 0;
+            strip += dt / (stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
             if (strip >= 1) strip = 0;
         }
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;

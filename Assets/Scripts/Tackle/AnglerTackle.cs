@@ -115,7 +115,7 @@ public partial class Angler
         var line = new Vector3[BaitLine.Points];
         BaitLine.OnHook(line, size, threaded.Long, BaitLine.Room(size, threaded.Long), Vector3.back, bait == Food.Worm ? 1 : 0.3f, 1);
         threaded.Lay(line);
-        onHook.gameObject.SetActive(rod.gameObject.activeSelf && Way == Tackle.Float);
+        onHook.gameObject.SetActive(rod && rod.gameObject.activeSelf && Way == Tackle.Float); // a journey taken up baits it perhaps before there is a rod; Dress shows it then
     }
 
     /// Of a fish that is kept, a strip of the belly is cut for bait, while there is room for it.
@@ -328,6 +328,7 @@ public partial class Angler
         loose.positionCount = 26;
         loose.widthMultiplier = 0.002f;
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
+        if (Nymph) LookNymph(); else Tie(Pattern); // a journey taken up tied it above, before there was a fly to look at
         Dress();
     }
 

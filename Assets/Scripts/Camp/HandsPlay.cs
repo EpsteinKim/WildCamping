@@ -21,33 +21,43 @@ public static partial class CampLifePlay
         return (at, -side);
     }
 
-    /// The nearest level top of a rock or bank 0.4 to 0.75 m over the lake with open water before it, and the way to that water.
+    /// The nearest level top of a rock, wide enough for the feet, 0.4 to 0.75 m over the lake with open water before it, and the way to that water.
+    /// Every rock is felt all over: rays sent out from `near` met or missed these small tops by where one happened to stand.
     public static (Vector3 at, Vector3 ahead)? NetRock(Vector3 near)
     {
         static bool Top(Vector3 p, out RaycastHit hit) => Physics.Raycast(new Vector3(p.x, 4, p.z), Vector3.down, out hit, 12, ~0, QueryTriggerInteraction.Ignore) && !hit.collider.GetComponentInParent<Boat>() && hit.collider is not CharacterController;
-        for (float d = 1; d < 300; d += 0.5f)
-            for (int a = 0, n = Mathf.Min(180, 12 + (int)(d * 3)); a < n; a++)
-            {
-                var p = near + Quaternion.Euler(0, a * 360f / n, 0) * Vector3.forward * d;
-                if (!Top(p, out var top) || top.point.y is < 0.4f or > 0.75f || top.normal.y < 0.9f) continue;
-                for (int w = 0; w < 12; w++)
+        var rocks = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Select(c => c.bounds)
+            .Where(b => b.max.y > 0.4f && b.min.y < 0.75f && Mathf.Max(b.size.x, b.size.z) < 15 && (b.center - near).magnitude < 300).OrderBy(b => (b.center - near).sqrMagnitude);
+        foreach (var b in rocks)
+            for (float x = b.min.x; x < b.max.x; x += 0.2f)
+                for (float z = b.min.z; z < b.max.z; z += 0.2f)
                 {
-                    var way = Quaternion.Euler(0, w * 30, 0) * Vector3.forward;
-                    if (new[] { 1.1f, 1.4f, 1.7f, 3 }.All(f => Top(p + Quaternion.Euler(0, -9, 0) * way * f, out var bed) && bed.point.y < -0.4f)) return (top.point, way);
+                    var p = new Vector3(x, 0, z);
+                    if (!Top(p, out var top) || top.point.y is < 0.4f or > 0.75f || top.normal.y < 0.9f) continue;
+                    if (!new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back }.All(s => Top(p + s * 0.2f, out var by) && Mathf.Abs(by.point.y - top.point.y) < 0.12f)) continue;
+                    for (int w = 0; w < 24; w++)
+                    {
+                        var way = Quaternion.Euler(0, w * 15, 0) * Vector3.forward;
+                        if (new[] { 1.1f, 1.4f, 1.7f, 3 }.All(f => Top(p + Quaternion.Euler(0, -9, 0) * way * f, out var bed) && bed.point.y < -0.4f)) return (top.point, way);
+                    }
                 }
-            }
         return null;
     }
 
+    /// How far a step in one frame is from going on as before, as a part of what a hand or a swinging line can do in it: over 1 is a jump.
+    /// Not the step itself: a fish swung in from four metres goes 10 m/s, and smoothly.
+    public static float Jump(Vector3 step, Vector3 speed, float dt) => (step - speed * dt).magnitude / (0.05f + 60 * dt * dt);
+
     partial class Runner
     {
-        const float Off = 0.04f, Quick = 5; // m between fingers and body; m/s, the lift from the net goes at 3.5
+        const float Off = 0.04f; // m between fingers and body
 
         enum Grasp { None, Hands, Water, Kept }
         Grasp how;
-        float held, onPole, worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, fastest, longest;
+        float held, onPole, worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, jump, landedFor, burnt;
         int watched, judged, netted;
-        Vector3 mouthWas;
+        Vector3 mouthWas, speed;
+        string jumped = "";
         bool follows, changed;
         Transform[][] fingers;
 
@@ -76,13 +86,19 @@ public static partial class CampLifePlay
             if (!landed && !angler.Kneeling && !angler.Keeping) { (how, follows) = (Grasp.None, false); return; }
 
             var body = angler.Caught;
-            float step = Vector3.Distance(body.position, mouthWas);
-            if (follows)
+            float dt = Mathf.Min(Time.deltaTime, 0.1f); // the game's own longest step
+            var step = body.position - mouthWas;
+            landedFor = follows ? landedFor + dt : 0;
+            if (follows) // in the first step from rest: there the net threw the fish 17 cm aside
             {
-                longest = Mathf.Max(longest, step);
-                fastest = Mathf.Max(fastest, step / Mathf.Min(Time.deltaTime, 0.1f)); // the game's own longest step
+                float beyond = Jump(step, speed, dt);
+                if (beyond > jump)
+                {
+                    var seen = Camera.main.WorldToViewportPoint(body.position);
+                    (jump, jumped) = (beyond, $"the snout, {landedFor:0.00} s after landing, {(angler.Keeping ? "being kept" : angler.Kneeling ? "being let go" : angler.OnNet ? "in the net" : $"on the way to the hands, lifted {angler.Lifted:0.00}")}, {step.magnitude * 100:0.0} cm in {dt * 1000:0} ms after {speed.magnitude * dt * 100:0.0}, {(seen.z > 0 && seen.x is > 0 and < 1 && seen.y is > 0 and < 1 ? "on" : "off")} the picture");
+                }
             }
-            (mouthWas, follows) = (body.position, true);
+            (speed, mouthWas, follows) = (follows ? step / dt : Vector3.zero, body.position, true);
 
             var now = angler.Keeping ? Grasp.Kept
                 : angler.Kneeling ? angler.Drawing >= 1 && angler.Unhooking <= 0 && angler.Opened <= 0 ? Grasp.Water : Grasp.None
@@ -115,21 +131,23 @@ public static partial class CampLifePlay
             Expect(worstLeft < Off && worstRight < Off, $"{what}: hands on the fish, at worst left {worstLeft * 100:0.0}, right {worstRight * 100:0.0} cm off");
             Expect(worstKept < Off, $"{what}: the left hand on the kept fish, at worst {worstKept * 100:0.0} cm off");
             Expect(worstRod < Off + 0.02f, $"{what}: the right hand on the rod, at worst {worstRod * 100:0.0} cm from its middle");
-            Expect(fastest < Quick, $"{what}: no jump, the longest step in a frame {longest * 100:0.0} cm, at most {fastest:0.0} m/s");
+            Expect(jump < 1, $"{what}: no jump, {jump:0.00} of what is allowed at worst: {jumped}");
             if (netted > 0) Expect(worstPole < 0.07f && worstHoop < 0.03f, $"{what}: {netted} frames with the net, the hand at worst {worstPole * 100:0.0} cm from the middle of the pole (4 is a grip), the hoop {worstHoop * 100:0.0} cm from where it catches");
-            (worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, fastest, longest, judged, netted) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            (worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, jump, jumped, judged, netted) = (0, 0, 0, 0, 0, 0, 0, "", 0, 0);
         }
 
         /// 8 frames of the screen itself, `gap` seconds apart: Sheet's own render would start exposure and mirrored water afresh.
         IEnumerator Strip(string name, float gap)
         {
             int w = Screen.width, h = Screen.height;
+            burnt = 0;
             var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
             for (int k = 0; k < 8; k++)
             {
                 yield return Wait(gap);
                 yield return new WaitForEndOfFrame();
                 sheet.ReadPixels(new Rect(0, 0, w, h), w * (k % 4), h * (1 - k / 4), false);
+                burnt = Mathf.Max(burnt, sheet.GetPixels(w * (k % 4), h * (1 - k / 4), w, h).Count(c => c.r > 0.88f && c.g > 0.88f && c.b > 0.88f) / (float)(w * h));
             }
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".jpg"), sheet.EncodeToJPG(88));
             Destroy(sheet);
@@ -229,7 +247,7 @@ public static partial class CampLifePlay
             FindAnyObjectByType<Day>().Show(33.5);
             yield return Wait(1);
             var found = NetRock(player.transform.position);
-            Expect(found != null, $"a rock over deep water: {found}");
+            Expect(found != null, $"a rock over deep water from {player.transform.position}: {found}, {FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Length} mesh colliders");
             if (found is not var (at, ahead)) yield break;
             yield return StandOn(at, ahead);
             WatchHands();
@@ -303,6 +321,7 @@ public static partial class CampLifePlay
             yield return Bring("무지개송어", 0.8f);
             yield return Strip($"boat-{when}-held", 0.3f);
             yield return LetIn($"boat-{when}-over-the-rail", 0.4f);
+            Expect(burnt < 0.0015f, $"hands and sleeves keep their colour over the dark water, at worst {burnt * 100:0.00} % of the picture burnt white"); // 0.55 when the eye opened up for the water
             Judge("trout in the boat, " + when);
         }
 

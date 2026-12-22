@@ -44,7 +44,7 @@ public partial class Angler
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);
             if (netDown) Hint.Drop("걸렸다!"); // the reel is told by the offer under the net now
             Hint.Offer(netDown ? "오른쪽 버튼  감아 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
-            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, place); }
+            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
         Sim.NetOnly = netDown;
@@ -86,14 +86,19 @@ public partial class Angler
         float t = Mathf.SmoothStep(0, 1, netBlend);
         // From behind the left shoulder round to the front and down on the water; the hand comes up from beside the hip.
         var grip = Grip + turned * new Vector3(-0.2f, -0.35f, -0.3f) * (1 - t) + Vector3.down * (stoop * t);
-        var hip = eye.position + turned * new Vector3(-0.27f, 0, 0.12f);
-        float off = Mathf.Min(Flat(lastHoop - hip).magnitude, NetPole * 0.97f);
-        hip = lastHoop - Flat(lastHoop - hip).normalized * off + Vector3.up * Mathf.Sqrt(NetPole * NetPole - off * off);
-        var into = (lastHoop - Vector3.Lerp(grip, hip, Mathf.SmoothStep(0, 1, netHip))).normalized;
+        var into = (lastHoop - Vector3.Lerp(grip, Hip(turned), Mathf.SmoothStep(0, 1, netHip))).normalized;
         var held = turned * new Vector3(-0.35f, 0.2f, 0.9f).normalized;
         var way = Vector3.Slerp(Vector3.Slerp(turned * new Vector3(-0.85f, 0.25f, -0.45f).normalized, held, t), Vector3.Slerp(held, into, t), t);
         PutNet(netHip > 0 ? lastHoop - way * NetPole : grip, way);
         NetHold = new(net.TransformPoint(GripEnd) + way * 0.11f, Quaternion.LookRotation(way, Vector3.up));
+    }
+
+    /// Where the end of the pole rests against the hip, the hoop where it is in the water.
+    Vector3 Hip(Quaternion turned)
+    {
+        var hip = eye.position + turned * new Vector3(-0.27f, 0, 0.12f);
+        float off = Mathf.Min(Flat(lastHoop - hip).magnitude, NetPole * 0.97f);
+        return lastHoop - Flat(lastHoop - hip).normalized * off + Vector3.up * Mathf.Sqrt(NetPole * NetPole - off * off);
     }
 
     /// Up with the fish in it: the left hand slides down the pole towards the hoop, as one does with a weight in it, and the pole goes back past the hip.
@@ -108,7 +113,9 @@ public partial class Angler
             lastRaised = Vector3.Lerp(lastHoop, middle + Vector3.up * 0.12f, up) + Vector3.up * (!Eel ? 0 : 0.35f * Mathf.Sin(up * Mathf.PI));
         }
         var hoop = lastRaised + turned * new Vector3(-0.5f, -1.1f, -0.1f) * off;
-        var hand = Vector3.Lerp(Grip + Vector3.down * stoop, eye.position + turned * new Vector3(-0.24f, -0.36f, 0.3f), Mathf.SmoothStep(0, 1, netUp / Taken));
+        // From the hip, where winding left the pole, as from the hand: at once in the hand it would throw the bag and the fish 17 cm aside.
+        var from = Vector3.Lerp(Grip + Vector3.down * stoop, Hip(turned), Mathf.SmoothStep(0, 1, netHip));
+        var hand = Vector3.Lerp(from, eye.position + turned * new Vector3(-0.24f, -0.36f, 0.3f), Mathf.SmoothStep(0, 1, netUp / Taken));
         if (off > 0) hand += hoop - lastRaised;
         var way = (hoop - hand).normalized;
         PutNet(hoop - way * NetPole, way);

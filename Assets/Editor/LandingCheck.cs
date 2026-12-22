@@ -747,7 +747,10 @@ public static class LandingCheck
     /// along the brook offer letting go, by the ground under the stones (as before 298ae21) and by the stones one sees.
     public static void HandsPlaces()
     {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var sceneStand = GameObject.Find("Player").transform.position; // where the game starts; Open goes to the water's edge
         Open(33.5);
+        var shoreStand = player.transform.position;
         const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
         var missing = new[] { "thrown", "splashed", "deep" }.Where(f => typeof(Angler).GetField(f, hidden) == null).Concat(new[] { "waterAt", "netDown", "netted", "net" }.Where(f => typeof(Angler).GetField(f, Own) == null))
             .Concat(new[] { "NewRig", "Be", "NetHoop" }.Where(f => typeof(Angler).GetMethod(f, hidden) == null)).ToArray();
@@ -762,6 +765,51 @@ public static class LandingCheck
             cam.transform.localRotation = Quaternion.Euler(35, 0, 0); Shot("rock");
         }
         else Debug.Log("PLACES rock: WRONG, none found");
+        foreach (var from in new[] { sceneStand, sceneStand + new Vector3(0.3f, 0, 0.2f), shoreStand, new Vector3(1080, 0, 62), new Vector3(1000, 0, -60) })
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Debug.Log($"PLACES rock from {from}: {(CampLifePlay.NetRock(from) is var (at, ahead) ? $"ok, {at} towards {ahead}" : "WRONG, none")}, {clock.ElapsedMilliseconds} ms");
+        }
+        // As Bring in HandsPlay does it, through to the hands, at two frame rates: nothing may jump (as `Jump` there), and the net going up to look at.
+        foreach (float dt in new[] { 1 / 60f, 1 / 30f })
+            foreach (var (kind, kg, net) in new[] { ("무지개송어", 1.2f, true), ("무지개송어", 2.4f, true), ("무지개송어", 0.8f, false), ("피라미", 0.06f, false), ("잉어", 3, false) })
+            {
+                void Call(string m, params object[] with) => typeof(Angler).GetMethod(m, Own).Invoke(angler, with);
+                var tired = typeof(FishingSim).GetProperty("Stamina");
+                void One(float left) { tired.SetValue(angler.Sim, left); angler.Tick(dt); hands.Draw(dt); }
+                var stand = shoreStand;
+                player.transform.rotation = Quaternion.Euler(0, -90, 0);
+                cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
+                for (int i = 0; i < 12; i++, stand.x -= 0.2f)
+                {
+                    stand.y = Ground(stand);
+                    player.transform.position = stand;
+                    if (typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) != null) break;
+                }
+                angler.Reel = false;
+                Call("NewRig"); Step(0.5f); Call("Be", Species.Of(kind), kg);
+                foreach (var yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+                var far = player.transform.position + Vector3.left * 4; far.y = Of<float>(angler, "waterAt") - 0.25f;
+                bool on = angler.Sim.Hook(far, kg, 10 + 8 * kg, Species.Of(kind).nature);
+                if (net) { for (float t = 0; t < 1; t += dt) One(0.2f); Set(angler, "netDown", true); }
+                float hip = 0;
+                for (float t = 0; angler.Sim.Fish == FishState.Hooked && t < 30; t += dt) { angler.Reel = angler.Sim.Tension < 7; hip = Of<float>(angler, "netHip"); One(0.05f); }
+                angler.Reel = false;
+                bool landed = angler.Sim.Fish == FishState.Landed;
+                float worst = 0, at = 0;
+                var (was, speed) = (angler.Caught.position, Vector3.zero);
+                int n = 0;
+                for (float t = dt; t < 2.5f; t += dt, n++)
+                {
+                    One(0.05f);
+                    var step = angler.Caught.position - was;
+                    float jump = CampLifePlay.Jump(step, speed, dt);
+                    if (jump > worst) (worst, at) = (jump, t);
+                    (was, speed) = (was + step, step / dt);
+                    if (net && kg < 2 && dt < 0.02f && n % 6 == 0 && n < 48) Shot($"net-up-{n:00}", 4);
+                }
+                Debug.Log($"PLACES {kind} {kg} kg{(net ? " net" : "")} at {1 / dt:0} a second: {(on && landed && worst < 1 ? "ok" : "WRONG")}, landed {landed}, pole on the hip {hip:0.0}, jump {worst:0.00} at {at:0.00} s");
+            }
 
         foreach (float kg in new[] { 0.15f, 0.8f, 2 })
         {

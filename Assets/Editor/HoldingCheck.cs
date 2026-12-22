@@ -1042,6 +1042,9 @@ public static class HoldingCheck
 
     /// A crucian coming to the float's bait, seen from the eye: 8 frames a second apart from the moment one notices it, then the 4 s around
     /// the take a half second apart. Its gestures: it stops and turns to it, comes, hangs nose to it, and takes. Logs/holding/<time>-coming.
+    /// The world built anew (the line's material as the build has it), then Coming.
+    public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
+
     public static void Coming()
     {
         Open();
@@ -1055,11 +1058,12 @@ public static class HoldingCheck
         Directory.CreateDirectory(folder);
         var cam = Camera.main;
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        float lens = 22;
         void Sheet(string name, float gap)
         {
             var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
             var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            cam.targetTexture = small; cam.fieldOfView = 22;
+            cam.targetTexture = small; cam.fieldOfView = lens;
             for (int i = 0; i < 8; i++)
             {
                 if (i > 0) Step(gap);
@@ -1102,7 +1106,23 @@ public static class HoldingCheck
                     // The take: from the moment one has the bait (OnHook), 8 frames 0.15 s apart: the mouth at the bait and the float answering.
                     if (g.fish.Any(f => f.doing == Holding.Doing.OnHook))
                     {
+                        var drawnFish = typeof(Angler).GetField("fish", flags).GetValue(angler) as Fish;
+                        var gaps = new List<string>();
+                        var one = g.fish.First(f => f.doing == Holding.Doing.OnHook);
+                        gaps.Add($"holding's body {Vector3.Distance(one.body.transform.position, angler.Sim.HookPosition):0.00} m (shown {one.Seen}), angler's {(drawnFish && drawnFish.gameObject.activeSelf ? Vector3.Distance(drawnFish.transform.position, angler.Sim.HookPosition).ToString("0.00") : "hidden")}, sim fish {Vector3.Distance(angler.Sim.FishPosition, angler.Sim.HookPosition):0.00}");
+                        lens = 12;
                         Sheet($"seed{seed}-take", 0.15f);
+                        Debug.Log($"HOLDING take: mouth to the hook at the take: {string.Join("; ", gaps)}, state {angler.Sim.Fish}");
+                        // On to the moment the float goes (Taking): where the drawn mouth is then, and its picture.
+                        for (float t = 0; t < 15 && angler.Sim.Fish is FishState.Approaching or FishState.Nibbling; t += Dt) Step(Dt);
+                        var shown = new[] { drawnFish, one.body }.FirstOrDefault(b => b && b.gameObject.activeInHierarchy);
+                        Debug.Log($"HOLDING take: at {angler.Sim.Fish} the drawn mouth is {(shown ? Vector3.Distance(shown.transform.position, angler.Sim.HookPosition).ToString("0.00") : "nowhere")} m from the hook ({(shown == drawnFish ? "angler's" : "holding's")}), sim fish {Vector3.Distance(angler.Sim.FishPosition, angler.Sim.HookPosition):0.00} m");
+                        Sheet($"seed{seed}-taking", 0.1f);
+                        // The same in a wind: the lake's waves as at 6 m/s, the line lying on them.
+                        var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+                        (lake.largeWindSpeed, lake.ripplesWindSpeed) = (6 * 3.6f, 15); // km/h: 6 m/s, ripples near their most
+                        Step(1);
+                        Sheet($"seed{seed}-taking-wind", 0.1f);
                         Debug.Log($"HOLDING coming seed {seed}, cast {cast + 1}: took; {string.Join(", ", g.fish.Select(f => f.doing))}, sim {angler.Sim.Fish}");
                         shot = true;
                     }

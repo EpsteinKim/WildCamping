@@ -176,7 +176,7 @@ public static class Forest
         return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
     }
 
-    /// For the shadow: every other twig, enlarged to shade as much as everything did, the trunk, and the largest quarter of the branches.
+    /// For the shadow: every other twig, enlarged to shade as much as everything did, a plain tube for the trunk, and the few longest branches: the others lie in the shade of the twigs, and were most of the triangles.
     static Mesh Shade(string name, Mesh full, int twigs)
     {
         var mesh = Object.Instantiate(full);
@@ -185,6 +185,28 @@ public static class Forest
         for (int part = 0; part < mesh.subMeshCount; part++)
         {
             var faces = mesh.GetTriangles(part);
+            if (part != twigs && faces.Length > 900 && faces.Min(i => points[i].y) < 0.5f)
+            {
+                // The trunk: a plain tube through its middle.
+                const int Rings = 24, Sides = 6;
+                var up = faces.Distinct().Select(i => points[i]).OrderBy(p => p.y).ToArray();
+                int first = points.Length;
+                points = points.Concat(Enumerable.Range(0, Rings).SelectMany(k =>
+                {
+                    var slice = up[(up.Length * k / Rings)..(up.Length * (k + 1) / Rings)];
+                    var mid = slice.Aggregate((a, b) => a + b) / slice.Length;
+                    float thick = slice.Average(p => new Vector2(p.x - mid.x, p.z - mid.z).magnitude);
+                    mid.y = k == 0 ? up[0].y : k == Rings - 1 ? up[^1].y : mid.y;
+                    return Enumerable.Range(0, Sides).Select(s => mid + Quaternion.Euler(0, s * 360f / Sides, 0) * Vector3.forward * thick);
+                })).ToArray();
+                mesh.vertices = points;
+                mesh.SetTriangles(Enumerable.Range(0, (Rings - 1) * Sides).SelectMany(q =>
+                {
+                    int a = first + q, b = first + q / Sides * Sides + (q + 1) % Sides;
+                    return new[] { a, a + Sides, b, b, a + Sides, b + Sides };
+                }).ToArray(), part);
+                continue;
+            }
             // Pieces that hang together, seams in the picture aside.
             var root = Enumerable.Range(0, points.Length).ToArray();
             int Root(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
@@ -200,7 +222,7 @@ public static class Forest
                 foreach (int i in g) box.Encapsulate(points[i]);
                 return (key: g.Key, all: g.ToArray(), box);
             }).ToArray();
-            pieces = part == twigs ? pieces.Where((_, n) => n % 2 == 0).ToArray() : pieces.OrderByDescending(p => p.box.size.magnitude).Take((pieces.Length + 3) / 4).ToArray();
+            pieces = part == twigs ? pieces.Where((_, n) => n % 2 == 0).ToArray() : pieces.OrderByDescending(p => p.box.size.magnitude).Take((pieces.Length + 39) / 40).ToArray();
             if (part == twigs) foreach (var p in pieces) foreach (int i in p.all) points[i] = p.box.center + (points[i] - p.box.center) * 1.55f;
             var kept = pieces.Select(p => p.key).ToHashSet();
             mesh.SetTriangles(faces.Where((_, at) => kept.Contains(Root(faces[at / 3 * 3]))).ToArray(), part);

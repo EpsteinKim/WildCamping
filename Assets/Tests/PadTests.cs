@@ -135,23 +135,37 @@ public class PadTests
     [Test]
     public void TheWheelStepsOncePerNotchOrSwipe([Values(60, 30)] int fps)
     {
+        int frame = 0;
+        float Now() => frame++ / (float)fps;
         var w = new WheelSteps();
         int steps = 0;
-        for (int f = 0; f < 20; f++) steps += w.Step(f % 2 == 0 ? 1 : 0); // ten notches in alternate frames, rolled fast
+        for (int f = 0; f < 20; f++) steps += w.Step(f % 2 == 0 ? 1 : 0, Now()); // ten notches in alternate frames, rolled fast
         Assert.That(steps, Is.EqualTo(10), "a mouse rolled quickly");
         w = new WheelSteps();
         steps = 0;
         var notches = new[] { 0, 2, 4, 6, 7, 9, 11, 13, 15, 17 }; // ten notches, once two in neighbouring frames
-        for (int f = 0; f < 20; f++) steps += w.Step(System.Array.IndexOf(notches, f) >= 0 ? 1 : 0);
+        for (int f = 0; f < 20; f++) steps += w.Step(System.Array.IndexOf(notches, f) >= 0 ? 1 : 0, Now());
         Assert.That(steps, Is.InRange(9, 10), "two notches in neighbouring frames lose at most one");
         w = new WheelSteps();
         steps = 0;
         float k = 60f / fps; // the same swipe at 30 frames comes in half as many, twice as large amounts
-        for (int f = 0; f < 1.5f * fps; f++) steps += w.Step(k * (f < fps / 2 ? 0.35f : 0.35f * Mathf.Exp(-(f - fps / 2) * k / 20f)));
+        for (int f = 0; f < 1.5f * fps; f++) steps += w.Step(k * (f < fps / 2 ? 0.35f : 0.35f * Mathf.Exp(-(f - fps / 2) * k / 20f)), Now());
         Assert.That(steps, Is.InRange(1, 3), "one swipe of two fingers and its glide");
         w = new WheelSteps();
         steps = 0;
-        for (int f = 0; f < 10; f++) steps += w.Step(-0.3f * k);
+        for (int f = 0; f < 10; f++) steps += w.Step(-0.3f * k, Now());
         Assert.That(steps, Is.EqualTo(-1), "and down the same");
+        // A slow wheel on a Mac: ten notches of 0.1, 0.3 s apart.
+        w = new WheelSteps();
+        steps = 0;
+        for (int n = 0; n < 10; n++) { steps += w.Step(0.1f, 100 + n * 0.3f); steps += w.Step(0, 100 + n * 0.3f + 1f / fps); }
+        Assert.That(steps, Is.EqualTo(10), "a slow wheel, notch by notch");
+        // A glide that thins out: falling amounts with empty frames between, the gaps up to 0.1 s.
+        w = new WheelSteps();
+        steps = 0;
+        float t = 200;
+        w.Step(2, t); // the swipe's last full amount
+        for (int g = 1; g <= 12; g++) { t += Mathf.Min(0.1f, g * 0.01f); steps += w.Step(0, t); t += 1f / fps; steps += w.Step(0.6f / g, t); }
+        Assert.That(steps, Is.EqualTo(0), "a thinning glide gives nothing more");
     }
 }

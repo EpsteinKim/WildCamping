@@ -727,8 +727,17 @@ public partial class Angler
         var current = LineCurrent;
         if (current.magnitude < 0.15f) return;
         mended = Time.time;
-        // A key pressed for nothing must say why: the line lies with the current, and has no belly to mend.
-        if (!cast.Mend(-current, 1.5f)) { Say(cast.MendRefused == 2 ? "줄에 여유가 없어 고칠 수 없다. 물살이 줄을 늦출 때 고치세요" : "줄이 물살과 나란히 놓여 고칠 휨이 없다. 물살을 가로질러 던지세요"); return; }
+        // A key pressed for nothing must say why, each refusal its own reason (FlyLine.MendRefused).
+        if (!cast.Mend(-current, 1.5f))
+        {
+            Say(cast.MendRefused switch
+            {
+                1 => "줄이 물살과 나란히 놓여 고칠 휨이 없다. 물살을 가로질러 던지세요",
+                3 => "줄에 여유가 없어 고칠 수 없다. 물살이 줄을 늦출 때 고치세요",
+                _ => "물에 뜬 줄이 짧아 고칠 휨이 없다",
+            });
+            return;
+        }
         bendSpeed += Vector3.up * 0.4f; // a small lift of the tip: a sideways flick of the rod moved the tip and drew the fly after it
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
@@ -849,7 +858,12 @@ public partial class Angler
         if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0)); }
         flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
-        if (back && !cast.Back) { Threw?.Invoke(0.35f); lies = false; hauled = 0; }
+        if (back && !cast.Back)
+        {
+            // From the water a back cast lifts some 7.5 m (FlyLine.Lifted) and hauls the rest; with 13 to 15 m out the stage saw it lay the line behind.
+            if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 조금 감아 들인 뒤 던지세요");
+            Threw?.Invoke(0.35f); lies = false; hauled = 0;
+        }
         if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
         if (hauled >= 0) hauled += dt;
         if (back && chase != null && chase.State != ChaseState.Taken) Lose();

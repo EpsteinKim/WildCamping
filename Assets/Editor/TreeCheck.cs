@@ -247,29 +247,8 @@ public static class TreeCheck
             foreach (var m in wood) if (off == "twigs") m.DisableKeyword("_TWIGS"); else m.EnableKeyword("_TWIGS");
             foreach (var t in cards) t.mipMapBias = off == "sharp" ? 0 : -0.5f;
         }
-        var kinds = new[] { "nothing", "blend", "shore", "sharp" };
-        var took = kinds.ToDictionary(k => k, _ => new List<double>());
-        var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
-        for (int round = 0; round < 12; round++)
-            for (int j = 0; j < kinds.Length; j++)
-            {
-                var k = kinds[(j + round) % kinds.Length]; // another order each round: the machine slows and quickens
-                Set(k);
-                double best = 1e9;
-                for (int i = 0; i < 4; i++)
-                {
-                    var watch = System.Diagnostics.Stopwatch.StartNew();
-                    cam.Render();
-                    RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null;
-                    if (i > 0) best = System.Math.Min(best, watch.Elapsed.TotalMilliseconds);
-                }
-                took[k].Add(best);
-            }
-        foreach (var k in kinds.Skip(1))
-        {
-            var gain = took["nothing"].Zip(took[k], (all, less) => all - less).Skip(2).OrderBy(x => x).ToArray();
-            Debug.Log($"TREES {k} costs: median {gain[gain.Length / 2]:0.00} ms, between {gain[2]:0.00} and {gain[^3]:0.00}");
-        }
+        var kinds = new[] { "blend", "shore", "sharp" };
+        Pairs(kinds, Set);
         Set("nothing");
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
@@ -302,6 +281,85 @@ public static class TreeCheck
         }
         File.WriteAllBytes($"{folder}/twigs-walk.png", strip.EncodeToPNG());
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The deep wood as the bench stands in it: what each thing costs. Only the differences mean something, and shadows cost more here than in the game, where the widest map is drawn every other frame.
+    public static void DeepCost() => Deep("shadows", "card-shadows", "far-cells");
+    public static void DeepCostMore() => Deep("levels", "distance", "near-shadows");
+    public static void DeepCostFar() => Deep("cells-to-700", "cells-to-1500", "cells-beyond", "card-shadows-beyond-150", "far-half-of-near-shadows");
+    static void Deep(params string[] things)
+    {
+        Open();
+        cam.targetTexture = rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Object.FindAnyObjectByType<Day>().Show(Day.Start);
+        var volume = new GameObject("Shadow distance").AddComponent<Volume>();
+        (volume.priority, volume.profile) = (10, ScriptableObject.CreateInstance<VolumeProfile>());
+        var reach = volume.profile.Add<HDShadowSettings>();
+        reach.maxShadowDistance.Override(900);
+        reach.cascadeShadowSplitCount.Override(Settings.Cascades);
+        var at = new Vector3(-1564, 0, -39);
+        cam.transform.SetPositionAndRotation(new Vector3(at.x, ground.SampleHeight(at) + Landscape.Bottom + 1.65f, at.z), Quaternion.Euler(4, 90, 0));
+        trees.Spawn();
+        var firs = trees.GetComponentsInChildren<LODGroup>().Where(g => g.lodCount == 4).ToArray();
+        var casters = firs.Select(g => g.GetLODs()[0].renderers[1]).ToArray();
+        var cards = firs.Select(g => g.GetLODs()[3].renderers[0]).ToArray();
+        float Away(Component c) => (c.transform.position - cam.transform.position).magnitude;
+        var cells = trees.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Far trees").ToArray();
+        Debug.Log($"TREES cells {string.Join(" / ", cells.GroupBy(c => Away(c) < 700 ? "to 700 m" : Away(c) < 1500 ? "to 1500 m" : "beyond").Select(g => g.Key + ": " + g.Count() + ", triangles " + g.Sum(c => Enumerable.Range(0, 3).Sum(i => (long)c.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(i)) / 3)))}");
+        Debug.Log($"TREES {firs.Length} firs, {firs.Count(g => Away(g) < 40)} within 40 m, {firs.Count(g => Away(g) < 70)} within 70, {firs.Count(g => Away(g) < 150)} within 150; {cells.Length} far cells; triangles per level {string.Join(" / ", firs.GroupBy(g => g.name).Select(k => string.Join(" ", k.First().GetLODs().Select(l => l.renderers[0].GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3)) + " shadow " + k.First().GetLODs()[0].renderers[1].GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3))}");
+        void Set(string off)
+        {
+            foreach (var r in casters) r.enabled = off != "shadows" && (off != "near-shadows" || Away(r) > 40) && (off != "far-half-of-near-shadows" || Away(r) < 40);
+            foreach (var r in cards) r.shadowCastingMode = off is "shadows" or "card-shadows" || off == "card-shadows-beyond-150" && Away(r) > 150 ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            foreach (var r in cells)
+            {
+                float away = Away(r);
+                r.enabled = off != "far-cells" && off != (away < 700 ? "cells-to-700" : away < 1500 ? "cells-to-1500" : "cells-beyond");
+            }
+            reach.maxShadowDistance.Override(off == "distance" ? 450 : 900);
+            QualitySettings.lodBias = off == "levels" ? 0.85f : 1;
+        }
+        Pairs(things, Set);
+        foreach (var k in things.Prepend("nothing")) { Set(k); Shot("deep-without-" + k, 5); }
+        // The sharpest shadows: noon, on the ground before the feet.
+        Object.FindAnyObjectByType<Day>().Show(12);
+        cam.transform.rotation = Quaternion.Euler(18, 60, 0);
+        foreach (var k in things.Prepend("nothing")) { Set(k); Shot("noon-without-" + k, 5); }
+        QualitySettings.lodBias = 1;
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Takes away each of `things` in turn, in another order each round, for the machine slows and quickens, and logs how much shorter a frame gets.
+    static void Pairs(string[] things, System.Action<string> set)
+    {
+        var kinds = things.Prepend("nothing").ToArray();
+        var took = kinds.ToDictionary(k => k, _ => new List<double>());
+        var gpu = kinds.ToDictionary(k => k, _ => new List<double>());
+        var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+        for (int round = 0; round < 12; round++)
+            for (int j = 0; j < kinds.Length; j++)
+            {
+                var k = kinds[(j + round) % kinds.Length]; // another order each round: the machine slows and quickens
+                set(k);
+                (double best, double own, double last) = (1e9, 0, 0);
+                for (int i = 0; i < 4; i++)
+                {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    cam.Render();
+                    if (i > 0) last = watch.Elapsed.TotalMilliseconds;
+                    RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null;
+                    if (i > 0 && watch.Elapsed.TotalMilliseconds < best) (best, own) = (watch.Elapsed.TotalMilliseconds, last);
+                }
+                took[k].Add(best);
+                gpu[k].Add(best - own);
+            }
+        foreach (var k in kinds.Skip(1))
+        {
+            double[] Gain(Dictionary<string, List<double>> of) => of["nothing"].Zip(of[k], (all, less) => all - less).Skip(2).OrderBy(x => x).ToArray();
+            var (gain, main) = (Gain(took), Gain(gpu));
+            Debug.Log($"TREES {k} costs: median {gain[gain.Length / 2]:0.00} ms, between {gain[2]:0.00} and {gain[^3]:0.00}; of it on the GPU {main[main.Length / 2]:0.00}");
+        }
     }
 
     static Material Dull(Material m)

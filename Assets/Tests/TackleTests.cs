@@ -418,7 +418,7 @@ public class TackleTests
     /// A mend keeps the line's length: at any angle of the current to the line it moves the fly less than 0.2 m beyond where the current alone
     /// would have taken it, and the drag after it is no more than without (review measured 0.9 m at 90 degrees, 1.8 m at 135, before).
     [Test]
-    public void AMendDoesNotSnatchTheFly([Values(45, 75, 90, 135)] int angle)
+    public void AMendDoesNotSnatchTheFly([Values(0, 15, 30, 45, 75, 90, 135, 165, 180)] int angle)
     {
         const int fps = 60;
         (Vector3 fly, float drag) Drift(bool mend)
@@ -432,7 +432,8 @@ public class TackleTests
             for (int f = 0; f < 10 * fps; f++)
             {
                 for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i], line.Flow[i]) = (0, -2, current);
-                if (f == 4 * fps && mend) Assert.That(line.Mend(-current, 1.5f), Is.True, "mended");
+                // Along the current (within some 30 degrees) a mend is refused with its reason: there it did not lessen the drag (296ce08c).
+                if (f == 4 * fps && mend) Assert.That(line.Mend(-current, 1.5f) || angle is <= 15 or >= 165 && line.MendRefused == 1, $"mended, or refused along the current: {line.MendRefused}");
                 line.Tick(1f / fps, (swing, _) => Tip(swing, 0), false, 0);
                 if (f == 5 * fps) at = line.Fly;
                 if (f > 5 * fps) { drag += new Vector2(line.FlySpeed.x - current.x, line.FlySpeed.z - current.z).magnitude; n++; }
@@ -484,20 +485,6 @@ public class TackleTests
             sum += line.Length + line.Tension + line.Count;
         }
         Assert.That(sum, Is.EqualTo(779.93237481663539).Within(1e-6), $"{sum:R}");
-    }
-
-    /// Cast up the current, the line lies along it: a mend has nothing to flip and leaves the line and the fly as they were (review: the fly
-    /// was snatched downstream at 2 to 6 m/s when the line was shoved along itself).
-    [Test]
-    public void AMendAlongTheLineLeavesTheFly()
-    {
-        var line = Cast(60, 0.9f, 4);
-        var current = Vector3.ProjectOnPlane(line.Points[line.Count - 1] - line.Fly, Vector3.up).normalized * 0.9f; // down the line, towards the angler
-        var was = line.Fly;
-        Assert.That(line.Mend(-current, 1.5f), Is.False, "nothing to mend");
-        Assert.That(line.Fly, Is.EqualTo(was));
-        var across = Quaternion.Euler(0, 90, 0) * current;
-        Assert.That(line.Mend(across, 1.5f), Is.True, "across it, as before");
     }
 
     [Test]

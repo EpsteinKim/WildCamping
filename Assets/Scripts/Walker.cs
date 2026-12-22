@@ -55,8 +55,11 @@ public class Walker : MonoBehaviour
         eye.localPosition = shown = rest + Vector3.up * lag;
     }
 
-    /// Whether a body with its feet there would be inside a boulder: its shell all round and overhead, seen from behind. Overlap tests only meet the shell itself. Rocks only: a tent, the hut and the hot spring's water look the same from within.
-    public static bool Buried(Vector3 feet)
+    /// Whether a body with its feet there would be inside a boulder: its shell all round and overhead, seen from behind. Overlap tests only meet the shell itself.
+    public static bool Buried(Vector3 feet) => Shell(feet + Vector3.up) || Shell(feet + Vector3.up * 0.35f); // the second for one that ends below the breast
+
+    /// Rocks and hollow logs only: a tent, the hut and the hot spring's water look the same from within.
+    static Collider Shell(Vector3 at)
     {
         bool were = Physics.queriesHitBackfaces;
         Physics.queriesHitBackfaces = true;
@@ -65,28 +68,31 @@ public class Walker : MonoBehaviour
         for (int i = 0; i < 9; i++)
         {
             var way = i == 0 ? Vector3.up : Quaternion.Euler(0, i * 45, 0) * Vector3.forward;
-            bool back = Physics.Raycast(feet + Vector3.up, way, out var hit, 30, ~0, QueryTriggerInteraction.Ignore) && Vector3.Dot(hit.normal, way) > 0;
-            if (i == 0) { if (!back || !hit.collider.name.StartsWith("rock")) break; shell = hit.collider; }
+            bool back = Physics.Raycast(at, way, out var hit, 30, ~0, QueryTriggerInteraction.Ignore) && Vector3.Dot(hit.normal, way) > 0;
+            if (i == 0) { if (!back || !(hit.collider.name.StartsWith("rock") || hit.collider.name is "snag" or "cairn")) break; shell = hit.collider; }
             else if (back && hit.collider == shell) behind++;
         }
         Physics.queriesHitBackfaces = were;
-        return behind >= 6; // a fold of the shell may show its front
+        return behind >= 6 ? shell : null; // a fold of the shell may show its front
     }
 
-    /// The same place, or the nearest open ground if it is inside a boulder.
+    /// The same place; inside a boulder, its top if one can stand there and climb down unhurt, or else the nearest open ground.
     public static Vector3 Free(Vector3 feet)
     {
         if (!Buried(feet)) return feet;
+        if (Open(feet, out var top) && top.collider is not TerrainCollider && top.normal.y > 0.8f && top.point.y - feet.y < ClimbSim.StumbleDrop && Roomy(top.point)) return top.point;
         for (float r = 0.5f; r < 20; r += 0.25f)
             for (int i = 0; i < 24; i++)
             {
-                var p = feet + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * r;
-                if (!Physics.Raycast(new Vector3(p.x, 2000, p.z), Vector3.down, out var hit, 4000, ~0, QueryTriggerInteraction.Ignore) || hit.collider is not TerrainCollider || hit.normal.y < 0.7f) continue;
-                p = hit.point;
+                if (!Open(feet + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * r, out var hit) || hit.collider is not TerrainCollider || hit.normal.y < 0.7f) continue;
+                var p = hit.point;
                 if (Mathf.Abs(p.y - feet.y) > 5) continue; // not down a cliff
-                if (p.y > WaterLevel.Still(p) - 0.5f && !Buried(p) && !Physics.CheckCapsule(p + Vector3.up * 0.8f, p + Vector3.up * 1.5f, 0.4f, ~0, QueryTriggerInteraction.Ignore)) return p;
+                if (p.y > WaterLevel.Still(p) - 0.5f && Roomy(p)) return p;
             }
         return feet;
+
+        static bool Open(Vector3 p, out RaycastHit hit) => Physics.Raycast(new Vector3(p.x, 2000, p.z), Vector3.down, out hit, 4000, ~0, QueryTriggerInteraction.Ignore);
+        static bool Roomy(Vector3 p) => !Buried(p) && !Physics.CheckCapsule(p + Vector3.up * 0.8f, p + Vector3.up * 1.3f, 0.5f, ~0, QueryTriggerInteraction.Ignore);
     }
 
     void OnControllerColliderHit(ControllerColliderHit hit) { if (hit.normal.y > 0.6f) ground = Vector3.Slerp(ground, hit.normal, 0.2f); }

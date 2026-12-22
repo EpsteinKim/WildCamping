@@ -123,7 +123,7 @@ public class FishingSim
     Vector3 tip, heading, wanted;
     float water, mass, strength, depth, timer, tug, slackTime, leaderStrain, stuckFor;
     int nibblesLeft;
-    bool casting, running, wedged, aloft;
+    bool casting, running, wedged, aloft, reeling;
     float leaping;
     Nature nature = Nature.Plain;
     double ahead; // the simulation runs up to one step past the frame, and the frame is blended back from it
@@ -284,6 +284,7 @@ public class FishingSim
         if (reel != 0) casting = false;
         line.Length = Mathf.Clamp(line.Length - reel * h, FishingLine.Shortest, FishingLine.Spool);
 
+        reeling = reel > 0;
         if (Fish != FishState.None) Think(h);
         bool biting = Biting;
 
@@ -443,7 +444,7 @@ public class FishingSim
                 bool slack = line.Tension < 0.2f;
                 // Rest only helps on a slack line: keeping it tight is what tires the fish. Led to the net faster than the reel takes in line, it gets no rest.
                 Stamina = Mathf.Clamp01(Stamina + h * (slack ? Led ? 0 : 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / nature.tires));
-                slackTime = slack ? slackTime + h : 0;
+                slackTime = slack && !reeling ? slackTime + h : 0; // winding, the angler takes the slack in as fast as he can: it only counts once he stops
                 // Every second it lies wedged without a heavy pull on it, the line chafes deeper into the rock.
                 stuckFor = nature.snags && wedged ? Mathf.Max(0, stuckFor + (line.Tension < strength * 0.35f ? h : -0.5f * h)) : Mathf.Max(0, stuckFor - h);
                 if (stuckFor > SnagLimit) Leave(FishingEvent.Snagged);

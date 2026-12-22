@@ -570,4 +570,38 @@ public class FishingTests
             Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Hooked).Or.EqualTo(FishState.Landed), $"seed {seed}: {a.Summary}");
         }
     }
+
+    /// A light quick fish swims at the angler faster than the reel takes line in. Winding all the while, the slack does not throw the hook:
+    /// the 0.15 kg 산천어 with the simple hand (strike, then reel whenever the tension is under 7) lands 95 of 100 at least. Let the reel go
+    /// for 2.5 s with the line slack, and the hook comes out as before.
+    [Test]
+    public void WindingTheSlackDoesNotThrowTheHook()
+    {
+        var trout = Species.Of("산천어");
+        float kg = 0.15f, strength = trout.might + trout.pull * kg;
+        int landed = 0;
+        for (int seed = 1; seed <= 100; seed++)
+        {
+            var sim = new FishingSim(Tip, 0, seed) { Bottom = 3 };
+            sim.Cast(new Vector3(2, 8, 13));
+            for (int i = 0; i < 9 * 60; i++) sim.Tick(1 / 60f, Tip, 0, 0);
+            if (!sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), kg, strength, trout.nature)) continue;
+            for (int i = 0; i < 60 * 60 && sim.Fish != FishState.Taking; i++) sim.Tick(1 / 60f, Tip, 0, 0);
+            for (int i = 0; i < 24; i++) sim.Tick(1 / 60f, Tip, 0, 0);
+            sim.Strike();
+            for (int i = 0; i < 180 * 60 && sim.Fish == FishState.Hooked; i++) sim.Tick(1 / 60f, Tip, 0, sim.Tension < 7 ? 0.95f : 0);
+            if (sim.Fish == FishState.Landed) landed++;
+        }
+        Assert.That(landed, Is.GreaterThanOrEqualTo(95), $"{landed} of 100 landed");
+
+        var a = new Angler(60, 2);
+        a.Hook(1.2f, 12);
+        bool threw = false;
+        a.Sim.Happened += e => threw |= e == FishingEvent.ThrewHook;
+        a.Reel = 0;
+        var near = a.Sim.FishPosition + Vector3.up * 2; // the rod pushed out over the fish: the line hangs slack
+        a.Rod = _ => near;
+        a.Run(3.5f, () => a.Sim.Fish != FishState.Hooked);
+        Assert.That(threw, Is.True, $"slack 2.5 s without winding throws the hook: {a.Summary}");
+    }
 }

@@ -110,9 +110,11 @@ public static class Bench
                 ("shore", home.x, home.z, 1.65f, -90f, 0f), ("to-wood", home.x, home.z, 1.65f, 60f, 0f),
                 ("wood", home.x + 130, home.z + 75, 1.65f, -60f, 8f), ("overlook", 1300f, 900f, 40f, 237f, 0f), ("camp", home.x, home.z, 1.65f, 45f, 10f), ("meadow", home.x + 32, home.z + 14, 1.65f, 35f, 14f), ("deep", -1564f, -39f, 1.65f, 90f, 4f), ("pass", 999f, 1055f, 1.65f, 223f, 4f), ("top", -109f, 1806f, 1.65f, 176f, 14f),
                 ("fall", 1003f, -786f, 1.65f, 148f, -20f), ("spring", 1016f, -1160f, 1.65f, 146f, 12f),
+                ("bay", 989.3f, 386.1f, 1.65f, 190f, 4f), ("tarn", -336.9f, 1792.3f, 1.65f, 303f, 10f), // the tarn last: its water stays on
             })
             {
                 if (After("-views") is { } chosen && !chosen.Split(',').Contains(name)) continue;
+                if (name == "tarn" && FindAnyObjectByType<Tarn>() is { } tarn) { tarn.enabled = false; tarn.water.enabled = true; } // it goes by where the body is, and that stays at the camp
                 day.Show(start); // every view at the same hour, however long the ones before took
                 var p = new Vector3(x, 0, z);
                 p.y = ground.SampleHeight(p) + Landscape.Bottom + up;

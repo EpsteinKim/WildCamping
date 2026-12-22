@@ -1,11 +1,11 @@
 #!/bin/zsh
-# Whether what the game teaches can be done with the keys: a made-up keyboard and mouse does every step, hidden. Plays: ledger, ledger-pad (the same with a pad), lure, fly, saving (three launches); without names, all.
+# Whether what the game teaches can be done with the keys: a made-up keyboard and mouse does every step, hidden. Plays: ledger, ledger-pad (the same with a pad), lure, fly, net, net-pad, saving (three launches); without names, all.
 # APP=<full path of a built game> plays that one. Reports <play>.txt and pictures: a new folder Logs/input/play-NN each time.
 cd "${0:a:h}/.."
 APP=${APP:-$PWD/Builds/WildCamping.app}
 n=1; while [[ -e Logs/input/play-${(l:2::0:)n} ]]; do (( n++ )); done
 D=$PWD/Logs/input/play-${(l:2::0:)n}; mkdir -p $D
-plays=(${@:-ledger ledger-pad lure fly saving})
+plays=(${@:-ledger ledger-pad lure fly net net-pad saving})
 for play in ${(z)${plays[*]}/saving/tying threading kept}; do
   echo "=== $play"
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done

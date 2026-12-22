@@ -479,7 +479,8 @@ public partial class Angler : MonoBehaviour
         t *= t * (1.6f - 0.6f * t); // slowly off, and quick when it is out of the way
         if (Eel) { fish.Hang(eye.TransformPoint(Hung + new Vector3(-0.16f, -0.62f, -0.26f) * t), eye.position, dt, Who.nature.wriggle * 0.5f, true); return; }
         var (at, lie) = Armful();
-        fish.Carry(at + Vector3.down * (0.6f * t), lie, dt);
+        // Down to the left hip in the left hand; the right one lets go of the tail at once, so that it sinks, and is back on the rod before the fish is out of sight.
+        fish.Carry(at + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.25f, -0.6f, -0.1f) * t, lie * Quaternion.Euler(InArms ? -35 * t : 0, 0, 0), dt);
         (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
     }
 
@@ -792,8 +793,8 @@ public partial class Angler : MonoBehaviour
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 
         if (Way != Tackle.Float) ShowLure(dt);
-        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.4f : lift > 0.6f); // a cast at once finds the hand on the rod
-        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / 0.5f);
+        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
+        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).

@@ -26,7 +26,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | 0.5 kg and more landed | comes up on the line (from 1.5 kg level), then lies across both hands: left under the belly, right round the tail's root, the rod in the crook of the arm (Angler.InArms). `Big` (1.5 kg) still sets the times and how it swims off |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
 | unhook | under 0.5 kg: rod under the arm, the right hand turns the hook out. 0.5 kg and more: the left does it, then goes under the belly. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
-| keep | the fish is lowered out of sight at the side (0.8 s, only drawn: the rig is new at once as before) |
+| keep | the right hand lets go of the tail at once and has the rod back in view after 0.3 s, while the left lowers the fish to the hip; out of sight after 0.4 s (0.8 s in all, only drawn: the rig is new at once as before) |
 | let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, from 0.5 kg, on the tail |
 
 Nothing here delays or moves the simulation: the timers `fitting`, `keeping`, `risen` and `Unhooking` only draw. `risen` lifts the rod into view for 0.4 s, and only with no line in the water, because the tip carries the line.
@@ -51,5 +51,4 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.
-- Big fish kept: the view is empty of hands for about half a second before the rod comes back.
 - No unit test measures the grips; the WRIST lines are the check.

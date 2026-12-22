@@ -231,7 +231,8 @@ Shader "WildCamping/Foliage"
     // Variant
     //-------------------------------------------------------------------------------------
 
-    #pragma shader_feature_local_vertex _SOFT_PLANT
+    #pragma shader_feature_local_vertex _ _SOFT_PLANT _CARD
+    #pragma shader_feature_local_vertex _STILL
     #pragma shader_feature_local _DEPTHOFFSET_ON
     #pragma shader_feature_local _DOUBLESIDED_ON
     #pragma shader_feature_local _ _VERTEX_DISPLACEMENT _PIXEL_DISPLACEMENT

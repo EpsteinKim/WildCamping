@@ -314,7 +314,7 @@ public partial class Angler : MonoBehaviour
     void LateUpdate()
     {
         if (Time.timeScale == 0) load = Mathf.Min(load, 0); // a cast being loaded is given up, not thrown on the way back
-        else Tick(Mathf.Min(Time.deltaTime, 0.1f));
+        else if (Time.deltaTime > 0) Tick(Mathf.Min(Time.deltaTime, 0.1f)); // the frame that ends a pause still has 0, and speeds would become NaN for good
     }
 
     public void Tick(float dt)

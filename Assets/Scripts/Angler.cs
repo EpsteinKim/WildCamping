@@ -956,6 +956,12 @@ public partial class Angler : MonoBehaviour
         }
         var swim = Sim.FishVelocity; swim.y = 0;
         float under = waterAt - Sim.FishPosition.y, fast = swim.magnitude;
+        // At the top a trout shakes its head against the hook, and the water flies off it.
+        if (under is > -0.05f and < 0.15f && fish.Shaking > 0.45f && (shakeIn -= dt) < 0)
+        {
+            shakeIn = 0.22f;
+            rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
+        }
         if (under is > 0 and < 0.25f && fast > 0.6f && (wakeIn -= dt) < 0)
         {
             // Nearer the surface, the more it breaks it.
@@ -973,7 +979,7 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

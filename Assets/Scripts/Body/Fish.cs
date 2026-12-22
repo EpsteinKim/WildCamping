@@ -206,6 +206,7 @@ public class Fish : MonoBehaviour
         strength *= Mathf.Lerp(1, 0.2f + 0.8f * burst, gait.glide * Mathf.Clamp01(1 - fight * 3));
         // A fighting fish also shakes its whole body, in bursts.
         float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
+        Shaking = Mathf.Abs(shake) * (gait.spin > 0 || gait.rolls > 0 ? 0 : 1); // trout and their kin shake their heads; the others spin or roll instead
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
@@ -322,6 +323,9 @@ public class Fish : MonoBehaviour
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
+
+    /// How hard a hooked trout-like fish shakes its head just now, 0 to about 1.
+    public float Shaking { get; private set; }
 
     /// How hard it kicks in the hands just now, 0 to 1.
     public float Kick { get; private set; }

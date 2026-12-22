@@ -518,8 +518,12 @@ public partial class Angler : MonoBehaviour
         return who;
     }
 
+    /// The fish at the bait is one that could be seen before (Holding), which draws it in its own body until the take.
+    public bool Drawn { get; set; }
+
     void Be(Species who, float weight)
     {
+        Drawn = false;
         (kind, fish, kg) = (who.name, shoal[System.Array.IndexOf(Species.Models, who.model)], weight);
         fish.Dye(who.tint);
     }
@@ -748,7 +752,7 @@ public partial class Angler : MonoBehaviour
         Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / 0.5f);
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // Under a float the fish is drawn from the moment it comes to the bait: where the water is clear and shallow it can be watched nosing and plucking at it.
-        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking || Way == Tackle.Float && Sim.Fish is FishState.Approaching or FishState.Nibbling or FishState.Leaving;
+        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking || Way == Tackle.Float && !Drawn && Sim.Fish is FishState.Approaching or FishState.Nibbling or FishState.Leaving;
         if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
         fish.gameObject.SetActive(alive || Following || Keeping);
         if (!alive) return;

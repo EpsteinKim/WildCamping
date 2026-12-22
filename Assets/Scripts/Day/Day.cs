@@ -120,6 +120,8 @@ public class Day : MonoBehaviour
         moonMore.moonPhase = 1 - (float)(Moon.Age(clock) / Moon.Month); // HDRP's turn round the month: 0 new, 0.5 full; counted backwards, a waxing moon is lit on its right
         // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
         sunMore.lightDimmer = sunMore.volumetricDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
+        // Even the hundredth part of the sun that comes through closed cloud would stand in smooth water as a white disc.
+        sunMore.affectSpecular = moonMore.affectSpecular = weather.Sun > 0.02f;
         Shader.SetGlobalFloat(NetId, weather.Sun * Ease(8, 30, height));
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;

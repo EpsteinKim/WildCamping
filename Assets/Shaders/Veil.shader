@@ -83,8 +83,9 @@ Shader "WildCamping/Veil"
                 float thin = exp(-rain * Thick);
                 float3 up = EvaluateAmbientProbe(float3(0, 1, 0)), down = EvaluateAmbientProbe(float3(0, -1, 0));
                 float ahead = dot(v, _SunWay.xyz);
-                // Rain has the cool grey of its cloud; the light thrown up by the ground made it beige against a blue-grey sky.
-                float3 grey = Luminance(up * 0.4 + down * 0.25) * float3(0.9, 1, 1.13) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
+                // Rain has the cool grey of its cloud; the light thrown up by the ground made it beige against a blue-grey sky. A night sky is bluer than that grey: there it keeps the sky's own colour.
+                float3 around = up * 0.4 + down * 0.25;
+                float3 grey = lerp(Luminance(around) * float3(0.9, 1, 1.13), around, saturate(around.b / max(around.r, 1e-6) - 1.26)) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
                 float4 sum = float4(grey * (1 - thin), 1 - thin);
 
                 // The bow stands around the point opposite the sun; the second one is faint and turned about.

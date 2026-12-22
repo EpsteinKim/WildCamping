@@ -2,6 +2,7 @@
 
 TEXTURE2D(_StreamNoise); // xy: slope of ripples, z: their height, w: foam, dense where it holds longest
 SAMPLER(sampler_StreamNoise);
+float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down; w: how brown it runs after rain
 float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
 float _RiseForce[8];
@@ -114,7 +115,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float2 light = (p.xz - V.xz * path) * 0.33;
         float a = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light + time * 0.031).z, b = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light * 1.3 - time * float2(0.027, -0.034)).z;
         float net = pow(saturate(1 - abs(a - b) * 5), 3);
-        bed *= 1 + (net * 1.1 - 0.25) * saturate(deep * 6) * exp(-deep * 1.2) * (1 - broken) * calm * saturate((45 - away) / 10);
+        bed *= 1 + _LightNet * (net * 1.1 - 0.25) * saturate(deep * 6) * exp(-deep * 1.2) * (1 - broken) * calm * saturate((45 - away) / 10);
     }
 
     // After rain fine silt hides the bed within a hand or two and the water itself turns the colour of tea with milk.

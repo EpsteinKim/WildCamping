@@ -59,7 +59,7 @@ public class PhotoCamera : MonoBehaviour
         // A fish in both hands: no viewfinder, the camera hangs at the chest and takes what the eyes see.
         if (!up && TryGetComponent<Angler>(out var holder) && holder.Holding)
         {
-            Hint.Once("catch photo", "C를 누르면 손에 든 물고기를 사진으로 남깁니다");
+            if (Hint.Told("notebook")) Hint.Once("catch photo", "C를 누르면 손에 든 물고기를 사진으로 남깁니다"); // from the second fish: the first brings enough
             if (Controls.Pressed(Key.C) && !taking) StartCoroutine(Snap(holder.Kind, holder.Kilograms));
             return;
         }

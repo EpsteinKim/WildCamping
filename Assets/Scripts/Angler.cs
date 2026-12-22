@@ -820,18 +820,21 @@ public partial class Angler : MonoBehaviour
             var box = fish.Looks.bounds;
             life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
         }
-        // Lifted over on the line until it hangs in front of the angler.
+        // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
+        // The net is raised as the fish would be (Raise), and from Taken the hands take the fish out of the bag.
+        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, inBag); return; }
+        // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
-        float t = Mathf.SmoothStep(0, 1, lift);
-        if (Big)
+        float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);
+        if (Big || bagged != null && !Eel) // out of the net straight into both hands, never onto the line
         {
             var (at, lie) = Armful();
-            fish.Carry(Vector3.Lerp(Sim.FishPosition, at, t), lie, dt);
+            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t), lie, dt);
             (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
             ToMouth(n, t);
             return;
         }
-        var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
+        var mouth = Vector3.Lerp(bagged ?? Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
         float taken = Eel ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, lift));
         if (taken > 0) // from the line into the hands
         {

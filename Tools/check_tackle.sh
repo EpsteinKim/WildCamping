@@ -11,6 +11,6 @@ for stage in "$@"; do
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
   open -g -j -n -a "$APP" --args -ApplePersistenceIgnoreState YES -tacklecheck $D $stage -logFile $D/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   for i in {1..175}; do [[ -f $D/report.txt ]] && break; sleep 1; (( i > 20 )) && ! pgrep -f "$APP" >/dev/null && break; done
-  cat $D/report.txt 2>/dev/null || { cat $D/progress.txt; grep -A6 Exception $D/player.log | head -20; pkill -f "$APP"; }
+  cat $D/report.txt 2>/dev/null || { echo "WRONG $stage did not reach its end"; cat $D/progress.txt; grep -A6 Exception $D/player.log | head -20; pkill -f "$APP"; }
   echo "PICTURES $D"
 done

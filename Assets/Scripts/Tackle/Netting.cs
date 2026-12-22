@@ -1,21 +1,24 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// The landing net. A fish of a kilo and more is not swung out on the line: F (a face button on a pad) sinks the net in the water before the
-/// angler, and the tired fish has to be reeled in and led over the hoop with the rod held up. Smaller fish come out as they always did,
-/// and so does a heavy one where the net cannot reach the water (a high bank, the boat). Nothing before the landing changes (FishingSim.NetOnly).
+/// The landing net, for a fish of a kilo and more, if the angler wants it: F (a face button on a pad) sinks the net in the water before the
+/// angler, and the tired fish is reeled in and led over the hoop with the rod held up. Without the net sunk every fish comes out at the tip as it
+/// always did, and so where the net cannot reach the water (a high bank, the boat). Nothing before the landing changes (FishingSim.NetOnly).
 public partial class Angler
 {
-    /// From this weight the line would not hold the fish lifted out.
+    /// From this weight the net is offered.
     public const float NetKg = 1;
     // The model's grip end, from the middle of the hoop: its pole is bent up 40 degrees at the yoke (make_tackle.py).
     static readonly Vector3 GripEnd = new(0, 0.9642f, -1.3991f);
     static readonly float NetPole = GripEnd.magnitude, Bent = Mathf.Atan2(GripEnd.y, -GripEnd.z) * Mathf.Rad2Deg;
 
-    Transform net;
+    Transform net, netBag;
+    Material netCord, netRim;
+    static readonly Color NetCordDry = new(0.5f, 0.47f, 0.36f), NetCordWet = new(0.27f, 0.26f, 0.2f);
     bool netDown, netted;
-    float netBlend, netUp;
+    float netBlend, netUp, netWet = -1;
     Vector3 lastHoop;
+    Vector3? bagged; // where the fish lay in the bag when it was taken out of it; null when it came out on the line
 
     /// The left hand is on the net: from the moment it is fetched, but not while it winds, until it goes over to the fish.
     public bool OnNet => netted ? netUp < Taken : netBlend > 0 && unwound >= Lull;
@@ -30,29 +33,47 @@ public partial class Angler
     {
         bool heavy = Sim.Fish == FishState.Hooked && kg >= NetKg && !Rower.Under && net;
         var hoop = heavy ? NetHoop() : null;
-        Sim.NetOnly = hoop != null; // where the net cannot reach the water the fish comes out at the tip as before
         if (hoop == null) netDown = false;
         else if (Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)
         {
-            Hint.Once("net", "큰 물고기는 뜰채로 뜹니다. F로 뜰채를 물에 담그고, 지친 물고기를 감아 와 대를 들어 뜰채 위로 이끄세요");
+            Hint.Once("net", "큰 물고기는 뜰채로: F로 담그고 감아 테 위로 이끄세요");
             Hint.Offer(netDown ? "오른쪽 버튼  감기        대를 들어 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
+        // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
+        Sim.NetOnly = netDown;
         netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
         Sim.Net = netDown && netBlend > 0.95f ? hoop : null;
         if (!net) return;
         // In the net: it comes up out of the water with the fish, as fast as the fish does, and drops away as the hands take the fish.
-        if (netted) netUp = Mathf.MoveTowards(netUp, 1, dt / (Big ? 1.9f : 1.1f));
+        if (netted)
+        {
+            float was = netUp;
+            netUp = Mathf.MoveTowards(netUp, 1, dt / (Big ? 1.9f : 1.1f));
+            if (was < 0.15f && netUp >= 0.15f) Did?.Invoke(TackleSound.Netted, net.position); // the weight of the fish comes out of the water
+            if (life && netUp > 0.15f && netUp < Taken && Random.value < dt * 14) life.Get<Rings>().Drip(netBag.TransformPoint(Random.insideUnitCircle.x * 0.15f, -0.43f * netBag.localScale.y, Random.insideUnitCircle.y * 0.15f));
+        }
         if (netted && (Keeping || Kneeling)) netUp = Mathf.Max(netUp, Taken); // the fish is already on its way elsewhere
         if (netted && netUp >= 1) { netted = false; Did?.Invoke(TackleSound.NetLaid, Grip); } // laid aside: the pole down on the stones
         // Winding takes the left hand. It leaves the end of the pole against the hip, under the forearm; the hoop stays where it is.
         unwound = Reel && netBlend > 0 ? 0 : unwound + dt;
         netHip = Mathf.MoveTowards(netHip, netBlend >= 1 && !netted && unwound < Lull + 0.2f ? 1 : 0, dt / 0.4f);
+        // Wet from the water it was in, dark and shining, and dry again in a couple of minutes.
+        float wet = netBlend > 0.9f || netted ? 1 : Mathf.Max(0, netWet - dt / 120);
+        if (netCord && Mathf.Abs(wet - netWet) > 0.01f)
+        {
+            netWet = wet;
+            netCord.SetColor("_BaseColor", Color.Lerp(NetCordDry, NetCordWet, wet));
+            netCord.SetFloat("_Smoothness", Mathf.Lerp(0.15f, 0.7f, wet));
+            netRim.SetFloat("_Smoothness", Mathf.Lerp(0.55f, 0.88f, wet));
+        }
         bool shown = netBlend > 0 || netted;
         net.gameObject.SetActive(shown);
         if (!shown) { netHip = 0; return; }
         if (hoop is { } h) lastHoop = h;
         var turned = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        // The bag drawn down by the fish as it leaves the water, and empty again once the hands have it.
+        if (netBag) netBag.localScale = new Vector3(1, netted && netUp < Taken ? 1 + Sag * Mathf.SmoothStep(0, 1, netUp * 3) : 1, 1);
         if (netted) { Raise(turned); return; }
 
         float t = Mathf.SmoothStep(0, 1, netBlend);
@@ -105,18 +126,28 @@ public partial class Angler
         if (drop is < 0.1f or > 0.95f) return null; // the water out of reach below, or the angler standing in it to the chest
         var level = Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized;
         var at = grip + level * (NetPole * Mathf.Sqrt(1 - drop * drop));
-        // The hoop just out at the top of the water, where it is seen; the bag
-        // hangs below, and in the shallows at the edge lies on the bottom.
+        // The hoop just out at the top of the water, where it is seen; the bag hangs below.
         float bed = GroundAt(at);
         at.y = rim;
-        return bed < waterAt - 0.14f ? at : null;
+        return bed < waterAt - 0.22f ? at : null; // shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before
+    }
+
+    /// How much deeper the bag hangs with the fish in it: more for a heavier one.
+    float Sag => Mathf.Lerp(0.15f, 0.4f, Mathf.InverseLerp(NetKg, 4, kg));
+
+    /// The fish in the bag: across the hoop on its side, its middle at the bottom of the bag, the ends bent up by it. The snout, as Fish.Carry has it.
+    (Vector3, Quaternion) InBag()
+    {
+        float depth = 0.43f * (netBag ? netBag.localScale.y : 1) - 0.06f;
+        var middle = net.TransformPoint(0, -depth, -0.04f);
+        return (middle - net.right * (fish.Length * 0.5f), Quaternion.LookRotation(-net.right, net.forward));
     }
 
     /// Landed: in the net it was.
     void Netted()
     {
+        bagged = null;
         if (!Sim.NetOnly) return;
         (netted, netUp, netDown, lastRaised) = (true, 0, false, lastHoop);
-        Did?.Invoke(TackleSound.Netted, lastHoop);
     }
 }

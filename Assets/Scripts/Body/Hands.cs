@@ -9,10 +9,10 @@ public class Hands : MonoBehaviour
 {
     public Arm left, right;
 
-    enum Job { Crank, Butt, Line, Water, Strip, Unhook, Free, Fit, Neck }
+    enum Job { Crank, Butt, Line, Water, Strip, Unhook, Free, Fit, Neck, Net }
     const float Crossing = 0.32f; // seconds for the left hand to go from one thing to the next
 
-    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onNeck = new(), now = new(), from = new(), holding = new();
+    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onNeck = new(), onNet = new(), now = new(), from = new(), holding = new();
     Arm[] arms;
     Angler angler;
     Climber climber;
@@ -67,7 +67,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += (((angler.Laid ? 0 : 1) - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Big && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Big && (angler.Lifted > 0.6f || angler.Keeping) ? Job.Water : angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : Job.Crank;
+        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Big && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Big && (angler.Lifted > 0.6f || angler.Keeping) ? Job.Water : angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -109,6 +109,12 @@ public class Hands : MonoBehaviour
         else if (job == Job.Water) Under(made);
         else if (job == Job.Neck) Neck(made);
         else if (job == Job.Unhook) Unhook(made, -1, 1);
+        else if (job == Job.Net)
+        {
+            var pole = angler.NetHold;
+            (made.Wrist, made.Rotation, made.Thumb) = (pole.position + pole.rotation * onNet.Wrist, pole.rotation * onNet.Rotation, onNet.Thumb);
+            Copy(onNet.Bend, made.Bend);
+        }
         else if (job == Job.Fit)
         {
             // Lure, fly or float hangs from the fingertips.
@@ -268,6 +274,8 @@ public class Hands : MonoBehaviour
         Hold(onRod, 1, new Vector3(0, 0, 0.152f), Vector3.forward, new Vector3(0.985f, -0.17f, 0), 0.0125f, 1, 0.9f, 0.002f, 0.064f, 0, 1);
         // Left, for a two-handed cast: the same on the cork behind.
         Hold(onButt, -1, new Vector3(0, 0, 0.05f), Vector3.forward, new Vector3(-0.62f, -0.78f, 0), 0.0135f, 1, 0.75f, 0.002f, 0.084f, 0, 1);
+        // Left round the pole of the landing net, the thumb along it, the palm partly under it.
+        Hold(onNet, -1, Vector3.zero, Vector3.forward, new Vector3(-0.9f, -0.44f, 0), 0.0165f, 1, 0.8f, 0.002f, 0.07f, 0, 1);
         // Left on the crank: the knob between thumb, index and middle finger, a knob's width further open than for a hook.
         (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, new Vector3(0.93f, 0, -0.37f), new Vector3(0, 0.4f, -1));
         onCrank.Thumb = new Vector3(0.09f, -0.05f, 1);

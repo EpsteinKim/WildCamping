@@ -4,7 +4,7 @@ Branch `worktree-agent-a07abb83ffbe677b3`. Code: Assets/Scripts/Body/Hands.cs (j
 
 ## Pictures
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
-`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The Fight sheets show the wait, the cast, the strike, reeling in and a run for one rod; their `REEL` lines in the log compare the turns of the handle with the line that came in.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
@@ -19,6 +19,8 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | strip | left draws; the line runs under the index finger of the rod hand, free while casting |
 | reel | left on the knob, the wrist gives with the turn. While the button is held the handle turns as fast as line comes in, and in a fight at no less than 45 % of the full pace, also while the drag slips; let go, it stops (Angler.Turn) |
 | fight on the fly rod | the slack is wound up, the left hand turns the fly reel's own handle (Angler.Knob; piece `flyspool`), now on the left side; when the fish runs and the button is not held the spool spins back and the hand opens beside it (LetRun) |
+| landing net | the left hand leaves the reel, brings the net round from behind the shoulder and holds the cork while the hoop lies on the water (Job.Net; Angler.OnNet, NetHold). To wind it goes back to the reel and the end of the pole leans on the hip under the forearm, the hoop unmoved (netHip); 0.4 s after the last winding it takes the pole again |
+| lift in the net | as long as the fish's own lift; the hand slides down the pole towards the hoop, the pole goes back past the hip; at 0.6 (hanging fish 0.7) of it the hand goes over to the fish and the net drops away to the left (Netting.Raise) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | small fish landed | left on the line above the mouth |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
@@ -43,6 +45,8 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - While tying, change shade and size while the thread is going round.
 
 ## Weak
+- The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
+- Winding straight in front, a fish of 2.4 kg went past the hoop and stayed beside it (HandsCheck Net, log line NET): `method` knows.
 - In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.

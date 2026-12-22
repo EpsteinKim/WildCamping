@@ -657,7 +657,7 @@ public partial class Angler : MonoBehaviour
             float t = tucked;
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.33f, -0.44f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-30, 27, 0), t));
         }
-        if (netBlend > 0 && !netted) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
+        if (netBlend > 0) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             float t = Mathf.SmoothStep(0, 1, netBlend);

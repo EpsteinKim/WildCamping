@@ -263,19 +263,19 @@ public class Ambience : MonoBehaviour
         bool far = (s.perch - here).sqrMagnitude > s.away.y * s.away.y * 2;
         if (s.left <= 0 || far)
         {
-            // A bout is one rare sound: it begins only when Lull allows; the songs within it follow on their own.
-            if (!Lull.Take()) { s.wait = Random.Range(3f, 8f); return; }
-            s.left = Random.Range(2, s.most + 1);
-            s.wait = 5;
+            (s.left, s.wait) = (0, 5); // until a perch is found
             if (s.onLake)
             {
                 if (shore > 350) return;
                 var out_ = new Vector3(-edge.x, 0, -edge.z).normalized; // the lake lies around the origin
                 s.perch = edge + Quaternion.Euler(0, Random.Range(-50, 50), 0) * out_ * Random.Range(s.away.x, s.away.y);
-                if (Landscape.ShoreDistance(s.perch.x, s.perch.z) > -10) { s.left = 0; return; }
+                if (Landscape.ShoreDistance(s.perch.x, s.perch.z) > -10) return;
             }
             else if (woods.Tree(here, s.away.x, s.away.y, out var tree)) s.perch = tree + Vector3.up * (s.high * Random.Range(0.6f, 1.2f));
-            else { s.left = 0; return; }
+            else return;
+            // A bout is one rare sound: it begins only when Lull allows; the songs within it follow on their own. Asked last, or a singer without a perch would use up the turn of all others.
+            if (!Lull.Take()) { s.wait = Random.Range(3f, 8f); return; }
+            s.left = Random.Range(2, s.most + 1);
         }
         Voices.Play(s.songs, s.perch, s.volume * Random.Range(0.7f, 1), s.near, 1, 0.03f, ambience: true);
         Lull.Still();

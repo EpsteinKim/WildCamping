@@ -20,7 +20,7 @@ public static class Forest
         twig.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.72f)); // the scan is too lime in backlight
         var kinds = new List<TreePrototype>();
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c" })
-            kinds.Add(new TreePrototype { prefab = Tree(name, bark, twig, Surface(name + "_card", name + "_card.png", null, true)) });
+            kinds.Add(new TreePrototype { prefab = Tree(name, bark, twig, Card(name).near) });
 
         foreach (var name in new[] { "dead_tree_trunk", "tree_stump_01" }) kinds.Add(new TreePrototype { prefab = Rock(name, name) });
         for (int i = 0; i < Rocks; i++) kinds.Add(new TreePrototype { prefab = Rock("rock_" + i, i < 6 ? "rock_moss_set_01" : "rock_moss_set_02") });
@@ -67,8 +67,7 @@ public static class Forest
         forest.looks = kinds.ConvertAll(k => AssetDatabase.LoadAssetAtPath<GameObject>(World + k.prefab.name + "_look.prefab")).ToArray();
         var firs = new[] { "fir_a", "fir_b", "fir_c" };
         forest.cards = System.Array.ConvertAll(firs, f => AssetDatabase.LoadAssetAtPath<Mesh>(World + f + "_card.asset"));
-        // Merged cells have no root per tree for the wind to bend around; at 300 m the sway is not visible.
-        forest.farSkins = System.Array.ConvertAll(firs, f => Surface(f + "_far", f + "_card.png", null, true, Art, "HDRP/Lit"));
+        forest.farSkins = System.Array.ConvertAll(firs, f => Card(f).far);
         Debug.Log("TREES " + trees.Count);
 
         var cover = new GameObject("Ground cover").AddComponent<GroundCover>();
@@ -77,6 +76,9 @@ public static class Forest
         var fern = new[] { Soft("fern_02") };
         cover.plants = new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }
+
+    /// The far picture of a fir: with wind for the single trees, without for the merged cells.
+    public static (Material near, Material far) Card(string fir) => (Surface(fir + "_card", fir + "_card.png", null, true), Surface(fir + "_far", fir + "_card.png", null, true));
 
     static Material Soft(string name)
     {
@@ -146,9 +148,17 @@ public static class Forest
         }
         // HDRP only derives keywords for its own shaders, so set up as Lit and then swap.
         // The card pictures hold the bare scan colour, the near needles are toned down: match them, or far woods glow lime at noon.
-        if (name.EndsWith("_card") || name.EndsWith("_far")) m.SetColor("_BaseColor", new Color(0.6f, 0.64f, 0.62f));
+        if (name.EndsWith("_card") || name.EndsWith("_far"))
+        {
+            m.SetColor("_BaseColor", new Color(0.6f, 0.64f, 0.62f));
+            // No shine: the flat card faces up and is seen edge-on, where any surface mirrors the sky and the sun and the green turns grey.
+            m.SetFloat("_MaterialID", 4);
+            m.SetColor("_SpecularColor", Color.black);
+        }
         HDMaterial.ValidateMaterial(m);
         m.shader = Shader.Find(shader);
+        if (name.EndsWith("_card") || name.EndsWith("_far")) m.EnableKeyword("_CARD");
+        if (name.EndsWith("_far")) m.EnableKeyword("_STILL");
         EditorUtility.SetDirty(m);
         return m;
     }

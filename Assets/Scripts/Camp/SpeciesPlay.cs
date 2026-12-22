@@ -242,7 +242,7 @@ public static partial class CampLifePlay
             Time.timeScale = 1;
             Log($"{Angler.Catches[^1].kind} {angler.CaughtKg:0.000} kg at {Angler.Catches[^1].where}, {casts} casts, {plucks} plucks, float from {lowest:0.000} to {highest:0.000} m, {leaps} leaps, fight {Time.time - hooked:0} s");
             Expect(Angler.Catches[^1].kind == s.name, "the kind that was meant");
-            if (follow) Expect(nearest < 1.8f, $"the shoal comes along with the hooked one, the nearest to {nearest:0.0} m");
+            if (follow) Expect(nearest < 2.5f, $"the shoal comes along with the hooked one, the nearest to {nearest:0.0} m"); // they aim 1.3 m off it and lag, at 0.9 m/s
             day.Show(24 + 9.5f);
             yield return Wait(2.2f);
             yield return Big($"{s.model}-2-hand", 1);

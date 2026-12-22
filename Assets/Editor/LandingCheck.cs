@@ -572,7 +572,7 @@ public static class LandingCheck
             }
         foreach (var m in f.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials)) m.SetColor("_BaseColor", Color.white);
         // Then hooked and fighting, zigzagging 15 cm down, seen from the eye through a long lens: the flank should flash on the turns.
-        foreach (var kind in new[] { "trout", "char", "carp" })
+        foreach (var (kind, veiled) in new[] { ("trout", 0f), ("trout", 0.5f), ("char", 0f), ("carp", 0f) })
         {
             var g = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{kind}.prefab"));
             g.Weigh(kind == "carp" ? 1.5f : 1);
@@ -581,8 +581,57 @@ public static class LandingCheck
             Vector3 Path(float t) => fishAt + new Vector3(-0.4f * t, 0, 0.7f * Mathf.Sin(t * 2.2f));
             cam.transform.position = eye; cam.transform.LookAt(fishAt); cam.fieldOfView = 14;
             for (; clock < 1; clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f);
-            Strip($"flank-fight-{kind}", step => { for (float t = 0; t < step; t += 1 / 60f, clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f); });
+            g.Veil(veiled, 0, 0.6f);
+            Strip($"flank-fight-{kind}-veil-{veiled}", step => { for (float t = 0; t < step; t += 1 / 60f, clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f); });
         }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Seated in the boat on the open lake.
+    static void Board()
+    {
+        var boat = Object.FindAnyObjectByType<Boat>();
+        typeof(Boat).GetMethod("Awake", Own).Invoke(boat, null);
+        boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
+        var seat = boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", Own).GetValue(null));
+        player.GetComponent<Walker>().Seated = true;
+        cam.transform.localPosition = Vector3.up;
+        player.transform.SetPositionAndRotation(seat + Vector3.down, Quaternion.Euler(0, -90, 0));
+        Step(1);
+    }
+
+    /// A fish under half a kilo kept, and a cast begun at once after keeping one; then a carp, a trout and a minnow held in the boat, let go over its side, and kept.
+    public static void BoatStrips()
+    {
+        Open(33.5);
+        void Keeps(string name, bool cast)
+        {
+            Step(1.5f);
+            cam.transform.localRotation = Quaternion.Euler(14, 0, 0);
+            angler.Hold = true; Step(1 / 60f); angler.Hold = false; Step(1 / 60f);
+            angler.Hold = cast;
+            int k = 0;
+            Strip(name, s => { if (++k == 7) angler.Hold = false; Step(0.1f); });
+            Debug.Log($"LANDING {name}: line {angler.Sim.LineLength:0.0} m out");
+            Step(12);
+        }
+        Land("무지개송어", 0.3f, 0.6f); Keeps("kept-small", false);
+        Land("무지개송어", 0.8f, 0.6f); Keeps("kept-then-cast", true);
+        Board();
+        var boat = Object.FindAnyObjectByType<Boat>();
+        foreach (var (kind, kg) in new[] { ("잉어", 3.5f), ("무지개송어", 0.8f), ("피라미", 0.06f) })
+        {
+            cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+            Land(kind, kg, 0.6f);
+            Strip($"boat-hold-{Species.Of(kind).model}", s => Step(s));
+            Step(0.5f); Release();
+            int n = 0;
+            Strip($"boat-water-{Species.Of(kind).model}", s => Step(++n < 5 ? 0.33f : 1)); // the way over the rail closely
+            Debug.Log($"LANDING {kind}: fish {boat.transform.InverseTransformPoint(Of<Fish>(angler, "fish").transform.position)}, eye {boat.transform.InverseTransformPoint(cam.transform.position)} in the boat's space");
+            Step(12);
+        }
+        Land("무지개송어", 0.8f, 0.6f); Keeps("boat-kept", false);
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
@@ -593,15 +642,7 @@ public static class LandingCheck
         Land("빙어", 0.018f, 3); Shot("2-smelt");
         Land("열목어", 1.9f, 3); Release(); Step(4); Shot("3-lenok-held-in-water");
         Step(12);
-        var boat = Object.FindAnyObjectByType<Boat>();
-        typeof(Boat).GetMethod("Awake", Own).Invoke(boat, null);
-        boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
-        typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
-        var seat = boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", Own).GetValue(null));
-        player.GetComponent<Walker>().Seated = true;
-        cam.transform.localPosition = Vector3.up;
-        player.transform.SetPositionAndRotation(seat + Vector3.down, Quaternion.Euler(0, -90, 0));
-        Step(1);
+        Board();
         Land(Species.Taimen, 6.6f, 3); Shot("4-taimen-boat");
         Release(); Step(5); Shot("5-taimen-let-go");
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));

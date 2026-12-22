@@ -97,8 +97,8 @@ public partial class Angler
         {
             // On the way the fish takes to where it is held, but not from the fish itself, which may lie in the net.
             var (at, lie) = Armful();
-            var middle = Big ? at - lie * Vector3.forward * (0.4f * fish.Length) : eye.TransformPoint(Hung) + Vector3.down * (0.4f * fish.Length);
-            lastRaised = Vector3.Lerp(lastHoop, middle + Vector3.up * 0.12f, up) + Vector3.up * (Big ? 0 : 0.35f * Mathf.Sin(up * Mathf.PI));
+            var middle = !Eel ? at - lie * Vector3.forward * (0.4f * fish.Length) : eye.TransformPoint(Hung) + Vector3.down * (0.4f * fish.Length);
+            lastRaised = Vector3.Lerp(lastHoop, middle + Vector3.up * 0.12f, up) + Vector3.up * (!Eel ? 0 : 0.35f * Mathf.Sin(up * Mathf.PI));
         }
         var hoop = lastRaised + turned * new Vector3(-0.5f, -1.1f, -0.1f) * off;
         var hand = Vector3.Lerp(Grip, eye.position + turned * new Vector3(-0.24f, -0.36f, 0.3f), Mathf.SmoothStep(0, 1, netUp / Taken));

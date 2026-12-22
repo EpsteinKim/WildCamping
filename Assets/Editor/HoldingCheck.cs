@@ -152,12 +152,12 @@ public static class HoldingCheck
         while (Ground(shore) > -0.16f) shore.x -= 0.2f;
         var dry = shore + Vector3.right * 1.6f;
         var out3 = shore + Vector3.left * 3;
-        foreach (float hour in new[] { 8.5f, 12, 17.5f })
+        foreach (var (hour, minnow) in new[] { (8.5f, false), (12f, false), (12f, true), (17.5f, false) })
         {
             Set(hour);
             Clear();
-            var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, new Vector3(out3.x, 0, out3.z), 0, Vector3.left);
-            holding.Join(trout, 0.6f, 6);
+            var trout = holding.Put(Species.Of(hour == 12 && minnow ? "피라미" : "무지개송어"), Waters.Lake, new Vector3(out3.x, 0, out3.z), 0, Vector3.left);
+            holding.Join(trout, hour == 12 && minnow ? 0.06f : 0.6f, 6);
             Stand(dry, out3);
             for (float t = 0; t < 3; t += Dt) life.Tick(Dt);
             var at = trout.fish[0].at;
@@ -168,9 +168,32 @@ public static class HoldingCheck
             RenderTexture.active = rt;
             var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
-            File.WriteAllBytes($"{folder}/3-lake-{hour}.jpg", image.EncodeToJPG(92));
+            File.WriteAllBytes($"{folder}/3-lake-{hour}{(minnow ? "-minnow" : "")}.jpg", image.EncodeToJPG(92));
             RenderTexture.active = null;
             Must(true, $"lake {hour}: seen {trout.fish[0].sight.seen:0.00}, dark {trout.fish[0].sight.dark}, sun {life.Sunward}, eye {cam.transform.position}, fish {at}");
+        }
+        Debug.Log("HOLDING SEEN");
+    }
+
+    /// Brook fish over the stones one sees (Brook.Bed), which lie above the ground: the least gap between the body's line and those stones in 30 s,
+    /// in the deepest slow pool and in the shallowest one that holds fish.
+    public static void Beds()
+    {
+        Open();
+        foreach (var pool in new[] { Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First(), Brook.Down.Where(n => n.deep > 0.45f && n.speed < 1.5f).OrderBy(n => n.deep).First() })
+        {
+            Clear();
+            var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.6f, pool.at.y);
+            var g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+            holding.Join(g, 0.3f, 3); holding.Join(g, 0.2f, 2);
+            float least = 9, under = 9;
+            for (float t = 0; t < 30; t += Dt)
+            {
+                life.Tick(Dt);
+                foreach (var f in g.fish)
+                    if (Brook.Bed(new Vector2(f.at.x, f.at.z), out float y)) { least = Mathf.Min(least, f.at.y - y); under = Mathf.Min(under, f.at.y - life.GroundAt(f.at)); }
+            }
+            Must(least > 0, $"pool {pool.deep:0.00} m deep: least gap over the seen stones {least:0.00} m, over the ground {under:0.00} m");
         }
         Debug.Log("HOLDING SEEN");
     }

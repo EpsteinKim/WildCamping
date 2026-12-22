@@ -238,7 +238,7 @@ public class Hands : MonoBehaviour
         var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var low = rising ? Vector3.down * ((1 - raised) * 0.45f) : Vector3.zero; // a rod that comes out brings its hand along
         pose.Wrist += low;
-        var shoulder = Shoulder(eye, side, angler && angler.Kneeling && Rower.Under ? 0.9f : 0.35f) + low;
+        var shoulder = Shoulder(eye, side) + low;
         var arm = pose.Wrist - shoulder;
         const float most = Arms;
         if (arm.magnitude > most)

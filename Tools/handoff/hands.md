@@ -3,6 +3,8 @@
 Branch `worktree-agent-a07abb83ffbe677b3`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand), HandHold.cs (grips), Angler.cs and Tackle/AnglerTackle.cs (what the hands are told). No line for WorldBuilder is needed.
 
 ## Pictures
+From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh LandingCheck.BoatStrips "LANDING SEEN"` (Logs/landing/NN).
+The Net sheet has `net-lift-<kg>`: from the bag to the hands every 0.08 s; `NETLIFT` lines give fish and hands in the eye's space and the longest way the fish goes in one frame.
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
 `Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The Fight sheets show the wait, the cast, the strike, reeling in and a run for one rod; their `REEL` lines in the log compare the turns of the handle with the line that came in.
@@ -21,6 +23,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | fight on the fly rod | the slack is wound up, the left hand turns the fly reel's own handle (Angler.Knob; piece `flyspool`), now on the left side; when the fish runs and the button is not held the spool spins back and the hand opens beside it (LetRun) |
 | landing net | the left hand leaves the reel, brings the net round from behind the shoulder and holds the cork while the hoop lies on the water (Job.Net; Angler.OnNet, NetHold). To wind it goes back to the reel and the end of the pole leans on the hip under the forearm, the hoop unmoved (netHip); 0.4 s after the last winding it takes the pole again |
 | lift in the net | as long as the fish's own lift; the hand slides down the pole towards the hoop, the pole goes back past the hip; at 0.6 (hanging fish 0.7) of it the hand goes over to the fish and the net drops away to the left (Netting.Raise) |
+| let go from the boat | straight over the side looked to (never askew, or an arm goes through the planks), the fish carried in an arc over the rail, both shoulders out past it (Angler.Bank, Knees) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | under 0.5 kg landed | comes up on the line, then lies in the open left hand, mouth to the right; the rod stays in the right hand |
 | 0.5 kg and more landed | comes up on the line (from 1.5 kg level), then lies across both hands: left under the belly, right round the tail's root, the rod in the crook of the arm (Angler.InArms). `Big` (1.5 kg) still sets the times and how it swims off |
@@ -40,14 +43,15 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - A long run on the fly reel, and reeling against a fish that takes line: the handle slows under strain and stops when the button is let go.
 - Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
-- Keep a fish and cast at once: the right hand must be on the rod.
+- Keep a fish and cast at once: the right hand must be on the rod (it is in the strip kept-then-cast).
+- Letting go from the boat: the lean over the rail in motion, and the fish swimming off from the hull. Black scraps on the water beside the hands in the editor's strips (Logs/landing/07): perhaps the water's screen space reflection of sleeves and rod; not traced.
 - Baiting and tying bend the head closer: the view narrows by 36 % in 0.7 s, times the setting for head movement (0: not at all), and widens again (Closer, Camper.Bend, Chore.Fine), and the mouse turns as much slower. Leave a tying half way, open the photo camera or the settings during it: the view must come back to the player's own width.
 - Camp work uses the same elbow rule: chop, stew and tea looked right in pictures.
 - While tying, change shade and size while the thread is going round.
 
 ## Weak
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
-- Winding straight in front, a fish of 2.4 kg went past the hoop and stayed beside it (HandsCheck Net, log line NET): `method` knows.
+- Net to hands at 1 to 1.5 kg: for about 0.15 s the fish is before the eyes with no hand on it, 5.8 cm in a frame at most (2.4 kg: 3.3). `method` changed two lines of Netting.Raise for it (8f7b15a, tried here before): the left hand meets it sooner, the pace is the same. The tail goes through the side of the bag on the way out.
 - In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.

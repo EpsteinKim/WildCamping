@@ -19,5 +19,6 @@ for stage in $stages; do
   for i in {1..175}; do pgrep -f "$PWD/Builds/WildCamping.app" >/dev/null || break; sleep 1; done
   pgrep -f "$PWD/Builds/WildCamping.app" >/dev/null && { echo "STOPPED after three minutes"; pkill -f "$PWD/Builds/WildCamping.app"; sleep 2; }
   echo "== $stage"; cat $D/report-$stage.txt
+  grep -q '^done$' $D/report-$stage.txt || echo "WRONG $stage did not reach its end"
 done
 echo "PICTURES $D"

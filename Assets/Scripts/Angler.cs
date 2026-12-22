@@ -826,7 +826,7 @@ public partial class Angler : MonoBehaviour
         // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);
-        if (Big)
+        if (Big || bagged != null && !Eel) // out of the net straight into both hands, never onto the line
         {
             var (at, lie) = Armful();
             fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t), lie, dt);
@@ -835,7 +835,7 @@ public partial class Angler : MonoBehaviour
             return;
         }
         var mouth = Vector3.Lerp(bagged ?? Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
-        float taken = Eel ? 0 : bagged != null ? t : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, lift));
+        float taken = Eel ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, lift));
         if (taken > 0) // from the line into the hands
         {
             var (at, lie) = Armful();

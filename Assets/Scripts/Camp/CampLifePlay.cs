@@ -107,6 +107,7 @@ public static partial class CampLifePlay
             yield return Press(Key.Enter); // new journey, or continue
             yield return new WaitForSecondsRealtime(8);
             yield return stage switch { "1" => First(), "2" => Second(), _ => Polish() };
+            Log("done");
             Application.Quit();
         }
 
@@ -238,14 +239,15 @@ public static partial class CampLifePlay
             yield return Press(Key.E); yield return Wait(1.5f); yield return Shot("lantern-down");
             Expect(!lantern.Busy && Mathf.Abs(lantern.lantern.position.y - ground.SampleHeight(lantern.lantern.position) - ground.transform.position.y) < 0.05f, "put down on the ground");
             Save.Write();
-            Log($"left: lantern {lantern.lantern.position}, pot hung {pot.Hung} water {pot.Sim.water:0.00}, pile {Pile()}, flask taken {!flask.standing.activeSelf}");
+            Log("left: " + Left());
         }
+
+        string Left() => $"lantern {On<Lantern>().lantern.position}, pot hung {FindAnyObjectByType<Pot>().Hung}, pile {On<Chopper>().woodpile.Cast<Transform>().Count(t => t.gameObject.activeSelf)}, flask taken {!On<Flask>().standing.activeSelf}";
 
         IEnumerator Second()
         {
-            var pot = FindAnyObjectByType<Pot>();
             yield return Wait(1);
-            Log($"continued: lantern {On<Lantern>().lantern.position}, pot hung {pot.Hung} water {pot.Sim.water:0.00}, pile {On<Chopper>().woodpile.Cast<Transform>().Count(t => t.gameObject.activeSelf)}, flask taken {!On<Flask>().standing.activeSelf}, warmth {Warmth.Level:0.00}, hour {Day.Hour:0.0}");
+            Expect(File.ReadAllLines(Path.Combine(folder, "report-1.txt")).Contains("left: " + Left()), "continued as it was left: " + Left());
             yield return Shot("continued");
         }
     }

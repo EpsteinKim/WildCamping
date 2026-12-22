@@ -699,7 +699,7 @@ public partial class Angler
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Wheel;
         if (wheel == 0) return;
-        if (cast.Wet && cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out on the water the same wheel mends the line; hanging at the feet it still changes the fly
+        if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         fitting = FitSwap;
         Nymph = to == 3;
@@ -738,8 +738,8 @@ public partial class Angler
     {
         float fade = Mathf.Exp(-dt / 3);
         reeled = Mathf.Lerp(Reel ? 1 : 0, reeled, fade);
-        starts *= fade; twitches *= fade;
-        if (Reel && !wasReeling) starts++;
+        starts = Retrieve.Starts(starts, Reel && !wasReeling, dt);
+        twitches *= fade;
         if (pressed && Sim.Fish == FishState.None) twitches++;
         wasReeling = Reel;
         style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - GroundAt(at));

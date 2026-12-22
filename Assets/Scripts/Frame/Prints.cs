@@ -118,7 +118,7 @@ public class Prints : MonoBehaviour
         if (!InHand || Time.timeScale == 0) return;
         if (way == 0 && lift > 0.5f && Cursor.lockState == CursorLockMode.Locked)
         {
-            float wheel = Controls.Wheel;
+            float wheel = Controls.Step;
             if ((Controls.LeftPressed || Controls.Pressed(Key.RightArrow) || wheel < 0) && at > 0) (way, slide) = (1, 0);
             else if ((Controls.RightPressed || Controls.Pressed(Key.LeftArrow) || wheel > 0) && at < Photos.All.Count - 1)
             {

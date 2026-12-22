@@ -130,4 +130,22 @@ public class PadTests
             Assert.That(low <= 1 && high <= 1 && seconds is > 0 and < 1, k.ToString());
         }
     }
+
+    /// A mouse wheel's notches each give a step; a trackpad swipe (many small amounts, gliding on) gives few, not one per frame.
+    [Test]
+    public void TheWheelStepsOncePerNotchOrSwipe()
+    {
+        var w = new WheelSteps();
+        int steps = 0;
+        for (int n = 0; n < 5; n++) steps += w.Step(1, n * 0.3f); // five notches with a pause between
+        Assert.That(steps, Is.EqualTo(5), "a mouse wheel, notch by notch");
+        w = new WheelSteps();
+        steps = 0;
+        for (int f = 0; f < 90; f++) steps += w.Step(f < 30 ? 0.35f : 0.35f * Mathf.Exp(-(f - 30) / 20f), 10 + f / 60f); // a swipe and its glide
+        Assert.That(steps, Is.InRange(1, 3), "one swipe of two fingers");
+        w = new WheelSteps();
+        steps = 0;
+        for (int f = 0; f < 10; f++) steps += w.Step(-0.3f, 20 + f / 60f);
+        Assert.That(steps, Is.EqualTo(-1), "and down the same");
+    }
 }

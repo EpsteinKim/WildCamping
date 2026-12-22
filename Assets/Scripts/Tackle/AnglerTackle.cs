@@ -727,8 +727,8 @@ public partial class Angler
         if (current.magnitude < 0.15f) return;
         mended = Time.time;
         // A key pressed for nothing must say why: the line lies with the current, and has no belly to mend.
-        if (!cast.Mend(-current, 1.5f)) { Say("줄이 물살과 나란히 놓여 고칠 휨이 없다. 물살을 가로질러 던지세요"); return; }
-        bendSpeed += -current.normalized * 3 + Vector3.up * 2; // the flick that does it
+        if (!cast.Mend(-current, 1.5f)) { Say(cast.MendRefused == 2 ? "줄에 여유가 없어 고칠 수 없다. 물살이 줄을 늦출 때 고치세요" : "줄이 물살과 나란히 놓여 고칠 휨이 없다. 물살을 가로질러 던지세요"); return; }
+        bendSpeed += Vector3.up * 0.4f; // a small lift of the tip: a sideways flick of the rod moved the tip and drew the fly after it
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
 

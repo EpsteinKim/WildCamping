@@ -123,33 +123,45 @@ public class FlyLine
         return along.sqrMagnitude < 1e-4f || Mathf.Abs(Vector3.Dot(way.normalized, along.normalized)) <= 0.85f;
     }
 
+    /// Why the last mend was refused, for the angler's words: 0 done, 1 no belly on the water to mend, 2 too taut to lay over.
+    public int MendRefused { get; private set; }
+
     public bool Mend(Vector3 way, float metres)
     {
+        MendRefused = 1;
         if (!CanMend(way)) return false;
         way.y = 0;
         way.Normalize();
-        // The line keeps its length. Pieces were moved sideways before, which made the line longer than it is, and the next pass of Hold took
-        // the difference from the lightest end, the fly: snatched metres at 30 m/s. Now the leader and the fly lie still, the belly between them and
-        // the last metres at the rod is laid over upstream, and each piece is laid from the fly outwards at the length it had; what the belly
-        // takes is given from the reel at the rod (last), so nothing is drawn back from the fly.
-        const int Rod = 8; // pieces at the rod's end not moved: they hang in the air from it
-        int first = LeaderPieces, end = Count - 1 - Rod;
+        // Only the line that floats is laid over: from the end of the leader, which with the fly lies still, up to the first piece that is in the
+        // air or on land or a stone (Water NaN there), and short of the last metres at the rod. Grounded pieces moved before, up to 1.5 m.
+        const int Rod = 8;
+        int first = LeaderPieces, end = first;
+        while (end + 1 < Count - Rod && Water[end + 1] - at[end + 1].y >= -0.05f && at[end + 1].y - Water[end + 1] < 0.05f) end++;
         if (end - first < 4) return false;
-        var was = new Vector3[Count];
-        System.Array.Copy(at, was, Count);
-        for (int i = first; i < Count; i++)
+        // Each piece of that run is laid again from the fly outwards at the length it had, the belly upstream; what lies beyond the run is not
+        // touched, so the run's last piece has to meet it again. Laid over as far as the slack in the run allows: more and the pieces beyond would
+        // be stretched, and the next pass of Hold would take that back from the fly. Tried at 1.5 m, then smaller; too taut for 0.3 m: refused.
+        var laid = new Vector3[end + 1];
+        for (float m = metres; m >= 0.3f; m *= 0.7f)
         {
-            float u = Mathf.InverseLerp(first, end, i), weight = i > end ? 0 : Mathf.Sin(Mathf.PI * u);
-            if (Water[i] - was[i].y < -0.05f) weight = 0; // what is in the air is not laid on the water
-            var target = was[i] + way * (metres * weight);
-            float size = Vector3.Distance(was[i], was[i - 1]); // any slack there was stays
-            var to = target - at[i - 1];
-            at[i] = to.sqrMagnitude > 1e-8f ? at[i - 1] + to.normalized * size : at[i - 1] + (was[i] - was[i - 1]);
-            before[i] = at[i];
-            speed[i] = Flow[i];
+            laid[first - 1] = at[first - 1];
+            for (int i = first; i <= end; i++)
+            {
+                float u = Mathf.InverseLerp(first - 1, end + 1, i);
+                var target = at[i] + way * (m * Mathf.Sin(Mathf.PI * u));
+                float size = Vector3.Distance(at[i], at[i - 1]);
+                var to = target - laid[i - 1];
+                laid[i] = to.sqrMagnitude > 1e-8f ? laid[i - 1] + to.normalized * size : laid[i - 1] + (at[i] - at[i - 1]);
+            }
+            var next = end + 1 < Count ? at[end + 1] : tip;
+            float had = end + 1 < Count ? Vector3.Distance(at[end + 1], at[end]) : last;
+            if (Vector3.Distance(next, laid[end]) > had + 0.01f) continue;
+            for (int i = first; i <= end; i++) { at[i] = before[i] = laid[i]; speed[i] = Flow[i]; }
+            MendRefused = 0;
+            return true;
         }
-        last = Mathf.Min(Mathf.Max(last, Vector3.Distance(at[Count - 1], tip)), Mathf.Max(last, Most - (Count - 1) * Piece));
-        return true;
+        MendRefused = 2;
+        return false;
     }
 
     /// The line has touched something in the air: its speed is gone and the loop with it. The next stroke has to begin anew.

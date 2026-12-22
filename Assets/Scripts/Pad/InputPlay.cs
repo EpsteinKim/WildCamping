@@ -160,7 +160,7 @@ public static class InputPlay
             yield return Press(Key.Enter); // a new journey, or the saved one when there is one
             yield return Wait(5);
             Expect(Cursor.lockState == CursorLockMode.Locked, "the journey began");
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -266,6 +266,93 @@ public static class InputPlay
             Expect(!angler.Ledger && !angler.Sim.Ledger, $"the wheel ties the float on again: \"{angler.Note}\"");
             yield return Shot("7-float");
         }
+
+        // --- the landing net: offered, never required
+
+        /// A tired trout of 1.5 kg on the float rod, three times by day at a lake shore deep enough for the net: landed in the net with the eyes raised
+        /// 30 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back again (F twice): at the tip.
+        IEnumerator Net()
+        {
+            FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 11);
+            // A stand at the water's edge with water at least 45 cm deep a pole's length out.
+            var at = player.transform.position;
+            Vector3 stand = at, way = Vector3.left;
+            bool found = false;
+            for (int a = 0; a < 36 && !found; a++)
+            {
+                way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                for (float d = 0; d < 300 && !found; d += 0.5f)
+                {
+                    var p = at + way * d;
+                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 1.6f) < -0.45f && Ground(p + way * 6) < -0.8f) (stand, found) = (p, true);
+                }
+            }
+            Expect(found, $"a stand at the lake with deep water a pole's length out: {stand}");
+            yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f);
+            var camper = player.GetComponent<Camper>();
+            var be = typeof(Angler).GetMethod("Be", Hidden);
+            var tired = typeof(FishingSim).GetProperty("Stamina");
+
+            for (int round = 0; round < 3; round++)
+            {
+                string how = round switch { 0 => "with the net", 1 => "without the net", _ => "net sunk and taken back" };
+                Look(stand + way * 10 + Vector3.down * 0.3f);
+                yield return Wait(0.5f);
+                yield return Click();
+                yield return Wait(3);
+                Expect((bool)Of("splashed") && angler.Sim.LineLength > 2, $"{how}: cast, line {angler.Sim.LineLength:0.0} m, \"{angler.Note}\"");
+                // A trout of 1.5 kg, nearly spent, on the hook.
+                var trout = Species.Of("무지개송어");
+                be.Invoke(angler, new object[] { trout, 1.5f });
+                angler.Sim.Hook(angler.Sim.FloatPosition + Vector3.down * 0.5f, 1.5f, 24, trout.nature);
+                tired.SetValue(angler.Sim, 0.3f);
+                yield return Wait(0.5f);
+                Expect(angler.Sim.Fish == FishState.Hooked, $"{how}: a 1.5 kg trout on: {angler.Sim.Fish}");
+                if (round != 1)
+                {
+                    Set(MouseButton.Right, true); // reeled until the net is offered
+                    for (float begun = Time.realtimeSinceStartup; Time.realtimeSinceStartup - begun < 15 && Flat(angler.Sim.FishPosition - player.transform.position) > 9;) yield return null;
+                    Set(MouseButton.Right, false);
+                    yield return Press(Key.F);
+                    Expect((bool)Of("netDown") && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\"");
+                    yield return Wait(1);
+                    walker.Pitch = -30; // the eyes raised, as "over the net" invites
+                    yield return Wait(0.5f);
+                    Expect((bool)Of("netDown"), $"{how}: looking up 30 degrees leaves the net in the water");
+                    yield return Shot($"{round}-sunk");
+                    if (round == 2)
+                    {
+                        yield return Press(Key.F);
+                        Expect(!(bool)Of("netDown") && !angler.Sim.NetOnly, $"{how}: F again takes the net back");
+                    }
+                }
+                Time.timeScale = 3;
+                float start = Time.realtimeSinceStartup;
+                bool reels = false, inNet = false;
+                while (Time.realtimeSinceStartup - start < 25 && angler.Sim.Fish == FishState.Hooked)
+                {
+                    bool now = angler.Sim.Tension < 7;
+                    if (now != reels) Set(MouseButton.Right, reels = now);
+                    yield return null;
+                }
+                Set(MouseButton.Right, false);
+                Time.timeScale = 1;
+                inNet = (bool)Of("netted");
+                Expect(angler.Sim.Fish == FishState.Landed, $"{how}: landed after {Time.realtimeSinceStartup - start:0.0} s: {angler.Sim.Fish}, \"{angler.Note}\"");
+                Expect(inNet == (round == 0), $"{how}: {(inNet ? "in the net" : "at the tip")}");
+                yield return Wait(0.5f);
+                yield return Shot($"{round}-landed");
+                walker.Pitch = 10;
+                yield return Wait(2);
+                yield return Shot($"{round}-held");
+                int had = camper.FishInBag;
+                yield return Click();
+                yield return Wait(1.5f);
+                Expect(camper.FishInBag == had + 1, $"{how}: kept");
+            }
+        }
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         // --- 2. the lure and the pause menu
 

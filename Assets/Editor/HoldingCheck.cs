@@ -1042,6 +1042,9 @@ public static class HoldingCheck
 
     /// A crucian coming to the float's bait, seen from the eye: 8 frames a second apart from the moment one notices it, then the 4 s around
     /// the take a half second apart. Its gestures: it stops and turns to it, comes, hangs nose to it, and takes. Logs/holding/<time>-coming.
+    /// The world built anew (the line's material as the build has it), then Coming.
+    public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
+
     public static void Coming()
     {
         Open();
@@ -1115,6 +1118,11 @@ public static class HoldingCheck
                         var shown = new[] { drawnFish, one.body }.FirstOrDefault(b => b && b.gameObject.activeInHierarchy);
                         Debug.Log($"HOLDING take: at {angler.Sim.Fish} the drawn mouth is {(shown ? Vector3.Distance(shown.transform.position, angler.Sim.HookPosition).ToString("0.00") : "nowhere")} m from the hook ({(shown == drawnFish ? "angler's" : "holding's")}), sim fish {Vector3.Distance(angler.Sim.FishPosition, angler.Sim.HookPosition):0.00} m");
                         Sheet($"seed{seed}-taking", 0.1f);
+                        // The same in a wind: the lake's waves as at 6 m/s, the line lying on them.
+                        var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+                        (lake.largeWindSpeed, lake.ripplesWindSpeed) = (6 * 3.6f, 15); // km/h: 6 m/s, ripples near their most
+                        Step(1);
+                        Sheet($"seed{seed}-taking-wind", 0.1f);
                         Debug.Log($"HOLDING coming seed {seed}, cast {cast + 1}: took; {string.Join(", ", g.fish.Select(f => f.doing))}, sim {angler.Sim.Fish}");
                         shot = true;
                     }

@@ -1107,16 +1107,18 @@ public partial class Angler : MonoBehaviour
         float Height(Vector3 p)
         {
             floatSearch.startPositionWS = floatSearch.targetPositionWS = p;
-            (floatSearch.error, floatSearch.maxIterations) = (0.01f, 6);
-            return WaterLevel.Read(last, floatSearch, ref floatFound) + 0.005f;
+            (floatSearch.error, floatSearch.maxIterations) = (0.002f, 8); // finer than the clearance, or it could lie a little under
+            return WaterLevel.Read(last, floatSearch, ref floatFound);
         }
+        // 1.5 cm over the water read, and straight between two reads.
+        const float Clear = 0.015f;
         int a = first;
         float ha = Height(line.GetPosition(a));
         while (a < end)
         {
             int b = Mathf.Min(end, a + step);
             float hb = Height(line.GetPosition(b));
-            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); p.y = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)); line.SetPosition(k, p); }
+            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); p.y = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; line.SetPosition(k, p); }
             (a, ha) = (b, hb);
         }
     }

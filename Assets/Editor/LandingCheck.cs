@@ -1,3 +1,4 @@
+using UnityEditor;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -441,20 +442,72 @@ public static class LandingCheck
         Object.DestroyImmediate(sheet); small.Release();
     }
 
-    /// Fish in the hand from the player's eye, as sheets of 8 frames over two seconds: the eel, a trout, a carp, a minnow.
-    public static void HoldStrips() => HoldStripsAt(33.5, new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("잉어", 1.5f), ("피라미", 0.06f) });
+    /// Fish in the hand from the player's eye, as sheets of 8 frames over two seconds, and held in the water until it swims off: small ones, trout and heavy ones.
+    public static void HoldStrips() => HoldStripsAt(33.5, new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("곤들매기", 0.6f), ("잉어", 3.5f), ("메기", 3), ("피라미", 0.06f), ("빙어", 0.02f) });
     /// The eel and a trout held at night, the moon up (22:30 of the first night, half lit).
     public static void HoldStripsNight() => HoldStripsAt(46.5, new[] { ("뱀장어", 1.3f), ("무지개송어", 0.8f) });
 
     static void HoldStripsAt(double hour, (string, float)[] fish)
     {
         Open(hour);
+        string night = hour % 24 > 20 ? "-night" : "";
         foreach (var (kind, kg) in fish)
         {
             Land(kind, kg, 0.6f);
-            Strip($"hold-{Species.Of(kind).model}{(hour % 24 > 20 ? "-night" : "")}", s => Step(s));
-            Release(); Step(12);
+            Strip($"hold-{Species.Of(kind).model}{night}", s => Step(s));
+            Step(0.5f); Release(); Step(1.2f);
+            Strip($"water-{Species.Of(kind).model}{night}", s => Step(s * 1.6f));
+            Step(12);
         }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The build's fights scene, in the editor: from the camp shore to water 0.6 m deep, the eye 4 m back on the bank at 11:30, a trout pulling
+    /// 15 cm down, and beside it a matt white and a black box of its size. Seen or not, from the eye and from close above.
+    public static void Boxes()
+    {
+        Open(35.5);
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var edge = player.transform.position;
+        for (int i = 0; i < 400 && Ground(edge) > 0.02f; i++) edge.x -= 0.1f;
+        var shallow = edge; for (int i = 0; i < 400 && Ground(shallow) > -0.6f; i++) shallow.x -= 0.1f;
+        var stand = shallow + Vector3.right * 4; stand.y = Ground(stand);
+        player.transform.position = stand;
+        Physics.SyncTransforms();
+        var fishAt = new Vector3(shallow.x, -0.15f, shallow.z);
+        var f = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>("Assets/Art/Fish/trout.prefab"));
+        f.Weigh(1);
+        for (int i = 0; i < 120; i++) f.Swim(fishAt + new Vector3(0, 0, Mathf.Sin(i / 60f) * 0.3f), 0.9f, 1 / 60f);
+        GameObject Box(Color c, Vector3 at)
+        {
+            var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            b.transform.position = at; b.transform.localScale = new Vector3(0.09f, 0.1f, f.Length);
+            var m = new Material(Shader.Find("HDRP/Lit")); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0.1f);
+            b.GetComponent<Renderer>().sharedMaterial = m;
+            return b;
+        }
+        Box(Color.white, fishAt + Vector3.forward * 0.7f);
+        Box(new Color(0.03f, 0.03f, 0.03f), fishAt - Vector3.forward * 0.7f + Vector3.down * 0.3f); // at 0.45 m, the edge of what must show
+        Debug.Log($"LANDING boxes: edge {edge.x:0.0}, water 0.6 m at {shallow.x:0.0} ({Vector3.Distance(edge, shallow):0.0} m out), stand {stand} ground {Ground(stand):0.00}; eye {cam.transform.position}, fish {f.transform.position}, {Vector3.Distance(cam.transform.position, fishAt):0.0} m from the eye, lake level {Wildlife.Still(fishAt):0.00}");
+        cam.transform.LookAt(fishAt);
+        Shot("boxes-1-from-the-eye", 24, 60);
+        var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+        var absorb = lake.absorptionDistance;
+        var (eye, look) = (cam.transform.position, cam.transform.rotation);
+        foreach (var a in new[] { 4f, 8, 12, 16, 24 })
+        {
+            lake.absorptionDistance = a;
+            cam.transform.SetPositionAndRotation(eye, look);
+            Shot($"boxes-3-eye-{a}", 24, 60);
+            cam.transform.rotation = Quaternion.Euler(8, -90, 0);
+            Shot($"boxes-4-far-{a}", 24, 60);
+        }
+        lake.absorptionDistance = absorb;
+        cam.transform.SetPositionAndRotation(eye, look);
+        cam.transform.position = fishAt + new Vector3(1.2f, 1.2f, 0);
+        cam.transform.LookAt(fishAt);
+        Shot("boxes-2-close-above", 24, 50);
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 

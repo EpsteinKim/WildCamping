@@ -56,7 +56,11 @@ public partial class Angler : MonoBehaviour
     /// Too heavy to hang from the fingers: it lies across both arms, the right hand round the stem of the tail, and the rod leans in the crook of that arm.
     public const float Heavy = 1.5f;
     public bool Big => kg >= Heavy && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
-    /// 0: the right hand has the rod, 1: the tail of a big fish.
+    /// Held in both hands: a trout of a pound as well as the heavy ones. A smaller fish lies in the left hand alone, an eel hangs from the fist.
+    public bool InArms => Big || kg >= 0.5f && !Eel && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
+    /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills.
+    float Belly => Big ? -0.33f : InArms ? -0.45f : -0.4f;
+    /// 0: the right hand has the rod, 1: the tail of a fish held in both.
     public float Carried { get; private set; }
     public Pose Stem { get; private set; }
     /// The hand that takes the hook out, 0 to 1 and back: the right one from the rod for a small fish, for a big one the left before it goes under the belly.
@@ -473,19 +477,21 @@ public partial class Angler : MonoBehaviour
         if (!seen) { keeping = 0; return; }
         float t = 1 - keeping / KeepSeconds;
         t *= t * (1.6f - 0.6f * t); // slowly off, and quick when it is out of the way
-        if (!Big) { fish.Hang(eye.TransformPoint(Hung + new Vector3(-0.16f, -0.62f, -0.26f) * t), eye.position, dt, Who.nature.wriggle * 0.5f, Eel); return; }
+        if (Eel) { fish.Hang(eye.TransformPoint(Hung + new Vector3(-0.16f, -0.62f, -0.26f) * t), eye.position, dt, Who.nature.wriggle * 0.5f, true); return; }
         var (at, lie) = Armful();
-        fish.Carry(at + Vector3.down * (0.6f * t), lie, dt);
-        (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, -0.33f), fish.Stem);
+        // Down to the left hip in the left hand; the right one lets go of the tail at once, so that it sinks, and is back on the rod before the fish is out of sight.
+        fish.Carry(at + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.25f, -0.6f, -0.1f) * t, lie * Quaternion.Euler(InArms ? -35 * t : 0, 0, 0), dt);
+        (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
     }
 
-    /// Where a big fish lies across the arms: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
+    /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
+    /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, the mouth towards the hand that takes the hook out.
     (Vector3 at, Quaternion lie) Armful()
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        var off = new Vector3(0.01f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), 0.42f + 0.18f * fish.Length);
+        var off = new Vector3(InArms ? 0.01f : -0.1f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), (InArms ? 0.42f : 0.36f) + 0.18f * fish.Length);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * Quaternion.LookRotation(new Vector3(-1, 0.06f, 0.1f), new Vector3(0, 1, -0.28f));
+        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(0.9f, 0.06f, 0.42f), new Vector3(0, 1, -0.28f));
         return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
     }
 
@@ -649,7 +655,7 @@ public partial class Angler : MonoBehaviour
         at += new Vector3(0.05f, 0.09f, -0.02f) * sunk; // out of the water while the other hand is in it
         at += new Vector3(0.12f, -0.75f, -0.2f) * Away + new Vector3(0.04f, -0.42f, -0.08f) * (1 - Mathf.SmoothStep(0, 1, risen));
         rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle + Drift(3) * 1.6f + shake * 1.5f, -5 + Drift(4) * 1.6f, 0));
-        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried), Big ? 0 : Unhooking);
+        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
@@ -787,8 +793,8 @@ public partial class Angler : MonoBehaviour
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 
         if (Way != Tackle.Float) ShowLure(dt);
-        bool grasps = Big && (Kneeling ? letting < Swims + 0.5f : Keeping ? load <= 0 && keeping > KeepSeconds - 0.4f : lift > 0.6f); // a cast at once finds the hand on the rod
-        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / 0.5f);
+        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
+        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
@@ -824,12 +830,19 @@ public partial class Angler : MonoBehaviour
         {
             var (at, lie) = Armful();
             fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t), lie, dt);
-            (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, -0.33f), fish.Stem);
+            (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
             ToMouth(n, t);
             return;
         }
         var mouth = Vector3.Lerp(bagged ?? Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
-        fish.Hang(mouth, eye.position, dt, Who.nature.wriggle, Eel);
+        float taken = Eel ? 0 : bagged != null ? t : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, lift));
+        if (taken > 0) // from the line into the hands
+        {
+            var (at, lie) = Armful();
+            fish.Carry(Vector3.Lerp(mouth, at, taken), lie, dt);
+            (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
+        }
+        else fish.Hang(mouth, eye.position, dt, Who.nature.wriggle, Eel);
         ToMouth(n, t);
     }
 
@@ -882,7 +895,7 @@ public partial class Angler : MonoBehaviour
         var ahead = Vector3.ProjectOnPlane(bank - transform.position, Vector3.up);
         // The fish lies across the view with its head towards open water; a big one as it lay in the arms, the tail to the right hand.
         // An eel's head is ahead, so that its body comes back on the other side than the arm that holds it.
-        going = Quaternion.Euler(0, Eel ? -14 : Big ? -62 : 62, 0) * ahead.normalized;
+        going = Quaternion.Euler(0, Eel ? -14 : InArms ? -62 : 62, 0) * ahead.normalized;
         // In running water it is held facing upstream, so the current goes through its gills.
         var flow = Vector3.ProjectOnPlane(Brook.Drift(bank), Vector3.up);
         if (flow.magnitude > 0.05f) going = -flow.normalized;
@@ -934,10 +947,10 @@ public partial class Angler : MonoBehaviour
             var at = Vector3.Lerp(snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t);
             // Reviving in still water: moved gently forwards and back so water runs over the gills.
             if (reviving > 0 && float.IsNaN(Brook.Level(bank))) at += going * (Mathf.Sin(letting * 1.6f) * 0.035f * t);
-            if (t < 0.12f && !Big) fish.Hang(at + nape, eye.position, dt, Who.nature.wriggle, Eel); else fish.Rest(at, going, dt);
+            if (t < 0.12f && Eel) fish.Hang(at + nape, eye.position, dt, Who.nature.wriggle, true); else fish.Rest(at, going, dt);
             if (!wet && at.y < bank.y + 0.02f) { wet = true; Ripple(0.9f, 0.4f, 0); }
             speed = 0;
-            Cradle = fish.transform.TransformPoint(0, 0, Big ? -0.33f : -0.4f);
+            Cradle = fish.transform.TransformPoint(0, 0, Belly);
             Stem = fish.Stem;
         }
         else if (letting < gone)

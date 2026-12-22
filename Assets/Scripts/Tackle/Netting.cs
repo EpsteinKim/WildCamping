@@ -1,12 +1,12 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// The landing net. A fish of a kilo and more is not swung out on the line: F (a face button on a pad) sinks the net in the water before the
-/// angler, and the tired fish has to be reeled in and led over the hoop with the rod held up. Smaller fish come out as they always did,
-/// and so does a heavy one where the net cannot reach the water (a high bank, the boat). Nothing before the landing changes (FishingSim.NetOnly).
+/// The landing net, for a fish of a kilo and more, if the angler wants it: F (a face button on a pad) sinks the net in the water before the
+/// angler, and the tired fish is reeled in and led over the hoop with the rod held up. Without the net sunk every fish comes out at the tip as it
+/// always did, and so where the net cannot reach the water (a high bank, the boat). Nothing before the landing changes (FishingSim.NetOnly).
 public partial class Angler
 {
-    /// From this weight the line would not hold the fish lifted out.
+    /// From this weight the net is offered.
     public const float NetKg = 1;
     // The model's grip end, from the middle of the hoop: its pole is bent up 40 degrees at the yoke (make_tackle.py).
     static readonly Vector3 GripEnd = new(0, 0.9642f, -1.3991f);
@@ -33,7 +33,6 @@ public partial class Angler
     {
         bool heavy = Sim.Fish == FishState.Hooked && kg >= NetKg && !Rower.Under && net;
         var hoop = heavy ? NetHoop() : null;
-        Sim.NetOnly = hoop != null; // where the net cannot reach the water the fish comes out at the tip as before
         if (hoop == null) netDown = false;
         else if (Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)
         {
@@ -41,6 +40,8 @@ public partial class Angler
             Hint.Offer(netDown ? "오른쪽 버튼  감기        대를 들어 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
+        // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
+        Sim.NetOnly = netDown;
         netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
         Sim.Net = netDown && netBlend > 0.95f ? hoop : null;
         if (!net) return;

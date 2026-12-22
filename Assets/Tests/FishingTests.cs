@@ -419,9 +419,9 @@ public class FishingTests
             Assert.That(netted.Sim.Tension, Is.EqualTo(plain.Sim.Tension), $"frame {i}");
         }
         Assert.That(plain.Sim.Fish, Is.EqualTo(FishState.Landed), plain.Summary);
-        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "no net in the water: still on the line");
+        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "the net on its way down: not lifted out at the tip meanwhile");
         netted.Run(4);
-        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "the tip alone does not lift it out");
+        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "the net on its way down: not lifted out at the tip meanwhile");
         // The hoop sunk a hand under the water a metre to the side: the fish is not in it until the rod leads it there.
         var under = new Vector3(netted.Sim.FishPosition.x, -0.15f, netted.Sim.FishPosition.z);
         var aside = Vector3.Cross(under - new Vector3(Tip.x, under.y, Tip.z), Vector3.up).normalized;

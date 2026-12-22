@@ -88,7 +88,7 @@ public class FishingSim
     public Vector3? Shelter { get; set; }
     /// Something lies between rod and fish over which it cannot be lifted.
     public bool Barred { get; set; }
-    /// A heavy fish is not lifted out at the tip: it is landed only when it is drawn over the hoop of the net held in the water.
+    /// The angler sinks a net: from then on the fish is not lifted out at the tip but landed only when it is drawn over the hoop (Net).
     public bool NetOnly { get; set; }
     /// The middle of the net's hoop in the water, in the world; null while it is not in the water.
     public Vector3? Net { get; set; }

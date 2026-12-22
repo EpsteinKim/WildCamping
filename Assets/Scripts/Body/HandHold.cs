@@ -37,15 +37,27 @@ public class HandHold
     static readonly Vector3 tips = new(-0.0278f, -0.0635f, 0.095f), tipsAhead = new(0.22f, -0.914f, -0.342f), tipsThumb = new(0.074f, 0.365f, -0.928f);
     static readonly float[,] pinched = { { 17.4f, 22.5f, 30.1f }, { 48, 50, 10 }, { 62, 74, 35 }, { 74, 88, 42 }, { 82, 92, 45 } };
 
+    /// The left hand holding a hook, lure or fly before the eyes, and the right one what it brings to it, in the view's own axes: the things point at each
+    /// other, the fingers come up from below with the thumb underneath. Turned so by a search for the wrists' ease; the pads towards the eye would break them.
+    public static Vector3 Ahead(int side) => new(-0.93f * side, -0.25f, 0.12f);
+    public static Vector3 ThumbSide(int side) => new(0.1f * side, -1, -0.7f);
+
+    /// How the hand is turned whose thumb and index finger hold a thing that sticks out along `ahead`, and where the wrist lies from there.
+    public static (Quaternion turn, Vector3 wrist) Pinched(int side, Vector3 ahead, Vector3 thumb)
+    {
+        Vector3 Own(Vector3 v) => new(v.x * side, v.y, v.z);
+        var turn = Quaternion.LookRotation(ahead, thumb) * Quaternion.Inverse(Quaternion.LookRotation(Own(tipsAhead), Own(tipsThumb)));
+        return (turn, -(turn * Own(tips)));
+    }
+
     public HandPose Pose(int side)
     {
         if (pose != null) return pose;
         pose = new HandPose();
         if (pinch)
         {
-            Vector3 Own(Vector3 v) => new(v.x * side, v.y, v.z);
-            pose.Rotation = Quaternion.LookRotation(index, back) * Quaternion.Inverse(Quaternion.LookRotation(Own(tipsAhead), Own(tipsThumb)));
-            pose.Wrist = at - pose.Rotation * Own(tips);
+            var (turn, wrist) = Pinched(side, index, back);
+            (pose.Rotation, pose.Wrist) = (turn, at + wrist);
             pose.Thumb = new Vector3(0.09f, -0.05f, 1);
             System.Array.Copy(pinched, pose.Bend, pinched.Length);
             return pose;

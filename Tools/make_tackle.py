@@ -78,6 +78,20 @@ def hook(s, size, eye_at=(0, 0, 0), turn=0, up=-1, wire=None, eye=True, gape=.36
     s.tube([P(0, -gape * .96, -size * .66), P(0, -gape * .8, -size * .74), P(0, -gape * .93, -size * .8)], lambda t: w * (.8 - .55 * t), 'steel', 5)  # the barb
     if eye: s.ring(P(0, size * .07, size * .02), P(1, 0, 0) - np.array(P(0, 0, 0)), size * .07, w * .8, 'steel', steps=14)
 
+def plume(s, root, tip, wide, bow, n, bare=.12, quill=.00016, barb='wing', stem='wing'):
+    """A feather from `root` to `tip`: a stem with single barbs along both sides, lying in the plane of the stem and z (or x, for one along z)."""
+    root, tip = np.array(root, float), np.array(tip, float); way = tip - root; long = np.linalg.norm(way); way /= long
+    side = np.array((0, 0, 1.)) if abs(way[2]) < .7 else np.array((1., 0, 0)); side -= way * side.dot(way); side /= np.linalg.norm(side); out = np.cross(way, side)
+    at = lambda t: root + (tip - root) * t - side * bow * math.sin(math.pi * t) * (abs(way[2]) < .7)
+    s.tube([at(t) for t in np.linspace(0, 1, 10)], lambda t: quill * (1 - .75 * t), stem, 5)
+    prng = np.random.default_rng(n)
+    for i in range(n):
+        t = bare + (1 - bare) * i / (n - 1) * .97; w = wide * min(1, .55 + 2.2 * (t - bare)) * (1 - max(0, (t - .55) / .45) ** 2 * .75)
+        for k in (-1, 1):
+            r = w * prng.uniform(.86, 1.06); lean = .75 + .5 * t; p = at(t)
+            pts = [p, p + side * k * r * .55 + way * r * .5 * lean + out * r * .06, p + side * k * r + way * r * 1.15 * lean + out * r * .22]
+            s.tube(pts, lambda q: ((1 - bare) * long / n * .5 * (1 - .75 * q), quill * .22), barb, 4)
+
 def treble(s, size, top):
     """Three hooks on one shank hanging from a ring at `top`, bends below."""
     for i in range(3): hook(s, size, top, i * 120, -1, eye=i == 0)
@@ -163,13 +177,7 @@ body = [(0, .0004 + .0001 * t, -H + .0006 + t * .0074) for t in np.linspace(0, 1
 s.tube(body, lambda t: .00045 + .0005 * math.sin(math.pi * min(1, t * .9 + .1)) ** .6, 'feather', 10)
 s.tube([(math.cos(a) * .0009, .0004 + math.sin(a) * .0009, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
 s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)  # the thread head
-for side in (-1, 1):  # wings: two curved leaves of duck quill, split
-    leaf = []
-    for t in np.linspace(0, 1, 12):
-        root = np.array((side * .0005, .0010, -.0034)); tip = np.array((side * .0034, .0098, -.0046))
-        p = root + (tip - root) * t + np.array((0, 0, -.0011 * math.sin(math.pi * t))); w = .0023 * math.sin(math.pi * (t * .92 + .04)) ** .8 + .0002
-        leaf.append([p + (0, 0, w * .5), p + (side * .00045, 0, w * .25), p + (side * .0006, 0, 0), p + (side * .00045, 0, -w * .25), p + (0, 0, -w * .5), p + (side * .0003, 0, 0)])  # cupped, so that it takes the light from above
-    s.loft(leaf, 'wing')
+for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0034, .0104, -.0046), .0021, .0009, 18)  # wings: two slips of a white feather, split
 for i in range(44):  # hackle: fibres all round, a little back and staggered
     a = i * TAU / 44 + rng.normal(0, .05); r = .0058 + rng.normal(0, .0006); z0 = -.0024 + (i % 3) * .00045
     d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)
@@ -334,19 +342,16 @@ def tied(name, tails, tail_long, body_r, hackle_n, hackle_r, wing_tall):
     s.tube([(math.cos(a) * body_r, .0004 + math.sin(a) * body_r, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
     s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)
     if wing_tall > 0:
-        for side in (-1, 1):
-            leaf = []
-            for t in np.linspace(0, 1, 12):
-                root = np.array((side * .0005, .0010, -.0034)); tip = np.array((side * .0028, wing_tall, -.0048))
-                p = root + (tip - root) * t; w = .0022 * math.sin(math.pi * (t * .92 + .04)) ** .8 + .0002
-                leaf.append([p + (0, 0, w * .5), p + (side * .00045, 0, w * .25), p + (side * .0006, 0, 0), p + (side * .00045, 0, -w * .25), p + (0, 0, -w * .5), p + (side * .0003, 0, 0)])
-            s.loft(leaf, 'wing')
+        for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0028, wing_tall, -.0048), .0021, .0005, 20)
     for i in range(hackle_n):
         a = i * TAU / hackle_n + frng.normal(0, .05); r = hackle_r + frng.normal(0, .0005); z0 = -.0024 + (i % 3) * .00045
         d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)
     made.append(s.done(name, 60))
 tied('fly_small', 0, 0, .00075, 22, .0042, 0)
 tied('fly_large', 3, .014, .00085, 48, .0066, .0125)
+
+# ---------------------------------------------------------------- the feather that is wound into the hackle, 55 mm: the bare quill at the origin, the tip towards +z
+s = Solid(); plume(s, (0, 0, 0), (0, 0, .055), .0075, 0, 44, .16, .0005, 'feather', 'quill'); made.append(s.done('hackle', 60))
 
 # ---------------------------------------------------------------- the bobbin of the fly-tying thread: a turned wooden spool wound with dark thread (origin in its middle, its axis along y)
 s = Solid()

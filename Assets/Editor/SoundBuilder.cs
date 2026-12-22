@@ -24,15 +24,18 @@ public static class SoundBuilder
         place.lakeCalm = Clip("Ambience/lake_calm");
         place.lakeWaves = Clip("Ambience/lake_waves");
         place.crickets = Clip("Ambience/crickets");
+        place.grasshoppers = Clip("Ambience/grasshoppers");
         place.birds = Takes("Ambience/bird");
         place.owls = Takes("Ambience/owl");
         place.loons = Takes("Ambience/loon");
         place.trunks = Takes("Ambience/trunk");
-        (place.pebbles, place.slaps) = (Takes("Water/pebbles"), Takes("Water/slap"));
+        (place.pebbles, place.slaps, place.bees, place.drums) = (Takes("Water/pebbles"), Takes("Water/slap"), Takes("Ambience/bee"), Takes("Ambience/drum"));
 
         var side = place.gameObject.AddComponent<Waterside>();
         (side.glide, side.ripple, side.reeds, side.ridge) = (Clip("Water/glide"), Clip("Stream/trickle"), Clip("Water/reeds"), Clip("Ambience/ridge"));
         side.blades = Takes("Water/reed");
+        side.spray = Clip("Rain/stone");
+        (side.ravens, side.barks, side.clacks) = (Takes("Ambience/raven"), Takes("Ambience/deer"), Takes("Stream/clack"));
         place.gameObject.AddComponent<FishWater>().marks = Enum.GetNames(typeof(FishWater.Mark)).Select(m => new FishWater.Set { takes = Takes("Rise/" + m.ToLower()) }).ToArray();
 
         var animals = place.gameObject.AddComponent<AnimalSounds>();
@@ -44,6 +47,7 @@ public static class SoundBuilder
         animals.hooves = Takes("Steps/forest");
         animals.paws = Takes("Steps/grass");
         (animals.deer, animals.moths, animals.swallows) = (Takes("Ambience/deer"), Takes("Ambience/moth"), Takes("Ambience/swallow"));
+        (animals.chips, animals.alarms) = (Takes("Ambience/chip"), Takes("Ambience/alarm"));
 
         var feet = player.AddComponent<Footsteps>();
         feet.ground = ground;
@@ -70,6 +74,7 @@ public static class SoundBuilder
         (tackle.cut, tackle.wake) = (Clip("Fishing/cut"), Clip("Fishing/wake"));
         (tackle.tings, tackle.jangle) = (Takes("Fishing/bell"), Clip("Fishing/jangle"));
         (tackle.thumps, tackle.slithers) = (Takes("Fishing/thump"), Takes("Fishing/slither"));
+        (tackle.lineTicks, tackle.restCreaks, tackle.pawls) = (Takes("Fishing/linetick"), Takes("Fishing/restcreak"), Takes("Fishing/pawl"));
         (tackle.strokes, tackle.tugs, tackle.strips, tackle.pickups, tackle.flyDowns) = (Takes("Fishing/stroke"), Takes("Fishing/tug"), Takes("Fishing/strip"), Takes("Fishing/pickup"), Takes("Fishing/flydown"));
         (tackle.spoons, tackle.minnows, tackle.knocks, tackle.gear, tackle.baits) = (Takes("Fishing/spoon"), Takes("Fishing/minnow"), Takes("Fishing/knock"), Takes("Fishing/gear"), Takes("Fishing/bait"));
         (tackle.snags, tackle.shakes, tackle.frees, tackle.tears, tackle.twigs) = (Takes("Fishing/snag"), Takes("Fishing/shake"), Takes("Fishing/free"), Takes("Fishing/tear"), Takes("Water/reed"));

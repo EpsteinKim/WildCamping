@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// What was found, carried in a linen cloth. Tab opens it in the hand and everything lies there to be seen; the wheel picks one out.
@@ -53,7 +54,7 @@ public class Pouch : Chore
         onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
     }
 
-    void Start() => Save.Part("pouch", () => things.ConvertAll(f => (int)f), list =>
+    void Start() => Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
     {
         things.Clear();
         foreach (int f in list) if (f >= 0 && f < shapes.Length && shapes[f] && things.Count < Most) things.Add((Food)f);
@@ -129,7 +130,7 @@ public class Pouch : Chore
 
     public override void Tick(float dt, Press press)
     {
-        if (press.pouch && closing <= 0 && (open || camper.HandsFree))
+        if (press.pouch && closing <= 0 && (open || camper.HandsFree && !(angler && angler.Fighting)))
         {
             if (open) Fold();
             else

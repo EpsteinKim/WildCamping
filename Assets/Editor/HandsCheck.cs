@@ -1,0 +1,270 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object = UnityEngine.Object;
+
+/// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Change Small Big Lay), or all of them.
+public static class HandsCheck
+{
+    const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+    const float Dt = 1 / 60f;
+    const int Wide = 800, High = 600, Columns = 4;
+    static Camera cam;
+    static RenderTexture rt;
+    static Angler angler;
+    static Hands hands;
+    static Camper camper;
+    static GameObject player;
+    static Terrain ground;
+    static string folder;
+    static readonly System.Collections.Generic.List<Texture2D> panels = new();
+
+    static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    static void Set(object on, string field, object to) => on.GetType().GetField(field, Own).SetValue(on, to);
+    static T Of<T>(object on, string field) => (T)on.GetType().GetField(field, Own).GetValue(on);
+    static void Call(object on, string what, params object[] with) => on.GetType().GetMethod(what, Own).Invoke(on, with);
+
+    /// The world anew first: the saved scene must be as new as the code.
+    public static void Whole() { WorldBuilder.Build(); Some(); }
+    /// And the chores of the camp, which share the arms.
+    public static void Everything() { CampLifeCheck.Handwork(); Some(); } // after CampLifeCheck.Prepare
+
+    public static void Some()
+    {
+        const string what = "Logs/hands/what.txt";
+        var names = File.Exists(what) ? File.ReadAllText(what).Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : new[] { "Rod", "Fly", "Bait", "Tie", "Change", "Small", "Big", "Lay" };
+        int n = 1;
+        while (Directory.Exists(folder = $"Logs/hands/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        foreach (string name in names)
+        {
+            try { typeof(HandsCheck).GetMethod(name, Own).Invoke(null, null); }
+            catch (Exception e) { Debug.LogError($"Exception: HANDS {name}: {e.InnerException ?? e}"); }
+            Debug.Log($"HANDS {name}, {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
+        }
+        Debug.Log($"HANDS DONE {Path.GetFullPath(folder)}");
+    }
+
+    static void Run(Action look)
+    {
+        panels.Clear();
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        player = GameObject.Find("Player");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Object.FindAnyObjectByType<Day>().Show(11);
+        cam = Camera.main;
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        angler = player.GetComponent<Angler>();
+        hands = player.GetComponent<Hands>();
+        camper = player.GetComponent<Camper>();
+        angler.bot = true;
+        Object.FindAnyObjectByType<Wildlife>().Begin();
+        Call(angler, "Start");
+        hands.Setup();
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
+        foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
+        camper.Begin();
+        var p = player.transform.position;
+        while (Ground(p) > -0.1f) p.x -= 0.2f;
+        p.y = Ground(p);
+        player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -90, 0));
+        cam.transform.localRotation = Quaternion.Euler(8, 0, 0);
+        Physics.SyncTransforms();
+        Step(1.5f);
+        look();
+    }
+
+    static void Step(float seconds)
+    {
+        for (float t = 0; t < seconds - 1e-4f; t += Dt)
+        {
+            if (angler.isActiveAndEnabled) angler.Tick(Dt);
+            if (angler.Kneeling) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play
+            hands.Draw(Dt);
+        }
+    }
+
+    static void Chore(Chore chore, float seconds)
+    {
+        for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; chore.Tick(Dt, default); hands.Draw(Dt); }
+    }
+
+    static Vector3 Wrist(int i) => Of<Arm[]>(hands, "arms")[i].GetComponentsInChildren<Transform>().First(t => t.name == "middle_1").position;
+
+    /// As the player sees it.
+    static void Seen(float lens = 60) => Shot(null, null, lens);
+    /// The same eyes turned to a place, or a camera beside it: `from` is in the view's own axes.
+    static void Near(Vector3 at, Vector3? from = null, float lens = 32) => Shot(from is { } f ? at + cam.transform.TransformDirection(f) : cam.transform.position, at, lens);
+
+    static void Shot(Vector3? from, Vector3? to, float lens)
+    {
+        var t = cam.transform;
+        var (p, r) = (t.position, t.rotation);
+        var held = t.Cast<Transform>().ToArray();
+        foreach (var child in held) child.SetParent(null, true); // the rod stays where it is
+        if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to.Value - from.Value));
+        (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, lens, 0.02f);
+        BodyCheck.Render(cam, panels.Count == 0 ? 20 : 6);
+        RenderTexture.active = rt;
+        var image = new Texture2D(Wide, High, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
+        RenderTexture.active = null;
+        panels.Add(image);
+        // How far each hand is bent against its forearm: past some 60 degrees no wrist goes.
+        var bent = Of<Arm[]>(hands, "arms").Select(a => a.gameObject.activeSelf ? $"{Vector3.Angle(Of<Transform>(a, "hand").position - Of<Transform>(a, "fore").position, a.GetComponentsInChildren<Transform>().First(b => b.name == "middle_1").position - Of<Transform>(a, "hand").position):0}" : "-");
+        Debug.Log($"WRIST {panels.Count} left {string.Join(" right ", bent)}");
+        t.SetPositionAndRotation(p, r);
+        foreach (var child in held) child.SetParent(t, true);
+    }
+
+    static void Sheet(string name)
+    {
+        int rows = (panels.Count + Columns - 1) / Columns;
+        var all = new Texture2D(Wide * Columns, High * rows, TextureFormat.RGB24, false);
+        for (int i = 0; i < panels.Count; i++) all.SetPixels32(i % Columns * Wide, (rows - 1 - i / Columns) * High, Wide, High, panels[i].GetPixels32());
+        File.WriteAllBytes($"{folder}/{name}.jpg", all.EncodeToJPG(88));
+        foreach (var p in panels) Object.DestroyImmediate(p);
+        Object.DestroyImmediate(all);
+        panels.Clear();
+    }
+
+    static readonly Vector3 Left = new(-0.35f, 0.08f, -0.05f), Above = new(0.02f, 0.34f, -0.12f), Right = new(0.35f, 0.08f, -0.05f), Front = new(-0.12f, 0.03f, 0.36f);
+
+    /// The float rod: at rest, a turn of the reel, a cast. Each time the view, then close.
+    static void Rod() => Run(() =>
+    {
+        Seen(); Near(Wrist(1), Left); Near(Wrist(1), Above); Near(Wrist(0), Left);
+        angler.Sim.Cast(new Vector3(-9, 7, 0)); Set(angler, "thrown", true); Set(angler, "splashed", true);
+        Step(3);
+        angler.Reel = true;
+        Step(0.4f);
+        for (int i = 0; i < 4; i++) { Step(0.19f); Near(Wrist(0), Left); }
+        for (int i = 0; i < 4; i++) { Step(0.19f); Near(Wrist(0)); }
+        Sheet("reel");
+        angler.Reel = false;
+        Call(angler, "NewRig");
+        Step(1);
+        angler.Hold = true;
+        foreach (float wait in new[] { 0.1f, 0.15f, 0.25f, 0.6f }) { Step(wait); Seen(75); Near(Wrist(1), Left, 45); }
+        angler.Hold = false;
+        foreach (float wait in new[] { 0.05f, 0.06f, 0.15f, 0.3f }) { Step(wait); Seen(75); Near(Wrist(1), Left, 45); }
+        Sheet("cast");
+    });
+
+    static void Fly() => Run(() =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        Step(1.5f);
+        Seen(); Near(Wrist(1), Left); Near(Wrist(0), Left); Near(Wrist(0));
+        for (int stroke = 0; stroke < 3; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.12f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } Step(0.6f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } }
+        angler.Hold = false; Step(3);
+        angler.Reel = true;
+        for (int i = 0; i < 5; i++) { Step(0.17f); Seen(); Near(Wrist(0), Left); }
+        Sheet("fly");
+    });
+
+    static void Away() { angler.enabled = false; Call(angler, "Stow", false); }
+
+    static void Bait() => Run(() =>
+    {
+        Away();
+        var baiting = player.GetComponent<Baiting>();
+        baiting.Begin(Food.Worm);
+        float t = 0;
+        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(50); Near(GameObject.Find("Hook in hand").transform.position, null, 18); }
+        Sheet("bait");
+        // And as it then hangs on the float's rig.
+        Chore(baiting, 0.5f); angler.enabled = true; Call(angler, "Stow", true); Set(angler, "over", 1e9f); Step(1.5f); Seen(); Near(angler.Sim.HookPosition, null, 5); Near(angler.Sim.HookPosition, new Vector3(0.25f, 0, 0), 24);
+        Sheet("bait-rig");
+    });
+
+    static void Tie() => Run(() =>
+    {
+        Away();
+        var tying = player.GetComponent<Tying>();
+        tying.Begin();
+        float t = 0;
+        foreach (float at in new[] { 0.4f, 0.8f, 1.1f, 1.25f, 1.45f, 1.65f, 1.85f, 2.05f, 2.25f, 2.6f, 3 }) { Chore(tying, at - t); t = at; Seen(50); Near(GameObject.Find("Fly in the vice").transform.position, null, 18); }
+        Sheet("tie");
+    });
+
+    /// Another rod, another lure, the lead for the float, another fly.
+    static void Change() => Run(() =>
+    {
+        void Watch(string name, params float[] at) { float t = 0; foreach (float a in at) { Step(a - t); t = a; Seen(); } Sheet(name); }
+        angler.Change(Tackle.Lure);
+        Watch("rod", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
+        angler.Tie(true);
+        Watch("lure", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
+        angler.TakeUp(Tackle.Fly, true);
+        Step(1.5f);
+        Set(angler, "fitting", 0.55f); angler.Tie(2);
+        Watch("fly-box", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);
+        angler.TakeUp(Tackle.Float, true);
+        Step(1.5f);
+        Set(angler, "<Ledger>k__BackingField", true); Set(angler, "fitting", 0.55f); Call(angler, "NewRig");
+        Watch("lead", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);
+    });
+
+    /// As if it had just been drawn to the feet.
+    static void Land(string kind, float kg)
+    {
+        Call(angler, "NewRig");
+        var who = Species.Of(kind);
+        Set(angler, "kind", kind);
+        Set(angler, "kg", kg);
+        Of<Fish>(angler, "fish").gameObject.SetActive(false);
+        Set(angler, "fish", Of<Fish[]>(angler, "shoal")[Array.IndexOf(Species.Models, who.model)]);
+        Set(angler, "over", 1e9f);
+        Angler.Catches.Add(new Catch { kind = kind, kg = kg, released = who.spared });
+        Set(angler.Sim, "mass", kg); Set(angler.Sim, "strength", 10 * kg);
+        Set(angler.Sim, "fish", Of<object>(angler.Sim, "hook")); // it hangs there, or the line would break
+        typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Landed);
+        Set(angler, "air", 0f); // the Landed event does this in play
+    }
+
+    static void Landing(string kind, float kg)
+    {
+        string size = kg < Angler.Heavy ? "small-" : "big-";
+        Land(kind, kg);
+        float t = 0;
+        foreach (float at in new[] { 0.3f, 0.6f, 0.8f, 1, 1.3f, 2.2f }) { Step(at - t); t = at; Seen(); Near(angler.Mouth); }
+        Sheet(size + "landed");
+        angler.Reel = true; Step(Dt); angler.Reel = false;
+        t = 0;
+        foreach (float at in new[] { 0.3f, 0.7f, 1, 1.3f, 1.5f, 1.65f, 1.8f, 1.95f, 2.1f, 2.4f, 3, 4.2f, 5.2f, 6.2f, 7.2f, 8.2f }) { Step(at - t); t = at; Seen(); if (at is > 1.6f and < 6) Near(angler.Cradle, null, 26); }
+        Sheet(size + "letting-go");
+        Step(6);
+        Land(kind, kg);
+        Step(3);
+        Seen(); angler.Hold = true; Step(Dt); angler.Hold = false;
+        foreach (float wait in new[] { 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.4f }) { Step(wait); Seen(); }
+        Sheet(size + "kept");
+    }
+
+    static void Small() => Run(() => Landing("무지개송어", 0.7f));
+    static void Big() => Run(() => Landing("잉어", 2.8f));
+
+    /// The ledger rod laid on its rest and taken up again.
+    static void Lay() => Run(() =>
+    {
+        Set(angler, "<Ledger>k__BackingField", true);
+        Call(angler, "NewRig");
+        angler.Sim.Cast(new Vector3(-9, 7, 0));
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        Step(4);
+        cam.transform.localRotation = Quaternion.Euler(28, 0, 0);
+        Step(0.5f);
+        Seen(); Call(angler, "Lay");
+        foreach (float wait in new[] { 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.15f, 0.6f }) { Step(wait); Seen(); }
+        Set(angler, "laid", false);
+        foreach (float wait in new[] { 0.05f, 0.05f, 0.05f, 0.4f }) { Step(wait); Seen(); }
+        Sheet("lay");
+    });
+}

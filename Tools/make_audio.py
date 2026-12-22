@@ -806,9 +806,7 @@ def kinds():
         x = put(silence(0.4), wood(rng.uniform(2.2, 3), 0.35, 0.35), 0, 0.8)
         save(f"Steps/log_{i}", edges(put(x, crunch(rng.uniform(0.08, 0.14), 14, 900, 5000), 0.005, 0.35), 0.002, 0.06), -23)
     # The lantern burning: a thin, even hiss with the flame's slow flutter in it. Loops: the noise is circular.
-    t = np.arange(8 * SR) / SR
-    flutter = 0.8 + 0.12 * np.sin(2 * np.pi * t / 2) + 0.08 * np.sin(2 * np.pi * 3 * t / 8 + 1)
-    save("Camp/lantern", noise(8, 2500, 9000, 2) * flutter + 0.3 * noise(8, 300, 900) * flutter, -36, loop=True)
+    noise(8, 2500, 9000, 2), noise(8, 300, 900), rng.random(8 * SR), rng.random(8 * SR)  # the first lantern's draws and its dither, so that what follows comes out as before; the lantern is made at the end
     # A catfish sucks in the bottom bait: a low gulp, felt in the rod more than heard.
     for i in range(3):
         x = put(silence(0.6), bubble(rng.uniform(70, 110), 0.4, 0.09, 0.5), 0)
@@ -886,6 +884,81 @@ def kinds():
     # Fly tying: thread running off the bobbin round a hook shank, a soft whirring rasp at the bobbin's turn rate. Loops.
     t = np.arange(3 * SR) / SR
     save("Camp/thread", noise(3, 1500, 6000, 2) * (0.5 + 0.5 * np.sin(2 * np.pi * 4 / 3 * t) ** 2) * 0.5 + 0.15 * noise(3, 400, 1200), -36, loop=True)  # 4 turns in the loop, near the bobbin's 1.43 a second
+
+    # The lantern: 40 s and an unsteady flutter, so one sitting by it all evening never hears it come round.
+    flutter = 0.8 + 0.15 * noise(40, 0.2, 1.2, 2) / 3
+    save("Camp/lantern", noise(40, 2500, 9000, 2) * flutter + 0.3 * noise(40, 300, 900) * flutter, -36, loop=True)
+    # The small sounds of waiting: line flicked against the blank by a gust, the rod creaking in its forked rest, one click of the reel's pawl.
+    for i in range(3):
+        x = put(silence(0.3), ring([rng.uniform(3600, 4800), 7400], [0.004, 0.002], [1, 0.4], 0.05), 0, 0.6)
+        save(f"Fishing/linetick_{i}", edges(put(x, noise(0.08, 2500, 8000) * fade(0.08, 0.02) * 0.15, 0.005), 0.0005, 0.05), -34)
+    for i in range(3): save(f"Fishing/restcreak_{i}", edges(creak(rng.uniform(0.2, 0.35), rng.uniform(25, 40), rng.uniform(45, 70), (380, 860, 1500)), 0.01, 0.08), -33)
+    for i in range(3): save(f"Fishing/pawl_{i}", edges(put(silence(0.2), ring(np.array([2100, 3900, 6300]) * rng.uniform(0.97, 1.03), [0.004, 0.0025, 0.0015], [1, 0.8, 0.7], 0.04), 0), 0.0002, 0.03), -34)
+
+    # Stones rolled against each other under fast water: a dull click with the water's weight on it, and a small knock of the second stone.
+    for i in range(4):
+        x = put(silence(0.35), ring([rng.uniform(650, 1100), rng.uniform(1700, 2300), 3400], [0.006, 0.004, 0.002], [1, 0.6, 0.3], 0.1), 0)
+        put(x, ring([rng.uniform(550, 900), 1800], [0.005, 0.003], [0.6, 0.3], 0.1), rng.uniform(0.04, 0.09), 0.6)
+        save(f"Stream/clack_{i}", edges(band(x, 150, 2600), 0.001, 0.06), -30)
+
+    # A common raven (NPS, Grand Teton, public domain) for the ravens over the tarn: its single croaks.
+    nps = os.path.join(ROOT, "Sources/nps/")  # downloaded once, not in git
+    os.makedirs(nps, exist_ok=True)
+    raven = nps + "raven.mp3"
+    if not os.path.exists(raven):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-CommonRavenGRTE.mp3", raven + ".part")
+        os.rename(raven + ".part", raven)
+    calls("Ambience/raven", raven, 5, 300, 3500, -22, above=12, join=0.35, least=0.15, most=2.5)
+
+    # A bee going past on a warm day (NPS, Yosemite, public domain): its buzzes, each one pass.
+    bee = nps + "bee.mp3"
+    if not os.path.exists(bee):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-BeeYOSE.mp3", bee + ".part")
+        os.rename(bee + ".part", bee)
+    save("Ambience/bee_0", edges(denoise(band(load(bee), 120, 6000)), 0.15, 0.4), -27)  # one pass of 2.8 s; the game varies its pitch
+
+    # A woodpecker drumming on a dead branch far off in the wood: a burst of knocks that speeds up a little and fades, the wood ringing hollow.
+    for i in range(3):
+        count, rate = int(rng.integers(14, 24)), rng.uniform(16, 22)
+        x, t = silence(2.2), 0.0
+        branch = rng.uniform(0.6, 0.9)
+        for k in range(count):
+            put(x, wood(branch, 0.12, 0.4), t, (1 - 0.5 * k / count) * rng.uniform(0.85, 1))
+            t += 1 / (rate * (1 + 0.15 * k / count))
+        save(f"Ambience/drum_{i}", edges(band(x, 250, 3000), 0.002, 0.3), -26)
+
+    # A small songbird near by: a thin contact call (one or two "tsip"), and the hard scolding run it gives as it is put up.
+    def tsip(f0, f1, long):
+        n = np.arange(int(long * SR)) / SR
+        return np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(n))) / SR) * np.sin(np.pi * n / long) ** 1.5
+    for i in range(6):
+        x = put(silence(0.4), tsip(rng.uniform(6500, 8000), rng.uniform(4800, 5800), rng.uniform(0.04, 0.07)), 0.01)
+        if i % 2: put(x, tsip(rng.uniform(6500, 8000), rng.uniform(4800, 5800), rng.uniform(0.04, 0.07)), rng.uniform(0.12, 0.2), 0.8)
+        save(f"Ambience/chip_{i}", edges(x, 0.002, 0.05), -30)
+    for i in range(3):
+        x, t = silence(0.9), 0.0
+        for k in range(int(rng.integers(4, 7))):
+            put(x, tsip(rng.uniform(4200, 5200), rng.uniform(2600, 3400), 0.035) + 0.2 * noise(0.035, 3000, 9000) * np.hanning(int(0.035 * SR)), t, rng.uniform(0.7, 1))
+            t += rng.uniform(0.07, 0.1)
+        save(f"Ambience/alarm_{i}", edges(x, 0.002, 0.08), -27)
+
+    # Grasshoppers in sunny grass: a few singers, each a phrase of rasping pulses (the leg drawn over the wing) a second or three long, with rests.
+    x = silence(40)
+    for who in range(5):
+        rate, centre = rng.uniform(22, 40), rng.uniform(5500, 8500)
+        t = rng.uniform(0, 6)
+        while t < 40:
+            long = rng.uniform(0.8, 3)
+            for k in range(int(long * rate)):
+                pulse = noise(0.012, centre * 0.8, centre * 1.25, 3) * np.hanning(int(0.012 * SR))
+                put(x, pulse, t + k / rate, (0.3 + 0.7 * np.sin(np.pi * k / (long * rate))) * (0.5 + 0.5 * who / 5), wrap=True)
+            t += long + rng.uniform(2, 9)
+    save("Ambience/grasshoppers", x, -34, loop=True)
+
+    # A big raindrop on still water: a tiny smack and the bright plink of the bubble it traps.
+    for i in range(6):
+        x = put(silence(0.25), noise(0.01, 1500, 8000) * fade(0.01, 0.002) * 0.4, 0)
+        save(f"Rain/plink_{i}", edges(put(x, bubble(rng.uniform(1300, 2600), 0.3, rng.uniform(0.006, 0.012), 0.15), 0.004, 0.8), 0.0005, 0.04), -27)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

@@ -30,6 +30,7 @@ public partial class Angler
     {
         if (Sim.Stuck) { Held(at, dt); return; }
         Sim.Drag = 8;
+        if (chase?.State == ChaseState.Taken) return; // it is in a fish's mouth
         if ((spared -= dt) > 0 || moving is < 0.15f or > 3 || Sim.LineLength < 4) return;
         bool Chance(float perSecond) => Random.value < dt * perSecond;
         Grab? by = null;
@@ -46,7 +47,7 @@ public partial class Angler
         if (by == null && low && Chance((new Vector2(at.x, at.z) - Sites.Bay).magnitude < 90 ? 0.2f : 0.03f)) by = Grab.Ground;
         if (by == null) return;
         (hold, Sim.Stuck, strain, singing, warned, caughtWay) = (by.Value, true, 0, 0, false, Flat(tip - at));
-        if (chase != null && chase.State != ChaseState.Taken) Lose();
+        if (chase != null) Lose();
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
         if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다");

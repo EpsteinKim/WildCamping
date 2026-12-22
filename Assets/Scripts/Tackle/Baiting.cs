@@ -5,19 +5,21 @@ public class Baiting : Chore
 {
     const float Long = 3.1f, Arrive = 0.9f, Through = 2.2f;
 
-    // In the view: the hook sticks out of the left fingertips to the right, the bait out of the right ones to the left, and they meet in the middle.
+    // In the view: the hook slants down out of the left fingertips with its point up, and the right hand draws the bait down over the point and round the bend.
     const float Size = 0.026f;
-    static readonly Vector3 Right = new Vector3(0.93f, 0.33f, 0.12f), Left = new Vector3(-0.95f, 0.26f, 0.12f), ToEye = new Vector3(0, -0.35f, -1);
-    static readonly Quaternion Upright = Quaternion.LookRotation(-Right, Vector3.up), Brought = Quaternion.LookRotation(Left, Vector3.up);
+    static readonly Vector3 Shank = new(0.65f, -0.52f, 0.56f);
+    static readonly Quaternion Upright = Quaternion.LookRotation(-Shank, new Vector3(0.6f, 1, 0));
+    static readonly Vector3 Over = new Vector3(0.42f, 0.95f, 0.1f).normalized; // from the point to the right fingertips
 
     Angler angler;
     Pouch pouch;
-    Transform hook, morsel;
+    Transform hook, morsel, fingers;
+    Threaded bait;
+    readonly Vector3[] line = new Vector3[BaitLine.Points], free = new Vector3[BaitLine.Points];
     LineRenderer leader;
     HandHold onHook, onMorsel;
     Grip grip;
     Food food;
-    float half; // of the bait's length
     float t = -1;
 
     public static bool Is(Food food) => food is > Food.Fish and <= Food.Scrap;
@@ -25,8 +27,10 @@ public class Baiting : Chore
     /// The float hangs at the rod and can be baited.
     public bool Ready => angler.HookAtHand;
     /// Why the hook cannot be baited now, in a word to the player; null when it can or when nothing could be said.
-    public string Why => Ready || !angler.isActiveAndEnabled ? null : angler.Way != Tackle.Float ? "찌낚싯대에만 꿸 수 있습니다" : angler.Sim.Fish != FishState.None ? null : "찌를 감아 들이면 꿸 수 있습니다";
+    public string Why => Ready ? null : angler.Way != Tackle.Float ? "찌낚싯대에만 꿸 수 있습니다" : angler.Sim.Fish != FishState.None ? null : "찌를 감아 들이면 꿸 수 있습니다";
     public override bool Busy => t >= 0;
+    /// Out of the pouch and not on the hook yet; a save writes it back.
+    public Food[] Holds => Busy ? new[] { food } : new Food[0];
     public override string Offer(CampSpot spot) => "";
     public override void Use(CampSpot spot) { }
 
@@ -51,11 +55,11 @@ public class Baiting : Chore
         leader.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
-        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);
+        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Quaternion.Inverse(Upright) * HandHold.Ahead(-1), Quaternion.Inverse(Upright) * HandHold.ThumbSide(-1));
         morsel = Instantiate(pouch.shapes[(int)food]).transform;
-        half = 0.01f;
-        foreach (var shape in morsel.GetComponentsInChildren<MeshFilter>()) half = Mathf.Max(half, shape.sharedMesh.bounds.extents.z);
-        onMorsel = HandHold.Pinch(morsel, new Vector3(0, 0.002f, 0.004f - half), Vector3.forward, Quaternion.Inverse(Brought) * ToEye);
+        bait = new Threaded(morsel);
+        fingers = new GameObject("Bait in the fingers").transform;
+        onMorsel = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
     }
 
     public override void Tick(float dt, Press press)
@@ -63,14 +67,39 @@ public class Baiting : Chore
         if (t < 0) return;
         t += dt;
         float gone = Ease(Long - 0.45f, Long, t), on = Ease(Arrive, Through, t);
-        grip.Hold(dt, new Vector3(-0.025f, -0.055f - 0.4f * gone, 0.33f), Upright);
-        // Onto the point, then further on in small pushes, as it is worked on with the fingertips.
-        float push = Mathf.Clamp01(on + 0.03f * Mathf.Sin(t * 13) * Mathf.Sin(on * Mathf.PI));
-        var pierced = Vector3.Lerp(new(0, 0.56f * Size, -0.72f * Size), new(0, 0.46f * Size, -1.15f * Size), push); // of the hook, from the point to the bend
-        float come = Ease(0.05f, Arrive, t);
-        morsel.rotation = eye.rotation * Brought * Quaternion.Euler(9 * Mathf.Sin(t * 5) * (1 - on) * come, 0, 14 * Mathf.Sin(t * 6.5f) * (1 - on));
-        // The hook goes into the end of the bait and comes as far as halfway to its middle.
-        morsel.position = Vector3.Lerp(eye.TransformPoint(0.26f, -0.42f, 0.28f), hook.TransformPoint(pierced) - morsel.forward * (half * (1 - 0.55f * push)), come) + eye.up * (0.02f * Mathf.Sin(come * Mathf.PI));
+        grip.Hold(dt, new Vector3(-0.025f, -0.065f - 0.4f * gone, 0.39f), Upright);
+        float length = bait.Long, step = length / (BaitLine.Points - 1), limp = food == Food.Worm ? 1 : 0.3f, come = Ease(0.05f, Arrive, t);
+        // Drawn on in three pulls.
+        float drawn = BaitLine.Room(Size, length) * Mathf.Clamp01(on - 0.12f * Mathf.Sin(on * 6 * Mathf.PI) / Mathf.PI);
+        Vector3 Out(Vector3 at) => hook.TransformPoint(at);
+        var point = Out(BaitLine.Wire(Size, 0).at);
+        float loose = BaitLine.Held * length - BaitLine.In * length - drawn; // between the point and the fingers
+        fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(0.26f, -0.42f, 0.28f), point + eye.rotation * Over * (loose * 0.86f + 0.004f), come) + eye.up * (0.02f * Mathf.Sin(come * Mathf.PI)), eye.rotation);
+
+        // In the fingers alone: the end that will be pierced hangs out in front of them.
+        int held = Mathf.RoundToInt(BaitLine.Held * (BaitLine.Points - 1));
+        var ahead = eye.rotation * HandHold.Ahead(1);
+        BaitLine.Hang(free, held, 0, fingers.position, ahead, Vector3.down, step, limp * 0.6f, t * 1.6f);
+        BaitLine.Hang(free, held + 1, BaitLine.Points - 1, fingers.position - ahead * step, -ahead, Vector3.down, step, limp, t * 1.6f + 2);
+        // On the hook; what is past the point goes up to the fingers until they let go, then falls and curls.
+        BaitLine.OnHook(line, Size, length, drawn, hook.InverseTransformDirection(Vector3.down), limp, t * 1.6f);
+        float pierced = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Arrive - 0.2f, Arrive + 0.1f, t)), dropped = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Through + 0.08f, Through + 0.4f, t));
+        float end = (BaitLine.In * length + drawn) / step;
+        Vector3 set = hook.forward * (loose * 1.2f), take = -ahead * (loose * 1.2f);
+        for (int k = 0; k < BaitLine.Points; k++)
+        {
+            var at = Out(line[k]);
+            if (k > held) at = Vector3.Lerp(free[k], at, dropped);
+            else if (k > end)
+            {
+                float u = (k - end) / (held - end), v = 1 - u;
+                var bridge = point * (v * v * (1 + 2 * u)) + set * (u * v * v) + fingers.position * (u * u * (1 + 2 * v)) - take * (u * u * v);
+                at = Vector3.Lerp(bridge, at, dropped);
+            }
+            line[k] = Vector3.Lerp(free[k], at, pierced) - fingers.position;
+        }
+        morsel.SetPositionAndRotation(fingers.position, Quaternion.identity);
+        bait.Lay(line);
         Vector3 eyelet = hook.position, up = eye.TransformPoint(-0.2f, 0.65f, 0.75f);
         for (int i = 0; i < 12; i++) { float u = i / 11f; leader.SetPosition(i, Vector3.Lerp(eyelet, up, u) + Vector3.down * (0.12f * 4 * u * (1 - u))); }
 
@@ -79,7 +108,8 @@ public class Baiting : Chore
         if (t < Through + 0.4f) camper.Held[1] = onMorsel;
         if (t < Long) return;
         t = -1;
-        foreach (var thing in new[] { hook.gameObject, leader.gameObject, morsel.gameObject }) Pot.Discard(thing);
+        bait.Clear();
+        foreach (var thing in new[] { hook.gameObject, leader.gameObject, fingers.gameObject }) Pot.Discard(thing);
         angler.PutOn(food);
     }
 }

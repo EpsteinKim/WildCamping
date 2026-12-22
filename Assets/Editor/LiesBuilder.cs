@@ -301,7 +301,7 @@ public static class LiesBuilder
     /// The water of the trickle: a narrow sheet of the brook's own water along `line` (from the top down), quick and broken where it is steep.
     static void Runnel(Transform root, System.Collections.Generic.List<Vector2> line, System.Func<Vector2, float> top)
     {
-        const int across = 5;
+        const int across = 7;
         var s = new StreamBuilder.Shape();
         float laid = 0;
         for (int j = 0; j < line.Count; j++)
@@ -312,7 +312,8 @@ public static class LiesBuilder
             float share = j / (line.Count - 1f);
             float half = Mathf.Lerp(0.3f, 0.55f, share) * (0.8f + 0.4f * Mathf.PerlinNoise(j * 0.27f, 3));
             float steep = Mathf.Clamp01((top(line[Mathf.Max(j - 1, 0)]) - top(line[Mathf.Min(j + 1, line.Count - 1)])) / 0.6f / 0.6f);
-            float ends = Mathf.Clamp01(j / 3f) * Mathf.Clamp01((line.Count - 1 - j) / 2f);
+            // It thins out into the stones at its sides and where it enters the tarn, or it reads as a sheet laid on them.
+            float ends = Mathf.Clamp01(j / 3f) * Mathf.SmoothStep(0, 1, (line.Count - 1 - j) / 5f);
             float speed = Mathf.Lerp(0.5f, 1.4f, steep) * Mathf.Clamp01((line.Count - 1 - j) / 3f + 0.2f);
             var down = new Vector3(d.x, 0, d.y);
             for (int i = 0; i < across; i++)
@@ -325,7 +326,8 @@ public static class LiesBuilder
                 s.points.Add(new Vector3(q.x, y, q.y));
                 s.tangents.Add(new Vector4(down.x, -steep * 0.4f, down.z, 1));
                 s.uvs.Add(new Vector2(t * half, laid));
-                s.colours.Add(new Color(speed / 5, Mathf.Clamp01(steep * 0.8f + 0.3f * Mathf.PerlinNoise(laid * 0.9f, t * 2 + 11) - 0.05f), 0, ends * Mathf.Lerp(0.5f, 1, 1 - t * t)));
+                float middle = 1 - t * t * (0.85f + 0.3f * Mathf.PerlinNoise(laid * 1.3f, t + 5)); // ragged, not a ruled edge
+                s.colours.Add(new Color(speed / 5, Mathf.Clamp01(steep * 0.8f + 0.3f * Mathf.PerlinNoise(laid * 0.9f, t * 2 + 11) - 0.05f) * Mathf.Clamp01(middle * 1.5f) * ends, 0, ends * Mathf.Clamp01(middle)));
             }
         }
         s.Weave(0, line.Count, across);

@@ -1,10 +1,12 @@
 #!/bin/zsh
 # Weekly Claude usage, as last written by ~/.claude/statusline.mjs. Exit 0: go on, 1: wrap up (WRAP %), 2: stop (STOP %), 3: unknown. Limits set by the user for the week ending 2026-12-28.
 # Tools/usage.sh           prints it once
-# Tools/usage.sh -wait 47  returns when it reaches 47 %, at the weekly reset, or when no new value came for an hour
+# Tools/usage.sh -wait 95  returns when it reaches 95 %, at the weekly reset, or when no new value came for an hour
+# Urgent words from the main session to agents in the middle of a long turn, who do not see SendMessage until it ends.
+[[ $1 != -wait && -s /Users/epstein/Desktop/Games/WildCamping/Logs/notices.md ]] && cat /Users/epstein/Desktop/Games/WildCamping/Logs/notices.md
 exec python3 - "$@" <<'P'
 import json, os, sys, time
-WRAP, STOP = 47, 50  # user, 2026-12-21: up to 50 % this week
+WRAP, STOP = 95, 99  # user, 2026-12-22: all of this week may be used; the last points are for committing
 path = os.path.expanduser('~/.claude/statusline-ratelimits.json')
 def read():
     try:

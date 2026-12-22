@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// An old fish that keeps a lie of its own: the trout at the crown of the fallen fir north of the camp, the masu under the ledge of the fall.
@@ -41,7 +42,7 @@ public class OldTrout : MonoBehaviour
     bool Brook => kind == "산천어";
     void Learn(Wise.Clue c) => clues |= (int)c;
 
-    /// The notebook's further lines about this kind's old one, as they were earned: at most two, the later in this order (hour before loss before return), so the page stays short.
+    /// What was learnt about this kind's old one, as it was earned: at most two lines, the later in this order (hour before loss before return), so the page stays short.
     public static IEnumerable<string> Clues(string kind)
     {
         var old = All.Find(o => o.kind == kind);
@@ -49,7 +50,7 @@ public class OldTrout : MonoBehaviour
         var lines = new List<string>();
         if ((old.clues & (int)Wise.Clue.Spooked) != 0) lines.Add("가까이 가거나 바로 위에 떨구면 한동안 자취를 감춘다. 멀리서 살며시 내려놓아야 한다.");
         if ((old.clues & (int)Wise.Clue.WrongHour) != 0) lines.Add(old.Brook ? "한낮의 맑은 물에서는 거들떠보지 않았다. 해 뜰 녘과 해 질 녘, 아니면 비에 물이 불어 흐려졌을 때다." : "한낮에 그 자리에 던져도 아무 일 없었다. 해 뜰 녘과 해 질 녘에만 먹는 듯하다.");
-        if ((old.clues & (int)Wise.Clue.Lost) != 0) lines.Add($"{old.place}의 큰 놈을 걸었다가 놓쳤다. 한 번 혼난 놈은 이틀은 나오지 않는다.");
+        if ((old.clues & (int)Wise.Clue.Lost) != 0) lines.Add("한 번 혼난 놈은 이틀은 나오지 않는다.");
         if ((old.clues & (int)Wise.Clue.Returned) != 0) lines.Add($"놓아준 {old.place}의 큰 놈이 돌아왔다. 전보다 굵어졌다.");
         for (int i = System.Math.Max(0, lines.Count - 2); i < lines.Count; i++) yield return lines[i];
     }
@@ -79,7 +80,7 @@ public class OldTrout : MonoBehaviour
         }
         if (catches > all.Count) catches = all.Count; // a new game
         // Hooked and neither landed nor on the line any more: it got away.
-        if (hooked >= 0 && Save.Clock() - hooked > 0.05 && angler && angler.Sim.Fish == FishState.None) { hooked = -1; Learn(Wise.Clue.Lost); }
+        if (settled && hooked >= 0 && Save.Clock() - hooked > 0.05 && angler && angler.Sim.Fish == FishState.None) { hooked = -1; Learn(Wise.Clue.Lost); }
     }
 
     /// The line the notebook writes under this kind once its old one was seen and not yet landed.
@@ -89,6 +90,19 @@ public class OldTrout : MonoBehaviour
         if (!old || !Seen.Contains(kind) || old.kept) return null;
         foreach (var c in met) if (c.kg >= old.kg - 0.01f) return null;
         return $"{old.place}에서 저녁마다 크게 구르는 놈이 있다.";
+    }
+
+    /// For the first leaf of the notebook: when each old fish that is still there was seen, and what was learnt about it.
+    public static IEnumerable<string> Trails(List<Catch> all)
+    {
+        foreach (var o in All)
+        {
+            if (o.kept) continue;
+            var clues = Clues(o.kind).ToList();
+            // A journey from before the diary has the clues but not the days.
+            if ((Diary.Trail(o.kind, o.place, all) ?? (clues.Count > 0 ? $"{o.place}의 큰 {o.kind}." : null)) is { } line) yield return line;
+            foreach (var clue in clues) yield return clue;
+        }
     }
 
     /// The place name of the old fish whose lie this is near, or null.

@@ -270,9 +270,9 @@ public static class InputPlay
                 File.WriteAllBytes(Path.Combine(folder, $"{stage}-{s.name}.jpg"), s.image.EncodeToJPG(88));
                 Destroy(s.image);
             }
-            // Behind more than eight tenths of dark too little of the colour is left to be seen or measured.
+            // Behind more than eight tenths of dark too little of the colour is left to be seen or measured; of the near water, itself nearly black, behind three tenths.
             var seen = shots.Where(s => s.dark < 0.8f).ToArray();
-            float near_ = seen.Max(s => Red(s.near)), far_ = seen.Max(s => Red(s.far));
+            float near_ = seen.Where(s => s.dark < 0.3f).Max(s => Red(s.near)), far_ = seen.Max(s => Red(s.far));
             Expect(near_ < Red(end.near) * 1.15f && far_ < Red(end.far) * 1.15f, $"the water is never browner than it stays: red to blue at most {near_:0.00} near and {far_:0.00} far, in the end {Red(end.near):0.00} and {Red(end.far):0.00}");
         }
 

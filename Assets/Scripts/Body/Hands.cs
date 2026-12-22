@@ -9,7 +9,7 @@ public class Hands : MonoBehaviour
 {
     public Arm left, right;
 
-    enum Job { Crank, Butt, Line, Water, Strip, Unhook, Free, Fit, Neck, Net }
+    enum Job { Crank, Butt, Water, Strip, Unhook, Free, Fit, Neck, Net }
     const float Crossing = 0.32f; // seconds for the left hand to go from one thing to the next
 
     readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onNeck = new(), onNet = new(), now = new(), from = new(), holding = new();
@@ -67,7 +67,7 @@ public class Hands : MonoBehaviour
         raisedSpeed += (((angler.Laid ? 0 : 1) - raised) * 90 - raisedSpeed * 17) * Mathf.Min(dt, 0.033f);
         raised += raisedSpeed * Mathf.Min(dt, 0.033f);
 
-        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Big && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Big && (angler.Lifted > 0.6f || angler.Keeping) ? Job.Water : angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.7f ? Job.Line : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : Job.Crank;
+        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.InArms && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : Job.Crank;
         if (want != job && crossed >= 1) { Copy(now, from); job = want; crossed = 0; }
         crossed = Mathf.Min(1, crossed + dt / Crossing);
 
@@ -79,7 +79,7 @@ public class Hands : MonoBehaviour
         finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / 0.09f);
         for (int j = 0; j < 3; j++) holding.Bend[1, j] = Mathf.Lerp(holding.Bend[1, j], finger > 0 ? onLineFinger[j] : 6, Mathf.Abs(finger));
         if (angler.Carried > 0) Tail(holding, Mathf.SmoothStep(0, 1, angler.Carried));
-        else if (!angler.Big && angler.Unhooking > 0) Unhook(holding, 1, angler.Unhooking);
+        else if (!angler.InArms && angler.Unhooking > 0) Unhook(holding, 1, angler.Unhooking);
         if (angler.Lowered > 0)
         {
             // Lets go as the butt touches the ground.
@@ -136,7 +136,6 @@ public class Hands : MonoBehaviour
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 16 * angler.LineOpen;
             made.Wrist = angler.LineHand + eye.rotation * target.Wrist;
         }
-        else { Place(target, eye, made); made.Wrist = angler.Mouth + Vector3.up * 0.05f + eye.rotation * target.Wrist; }
         // Blend in the view's own space: turning the head must not drag the hand behind.
         float t = Mathf.SmoothStep(0, 1, crossed), open = Mathf.Sin(t * Mathf.PI);
         now.Wrist = Vector3.Lerp(from.Wrist, eye.InverseTransformPoint(made.Wrist), t) + new Vector3(-0.03f, -0.04f, 0) * open;

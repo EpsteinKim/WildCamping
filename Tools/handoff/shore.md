@@ -21,7 +21,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Bench has the views `tarn` and `bay`.
 
 ## Look for in the built game
-- NOT FOUND: the brown blade before a player at (994.75, 105.58) looking (-0.64, 0, 0.77), in Logs/input/play-06 and 07 (net). Ruled out: every mesh in world coordinates and every object standing in the saved scene of that build, water plants (nearest 71 m), what hangs on the player in the scene; `ShoreCheck.Stand` shows clear water there. So something made while the game runs. `check_input` with the stage `net` now writes lines `behind:` into net.txt, all renderers on the way to it, smallest first (InputPlay.Behind; take it out when found). If none fits, it is drawn without a renderer (GroundCover, Shallows, Stream, Rain, insects).
+- The brown blade in Logs/input/play-06 to 08 (net) was the check's own fault: it chose its stand by the ground's height, inside the boulder rock_4 at the shore. From within only a fold of the rock is drawn. `InputPlay.Open` now asks for open sky over a stand (InputPlay, PadPlay); InputPlay and TacklePlay write NOTE when they put the player under or into something. Look: the net pictures at the new stand.
 - Best seen in `-tacklecheck` with the stage `pool` (stands at the outflow, casts to the fall, plays and lands a fish; 18:36) and the Bench view `fall`.
 - Whether the waves from the fall move well and leave the rings of rising fish readable: only stills were seen.
 - Plunge pool: casting from the bank to the fall and landing a fish at the outflow, now that the bar is gone; the stance of SpeciesPlay's lenok picture; HoldingCheck's fly casts into the pool (not run).

@@ -13,6 +13,9 @@ using UnityEngine.InputSystem.LowLevel;
 /// Bites are hastened from here alone (Soon, Angler.only, the time scale): the game has no switch for it.
 public static class InputPlay
 {
+    /// Nothing but the sky over the ground there. A stand chosen by the ground's height alone lay inside a boulder: from within its near side is not drawn, and a fold of it stood before the eye as a brown blade.
+    public static bool Open(Vector3 p) => Physics.Raycast(new Vector3(p.x, 2000, p.z), Vector3.down, out var hit, 4000, ~0, QueryTriggerInteraction.Ignore) && hit.collider is TerrainCollider;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Begin()
     {
@@ -124,6 +127,7 @@ public static class InputPlay
         /// `standOn`: `to` is the top of something to stand on (a rock, a log), not the terrain.
         IEnumerator Go(Vector3 to, Vector3 look, bool standOn = false)
         {
+            if (!standOn && !Open(to)) Log($"NOTE {to} is under or inside something");
             to.y = (standOn ? to.y : Ground(to)) + 0.05f;
             var body = player.GetComponent<CharacterController>();
             walker.enabled = body.enabled = false;
@@ -285,7 +289,7 @@ public static class InputPlay
                     {
                         var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
                         var p = at + way * d;
-                        if (Ground(p) > low && Ground(p) < high && Ground(p + way * 1.4f) < -0.45f && Ground(p + way * 6) < -0.8f) return (p, way);
+                        if (Ground(p) > low && Ground(p) < high && Open(p) && Ground(p + way * 1.4f) < -0.45f && Ground(p + way * 6) < -0.8f) return (p, way);
                     }
                 return null;
             }
@@ -381,21 +385,11 @@ public static class InputPlay
                 walker.Pitch = 10;
                 yield return Wait(2);
                 yield return Shot($"{round}-held");
-                if (round == 0) Behind();
                 int had = camper.FishInBag;
                 yield return Click();
                 yield return Wait(1.5f);
                 Expect(camper.FishInBag == had + 1, $"{how}: kept");
             }
-        }
-
-        /// Names whatever may be the brown blade that stands behind the held fish in play-06 and play-07: everything drawn whose bounds lie on the way to it, smallest first.
-        void Behind()
-        {
-            var cam = Camera.main;
-            var rays = new[] { new Vector2(722, 310), new Vector2(705, 380), new Vector2(702, 440) }.Select(p => cam.ViewportPointToRay(new Vector3(p.x / 1280, 1 - p.y / 720, 0))).ToArray();
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && rays.Any(ray => r.bounds.IntersectRay(ray, out float d) && d < 40)).OrderBy(r => r.bounds.size.sqrMagnitude).Take(40))
-                Log($"behind: {r.transform.root.name} / {r.name}, {r.GetType().Name}, {(r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh ? f.sharedMesh.name : "-")}, {(r.sharedMaterial ? r.sharedMaterial.name : "-")}, seen {r.isVisible}, {r.bounds}");
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

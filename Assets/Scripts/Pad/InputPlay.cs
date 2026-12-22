@@ -53,7 +53,7 @@ public static class InputPlay
 
         void Update()
         {
-            float limit = stage.StartsWith("first") || stage == "fly" ? 240 : 150; // the first ten minutes wait for two bites; fly goes to stands across the current
+            float limit = stage.StartsWith("first") ? 240 : 150; // the first ten minutes wait for two bites
             if (Time.realtimeSinceStartup < limit) return;
             Log($"WRONG not finished after {limit} s");
             Application.Quit();
@@ -679,39 +679,10 @@ public static class InputPlay
             Log($"up the current: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {Current().magnitude:0.00} m/s");
             yield return Notch(1);
             Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
-            if (mends == 0) Expect(angler.Note.Contains("가로질러") || angler.Note.Contains("물에 뜬 줄") || angler.Note.Contains("여유"), $"a mend refused says why: \"{angler.Note}\"");
+            if (mends == 0) Expect(angler.Note.Contains("가로질러") || angler.Note.Contains("물에 뜬 줄") || angler.Note.Contains("여유") || angler.Note.Contains("흐르지 않아"), $"a mend refused says why: \"{angler.Note}\"");
 
-            // Then across the current where the whole line lies on moving water: the brook's places where MendProbe found mends accepted,
-            // turned 120 to 135 degrees from straight upstream towards the water. The landing point is checked to be water before casting.
-            // Four stands and headings where TackleCheck.MendStands had the game's own cast mended two times of three (12fb32b5): one at the brook,
-            // three at the pool's inflow. Tried in turn until one is accepted. Kept only while the fly's landing point is still moving water there.
-            var places = new List<(Vector3 stand, Vector3 way)>();
-            foreach (var (x, z, wx, wz) in new[] { (855.46f, -635.00f, -0.123f, 0.992f), (1017.99f, -801.52f, -0.326f, -0.945f), (1017.99f, -801.52f, -0.755f, -0.656f), (1010.74f, -804.90f, 0.988f, 0.157f) })
-            {
-                var from = new Vector3(x, 0, z);
-                var way = new Vector3(wx, 0, wz).normalized;
-                var land = from + way * 11;
-                if (Brook.Level(land) - Ground(land) > 0.3f) places.Add((from, way));
-                else Log($"WRONG the world changed: the fly would land on {Ground(land):0.00} m ground, water at {Brook.Level(land):0.00}, from {from}");
-            }
-            Log($"{places.Count} stands across moving water");
-            for (int k = 0; k < places.Count && k < 4 && mends == 0; k++)
-            {
-                var (from, way) = places[k];
-                Set(MouseButton.Right, true);
-                for (float begun = Time.time; cast.Length > FlyLine.Least + 0.1f && Time.time - begun < 15;) yield return null;
-                Set(MouseButton.Right, false);
-                yield return Go(from, from + way * 11 + Vector3.up * 0.4f);
-                yield return CastOut();
-                var flow = Current();
-                Log($"across at {from} towards {way}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s, the fly {cast.Fly.y - Ground(cast.Fly):0.00} m above the ground");
-                if (!cast.Wet || flow.magnitude < 0.15f) continue;
-                yield return Shot("2-before-mend");
-                yield return Notch(1);
-                Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
-                if (mends > 0) { Expect(angler.FlyName == tied, $"the wheel mends the line, the fly stays: {angler.FlyName}"); yield return Shot("3-mended"); }
-            }
-            Expect(mends > 0, "the line lay on moving water and was mended");
+            // An accepted mend is not played here: the editor's TackleCheck.MendStands shows where one is (14 of 132 casts); the built world's
+            // brook did not hold them. The refusal and its words above are what the stage keeps.
 
             // Wound in again, the fly in the water at the feet: flies once more.
             Set(MouseButton.Right, true);

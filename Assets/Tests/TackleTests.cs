@@ -845,4 +845,17 @@ public class TackleTests
                 }
         }
     }
+
+    /// The landing net reaches the water from a flat shore and from a rock or bank up to 0.8 m over it (the angler bends); not from higher.
+    [Test]
+    public void TheNetReachesFromARockOrBank([Values(0f, 0.3f, 0.6f, 0.8f, 1.2f)] float above)
+    {
+        var grip = new Vector3(0, above + 1.65f - 0.32f, 0); // the hand under an eye at standing height on ground `above` the water
+        var hoop = NetReach.Hoop(grip, 0.015f, Vector3.forward, 1.699f, out float bend); // the pole of make_tackle.py, grip to hoop
+        if (above > 1) { Assert.That(hoop, Is.Null, "too high: no offer"); return; }
+        Assert.That(hoop, Is.Not.Null, $"{above} m over the water");
+        Assert.That(hoop.Value.z, Is.GreaterThan(0.35f), "out from the feet");
+        Assert.That(bend, Is.InRange(0, 0.55f));
+        TestContext.WriteLine($"{above} m: hoop {hoop.Value.z:0.00} m out, bent {bend:0.00} m");
+    }
 }

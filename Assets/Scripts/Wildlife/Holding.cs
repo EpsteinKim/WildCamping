@@ -338,7 +338,7 @@ public class Holding : Creature
             case Doing.Idle: Idle(g, f, dt); break;
             case Doing.Notice:
                 // It stops, and turns to it.
-                Hold(f, bait - f.at, dt);
+                Hold(g, f, bait - f.at, dt);
                 if (f.time > 0) break;
                 if (Random.value < Wary.Comes(Taste(g), Eager(g), f.alarm) * Will(g)) f.doing = Doing.Come; else Refuse(f);
                 break;
@@ -348,7 +348,7 @@ public class Holding : Creature
                 (f.doing, f.time) = (Doing.Look, Random.Range(0.6f, 2.2f) + g.who.nature.look.x * 0.5f);
                 break;
             case Doing.Look:
-                Hold(f, bait - f.at, dt);
+                Hold(g, f, bait - f.at, dt);
                 if ((bait - f.at).magnitude > Stops + 0.5f) { f.doing = Doing.Come; break; }
                 if (f.time > 0) break;
                 if (Random.value < Wary.Takes(Taste(g), Eager(g), shy) * Will(g) && angler.Meet(g.who, f.kg, f.strength, f.at) is { } body)
@@ -423,12 +423,12 @@ public class Holding : Creature
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
-                Pose(f, f.at, g.face, dt);
+                Pose(g, f, f.at, g.face, dt);
                 break;
             case Habit.Nose:
                 if (Flat(f.at, f.goal) > 0.12f) { Swim(g, f, f.goal, 0.16f, dt); break; }
                 // Head down between the stems, now and then on its side: that is the flash one sees.
-                if (!Tailing(g, f, dt)) Hold(f, f.way + Vector3.down * (0.55f + 0.2f * Wave(f.seed, w.Now * 0.8f)), dt);
+                if (!Tailing(g, f, dt)) Hold(g, f, f.way + Vector3.down * (0.55f + 0.2f * Wave(f.seed, w.Now * 0.8f)), dt);
                 if (f.time > 0) break;
                 f.time = Random.Range(3f, 9f) * (g.rests ? 3 : 1);
                 if (Random.value < 0.35f) f.roll = 1;
@@ -438,7 +438,7 @@ public class Holding : Creature
             default:
                 if (w.Get<Shoal>().Lamp is Vector3 lamp && Flat(g.home, lamp) < 14 && g.who.Taste(Offer.SmallFish) > 0.5f) { Prowl(g, f, lamp, dt); break; }
                 // Now and then it tips down to pick something off the bottom, and its side flashes.
-                if (f.taking > 0) { f.taking -= dt; Hold(f, f.way + Vector3.down * 1.3f, dt); break; }
+                if (f.taking > 0) { f.taking -= dt; Hold(g, f, f.way + Vector3.down * 1.3f, dt); break; }
                 if ((f.feed -= dt * Eager(g)) <= 0 && f.alarm < Wary.Uneasy && g.level - w.GroundAt(f.at) < 2.5f)
                 {
                     (f.feed, f.taking, f.roll) = (Random.Range(8f, 20f), Random.Range(0.8f, 1.5f), 0.6f);
@@ -495,7 +495,7 @@ public class Holding : Creature
         var next = f.at + f.way * (f.speed * dt);
         next.y = Mathf.Clamp(next.y, Floor(g, next) + 0.06f, g.level - 0.12f);
         f.at = next;
-        Pose(f, f.at, f.way, dt);
+        Pose(g, f, f.at, f.way, dt);
     }
 
     /// Grubbing head down where the water is not much deeper than it is long, a carp or a crucian breaks the surface with its tail:
@@ -511,7 +511,7 @@ public class Holding : Creature
         bool up = f.tailUp > 0;
         float steep = up ? Mathf.Asin(Mathf.Clamp((deep + 0.12f) / length, 0.5f, 0.985f)) : 45 * Mathf.Deg2Rad;
         steep += up ? 0.06f * Mathf.Sin(w.Now * 2.3f + f.seed) : 0; // the tail sways as it works the bed
-        Hold(f, Level(f.way).normalized * Mathf.Cos(steep) + Vector3.down * Mathf.Sin(steep), dt);
+        Hold(g, f, Level(f.way).normalized * Mathf.Cos(steep) + Vector3.down * Mathf.Sin(steep), dt);
         if (up) f.tailUp -= dt;
         if ((f.tail -= dt) > 0) return true;
         if (!up && Random.value < 0.5f) f.tailUp = Random.Range(1.2f, 2.2f);
@@ -524,19 +524,19 @@ public class Holding : Creature
         return true;
     }
 
-    void Hold(One f, Vector3 look, float dt)
+    void Hold(Group g, One f, Vector3 look, float dt)
     {
         f.speed = Mathf.MoveTowards(f.speed, 0, dt);
-        if (look.sqrMagnitude > 1e-4f) Pose(f, f.at, look.normalized, dt);
+        if (look.sqrMagnitude > 1e-4f) Pose(g, f, f.at, look.normalized, dt);
         if (f.doing != Doing.Idle && Level(look).sqrMagnitude > 1e-4f) f.way = Vector3.RotateTowards(f.way, look.normalized, 2.5f * dt, 0);
     }
 
     /// The body rolls on its side for a moment when `roll` is set to 1, and the light flank shows.
-    void Pose(One f, Vector3 at, Vector3 way, float dt, float fight = 0)
+    void Pose(Group g, One f, Vector3 at, Vector3 way, float dt, float fight = 0)
     {
         // Drawn never inside the stones one sees, however it got down there (a fish holding in the current is not moved by Swim); f.at stays as it is.
-        if (groups.Find(x => x.fish.Contains(f)) is { } g) at.y = Mathf.Max(at.y, Mathf.Min(Floor(g, at) + 0.03f, g.level - 0.05f));
-        Glare(f, at, dt);
+        at.y = Mathf.Max(at.y, Mathf.Min(Floor(g, at) + 0.03f, g.level - 0.05f));
+        Glare(g, f, at, dt);
         var t = f.body.transform;
         t.Rotate(0, 0, -f.leans, Space.Self);
         if (f.speed > 0.05f) f.body.Swim(at, fight, dt); else f.body.Rest(at, way, dt);
@@ -546,10 +546,8 @@ public class Holding : Creature
     }
 
     /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
-    void Glare(One f, Vector3 at, float dt)
+    void Glare(Group g, One f, Vector3 at, float dt)
     {
-        var g = groups.Find(x => x.fish.Contains(f));
-        if (g == null) return;
         // Rushing into the lamplight it shows at once: a flank turned to the light.
         float flash = f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0;
         f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
@@ -597,7 +595,7 @@ public class Holding : Creature
         // First away, then down, or nobody would see it go.
         if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(Floor(g, next) + 0.15f, g.level - 2.6f), (f.time > 2.7f ? 0.25f : 0.9f) * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
         else f.way = Quaternion.Euler(0, 200 * dt, 0) * f.way; // along the bank until there is water again
-        Pose(f, f.at, f.way, dt, 0.7f);
+        Pose(g, f, f.at, f.way, dt, 0.7f);
         if (f.time > 0 && (g.level - f.at.y < 1.9f || Flat(f.at, g.home) < 4)) return;
         f.doing = Doing.Away;
         f.body.gameObject.SetActive(false);
@@ -735,7 +733,7 @@ public class Holding : Creature
             case FishState.Approaching:
             case FishState.Nibbling:
                 (f.at, f.speed) = (sim.FishPosition, 0);
-                Pose(f, f.at, f.way = Vector3.RotateTowards(f.way, (sim.HookPosition - f.at).sqrMagnitude > 1e-3f ? (sim.HookPosition - f.at).normalized : f.way, 3 * dt, 0), dt);
+                Pose(of, f, f.at, f.way = Vector3.RotateTowards(f.way, (sim.HookPosition - f.at).sqrMagnitude > 1e-3f ? (sim.HookPosition - f.at).normalized : f.way, 3 * dt, 0), dt);
                 twin.transform.rotation = f.body.transform.rotation;
                 break;
             case FishState.Leaving:

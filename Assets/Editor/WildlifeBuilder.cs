@@ -46,8 +46,8 @@ public static class WildlifeBuilder
         w.minnow = Model("minnow", Skin("minnow", "minnow_d.jpg", false, 0.38f, Color.white), eye, 2, 0.012f, 0.0022f);
         w.damselfly = Model("damselfly", Skin("damselfly", "damselfly_d.png", true, 0.65f, Color.white), eye, 0, 0.03f, 0.0025f);
         w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, Color.white, thin: true), eye, 0, 0.002f);
-        w.midge = Skin("midge", null, false, 0.3f, new Color(0.95f, 0.9f, 0.8f), thin: true);
-        // Wings with the sun behind them shine however the camera is exposed.
+        w.midge = Skin("midge", null, false, 0.1f, new Color(0.06f, 0.055f, 0.05f), thin: true);
+        // Wings with the sun behind them shine however the camera is exposed; how much is set each frame (Midges: only against the sun).
         w.midge.SetColor("_EmissiveColor", new Color(0.95f, 0.72f, 0.42f));
         w.midge.SetFloat("_EmissiveExposureWeight", 0);
         w.ring = Ring();

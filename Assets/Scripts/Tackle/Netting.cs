@@ -49,7 +49,13 @@ public partial class Angler
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
         Sim.NetOnly = netDown;
         netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
-        Sim.Net = netDown && netBlend > 0.95f ? hoop : null;
+        // To another side of a stone it is drawn through the water in some 0.3 s. Only the turn aside is eased: turning and walking it does not trail behind.
+        if (hoop is { } h)
+        {
+            netTurn = netBlend > 0 ? Mathf.SmoothDamp(netTurn, netAside, ref netTurning, 0.1f, Mathf.Infinity, dt) : netAside;
+            hoop = lastHoop = Grip + Quaternion.Euler(0, netTurn - netAside, 0) * (h - Grip);
+        }
+        Sim.Net = netDown && netBlend > 0.95f ? hoop : null; // where it is seen, or the fish would come up beside it
         if (!net) return;
         // In the net: it comes up out of the water with the fish, as fast as the fish does, and drops away as the hands take the fish.
         if (netted)
@@ -77,7 +83,6 @@ public partial class Angler
         bool shown = netBlend > 0 || netted;
         net.gameObject.SetActive(shown);
         if (!shown) { netHip = 0; return; }
-        if (hoop is { } h) lastHoop = h;
         var turned = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         // The bag drawn down by the fish as it leaves the water, and empty again once the hands have it.
         if (netBag) netBag.localScale = new Vector3(1, netted && netUp < Taken ? 1 + Sag * Mathf.SmoothStep(0, 1, netUp * 3) : 1, 1);
@@ -160,7 +165,7 @@ public partial class Angler
 
     static readonly float[] Asides = { 0, 10, -10, 20, -20 }; // degrees; to the right first, where the rod's tip is
     static readonly Vector3[] Rim = System.Array.ConvertAll(new[] { -1, 0, 4, 2, 6, 1, 3, 5, 7 }, i => i < 0 ? Vector3.zero : Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 0.25f); // with four sides only, a stone's corner came in between
-    float netAside, netDeep;
+    float netAside, netTurn, netTurning, netDeep; // the side it belongs on, and how far it has come there
     Vector3 netAt;
 
     /// How deep the water is over the bed and over any stone or log under the hoop, which the terrain does not know; no deeper than `least` is all that is asked.

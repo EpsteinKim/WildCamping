@@ -557,8 +557,8 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
-    /// Crucians grubbing head down in water hardly deeper than they are long: their tails break the surface. From the bank 6 m off, and close.
-    /// Tools/unity.sh HoldingCheck.Tailing "HOLDING SEEN".
+    /// Crucians grubbing head down in water hardly deeper than they are long: their tails stand clear of the surface now and then.
+    /// From the bank 10 m off at the player's eye, at 7:00 and at 19:00, each a sheet of 8 frames 0.35 s apart. Tools/unity.sh HoldingCheck.Tailing "HOLDING SEEN".
     public static void Tailing()
     {
         Open();
@@ -567,30 +567,43 @@ public static class HoldingCheck
         string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-tailing";
         Directory.CreateDirectory(folder);
         var cam = Camera.main;
-        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        cam.targetTexture = rt; cam.fieldOfView = 45;
+        cam.fieldOfView = 60;
         foreach (var s in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) s.decalRegionAnchor = cam.transform;
-        void Shot(string name) { BodyCheck.Render(cam, 22); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; }
-        Set(7);
-        Clear();
-        // Out from the camp's shore to water 35 cm deep, and back onto the bank 6 m from there.
+        // Out from the camp's shore to water 22 cm deep, and back onto the bank 10 m from there.
         var spot = new Vector3(player.transform.position.x, 0, player.transform.position.z);
-        for (int i = 0; i < 400 && Ground(spot) > -0.35f; i++) spot.x -= 0.1f;
-        var home = new Vector3(spot.x, -0.2f, spot.z);
-        var bank = spot; for (int i = 0; i < 200 && Ground(bank) < 0.05f; i++) bank.x += 0.1f;
-        Stand(bank + Vector3.right * Mathf.Max(0, 6 - (bank.x - spot.x)), home);
-        var g = holding.Put(Species.Of("붕어"), Waters.Lake, home, 0, Vector3.right);
-        for (int i = 0; i < 2; i++) holding.Join(g, 0.6f, 6);
-        for (int i = 0; i < 30; i++) cam.Render();
-        for (float t = 0; t < 12; t += Dt) life.Tick(Dt);
-        var f = g.fish[0];
-        Debug.Log($"HOLDING tailing: {life.Depth(f.at):0.00} m deep, fish {f.body.Length:0.00} m, at {f.at.y:0.00}, ground {Ground(f.at):0.00}, doing {f.doing}");
-        cam.transform.LookAt(new Vector3(f.at.x, 0, f.at.z));
-        Shot("1-from-the-bank");
-        for (float t = 0; t < 0.4f; t += Dt) life.Tick(Dt);
-        cam.transform.position = new Vector3(f.at.x, 0, f.at.z) + (cam.transform.position - new Vector3(f.at.x, 0, f.at.z)).normalized * 2.2f + Vector3.up * 0.9f;
-        cam.transform.LookAt(new Vector3(f.at.x, 0, f.at.z));
-        Shot("2-close");
+        for (int i = 0; i < 400 && Ground(spot) > -0.22f; i++) spot.x -= 0.1f;
+        var home = new Vector3(spot.x, -0.12f, spot.z);
+        var bank = spot; for (int i = 0; i < 300 && (Ground(bank) < 0.05f || bank.x - spot.x < 10); i++) bank.x += 0.1f;
+        foreach (float hour in new[] { 7f, 19f })
+        {
+            Set(hour);
+            Clear();
+            Stand(bank, home);
+            var g = holding.Put(Species.Of("붕어"), Waters.Lake, home, 0, Vector3.forward);
+            for (int i = 0; i < 3; i++) holding.Join(g, 0.5f, 5);
+            for (int i = 0; i < 20; i++) cam.Render();
+            for (float t = 0; t < 10; t += Dt) life.Tick(Dt);
+            cam.transform.LookAt(home + Vector3.up * 0.1f);
+            var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+            var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = small;
+            int up = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                for (float t = 0; t < 0.35f; t += Dt) life.Tick(Dt);
+                if (g.fish.Exists(f => f.tailUp > 0)) up++;
+                BodyCheck.Render(cam, k == 0 ? 24 : 6);
+                RenderTexture.active = small;
+                var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                sheet.SetPixels(960 * (k % 4), 540 * (1 - k / 4), 960, 540, frame.GetPixels());
+                Object.DestroyImmediate(frame);
+            }
+            RenderTexture.active = null;
+            File.WriteAllBytes($"{folder}/tailing-{hour:00}h.jpg", sheet.EncodeToJPG(90));
+            var f0 = g.fish[0];
+            Debug.Log($"HOLDING tailing {hour}h: {life.Depth(f0.at):0.00} m deep, fish {f0.body.Length:0.00} m, from {Vector3.Distance(cam.transform.position, f0.at):0.0} m; tail up in {up} of 8 frames, tail at {f0.body.Stem.position.y:0.00}, snout {f0.body.transform.position.y:0.00}, pitch {Mathf.Asin(-f0.body.transform.forward.y) * Mathf.Rad2Deg:0}, doing {f0.doing}, ground {Ground(f0.at):0.00}");
+        }
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 

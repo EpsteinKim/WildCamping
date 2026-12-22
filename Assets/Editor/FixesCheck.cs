@@ -205,6 +205,24 @@ public static class FixesCheck
         var into = mouth - course.center; into.y = 0; into.Normalize();
         Stand(mouth + into * 4 + Vector3.up * 1.5f);
         Shot("rill-near", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        // Is the pale plate the snow mirrored in the water? (a) without screen-space reflection, (b) with the snow painted over, (c) pitched up and down.
+        Vector3 nearEye = mouth + into * 4 + Vector3.up * 1.5f, nearAt = course.center + Vector3.down * 1.2f;
+        var mirrors = Object.FindObjectsByType<UnityEngine.Rendering.Volume>(FindObjectsSortMode.None).Select(v => v.profile.TryGet(out UnityEngine.Rendering.HighDefinition.ScreenSpaceReflection r) ? r : null).Where(r => r).ToArray();
+        foreach (var r in mirrors) r.enabled.Override(false);
+        Shot("rill-near-a-nossr", nearEye, nearAt, 60, Stir);
+        foreach (var r in mirrors) r.enabled.Override(true);
+        var look = Quaternion.LookRotation(nearAt - nearEye);
+        foreach (float pitch in new[] { -10f, 10f }) Shot($"rill-near-c-pitch{(pitch < 0 ? "up" : "down")}", nearEye, nearEye + look * Quaternion.Euler(pitch, 0, 0) * Vector3.forward, 60, Stir);
+        {
+            var snowy = GameObject.Find("Ground").GetComponent<Terrain>().terrainData;
+            int res = snowy.alphamapResolution, x0 = Mathf.RoundToInt((mouth.x - 40 + Landscape.Size / 2) / snowy.size.x * res), z0 = Mathf.RoundToInt((mouth.z - 40 + Landscape.Size / 2) / snowy.size.z * res), n = Mathf.RoundToInt(80 / snowy.size.x * res);
+            var paint = snowy.GetAlphamaps(x0, z0, n, n);
+            var kept = (float[,,])paint.Clone();
+            for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { paint[j, i, 2] += paint[j, i, 4]; paint[j, i, 4] = 0; } // snow to dark rock
+            snowy.SetAlphamaps(x0, z0, paint);
+            Shot("rill-near-b-nosnow", nearEye, nearAt, 60, Stir);
+            snowy.SetAlphamaps(x0, z0, kept);
+        }
         foreach (var d in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterDecal>(FindObjectsSortMode.None)) if (d.name == "Ring") d.gameObject.SetActive(false);
         Shot("rill-near-norings", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60);
         var groundSkin = GameObject.Find("Ground").GetComponent<Terrain>().materialTemplate;

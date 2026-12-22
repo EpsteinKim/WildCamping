@@ -1,12 +1,12 @@
 // Dead branches one to three centimetres thick are thinner than a pixel from about 20 m on: a line was then drawn only where a pixel's middle happened to hit it, and fell apart into dashes.
-// The second UV holds a branch's radius in the model's metres (0: leave alone) and, for a side twig, the radius at its root (Tools/make_dead_firs.py).
-// A branch is never drawn thinner than a pixel; a twig that would have to grow much for that is left out whole, or the far trees would look bushy.
+// The second UV holds a branch's radius in the model's metres (0: leave alone) and the radius where it begins (Tools/make_dead_firs.py; 0: never left out, as the cords of the landing net, make_tackle.py).
+// A branch is never drawn thinner than a pixel; one that would have to grow much for that is left out whole, the thinnest first, until from 150 m on hardly more than the trunk stands. Kept, they made white combs of the far trees.
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
 {
 #if SHADERPASS != SHADERPASS_SHADOWS
     if (input.uv1.x > 0 && IsPerspectiveProjection())
     {
-        // Measured at the tree's foot, so that all corners of a twig go together. 0.55: a three-sided branch shows at least 1.5 radii.
+        // Measured at the tree's foot, so that all corners of a branch go together. 0.55: a three-sided branch shows at least 1.5 radii.
         float least = 0.55 * 2 * length(TransformObjectToWorld(float3(0, 0, 0)) - GetPrimaryCameraPosition()) / (abs(UNITY_MATRIX_P._m11) * _ScreenSize.y);
         float3x3 turn = (float3x3)GetObjectToWorldMatrix();
         if (input.uv1.y > 0 && least > 1.3 * input.uv1.y * length(turn._m00_m10_m20)) input.positionOS = 0;

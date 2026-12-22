@@ -274,6 +274,8 @@ public class FishingSim
         Show(1 - (float)(ahead / Step));
     }
 
+    /// Spent, or near it, with the net in the water. Wedged between stones it has to be pulled out first.
+    bool Led => Fish == FishState.Hooked && Net != null && !wedged && Stamina <= 0.2f;
     bool Biting => Fish == FishState.Taking || Fish == FishState.Hooked || Fish == FishState.Landed;
 
     void Advance(float h, float reel)
@@ -316,7 +318,7 @@ public class FishingSim
             fish.Move(h);
             // A spent fish at the net is led over it by the raised rod: however heavy, it slides towards the hoop at the pace the rod leads it,
             // as a hand would draw it, not by a force its weight could hold off. Only with the net in the water (Net): the fight before is as it was.
-            if (Fish == FishState.Hooked && Net is { } hoop && Stamina <= 0.2f) // spent, or near it: on a slack moment it gets a little back
+            if (Led && Net is { } hoop)
             {
                 var to = hoop - origin + Vector3.down * 0.15f - fish.At; // up under the hoop, too, a spent fish rolls up to the top
                 slackTime = 0; // the rod leads it: a line eased as it comes does not throw the hook
@@ -433,14 +435,14 @@ public class FishingSim
                         if (under.magnitude is > 0.3f and < 6 && random.NextDouble() < 0.6) { wanted = under.normalized; timer = Mathf.Max(timer, 1.6f); depth = Mathf.Max(depth, 1.1f); }
                     }
                     if (nature.leaps > 0 && running && random.NextDouble() < nature.leaps * Stamina) leaping = 1.4f;
-                    wedged = nature.wedges > 0 && !running && random.NextDouble() < nature.wedges && Stamina > 0.15f;
+                    wedged = nature.wedges > 0 && !running && random.NextDouble() < nature.wedges && Stamina > 0.15f && !Led;
                 }
                 if (Open != Vector3.zero && Bottom < 0.4f) wanted = Open;
                 heading = Vector3.RotateTowards(heading, wanted, 3 * h, 0);
                 effort = (running ? nature.running : nature.resting) * (0.1f + 0.9f * Stamina);
                 bool slack = line.Tension < 0.2f;
-                // Rest only helps on a slack line: keeping it tight is what tires the fish.
-                Stamina = Mathf.Clamp01(Stamina + h * (slack ? 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / nature.tires));
+                // Rest only helps on a slack line: keeping it tight is what tires the fish. Led to the net faster than the reel takes in line, it gets no rest.
+                Stamina = Mathf.Clamp01(Stamina + h * (slack ? Led ? 0 : 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / nature.tires));
                 slackTime = slack ? slackTime + h : 0;
                 // Every second it lies wedged without a heavy pull on it, the line chafes deeper into the rock.
                 stuckFor = nature.snags && wedged ? Mathf.Max(0, stuckFor + (line.Tension < strength * 0.35f ? h : -0.5f * h)) : Mathf.Max(0, stuckFor - h);

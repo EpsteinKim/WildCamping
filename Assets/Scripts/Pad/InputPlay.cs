@@ -306,8 +306,10 @@ public static class InputPlay
                         var p = at + way * d;
                         if (Ground(p) > 1 || !Physics.Raycast(p + Vector3.up * 5, Vector3.down, out var hit, 8, ~0, QueryTriggerInteraction.Ignore) || hit.point.y < low || hit.point.y > high) continue;
                         seen++;
-                        var grip = hit.point + Vector3.up * (1.65f - 0.32f) + way * 0.5f;
-                        if (NetReach.Hoop(grip, 0.015f, way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f && Ground(hoop + way * 3) < -0.5f) return (hit.point, way);
+                        // The game's own test (Angler.NetHoop) at the place one ends up standing: the hand under an eye 1.65 m over the top, the hoop
+                        // a little left of the look, more than 22 cm of water under it; and deep water where the float is cast, ten metres out.
+                        var grip = hit.point + Vector3.up * 1.65f + Quaternion.LookRotation(way) * new Vector3(-0.22f, -0.32f, 0.5f);
+                        if (NetReach.Hoop(grip, 0.015f, Quaternion.Euler(0, -9, 0) * way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f && Ground(hit.point + way * 10) < -1) return (hit.point, way);
                     }
                 Log($"no top {low}-{high} m over the lake with the net's reach in deep water; {seen} tops at that height looked at");
                 return null;
@@ -323,12 +325,12 @@ public static class InputPlay
                 if (round is 0 or 3)
                 {
                     // A rock 0.4 to 0.75 m over the lake as `hands` checked it (CampLifePlay.NetRock), else one by the net's own reach.
-                    var found = round == 0 ? Stand(-0.12f, 0.05f) : CampLifePlay.NetRock(player.transform.position) is { } rock ? (rock.at, rock.ahead) : OnTop(0.35f, 0.7f);
+                    var found = round == 0 ? Stand(-0.12f, 0.05f) : OnTop(0.35f, 0.7f);
                     Expect(found != null, $"a stand {(round == 0 ? "on the flat shore" : "on a bank half a metre over the water")}: {found}");
                     if (found == null) continue;
                     (stand, way) = found.Value;
                     yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f, round == 3);
-                    Log($"stands {player.transform.position.y:0.00} m over the lake, eye {Camera.main.transform.position.y:0.00}");
+                    Log($"stands {player.transform.position.y:0.00} m over the lake, eye {Camera.main.transform.position.y:0.00}, looking {way}");
                 }
                 bool withNet = round is 0 or 3;
                 string how = round switch { 0 => "flat shore, with the net", 1 => "without the net", 2 => "net sunk and taken back", _ => "bank, with the net" };
@@ -353,7 +355,7 @@ public static class InputPlay
                     var eye = Camera.main.transform.position;
                     float water = (float)Of("waterAt");
                     Expect(down && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\""
-                        + (down ? "" : $"; eye {eye.y - water:0.00} m over the water, ground {Ground(player.transform.position) - water:0.00}, bent {angler.NetBend:0.00}, stamina {angler.Sim.Stamina:0.00}, fish {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, offer \"{shown.GetValue(FindAnyObjectByType<Hint>())}\""));
+                        + (down ? "" : $"; the game's hoop: {angler.NetWhy}; eye {eye.y - water:0.00} m over the water, ground {Ground(player.transform.position) - water:0.00}, bent {angler.NetBend:0.00}, stamina {angler.Sim.Stamina:0.00}, fish {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, offer \"{shown.GetValue(FindAnyObjectByType<Hint>())}\""));
                     yield return Wait(1);
                     walker.Pitch = -45; // the eyes raised, as "over the net" invites; at 30 a stand level with the lake would have kept the net even when it hung on the view
                     yield return Wait(0.5f);

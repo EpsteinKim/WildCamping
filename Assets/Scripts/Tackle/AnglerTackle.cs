@@ -404,7 +404,7 @@ public partial class Angler
     {
         Ready();
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
-        if (thrown) { Hint.Say("먼저 줄을 감아 들이세요"); return false; }
+        if (thrown || Fighting) { Hint.Say("먼저 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
         if (chase != null) Lose();
         (next, nextWooden, change) = (to, Wooden, 0);
         Did?.Invoke(TackleSound.Change, rod.position);

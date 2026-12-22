@@ -6,7 +6,7 @@ cd "${0:a:h}/.."
 APP=${APP:-$PWD/Builds/TackleCheck.app}
 for stage in "$@"; do
   n=1; while [[ -e Logs/tackle/$stage-${(l:2::0:)n} ]]; do (( n++ )); done
-  D=$PWD/Logs/tackle/$stage-${(l:2::0:)n}; mkdir -p $D
+  D=$PWD/Logs/tackle/$stage-${(l:2::0:)n}; source Tools/outside.sh
   # One run holding both turns is measuring.
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
   open -g -j -n -a "$APP" --args -ApplePersistenceIgnoreState YES -tacklecheck $D $stage -logFile $D/player.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720

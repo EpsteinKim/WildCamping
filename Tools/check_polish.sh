@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Plays single stages of PolishPlay.cs in the built game, hidden: steam stones lie eat pick fire fire2 minutes move catfish map map2 stone stone2 stoneeat. Pictures and report-<stage>.txt: Logs/polish/<name>.
 # Tools/check_polish.sh <name> <stage...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'. APP=Trial plays Builds/Trial.app instead.
-cd "${0:a:h}/.."; D=$PWD/Logs/polish/$1; mkdir -p $D; shift
+cd "${0:a:h}/.."; D=$PWD/Logs/polish/$1; source Tools/outside.sh; shift
 for stage in "$@"; do
   [[ $stage == *2 ]] || rm -rf $D/save
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 3; done # one run holds both: it is measuring

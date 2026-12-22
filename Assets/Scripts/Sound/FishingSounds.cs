@@ -12,7 +12,7 @@ public class FishingSounds : MonoBehaviour
     // Fly line and lure, and the bait on the hook.
     public AudioClip[] strokes, tugs, strips, pickups, flyDowns, spoons, minnows, knocks, snags, shakes, frees, tears, baits, gear, twigs;
     // A landed fish hanging from the line.
-    public AudioClip[] wriggles, drips;
+    public AudioClip[] drips;
     // A big fish in the arms.
     public AudioClip[] armKicks, unhooks, woodSnags, sucks, mends;
     public AudioClip lineAir, flyReel, flyRun, throb, shoot, cut, wake, jangle;

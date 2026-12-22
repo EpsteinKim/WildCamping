@@ -91,7 +91,7 @@ public static partial class SoundCheck
                 float most = 0, near = 0;
                 yield return For(seconds, () => { if (angler.Sim != sim) return; angler.Reel = sim.Fish == FishState.Hooked && (hold || sim.Tension < 7.4f); most = Mathf.Max(most, sim.Tension); if ((sim.FishPosition - sim.Line[0]).magnitude < 6) near += Time.deltaTime; });
                 angler.Reel = false;
-                if (sim.Fish == FishState.Landed) { yield return For(6); Expect(Times("wriggle") >= 1 && Times("drop") >= 4, $"{name}: hanging from the line, twists {Times("wriggle")}, drips {Times("drop")}"); }
+                if (sim.Fish == FishState.Landed) { yield return For(6); Expect(Times("drop") >= 4, $"{name}: hanging from the line, drips {Times("drop")}"); }
                 report.WriteLine($"\n{name}: {kg} kg, ends {sim.Fish}, highest tension {most:0.0} N, {near:0} s near, burst {Times("burst")}, slap {Times("slap")}, bolt {Times("bolt")}, patter {Times("patter")}, thrash {Times("thrash")}");
                 Expect(Times("burst") + Times("slap") + Times("patter") + Times("thrash") > 0, name + ": the fish is heard in the water");
                 if (kg < 0.12f) Expect(Times("slap") == 0, name + ": no slap for a small fish");

@@ -3,7 +3,7 @@
 # Tools/check_species.sh <name...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'. Each game ends by itself within three minutes.
 cd "${0:a:h}/.."
 n=1; while [[ -e Logs/species/run-${(l:2::0:)n} ]]; do (( n++ )); done
-D=$PWD/Logs/species/run-${(l:2::0:)n}
+D=$PWD/Logs/species/run-${(l:2::0:)n}; source Tools/outside.sh
 for name in "$@"; do
   mkdir -p $D/$name
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done

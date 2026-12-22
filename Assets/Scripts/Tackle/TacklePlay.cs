@@ -235,9 +235,12 @@ public static partial class TacklePlay
                 // As the words say: reel in, turn the wheel to another fly, cast again; and note what came of it.
                 if (angler.Note.Contains("휠로 바꿔"))
                 {
+                    // Wound in until the wheel ties flies and no longer mends (AnglerTackle.ChooseFly: Least + 0.8 m).
                     angler.Reel = true;
-                    for (float since = Time.time; Time.time - since < 8 && cast.Length > FlyLine.Least + 0.5f;) yield return null;
+                    float wound = Time.time, outThen = cast.Length;
+                    while (Time.time - wound < 25 && cast.Length > FlyLine.Least + 0.7f) yield return null;
                     angler.Reel = false;
+                    Log($"  wound in {outThen - cast.Length:0.0} m in {Time.time - wound:0.0} s");
                     yield return Wait(0.5f);
                     string was = angler.FlyName;
                     yield return Notch(1);

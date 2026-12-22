@@ -3,7 +3,7 @@
 # Tools/check_spring.sh <stage...> [-only numbers], after Tools/unity.sh SpringBuilder.Try or .Again 'PLAYER BUILT'. Pictures and reports: a new folder Logs/spring/run-NN each time, named at the end.
 cd "${0:a:h}/.."
 n=1; while [[ -e Logs/spring/run-${(l:2::0:)n} ]]; do (( n++ )); done
-D=$PWD/Logs/spring/run-${(l:2::0:)n}; mkdir -p $D
+D=$PWD/Logs/spring/run-${(l:2::0:)n}; source Tools/outside.sh
 more=(); stages=(); while (( $# )); do [[ $1 == -only ]] && { more=(-only $2); shift; } || stages+=$1; shift; done
 for stage in $stages; do
   if [[ $stage == springgpu ]]; then

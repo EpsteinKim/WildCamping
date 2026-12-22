@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds a player from the scene CampLifeCheck.Dress made and plays the camp's chores in it, hidden. Report and pictures: Logs/campplay. -s skips the build.
-cd "${0:a:h}/.."; D=$PWD/Logs/campplay; rm -rf $D; mkdir -p $D
+cd "${0:a:h}/.."; D=$PWD/Logs/campplay; rm -rf $D; source Tools/outside.sh
 [[ $1 == -s ]] || Tools/unity.sh CampLifeCheck.BuildPlay 'CAMP PLAYER BUILT' || exit 1
 for stage in 1 2; do
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 3; done # one run holds both: it is measuring

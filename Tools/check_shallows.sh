@@ -3,7 +3,7 @@
 # Pictures and reports: a new folder Logs/shallows/run-NN. Ends with 1 when a line says WRONG or a report is missing its last picture.
 cd "${0:a:h}/.."
 n=1; while [[ -e Logs/shallows/run-${(l:2::0:)n} ]]; do (( n++ )); done
-D=$PWD/Logs/shallows/run-${(l:2::0:)n}; bad=0
+D=$PWD/Logs/shallows/run-${(l:2::0:)n}; source Tools/outside.sh; bad=0
 for stage in "$@"; do
   mkdir -p $D/$stage
   # Both turns taken means that somebody is measuring.

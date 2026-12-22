@@ -22,7 +22,6 @@ public class NightWater : MonoBehaviour
         next = Random.Range(8f, 25f);
         // Moths stay down in a still night; a wind takes them away.
         if ((light - eye.position).sqrMagnitude > 40 * 40 || Wind.Force > 5.5f || Weather.Now.Rain > 0.05f) return;
-        if (!Lull.Take()) { next = Random.Range(3f, 8f); return; }
         for (int i = 0; i < 6; i++)
         {
             // Out over the water the lantern faces, where its light falls.
@@ -30,6 +29,7 @@ public class NightWater : MonoBehaviour
             float level = Wildlife.Still(p);
             var ground = Terrain.activeTerrain;
             if (!ground || ground.SampleHeight(p) + ground.transform.position.y > level - 0.1f) continue; // must be on water, the lake's or the tarn's
+            if (!Lull.Take()) { next = Random.Range(3f, 8f); return; }
             p.y = level;
             rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
             Voices.Play(moths, p, 0.3f, 0.8f, 0.8f, 0.1f, true); // its wings beating on the surface

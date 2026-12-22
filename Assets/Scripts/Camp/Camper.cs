@@ -120,20 +120,28 @@ public class Camper : MonoBehaviour
             free ? Controls.Axis(Key.D, Key.A) : 0);
     }
 
-    /// The head bends closer over fine work: the view narrows by a third, softly, and widens again after it. The mouse turns as much slower.
+    readonly Closer closer = new();
+
+    /// The head bends closer over fine work and rises again after it (Closer). The mouse turns as much slower.
     void Bend(float dt)
     {
         bool fine = false;
         if (!walker.HandsFull) foreach (var c in chores) fine |= c.Fine;
-        if (bent == 0 && !fine) return;
-        bent = Mathf.MoveTowards(bent, fine ? 1 : 0, dt / 0.7f);
+        if (!closer.On && !fine) return;
         var cam = eye.GetComponent<Camera>();
-        if (cam.usePhysicalProperties) { bent = 0; return; } // the photo camera has its own lens
-        Settings.Steady = 1 - Closer * Mathf.SmoothStep(0, 1, bent);
+        if (cam.usePhysicalProperties) { closer.Drop(); return; } // the photo camera has its own lens, and puts the view back itself
+        Settings.Steady = closer.Tick(fine, Settings.HeadMovement, dt);
         cam.fieldOfView = Settings.Now.fieldOfView * Settings.Steady;
     }
-    const float Closer = 0.36f;
-    float bent;
+
+    /// Switched off or loaded anew in the middle of it: Settings outlives the scene.
+    void OnDisable()
+    {
+        if (!closer.On) return;
+        closer.Drop();
+        Settings.Steady = 1;
+        if (eye && eye.GetComponent<Camera>() is { usePhysicalProperties: false } cam) cam.fieldOfView = Settings.Now.fieldOfView;
+    }
 
     /// One frame. `push` is one notch of the wheel: away from the body or towards it.
     public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false, float roll = 0)

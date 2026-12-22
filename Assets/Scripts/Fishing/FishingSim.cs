@@ -88,6 +88,12 @@ public class FishingSim
     public Vector3? Shelter { get; set; }
     /// Something lies between rod and fish over which it cannot be lifted.
     public bool Barred { get; set; }
+    /// A heavy fish is not lifted out at the tip: it is landed only when it is drawn over the hoop of the net held in the water.
+    public bool NetOnly { get; set; }
+    /// The middle of the net's hoop in the water, in the world; null while it is not in the water.
+    public Vector3? Net { get; set; }
+    /// How near the middle of the hoop a fish has to come, sideways and above, to be in the net.
+    public const float NetReach = 0.3f;
     /// From float to hook. Shorter where the water is shallow.
     public float Hang { get; set; } = Leader;
     /// 0 to 1 while a fish holds up the weight under the float.
@@ -429,7 +435,7 @@ public class FishingSim
                 stuckFor = nature.snags && wedged ? Mathf.Max(0, stuckFor + (line.Tension < strength * 0.35f ? h : -0.5f * h)) : Mathf.Max(0, stuckFor - h);
                 if (stuckFor > SnagLimit) Leave(FishingEvent.Snagged);
                 else if (slackTime > SlackLimit && Stamina > 0.1f) Leave(FishingEvent.ThrewHook);
-                else if (Stamina <= 0.1f && !Barred && Near(tip, fish.At))
+                else if (Stamina <= 0.1f && !Barred && (NetOnly ? Net is { } net && InNet(net - origin, fish.At) : Near(tip, fish.At)))
                 {
                     Fish = FishState.Landed;
                     Happened?.Invoke(FishingEvent.Landed);
@@ -463,6 +469,13 @@ public class FishingSim
     {
         var gap = tip - fish;
         return new Vector2(gap.x, gap.z).magnitude < LandingReach && gap.y < LandingReach * 2;
+    }
+
+    /// Over the hoop and not deep under it: the fish slides in as the net comes up.
+    static bool InNet(Vector3 net, Vector3 fish)
+    {
+        var gap = fish - net;
+        return new Vector2(gap.x, gap.z).magnitude < NetReach && gap.y > -0.45f;
     }
 
     void Leave(FishingEvent why)

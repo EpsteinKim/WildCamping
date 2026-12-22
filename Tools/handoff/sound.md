@@ -267,6 +267,9 @@ Tools/sound/places_sim.py, mean of 8 runs:
 
 No more sound work until a build has been heard (lead, 2026-12-22). The five moments to listen to are in HANDOFF.md under "다음 빌드에서 꼭 볼 것".
 
+## Landing net, 2026-12-22 (integrate 2477270)
+Netting borrowed TackleSound.Change (the gear clicks of changing a lure). Now its own: NetIn, NetOut, Netted, NetLaid (four values added to TackleSound; Netting's three calls changed, one added when the net is laid aside). FishingSounds: the hoop slipping into the water low and soft 0.6 s after F, as it arrives (Fishing/netin, 0.4); taken out empty, a little water running off (netpour at 0.25, higher); lifted with the fish, the water pours through the mesh (netpour 0.45 to 0.85 and lower for 1 to 6 kg) and drips after (six drops, further and further apart); laid aside, the pole's small click on the stones (Fishing/netpole, 0.3). All generated. Levels at the ear about -40 (in), -32 to -26 (pour, beside the landing at -31), -42 (click). None of them is a rare sound under Lull: they are the angler's own acts.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

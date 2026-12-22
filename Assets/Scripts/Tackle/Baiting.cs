@@ -21,6 +21,7 @@ public class Baiting : Chore
     Grip grip;
     Food food;
     float t = -1;
+    Material steel;
 
     public static bool Is(Food food) => food is > Food.Fish and <= Food.Scrap;
 
@@ -43,7 +44,7 @@ public class Baiting : Chore
     {
         (food, t) = (what, 0);
         hook = new GameObject("Hook in hand").transform;
-        var steel = new Material(angler.rodSkin);
+        if (!steel) steel = new Material(angler.rodSkin); // one for every baiting
         steel.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.52f));
         steel.SetFloat("_Metallic", 1);
         if (angler.tackle) angler.Piece("baithook", hook, new() { ["steel"] = steel }).localScale = Vector3.one * (Size / 0.012f); // the float rig's hook, as large as Tube.Hook(Size)

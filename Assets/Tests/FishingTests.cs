@@ -402,4 +402,38 @@ public class FishingTests
         Assert.That(most > 0.5f || dragged > 0.05f, $"the take is felt: tension {most}, lead moved {dragged}");
         Assert.That(sim.Fish, Is.EqualTo(FishState.Hooked));
     }
+
+    /// The landing net changes only the very end: frame by frame the fight of a heavy fish is the same to the last digit until the moment
+    /// the fish without the net would be lifted out at the tip; with the net the fish stays on until it is drawn over the hoop, and then it is landed.
+    [Test]
+    public void TheNetChangesOnlyTheLanding([Values(1, 2, 3)] int seed)
+    {
+        Angler plain = new(60, seed), netted = new(60, seed);
+        netted.Sim.NetOnly = true;
+        foreach (var a in new[] { plain, netted }) { a.Hook(1.6f); a.Reel = 0.8f; }
+        for (int i = 0; i < 60 * 120 && plain.Sim.Fish == FishState.Hooked; i++)
+        {
+            plain.Run(1 / 60f); netted.Run(1 / 60f);
+            if (plain.Sim.Fish != FishState.Hooked) break;
+            Assert.That(netted.Sim.FishPosition, Is.EqualTo(plain.Sim.FishPosition), $"frame {i}");
+            Assert.That(netted.Sim.Tension, Is.EqualTo(plain.Sim.Tension), $"frame {i}");
+        }
+        Assert.That(plain.Sim.Fish, Is.EqualTo(FishState.Landed), plain.Summary);
+        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "no net in the water: still on the line");
+        netted.Run(4);
+        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "the tip alone does not lift it out");
+        // The hoop sunk a hand under the water a metre to the side: the fish is not in it until the rod leads it there.
+        var under = new Vector3(netted.Sim.FishPosition.x, -0.15f, netted.Sim.FishPosition.z);
+        var aside = Vector3.Cross(under - new Vector3(Tip.x, under.y, Tip.z), Vector3.up).normalized;
+        netted.Sim.Net = under + aside;
+        netted.Run(2);
+        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Hooked), "a metre off");
+        float from = netted.Now;
+        var over = netted.Sim.Net.Value + new Vector3(0, 2.5f, 0);
+        netted.Rod = t => Vector3.Lerp(Tip, over, (t - from) / 2); // the rod swung over the net in two seconds
+        netted.Run(20, () => netted.Sim.Fish != FishState.Hooked);
+        Assert.That(netted.Sim.Fish, Is.EqualTo(FishState.Landed), netted.Summary);
+        var gap = netted.Sim.FishPosition - netted.Sim.Net.Value;
+        Assert.That(new Vector2(gap.x, gap.z).magnitude, Is.LessThan(FishingSim.NetReach + 0.01f));
+    }
 }

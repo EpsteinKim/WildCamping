@@ -50,7 +50,7 @@ public class Ambience : MonoBehaviour
         public Vector2 pause, rest, away;
         public int most;
         public float volume, near, high;
-        public bool onLake, rare; // rare: kept apart from the other rare sounds (Lull)
+        public bool onLake;
         public float wait;
         public int left;
         public Vector3 perch;
@@ -108,12 +108,12 @@ public class Ambience : MonoBehaviour
                 pause = new Vector2(2.5f, 8), rest = new Vector2(20, 60), away = new Vector2(14, 75), most = 6, volume = 0.75f, near = 20, high = 9,
             };
         }
-        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 25, high = 11, rare = true }; // far off in the wood, never at the ear
-        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true, rare = true };
+        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 25, high = 11 }; // far off in the wood, never at the ear
+        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
         // Trunks that lean on one another, now and then, when a gust moves the crowns: most of what is heard of a wood at night.
-        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2, rare = true };
+        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2 };
         // Mornings a woodpecker drums on a dead branch somewhere in the wood, a few bouts and then a long while nothing.
-        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8, rare = true };
+        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8 };
         foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
     }
 
@@ -263,19 +263,20 @@ public class Ambience : MonoBehaviour
         bool far = (s.perch - here).sqrMagnitude > s.away.y * s.away.y * 2;
         if (s.left <= 0 || far)
         {
-            // A bout is one rare sound: it begins only when Lull allows; the songs within it follow on their own.
-            if (!Lull.Take()) { s.wait = Random.Range(3f, 8f); return; }
-            s.left = Random.Range(2, s.most + 1);
-            s.wait = 5;
+            (s.left, s.wait) = (0, 5); // until a perch is found
             if (s.onLake)
             {
                 if (shore > 350) return;
                 var out_ = new Vector3(-edge.x, 0, -edge.z).normalized; // the lake lies around the origin
                 s.perch = edge + Quaternion.Euler(0, Random.Range(-50, 50), 0) * out_ * Random.Range(s.away.x, s.away.y);
-                if (Landscape.ShoreDistance(s.perch.x, s.perch.z) > -10) { s.left = 0; return; }
+                if (Landscape.ShoreDistance(s.perch.x, s.perch.z) > -10) return;
             }
             else if (woods.Tree(here, s.away.x, s.away.y, out var tree)) s.perch = tree + Vector3.up * (s.high * Random.Range(0.6f, 1.2f));
-            else { s.left = 0; return; }
+            else return;
+            // A bout is one rare sound: it begins only when Lull allows; the songs within it follow on their own. Asked last, or a singer without a perch would use up the turn of all others.
+            // As the rain clears the songbirds all sing at once and wait for no turn, only for a fish at the bait.
+            if (chorus > 0.5f && s.songs == birds ? Lull.Busy : !Lull.Take()) { s.wait = Random.Range(3f, 8f); return; }
+            s.left = Random.Range(2, s.most + 1);
         }
         Voices.Play(s.songs, s.perch, s.volume * Random.Range(0.7f, 1), s.near, 1, 0.03f, ambience: true);
         Lull.Still();

@@ -19,7 +19,8 @@ public static class Lull
         get
         {
             if (!angler) angler = Object.FindAnyObjectByType<Angler>();
-            if (angler && angler.Sim != null && angler.Sim.Fish is FishState.Nibbling or FishState.Taking or FishState.Hooked) engaged = Time.time;
+            // Fighting: a lure or a fly in the mouth counts too.
+            if (angler && (angler.Fighting || angler.Sim?.Fish == FishState.Nibbling)) engaged = Time.time;
             return Time.time - engaged < After;
         }
     }

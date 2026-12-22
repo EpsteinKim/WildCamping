@@ -4,7 +4,8 @@ Branch `worktree-agent-a07abb83ffbe677b3`. Code: Assets/Scripts/Body/Hands.cs (j
 
 ## Pictures
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
-`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+The Fight sheets show the wait, the cast, the strike, reeling in and a run for one rod; their `REEL` lines in the log compare the turns of the handle with the line that came in.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
 ## What the hands do
@@ -16,10 +17,11 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | cast, spinning rods | left on the butt; right index finger holds the line while loading and straightens on release |
 | cast, fly | left hand hauls |
 | strip | left draws; the line runs under the index finger of the rod hand, free while casting |
-| reel | left on the knob, the wrist gives with the turn |
+| reel | left on the knob, the wrist gives with the turn. While the button is held the handle turns as fast as line comes in, and in a fight at no less than 45 % of the full pace, also while the drag slips; let go, it stops (Angler.Turn) |
+| fight on the fly rod | the slack is wound up, the left hand turns the fly reel's own handle (Angler.Knob; piece `flyspool`), now on the left side; when the fish runs and the button is not held the spool spins back and the hand opens beside it (LetRun) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | small fish landed | left on the line above the mouth |
-| eel landed, let go | the left fist closes round it behind the head (Job.Neck; Angler.Neck, NeckThick), it hangs lower and nearer than other fish, and the fist opens only to let it go. The body below the fist belongs to `fish` (Fish.Hang) |
+| eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
 | unhook | small: rod under the arm, the right hand turns the hook out. Big: the left does it, then goes under the belly |
 | keep | the fish is lowered out of sight at the side (0.8 s, only drawn: the rig is new at once as before) |
 | let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, big, on the tail |
@@ -28,16 +30,21 @@ Nothing here delays or moves the simulation: the timers `fitting`, `keeping`, `r
 
 The crank is pinched by the knob, not held in a fist. Tying has a thread from the hook to the bobbin. The elbow (`Hands.Reach`) swings to where the forearm runs on from the hand.
 
+The drawn blank stays straight inside the cork and bends from there (Angler.BuildRod); butt and tip are where they were.
+
 ## Look for in the built game
+- Settings during baiting: field of view and head movement changed in the menu, then back to the game.
+- A long run on the fly reel, and reeling against a fish that takes line: the handle slows under strain and stops when the button is let go.
 - Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
 - Keep a fish and cast at once: the right hand must be on the rod.
-- Baiting and tying bend the head closer: the view narrows by 36 % in 0.7 s and widens again (Camper.Bend, Chore.Fine), and the mouse turns as much slower. Leave a tying half way, open the photo camera or the settings during it: the view must come back to the player's own width.
+- Baiting and tying bend the head closer: the view narrows by 36 % in 0.7 s, times the setting for head movement (0: not at all), and widens again (Closer, Camper.Bend, Chore.Fine), and the mouse turns as much slower. Leave a tying half way, open the photo camera or the settings during it: the view must come back to the player's own width.
 - Camp work uses the same elbow rule: chop, stew and tea looked right in pictures.
 - While tying, change shade and size while the thread is going round.
 
 ## Weak
-- The eel's body hangs nearly straight below the fist; it should wind round the wrist. Let go in the water, the forearm lies along the eel and hides much of it.
+- In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
+- The right sleeve is large in the view while it takes the hook out of an eel in the water.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.
 - Big fish kept: the view is empty of hands for about half a second before the rod comes back.

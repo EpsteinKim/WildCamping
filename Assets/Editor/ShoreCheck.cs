@@ -117,6 +117,8 @@ public static class ShoreCheck
                 var heap = ShoreBuilder.Grouped.OrderBy(g => (g - player).sqrMagnitude).First(g => (g - Object.FindAnyObjectByType<Boat>().home.position).magnitude > 8);
                 var h = new Vector2(heap.x, heap.z); var hf = Fall(h); var along = new Vector2(hf.y, -hf.x);
                 return (On(Edge(h - along * (name == "group" ? 3 : 8)) - hf * 1.2f), heap);
+            case "front": return (new Vector3(1011.64f, 50.7f, -795.92f), new Vector3(1011.64f, 50.7f, -795.92f) + Quaternion.Euler(10, 10, 0) * Vector3.forward);
+            case "coming": return (On(shore), Water(shore + fall * 60) + Vector3.up * 1.7f);
             case "camp": return (On(shore - fall * 1.5f), Water(shore + fall * 14));
             case "feet": return (On(shore), Water(shore + fall * 3.2f));
             case "fir":
@@ -189,6 +191,9 @@ public static class ShoreCheck
         FixesCheck.BehindFall();
     }
 
+    /// The rain's curtain just past the plunge pool, and coming over the lake; one picture in a run, or it would hang there twice.
+    public static void Front() => Look("front-rain");
+    public static void Coming() => Look("coming-rain");
     public static void LightNet() => Look("feet", "along", "bay", "tarnedge", "feet-evening");
     public static void Cobbles() => Look("along", "group", "groupafar", "bay", "group-evening");
 
@@ -247,11 +252,20 @@ public static class ShoreCheck
                     m.SetColor("_BaseColor", aside < 0 ? new Color(0.03f, 0.03f, 0.03f) : Color.white);
                     box.GetComponent<Renderer>().sharedMaterial = m;
                 }
-            Object.FindAnyObjectByType<Day>().Show(name.EndsWith("evening") ? 18 : 13);
+            Object.FindAnyObjectByType<Day>().Show(name == "front-rain" ? 36.68 : name == "coming-rain" ? 35 : name.EndsWith("evening") ? 18 : 13);
             var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
             if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
             if (profile.TryGet(out Fog fog)) Heights.Sea(fog, from.y);
             Tell(fire, "LightSmoke", 0f);
+            if (name.EndsWith("rain"))
+            {
+                var rain = Object.FindAnyObjectByType<Rain>();
+                typeof(Rain).GetField("eye", hidden).SetValue(rain, cam.transform);
+                var at = ground.transform.position;
+                Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture);
+                Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
+                Tell(rain, "Veil", Weather.Now);
+            }
             Tell(fall, "Light", true);
             var plants = ShallowsCheck.Plant(shallows, from);
             for (int i = 0; i < 28; i++)

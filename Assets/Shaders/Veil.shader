@@ -33,11 +33,14 @@ Shader "WildCamping/Veil"
 
             float Ease(float from, float to, float x) { x = saturate((x - from) / (to - from)); return x * x * (3 - 2 * x); }
 
-            // The curve of Weather.Fall.
-            float Fall(float t)
+            // How far the front runs ahead of a straight line at a place across the wind.
+            float Tongue(float b) { return (Grain(float3(b / 5200, 0.6, 0.1)) - 0.5) * 1100 + (Grain(float3(b / 1500, 0.2, 0.8)) - 0.5) * 350; }
+
+            // The curve of Weather.Fall where the eye is. `soft`: further off it sets in and ends over more hours, or the front is a wall whose edge cuts the sky in two when one looks along it.
+            float Fall(float t, float soft)
             {
                 float l = _Spell.y;
-                return Ease(0, 0.12, t) * Ease(0, 0.15, l - t) * (0.25 + 0.6 * (1 - Ease(0.12, 0.4, t)) + 0.75 * Ease(l * 0.15, l * 0.35, t) * Ease(l * 0.08, l * 0.25, l - t)) * _Spell.z;
+                return Ease(0, 0.12 + soft, t) * Ease(0, 0.15 + soft, l - t) * (0.25 + 0.6 * (1 - Ease(0.12, 0.4, t)) + 0.75 * Ease(l * 0.15, l * 0.35, t) * Ease(l * 0.08, l * 0.25, l - t)) * _Spell.z;
             }
 
             float4 Frag(float4 at : SV_POSITION) : SV_Target
@@ -54,11 +57,11 @@ Shader "WildCamping/Veil"
                 // Where the line of sight runs through the rain.
                 float along = dot(eye.xz, _Wind.xy), step_ = dot(v.xz, _Wind.xy), front = CampAlong + Pace * _Spell.x, back = front - Pace * _Spell.y;
                 step_ = abs(step_) < 1e-4 ? 1e-4 : step_;
-                float2 cut = float2(back - along, front - along) / step_;
+                float2 cut = float2(back - 1000 - along, front + 1000 - along) / step_; // room for the tongues
                 float from = max(0, min(cut.x, cut.y)), until = min(len, max(cut.x, cut.y));
                 if (v.y > 0) until = min(until, (Ceiling - eye.y) / v.y);
                 until = min(until, from + 7000);
-                float rain = 0;
+                float rain = 0, here = Tongue(dot(eye.xz, float2(-_Wind.y, _Wind.x)));
                 if (until > from)
                 {
                     const int steps = 10;
@@ -73,14 +76,15 @@ Shader "WildCamping/Veil"
                         // Shafts lean with the wind, thicker and thinner side by side.
                         float lean = (a + p.y * 0.35) / Pace;
                         float shaft = Grain(float3(lean * 1.3 - _Spell.x * 1.3, b / 1700, 0.3)) * 0.65 + Grain(float3(lean * 5 - _Spell.x * 5, b / 330, 0.7)) * 0.35;
-                        rain += Fall(_Spell.x - (a + p.y * 0.35 - CampAlong) / Pace) * (0.05 + 1.9 * shaft) * (next - before) * (until - from);
+                        rain += Fall(_Spell.x - (a + p.y * 0.35 - CampAlong - (Tongue(b) - here) * saturate(s / 600)) / Pace, 0.6 * saturate(s / 2500)) * (0.05 + 1.9 * shaft) * (next - before) * (until - from);
                         before = next;
                     }
                 }
                 float thin = exp(-rain * Thick);
                 float3 up = EvaluateAmbientProbe(float3(0, 1, 0)), down = EvaluateAmbientProbe(float3(0, -1, 0));
                 float ahead = dot(v, _SunWay.xyz);
-                float3 grey = up * 0.4 + down * 0.25 + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
+                // Rain has the cool grey of its cloud; the light thrown up by the ground made it beige against a blue-grey sky.
+                float3 grey = Luminance(up * 0.4 + down * 0.25) * float3(0.9, 1, 1.13) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
                 float4 sum = float4(grey * (1 - thin), 1 - thin);
 
                 // The bow stands around the point opposite the sun; the second one is faint and turned about.

@@ -367,7 +367,14 @@ public static class InputPlay
                     if (round == 4)
                     {
                         // A heavy, tired fish near by and no water within the net's reach: F does nothing, and nothing breaks.
-                        Look(stand - way * 10);
+                        // Round in half a second, as one turns: in a single frame the rod's tip leaps 5 m, which the game takes for being moved elsewhere (Angler.Tick, NewRig).
+                        for (float left = 180; left > 0;)
+                        {
+                            float by = Mathf.Min(left, 360 * Time.deltaTime, 45);
+                            player.transform.Rotate(0, by, 0);
+                            left -= by;
+                            yield return null;
+                        }
                         yield return Wait(0.3f);
                         Expect(typeof(Angler).GetMethod("NetHoop", Hidden).Invoke(angler, null) == null && angler.Sim.Fish == FishState.Hooked, $"{how}: no water for the net, the fish on: {angler.Sim.Fish}");
                         yield return Press(Key.F);
@@ -544,7 +551,16 @@ public static class InputPlay
                 {
                     yield return Shot("2-before-mend");
                     yield return Notch(1);
-                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it");
+                    // As the words say when it lies along the current: cast again across it.
+                    if (mends == 0 && angler.Note.Contains("가로질러"))
+                    {
+                        Log($"  not mended: \"{angler.Note}\": cast again across the current");
+                        turn = Mathf.Clamp(turn + 50, -60, 60);
+                        var at = player.transform.position;
+                        Look(at + Quaternion.Euler(0, turn, 0) * (target - at) + Vector3.up * 0.6f);
+                        continue;
+                    }
+                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it, \"{angler.Note}\"");
                     yield return Shot("3-mended");
                     break;
                 }

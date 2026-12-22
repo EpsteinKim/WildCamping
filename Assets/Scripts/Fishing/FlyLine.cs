@@ -107,45 +107,65 @@ public class FlyLine
         Show(1 - (float)(ahead / Step));
     }
 
-    const float Lifted = 7.5f, Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
+    public const float Lifted = 7.5f; const float Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
 
     /// A mend: the rod tip rolls the belly of the line lying on the water over to the `way` side (upstream), `metres` at the middle,
     /// without moving the fly; the line then lies upstream of the fly and the current has to carry it round before it drags again.
     /// Points are counted from the fly, so weight 0 at the fly and at the rod, most between.
-    /// Whether a mend would do anything: the line lies on the water, long enough for a belly between the leader and the last metres at the rod.
-    /// (Before the mend kept the line's length it was refused when the current ran along the line, where it snatched the fly; now it is safe
-    /// at any angle: TackleTests.AMendDoesNotSnatchTheFly.)
-    public bool CanMend(Vector3 way)
-    {
-        way.y = 0;
-        return !Casting && way.sqrMagnitude > 1e-4f && Count - 1 - MendRod - LeaderPieces >= 4;
-    }
+    /// Why a mend is refused, for the angler's words: 0 it is done (or would be), 1 the line lies along the current and has no belly to flip,
+    /// 2 too little of the line floats between the leader and the rod's end, 3 too taut to lay over. Set by CanMend and Mend.
+    public int MendRefused { get; private set; }
     const int MendRod = 8; // pieces at the rod's end a mend leaves: they hang in the air from it
+    Vector3[] laid = new Vector3[Room];
+
+    /// Whether a mend `way` would be done now, by the very reckoning Mend makes; MendRefused says why not.
+    public bool CanMend(Vector3 way) => Plan(way, 1.5f, out _, out _);
+
+    /// Into `laid`: the floating run between the leader and the rod's end laid over upstream, `first` to `end`. Only the line that floats is laid
+    /// over: up to the first piece in the air or on land or a stone (Water NaN there); grounded pieces moved before, up to 1.5 m, and drew the fly.
+    /// Each piece of the run is laid again from the fly outwards at the length it had, the belly upstream; what lies beyond the run is not
+    /// touched, so the run's last piece has to meet it again: laid over as far as the slack in the run allows, more and the pieces beyond would
+    /// be stretched and the next pass of Hold would take that back from the fly. Tried at `metres`, then smaller; too taut for 0.3 m: refused.
+    bool Plan(Vector3 way, float metres, out int first, out int end)
+    {
+        (first, end) = (LeaderPieces, LeaderPieces);
+        way.y = 0;
+        MendRefused = 2;
+        if (Casting || way.sqrMagnitude < 1e-4f || Count < 6) return false;
+        way.Normalize();
+        // A line lying up or down the current has no belly to flip, and laid over it does not lessen the drag (measured at 0 to 15 degrees: 296ce08c).
+        var along = at[Count - 1] - at[0];
+        along.y = 0;
+        MendRefused = 1;
+        if (along.sqrMagnitude > 1e-4f && Mathf.Abs(Vector3.Dot(way, along.normalized)) > 0.85f) return false;
+        while (end + 1 < Count - MendRod && Water[end + 1] - at[end + 1].y >= -0.05f && at[end + 1].y - Water[end + 1] < 0.05f) end++;
+        MendRefused = 2;
+        if (end - first < 4) return false;
+        MendRefused = 3;
+        for (float m = metres; m >= 0.3f; m *= 0.7f)
+        {
+            laid[first - 1] = at[first - 1];
+            for (int i = first; i <= end; i++)
+            {
+                float u = Mathf.InverseLerp(first - 1, end + 1, i);
+                var target = at[i] + way * (m * Mathf.Sin(Mathf.PI * u));
+                float size = Vector3.Distance(at[i], at[i - 1]);
+                var to = target - laid[i - 1];
+                laid[i] = to.sqrMagnitude > 1e-8f ? laid[i - 1] + to.normalized * size : laid[i - 1] + (at[i] - at[i - 1]);
+            }
+            var next = end + 1 < Count ? at[end + 1] : tip;
+            float had = end + 1 < Count ? Vector3.Distance(at[end + 1], at[end]) : last;
+            if (Vector3.Distance(next, laid[end]) > had + 0.01f) continue;
+            MendRefused = 0;
+            return true;
+        }
+        return false;
+    }
 
     public bool Mend(Vector3 way, float metres)
     {
-        if (!CanMend(way)) return false;
-        way.y = 0;
-        way.Normalize();
-        // The line keeps its length. Pieces were moved sideways before, which made the line longer than it is, and the next pass of Hold took
-        // the difference from the lightest end, the fly: snatched metres at 30 m/s. Now the leader and the fly lie still, the belly between them and
-        // the last metres at the rod is laid over upstream, and each piece is laid from the fly outwards at the length it had; what the belly
-        // takes is given from the reel at the rod (last), so nothing is drawn back from the fly.
-        int first = LeaderPieces, end = Count - 1 - MendRod;
-        var was = new Vector3[Count];
-        System.Array.Copy(at, was, Count);
-        for (int i = first; i < Count; i++)
-        {
-            float u = Mathf.InverseLerp(first, end, i), weight = i > end ? 0 : Mathf.Sin(Mathf.PI * u);
-            if (Water[i] - was[i].y < -0.05f) weight = 0; // what is in the air is not laid on the water
-            var target = was[i] + way * (metres * weight);
-            float size = Vector3.Distance(was[i], was[i - 1]); // any slack there was stays
-            var to = target - at[i - 1];
-            at[i] = to.sqrMagnitude > 1e-8f ? at[i - 1] + to.normalized * size : at[i - 1] + (was[i] - was[i - 1]);
-            before[i] = at[i];
-            speed[i] = Flow[i];
-        }
-        last = Mathf.Min(Mathf.Max(last, Vector3.Distance(at[Count - 1], tip)), Mathf.Max(last, Most - (Count - 1) * Piece));
+        if (!Plan(way, metres, out int first, out int end)) return false;
+        for (int i = first; i <= end; i++) { at[i] = before[i] = laid[i]; speed[i] = Flow[i]; }
         return true;
     }
 

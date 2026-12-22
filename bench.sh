@@ -28,17 +28,17 @@ done
 # Only now, or a waiting run would take the folder away from the one that is measuring.
 mkdir -p Logs/old; [[ -d Logs/bench ]] && mv Logs/bench Logs/old/bench-$(date +%m%d-%H%M%S); mkdir -p Logs/bench
 measure() {
-app=$PWD/$1; B=$PWD/$2; shift 2; mkdir -p $B; crowd=
-open -g -j -n -a $app --args -ApplePersistenceIgnoreState YES -bench $B -logFile $PWD/Logs/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
+app=$PWD/$1; D=$PWD/$2; shift 2; source Tools/outside.sh; B=$D; crowd=
+open -g -j -n -a $app --args -ApplePersistenceIgnoreState YES -bench $B -logFile $B/player.log -screen-fullscreen 0 -screen-width 640 -screen-height 360 "$@"
 # How busy the GPU really is. Unity's gpu ms runs from the first work of a frame to the last, waiting included: on 2026-12-17 it doubled while the load stayed the same.
 ( while [[ ! -f $B/bench.txt ]]; do [[ -s $B/now.txt ]] && echo "$(<$B/now.txt) $(ioreg -r -d 1 -w 0 -c IOAccelerator | grep -o 'Device Utilization %"=[0-9]*' | cut -d= -f2)" >> $B/load.txt; sleep 0.5; done ) & load=$!
 sleep 2
 for i in {1..1200}; do [[ -f $B/bench.txt ]] && break; pgrep -f "$app" >/dev/null || break; others && crowd=1; sleep 1; done
 [[ -n $crowd ]] && echo "DISTURBED: another game was running"
 for i in {1..30}; do pgrep -f "$app" >/dev/null || break; sleep 0.5; done
-kill $load 2>/dev/null; cp Logs/player.log $B/
+kill $load 2>/dev/null
 [[ -f $B/load.txt ]] && awk '$2 != "" {if (seen[$1]++ > 1) {n[$1]++; t[$1] += $2}} END {for (v in n) printf "%-9s GPU busy %.0f %%, %.1f ms of each 16.7\n", v, t[v]/n[v], t[v]/n[v]*0.167}' $B/load.txt
-cat $B/bench.txt || { echo 'NO RESULT'; tail -20 Logs/player.log; pkill -f "$app"; exit 1 }
+cat $B/bench.txt || { echo 'NO RESULT'; tail -20 $B/player.log; pkill -f "$app"; exit 1 }
 }
 apps=(${(s:,:)${APP:-Builds/WildCamping.app}})
 if (( $#apps == 1 )); then measure $apps[1] Logs/bench "$@"; exit; fi

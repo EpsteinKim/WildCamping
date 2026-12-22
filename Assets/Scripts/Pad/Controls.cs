@@ -71,7 +71,7 @@ public static class Controls
         {
             if (stepFrame == Time.frameCount) return step;
             stepFrame = Time.frameCount;
-            step = steps.Step(Mouse.current is { } m ? m.scroll.ReadValue().y : 0);
+            step = steps.Step(Mouse.current is { } m ? m.scroll.ReadValue().y : 0, Time.unscaledTime);
             step += (Button(PadMap.WheelUp) is { wasPressedThisFrame: true } ? 1 : 0) - (Button(PadMap.WheelDown) is { wasPressedThisFrame: true } ? 1 : 0);
             return step;
         }

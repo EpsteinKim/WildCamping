@@ -829,6 +829,140 @@ public static class TackleCheck
         }
     });
 
+    /// review's measure of the mend (Logs/old/review-probe in their checkout), taken over: even water at all angles, and the brook places.
+    public static void MendProbe() => Run("mendprobe", 11, () =>
+    {
+        // A: the line alone on even water, cast to +z or wherever, the current at an angle to it.
+        Vector3 TipAt(float swing) { float r = (38 - swing) * Mathf.Deg2Rad; return new Vector3(0.18f, 1.4f, 0.4f + swing / 75 * 0.15f) + FlyLine.Lean(swing) * new Vector3(0, Mathf.Sin(r), Mathf.Cos(r)) * 2.7f; } // as in TackleTests
+        foreach (float speed in new[] { 0.5f, 0.9f })
+            for (int angle = 0; angle <= 180; angle += angle is >= 20 and < 45 ? 5 : 15)
+            {
+                string row = "";
+                bool did = false; float across = 0, moved = 0;
+                foreach (bool mend in new[] { false, true })
+                {
+                    var l = new FlyLine(TipAt(0));
+                    for (int f = 0; f < 600; f++)
+                    {
+                        float t = f / 60f - 0.5f; int n = Mathf.FloorToInt((t + 1e-4f) / 0.9f);
+                        for (int i = 0; i < l.Count; i++) (l.Water[i], l.Ground[i]) = (0, -2);
+                        l.Tick(1 / 60f, (w, _) => TipAt(w), t >= 0 && n < 4 && n % 2 == 0, 0);
+                    }
+                    var down = Vector3.ProjectOnPlane(l.Points[l.Count - 1] - l.Fly, Vector3.up).normalized;
+                    var flow = Quaternion.Euler(0, angle, 0) * down * speed;
+                    float peak = 0, late = 0, before = 0, off = 0, end = 0; int fast = 0; Vector3 from = default;
+                    for (int f = 0; f < 600; f++)
+                    {
+                        for (int i = 0; i < l.Count; i++) (l.Water[i], l.Ground[i], l.Flow[i]) = (0, -2, flow);
+                        if (f == 240)
+                        {
+                            from = l.Fly;
+                            var chord = Vector3.ProjectOnPlane(l.Points[l.Count - 1] - l.Fly, Vector3.up).normalized;
+                            across = Mathf.Abs(Vector3.Dot(chord, flow.normalized));
+                            if (mend) did = l.Mend(-flow, 1.5f);
+                        }
+                        l.Tick(1 / 60f, (_, _) => TipAt(0), false, 0);
+                        float slip = new Vector2(l.FlySpeed.x - flow.x, l.FlySpeed.z - flow.z).magnitude;
+                        if (f < 240) before = slip; else if (f < 300) { peak = Mathf.Max(peak, slip); if (slip > 0.5f) fast++; end = Vector3.ProjectOnPlane(l.Fly - from - flow * ((f - 239) / 60f), Vector3.up).magnitude; off = Mathf.Max(off, end); } else if (f < 540) late += slip / 240;
+                    }
+                    row += $" | {(mend ? "mend" : "plain")} before {before:0.00} peak {peak:0.00} fast {fast} frames carried {off:0.00} m after {late:0.00}";
+                }
+                Debug.Log($"MPA {speed:0.0} m/s angle {angle} along {across:0.00} did {did}{row}");
+            }
+
+        // B: in the brook, the two places of before, the same cast turned from up the current towards across it.
+        angler.TakeUp(Tackle.Fly, true);
+        var woods = life.Woods;
+        var near = new System.Collections.Generic.List<int>();
+        bool Clear(Vector2 from, Vector2 to)
+        {
+            woods.Near(new Vector3(from.x, 0, from.y), 16, near);
+            for (float t = 0; t <= 1; t += 0.05f) { var p = Vector2.Lerp(from, to, t); if (near.Exists(k => woods.IsTree(k) && Vector2.Distance(new Vector2(woods.At(k).x, woods.At(k).z), p) < 2.5f)) return false; }
+            return true;
+        }
+        var spots = new System.Collections.Generic.List<(Vector2 stand, Vector2 aim, float level, Vector2 along)>();
+        foreach (var n in global::Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+        {
+            var up = global::Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
+            if (up.half < 1) continue;
+            foreach (float side in new[] { 1f, -1f })
+            {
+                var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
+                if (spots.Count < 3 && (spots.Count == 0 || (spots[^1].stand - foot).magnitude > 25) && Clear(foot, up.at) && Clear(foot, foot - (up.at - foot).normalized * 13)) spots.Add((foot, up.at, up.level, n.along));
+            }
+        }
+        var inside = BindingFlags.Instance | BindingFlags.NonPublic;
+        for (int spot = 0; spot < spots.Count; spot++)
+            foreach (int turn in new[] { 0, 10, 15, 20, 25, 30, 35, 45, 60, 75, 90, 105, 115, 120, 125, 130, 135, 145 }) // 0 and 10 added
+                {
+                    var (stand, aim, level, along) = spots[spot];
+                    // Turned to the side the water is on.
+                    var middle = global::Brook.Down.OrderBy(k => (k.at - stand).sqrMagnitude).First().at - stand;
+                    var ahead = new Vector3(aim.x - stand.x, 0, aim.y - stand.y);
+                    float hand = Mathf.Sign(Vector3.Cross(ahead, new Vector3(middle.x, 0, middle.y)).y);
+                    var way = Quaternion.Euler(0, turn * hand, 0) * ahead;
+                    UnityEngine.Random.InitState(7);
+                    angler.TakeUp(Tackle.Fly, true);
+                    Stand(new Vector3(stand.x, 0, stand.y), new Vector3(stand.x + way.x, level + 0.6f, stand.y + way.z));
+                    for (int i = 0; i < 90; i++) Step();
+                    var line = Of<FlyLine>(angler, "cast");
+                    for (int stroke = 0; stroke < 4; stroke++)
+                    {
+                        angler.Hold = stroke % 2 == 0;
+                        for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step();
+                    }
+                    var pat = typeof(Angler).GetField("patience", inside);
+                    float wetSince = 0;
+                    for (int f = 0; f < 420 && wetSince < 1.2f; f++) { pat.SetValue(angler, 99f); Step(); wetSince = line.Wet && !line.Casting ? wetSince + 1 / 60f : 0; }
+                    // One cast: its line is kept and laid back, so that both runs begin with the very same line.
+                    var fields = typeof(FlyLine).GetFields(inside | BindingFlags.Public);
+                    var kept = fields.Select(f => f.GetValue(line) is System.Array x ? x.Clone() : f.GetValue(line)).ToArray();
+                    Vector3[] rodEnd = null; Vector3 plainFly = default;
+                    // The line at so many metres from the rod's end.
+                    Vector3 FromRod(float metres)
+                    {
+                        for (int k = line.Count - 1; k > 0; k--) { float g = Vector3.Distance(line.Points[k], line.Points[k - 1]); if (metres <= g) return Vector3.Lerp(line.Points[k], line.Points[k - 1], metres / Mathf.Max(g, 1e-5f)); metres -= g; }
+                        return line.Points[0];
+                    }
+                    foreach (int mode in new[] { 0, 1, 0, 1 })
+                    {
+                        bool mend = mode == 1;
+                        string jump = "";
+                        for (int k = 0; k < fields.Length; k++) { if (fields[k].GetValue(line) is System.Array x) System.Array.Copy((System.Array)kept[k], x, x.Length); else fields[k].SetValue(line, kept[k]); }
+                        foreach (var (n, v) in new (string, object)[] { ("drag", 0f), ("bend", Vector3.zero), ("bendSpeed", Vector3.zero) }) typeof(Angler).GetField(n, inside).SetValue(angler, v);
+                        var flow = Vector3.zero; int touch = 0; for (int k = 0; k < line.Count; k++) { flow += line.Flow[k]; if (line.Flow[k].sqrMagnitude > 1e-4f) touch++; } flow.y = 0;
+                        float mean = flow.magnitude / line.Count, lies = Mathf.Abs(Vector3.Dot(flow.normalized, Vector3.ProjectOnPlane(line.Points[line.Count - 1] - line.Fly, Vector3.up).normalized));
+                        float was = line.Length, peak = 0, off = 0, late = 0, game = 0, gameLate = 0; int fast = 0, shy = 0; bool did = false; Vector3 from = line.Fly, drift = default;
+                        if (mend)
+                        {
+                            typeof(Angler).GetField("mended", inside).SetValue(angler, -9f);
+                            Call(angler, "Mend");
+                            did = line.MendRefused == 0; Debug.Log($"MPB note \"{angler.Note}\" refused {line.MendRefused}");
+                        }
+                        float now = line.Length; float whole = 0;
+                        for (int f = 0; f < 300; f++)
+                        {
+                            pat.SetValue(angler, 99f); Step();
+                            float slip = new Vector2(line.FlySpeed.x - line.Flow[0].x, line.FlySpeed.z - line.Flow[0].z).magnitude, d = Of<float>(angler, "drag");
+                            drift += line.Flow[0] / 60; whole += d / 300;
+                            if (f == 0)
+                            {
+                                var here = new[] { 0f, 0.5f, 1, 2, 3 }.Select(FromRod).ToArray();
+                                if (rodEnd == null) rodEnd = here;
+                                float gap = 0; for (int k = 1; k < line.Count; k++) gap = Mathf.Max(gap, Vector3.Distance(line.Points[k], line.Points[k - 1]));
+                                jump = string.Join("/", here.Select((p, k) => Vector3.Distance(p, rodEnd[k]).ToString("0.00"))) + $" gap {gap:0.00}";
+                            }
+                            if (f == 59) { if (!mend) plainFly = line.Fly; else jump += $" fromplain {Vector3.ProjectOnPlane(line.Fly - plainFly, Vector3.up).magnitude:0.00}"; }
+                            if (f < 60) { peak = Mathf.Max(peak, slip); if (slip > 0.5f) fast++; off = Mathf.Max(off, Vector3.ProjectOnPlane(line.Fly - from - drift, Vector3.up).magnitude); game = Mathf.Max(game, d); }
+                            else { late += slip / 240; gameLate += d / 240; if (d > 0.22f) shy++; }
+                        }
+                        Debug.Log($"MPB spot {spot} turn {turn} {new[] { "plain", "mend " }[mode]} did {did} along {lies:0.00} mean flow {mean:0.00} touch {touch}/{line.Count} length {was:0.0} to {now:0.0} | first second: peak {peak:0.00} fast {fast} carried {off:0.00} m drag {game:0.00} | 1 to 5 s: slip {late:0.00} drag {gameLate:0.00} shy {shy / 240f:0%} | whole {whole:0.000} rod end {jump}");
+                    }
+                    angler.Reel = true; for (int i = 0; i < 600; i++) Step(); angler.Reel = false; Step();
+                }
+        Debug.Log("MENDPROBE DONE");
+    });
+
     /// The fly drifting across the brook: the belly the current draws downstream, a mend at the fourth frame, the line lying upstream after it. Seen from above the bank.
     public static void Mend() => Run("mend", 12, () =>
     {

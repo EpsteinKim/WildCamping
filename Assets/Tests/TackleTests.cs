@@ -432,7 +432,8 @@ public class TackleTests
             for (int f = 0; f < 10 * fps; f++)
             {
                 for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i], line.Flow[i]) = (0, -2, current);
-                if (f == 4 * fps && mend) Assert.That(line.Mend(-current, 1.5f), Is.True, "mended");
+                // Along the current (within some 30 degrees) a mend is refused with its reason: there it did not lessen the drag (296ce08c).
+                if (f == 4 * fps && mend) Assert.That(line.Mend(-current, 1.5f) || angle is <= 15 or >= 165 && line.MendRefused == 1, $"mended, or refused along the current: {line.MendRefused}");
                 line.Tick(1f / fps, (swing, _) => Tip(swing, 0), false, 0);
                 if (f == 5 * fps) at = line.Fly;
                 if (f > 5 * fps) { drag += new Vector2(line.FlySpeed.x - current.x, line.FlySpeed.z - current.z).magnitude; n++; }
@@ -445,6 +446,31 @@ public class TackleTests
         TestContext.WriteLine($"{angle} degrees: the fly {moved:0.00} m off the plain drift a second after; drag {plain.drag:0.00} plain, {mended.drag:0.00} mended");
         Assert.That(moved, Is.LessThan(0.2f), $"{angle} degrees: the mend moved the fly {moved:0.00} m");
         Assert.That(mended.drag, Is.LessThanOrEqualTo(plain.drag + 0.02f), $"{angle} degrees: drag {mended.drag:0.00} mended against {plain.drag:0.00}");
+    }
+
+    /// A part of the line lies on a stone (Water NaN there, as Angler gives it): a mend leaves those pieces where they lie, and the fly too;
+    /// only the floating run between the leader and the stone is laid over (review: grounded pieces were moved up to 1.5 m and drew the fly).
+    [Test]
+    public void AMendLeavesWhatLiesOnAStone()
+    {
+        var line = Cast(60, 0.9f, 4);
+        var up = Vector3.ProjectOnPlane(line.Points[line.Count - 1] - line.Fly, Vector3.up).normalized;
+        var current = Quaternion.Euler(0, 90, 0) * up * 0.9f;
+        int stone = line.Count / 2;
+        for (int f = 0; f < 120; f++)
+        {
+            for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i], line.Flow[i]) = i >= stone ? (float.NaN, line.Points[i].y - 0.01f, Vector3.zero) : (0f, -2f, current);
+            line.Tick(1 / 60f, (swing, _) => Tip(swing, 0), false, 0);
+        }
+        var was = line.Points.Take(line.Count).ToArray();
+        bool did = line.Mend(-current, 1.5f);
+        line.Tick(1 / 600f, (swing, _) => Tip(swing, 0), false, 0); // Points are what was drawn: one short step shows where the pieces now are
+        TestContext.WriteLine($"mended {did}, refused {line.MendRefused}, stone from piece {stone} of {line.Count}");
+        for (int i = stone; i < line.Count; i++) Assert.That(Vector3.Distance(line.Points[i], was[i]), Is.LessThan(0.02f), $"piece {i} on the stone");
+        Assert.That(Vector3.Distance(line.Fly, was[0]), Is.LessThan(0.02f), "the fly");
+        float most = Enumerable.Range(1, stone - 1).Max(i => Vector3.Distance(line.Points[i], was[i]));
+        Assert.That(did, Is.True, $"mended: refused {line.MendRefused}");
+        Assert.That(most, Is.GreaterThan(0.05f), "the floating run laid over");
     }
 
     /// The dry fly drifting without a mend, to the last digit: the mend was made anew around it, this must not move.
@@ -812,7 +838,9 @@ public class TackleTests
             sum += line.Length + line.Tension + line.Count;
         }
         // 783.81730562448843 until the mend kept the line's length (it is made at t = 5 here); without a mend: TheDryFlyPathWithoutAMendIsUnchanged.
-        Assert.That(sum, Is.EqualTo(784.54881304214655).Within(1e-6), $"{sum:R}");
+        // 784.54881304214655 with the mend laid over in one go; since it is laid only as far as the slack allows, this taut line is not mended
+        // at all (the same number as TheDryFlyPathWithoutAMendIsUnchanged).
+        Assert.That(sum, Is.EqualTo(779.93237481663539).Within(1e-6), $"{sum:R}");
     }
 
     /// A nymph hangs some 60 cm down while the indicator rides the surface; held by a fish, the fly goes where the mouth goes and drags the indicator after it.

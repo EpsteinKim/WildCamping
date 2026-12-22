@@ -253,9 +253,19 @@ public static partial class TacklePlay
                 // As an angler does: look at the water again, as far to the other side of it as the fly fell off it.
                 var me = player.transform.position;
                 float off = cast.Wet ? 0 : Vector3.SignedAngle(Vector3.ProjectOnPlane(target - me, Vector3.up), Vector3.ProjectOnPlane(cast.Fly - me, Vector3.up), Vector3.up);
+                // Behind, it was the back cast that lay down: not an aim to mend (pool-01/02 turned the eye 150 degrees for it).
+                if (Mathf.Abs(off) > 90) { Log($"  the fly lay behind ({off:0} degrees): the cast did not turn over"); off = 0; }
                 correct = Mathf.Clamp(correct - off, -35, 35);
                 Look(me + Quaternion.Euler(0, correct, 0) * (target - me) + Vector3.up * 0.6f);
                 if (off != 0) Log($"  the fly fell {off:0} degrees off the water: aim the other way");
+                // As an angler does before casting again: line stripped in to some nine metres, which one back cast lifts off the water
+                // (FlyLine.Lifted 7.5 m); from 13 to 15 m out the back cast lay on the bank behind.
+                if (cast.Length > 9.5f)
+                {
+                    angler.Reel = true;
+                    for (float since = Time.time; Time.time - since < 8 && cast.Length > 9.5f;) yield return null;
+                    angler.Reel = false;
+                }
                 yield return Cast(false);
             }
             Expect(angler.Sim.Fish == FishState.Hooked, "hooked on the fly");

@@ -955,6 +955,11 @@ def kinds():
             t += long + rng.uniform(2, 9)
     save("Ambience/grasshoppers", x, -34, loop=True)
 
+    # A big raindrop on still water: a tiny smack and the bright plink of the bubble it traps.
+    for i in range(6):
+        x = put(silence(0.25), noise(0.01, 1500, 8000) * fade(0.01, 0.002) * 0.4, 0)
+        save(f"Rain/plink_{i}", edges(put(x, bubble(rng.uniform(1300, 2600), 0.3, rng.uniform(0.006, 0.012), 0.15), 0.004, 0.8), 0.0005, 0.04), -27)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

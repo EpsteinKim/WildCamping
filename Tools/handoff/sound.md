@@ -230,6 +230,7 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - Small birds (Birds, review's find): WildSound.SongbirdCall was raised but heard by nobody. A bird sitting near now gives a thin "tsip", one or two (Ambience/chip), every 3 to 16 s as Birds calls it; put up by the player it scolds in a hard run of four to six notes (Ambience/alarm). Generated; 0.45 of the call's loudness, near 8 m.
 - FishWater.Heard (review's find): while kneeling, every water sound was turned into the let-go of the fish in the hands, a rise 30 m off too. Now only within 4 m of the angler.
 - Sunny grass by day (10:30 to 17:30, sun, no rain, wind under 6.5, below 500 m): two groups of grasshoppers on grass 6 to 20 m off, fading in and out as one walks (Ambience/grasshoppers, generated 40 s loop: five singers, phrases of rasping pulses 0.8 to 3 s with rests), up to 0.4. The crickets of the night had no day counterpart.
+- Single drops (the first heavy ones before rain, and those from the trees after): where one falls on water (lake, brook, tarn) it is now a smack and a bright bubble plink at the surface (Rain/plink, generated), not a splat on leaves. RainBuilder one line.
 - Not added: frogs (no fitting free recording of the species of the place; the NPS ones are American), midge hum and damselfly wings (inaudible at the distances they are shown).
 
 ## Merging

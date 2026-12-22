@@ -14,6 +14,8 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Dead firs (Tools/make_dead_firs.py, no longer in make_places.py): the old model had lost the branches that bore its twigs, at every level of detail, so all 26 trees had twigs in the air. Branches are now grown from inside the trunk, once per level. Positions, colliders and haunts are as they were.
 - Plunge pool: `Brook.Channel` had heaped a dry gravel bar into it, 2 to 5 m in from the outflow, where the pool is 1.5 to 2 m deep; every build so far has it. Gone, so the world must be built anew (terrain heights). The stream opens the sill, the bottom shows, soaked stones reach about a metre out of the water. The terrain under the pool lies 15 cm below the stones. SpeciesPlay and HoldingCheck stood on the bar and now stand on the bank (Place(-4, 18.8)).
 - Rock behind the fall: blocks run into each other (`Relief`) instead of ending a column wide, which drew black steps. Wet moss is matt and grows closer to the fall. The black wall in older pictures was ShoreCheck not telling the shaders the fall's light; it does now, and leaves out the mist, which needs a running game.
+- Clear water: `ShoreCheck.Boxes` puts a dark and a white box 15 cm down, 4 m from the eye. Tarn stays at 8 (16 only sharpens the line where the bed ends), Mirror pond 5 to 12, the plunge pool shows the dark box in sun and in shade as it is. `ShoreCheck.Clear`: the camp shore and the bay in the clearer lake, no hard edge or stretched stones found.
+- Bench has the views `tarn` and `bay`.
 
 ## Look for in the built game
 - Plunge pool: casting from the bank to the fall and landing a fish at the outflow, now that the bar is gone; the stance of SpeciesPlay's lenok picture; HoldingCheck's fly casts into the pool (not run).
@@ -23,6 +25,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - The silt tails in rain and at dusk.
 
 ## Weak
+- Rocks standing in the lake (World/rock_N_look, shader Wet) have no wet colour under water; since the lake is clear (absorptionDistance 12) their sunken side looks pale and lilac.
 - Plunge pool at noon: the wall's shadow cuts the water in two and the shaded half stays dark; the sunlit shallows are very bright. The front of the ledge behind the fall is smooth.
 - A fish that holds right at the pool's floor may sink up to 9 cm into the stones, because fish read the terrain (in the brook it was so before).
 - No light net on the lake's bed in edit mode, although WorldBuilder.Lake has caustics on. Look for it in the built game before adding one to Ground.hlsl.

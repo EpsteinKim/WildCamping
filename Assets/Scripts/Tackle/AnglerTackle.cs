@@ -401,6 +401,7 @@ public partial class Angler
     /// Takes up another rod with a short movement. False while there is a fish or line in the water.
     public bool Change(Tackle to)
     {
+        Ready();
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
         if (thrown) { Hint.Say("먼저 줄을 감아 들이세요"); return false; }
         if (chase != null) Lose();
@@ -409,9 +410,13 @@ public partial class Angler
         return true;
     }
 
+    /// Set up even if it has never been on (see Start).
+    void Ready() { if (!started) Start(); }
+
     /// Ties on the other lure, with the same short movement.
     public bool Tie(bool wooden)
     {
+        Ready();
         if (Way != Tackle.Lure || Wooden == wooden && !Bare || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
         (next, nextWooden, tying, change, fitting) = (Way, wooden, true, 0, 0);
         Did?.Invoke(TackleSound.Change, rod.position);

@@ -140,12 +140,14 @@ public static partial class CampLifePlay
         IEnumerator Strip(string name, float gap)
         {
             int w = Screen.width, h = Screen.height;
+            burnt = 0;
             var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
             for (int k = 0; k < 8; k++)
             {
                 yield return Wait(gap);
                 yield return new WaitForEndOfFrame();
                 sheet.ReadPixels(new Rect(0, 0, w, h), w * (k % 4), h * (1 - k / 4), false);
+                burnt = Mathf.Max(burnt, sheet.GetPixels(w * (k % 4), h * (1 - k / 4), w, h).Count(c => c.r > 0.88f && c.g > 0.88f && c.b > 0.88f) / (float)(w * h));
             }
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".jpg"), sheet.EncodeToJPG(88));
             Destroy(sheet);
@@ -319,6 +321,7 @@ public static partial class CampLifePlay
             yield return Bring("무지개송어", 0.8f);
             yield return Strip($"boat-{when}-held", 0.3f);
             yield return LetIn($"boat-{when}-over-the-rail", 0.4f);
+            Expect(burnt < 0.0015f, $"hands and sleeves keep their colour over the dark water, at worst {burnt * 100:0.00} % of the picture burnt white"); // 0.55 when the eye opened up for the water
             Judge("trout in the boat, " + when);
         }
 

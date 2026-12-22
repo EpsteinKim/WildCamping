@@ -723,7 +723,7 @@ public partial class Angler
         current.y = 0;
         if (current.magnitude < 0.15f) return;
         mended = Time.time;
-        cast.Mend(-current, 1.5f);
+        if (!cast.Mend(-current, 1.5f)) return; // the line lies along the current: nothing to mend
         bendSpeed += -current.normalized * 3 + Vector3.up * 2; // the flick that does it
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }

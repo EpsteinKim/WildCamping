@@ -392,7 +392,7 @@ s = Solid(); HR = .25
 s.ring((0, 0, 0), (0, 1, 0), HR, .008, 'netrim', steps=48, sides=8)  # bare aluminium: it catches the sky and reads on dark water and stones
 up = np.array((0, math.sin(math.radians(40)), -math.cos(math.radians(40)))); yoke = np.array((0, 0, -HR))
 s.tube([(0, 0, -HR + .03), yoke + (0, 0, -.025), yoke + up * .06], .011, 'netrim', 10)  # the yoke where hoop and pole meet, bent
-s.tube([yoke + up * .05, yoke + up * 1.5], lambda t: .0115 + .0015 * t, 'frame', 10)
+s.tube([yoke + up * .05, yoke + up * 1.5], lambda t: .0115 + .0015 * t, 'netrim', 10)  # the same bare aluminium: a dark pole vanished under the water
 s.tube([yoke + up * 1.27, yoke + up * 1.51], .0165, 'cork', 12)
 made.append(s.done('net', 50))
 # The bag apart, with the same origin, so that the code can let it hang deeper under a fish's weight: knotted pale cord, a diamond-ish mesh of

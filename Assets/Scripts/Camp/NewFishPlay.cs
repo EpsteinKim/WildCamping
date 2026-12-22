@@ -57,12 +57,23 @@ public static partial class CampLifePlay
             var soon = (IList)typeof(Signs).GetField("soon", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(signs);
             int shots = 0;
             float begun = Time.time;
-            while (shots < 3 && Time.time - begun < 60)
+            // Splashes come anywhere in the reeds 6 to 28 m before the walker: wait for one near and in view, look at it, and make a sheet of it.
+            var near = float.MaxValue;
+            while (shots < 1 && Time.time - begun < 90)
             {
                 int had = soon.Count;
                 yield return null;
-                if (soon.Count > had + 1) { yield return Wait(0.3f); yield return Shot($"spawn-{++shots}-splashing"); }
+                if (soon.Count <= had + 1) continue;
+                var at = ((System.ValueTuple<float, Vector3, float, float>)soon[soon.Count - 1]).Item2;
+                float far = Vector3.Distance(Eye.position, at);
+                near = Mathf.Min(near, far);
+                if (far > 16 && Time.time - begun < 60) continue;
+                Look(at);
+                Log($"spawn splash {far:0.0} m off");
+                yield return Sheet("spawn-splashing", 0.25f);
+                shots++;
             }
+            Log($"nearest splash {near:0.0} m");
             Expect(shots > 0, "splashing in the reeds");
             // Late that afternoon, they feed: a worm by the reeds.
             day.Show(spawnDay * 24 + 17);
@@ -71,46 +82,65 @@ public static partial class CampLifePlay
             yield return Shot("spawn-4-afternoon");
         }
 
-        /// `fish-alive`: each kind swimming its own way in clear shallow water off the camp's shore, seen from the bank at three moments,
-        /// then crucians tailing in the shallows. Only pictures: the motion is what to look at, so they come in quick threes.
+        /// A sheet of 8 frames `gap` seconds apart, 4 across and 2 down, each the screen at half size: movement judged from one picture.
+        IEnumerator Sheet(string name, float gap, System.Action<float> each = null)
+        {
+            int w = Screen.width / 2, h = Screen.height / 2;
+            var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+            var half = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var cam = Camera.main;
+            for (int k = 0; k < 8; k++)
+            {
+                for (float t = 0; t < gap; t += Time.deltaTime) { each?.Invoke(Time.deltaTime); yield return null; }
+                yield return new WaitForEndOfFrame();
+                cam.targetTexture = half; cam.Render(); cam.targetTexture = null; // what the eye sees, without the words on the screen
+                var was = RenderTexture.active;
+                RenderTexture.active = half;
+                sheet.ReadPixels(new Rect(0, 0, w, h), w * (k % 4), h * (1 - k / 4));
+                RenderTexture.active = was;
+            }
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".jpg"), sheet.EncodeToJPG(88));
+            Destroy(sheet); half.Release();
+        }
+
+        /// `fish-alive`: each kind swimming its own way, one at a time, across clear water half a metre deep 3.5 m before a player
+        /// who stands at the edge and looks down at it, as a sheet of 8 frames 0.15 s apart; then crucians tailing in 22 cm of water from 10 m.
         IEnumerator Alive()
         {
             On<Angler>().enabled = false;
             var day = FindAnyObjectByType<Day>();
-            day.Show(24 + 11);
-            var spot = player.transform.position;
-            for (int i = 0; i < 400 && Ground(spot) > -0.5f; i++) spot.x -= 0.1f;
-            var bank = spot; for (int i = 0; i < 200 && Ground(bank) < 0.1f; i++) bank.x += 0.1f;
-            yield return Go(bank + Vector3.right * 1.5f, new Vector3(spot.x, -0.3f, spot.z));
+            day.Show(24 + 11.5f);
+            var edge = player.transform.position;
+            for (int i = 0; i < 400 && Ground(edge) > 0.02f; i++) edge.x -= 0.1f;
+            var spot = edge; for (int i = 0; i < 400 && Ground(spot) > -0.5f; i++) spot.x -= 0.1f;
+            var stand = spot + Vector3.right * 3.5f;
+            yield return Go(stand, new Vector3(spot.x, -0.4f, spot.z));
+            yield return Wait(3);
             var angler = On<Angler>();
             var shoal = Of<Fish[]>(angler, "shoal");
-            string[] kinds = { "trout", "eel", "catfish", "carp", "minnow", "mandarin" };
-            var swimmers = kinds.Select(k => Instantiate(shoal[System.Array.IndexOf(Species.Models, k)])).ToList();
-            for (int i = 0; i < swimmers.Count; i++) { swimmers[i].gameObject.SetActive(true); swimmers[i].Weigh(kinds[i] == "minnow" ? 0.2f : 0.7f); }
-            float begun = Time.time;
-            int shots = 0;
-            while (shots < 3)
+            foreach (var kind in new[] { "trout", "eel", "catfish", "carp", "minnow", "mandarin", "crucian" })
             {
-                float t = Time.time - begun;
-                for (int i = 0; i < swimmers.Count; i++)
-                {
-                    var at = spot + new Vector3(Mathf.Sin(t * 0.25f + i) * 0.8f, -0.3f, (i - 2.5f) * 0.55f + Mathf.Cos(t * 0.25f + i) * 0.3f);
-                    swimmers[i].Swim(at, 0, Time.deltaTime);
-                }
-                if (t > 2 + shots * 0.35f) { yield return Shot($"alive-swimming-{++shots}"); continue; }
-                yield return null;
+                var f = Instantiate(shoal[System.Array.IndexOf(Species.Models, kind)]);
+                f.gameObject.SetActive(true);
+                f.Weigh(kind == "minnow" ? 0.15f : 0.8f);
+                float along = -1.2f;
+                var bed = Ground(spot);
+                System.Action<float> swim = dt => { along += dt * 0.5f * f.Length; f.Swim(new Vector3(spot.x, bed * 0.5f, spot.z) + Vector3.forward * along, 0, dt); };
+                for (float t = 0; t < 1.5f; t += Time.deltaTime) { swim(Time.deltaTime); yield return null; }
+                Look(f.transform.position);
+                yield return Sheet($"alive-swim-{kind}", 0.15f, swim);
+                Destroy(f.gameObject);
             }
-            foreach (var f in swimmers) Destroy(f.gameObject);
             // Crucians tailing in water hardly deeper than they are long.
-            var shallow = player.transform.position;
-            for (int i = 0; i < 400 && Ground(shallow) > -0.35f; i++) shallow.x -= 0.1f;
+            var shallow = edge; for (int i = 0; i < 400 && Ground(shallow) > -0.22f; i++) shallow.x -= 0.1f;
             var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
-            var g = holding.Put(Species.Of("붕어"), Waters.Lake, new Vector3(shallow.x, -0.2f, shallow.z), 0, Vector3.right);
-            for (int i = 0; i < 3; i++) holding.Join(g, 0.6f, 6);
+            var g = holding.Put(Species.Of("붕어"), Waters.Lake, new Vector3(shallow.x, -0.12f, shallow.z), 0, Vector3.forward);
+            for (int i = 0; i < 3; i++) holding.Join(g, 0.5f, 5);
             day.Show(24 + 7);
-            yield return Go(bank, new Vector3(shallow.x, 0, shallow.z));
-            yield return Wait(8);
-            for (int i = 0; i < 3; i++) { yield return Shot($"alive-tailing-{i + 1}"); yield return Wait(0.6f); }
+            yield return Go(shallow + Vector3.right * 10, new Vector3(shallow.x, 0, shallow.z));
+            yield return Wait(10);
+            Look(new Vector3(shallow.x, 0.05f, shallow.z));
+            yield return Sheet("alive-tailing", 0.35f);
         }
 
         IEnumerator Clues()

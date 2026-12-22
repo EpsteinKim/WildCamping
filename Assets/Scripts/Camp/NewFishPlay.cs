@@ -74,6 +74,7 @@ public static partial class CampLifePlay
                 shots++;
             }
             Log($"nearest splash {near:0.0} m");
+            Expect(near <= 16, "a splash within 16 m to picture");
             Expect(shots > 0, "splashing in the reeds");
             // Late that afternoon, they feed: a worm by the reeds.
             day.Show(spawnDay * 24 + 17);
@@ -128,6 +129,7 @@ public static partial class CampLifePlay
                 System.Action<float> swim = dt => { along += dt * 0.5f * f.Length; f.Swim(new Vector3(spot.x, bed * 0.5f, spot.z) + Vector3.forward * along, 0, dt); };
                 for (float t = 0; t < 1.5f; t += Time.deltaTime) { swim(Time.deltaTime); yield return null; }
                 Look(f.transform.position);
+                InView(f.transform.position, 6, $"the swimming {kind}");
                 yield return Sheet($"alive-swim-{kind}", 0.15f, swim);
                 Destroy(f.gameObject);
             }
@@ -153,6 +155,13 @@ public static partial class CampLifePlay
         }
         Vector3 shallow;
 
+        /// A picture that has to show something says WRONG when it is not within `far` metres and inside the middle of the view.
+        void InView(Vector3 at, float far, string what)
+        {
+            var v = Camera.main.WorldToViewportPoint(at);
+            Expect(v.z > 0 && v.z < far && v.x is > 0.15f and < 0.85f && v.y is > 0.15f and < 0.85f, $"{what} in view, {v.z:0.0} m off, at {v.x:0.00} {v.y:0.00} of the picture");
+        }
+
         Fish Body(string kind, float kg)
         {
             var shoal = Of<Fish[]>(On<Angler>(), "shoal");
@@ -177,6 +186,7 @@ public static partial class CampLifePlay
                 System.Action<float> pull = dt => { t += dt; f.Swim(new Vector3(shallow.x + Mathf.Sin(t * 0.8f) * 0.4f, -0.15f, shallow.z + Mathf.Cos(t * 0.6f) * 0.5f), 0.9f, dt); };
                 for (float s = 0; s < 2; s += Time.deltaTime) { pull(Time.deltaTime); yield return null; }
                 Look(f.transform.position);
+                InView(f.transform.position, 6, $"the hooked {kind}");
                 yield return Sheet($"fight-{kind}", 0.12f, pull);
                 Destroy(f.gameObject);
             }
@@ -196,12 +206,14 @@ public static partial class CampLifePlay
             System.Action<float> circle = dt => { a += dt * 2.6f; f.Swim(new Vector3(shallow.x + Mathf.Sin(a) * 0.6f, -0.2f, shallow.z + Mathf.Cos(a) * 0.6f), 0, dt); };
             for (float s = 0; s < 2; s += Time.deltaTime) { circle(Time.deltaTime); yield return null; }
             Look(new Vector3(shallow.x, -0.2f, shallow.z));
+            InView(f.transform.position, 5, "the circling trout");
             yield return Sheet("lean-right-turn", 0.15f, circle);
             Destroy(f.gameObject);
         }
 
         /// `fish-moonlit`: trout lying in 0.6 m of clear water 4 m off, at 23:00 under a full moon and under a new one, each 8 frames 0.3 s apart.
         /// Right: under the full moon the fish are faint grey shapes over the bed, under the new moon nothing; the eye has 12 s to settle.
+        float brightSeen;
         IEnumerator Moonlit()
         {
             On<Angler>().enabled = false;
@@ -217,6 +229,9 @@ public static partial class CampLifePlay
                 yield return Wait(12);
                 Look(new Vector3(shallow.x, -0.35f, shallow.z));
                 Log($"moonlit lit {Moon.Lit(night):0.00}: seen {g.fish.Count(x => x.Seen)}, hidden {string.Join(" ", g.fish.Select(x => x.sight.seen.ToString("0.00")))}");
+                if (g.fish.Count > 0) InView(g.fish[0].at, 6, "a trout in the shallows");
+                float shows = g.fish.Count > 0 ? g.fish.Max(x => x.sight.seen) : 0;
+                if (want > 0.5f) brightSeen = shows; else Expect(brightSeen > shows + 0.05f, $"seen better under the full moon ({brightSeen:0.00}) than the new ({shows:0.00})");
                 yield return Sheet($"moonlit-{(want > 0.5f ? "full" : "new")}", 0.3f);
             }
         }

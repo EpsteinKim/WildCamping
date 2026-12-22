@@ -4,7 +4,7 @@ Branch `worktree-agent-a07abb83ffbe677b3`. Code: Assets/Scripts/Body/Hands.cs (j
 
 ## Pictures
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
-`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Change Small Big Lay); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
 ## What the hands do
@@ -19,6 +19,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | reel | left on the knob, the wrist gives with the turn |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | small fish landed | left on the line above the mouth |
+| eel landed, let go | the left fist closes round it behind the head (Job.Neck; Angler.Neck, NeckThick), it hangs lower and nearer than other fish, and the fist opens only to let it go. The body below the fist belongs to `fish` (Fish.Hang) |
 | unhook | small: rod under the arm, the right hand turns the hook out. Big: the left does it, then goes under the belly |
 | keep | the fish is lowered out of sight at the side (0.8 s, only drawn: the rig is new at once as before) |
 | let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, big, on the tail |
@@ -31,11 +32,12 @@ The crank is pinched by the knob, not held in a fist. Tying has a thread from th
 - Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
 - Keep a fish and cast at once: the right hand must be on the rod.
+- Baiting and tying bend the head closer: the view narrows by 36 % in 0.7 s and widens again (Camper.Bend, Chore.Fine), and the mouse turns as much slower. Leave a tying half way, open the photo camera or the settings during it: the view must come back to the player's own width.
 - Camp work uses the same elbow rule: chop, stew and tea looked right in pictures.
-- Bait each kind once: caddis, hopper and the strip of fish are bent round the hook as the worm is, and only the worm was photographed.
-- Tie a small and a large fly, and change shade and size while the thread is going round.
+- While tying, change shade and size while the thread is going round.
 
 ## Weak
+- The eel's body hangs nearly straight below the fist; it should wind round the wrist. Let go in the water, the forearm lies along the eel and hides much of it.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.
 - Big fish kept: the view is empty of hands for about half a second before the rod comes back.

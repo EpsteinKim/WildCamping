@@ -90,7 +90,8 @@ def plume(s, root, tip, wide, bow, n, bare=.12, quill=.00016, barb='wing', stem=
         for k in (-1, 1):
             r = w * prng.uniform(.86, 1.06); lean = .75 + .5 * t; p = at(t)
             pts = [p, p + side * k * r * .55 + way * r * .5 * lean + out * r * .06, p + side * k * r + way * r * 1.15 * lean + out * r * .22]
-            s.tube(pts, lambda q: ((1 - bare) * long / n * .5 * (1 - .75 * q), quill * .22), barb, 4)
+            broad = lambda q: (1 - bare) * long / n * .6 * (1 - .7 * q)
+            s.tube(pts, (lambda q: (broad(q), quill * .22)) if abs(way[2]) > .7 else (lambda q: (quill * .22, broad(q))), barb, 4)
 
 def treble(s, size, top):
     """Three hooks on one shank hanging from a ring at `top`, bends below."""
@@ -177,7 +178,7 @@ body = [(0, .0004 + .0001 * t, -H + .0006 + t * .0074) for t in np.linspace(0, 1
 s.tube(body, lambda t: .00045 + .0005 * math.sin(math.pi * min(1, t * .9 + .1)) ** .6, 'feather', 10)
 s.tube([(math.cos(a) * .0009, .0004 + math.sin(a) * .0009, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
 s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)  # the thread head
-for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0034, .0104, -.0046), .0021, .0009, 18)  # wings: two slips of a white feather, split
+for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0034, .0104, -.0046), .0021, .0009, 26)  # wings: two slips of a white feather, split
 for i in range(44):  # hackle: fibres all round, a little back and staggered
     a = i * TAU / 44 + rng.normal(0, .05); r = .0058 + rng.normal(0, .0006); z0 = -.0024 + (i % 3) * .00045
     d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)
@@ -342,7 +343,7 @@ def tied(name, tails, tail_long, body_r, hackle_n, hackle_r, wing_tall):
     s.tube([(math.cos(a) * body_r, .0004 + math.sin(a) * body_r, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
     s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)
     if wing_tall > 0:
-        for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0028, wing_tall, -.0048), .0021, .0005, 20)
+        for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0028, wing_tall, -.0048), .0021, .0005, 30)
     for i in range(hackle_n):
         a = i * TAU / hackle_n + frng.normal(0, .05); r = hackle_r + frng.normal(0, .0005); z0 = -.0024 + (i % 3) * .00045
         d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)

@@ -29,6 +29,7 @@ public class Baiting : Chore
     /// Why the hook cannot be baited now, in a word to the player; null when it can or when nothing could be said.
     public string Why => Ready ? null : angler.Way != Tackle.Float ? "찌낚싯대에만 꿸 수 있습니다" : angler.Sim.Fish != FishState.None ? null : "찌를 감아 들이면 꿸 수 있습니다";
     public override bool Busy => t >= 0;
+    public override bool Fine => t >= 0 && t < Long - 0.5f;
     /// Out of the pouch and not on the hook yet; a save writes it back.
     public Food[] Holds => Busy ? new[] { food } : new Food[0];
     public override string Offer(CampSpot spot) => "";
@@ -67,14 +68,14 @@ public class Baiting : Chore
         if (t < 0) return;
         t += dt;
         float gone = Ease(Long - 0.45f, Long, t), on = Ease(Arrive, Through, t);
-        grip.Hold(dt, new Vector3(-0.025f, -0.065f - 0.4f * gone, 0.39f), Upright);
+        grip.Hold(dt, new Vector3(-0.03f, -0.045f - 0.4f * gone, 0.36f), Upright);
         float length = bait.Long, step = length / (BaitLine.Points - 1), limp = food == Food.Worm ? 1 : 0.3f, come = Ease(0.05f, Arrive, t);
         // Drawn on in three pulls.
         float drawn = BaitLine.Room(Size, length) * Mathf.Clamp01(on - 0.12f * Mathf.Sin(on * 6 * Mathf.PI) / Mathf.PI);
         Vector3 Out(Vector3 at) => hook.TransformPoint(at);
         var point = Out(BaitLine.Wire(Size, 0).at);
         float loose = BaitLine.Held * length - BaitLine.In * length - drawn; // between the point and the fingers
-        fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(0.26f, -0.42f, 0.28f), point + eye.rotation * Over * (loose * 0.86f + 0.004f), come) + eye.up * (0.02f * Mathf.Sin(come * Mathf.PI)), eye.rotation);
+        fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(0.26f, -0.42f, 0.28f), point + eye.rotation * Over * Mathf.Max(0.008f, loose * 0.86f + 0.004f), come) + eye.up * (0.02f * Mathf.Sin(come * Mathf.PI)), eye.rotation);
 
         // In the fingers alone: the end that will be pierced hangs out in front of them.
         int held = Mathf.RoundToInt(BaitLine.Held * (BaitLine.Points - 1));
@@ -85,12 +86,14 @@ public class Baiting : Chore
         BaitLine.OnHook(line, Size, length, drawn, hook.InverseTransformDirection(Vector3.down), limp, t * 1.6f);
         float pierced = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Arrive - 0.2f, Arrive + 0.1f, t)), dropped = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Through + 0.08f, Through + 0.4f, t));
         float end = (BaitLine.In * length + drawn) / step;
+        // A short bait is pushed on out of the fingers.
+        dropped = Mathf.Max(dropped, Mathf.InverseLerp(held - 6, held, end));
         Vector3 set = hook.forward * (loose * 1.2f), take = -ahead * (loose * 1.2f);
         for (int k = 0; k < BaitLine.Points; k++)
         {
             var at = Out(line[k]);
             if (k > held) at = Vector3.Lerp(free[k], at, dropped);
-            else if (k > end)
+            else if (k > end && end < held)
             {
                 float u = (k - end) / (held - end), v = 1 - u;
                 var bridge = point * (v * v * (1 + 2 * u)) + set * (u * v * v) + fingers.position * (u * u * (1 + 2 * v)) - take * (u * u * v);

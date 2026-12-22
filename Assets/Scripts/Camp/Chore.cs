@@ -23,6 +23,8 @@ public abstract class Chore : MonoBehaviour
 
     /// Something is in the hands.
     public virtual bool Busy => false;
+    /// Work so small that the head bends closer to it (Camper.Bend).
+    public virtual bool Fine => false;
     /// The left button means something here, so the rod must be away.
     public virtual bool Wants(CampSpot spot) => Busy;
     /// What E would do, or "" for nothing.

@@ -221,7 +221,7 @@ public partial class Angler : MonoBehaviour
         if (!inHand) fish.gameObject.SetActive(false);
         Carried = keeping = fitted = 0;
         fitting = -1;
-        (netDown, netted, netBlend) = (false, false, 0); // or a net just lifted would stay hanging where it was: nothing moves it now
+        (netDown, netted, netBlend, bagged) = (false, false, 0, null); // or a net just lifted would stay hanging where it was, and its fish come back from there
         if (net) net.gameObject.SetActive(false);
         foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
         Dress();
@@ -822,7 +822,7 @@ public partial class Angler : MonoBehaviour
         }
         // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
         // The net is raised as the fish would be (Raise), and from Taken the hands take the fish out of the bag.
-        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, inBag); return; }
+        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, inBag); ToMouth(n, 1); return; } // line and float stay with the fish in the bag
         // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);
@@ -831,7 +831,7 @@ public partial class Angler : MonoBehaviour
             var (at, lie) = Armful();
             fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t), lie, dt);
             (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
-            ToMouth(n, t);
+            ToMouth(n, bagged != null ? 1 : t);
             return;
         }
         var mouth = Vector3.Lerp(bagged ?? Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
@@ -843,7 +843,7 @@ public partial class Angler : MonoBehaviour
             (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
         }
         else fish.Hang(mouth, eye.position, dt, Who.nature.wriggle, Eel);
-        ToMouth(n, t);
+        ToMouth(n, bagged != null ? 1 : t);
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.

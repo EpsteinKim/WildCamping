@@ -27,7 +27,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - "Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed. (Steps/water)
 
 ### 표시를 부탁받음 (의무는 아님)
-- National Park Service, 미국 퍼블릭 도메인: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone). (Ambience/wind_open, bird, loon)
+- National Park Service, 미국 퍼블릭 도메인: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone), Common Raven (Grand Teton), Bee (Yosemite). (Ambience/wind_open, bird, loon, raven, bee)
 
 ### CC0
 - 음악: Meadow Thoughts (Écrivain, https://opengameart.org/content/meadow-thoughts), Morning Sky, piano (Centurion_of_war, https://opengameart.org/content/morning-sky), Snowfall (Kistol, https://opengameart.org/content/snowfall), Daisy (Kistol, https://opengameart.org/content/daisy), First Light Particles (Yoiyami, https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track), Contemplation (Joth, https://opengameart.org/content/contemplation-0), A Small Fire Will Do (Trex0n, https://opengameart.org/content/a-small-fire-will-do-calming-loop), Beautiful Forest (nene, https://opengameart.org/content/beautiful-forest-orchestra), Derrière les nuages (Monplaisir, https://archive.org/details/Monplaisir-Rose)

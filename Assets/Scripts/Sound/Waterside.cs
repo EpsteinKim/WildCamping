@@ -122,7 +122,7 @@ public class Waterside : MonoBehaviour
         var takes = day ? ravens : barks;
         if (takes.Length == 0) return;
         takes = new[] { takes[Random.Range(0, takes.Length)] }; // the echo gives back the same call
-        float pitch = day ? Random.Range(0.72f, 0.84f) : 1, loud = day ? 0.45f : 0.35f;
+        float pitch = day ? Random.Range(0.94f, 1.04f) : 1, loud = day ? 0.45f : 0.35f;
         Voices.Play(takes, at, loud, day ? 45 : 60, pitch, 0.04f, true);
         StartCoroutine(Echo(takes, centre - way * 140 + Vector3.up * 30, loud * 0.3f, pitch));
     }

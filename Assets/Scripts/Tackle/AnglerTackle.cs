@@ -669,9 +669,11 @@ public partial class Angler
         if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
         float wheel = Controls.Wheel;
         // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
-        // must not change it back and forth, so after a change the wheel rests for half a second.
-        if (wheel == 0 || Time.time < rigTurned + 0.5f) return;
+        // must not change it back and forth, so after a change the wheel must stand still for half a second (a Mac trackpad glides on for a second or two).
+        if (wheel == 0) return;
+        bool gliding = Time.time < rigTurned + 0.5f;
         rigTurned = Time.time;
+        if (gliding) return;
         Ledger = !Ledger;
         fitting = FitSwap; // the hand comes up with it
         NewRig();

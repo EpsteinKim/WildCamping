@@ -25,7 +25,8 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | landing net | the left hand leaves the reel, brings the net round from behind the shoulder and holds the cork while the hoop lies on the water (Job.Net; Angler.OnNet, NetHold). To wind it goes back to the reel and the end of the pole leans on the hip under the forearm, the hoop unmoved (netHip); 0.4 s after the last winding it takes the pole again |
 | net from a rock or high bank | the hand and the left shoulder go down by Angler.Stoop, which follows `method`'s NetBend (0 to 0.55 m); the view stays, or the rod's tip would go down with it. The pole's grip does not follow the pitch of the view, as NetHoop does not: the drawn hoop is where the fish is caught |
 | lift in the net | as long as the fish's own lift; the hand slides down the pole towards the hoop, the pole goes back past the hip; at 0.6 (hanging fish 0.7) of it the hand goes over to the fish and the net drops away to the left (Netting.Raise) |
-| let go in a brook | the head is upstream. Lies that to the right, a fish in both hands changes hands on the way down: left on the tail, right takes out the hook and goes under the belly (Angler.Changed, Hands Job.Tail). It lies over the stones one sees, not in them (Angler.SeenBed) |
+| let go in a brook | the head is upstream. Lies that to the right, a fish in both hands changes hands on the way down: left on the tail, right takes out the hook and goes under the belly (Angler.Changed, Hands Job.Tail). It lies over the stones one sees, not in them, and is only let go where the water over them is deep enough (Angler.SeenBed: Brook.Bed is up to 0.3 m over the terrain, along the bank too). Kneeling, an elbow that would be in the stones turns up and out (HandShape.Above) |
+| fish in both hands or the palm | its back lies 11 degrees away from the eyes (Armful), so that the flank shows; towards them, the flank turned down into the shade and looked black within a second |
 | let go from the boat | straight over the side looked to (never askew, or an arm goes through the planks), the fish carried in an arc over the rail, both shoulders out past it (Angler.Bank, Knees) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | under 0.5 kg landed | comes up on the line, then lies in the open left hand, mouth to the right; the rod stays in the right hand |
@@ -54,10 +55,16 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 
 ## Weak
 - The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
-- Letting go at a stony brook bank: an elbow goes into the stones and the sleeve seems cut off there.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
 - Net to hands at 1 to 1.5 kg: for about 0.15 s the fish is before the eyes with no hand on it, 5.8 cm in a frame at most (2.4 kg: 3.3). `method` changed two lines of Netting.Raise for it (8f7b15a, tried here before): the left hand meets it sooner, the pace is the same. The tail goes through the side of the bag on the way out.
 - In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.
 - No unit test measures the grips; the WRIST lines are the check.
+
+## Stopped here (2026-12-22, paused by the user)
+- Black scraps on the water: not mended. Shown again in Logs/landing/19/boat-water-trout.jpg. The line to try is `screen.depthBufferThickness.Override(0.001f);` in MirrorBuilder.Add after screenFadeDistance; it made them thinner, not gone (Logs/landing/09/2-thin.jpg), and turning the water's reflection off removed them (1-no-mirror-in-water.jpg). The before and after pictures of the lake in Logs/landing/18 are weak: noon was overcast, one dusk view looks inland. GPU time not measured. The temporary shots are in Logs/hands/shards.txt (not in git).
+- The brown blade at the shore in Logs/input/play-07 of another worktree is an object, not a reflection; `shore` has it.
+- Build stage: Camp/HandsPlay.cs, `Tools/check_species.sh hands-bank hands-boat hands-dusk hands-net`. It compiles and has never run. Still to add: the net from a rock, and a release in the brook with upstream to the right.
+- Letting go is now offered only where the water over the stones one sees is deep enough; how often the hint is missing along a brook was not looked at.
+- In the boat against the sun the flank of trout and minnow is dark: light, not the pose.

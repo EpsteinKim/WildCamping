@@ -88,7 +88,7 @@ public static partial class CampLifePlay
         IEnumerator Species_(string what)
         {
             StartCoroutine(Guard());
-            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), "moon" => Moon_(), "spawn" => Spawn_(), "clues" => Clues(), "follow" => Follow(), "alive" => Alive(), "fights" => Fights(), "lean" => Lean(), "moonlit" => Moonlit(), _ => CatchKind(Species.All.First(s => s.model == what)) };
+            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), "moon" => Moon_(), "spawn" => Spawn_(), "clues" => Clues(), "follow" => Follow(), "alive" => Alive(), "fights" => Fights(), "lean" => Lean(), "moonlit" => Moonlit(), "hands-bank" => HandsBank(), "hands-boat" => HandsBoat("day", 33.5), "hands-dusk" => HandsBoat("dusk", 24 + 19.7), "hands-net" => HandsNet(), _ => CatchKind(Species.All.First(s => s.model == what)) };
         }
 
         /// From a place in the water to the nearest standing ground, and how far that is.

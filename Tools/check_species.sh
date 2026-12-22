@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Catches one fish of each named kind where it lives, hidden, and takes pictures: crucian carp smelt mandarin masu lenok taimen eel, and notebook, signs; also moon, spawn, clues, follow, alive, fights, lean, moonlit (Assets/Scripts/Camp/NewFishPlay.cs). Into a new folder Logs/species/run-NN.
+# Catches one fish of each named kind where it lives, hidden, and takes pictures: crucian carp smelt mandarin masu lenok taimen eel, and notebook, signs; also moon, spawn, clues, follow, alive, fights, lean, moonlit (Assets/Scripts/Camp/NewFishPlay.cs), hands-bank, hands-boat, hands-dusk, hands-net (HandsPlay.cs). Into a new folder Logs/species/run-NN.
 # Tools/check_species.sh <name...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'. Each game ends by itself within three minutes.
 cd "${0:a:h}/.."
 n=1; while [[ -e Logs/species/run-${(l:2::0:)n} ]]; do (( n++ )); done

@@ -77,7 +77,7 @@ public class Rower : Chore
 
     /// No fish and no line out: the rod can be put down.
     /// Or a lure caught somewhere: it may be rowed round, the rod laid across the thwart.
-    bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish == FishState.None && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling;
+    bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish == FishState.None && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling && !angler.Fighting;
 
     void TakeOars() { oarsIn = false; resting = 0; Go(Act.Row); Hint.Once("row", "W S  노 젓기      A D  돌기"); }
 

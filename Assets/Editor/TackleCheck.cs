@@ -30,6 +30,7 @@ public static class TackleCheck
         player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         foreach (var old in new Component[] { player.GetComponent<Baiting>(), player.GetComponent<Rods>(), player.GetComponent<Hands>() }) if (old) Object.DestroyImmediate(old);
+        System.Array.Resize(ref player.GetComponent<Camper>().roasts, 0); // the saved ones hold materials that the builder makes anew
         BodyBuilder.Add(player, ground);
         TackleBuilder.Add(player, ground);
         Object.FindAnyObjectByType<Trees>().Spawn();
@@ -1568,6 +1569,72 @@ public static class TackleCheck
 
     static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     static object Call2(object on, string what) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, null);
+
+    /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
+    public static void Unsaid() => Run("unsaid", 11, () =>
+    {
+        int wrong = 0;
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"{(so ? "ok   " : "WRONG")} {what}"); }
+        var said = Object.FindObjectsByType<Hint>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
+        string Note() => (said ? said : said = Object.FindAnyObjectByType<Hint>()) ? Of<string>(said, "note") : "";
+        void Set(object on, string field, object to) => on.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(on, to);
+        var trout = Species.Of("무지개송어");
+        var foot = new Vector3(993.14f, 0, 99.06f);
+        var out_ = new Vector3(-0.26f, 0, 0.97f);
+
+        // A fish with the fly in its mouth, not struck yet.
+        Stand(foot, foot + out_ * 10);
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 60; i++) Step();
+        var rods = player.GetComponent<Rods>();
+        Call(rods, "Awake");
+        Set(rods, "spare", (int)Tackle.Float);
+        var rower = player.AddComponent<Rower>();
+        Set(rower, "angler", angler);
+        bool Loose() => (bool)typeof(Rower).GetProperty("Loose", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rower);
+        Must(Loose(), "nothing on: the oars can be taken");
+        Call(angler, "Be", trout, 1f);
+        Set(angler, "comer", trout);
+        Set(angler, "might", 15f);
+        var chase = new Chase(angler.FlyCast.Fly, angler.FlyCast.Fly, true, 1, true);
+        typeof(Chase).GetProperty("State").SetValue(chase, ChaseState.Taken);
+        Set(angler, "chase", chase);
+        Hint.Say("");
+        rods.Swap();
+        Must(angler.Pursuit == chase && chase.State == ChaseState.Taken && angler.Way == Tackle.Fly && angler.Idle, "Q while the fish has the fly: it keeps it, and the rod stays");
+        Must(Note() == "먼저 줄을 감아 들이세요", $"and says why: \"{Note()}\"");
+        Must(!Loose(), "nor are the oars taken");
+        Call(angler, "Lose");
+        Set(angler, "parting", 0f); // it is not seen to swim off: its body was never set up here
+        Must(Loose(), "the fish gone, the oars can be taken again");
+        rods.Swap();
+        for (int i = 0; i < 90; i++) Step();
+        Must(angler.Way == Tackle.Float, $"and Q changes the rod: {angler.Way}");
+
+        // Dead of a fall, with a fish on and without.
+        var falls = player.GetComponent<Falls>();
+        falls.Setup();
+        foreach (bool fish in new[] { true, false })
+        {
+            Stand(foot, foot + out_ * 10);
+            angler.TakeUp(Tackle.Float, true);
+            for (int i = 0; i < 60; i++) Step();
+            if (fish) { Call(angler, "Be", trout, 1.5f); angler.Sim.Hook(angler.Sim.FloatPosition + out_ * 8 + Vector3.down, 1.5f, 24, trout.nature); for (int i = 0; i < 30; i++) Step(); }
+            Must(angler.Fighting == fish, $"before the fall: {angler.Sim.Fish}");
+            Hint.Say("");
+            falls.Camp = foot + new Vector3(40, 2, 0);
+            falls.Die();
+            float at = -1, dark = 1, t = 0;
+            for (; t < 8; t += 1 / 60f)
+            {
+                falls.Tick(1 / 60f); Step();
+                if (at < 0 && Note() != "") (at, dark) = (t, falls.Darkness);
+            }
+            if (fish) Must(Note() == "넘어지며 물고기를 놓쳤다" && dark <= 0.3f && angler.Sim.Fish == FishState.None, $"awake at the camp, told at {at:0.0} s, dark {dark:0.00}: \"{Note()}\"");
+            else Must(Note() == "", $"nothing was on: nothing new is said: \"{Note()}\"");
+        }
+        Debug.Log(wrong == 0 ? "UNSAID OK" : $"UNSAID WRONG {wrong}");
+    });
 
     /// A journey taken up at night with the rod put away: the angler is off from the first frame and its Start never ran. Taking a rod from
     /// the rest (Rods.Use, Q) calls Change then; at 23:00 that was a NullReference in Angler.Change (Sim). Logs CHANGE OK or the exception.

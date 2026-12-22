@@ -91,13 +91,42 @@ public class DiaryTests
         double now = 11 * 24 + 8;
         var days = Diary.Days(met, now, 8);
         Assert.That(days.Count, Is.EqualTo(5), string.Join(" / ", days));
-        Assert.That(days[0], Does.StartWith("4일째. ").And.Contain("거울 못에서 처음 보는 물고기를 낚았다. 곤들매기였다. 그 밖에 산천어 두 마리."));
-        Assert.That(days[1], Does.Contain("발밑까지 끌어왔다가 놓쳤다. 그 밖에 산천어 한 마리."));
+        Assert.That(days[0], Does.StartWith("4일째. ").And.Contain("곤들매기를 처음 만났다.").And.EndWith("거울 못에서. 산천어도 만났다."));
+        Assert.That(days[1], Does.EndWith("발밑까지 끌어왔다가 놓쳤다."));
         Assert.That(days[2], Does.Contain("이제껏 가장 큰 산천어를 낚았다."));
-        Assert.That(days[3], Is.EqualTo("10일째. 한 마리도 낚지 못했다. 갈대밭에서 붕어들이 첨벙거렸다."));
-        Assert.That(days[4], Is.EqualTo("11일째. 빈손으로 돌아왔다."));
-        Assert.That(Diary.Days(met, 8 * 24 + 8, 8)[^1], Does.StartWith("8일째. ").And.EndWith("산천어 한 마리."), "yesterday is told though ordinary");
+        Assert.That(days[3], Is.EqualTo("10일째. 비만 맞고 돌아왔다. 갈대밭에서 붕어들이 첨벙거렸다."));
+        Assert.That(days[4], Is.EqualTo("11일째. 비만 맞고 돌아왔다."));
+        Assert.That(Diary.Days(met, 8 * 24 + 8, 8)[^1], Is.EqualTo("8일째. 개울에서 산천어 한 마리."), "yesterday is told though ordinary");
         Assert.That(Diary.Days(met, now, 2).Count, Is.EqualTo(2));
+    }
+
+    /// Twenty days of one journey. The log shows each day as it reads the same night, and what is left of them on the last.
+    [Test]
+    public void AJourneyOfTwentyDaysReadsLikeADiary()
+    {
+        var all = new List<Catch>
+        {
+            C("무지개송어", 0.4f, 0, 18.5, "동쪽 물가"), C("산천어", 0.2f, 1, 9), C("피라미", 0.03f, 1, 13), C("무지개송어", 0.5f, 2, 18, "동쪽 물가"), C("빙어", 0.02f, 3, 6, "섬"), C("빙어", 0.02f, 3, 6.2, "섬"), C("곤들매기", 0.6f, 3, 7, "섬"),
+            C("붕어", 0.3f, 4, 5.5, "잠긴 나무"), C("잉어", 4.2f, 5, 14.5, "잠긴 나무"), C("붕어", 0.3f, 5, 6, "잠긴 나무"), C("산천어", 0.2f, 7, 9), C("무지개송어", 0.4f, 7, 18, "동쪽 물가"), C("열목어", 1.6f, 9, 7.5, "폭포 밑"),
+            C("무지개송어", 0.9f, 11, 18.5, "동쪽 물가"), C("산천어", 0.2f, 12, 9), C("쏘가리", 0.7f, 13, 19.4, "먼 물가"), C("메기", 1.8f, 17, 22, "잠긴 나무"), C("산천어", 0.2f, 18, 9.5), C("피라미", 0.03f, 18, 13), C("산천어", 0.4f, 19, 9),
+        };
+        for (int i = 0; i < 6; i++) all.Add(C(i % 3 == 0 ? "산천어" : "피라미", 0.05f, 14, 12 + i * 0.2));
+        all = all.OrderBy(c => c.hours).ToList();
+        foreach (var (what, day, hour) in new[] { ("spate", 1, 18.0), ("glimpse 잉어", 3, 15.0), ("old 무지개송어", 4, 18.4), ("glimpse 열목어", 6, 7.0), ("lost near", 7, 18.0), ("old 무지개송어", 7, 18.4), ("ground Mouth", 8, 20.0), ("crucian spawn", 9, 6.0), ("glimpse 쏘가리", 10, 19.0), ("lost broke", 15, 10.0), ("glimpse 자치", 16, 20.0), ("ground Downwind", 16, 12.0) }) Diary.Saw(what, day * 24 + hour);
+        for (int day = 0; day < 20; day++) Diary.Saw("cast", day * 24 + (day == 10 ? 9 : 14));
+        var nights = Enumerable.Range(0, 20).Select(d => Diary.Days(all, d * 24 + 23.9, 1).SingleOrDefault() ?? $"{d + 1}일째 (아무것도 적지 않음)").ToList();
+        foreach (var n in nights) TestContext.WriteLine("NIGHT " + n);
+        var left = Diary.Days(all, 20 * 24 + 21, 30);
+        foreach (var d in left) TestContext.WriteLine("LEFT " + d);
+        foreach (var (water, notes) in Diary.Undrawn(all)) TestContext.WriteLine($"WATER {water}: {string.Join(" / ", notes)}");
+        Assert.That(left, Has.None.StartsWith("13일째"), "an ordinary day is left out");
+        Assert.That(left.Single(d => d.StartsWith("6일째")), Does.Contain("넓은 등은 잉어였다."), "seen first, then met");
+        Assert.That(left.Count(d => d.Contains("처음")), Is.LessThanOrEqualTo(3));
+        var waters = Diary.Undrawn(all);
+        Assert.That(waters.Select(w => w.water), Is.EqualTo(new[] { "개울", "먼 물가", "호수 한가운데" }));
+        Assert.That(waters[2].notes.Single(), Does.StartWith("17일째 저녁, ").And.Not.Contain("자치"));
+        Diary.Restore(null);
+        Assert.That(Diary.Undrawn(None), Is.Empty);
     }
 
     /// A made-up season: a little fishing every day, the signs of the weather seen on most evenings. From the eleventh evening to the twentieth the leaf has something new to suggest. The log shows it.

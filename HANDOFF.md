@@ -40,6 +40,12 @@
 - 1fe1265: tackle release 통과. 놓아준 물고기 고리의 꺾인 검은 선이 빌드 사진에서 없어짐(release-05).
 - 안 한 것: 밤과 북벽 프레임, check_boat.sh, 달/뱀장어/님프를 빌드에서 눈으로 보기.
 
+## 다음 빌드에서 꼭 볼 것 (2026-12-22부터 쌓는다)
+- 밤 바닥낚시를 처음부터 끝까지: 찌낚싯대에서 휠 아래로 봉돌, 던지기, F로 내려놓기, 방울, 들어 올려 채기, 뱀장어. a5f9748 전에는 봉돌을 고를 수 없어 아무도 게임에서 해 보지 못했다. 지금 Builds/Play에도 그 고침이 없다.
+- a5f9748의 나머지 여덟 고침은 코드로만 확인했다: 쏘가리와 플라이, 늙은 물고기 놓아주기, 닻과 배 되돌리기, 플라이 매는 중과 미끼 꿰는 중의 저장, 대를 두고 배 타기, 루어 걸림, 가득 찬 냄비.
+- 소리: 밤 방울이 들리는지, 기다리는 동안의 작은 소리, 세워 둔 배, 산정 호수의 까마귀와 사슴, 비 온 뒤 개울의 돌.
+- 성능: 정상 멈춤, 야영지와 풀밭(Tools/handoff/optimise.md).
+
 ## 마지막에 할 시험
 1. `Tools/unity.sh TestRun.All "TESTS PASSED"` (새 어셈블리가 생겼으면 compile.py 전에 한 번)
 2. `Tools/check_new.sh > Logs/check_new-<날짜>.txt` 백그라운드. 이번 주 새 단계: tackle의 rises snag boat release reading, stream walk, sound.

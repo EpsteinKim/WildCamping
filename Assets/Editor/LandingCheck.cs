@@ -635,6 +635,39 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A trout let go fresh (0.6 s in the air) and spent (45 s, weak), from the bank and over the boat's side: the first ten seconds as strips,
+    /// (fresh 1 s a frame, spent 1.6 s), and the least room it kept over the bed it is seen on, and in the boat where it went against the hull. Logs/landing/<n>/letgo-*.jpg
+    public static void LetGoStrips()
+    {
+        Open(33.5);
+        void One(string name, float air, float gap)
+        {
+            Land("무지개송어", 0.8f, air);
+            Step(0.5f); Release();
+            var fish = Of<Fish>(angler, "fish");
+            float least = 9; var inBoat = new System.Text.StringBuilder();
+            var boat = Rower.Under;
+            Strip($"letgo-{name}", s =>
+            {
+                for (float t = 0; t < s * gap / 0.25f; t += 1 / 60f)
+                {
+                    Step(1 / 60f);
+                    if (fish.gameObject.activeSelf) least = Mathf.Min(least, fish.transform.position.y - angler.SeenBed(fish.transform.position));
+                }
+            });
+            if (boat) inBoat.Append($", last seen at {boat.transform.InverseTransformPoint(fish.transform.position)} in the boat's space");
+            Debug.Log($"LANDING letgo {name}: the snout at least {least:0.00} m over the seen bed{inBoat}");
+            Step(6);
+        }
+        One("bank-fresh", 0.6f, 1);
+        One("bank-spent", 45, 1.6f);
+        Board();
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        One("boat-fresh", 0.6f, 1);
+        One("boat-spent", 45, 1.6f);
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// A masu of 0.8 kg let go in the brook from either bank: the hands belong to its belly and tail whichever way upstream lies.
     public static void BrookStrips()
     {
@@ -771,8 +804,9 @@ public static class LandingCheck
             Debug.Log($"PLACES rock from {from}: {(CampLifePlay.NetRock(from) is var (at, ahead) ? $"ok, {at} towards {ahead}" : "WRONG, none")}, {clock.ElapsedMilliseconds} ms");
         }
         // As Bring in HandsPlay does it, through to the hands, at two frame rates: nothing may jump (as `Jump` there), and the net going up to look at.
+        foreach (bool early in new[] { false, true })
         foreach (float dt in new[] { 1 / 60f, 1 / 30f })
-            foreach (var (kind, kg, net) in new[] { ("무지개송어", 1.2f, true), ("무지개송어", 2.4f, true), ("무지개송어", 0.8f, false), ("피라미", 0.06f, false), ("잉어", 3, false) })
+            foreach (var (kind, kg, net) in new[] { ("무지개송어", 1, true), ("무지개송어", 1.2f, true), ("무지개송어", 2.4f, true), ("잉어", 5, true), ("무지개송어", 0.8f, false), ("피라미", 0.06f, false), ("잉어", 3, false) })
             {
                 void Call(string m, params object[] with) => typeof(Angler).GetMethod(m, Own).Invoke(angler, with);
                 var tired = typeof(FishingSim).GetProperty("Stamina");
@@ -798,17 +832,36 @@ public static class LandingCheck
                 bool landed = angler.Sim.Fish == FishState.Landed;
                 float worst = 0, at = 0;
                 var (was, speed) = (angler.Caught.position, Vector3.zero);
-                int n = 0;
+                int n = 0, through = 0;
+                float pole = 0; Vector3 endWas = default, endSpeed = default;
+                var inside = new bool[9];
                 for (float t = dt; t < 2.5f; t += dt, n++)
                 {
+                    if (early) angler.Hold = t is > 0.2f and < 0.3f;
                     One(0.05f);
+                    if (early && !angler.Keeping && t > 0.4f) break;
+                    if (net)
+                    {
+                        var end = Of<Transform>(angler, "net").TransformPoint(0, 0.3f, -1.5f); // about where the pole ends
+                        if (n > 1 && Of<bool>(angler, "netted")) pole = Mathf.Max(pole, CampLifePlay.Jump(end - endWas, endSpeed, dt));
+                        (endSpeed, endWas) = ((end - endWas) / dt, end);
+                    }
                     var step = angler.Caught.position - was;
                     float jump = CampLifePlay.Jump(step, speed, dt);
                     if (jump > worst) (worst, at) = (jump, t);
                     (was, speed) = (was + step, step / dt);
-                    if (net && kg < 2 && dt < 0.02f && n % 6 == 0 && n < 48) Shot($"net-up-{n:00}", 4);
+                    // The part of the fish that leaves the bag anywhere but over the rim.
+                    var hoop = Of<Transform>(angler, "net");
+                    for (int k = 0; net && k < inside.Length; k++)
+                    {
+                        var q = hoop.InverseTransformPoint(angler.Caught.position - angler.Caught.forward * (angler.Caught.GetComponent<Fish>().Length * k / 8));
+                        bool below = q.y < 0, near = new Vector2(q.x, q.z).magnitude < 0.2f;
+                        if (inside[k] && below && !near) through++;
+                        inside[k] = below && near;
+                    }
+                    if (!early && net && kg < 2 && dt < 0.02f && kg > 1 && n is >= 40 and < 76 && n % 4 == 0) Shot($"net-up-{n:00}", 4);
                 }
-                Debug.Log($"PLACES {kind} {kg} kg{(net ? " net" : "")} at {1 / dt:0} a second: {(on && landed && worst < 1 ? "ok" : "WRONG")}, landed {landed}, pole on the hip {hip:0.0}, jump {worst:0.00} at {at:0.00} s");
+                Debug.Log($"PLACES{(early ? " kept at 0.2 s" : "")} {kind} {kg} kg{(net ? " net" : "")} at {1 / dt:0} a second: {(on && landed && worst < 1 && pole < 1 ? "ok" : "WRONG")}, landed {landed}, pole on the hip {hip:0.0}, jump {worst:0.00} at {at:0.00} s{(net ? $", {through} of 9 places of it through the mesh, the pole {pole:0.00}" : "")}");
             }
 
         foreach (float kg in new[] { 0.15f, 0.8f, 2 })

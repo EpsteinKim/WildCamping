@@ -60,6 +60,7 @@ public static partial class TacklePlay
         IEnumerator Notch(int way)
         {
             if (onPad) { yield return Button(way > 0 ? GamepadButton.RightShoulder : GamepadButton.LeftShoulder); yield break; }
+            mouse ??= InputSystem.AddDevice<Mouse>(); // the pool stage has none until it changes the fly
             InputSystem.QueueStateEvent(mouse, new MouseState { scroll = new Vector2(0, 120 * way) }); yield return null;
             InputSystem.QueueStateEvent(mouse, new MouseState()); yield return null; yield return null;
         }

@@ -411,6 +411,22 @@ public class TackleTests
         TestContext.WriteLine("drag each second, mended: " + string.Join(" ", mended.Select(v => v.ToString("0.00"))));
         float Mean(float[] a) => (a[5] + a[6] + a[7] + a[8]) / 4;
         Assert.That(Mean(mended), Is.LessThan(Mean(plain) * 0.8f));
+        // The mend itself moves the line, not the fly (FlyLine.Mend): in the second it is made the fly goes no faster than the drag it had.
+        Assert.That(mended[4], Is.LessThanOrEqualTo(plain[4] + 0.15f), $"the fly dragged by the mend: {mended[4]:0.00} m/s against {plain[4]:0.00} unmended");
+    }
+
+    /// Cast up the current, the line lies along it: a mend has nothing to flip and leaves the line and the fly as they were (review: the fly
+    /// was snatched downstream at 2 to 6 m/s when the line was shoved along itself).
+    [Test]
+    public void AMendAlongTheLineLeavesTheFly()
+    {
+        var line = Cast(60, 0.9f, 4);
+        var current = Vector3.ProjectOnPlane(line.Points[line.Count - 1] - line.Fly, Vector3.up).normalized * 0.9f; // down the line, towards the angler
+        var was = line.Fly;
+        Assert.That(line.Mend(-current, 1.5f), Is.False, "nothing to mend");
+        Assert.That(line.Fly, Is.EqualTo(was));
+        var across = Quaternion.Euler(0, 90, 0) * current;
+        Assert.That(line.Mend(across, 1.5f), Is.True, "across it, as before");
     }
 
     [Test]

@@ -83,6 +83,7 @@ public class Walker : MonoBehaviour
                 var p = feet + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * r;
                 if (!Physics.Raycast(new Vector3(p.x, 2000, p.z), Vector3.down, out var hit, 4000, ~0, QueryTriggerInteraction.Ignore) || hit.collider is not TerrainCollider || hit.normal.y < 0.7f) continue;
                 p = hit.point;
+                if (Mathf.Abs(p.y - feet.y) > 5) continue; // not down a cliff
                 if (p.y > WaterLevel.Still(p) - 0.5f && !Buried(p) && !Physics.CheckCapsule(p + Vector3.up * 0.8f, p + Vector3.up * 1.5f, 0.4f, ~0, QueryTriggerInteraction.Ignore)) return p;
             }
         return feet;

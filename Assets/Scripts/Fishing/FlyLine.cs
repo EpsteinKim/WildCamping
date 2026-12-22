@@ -112,11 +112,21 @@ public class FlyLine
     /// A mend: the rod tip rolls the belly of the line lying on the water over to the `way` side (upstream), `metres` at the middle,
     /// without moving the fly; the line then lies upstream of the fly and the current has to carry it round before it drags again.
     /// Points are counted from the fly, so weight 0 at the fly and at the rod, most between.
-    public void Mend(Vector3 way, float metres)
+    /// Whether a mend `way` would do anything. A line lying up or down the current has no belly to flip: shoving it along itself only bunches
+    /// it at the fly and stretches it at the rod, which then snatches the fly down the stream at metres a second. So only well across the line.
+    public bool CanMend(Vector3 way)
     {
-        if (Casting || Count < 6) return;
         way.y = 0;
-        if (way.sqrMagnitude < 1e-4f) return;
+        if (Casting || Count < 6 || way.sqrMagnitude < 1e-4f) return false;
+        var along = at[Count - 1] - at[0];
+        along.y = 0;
+        return along.sqrMagnitude < 1e-4f || Mathf.Abs(Vector3.Dot(way.normalized, along.normalized)) <= 0.85f;
+    }
+
+    public bool Mend(Vector3 way, float metres)
+    {
+        if (!CanMend(way)) return false;
+        way.y = 0;
         way.Normalize();
         for (int i = 1; i < Count; i++)
         {
@@ -126,6 +136,7 @@ public class FlyLine
             before[i] = at[i];
             speed[i] = Flow[i];
         }
+        return true;
     }
 
     /// The line has touched something in the air: its speed is gone and the loop with it. The next stroke has to begin anew.

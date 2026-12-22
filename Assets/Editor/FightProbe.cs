@@ -66,10 +66,32 @@ public static class FightProbe
     /// the bait's lying there to the take, how long the take may be struck, and the length of the fight.
     public static void Rates()
     {
-        const int Seeds = 20; // a fight is thousands of steps of the whole rope: 200 took four minutes a kind
+        // The reel let go with the rod held over the fish: how long the line hangs slack before the hook is out, and with the reel touched for a tenth of a second in every second.
+        foreach (bool touched in new[] { false, true })
+            foreach (int rate in new[] { 30, 60, 120 })
+            {
+                float sum = 0, longest = 0; int threw = 0;
+                for (int seed = 1; seed <= 20; seed++)
+                {
+                    var sim = new FishingSim(Tip, 0, seed) { Bottom = 3 };
+                    sim.Cast(new Vector3(2, 8, 13));
+                    for (int i = 0; i < 9 * rate; i++) sim.Tick(1f / rate, Tip, 0, 0);
+                    if (!sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), 1.2f, 12)) continue;
+                    for (int i = 0; i < 60 * rate && sim.Fish != FishState.Taking; i++) sim.Tick(1f / rate, Tip, 0, 0);
+                    for (int i = 0; i < 0.4f * rate; i++) sim.Tick(1f / rate, Tip, 0, 0);
+                    sim.Strike();
+                    bool off = false;
+                    sim.Happened += e => off |= e == FishingEvent.ThrewHook;
+                    float t = 0;
+                    for (; t < 8 && !off; t += 1f / rate) sim.Tick(1f / rate, sim.FishPosition + Vector3.up * 2, 0, touched && t % 1 > 0.9f ? Angler.Winding : 0);
+                    if (off) { threw++; sum += t; longest = Mathf.Max(longest, t); }
+                }
+                Debug.Log($"RATES slack at {rate}{(touched ? ", the reel touched each second" : "")}: hook out {threw} of 20 after {sum / Mathf.Max(1, threw):0.00} s, at most {longest:0.00} s");
+            }
         foreach (var s in Species.All)
             foreach (var h in s.haunts.Where(h => h.large > 0).GroupBy(h => h.ledger).Select(g => g.First()))
             {
+                int Seeds = s.name == "산천어" ? 100 : 20; // a fight is thousands of steps of the whole rope: 200 took four minutes a kind; the light quick one is the only one that gets off
                 float kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(0.5f, h.rare)), strength = s.might + (h.pull > 0 ? h.pull : s.pull) * kg;
                 var line = $"RATES {s.name}{(h.ledger ? " ledger" : "")} {kg:0.00} kg:";
                 foreach (int rate in new[] { 30, 60, 120 })

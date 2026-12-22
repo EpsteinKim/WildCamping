@@ -1,0 +1,179 @@
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// The fishing places from an angler's eye height, without play mode, in a new folder Logs/shore/NN. The saved scene is not changed.
+/// Tools/unity.sh ShoreCheck.Lake "SHORE SEEN", and the same with Running (brook, plunge pool, tarn).
+public static class ShoreCheck
+{
+    static Terrain ground;
+    static float Y(Vector2 p) => ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
+
+    static Vector3 On(Vector2 p, float up = 1.65f)
+    {
+        float y = Y(p);
+        if (Physics.Raycast(new Vector3(p.x, y + 2, p.y), Vector3.down, out var hit, 4) && hit.collider is not CharacterController) y = Mathf.Max(y, hit.point.y);
+        return new Vector3(p.x, y + up, p.y);
+    }
+
+    static Vector2 Fall(Vector2 p) => new Vector2(Y(p - Vector2.right * 3) - Y(p + Vector2.right * 3), Y(p - Vector2.up * 3) - Y(p + Vector2.up * 3)).normalized;
+    static Vector2 Edge(Vector2 p) { for (int i = 0; i < 400 && Mathf.Abs(Y(p)) > 0.05f; i++) p += Fall(p) * (Y(p) > 0 ? 0.15f : -0.15f); return p; }
+
+    public static void Lake() => Look("feet", "along", "cove", "wrack", "drift");
+    public static void Running() => Look("block", "glide", "rim", "plunge", "tarn");
+    /// Low light, when most people fish.
+    public static void Evening() => Look("feet-evening", "fir-evening", "along-evening", "block-evening", "tarn-evening");
+
+    /// The player's own body along the camp's shore, both ways, at the water and further up, first without what ShoreBuilder adds and then with it.
+    public static void Walk()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Rebuilt();
+        var player = GameObject.Find("Player").transform;
+        var body = player.GetComponent<CharacterController>();
+        var home = new Vector2(player.position.x, player.position.z);
+        var added = GameObject.Find("Shore").GetComponentsInChildren<Collider>();
+        int before = 0, after = 0;
+        foreach (bool dressed in new[] { false, true })
+        {
+            foreach (var c in added) c.enabled = dressed;
+            Physics.SyncTransforms();
+            foreach (float inland in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 5 })
+                foreach (int way in new[] { 1, -1 })
+                {
+                    var line = new System.Collections.Generic.List<Vector2>();
+                    for (var p = Edge(home); line.Count < 100; p = Edge(p + new Vector2(Fall(p).y, -Fall(p).x) * way)) line.Add(p - Fall(p) * inland);
+                    void Put(Vector2 p) { body.enabled = false; player.position = On(p, 0.1f); body.enabled = true; }
+                    Put(line[0]);
+                    float fall = 0;
+                    for (int i = 1; i < line.Count; i++)
+                        for (int step = 0; ; step++)
+                        {
+                            var to = line[i] - new Vector2(player.position.x, player.position.z);
+                            if (to.magnitude < 0.6f) break;
+                            if (step > 75)
+                            {
+                                if (dressed) after++; else before++;
+                                Debug.Log($"SHORE stuck {(dressed ? "with" : "without")} at {player.position}, {inland} m up, touching {string.Join(", ", Physics.OverlapCapsule(player.position + Vector3.up * 0.3f, player.position + Vector3.up * 1.4f, 0.55f).Select(c => c.name))}");
+                                Put(line[i]);
+                                break;
+                            }
+                            fall = body.isGrounded ? -2 : fall - 9.81f / 30;
+                            body.Move(new Vector3(to.normalized.x * 2.4f, fall, to.normalized.y * 2.4f) / 30);
+                        }
+                }
+        }
+        Debug.Log($"SHORE WALKED {added.Length} new colliders, stuck {before} times without them, {after} with");
+    }
+
+    static (Vector3 from, Vector3 to) View(string name)
+    {
+        var player = GameObject.Find("Player").transform.position;
+        var shore = Edge(new Vector2(player.x, player.z));
+        var fall = Fall(shore);
+        var side = new Vector2(fall.y, -fall.x);
+        Vector3 Water(Vector2 p, float level = 0) => new(p.x, level, p.y);
+        (Vector3, Vector3) Brookside(Vector2 target, float back, float bank)
+        {
+            var k = Brook.Down.OrderBy(d => (d.at - target).sqrMagnitude).First();
+            var n = Brook.Down.First(d => d.s >= k.s + back);
+            var stand = n.at + new Vector2(n.along.y, -n.along.x) * (bank * (n.half + 0.5f));
+            return (On(stand), Water(target, k.level));
+        }
+        switch (name)
+        {
+            case "camp": return (On(shore - fall * 1.5f), Water(shore + fall * 14));
+            case "feet": return (On(shore), Water(shore + fall * 3.2f));
+            case "fir":
+                var butt = Edge(shore + side * 14); // about where LiesBuilder lets the first fir fall
+                return (On(Edge(shore + side * 8)), Water(butt + Fall(butt) * 4));
+            case "along": return (On(shore - fall * 0.5f), Water(Edge(shore - side * 9)));
+            case "cove": var c = Edge(new Vector2(1032, -2)); return (On(c), Water(c + Fall(c) * 5));
+            case "block": return Brookside(StreamBuilder.Blocks[StreamBuilder.Blocks.Count / 2], 4, 1);
+            case "glide": return Brookside(Brook.Down.First(d => d.s >= 357).at, 12, 1);
+            case "rim": var r = Brook.Place(9.6f, 13.5f); return (On(r), Water(Brook.Place(4, 11), Brook.Floor));
+            case "plunge": var q = Brook.Place(3.5f, Brook.PoolOut + Brook.PoolLong + 0.6f); return (On(q), Water(Brook.Place(0, 7), Brook.Floor));
+            case "tarn":
+                var t = TarnBuilder.Camp;
+                while (Tarn.Out(t) > -0.2f) t += (Tarn.Centre - TarnBuilder.Camp).normalized * 0.1f;
+                return (On(t), Water(t + (Tarn.Centre - t).normalized * 5, Tarn.Level));
+        }
+        // Down at what lies on the shore, nearest to the camp.
+        if (name is "wrack" or "drift" or "tarnedge")
+        {
+            Vector3 middle = name == "tarnedge" ? new Vector3(TarnBuilder.Camp.x, Tarn.Level, TarnBuilder.Camp.y) : player;
+            var what = GameObject.Find("Shore").GetComponentsInChildren<MeshRenderer>().Where(r => name == "drift" ? r.name.StartsWith("drift") : r.name == (name == "wrack" ? "wrack" : "cobbles")).Where(r => (r.bounds.center - middle).magnitude < 70)
+                .OrderByDescending(r => name == "drift" ? r.bounds.size.magnitude : r.GetComponent<MeshFilter>().sharedMesh.vertexCount).First();
+            var at = name == "drift" ? what.bounds.center : what.GetComponent<MeshFilter>().sharedMesh.vertices.OrderBy(v => (v - what.bounds.center).sqrMagnitude).First();
+            var out_ = Fall(new Vector2(at.x, at.z));
+            return (On(new Vector2(at.x, at.z) - out_ * 2.2f - new Vector2(out_.y, -out_.x)), at);
+        }
+        throw new System.ArgumentException(name);
+    }
+
+    /// What this check is about once more on the saved world, which may be older than the code.
+    static void Rebuilt()
+    {
+        StreamBuilder.Again(ground);
+        LiesBuilder.FoamSkin();
+        ShoreBuilder.Add(GameObject.Find("Player"), ground);
+    }
+
+    static void Look(params string[] names)
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        const BindingFlags hidden = (BindingFlags)36;
+        var player = GameObject.Find("Player");
+        Rebuilt();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Object.FindAnyObjectByType<Tarn>().water.enabled = names.Any(n => n.StartsWith("tarn"));
+        Physics.SyncTransforms();
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
+        var shallows = Object.FindAnyObjectByType<Shallows>();
+        var cam = Camera.main;
+        var views = names.ToDictionary(n => n, n => View(n.Split('-')[0]));
+        foreach (Transform child in cam.transform.Cast<Transform>().ToArray()) child.gameObject.SetActive(false);
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        Shader.SetGlobalVector("_ShallowsHull", new Vector4(1e6f, 1e6f, 0, 1));
+        var rt = cam.targetTexture = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        cam.fieldOfView = 65;
+        string folder;
+        int n = 1;
+        while (Directory.Exists(folder = $"Logs/shore/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        foreach (var name in names)
+        {
+            var (from, to) = views[name];
+            player.transform.position = from - Vector3.up * 1.65f;
+            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+            Object.FindAnyObjectByType<Day>().Show(name.EndsWith("evening") ? 18 : 13);
+            var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
+            if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+            if (profile.TryGet(out Fog fog)) Heights.Sea(fog, from.y);
+            var plants = ShallowsCheck.Plant(shallows, from);
+            for (int i = 0; i < 28; i++)
+            {
+                float time = 37 + i / 60f;
+                Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
+                grow.Invoke(cover, null);
+                cam.Render();
+            }
+            Object.DestroyImmediate(plants);
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+            RenderTexture.active = null;
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
+            Debug.Log($"SHORE {name} from {from} to {to}");
+        }
+        Debug.Log("SHORE SEEN " + Path.GetFullPath(folder));
+    }
+}

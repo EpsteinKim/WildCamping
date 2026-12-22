@@ -210,28 +210,44 @@ public static class LiesBuilder
         Debug.Log($"LIES foam lane of {points.Count} points, {along:0} m");
     }
 
-    /// Streaks of scum: long along the lane, broken across it, thinner at both edges.
-    static Material FoamSkin()
+    /// Scum: rafts of fine bubbles that tear into threads and flecks, a yellow film of pollen round them, needles and bits of straw caught in it. 12 m of it by the lane's 1.4 m.
+    internal static Material FoamSkin()
     {
-        const int w = 512, h = 64;
-        var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "foam lane", wrapMode = TextureWrapMode.Repeat };
+        const int w = 1024, h = 128;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "foam lane", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp };
         var px = new Color[w * h];
+        var ripples = StreamBuilder.Ripples();
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                float v = y / (float)h, edge = Mathf.Sin(v * Mathf.PI);
-                // Patches and flecks, broken often, never a band: scum drifts in clots, with water between.
-                float clots = Mathf.PerlinNoise(x / 22f, y / 6f), flecks = Mathf.PerlinNoise(x / 5f + 50, y / 3f + 20);
-                float a = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.62f, 0.82f, clots * 0.75f + flecks * 0.4f)) * edge * 0.75f;
-                px[y * w + x] = new Color(0.82f, 0.78f, 0.66f, a);
+                float u = x / (float)w, v = y / (float)h, edge = Mathf.Sin(v * Mathf.PI);
+                // Clouds that repeat along the lane: the large ones gather it, the small ones tear it.
+                var wide = ripples.GetPixelBilinear(u * 2, v * 0.3f + 0.4f);
+                var fine = ripples.GetPixelBilinear(u * 9, v * 1.05f + 0.13f);
+                float gathered = wide.b * 0.4f + fine.b * 0.6f + (edge - 1) * 0.14f;
+                float bubbles = ripples.GetPixelBilinear(u * 24, v * 2.8f).a;
+                float raft = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.56f, 0.64f, gathered + (bubbles - 0.5f) * 0.3f)), film = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.48f, 0.6f, gathered));
+                float thick = Mathf.Lerp(0.35f, 1, bubbles);
+                var c = Color.Lerp(new Color(0.42f, 0.38f, 0.2f), Color.Lerp(new Color(0.6f, 0.57f, 0.47f), new Color(0.86f, 0.85f, 0.8f), thick), raft);
+                c.a = Mathf.Max(film * 0.2f, raft * thick * 0.8f) * Mathf.Clamp01(edge * 3);
+                px[y * w + x] = c;
             }
+        var bits = new System.Random(77);
+        for (int i = 0; i < 900; i++)
+        {
+            int x = bits.Next(w), y = bits.Next(10, h - 10);
+            if (px[y * w + x].a < 0.15f) continue; // only what floats in the scum is caught
+            float turn = (float)bits.NextDouble() * Mathf.PI, far = 2 + (float)bits.NextDouble() * 5;
+            var brown = Color.Lerp(new Color(0.16f, 0.1f, 0.05f, 1), new Color(0.36f, 0.27f, 0.13f, 1), (float)bits.NextDouble());
+            for (float d = -far; d <= far; d += 0.5f) px[Mathf.Clamp(y + Mathf.RoundToInt(Mathf.Sin(turn) * d), 0, h - 1) * w + (x + Mathf.RoundToInt(Mathf.Cos(turn) * d) + w) % w] = brown;
+        }
         t.SetPixels(px); t.Apply(true);
         AssetDatabase.CreateAsset(t, "Assets/World/foam_lane.asset");
         string path = "Assets/World/foam_lane.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
         m.SetTexture("_BaseColorMap", t);
-        m.SetColor("_BaseColor", new Color(1, 1, 1, 0.6f));
+        m.SetColor("_BaseColor", new Color(1, 1, 1, 0.6f)); // FoamLane sets its alpha
         m.SetFloat("_Smoothness", 0.05f); // a glossy strip would show its own edges as a lighter band on the water
         HDMaterial.SetSurfaceType(m, true);
         // Clipped where there is no scum: the strip's clear parts would otherwise lie on the water as a lighter band.

@@ -1,21 +1,25 @@
-# 인계 (2026-12-23 3시)
+# 인계 (2026-12-23 3시 반)
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
-## 지금 멈춘 자리 (2026-12-23 3시. 가장 먼저 읽는다)
+## 지금 멈춘 자리 (2026-12-23 3시 반. 가장 먼저 읽는다)
 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량은 `Tools/usage.sh`(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).
 
 **어디에 무엇이 있나**
-- `main`과 `Builds/Play`는 **619ae96a**(옛 것은 Builds/old/Play-d7088368.app, Play-54127c91.app). 모두 push됨.
-- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 619ae96a, `Builds/Before.app`은 d7088368.
+- `main`과 `Builds/Play`는 **f731c4ec**(옛 것은 Builds/old/Play-619ae96a.app, Play-d7088368.app). 모두 push됨.
+- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 f731c4ec, `Builds/Before.app`은 ae4ad4d6.
 - 그 작업 폴더들에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
 - 다시 시작하면 `Tools/hide.sh`를 뒤에서 켠다.
 - 빌드한 게임이 ~/Desktop의 파일을 열면 맥이 허용 창을 띄우고, 그 창이 닫힐 때까지 게임도 유니티도 모두 멈춘다(2026-12-22 18:57~19:49). 창은 사용자만 답한다. 시험 폴더와 벤치는 `Tools/outside.sh`로 ~/Library/Caches/WildCampingRuns에 두고 Logs에는 바로가기만 남긴다.
 
+**f731c4ec 빌드의 시험 (2026-12-23 3시 반)**
+- 통과, WRONG 없음: 단위 시험 273개, first(피라미 21 g), first-pad(피라미 106 g), net. fly와 ledger는 ae4ad4d6에서 통과. 물가 9.5, 9.4 ms(Before 9.6, 10.0).
+- 새로 든 것: 대의 휨과 트랙패드 휠이 초당 장면 수와 상관없음(ae4ad4d6), 늘어진 시간은 감는 동안 멈추기만 하고 줄이 팽팽해져야 0이 됨(f731c4ec: 톡톡 감아 영영 버티던 빈틈).
+- 30, 60, 120에서 낚시는 5% 안에서 같다(편집기. FightProbe.Rates, TackleCheck.Frames, FlyFrames). 개울 플라이는 흩어짐이 커서 모르고, 빌드를 30이나 120으로 돌려 보지는 않았다.
+
 **619ae96a 빌드의 시험 (2026-12-23 2시 50분)**
 - 통과, WRONG 없음: 단위 시험 272개, first(무지개송어 0.7 kg), first-pad(피라미 32 g), net, ledger(뱀장어 276 g), tarn. 물가 9.6, 9.6 ms(Before 9.6, 9.5).
 - 새로 든 것(사용자가 정함, 2026-12-23): 감는 동안은 늘어진 줄로 바늘이 빠지지 않음(ce1c8ee7), 휘두른 대에 찌가 날아가지 않음(619ae96a).
-- **아직 플레이용에 없는 것:** ae4ad4d6 (대의 휨과 트랙패드 휠이 초당 장면 수와 상관없게).
 
 **d7088368 빌드의 시험 (2026-12-23 1시 50분)**
 - 통과: 단위 시험 270개, first(피라미 81 g), net과 net-pad. 뜰채를 내려다본 그림 띠에서 물고기가 테를 넘어 그물에 들고, 0.6초에 누른 챙기기는 나온 뒤에 이루어진다. 물가 9.9, 9.5, 9.8, 9.6 ms.

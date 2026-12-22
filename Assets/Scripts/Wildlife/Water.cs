@@ -150,7 +150,17 @@ public class Rings : Creature
         // Ripples on water about this long travel at some 0.7 m/s and die out as they widen.
         float t = o.age / o.life, wide = Mathf.Lerp(0.25f, o.reach, 1 - (1 - t) * (1 - t)) * 2;
         o.decal.regionSize = new Vector2(wide, wide);
-        o.decal.amplitude = o.height * Mathf.Min(1, o.age * 12) * (1 - t) * (1 - t * 0.5f);
+        float height = o.height;
+        // Near the eye the water's mesh is finer than the ripples' heights allow for: a ring as high as it is drawn to read from afar
+        // folds there into black zigzags (its waves, 3.6 to the radius, are only centimetres apart while it is small). So close by
+        // no wave stands steeper than slope 1, about what the mesh there can follow; from 6 to 12 m off it is as high as before, which is where rises are read.
+        if (w.eye)
+        {
+            float wave = wide / 2 / 3.6f, steepest = 1.0f * wave / (2 * Mathf.PI);
+            float near = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6, 12, Flat(o.decal.transform.position, w.eye.transform.position)));
+            height = Mathf.Lerp(height, Mathf.Min(height, steepest), near);
+        }
+        o.decal.amplitude = height * Mathf.Min(1, o.age * 12) * (1 - t) * (1 - t * 0.5f);
     }
 
     public override void Tick(float dt)

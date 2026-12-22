@@ -93,7 +93,7 @@ public class FishingSim
     /// The middle of the net's hoop in the water, in the world; null while it is not in the water.
     public Vector3? Net { get; set; }
     /// How near the middle of the hoop a fish has to come, sideways and above, to be in the net.
-    public const float NetReach = 0.3f;
+    public const float NetReach = 0.3f, NetLead = 0.4f; // m, m/s
     /// From float to hook. Shorter where the water is shallow.
     public float Hang { get; set; } = Leader;
     /// 0 to 1 while a fish holds up the weight under the float.
@@ -462,6 +462,15 @@ public class FishingSim
         Resist(ref fish.Velocity, mass, 0.2f * mass * wet, strength / (FishSpeed * FishSpeed * nature.pace) * wet, h);
         // Between two stones it gives only to a steady, heavy pull, and that is what wears it out.
         if (wedged && hooked && line.Tension < strength * 0.55f) fish.Velocity /= 1 + 14 * h;
+        // A tired fish at the net is led over it by the raised rod: however heavy, it is slid towards the hoop at the pace the rod leads it.
+        // Only with the net in the water (Net), so the fight before is as it was.
+        if (hooked && Net is { } hoop && Stamina <= 0.1f)
+        {
+            var to = hoop - origin - fish.At;
+            to.y = 0;
+            var flat = new Vector3(fish.Velocity.x, 0, fish.Velocity.z);
+            fish.Velocity += (Vector3.ClampMagnitude(to * 1.5f, NetLead) - flat) * Mathf.Min(1, 4 * h);
+        }
     }
 
     /// A tired fish at the feet can be lifted out, however high the rod is held.

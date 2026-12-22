@@ -1379,8 +1379,8 @@ public static class TackleCheck
         angler.Hold = true; for (int i = 0; i < 20; i++) Step();
         angler.Hold = false; for (int i = 0; i < 240; i++) Step();
         var sim = angler.Sim;
-        Call(angler, "Be", Species.Of("무지개송어"), 1.6f);
-        bool on = sim.Hook(sim.FloatPosition + Vector3.down * 0.5f, 1.6f, 30, Species.Of("무지개송어").nature);
+        Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
+        bool on = sim.Hook(sim.FloatPosition + Vector3.down * 0.5f, 2.4f, 36, Species.Of("무지개송어").nature);
         var tired = typeof(FishingSim).GetProperty("Stamina");
         var grip = cam.transform.TransformPoint(new Vector3(-0.28f, -0.42f, 0.3f));
         Debug.Log($"NET kg {angler.Kilograms:0.00}, grip over water {grip.y - (-0.0f):0.00} (shore {shore.y:0.00}), hoop {Call2(angler, "NetHoop")}");

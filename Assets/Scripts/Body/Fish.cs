@@ -15,12 +15,13 @@ public class Fish : MonoBehaviour
     public struct Gait
     {
         public float waves, front, back, grows, beat, glide;
+        public float spin, rolls; // hooked: degrees a second it spins about itself in bursts (an eel), or how far it rolls to and fro (a catfish, a carp)
         public static readonly Gait Trout = new() { waves = 4.4f, front = 1.5f, back = 11, grows = 2, beat = 1, glide = 0.15f };
         public static Gait Of(string kind) => kind switch
         {
-            "eel" => new() { waves = 9.5f, front = 6, back = 12, grows = 0.8f, beat = 0.7f, glide = 0 },          // the whole body in one and a half waves, like a snake
-            "catfish" => new() { waves = 6.3f, front = 2.5f, back = 12, grows = 1.4f, beat = 0.75f, glide = 0.3f },  // long, slow, broad swings of a soft body
-            "carp" or "crucian" => new() { waves = 4, front = 1.2f, back = 9, grows = 2, beat = 0.85f, glide = 0.5f }, // deep bodies: short beats and long glides
+            "eel" => new() { waves = 9.5f, front = 6, back = 12, grows = 0.8f, beat = 0.7f, glide = 0, spin = 520 },          // the whole body in one and a half waves, like a snake
+            "catfish" => new() { waves = 6.3f, front = 2.5f, back = 12, grows = 1.4f, beat = 0.75f, glide = 0.3f, rolls = 75 },  // long, slow, broad swings of a soft body
+            "carp" or "crucian" => new() { waves = 4, front = 1.2f, back = 9, grows = 2, beat = 0.85f, glide = 0.5f, rolls = 35 }, // deep bodies: short beats and long glides
             "minnow" or "smelt" => new() { waves = 4.4f, front = 1.5f, back = 10, grows = 2, beat = 1.35f, glide = 0.4f }, // quick little beats, then a dart and a glide
             "mandarin" => new() { waves = 3.8f, front = 1, back = 12, grows = 2.5f, beat = 0.9f, glide = 0.65f },    // a lurker: stiff body, the tail alone, and long stillness
             "taimen" => new() { waves = 4.6f, front = 1.8f, back = 11, grows = 1.8f, beat = 0.8f, glide = 0.25f },   // big and unhurried
@@ -29,6 +30,7 @@ public class Fish : MonoBehaviour
     }
     Gait gait;
     bool gaitKnown;
+    float spinning, rolled, applied;
 
     const int Bones = 9;
     static readonly string[] names = { "spine_1", "spine_2", "spine_3", "spine_4", "spine_5", "spine_6", "spine_7", "tail_1", "tail_2" };
@@ -170,7 +172,18 @@ public class Fish : MonoBehaviour
         var way = at - lastAt;
         lastAt = at;
         float speed = dt > 0 ? way.magnitude / dt : 0;
-        if (speed > 0.02f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
+        if (!gaitKnown) { gait = Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind); gaitKnown = true; }
+        // How each fights on the line, about its own length: an eel spins in bursts to throw the hook, a catfish rolls heavily to and fro, a carp turns its flank.
+        float hooked = Mathf.Clamp01((fight - 0.25f) * 3);
+        if (gait.spin > 0) spinning += gait.spin * hooked * Mathf.SmoothStep(0, 1, Mathf.PerlinNoise(clock * 0.5f, seed + 3) * 2 - 0.7f) * dt;
+        float wanted = gait.rolls * hooked * Mathf.Sin(clock * 2.4f + seed);
+        rolled = Mathf.Lerp(rolled, wanted, 1 - Mathf.Exp(-3 * dt));
+        if (hooked == 0) spinning = Mathf.MoveTowardsAngle(spinning, 0, 200 * dt);
+        // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
+        var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
+        if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
+        applied = spinning + rolled;
+        transform.rotation = facing * Quaternion.Euler(0, 0, applied);
         transform.position = at;
         float yaw = transform.eulerAngles.y;
         turn = Mathf.Lerp(turn, dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / dt, -300, 300) : 0, 1 - Mathf.Exp(-6 * dt));
@@ -217,7 +230,7 @@ public class Fish : MonoBehaviour
         float below = Length * 0.45f;
         if (!hanging)
         {
-            hanging = true;
+            (hanging, applied, spinning, rolled) = (true, 0, 0, 0);
             (hung, flap, nextFlap, flapSide) = (0, 0, 0.25f, 1);
             com = transform.position - transform.forward * below;
             comSpeed = Vector3.zero;
@@ -273,7 +286,7 @@ public class Fish : MonoBehaviour
     /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
     public void Carry(Vector3 at, Quaternion lie, float dt)
     {
-        if (!hanging) { hanging = true; (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
+        if (!hanging) { (hanging, applied, spinning, rolled) = (true, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
         Life = Mathf.Exp(-hung / 25);
         Wet(-dt / 85);
@@ -301,7 +314,7 @@ public class Fish : MonoBehaviour
     }
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
-    public float Flash => Mathf.Clamp01((Mathf.Abs(turn) - 60) / 180);
+    public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
 
     /// How hard it kicks in the hands just now, 0 to 1.
     public float Kick { get; private set; }

@@ -776,14 +776,17 @@ public partial class Angler : MonoBehaviour
 
         int n = Sim.Line.Length;
         line.positionCount = n + 1;
+        // How far the hooked fish is drawn above where the sim has it (the seen stones of a brook); the line's last metre and a half and the hook go with it.
+        raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
         for (int i = 0; i < n; i++)
         {
             var p = Sim.Line[i];
+            if (raised > 0) p.y += raised * Mathf.Clamp01(1 - Vector3.Distance(p, Sim.HookPosition) / 1.5f);
             p.y = Mathf.Max(p.y, GroundAt(p) + 0.005f);
             if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
             line.SetPosition(i, p);
         }
-        line.SetPosition(n, Sim.Lure && (Sim.LineBroken || Bare) ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition);
+        line.SetPosition(n, Sim.Lure && (Sim.LineBroken || Bare) ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition + Vector3.up * raised);
         if (rigHook)
         {
             // The hook hangs from the line by its eye, its bend seen side on; the bait is threaded on the bend.
@@ -811,10 +814,7 @@ public partial class Angler : MonoBehaviour
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
             tookShown = Sim.Fish == FishState.Taking;
-            // In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps it off: drawn over them (Holding.Floor).
-            var drawnAt = Sim.FishPosition;
-            if (Brook.Bed(new Vector2(drawnAt.x, drawnAt.z), out float bed) && bed < waterAt - 0.1f) drawnAt.y = Mathf.Max(drawnAt.y, Mathf.Min(bed + 0.08f, waterAt - 0.03f)); // only ever lifted: a leap stays a leap
-            fish.Swim(drawnAt, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
+            fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom);
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
@@ -1029,7 +1029,7 @@ public partial class Angler : MonoBehaviour
             }
         }
         var swim = Sim.FishVelocity; swim.y = 0;
-        float under = waterAt - Sim.FishPosition.y, fast = swim.magnitude;
+        float under = waterAt - Sim.FishPosition.y - raised, fast = swim.magnitude;
         // At the top a trout shakes its head against the hook, and the water flies off it.
         if (under is > -0.05f and < 0.15f && fish.Shaking > 0.45f && (shakeIn -= dt) < 0)
         {
@@ -1046,6 +1046,11 @@ public partial class Angler : MonoBehaviour
             if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = 5; rings.Drop(back, 0.5f + fish.Length, 0.35f * near); }
         }
     }
+
+    float raised;
+    /// In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps a fish off: how far to lift it so that it
+    /// is drawn over them (as Holding.Floor). Only ever up: a leap stays a leap.
+    float Raised(Vector3 at) => Brook.Bed(new Vector2(at.x, at.z), out float bed) && bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + 0.08f, waterAt - 0.03f) - at.y) : 0;
 
     /// Where the line goes into the water during a fight; with Cutting, for the sound of it slicing through.
     public Vector3 CutAt => cutWas;

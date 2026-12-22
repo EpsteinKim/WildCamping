@@ -296,7 +296,7 @@ public static class Brook
         if (local.y < brink - Slope) return top;
         float floor = Floor + 0.55f + (Noise(local.x / 4, local.y / 4) - 0.5f) * 0.7f + Mathf.Max(0, side - 21) * 0.9f + Mathf.Max(0, local.y - 22) * 0.05f;
         if (local.y < WallAt(local.x) + 1.5f) floor = Floor - 0.6f; // under the rock
-        if (Out(local) is < 0.5f and var out_) floor = Mathf.Lerp(PoolBed(local), floor, Ease(0.05f, 0.5f, out_));
+        if (Out(local) is < 0.5f and var out_) floor = Mathf.Lerp(PoolBed(local), floor, Ease(0.05f, 0.5f, out_)) - 0.15f * Ease(0.2f, 0.1f, out_); // under the model of the bed
         floor = Mathf.Min(natural, floor);
         return local.y < brink ? Mathf.Lerp(top, floor, (local.y - brink + Slope) / Slope) : floor;
     }
@@ -310,7 +310,9 @@ public static class Brook
         // Under the model of the bed, so that it never shows through.
         if (off < k.half + 0.5f) bank -= 0.3f;
         if (natural < 0.2f) far = 1.6f; // no banks out in the lake
-        return Mathf.Lerp(bank, natural, Ease(k.half + Mathf.Min(0.9f, far - 1), k.half + far, off));
+        bank = Mathf.Lerp(bank, natural, Ease(k.half + Mathf.Min(0.9f, far - 1), k.half + far, off));
+        // Behind its first node lies the plunge pool: the stream opens its sill, but heaps up no bank in it.
+        return run == Down && Vector2.Dot(at - run[0].at, run[0].along) < 0 ? Mathf.Min(bank, natural) : bank;
     }
 
     /// Gravel that the stream has carried into the lake.

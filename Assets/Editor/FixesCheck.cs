@@ -28,6 +28,12 @@ public static class FixesCheck
     public static void Ledge()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        BehindFall();
+    }
+
+    /// In the open scene, whatever has been rebuilt in it.
+    internal static void BehindFall()
+    {
         Physics.SyncTransforms();
         var player = GameObject.Find("Player");
         var body = player.GetComponent<CharacterController>();

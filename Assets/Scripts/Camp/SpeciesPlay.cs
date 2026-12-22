@@ -265,7 +265,7 @@ public static partial class CampLifePlay
             var day = FindAnyObjectByType<Day>();
             On<Angler>().enabled = false;
             day.Show(24 + 7);
-            var place = Brook.Place(-4, 15.5f);
+            var place = Brook.Place(-4, 18.8f);
             yield return Go(new(place.x, 0, place.y), new(Brook.Foot.x, Brook.Floor + 1, Brook.Foot.y));
             var life = FindAnyObjectByType<Wildlife>();
             var signs = life.Get<Signs>();

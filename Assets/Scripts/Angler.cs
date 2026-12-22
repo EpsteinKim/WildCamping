@@ -857,7 +857,7 @@ public partial class Angler : MonoBehaviour
         }
         // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
         // The net is raised as the fish would be (Raise), and from Taken the hands take the fish out of the bag.
-        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, Eel ? fish.Neck.position : inBag); ToMouth(n, 1); return; } // line and float stay with the fish in the bag
+        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); float slide = Mathf.SmoothStep(0, 1, netUp / 0.3f); inBag += slid * (1 - slide) + Vector3.up * (0.25f * Mathf.Sin(slide * Mathf.PI)); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, Eel ? fish.Neck.position : inBag); ToMouth(n, 1); return; } // line and float stay with the fish in the bag
         // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);

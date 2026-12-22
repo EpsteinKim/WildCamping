@@ -235,7 +235,8 @@ public class Fish : MonoBehaviour
 
     /// Out of the water, hanging by the mouth at `at`, one flank towards `viewer`. It flaps in bursts that get weaker and rarer.
     /// Lively: as Nature.wriggle, a carp hangs heavy and a trout fights on. A small fish beats faster.
-    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1)
+    /// `byNeck`: `at` is where a hand grips it behind the head (Neck), not the mouth: so an eel is held.
+    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false)
     {
         float below = Length * 0.45f;
         if (!hanging)
@@ -277,17 +278,21 @@ public class Fish : MonoBehaviour
         lastPivot = at;
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist);
+        // A fish shows the viewer its flank; an eel, which bends from side to side all along, its back, so that its curves are seen and not end on.
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? 90 : 0));
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
+        if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 
         // Each burst curls the body one way and back at about four beats a second.
         // Its own beat: a minnow flicks fast, a catfish curls slowly; an eel's waves run all along it.
         float wave = hung * 26 * Mathf.Clamp(Mathf.Sqrt(0.3f / Length), 0.8f, 1.7f) * (writhes ? 0.45f : gait.beat);
-        float along = writhes ? 7 : 1.1f, swing = writhes ? 13 : 10;
+        float along = writhes ? 7 : 1.1f, swing = writhes ? 17 : 10;
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
+            // An eel is never straight: its rear half hooks up towards the wrist, one way and, slowly, the other.
+            if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(14, 26, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.35f) / 0.5f);
         }
         Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(7, 20, Life) + effort * 6) * gait.flare);
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);
@@ -334,6 +339,12 @@ public class Fish : MonoBehaviour
 
     /// The thin part before the tail fin, and the way from there to the head.
     public Pose Stem => new(spine[7].position, Quaternion.LookRotation(spine[5].position - spine[7].position, transform.up));
+
+    /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
+    /// and up is the fish's back. As Stem is for the tail. For the eel above all.
+    public Pose Neck { get { Bind(); return new(spine[0].position, Quaternion.LookRotation(transform.position - spine[0].position, transform.up)); } }
+    /// The body's half thickness there, metres: an eel's is about a fortieth of its length, a deep-bodied fish's far more.
+    public float NeckThick => Length * (Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind).waves > 8 ? 0.024f : 0.06f);
 
     void Bend(float dt, float stiffness, float damping, float nod, float open)
     {

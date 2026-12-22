@@ -318,11 +318,21 @@ public static class InputPlay
                 woods.Near(from, 16, near);
                 return !Enumerable.Range(0, 21).Any(k => { var p = Vector3.Lerp(from, to, k / 20f); return near.Exists(i => woods.IsTree(i) && new Vector2(woods.At(i).x - p.x, woods.At(i).z - p.z).magnitude < 2.5f); });
             }
-            var (stand, target) = CampLifePlay.BrookStands(Ground, Vector3.zero).FirstOrDefault(b => Brook.Drift(b.target).magnitude > 0.35f && Clear(b.stand, b.target) && Clear(b.stand, b.stand + (b.stand - b.target).normalized * 12));
+// 13 m of line goes out, so the water must run on for a rod and a line ahead, not only at the feet.
+            Vector3 stand = default, target = default;
+            foreach (var n in Brook.Down.Where(k => k.s > 180 && k.deep > 0.4f && k.half > 1 && k.speed < 1))
+            {
+                var up = Brook.Down.LastOrDefault(k => k.s < n.s && (k.at - n.at).magnitude > 9);
+                if (up.half < 1 || up.deep < 0.3f) continue;
+                var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f);
+                var (from, to) = (new Vector3(foot.x, 0, foot.y), new Vector3(up.at.x, up.level, up.at.y));
+                var back = Vector3.ProjectOnPlane(from - to, Vector3.up).normalized * 13;
+                if (Clear(from, to) && Clear(from, from + back)) { (stand, target) = (from, to); break; }
+            }
             Expect(stand != default, "a bank at moving water with room for the back cast");
             if (stand == default) yield break;
             yield return Go(stand, target + Vector3.up * 0.6f);
-            Log($"at {stand}, the water runs {Brook.Drift(target).magnitude:0.00} m/s");
+            Log($"at {stand}, casting to {target}, the water there runs {Brook.Drift(target).magnitude:0.00} m/s");
             Expect(angler.Change(Tackle.Fly), "the fly rod in the hand");
             yield return Wait(1.6f);
             var cast = (FlyLine)Of("cast");
@@ -353,7 +363,7 @@ public static class InputPlay
                 for (float begun = Time.time; cast.Casting && Time.time - begun < 5;) yield return null;
                 var flow = Vector3.zero;
                 for (int i = 0; i < cast.Count; i++) flow += cast.Flow[i] / cast.Count;
-                Log($"cast {tries + 1}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s");
+                Log($"cast {tries + 1}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s, the fly {cast.Fly.y - Ground(cast.Fly):0.00} m above the ground");
                 if (cast.Wet && cast.Length > FlyLine.Least + 0.8f && flow.magnitude > 0.2f)
                 {
                     yield return Shot("2-before-mend");

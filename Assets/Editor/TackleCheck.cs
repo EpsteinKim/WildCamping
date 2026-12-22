@@ -1384,10 +1384,10 @@ public static class TackleCheck
         var tired = typeof(FishingSim).GetProperty("Stamina");
         var grip = cam.transform.TransformPoint(new Vector3(-0.28f, -0.42f, 0.3f));
         Debug.Log($"NET kg {angler.Kilograms:0.00}, grip over water {grip.y - (-0.0f):0.00} (shore {shore.y:0.00}), hoop {Call2(angler, "NetHoop")}");
+        typeof(Angler).GetField("netDown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, true); // F: sunk early, or the tired fish comes out at the tip
         for (int i = 0; i < 60 * 40 && Flat(sim.FishPosition - player.transform.position) > 4; i++) { tired.SetValue(sim, 0.05f); angler.Reel = sim.Tension < 6; Step(); }
         angler.Reel = false;
         Debug.Log($"NET hooked {on}, fish {sim.Fish} at {Flat(sim.FishPosition - player.transform.position):0.0} m, net only {sim.NetOnly}");
-        typeof(Angler).GetField("netDown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, true);
         int k = 0;
         Strip("net", 8, 0.4f, () =>
         {

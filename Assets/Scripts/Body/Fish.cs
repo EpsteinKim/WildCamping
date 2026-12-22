@@ -190,7 +190,7 @@ public class Fish : MonoBehaviour
         var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
         if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
         // A fish leans into a quick turn, as a bird banks: its back towards the inside, more the faster it turns.
-        bank = Mathf.Lerp(bank, Mathf.Clamp(turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt));
+        bank = Mathf.Lerp(bank, Mathf.Clamp(-turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt)); // turning right (turn above 0) leans the back right: z below 0
         applied = spinning + rolled + bank;
         transform.rotation = facing * Quaternion.Euler(0, 0, applied);
         transform.position = at;

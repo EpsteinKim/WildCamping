@@ -88,7 +88,7 @@ public static partial class CampLifePlay
         IEnumerator Species_(string what)
         {
             StartCoroutine(Guard());
-            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), "moon" => Moon_(), "spawn" => Spawn_(), "clues" => Clues(), "follow" => Follow(), "alive" => Alive(), _ => CatchKind(Species.All.First(s => s.model == what)) };
+            return what switch { "notebook" => FullNotebook(), "signs" => ShowSigns(), "moon" => Moon_(), "spawn" => Spawn_(), "clues" => Clues(), "follow" => Follow(), "alive" => Alive(), "fights" => Fights(), "lean" => Lean(), "moonlit" => Moonlit(), _ => CatchKind(Species.All.First(s => s.model == what)) };
         }
 
         /// From a place in the water to the nearest standing ground, and how far that is.
@@ -149,7 +149,7 @@ public static partial class CampLifePlay
             var camper = On<Camper>();
             var day = FindAnyObjectByType<Day>();
             var (stand, target, hour) = Place(s.model);
-            day.Show(24 + hour);
+            day.Show(24 + (follow ? 10.5f : hour)); // the shoal following is seen only with the sun high in the water
             angler.bot = true;
             angler.only = s.name;
             if (s.model == "taimen")
@@ -210,7 +210,7 @@ public static partial class CampLifePlay
                 }
                 if (sim.Fish is FishState.Nibbling or FishState.Taking) { highest = Mathf.Max(highest, sim.FloatPosition.y - rest); lowest = Mathf.Min(lowest, sim.FloatPosition.y - rest); }
                 if (sim.Fish == FishState.Hooked && s.name == Species.Eel && !fightShot && Time.time - hooked > 3) { fightShot = true; yield return Shot("eel-fight"); }
-                if (sim.Fish == FishState.Hooked && follow && !followShot && Time.time - hooked > 2) { followShot = true; Look(sim.FishPosition); yield return Wait(0.3f); yield return Shot("follow-1"); yield return Wait(1.5f); yield return Shot("follow-2"); }
+                if (sim.Fish == FishState.Hooked && follow && !followShot && Time.time - hooked > 2) { followShot = true; Look(sim.FishPosition); var h = FindAnyObjectByType<Wildlife>().Get<Holding>(); Log($"follow: hooked {Vector3.Distance(Eye.position, sim.FishPosition):0.0} m off, {-sim.FishPosition.y:0.0} m down; seen in Holding {h.groups.Sum(gr => gr.fish.Count(x => x.Seen))}"); InView(sim.FishPosition, 15, "the hooked crucian"); Expect(h.groups.Sum(gr => gr.fish.Count(x => x.Seen && Vector3.Distance(x.at, sim.FishPosition) < 4)) > 0, "a shoal fish within 4 m of the hooked one"); yield return Sheet("follow", 0.3f, _ => Look(angler.Sim.FishPosition)); }
                 if (sim.Fish == FishState.Taking && Time.time - took > s.nature.keeps.x * 0.75f && Time.time - strike > 1) { strike = Time.time; yield return Shot($"{s.model}-1-take"); angler.Hold = true; yield return null; yield return null; angler.Hold = false; }
                 angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > 12;
                 yield return null;

@@ -223,6 +223,7 @@ public class SketchMap : MonoBehaviour
         ink.style.backgroundImage = shown;
         ink.style.unityBackgroundImageTintColor = new Color(0.13f, 0.125f, 0.13f);
         paper.Write(sheets[0], 100, 70, 800, "걸어 본 땅", 72);
+        foreach (var (text, at, size) in Beside()) paper.Write(root, at.x, H - at.yMax, 900, text, size);
         foreach (var (name, note, at) in words)
         {
             const float whole = 900; // each row stays one line: Compose has made room for it
@@ -234,6 +235,21 @@ public class SketchMap : MonoBehaviour
     }
 
     const int NameSize = 62, NoteSize = 44;
+
+    /// The waters without a drawing, row by row under the heading, over mountains few will walk.
+    static List<(string text, Rect at, int size)> Beside()
+    {
+        var rows = new List<(string, Rect, int)>();
+        float y = 200;
+        void Row(string text, int size, float high) { rows.Add((text, new Rect(100, H - y - high, Length(text) * size * 0.9f + 12, high), size)); y += high; }
+        foreach (var (water, notes) in Diary.Undrawn(Angler.Catches))
+        {
+            Row(water, NameSize, NameSize * 1.1f);
+            foreach (var note in notes) foreach (var line in LastPage.Lines(note, NoteSize, 820)) Row(line, NoteSize, NoteSize * 1.1f);
+            y += 34;
+        }
+        return rows;
+    }
 
     /// Puts the land, the way and the places together, and says where which words go.
     public List<(string name, string note, Rect at)> Compose()
@@ -270,34 +286,40 @@ public class SketchMap : MonoBehaviour
         {
             string note = m.noted.words ?? "", fish = Diary.At(m.noted.name, Angler.Catches);
             if (fish != null) note += (note == "" ? "" : "\n") + fish;
-            var rows = note.Split('\n');
-            return (m.noted.name, note, m.box, wide: Mathf.Max(Length(m.noted.name) * NameSize, rows.Max(Length) * NoteSize) * 0.9f + 12, high: note == "" ? NameSize * 1.1f : NameSize * 0.95f + NoteSize * (0.2f + rows.Length));
+            return (m.noted.name, note, m.box);
         }).ToList();
         var places = new Rect[labels.Count];
+        var notes = new string[labels.Count];
         for (int round = 0; round < 3; round++)
             for (int i = 0; i < labels.Count; i++)
             {
-                var (_, _, box, wide, high) = labels[i];
+                var (name, whole, box) = labels[i];
                 Rect best = default;
                 float least = float.MaxValue;
-                for (int k = 0; k < 8; k++)
+                for (int k = 0; k < 32; k++)
                 {
                     var c = box.center;
-                    float y = (k % 4) switch { 0 => c.y - high / 2, 1 => c.y - high - 24, 2 => c.y + 26, _ => c.y - high / 2 - 50 };
-                    var at = new Rect(k < 4 ? c.x + 32 : c.x - 32 - wide, y, wide, high);
-                    float bad = k * 0.01f;
+                    // In a tight spot the weather goes under the day.
+                    int comma = whole.IndexOf(", ");
+                    string note = k < 16 || comma < 0 ? whole : whole[..comma] + ",\n" + whole[(comma + 2)..];
+                    var rows = note.Split('\n');
+                    float wide = Mathf.Max(Length(name) * NameSize, rows.Max(Length) * NoteSize) * 0.9f + 12, high = note == "" ? NameSize * 1.1f : NameSize * 0.95f + NoteSize * (0.2f + rows.Length);
+                    float y = (k % 8) switch { 0 => c.y - high / 2, 1 => c.y - high - 24, 2 => c.y + 26, 3 => c.y - high / 2 - 50, 4 => c.y - high / 2 + 25, 5 => c.y - high / 2 - 25, 6 => c.y - high / 2 + 50, _ => c.y - high / 2 + 75 };
+                    var at = new Rect(k % 16 < 8 ? c.x + 32 : c.x - 32 - wide, y, wide, high);
+                    float bad = k * 0.01f + (k < 16 ? 0 : 4000);
                     for (int j = 0; j < places.Length; j++) if (j != i) bad += Shared(at, places[j]) * 20;
                     foreach (var m in marks) bad += Shared(at, m.box) * 20 + (m.box != box && Off(at, m.box.center) < Off(at, c) + 30 ? 3000 : 0); // nearer to another drawing it would name that one
                     for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
                     if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
-                    if (bad < least) (least, best) = (bad, at);
+                    if (bad < least) (least, best, notes[i]) = (bad, at, note);
                 }
                 places[i] = best;
             }
+        foreach (var (_, at, _) in Beside()) page.Rub(at, 0.2f);
         for (int i = 0; i < labels.Count; i++)
         {
             page.Rub(places[i], 0.2f);
-            words.Add((labels[i].name, labels[i].note, places[i]));
+            words.Add((labels[i].name, notes[i], places[i]));
         }
         // Where the mountains leave no room, words may lie close over a drawing: it is not rubbed out with the land.
         foreach (var (mark, noted, box) in marks) if (places.Any(r => r.Overlaps(box))) page.Draw(mark.mark, box.center, noted.visited ? 0.9f : 0.36f);

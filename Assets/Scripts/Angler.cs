@@ -64,6 +64,8 @@ public partial class Angler : MonoBehaviour
     /// How far the hook has been drawn from the mouth, 0 to 1, and which way the fish looks.
     public float Drawing => Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 0.1f, Hookless + 0.12f, letting)) : 0;
     public Transform Caught => fish.transform;
+    /// The way the hook leaves the mouth. An eel lies with its head away from the angler: there it comes out to the right, where the hand is.
+    public Vector3 Out => Eel ? (fish.transform.right * 0.85f + fish.transform.forward * 0.5f).normalized : fish.transform.forward;
     /// Which way its head lies in the hands, or will as soon as it is down.
     public Vector3 Heading => Kneeling ? going : fish.transform.forward;
     /// A fish that is kept goes down to the bag in the hands: seconds left of that.
@@ -654,7 +656,7 @@ public partial class Angler : MonoBehaviour
             float t = tucked;
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.33f, -0.44f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-30, 27, 0), t));
         }
-        if (netBlend > 0 && !netted) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
+        if (netBlend > 0) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             float t = Mathf.SmoothStep(0, 1, netBlend);
@@ -813,10 +815,11 @@ public partial class Angler : MonoBehaviour
             life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
         }
         // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
-        if (netted) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (0, inBag); return; }
-        // Lifted over on the line until it hangs in front of the angler.
+        // The net is raised as the fish would be (Raise), and from Taken the hands take the fish out of the bag.
+        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, inBag); return; }
+        // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
-        float t = Mathf.SmoothStep(0, 1, lift);
+        float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);
         if (Big)
         {
             var (at, lie) = Armful();
@@ -833,7 +836,7 @@ public partial class Angler : MonoBehaviour
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
     void ToMouth(int n, float t)
     {
-        var Mouth = this.Mouth + fish.transform.forward * (0.07f * Drawing); // the hook in the fingers
+        var Mouth = this.Mouth + Out * (0.07f * Drawing); // the hook in the fingers
         for (int i = 1; i <= n; i++) line.SetPosition(i, Vector3.Lerp(line.GetPosition(i), Vector3.Lerp(tip, Mouth, i / (float)n), t));
         bobber.position = Vector3.Lerp(bobber.position, Vector3.Lerp(tip, Mouth, 0.5f), t);
     }

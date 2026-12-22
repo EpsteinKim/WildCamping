@@ -71,6 +71,35 @@ public static class MirrorBuilder
         probe.enabled = false; // Mirror switches it on, or the first frames would draw it unasked
     }
 
+    /// What Mirror does when the game runs, for a picture taken without playing. Without it water mirrors the bare sky wherever the screen does not help:
+    /// under rain clouds brown, with a bright rim where the two meet. For one hour a run: after a change of hour all faces but the first keep the old sky.
+    internal static void Take(Camera cam)
+    {
+        var eye = cam.transform.position;
+        var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        foreach (var mirror in Object.FindObjectsByType<Mirror>(FindObjectsSortMode.None))
+        {
+            float high = eye.y - mirror.water.transform.position.y;
+            if (!mirror.water.isActiveAndEnabled || high is < 0 or > 30) continue;
+            var probe = mirror.GetComponent<HDAdditionalReflectionData>();
+            mirror.transform.position = eye + Vector3.down * 2 * high;
+            var box = probe.influenceVolume;
+            box.boxSize = new Vector3(box.boxSize.x, 2 * (high + Mirror.Above), box.boxSize.z);
+            probe.settingsRaw.timeSlicing = false;
+            probe.enabled = true;
+            probe.PrepareCulling();
+            ReflectionProbe.UpdateCachedState(); // or culling still knows the box as it was saved
+            for (int i = 0; i < 10; i++)
+            {
+                (UnityEngine.Rendering.RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                if (i == 5) probe.RequestRenderNextUpdate();
+                // All this is one frame to HDRP, and it draws a probe only once in a frame.
+                typeof(HDProbe).GetField("m_LastStepFrameCount", own).SetValue(probe, -1);
+                cam.Render();
+            }
+        }
+    }
+
     /// Draws a solid thing after the picture that the water mirrors is taken, or the turning view leaves copies of it in the reflection.
     static void AfterWater(Material m)
     {

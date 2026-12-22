@@ -1269,11 +1269,13 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
-    /// The rings of Surface on the lake in real rain, its curtain and drops drawn, at noon and at dusk, with the float 12 m out; and all at once as the eye sees it. Logs/holding/<time>-rings-light, -full.
-    public static void LightRainRings() => RainRings("light", r => r is > 0.2f and < 0.36f);
-    public static void FullRainRings() => RainRings("full", r => r > 0.9f);
+    /// The rings of Surface on the lake in real rain, its curtain and drops drawn, at noon or at dusk, with the float 12 m out; and all at once as the eye sees it. Logs/holding/<time>-rings-light, -full.
+    public static void LightRainRings() => RainRings("light", 12, r => r is > 0.2f and < 0.36f);
+    public static void FullRainRings() => RainRings("full", 12, r => r > 0.9f);
+    public static void LightRainDusk() => RainRings("light", 19.6f, r => r is > 0.2f and < 0.36f);
+    public static void FullRainDusk() => RainRings("full", 19.6f, r => r > 0.9f);
 
-    static void RainRings(string rain, System.Func<float, bool> wanted)
+    static void RainRings(string rain, float hour, System.Func<float, bool> wanted)
     {
         Open();
         Object.FindAnyObjectByType<Trees>().Spawn();
@@ -1304,8 +1306,7 @@ public static class HoldingCheck
         Stand(shore + Vector3.right * 1.5f, shore + Vector3.left * 10);
         Vector3 At(float off, float aside) => new(shore.x - off, 0, shore.z + off * aside);
         float seconds = 40;
-        bool asked = false;
-        foreach (var (hour, when) in new[] { (12f, "day"), (19.6f, "dusk") })
+        string when = hour < 18 ? "day" : "dusk";
         {
             float late = Rain.Late(cam.transform.position);
             clock = Enumerable.Range(2, 2000).Select(d => d * 24.0 + hour).First(c => wanted(Weather.At(c, late).Rain) && Weather.At(c, late).Cloud > 0.95f);
@@ -1313,13 +1314,9 @@ public static class HoldingCheck
             Tell(fire, "LightSmoke", 0f);
             var sky = Weather.Now;
             var spell = Weather.Near(clock);
-            if (!asked)
-            {
-                Tell(drops, "Awake");
-                for (int i = 0; i < 20; i++) Tell(drops, "Chart", cam.transform.position);
-                Tell(drops, "Update"); // asked for once: no frame ends here, and the curtain would be painted over itself
-                asked = true;
-            }
+            Tell(drops, "Awake");
+            for (int i = 0; i < 20; i++) Tell(drops, "Chart", cam.transform.position);
+            Tell(drops, "Update"); // asked for once: no frame ends here, and the curtain would be painted over itself
             Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
             Shader.SetGlobalFloat("_Wetness", sky.Wet);
             Shader.SetGlobalVector("_Spell", new Vector4((float)(clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
@@ -1346,6 +1343,7 @@ public static class HoldingCheck
                 File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
             }
             void Tick(float t) { for (; t > 0; t -= Dt) life.Tick(Dt); }
+            MirrorBuilder.Take(cam);
             Shot($"{when}-float-12m", way, 12, 24);
             foreach (var off in new[] { 8f, 15f, 25f })
             {

@@ -223,8 +223,14 @@ public static class ShoreCheck
     /// Rain on the open lake from the reeds: afternoon, early morning, night, and the morning a little later.
     public static void Matte() => Strip("reeds-wet-rain", 38.8, 222.5, 1581.5, 222.9);
 
+    public static void MatteNoon() => Strip("reeds-wet-rain", 38.8);
+    public static void MatteDawn() => Strip("reeds-wet-rain", 222.5);
+    public static void MatteNight() => Strip("reeds-wet-rain", 1581.5);
+
     /// The tarn, on which the curtain lays no grey.
-    public static void MatteTarn() => Strip("tarn-wet-rain", 38.8, 222.5);
+    public static void TarnNoon() => Strip("tarn-wet-rain", 38.8);
+    public static void TarnDawn() => Strip("tarn-wet-rain", 222.5);
+    public static void TarnClear() => Strip("tarn", Enumerable.Range(2, 200).Select(d => d * 24 + 6.5).First(c => Weather.At(c).Cloud < 0.05f && Weather.At(c).Rain == 0));
 
     static double[] moments;
     static void Strip(string name, params double[] hours)
@@ -330,6 +336,7 @@ public static class ShoreCheck
                 }
                 else if (night) Tell(Object.FindAnyObjectByType<Lantern>(), "Light", false);
             }
+            if (moments == null || moments.Length == 1) MirrorBuilder.Take(cam); // without it, in a strip of several hours, still water is browner under cloud than in the game
             Tell(fall, "Light", true);
             var plants = ShallowsCheck.Plant(shallows, from);
             if (turn > 0 && moments[turn] != moments[turn - 1]) HDCamera.GetOrCreate(cam).Reset(); // day's light left in the history glows at night

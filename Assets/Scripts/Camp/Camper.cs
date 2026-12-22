@@ -142,9 +142,12 @@ public class Camper : MonoBehaviour
         Bend(dt);
         Held[0] = Held[1] = null;
 
-        var spot = walker.HandsFull ? null : Looked();
+        // With the rod put away the fight would stand still: until it is over nothing in camp is seen, taken up or opened.
+        bool fights = HandsFree && angler && angler.Fighting;
+        if (fights) turn = tab = thermos = false;
+        var spot = walker.HandsFull || fights ? null : Looked();
         bool rod = HandsFree && !walker.HandsFull;
-        foreach (var c in chores) rod &= !c.Wants(spot);
+        foreach (var c in chores) rod &= fights || !c.Wants(spot);
         if (angler && angler.enabled != rod) angler.enabled = rod;
         if (walker.HandsFull) return;
 
@@ -152,7 +155,7 @@ public class Camper : MonoBehaviour
         var chore = Busy;
         string offer = chore ? chore.Offer(spot) : "";
         if (!chore && HandsFree && sit is 0 or 1)
-            foreach (var c in chores) if ((offer = c.Offer(spot)) != "") { chore = c; break; }
+            foreach (var c in chores) if ((!fights || c is Anchoring) && (offer = c.Offer(spot)) != "") { chore = c; break; } // the anchor leaves the rod in the hand
         if (!chore) offer = Offer(spot);
         if (flask && HandsFree) offer += flask.Aside(spot);
         if (offer != "") Hint.Offer(offer);

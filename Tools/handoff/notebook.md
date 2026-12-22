@@ -36,7 +36,7 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - "지난 며칠" begins each day with what mattered: a first, the biggest so far (by a tenth, after three), a big one lost, five or more from one place, nothing landed. The other fish are only counted. Ordinary days older than yesterday are left out; the evening sky is noted only on a day with nothing else.
 - New keys in `Diary.Seen`: "cast" (a day with a line in the water, so an empty day can be told), "lost near" / "lost broke" / "lost threw" (a hooked fish of 1 kg or more, `Notebook.Fished`, called first in `Angler.On`; near = under 5 m of line), "idea <key>".
 - `Diary.Idea`: one line under "내일"/"오늘" when the signs give fewer than three. Only from this journey: a glimpsed kind not met (never named), a visited water without a catch, an old fish seen rolling, a kind not met for five days, dawn, night, the dry fly. It is the same all day, the one longest unwritten comes next, and none returns within three days (then the line is left out).
-- Days 11 to 20 of a made-up season are in DiaryTests.TheEveningsOfTheSecondTenDaysAreNotAlike; its log prints the leaf's words ("DIARY").
+- Days 11 to 40 of a made-up season are in DiaryTests.TheEveningsUpToTheFortiethAreNotAlike; its log prints the leaf's words ("DIARY").
 - What was learnt moved to the left page, below the days: the days give way first, down to three. Before, it was the first thing to go.
 - The fullest leaf (spread-13 of NotebookCheck.Pages) fits. What does not fit is left out, never made smaller.
 - Weak: in that fullest case only two of the things learnt are shown, and the second old fish's trail is left out. The lost lines have not been seen in a built game.
@@ -47,3 +47,4 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - Map labels have more positions to choose from, and in a tight spot the weather goes under the day: the north wall's note no longer touches the pond.
 - Asked `method` to change the hint "notebook" to "N  낚은 것과 본 것을 적는 수첩".
 - The book is finished: it should stay thin enough to read in a minute by the fire. Do not add to it.
+- Days 21 to 40, read as text: no evening is empty. Mended: the new moon is told on its first and last night, not on all five; a kind long not met has two shapes; both old fish away are one sentence; an old fish lost is not told as seen the same day too.

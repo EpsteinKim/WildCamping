@@ -972,6 +972,14 @@ def kinds():
         put(x, bubble(rng.uniform(140, 260), 0.25, 0.05, 0.35), 0.01, 1)
         save(f"Water/slap_{i}", edges(put(x, bubble(rng.uniform(380, 600), 0.2, 0.02), rng.uniform(0.06, 0.12), 0.4), 0.003, 0.12), -26)
 
+    # A ptarmigan croaking on the stony slopes round the tarn at dawn and dusk (NPS, Denali, public domain).
+    ptarmigan = nps + "ptarmigan.mp3"
+    if not os.path.exists(ptarmigan):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-PtarmaginDENA.mp3", ptarmigan + ".part")
+        os.rename(ptarmigan + ".part", ptarmigan)
+    for i, (a, b) in enumerate(((0.5, 1.6), (1.8, 5.2))):  # a short croak, and the long rattling call
+        save(f"Ambience/ptarmigan_{i}", edges(denoise(band(load(ptarmigan, a, b), 250, 4000)), 0.05, 0.3), -24)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

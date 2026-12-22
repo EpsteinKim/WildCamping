@@ -302,7 +302,8 @@ public class Fish : MonoBehaviour
     }
 
     /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
-    public void Carry(Vector3 at, Quaternion lie, float dt)
+    /// `curl`: degrees at each joint, all one way, as a fish lying in a net's bag is bent by it; it then starts afresh each time (no kick).
+    public void Carry(Vector3 at, Quaternion lie, float dt, float curl = 0)
     {
         if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
@@ -316,10 +317,11 @@ public class Fish : MonoBehaviour
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t);
+            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t) + curl;
         }
         Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(6, 16, Life) + Kick * 5);
         Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5);
+        if (curl != 0) hanging = false; // out of the bag into a hand, Hang or Carry begins afresh from where it lies
     }
 
     /// Mouth and gill covers in turn: the mouth opens to draw water (or air), then closes while the covers lift to let it out.

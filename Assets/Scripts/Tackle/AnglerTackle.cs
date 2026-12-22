@@ -283,8 +283,10 @@ public partial class Angler
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             Piece("spoon", spoon, looks);
             Piece("minnow", minnowLure, looks);
-            looks["cord"] = Paint(whiteSkin, new Color(0.13f, 0.16f, 0.11f), 0.15f); // dark green knotted cord
+            looks["cord"] = netCord = Paint(whiteSkin, NetCordDry, 0.15f); // pale knotted cord, which reads against stones
+            looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
+            netBag = Piece("netbag", net, looks);
             net.gameObject.SetActive(false);
         }
         else

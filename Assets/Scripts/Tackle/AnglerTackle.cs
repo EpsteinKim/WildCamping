@@ -717,7 +717,8 @@ public partial class Angler
     int lureCasts;
     bool bedded; // the spoon has reached the bed since this cast
     bool wasReeling;
-    Style style;
+    Style style, lastStyle;
+    float styleHeld;
 
     /// Reads how the lure is being worked over the last few seconds (Retrieve) and tells the fish following it.
     void Work(float dt, bool pressed, Vector3 at)
@@ -729,6 +730,9 @@ public partial class Angler
         if (pressed && Sim.Fish == FishState.None) twitches++;
         wasReeling = Reel;
         style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - GroundAt(at));
+        // The first time each way of working it is kept up for a while, it is named: the four ways are learnt by doing them, not from a list.
+        (styleHeld, lastStyle) = (style == lastStyle ? styleHeld + dt : 0, style);
+        if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && Hint.First("style " + (int)style)) Hint.Say("지금 감는 법: " + Retrieve.Names[(int)style]);
         if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
         // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
         if (!Wooden && splashed && !bedded && at.y <= GroundAt(at) + 0.05f)

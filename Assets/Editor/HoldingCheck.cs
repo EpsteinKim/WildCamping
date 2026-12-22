@@ -146,13 +146,13 @@ public static class HoldingCheck
             Object.DestroyImmediate(plants);
             Must(true, $"{name}: seen {string.Join(" ", g.fish.Select(f => f.sight.seen.ToString("0.00")))}, dark {g.fish[0].sight.dark}, sun {sun}, eye {cam.transform.position}");
         }
-        // The lake from the open shore below the camp, standing: a trout three metres out, morning and evening.
+        // The lake from the open shore below the camp, standing: a trout three metres out, morning, noon and evening.
         foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
         var shore = new Vector3(camp.x, 0, camp.z);
         while (Ground(shore) > -0.16f) shore.x -= 0.2f;
         var dry = shore + Vector3.right * 1.6f;
         var out3 = shore + Vector3.left * 3;
-        foreach (float hour in new[] { 8.5f, 17.5f })
+        foreach (float hour in new[] { 8.5f, 12, 17.5f })
         {
             Set(hour);
             Clear();
@@ -741,6 +741,7 @@ public static class HoldingCheck
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         life = Object.FindAnyObjectByType<Wildlife>();
         Save.Clock = () => clock;
+        GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>().absorptionDistance = 12; // as WorldBuilder now builds it; the saved scene may be older
         Wildlife.Hour = () => (float)(clock % 24);
         Object.FindAnyObjectByType<Shallows>().Sow();
         angler = player.GetComponent<Angler>();

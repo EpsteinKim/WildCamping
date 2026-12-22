@@ -104,26 +104,28 @@ public class Fish : MonoBehaviour
     {
         this.tint = tint;
         shownVeil = -1;
-        Veil(veil);
+        Veil(veil, shownBrown, bottom);
     }
 
     Color tint = Color.white;
     Color[] colours;
-    float veil, shownVeil = -1;
-    // What a fish lost in glare or dusk takes on: the water itself.
-    static readonly Color Water = new(0.05f, 0.1f, 0.1f);
+    float veil, shownVeil = -1, bottom = 9;
+    // What a fish lost in glare or dusk takes on: over the deep the water itself; in the clear shallows the stones it lies over, so that it
+    // fades into the bed and does not turn into a dark cut-out on it.
+    static readonly Color Water = new(0.05f, 0.1f, 0.1f), Bed = new(0.3f, 0.28f, 0.23f);
 
     /// 0 plain to see, 1 gone into the water: its colours go over to the water's (Holding, from Wary.Sight).
     public void Veil(float hidden) => Veil(hidden, 0);
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
-    public void Veil(float hidden, float brown)
+    /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
+    public void Veil(float hidden, float brown, float bottom = 9)
     {
         veil = hidden;
-        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f) return;
-        (shownVeil, shownBrown) = (hidden, brown);
+        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f) return;
+        (shownVeil, shownBrown, this.bottom) = (hidden, brown, bottom);
         Own();
-        var into = Color.Lerp(Water, Muddy, Mathf.Clamp01(brown * 1.5f));
+        var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
         for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden));
     }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
@@ -186,7 +188,12 @@ public class Fish : MonoBehaviour
         float hooked = Mathf.Clamp01((fight - 0.25f) * 3);
         if (gait.spin > 0) spinning += gait.spin * hooked * Mathf.SmoothStep(0, 1, Mathf.PerlinNoise(clock * 0.5f, seed + 3) * 2 - 0.7f) * dt;
         float wanted = gait.rolls * hooked * Mathf.Sin(clock * 2.4f + seed);
-        rolled = Mathf.Lerp(rolled, wanted, 1 - Mathf.Exp(-3 * dt));
+        // A hooked trout and its kin flash: in a hard turn or a burst of head shakes it twists onto its side for a moment, and the flank catches the sky.
+        float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
+        bool twists = gait.spin == 0 && gait.rolls == 0;
+        if (twists) wanted += hooked * (Mathf.Clamp01((Mathf.Abs(turn) - 50) / 150) * -Mathf.Sign(turn) * 60
+            + Mathf.Clamp01(fight * (Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * 4) * (Mathf.PerlinNoise(seed + 5, clock * 0.4f) > 0.5f ? 50 : -50));
+        rolled = Mathf.Lerp(rolled, wanted, 1 - Mathf.Exp(-(twists ? 9 : 3) * dt));
         if (hooked == 0) spinning = Mathf.MoveTowardsAngle(spinning, 0, 200 * dt);
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
         var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
@@ -208,8 +215,7 @@ public class Fish : MonoBehaviour
         // Some kinds beat in bursts and glide between them; a fighting fish never glides.
         float burst = Mathf.SmoothStep(0, 1, Mathf.PerlinNoise(clock * 0.6f, seed + 7) * 1.6f - 0.3f);
         strength *= Mathf.Lerp(1, 0.2f + 0.8f * burst, gait.glide * Mathf.Clamp01(1 - fight * 3));
-        // A fighting fish also shakes its whole body, in bursts.
-        float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
+        // A fighting fish also shakes its whole body, in bursts (shake, above).
         Shaking = Mathf.Abs(shake) * (gait.spin > 0 || gait.rolls > 0 ? 0 : 1); // trout and their kin shake their heads; the others spin or roll instead
         for (int k = 0; k < Bones; k++)
         {

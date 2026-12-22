@@ -808,7 +808,7 @@ public partial class Angler : MonoBehaviour
             tookShown = Sim.Fish == FishState.Taking;
             fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
-            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0);
+            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom);
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
@@ -863,11 +863,18 @@ public partial class Angler : MonoBehaviour
         if (walker.Seated && !Rower.Under) return false;
         float level = Still(transform.position + transform.forward);
         if (transform.position.y - level > 0.45f) return false;
-        // In a boat that looks to its bow the water is at the sides.
-        foreach (float turn in Rower.Under ? new[] { 0f, 45, -45, 90, -90 } : new[] { 0f })
-            for (float far = 0.6f; far < 1.55f; far += 0.1f)
+        // From a boat straight over its side, the one looked to: askew, one arm would go through the planks. And far enough out for both shoulders to clear the rail.
+        var ways = new[] { transform.forward };
+        if (Rower.Under)
+        {
+            var side = Flat(Rower.Under.transform.right).normalized;
+            if (Vector3.Dot(side, transform.forward) < 0) side = -side;
+            ways = new[] { side, -side };
+        }
+        foreach (var way in ways)
+            for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.55f; far += 0.1f)
             {
-                at = transform.position + Quaternion.Euler(0, turn, 0) * transform.forward * far;
+                at = transform.position + way * far;
                 if (level - GroundAt(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
                 at.y = level;
                 return true;
@@ -908,7 +915,7 @@ public partial class Angler : MonoBehaviour
     Vector3 Knees()
     {
         float far = Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z));
-        if (Rower.Under) return new(0, 0.9f, far - 0.12f);
+        if (Rower.Under) return new(0, 0.76f, far - 0.35f);
         return new(0, Mathf.Max(0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(far - 0.36f, 0.2f, 1.1f));
     }
 
@@ -944,7 +951,7 @@ public partial class Angler : MonoBehaviour
         if (letting < free)
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
-            var at = Vector3.Lerp(snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t);
+            var at = Vector3.Lerp(snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t + (Rower.Under ? 0.3f * Mathf.Sin(t * Mathf.PI) : 0)); // over the rail
             // Reviving in still water: moved gently forwards and back so water runs over the gills.
             if (reviving > 0 && float.IsNaN(Brook.Level(bank))) at += going * (Mathf.Sin(letting * 1.6f) * 0.035f * t);
             if (t < 0.12f && Eel) fish.Hang(at + nape, eye.position, dt, Who.nature.wriggle, true); else fish.Rest(at, going, dt);

@@ -35,6 +35,7 @@ public static class LandingCheck
         Object.FindAnyObjectByType<Day>().Show(hour);
         Physics.SyncTransforms();
         cam = Camera.main;
+        GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>().absorptionDistance = 12; // as WorldBuilder now builds it; the saved scene may be older
         rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         int n = 1;
         while (Directory.Exists(folder = $"Logs/landing/{n:00}")) n++;
@@ -511,13 +512,84 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
-    public static void Hold()
+    /// Why a hooked trout under the water is one even dark shape: from the walker's eye, zoomed, flat and rolled to either side, as it is,
+    /// dry, and without its mask map; then the same in the air at arm's length. Also the mean of each channel of the scan's mask.
+    public static void Flank()
     {
-        Open(33.5);
-        Land("잉어", 4.5f, 3); Shot("1-carp");
-        Land("빙어", 0.018f, 3); Shot("2-smelt");
-        Land("열목어", 1.9f, 3); Release(); Step(4); Shot("3-lenok-held-in-water");
-        Step(12);
+        Open(11.5);
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var edge = player.transform.position;
+        for (int i = 0; i < 400 && Ground(edge) > 0.02f; i++) edge.x -= 0.1f;
+        var shallow = edge; for (int i = 0; i < 400 && Ground(shallow) > -0.6f; i++) shallow.x -= 0.1f;
+        var stand = shallow + Vector3.right * 4; stand.y = Ground(stand);
+        player.transform.position = stand;
+        Physics.SyncTransforms();
+        var fishAt = new Vector3(shallow.x, -0.15f, shallow.z);
+        var f = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>("Assets/Art/Fish/trout.prefab"));
+        f.Weigh(1);
+        for (int i = 0; i < 60; i++) f.Swim(fishAt, 0.3f, 1 / 60f);
+        var flat = f.transform.rotation;
+        var skins = f.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Distinct().ToArray();
+        var mask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Fish/trout_m.png");
+        var readable = new RenderTexture(256, 256, 0); Graphics.Blit(mask, readable); RenderTexture.active = readable;
+        var small = new Texture2D(256, 256, TextureFormat.RGBA32, false); small.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); RenderTexture.active = null;
+        var px = small.GetPixels(); Debug.Log($"LANDING trout mask mean r {px.Average(c => c.r):0.00} g(ao) {px.Average(c => c.g):0.00} b {px.Average(c => c.b):0.00} a(smooth) {px.Average(c => c.a):0.00}, g below 0.5 on {px.Count(c => c.g < 0.5f) * 100 / px.Length}%");
+        Debug.Log($"LANDING skins: {string.Join(", ", skins.Select(m => $"{m.name} smooth {m.GetFloat("_Smoothness"):0.00} coat {m.GetFloat("_CoatMask"):0.00} base {m.GetColor("_BaseColor")}"))}");
+        var dryField = typeof(Fish).GetMethod("Wet", BindingFlags.NonPublic | BindingFlags.Instance);
+        var eye = cam.transform.position;
+        void Four(string where, Vector3 at, Vector3 from, float lens)
+        {
+            f.transform.position = at;
+            cam.transform.position = from; cam.transform.LookAt(at + f.transform.forward * -0.2f * f.Length);
+            foreach (var (name, roll) in new[] { ("flat", 0f), ("roll-to-eye", -70f), ("roll-away", 70f) })
+            {
+                f.transform.rotation = Quaternion.AngleAxis(roll, flat * Vector3.forward) * flat;
+                Shot($"flank-{where}-{name}", 24, lens);
+            }
+        }
+        void Each(string where, Vector3 at, Vector3 from, float lens)
+        {
+            Four(where + "-wet", at, from, lens);
+            dryField.Invoke(f, new object[] { -1f });
+            Four(where + "-dry", at, from, lens);
+            dryField.Invoke(f, new object[] { 1f });
+            var rs = f.GetComponentsInChildren<Renderer>();
+            var keep = rs.Select(r => r.sharedMaterials.Select(m => m.GetTexture("_MaskMap")).ToArray()).ToArray();
+            foreach (var r in rs) foreach (var m in r.sharedMaterials) { m.SetTexture("_MaskMap", null); m.DisableKeyword("_MASKMAP"); }
+            Four(where + "-nomask", at, from, lens);
+            for (int i = 0; i < rs.Length; i++) for (int j = 0; j < keep[i].Length; j++) { rs[i].sharedMaterials[j].SetTexture("_MaskMap", keep[i][j]); rs[i].sharedMaterials[j].EnableKeyword("_MASKMAP"); }
+        }
+        if (System.Environment.GetCommandLineArgs().Contains("-materials")) { Each("water", fishAt, eye, 9); Each("air", eye + new Vector3(-0.7f, -0.35f, 0), eye, 40); }
+        // What Glimpse's veil does to it over the stones: towards the dark water as now, or towards the bed's own colour.
+        f.transform.position = fishAt; f.transform.rotation = flat;
+        cam.transform.position = eye; cam.transform.LookAt(fishAt);
+        foreach (var (name, into) in new[] { ("water", new Color(0.05f, 0.1f, 0.1f)), ("bed", new Color(0.3f, 0.28f, 0.23f)) })
+            foreach (var h in new[] { 0f, 0.4f, 0.8f })
+            {
+                foreach (var m in f.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials)) m.SetColor("_BaseColor", Color.Lerp(Color.white, into, h));
+                Shot($"veil-{name}-{h}", 24, 14);
+            }
+        foreach (var m in f.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials)) m.SetColor("_BaseColor", Color.white);
+        // Then hooked and fighting, zigzagging 15 cm down, seen from the eye through a long lens: the flank should flash on the turns.
+        foreach (var (kind, veiled) in new[] { ("trout", 0f), ("trout", 0.5f), ("char", 0f), ("carp", 0f) })
+        {
+            var g = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{kind}.prefab"));
+            g.Weigh(kind == "carp" ? 1.5f : 1);
+            f.gameObject.SetActive(false); f = g;
+            float clock = 0;
+            Vector3 Path(float t) => fishAt + new Vector3(-0.4f * t, 0, 0.7f * Mathf.Sin(t * 2.2f));
+            cam.transform.position = eye; cam.transform.LookAt(fishAt); cam.fieldOfView = 14;
+            for (; clock < 1; clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f);
+            g.Veil(veiled, 0, 0.6f);
+            Strip($"flank-fight-{kind}-veil-{veiled}", step => { for (float t = 0; t < step; t += 1 / 60f, clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f); });
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Seated in the boat on the open lake.
+    static void Board()
+    {
         var boat = Object.FindAnyObjectByType<Boat>();
         typeof(Boat).GetMethod("Awake", Own).Invoke(boat, null);
         boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
@@ -527,6 +599,50 @@ public static class LandingCheck
         cam.transform.localPosition = Vector3.up;
         player.transform.SetPositionAndRotation(seat + Vector3.down, Quaternion.Euler(0, -90, 0));
         Step(1);
+    }
+
+    /// A fish under half a kilo kept, and a cast begun at once after keeping one; then a carp, a trout and a minnow held in the boat, let go over its side, and kept.
+    public static void BoatStrips()
+    {
+        Open(33.5);
+        void Keeps(string name, bool cast)
+        {
+            Step(1.5f);
+            cam.transform.localRotation = Quaternion.Euler(14, 0, 0);
+            angler.Hold = true; Step(1 / 60f); angler.Hold = false; Step(1 / 60f);
+            angler.Hold = cast;
+            int k = 0;
+            Strip(name, s => { if (++k == 7) angler.Hold = false; Step(0.1f); });
+            Debug.Log($"LANDING {name}: line {angler.Sim.LineLength:0.0} m out");
+            Step(12);
+        }
+        Land("무지개송어", 0.3f, 0.6f); Keeps("kept-small", false);
+        Land("무지개송어", 0.8f, 0.6f); Keeps("kept-then-cast", true);
+        Board();
+        var boat = Object.FindAnyObjectByType<Boat>();
+        foreach (var (kind, kg) in new[] { ("잉어", 3.5f), ("무지개송어", 0.8f), ("피라미", 0.06f) })
+        {
+            cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+            Land(kind, kg, 0.6f);
+            Strip($"boat-hold-{Species.Of(kind).model}", s => Step(s));
+            Step(0.5f); Release();
+            int n = 0;
+            Strip($"boat-water-{Species.Of(kind).model}", s => Step(++n < 5 ? 0.33f : 1)); // the way over the rail closely
+            Debug.Log($"LANDING {kind}: fish {boat.transform.InverseTransformPoint(Of<Fish>(angler, "fish").transform.position)}, eye {boat.transform.InverseTransformPoint(cam.transform.position)} in the boat's space");
+            Step(12);
+        }
+        Land("무지개송어", 0.8f, 0.6f); Keeps("boat-kept", false);
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    public static void Hold()
+    {
+        Open(33.5);
+        Land("잉어", 4.5f, 3); Shot("1-carp");
+        Land("빙어", 0.018f, 3); Shot("2-smelt");
+        Land("열목어", 1.9f, 3); Release(); Step(4); Shot("3-lenok-held-in-water");
+        Step(12);
+        Board();
         Land(Species.Taimen, 6.6f, 3); Shot("4-taimen-boat");
         Release(); Step(5); Shot("5-taimen-let-go");
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));

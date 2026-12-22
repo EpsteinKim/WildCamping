@@ -38,6 +38,17 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float3 root = GetAbsolutePositionWS(TransformObjectToWorld(float3(0, 0, 0)));
     float3 here = GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS));
     float3 arm = here - root;
+
+#if defined(_CARD) && defined(ATTRIBUTES_NEED_NORMAL)
+    // Lit as the round crown it stands for: outwards to either side as made, towards the eye in the middle, so that the side one sees is dark when the light is behind it.
+    float3 out3 = TransformObjectToWorldDir(input.normalOS);
+    float2 eye = normalize(_WorldSpaceCameraPos.xz - here.xz + 1e-4);
+    float2 side = float2(-eye.y, eye.x);
+    input.normalOS = TransformWorldToObjectDir(normalize(float3(side.x * dot(out3.xz, side) + eye.x * 0.7, 0.45, side.y * dot(out3.xz, side) + eye.y * 0.7)));
+#endif
+#ifdef _STILL
+    return input; // merged cells have no root per tree for the wind to bend around; at 300 m the sway is not visible
+#endif
     float own = WindHash(root.xz) * 6.283, force = _Wind.z / 8;
     float gust = Gust(root.xz, time);
 
@@ -72,6 +83,11 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     move.y = -lean * lean / max(2 * height, 1) + force * out_ * bob * (0.3 + gust);
     move.xz += _Wind.xy * force * out_ * bob * 0.5;
 
+#if defined(_CARD) && SHADERPASS == SHADERPASS_SHADOWS
+    // A tree of crossed cards throws its shadow from behind itself, or every card would lie half in the shadow of the next, with a bright line where they meet.
+    // The foot stays, so that the shadow on the ground begins at the trunk.
+    if (!IsPerspectiveProjection()) move += GetViewForwardDir() * 7 * length(GetObjectToWorldMatrix()._m00_m10_m20) * saturate(height / 8);
+#endif
     input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here + move));
     return input;
 }

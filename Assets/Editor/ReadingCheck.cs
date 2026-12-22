@@ -112,6 +112,7 @@ public static class ReadingCheck
         cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
         Physics.SyncTransforms();
         w.water.deformationRes = WildlifeBuilder.LakeRings;
+        GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>().absorptionDistance = 12; // as WorldBuilder now builds it; the saved scene may be older
         if (wet > 0) Raining(wet); // the scene may be older than the builder
         Debug.Log($"READING deformation {w.water.deformationRes} over {w.water.decalRegionSize}");
         w.Begin();

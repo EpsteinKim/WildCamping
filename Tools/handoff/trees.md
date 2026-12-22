@@ -1,0 +1,14 @@
+# trees: the far firs look like the near ones
+
+Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same cards merged by cell. `Tools/unity.sh TreeCheck.Views "TREES SEEN"` and `TreeCheck.MoreViews` draw brook, meadow and camp at noon, evening and full moon; `TreeCheck.Goal` the same with the third model in place of every card, which is what the cards should look like; `TreeCheck.Cause` changes one thing at a time. Each prints the mean colour of the band the wood stands in.
+
+## What was wrong, and the cure (no vertex, triangle or draw call added)
+1. **Grey:** the cards' normals point up and they are seen edge-on, where even a rough surface mirrors sky and sun. Cure: specular colour black (`Forest.Surface`, `_card` and `_far`).
+2. **Dark wedges with a bright line down the middle:** every card lay in the shadow of the two others; where they meet the shadow bias left a lit strip. Cure: in the shadow pass a card tree stands up to 7 m (times its size) further from the light (`Wind.hlsl`, `_CARD`); its foot stays.
+3. **No shade side:** with sun or moon behind the wood the cards stayed lit. Cure: normals turned in the vertex shader, outwards at the sides and towards the eye in the middle (`_CARD`). The merged cells use the same shader without wind (`_STILL`).
+- Band means, before / after / goal: brook noon 68 64 49 / 53 50 36 / 54 51 38; brook evening 52 44 27 / 44 38 20 / 49 42 24; brook moon 19 24 29 / 15 20 23 / 17 22 26; meadow noon 49 46 36 / 41 39 29 / 42 39 31; meadow evening 41 35 25 / 36 30 21 / 39 33 23; camp evening 27 24 14 / 22 19 10 / 27 23 13.
+- Needs WorldBuilder.Build (the materials) after merging.
+
+## Weak, next
+- The cards are still too solid: round outlines and no light and dark inside the crown. Shade baked into the card pictures and sharper small mips would cure it.
+- Not measured in a build: `deep`, `wood`, `to-wood`, `meadow`. The change from model to card has not been seen while walking.

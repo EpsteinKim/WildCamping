@@ -143,6 +143,84 @@ public static partial class CampLifePlay
             yield return Sheet("alive-tailing", 0.35f);
         }
 
+        /// The water half a metre deep before the camp's shore, and a place on the bank `back` metres from it, the eye on it.
+        IEnumerator ShallowBefore(float back, float deep)
+        {
+            var edge = player.transform.position;
+            for (int i = 0; i < 400 && Ground(edge) > 0.02f; i++) edge.x -= 0.1f;
+            shallow = edge; for (int i = 0; i < 400 && Ground(shallow) > -deep; i++) shallow.x -= 0.1f;
+            yield return Go(shallow + Vector3.right * back, new Vector3(shallow.x, -deep * 0.5f, shallow.z));
+        }
+        Vector3 shallow;
+
+        Fish Body(string kind, float kg)
+        {
+            var shoal = Of<Fish[]>(On<Angler>(), "shoal");
+            var f = Instantiate(shoal[System.Array.IndexOf(Species.Models, kind)]);
+            f.gameObject.SetActive(true);
+            f.Weigh(kg);
+            return f;
+        }
+
+        /// `fish-fights`: each kind on the line just under the surface 4 m off, pulling hard (fight 0.9), as a sheet of 8 frames 0.12 s apart.
+        /// Right: the eel spins about itself, the catfish rolls to show its pale belly and back by turns, the carp turns its flank up, the trout stays upright and shakes its head.
+        IEnumerator Fights()
+        {
+            On<Angler>().enabled = false;
+            FindAnyObjectByType<Day>().Show(24 + 11.5f);
+            yield return ShallowBefore(4, 0.6f);
+            yield return Wait(3);
+            foreach (var (kind, kg) in new[] { ("eel", 0.8f), ("catfish", 1.5f), ("carp", 1.5f), ("trout", 1) })
+            {
+                var f = Body(kind, kg);
+                float t = 0;
+                System.Action<float> pull = dt => { t += dt; f.Swim(new Vector3(shallow.x + Mathf.Sin(t * 0.8f) * 0.4f, -0.15f, shallow.z + Mathf.Cos(t * 0.6f) * 0.5f), 0.9f, dt); };
+                for (float s = 0; s < 2; s += Time.deltaTime) { pull(Time.deltaTime); yield return null; }
+                Look(f.transform.position);
+                yield return Sheet($"fight-{kind}", 0.12f, pull);
+                Destroy(f.gameObject);
+            }
+        }
+
+        /// `fish-lean`: a trout circling to its right just under the surface, seen from behind and above, 8 frames 0.15 s apart.
+        /// Right: its back tips towards the inside of the circle, the right; never outwards.
+        IEnumerator Lean()
+        {
+            On<Angler>().enabled = false;
+            FindAnyObjectByType<Day>().Show(24 + 11.5f);
+            yield return ShallowBefore(3, 0.6f);
+            yield return Wait(3);
+            var f = Body("trout", 1);
+            float a = 0;
+            // Clockwise seen from above (a right turn), 0.6 m round, a full turn in 2.4 s.
+            System.Action<float> circle = dt => { a += dt * 2.6f; f.Swim(new Vector3(shallow.x + Mathf.Sin(a) * 0.6f, -0.2f, shallow.z + Mathf.Cos(a) * 0.6f), 0, dt); };
+            for (float s = 0; s < 2; s += Time.deltaTime) { circle(Time.deltaTime); yield return null; }
+            Look(new Vector3(shallow.x, -0.2f, shallow.z));
+            yield return Sheet("lean-right-turn", 0.15f, circle);
+            Destroy(f.gameObject);
+        }
+
+        /// `fish-moonlit`: trout lying in 0.6 m of clear water 4 m off, at 23:00 under a full moon and under a new one, each 8 frames 0.3 s apart.
+        /// Right: under the full moon the fish are faint grey shapes over the bed, under the new moon nothing; the eye has 12 s to settle.
+        IEnumerator Moonlit()
+        {
+            On<Angler>().enabled = false;
+            var day = FindAnyObjectByType<Day>();
+            var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
+            foreach (float want in new[] { 1f, 0f })
+            {
+                double night = Enumerable.Range(2, 60).Select(d => d * 24 + 23.0).Where(c => Weather.At(c).Cloud < 0.2f).OrderBy(c => Mathf.Abs(Moon.Lit(c) - want)).First();
+                day.Show(night);
+                yield return ShallowBefore(4, 0.6f);
+                var g = holding.Put(Species.Of("무지개송어"), Waters.Lake, new Vector3(shallow.x, -0.35f, shallow.z), 0, Vector3.forward);
+                for (int i = 0; i < 2; i++) holding.Join(g, 0.8f, 8);
+                yield return Wait(12);
+                Look(new Vector3(shallow.x, -0.35f, shallow.z));
+                Log($"moonlit lit {Moon.Lit(night):0.00}: seen {g.fish.Count(x => x.Seen)}, hidden {string.Join(" ", g.fish.Select(x => x.sight.seen.ToString("0.00")))}");
+                yield return Sheet($"moonlit-{(want > 0.5f ? "full" : "new")}", 0.3f);
+            }
+        }
+
         IEnumerator Clues()
         {
             var angler = On<Angler>();

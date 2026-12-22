@@ -40,7 +40,8 @@ public class Music : MonoBehaviour
 
     /// A fish on the line, hard rain or the dark after a fall: no piece begins then.
     bool Hushed => Weather.Now.Rain > 0.4f || falls && falls.Busy || Fighting;
-    bool Fighting => angler && angler.Sim != null && angler.Sim.Fish is FishState.Hooked or FishState.Taking;
+    /// A fish at the bait counts: the plucks, the ledger's bell and the take must come through.
+    bool Fighting => angler && angler.Sim != null && angler.Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Nibbling;
 
     /// Another feature wants a mood now, such as Music.Now.Ask(Mood.View) on a summit. It does not wait for the silence to
     /// end, but it never interrupts a piece or repeats one soon; then the answer is false and nothing changes.

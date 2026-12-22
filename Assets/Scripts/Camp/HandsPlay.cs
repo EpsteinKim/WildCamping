@@ -44,15 +44,20 @@ public static partial class CampLifePlay
         return null;
     }
 
+    /// How far a step in one frame is from going on as before, as a part of what a hand or a swinging line can do in it: over 1 is a jump.
+    /// Not the step itself: a fish swung in from four metres goes 10 m/s, and smoothly.
+    public static float Jump(Vector3 step, Vector3 speed, float dt) => (step - speed * dt).magnitude / (0.05f + 60 * dt * dt);
+
     partial class Runner
     {
-        const float Off = 0.04f, Quick = 5; // m between fingers and body; m/s, the lift from the net goes at 3.5
+        const float Off = 0.04f; // m between fingers and body
 
         enum Grasp { None, Hands, Water, Kept }
         Grasp how;
-        float held, onPole, worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, fastest, longest;
+        float held, onPole, worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, jump, landedFor, burnt;
         int watched, judged, netted;
-        Vector3 mouthWas;
+        Vector3 mouthWas, speed;
+        string jumped = "";
         bool follows, changed;
         Transform[][] fingers;
 
@@ -81,13 +86,19 @@ public static partial class CampLifePlay
             if (!landed && !angler.Kneeling && !angler.Keeping) { (how, follows) = (Grasp.None, false); return; }
 
             var body = angler.Caught;
-            float step = Vector3.Distance(body.position, mouthWas);
-            if (follows)
+            float dt = Mathf.Min(Time.deltaTime, 0.1f); // the game's own longest step
+            var step = body.position - mouthWas;
+            landedFor = follows ? landedFor + dt : 0;
+            if (follows) // in the first step from rest: there the net threw the fish 17 cm aside
             {
-                longest = Mathf.Max(longest, step);
-                fastest = Mathf.Max(fastest, step / Mathf.Min(Time.deltaTime, 0.1f)); // the game's own longest step
+                float beyond = Jump(step, speed, dt);
+                if (beyond > jump)
+                {
+                    var seen = Camera.main.WorldToViewportPoint(body.position);
+                    (jump, jumped) = (beyond, $"the snout, {landedFor:0.00} s after landing, {(angler.Keeping ? "being kept" : angler.Kneeling ? "being let go" : angler.OnNet ? "in the net" : $"on the way to the hands, lifted {angler.Lifted:0.00}")}, {step.magnitude * 100:0.0} cm in {dt * 1000:0} ms after {speed.magnitude * dt * 100:0.0}, {(seen.z > 0 && seen.x is > 0 and < 1 && seen.y is > 0 and < 1 ? "on" : "off")} the picture");
+                }
             }
-            (mouthWas, follows) = (body.position, true);
+            (speed, mouthWas, follows) = (follows ? step / dt : Vector3.zero, body.position, true);
 
             var now = angler.Keeping ? Grasp.Kept
                 : angler.Kneeling ? angler.Drawing >= 1 && angler.Unhooking <= 0 && angler.Opened <= 0 ? Grasp.Water : Grasp.None
@@ -120,9 +131,9 @@ public static partial class CampLifePlay
             Expect(worstLeft < Off && worstRight < Off, $"{what}: hands on the fish, at worst left {worstLeft * 100:0.0}, right {worstRight * 100:0.0} cm off");
             Expect(worstKept < Off, $"{what}: the left hand on the kept fish, at worst {worstKept * 100:0.0} cm off");
             Expect(worstRod < Off + 0.02f, $"{what}: the right hand on the rod, at worst {worstRod * 100:0.0} cm from its middle");
-            Expect(fastest < Quick, $"{what}: no jump, the longest step in a frame {longest * 100:0.0} cm, at most {fastest:0.0} m/s");
+            Expect(jump < 1, $"{what}: no jump, {jump:0.00} of what is allowed at worst: {jumped}");
             if (netted > 0) Expect(worstPole < 0.07f && worstHoop < 0.03f, $"{what}: {netted} frames with the net, the hand at worst {worstPole * 100:0.0} cm from the middle of the pole (4 is a grip), the hoop {worstHoop * 100:0.0} cm from where it catches");
-            (worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, fastest, longest, judged, netted) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            (worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, jump, jumped, judged, netted) = (0, 0, 0, 0, 0, 0, 0, "", 0, 0);
         }
 
         /// 8 frames of the screen itself, `gap` seconds apart: Sheet's own render would start exposure and mirrored water afresh.

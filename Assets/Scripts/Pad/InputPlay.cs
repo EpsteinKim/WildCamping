@@ -280,7 +280,14 @@ public static class InputPlay
         IEnumerator Net()
         {
             FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 11);
-            // A stand `high` over the water with water at least 45 cm deep a pole's length out, searched round the start.
+            // The game's own test (Angler.NetHoop) at the place one ends up standing: the hand under an eye 1.65 m over the feet, the hoop
+            // a little left of the look, more than 22 cm of water under it.
+            bool Reaches(Vector3 feet, Vector3 way)
+            {
+                var grip = feet + Vector3.up * 1.65f + Quaternion.LookRotation(way) * new Vector3(-0.22f, -0.32f, 0.5f);
+                return NetReach.Hoop(grip, 0.015f, Quaternion.Euler(0, -9, 0) * way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f;
+            }
+            // Open ground `low` to `high` over the lake, at most ankle to shin deep in it, with the net's reach and water for the float; searched round the start.
             (Vector3, Vector3)? Stand(float low, float high)
             {
                 var at = player.transform.position;
@@ -289,7 +296,7 @@ public static class InputPlay
                     {
                         var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
                         var p = at + way * d;
-                        if (Ground(p) > low && Ground(p) < high && Open(p) && Ground(p + way * 1.4f) < -0.45f && Ground(p + way * 6) < -0.8f) return (p, way);
+                        if (Ground(p) > low && Ground(p) < high && Ground(p + way * 6) < -0.8f && Open(p) && Reaches(new Vector3(p.x, Ground(p), p.z), way)) return (p, way);
                     }
                 return null;
             }
@@ -306,10 +313,8 @@ public static class InputPlay
                         var p = at + way * d;
                         if (Ground(p) > 1 || !Physics.Raycast(p + Vector3.up * 5, Vector3.down, out var hit, 8, ~0, QueryTriggerInteraction.Ignore) || hit.point.y < low || hit.point.y > high) continue;
                         seen++;
-                        // The game's own test (Angler.NetHoop) at the place one ends up standing: the hand under an eye 1.65 m over the top, the hoop
-                        // a little left of the look, more than 22 cm of water under it; and deep water where the float is cast, ten metres out.
-                        var grip = hit.point + Vector3.up * 1.65f + Quaternion.LookRotation(way) * new Vector3(-0.22f, -0.32f, 0.5f);
-                        if (NetReach.Hoop(grip, 0.015f, Quaternion.Euler(0, -9, 0) * way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f && Ground(hit.point + way * 10) < -1) return (hit.point, way);
+                        // And deep water where the float is cast, ten metres out.
+                        if (Ground(hit.point + way * 10) < -1 && Reaches(hit.point, way)) return (hit.point, way);
                     }
                 Log($"no top {low}-{high} m over the lake with the net's reach in deep water; {seen} tops at that height looked at");
                 return null;
@@ -325,7 +330,7 @@ public static class InputPlay
                 if (round is 0 or 3)
                 {
                     // A rock 0.4 to 0.75 m over the lake as `hands` checked it (CampLifePlay.NetRock), else one by the net's own reach.
-                    var found = round == 0 ? Stand(-0.12f, 0.05f) : OnTop(0.35f, 0.7f);
+                    var found = round == 0 ? Stand(-0.25f, 0.05f) : OnTop(0.35f, 0.7f);
                     Expect(found != null, $"a stand {(round == 0 ? "on the flat shore" : "on a bank half a metre over the water")}: {found}");
                     if (found == null) continue;
                     (stand, way) = found.Value;

@@ -123,7 +123,7 @@ public class FishingSim
     Vector3 tip, heading, wanted;
     float water, mass, strength, depth, timer, tug, slackTime, leaderStrain, stuckFor;
     int nibblesLeft;
-    bool casting, running, wedged, aloft;
+    bool casting, running, wedged, aloft, reeling;
     float leaping;
     Nature nature = Nature.Plain;
     double ahead; // the simulation runs up to one step past the frame, and the frame is blended back from it
@@ -284,6 +284,7 @@ public class FishingSim
         if (reel != 0) casting = false;
         line.Length = Mathf.Clamp(line.Length - reel * h, FishingLine.Shortest, FishingLine.Spool);
 
+        reeling = reel > 0;
         if (Fish != FishState.None) Think(h);
         bool biting = Biting;
 
@@ -300,7 +301,9 @@ public class FishingSim
         Resist(ref bob.Velocity, weight, hold * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);
         bob.Velocity += carried;
         if ((jerking -= h) > 0) bob.Velocity.y = Mathf.Max(bob.Velocity.y, jerk);
+        var free = bob.Velocity;
         if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, weight, 0, h);
+        if (Capped(biting)) bob.Velocity = Vector3.ClampMagnitude(bob.Velocity, Mathf.Max(free.magnitude, FloatTop));
         if (Stuck) bob.Velocity = Vector3.zero;
         bob.Move(h);
         if ((Lure || Ledger) && bob.At.y < Floor && !biting)
@@ -378,8 +381,14 @@ public class FishingSim
             return;
         }
         var held = line.Broken ? Within(bob.At, hook.At, leader) : OnLine(bob.At, tip, reach, hook.At, leader);
-        if (held != bob.At) bob.Put(held, h);
+        if (held != bob.At) { var kept = bob.Velocity; bob.Put(held, h); if (Capped(biting)) bob.Velocity = Vector3.ClampMagnitude(bob.Velocity, Mathf.Max(kept.magnitude, FloatTop)); }
     }
+
+    /// The float on the water is drawn by the line no faster than this, m/s: a rod swung round dragged it 5.9 m in 0.3 s, a turn about 33 m.
+    /// Only the float rod's (float or lead), nothing on, not in the cast, with more than 1.2 m of line out.
+    const float FloatTop = 10;
+    static bool capFloat = true; // the tests compare with and without it
+    bool Capped(bool biting) => capFloat && !Lure && !casting && !biting && line.Length > 1.2f;
 
     void Think(float h)
     {
@@ -443,7 +452,7 @@ public class FishingSim
                 bool slack = line.Tension < 0.2f;
                 // Rest only helps on a slack line: keeping it tight is what tires the fish. Led to the net faster than the reel takes in line, it gets no rest.
                 Stamina = Mathf.Clamp01(Stamina + h * (slack ? Led ? 0 : 0.02f : -((running ? 0.2f : 0.05f) + line.Tension / strength) / nature.tires));
-                slackTime = slack ? slackTime + h : 0;
+                slackTime = slack && !reeling ? slackTime + h : 0; // winding, the angler takes the slack in as fast as he can: it only counts once he stops
                 // Every second it lies wedged without a heavy pull on it, the line chafes deeper into the rock.
                 stuckFor = nature.snags && wedged ? Mathf.Max(0, stuckFor + (line.Tension < strength * 0.35f ? h : -0.5f * h)) : Mathf.Max(0, stuckFor - h);
                 if (stuckFor > SnagLimit) Leave(FishingEvent.Snagged);

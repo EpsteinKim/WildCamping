@@ -1369,10 +1369,15 @@ public static class TackleCheck
     });
 
     /// The landing net: a tired trout of 1.6 kg at the bank, the net sunk before the angler, the rod held up to lead the fish over it, the fish in.
-    public static void Net() => Run("net", 11, () =>
+    public static void Net() => Net(false);
+    /// The same from a bank about half a metre over the water: the angler bends to put the net in.
+    public static void NetBank() => Net(true);
+    static void Net(bool bank) => Run(bank ? "net-bank" : "net", 11, () =>
     {
         var shore = Shore();
-        Stand(shore + new Vector3(-0.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
+        Stand(shore + new Vector3(bank ? 0.3f : -0.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
+        // On a boulder half a metre high at the edge, as in the build (the terrain does not know the rock): the feet raised.
+        if (bank) { player.transform.position += Vector3.up * 0.5f; Physics.SyncTransforms(); Debug.Log($"NET bank: feet {player.transform.position.y:0.00} m over the water"); }
         cam.transform.localPosition = Vector3.up * 1.6f;
         angler.TakeUp(Tackle.Float, true);
         for (int i = 0; i < 90; i++) Step();

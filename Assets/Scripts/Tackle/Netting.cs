@@ -116,7 +116,8 @@ public partial class Angler
     }
 
     /// Where the left hand holds the end of the pole.
-    Vector3 Grip => eye.TransformPoint(new Vector3(-0.22f, -0.32f, 0.5f));
+    /// Free of the pitch of the view, as NetHoop reckons it, and lower as far as the angler bends to reach the water (NetBend) while the net goes in.
+    Vector3 Grip => eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.22f, -0.32f, 0.5f) + Vector3.down * (NetBend * Mathf.SmoothStep(0, 1, netBlend));
 
     /// The middle of the hoop in the water, at the end of the pole from the left hand and a little to the left; null where it cannot reach.
     /// Free of the pitch of the view: looking up or down does not move it, turning and walking do.

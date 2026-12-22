@@ -759,9 +759,10 @@ public partial class Angler
         // The shy ones hear steps and see a shadow, as they do with the float.
         if (chase.State != ChaseState.Taken && comer.shy > 0 && (pace > 1.2f / comer.shy || comer.shy == 1 && last != pond && Shaded(bait)))
         {
-            chase.Leave();
+            Lose();
             Say(pace > 1.2f / comer.shy ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다");
             Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+            return; // or the reasons below would blame the fly or the way it was worked
         }
         bool had = chase.State == ChaseState.Taken;
         followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging;

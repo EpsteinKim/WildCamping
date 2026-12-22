@@ -18,7 +18,7 @@ public class Tying : Chore
     LineRenderer thread;
     Grip grip;
     HandHold onHook, onBobbin;
-    Material feather;
+    Material feather, wood;
     int shade = 1, size = 1;
     Dressing shown;
     float t = -1;
@@ -49,11 +49,11 @@ public class Tying : Chore
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
         onHook = HandHold.Pinch(hook, Vector3.zero, Vector3.forward, InHook * HandHold.ThumbSide(-1));
-        feather = new Material(angler.FlyFeather);
+        if (!feather) feather = new Material(angler.FlyFeather);
         feather.SetColor("_BaseColor", new Color(0.12f, 0.1f, 0.08f)); // the thread
         if (angler.tackle) // a turned wooden bobbin wound with the thread (Tools/make_tackle.py)
         {
-            var wood = new Material(angler.whiteSkin);
+            if (!wood) wood = new Material(angler.whiteSkin);
             wood.SetColor("_BaseColor", new Color(0.55f, 0.4f, 0.24f));
             bobbin = angler.Piece("bobbin", new GameObject("Bobbin").transform, new() { ["spool_wood"] = wood, ["thread"] = feather }).parent;
         }

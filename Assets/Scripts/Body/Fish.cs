@@ -146,6 +146,8 @@ public class Fish : MonoBehaviour
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
         (Life, hanging, moved) = (1, false, false);
+        (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
+        transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
     }
 
@@ -175,7 +177,7 @@ public class Fish : MonoBehaviour
     {
         clock += dt;
         if (dry > 0) Wet(dt * 3);
-        if (!moved) { lastAt = at; moved = true; }
+        if (!moved) { (lastAt, lastYaw) = (at, transform.eulerAngles.y); moved = true; }
         var way = at - lastAt;
         lastAt = at;
         float speed = dt > 0 ? way.magnitude / dt : 0;

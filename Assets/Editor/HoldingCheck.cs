@@ -152,12 +152,12 @@ public static class HoldingCheck
         while (Ground(shore) > -0.16f) shore.x -= 0.2f;
         var dry = shore + Vector3.right * 1.6f;
         var out3 = shore + Vector3.left * 3;
-        foreach (float hour in new[] { 8.5f, 12, 17.5f })
+        foreach (var (hour, minnow) in new[] { (8.5f, false), (12f, false), (12f, true), (17.5f, false) })
         {
             Set(hour);
             Clear();
-            var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, new Vector3(out3.x, 0, out3.z), 0, Vector3.left);
-            holding.Join(trout, 0.6f, 6);
+            var trout = holding.Put(Species.Of(hour == 12 && minnow ? "피라미" : "무지개송어"), Waters.Lake, new Vector3(out3.x, 0, out3.z), 0, Vector3.left);
+            holding.Join(trout, hour == 12 && minnow ? 0.06f : 0.6f, 6);
             Stand(dry, out3);
             for (float t = 0; t < 3; t += Dt) life.Tick(Dt);
             var at = trout.fish[0].at;
@@ -168,7 +168,7 @@ public static class HoldingCheck
             RenderTexture.active = rt;
             var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
-            File.WriteAllBytes($"{folder}/3-lake-{hour}.jpg", image.EncodeToJPG(92));
+            File.WriteAllBytes($"{folder}/3-lake-{hour}{(minnow ? "-minnow" : "")}.jpg", image.EncodeToJPG(92));
             RenderTexture.active = null;
             Must(true, $"lake {hour}: seen {trout.fish[0].sight.seen:0.00}, dark {trout.fish[0].sight.dark}, sun {life.Sunward}, eye {cam.transform.position}, fish {at}");
         }

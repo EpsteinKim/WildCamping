@@ -107,7 +107,7 @@ public static partial class TacklePlay
 
         IEnumerator TakeUp(Tackle to)
         {
-            Expect(angler.Change(to), "change to " + to);
+            Expect(angler.Way == to || angler.Change(to), "change to " + to);
             yield return Wait(0.35f); yield return Shot(to + "-00-change");
             yield return Wait(1.2f);
             Expect(angler.Way == to, "in hand " + to);
@@ -152,6 +152,36 @@ public static partial class TacklePlay
             yield return Shot(name + "-after");
         }
 
+        /// Up the stream, to the middle of the water a full line away, from a bank with no tree within reach of the back cast:
+        /// across the brook the fly lands on the far bank, and under trees every cast is spoiled (2026-12-21).
+        (Vector2 stand, Vector2 aim, float level, float wide) Bank()
+        {
+            var woods = FindAnyObjectByType<Wildlife>().Woods;
+            var near = new System.Collections.Generic.List<int>();
+            bool Clear(Vector2 from, Vector2 to)
+            {
+                woods.Near(new Vector3(from.x, 0, from.y), 16, near);
+                for (float t = 0; t <= 1; t += 0.05f)
+                {
+                    var p = Vector2.Lerp(from, to, t);
+                    if (near.Exists(i => woods.IsTree(i) && Vector2.Distance(new Vector2(woods.At(i).x, woods.At(i).z), p) < 2.5f)) return false;
+                }
+                return true;
+            }
+            foreach (var n in Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+            {
+                var up = Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
+                if (up.half < 1) continue;
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
+                    var back = foot - (up.at - foot).normalized * 13;
+                    if (Clear(foot, up.at) && Clear(foot, back)) return (foot, up.at, up.level, up.half * 2);
+                }
+            }
+            return default;
+        }
+
         IEnumerator Fly(bool pool)
         {
             FindAnyObjectByType<Day>().Show(pool ? 18.6 : 12);
@@ -166,33 +196,7 @@ public static partial class TacklePlay
             }
             else
             {
-                // Up the stream, to the middle of the water a full line away, from a bank with no tree within reach of the back cast:
-                // across the brook the fly lands on the far bank, and under trees every cast is spoiled (2026-12-21).
-                var woods = FindAnyObjectByType<Wildlife>().Woods;
-                var near = new System.Collections.Generic.List<int>();
-                bool Clear(Vector2 from, Vector2 to)
-                {
-                    woods.Near(new Vector3(from.x, 0, from.y), 16, near);
-                    for (float t = 0; t <= 1; t += 0.05f)
-                    {
-                        var p = Vector2.Lerp(from, to, t);
-                        if (near.Exists(i => woods.IsTree(i) && Vector2.Distance(new Vector2(woods.At(i).x, woods.At(i).z), p) < 2.5f)) return false;
-                    }
-                    return true;
-                }
-                Vector2 stand = default, aim = default; float level = 0, wide = 0;
-                foreach (var n in Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
-                {
-                    var up = Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
-                    if (up.half < 1) continue;
-                    foreach (float side in new[] { 1f, -1f })
-                    {
-                        var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
-                        var back = foot - (up.at - foot).normalized * 13;
-                        if (Clear(foot, up.at) && Clear(foot, back)) { (stand, aim, level, wide) = (foot, up.at, up.level, up.half * 2); break; }
-                    }
-                    if (stand != default) break;
-                }
+                var (stand, aim, level, wide) = Bank();
                 Expect(stand != default, "a bank of the brook with room for the back cast");
                 target = new Vector3(aim.x, level, aim.y);
                 yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, level + 0.6f, aim.y));

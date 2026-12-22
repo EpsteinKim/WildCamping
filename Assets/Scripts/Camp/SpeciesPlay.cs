@@ -170,13 +170,15 @@ public static partial class CampLifePlay
                 yield return Wait(0.5f);
                 Log($"eel night {Save.Clock():0.0} h, spate {Spate.At(Save.Clock()):0.00}, ledger {angler.Sim.Ledger}");
             }
+            Holding.Group shoal = null;
+            float nearest = 99;
             if (follow)
             {
                 // A shoal of its kind where the float will fall, as Holding has them: they should come along with the hooked one.
                 var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
                 var home = new Vector3(target.x, -Mathf.Min(0.6f, -Ground(target) * 0.5f), target.z);
-                var g = holding.Put(s, Waters.Lake, home, 0, (stand - target).normalized);
-                for (int i = 0; i < 4; i++) holding.Join(g, 0.3f + 0.1f * i, 4);
+                shoal = holding.Put(s, Waters.Lake, home, 0, (stand - target).normalized);
+                for (int i = 0; i < 4; i++) holding.Join(shoal, 0.3f + 0.1f * i, 4);
             }
             bool fightShot = false, followShot = false;
             var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -212,6 +214,7 @@ public static partial class CampLifePlay
                 if (sim.Fish == FishState.Hooked && s.name == Species.Eel && !fightShot && Time.time - hooked > 3) { fightShot = true; yield return Shot("eel-fight"); }
                 if (sim.Fish == FishState.Hooked && follow && !followShot && Time.time - hooked > 2) { followShot = true; Look(sim.FishPosition); yield return Wait(0.3f); yield return Shot("follow-1"); yield return Wait(1.5f); yield return Shot("follow-2"); }
                 if (sim.Fish == FishState.Taking && Time.time - took > s.nature.keeps.x * 0.75f && Time.time - strike > 1) { strike = Time.time; yield return Shot($"{s.model}-1-take"); angler.Hold = true; yield return null; yield return null; angler.Hold = false; }
+                if (shoal != null && sim.Fish == FishState.Hooked && Time.time - hooked > 2) foreach (var f in shoal.fish) if (f.Seen) nearest = Mathf.Min(nearest, new Vector2(f.at.x - sim.FishPosition.x, f.at.z - sim.FishPosition.z).magnitude);
                 angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > 12;
                 yield return null;
             }
@@ -219,6 +222,7 @@ public static partial class CampLifePlay
             Time.timeScale = 1;
             Log($"{Angler.Catches[^1].kind} {angler.CaughtKg:0.000} kg at {Angler.Catches[^1].where}, {casts} casts, {plucks} plucks, float from {lowest:0.000} to {highest:0.000} m, {leaps} leaps, fight {Time.time - hooked:0} s");
             Expect(Angler.Catches[^1].kind == s.name, "the kind that was meant");
+            if (follow) Expect(nearest < 1.8f, $"the shoal comes along with the hooked one, the nearest to {nearest:0.0} m");
             day.Show(24 + 9.5f);
             yield return Wait(2.2f);
             yield return Big($"{s.model}-2-hand", 1);
@@ -263,7 +267,7 @@ public static partial class CampLifePlay
         IEnumerator ShowSigns()
         {
             var day = FindAnyObjectByType<Day>();
-            On<Angler>().enabled = false;
+            yield return Unarmed();
             day.Show(24 + 7);
             var place = Brook.Place(-4, 15.5f);
             yield return Go(new(place.x, 0, place.y), new(Brook.Foot.x, Brook.Floor + 1, Brook.Foot.y));
@@ -299,8 +303,12 @@ public static partial class CampLifePlay
             (stand, target, _) = Place("carp");
             day.Show(24 + 16);
             yield return Go(stand, target);
-            typeof(Signs).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(signs, 0.5f);
-            yield return Wait(1.8f);
+            var soon = Get<List<(float at, Vector3 where, float reach, float force)>>("soon");
+            int told = 0;
+            for (float t = 0; t < 30 && told == 0; t += Time.deltaTime) { typeof(Signs).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(signs, 0f); yield return null; told = soon.Count; }
+            Expect(told > 0, "the lake shows a fish within half a minute");
+            if (told > 0) Look(soon[0].where);
+            yield return Wait(0.5f);
             yield return Shot("signs-4-carp");
         }
     }

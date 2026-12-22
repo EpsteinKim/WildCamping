@@ -144,6 +144,21 @@ public class SaveTests
 
     /// Quitting with a fish in the hands: in the file it was let go, in the running game nothing is decided yet.
     [Test]
+    public void AFishInTheHandsInASaveFromBeforeComesBackAsLetGo()
+    {
+        Pressure.Taken Half(float x, double hours, bool released = true) => new() { at = new Vector3(x, 0, 0), hours = hours, released = released };
+        Catch Old(double hours) => new() { kind = Species.Old, kg = 4.8f, hours = hours };
+        bool Free(Catch c, params Pressure.Taken[] taken) => Catch.Loaded(new() { c }, new(taken))[0].released;
+        Assert.That(Free(Old(30), Half(1, 30)), "landed and never kept");
+        Assert.That(Free(Old(30), Half(1, 30), Half(1, 30.02)), Is.False, "landed and kept");
+        Assert.That(Free(Old(30), Half(2, 29), Half(1, 30), Half(1, 30.02), Half(3, 31)), Is.False, "kept, among others");
+        Assert.That(Free(Old(30)), Is.False, "from before Pressure, or long forgotten by it");
+        Assert.That(Free(Old(30), Half(1, 30, false)), Is.False, "from the days when a kept fish was one whole entry");
+        var c = Old(30); c.released = true;
+        Assert.That(Free(c, Half(1, 30)), "let go stays let go");
+    }
+
+    [Test]
     public void AFishStillInTheHandsIsSavedAsLetGo()
     {
         var all = new System.Collections.Generic.List<Catch> { new() { kind = "잉어", kg = 2 }, new() { kind = "산천어", kg = 0.6f } };

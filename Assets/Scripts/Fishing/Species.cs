@@ -27,6 +27,15 @@ public struct Catch
         last.released = true;
         return all.SkipLast(1).Append(last).ToList();
     }
+
+    /// From a save. Until 2026-12-22 a fish in the hands at quitting was written as kept. It is told by Pressure: half is added at the landing and the other half,
+    /// at the same place, when the fish is kept. With only the first half it never came into the bag. A catch older than what Pressure remembers stays as it is.
+    public static List<Catch> Loaded(List<Catch> all, List<Pressure.Taken> taken) => all.ConvertAll(c =>
+    {
+        int at = c.released ? -1 : taken.FindIndex(t => t.released && Math.Abs(t.hours - c.hours) < 1e-6);
+        if (at >= 0 && taken.Count(t => t.at == taken[at].at) == 1) c.released = true;
+        return c;
+    });
 }
 
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.

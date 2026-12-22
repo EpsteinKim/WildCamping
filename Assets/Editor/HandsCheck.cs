@@ -66,6 +66,7 @@ public static class HandsCheck
         Call(angler, "Start");
         hands.Setup();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
+        foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
         camper.Begin();
         var p = player.transform.position;
         while (Ground(p) > -0.1f) p.x -= 0.2f;
@@ -113,6 +114,9 @@ public static class HandsCheck
         image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
         RenderTexture.active = null;
         panels.Add(image);
+        // How far each hand is bent against its forearm: past some 60 degrees no wrist goes.
+        var bent = Of<Arm[]>(hands, "arms").Select(a => a.gameObject.activeSelf ? $"{Vector3.Angle(Of<Transform>(a, "hand").position - Of<Transform>(a, "fore").position, a.GetComponentsInChildren<Transform>().First(b => b.name == "middle_1").position - Of<Transform>(a, "hand").position):0}" : "-");
+        Debug.Log($"WRIST {panels.Count} left {string.Join(" right ", bent)}");
         t.SetPositionAndRotation(p, r);
         foreach (var child in held) child.SetParent(t, true);
     }
@@ -193,6 +197,14 @@ public static class HandsCheck
         Watch("rod", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
         angler.Tie(true);
         Watch("lure", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
+        angler.TakeUp(Tackle.Fly, true);
+        Step(1.5f);
+        Set(angler, "fitting", 0.55f); angler.Tie(2);
+        Watch("fly-box", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);
+        angler.TakeUp(Tackle.Float, true);
+        Step(1.5f);
+        Set(angler, "<Ledger>k__BackingField", true); Set(angler, "fitting", 0.55f); Call(angler, "NewRig");
+        Watch("lead", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);
     });
 
     /// As if it had just been drawn to the feet.
@@ -214,14 +226,21 @@ public static class HandsCheck
 
     static void Landing(string kind, float kg)
     {
+        string size = kg < Angler.Heavy ? "small-" : "big-";
         Land(kind, kg);
         float t = 0;
         foreach (float at in new[] { 0.3f, 0.6f, 0.8f, 1, 1.3f, 2.2f }) { Step(at - t); t = at; Seen(); Near(angler.Mouth); }
-        Sheet("landed");
+        Sheet(size + "landed");
         angler.Reel = true; Step(Dt); angler.Reel = false;
         t = 0;
-        foreach (float at in new[] { 0.3f, 0.7f, 1.1f, 1.5f, 1.9f, 2.6f, 4, 4.4f, 5.2f, 6.2f, 7.2f, 8.2f }) { Step(at - t); t = at; Seen(); }
-        Sheet("letting-go");
+        foreach (float at in new[] { 0.3f, 0.7f, 1, 1.3f, 1.5f, 1.65f, 1.8f, 1.95f, 2.1f, 2.4f, 3, 4.2f, 5.2f, 6.2f, 7.2f, 8.2f }) { Step(at - t); t = at; Seen(); }
+        Sheet(size + "letting-go");
+        Step(6);
+        Land(kind, kg);
+        Step(3);
+        Seen(); angler.Hold = true; Step(Dt); angler.Hold = false;
+        foreach (float wait in new[] { 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.4f }) { Step(wait); Seen(); }
+        Sheet(size + "kept");
     }
 
     static void Small() => Run(() => Landing("무지개송어", 0.7f));

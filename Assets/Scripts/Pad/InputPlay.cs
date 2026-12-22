@@ -647,10 +647,9 @@ public static class InputPlay
             Expect(angler.Nymph && mends == 0, "as far as the nymph");
             yield return Shot("1-nymph");
 
-            // Cast out: the same wheel mends.
-            float turn = 0;
+            // Cast out: the same wheel mends. Four strokes, then the line left on the water until it has lain there a moment.
             string tied = angler.FlyName;
-            for (int tries = 0; tries < 5 && mends == 0; tries++)
+            IEnumerator CastOut()
             {
                 for (int stroke = 0; stroke < 4; stroke++)
                 {
@@ -659,30 +658,56 @@ public static class InputPlay
                     while (Time.time - begun < 0.45f || Time.time - begun < 1.7f && cast.Straight < 0.8f) yield return null;
                 }
                 for (float begun = Time.time; cast.Casting && Time.time - begun < 5;) yield return null;
-                var flow = Vector3.zero;
-                for (int i = 0; i < cast.Count; i++) flow += cast.Flow[i] / cast.Count;
-                Log($"cast {tries + 1}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s, the fly {cast.Fly.y - Ground(cast.Fly):0.00} m above the ground");
-                if (cast.Wet && cast.Length > FlyLine.Least + 0.8f && flow.magnitude > 0.2f)
+                for (float wet = 0, begun = Time.time; wet < 1.2f && Time.time - begun < 4;) { wet = cast.Wet ? wet + Time.deltaTime : 0; yield return null; }
+            }
+            Vector3 Current() { var flow = Vector3.zero; for (int i = 0; i < cast.Count; i++) flow += cast.Flow[i] / cast.Count; return flow; }
+
+            // First up the current, as most cast at a brook: the line lies along it, and the wheel says why it does not mend.
+            yield return CastOut();
+            Log($"up the current: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {Current().magnitude:0.00} m/s");
+            yield return Notch(1);
+            Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
+            if (mends == 0) Expect(angler.Note.Contains("가로질러") || angler.Note.Contains("물에 뜬 줄") || angler.Note.Contains("여유"), $"a mend refused says why: \"{angler.Note}\"");
+
+            // Then across the current where the whole line lies on moving water: the brook's places where MendProbe found mends accepted,
+            // turned 120 to 135 degrees from straight upstream towards the water. The landing point is checked to be water before casting.
+            var places = new List<(Vector3 stand, Vector3 way)>();
+            foreach (var n in Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+            {
+                var up = Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
+                if (up.half < 1) continue;
+                foreach (float side in new[] { 1f, -1f })
                 {
-                    yield return Shot("2-before-mend");
-                    yield return Notch(1);
-                    // As the words say when it lies along the current: cast again across it.
-                    if (mends == 0 && angler.Note.Contains("가로질러"))
+                    var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
+                    var from = new Vector3(foot.x, 0, foot.y);
+                    var ahead = new Vector3(up.at.x - foot.x, 0, up.at.y - foot.y);
+                    var middle = n.at - foot;
+                    float hand = Mathf.Sign(Vector3.Cross(ahead, new Vector3(middle.x, 0, middle.y)).y);
+                    foreach (int turned in new[] { 125, 120, 130, 135 })
                     {
-                        Log($"  not mended: \"{angler.Note}\": cast again across the current");
-                        turn = Mathf.Clamp(turn + 50, -60, 60);
-                        var at = player.transform.position;
-                        Look(at + Quaternion.Euler(0, turn, 0) * (target - at) + Vector3.up * 0.6f);
-                        continue;
+                        var way = (Quaternion.Euler(0, turned * hand, 0) * ahead).normalized;
+                        var land = from + way * 11;
+                        if (Brook.Level(land) - Ground(land) > 0.3f && Brook.Drift(new Vector3(land.x, Brook.Level(land), land.z)).magnitude > 0.2f && Clear(from, from + way * 12) && Clear(from, from - way * 13))
+                            places.Add((from, way));
                     }
-                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it, \"{angler.Note}\"");
-                    yield return Shot("3-mended");
-                    break;
                 }
-                // As an angler does: look as far to the other side of the water as the fly fell off it.
-                var me = player.transform.position;
-                if (!cast.Wet) turn = Mathf.Clamp(turn - Vector3.SignedAngle(Vector3.ProjectOnPlane(target - me, Vector3.up), Vector3.ProjectOnPlane(cast.Fly - me, Vector3.up), Vector3.up), -35, 35);
-                Look(me + Quaternion.Euler(0, turn, 0) * (target - me) + Vector3.up * 0.6f);
+            }
+            Log($"{places.Count} stands across moving water");
+            for (int k = 0; k < places.Count && k < 6 && mends == 0; k++)
+            {
+                var (from, way) = places[k];
+                Set(MouseButton.Right, true);
+                for (float begun = Time.time; cast.Length > FlyLine.Least + 0.1f && Time.time - begun < 15;) yield return null;
+                Set(MouseButton.Right, false);
+                yield return Go(from, from + way * 11 + Vector3.up * 0.4f);
+                yield return CastOut();
+                var flow = Current();
+                Log($"across at {from} towards {way}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s, the fly {cast.Fly.y - Ground(cast.Fly):0.00} m above the ground");
+                if (!cast.Wet || flow.magnitude < 0.15f) continue;
+                yield return Shot("2-before-mend");
+                yield return Notch(1);
+                Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
+                if (mends > 0) { Expect(angler.FlyName == tied, $"the wheel mends the line, the fly stays: {angler.FlyName}"); yield return Shot("3-mended"); }
             }
             Expect(mends > 0, "the line lay on moving water and was mended");
 

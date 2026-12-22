@@ -54,6 +54,14 @@ public static class CampLifeCheck
         Debug.Log(result.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "CAMP PLAYER BUILT" : "PLAYER FAILED");
     }
 
+    /// Every chore that shows the hands, in one run on the world Prepare made.
+    public static void Handwork()
+    {
+        foreach (var chore in new Action[] { Chop, Tea, Cooking })
+            try { chore(); } catch (Exception e) { Debug.LogError($"Exception: LIFE {chore.Method.Name}: {e}"); }
+        Debug.Log("HANDWORK SEEN");
+    }
+
     static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
@@ -67,6 +75,7 @@ public static class CampLifeCheck
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();
         pot = Object.FindAnyObjectByType<Pot>();
+        foreach (var c in player.GetComponents<Chore>()) if (c is Rower or Baiting or Tying or Rods or Anchoring) Object.DestroyImmediate(c); // they want the rod or the boat
         Object.DestroyImmediate(player.GetComponent<Angler>());
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
         Object.FindAnyObjectByType<Trees>().Spawn();

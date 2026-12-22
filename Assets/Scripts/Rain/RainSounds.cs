@@ -5,10 +5,14 @@ public class RainSounds : MonoBehaviour
 {
     public Terrain ground;
     public AudioClip open, leaves, stone, water, tarp, roof, drip;
+    /// After rain on rock the water runs off in little runnels for a while.
+    public AudioClip runnel;
     public AudioClip[] thunder, drops;
+    /// A single drop on still water: what drops/plops onto the lake or the brook instead of a leaf.
+    public AudioClip[] plinks;
     public Transform tent, hut;
 
-    AudioSource field, crowns, hard, lake, cloth, boards, late, planks;
+    AudioSource field, crowns, hard, lake, cloth, boards, late, planks, running;
     Transform ear;
     Woods woods;
     float dense, rock, look, storm = 90;
@@ -29,6 +33,9 @@ public class RainSounds : MonoBehaviour
         cloth = Voices.Source("Rain on the tarp", transform, tarp, 1.6f);
         boards = Voices.Source("Rain on the roof", transform, roof, 2.2f);
         planks = Voices.Source("Rain on the boat", transform, roof, 1.5f); // the boards of a boat drum as a roof does
+        running = Voices.Source("Runnels on rock", transform, runnel, 0);
+        running.pitch = 1.45f; // thinner water than the brook's
+        running.spread = 140;
         cloth.transform.position = tent.position + Vector3.up * 1.2f;
         boards.transform.position = hut.position + Vector3.up * 2.6f;
         foreach (var s in new[] { cloth, boards }) s.spread = 120;
@@ -45,7 +52,9 @@ public class RainSounds : MonoBehaviour
         ducked = Mathf.MoveTowards(ducked, hold > 0 ? 0.56f : 1, dt * (hold > 0 ? 4.4f : 0.3f));
         level *= ducked;
         float rain = Mathf.Sqrt(sky.Rain) * level, under = Rain.Shelter;
-        if ((look -= dt) < 0 && (rain > 0 || sky.Drip > 0.01f))
+        // Rock sheds its water at once: when the rain has stopped and the ground is still wet, runnels trickle all round on stony ground.
+        Voices.Run(running, rock < 0.05f ? 0 : level * 0.3f * Mathf.Clamp01(rock) * Mathf.InverseLerp(0.2f, 0.8f, sky.Wet) * Mathf.Clamp01(1 - 5 * sky.Rain));
+        if ((look -= dt) < 0 && (rain > 0 || sky.Drip > 0.01f || sky.Wet > 0.2f))
         {
             look = 0.4f;
             var data = ground.terrainData;
@@ -79,7 +88,8 @@ public class RainSounds : MonoBehaviour
         if (Random.value < often * outside * dt)
         {
             var at = here + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 7) + Vector3.down * 1.1f;
-            Voices.Play(drops, at, Mathf.Lerp(0.08f, 0.5f, Random.value * Random.value), 1.5f, 1, 0.2f, true);
+            float wet = WaterLevel.Still(at), bed = ground.SampleHeight(at) + ground.transform.position.y;
+            Voices.Play(bed < wet - 0.05f ? plinks : drops, bed < wet - 0.05f ? new Vector3(at.x, wet, at.z) : at, Mathf.Lerp(0.08f, 0.5f, Random.value * Random.value), 1.5f, 1, 0.2f, true);
         }
 
         // Now and then in steady rain, with minutes between, always far off.

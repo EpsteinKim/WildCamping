@@ -3,7 +3,7 @@ using UnityEngine;
 /// Gives the animals their sounds.
 public class AnimalSounds : MonoBehaviour
 {
-    public AudioClip[] loons, crows, raptors, wings, splashes, hooves, paws, deer, moths, swallows;
+    public AudioClip[] loons, crows, raptors, wings, splashes, hooves, paws, deer, moths, swallows, chips, alarms;
 
     void OnEnable() => Wildlife.Heard += Play;
     void OnDisable() => Wildlife.Heard -= Play;
@@ -19,6 +19,8 @@ public class AnimalSounds : MonoBehaviour
             case WildSound.CrowCall: Voices.Play(crows, at, loud * 0.5f, 20, 1, 0.04f, true); break;
             case WildSound.CrowWings: Voices.Play(wings, at, loud * 0.4f, 6, 0.9f, 0.1f, true); break;
             case WildSound.RaptorCall: Voices.Play(raptors, at, loud * 0.45f, 24, 1, 0.03f, true); break;
+            // A small bird sitting near gives a thin call now and then; put up by a step it scolds as it goes.
+            case WildSound.SongbirdCall: Voices.Play(loud >= 1 ? alarms : chips, at, loud * 0.45f, 8, 1, 0.08f, true); break;
             case WildSound.SongbirdWings: Voices.Play(wings, at, loud * 0.25f, 2, 2.2f, 0.2f, true); break;
             case WildSound.LoonWings: Voices.Play(wings, at, loud * 0.5f, 8, 1.1f, 0.1f, true); break;
             // A loon's feet patter along; whatever falls in with its whole body crashes.

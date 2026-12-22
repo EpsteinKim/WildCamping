@@ -87,7 +87,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - Fishing/cast, nibble, reel, drag, strain, snap, slack, line_air, stroke, tug, strip, pickup, flydown, flyreel, flyrun, throb, knock, snag, shake, free, bait, hum
 - Rise/sip, pop, dimple, swirl, bolt, patter, dip, Ambience/trunk_2~4, Rain/drop
 - Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이), dance, lay, peel, lantern
-- Rise/wallow, slurp, strike, Fishing/wriggle, armkick, unhook, snagwood, suck, Ambience/wing, deer, moth, swallow, Frame/shutter, advance, focus, strap, Climb/clip, rip, rope, bump, Water/pebbles, slap, Steps/log, Boat/plunge, rope_out, anchor_bottom, rope_in, Fishing/shoot, mend, cut, wake, bell, jangle, thump, slither, linetick, restcreak, pawl, Camp/thread, Stream/clack (plunge from the CC0 splashes below)
+- Rise/wallow, slurp, strike, Fishing/wriggle, armkick, unhook, snagwood, suck, Ambience/wing, deer, moth, swallow, Frame/shutter, advance, focus, strap, Climb/clip, rip, rope, bump, Water/pebbles, slap, Steps/log, Boat/plunge, rope_out, anchor_bottom, rope_in, Fishing/shoot, mend, cut, wake, bell, jangle, thump, slither, linetick, restcreak, pawl, Camp/thread, Stream/clack, Ambience/drum, chip, alarm, grasshoppers, Rain/plink (plunge from the CC0 splashes below)
 
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).

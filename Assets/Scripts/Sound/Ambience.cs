@@ -12,6 +12,10 @@ public class Ambience : MonoBehaviour
     public AudioClip[] pebbles, slaps;
     /// A bee going past the ear on a warm, still day.
     public AudioClip[] bees;
+    /// A woodpecker drumming far off in the wood, mornings.
+    public AudioClip[] drums;
+    /// Grasshoppers singing in sunny grass by day.
+    public AudioClip grasshoppers;
 
     /// The hour of the day, 0..24. The day clock sets this: Ambience.Hour = () => clock.Hour;
     public static Func<float> Hour = () => 18.5f;
@@ -54,7 +58,9 @@ public class Ambience : MonoBehaviour
 
     Transform ear;
     Woods woods;
-    AudioSource open, high, calm, waves;
+    AudioSource open, high, calm, waves, shins;
+    readonly AudioSource[] meadow = new AudioSource[2];
+    int grassLayer = -1;
     readonly AudioSource[] soft = new AudioSource[Sides], strong = new AudioSource[Sides], swarms = new AudioSource[Swarms];
     readonly float[] dense = new float[Sides];
     Singer[] singers;
@@ -69,6 +75,14 @@ public class Ambience : MonoBehaviour
         high = Voices.Source("High wind", transform, windHigh, 0);
         calm = Voices.Source("Lapping", transform, lakeCalm, 7);
         waves = Voices.Source("Waves", transform, lakeWaves, 7);
+        shins = Voices.Source("Lapping at the legs", transform, lakeCalm, 0.8f);
+        for (int i = 0; i < 2; i++)
+        {
+            meadow[i] = Voices.Source("Grasshoppers " + i, transform, grasshoppers, 6);
+            meadow[i].pitch = 0.95f + 0.1f * i;
+            meadow[i].transform.position = Vector3.down * 1000;
+        }
+        shins.pitch = 1.3f; // small water against a small thing
         for (int i = 0; i < Sides; i++)
         {
             // Always the same short way off, so distance must not change them.
@@ -83,7 +97,7 @@ public class Ambience : MonoBehaviour
             swarms[i].transform.position = Vector3.down * 1000; // too far, so it is placed when first needed
         }
 
-        singers = new Singer[9];
+        singers = new Singer[10];
         for (int i = 0; i < 6; i++)
         {
             float shy = i / 6f; // fewer sing outside the dawn chorus
@@ -98,6 +112,8 @@ public class Ambience : MonoBehaviour
         singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
         // Trunks that lean on one another, now and then, when a gust moves the crowns: most of what is heard of a wood at night.
         singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2 };
+        // Mornings a woodpecker drums on a dead branch somewhere in the wood, a few bouts and then a long while nothing.
+        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8 };
         foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
     }
 
@@ -147,9 +163,15 @@ public class Ambience : MonoBehaviour
         Voices.Run(calm, level * stirs * Mathf.Lerp(1, 0.6f, choppy));
         Voices.Run(waves, level * stirs * Mathf.Lerp(0.15f, 1, choppy));
         Wavelets(edge, shore, choppy, stirs * level, dt);
+        // Standing in the lake the small waves lap round the legs.
+        var feet = here + Vector3.down * 1.55f;
+        float deep = WaterLevel.Still(feet) - feet.y;
+        shins.transform.position = feet + Vector3.up * Mathf.Max(deep, 0);
+        Voices.Run(shins, deep < 0.05f || !float.IsNaN(Brook.Level(feet)) ? 0 : level * stirs * Mathf.Lerp(0.2f, 0.6f, Mathf.InverseLerp(0.05f, 0.5f, deep)) * Mathf.Lerp(0.6f, 1, choppy));
 
         Insects(here, dt, level);
         Bees(here, dt, level);
+        Meadow(here, dt, level);
         foreach (var s in singers) Sing(s, here, edge, shore, dt);
     }
 
@@ -178,6 +200,27 @@ public class Ambience : MonoBehaviour
         if (Between(10, 16.5f, 1) < 0.5f || sky.Sun < 0.5f || sky.Rain > 0 || Wind.Force > 5 || here.y > 300 || Landscape.ShoreDistance(here.x, here.z) < 0) return; // not out on the lake
         var side = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 3f);
         Voices.Play(bees, here + side + Vector3.up * Random.Range(-0.6f, 0.4f), level * Random.Range(0.25f, 0.45f), 1.5f, Random.Range(0.88f, 1.15f), 0.02f, true);
+    }
+
+    /// By day in sun and little wind the grass round about is full of grasshoppers: two groups placed on grass near by, moved on as one walks.
+    void Meadow(Vector3 here, float dt, float level)
+    {
+        var sky = Weather.Now;
+        float warm = Between(10.5f, 17.5f, 1) * Mathf.Clamp01((sky.Sun - 0.3f) / 0.4f) * Mathf.Clamp01(1 - 5 * sky.Rain) * Mathf.InverseLerp(6.5f, 4, Wind.Force) * Mathf.InverseLerp(500, 300, here.y) * level * 0.4f;
+        var data = ground.terrainData;
+        if (grassLayer < 0) grassLayer = System.Array.FindIndex(data.terrainLayers, l => l.name.Contains("grass"));
+        foreach (var s in meadow)
+        {
+            bool far = (s.transform.position - here).sqrMagnitude > 30 * 30;
+            Voices.Run(s, Mathf.MoveTowards(s.volume, far ? 0 : warm, dt * 0.08f));
+            if (!far || s.volume > 0 || warm == 0 || grassLayer < 0) continue;
+            var at = here + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(6f, 20f);
+            var q = at - ground.transform.position;
+            var paint = data.GetAlphamaps(Mathf.Clamp((int)(q.x / data.size.x * data.alphamapWidth), 0, data.alphamapWidth - 1), Mathf.Clamp((int)(q.z / data.size.z * data.alphamapHeight), 0, data.alphamapHeight - 1), 1, 1);
+            if (paint[0, 0, grassLayer] < 0.4f) continue; // only in grass; try again next frame
+            at.y = ground.SampleHeight(at) + ground.transform.position.y + 0.2f;
+            s.transform.position = at;
+        }
     }
 
     /// 0 down in the valley, 1 on high or exposed ground.

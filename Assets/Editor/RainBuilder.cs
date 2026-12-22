@@ -35,6 +35,8 @@ public static class RainBuilder
         sounds.ground = ground;
         sounds.open = Clip("open"); sounds.leaves = Clip("leaves"); sounds.stone = Clip("stone"); sounds.water = Clip("water");
         sounds.tarp = Clip("tarp"); sounds.roof = Clip("roof"); sounds.drip = Clip("drip"); sounds.drops = SoundBuilder.Takes("Rain/drop");
+        sounds.runnel = SoundBuilder.Clip("Stream/trickle");
+        sounds.plinks = SoundBuilder.Takes("Rain/plink");
         sounds.thunder = Enumerable.Range(0, 5).Select(i => Clip("thunder_" + i)).ToArray();
         sounds.tent = GameObject.Find("camp_tarp").transform;
         sounds.hut = GameObject.Find("Hut").transform;

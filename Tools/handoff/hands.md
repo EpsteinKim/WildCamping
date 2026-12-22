@@ -3,14 +3,15 @@
 Branch `worktree-agent-a07abb83ffbe677b3`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand), HandHold.cs (grips), Angler.cs and Tackle/AnglerTackle.cs (what the hands are told). No line for WorldBuilder is needed.
 
 ## Pictures
+The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
 `Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Change Small Big Lay); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
 ## What the hands do
 | action | hands |
 |---|---|
-| bait | hook in the left fingertips, bait threaded with the right (Baiting) |
-| fly at camp | hook in the left, bobbin round it with the right (Tying) |
+| bait | hook in the left fingertips, point up; the right hand draws the bait over the point and round the bend in three pulls, the ends hang and writhe (Baiting; BaitLine is the line, Threaded bends the mesh). The rig's hook carries it bent the same way |
+| fly at camp | held by the bend, eye to the right; the right hand winds the thread, fetches a feather, winds it into the hackle while the bobbin hangs, finishes with the thread (Tying; Dressed grows the fly's mesh). Still 2.6 s |
 | another lure, fly, float or lead | the left hand takes the end of the line, goes down with it, comes up with the new one and lets it swing out (Angler.Fit) |
 | cast, spinning rods | left on the butt; right index finger holds the line while loading and straightens on release |
 | cast, fly | left hand hauls |
@@ -20,7 +21,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | small fish landed | left on the line above the mouth |
 | unhook | small: rod under the arm, the right hand turns the hook out. Big: the left does it, then goes under the belly |
 | keep | the fish is lowered out of sight at the side (0.8 s, only drawn: the rig is new at once as before) |
-| let go | left under the belly, right on the rod or, big, on the tail |
+| let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, big, on the tail |
 
 Nothing here delays or moves the simulation: the timers `fitting`, `keeping`, `risen` and `Unhooking` only draw. `risen` lifts the rod into view for 0.4 s, and only with no line in the water, because the tip carries the line.
 
@@ -30,11 +31,12 @@ The crank is pinched by the knob, not held in a fist. Tying has a thread from th
 - Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
 - Keep a fish and cast at once: the right hand must be on the rod.
-- Camp work uses the same elbow rule and was not photographed after the change: chop, kettle, pot, flask.
+- Camp work uses the same elbow rule: chop, stew and tea looked right in pictures.
+- Bait each kind once: caddis, hopper and the strip of fish are bent round the hook as the worm is, and only the worm was photographed.
+- Tie a small and a large fly, and change shade and size while the thread is going round.
 
 ## Weak
-- Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change. The first tying picture is 115, with the hands still below the view.
-- Bait: the worm meets the hook beside the point, it is not seen going over it.
+- Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.
 - Big fish kept: the view is empty of hands for about half a second before the rod comes back.
 - No unit test measures the grips; the WRIST lines are the check.

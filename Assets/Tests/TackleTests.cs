@@ -817,4 +817,25 @@ public class TackleTests
         TestContext.WriteLine($"nymph {nymph}/{tries}, dry rule {dry}/{tries}");
         Assert.That(nymph, Is.EqualTo(tries), "a nymph anywhere in the run is come to");
     }
+
+    /// The wire is one unbroken curve, and a bait drawn onto it keeps its length and lies on it from the hole to the point.
+    [Test]
+    public void BaitIsThreadedOnTheHook()
+    {
+        foreach (float size in new[] { 0.012f, 0.026f })
+        {
+            for (float s = 0; s < 1.6f * size; s += 0.0002f)
+                Assert.That(Vector3.Distance(BaitLine.Wire(size, s).at + BaitLine.Wire(size, s).way * 0.0002f, BaitLine.Wire(size, s + 0.0002f).at), Is.LessThan(0.00002f), $"at {s}");
+            foreach (float length in new[] { 0.019f, 0.036f, 0.068f })
+                for (float part = 0; part <= 1; part += 0.25f)
+                {
+                    var line = new Vector3[BaitLine.Points];
+                    float step = length / (BaitLine.Points - 1), drawn = BaitLine.Room(size, length) * part;
+                    BaitLine.OnHook(line, size, length, drawn, Vector3.back, 1, 0.7f);
+                    for (int k = 1; k < line.Length; k++) Assert.That(Vector3.Distance(line[k - 1], line[k]), Is.InRange(step * 0.6f, step * 1.05f), $"{size} {length} {part} {k}");
+                    var point = BaitLine.Wire(size, 0).at;
+                    Assert.That(line.Min(p => Vector3.Distance(p, point)), Is.LessThan(step), "the point is in the bait");
+                }
+        }
+    }
 }

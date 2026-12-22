@@ -101,7 +101,7 @@ public static partial class TacklePlay
             angler.bot = true;
             yield return new WaitForSecondsRealtime(3);
             Log($"{Time.unscaledDeltaTime * 1000:0} ms a frame, time scale {Time.timeScale}, rod {angler.enabled}");
-            yield return stage switch { "fly" => Fly(false), "pool" => Fly(true), "lure" => Lure(false), "minnow" => Lure(true), "bait" => Bait(), "rods" => Change(), "boat" => Afloat(), "snag" => Snagged(), "release" => Release(), "rises" => Risings(), "reading" => Reading(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "fly" => Fly(false), "pool" => Fly(true), "lure" => Lure(false), "minnow" => Lure(true), "bait" => Bait(), "rods" => Change(), "boat" => Afloat(), "snag" => Snagged(), "release" => Release(), "rises" => Risings(), "reading" => Reading(), _ => Method(stage) };
             End();
         }
 

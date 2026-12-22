@@ -32,6 +32,8 @@ public static class HandsCheck
 
     /// The world anew first: the saved scene must be as new as the code.
     public static void Whole() { WorldBuilder.Build(); Some(); }
+    /// And the chores of the camp, which share the arms.
+    public static void Everything() { CampLifeCheck.Handwork(); Some(); } // after CampLifeCheck.Prepare
 
     public static void Some()
     {
@@ -175,8 +177,11 @@ public static class HandsCheck
         var baiting = player.GetComponent<Baiting>();
         baiting.Begin(Food.Worm);
         float t = 0;
-        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(50); Near((Wrist(0) + Wrist(1)) / 2, null, 22); }
+        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(50); Near(GameObject.Find("Hook in hand").transform.position, null, 18); }
         Sheet("bait");
+        // And as it then hangs on the float's rig.
+        Chore(baiting, 0.5f); angler.enabled = true; Call(angler, "Stow", true); Set(angler, "over", 1e9f); Step(1.5f); Seen(); Near(angler.Sim.HookPosition, null, 5); Near(angler.Sim.HookPosition, new Vector3(0.25f, 0, 0), 24);
+        Sheet("bait-rig");
     });
 
     static void Tie() => Run(() =>
@@ -185,7 +190,7 @@ public static class HandsCheck
         var tying = player.GetComponent<Tying>();
         tying.Begin();
         float t = 0;
-        foreach (float at in new[] { 0.3f, 0.7f, 1, 1.17f, 1.34f, 1.5f, 2.3f, 3 }) { Chore(tying, at - t); t = at; Seen(50); Near((Wrist(0) + Wrist(1)) / 2, null, 22); }
+        foreach (float at in new[] { 0.4f, 0.8f, 1.1f, 1.25f, 1.45f, 1.65f, 1.85f, 2.05f, 2.25f, 2.6f, 3 }) { Chore(tying, at - t); t = at; Seen(50); Near(GameObject.Find("Fly in the vice").transform.position, null, 18); }
         Sheet("tie");
     });
 
@@ -233,7 +238,7 @@ public static class HandsCheck
         Sheet(size + "landed");
         angler.Reel = true; Step(Dt); angler.Reel = false;
         t = 0;
-        foreach (float at in new[] { 0.3f, 0.7f, 1, 1.3f, 1.5f, 1.65f, 1.8f, 1.95f, 2.1f, 2.4f, 3, 4.2f, 5.2f, 6.2f, 7.2f, 8.2f }) { Step(at - t); t = at; Seen(); }
+        foreach (float at in new[] { 0.3f, 0.7f, 1, 1.3f, 1.5f, 1.65f, 1.8f, 1.95f, 2.1f, 2.4f, 3, 4.2f, 5.2f, 6.2f, 7.2f, 8.2f }) { Step(at - t); t = at; Seen(); if (at is > 1.6f and < 6) Near(angler.Cradle, null, 26); }
         Sheet(size + "letting-go");
         Step(6);
         Land(kind, kg);

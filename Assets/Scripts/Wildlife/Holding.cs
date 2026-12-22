@@ -414,7 +414,7 @@ public class Holding : Creature
                         var side = Vector3.Cross(Vector3.up, g.face).normalized;
                         (f.feed, f.taking, f.roll) = (Random.Range(5f, 14f), 0.45f, 1);
                         f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나 파리를 흘려 보세요");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나, 플라이 낚싯대에 휠로 고른 님프를 흘려 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);

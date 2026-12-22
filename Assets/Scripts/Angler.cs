@@ -422,7 +422,8 @@ public partial class Angler : MonoBehaviour
         {
             bool wary = last == pond && pond || InStream, coming = Sim.Fish == FishState.Approaching;
             float pace = (transform.position - stood).magnitude / dt, shy = coming ? Who.shy : wary ? 1 : 0;
-            bool stepped = shy > 0 && pace > 1.2f / shy;
+            // With the ledger rod on its rest the angler may go up the bank about camp: steps there are not heard at the bait, those at the water's edge still are.
+            bool stepped = shy > 0 && pace > 1.2f / shy && !(Laid && Flat(transform.position - layButt).magnitude > 3);
             if (stepped || shy == 1 && splashed && last != pond && Shaded(Sim.FloatPosition))
             {
                 if (wary) wait = Mathf.Max(wait, 9);

@@ -716,6 +716,37 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A hooked fish fresh, half spent and spent (Stamina 1, 0.5, 0.1), from the walker's eye through a long lens, 4 m off and 30 cm down:
+    /// a spent one beats slowly and lies over on its side. Logs/landing/<n>/tired-<kind>-<stamina>.jpg
+    public static void Tired()
+    {
+        Open(35);
+        angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var edge = player.transform.position;
+        for (int i = 0; i < 400 && Ground(edge) > 0.02f; i++) edge.x -= 0.1f;
+        var shallow = edge; for (int i = 0; i < 400 && Ground(shallow) > -0.8f; i++) shallow.x -= 0.1f;
+        var stand = shallow + Vector3.right * 4; stand.y = Ground(stand);
+        player.transform.position = stand;
+        Physics.SyncTransforms();
+        var fishAt = new Vector3(shallow.x, -0.3f, shallow.z);
+        var eye = cam.transform.position;
+        foreach (var (kind, kg) in new[] { ("trout", 1f), ("carp", 1.5f), ("catfish", 1.5f), ("eel", 0.8f) })
+            foreach (var stamina in new[] { 1f, 0.5f, 0.1f })
+            {
+                var g = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{kind}.prefab"));
+                g.Weigh(kg);
+                float clock = 0, fight = 0.35f + 0.65f * stamina, pace = 0.3f + 0.7f * stamina; // as Angler gives it, wriggle 1
+                Vector3 Path(float t) => fishAt + new Vector3(-0.25f * t * pace, 0, 0.6f * pace * Mathf.Sin(t * 1.6f));
+                cam.transform.position = eye; cam.transform.LookAt(fishAt); cam.fieldOfView = 12;
+                void Go(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f, clock += 1 / 60f) { g.Tired = 1 - stamina; g.Swim(Path(clock), fight, 1 / 60f); } }
+                Go(2);
+                Strip($"tired-{kind}-{stamina}", Go);
+                Object.DestroyImmediate(g.gameObject);
+            }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

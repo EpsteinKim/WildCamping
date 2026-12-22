@@ -147,6 +147,8 @@ public class Nap
                 }
                 Warmth.Add(Mathf.Max(0, 0.45f - Warmth.Level));
                 woke?.Invoke();
+                // Behind shut lids: the clouds keep the evening's light for seconds where twigs stand before them, bright spots in the night (TreeCheck.DuskLeft).
+                UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(Camera.main).Reset();
                 Go(Act.Open);
                 break;
             case Act.Open:

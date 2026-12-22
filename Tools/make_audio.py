@@ -980,6 +980,23 @@ def kinds():
     for i, (a, b) in enumerate(((0.5, 1.6), (1.8, 5.2))):  # a short croak, and the long rattling call
         save(f"Ambience/ptarmigan_{i}", edges(denoise(band(load(ptarmigan, a, b), 250, 4000)), 0.05, 0.3), -24)
 
+    # The landing net: the hoop slipping into the water low and soft; water pouring out through the mesh as it comes up; the pole set down on stones.
+    for i in range(3):
+        long = rng.uniform(0.45, 0.65)
+        x = put(silence(long + 0.3), sweep([(0, 250, 0), (0.3, 700, 1), (1, 350, 0)], 0.8, long) * 0.6, 0)
+        for _ in range(5): put(x, bubble(rng.uniform(250, 600), 0.2, rng.uniform(0.02, 0.04), 0.15), long * (0.3 + 0.6 * rng.random()), 0.25 * rng.random())
+        save(f"Fishing/netin_{i}", edges(x, 0.03, 0.12), -29)
+    for i in range(3):
+        long = rng.uniform(1.0, 1.4)
+        n = int(long * SR)
+        x = noise(long, 500, 5000, 2) * np.linspace(1, 0.1, n) ** 1.5 * 0.5
+        x = put(silence(long + 0.4), x, 0)
+        for _ in range(40): put(x, bubble(rng.uniform(700, 2400), 0.2, rng.uniform(0.004, 0.012), 0.06), long * rng.random() ** 1.6, 0.3 * rng.random())
+        save(f"Fishing/netpour_{i}", edges(x, 0.01, 0.2), -25)
+    for i in range(3):
+        x = put(silence(0.3), ring([rng.uniform(1600, 2200), 3700, 5900], [0.006, 0.004, 0.002], [1, 0.5, 0.3], 0.08), 0, 0.5)
+        save(f"Fishing/netpole_{i}", edges(put(x, ring([rng.uniform(140, 200)], [0.015], [1], 0.1), 0, 0.5), 0.0005, 0.06), -31)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

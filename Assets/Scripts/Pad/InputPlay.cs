@@ -269,39 +269,48 @@ public static class InputPlay
 
         // --- the landing net: offered, never required
 
-        /// A tired trout of 1.5 kg on the float rod, three times by day at a lake shore deep enough for the net: landed in the net with the eyes raised
-        /// 30 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back again (F twice): at the tip.
+        /// A tired trout of 1.5 kg on the float rod by day at a lake shore deep enough for the net: from the flat shore landed in the net with the eyes
+        /// raised 45 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back (F twice): at the tip;
+        /// then from a bank about half a metre over the water, landed in the net again.
         IEnumerator Net()
         {
             FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 11);
-            // A stand at the water's edge with water at least 45 cm deep a pole's length out.
-            var at = player.transform.position;
-            Vector3 stand = at, way = Vector3.left;
-            bool found = false;
-            for (int a = 0; a < 36 && !found; a++)
+            // A stand `high` over the water with water at least 45 cm deep a pole's length out, searched round the start.
+            (Vector3, Vector3)? Stand(float low, float high)
             {
-                way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
-                for (float d = 0; d < 300 && !found; d += 0.5f)
-                {
-                    var p = at + way * d;
-                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 1.6f) < -0.45f && Ground(p + way * 6) < -0.8f) (stand, found) = (p, true);
-                }
+                var at = player.transform.position;
+                for (float d = 0; d < 400; d += 0.5f)
+                    for (int a = 0; a < 36; a++)
+                    {
+                        var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                        var p = at + way * d;
+                        if (Ground(p) > low && Ground(p) < high && Ground(p + way * 1.4f) < -0.45f && Ground(p + way * 6) < -0.8f) return (p, way);
+                    }
+                return null;
             }
-            Expect(found, $"a stand at the lake with deep water a pole's length out: {stand}");
-            yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f);
             var camper = player.GetComponent<Camper>();
             var be = typeof(Angler).GetMethod("Be", Hidden);
             var tired = typeof(FishingSim).GetProperty("Stamina");
+            var shown = typeof(Hint).GetField("offer", Hidden);
+            Vector3 stand = default, way = default;
 
-            for (int round = 0; round < 3; round++)
+            for (int round = 0; round < 4; round++)
             {
-                string how = round switch { 0 => "with the net", 1 => "without the net", _ => "net sunk and taken back" };
+                if (round is 0 or 3)
+                {
+                    var found = round == 0 ? Stand(-0.12f, 0.05f) : Stand(0.35f, 0.7f);
+                    Expect(found != null, $"a stand {(round == 0 ? "on the flat shore" : "on a bank half a metre over the water")}: {found}");
+                    if (found == null) continue;
+                    (stand, way) = found.Value;
+                    yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f);
+                }
+                bool withNet = round is 0 or 3;
+                string how = round switch { 0 => "flat shore, with the net", 1 => "without the net", 2 => "net sunk and taken back", _ => "bank, with the net" };
                 Look(stand + way * 10 + Vector3.down * 0.3f);
                 yield return Wait(0.5f);
                 yield return Click();
                 yield return Wait(3);
                 Expect((bool)Of("splashed") && angler.Sim.LineLength > 2, $"{how}: cast, line {angler.Sim.LineLength:0.0} m, \"{angler.Note}\"");
-                // A trout of 1.5 kg, nearly spent, on the hook.
                 var trout = Species.Of("무지개송어");
                 be.Invoke(angler, new object[] { trout, 1.5f });
                 angler.Sim.Hook(angler.Sim.FloatPosition + Vector3.down * 0.5f, 1.5f, 24, trout.nature);
@@ -314,21 +323,26 @@ public static class InputPlay
                     for (float begun = Time.realtimeSinceStartup; Time.realtimeSinceStartup - begun < 15 && Flat(angler.Sim.FishPosition - player.transform.position) > 9;) yield return null;
                     Set(MouseButton.Right, false);
                     yield return Press(Key.F);
-                    Expect((bool)Of("netDown") && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\"");
+                    bool down = (bool)Of("netDown");
+                    var eye = Camera.main.transform.position;
+                    float water = (float)Of("waterAt");
+                    Expect(down && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\""
+                        + (down ? "" : $"; eye {eye.y - water:0.00} m over the water, ground {Ground(player.transform.position) - water:0.00}, bent {angler.NetBend:0.00}, stamina {angler.Sim.Stamina:0.00}, fish {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, offer \"{shown.GetValue(FindAnyObjectByType<Hint>())}\""));
                     yield return Wait(1);
-                    walker.Pitch = -30; // the eyes raised, as "over the net" invites
+                    walker.Pitch = -45; // the eyes raised, as "over the net" invites; at 30 a stand level with the lake would have kept the net even when it hung on the view
                     yield return Wait(0.5f);
-                    Expect((bool)Of("netDown"), $"{how}: looking up 30 degrees leaves the net in the water");
+                    if (down) Expect((bool)Of("netDown"), $"{how}: looking up 45 degrees leaves the net in the water");
                     yield return Shot($"{round}-sunk");
-                    if (round == 2)
+                    if (round == 2 && down)
                     {
                         yield return Press(Key.F);
                         Expect(!(bool)Of("netDown") && !angler.Sim.NetOnly, $"{how}: F again takes the net back");
                     }
+                    else if (round == 2) Log($"WRONG {how}: never down, so nothing to take back");
                 }
                 Time.timeScale = 3;
                 float start = Time.realtimeSinceStartup;
-                bool reels = false, inNet = false;
+                bool reels = false;
                 while (Time.realtimeSinceStartup - start < 25 && angler.Sim.Fish == FishState.Hooked)
                 {
                     bool now = angler.Sim.Tension < 7;
@@ -337,9 +351,9 @@ public static class InputPlay
                 }
                 Set(MouseButton.Right, false);
                 Time.timeScale = 1;
-                inNet = (bool)Of("netted");
+                bool inNet = (bool)Of("netted");
                 Expect(angler.Sim.Fish == FishState.Landed, $"{how}: landed after {Time.realtimeSinceStartup - start:0.0} s: {angler.Sim.Fish}, \"{angler.Note}\"");
-                Expect(inNet == (round == 0), $"{how}: {(inNet ? "in the net" : "at the tip")}");
+                Expect(inNet == withNet, $"{how}: {(inNet ? "in the net" : "at the tip")}");
                 yield return Wait(0.5f);
                 yield return Shot($"{round}-landed");
                 walker.Pitch = 10;

@@ -28,19 +28,22 @@ j = bpy.data.images.new('out', w, h); j.pixels.foreach_set(np.clip(a, 0, 1).rave
 # ---------------------------------------------------------------- branches; z is up
 RINGS, SIDES = (8, 5, 3), (6, 4, 3)
 
-def tube(b, uv, path, thick, thin, sides):
-    around = []; run = 0
+def tube(b, uv, path, thick, thin, sides, twig=0):
+    """Its own thickness goes into the second UV: Assets/Shaders/Twigs.hlsl keeps it a pixel wide far away. `twig`: how thick a side twig is at its root, by which it is left out farther off."""
+    around = []; run = 0; wide = b.loops.layers.uv['thick']; radius = lambda n: thick + (thin - thick) * n / (len(path) - 1)
     for n, p in enumerate(path):
         d = (path[min(n + 1, len(path) - 1)] - path[max(n - 1, 0)]).normalized(); u = d.cross(Vector((.31, .17, .93))).normalized(); v = d.cross(u)
-        r = thick + (thin - thick) * n / (len(path) - 1)
+        r = radius(n)
         around.append([b.verts.new(p + (u * math.cos(t) + v * math.sin(t)) * r) for t in (math.tau * s / sides for s in range(sides))])
     for n in range(len(path) - 1):
         long = (path[n + 1] - path[n]).length
         for s in range(sides):
             f = b.faces.new((around[n][s], around[n][(s + 1) % sides], around[n + 1][(s + 1) % sides], around[n + 1][s])); f.smooth = True
             for loop, at in zip(f.loops, ((s, run), (s + 1, run), (s + 1, run + long), (s, run + long))): loop[uv].uv = (at[0] / sides * .25, at[1] * .5)
+            for loop, m in zip(f.loops, (n, n, n + 1, n + 1)): loop[wide].uv = (radius(m), twig)
         run += long
-    b.faces.new(around[-1]).smooth = True
+    f = b.faces.new(around[-1]); f.smooth = True
+    for loop in f.loops: loop[wide].uv = (thin, twig)
 
 def along(path, t):
     """A point on the line as it is drawn, not on the curve behind it."""
@@ -61,9 +64,9 @@ def branch(b, uv, level, luck, start, turn, long, whole):
         if t > .98 or reach < .05 or level == 2 and (reach < .3 or n % 3): continue
         root = along(path, t); aim = (out_ * lean + side * hand + Vector((0, 0, drop))).normalized()
         twig = [root + aim * reach * s + (out_ * .16 + Vector((0, 0, .07))) * reach * s * s for s in ((0, .5, 1) if level == 0 else (0, 1))]
-        tube(b, uv, twig, thick * .42, .0028, 3)
+        tube(b, uv, twig, thick * .42, .0028, 3, thick * .42)
         if level == 0 and reach > .16:
-            for u, other, share, fall in finer: tip = along(twig, u); tube(b, uv, [tip, tip + (aim * .8 + out_.lerp(side, .5) * other + Vector((0, 0, fall))).normalized() * reach * share], .0036, .0018, 3)
+            for u, other, share, fall in finer: tip = along(twig, u); tube(b, uv, [tip, tip + (aim * .8 + out_.lerp(side, .5) * other + Vector((0, 0, fall))).normalized() * reach * share], .0036, .0018, 3, .0036)
 
 def trunk(kind, k, top):
     had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{art}/Trees/fir_{kind}.fbx'); new = sorted((o for o in bpy.data.objects if o not in had and o.type == 'MESH'), key=lambda o: o.name)
@@ -93,7 +96,7 @@ for k, (kind, top) in enumerate((('a', 11.9), ('b', 14), ('c', 9))):
         o = bpy.data.objects.new(f'dead_fir_{k}_LOD{level}', bark.copy()); o.data.name = o.name; scene.collection.objects.link(o)
         if len(bark.polygons) > (5000, 1800, 500)[level]:
             d = o.modifiers.new('d', 'DECIMATE'); d.ratio = (5000, 1800, 500)[level] / len(bark.polygons); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
-        own = bmesh.new(); uv = own.loops.layers.uv.new(o.data.uv_layers[0].name); luck = random.Random(40 + k); z, turn = 1.1, 0
+        own = bmesh.new(); uv = own.loops.layers.uv.new(o.data.uv_layers[0].name); assert len(o.data.uv_layers) == 1; own.loops.layers.uv.new('thick'); o.data.uv_layers.new(name='thick', do_init=False).data.foreach_set('uv', [0.0] * 2 * len(o.data.loops)); uv = own.loops.layers.uv[0]; luck = random.Random(40 + k); z, turn = 1.1, 0
         while z < high - .35:
             for n in range(luck.choice((3, 4, 4, 5))):
                 turn += math.tau / 4.2 + luck.uniform(-.35, .35); at = z + luck.uniform(-.1, .1); share = at / (high + 1.5)

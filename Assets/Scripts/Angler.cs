@@ -63,6 +63,9 @@ public partial class Angler : MonoBehaviour
     /// 0: the right hand has the rod, 1: the tail of a fish held in both.
     public float Carried { get; private set; }
     public Pose Stem { get; private set; }
+    /// Let go in running water with its head to the right, upstream: the hands have changed, the left one holds the tail and the right one the belly.
+    public bool Changed => changed && Kneeling;
+    bool changed;
     /// The hand that takes the hook out, 0 to 1 and back: the right one from the rod for a small fish, for a big one the left before it goes under the belly.
     public float Unhooking => !Kneeling || letting > Hookless + 0.6f ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 1.15f, Hookless - 0.5f, letting)) * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.6f, letting));
     /// How far the hook has been drawn from the mouth, 0 to 1, and which way the fish looks.
@@ -207,7 +210,7 @@ public partial class Angler : MonoBehaviour
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
-        Save.Part("catches", () => Catches, list => Catches = (list ?? new()).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them
+        Save.Part("catches", () => Catch.Saved(Catches, Holding && !Kneeling), list => Catches = (list ?? new()).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
@@ -347,6 +350,8 @@ public partial class Angler : MonoBehaviour
     }
 
     // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
+    /// The ground as one sees it: the stones in and along a brook lie up to 0.3 m over the ground under them.
+    public float SeenBed(Vector3 p) => Brook.Bed(new Vector2(p.x, p.z), out float y) ? Mathf.Max(GroundAt(p), y + 0.08f) : GroundAt(p);
     float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y is var y && (new Vector2(p.x, p.z) - Basins.Centre).sqrMagnitude < Basins.Rock * Basins.Rock ? Basins.Seen(new Vector2(p.x, p.z), y) : y;
 
     void LateUpdate()
@@ -491,7 +496,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = new Vector3(InArms ? 0.01f : -0.1f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), (InArms ? 0.42f : 0.36f) + 0.18f * fish.Length);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(0.9f, 0.06f, 0.42f), new Vector3(0, 1, -0.28f));
+        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(0.9f, 0.06f, 0.42f), new Vector3(0, 1, 0.2f));
         return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
     }
 
@@ -753,6 +758,8 @@ public partial class Angler : MonoBehaviour
         Glow();
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
+        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
+        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
         if (Flying) { ShowFly(dt); return; }
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
@@ -793,8 +800,6 @@ public partial class Angler : MonoBehaviour
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 
         if (Way != Tackle.Float) ShowLure(dt);
-        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
-        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
@@ -806,7 +811,10 @@ public partial class Angler : MonoBehaviour
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
             tookShown = Sim.Fish == FishState.Taking;
-            fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
+            // In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps it off: drawn over them (Holding.Floor).
+            var drawnAt = Sim.FishPosition;
+            if (Brook.Bed(new Vector2(drawnAt.x, drawnAt.z), out float bed) && bed < waterAt - 0.1f) drawnAt.y = Mathf.Max(drawnAt.y, Mathf.Min(bed + 0.08f, waterAt - 0.03f)); // only ever lifted: a leap stays a leap
+            fish.Swim(drawnAt, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom);
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
@@ -875,7 +883,7 @@ public partial class Angler : MonoBehaviour
             for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.55f; far += 0.1f)
             {
                 at = transform.position + way * far;
-                if (level - GroundAt(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
+                if (level - SeenBed(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
                 at.y = level;
                 return true;
             }
@@ -906,6 +914,7 @@ public partial class Angler : MonoBehaviour
         // In running water it is held facing upstream, so the current goes through its gills.
         var flow = Vector3.ProjectOnPlane(Brook.Drift(bank), Vector3.up);
         if (flow.magnitude > 0.05f) going = -flow.normalized;
+        changed = InArms && Vector3.Cross(ahead, going).y > 0;
         var from = Knees();
         facing = Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg);
         pitching = Mathf.DeltaAngle(walker.Pitch, Mathf.Atan2(transform.position.y + from.y - bank.y + 0.1f, ahead.magnitude - from.z) * Mathf.Rad2Deg - 6);
@@ -947,7 +956,7 @@ public partial class Angler : MonoBehaviour
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         var rest = bank + Vector3.down * (0.05f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
-        rest.y = Mathf.Max(rest.y, GroundAt(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
+        rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
         if (letting < free)
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
@@ -974,7 +983,7 @@ public partial class Angler : MonoBehaviour
             speed = Mathf.Lerp(speed, quick, 1 - Mathf.Exp(-12 * dt));
             var way = Vector3.Slerp(going, transform.forward, Mathf.SmoothStep(0, 1, since / (old ? 3.5f : Big ? 2 : 0.7f)));
             var at = fish.transform.position + way * (speed * dt);
-            float floor = GroundAt(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
+            float floor = SeenBed(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
             at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || Big || weak ? 0 : Mathf.Clamp01(1 - since / 0.5f), dt);
             if (weak) fish.transform.Rotate(0, 0, 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3), Space.Self);

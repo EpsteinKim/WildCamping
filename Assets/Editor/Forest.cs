@@ -171,6 +171,7 @@ public static class Forest
         importer.mipMapsPreserveCoverage = cutout;
         importer.alphaTestReferenceValue = 0.4f;
         importer.wrapMode = cutout || file.Contains("_card") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        if (file.Contains("fir_") && file.EndsWith("_card.png")) (importer.mipmapFilter, importer.mipMapBias) = (TextureImporterMipFilter.KaiserFilter, -0.5f); // far crowns keep their boughs
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
     }
@@ -269,6 +270,9 @@ public static class Forest
         return mesh;
     }
 
+    /// The model melts into the card over the last 15 % of its distance (about 10 m): both are drawn there, so no wider. The GPU resident drawer knows no fading over time.
+    public const float CardFade = 0.12f;
+
     static GameObject Tree(string name, Material bark, Material twig, Material card)
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(Art + name + ".fbx");
@@ -300,6 +304,7 @@ public static class Forest
             lods[i].renderers[0].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lods[i].renderers = new[] { lods[i].renderers[0], shade };
         }
+        lods[2].fadeTransitionWidth = CardFade;
         if (!model.TryGetComponent<LODGroup>(out var group)) group = model.AddComponent<LODGroup>();
         group.SetLODs(lods);
         group.fadeMode = LODFadeMode.CrossFade;

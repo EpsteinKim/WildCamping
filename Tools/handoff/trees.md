@@ -12,3 +12,15 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 ## Weak, next
 - The cards are still too solid: round outlines and no light and dark inside the crown. Shade baked into the card pictures and sharper small mips would cure it.
 - Not measured in a build: `deep`, `wood`, `to-wood`, `meadow`. The change from model to card has not been seen while walking.
+
+## Dead firs in the water (2026-12-22)
+- Their twigs fell apart into loose dashes for two reasons: branches of 1 to 3 cm against pixels of 3 cm (20 m) to 11 cm (80 m), and one-pixel lines taking now the bright top, now the dark underside.
+- `Assets/Shaders/Twigs.hlsl` (keyword `_TWIGS` of `WildCamping/Wet`) keeps a branch a pixel wide, lights it as one, darkens it by what it grew, and leaves out side twigs that would have to grow by more than 1.3. It needs the second UV that `Tools/make_dead_firs.py` writes; whoever copies such a mesh must copy `uv2`.
+- `TreeCheck.Twigs` pictures them without and with it, walking.
+
+## Shade in the card pictures (2026-12-22)
+- `Tools/make_fir_cards.py` paints fir_a/b/c_card.png from LOD0 and the twig and bark pictures the near trees use: bare colour times the sky's light, no sun. STRENGTH and TONE were matched to `TreeCheck.Goal`. Same size, same meshes; Kaiser mips and a bias of -0.5 (`Forest.Picture`).
+
+## From card to model while walking (2026-12-22)
+- It was seen: the levels switched in one step, and against the sun the card was black where the model is green. Now the last near level melts into the card over about 10 m (`Forest.CardFade`; needs the fir prefabs built again by `WorldBuilder.Build`), and the cards' normals in Wind.hlsl point more upwards. The GPU resident drawer ignores `animateCrossFading`, so the fade is by distance.
+- `TreeCheck.Walk`: strips of eight steps for each fir. Both levels are drawn within the fade: measure the wood in a build.

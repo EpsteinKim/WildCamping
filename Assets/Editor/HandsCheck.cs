@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -288,6 +288,48 @@ public static class HandsCheck
             Lift(0.4f); Lift(0.6f);
             Debug.Log($"NETLIFT {kg} kg: the fish moves at most {most * 100:0.0} cm in a frame, at {when:0.00} s");
             Sheet($"net-lift-{kg:0.0}");
+            angler.Hold = true; Step(Dt); angler.Hold = false; Step(2); // kept
+        }
+    });
+
+    /// The net sunk from 0, 0.3, 0.5 and 0.75 m over the water, as from a rock: fetched, sunk, seen looking down and from the left, winding, and lifted with the fish.
+    static void Rock() => Run(() =>
+    {
+        var shore = player.transform.position;
+        while (Ground(shore) > -0.5f) shore.x -= 0.1f; // the hoop lies nearer to a rock than to a flat bank
+        foreach (float high in new[] { 0, 0.3f, 0.5f, 0.75f })
+        {
+            Call(angler, "NewRig");
+            float water = Of<float>(angler, "waterAt");
+            player.transform.position = new Vector3(shore.x + 0.9f, water + high, shore.z);
+            cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+            Step(0.5f);
+            Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
+            foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            if (!angler.Sim.Hook(player.transform.position + new Vector3(-3.6f, -high - 0.25f, 0), 2.4f, 26)) Debug.LogError("Exception: not hooked");
+            var tired = typeof(FishingSim).GetProperty("Stamina");
+            void Go(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { tired.SetValue(angler.Sim, angler.Sim.NetOnly ? 0.05f : 0.2f); Step(Dt); } }
+            Go(0.5f);
+            Set(angler, "netDown", true);
+            foreach (float wait in new[] { 0.25f, 0.25f, 0.25f, 0.5f }) { Go(wait); Seen(); }
+            var hold = angler.NetHold;
+            Debug.Log($"ROCK {high} m: bend {angler.NetBend:0.00}, hand from the grip {Vector3.Distance(Wrist(0), hold.position) * 100:0.0} cm, hand below the eye {cam.transform.position.y - Wrist(0).y:0.00} m, net {Of<Transform>(angler, "net").position - player.transform.position}");
+            // The drawn hoop has to lie where the fish is caught, wherever the eyes look, and the hand has to be on the pole.
+            foreach (float pitch in new[] { -40f, 0, 20, 55 })
+            {
+                cam.transform.localRotation = Quaternion.Euler(pitch, 0, 0); Go(0.4f);
+                if (pitch == 0 || pitch == 55) Seen();
+                float off = angler.Sim.Net is { } at ? Vector3.Distance(at, Of<Transform>(angler, "net").position) : 9, hand = Vector3.Distance(Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>().First(t => t.name == "middle_1").position, angler.NetHold.position);
+                Debug.Log($"ROCK {high} m, {pitch} degrees down: {(off < 0.02f && hand < 0.06f ? "ok" : "WRONG")}, hoop {off * 100:0.0} cm from where it catches, hand {hand * 100:0.0} cm from the pole");
+            }
+            Near(Wrist(0), new Vector3(-0.9f, 0.3f, -0.3f), 70);
+            cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Go(0.5f);
+            angler.Reel = true; Go(0.5f); Seen();
+            for (int i = 0; i < 60 * 25 && angler.Sim.Fish == FishState.Hooked; i++) Go(Dt);
+            angler.Reel = false;
+            Debug.Log($"ROCK {high} m: {angler.Sim.Fish}, in the net {Of<bool>(angler, "netted")}");
+            foreach (float wait in new[] { 0.05f, 0.4f, 0.4f, 0.3f, 0.2f, 0.2f, 0.2f, 0.5f, 0.5f }) { Step(wait); Seen(); }
+            Sheet($"rock-{high:0.00}");
             angler.Hold = true; Step(Dt); angler.Hold = false; Step(2); // kept
         }
     });

@@ -477,7 +477,12 @@ public static class PlacesBuilder
 
     // ---------------------------------------------------------------- building blocks
 
-    static Material Bare(string name, Material _) => Skin("deadwood", "deadwood_d.jpg", "Trees/bark_n.jpg", 0.1f);
+    static Material Bare(string name, Material _)
+    {
+        var m = Skin("deadwood", "deadwood_d.jpg", "Trees/bark_n.jpg", 0.1f);
+        m.EnableKeyword("_TWIGS"); // read once RainBuilder has given it the Wet shader
+        return m;
+    }
     static Material Stones(string name, Material _) => Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
 
     static Material Skin(string name, string colour, string normal, float smoothness)

@@ -19,6 +19,9 @@ public class Midges : Creature
     static int renders;
     static bool counting;
     Mesh speck;
+    readonly MaterialPropertyBlock[] looks = { new(), new() };
+    // A midge is a small dark thing; only with the sun behind it do its wings light up, and then they glow amber.
+    static readonly Color Body = new(0.06f, 0.055f, 0.05f), Backlit = new(0.95f, 0.72f, 0.42f);
 
     protected override void Begin()
     {
@@ -92,7 +95,12 @@ public class Midges : Creature
             if (queued[c] == renders) return;
             queued[c] = renders;
         }
-        Graphics.RenderMeshInstanced(new RenderParams(w.midge) { worldBounds = new Bounds(middle[c], Vector3.one * 4), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object }, speck, 0, at[c], n);
+        var look = (middle[c] - w.eye.transform.position).normalized;
+        float behind = Mathf.Pow(Mathf.Max(0, Vector3.Dot(look, w.Sunward)), 6) * Weather.Now.Sun;
+        looks[c].SetColor("_BaseColor", Body);
+        looks[c].SetFloat("_Smoothness", 0.1f);
+        looks[c].SetColor("_EmissiveColor", Backlit * behind);
+        Graphics.RenderMeshInstanced(new RenderParams(w.midge) { matProps = looks[c], worldBounds = new Bounds(middle[c], Vector3.one * 4), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object }, speck, 0, at[c], n);
     }
 }
 

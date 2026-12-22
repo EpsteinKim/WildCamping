@@ -81,7 +81,7 @@ public class Journal : MonoBehaviour
         }
     }
 
-    bool Fighting => angler && angler.Fighting;
+    bool Fighting => angler && angler.Engaged;
 
     bool Free()
     {

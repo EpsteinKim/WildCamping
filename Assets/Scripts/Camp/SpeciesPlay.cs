@@ -174,15 +174,32 @@ public static partial class CampLifePlay
             float nearest = 99;
             if (follow)
             {
-                // A shoal of its kind where the float will fall, as Holding has them: they should come along with the hooked one.
+                // A shoal of its kind as Holding has them: they should come along with the hooked one. At this hour and depth no other crucian comes (Species),
+                // so these have to see the float (Notices, 4.5 m): Gather brings them to it after every cast, which falls anywhere from 12 to 15 m out.
                 var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
-                var home = new Vector3(target.x, -Mathf.Min(0.6f, -Ground(target) * 0.5f), target.z);
+                var home = stand + Vector3.ProjectOnPlane(target - stand, Vector3.up).normalized * 9.5f;
+                home.y = -Mathf.Min(0.6f, -Ground(home) * 0.5f);
                 shoal = holding.Put(s, Waters.Lake, home, 0, (stand - target).normalized);
                 for (int i = 0; i < 4; i++) holding.Join(shoal, 0.3f + 0.1f * i, 4);
             }
-            bool fightShot = false, followShot = false;
+            // The shoal as it stands, set down 2.5 m short of the float.
+            void Gather(Vector3 to)
+            {
+                var by = Vector3.ProjectOnPlane(to + (stand - to).normalized * 2.5f - shoal.home, Vector3.up);
+                shoal.home += by;
+                foreach (var one in shoal.fish) if (one.doing is not (Holding.Doing.Bolt or Holding.Doing.Away or Holding.Doing.OnHook)) { one.at += by; one.goal += by; one.turned = 0; }
+            }
+            bool fightShot = false, followShot = false, told = true;
             var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
             float far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude, hold = s.model is "masu" or "eel" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
+            // Why nothing bit, before the line is wound in.
+            void Why()
+            {
+                var spot = (Spot)typeof(Angler).GetMethod("Here", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(angler, new object[] { angler.Sim.FloatPosition.y - Ground(angler.Sim.FloatPosition) });
+                int come = Enumerable.Range(0, 100).Count(_ => Species.Choose(spot, () => Random.value, _ => true, out float _, out float _, new[] { s }) != null);
+                Log($"  no bite in {Time.time - since:0} s: Species.Choose gives {s.name} {come} times of 100 at {spot.depth:0.0} m, {spot.hour:0.0} h, weeds {spot.weeds:0.0}"
+                    + (shoal == null ? "" : $"; shoal {string.Join(" ", shoal.fish.Select(o => $"{o.doing} {Vector3.Distance(o.at, angler.Sim.HookPosition):0.0} m"))}, {(shoal.fish.Any(o => o.doing is Holding.Doing.Bolt or Holding.Doing.Away) ? "fled" : "not fled")}"));
+            }
             int plucks = 0, leaps = 0, casts = 0;
             FishingSim watched = null;
             var last = FishState.None;
@@ -206,6 +223,8 @@ public static partial class CampLifePlay
                     Log($"  cast {++casts}, held {hold:0.00} s, went {went:0.0} m, ground {f.y - Ground(f):0.0} m below the float, \"{angler.Note}\"");
                     if (s.model is not ("masu" or "eel")) hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
                     since = Time.time;
+                    told = false;
+                    if (shoal != null && angler.Sim.Fish == FishState.None) { if (went > 9) Gather(f); else since -= 40; } // too short: wound in at once
                     rest = f.y;
                     if ((float)wait.GetValue(angler) > 2) wait.SetValue(angler, 2f);
                     continue;
@@ -215,14 +234,15 @@ public static partial class CampLifePlay
                 if (sim.Fish == FishState.Hooked && follow && !followShot && Time.time - hooked > 2) { followShot = true; Look(sim.FishPosition); var h = FindAnyObjectByType<Wildlife>().Get<Holding>(); Log($"follow: hooked {Vector3.Distance(Eye.position, sim.FishPosition):0.0} m off, {-sim.FishPosition.y:0.0} m down; seen in Holding {h.groups.Sum(gr => gr.fish.Count(x => x.Seen))}"); InView(sim.FishPosition, 15, "the hooked crucian"); Expect(h.groups.Sum(gr => gr.fish.Count(x => x.Seen && Vector3.Distance(x.at, sim.FishPosition) < 4)) > 0, "a shoal fish within 4 m of the hooked one"); yield return Sheet("follow", 0.3f, _ => Look(angler.Sim.FishPosition)); }
                 if (sim.Fish == FishState.Taking && Time.time - took > s.nature.keeps.x * 0.75f && Time.time - strike > 1) { strike = Time.time; yield return Shot($"{s.model}-1-take"); angler.Hold = true; yield return null; yield return null; angler.Hold = false; }
                 if (shoal != null && sim.Fish == FishState.Hooked && Time.time - hooked > 2) foreach (var f in shoal.fish) if (f.Seen) nearest = Mathf.Min(nearest, new Vector2(f.at.x - sim.FishPosition.x, f.at.z - sim.FishPosition.z).magnitude);
-                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > 12;
+                if (!told && sim.Fish == FishState.None && Time.time - since > (follow ? 40 : 12)) { told = true; Why(); }
+                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > (follow ? 40 : 12);
                 yield return null;
             }
             angler.Reel = false;
             Time.timeScale = 1;
             Log($"{Angler.Catches[^1].kind} {angler.CaughtKg:0.000} kg at {Angler.Catches[^1].where}, {casts} casts, {plucks} plucks, float from {lowest:0.000} to {highest:0.000} m, {leaps} leaps, fight {Time.time - hooked:0} s");
             Expect(Angler.Catches[^1].kind == s.name, "the kind that was meant");
-            if (follow) Expect(nearest < 1.8f, $"the shoal comes along with the hooked one, the nearest to {nearest:0.0} m");
+            if (follow) Expect(nearest < 2.5f, $"the shoal comes along with the hooked one, the nearest to {nearest:0.0} m"); // they aim 1.3 m off it and lag, at 0.9 m/s
             day.Show(24 + 9.5f);
             yield return Wait(2.2f);
             yield return Big($"{s.model}-2-hand", 1);

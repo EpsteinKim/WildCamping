@@ -231,6 +231,7 @@ Shader "WildCamping/Wet"
     // Variant
     //-------------------------------------------------------------------------------------
 
+    #pragma shader_feature_local _TWIGS
     #pragma shader_feature_local _DEPTHOFFSET_ON
     #pragma shader_feature_local _DOUBLESIDED_ON
     #pragma shader_feature_local _ _VERTEX_DISPLACEMENT _PIXEL_DISPLACEMENT
@@ -295,6 +296,11 @@ Shader "WildCamping/Wet"
 
     // This shader support vertex modification
     #define HAVE_VERTEX_MODIFICATION
+    #ifdef _TWIGS
+    #define HAVE_MESH_MODIFICATION
+    #define ATTRIBUTES_NEED_NORMAL
+    #define ATTRIBUTES_NEED_TEXCOORD1
+    #endif
 
     #define SUPPORT_BLENDMODE_PRESERVE_SPECULAR_LIGHTING
 
@@ -383,6 +389,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
             #pragma vertex Vert
@@ -426,6 +435,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
             #pragma vertex Vert
@@ -525,6 +537,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
 
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassGBuffer.hlsl"
 
@@ -602,6 +617,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassLightTransport.hlsl"
 
             #pragma vertex Vert
@@ -643,6 +661,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
             #pragma vertex Vert
@@ -711,6 +732,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
             #pragma vertex Vert
@@ -784,6 +808,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassMotionVectors.hlsl"
 
             #pragma vertex Vert
@@ -848,6 +875,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
             #pragma vertex Vert
@@ -971,6 +1001,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassForward.hlsl"
 
             #pragma vertex Vert
@@ -1115,6 +1148,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassForward.hlsl"
 
             #pragma vertex Vert
@@ -1154,6 +1190,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
             #pragma vertex Vert
@@ -1187,6 +1226,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassConstant.hlsl"
 
             #pragma vertex Vert
@@ -1223,6 +1265,9 @@ Shader "WildCamping/Wet"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
             #undef GetSurfaceAndBuiltinData
             #include "Assets/Shaders/Wet.hlsl"
+            #ifdef _TWIGS
+            #include "Assets/Shaders/Twigs.hlsl"
+            #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassFullScreenDebug.hlsl"
 
             #pragma vertex Vert

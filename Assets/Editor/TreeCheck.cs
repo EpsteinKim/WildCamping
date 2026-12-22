@@ -53,6 +53,81 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The drowned firs from where the crucian is landed, while walking along, in a small window where they broke up worst: without Twigs.hlsl and with it, two frames of each.
+    public static void Twigs()
+    {
+        Open();
+        var wood = new[] { "deadwood", "lies_wood_wet", "lies_wood_dry" }.Select(n => UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/{n}.mat")).ToArray();
+        cam.targetTexture = rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Object.FindAnyObjectByType<Day>().Show(9.5);
+        var firs = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name.StartsWith("dead_fir") && (new Vector2(g.transform.position.x, g.transform.position.z) - Sites.Bay).magnitude < 65).ToArray();
+        var from = new Vector2(1033, 319);
+        var way = Sites.Bay + new Vector2(0, -8) - from;
+        void Put(float aside) => cam.transform.SetPositionAndRotation(new Vector3(from.x + aside, Mathf.Max(0, ground.SampleHeight(new Vector3(from.x, 0, from.y)) + Landscape.Bottom) + 1.65f, from.y), Quaternion.Euler(-3, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg, 0));
+        Put(0);
+        trees.Spawn();
+        foreach (var g in firs)
+        {
+            float away = (g.transform.position - cam.transform.position).magnitude, tall = g.size * g.transform.lossyScale.y / (2 * away * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2)) * QualitySettings.lodBias;
+            var lods = g.GetLODs();
+            int level = System.Array.FindIndex(lods, l => tall > l.screenRelativeTransitionHeight);
+            Debug.Log($"TREES {g.name} {away:0} m, level {level}, {lods[Mathf.Max(0, level)].renderers[0].GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3} triangles, a pixel is {away * 2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) / 720 * 100:0.0} cm");
+        }
+        foreach (bool whole in new[] { false, true })
+        {
+            foreach (var m in wood) if (whole) m.EnableKeyword("_TWIGS"); else m.DisableKeyword("_TWIGS");
+            for (int i = 0; i < 16; i++) { Put(i * 0.03f); cam.Render(); }
+            Shot(whole ? "twigs-kept" : "twigs-bare", 1);
+            Put(0.51f);
+            Shot(whole ? "twigs-kept-step" : "twigs-bare-step", 1);
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Walking up to three firs that stand alone, eight steps over the distance where the card becomes the model: a strip of each.
+    public static void Walk()
+    {
+        Open();
+        Object.FindAnyObjectByType<Day>().Show(15);
+        cam.targetTexture = rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Trees_(l => l[2].fadeTransitionWidth = Forest.CardFade);
+        Stand("meadow", 15);
+        var all = trees.GetComponentsInChildren<LODGroup>().Where(g => g.lodCount == 4).ToArray();
+        var spots = all.Select(g => g.transform.position).ToArray();
+        float Up(Vector3 p) => ground.SampleHeight(p) + Landscape.Bottom;
+        var taken = new HashSet<string>();
+        const int wide = 320, high = 640;
+        foreach (var g in all)
+        {
+            string kind = g.GetLODs()[3].renderers[0].GetComponent<MeshFilter>().sharedMesh.name;
+            if (taken.Contains(kind)) continue;
+            var foot = g.transform.position;
+            float change = g.size * g.transform.lossyScale.y * QualitySettings.lodBias / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) * g.GetLODs()[2].screenRelativeTransitionHeight);
+            Vector3 Way(int a) => Quaternion.Euler(0, a * 20, 0) * Vector3.forward;
+            bool Clear(Vector3 way) => Enumerable.Range(1, 12).All(k => Up(foot + way * change * k / 10) is var y && y > 0.3f && Mathf.Abs(y - foot.y) < 6)
+                && spots.All(p => p == foot || Vector3.Dot(p - foot, way) is var along && (along < -25 || along > change * 1.2f || Vector3.Cross(p - foot, way).magnitude > 9));
+            int free = System.Array.FindIndex(Enumerable.Range(0, 18).ToArray(), a => Clear(Way(a)));
+            if (free < 0) continue;
+            taken.Add(kind);
+            var strip = new Texture2D(wide * 8, high, TextureFormat.RGB24, false);
+            for (int i = 0; i < 8; i++)
+            {
+                var at = foot + Way(free) * change * (1.03f - i * 0.03f);
+                cam.transform.position = new Vector3(at.x, Up(at) + 1.65f, at.z);
+                cam.transform.LookAt(g.transform.TransformPoint(g.localReferencePoint));
+                for (int k = 0; k < 10; k++) cam.Render();
+                RenderTexture.active = rt;
+                strip.ReadPixels(new Rect(rt.width / 2 - wide / 2, rt.height / 2 - high / 2, wide, high), i * wide, 0);
+                RenderTexture.active = null;
+            }
+            File.WriteAllBytes($"{folder}/walk-{kind}.jpg", strip.EncodeToJPG(93));
+            Debug.Log($"TREES walk {kind}: changes at {change:0} m, a step is {change * 0.03f:0.0} m");
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;
@@ -119,9 +194,9 @@ public static class TreeCheck
         trees.Spawn();
     }
 
-    static void Shot(string name)
+    static void Shot(string name, int frames = 16)
     {
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < frames; i++)
         {
             if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
             cam.Render();

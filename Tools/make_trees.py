@@ -1,6 +1,7 @@
 """Blender: turns Poly Haven's fir_tree_01 into game trees with 3 mesh LODs and a billboard LOD.
 blender --factory-startup -b fir.blend -P Tools/make_trees.py -- Assets/Art/Trees
-Nearest LOD is the artist's LOD2. Further ones keep fewer twig cards, each enlarged to hold the silhouette."""
+Nearest LOD is the artist's LOD2. Further ones keep fewer twig cards, each enlarged to hold the silhouette.
+Run Tools/make_fir_cards.py afterwards: it paints the cards again, with the shade inside the crown."""
 import bpy, sys, math, os
 import numpy as np
 from mathutils import Vector

@@ -4,7 +4,7 @@
 # Report and pictures go into a new folder Logs/tarn/run-NN each time, named at the end. APP=Trial plays Builds/Trial.app instead.
 cd "${0:a:h}/.."; app="$PWD/Builds/${APP:-WildCamping}.app"
 n=1; while [[ -e Logs/tarn/run-${(l:2::0:)n} ]]; do (( n++ )); done
-D=$PWD/Logs/tarn/run-${(l:2::0:)n}; mkdir -p $D
+D=$PWD/Logs/tarn/run-${(l:2::0:)n}; source Tools/outside.sh
 # One run holding both turns is measuring.
 while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
 open -g -j -n -a "$app" --args -ApplePersistenceIgnoreState YES -tarncheck $D $1 -logFile $D/player.log -screen-fullscreen 0 -screen-width 320 -screen-height 180

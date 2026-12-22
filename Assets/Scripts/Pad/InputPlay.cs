@@ -651,7 +651,7 @@ public static class InputPlay
                 float water = Brook.Level(p);
                 if (!float.IsNaN(water)) deepest = Mathf.Min(deepest, Camera.main.transform.position.y - water);
                 over = p.y - Ground(p);
-                still = Flat(p - before) < 0.02f && Mathf.Abs(p.y - before.y) < 0.02f && Mathf.Abs(over) < 0.3f ? still + 0.5f : 0;
+                still = Flat(p - before) < 0.02f && Mathf.Abs(p.y - before.y) < 0.02f && over > -0.3f && player.GetComponent<CharacterController>().isGrounded ? still + 0.5f : 0;
                 before = p;
             }
             Expect(deepest > 0, $"the eyes stayed over the water, at least by {deepest:0.00} m");

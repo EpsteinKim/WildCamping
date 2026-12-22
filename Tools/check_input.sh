@@ -4,7 +4,7 @@
 cd "${0:a:h}/.."
 APP=${APP:-$PWD/Builds/WildCamping.app}
 n=1; while [[ -e Logs/input/play-${(l:2::0:)n} ]]; do (( n++ )); done
-D=$PWD/Logs/input/play-${(l:2::0:)n}; mkdir -p $D
+D=$PWD/Logs/input/play-${(l:2::0:)n}; source Tools/outside.sh
 plays=(${@:-ledger ledger-pad lure fly net net-pad saving old-save})
 for play in ${(z)${plays[*]}/saving/tying threading kept}; do
   echo "=== $play"

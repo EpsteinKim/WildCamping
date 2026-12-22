@@ -29,8 +29,8 @@ j = bpy.data.images.new('out', w, h); j.pixels.foreach_set(np.clip(a, 0, 1).rave
 RINGS, SIDES = (8, 5, 3), (6, 4, 3)
 
 def tube(b, uv, path, thick, thin, sides, root):
-    """Its own thickness goes into the second UV: Assets/Shaders/Twigs.hlsl keeps it a pixel wide far away. `root`: how thick the branch or twig is where it begins, by which the whole of it is left out farther off."""
-    around = []; run = 0; wide = b.loops.layers.uv['thick']; radius = lambda n: thick + (thin - thick) * n / (len(path) - 1)
+    """Its own thickness goes into the second UV: Assets/Shaders/Twigs.hlsl keeps it a pixel wide far away. `root`: how thick the branch or twig is where it begins, by which the whole of it is left out farther off. The third UV: where that is, x and z as Unity has them, for it to grow from."""
+    around = []; run = 0; wide, base = b.loops.layers.uv['thick'], b.loops.layers.uv['root']; radius = lambda n: thick + (thin - thick) * n / (len(path) - 1)
     for n, p in enumerate(path):
         d = (path[min(n + 1, len(path) - 1)] - path[max(n - 1, 0)]).normalized(); u = d.cross(Vector((.31, .17, .93))).normalized(); v = d.cross(u)
         r = radius(n)
@@ -40,10 +40,10 @@ def tube(b, uv, path, thick, thin, sides, root):
         for s in range(sides):
             f = b.faces.new((around[n][s], around[n][(s + 1) % sides], around[n + 1][(s + 1) % sides], around[n + 1][s])); f.smooth = True
             for loop, at in zip(f.loops, ((s, run), (s + 1, run), (s + 1, run + long), (s, run + long))): loop[uv].uv = (at[0] / sides * .25, at[1] * .5)
-            for loop, m in zip(f.loops, (n, n, n + 1, n + 1)): loop[wide].uv = (radius(m), root)
+            for loop, m in zip(f.loops, (n, n, n + 1, n + 1)): loop[wide].uv = (radius(m), root); loop[base].uv = (-path[0].x, -path[0].y)
         run += long
     f = b.faces.new(around[-1]); f.smooth = True
-    for loop in f.loops: loop[wide].uv = (thin, root)
+    for loop in f.loops: loop[wide].uv = (thin, root); loop[base].uv = (-path[0].x, -path[0].y)
 
 def along(path, t):
     """A point on the line as it is drawn, not on the curve behind it."""
@@ -96,7 +96,7 @@ for k, (kind, top) in enumerate((('a', 11.9), ('b', 14), ('c', 9))):
         o = bpy.data.objects.new(f'dead_fir_{k}_LOD{level}', bark.copy()); o.data.name = o.name; scene.collection.objects.link(o)
         if len(bark.polygons) > (5000, 1800, 500)[level]:
             d = o.modifiers.new('d', 'DECIMATE'); d.ratio = (5000, 1800, 500)[level] / len(bark.polygons); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
-        own = bmesh.new(); uv = own.loops.layers.uv.new(o.data.uv_layers[0].name); assert len(o.data.uv_layers) == 1; own.loops.layers.uv.new('thick'); o.data.uv_layers.new(name='thick', do_init=False).data.foreach_set('uv', [0.0] * 2 * len(o.data.loops)); uv = own.loops.layers.uv[0]; luck = random.Random(40 + k); z, turn = 1.1, 0
+        own = bmesh.new(); uv = own.loops.layers.uv.new(o.data.uv_layers[0].name); assert len(o.data.uv_layers) == 1; [own.loops.layers.uv.new(x) for x in ('thick', 'root')]; [o.data.uv_layers.new(name=x, do_init=False).data.foreach_set('uv', [0.0] * 2 * len(o.data.loops)) for x in ('thick', 'root')]; uv = own.loops.layers.uv[0]; luck = random.Random(40 + k); z, turn = 1.1, 0
         while z < high - .35:
             for n in range(luck.choice((3, 4, 4, 5))):
                 turn += math.tau / 4.2 + luck.uniform(-.35, .35); at = z + luck.uniform(-.1, .1); share = at / (high + 1.5)

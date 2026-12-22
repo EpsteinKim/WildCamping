@@ -18,11 +18,13 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Cobbles on the lake's shore lie in groups (`ShoreBuilder.Groups`): a few large ones let into the gravel, smaller ones about them, bare gravel between; close together on points, few in bays. 324 stones where 374 stood in a row, 47557 corners instead of 68000. Pictures: `ShoreCheck.Cobbles`.
 - Straw and leaves with one end on a rock and the other beside it were drawn out into upright blades up to 1.6 m high, mostly at the tarn, none within 130 m of the camp. `Bit` leaves them out now.
 - Clear water: `ShoreCheck.Boxes` puts a dark and a white box 15 cm down, 4 m from the eye. Tarn stays at 8 (16 only sharpens the line where the bed ends), Mirror pond 5 to 12, the plunge pool shows the dark box in sun and in shade as it is. `ShoreCheck.Clear`: the camp shore and the bay in the clearer lake, no hard edge or stretched stones found.
+- Light net on the beds of lake, pond and tarn (`Net` in Ground.hlsl), 4 cm to 4.5 m deep, gone 28 m from the eye. Day.cs sets `_LightNet`: from 8 degrees of sun up, full at 30, less under cloud. Pictures: `ShoreCheck.LightNet`.
 - Bench has the views `tarn` and `bay`.
 
 ## Look for in the built game
 - The brown blade in Logs/input/play-06 to 08 (net) was the check's own fault: it chose its stand by the ground's height, inside the boulder rock_4 at the shore. From within only a fold of the rock is drawn. `InputPlay.Open` now asks for open sky over a stand (InputPlay, PadPlay); InputPlay and TacklePlay write NOTE when they put the player under or into something. Look: the net pictures at the new stand.
 - Inside a boulder: on foot nobody gets in (108 runs with jumps, also at 10 pictures a second), but a save older than the boulder (Shallows since 12-17, Lies since 12-21) or the boat drawn up with the feet behind it can put one there, and 10 of 32 places tried do not let go. `Walker.Free` sets one on the nearest open ground (Frame.Take, Rower.Done). Check: `BuriedCheck.Shore`.
+- The light net in motion, whether fish in the shallows are still seen through it, and its cost.
 - Best seen in `-tacklecheck` with the stage `pool` (stands at the outflow, casts to the fall, plays and lands a fish; 18:36) and the Bench view `fall`.
 - Whether the waves from the fall move well and leave the rings of rising fish readable: only stills were seen.
 - Plunge pool: casting from the bank to the fall and landing a fish at the outflow, now that the bar is gone; the stance of SpeciesPlay's lenok picture; HoldingCheck's fly casts into the pool (not run).
@@ -34,7 +36,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 ## Weak
 - Rocks standing in the lake (World/rock_N_look, shader Wet) have no wet colour under water; since the lake is clear (absorptionDistance 12) their sunken side looks pale and lilac.
 - Plunge pool at noon: the wall's shadow cuts the water in two; the sunlit shallows are very bright. The front of the ledge behind the fall is smooth.
-- No light net on the lake's bed in edit mode, although WorldBuilder.Lake has caustics on. Look for it in the built game before adding one to Ground.hlsl.
+- Light net: only the terrain's bed has it, not cobbles, sunk rocks, plants or fish, nor the brook. It moves by the clock, not with the waves one sees. HDRP's caustics (WorldBuilder.Lake) stay on but only brighten the bed evenly.
 - The walking check covers the camp's shore only, not the tarn. The way behind the fall: `ShoreCheck.Fallside`, passes on both sides. Cobbles have no colliders; at the pool two pieces of driftwood do.
 - Undercut banks were left out on purpose: no fish holds there in the code.
 

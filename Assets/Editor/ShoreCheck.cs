@@ -189,6 +189,7 @@ public static class ShoreCheck
         FixesCheck.BehindFall();
     }
 
+    public static void LightNet() => Look("feet", "along", "bay", "tarnedge", "feet-evening");
     public static void Cobbles() => Look("along", "group", "groupafar", "bay", "group-evening");
 
     static void Look(params string[] names)

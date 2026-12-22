@@ -13,6 +13,26 @@ TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies
 float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 
+float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
+
+// The net of light that ripples cast on a bed: bright where two of its cells meet. HDRP's own caustics come out as one even brightness here.
+float Net(float2 at, float deep)
+{
+    float t = _TimeParameters.x;
+    at += float2(sin(at.y * 1.3 + t * 0.7) + 0.5 * sin(at.y * 3.1 - t * 1.1), sin(at.x * 1.5 - t * 0.8) + 0.5 * sin(at.x * 2.7 + t * 0.9)) * 0.16;
+    float2 cell = floor(at), f = at - cell;
+    float first = 9, second = 9;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+        {
+            float2 c = cell + float2(x, y);
+            float2 own = frac(sin(float2(dot(c, float2(12.7, 31.1)), dot(c, float2(26.9, 18.3)))) * 4375.85);
+            float d = length(float2(x, y) + 0.5 + 0.38 * sin(t * (0.9 + own.yx) + own * 6.283) - f);
+            if (d < first) { second = first; first = d; } else second = min(second, d);
+        }
+    return exp(-(second - first) * lerp(9, 4.5, saturate(deep / 2.5))); // blurred further down
+}
+
 #ifdef ENABLE_TERRAIN_PERPIXEL_NORMAL
 // How steeply the ground climbs between the four samples around a point.
 float2 Rise(float2 at)
@@ -127,6 +147,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         k.colour *= lerp(1, float3(0.86, 0.84, 0.58), smoothstep(0.15, 0.7, deep) * 0.8);
         k.colour = lerp(k.colour, float3(0.27, 0.235, 0.165) * (0.75 + 0.5 * drift), silt * 0.88);
         k.slope *= 1 - silt * 0.8;
+        float net = _LightNet * smoothstep(0.04, 0.3, deep) * smoothstep(4.5, 1.5, deep) * smoothstep(28, 10, away);
+        UNITY_BRANCH if (net > 0.01) k.colour *= 1 + net * (Net(p.xz * 2.8, deep) * 1.7 - 0.45);
     }
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);

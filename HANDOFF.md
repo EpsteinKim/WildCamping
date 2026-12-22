@@ -1,52 +1,43 @@
-# 인계 (2026-12-22 16시)
+# 인계 (2026-12-22 20시)
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
-## 지금 멈춘 자리 (2026-12-22 16시. 가장 먼저 읽는다)
-사용자가 핸드오프를 써 두라고 했고, 곧이어 계속하라고 했다. 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량 33%(100%까지 써도 됨, 12-28 13:00 초기화).
+## 지금 멈춘 자리 (2026-12-22 20시. 가장 먼저 읽는다)
+일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량 39%(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).
 
 **어디에 무엇이 있나**
-- `main`과 `Builds/Play`는 297302d(시험 통과). `integrate`는 a3124ae까지 합쳤다(이 글의 커밋은 그 뒤). 모두 push됨.
-- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 82065fa, `Builds/Before.app`은 297302d.
-- 그 작업 폴더에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
+- `main`과 `Builds/Play`는 **30628bb4**(옛 것은 Builds/old/Play-297302d.app). `integrate`는 fa9eed3f까지 합쳤다. 모두 push됨.
+- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 30628bb4, `Builds/Before.app`은 297302d.
+- 그 작업 폴더들에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
 - 다시 시작하면 `Tools/hide.sh`를 뒤에서 켠다. 사용량은 `Tools/usage.sh`.
+- 빌드한 게임이 ~/Desktop의 파일을 열면 맥이 허용 창을 띄우고 게임은 멈춘다. 시험 폴더는 `Tools/outside.sh`로 ~/Library/Caches/WildCampingRuns에 두고 Logs에는 바로가기만 남긴다.
 
-**297302d 뒤에 들어간 큰 것**: 뜰채(안 쓰면 전처럼 대 끝으로 올림. 사용자에게 한 약속), 물속 물고기가 보이게(호수 absorptionDistance 12), 물고기마다 드는 손과 배에서 놓아주기, 못과 폭포 웅덩이, 웅덩이에 발이 묶이던 것, 물고기를 든 채 끝내면 늙은 물고기를 영영 잃던 것, 먼 나무와 잠긴 나무의 잔가지, 벌레 떼, 돌 위로 올린 개울 물고기.
+**30628bb4 빌드의 시험 (2026-12-22 19시)**
+- 통과: 단위 시험 258개, BuriedCheck, net과 net-pad의 네 상황, hands-net/rock/dusk/boat, follow, masu, ledger, lure, tying, threading, kept. old-save는 저장의 38개 부분이 모두 그대로.
+- WRONG인데 시험 탓으로 본 것: old-save의 "땅에서 0.40 m"(땅 높이만 보던 기준, 2898d19f에서 고침, 다시 돌리지 않음), pool의 파리 바꾸기(줄을 다 감기 전에 휠을 돌림), net의 "turned to the land"(돌아서는 사이 물고기가 이미 없음. 까닭 확인 안 함).
+- **아는 채로 내보낸 것**: 플라이 줄 고치기(Mend). 비스듬한 줄에서 파리가 1.4~4.3 m 끌리고, 물살과 나란한 줄은 거절해서 fly 시험에서 0번 고쳤다. method가 다시 고치는 중.
+- 프레임(Before와 세 번씩, GPU busy ms): 깊은 숲 13.2~13.5(Before 12.7~13.3), 야영지 9.8~10.0(9.4~9.8), 물가 9.5~9.9(9.4~9.6), 숲속 11.6~11.8(11.5~11.6). 끊김은 깊은 숲에서 한 번 50 ms(Before 열 번, 117 ms).
 
-**82065fa 빌드의 시험 (2026-12-22 15시)**
-- 통과: 단위 시험 240개, 입력 시험 ledger/ledger-pad/lure/fly/tying/threading/kept, `net`과 `net-pad`의 평평한 물가 세 번(뜰채로 2.6초, 없이 2.2초, 거두고 1.3초), 폭포 웅덩이 낚시(tackle pool), follow, eel, masu, fights.
-- WRONG 하나: `net`의 넷째(물 위 0.35~0.7m 물가)는 땅 높이로만 자리를 찾다가 못 찾아 시작하지 못했다. 바위 위 뜰채는 편집기(TackleCheck.NetBank)에서만 확인.
-- 프레임(Before와 세 번씩, GPU busy ms): 깊은 숲 13.0~13.8(Before 13.0~13.3), 물가 9.2~10.3(9.4~9.7), 폭포 7.9~9.1(8.0~8.5), 잠긴 나무 10.9~11.1, 산정 호수 8.8~9.1. 폭포에서 끊김 10번, 가장 길게 199ms(Before 4번, 99ms). 끊긴 자리가 매번 달라 다른 작업 탓으로 보지만 확인 안 함. 조용할 때 다시 잴 것.
-- 그 뒤에 합친 것은 빌드로 보지 않았다: bdbaddb(잠긴 나무), 1346d0c와 a4454fa(물고기, 벌레 떼), 8e924f5(숙이는 손, 뜰채 자리), 9804ad6(NetBank), 08fba55(follow 시험).
+**30628bb4 뒤에 합쳤고 빌드로 보지 않은 것**
+- cf12e03c, 9fa67b00: 고칠 것 없는 줄이면 까닭을 말함, 손이 빈 채 이어 한 뒤 받침의 대를 들 때 예외.
+- 7e43af23: 얕은 바닥의 빛 그물(Ground.hlsl Net). 물가 프레임을 다시 잴 것.
+- 3e0c7879: 잠긴 나무의 큰 가지가 줄기에서 자라 나옴(Twigs.hlsl). 뜰채 그물 끈도 같은 셰이더라 빌드에서 그물을 볼 것.
 
-**밝혀진 것**
-- 붕어가 13번 던져도 안 물던 것은 게임이 아니라 시험 `follow`의 문제였다(08fba55에서 고침, 편집기에서 20번 중 11번 안 물던 것이 100번 중 1번). `only` 없이 잰 첫 입질: 잠긴 나무 72번 모두 6~40초, 개울 6시 5~13초와 12:30 21~117초, 호수 깊은 물 6~26초. 배 위와 저녁 개울은 재지 않음. 입질 수치는 바꾸지 않았다.
-- 손에 든 송어의 어두운 옆구리는 빛이 아니라 1초에 걸쳐 등을 눈 쪽으로 16도 굴리는 것. 298ae21에서 반대로 11도 눕혀 고침(편집기 사진으로 확인).
-- 물가에 선 갈색 조각(play-07/net-0-held.jpg)은 반사가 아니라 나뭇결이 있는 물건이다. 서는 곳 (994.75, 1.65, 105.58), 보는 쪽 (-0.64, 0, 0.77). 거친 먼 모형이라는 것은 짐작일 뿐. 편집기에서 본 검은 조각(물의 화면 공간 반사)과는 다른 문제.
-
-**Play와 main을 바꾸기 전에 끝낼 것**
-1. method: `net` 넷째가 진짜 바위나 통나무 위에 서게(콜라이더로 찾기). 건진 뒤에도 남는 "F로 뜰채를 담가" 안내와 겹치는 두 줄.
-2. hands의 개울 양쪽 손과 옆구리 11도(298ae21)는 편집기 사진으로 확인. 빌드에서 볼 것.
-3. shore: 갈색 조각.
-4. review: 297302d의 저장이 새 게임에서 그대로 열리는지(플레이어의 저장 폴더는 읽지도 쓰지도 않는다).
-5. 합친 빌드로 시험(아래)하고, 폭포 끊김과 잠긴 나무 프레임(bay, 82065fa는 10.9~11.1ms)을 다시 재기.
-
-**다음 빌드** (build-1222 폴더에서. 옛 앱은 먼저 `Builds/old/`로 mv)
-`export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 origin/integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh; Tools/check_species.sh fights alive follow lean; Tools/check_tackle.sh pool`, 배는 check_boat.sh, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views deep,shore,fall,bay,tarn`.
+**다음 빌드** (build-1222 폴더에서. 옛 앱은 먼저 `Builds/old/`로 mv, 지금 것은 Before.app으로)
+`export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 origin/integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh fly net old-save; Tools/check_species.sh hands-net; Tools/check_tackle.sh pool`, 배는 check_boat.sh, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh`.
 통과하면: Play가 실행 중이 아닌지 `pgrep -f "Builds/Play/WildCamping.app"`, 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:main`, 이 글 고치기.
 
-**그 뒤에 할 것**: 물의 검은 조각(반사 두께, WorldBuilder면 주 세션이), 빌드에서 손동작을 볼 장면(HandsPlay), 그물 끈이 점선처럼 끊김, 넘겨받을 때 꼬리가 그물을 뚫음, 플라이 줄 고칠 때 파리가 끌림, 23시 Angler.Change NullReference(Rods.cs), 처음 몇 분 설명 줄이기, 상자 휠을 트랙패드에서 한 칸씩, 물가 조약돌 무리, 먼 나무 카드의 그늘, 한낮 벌레 떼 사진, sound가 안 쓰는 몸부림 소리를 코드에서 빼기.
+**그 뒤에 할 것**: check_boat.sh, sound의 안 쓰는 몸부림 소리(wriggles)를 코드에서 빼기, 뱀장어를 손에 오기 전에 챙기면 튀는 것, 5 kg 물고기가 그물을 뚫는 점 둘.
 
-**사용자가 정할 것** (물어 두었고 답 없음): 줄 굵기 고르기, 밑밥, 개울 버들치, 깊은 숲을 빠르게 하려고 보이는 것을 덜지, `fish-fights-trout-char`(5ea47aa), 설정의 "초당 장면" 30을 직접 바꿨는지. 소리는 사람이 들어 봐야 한다(한낮 호숫가 2분).
+**사용자가 정할 것** (답을 기다리지 않고 지금 게임 그대로 둔다): 줄 굵기, 밑밥, 개울 버들치, 깊은 숲에서 보이는 것 덜기, `fish-fights-trout-char`(5ea47aa), 설정의 "초당 장면" 30을 직접 바꿨는지. 소리는 사람이 들어 봐야 한다(한낮 호숫가 2분).
 
 **담당이 하는 일** (작업 폴더는 .claude/worktrees 아래)
-- fish(agent-afbf5d79e7f31ba6b): 놀란 무리가 돌아오는지, 한낮 벌레 떼. 커밋 안 한 Holding.cs, Angler.cs, HoldingCheck.cs가 있다.
-- method(agent-a37970846b364c4e6): 위 1번. 커밋 안 한 InputPlay.cs, Netting.cs, Hint.cs, FishingSim.cs, FishingTests.cs가 있다.
-- hands(agent-a07abb83ffbe677b3): 298ae21(개울과 옆구리)까지 됨. e341c40(HandsPlay, 빌드에서 손을 보는 장면)은 컴파일만 되고 돌린 적 없음. Tools/handoff/hands.md.
-- shore(agent-aedfbc5440bc7af81, shore-1222): 갈색 조각, 조약돌. 커밋 안 한 ShoreBuilder.cs, ShoreCheck.cs가 있다.
-- notebook(agent-a6e85f35b0e8ac238, trees-1222): 5879566(먼 나무 카드의 빛과 그늘)은 아직 합치지 않음. 그 위에 Forest.cs, TreeCheck.cs, Wind.hlsl을 고치는 중.
-- review(agent-ae92feafae012dad5, review-1222): 옛 저장이 새 게임에서 열리는지.
-- sound(agent-a61bcec8dfa2391e2): 쉼.
+- fish(agent-afbf5d79e7f31ba6b): 무는 순간 입이 바늘에서 0.9 m 떨어져 보이는지.
+- method(agent-a37970846b364c4e6): 길이를 지키는 Mend, 휠(b484d349는 합치지 않음: 빠른 마우스 휠이 느려짐), 줄을 다 감는 데 27초 걸리는 것, pool과 fly 시험.
+- shore(agent-aedfbc5440bc7af81, shore-1222): 저녁 빛 사진 넷, 비 오는 산정 호수 하늘의 날카로운 베이지색 경계.
+- notebook(agent-a6e85f35b0e8ac238, trees-1222): 깊은 숲을 겉모습 그대로 1 ms 이상 가볍게.
+- review(agent-ae92feafae012dad5, review-1222): 바위 속에서 꺼내기(Walker.Buried/Free)를 북벽 전체에서.
+- hands(agent-a07abb83ffbe677b3), sound(agent-a61bcec8dfa2391e2): 쉼.
 
 ## 사용자가 정한 것
 - **낚시가 게임의 중심이다.** 낚시와 상관없는 새 기능은 늘리지 않는다. 찌낚시의 손맛은 바꾸지 않는다. 처음부터 찌로 낚던 물고기(무지개송어, 곤들매기 등)의 싸움도 손맛에 든다.

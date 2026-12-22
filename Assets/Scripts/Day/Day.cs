@@ -37,6 +37,8 @@ public class Day : MonoBehaviour
 
     static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
 
+    static readonly int NetId = Shader.PropertyToID("_LightNet");
+
     Wind wind;
     PhysicallyBasedSky sky;
     VolumetricClouds clouds;
@@ -118,6 +120,7 @@ public class Day : MonoBehaviour
         moonMore.moonPhase = 1 - (float)(Moon.Age(clock) / Moon.Month); // HDRP's turn round the month: 0 new, 0.5 full; counted backwards, a waxing moon is lit on its right
         // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
         sunMore.lightDimmer = sunMore.volumetricDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
+        Shader.SetGlobalFloat(NetId, weather.Sun * Ease(8, 30, height));
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;
         sky.updatePeriod.value = Skipping ? 0 : skyPeriod;

@@ -5,7 +5,7 @@
 cd "${0:a:h}/.."
 if [[ $1 == -s ]]; then shift; elif [[ $1 == -a ]]; then shift; Tools/unity.sh StreamBuilder.Again 'STREAM PLAYER BUILT' || exit 1; else Tools/unity.sh StreamBuilder.BuildCheck 'STREAM PLAYER BUILT' || exit 1; fi
 n=1; while [[ -e Logs/stream/run-${(l:2::0:)n} ]]; do (( n++ )); done
-D=$PWD/Logs/stream/run-${(l:2::0:)n}; mkdir -p $D
+D=$PWD/Logs/stream/run-${(l:2::0:)n}; source Tools/outside.sh
 if [[ $1 == gpu ]]; then
   # Other checkouts rendering at the same time spoil the numbers, so hold both Unity turns, as bench.sh does.
   for n in 1 2; do

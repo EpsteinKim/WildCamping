@@ -725,8 +725,8 @@ public partial class Angler
     {
         if (Time.time - mended < 0.6f) return;
         var current = LineCurrent;
-        if (current.magnitude < 0.15f) return;
         mended = Time.time;
+        if (current.magnitude < 0.15f) { Say("물이 거의 흐르지 않아 줄을 고칠 일이 없다"); return; }
         // A key pressed for nothing must say why, each refusal its own reason (FlyLine.MendRefused).
         if (!cast.Mend(-current, 1.5f))
         {

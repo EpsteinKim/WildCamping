@@ -28,7 +28,7 @@ public static class SoundBuilder
         place.owls = Takes("Ambience/owl");
         place.loons = Takes("Ambience/loon");
         place.trunks = Takes("Ambience/trunk");
-        (place.pebbles, place.slaps, place.bees) = (Takes("Water/pebbles"), Takes("Water/slap"), Takes("Ambience/bee"));
+        (place.pebbles, place.slaps, place.bees, place.drums) = (Takes("Water/pebbles"), Takes("Water/slap"), Takes("Ambience/bee"), Takes("Ambience/drum"));
 
         var side = place.gameObject.AddComponent<Waterside>();
         (side.glide, side.ripple, side.reeds, side.ridge) = (Clip("Water/glide"), Clip("Stream/trickle"), Clip("Water/reeds"), Clip("Ambience/ridge"));

@@ -917,6 +917,16 @@ def kinds():
         os.rename(bee + ".part", bee)
     save("Ambience/bee_0", edges(denoise(band(load(bee), 120, 6000)), 0.15, 0.4), -27)  # one pass of 2.8 s; the game varies its pitch
 
+    # A woodpecker drumming on a dead branch far off in the wood: a burst of knocks that speeds up a little and fades, the wood ringing hollow.
+    for i in range(3):
+        count, rate = int(rng.integers(14, 24)), rng.uniform(16, 22)
+        x, t = silence(2.2), 0.0
+        branch = rng.uniform(0.6, 0.9)
+        for k in range(count):
+            put(x, wood(branch, 0.12, 0.4), t, (1 - 0.5 * k / count) * rng.uniform(0.85, 1))
+            t += 1 / (rate * (1 + 0.15 * k / count))
+        save(f"Ambience/drum_{i}", edges(band(x, 250, 3000), 0.002, 0.3), -26)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

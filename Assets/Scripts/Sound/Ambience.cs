@@ -12,6 +12,8 @@ public class Ambience : MonoBehaviour
     public AudioClip[] pebbles, slaps;
     /// A bee going past the ear on a warm, still day.
     public AudioClip[] bees;
+    /// A woodpecker drumming far off in the wood, mornings.
+    public AudioClip[] drums;
 
     /// The hour of the day, 0..24. The day clock sets this: Ambience.Hour = () => clock.Hour;
     public static Func<float> Hour = () => 18.5f;
@@ -83,7 +85,7 @@ public class Ambience : MonoBehaviour
             swarms[i].transform.position = Vector3.down * 1000; // too far, so it is placed when first needed
         }
 
-        singers = new Singer[9];
+        singers = new Singer[10];
         for (int i = 0; i < 6; i++)
         {
             float shy = i / 6f; // fewer sing outside the dawn chorus
@@ -98,6 +100,8 @@ public class Ambience : MonoBehaviour
         singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
         // Trunks that lean on one another, now and then, when a gust moves the crowns: most of what is heard of a wood at night.
         singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2 };
+        // Mornings a woodpecker drums on a dead branch somewhere in the wood, a few bouts and then a long while nothing.
+        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8 };
         foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
     }
 

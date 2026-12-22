@@ -129,9 +129,9 @@ public class DiaryTests
         Assert.That(Diary.Undrawn(None), Is.Empty);
     }
 
-    /// A made-up season: a little fishing every day, the signs of the weather seen on most evenings. From the eleventh evening to the twentieth the leaf has something new to suggest. The log shows it.
+    /// A made-up season: a little fishing every day, the signs of the weather seen on most evenings. From the eleventh evening to the fortieth the leaf has something new to suggest. The log shows it.
     [Test]
-    public void TheEveningsOfTheSecondTenDaysAreNotAlike()
+    public void TheEveningsUpToTheFortiethAreNotAlike()
     {
         var dice = new System.Random(4);
         var all = new List<Catch>();
@@ -139,9 +139,15 @@ public class DiaryTests
         double[] hours = { 18, 9, 13, 6, 10, 22, 19 };
         Diary.Saw("old 무지개송어", 4 * 24 + 18); Diary.Saw("glimpse 열목어", 6 * 24 + 7); Diary.Saw("glimpse 잉어", 8 * 24 + 15);
         var ideas = new List<string>();
-        for (int day = 0; day < 20; day++)
+        for (int day = 0; day < 40; day++)
         {
             Diary.Saw("cast", day * 24 + 8);
+            if (day == 22) all.Add(C("열목어", 1.5f, day, 7, "폭포 밑"));
+            if (day == 24) Diary.Saw("glimpse 빙어", day * 24 + 7);
+            if (day == 27) Diary.Saw("lost broke", day * 24 + 18);
+            if (day == 30) Diary.Saw("glimpse 자치", day * 24 + 19);
+            if (day == 33) { Diary.Saw("old 산천어", day * 24 + 6); Diary.Saw("old 산천어 on", day * 24 + 7); Diary.Saw("old 무지개송어 on", day * 24 + 18); }
+            if (day > 0 && Spawn.Tomorrow(day * 24 - 4)) Diary.Saw("crucian spawn", day * 24 + 6);
             for (int i = 0; i < 1 + day % 3; i++) { int k = dice.Next(System.Math.Min(kinds.Length, 2 + day / 2)); all.Add(C(kinds[k], (float)(0.1 + dice.NextDouble()), day, hours[k], places[k], "float")); }
             if (Tomorrow.Rain(day * 24 + 20)) Diary.Saw("omen rain", day * 24 + 20);
             if (Tomorrow.Mist(day * 24 + 21) > 0.3f) Diary.Saw("omen mist", day * 24 + 21);
@@ -153,10 +159,11 @@ public class DiaryTests
             TestContext.WriteLine($"DIARY {day + 1}: {string.Join(" ", ahead)} | {idea}");
             ideas.Add(idea);
             Assert.That(Diary.Idea(all, now + 0.5, k => k == "drift", new[] { "섬", "거울 못", "잠긴 나무" }), Is.EqualTo(idea), "the same when opened again");
-            if (day == 19) foreach (var d in Diary.Days(all, now, 8)) TestContext.WriteLine("DIARY " + d);
+            if (day is 19 or 39) foreach (var d in Diary.Days(all, now, 20)) TestContext.WriteLine("DIARY " + d);
+            if (day == 33) Assert.That(ahead, Has.Some.EqualTo("놓친 큰 산천어와 큰 무지개송어는 아직 나오지 않을 것이다."));
         }
         var said = ideas.Where(i => i != null).ToList();
-        Assert.That(said.Count, Is.GreaterThanOrEqualTo(8), "hardly an evening without");
+        Assert.That(said.Count, Is.GreaterThanOrEqualTo(26), "hardly an evening without");
         for (int i = 0; i < ideas.Count; i++) if (ideas[i] != null) Assert.That(ideas.Skip(i + 1).Take(3), Has.None.EqualTo(ideas[i]));
         Assert.That(Diary.Idea(None, 300, Nothing, new[] { "섬" }), Is.Null, "nothing landed yet: nothing to go by");
     }

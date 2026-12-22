@@ -116,7 +116,7 @@ public static class Diary
             told.AddRange(run);
         }
         // What was seen, unless the days before had it too.
-        var signs = seen.Where(s => !s.what.EndsWith(" on") && !s.what.StartsWith("omen ") && !Seen.Exists(o => o.what == s.what && Day(o.hours) < day && Day(o.hours) >= day - 3))
+        var signs = seen.Where(s => !s.what.EndsWith(" on") && !s.what.StartsWith("omen ") && !seen.Exists(o => o.what == s.what + " on") && !Seen.Exists(o => o.what == s.what && Day(o.hours) < day && Day(o.hours) >= day - 3))
             .OrderBy(s => s.what.StartsWith("glimpse ") ? 0 : 1).Select(s => Sight(s, all)).Where(t => t != null).Distinct().ToList();
         bool late = day >= Day(clock) - 1, plain = text.Count == 0;
         text.AddRange(signs.Take(plain ? 2 : 1));
@@ -253,15 +253,22 @@ public static class Diary
         else if (clock % 24 >= 20 && (Seen.Exists(s => s.what == "omen rain") || told("omen rain")) && !Tomorrow.Rain(clock) && Weather.At(clock) is { Rain: 0, High: < 0.3f, Cloud: < 0.3f }) lines.Add("엷은 구름 없이 저물었다. 내일 비는 없겠다.");
         // Somebody who has had a catfish watches the moon wane.
         if (tomorrow && all.Exists(c => c.kind == Species.Catfish))
-            foreach (int n in new[] { 0, 1, 3, 6 })
-                if (Moon.Named((day - 1 + n) * 24 + 21) == "그믐" && (n == 0 || Moon.Named((day - 2 + n) * 24 + 21) != "그믐")) { lines.Add(n == 0 ? "오늘 밤은 그믐이다. 메기를 노려 볼 만하다." : $"{(n == 1 ? "내일이면" : $"{n}일 뒤면")} 그믐이다. 메기 밤낚시를 갈 것."); break; }
+        {
+            // Told as it comes near, on its first night and on its last.
+            bool New(int n) => Moon.Named((day - 1 + n) * 24 + 21) == "그믐";
+            if (New(0)) { if (!New(-1)) lines.Add("오늘 밤은 그믐이다. 메기를 노려 볼 만하다."); else if (!New(1)) lines.Add("그믐밤은 오늘이 마지막이다. 메기를 노리려면 오늘 밤이다."); }
+            else if (Enumerable.Range(1, 6).FirstOrDefault(New) is var n and (1 or 3 or 6)) lines.Add($"{(n == 1 ? "내일이면" : $"{n}일 뒤면")} 그믐이다. 메기 밤낚시를 갈 것.");
+        }
+        List<string> back = new(), away = new();
         foreach (var last in Seen.Where(s => s.what.StartsWith("old ") && s.what.EndsWith(" on")).GroupBy(s => s.what).Select(g => g.Last()))
         {
             Old(last, out string kind, out _);
-            int back = Day(last.hours + Wise.Learnt);
-            if (!Lost(last, kind, all) || back < day) continue;
-            lines.Add(back == day ? $"놓친 큰 {kind}가 {name}쯤 제자리로 돌아올 것이다." : $"놓친 큰 {kind}는 아직 나오지 않을 것이다.");
+            int returns = Day(last.hours + Wise.Learnt);
+            if (!Lost(last, kind, all) || returns < day) continue;
+            (returns == day ? back : away).Add("큰 " + kind);
         }
+        if (back.Count > 0) lines.Add($"놓친 {string.Join("와 ", back)}가 {name}쯤 제자리로 돌아올 것이다.");
+        if (away.Count > 0) lines.Add($"놓친 {string.Join("와 ", away)}는 아직 나오지 않을 것이다.");
         return lines;
     }
 
@@ -297,7 +304,8 @@ public static class Diary
         foreach (var g in all.GroupBy(c => c.kind).Where(g => day - Day(g.Max(c => c.hours)) >= 5 && Species.Of(g.Key) is { single: false }).OrderBy(g => g.Max(c => c.hours)).Take(4))
         {
             var last = g.OrderBy(c => c.hours).Last();
-            ideas.Add((g.Key, $"{g.Key}를 본 지 {day - Day(last.hours)}일이 되었다. {PartOf(last.hours)}{(string.IsNullOrEmpty(last.where) ? "" : $" {last.where}에서")}{(string.IsNullOrEmpty(last.where) ? "이었다" : "였다")}."));
+            string there = string.IsNullOrEmpty(last.where) ? "" : $" {last.where}에서";
+            ideas.Add((g.Key, day % 2 == 0 ? $"{g.Key}를 본 지 {day - Day(last.hours)}일이 되었다. {PartOf(last.hours)}{(there == "" ? "이었다" : there + "였다")}." : $"{g.Key}가 {day - Day(last.hours)}일째 보이지 않는다. 전에는 {PartOf(last.hours)}{(there == "" ? "에" : there)} 낚았다."));
         }
         if (day >= 4 && !all.Exists(c => PartOf(c.hours) == "새벽")) ideas.Add(("dawn", "새벽에는 아직 낚아 본 적이 없다. 하루는 일찍 일어날 것."));
         if (day >= 4 && !all.Exists(c => PartOf(c.hours) is "밤" or "한밤")) ideas.Add(("night", "밤에는 아직 낚아 본 적이 없다. 하루는 늦도록 앉아 있어 볼 것."));

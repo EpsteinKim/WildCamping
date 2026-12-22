@@ -270,7 +270,7 @@ public static class InputPlay
         // --- the landing net: offered, never required
 
         /// A tired trout of 1.5 kg on the float rod, three times by day at a lake shore deep enough for the net: landed in the net with the eyes raised
-        /// 30 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back again (F twice): at the tip.
+        /// 45 degrees (the rod is held up by itself), landed at the tip without the net, and with the net sunk and taken back again (F twice): at the tip.
         IEnumerator Net()
         {
             FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 11);
@@ -316,9 +316,9 @@ public static class InputPlay
                     yield return Press(Key.F);
                     Expect((bool)Of("netDown") && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\"");
                     yield return Wait(1);
-                    walker.Pitch = -30; // the eyes raised, as "over the net" invites
+                    walker.Pitch = -45; // the eyes raised, as "over the net" invites; at 30 a stand level with the lake would have kept the net even when it hung on the view
                     yield return Wait(0.5f);
-                    Expect((bool)Of("netDown"), $"{how}: looking up 30 degrees leaves the net in the water");
+                    Expect((bool)Of("netDown"), $"{how}: looking up 45 degrees leaves the net in the water");
                     yield return Shot($"{round}-sunk");
                     if (round == 2)
                     {

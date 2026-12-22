@@ -15,22 +15,23 @@ public class Fish : MonoBehaviour
     public struct Gait
     {
         public float waves, front, back, grows, beat, glide;
+        public float gape, flare; // times a trout's: how wide the mouth snaps open on a take, how far the gill covers lift in the hand (a mandarin flares, spines out)
         public float spin, rolls; // hooked: degrees a second it spins about itself in bursts (an eel), or how far it rolls to and fro (a catfish, a carp)
-        public static readonly Gait Trout = new() { waves = 4.4f, front = 1.5f, back = 11, grows = 2, beat = 1, glide = 0.15f };
+        public static readonly Gait Trout = new() { waves = 4.4f, front = 1.5f, back = 11, grows = 2, beat = 1, glide = 0.15f, gape = 1, flare = 1 };
         public static Gait Of(string kind) => kind switch
         {
-            "eel" => new() { waves = 9.5f, front = 6, back = 12, grows = 0.8f, beat = 0.7f, glide = 0, spin = 520 },          // the whole body in one and a half waves, like a snake
-            "catfish" => new() { waves = 6.3f, front = 2.5f, back = 12, grows = 1.4f, beat = 0.75f, glide = 0.3f, rolls = 75 },  // long, slow, broad swings of a soft body
-            "carp" or "crucian" => new() { waves = 4, front = 1.2f, back = 9, grows = 2, beat = 0.85f, glide = 0.5f, rolls = 35 }, // deep bodies: short beats and long glides
-            "minnow" or "smelt" => new() { waves = 4.4f, front = 1.5f, back = 10, grows = 2, beat = 1.35f, glide = 0.4f }, // quick little beats, then a dart and a glide
-            "mandarin" => new() { waves = 3.8f, front = 1, back = 12, grows = 2.5f, beat = 0.9f, glide = 0.65f },    // a lurker: stiff body, the tail alone, and long stillness
-            "taimen" => new() { waves = 4.6f, front = 1.8f, back = 11, grows = 1.8f, beat = 0.8f, glide = 0.25f },   // big and unhurried
+            "eel" => new() { waves = 9.5f, front = 6, back = 12, grows = 0.8f, beat = 0.7f, glide = 0, spin = 520, gape = 0.8f, flare = 0 },          // the whole body in one and a half waves, like a snake
+            "catfish" => new() { waves = 6.3f, front = 2.5f, back = 12, grows = 1.4f, beat = 0.75f, glide = 0.3f, rolls = 75, gape = 1.3f, flare = 0.8f },  // long, slow, broad swings of a soft body
+            "carp" or "crucian" => new() { waves = 4, front = 1.2f, back = 9, grows = 2, beat = 0.85f, glide = 0.5f, rolls = 35, gape = 0.6f, flare = 0.9f }, // deep bodies: short beats and long glides
+            "minnow" or "smelt" => new() { waves = 4.4f, front = 1.5f, back = 10, grows = 2, beat = 1.35f, glide = 0.4f, gape = 0.7f, flare = 1 }, // quick little beats, then a dart and a glide
+            "mandarin" => new() { waves = 3.8f, front = 1, back = 12, grows = 2.5f, beat = 0.9f, glide = 0.65f, gape = 1.5f, flare = 1.7f },    // a lurker: stiff body, the tail alone, and long stillness
+            "taimen" => new() { waves = 4.6f, front = 1.8f, back = 11, grows = 1.8f, beat = 0.8f, glide = 0.25f, gape = 1.2f, flare = 1 },   // big and unhurried
             _ => Trout,
         };
     }
     Gait gait;
     bool gaitKnown;
-    float spinning, rolled, applied;
+    float spinning, rolled, applied, bank;
 
     const int Bones = 9;
     static readonly string[] names = { "spine_1", "spine_2", "spine_3", "spine_4", "spine_5", "spine_6", "spine_7", "tail_1", "tail_2" };
@@ -188,7 +189,9 @@ public class Fish : MonoBehaviour
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
         var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
         if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
-        applied = spinning + rolled;
+        // A fish leans into a quick turn, as a bird banks: its back towards the inside, more the faster it turns.
+        bank = Mathf.Lerp(bank, Mathf.Clamp(-turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt)); // turning right (turn above 0) leans the back right: z below 0
+        applied = spinning + rolled + bank;
         transform.rotation = facing * Quaternion.Euler(0, 0, applied);
         transform.position = at;
         float yaw = transform.eulerAngles.y;
@@ -205,6 +208,7 @@ public class Fish : MonoBehaviour
         strength *= Mathf.Lerp(1, 0.2f + 0.8f * burst, gait.glide * Mathf.Clamp01(1 - fight * 3));
         // A fighting fish also shakes its whole body, in bursts.
         float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
+        Shaking = Mathf.Abs(shake) * (gait.spin > 0 || gait.rolls > 0 ? 0 : 1); // trout and their kin shake their heads; the others spin or roll instead
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
@@ -212,14 +216,14 @@ public class Fish : MonoBehaviour
         }
         Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
         taking = Mathf.MoveTowards(taking, 0, dt / 0.45f);
-        float snap = Mathf.Sin(Mathf.PI * Mathf.Clamp01(1 - taking)) * (taking > 0 ? 1 : 0); // the mouth flies open and shuts on the bait
+        float snap = Mathf.Sin(Mathf.PI * Mathf.Clamp01(1 - taking)) * (taking > 0 ? takeHow * gait.gape : 0); // the mouth flies open and shuts on the bait: a mandarin's is a gulf, a carp's a small sucking mouth
         Bend(dt, 900, 0.6f, Mathf.Sin(phase + 1.2f) * strength * 1.5f + shake * 8 - snap * 6, 2 + fight * 5 + 3 * Mathf.Sin(breath + 0.6f) + snap * 28);
         hanging = false;
     }
 
-    float taking;
-    /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little.
-    public void Take() => taking = 1;
+    float taking, takeHow = 1;
+    /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.
+    public void Take(float how = 1) => (taking, takeHow) = (1, how);
 
     /// Held upright in the water with the snout at `at`, looking along `way`: it breathes and lets its tail play.
     public void Rest(Vector3 at, Vector3 way, float dt)
@@ -236,7 +240,7 @@ public class Fish : MonoBehaviour
         float below = Length * 0.45f;
         if (!hanging)
         {
-            (hanging, applied, spinning, rolled) = (true, 0, 0, 0);
+            (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0);
             (hung, flap, nextFlap, flapSide) = (0, 0, 0.25f, 1);
             com = transform.position - transform.forward * below;
             comSpeed = Vector3.zero;
@@ -285,14 +289,14 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
         }
-        Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), Mathf.Lerp(7, 20, Life) + effort * 6);
+        Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(7, 20, Life) + effort * 6) * gait.flare);
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);
     }
 
     /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
     public void Carry(Vector3 at, Quaternion lie, float dt)
     {
-        if (!hanging) { (hanging, applied, spinning, rolled) = (true, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
+        if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
         Life = Mathf.Exp(-hung / 25);
         Wet(-dt / 85);
@@ -321,6 +325,9 @@ public class Fish : MonoBehaviour
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
+
+    /// How hard a hooked trout-like fish shakes its head just now, 0 to about 1.
+    public float Shaking { get; private set; }
 
     /// How hard it kicks in the hands just now, 0 to 1.
     public float Kick { get; private set; }

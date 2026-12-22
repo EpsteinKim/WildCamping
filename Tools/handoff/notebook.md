@@ -22,3 +22,12 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - Tests: DiaryTests, with a save from before the diary. Pictures: `Tools/unity.sh NotebookCheck.Pages "NOTEBOOK SEEN"` (spread-1 evening, 8 morning, 9 first evening; the map is not drawn there).
 - In the built game, not done: `Tools/check_species.sh notebook`, `Tools/check_polish.sh <name> map map2`, FrameCheck's notebook step (all three adjusted to the new order). Look for: J and N with a pad, reading the first leaf at dusk, a sign written the evening it is seen.
 - Weak: a day with two places repeats the weather; the leaf does not say where unmet kinds were glimpsed.
+
+## Second round: glimpses under the empty outlines
+- Signs.cs notes five signs when they are in view within 30 m: `Notebook.Glimpsed(kind)`, key "glimpse <kind>". The kind's empty outline then has the day and what was seen, never the name; the day's note has it too until the kind is landed. Timing, number and dice of the signs are unchanged.
+- The sky is not repeated for a day's second place.
+
+## Third round: the map says what was landed where
+- Under a visited place's name, a row with up to three kinds landed there (`Diary.At`; the camp has the east shore and the fallen fir, the fall its ledge). Brook, far shore and mid-lake have no drawing and so no row.
+- Words are placed in three rounds instead of one, never nearer to another place's drawing than to their own; each row is written on its own line. By the summit there is still too little room: the north wall's note touches the mirror pond's drawing.
+- NotebookCheck.Pages now draws the map too (spread-2), with the real writing.

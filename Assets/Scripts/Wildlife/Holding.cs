@@ -350,6 +350,7 @@ public class Holding : Creature
                 if (Random.value < Wary.Takes(Taste(g), Eager(g), shy) * Will(g) && angler.Meet(g.who, f.kg, f.strength, f.at) is { } body)
                 {
                     (twin, rig, hooked, of, keen, f.doing) = (body, angler.Sim, f, g, null, Doing.OnHook);
+                    angler.Shown = true;
                     break;
                 }
                 Refuse(f);

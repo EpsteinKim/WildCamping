@@ -8,6 +8,8 @@ public class RainSounds : MonoBehaviour
     /// After rain on rock the water runs off in little runnels for a while.
     public AudioClip runnel;
     public AudioClip[] thunder, drops;
+    /// A single drop on still water: what drops/plops onto the lake or the brook instead of a leaf.
+    public AudioClip[] plinks;
     public Transform tent, hut;
 
     AudioSource field, crowns, hard, lake, cloth, boards, late, planks, running;
@@ -86,7 +88,8 @@ public class RainSounds : MonoBehaviour
         if (Random.value < often * outside * dt)
         {
             var at = here + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 7) + Vector3.down * 1.1f;
-            Voices.Play(drops, at, Mathf.Lerp(0.08f, 0.5f, Random.value * Random.value), 1.5f, 1, 0.2f, true);
+            float wet = WaterLevel.Still(at), bed = ground.SampleHeight(at) + ground.transform.position.y;
+            Voices.Play(bed < wet - 0.05f ? plinks : drops, bed < wet - 0.05f ? new Vector3(at.x, wet, at.z) : at, Mathf.Lerp(0.08f, 0.5f, Random.value * Random.value), 1.5f, 1, 0.2f, true);
         }
 
         // Now and then in steady rain, with minutes between, always far off.

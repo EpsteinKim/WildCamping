@@ -927,6 +927,59 @@ def kinds():
             t += 1 / (rate * (1 + 0.15 * k / count))
         save(f"Ambience/drum_{i}", edges(band(x, 250, 3000), 0.002, 0.3), -26)
 
+    # A small songbird near by: a thin contact call (one or two "tsip"), and the hard scolding run it gives as it is put up.
+    def tsip(f0, f1, long):
+        n = np.arange(int(long * SR)) / SR
+        return np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(n))) / SR) * np.sin(np.pi * n / long) ** 1.5
+    for i in range(6):
+        x = put(silence(0.4), tsip(rng.uniform(6500, 8000), rng.uniform(4800, 5800), rng.uniform(0.04, 0.07)), 0.01)
+        if i % 2: put(x, tsip(rng.uniform(6500, 8000), rng.uniform(4800, 5800), rng.uniform(0.04, 0.07)), rng.uniform(0.12, 0.2), 0.8)
+        save(f"Ambience/chip_{i}", edges(x, 0.002, 0.05), -30)
+    for i in range(3):
+        x, t = silence(0.9), 0.0
+        for k in range(int(rng.integers(4, 7))):
+            put(x, tsip(rng.uniform(4200, 5200), rng.uniform(2600, 3400), 0.035) + 0.2 * noise(0.035, 3000, 9000) * np.hanning(int(0.035 * SR)), t, rng.uniform(0.7, 1))
+            t += rng.uniform(0.07, 0.1)
+        save(f"Ambience/alarm_{i}", edges(x, 0.002, 0.08), -27)
+
+    # Grasshoppers in sunny grass: a few singers, each a phrase of rasping pulses (the leg drawn over the wing) a second or three long, with rests.
+    x = silence(40)
+    for who in range(5):
+        rate, centre = rng.uniform(22, 40), rng.uniform(5500, 8500)
+        t = rng.uniform(0, 6)
+        while t < 40:
+            long = rng.uniform(0.8, 3)
+            for k in range(int(long * rate)):
+                pulse = noise(0.012, centre * 0.8, centre * 1.25, 3) * np.hanning(int(0.012 * SR))
+                put(x, pulse, t + k / rate, (0.3 + 0.7 * np.sin(np.pi * k / (long * rate))) * (0.5 + 0.5 * who / 5), wrap=True)
+            t += long + rng.uniform(2, 9)
+    save("Ambience/grasshoppers", x, -34, loop=True)
+
+    # A big raindrop on still water: a tiny smack and the bright plink of the bubble it traps.
+    for i in range(6):
+        x = put(silence(0.25), noise(0.01, 1500, 8000) * fade(0.01, 0.002) * 0.4, 0)
+        save(f"Rain/plink_{i}", edges(put(x, bubble(rng.uniform(1300, 2600), 0.3, rng.uniform(0.006, 0.012), 0.15), 0.004, 0.8), 0.0005, 0.04), -27)
+
+    # Four more of each wavelet, made the same way: they come every few seconds at the waterline and under a boat at rest.
+    for i in range(4, 8):
+        long = rng.uniform(0.9, 1.3)
+        x = noise(long, 300, 2500) * np.sin(np.pi * np.linspace(0, 1, int(long * SR))) ** 2 * 0.25
+        x = put(silence(long + 0.3), x, 0)
+        put(x, crunch(long * 0.6, 90, 2500, 9000), long * 0.35, 0.7)
+        save(f"Water/pebbles_{i}", edges(x, 0.05, 0.2), -27)
+    for i in range(4, 8):
+        x = put(silence(0.6), noise(0.08, 300, 2200) * fade(0.08, 0.02) * 0.6, 0)
+        put(x, bubble(rng.uniform(140, 260), 0.25, 0.05, 0.35), 0.01, 1)
+        save(f"Water/slap_{i}", edges(put(x, bubble(rng.uniform(380, 600), 0.2, 0.02), rng.uniform(0.06, 0.12), 0.4), 0.003, 0.12), -26)
+
+    # A ptarmigan croaking on the stony slopes round the tarn at dawn and dusk (NPS, Denali, public domain).
+    ptarmigan = nps + "ptarmigan.mp3"
+    if not os.path.exists(ptarmigan):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-PtarmaginDENA.mp3", ptarmigan + ".part")
+        os.rename(ptarmigan + ".part", ptarmigan)
+    for i, (a, b) in enumerate(((0.5, 1.6), (1.8, 5.2))):  # a short croak, and the long rattling call
+        save(f"Ambience/ptarmigan_{i}", edges(denoise(band(load(ptarmigan, a, b), 250, 4000)), 0.05, 0.3), -24)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

@@ -130,7 +130,7 @@ public class Frame : MonoBehaviour
             float edge = Landscape.Size / 2 - 30;
             p = new Vector3(Mathf.Clamp(p.x, -edge, edge), p.y, Mathf.Clamp(p.z, -edge, edge));
             p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
-            return p;
+            return Walker.Free(p); // or a boulder lies there now
         }
         falls.Camp = Firm(s.camp);
         falls.CampYaw = s.campYaw;

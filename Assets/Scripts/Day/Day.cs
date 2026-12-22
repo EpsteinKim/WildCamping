@@ -130,7 +130,8 @@ public class Day : MonoBehaviour
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
         exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -1, dark);
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
-        exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? 0.001f : 1);
+        // Under a low sun nothing burns, and held it would leave them in the dark.
+        exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
         bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 4 * dark + 1.1f * Ease(28, 8, height) * (1 - dark);
         colours.saturation.value = -30 * dark - 30 * weather.Cloud * (1 - dark); // eyes lose colour in the dark

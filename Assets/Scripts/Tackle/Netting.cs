@@ -25,24 +25,24 @@ public partial class Angler
     /// Where on the pole it holds, looking towards the hoop.
     public Pose NetHold { get; private set; }
     const float Lull = 0.4f; // seconds without winding until the hand goes back to the net
-    float Taken => Big ? 0.6f : 0.7f; // of the lift: as in Hands
+    const float Taken = 0.6f; // of the lift: as in Hands. Later, a light fish had a third of a second from the bag to the hands and was thrown
     float unwound = 1, netHip;
     float stoop;
     /// How far the hand on the pole is lowered now, on its way to NetBend.
     public float Stoop => stoop;
-    Vector3 lastRaised;
+    Vector3 lastRaised, lastArm;
 
     void Netting(float dt)
     {
         bool heavy = Sim.Fish == FishState.Hooked && kg >= NetKg && !Rower.Under && net;
         var hoop = heavy ? NetHoop() : null;
         if (hoop == null) netDown = false;
-        if (!heavy) Hint.Drop(NetWords); // landed or lost: the net is no longer to be had
+        if (!heavy) Hint.Drop(NetWords, "net"); // landed or lost: the net is no longer to be had
         else if (hoop is { } place && (netDown || Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)) // once sunk it can always be taken back
         {
             // Once, while it can be done: shown at once, not queued for later, when it may no longer apply.
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);
-            if (netDown) Hint.Drop("걸렸다!"); // the reel is told by the offer under the net now
+            if (netDown) Hint.Drop("걸렸다!", "hooked"); // the reel is told by the offer under the net now
             Hint.Offer(netDown ? "오른쪽 버튼  감아 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
@@ -111,12 +111,13 @@ public partial class Angler
             var (at, lie) = Armful();
             var middle = !Eel ? at - lie * Vector3.forward * (0.4f * fish.Length) : eye.TransformPoint(Hung) + Vector3.down * (0.4f * fish.Length);
             lastRaised = Vector3.Lerp(lastHoop, middle + Vector3.up * 0.12f, up) + Vector3.up * (!Eel ? 0 : 0.35f * Mathf.Sin(up * Mathf.PI));
+            // From the hip, where winding left the pole, as from the hand: at once in the hand it would throw the bag and the fish 17 cm aside.
+            var from = Vector3.Lerp(Grip + Vector3.down * stoop, Hip(turned), Mathf.SmoothStep(0, 1, netHip));
+            lastArm = Vector3.Lerp(from, eye.position + turned * new Vector3(-0.24f, -0.36f, 0.3f), Mathf.SmoothStep(0, 1, netUp / Taken)) - lastRaised;
         }
+        // Laid aside from wherever it was: the fish may be kept before the net is all the way up.
         var hoop = lastRaised + turned * new Vector3(-0.5f, -1.1f, -0.1f) * off;
-        // From the hip, where winding left the pole, as from the hand: at once in the hand it would throw the bag and the fish 17 cm aside.
-        var from = Vector3.Lerp(Grip + Vector3.down * stoop, Hip(turned), Mathf.SmoothStep(0, 1, netHip));
-        var hand = Vector3.Lerp(from, eye.position + turned * new Vector3(-0.24f, -0.36f, 0.3f), Mathf.SmoothStep(0, 1, netUp / Taken));
-        if (off > 0) hand += hoop - lastRaised;
+        var hand = hoop + lastArm;
         var way = (hoop - hand).normalized;
         PutNet(hoop - way * NetPole, way);
         NetHold = new(hoop - way * Mathf.Clamp(Vector3.Distance(hoop, hand), 0.36f, NetPole - 0.11f), Quaternion.LookRotation(way, Vector3.up));

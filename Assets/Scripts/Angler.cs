@@ -79,6 +79,7 @@ public partial class Angler : MonoBehaviour
     /// A fish that is kept goes down to the bag in the hands: seconds left of that.
     public bool Keeping => keeping > 0;
     float keeping, risen;
+    Vector3 keptOff; // from its place in the hands, when it was kept
     const float Hookless = Down + 0.35f, KeepSeconds = 0.8f;
     public float StemThick => fish.Length * 0.03f;
 
@@ -395,7 +396,7 @@ public partial class Angler : MonoBehaviour
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && Way != Tackle.Fly) Hint.Once("cast", "왼쪽 버튼을 누르고 있다가 놓으면 던집니다. 오래 누를수록 멀리 갑니다"); // the fly rod has its own
-        if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { keptOff = fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
@@ -493,6 +494,9 @@ public partial class Angler : MonoBehaviour
         if (Eel) { fish.Hang(eye.TransformPoint(Hung + new Vector3(-0.16f, -0.62f, -0.26f) * t), eye.position, dt, Who.nature.wriggle * 0.5f, true); return; }
         var (at, lie) = Armful();
         // Down to the left hip in the left hand; the right one lets go of the tail at once, so that it sinks, and is back on the rod before the fish is out of sight.
+        // Kept before it was in the hands, it comes on the way and over the net's rim: in one frame it would leap.
+        float come = Mathf.SmoothStep(0, 1, (KeepSeconds - keeping) / 0.6f);
+        at += keptOff * (1 - come) + Vector3.up * (Mathf.Min(0.4f, keptOff.magnitude) * Mathf.Sin(come * Mathf.PI));
         fish.Carry(at + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.25f, -0.6f, -0.1f) * t, lie * Quaternion.Euler(InArms ? -35 * t : 0, 0, 0), dt);
         (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
     }
@@ -849,8 +853,8 @@ public partial class Angler : MonoBehaviour
         if (Big || bagged != null && !Eel) // out of the net straight into both hands, never onto the line
         {
             var (at, lie) = Armful();
-            // Out of the bag it is lifted up over the rim first, not drawn through the mesh.
-            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t) + Vector3.up * (bagged != null ? 0.4f * Mathf.Sin(Mathf.Min(1, t * 1.6f) * Mathf.PI) : 0), lie, dt);
+            // Out of the bag it is lifted up over the rim first, not drawn through the mesh; the bow lasts the whole way, or it would stop dead where it ends.
+            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t) + Vector3.up * (bagged != null ? 0.4f * Mathf.Sin(t * Mathf.PI) : 0), lie, dt);
             (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
             ToMouth(n, bagged != null ? 1 : t);
             return;

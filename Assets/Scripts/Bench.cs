@@ -89,6 +89,20 @@ public static class Bench
             if (Has("-survey")) { yield return Survey(ground, report, int.Parse(After("-survey"))); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
 
             if (Has("-no-wall")) GameObject.Find("North wall").SetActive(false);
+            // What costs how much: -off shore,blend,sharp leaves out the stones and litter of the shores, the firs' melting into their cards, the cards' sharper mips.
+            if (After("-off") is { } off)
+            {
+                var forest = FindAnyObjectByType<Trees>();
+                if (off.Contains("shore")) GameObject.Find("Shore").SetActive(false);
+                if (off.Contains("blend"))
+                    foreach (var g in forest.looks.Take(3).Select(l => l.GetComponent<LODGroup>()).Concat(forest.GetComponentsInChildren<LODGroup>(true)).Where(g => g.lodCount == 4))
+                    {
+                        var lods = g.GetLODs();
+                        lods[2].fadeTransitionWidth = 0;
+                        g.SetLODs(lods);
+                    }
+                if (off.Contains("sharp")) foreach (var m in forest.farSkins.Concat(forest.looks.Take(3).Select(l => l.GetComponent<LODGroup>().GetLODs()[3].renderers[0].sharedMaterial))) m.GetTexture("_BaseColorMap").mipMapBias = 0;
+            }
             if (Has("-lamp") && GetComponentInParent<Lantern>() is { } lamp)
             {
                 // Lit and set down on the bank a step from the water in front of the shore view, as a night angler would (Lamplight.At).

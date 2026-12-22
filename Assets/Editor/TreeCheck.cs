@@ -221,6 +221,59 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// What costs how much where the bench's `shore` view stands: each thing off in turn, several rounds, the whole time of a frame with the wait for the GPU. Only the differences mean something.
+    public static void ShoreCost()
+    {
+        Open();
+        cam.targetTexture = rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Settings.Fit(rt.width, rt.height);
+        Object.FindAnyObjectByType<Day>().Show(Day.Start);
+        Trees_(l => l[2].fadeTransitionWidth = 0);
+        var hard = trees.gameObject; hard.SetActive(false);
+        var home = GameObject.Find("Player").transform.position;
+        cam.transform.SetPositionAndRotation(new Vector3(home.x, ground.SampleHeight(home) + Landscape.Bottom + 1.65f, home.z), Quaternion.Euler(0, -90, 0));
+        hard.SetActive(true);
+        trees.Spawn();
+        var soft = new GameObject("Forest, blending").AddComponent<Trees>();
+        (soft.ground, soft.cards, soft.farSkins, soft.looks) = (trees.ground, trees.cards, trees.farSkins, looks);
+        soft.Spawn();
+        var shore = GameObject.Find("Shore");
+        var wood = new[] { "deadwood", "lies_wood_wet", "lies_wood_dry" }.Select(n => UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/{n}.mat")).ToArray();
+        var cards = new[] { "fir_a", "fir_b", "fir_c" }.SelectMany(f => { var (near, far) = Forest.Card(f); return new[] { near.GetTexture("_BaseColorMap"), far.GetTexture("_BaseColorMap") }; }).Distinct().ToArray();
+        void Set(string off)
+        {
+            hard.SetActive(off == "blend"); soft.gameObject.SetActive(off != "blend" && off != "trees");
+            shore.SetActive(off != "shore");
+            foreach (var m in wood) if (off == "twigs") m.DisableKeyword("_TWIGS"); else m.EnableKeyword("_TWIGS");
+            foreach (var t in cards) t.mipMapBias = off == "sharp" ? 0 : -0.5f;
+        }
+        var kinds = new[] { "nothing", "blend", "shore", "sharp" };
+        var took = kinds.ToDictionary(k => k, _ => new List<double>());
+        var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+        for (int round = 0; round < 12; round++)
+            for (int j = 0; j < kinds.Length; j++)
+            {
+                var k = kinds[(j + round) % kinds.Length]; // another order each round: the machine slows and quickens
+                Set(k);
+                double best = 1e9;
+                for (int i = 0; i < 4; i++)
+                {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    cam.Render();
+                    RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null;
+                    if (i > 0) best = System.Math.Min(best, watch.Elapsed.TotalMilliseconds);
+                }
+                took[k].Add(best);
+            }
+        foreach (var k in kinds.Skip(1))
+        {
+            var gain = took["nothing"].Zip(took[k], (all, less) => all - less).Skip(2).OrderBy(x => x).ToArray();
+            Debug.Log($"TREES {k} costs: median {gain[gain.Length / 2]:0.00} ms, between {gain[2]:0.00} and {gain[^3]:0.00}");
+        }
+        Set("nothing");
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;

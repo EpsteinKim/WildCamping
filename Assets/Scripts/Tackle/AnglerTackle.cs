@@ -718,16 +718,29 @@ public partial class Angler
     void Mend()
     {
         if (Time.time - mended < 0.6f) return;
-        var current = Vector3.zero;
-        for (int i = 0; i < cast.Count; i++) current += cast.Flow[i];
-        current /= Mathf.Max(1, cast.Count);
-        current.y = 0;
+        var current = LineCurrent;
         if (current.magnitude < 0.15f) return;
         mended = Time.time;
-        if (!cast.Mend(-current, 1.5f)) return; // the line lies along the current: nothing to mend
+        // A key pressed for nothing must say why: the line lies with the current, and has no belly to mend.
+        if (!cast.Mend(-current, 1.5f)) { Say("줄이 물살과 나란히 놓여 고칠 휨이 없다. 물살을 가로질러 던지세요"); return; }
         bendSpeed += -current.normalized * 3 + Vector3.up * 2; // the flick that does it
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
+
+    /// The current under the line, on average.
+    Vector3 LineCurrent
+    {
+        get
+        {
+            var current = Vector3.zero;
+            for (int i = 0; i < cast.Count; i++) current += cast.Flow[i];
+            current /= Mathf.Max(1, cast.Count);
+            current.y = 0;
+            return current;
+        }
+    }
+    /// A mend would do something now: the words that offer it are shown only then.
+    bool Mendable => LineCurrent is var c && c.magnitude >= 0.15f && cast.CanMend(-c);
 
     float reeled, starts, twitches;
     int lureCasts;
@@ -790,7 +803,7 @@ public partial class Angler
         else if (had) Say(Way == Tackle.Lure ? "늦었다. 루어를 뱉어 버렸다" : Nymph ? "늦었다. 님프를 뱉어 버렸다" : "늦었다. 파리를 뱉어 버렸다");
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
         else if (wrongFly) Teach("match", "물고기가 파리를 보고 돌아섰다. 물 위의 날벌레와 다른 파리다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
-        else if (Nymph && drag > 0.22f) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 휠을 굴려 줄을 물살 위쪽으로 고쳐 놓으세요", "님프가 끌려 물고기가 돌아섰다");
+        else if (Nymph && drag > 0.22f && Mendable) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 휠을 굴려 줄을 물살 위쪽으로 고쳐 놓으세요", "님프가 끌려 물고기가 돌아섰다");
         // A fish that followed the lure in and turned: the way it was worked did not suit it, and that is what to change.
         else if (followed) Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
         else if (Way == Tackle.Fly && drag > 0.22f) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
@@ -928,7 +941,7 @@ public partial class Angler
         }
         if (down && cast.Length < FlyLine.Least + 0.8f) Hint.Once("fly short", "줄을 너무 많이 감았다. 다시 던지세요");
         lies = down;
-        if (down && chase == null && drag > 0.25f && Brook.Level(at) > 0.3f) Hint.Once("mend", "줄이 물살에 휘어 파리를 끈다. 휠을 굴려 줄을 물살 위쪽으로 고쳐 놓으세요");
+        if (down && chase == null && drag > 0.25f && Brook.Level(at) > 0.3f && Mendable) Hint.Once("mend", "줄이 물살에 휘어 파리를 끈다. 휠을 굴려 줄을 물살 위쪽으로 고쳐 놓으세요");
         if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;

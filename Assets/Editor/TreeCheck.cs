@@ -274,6 +274,36 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Walking from 95 to 45 m towards the tallest drowned fir in a small window, a metre a picture: do branches appear so that it catches the eye?
+    public static void TwigsWalk()
+    {
+        Open();
+        Object.FindAnyObjectByType<Day>().Show(12);
+        var fir = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name.StartsWith("dead_fir") && (new Vector2(g.transform.position.x, g.transform.position.z) - Sites.Bay).magnitude < 65 && g.transform.up.y > 0.98f).OrderByDescending(g => g.transform.lossyScale.y).First();
+        var foot = fir.transform.position;
+        var way = Vector3.Normalize(new Vector3(994.75f - foot.x, 0, 105.58f - foot.z));
+        // Every branch must begin where its third UV says: some corner of it lies within its thickness of that.
+        var mesh = fir.GetLODs()[1].renderers[0].GetComponent<MeshFilter>().sharedMesh;
+        var (points, thick, begins) = (mesh.vertices, mesh.uv2, mesh.uv3);
+        float off = Enumerable.Range(0, points.Length).Where(i => thick[i].y > 0).GroupBy(i => begins[i]).Max(g => g.Min(i => (new Vector2(points[i].x, points[i].z) - g.Key).magnitude - thick[i].x));
+        if (off > 0.002f) throw new System.Exception($"a branch begins {off} m from its third UV");
+        cam.transform.position = foot + way * 70;
+        trees.Spawn();
+        const int wide = 140, high = 230, row = 17;
+        var strip = new Texture2D(wide * row, high * 3, TextureFormat.RGB24, false);
+        for (int i = 0; i < 51; i++)
+        {
+            cam.transform.position = new Vector3(foot.x, 1.65f, foot.z) + way * (95 - i);
+            cam.transform.LookAt(new Vector3(foot.x, 8, foot.z));
+            for (int k = 0; k < 4; k++) cam.Render();
+            RenderTexture.active = rt;
+            strip.ReadPixels(new Rect(rt.width / 2 - wide / 2, rt.height / 2 - high / 2, wide, high), i % row * wide, (2 - i / row) * high);
+            RenderTexture.active = null;
+        }
+        File.WriteAllBytes($"{folder}/twigs-walk.png", strip.EncodeToPNG());
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;

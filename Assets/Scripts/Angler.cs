@@ -374,7 +374,7 @@ public partial class Angler : MonoBehaviour
     public void Tick(float dt)
     {
         if (Sim != null && Sim.Fish == FishState.Landed && !Kneeling) air += dt;
-        if (Sim != null && (Fighting || Sim.Fish == FishState.Landed && lift < 1)) Hint.Hold(); // the hands are full: nothing new to read now
+        if (Sim != null && (Fighting || Sim.Fish == FishState.Nibbling || Sim.Fish == FishState.Landed && lift < 1)) Hint.Hold(); // the hands are full: nothing new to read now
         if (!bot)
         {
             Hold = Controls.LeftHeld && Cursor.lockState == CursorLockMode.Locked;

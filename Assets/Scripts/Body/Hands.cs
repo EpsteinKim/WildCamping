@@ -177,16 +177,21 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], pinch.Bend[f, j], t) - open * (j == 0 ? 12 : 22);
     }
 
-    /// The open palm under the belly, fingers ahead and a little up the far side. Letting go, it draws back a little and flattens.
+    /// Under the belly, the fingers up one flank and the thumb up the other. Letting go, they open and the hand draws back a little.
     void Under(HandPose to)
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        float open = angler.Opened;
-        to.Rotation = Quaternion.LookRotation(level * new Vector3(0.45f, 0.1f, 0.9f), level * new Vector3(-0.35f, -1, -0.25f));
-        to.Wrist = angler.Cradle + level * new Vector3(0, 0, -0.04f * open) - to.Rotation * new Vector3(0, -0.012f - angler.Girth, 0.085f);
-        to.Thumb = new Vector3(0.75f, -0.35f, 0.75f);
-        float curl = Mathf.Lerp(1, 0.25f, open);
-        for (int f = 0; f < 5; f++) (to.Bend[f, 0], to.Bend[f, 1], to.Bend[f, 2]) = f == 0 ? (4 * curl, 14 * curl, 10 * curl) : ((10 + 3 * f) * curl, 20 * curl, 12 * curl);
+        var head = Vector3.ProjectOnPlane(angler.Heading, Vector3.up).normalized;
+        float open = angler.Opened, thick = angler.Girth * 0.62f;
+        // The fingers go on as the forearm comes, from the left hip ahead: across the body, so that the tail stays clear of the sleeve.
+        var fingers = level * new Vector3(0.4f, 0, 0.92f);
+        if (Vector3.Dot(Vector3.Cross(head, Vector3.down), fingers) < 0) head = -head;
+        float along = Vector3.Dot(head, fingers), slant = Mathf.Clamp(along / Mathf.Sqrt(Mathf.Max(0.1f, 1 - along * along)), -0.9f, 0.9f);
+        Hold(to, -1, angler.Cradle + Vector3.down * (angler.Girth - thick), head, Vector3.down, thick, 1, slant, 0.004f, 0.08f, 0, 1);
+        to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
+        to.Thumb = Vector3.Lerp(new Vector3(0.8f, -0.75f, 0.6f), new Vector3(0.75f, -0.35f, 0.75f), open);
+        (to.Bend[0, 0], to.Bend[0, 1], to.Bend[0, 2]) = (4, 16, 12);
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] *= Mathf.Lerp(f == 0 ? 1 : 0.92f, 0.2f, open);
     }
 
     const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;

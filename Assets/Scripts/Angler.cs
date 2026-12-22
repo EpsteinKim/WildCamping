@@ -60,6 +60,8 @@ public partial class Angler : MonoBehaviour
     /// How far the hook has been drawn from the mouth, 0 to 1, and which way the fish looks.
     public float Drawing => Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 0.1f, Hookless + 0.12f, letting)) : 0;
     public Transform Caught => fish.transform;
+    /// Which way its head lies in the hands, or will as soon as it is down.
+    public Vector3 Heading => Kneeling ? going : fish.transform.forward;
     /// A fish that is kept goes down to the bag in the hands: seconds left of that.
     public bool Keeping => keeping > 0;
     float keeping, risen;
@@ -730,7 +732,7 @@ public partial class Angler : MonoBehaviour
             rigHook.SetPositionAndRotation(Sim.HookPosition, Quaternion.LookRotation(-shank, across.sqrMagnitude > 1e-6f ? across : Vector3.forward));
             rigHook.gameObject.SetActive(bobber.gameObject.activeSelf);
         }
-        if (onHook) onHook.SetPositionAndRotation(rigHook ? rigHook.TransformPoint(0, 0.0025f, -0.0125f) : Sim.HookPosition, Quaternion.Euler(55, 30, 0));
+        if (onHook) onHook.SetPositionAndRotation(Sim.HookPosition, rigHook ? rigHook.rotation : Quaternion.LookRotation(Vector3.up));
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen.
         line.widthCurve = AnimationCurve.Constant(0, 1, 1);
         line.startWidth = 0.0012f;

@@ -88,8 +88,8 @@ public static class TackleBuilder
     static GameObject Models()
     {
         const string path = "Assets/Art/Tackle/tackle.fbx";
-        var importer = (ModelImporter)AssetImporter.GetAtPath(path);
-        (importer.importAnimation, importer.importCameras, importer.importLights, importer.isReadable) = (false, false, false, false);
+        var importer = (ModelImporter)AssetImporter.GetAtPath(path); // readable: the worm is bent round the hook and the fly grows as it is tied
+        (importer.importAnimation, importer.importCameras, importer.importLights, importer.isReadable) = (false, false, false, true);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<GameObject>(path);
     }

@@ -6,12 +6,15 @@ using UnityEngine;
 public class Tying : Chore
 {
     const float Wound = 2.6f, Shown = 3.2f; // seconds of winding before it can be finished; how much larger than life it is held up
-    // In the view as Baiting holds its hook: sticking out of the left fingertips to the right.
-    static readonly Quaternion Upright = Quaternion.LookRotation(-HandHold.Ahead(-1), Vector3.up), InHook = Quaternion.Inverse(Upright);
+    // The body of thread up to here, then the wings, then the feather comes from the pouch and is wound into the hackle, and last the thread again.
+    const float Body = 0.95f, Fetched = 1.25f, Brought = 1.6f, Hackled = 2.3f, Plume = 0.055f;
+    // In the view: held by the bend, the eye out of the left fingertips to the right, wings up and point down.
+    static readonly Quaternion Upright = Quaternion.LookRotation(HandHold.Ahead(-1), Vector3.up), InHook = Quaternion.Inverse(Upright);
 
     Angler angler;
     Pouch pouch;
-    Transform hook, look, bobbin;
+    Transform hook, look, bobbin, fingers, plume;
+    Dressed dressed;
     LineRenderer thread;
     Grip grip;
     HandHold onHook, onBobbin;
@@ -44,8 +47,7 @@ public class Tying : Chore
         hook = new GameObject("Fly in the vice").transform;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
-        // Held by the eye, as Baiting holds its hook: the body, hackle and wings stand out of the fingers.
-        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, InHook * HandHold.ThumbSide(-1));
+        onHook = HandHold.Pinch(hook, Vector3.zero, Vector3.forward, InHook * HandHold.ThumbSide(-1));
         feather = new Material(angler.FlyFeather);
         feather.SetColor("_BaseColor", new Color(0.12f, 0.1f, 0.08f)); // the thread
         if (angler.tackle) // a turned wooden bobbin wound with the thread (Tools/make_tackle.py)
@@ -66,7 +68,8 @@ public class Tying : Chore
         (thread.positionCount, thread.widthMultiplier) = (2, 0.0006f);
         thread.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         thread.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-        onBobbin = HandHold.Pinch(bobbin, Vector3.zero, InHook * HandHold.Ahead(1), InHook * HandHold.ThumbSide(1));
+        fingers = new GameObject("Tying fingers").transform;
+        onBobbin = HandHold.Pinch(fingers, Vector3.zero, InHook * HandHold.Ahead(1), InHook * HandHold.ThumbSide(1));
         Hint.Once("tying", "휠로 색을, 왼쪽 버튼으로 크기를 고릅니다. 물 위의 날벌레를 닮게 매면 물고기가 잘 뭅니다");
     }
 
@@ -80,32 +83,61 @@ public class Tying : Chore
         held = press.hold;
 
         grip.Hold(dt, new Vector3(-0.05f, -0.045f, 0.39f), Upright); // a little to the left, so that the right hand winding does not hide it
-        float grown = Mathf.SmoothStep(0.15f, 1, t / Wound);
+        float k = Shown * Now.size;
         if (!look || shown.shade != Now.shade || shown.size != Now.size)
         {
-            if (look) Pot.Discard(look.gameObject);
+            Undress();
             shown = Now;
             look = angler.FlyCopy(shown, hook);
-            look.localRotation = Quaternion.Euler(0, 0, 180);
+            look.localScale = Vector3.one * k;
+            look.localPosition = Vector3.forward * (0.0125f * k); // the bend between the fingertips
+            if (angler.tackle) dressed = new Dressed(look, angler.tackle);
         }
-        look.localScale = Vector3.one * (Shown * Now.size * grown);
-        // The bobbin goes round the shank while it is wound, then hangs beside it.
-        float a = t * 9, round = t < Wound ? 1 : 0.3f;
-        // Out beyond the fingers that hold the hook, along it as the body grows.
-        var shank = new Vector3(0, 0, -0.016f - 0.012f * Mathf.PingPong(t * 0.7f, 1));
-        bobbin.position = hook.TransformPoint(shank + new Vector3(Mathf.Cos(a) * 0.035f * round, Mathf.Sin(a) * 0.035f * round - 0.03f * (1 - round), -0.012f));
-        thread.SetPosition(0, hook.TransformPoint(shank));
+        float hackle = Mathf.InverseLerp(Brought, Hackled, t);
+        float wound = t < Body ? Mathf.Lerp(Dressed.Bend, Dressed.Wing, Mathf.InverseLerp(0.15f, Body, t)) : Mathf.Lerp(Dressed.Wing, 0, Mathf.InverseLerp(Hackled, Wound, t));
+        dressed?.Show(wound, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Body - 0.1f, Fetched, t)), hackle);
+
+        // The right hand: round the shank with the bobbin, down for the feather and up with it, round with that, and back to the bobbin, which hangs by its thread meanwhile.
+        Vector3 On(float z) => look.TransformPoint(0, 0, z);
+        Vector3 Round(float turn, float wide) => hook.rotation * new Vector3(Mathf.Cos(turn) * wide, Mathf.Sin(turn) * wide, 0.014f);
+        Vector3 tied = On(wound), root = On(Dressed.Wing), hanging = tied + Vector3.down * 0.055f + hook.forward * (0.004f * Mathf.Sin(t * 5));
+        Vector3 winding = tied + Round(t * 11, 0.035f), pocket = eye.TransformPoint(0.15f, -0.3f, 0.33f);
+        Vector3 first = root + Round(0.6f, 0.05f), feathering = root + Round(0.6f + hackle * 6 * Mathf.PI, Mathf.Lerp(0.05f, 0.022f, hackle));
+        fingers.SetPositionAndRotation(
+            t < Body ? winding : t < Fetched ? Vector3.Lerp(tied + Round(Body * 11, 0.035f), pocket, Ease(Body, Fetched, t)) : t < Brought ? Vector3.Lerp(pocket, first, Ease(Fetched, Brought, t))
+            : t < Hackled ? feathering : Vector3.Lerp(feathering, hanging, Ease(Hackled, Wound, t)), hook.rotation);
+        bobbin.position = t < Body ? fingers.position : Vector3.Lerp(tied + Round(Body * 11, 0.035f), hanging, Ease(Body, Body + 0.25f, t));
+        thread.SetPosition(0, tied);
         thread.SetPosition(1, bobbin.position);
+        if (t is > Fetched and < Hackled && dressed != null)
+        {
+            if (!plume) plume = angler.Piece("hackle", new GameObject("Hackle feather").transform, new() { ["feather"] = dressed.Feather, ["quill"] = angler.whiteSkin }).parent;
+            // The tip between the fingers, the quill towards the hook; what has been wound on is gone from it.
+            var way = root - fingers.position;
+            float left = Mathf.Min(Plume, way.magnitude);
+            plume.SetPositionAndRotation(fingers.position + way.normalized * left, Quaternion.LookRotation(-way, hook.forward));
+            plume.localScale = new Vector3(1, 1, left / Plume);
+        }
+        else if (plume) { Pot.Discard(plume.gameObject); plume = null; }
         bobbin.rotation = hook.rotation;
         camper.Held[0] = onHook;
         camper.Held[1] = onBobbin;
     }
 
+    void Undress()
+    {
+        dressed?.Clear();
+        if (look) Pot.Discard(look.gameObject);
+        (dressed, look) = (null, null);
+    }
+
     void End(bool made)
     {
+        Undress();
+        if (plume) Pot.Discard(plume.gameObject);
         t = -1;
         Ended?.Invoke(made);
-        foreach (var thing in new[] { hook.gameObject, bobbin.gameObject, thread.gameObject }) Pot.Discard(thing);
+        foreach (var thing in new[] { hook.gameObject, bobbin.gameObject, thread.gameObject, fingers.gameObject }) Pot.Discard(thing);
         if (!made) { pouch.Put(Food.Feather); pouch.Put(Food.Hair); return; }
         angler.Keep(Now);
         Hint.Say(angler.FlyName + "를 맸다. 플라이 낚싯대에 달았다");

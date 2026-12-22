@@ -56,7 +56,12 @@ public class Midges : Creature
             // In a hatch they come off the water itself: over it, low, where the fish rise to them.
             if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
             {
-                if (g < -0.5f && Wildlife.Kind(p) != 0 && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + 0.9f, p.z); }
+                if (g < -0.5f && Wildlife.Kind(p) != 0 && Flat(p, middle[1 - c]) > 5)
+                {
+                    // Seen from the bank with any rod: the words come here too, not only to the fly rod, and the notebook writes the hatch down (Met).
+                    Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 플라이 낚싯대(야영지 받침)에서 휠로 파리를 고르세요");
+                    shown[c] = 0; return new Vector3(p.x, still + 0.9f, p.z);
+                }
                 continue;
             }
             if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z); }

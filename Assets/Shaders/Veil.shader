@@ -25,7 +25,7 @@ Shader "WildCamping/Veil"
             #include "Assets/Shaders/Land.hlsl"
 
             float4 _Spell; // hours since it reached the camp, its length, its strength, steam
-            float4 _Wind, _SunLight, _SunWay;
+            float4 _Wind, _SunLight, _SunWay, _Rain;
 
             static const float CampAlong = 1090, Pace = 1000, Ceiling = 1900, Thick = 1 / 1000.0;
 
@@ -51,7 +51,9 @@ Shader "WildCamping/Veil"
                 float3 v = to / len, eye = _WorldSpaceCameraPos;
                 if (depth == UNITY_RAW_FAR_CLIP_VALUE) len = 40000;
                 // The depth does not know the lake.
-                if (v.y < 0 && eye.y > 0) len = min(len, eye.y / -v.y);
+                float lake = v.y < 0 && eye.y > 0 ? eye.y / -v.y : 1e6;
+                bool onLake = lake < len;
+                len = min(len, lake);
                 float noise = InterleavedGradientNoise(at.xy, _FrameCount & 7);
 
                 // Where the line of sight runs through the rain.
@@ -87,6 +89,9 @@ Shader "WildCamping/Veil"
                 float3 around = up * 0.4 + down * 0.25;
                 float3 grey = lerp(Luminance(around) * float3(0.9, 1, 1.13), around, saturate(around.b / max(around.r, 1e-6) - 1.26)) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
                 float4 sum = float4(grey * (1 - thin), 1 - thin);
+                // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
+                float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(4, 20, len) : 0;
+                sum += float4(grey, 1) * dull * thin;
 
                 // The bow stands around the point opposite the sun; the second one is faint and turned about.
                 float off = acos(clamp(-ahead, -1, 1)) * 57.2958;

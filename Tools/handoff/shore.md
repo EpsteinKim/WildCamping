@@ -21,6 +21,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Light net on the beds of lake, pond and tarn (`Net` in Ground.hlsl), 4 cm to 4.5 m deep, gone 28 m from the eye. Day.cs sets `_LightNet`: from 8 degrees of sun up, full at 30, less under cloud. Pictures: `ShoreCheck.LightNet`.
 - Rain's curtain (Veil.shader): the front was a flat wall in beige, so looking along it just after it had passed cut the sky in two. It runs in tongues now, sets in more slowly the further off it is, and is cool grey. At the eye it keeps the hours of Weather.Fall. Pictures: `ShoreCheck.Front`, `.Coming`.
 - The brook draws its own net of light (StreamWater.hlsl); it is now tied to _LightNet like the lake's, and gone at night, in rain and under a low sun. Under closed cloud (Weather.Sun <= 0.02) sun and moon make no highlight (Day.cs): the sun stood in the brook as a white disc in the rain.
+- Lake in rain, far off: one random tilt per pixel sparkled white and black. Rings.hlsl now lets the tilts end where a pixel holds several patches and keeps their mean (leaning to the eye); Veil.shader lays the rain's grey thinly on the lake from 4 to 20 m on. Less smoothness was tried: under 0.9 the lake loses its screen reflections along a line and turns to brown earth. Tarn and pond get the first only. Pictures: `ShoreCheck.Matte`.
 - Evening (18:00) seen at the camp's shore, brook and tarn: nothing left to mend.
 - Bench has the views `tarn` and `bay`.
 

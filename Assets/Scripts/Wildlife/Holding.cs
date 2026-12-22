@@ -242,6 +242,9 @@ public class Holding : Creature
 
     /// How broken the surface is over a group in still water; a brook's own flow is reckoned with its habit.
     float Surface(Group g) => g.habit == Habit.Current ? 0 : Wary.Ripple(Wind.Force * Weather.Now.Wind, Weather.Now.Rain);
+    /// Where a body may lie: in a brook or a fall's pool the stones one sees (Brook.Bed) lie up to 0.3 m over the ground under them, and a fish
+    /// put by the ground sank into them. Depths for places and appetite stay on the ground (w.GroundAt), so that nothing about fishing moves.
+    float Floor(Group g, Vector3 p) => (g.waters & (Waters.Stream | Waters.Fall)) != 0 && Brook.Bed(new Vector2(p.x, p.z), out float y) && y < g.level ? Mathf.Max(w.GroundAt(p), y + 0.08f) : w.GroundAt(p);
     static float Coloured(Group g) => (g.waters & (Waters.Stream | Waters.Fall)) != 0 ? Spate.At(Save.Clock()) : 0;
 
     /// Where a brook fish lies: its place in clear water, nearer the shallower bank as the water colours.
@@ -254,7 +257,7 @@ public class Holding : Creature
         for (float r = 1.4f * brown; r > 0.1f; r -= 0.2f)
         {
             var p = g.home + side * r;
-            if (g.level - w.GroundAt(p) > 0.25f) return new Vector3(p.x, Mathf.Max(w.GroundAt(p) + 0.1f, g.home.y), p.z);
+            if (g.level - w.GroundAt(p) > 0.25f) return new Vector3(p.x, Mathf.Max(Floor(g, p) + 0.1f, g.home.y), p.z);
         }
         return g.home;
     }
@@ -490,7 +493,7 @@ public class Holding : Creature
         // It swims where its head points, and the head comes round slowly.
         if (way.sqrMagnitude > 1e-4f) f.way = Vector3.RotateTowards(f.way, way.normalized, (1.2f + f.speed * 2) * dt, 0);
         var next = f.at + f.way * (f.speed * dt);
-        next.y = Mathf.Clamp(next.y, w.GroundAt(next) + 0.06f, g.level - 0.12f);
+        next.y = Mathf.Clamp(next.y, Floor(g, next) + 0.06f, g.level - 0.12f);
         f.at = next;
         Pose(f, f.at, f.way, dt);
     }
@@ -504,7 +507,7 @@ public class Holding : Creature
         if (deep > length * 0.85f || !f.Seen) return false;
         // Down onto the bottom, the snout at the bed. Now and then, for a second or two, it stands up steep enough for the tail fin
         // and a hand's width of the tail to stand clear of the water, swaying; then it lies down at a slant again.
-        f.at.y = Mathf.MoveTowards(f.at.y, w.GroundAt(f.at) + 0.03f, 0.15f * dt);
+        f.at.y = Mathf.MoveTowards(f.at.y, Floor(g, f.at) + 0.03f, 0.15f * dt);
         bool up = f.tailUp > 0;
         float steep = up ? Mathf.Asin(Mathf.Clamp((deep + 0.12f) / length, 0.5f, 0.985f)) : 45 * Mathf.Deg2Rad;
         steep += up ? 0.06f * Mathf.Sin(w.Now * 2.3f + f.seed) : 0; // the tail sways as it works the bed
@@ -590,7 +593,7 @@ public class Holding : Creature
         var next = f.at + f.way * (f.speed * dt);
         float floor = w.GroundAt(next), deep = g.level - floor;
         // First away, then down, or nobody would see it go.
-        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(floor + 0.15f, g.level - 2.6f), (f.time > 2.7f ? 0.25f : 0.9f) * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
+        if (deep > 0.3f) { next.y = Mathf.MoveTowards(f.at.y, Mathf.Max(Floor(g, next) + 0.15f, g.level - 2.6f), (f.time > 2.7f ? 0.25f : 0.9f) * dt); next.y = Mathf.Min(next.y, g.level - 0.12f); f.at = next; }
         else f.way = Quaternion.Euler(0, 200 * dt, 0) * f.way; // along the bank until there is water again
         Pose(f, f.at, f.way, dt, 0.7f);
         if (f.time > 0 && (g.level - f.at.y < 1.9f || Flat(f.at, g.home) < 4)) return;

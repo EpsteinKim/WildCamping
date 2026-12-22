@@ -175,6 +175,29 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// Brook fish over the stones one sees (Brook.Bed), which lie above the ground: the least gap between the body's line and those stones in 30 s,
+    /// in the deepest slow pool and in the shallowest one that holds fish.
+    public static void Beds()
+    {
+        Open();
+        foreach (var pool in new[] { Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First(), Brook.Down.Where(n => n.deep > 0.45f && n.speed < 1.5f).OrderBy(n => n.deep).First() })
+        {
+            Clear();
+            var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.6f, pool.at.y);
+            var g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+            holding.Join(g, 0.3f, 3); holding.Join(g, 0.2f, 2);
+            float least = 9, under = 9;
+            for (float t = 0; t < 30; t += Dt)
+            {
+                life.Tick(Dt);
+                foreach (var f in g.fish)
+                    if (Brook.Bed(new Vector2(f.at.x, f.at.z), out float y)) { least = Mathf.Min(least, f.at.y - y); under = Mathf.Min(under, f.at.y - life.GroundAt(f.at)); }
+            }
+            Must(least > 0, $"pool {pool.deep:0.00} m deep: least gap over the seen stones {least:0.00} m, over the ground {under:0.00} m");
+        }
+        Debug.Log("HOLDING SEEN");
+    }
+
     /// Night: the lantern set down at the water's edge below the camp, small fish gathered in its light, a trout going round its edge and rushing in. Logs/holding/<time>-night.
     public static void Night()
     {

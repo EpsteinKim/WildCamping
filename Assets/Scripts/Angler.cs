@@ -750,7 +750,7 @@ public partial class Angler : MonoBehaviour
             tookShown = Sim.Fish == FishState.Taking;
             fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
-            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)));
+            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0);
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }

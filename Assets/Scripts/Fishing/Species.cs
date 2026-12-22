@@ -122,7 +122,7 @@ public sealed class Species
             {
                 new() { waters = Waters.Lake, from = 4.3f, to = 8, deeper = 1.6f, chance = 0.2f, small = 0.02f, large = 0.11f, rare = 1.5f },
                 new() { waters = Waters.Lake, from = 17, to = 20.2f, deeper = 1.6f, chance = 0.2f, small = 0.02f, large = 0.11f, rare = 1.5f },
-                new() { waters = Waters.Lake, from = 7, to = 18, deeper = 1.6f, chance = 0.75f, small = 0.02f, large = 0.11f, rare = 1.5f },
+                new() { waters = Waters.Lake, from = 7, to = 18, deeper = 1.0f, chance = 0.75f, small = 0.02f, large = 0.11f, rare = 1.5f }, // by day up into the shallows a beginner casts to
                 new() { waters = Waters.Lake, deeper = 1.6f, chance = 0.4f, small = 0.02f, large = 0.11f, rare = 1.5f },
             },
         },

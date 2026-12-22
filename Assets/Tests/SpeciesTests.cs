@@ -182,7 +182,7 @@ public class SpeciesTests
         Assert.That(Share("붕어", Waters.Lake, 4, 6), Is.Zero);
         Assert.That(Share("빙어", Waters.Lake | Waters.Island, 4, 7), Is.GreaterThan(0.6f));
         Assert.That(Share("자치", Waters.Lake | Waters.Middle, 12, 22), Is.InRange(0.05f, 0.2f));
-        Assert.That(Species.Bites(new Spot { waters = Waters.Lake, depth = 1.2f, hour = 13 }), Is.False);
+        Assert.That(Species.Bites(new Spot { waters = Waters.Lake, depth = 1.2f, hour = 13 }), "the minnow by day from 1.0 m (feel-1223; was meant empty before)");
         Assert.That(Species.Bites(new Spot { waters = Waters.Lake, depth = 1.2f, hour = 6 }));
         Assert.That(Species.Bites(new Spot { waters = Waters.Lake, depth = 1.7f, hour = 13 }));
     }
@@ -223,8 +223,9 @@ public class SpeciesTests
                 if (got.Count == 0) empty.Add($"{place} {part}");
             }
         Debug.Log(table);
-        // The open shallows by day are meant to be empty: one casts further, or into the reeds.
-        Assert.That(empty, Is.EquivalentTo(new[] { "lake shore morning", "lake shore noon", "lake shore evening" }));
+        // The open shallows were meant to be empty by day (one casts further, or into the reeds); with the minnow from 1.0 m (feel-1223) only
+        // the evening stays so.
+        Assert.That(empty, Is.EquivalentTo(new[] { "lake shore evening" }));
     }
 
     [Test]
@@ -334,5 +335,35 @@ public class SpeciesTests
         foreach (var (kg, strength, digs) in new[] { (0.06f, 0.6f, false), (1.2f, 12f, false), (0.5f, 6.5f, false), (1.5f, 19.5f, true), (4.7f, 34f, false) })
             for (int seed = 1; seed < 3; seed++) all += $"{kg} {seed}: {Story(seed, kg, strength, digs ? Nature.Digger : Nature.Plain)}\n";
         Assert.That(all.Trim().Split('\n'), Is.EqualTo(Known));
+    }
+
+    /// The minnow by day comes up to water 1.0 m deep (was 1.6 m): at 1.2 m at noon on the lake a float's worm can bring it, where before
+    /// nothing could. In water deeper than 1.6 m, at every hour, who comes is exactly as before (the same rolls give the same fish).
+    [Test]
+    public void TheMinnowComesIntoTheShallowsByDay()
+    {
+        var noon = new Spot { waters = Waters.Lake, depth = 1.2f, hour = 12, clock = 5 * 24 + 12, offer = Offer.Worm };
+        Assert.That(Species.Bites(noon), "something can come at 1.2 m at noon");
+        var rnd = new System.Random(1);
+        Assert.That(Enumerable.Range(0, 200).Any(n => Species.Choose(noon, () => (float)rnd.NextDouble(), s => false, out float k, out float f)?.name == "피라미"), "the minnow comes");
+
+        // The table as it was: the minnow's day haunt from 1.6 m.
+        var old = Species.All.Select(s =>
+        {
+            if (s.name != "피라미") return s;
+            var copy = (Species)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, null);
+            copy.haunts = s.haunts.Select(h => { if (h.from == 7 && h.to == 18) h.deeper = 1.6f; return h; }).ToArray();
+            return copy;
+        }).ToArray();
+        foreach (float depth in new[] { 1.7f, 2.5f, 4, 8 })
+            foreach (float hour in new[] { 6f, 9, 12, 15, 18, 21, 0 })
+                foreach (var waters in new[] { Waters.Lake, Waters.Lake | Waters.Bay, Waters.Lake | Waters.Island, Waters.Lake | Waters.Middle })
+                {
+                    var spot = new Spot { waters = waters, depth = depth, hour = hour, clock = 5 * 24 + hour, offer = Offer.Worm };
+                    var a = new System.Random(7); var b = new System.Random(7);
+                    for (int i = 0; i < 50; i++)
+                        Assert.That(Species.Choose(spot, () => (float)a.NextDouble(), _ => false, out float ka, out _)?.name,
+                            Is.EqualTo(Species.Choose(spot, () => (float)b.NextDouble(), _ => false, out float kb, out _, old)?.name), $"{waters} {depth} m at {hour} h");
+                }
     }
 }

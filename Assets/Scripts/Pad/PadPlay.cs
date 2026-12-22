@@ -88,9 +88,10 @@ public static class PadPlay
             Expect(Controls.PadLast && Controls.Words("E  바위 잡기") == "A  바위 잡기", "the words name the pad");
 
             float yaw = player.transform.eulerAngles.y;
+            int frames = Time.frameCount;
             yield return Stick(false, Vector2.right, 0.5f);
             float turned = Mathf.DeltaAngle(yaw, player.transform.eulerAngles.y);
-            Expect(turned > 60, $"right stick turns: {turned:0} degrees in half a second");
+            Expect(turned > 60, $"right stick turns: {turned:0} degrees in half a second, {Time.frameCount - frames} frames");
 
             from = player.transform.position;
             state.leftStick = Vector2.up; Send(); yield return Wait(0.3f);
@@ -115,7 +116,7 @@ public static class PadPlay
             yield return Press(GamepadButton.South);
             yield return Wait(0.5f);
             yield return Shot("settings");
-            for (int i = 0; i < 2; i++) yield return Press(GamepadButton.DpadDown);
+            yield return Press(GamepadButton.DpadDown); // from the mouse's sensitivity
             yield return Press(GamepadButton.DpadLeft); // the stick's sensitivity, one step down
             float sensitivity = Settings.Now.padSensitivity;
             Expect(sensitivity < 1, $"the pad turns a slider: pad sensitivity {sensitivity:0.00}");
@@ -148,9 +149,10 @@ public static class PadPlay
             var angler = player.GetComponent<Angler>();
             Expect(angler.Sim != null && angler.Sim.LineLength > 3, $"the right trigger casts: line {angler.Sim?.LineLength:0.0} m");
             yield return Shot("cast");
+            float cast = angler.Sim.LineLength;
             state.leftTrigger = 1; Send(); yield return Wait(3);
             state.leftTrigger = 0; Send(); yield return Wait(0.3f);
-            Expect(angler.Sim.LineLength < 3, $"the left trigger reels: line {angler.Sim.LineLength:0.0} m");
+            Expect(cast - angler.Sim.LineLength > 2 * Angler.Winding, $"the left trigger reels: line {cast:0.0} to {angler.Sim.LineLength:0.0} m");
             Log("done");
             Application.Quit();
         }

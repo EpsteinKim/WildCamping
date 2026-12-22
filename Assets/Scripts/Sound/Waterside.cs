@@ -9,7 +9,7 @@ public class Waterside : MonoBehaviour
     public AudioClip spray;
     public AudioClip[] blades;
     /// Up at the tarn: ravens over the rim by day, a deer barking down the slope at night, each given back by the hollow.
-    public AudioClip[] ravens, barks;
+    public AudioClip[] ravens, barks, ptarmigans;
     /// Stones knocked along the bed of a riffle when the brook runs high after rain.
     public AudioClip[] clacks;
 
@@ -132,7 +132,19 @@ public class Waterside : MonoBehaviour
         if (tarn > 160 || (high -= dt) > 0) return;
         bool day = Ambience.Between(7, 18.5f, 0.5f) > 0.5f, night = Ambience.Between(21, 5, 0.5f) > 0.5f;
         high = day ? Random.Range(40f, 120f) : Random.Range(60f, 200f);
-        if (Weather.Now.Rain > 0.2f || !day && !night) return;
+        if (Weather.Now.Rain > 0.2f) return;
+        if (!day && !night)
+        {
+            // Dawn and dusk belong to the ptarmigan, croaking from the stones of the slopes round the water.
+            high = Random.Range(30f, 90f);
+            var c = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y);
+            var w = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
+            var slope = c + w * Random.Range(50, 120) + Vector3.up * Random.Range(10, 40);
+            var call = new[] { ptarmigans[Random.Range(0, ptarmigans.Length)] };
+            Voices.Play(call, slope, 0.5f, 30, Random.Range(0.95f, 1.05f), 0.02f, true);
+            StartCoroutine(Echo(call, c - w * 140 + Vector3.up * 30, 0.15f, 1));
+            return;
+        }
         var centre = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y);
         var way = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
         // A raven croaks circling above the rim; at night a deer barks somewhere below the lip of the hollow.

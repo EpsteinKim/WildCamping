@@ -84,17 +84,18 @@ public static class NotebookCheck
         // The first leaf again in the evening before rain and in the morning after it; then on the first evening, with nothing in it but the first fish.
         var early = Angler.Catches.Where(c => c.hours < 24).ToList();
         early.Add(new Catch { kind = "무지개송어", kg = 0.42f, hours = 18.5, where = "동쪽 물가" });
-        for (int shot = 0; shot < Notebook.Spreads + 3; shot++)
+        for (int shot = 0; shot < Notebook.Spreads + 6; shot++)
         {
-            if (shot == Notebook.MapAt) continue; // MapCheck draws it
             int at = shot < Notebook.Spreads ? shot : 0;
             double now = shot == Notebook.Spreads ? 9 * day + 21 : shot == Notebook.Spreads + 1 ? 9 * day + 7 : 20;
             if (shot == 0) typeof(OldTrout).GetField("clues", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(OldTrout.All[0], 7);
             Save.Clock = () => shot < Notebook.Spreads ? 7 * day + 21 : now;
             if (shot == Notebook.Spreads + 2) { Diary.Restore(null); Angler.Catches.Clear(); Angler.Catches.AddRange(early); }
+            // Last, the outlines of a young journey, with the kinds only glimpsed so far.
+            if (shot > Notebook.Spreads + 2) { at = shot - Notebook.Spreads; foreach (var k in Notebook.Kinds) Diary.Saw("glimpse " + k, 18.6); }
             var spread = LastPage.Blank(LastPage.Wide * 2);
             int page = at;
-            var print = paper.Print(spread, root => draw.Invoke(book, new object[] { root, page }));
+            var print = paper.Print(spread, root => { if (page == Notebook.MapAt) Everywhere(book.gameObject).Fill(root, paper); else draw.Invoke(book, new object[] { root, page }); });
             // Outside play mode nothing updates the panel: do it between the steps of the printing.
             for (int step = 0; step < 6 && Step(print); step++)
             {
@@ -110,6 +111,24 @@ public static class NotebookCheck
             RenderTexture.active = null;
         }
         Debug.Log("NOTEBOOK SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The map of somebody who has been to every place.
+    static SketchMap Everywhere(GameObject player)
+    {
+        if (!player.TryGetComponent<SketchMap>(out var map)) { MapBuilder.Add(player, GameObject.Find("Ground").GetComponent<Terrain>()); map = player.GetComponent<SketchMap>(); }
+        map.Begin();
+        var home = player.transform.position;
+        var way = new[] { new Vector2(home.x, home.z), Sites.Bay, Sites.Pass, Sites.Pond, Sites.Hut, Sites.Foot, Sites.Summit, Sites.Hut, new Vector2(home.x, home.z), Brook.Mouth, new Vector2(Brook.Pool.x, Brook.Pool.z), Brook.Mouth, Island.Centre, new Vector2(home.x, home.z) };
+        for (int i = 1; i < way.Length; i++)
+            for (float t = 0; t < 1; t += 10 / (way[i] - way[i - 1]).magnitude)
+            {
+                var p = Vector2.Lerp(way[i - 1], way[i], t);
+                player.transform.position = new Vector3(p.x, Mathf.Max(0, map.ground.SampleHeight(new Vector3(p.x, 0, p.y)) + Landscape.Bottom), p.y);
+                map.Glance();
+            }
+        player.transform.position = home;
+        return map;
     }
 
     /// The learnt line, second under the name: the method it took most often. Notebook is outside the tested assemblies, so it is checked here.

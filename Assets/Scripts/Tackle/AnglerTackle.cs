@@ -48,7 +48,7 @@ public partial class Angler
     /// F (a face button on a pad) lays the waiting ledger rod down; the strike, reeling, F beside it or coming back to it takes it up again.
     void Laying(float dt, bool pressed)
     {
-        if (!laid && CanLay && !bot)
+        if (!laid && CanLay)
         {
             Hint.Offer("F  낚싯대 내려놓기");
             if (Controls.Pressed(Key.F)) Lay();
@@ -57,9 +57,9 @@ public partial class Angler
         {
             float from = Flat(transform.position - layButt).magnitude;
             wander = Mathf.Max(wander, from);
-            if (from < 1.5f && !bot) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
+            if (from < 1.5f) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
             bool back = wander > 1.6f && from < 0.8f;
-            if (pressed || Reel || back || Rower.Under || from < 1.5f && !bot && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (pressed || Reel || back || Rower.Under || from < 1.5f && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }
@@ -877,7 +877,8 @@ public partial class Angler
 
     void Drift(Vector3 at, float dt)
     {
-        var slip = cast.FlySpeed - cast.Flow[0];
+        // A nymph hangs on its tippet and always lags the surface a little: whether it drifts dead is read where the angler reads it, at the indicator.
+        var slip = Nymph && cast.Indicator > 0 ? cast.SpeedAt(cast.Indicator) - cast.Flow[cast.Indicator] : cast.FlySpeed - cast.Flow[0];
         slip.y = 0;
         drag = Mathf.Lerp(drag, slip.magnitude, 1 - Mathf.Exp(-8 * dt));
         bool down = cast.Wet && !cast.Casting && waterAt - GroundAt(at) > 0.12f;

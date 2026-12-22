@@ -19,6 +19,8 @@ public class FlyLine
     public float Length => (Count - 1) * Piece + last;
     public Vector3 Fly => Points[0];
     public Vector3 FlySpeed { get; private set; }
+    /// How fast a piece of the line moves (the indicator's, for a nymph).
+    public Vector3 SpeedAt(int i) => speed[Mathf.Clamp(i, 0, Count - 1)];
     /// Pull on the rod tip in newtons, smoothed over a few steps.
     public float Tension { get; private set; }
     /// Line that the caster lets go as soon as the loop pulls at it, in metres.

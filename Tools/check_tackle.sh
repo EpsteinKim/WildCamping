@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Fishes with the fly, the lure or bait in a built game, hidden. Stages: fly (stream, noon), pool (plunge pool, evening), lure, bait (finds, baiting, float), rods (rest, Q, saves), boat (fly, trailing lure, fish under the hull, landing), snag (trunk, weeds, break, new lure), release (fly and lure), rises (every kind), reading (rises in a brook pool).
+# Fishes with the fly, the lure or bait in a built game, hidden. Stages: fly (stream, noon), pool (plunge pool, evening), lure, bait (finds, baiting, float), rods (rest, Q, saves), boat (fly, trailing lure, fish under the hull, landing), snag (trunk, weeds, break, new lure), release (fly and lure), rises (every kind), reading (rises in a brook pool),
+# first, nymph, ledger, tying, retrieves, mend, soft, glow (MethodPlay.cs: the newer ways, as a newcomer with only the words on screen; add -pad to any of them for the pad's words).
 # APP=<full path of a built game> plays that one. Build first: Tools/unity.sh TackleBuilder.BuildCheck 'TACKLE PLAYER BUILT'. Pictures and report: a new folder Logs/tackle/<stage>-NN each time.
 cd "${0:a:h}/.."
 APP=${APP:-$PWD/Builds/TackleCheck.app}

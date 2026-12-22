@@ -285,8 +285,8 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 세게 당겨 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 감지 않을 때도 줄은 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
-            case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Explain("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
-            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && Hint.First("slide"): Hint.Explain("찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다"); break;
+            case FishingEvent.Take when Who.nature.lifts && !Sim.Ledger && Hint.First("lift"): Hint.Explain("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger && Hint.First("slide"): Hint.Explain("찌가 천천히 미끄러져 간다. 메기는 이렇게 문다. 서두르지 말고 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }
@@ -342,7 +342,7 @@ public partial class Angler : MonoBehaviour
         bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
-        if (idle > 3 && !bot && Way != Tackle.Fly) Hint.Once("cast", "왼쪽 버튼을 누르고 있다가 놓으면 던집니다. 오래 누를수록 멀리 갑니다"); // the fly rod has its own
+        if (idle > 3 && Way != Tackle.Fly) Hint.Once("cast", "왼쪽 버튼을 누르고 있다가 놓으면 던집니다. 오래 누를수록 멀리 갑니다"); // the fly rod has its own
         if (pressed && Sim.Fish == FishState.Landed) { if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); Hint.Once("notebook", "N  낚은 물고기를 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed += 420; }
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
@@ -364,7 +364,7 @@ public partial class Angler : MonoBehaviour
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
             thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)));
             swingSpeed += 900 * Mathf.Max(power, 0.2f);
-            if (thrown) Threw?.Invoke(power);
+            if (thrown) { Threw?.Invoke(power); Hint.Done("cast"); } // a cast made needs no telling how
         }
         if (released) { if (load > 0 && ready) follow = 0.55f; load = 0; }
         follow -= dt;
@@ -379,6 +379,8 @@ public partial class Angler : MonoBehaviour
         float knock = Sim.Ledger && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
         pull += Vector3.down * (0.3f * knock);
         if (Sim.Ledger && Sim.Fish == FishState.Taking && Sim.Line.Length > 1) pull += (Sim.Line[1] - Sim.Line[0]).normalized * 0.7f; // and drawn round as it moves off
+        // A soft take is a fish mouthing the lure or fly without turning away: small sharp taps down the line, two or three a second, for as long as it holds it.
+        if (SoftTake && Sim.Line.Length > 1) pull += (Sim.Line[1] - Sim.Line[0]).normalized * (0.35f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 16)), 8));
         if (Sim.Ledger) Bell?.Invoke(knock, Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
@@ -417,6 +419,7 @@ public partial class Angler : MonoBehaviour
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
+        ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition)) * (Sim.Ledger ? Ledgering : 1)) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
         Show(dt);

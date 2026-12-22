@@ -46,6 +46,7 @@ public static class SoundBuilder
         animals.hooves = Takes("Steps/forest");
         animals.paws = Takes("Steps/grass");
         (animals.deer, animals.moths, animals.swallows) = (Takes("Ambience/deer"), Takes("Ambience/moth"), Takes("Ambience/swallow"));
+        (animals.chips, animals.alarms) = (Takes("Ambience/chip"), Takes("Ambience/alarm"));
 
         var feet = player.AddComponent<Footsteps>();
         feet.ground = ground;

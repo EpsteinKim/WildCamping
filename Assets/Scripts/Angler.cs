@@ -204,6 +204,12 @@ public partial class Angler : MonoBehaviour
         foreach (var f in shoal) { Bounce.On(f); f.gameObject.SetActive(false); }
         fish = shoal[0];
         line = new GameObject("Line").AddComponent<LineRenderer>();
+        // Drawn as a transparent, which writes no depth: the water's screen reflections then cannot find it. They did, and a thread thinner than a
+        // pixel mirrored without the smoothing it gets above the water fell into a dark dash under the float that jumped from frame to frame.
+        // The skin itself is swapped, for the tackle's change of line sets it again (AnglerTackle).
+        lineSkin = new Material(lineSkin) { name = lineSkin.name + " (unmirrored)" };
+        HDMaterial.SetSurfaceType(lineSkin, true);
+        HDMaterial.ValidateMaterial(lineSkin);
         line.sharedMaterial = lineSkin;
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band
@@ -788,6 +794,7 @@ public partial class Angler : MonoBehaviour
             line.SetPosition(i, p);
         }
         line.SetPosition(n, Sim.Lure && (Sim.LineBroken || Bare) ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition + Vector3.up * raised);
+        Drown(n);
         if (rigHook)
         {
             // The hook hangs from the line by its eye, its bend seen side on; the bait is threaded on the bend.
@@ -1051,6 +1058,23 @@ public partial class Angler : MonoBehaviour
     }
 
     float raised;
+
+    /// The line under the water is not drawn: a thread thinner than a pixel is smoothed over frames above it, but below it is seen only through the
+    /// water's refraction, which reads the frame unsmoothed, so it fell into a dash that jumped from frame to frame. Line in the water is all but
+    /// unseen anyway. Every point past where it goes in is put where it goes in, so the count stays (ToMouth and the landing use them).
+    void Drown(int n)
+    {
+        if (!splashed && !Sim.Lure) return; // in the air during the cast
+        for (int i = 1; i <= n; i++)
+        {
+            var p = line.GetPosition(i);
+            if (p.y > waterAt - 0.01f) continue;
+            var q = line.GetPosition(i - 1);
+            var into = q.y > waterAt ? Vector3.Lerp(q, p, (q.y - waterAt) / Mathf.Max(q.y - p.y, 1e-4f)) : q;
+            for (int k = i; k <= n; k++) line.SetPosition(k, into);
+            return;
+        }
+    }
     /// In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps a fish off: how far to lift it so that it
     /// is drawn over them (as Holding.Floor). Only ever up: a leap stays a leap.
     float Raised(Vector3 at) => Brook.Bed(new Vector2(at.x, at.z), out float bed) && bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + 0.08f, waterAt - 0.03f) - at.y) : 0;

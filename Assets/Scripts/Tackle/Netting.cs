@@ -26,6 +26,9 @@ public partial class Angler
     public Pose NetHold { get; private set; }
     const float Lull = 0.4f; // seconds without winding until the hand goes back to the net
     const float Taken = 0.6f; // of the lift: as in Hands. Later, a light fish had a third of a second from the bag to the hands and was thrown
+    const float Clear = 0.75f; // of the lift: the fish is out of the bag, over the rim
+    bool toKeep; // pressed while it lay in the net
+    Vector3 slid; // from its place in the bag to where it was when it came over the hoop: it slides in, or it leapt half a metre in one frame
     float unwound = 1, netHip;
     float stoop;
     /// How far the hand on the pole is lowered now, on its way to NetBend.
@@ -204,5 +207,6 @@ public partial class Angler
         bagged = null;
         if (!Sim.NetOnly) return;
         (netted, netUp, netDown, lastRaised) = (true, 0, false, lastHoop);
+        (toKeep, slid) = (false, fish.transform.position - InBag().Item1);
     }
 }

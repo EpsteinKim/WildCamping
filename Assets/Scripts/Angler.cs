@@ -109,7 +109,7 @@ public partial class Angler : MonoBehaviour
     /// What is known of the kind that is at the bait or on the hook.
     public Species Who => Species.Of(kind) ?? Species.All[0];
     Vector3 stood;
-    bool fell; // with a fish on, and it has not been said yet
+    string fell; // what a fall lost, not said yet
     Mesh blank;
     readonly Vector3[] verts = new Vector3[Rings * Sides];
     LineRenderer line;
@@ -394,6 +394,8 @@ public partial class Angler : MonoBehaviour
             Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && (letGo || spared && pressed)) Kneel();
             if (spared) pressed = false;
+            // Kept while it still lies in the net, it waits until it is lifted out over the rim: taken at once it went through the mesh.
+            if (netted && (toKeep |= pressed)) pressed = lift >= Clear;
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
@@ -443,9 +445,9 @@ public partial class Angler : MonoBehaviour
         var whip = Vector3.ClampMagnitude((lastTip - straight) * 0.8f, 0.5f);
         if (Sim.Stuck) lastTip = straight; // walked or rowed round: the line runs out after it
         // Moved far at once, by waking at camp: line and float come along. The body too, not the tip alone: spun round within one slow frame it goes three metres, and a hooked fish was gone without a word.
-        if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { fell |= Fighting; lastTip = tip = straight; NewRig(); }
+        if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { fell ??= Fighting ? "넘어지며 물고기를 놓쳤다" : Holding && !Kneeling ? "넘어지며 들고 있던 물고기를 놓쳤다" : null; lastTip = tip = straight; NewRig(); }
         // Said once the picture is back: the dark lies over the words too.
-        if (fell && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { fell = false; Hint.Drop("걸렸다!", "hooked"); Say("넘어지며 물고기를 놓쳤다"); }
+        if (fell != null && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { Hint.Drop("걸렸다!", "hooked"); Say(fell); fell = null; }
         lastTip = straight;
         bendSpeed += ((pull + whip - bend) * 190 - bendSpeed * 16) * Mathf.Min(dt, 0.033f);
         bend = Vector3.ClampMagnitude(bend + bendSpeed * Mathf.Min(dt, 0.033f), 1.3f);
@@ -857,7 +859,7 @@ public partial class Angler : MonoBehaviour
         }
         // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
         // The net is raised as the fish would be (Raise), and from Taken the hands take the fish out of the bag.
-        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, Eel ? fish.Neck.position : inBag); ToMouth(n, 1); return; } // line and float stay with the fish in the bag
+        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); float slide = Mathf.SmoothStep(0, 1, netUp / 0.3f); inBag += slid * (1 - slide) + Vector3.up * (0.25f * Mathf.Sin(slide * Mathf.PI)); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, Eel ? fish.Neck.position : inBag); ToMouth(n, 1); return; } // line and float stay with the fish in the bag
         // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);

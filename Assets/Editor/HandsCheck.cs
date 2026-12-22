@@ -9,12 +9,12 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Change Small Big Lay), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
     const float Dt = 1 / 60f;
-    const int Wide = 800, High = 600, Columns = 4;
+    static int Wide = 800, High = 600, Columns = 4;
     static Camera cam;
     static RenderTexture rt;
     static Angler angler;
@@ -92,11 +92,13 @@ public static class HandsCheck
 
     static void Chore(Chore chore, float seconds)
     {
-        for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; chore.Tick(Dt, default); hands.Draw(Dt); }
+        for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; chore.Tick(Dt, default); Call(camper, "Bend", Dt); hands.Draw(Dt); }
     }
 
     static Vector3 Wrist(int i) => Of<Arm[]>(hands, "arms")[i].GetComponentsInChildren<Transform>().First(t => t.name == "middle_1").position;
 
+    /// How wide the player sees now, bent over fine work or not.
+    static float Eyes => Settings.Now.fieldOfView * Settings.Steady;
     /// As the player sees it.
     static void Seen(float lens = 60) => Shot(null, null, lens);
     /// The same eyes turned to a place, or a camera beside it: `from` is in the view's own axes.
@@ -169,6 +171,56 @@ public static class HandsCheck
         Sheet("fly");
     });
 
+    static void FightFloat() => Run(() => Fight(Tackle.Float));
+    static void FightLure() => Run(() => Fight(Tackle.Lure));
+    static void FightFly() => Run(() => Fight(Tackle.Fly));
+
+    /// What is seen most of all, for one rod: the wait, the cast, the strike, reeling in, a run while the button is held, and holding on through a run. Each time the view, then the left hand.
+    /// The log tells how far the handle went and how much line came in meanwhile.
+    static void Fight(Tackle way)
+    {
+        void Look() { Seen(); Near(Wrist(0), Left, 45); }
+        void Watch(string what, int times, float every)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                float line = angler.Sim.LineLength, turns = 0;
+                for (float t = 0; t < every - 1e-4f; t += Dt) { Step(Dt); turns += Of<float>(angler, "winding") * Dt; }
+                Debug.Log($"REEL {way} {what} {i}: line in {line - angler.Sim.LineLength:0.00} m, handle {turns:0.00} turns, load {angler.Sim.Tension:0.0} N");
+                Look();
+            }
+        }
+        if (way != Tackle.Float) angler.TakeUp(way, true);
+        Step(1.5f);
+        Look();
+        if (way == Tackle.Fly)
+        {
+            for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.12f); if (stroke > 1) Look(); Step(0.6f); }
+            angler.Hold = false; Step(2.5f);
+            angler.Reel = true; Watch("strip", 4, 0.2f); angler.Reel = false; Step(1);
+        }
+        else
+        {
+            angler.Hold = true; Step(0.9f); Look();
+            angler.Hold = false; Step(0.08f); Look(); Step(0.15f); Look(); Step(4); Look();
+        }
+        Call(angler, "Be", Species.Of("잉어"), 2.8f);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-9, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.5f;
+        if (!angler.Sim.Hook(at, 2.8f, 26)) Debug.LogError("Exception: not hooked");
+        void Run(bool runs) { Set(angler.Sim, "running", runs); Set(angler.Sim, "timer", 99f); }
+        Run(false);
+        Set(angler, "swingSpeed", 420f);
+        Watch("strike", 3, 0.12f);
+        Step(0.5f);
+        angler.Reel = true; Step(0.5f);
+        Watch("reel", 5, 0.15f);
+        Run(true); Watch("run against the handle", 3, 0.3f);
+        angler.Reel = false; Watch("run", 3, 0.4f);
+        Sheet("fight-" + way.ToString().ToLower());
+    }
+
     static void Away() { angler.enabled = false; Call(angler, "Stow", false); }
 
     static void Bait() => Run(() =>
@@ -177,11 +229,55 @@ public static class HandsCheck
         var baiting = player.GetComponent<Baiting>();
         baiting.Begin(Food.Worm);
         float t = 0;
-        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(50); Near(GameObject.Find("Hook in hand").transform.position, null, 18); }
+        foreach (float at in new[] { 0.3f, 0.6f, 0.85f, 1.1f, 1.5f, 1.9f, 2.3f, 2.6f, 2.9f }) { Chore(baiting, at - t); t = at; Seen(Eyes); Near(GameObject.Find("Hook in hand").transform.position, null, 18); }
         Sheet("bait");
         // And as it then hangs on the float's rig.
         Chore(baiting, 0.5f); angler.enabled = true; Call(angler, "Stow", true); Set(angler, "over", 1e9f); Step(1.5f); Seen(); Near(angler.Sim.HookPosition, null, 5); Near(angler.Sim.HookPosition, new Vector3(0.25f, 0, 0), 24);
         Sheet("bait-rig");
+    });
+
+    /// A 1280x720 screen, pixel for pixel: the plain view, then the head bent over the work.
+    static void Screen() => Run(() =>
+    {
+        var (was, small) = (rt, (Wide, High, Columns));
+        (Wide, High, Columns) = (1280, 720, 2);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Away();
+        var baiting = player.GetComponent<Baiting>();
+        baiting.Begin(Food.Worm);
+        Chore(baiting, 1.5f); Seen(Settings.Now.fieldOfView); Seen(Eyes);
+        Chore(baiting, 3);
+        var tying = player.GetComponent<Tying>();
+        tying.Begin();
+        Chore(tying, 2); Seen(Settings.Now.fieldOfView); Seen(Eyes);
+        Call(tying, "End", false);
+        Sheet("screen");
+        (rt, (Wide, High, Columns)) = (was, small);
+    });
+
+    /// The other baits, on their way over the point, let go, and on the rig; and the small and the large fly half done and finished.
+    static void Others() => Run(() =>
+    {
+        Away();
+        var baiting = player.GetComponent<Baiting>();
+        foreach (var food in new[] { Food.Caddis, Food.Hopper, Food.Scrap })
+        {
+            baiting.Begin(food);
+            float t = 0;
+            foreach (float at in new[] { 1.1f, 1.6f, 2.2f, 2.6f }) { Chore(baiting, at - t); t = at; Near(GameObject.Find("Hook in hand").transform.position, null, 14); }
+            Chore(baiting, 1);
+        }
+        Sheet("other-baits");
+        var tying = player.GetComponent<Tying>();
+        foreach (int size in new[] { 0, 2 })
+        {
+            tying.Begin();
+            Set(tying, "size", size); Set(tying, "shade", size);
+            float t = 0;
+            foreach (float at in new[] { 0.7f, 1.5f, 2, 2.9f }) { Chore(tying, at - t); t = at; Near(GameObject.Find("Fly in the vice").transform.position, null, 14); }
+            Call(tying, "End", false);
+        }
+        Sheet("other-flies");
     });
 
     static void Tie() => Run(() =>
@@ -190,7 +286,7 @@ public static class HandsCheck
         var tying = player.GetComponent<Tying>();
         tying.Begin();
         float t = 0;
-        foreach (float at in new[] { 0.4f, 0.8f, 1.1f, 1.25f, 1.45f, 1.65f, 1.85f, 2.05f, 2.25f, 2.6f, 3 }) { Chore(tying, at - t); t = at; Seen(50); Near(GameObject.Find("Fly in the vice").transform.position, null, 18); }
+        foreach (float at in new[] { 0.4f, 0.8f, 1.1f, 1.25f, 1.45f, 1.65f, 1.85f, 2.05f, 2.25f, 2.6f, 3 }) { Chore(tying, at - t); t = at; Seen(Eyes); Near(GameObject.Find("Fly in the vice").transform.position, null, 18); }
         Sheet("tie");
     });
 
@@ -231,7 +327,7 @@ public static class HandsCheck
 
     static void Landing(string kind, float kg)
     {
-        string size = kg < Angler.Heavy ? "small-" : "big-";
+        string size = kind == Species.Eel ? "eel-" : kg < Angler.Heavy ? "small-" : "big-";
         Land(kind, kg);
         float t = 0;
         foreach (float at in new[] { 0.3f, 0.6f, 0.8f, 1, 1.3f, 2.2f }) { Step(at - t); t = at; Seen(); Near(angler.Mouth); }
@@ -249,6 +345,7 @@ public static class HandsCheck
     }
 
     static void Small() => Run(() => Landing("무지개송어", 0.7f));
+    static void Eel() => Run(() => Landing(Species.Eel, 0.6f));
     static void Big() => Run(() => Landing("잉어", 2.8f));
 
     /// The ledger rod laid on its rest and taken up again.

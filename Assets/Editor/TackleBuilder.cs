@@ -23,7 +23,7 @@ public static class TackleBuilder
         var forage = player.GetComponent<Forage>();
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
-        foreach (var r in forage.stone.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_stones_2.mat")).ToArray();
+        foreach (var r in forage.stone.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => StreamStone()).ToArray();
         EditorUtility.SetDirty(forage.stone);
         forage.wood = Scaled("Assets/World/camp_round.prefab", "wood", 0.34f);
         forage.blade = Blade();
@@ -47,6 +47,22 @@ public static class TackleBuilder
         LiesBuilder.Add(player, ground);
         AssetDatabase.SaveAssets();
         Debug.Log("TACKLE ADDED");
+    }
+
+    /// The picture of the stream's stones, soaked. Their own material reads the colours of its meshes, which this stone has none of: it was cut away and nobody saw it.
+    internal static Material StreamStone()
+    {
+        const string path = Art + "bait_stone.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
+        m.shader = Shader.Find("HDRP/Lit");
+        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_d.jpg"));
+        m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_n.jpg"));
+        m.SetColor("_BaseColor", new Color(0.4f, 0.41f, 0.42f));
+        m.SetFloat("_Smoothness", 0.78f);
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     /// The ring round the moon before rain: one soft lens-flare ring on the moon's light, driven by MoonHalo.
@@ -310,7 +326,7 @@ public static class TackleBuilder
             {
                 foreach (var r in grip.GetComponentsInChildren<Renderer>()) r.enabled = false;
                 Model("flygrip", rod);
-                Model("flyreel", rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 0, 90);
+                foreach (string part in new[] { "flyreel", "flyspool" }) Model(part, rod, new Vector3(0, -0.052f, 0.02f)).localRotation = Quaternion.Euler(0, 180, 90);
             }
             // The guides as on the rods in the hand, on the straight blank.
             bool flyRod = name == "Fly rod";

@@ -90,7 +90,8 @@ def plume(s, root, tip, wide, bow, n, bare=.12, quill=.00016, barb='wing', stem=
         for k in (-1, 1):
             r = w * prng.uniform(.86, 1.06); lean = .75 + .5 * t; p = at(t)
             pts = [p, p + side * k * r * .55 + way * r * .5 * lean + out * r * .06, p + side * k * r + way * r * 1.15 * lean + out * r * .22]
-            s.tube(pts, lambda q: ((1 - bare) * long / n * .5 * (1 - .75 * q), quill * .22), barb, 4)
+            broad = lambda q: (1 - bare) * long / n * .6 * (1 - .7 * q)
+            s.tube(pts, (lambda q: (broad(q), quill * .22)) if abs(way[2]) > .7 else (lambda q: (quill * .22, broad(q))), barb, 4)
 
 def treble(s, size, top):
     """Three hooks on one shank hanging from a ring at `top`, bends below."""
@@ -177,7 +178,7 @@ body = [(0, .0004 + .0001 * t, -H + .0006 + t * .0074) for t in np.linspace(0, 1
 s.tube(body, lambda t: .00045 + .0005 * math.sin(math.pi * min(1, t * .9 + .1)) ** .6, 'feather', 10)
 s.tube([(math.cos(a) * .0009, .0004 + math.sin(a) * .0009, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
 s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)  # the thread head
-for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0034, .0104, -.0046), .0021, .0009, 18)  # wings: two slips of a white feather, split
+for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0034, .0104, -.0046), .0021, .0009, 26)  # wings: two slips of a white feather, split
 for i in range(44):  # hackle: fibres all round, a little back and staggered
     a = i * TAU / 44 + rng.normal(0, .05); r = .0058 + rng.normal(0, .0006); z0 = -.0024 + (i % 3) * .00045
     d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)
@@ -199,9 +200,16 @@ s.lathe(prof, 'white', 28, 1, paint=float_paint)
 s.ring((0, -.0805, 0), (1, 0, 0), .0018, .0004, 'steel')  # the eye the line runs through
 made.append(s.done('float', 50))
 
-# ---------------------------------------------------------------- the fly reel: 76 mm, a ported spool of yellow line in a dark frame, its handle and foot
+# ---------------------------------------------------------------- the fly reel: 76 mm, a dark frame with its foot; and what turns in it: a ported spool of yellow line, its rim and handle
 s = Solid(); R, W = .038, .013  # radius and half width
 s.lathe([(W, 0), (W, R - .001), (W - .0006, R), (W - .0016, R), (W - .0022, R - .001), (W - .0022, 0)], 'frame', 48, 1)  # back plate
+for a in (.6, 2.4, 4.2):  # pillars of the cage
+    if abs(math.cos(a) - 1) < .2: continue
+    s.tube([(math.cos(a) * (R - .002), W - .002, math.sin(a) * (R - .002)), (math.cos(a) * (R - .002), -W + .0018, math.sin(a) * (R - .002))], .0016, 'frame', 8)
+s.tube([(R - .002, W - .006, 0), (R + .0055, W - .006, 0)], (.0035, .0045), 'frame', 8)  # the stem
+s.tube([(R + .006, W - .006, .022), (R + .0064, W - .006, 0), (R + .006, W - .006, -.022)], (.0012, .0045), 'frame', 8)  # the foot in the rod's seat
+made.append(s.done('flyreel', 40))
+s = Solid()
 s.lathe([(-W, .0045), (-W, .0105), (-W + .0014, .011), (-W + .0014, .0045)], 'frame', 32, 1, loop=True)  # front hub
 s.lathe([(-W, R - .0055), (-W, R - .0005), (-W + .0006, R), (-W + .0016, R), (-W + .0016, R - .0055)], 'frame', 48, 1, loop=True)  # front rim
 for i in range(5):  # spokes between, leaving the ports open
@@ -209,13 +217,8 @@ for i in range(5):  # spokes between, leaving the ports open
 s.lathe([(-W + .0016, 0), (-W + .0016, .0085), (W - .0022, .0085), (W - .0022, 0)], 'frame', 24, 1)  # arbor
 s.lathe([(-W + .0019, .0086)] + [(-W + .0019 + k * .0012, .0305 + .0004 * (k % 2)) for k in range(1, 18)] + [(W - .0026, .0086)], 'line', 48, 1)
 s.lathe([(-W - .0012, 0), (-W - .0012, .0034), (-W, .0045), (-W, 0)], 'steel', 20, 1)  # the cap over the axle
-for a in (.6, 2.4, 4.2):  # pillars of the cage
-    if abs(math.cos(a) - 1) < .2: continue
-    s.tube([(math.cos(a) * (R - .002), W - .002, math.sin(a) * (R - .002)), (math.cos(a) * (R - .002), -W + .0018, math.sin(a) * (R - .002))], .0016, 'frame', 8)
 s.tube([(.026, -W, 0), (.026, -W - .006, 0), (.026, -W - .0175, 0)], lambda t: .0022 + .0018 * (t > .3), 'grip', 12)  # the handle
-s.tube([(R - .002, W - .006, 0), (R + .0055, W - .006, 0)], (.0035, .0045), 'frame', 8)  # the stem
-s.tube([(R + .006, W - .006, .022), (R + .0064, W - .006, 0), (R + .006, W - .006, -.022)], (.0012, .0045), 'frame', 8)  # the foot in the rod's seat
-made.append(s.done('flyreel', 40))
+made.append(s.done('flyspool', 40))
 
 # ---------------------------------------------------------------- rod guides, in the frame of the blank: the blank runs along +z through the origin's
 # line of feet, the guide hangs below (-y) from feet at y = 0, which the code puts on the underside of the blank.
@@ -342,7 +345,7 @@ def tied(name, tails, tail_long, body_r, hackle_n, hackle_r, wing_tall):
     s.tube([(math.cos(a) * body_r, .0004 + math.sin(a) * body_r, -H + .0016 + a / TAU * .0013) for a in np.linspace(0, TAU * 4.2, 90)], .0001, 'rib', 4, caps=True)
     s.tube([(0, .0004, -.0019), (0, .0004, -.0004)], .0007, 'rib', 8)
     if wing_tall > 0:
-        for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0028, wing_tall, -.0048), .0021, .0005, 20)
+        for side in (-1, 1): plume(s, (side * .0005, .0010, -.0034), (side * .0028, wing_tall, -.0048), .0021, .0005, 30)
     for i in range(hackle_n):
         a = i * TAU / hackle_n + frng.normal(0, .05); r = hackle_r + frng.normal(0, .0005); z0 = -.0024 + (i % 3) * .00045
         d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3)
@@ -381,5 +384,23 @@ for i in range(30):
     s.tube([(0, .002, 0), tuple(np.add((0, .002, 0), d * (.009 + yrng.normal(0, .0015))))], lambda t: .0011 * (1 - .5 * t), 'yarn', 5)
 s.ring((0, .001, 0), (0, 1, 0), .0022, .0009, 'rubber', steps=16)
 made.append(s.done('indicator', 50))
+
+# ---------------------------------------------------------------- the landing net: a round hoop 50 cm across on a straight pole of 1.5 m with a cork grip,
+# and a soft bag of knotted cord. Origin in the middle of the hoop, the hoop flat in x z; the pole leaves the yoke at -z bent 40 degrees up
+# (as a net is held from a bank, the head then lies flat on the water); the end of the grip is at (0, 1.5 sin 40, -HR - 1.5 cos 40).
+s = Solid(); HR = .25
+s.ring((0, 0, 0), (0, 1, 0), HR, .0065, 'frame', steps=48, sides=8)
+up = np.array((0, math.sin(math.radians(40)), -math.cos(math.radians(40)))); yoke = np.array((0, 0, -HR))
+s.tube([(0, 0, -HR + .03), yoke + (0, 0, -.025), yoke + up * .06], .011, 'frame', 10)  # the yoke where hoop and pole meet, bent
+s.tube([yoke + up * .05, yoke + up * 1.5], lambda t: .0115 + .0015 * t, 'frame', 10)
+s.tube([yoke + up * 1.27, yoke + up * 1.51], .0165, 'cork', 12)
+def bag(a, t):  # a round the hoop, t from the rim (0) to the bottom (1): it sags back towards the pole a little
+    r = HR * math.cos(t * math.pi / 2) ** .75
+    return (math.cos(a) * r, -.42 * math.sin(t * math.pi / 2) - .015, math.sin(a) * r - .04 * t)
+for k in range(20):
+    a = k * TAU / 20; s.tube([bag(a, t) for t in np.linspace(0, .97, 12)], .0014, 'cord', 4)
+for t in np.linspace(.12, .85, 6):
+    s.tube([bag(a, t) for a in np.linspace(0, TAU, 41)], .0012, 'cord', 4, caps=False)
+made.append(s.done('net', 50))
 
 export(made)

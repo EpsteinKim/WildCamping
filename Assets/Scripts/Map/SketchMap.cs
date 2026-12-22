@@ -225,8 +225,11 @@ public class SketchMap : MonoBehaviour
         paper.Write(sheets[0], 100, 70, 800, "걸어 본 땅", 72);
         foreach (var (name, note, at) in words)
         {
-            paper.Write(root, at.x, H - at.yMax, at.width, name, NameSize);
-            if (note != "") paper.Write(root, at.x, H - at.yMax + NameSize * 0.95f, at.width, note, NoteSize);
+            const float whole = 900; // each row stays one line: Compose has made room for it
+            float y = H - at.yMax;
+            paper.Write(root, at.x, y, whole, name, NameSize);
+            y += NameSize * 0.95f;
+            if (note != "") foreach (var row in note.Split('\n')) { paper.Write(root, at.x, y, whole, row, NoteSize); y += NoteSize; }
         }
     }
 
@@ -260,27 +263,44 @@ public class SketchMap : MonoBehaviour
         {
             page.Rub(box, noted.visited ? 0.2f : 0.5f);
             page.Draw(mark.mark, box.center, noted.visited ? 0.9f : 0.36f);
-            if (!noted.visited) continue;
-            // Beside the drawing, where nothing else is and the fold does not run through it.
-            string note = noted.words ?? "";
-            float wide = Mathf.Max(Length(noted.name) * NameSize, Length(note) * NoteSize) * 1.08f + 12, high = note == "" ? NameSize * 1.1f : NameSize * 0.95f + NoteSize * 1.2f;
-            Rect best = default;
-            float least = float.MaxValue;
-            for (int k = 0; k < 8; k++)
-            {
-                var c = box.center;
-                float y = (k % 4) switch { 0 => c.y - high / 2, 1 => c.y - high - 24, 2 => c.y + 26, _ => c.y - high / 2 - 50 };
-                var at = new Rect(k < 4 ? c.x + 32 : c.x - 32 - wide, y, wide, high);
-                float bad = k * 0.01f;
-                foreach (var (_, _, other) in words) bad += Shared(at, other) * 20;
-                foreach (var m in marks) bad += Shared(at, m.box);
-                for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
-                if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
-                if (bad < least) (least, best) = (bad, at);
-            }
-            page.Rub(best, 0.2f);
-            words.Add((noted.name, note, best));
         }
+
+        // Beside each drawing its words, where nothing else is and the fold does not run through them. Three rounds, so that the first placed make room for the last.
+        var labels = marks.Where(m => m.noted.visited).Select(m =>
+        {
+            string note = m.noted.words ?? "", fish = Diary.At(m.noted.name, Angler.Catches);
+            if (fish != null) note += (note == "" ? "" : "\n") + fish;
+            var rows = note.Split('\n');
+            return (m.noted.name, note, m.box, wide: Mathf.Max(Length(m.noted.name) * NameSize, rows.Max(Length) * NoteSize) * 0.9f + 12, high: note == "" ? NameSize * 1.1f : NameSize * 0.95f + NoteSize * (0.2f + rows.Length));
+        }).ToList();
+        var places = new Rect[labels.Count];
+        for (int round = 0; round < 3; round++)
+            for (int i = 0; i < labels.Count; i++)
+            {
+                var (_, _, box, wide, high) = labels[i];
+                Rect best = default;
+                float least = float.MaxValue;
+                for (int k = 0; k < 8; k++)
+                {
+                    var c = box.center;
+                    float y = (k % 4) switch { 0 => c.y - high / 2, 1 => c.y - high - 24, 2 => c.y + 26, _ => c.y - high / 2 - 50 };
+                    var at = new Rect(k < 4 ? c.x + 32 : c.x - 32 - wide, y, wide, high);
+                    float bad = k * 0.01f;
+                    for (int j = 0; j < places.Length; j++) if (j != i) bad += Shared(at, places[j]) * 20;
+                    foreach (var m in marks) bad += Shared(at, m.box) * 20 + (m.box != box && Off(at, m.box.center) < Off(at, c) + 30 ? 3000 : 0); // nearer to another drawing it would name that one
+                    for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
+                    if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
+                    if (bad < least) (least, best) = (bad, at);
+                }
+                places[i] = best;
+            }
+        for (int i = 0; i < labels.Count; i++)
+        {
+            page.Rub(places[i], 0.2f);
+            words.Add((labels[i].name, labels[i].note, places[i]));
+        }
+        // Where the mountains leave no room, words may lie close over a drawing: it is not rubbed out with the land.
+        foreach (var (mark, noted, box) in marks) if (places.Any(r => r.Overlaps(box))) page.Draw(mark.mark, box.center, noted.visited ? 0.9f : 0.36f);
 
         if (!shown) shown = new Texture2D(W, H, TextureFormat.Alpha8, false);
         shown.LoadRawTextureData(page.Sheet);
@@ -289,6 +309,7 @@ public class SketchMap : MonoBehaviour
     }
 
     static float Length(string text) => text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f);
+    static float Off(Rect a, Vector2 p) => new Vector2(Mathf.Max(0, a.xMin - p.x, p.x - a.xMax), Mathf.Max(0, a.yMin - p.y, p.y - a.yMax)).magnitude;
     static float Shared(Rect a, Rect b) => Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
 
     void OnDestroy() { if (shown) Destroy(shown); }

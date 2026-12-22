@@ -164,6 +164,8 @@ public static class LiesBuilder
         return mesh;
     }
 
+    internal static void FoamAgain(Terrain land, Vector2 shore) { ground = land; Foam(GameObject.Find("Lies").transform, shore); }
+
     /// The foam lane along the camp's shore, which the prevailing wind (Wind.Heading) blows onto: shore points 3 m apart some 120 m either way,
     /// kept where the shore faces into the wind, the lane 2 m out on the water as a strip of mesh 1.4 m wide.
     static void Foam(Transform root, Vector2 shore)
@@ -186,6 +188,8 @@ public static class LiesBuilder
         var verts = new System.Collections.Generic.List<Vector3>();
         var uvs = new System.Collections.Generic.List<Vector2>();
         var tris = new System.Collections.Generic.List<int>();
+        var hull = Object.FindAnyObjectByType<Boat>().home.position;
+        bool Hull(int i) => Vector3.ProjectOnPlane(Vector3.Lerp(points[i], points[i - 1], 0.5f) - hull, Vector3.up).magnitude < 4.5f; // it would lie on the floor of the boat
         float along = 0;
         for (int i = 0; i < points.Count; i++)
         {
@@ -194,7 +198,20 @@ public static class LiesBuilder
             if (i > 0) along += Vector3.Distance(points[i], points[i - 1]);
             verts.Add(points[i] - across); verts.Add(points[i] + across);
             uvs.Add(new Vector2(along / 12, 0)); uvs.Add(new Vector2(along / 12, 1));
-            if (i > 0) { int k = i * 2; tris.AddRange(new[] { k - 2, k, k - 1, k - 1, k, k + 1 }); }
+            if (i > 0 && !Hull(i)) { int k = i * 2; tris.AddRange(new[] { k - 2, k, k - 1, k - 1, k, k + 1 }); }
+        }
+        // And a narrower one where the water ends, out of the lane's step.
+        int inner = verts.Count;
+        for (int i = 0; i < points.Count; i++)
+        {
+            var rim = Edge(new Vector2(points[i].x, points[i].z), 0);
+            var into = Fall(rim);
+            for (int e = 0; e < 2; e++)
+            {
+                var q = rim + into * (e == 0 ? 0.05f : 0.6f);
+                verts.Add(new Vector3(q.x, 0.02f, q.y)); uvs.Add(new Vector2(uvs[i * 2].x + 0.37f, e == 0 ? 0.3f : 0.7f));
+            }
+            if (i > 0 && !Hull(i)) { int k = inner + i * 2; tris.AddRange(new[] { k - 2, k, k - 1, k - 1, k, k + 1 }); }
         }
         var mesh = new Mesh { name = "Foam lane" };
         mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
@@ -210,28 +227,40 @@ public static class LiesBuilder
         Debug.Log($"LIES foam lane of {points.Count} points, {along:0} m");
     }
 
-    /// Streaks of scum: long along the lane, broken across it, thinner at both edges.
+    /// What a breeze leaves on clear water: threads of small bubbles, broken more often than not, a needle here and there. 12 m of it by the lane's 1.4 m.
     static Material FoamSkin()
     {
-        const int w = 512, h = 64;
-        var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "foam lane", wrapMode = TextureWrapMode.Repeat };
+        const int w = 2048, h = 256;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "foam lane", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp };
         var px = new Color[w * h];
+        var ripples = StreamBuilder.Ripples();
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                float v = y / (float)h, edge = Mathf.Sin(v * Mathf.PI);
-                // Patches and flecks, broken often, never a band: scum drifts in clots, with water between.
-                float clots = Mathf.PerlinNoise(x / 22f, y / 6f), flecks = Mathf.PerlinNoise(x / 5f + 50, y / 3f + 20);
-                float a = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.62f, 0.82f, clots * 0.75f + flecks * 0.4f)) * edge * 0.75f;
-                px[y * w + x] = new Color(0.82f, 0.78f, 0.66f, a);
+                float u = x / (float)w, v = y / (float)h, edge = Mathf.Sin(v * Mathf.PI);
+                // Threads run where a cloud passes through its middle; a wider cloud breaks them off.
+                float cloud = ripples.GetPixelBilinear(u * 3, v * 0.7f + 0.13f).b, wide = ripples.GetPixelBilinear(u * 2, v * 0.3f + 0.4f).b;
+                float thread = Mathf.InverseLerp(0.04f, 0, Mathf.Abs(cloud - 0.5f)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.55f, wide));
+                float bubbles = Mathf.InverseLerp(0.4f, 0.75f, ripples.GetPixelBilinear(u * 40, v * 4.7f).a);
+                px[y * w + x] = new Color(0.55f, 0.55f, 0.51f, thread * Mathf.Lerp(0.15f, 0.9f, bubbles) * Mathf.Clamp01(edge * 3));
             }
+        var bits = new System.Random(77);
+        for (int i = 0; i < 4000; i++)
+        {
+            int x = bits.Next(w), y = bits.Next(20, h - 20);
+            if (px[y * w + x].a < 0.3f) continue; // only what floats in the foam is caught
+            if (bits.Next(4) > 0) continue;
+            float turn = (float)bits.NextDouble() * Mathf.PI, far = 2 + (float)bits.NextDouble() * 5;
+            var brown = Color.Lerp(new Color(0.16f, 0.1f, 0.05f, 1), new Color(0.3f, 0.23f, 0.12f, 1), (float)bits.NextDouble());
+            for (float d = -far; d <= far; d += 0.5f) px[Mathf.Clamp(y + Mathf.RoundToInt(Mathf.Sin(turn) * d), 0, h - 1) * w + (x + Mathf.RoundToInt(Mathf.Cos(turn) * d) + w) % w] = brown;
+        }
         t.SetPixels(px); t.Apply(true);
         AssetDatabase.CreateAsset(t, "Assets/World/foam_lane.asset");
         string path = "Assets/World/foam_lane.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), path);
         m.SetTexture("_BaseColorMap", t);
-        m.SetColor("_BaseColor", new Color(1, 1, 1, 0.6f));
+        m.SetColor("_BaseColor", new Color(1, 1, 1, 0.6f)); // FoamLane sets its alpha
         m.SetFloat("_Smoothness", 0.05f); // a glossy strip would show its own edges as a lighter band on the water
         HDMaterial.SetSurfaceType(m, true);
         // Clipped where there is no scum: the strip's clear parts would otherwise lie on the water as a lighter band.

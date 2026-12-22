@@ -22,3 +22,21 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - Tests: DiaryTests, with a save from before the diary. Pictures: `Tools/unity.sh NotebookCheck.Pages "NOTEBOOK SEEN"` (spread-1 evening, 8 morning, 9 first evening; the map is not drawn there).
 - In the built game, not done: `Tools/check_species.sh notebook`, `Tools/check_polish.sh <name> map map2`, FrameCheck's notebook step (all three adjusted to the new order). Look for: J and N with a pad, reading the first leaf at dusk, a sign written the evening it is seen.
 - Weak: a day with two places repeats the weather; the leaf does not say where unmet kinds were glimpsed.
+
+## Second round: glimpses under the empty outlines
+- Signs.cs notes five signs when they are in view within 30 m: `Notebook.Glimpsed(kind)`, key "glimpse <kind>". The kind's empty outline then has the day and what was seen, never the name; the day's note has it too until the kind is landed. Timing, number and dice of the signs are unchanged.
+- The sky is not repeated for a day's second place.
+
+## Third round: the map says what was landed where
+- Under a visited place's name, a row with up to three kinds landed there (`Diary.At`; the camp has the east shore and the fallen fir, the fall its ledge). Brook, far shore and mid-lake have no drawing and so no row.
+- Words are placed in three rounds instead of one, never nearer to another place's drawing than to their own; each row is written on its own line. By the summit there is still too little room: the north wall's note touches the mirror pond's drawing.
+- NotebookCheck.Pages now draws the map too (spread-2), with the real writing.
+
+## Fourth round: days that differ, and something for every evening
+- "지난 며칠" begins each day with what mattered: a first, the biggest so far (by a tenth, after three), a big one lost, five or more from one place, nothing landed. The other fish are only counted. Ordinary days older than yesterday are left out; the evening sky is noted only on a day with nothing else.
+- New keys in `Diary.Seen`: "cast" (a day with a line in the water, so an empty day can be told), "lost near" / "lost broke" / "lost threw" (a hooked fish of 1 kg or more, `Notebook.Fished`, called first in `Angler.On`; near = under 5 m of line), "idea <key>".
+- `Diary.Idea`: one line under "내일"/"오늘" when the signs give fewer than three. Only from this journey: a glimpsed kind not met (never named), a visited water without a catch, an old fish seen rolling, a kind not met for five days, dawn, night, the dry fly. It is the same all day, the one longest unwritten comes next, and none returns within three days (then the line is left out).
+- Days 11 to 20 of a made-up season are in DiaryTests.TheEveningsOfTheSecondTenDaysAreNotAlike; its log prints the leaf's words ("DIARY").
+- What was learnt moved to the left page, below the days: the days give way first, down to three. Before, it was the first thing to go.
+- The fullest leaf (spread-13 of NotebookCheck.Pages) fits. What does not fit is left out, never made smaller.
+- Weak: in that fullest case only two of the things learnt are shown, and the second old fish's trail is left out. The lost lines have not been seen in a built game.

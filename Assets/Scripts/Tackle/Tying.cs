@@ -18,13 +18,14 @@ public class Tying : Chore
     LineRenderer thread;
     Grip grip;
     HandHold onHook, onBobbin;
-    Material feather;
+    Material feather, wood;
     int shade = 1, size = 1;
     Dressing shown;
     float t = -1;
     bool held;
 
     public override bool Busy => t >= 0;
+    public override bool Fine => t >= 0;
     /// Out of the pouch until the fly is done; a save writes them back into it.
     public Food[] Holds => Busy ? new[] { Food.Feather, Food.Hair } : new Food[0];
     /// By the fire, where there is light and somewhere to sit.
@@ -48,11 +49,11 @@ public class Tying : Chore
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
         onHook = HandHold.Pinch(hook, Vector3.zero, Vector3.forward, InHook * HandHold.ThumbSide(-1));
-        feather = new Material(angler.FlyFeather);
+        if (!feather) feather = new Material(angler.FlyFeather);
         feather.SetColor("_BaseColor", new Color(0.12f, 0.1f, 0.08f)); // the thread
         if (angler.tackle) // a turned wooden bobbin wound with the thread (Tools/make_tackle.py)
         {
-            var wood = new Material(angler.whiteSkin);
+            if (!wood) wood = new Material(angler.whiteSkin);
             wood.SetColor("_BaseColor", new Color(0.55f, 0.4f, 0.24f));
             bobbin = angler.Piece("bobbin", new GameObject("Bobbin").transform, new() { ["spool_wood"] = wood, ["thread"] = feather }).parent;
         }
@@ -82,7 +83,7 @@ public class Tying : Chore
         if (press.hold && !held) size = (size + 1) % 3;
         held = press.hold;
 
-        grip.Hold(dt, new Vector3(-0.05f, -0.045f, 0.39f), Upright); // a little to the left, so that the right hand winding does not hide it
+        grip.Hold(dt, new Vector3(-0.045f, -0.035f, 0.36f), Upright); // a little to the left, so that the right hand winding does not hide it
         float k = Shown * Now.size;
         if (!look || shown.shade != Now.shade || shown.size != Now.size)
         {

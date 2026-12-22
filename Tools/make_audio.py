@@ -960,6 +960,43 @@ def kinds():
         x = put(silence(0.25), noise(0.01, 1500, 8000) * fade(0.01, 0.002) * 0.4, 0)
         save(f"Rain/plink_{i}", edges(put(x, bubble(rng.uniform(1300, 2600), 0.3, rng.uniform(0.006, 0.012), 0.15), 0.004, 0.8), 0.0005, 0.04), -27)
 
+    # Four more of each wavelet, made the same way: they come every few seconds at the waterline and under a boat at rest.
+    for i in range(4, 8):
+        long = rng.uniform(0.9, 1.3)
+        x = noise(long, 300, 2500) * np.sin(np.pi * np.linspace(0, 1, int(long * SR))) ** 2 * 0.25
+        x = put(silence(long + 0.3), x, 0)
+        put(x, crunch(long * 0.6, 90, 2500, 9000), long * 0.35, 0.7)
+        save(f"Water/pebbles_{i}", edges(x, 0.05, 0.2), -27)
+    for i in range(4, 8):
+        x = put(silence(0.6), noise(0.08, 300, 2200) * fade(0.08, 0.02) * 0.6, 0)
+        put(x, bubble(rng.uniform(140, 260), 0.25, 0.05, 0.35), 0.01, 1)
+        save(f"Water/slap_{i}", edges(put(x, bubble(rng.uniform(380, 600), 0.2, 0.02), rng.uniform(0.06, 0.12), 0.4), 0.003, 0.12), -26)
+
+    # A ptarmigan croaking on the stony slopes round the tarn at dawn and dusk (NPS, Denali, public domain).
+    ptarmigan = nps + "ptarmigan.mp3"
+    if not os.path.exists(ptarmigan):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-PtarmaginDENA.mp3", ptarmigan + ".part")
+        os.rename(ptarmigan + ".part", ptarmigan)
+    for i, (a, b) in enumerate(((0.5, 1.6), (1.8, 5.2))):  # a short croak, and the long rattling call
+        save(f"Ambience/ptarmigan_{i}", edges(denoise(band(load(ptarmigan, a, b), 250, 4000)), 0.05, 0.3), -24)
+
+    # The landing net: the hoop slipping into the water low and soft; water pouring out through the mesh as it comes up; the pole set down on stones.
+    for i in range(3):
+        long = rng.uniform(0.45, 0.65)
+        x = put(silence(long + 0.3), sweep([(0, 250, 0), (0.3, 700, 1), (1, 350, 0)], 0.8, long) * 0.6, 0)
+        for _ in range(5): put(x, bubble(rng.uniform(250, 600), 0.2, rng.uniform(0.02, 0.04), 0.15), long * (0.3 + 0.6 * rng.random()), 0.25 * rng.random())
+        save(f"Fishing/netin_{i}", edges(x, 0.03, 0.12), -29)
+    for i in range(3):
+        long = rng.uniform(1.0, 1.4)
+        n = int(long * SR)
+        x = noise(long, 500, 5000, 2) * np.linspace(1, 0.1, n) ** 1.5 * 0.5
+        x = put(silence(long + 0.4), x, 0)
+        for _ in range(40): put(x, bubble(rng.uniform(700, 2400), 0.2, rng.uniform(0.004, 0.012), 0.06), long * rng.random() ** 1.6, 0.3 * rng.random())
+        save(f"Fishing/netpour_{i}", edges(x, 0.01, 0.2), -25)
+    for i in range(3):
+        x = put(silence(0.3), ring([rng.uniform(1600, 2200), 3700, 5900], [0.006, 0.004, 0.002], [1, 0.5, 0.3], 0.08), 0, 0.5)
+        save(f"Fishing/netpole_{i}", edges(put(x, ring([rng.uniform(140, 200)], [0.015], [1], 0.1), 0, 0.5), 0.0005, 0.06), -31)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

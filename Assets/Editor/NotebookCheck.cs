@@ -84,17 +84,19 @@ public static class NotebookCheck
         // The first leaf again in the evening before rain and in the morning after it; then on the first evening, with nothing in it but the first fish.
         var early = Angler.Catches.Where(c => c.hours < 24).ToList();
         early.Add(new Catch { kind = "무지개송어", kg = 0.42f, hours = 18.5, where = "동쪽 물가" });
-        for (int shot = 0; shot < Notebook.Spreads + 3; shot++)
+        for (int shot = 0; shot < Notebook.Spreads + 7; shot++)
         {
-            if (shot == Notebook.MapAt) continue; // MapCheck draws it
             int at = shot < Notebook.Spreads ? shot : 0;
             double now = shot == Notebook.Spreads ? 9 * day + 21 : shot == Notebook.Spreads + 1 ? 9 * day + 7 : 20;
             if (shot == 0) typeof(OldTrout).GetField("clues", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(OldTrout.All[0], 7);
             Save.Clock = () => shot < Notebook.Spreads ? 7 * day + 21 : now;
             if (shot == Notebook.Spreads + 2) { Diary.Restore(null); Angler.Catches.Clear(); Angler.Catches.AddRange(early); }
+            // Last, the outlines of a young journey, with the kinds only glimpsed so far.
+            if (shot == Notebook.Spreads + 6) { at = 0; now = 19 * day + 21.5; Crowded(); }
+            else if (shot > Notebook.Spreads + 2) { at = shot - Notebook.Spreads; foreach (var k in Notebook.Kinds) Diary.Saw("glimpse " + k, 18.6); }
             var spread = LastPage.Blank(LastPage.Wide * 2);
             int page = at;
-            var print = paper.Print(spread, root => draw.Invoke(book, new object[] { root, page }));
+            var print = paper.Print(spread, root => { if (page == Notebook.MapAt) Everywhere(book.gameObject).Fill(root, paper); else draw.Invoke(book, new object[] { root, page }); });
             // Outside play mode nothing updates the panel: do it between the steps of the printing.
             for (int step = 0; step < 6 && Step(print); step++)
             {
@@ -110,6 +112,41 @@ public static class NotebookCheck
             RenderTexture.active = null;
         }
         Debug.Log("NOTEBOOK SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The fullest leaf there can be: twenty days on which everything happened, both old fish lost, on the evening with the most signs.
+    static void Crowded()
+    {
+        Diary.Restore(null);
+        Angler.Catches.Clear();
+        foreach (var o in OldTrout.All) typeof(OldTrout).GetField("clues", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(o, 7);
+        for (int d = 0; d < 20; d++)
+        {
+            foreach (var (what, h) in new[] { ("cast", 5.0), ("old 무지개송어", 5.5), ("old 산천어", 6.0), ("crucian spawn", 6.5), ("spate", 7.0), ("pressure", 7.5), ("ground Mouth", 8.0), ("ground Downwind", 8.1), ("glimpse 열목어", 8.2), ("crucian hungry", 12.0), ("hatch", 18.0), ("old 무지개송어 on", 18.2), ("old 산천어 on", 18.4), ("omen spawn", 20.0), ("omen rain", 20.1), ("omen mist", 21.0) })
+                Diary.Saw(what, d * 24 + h);
+            foreach (var (kind, where, h) in new[] { (Notebook.Kinds[d % 11], "호수 한가운데", 9.0), ("무지개송어", "쓰러진 전나무 끝", 6.0), ("은곤들매기", "산정 호수", 17.0), ("메기", "잠긴 나무", 22.0), (Species.Eel, "개울", 23.0) })
+                if (h < 21.5 || d < 19) Angler.Catches.Add(new Catch { kind = kind, kg = 0.1f + d * 0.05f, hours = d * 24 + h, where = where, by = "fly:" + (1 + d % 2) });
+            var rain = Weather.Of(d);
+            if (rain.Comes && rain.Strength > 0) for (int i = 0; i < 2; i++) { Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.2f, hours = rain.Start - 0.8, where = "개울" }); Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.2f, hours = rain.Start + rain.Long + 0.2, where = "개울" }); }
+        }
+    }
+
+    /// The map of somebody who has been to every place.
+    static SketchMap Everywhere(GameObject player)
+    {
+        if (!player.TryGetComponent<SketchMap>(out var map)) { MapBuilder.Add(player, GameObject.Find("Ground").GetComponent<Terrain>()); map = player.GetComponent<SketchMap>(); }
+        map.Begin();
+        var home = player.transform.position;
+        var way = new[] { new Vector2(home.x, home.z), Sites.Bay, Sites.Pass, Sites.Pond, Sites.Hut, Sites.Foot, Sites.Summit, Sites.Hut, new Vector2(home.x, home.z), Brook.Mouth, new Vector2(Brook.Pool.x, Brook.Pool.z), Brook.Mouth, Island.Centre, new Vector2(home.x, home.z) };
+        for (int i = 1; i < way.Length; i++)
+            for (float t = 0; t < 1; t += 10 / (way[i] - way[i - 1]).magnitude)
+            {
+                var p = Vector2.Lerp(way[i - 1], way[i], t);
+                player.transform.position = new Vector3(p.x, Mathf.Max(0, map.ground.SampleHeight(new Vector3(p.x, 0, p.y)) + Landscape.Bottom), p.y);
+                map.Glance();
+            }
+        player.transform.position = home;
+        return map;
     }
 
     /// The learnt line, second under the name: the method it took most often. Notebook is outside the tested assemblies, so it is checked here.

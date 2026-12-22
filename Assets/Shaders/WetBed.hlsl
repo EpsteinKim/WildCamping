@@ -4,7 +4,7 @@
 TEXTURE2D(_StreamNoise);
 SAMPLER(sampler_StreamNoise);
 
-// Gravel and stones of the stream. Vertex colour green: how far the gravel has thinned out towards the meadow, blue: how wet, alpha: how much moss grows.
+// Gravel and stones of the stream. Vertex colour green: how far the gravel has thinned out towards the meadow, blue: up to a half how wet, from there how deep under water (1: half a metre), alpha: how much moss grows, and under water how much silt settles.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
@@ -22,9 +22,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Moss in cushions of every size, whatever the triangles are like.
     float2 lie = p.xz + p.y * float2(0.6, -0.5);
     float cushions = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie * 0.29).z * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 1.7).z * 0.4;
-    Overgrow(input.color.a * smoothstep(0.36, 0.54, cushions), 0.5, saturate(grey * 3), surfaceData);
+    float wet = saturate(input.color.b * 2), under = saturate(input.color.b * 2 - 1);
+    Overgrow(input.color.a * (under > 0 ? 0 : 1) * smoothstep(0.36, 0.54, cushions), 0.5, saturate(grey * 3), surfaceData);
     Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
-    Drench(input.color.b, 1 - saturate(grey * 2), surfaceData);
+    Drench(wet, 1 - saturate(grey * 2), surfaceData);
+    // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.
+    UNITY_BRANCH if (under > 0)
+    {
+        surfaceData.baseColor *= lerp(1, 1.7, under);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
+        float silt = smoothstep(0.15, 0.5, input.color.a * 1.3 - saturate(grey * 1.6) * 0.7 + (cushions - 0.5) * 0.7) * under;
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.25, 0.215, 0.15) * (0.75 + 0.5 * cushions), silt * 0.9);
+        surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
+    }
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
 #endif
 }

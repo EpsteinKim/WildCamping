@@ -7,8 +7,8 @@ public static class BaitLine
     /// Of the bait's length: the free end the hook goes in behind, how much is drawn onto the hook, and where the fingers hold it.
     public const float In = 0.15f, On = 0.5f, Held = 0.86f;
 
-    /// How far a bait of this length can be drawn onto a hook with this shank: round the bend and some way up.
-    public static float Room(float size, float length) => Mathf.Min(On * length, 1.6f * size);
+    /// How far a bait of this length is drawn onto a hook with this shank: round the bend and some way up; a short one until its middle lies in the bend, and the point comes out again.
+    public static float Room(float size, float length) => Mathf.Min(1.6f * size, Mathf.Max(On * length, Mathf.Min(0.72f * size + 0.35f * length, 1.3f * size)));
 
     /// On a hook as Tube.Hook has it (eye at the origin, shank along -z, point up), `s` metres back from the point along the wire; and which way the wire runs there, away from the point.
     public static (Vector3 at, Vector3 way) Wire(float size, float s)
@@ -40,7 +40,7 @@ public static class BaitLine
     public static void OnHook(Vector3[] line, float size, float length, float drawn, Vector3 down, float limp, float time)
     {
         float step = length / (Points - 1), end = In * length + drawn;
-        int a = Mathf.CeilToInt(In * length / step), b = Mathf.FloorToInt(end / step);
+        int a = Mathf.CeilToInt(In * length / step), b = Mathf.Min(Points - 1, Mathf.FloorToInt(end / step));
         for (int k = a; k <= b; k++) line[k] = Wire(size, end - k * step).at;
         var (hole, way) = Wire(size, drawn);
         // Behind the hole the wire leaves the bait sideways, on the outside of the bend.

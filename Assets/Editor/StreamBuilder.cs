@@ -209,7 +209,7 @@ public static class StreamBuilder
 
     internal static Texture2D Picture(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new System.IO.FileNotFoundException(path);
 
-    static Material StoneSkin(string name, string picture)
+    internal static Material StoneSkin(string name, string picture)
     {
         var m = Make(name, "WildCamping/WetBed");
         m.SetTexture("_BaseColorMap", Picture(picture + "_d.jpg"));
@@ -433,6 +433,9 @@ public static class StreamBuilder
 
     static Vector2 Across(in Brook.Node k) => new(k.along.y, -k.along.x);
 
+    /// Vertex blue of gravel and stones for WetBed.hlsl, `under` metres below the water: soaked from `reach` above it down, then deeper and deeper.
+    internal static float Damp(float under, float reach) => under < 0 ? 0.5f * Ease(-reach - 0.04f, -0.04f, under) : 0.5f + 0.5f * Mathf.Clamp01(under / 0.5f);
+
     const float Bank = 2.9f; // metres that the gravel reaches out from the water's edge
 
     static Shape Bed(Brook.Node[] run, int from, int to, int every, int across)
@@ -458,7 +461,9 @@ public static class StreamBuilder
                 s.points.Add(new Vector3(p.x, y, p.y));
                 s.uvs.Add(p / 2.6f);
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
-                s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.62f, tone), thin, Ease(-0.22f, -0.04f, wet), Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
+                // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
+                float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
+                s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.62f, tone), thin, Damp(wet, 0.18f), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
             if (i == to) break;
@@ -544,7 +549,7 @@ public static class StreamBuilder
                         y = Mathf.Lerp(y + (Noise(p.x / 0.6f, p.y / 0.6f) - 0.5f) * 0.16f, Y(p) + 0.03f, edge);
                         s.points.Add(new Vector3(p.x, y, p.y));
                         s.uvs.Add(p / 2.6f);
-                        s.colours.Add(new Color(0.45f, r == rings - 1 ? 1 : Ease(0.84f, 1, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 0.12f), Ease(-0.5f, -0.1f, wet), Ease(-0.02f, -0.3f, wet) * 0.8f));
+                        s.colours.Add(new Color(0.45f, r == rings - 1 ? 1 : Ease(0.84f, 1, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 0.12f), Damp(wet, 0.45f), wet > 0 ? Ease(0.5f, 0.25f, Brook.PoolPace(from)) * Ease(0.2f, 0.7f, wet) : Ease(-0.02f, -0.3f, wet) * 0.8f));
                         continue;
                     }
                     var away = (p - Brook.Place(0, Brook.Landing)).normalized;
@@ -674,7 +679,7 @@ public static class StreamBuilder
                             s.points.Add(p);
                             s.normals.Add(normal);
                             float above = p.y - water;
-                            s.colours.Add(new Color(tone, 0, Ease(0.3f, 0.07f, above), Ease(0.12f, 0.3f, above) * Mathf.Clamp01(normal.y + 0.35f)));
+                            s.colours.Add(new Color(tone, 0, Damp(-above, 0.26f), above > 0 ? Ease(0.12f, 0.3f, above) * Mathf.Clamp01(normal.y + 0.35f) : 0));
                         }
                         s.uvs.AddRange(mesh.uv);
                         bool mirrored = m.determinant < 0;

@@ -120,15 +120,42 @@ public class Camper : MonoBehaviour
             free ? Controls.Axis(Key.D, Key.A) : 0);
     }
 
+    readonly Closer closer = new();
+
+    /// The head bends closer over fine work and rises again after it (Closer). The mouse turns as much slower.
+    void Bend(float dt)
+    {
+        bool fine = false;
+        if (!walker.HandsFull) foreach (var c in chores) fine |= c.Fine;
+        if (!closer.On && !fine) return;
+        var cam = eye.GetComponent<Camera>();
+        if (cam.usePhysicalProperties) { closer.Drop(); return; } // the photo camera has its own lens, and puts the view back itself
+        Settings.Steady = closer.Tick(fine, Settings.HeadMovement, dt);
+        cam.fieldOfView = Settings.Now.fieldOfView * Settings.Steady;
+    }
+
+    /// Switched off or loaded anew in the middle of it: Settings outlives the scene.
+    void OnDisable()
+    {
+        if (!closer.On) return;
+        closer.Drop();
+        Settings.Steady = 1;
+        if (eye && eye.GetComponent<Camera>() is { usePhysicalProperties: false } cam) cam.fieldOfView = Settings.Now.fieldOfView;
+    }
+
     /// One frame. `push` is one notch of the wheel: away from the body or towards it.
     public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false, float roll = 0)
     {
         Settle(dt, leave);
+        Bend(dt);
         Held[0] = Held[1] = null;
 
-        var spot = walker.HandsFull ? null : Looked();
+        // With the rod put away the fight would stand still: until it is over nothing in camp is seen, taken up or opened.
+        bool fights = HandsFree && angler && angler.Fighting;
+        if (fights) turn = tab = thermos = false;
+        var spot = walker.HandsFull || fights ? null : Looked();
         bool rod = HandsFree && !walker.HandsFull;
-        foreach (var c in chores) rod &= !c.Wants(spot);
+        foreach (var c in chores) rod &= fights || !c.Wants(spot);
         if (angler && angler.enabled != rod) angler.enabled = rod;
         if (walker.HandsFull) return;
 
@@ -136,7 +163,7 @@ public class Camper : MonoBehaviour
         var chore = Busy;
         string offer = chore ? chore.Offer(spot) : "";
         if (!chore && HandsFree && sit is 0 or 1)
-            foreach (var c in chores) if ((offer = c.Offer(spot)) != "") { chore = c; break; }
+            foreach (var c in chores) if ((!fights || c is Anchoring) && (offer = c.Offer(spot)) != "") { chore = c; break; } // the anchor leaves the rod in the hand
         if (!chore) offer = Offer(spot);
         if (flask && HandsFree) offer += flask.Aside(spot);
         if (offer != "") Hint.Offer(offer);

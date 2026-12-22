@@ -27,7 +27,7 @@ public static partial class CampLifePlay
                 day.Show(clock);
                 var toMoon = -day.moon.transform.forward;
                 yield return Go(shore, shore + new Vector3(toMoon.x, 0, toMoon.z).normalized * 30 + Vector3.up * 8);
-                yield return Wait(1.5f);
+                yield return Wait(12); // the eye needs this long after the jump from day to night
                 yield return Shot($"moon-{Moon.Lit(clock):0.00}-day-{(int)(clock / 24)}");
                 Log($"lit {Moon.Lit(clock):0.00} on day {(int)(clock / 24)}, moon {day.moon.intensity:0.000} lux, {Mathf.Asin(toMoon.y) * Mathf.Rad2Deg:0} degrees up, named {Moon.Named(clock) ?? "-"}");
             }
@@ -69,6 +69,48 @@ public static partial class CampLifePlay
             Log($"at 17: {Spawn.Now(Save.Clock())}");
             yield return Wait(3);
             yield return Shot("spawn-4-afternoon");
+        }
+
+        /// `fish-alive`: each kind swimming its own way in clear shallow water off the camp's shore, seen from the bank at three moments,
+        /// then crucians tailing in the shallows. Only pictures: the motion is what to look at, so they come in quick threes.
+        IEnumerator Alive()
+        {
+            On<Angler>().enabled = false;
+            var day = FindAnyObjectByType<Day>();
+            day.Show(24 + 11);
+            var spot = player.transform.position;
+            for (int i = 0; i < 400 && Ground(spot) > -0.5f; i++) spot.x -= 0.1f;
+            var bank = spot; for (int i = 0; i < 200 && Ground(bank) < 0.1f; i++) bank.x += 0.1f;
+            yield return Go(bank + Vector3.right * 1.5f, new Vector3(spot.x, -0.3f, spot.z));
+            var angler = On<Angler>();
+            var shoal = Of<Fish[]>(angler, "shoal");
+            string[] kinds = { "trout", "eel", "catfish", "carp", "minnow", "mandarin" };
+            var swimmers = kinds.Select(k => Instantiate(shoal[System.Array.IndexOf(Species.Models, k)])).ToList();
+            for (int i = 0; i < swimmers.Count; i++) { swimmers[i].gameObject.SetActive(true); swimmers[i].Weigh(kinds[i] == "minnow" ? 0.2f : 0.7f); }
+            float begun = Time.time;
+            int shots = 0;
+            while (shots < 3)
+            {
+                float t = Time.time - begun;
+                for (int i = 0; i < swimmers.Count; i++)
+                {
+                    var at = spot + new Vector3(Mathf.Sin(t * 0.25f + i) * 0.8f, -0.3f, (i - 2.5f) * 0.55f + Mathf.Cos(t * 0.25f + i) * 0.3f);
+                    swimmers[i].Swim(at, 0, Time.deltaTime);
+                }
+                if (t > 2 + shots * 0.35f) { yield return Shot($"alive-swimming-{++shots}"); continue; }
+                yield return null;
+            }
+            foreach (var f in swimmers) Destroy(f.gameObject);
+            // Crucians tailing in water hardly deeper than they are long.
+            var shallow = player.transform.position;
+            for (int i = 0; i < 400 && Ground(shallow) > -0.35f; i++) shallow.x -= 0.1f;
+            var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
+            var g = holding.Put(Species.Of("붕어"), Waters.Lake, new Vector3(shallow.x, -0.2f, shallow.z), 0, Vector3.right);
+            for (int i = 0; i < 3; i++) holding.Join(g, 0.6f, 6);
+            day.Show(24 + 7);
+            yield return Go(bank, new Vector3(shallow.x, 0, shallow.z));
+            yield return Wait(8);
+            for (int i = 0; i < 3; i++) { yield return Shot($"alive-tailing-{i + 1}"); yield return Wait(0.6f); }
         }
 
         IEnumerator Clues()

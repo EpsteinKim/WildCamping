@@ -17,7 +17,7 @@ public class DiaryTests
     [Test]
     public void AnEmptyBookSaysNothing()
     {
-        Assert.That(Diary.Days(None, 8), Is.Empty);
+        Assert.That(Diary.Days(None, 200, 8), Is.Empty);
         Assert.That(Diary.Learnt(None, Nothing), Is.Empty);
         for (double clock = 17; clock < 40 * 24; clock += 0.5) Assert.That(Diary.Ahead(None, clock, Nothing), Is.Empty, $"{clock}: nothing was seen, so nothing is foretold");
         Assert.That(Diary.Trail("무지개송어", "쓰러진 전나무 끝", None), Is.Null);
@@ -85,14 +85,51 @@ public class DiaryTests
     public void DaysAreShortNotes()
     {
         var met = new List<Catch> { C("산천어", 0.2f, 3, 9), C("산천어", 0.3f, 3, 9.5), C("곤들매기", 0.4f, 3, 18, "거울 못"), C("산천어", 0.1f, 5, 9), C("산천어", 0.35f, 6, 9) };
-        Diary.Saw("crucian spawn", 9 * 24 + 6);
-        var days = Diary.Days(met, 8);
-        Assert.That(days.Count, Is.EqualTo(4));
-        Assert.That(days[0], Does.StartWith("4일째. ").And.Contain("개울에서 산천어 두 마리.").And.Contain("거울 못에서 곤들매기 한 마리. 곤들매기는 처음이었다."));
-        Assert.That(days[1], Does.Not.Contain("가장 큰"));
-        Assert.That(days[2], Does.Contain("이제껏 가장 큰 산천어였다."));
-        Assert.That(days[3], Is.EqualTo("10일째. 갈대밭에서 붕어들이 첨벙거렸다."));
-        Assert.That(Diary.Days(met, 2).Count, Is.EqualTo(2));
+        met.Add(C("산천어", 0.36f, 6, 18)); met.Add(C("산천어", 0.2f, 7, 9)); // the 8th day gave nothing special
+        Diary.Saw("crucian spawn", 9 * 24 + 6); Diary.Saw("cast", 9 * 24 + 7); Diary.Saw("cast", 10 * 24 + 7);
+        Diary.Saw("lost near", 5 * 24 + 10);
+        double now = 11 * 24 + 8;
+        var days = Diary.Days(met, now, 8);
+        Assert.That(days.Count, Is.EqualTo(5), string.Join(" / ", days));
+        Assert.That(days[0], Does.StartWith("4일째. ").And.Contain("거울 못에서 처음 보는 물고기를 낚았다. 곤들매기였다. 그 밖에 산천어 두 마리."));
+        Assert.That(days[1], Does.Contain("발밑까지 끌어왔다가 놓쳤다. 그 밖에 산천어 한 마리."));
+        Assert.That(days[2], Does.Contain("이제껏 가장 큰 산천어를 낚았다."));
+        Assert.That(days[3], Is.EqualTo("10일째. 한 마리도 낚지 못했다. 갈대밭에서 붕어들이 첨벙거렸다."));
+        Assert.That(days[4], Is.EqualTo("11일째. 빈손으로 돌아왔다."));
+        Assert.That(Diary.Days(met, 8 * 24 + 8, 8)[^1], Does.StartWith("8일째. ").And.EndWith("산천어 한 마리."), "yesterday is told though ordinary");
+        Assert.That(Diary.Days(met, now, 2).Count, Is.EqualTo(2));
+    }
+
+    /// A made-up season: a little fishing every day, the signs of the weather seen on most evenings. From the eleventh evening to the twentieth the leaf has something new to suggest. The log shows it.
+    [Test]
+    public void TheEveningsOfTheSecondTenDaysAreNotAlike()
+    {
+        var dice = new System.Random(4);
+        var all = new List<Catch>();
+        string[] kinds = { "무지개송어", "산천어", "피라미", "붕어", "곤들매기", "메기", "쏘가리" }, places = { "동쪽 물가", "개울", "동쪽 물가", "잠긴 나무", "거울 못", "잠긴 나무", "먼 물가" };
+        double[] hours = { 18, 9, 13, 6, 10, 22, 19 };
+        Diary.Saw("old 무지개송어", 4 * 24 + 18); Diary.Saw("glimpse 열목어", 6 * 24 + 7); Diary.Saw("glimpse 잉어", 8 * 24 + 15);
+        var ideas = new List<string>();
+        for (int day = 0; day < 20; day++)
+        {
+            Diary.Saw("cast", day * 24 + 8);
+            for (int i = 0; i < 1 + day % 3; i++) { int k = dice.Next(System.Math.Min(kinds.Length, 2 + day / 2)); all.Add(C(kinds[k], (float)(0.1 + dice.NextDouble()), day, hours[k], places[k], "float")); }
+            if (Tomorrow.Rain(day * 24 + 20)) Diary.Saw("omen rain", day * 24 + 20);
+            if (Tomorrow.Mist(day * 24 + 21) > 0.3f) Diary.Saw("omen mist", day * 24 + 21);
+            if (Spawn.Tomorrow(day * 24 + 20)) Diary.Saw("omen spawn", day * 24 + 20);
+            if (day < 10) continue;
+            double now = day * 24 + 21.5;
+            var ahead = Diary.Ahead(all, now, Nothing);
+            var idea = Diary.Idea(all, now, k => k == "drift", new[] { "섬", "거울 못", "잠긴 나무" });
+            TestContext.WriteLine($"DIARY {day + 1}: {string.Join(" ", ahead)} | {idea}");
+            ideas.Add(idea);
+            Assert.That(Diary.Idea(all, now + 0.5, k => k == "drift", new[] { "섬", "거울 못", "잠긴 나무" }), Is.EqualTo(idea), "the same when opened again");
+            if (day == 19) foreach (var d in Diary.Days(all, now, 8)) TestContext.WriteLine("DIARY " + d);
+        }
+        var said = ideas.Where(i => i != null).ToList();
+        Assert.That(said.Count, Is.GreaterThanOrEqualTo(8), "hardly an evening without");
+        for (int i = 0; i < ideas.Count; i++) if (ideas[i] != null) Assert.That(ideas.Skip(i + 1).Take(3), Has.None.EqualTo(ideas[i]));
+        Assert.That(Diary.Idea(None, 300, Nothing, new[] { "섬" }), Is.Null, "nothing landed yet: nothing to go by");
     }
 
     [Test]
@@ -107,6 +144,28 @@ public class DiaryTests
         // A small one straight after is not the old one; the old one landed was not lost.
         Assert.That(Line(new() { C("무지개송어", 0.4f, 4, 7) }), Does.Contain("놓쳤다"));
         Assert.That(Line(new() { C("무지개송어", 2.6f, 4, 7) }), Does.Not.Contain("놓쳤다"));
+    }
+
+    [Test]
+    public void TheMapKnowsWhatWasLandedWhere()
+    {
+        var met = new List<Catch> { C("열목어", 1, 2, 7, "폭포 밑"), C("산천어", 0.2f, 2, 8, "폭포 턱 밑"), C("산천어", 0.2f, 3, 8, "폭포 밑"), C("피라미", 0.02f, 3, 8, null), C("무지개송어", 1, 3, 8, "동쪽 물가") };
+        Assert.That(Diary.At("폭포", met), Is.EqualTo("산천어, 열목어"));
+        Assert.That(Diary.At("야영지", met), Is.EqualTo("무지개송어"));
+        Assert.That(Diary.At("섬", met), Is.Null);
+    }
+
+    [Test]
+    public void AGlimpseNamesNobody()
+    {
+        Assert.That(Diary.Glimpse("열목어"), Is.Null);
+        foreach (var s in Species.All) Diary.Saw("glimpse " + s.name, 2 * 24 + 7);
+        foreach (var s in Species.All) if (Diary.Glimpse(s.name) is { } line) Assert.That(line, Does.StartWith("3일째 새벽, ").And.Not.Contain(s.name));
+        Assert.That(Diary.Glimpse("열목어"), Is.Not.Null);
+        Diary.Restore(null);
+        Diary.Saw("glimpse 열목어", 2 * 24 + 7);
+        Assert.That(Diary.Days(None, 2 * 24 + 9, 8).Single(), Does.Contain("뛰어올랐다"));
+        Assert.That(Diary.Days(new() { C("열목어", 1, 4, 7) }, 4 * 24 + 9, 8)[0], Does.Not.Contain("뛰어올랐다"), "known now");
     }
 
     /// As the game wrote it before there was a diary: fish without `by`, the hints that were told, no "diary".
@@ -130,7 +189,7 @@ public class DiaryTests
             File.WriteAllText(Path.Combine(folder, "save.json"), Before);
             Assert.That(Save.Continue());
             Assert.That(Diary.Seen, Is.Empty);
-            Assert.That(Diary.Days(catches, 8).Count, Is.EqualTo(2));
+            Assert.That(Diary.Days(catches, 5 * 24, 8).Count, Is.EqualTo(2));
             Assert.That(Diary.Learnt(catches, told.Contains).Single(), Does.StartWith("비 온 뒤"));
             Diary.Saw("spate", 130);
             Assert.That(Save.Write());

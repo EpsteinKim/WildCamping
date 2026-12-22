@@ -35,7 +35,7 @@ public static class SoundBuilder
         (side.glide, side.ripple, side.reeds, side.ridge) = (Clip("Water/glide"), Clip("Stream/trickle"), Clip("Water/reeds"), Clip("Ambience/ridge"));
         side.blades = Takes("Water/reed");
         side.spray = Clip("Rain/stone");
-        (side.ravens, side.barks, side.clacks) = (Takes("Ambience/raven"), Takes("Ambience/deer"), Takes("Stream/clack"));
+        (side.ravens, side.barks, side.clacks, side.ptarmigans) = (Takes("Ambience/raven"), Takes("Ambience/deer"), Takes("Stream/clack"), Takes("Ambience/ptarmigan"));
         place.gameObject.AddComponent<FishWater>().marks = Enum.GetNames(typeof(FishWater.Mark)).Select(m => new FishWater.Set { takes = Takes("Rise/" + m.ToLower()) }).ToArray();
 
         var animals = place.gameObject.AddComponent<AnimalSounds>();
@@ -75,6 +75,7 @@ public static class SoundBuilder
         (tackle.tings, tackle.jangle) = (Takes("Fishing/bell"), Clip("Fishing/jangle"));
         (tackle.thumps, tackle.slithers) = (Takes("Fishing/thump"), Takes("Fishing/slither"));
         (tackle.lineTicks, tackle.restCreaks, tackle.pawls) = (Takes("Fishing/linetick"), Takes("Fishing/restcreak"), Takes("Fishing/pawl"));
+        (tackle.netIns, tackle.netPours, tackle.netPoles) = (Takes("Fishing/netin"), Takes("Fishing/netpour"), Takes("Fishing/netpole"));
         (tackle.strokes, tackle.tugs, tackle.strips, tackle.pickups, tackle.flyDowns) = (Takes("Fishing/stroke"), Takes("Fishing/tug"), Takes("Fishing/strip"), Takes("Fishing/pickup"), Takes("Fishing/flydown"));
         (tackle.spoons, tackle.minnows, tackle.knocks, tackle.gear, tackle.baits) = (Takes("Fishing/spoon"), Takes("Fishing/minnow"), Takes("Fishing/knock"), Takes("Fishing/gear"), Takes("Fishing/bait"));
         (tackle.snags, tackle.shakes, tackle.frees, tackle.tears, tackle.twigs) = (Takes("Fishing/snag"), Takes("Fishing/shake"), Takes("Fishing/free"), Takes("Fishing/tear"), Takes("Water/reed"));

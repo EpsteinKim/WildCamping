@@ -2,6 +2,9 @@
 (( $(df -g /System/Volumes/Data | awk 'END{print $4}') < 20 )) && { echo "DISK NEARLY FULL: under 20 GB free, not starting Unity"; exit 1; }
 # Tools/unity.sh <Class.Method> <success text>: runs an editor method hidden in this checkout. One at a time across all worktrees: 24 GB of memory swaps with two (2026-12-22). UNITY_TURNS="1 2" allows two again. Waiting and running times go to /tmp/wildcamping-times.log.
 cd "${0:a:h}/.."; mkdir -p Logs
+# The main session can hold one checkout: an agent in a long turn sees no messages, but it does read what Unity said.
+hold=/Users/epstein/Desktop/Games/WildCamping/Logs/holds/${PWD:t}
+[[ -s $hold ]] && { cat $hold; exit 1; }
 main=$(git worktree list --porcelain | head -1 | cut -d' ' -f2-)
 # A fresh worktree clones the imported library instead of importing for minutes.
 [[ -d Library || $main == $PWD ]] || cp -Rc "$main/Library" Library

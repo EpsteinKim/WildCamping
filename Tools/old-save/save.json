@@ -1,0 +1,157 @@
+{
+ "version": 1,
+ "parts": [
+  {
+   "name": "day",
+   "data": "{\"value\":36.25333054447549}"
+  },
+  {
+   "name": "pot",
+   "data": "{\"value\":{\"sim\":{\"water\":0.6,\"temperature\":60.0,\"pieces\":[],\"flavour\":[0.0,0.0,0.0,0.0,0.0],\"stuck\":0.0},\"hung\":false,\"notch\":3,\"at\":{\"x\":1036.6600341796875,\"y\":1.8887825012207031,\"z\":64.26528930664062},\"turn\":{\"x\":-0.015851425006985664,\"y\":0.25877276062965393,\"z\":0.0103223267942667,\"w\":0.9657530188560486},\"white\":true}}"
+  },
+  {
+   "name": "old 무지개송어",
+   "data": "{\"value\":{\"away\":0.0,\"released\":-1.0,\"hooked\":-1.0,\"seen\":true,\"kept\":false,\"kg\":2.5999999046325684,\"clues\":6,\"catches\":40}}"
+  },
+  {
+   "name": "fishMemory",
+   "data": "{\"value\":[{\"at\":{\"x\":1006,\"y\":0,\"z\":60},\"hours\":33.25333054447549,\"weight\":0.45}]}"
+  },
+  {
+   "name": "fire",
+   "data": "{\"value\":{\"fire\":{\"logs\":[{\"Caught\":0.0,\"Burnt\":0.0},{\"Caught\":0.0,\"Burnt\":0.0},{\"Caught\":0.0,\"Burnt\":0.0},{\"Caught\":0.0,\"Burnt\":0.0}],\"lit\":true,\"flame\":0.7,\"coals\":0.4,\"kindling\":1.0,\"slab\":true,\"slabHeat\":15.0,\"slabWet\":0.30000001192092896},\"hours\":36.25333054447549}}"
+  },
+  {
+   "name": "places",
+   "data": "{\"value\":[0,1,2,3,4,5,6]}"
+  },
+  {
+   "name": "old 산천어",
+   "data": "{\"value\":{\"away\":0.0,\"released\":6.253330544475489,\"hooked\":-1.0,\"seen\":true,\"kept\":false,\"kg\":0.95,\"clues\":8,\"catches\":40}}"
+  },
+  {
+   "name": "cairn",
+   "data": "{\"value\":true}"
+  },
+  {
+   "name": "boat",
+   "data": "{\"value\":{\"at\":{\"x\":990,\"y\":0.14,\"z\":55},\"yaw\":200,\"crewed\":false}}"
+  },
+  {
+   "name": "player",
+   "data": "{\"value\":{\"at\":{\"x\":1012.99,\"y\":50.21,\"z\":-797.89},\"camp\":{\"x\":1033,\"y\":1.65,\"z\":60},\"yaw\":10,\"pitch\":5,\"campYaw\":90}}"
+  },
+  {
+   "name": "hints",
+   "data": "{\"value\":[\"sight\",\"walk\",\"net\",\"float\",\"hooked\",\"release\"]}"
+  },
+  {
+   "name": "journal",
+   "data": "{\"value\":[0,2,3]}"
+  },
+  {
+   "name": "tied flies",
+   "data": "{\"value\":[{\"x\":0.2,\"y\":0.9},{\"x\":0.8,\"y\":1.3}]}"
+  },
+  {
+   "name": "fly",
+   "data": "{\"value\":4}"
+  },
+  {
+   "name": "nymph",
+   "data": "{\"value\":false}"
+  },
+  {
+   "name": "ledger",
+   "data": "{\"value\":true}"
+  },
+  {
+   "name": "pressure",
+   "data": "{\"value\":[{\"at\":{\"x\":1006,\"y\":0,\"z\":60},\"hours\":27.25333054447549,\"released\":true},{\"at\":{\"x\":1006,\"y\":0,\"z\":60},\"hours\":27.263330544475487,\"released\":true},{\"at\":{\"x\":1012.0,\"y\":50.0,\"z\":-800.0},\"hours\":36.233330544475486,\"released\":true}]}"
+  },
+  {
+   "name": "retrieves",
+   "data": "{\"value\":[]}"
+  },
+  {
+   "name": "catches",
+   "data": "{\"value\":[{\"kind\":\"무지개송어\",\"kg\":0.6512110233306885,\"hours\":24.600000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"무지개송어\",\"kg\":0.4127056896686554,\"hours\":24.600000023841858,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"무지개송어\",\"kg\":0.25789913535118103,\"hours\":24.600000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"피라미\",\"kg\":0.10865423083305359,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"피라미\",\"kg\":0.02981041558086872,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"피라미\",\"kg\":0.04760123789310455,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"곤들매기\",\"kg\":0.7614983320236206,\"hours\":24.600000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"곤들매기\",\"kg\":0.5118826627731323,\"hours\":24.600000023841858,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"곤들매기\",\"kg\":0.357488214969635,\"hours\":24.600000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"메기\",\"kg\":0.5235339999198914,\"hours\":44.99999964237213,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"메기\",\"kg\":2.107271432876587,\"hours\":44.99999964237213,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"메기\",\"kg\":0.5603615641593933,\"hours\":44.99999964237213,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"늙은 곤들매기\",\"kg\":4.405292987823486,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"붕어\",\"kg\":0.5237194895744324,\"hours\":28.799999833106995,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"붕어\",\"kg\":0.41242262721061707,\"hours\":28.799999833106995,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"붕어\",\"kg\":0.32308563590049744,\"hours\":28.799999833106995,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"잉어\",\"kg\":4.985750198364258,\"hours\":37.10000002384186,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"잉어\",\"kg\":2.6002631187438965,\"hours\":37.10000002384186,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"잉어\",\"kg\":5.129741668701172,\"hours\":37.10000002384186,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"빙어\",\"kg\":0.007424024865031242,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"빙어\",\"kg\":0.00732238357886672,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"빙어\",\"kg\":0.011419602669775486,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"쏘가리\",\"kg\":0.9598243832588196,\"hours\":41.899999260902405,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"쏘가리\",\"kg\":1.7626339197158813,\"hours\":41.899999260902405,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"쏘가리\",\"kg\":2.091906785964966,\"hours\":41.899999260902405,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"산천어\",\"kg\":0.3181745409965515,\"hours\":29.100000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"산천어\",\"kg\":0.265671044588089,\"hours\":29.100000023841858,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"산천어\",\"kg\":0.35585594177246094,\"hours\":29.100000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"열목어\",\"kg\":0.6885586977005005,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"열목어\",\"kg\":1.814475417137146,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"열목어\",\"kg\":2.2584121227264404,\"hours\":28.90000021457672,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"자치\",\"kg\":7.4602813720703125,\"hours\":43.10000002384186,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"은곤들매기\",\"kg\":0.678194522857666,\"hours\":28.600000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"은곤들매기\",\"kg\":0.5370413064956665,\"hours\":28.600000023841858,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"은곤들매기\",\"kg\":1.2173731327056885,\"hours\":28.600000023841858,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"뱀장어\",\"kg\":1.2270854711532593,\"hours\":45.10000002384186,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"뱀장어\",\"kg\":1.0401568412780762,\"hours\":45.10000002384186,\"where\":\"섬\",\"released\":true,\"weak\":false,\"by\":\"\"},{\"kind\":\"뱀장어\",\"kg\":1.105602502822876,\"hours\":45.10000002384186,\"where\":\"섬\",\"released\":false,\"weak\":false,\"by\":\"\"},{\"kind\":\"무지개송어\",\"kg\":1.5,\"hours\":27.25333054447549,\"where\":\"동쪽 물가\",\"released\":false,\"weak\":false,\"by\":\"bait:6\"},{\"kind\":\"붕어\",\"kg\":0.4,\"hours\":28.25333054447549,\"where\":\"잠긴 나무\",\"released\":true,\"weak\":true,\"by\":\"float\"},{\"kind\":\"늙은 곤들매기\",\"kg\":4.8,\"hours\":36.233330544475486,\"where\":\"폭포 밑\",\"released\":false,\"weak\":false,\"by\":\"lure\"}]}"
+  },
+  {
+   "name": "bag",
+   "data": "{\"value\":[1.5,0.4]}"
+  },
+  {
+   "name": "tasted",
+   "data": "{\"value\":[]}"
+  },
+  {
+   "name": "bagKinds",
+   "data": "{\"value\":[\"무지개송어\",\"메기\"]}"
+  },
+  {
+   "name": "pitons",
+   "data": "{\"value\":3}"
+  },
+  {
+   "name": "diary",
+   "data": "{\"value\":[{\"what\":\"cast\",\"hours\":27.25333054447549},{\"what\":\"glimpse 뱀장어\",\"hours\":6.253330544475489},{\"what\":\"old 무지개송어\",\"hours\":16.25333054447549},{\"what\":\"old 산천어 on\",\"hours\":30.25333054447549},{\"what\":\"lost near\",\"hours\":31.25333054447549},{\"what\":\"spate\",\"hours\":32.25333054447549},{\"what\":\"ground Mouth\",\"hours\":33.25333054447549}]}"
+  },
+  {
+   "name": "pouch",
+   "data": "{\"value\":[0,1,2,6,6,8,9,10]}"
+  },
+  {
+   "name": "flask",
+   "data": "{\"value\":{\"mine\":true,\"cups\":2,\"colour\":{\"r\":0.5,\"g\":0.4,\"b\":0.2,\"a\":1},\"taste\":\"달다\",\"since\":35.25333054447549}}"
+  },
+  {
+   "name": "firewood",
+   "data": "{\"value\":{\"x\":4,\"y\":2}}"
+  },
+  {
+   "name": "lantern",
+   "data": "{\"value\":{\"at\":{\"x\":1010.97,\"y\":50.28,\"z\":-798.28},\"turn\":{\"x\":-0.015663795173168182,\"y\":0.5735034346580505,\"z\":0.003040727460756898,\"w\":0.8190478086471558},\"lit\":true}}"
+  },
+  {
+   "name": "picked",
+   "data": "{\"value\":[{\"key\":123456,\"until\":56.25333054447549}]}"
+  },
+  {
+   "name": "warmth",
+   "data": "{\"value\":0.6}"
+  },
+  {
+   "name": "warmthDeep",
+   "data": "{\"value\":0.3}"
+  },
+  {
+   "name": "photos",
+   "data": "{\"value\":[{\"file\":\"photo-1.jpg\",\"hours\":34.25333054447549,\"kind\":\"붕어\",\"kg\":0.4}]}"
+  },
+  {
+   "name": "keepsake",
+   "data": "{\"value\":26.25333054447549}"
+  },
+  {
+   "name": "map",
+   "data": "{\"value\":{\"land\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAHAAAAAAAAAAAAAAAAAADwHwAAAAAAAAAAAAAAAAAA+D8AAAAAAAAAAAAAAAAAAPw/AAAAAAAAAAAAAAAAAAD8fwAAAAAAAAAAAAAAAAAA/H8AAAAAAAAAAAAAAAAAAP5/AAAAAAAAAAAAAAAAAAD+fwAAAAAAAAAAAAAAAAAA/H8AAAAAAAAAAAAAAAAAAPx/AAAAAAAAAAAAAAAAAAD8PwAAAAAAAAAAAAAAAAAA+B8AAAAAAAAAAAAAAAAAAPAPAAAAAAAAAAAAAAAAAADAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"places\":[{\"name\":\"야영지\",\"words\":\"1일째 저녁, 맑음\",\"visited\":true}],\"way\":[{\"x\":1033.0,\"z\":60.0,\"hours\":17.700651078373195}]}}"
+  },
+  {
+   "name": "stone",
+   "data": "{\"value\":{\"pieces\":[]}}"
+  },
+  {
+   "name": "bait",
+   "data": "{\"value\":6}"
+  },
+  {
+   "name": "rods",
+   "data": "{\"value\":[0,2,1]}"
+  },
+  {
+   "name": "anchor",
+   "data": "{\"value\":{\"down\":false,\"rope\":0.0,\"at\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}}"
+  }
+ ]
+}

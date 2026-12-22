@@ -161,7 +161,7 @@ public static class InputPlay
             yield return Press(Key.Enter); // a new journey, or the saved one when there is one
             yield return Wait(5);
             Expect(Cursor.lockState == CursorLockMode.Locked, "the journey began");
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -604,6 +604,36 @@ public static class InputPlay
             yield return Press(Key.Tab);
             yield return Wait(1.2f);
             yield return Shot("1-pouch");
+        }
+
+        // --- a journey from before
+
+        /// Tools/check_input.sh laid Tools/old-save/save.json in the folder, and compares it with what is written at quitting.
+        IEnumerator OldSave()
+        {
+            Expect(Angler.Catches.Count == 41, $"the old journey goes on: {Angler.Catches.Count} catches");
+            if (Angler.Catches.Count == 0) yield break;
+            var last = Angler.Catches[^1];
+            Expect(last.kind == Species.Old && last.released, $"the fish in the hands at quitting was let go: {last.kind}, released {last.released}");
+            var lamp = FindAnyObjectByType<Lantern>().lantern.position;
+            Expect(Mathf.Abs(lamp.y - Ground(lamp)) < 0.5f, $"the lantern is {lamp.y - Ground(lamp):0.00} m over the ground at {lamp}");
+            yield return Shot("1-begun");
+            // Saved on gravel that is gone, the player is washed to the outflow and stands there.
+            float deepest = 9, over = 9, still = 0;
+            Vector3 before = default;
+            for (float begun = Time.realtimeSinceStartup; still < 2 && Time.realtimeSinceStartup - begun < 40;)
+            {
+                yield return Wait(0.5f);
+                var p = player.transform.position;
+                float water = Brook.Level(p);
+                if (!float.IsNaN(water)) deepest = Mathf.Min(deepest, Camera.main.transform.position.y - water);
+                over = p.y - Ground(p);
+                still = Flat(p - before) < 0.02f && Mathf.Abs(p.y - before.y) < 0.02f && Mathf.Abs(over) < 0.3f ? still + 0.5f : 0;
+                before = p;
+            }
+            Expect(deepest > 0, $"the eyes stayed over the water, at least by {deepest:0.00} m");
+            Expect(still >= 2, $"the player stands: {over:0.00} m over the ground at {before}");
+            yield return Shot("2-stands");
         }
     }
 }

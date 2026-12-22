@@ -39,4 +39,4 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - Days 11 to 20 of a made-up season are in DiaryTests.TheEveningsOfTheSecondTenDaysAreNotAlike; its log prints the leaf's words ("DIARY").
 - What was learnt moved to the left page, below the days: the days give way first, down to three. Before, it was the first thing to go.
 - The fullest leaf (spread-13 of NotebookCheck.Pages) fits. What does not fit is left out, never made smaller.
-- Weak: in that fullest case only two of the things learnt are shown, and the old char's trail is left out. The lost lines have not been seen in a built game.
+- Weak: in that fullest case only two of the things learnt are shown, and the second old fish's trail is left out. The lost lines have not been seen in a built game.

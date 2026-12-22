@@ -1038,6 +1038,58 @@ public static class TackleCheck
         Debug.Log($"MSTAND all: {done} mended of {all} casts");
     });
 
+    /// Dead water for the float: from every standable place on the lake shore within 400 m of the start (every 5 m), casts of 6, 12, 20 and
+    /// 27 m straight out (towards the deepest of eight ways), the real depth and weeds there: can any kind come to a worm under the float at all
+    /// (Species.Bites, as the splash asks) at 6, 9 ... 24 h, clear? Logs DEAD with the share of casts that can never bring a fish.
+    public static void DeadWater() => Run("deadwater", 12, () =>
+    {
+        Object.FindAnyObjectByType<Shallows>()?.Sow();
+        var start = player.transform.position;
+        int[] lengths = { 6, 12, 20, 27 };
+        int[] hours = { 6, 9, 12, 15, 18, 21, 24 };
+        var dead = new int[lengths.Length, hours.Length]; var deadA = new int[lengths.Length, hours.Length];
+        var land = new int[lengths.Length];
+        int stands = 0;
+        var depths = new System.Collections.Generic.List<float>[lengths.Length];
+        for (int l = 0; l < lengths.Length; l++) depths[l] = new();
+        for (float x = -400; x <= 400; x += 5)
+            for (float z = -400; z <= 400; z += 5)
+            {
+                if (x * x + z * z > 400 * 400) continue;
+                var p = start + new Vector3(x, 0, z);
+                float g = Ground(p);
+                if (g < 0.02f || g > 0.4f) continue;
+                Vector3 best = default; float lowest = 9;
+                for (int a = 0; a < 8; a++) { var d = Quaternion.Euler(0, a * 45, 0) * Vector3.forward; float h = Ground(p + d * 5); if (h < lowest) (lowest, best) = (h, d); }
+                if (lowest > -0.2f) continue; // not at the water's edge
+                stands++;
+                for (int l = 0; l < lengths.Length; l++)
+                {
+                    var q = p + best * lengths[l];
+                    float depth = -Ground(q);
+                    if (depth < 0.12f) { land[l]++; for (int k = 0; k < hours.Length; k++) { dead[l, k]++; deadA[l, k]++; } continue; }
+                    depths[l].Add(depth);
+                    var cover = Shallows.At(q);
+                    var waters = global::Waters.Lake;
+                    if ((new Vector2(q.x, q.z) - Sites.Bay).magnitude < 90) waters |= global::Waters.Bay;
+                    if ((new Vector2(q.x, q.z) - Island.Centre).magnitude < Island.Reach + 25) waters |= global::Waters.Island;
+                    for (int k = 0; k < hours.Length; k++)
+                    {
+                        var spot = new Spot { waters = waters, depth = depth, hour = hours[k] % 24, clock = 24 * 5 + hours[k], offer = Offer.Worm, weeds = cover.weeds, timber = cover.timber };
+                        if (!Species.Bites(spot)) dead[l, k]++;
+                        // Proposal (a): the minnow's day haunt (Lake, 7 to 18 h) from 1.6 m deep down to 1.0 m.
+                        if (!Species.Bites(spot) && !((waters & global::Waters.Lake) != 0 && depth > 1.0f && spot.hour > 7 && spot.hour < 18)) deadA[l, k]++;
+                    }
+                }
+            }
+        Debug.Log($"DEAD {stands} stands at the lake's edge within 400 m of the start");
+        for (int l = 0; l < lengths.Length; l++)
+        {
+            var d = depths[l].OrderBy(v => v).ToList();
+            Debug.Log($"DEAD cast {lengths[l]} m: on land or under 12 cm {land[l] * 100f / stands:0}%, depth median {(d.Count > 0 ? d[d.Count / 2] : 0):0.00} m; dead by hour " + string.Join(", ", hours.Select((h, k) => $"{h % 24}h {dead[l, k] * 100f / stands:0}%")) + "; with (a) " + string.Join(", ", hours.Select((h, k) => $"{h % 24}h {deadA[l, k] * 100f / stands:0}%")));
+        }
+    });
+
     /// The fly drifting across the brook: the belly the current draws downstream, a mend at the fourth frame, the line lying upstream after it. Seen from above the bank.
     public static void Mend() => Run("mend", 12, () =>
     {

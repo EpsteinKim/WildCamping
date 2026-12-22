@@ -116,6 +116,19 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     k.colour /= total; k.slope /= total; k.mask /= total;
     float rock = saturate(w[2] + w[4]);
 
+    // The bed of the lake, the pond and the tarn. Waves keep the edge clean; further down fine silt fills the gaps first and then covers all but the larger stones, in patches.
+    float deep = (distance(p.xz, _Pond.xy) < _Pond.z ? _Pond.w : distance(p.xz, _Tarn.xy) < _Tarn.z ? _Tarn.w : 0) - p.y, under = smoothstep(0, 0.2, deep);
+    UNITY_BRANCH if (under > 0)
+    {
+        float2 lie = p.xz / 9.7;
+        float drift = Cloud(lie).g * 0.6 + near.r * 0.4, rest = smoothstep(0.35, 2.6, deep + (drift - 0.5) * 3.2);
+        float silt = smoothstep(0.1, 0.42, rest * 1.15 - k.mask.b * 0.75) * (1 - rock * 0.6);
+        // A brown film on the stones where light reaches them and the waves do not scour.
+        k.colour *= lerp(1, float3(0.86, 0.84, 0.58), smoothstep(0.15, 0.7, deep) * 0.8);
+        k.colour = lerp(k.colour, float3(0.27, 0.235, 0.165) * (0.75 + 0.5 * drift), silt * 0.88);
+        k.slope *= 1 - silt * 0.8;
+    }
+
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);
 
     Grow(k, rock, facing, n, p, near, open);
@@ -148,12 +161,13 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float over = distance(p.xz, _Pond.xy) < _Pond.z ? max(0, p.y - _Pond.w) * 4 : distance(p.xz, _Tarn.xy) < _Tarn.z ? max(0, p.y - _Tarn.w) * 2.6 : p.y;
     // Soaked where waves reach, between and over the stones alike; above that damp, drying first on top of the stones.
     float wet = max(smoothstep(0.68, 0.46, over + (near.b - 0.5) * 0.35 + k.mask.b * 0.1), 0.6 * smoothstep(1.15, 0.5, over + (near.b - 0.5) * 0.6 + k.mask.b * 0.3));
-    k.colour *= lerp(1, 0.38, wet);
+    // Under water there is no film of it to shine or to swallow light a second time: the water itself does both.
+    k.colour *= lerp(1, lerp(0.38, 0.72, under), wet);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     surface.normalData = facing;
-    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), 0.85, wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
-    Soak(Wet(p), facing.y, 1 - cover, surface.albedo, surface.smoothness);
+    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
+    Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     surface.ao = k.mask.g * lerp(0.45, 1, open);
 #endif

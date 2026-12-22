@@ -64,14 +64,14 @@ public static class Controls
     static readonly WheelSteps steps = new();
     static int stepFrame = -1, step;
     /// The wheel in whole steps for choosing one thing after another, the same however many read it in a frame: a mouse notch is a step,
-    /// a trackpad swipe one or two (WheelSteps); a shoulder press is one.
+    /// a trackpad swipe one to three (WheelSteps); a shoulder press is one.
     public static int Step
     {
         get
         {
             if (stepFrame == Time.frameCount) return step;
             stepFrame = Time.frameCount;
-            step = steps.Step(Mouse.current is { } m ? m.scroll.ReadValue().y : 0, Time.unscaledTime);
+            step = steps.Step(Mouse.current is { } m ? m.scroll.ReadValue().y : 0);
             step += (Button(PadMap.WheelUp) is { wasPressedThisFrame: true } ? 1 : 0) - (Button(PadMap.WheelDown) is { wasPressedThisFrame: true } ? 1 : 0);
             return step;
         }

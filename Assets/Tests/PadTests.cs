@@ -131,21 +131,27 @@ public class PadTests
         }
     }
 
-    /// A mouse wheel's notches each give a step; a trackpad swipe (many small amounts, gliding on) gives few, not one per frame.
+    /// A mouse wheel's notches each give a step, however quickly rolled; a trackpad swipe (scroll in every frame, gliding on) gives one to three.
     [Test]
-    public void TheWheelStepsOncePerNotchOrSwipe()
+    public void TheWheelStepsOncePerNotchOrSwipe([Values(60, 30)] int fps)
     {
         var w = new WheelSteps();
         int steps = 0;
-        for (int n = 0; n < 5; n++) steps += w.Step(1, n * 0.3f); // five notches with a pause between
-        Assert.That(steps, Is.EqualTo(5), "a mouse wheel, notch by notch");
+        for (int f = 0; f < 20; f++) steps += w.Step(f % 2 == 0 ? 1 : 0); // ten notches in alternate frames, rolled fast
+        Assert.That(steps, Is.EqualTo(10), "a mouse rolled quickly");
         w = new WheelSteps();
         steps = 0;
-        for (int f = 0; f < 90; f++) steps += w.Step(f < 30 ? 0.35f : 0.35f * Mathf.Exp(-(f - 30) / 20f), 10 + f / 60f); // a swipe and its glide
-        Assert.That(steps, Is.InRange(1, 3), "one swipe of two fingers");
+        var notches = new[] { 0, 2, 4, 6, 7, 9, 11, 13, 15, 17 }; // ten notches, once two in neighbouring frames
+        for (int f = 0; f < 20; f++) steps += w.Step(System.Array.IndexOf(notches, f) >= 0 ? 1 : 0);
+        Assert.That(steps, Is.InRange(9, 10), "two notches in neighbouring frames lose at most one");
         w = new WheelSteps();
         steps = 0;
-        for (int f = 0; f < 10; f++) steps += w.Step(-0.3f, 20 + f / 60f);
+        float k = 60f / fps; // the same swipe at 30 frames comes in half as many, twice as large amounts
+        for (int f = 0; f < 1.5f * fps; f++) steps += w.Step(k * (f < fps / 2 ? 0.35f : 0.35f * Mathf.Exp(-(f - fps / 2) * k / 20f)));
+        Assert.That(steps, Is.InRange(1, 3), "one swipe of two fingers and its glide");
+        w = new WheelSteps();
+        steps = 0;
+        for (int f = 0; f < 10; f++) steps += w.Step(-0.3f * k);
         Assert.That(steps, Is.EqualTo(-1), "and down the same");
     }
 }

@@ -942,6 +942,19 @@ def kinds():
             t += rng.uniform(0.07, 0.1)
         save(f"Ambience/alarm_{i}", edges(x, 0.002, 0.08), -27)
 
+    # Grasshoppers in sunny grass: a few singers, each a phrase of rasping pulses (the leg drawn over the wing) a second or three long, with rests.
+    x = silence(40)
+    for who in range(5):
+        rate, centre = rng.uniform(22, 40), rng.uniform(5500, 8500)
+        t = rng.uniform(0, 6)
+        while t < 40:
+            long = rng.uniform(0.8, 3)
+            for k in range(int(long * rate)):
+                pulse = noise(0.012, centre * 0.8, centre * 1.25, 3) * np.hanning(int(0.012 * SR))
+                put(x, pulse, t + k / rate, (0.3 + 0.7 * np.sin(np.pi * k / (long * rate))) * (0.5 + 0.5 * who / 5), wrap=True)
+            t += long + rng.uniform(2, 9)
+    save("Ambience/grasshoppers", x, -34, loop=True)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

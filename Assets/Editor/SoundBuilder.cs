@@ -24,6 +24,7 @@ public static class SoundBuilder
         place.lakeCalm = Clip("Ambience/lake_calm");
         place.lakeWaves = Clip("Ambience/lake_waves");
         place.crickets = Clip("Ambience/crickets");
+        place.grasshoppers = Clip("Ambience/grasshoppers");
         place.birds = Takes("Ambience/bird");
         place.owls = Takes("Ambience/owl");
         place.loons = Takes("Ambience/loon");

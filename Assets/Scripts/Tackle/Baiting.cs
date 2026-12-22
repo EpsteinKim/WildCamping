@@ -7,7 +7,7 @@ public class Baiting : Chore
 
     // In the view: the hook sticks out of the left fingertips to the right, the bait out of the right ones to the left, and they meet in the middle.
     const float Size = 0.026f;
-    static readonly Vector3 Right = new Vector3(0.93f, 0.33f, 0.12f), Left = new Vector3(-0.95f, 0.26f, 0.12f), ToEye = new Vector3(0, -0.35f, -1);
+    static readonly Vector3 Right = HandHold.Ahead(-1), Left = HandHold.Ahead(1);
     static readonly Quaternion Upright = Quaternion.LookRotation(-Right, Vector3.up), Brought = Quaternion.LookRotation(Left, Vector3.up);
 
     Angler angler;
@@ -53,11 +53,11 @@ public class Baiting : Chore
         leader.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
-        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);
+        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * HandHold.ThumbSide(-1));
         morsel = Instantiate(pouch.shapes[(int)food]).transform;
         half = 0.01f;
         foreach (var shape in morsel.GetComponentsInChildren<MeshFilter>()) half = Mathf.Max(half, shape.sharedMesh.bounds.extents.z);
-        onMorsel = HandHold.Pinch(morsel, new Vector3(0, 0.002f, 0.004f - half), Vector3.forward, Quaternion.Inverse(Brought) * ToEye);
+        onMorsel = HandHold.Pinch(morsel, new Vector3(0, 0.002f, 0.004f - half), Vector3.forward, Quaternion.Inverse(Brought) * HandHold.ThumbSide(1));
     }
 
     public override void Tick(float dt, Press press)
@@ -65,7 +65,7 @@ public class Baiting : Chore
         if (t < 0) return;
         t += dt;
         float gone = Ease(Long - 0.45f, Long, t), on = Ease(Arrive, Through, t);
-        grip.Hold(dt, new Vector3(-0.025f, -0.055f - 0.4f * gone, 0.33f), Upright);
+        grip.Hold(dt, new Vector3(-0.025f, -0.065f - 0.4f * gone, 0.39f), Upright);
         // Onto the point, then further on in small pushes, as it is worked on with the fingertips.
         float push = Mathf.Clamp01(on + 0.03f * Mathf.Sin(t * 13) * Mathf.Sin(on * Mathf.PI));
         var pierced = Vector3.Lerp(new(0, 0.56f * Size, -0.72f * Size), new(0, 0.46f * Size, -1.15f * Size), push); // of the hook, from the point to the bend

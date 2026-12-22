@@ -7,12 +7,12 @@ public class Tying : Chore
 {
     const float Wound = 2.6f, Shown = 3.2f; // seconds of winding before it can be finished; how much larger than life it is held up
     // In the view as Baiting holds its hook: sticking out of the left fingertips to the right.
-    static readonly Vector3 Right = new(0.93f, 0.33f, 0.12f), ToEye = new(0, -0.35f, -1);
-    static readonly Quaternion Upright = Quaternion.LookRotation(-Right, Vector3.up);
+    static readonly Quaternion Upright = Quaternion.LookRotation(-HandHold.Ahead(-1), Vector3.up), InHook = Quaternion.Inverse(Upright);
 
     Angler angler;
     Pouch pouch;
     Transform hook, look, bobbin;
+    LineRenderer thread;
     Grip grip;
     HandHold onHook, onBobbin;
     Material feather;
@@ -45,7 +45,7 @@ public class Tying : Chore
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
         // Held by the eye, as Baiting holds its hook: the body, hackle and wings stand out of the fingers.
-        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, Quaternion.Inverse(Upright) * ToEye);
+        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Vector3.back, InHook * HandHold.ThumbSide(-1));
         feather = new Material(angler.FlyFeather);
         feather.SetColor("_BaseColor", new Color(0.12f, 0.1f, 0.08f)); // the thread
         if (angler.tackle) // a turned wooden bobbin wound with the thread (Tools/make_tackle.py)
@@ -61,7 +61,12 @@ public class Tying : Chore
             bobbin.localScale = new Vector3(0.012f, 0.008f, 0.012f);
             bobbin.GetComponent<Renderer>().sharedMaterial = feather;
         }
-        onBobbin = HandHold.Pinch(bobbin, Vector3.zero, Vector3.up, Vector3.forward);
+        thread = new GameObject("Tying thread").AddComponent<LineRenderer>();
+        thread.sharedMaterial = feather;
+        (thread.positionCount, thread.widthMultiplier) = (2, 0.0006f);
+        thread.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        thread.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+        onBobbin = HandHold.Pinch(bobbin, Vector3.zero, InHook * HandHold.Ahead(1), InHook * HandHold.ThumbSide(1));
         Hint.Once("tying", "휠로 색을, 왼쪽 버튼으로 크기를 고릅니다. 물 위의 날벌레를 닮게 매면 물고기가 잘 뭅니다");
     }
 
@@ -74,7 +79,7 @@ public class Tying : Chore
         if (press.hold && !held) size = (size + 1) % 3;
         held = press.hold;
 
-        grip.Hold(dt, new Vector3(-0.07f, -0.01f, 0.34f), Upright); // up and to the left, so that the right hand winding does not hide it
+        grip.Hold(dt, new Vector3(-0.05f, -0.045f, 0.39f), Upright); // a little to the left, so that the right hand winding does not hide it
         float grown = Mathf.SmoothStep(0.15f, 1, t / Wound);
         if (!look || shown.shade != Now.shade || shown.size != Now.size)
         {
@@ -86,7 +91,11 @@ public class Tying : Chore
         look.localScale = Vector3.one * (Shown * Now.size * grown);
         // The bobbin goes round the shank while it is wound, then hangs beside it.
         float a = t * 9, round = t < Wound ? 1 : 0.3f;
-        bobbin.position = hook.position + hook.rotation * new Vector3(Mathf.Cos(a) * 0.035f * round, Mathf.Sin(a) * 0.035f * round - 0.03f * (1 - round), -0.012f);
+        // Out beyond the fingers that hold the hook, along it as the body grows.
+        var shank = new Vector3(0, 0, -0.016f - 0.012f * Mathf.PingPong(t * 0.7f, 1));
+        bobbin.position = hook.TransformPoint(shank + new Vector3(Mathf.Cos(a) * 0.035f * round, Mathf.Sin(a) * 0.035f * round - 0.03f * (1 - round), -0.012f));
+        thread.SetPosition(0, hook.TransformPoint(shank));
+        thread.SetPosition(1, bobbin.position);
         bobbin.rotation = hook.rotation;
         camper.Held[0] = onHook;
         camper.Held[1] = onBobbin;
@@ -96,7 +105,7 @@ public class Tying : Chore
     {
         t = -1;
         Ended?.Invoke(made);
-        foreach (var thing in new[] { hook.gameObject, bobbin.gameObject }) Pot.Discard(thing);
+        foreach (var thing in new[] { hook.gameObject, bobbin.gameObject, thread.gameObject }) Pot.Discard(thing);
         if (!made) { pouch.Put(Food.Feather); pouch.Put(Food.Hair); return; }
         angler.Keep(Now);
         Hint.Say(angler.FlyName + "를 맸다. 플라이 낚싯대에 달았다");

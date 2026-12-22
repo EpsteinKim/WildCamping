@@ -40,11 +40,11 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float3 arm = here - root;
 
 #if defined(_CARD) && defined(ATTRIBUTES_NEED_NORMAL)
-    // Lit as the round crown it stands for: outwards to either side as made, towards the eye in the middle, so that the side one sees is dark when the light is behind it.
+    // Lit as the round crown it stands for: outwards to either side as made, towards the eye in the middle, so that the side one sees is darker when the light is behind it; mostly upwards, for light falls through the needles and a near fir against the sun is never black.
     float3 out3 = TransformObjectToWorldDir(input.normalOS);
     float2 eye = normalize(_WorldSpaceCameraPos.xz - here.xz + 1e-4);
     float2 side = float2(-eye.y, eye.x);
-    input.normalOS = TransformWorldToObjectDir(normalize(float3(side.x * dot(out3.xz, side) + eye.x * 0.7, 0.45, side.y * dot(out3.xz, side) + eye.y * 0.7)));
+    input.normalOS = TransformWorldToObjectDir(normalize(float3(side.x * dot(out3.xz, side) + eye.x * 0.5, 0.52, side.y * dot(out3.xz, side) + eye.y * 0.5)));
 #endif
 #ifdef _STILL
     return input; // merged cells have no root per tree for the wind to bend around; at 300 m the sway is not visible

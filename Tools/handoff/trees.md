@@ -20,3 +20,7 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 
 ## Shade in the card pictures (2026-12-22)
 - `Tools/make_fir_cards.py` paints fir_a/b/c_card.png from LOD0 and the twig and bark pictures the near trees use: bare colour times the sky's light, no sun. STRENGTH and TONE were matched to `TreeCheck.Goal`. Same size, same meshes; Kaiser mips and a bias of -0.5 (`Forest.Picture`).
+
+## From card to model while walking (2026-12-22)
+- It was seen: the levels switched in one step, and against the sun the card was black where the model is green. Now the last near level melts into the card over about 10 m (`Forest.CardFade`; needs the fir prefabs built again by `WorldBuilder.Build`), and the cards' normals in Wind.hlsl point more upwards. The GPU resident drawer ignores `animateCrossFading`, so the fade is by distance.
+- `TreeCheck.Walk`: strips of eight steps for each fir. Both levels are drawn within the fade: measure the wood in a build.

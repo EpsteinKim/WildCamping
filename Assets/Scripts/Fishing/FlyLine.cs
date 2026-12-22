@@ -112,14 +112,11 @@ public class FlyLine
     /// A mend: the rod tip rolls the belly of the line lying on the water over to the `way` side (upstream), `metres` at the middle,
     /// without moving the fly; the line then lies upstream of the fly and the current has to carry it round before it drags again.
     /// Points are counted from the fly, so weight 0 at the fly and at the rod, most between.
-    /// Why a mend is refused, for the angler's words: 0 it is done (or would be), 1 the line lies along the current and has no belly to flip,
-    /// 2 too little of the line floats between the leader and the rod's end, 3 too taut to lay over. Set by CanMend and Mend.
+    /// Why a mend is refused, for the angler's words: 0 it is done, 1 the line lies along the current and has no belly to flip,
+    /// 2 too little of the line floats between the leader and the rod's end, 3 too taut to lay over. Set by Mend.
     public int MendRefused { get; private set; }
     const int MendRod = 8; // pieces at the rod's end a mend leaves: they hang in the air from it
     Vector3[] laid = new Vector3[Room];
-
-    /// Whether a mend `way` would be done now, by the very reckoning Mend makes; MendRefused says why not.
-    public bool CanMend(Vector3 way) => Plan(way, 1.5f, out _, out _);
 
     /// Into `laid`: the floating run between the leader and the rod's end laid over upstream, `first` to `end`. Only the line that floats is laid
     /// over: up to the first piece in the air or on land or a stone (Water NaN there); grounded pieces moved before, up to 1.5 m, and drew the fly.

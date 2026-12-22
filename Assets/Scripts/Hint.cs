@@ -10,7 +10,10 @@ public class Hint : MonoBehaviour
     float noteAge = 99, offerAge = 99, shown, lessonAge = 99, lessonLife;
     GUIStyle style;
 
-    const float Stays = 6, Early = 2.5f, Waits = 15; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving
+    const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving, how far apart two come that answer nothing the player did
+    static float busyUntil, free; // free: a clock that stands still while the hands are full, so that no fight uses up the wait
+    /// The hands are full (a bite, a fight, a fish being lifted): call every frame it holds. Explanations that wait (Once) wait for it to end.
+    public static void Hold() => busyUntil = Time.unscaledTime + 0.25f;
 
     static readonly Queue<(string key, string text, float since)> waiting = new();
     static List<string> told = new(); // the first-time words this journey has had, by key
@@ -52,7 +55,7 @@ public class Hint : MonoBehaviour
     static void Forget() => Met = null;
 
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
-    public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, Time.unscaledTime)); Self.enabled = true; } }
+    public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, free)); Self.enabled = true; } }
 
     /// What an explanation would teach has been done already: it is not given any more, nor shown late from the queue.
     public static void Done(string key)
@@ -70,14 +73,17 @@ public class Hint : MonoBehaviour
         noteAge += Time.unscaledDeltaTime;
         offerAge += Time.unscaledDeltaTime;
         lessonAge += Time.unscaledDeltaTime;
-        while (waiting.TryPeek(out var old) && Time.unscaledTime - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
+        bool busy = Time.unscaledTime < busyUntil;
+        if (!busy) free += Time.unscaledDeltaTime;
+        while (waiting.TryPeek(out var old) && free - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
         bool offers = offerAge < 0.3f;
         // An offer takes the line over once the news has been read; the rest of the news is not repeated.
         if (offers && noteAge is > Early and < Stays - 1) noteAge = Stays - 1;
         shown = Mathf.MoveTowards(shown, offers && noteAge > Stays - 0.5f ? 1 : 0, Time.unscaledDeltaTime * 4);
         // Explanations have a line of their own: one waits only for the one before it and a moment after news, not for a key's words,
         // which may stand there as long as the angler does (beside the rod laid in its rest).
-        if (noteAge > Early && !Reading && waiting.TryDequeue(out var next)) Explain(next.text);
+        // Waiting ones answer nothing just done: they keep apart from the news and from the explanation before, and wait while the hands are full.
+        if (noteAge > Apart && lessonAge > lessonLife + Apart && !busy && waiting.TryDequeue(out var next)) Explain(next.text);
         if (noteAge > Stays && !offers && !Reading && shown == 0 && waiting.Count == 0) enabled = false;
     }
 

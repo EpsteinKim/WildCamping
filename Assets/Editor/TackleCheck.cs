@@ -926,7 +926,7 @@ public static class TackleCheck
                     }
                     foreach (int mode in new[] { 0, 1, 0, 1 })
                     {
-                        bool mend = mode > 0;
+                        bool mend = mode == 1;
                         string jump = "";
                         for (int k = 0; k < fields.Length; k++) { if (fields[k].GetValue(line) is System.Array x) System.Array.Copy((System.Array)kept[k], x, x.Length); else fields[k].SetValue(line, kept[k]); }
                         foreach (var (n, v) in new (string, object)[] { ("drag", 0f), ("bend", Vector3.zero), ("bendSpeed", Vector3.zero) }) typeof(Angler).GetField(n, inside).SetValue(angler, v);
@@ -976,9 +976,20 @@ public static class TackleCheck
         var line = Of<FlyLine>(angler, "cast");
         var above = new Vector3(stand.x, node.level + 7, stand.y) - new Vector3(node.along.x, 0, node.along.y) * 3;
         int frame = 0;
+        float wet = 0;
+        for (int i = 0; i < 6 * 60 && wet < 1.2f; i++) { Step(); wet = line.Wet && !line.Casting ? wet + 1 / 60f : 0; }
+        var flow = Vector3.zero; for (int k = 0; k < line.Count; k++) flow += line.Flow[k] / line.Count;
+        Debug.Log($"MEND on the water {wet:0.0} s, mean current under the line {flow.magnitude:0.00} m/s, line {line.Length:0.0} m");
         Strip("drift-and-mend", 8, 0.7f, () =>
         {
-            if (++frame == 3 * 42) { Call(angler, "Mend"); Debug.Log("MEND now"); }
+            if (++frame == 1 * 42)
+            {
+                int mended = 0;
+                angler.Did += (what, _) => { if (what == TackleSound.Mend) mended++; };
+                typeof(Angler).GetField("mended", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, -9f);
+                Call(angler, "Mend");
+                Debug.Log($"MEND now: {(mended > 0 ? "MENDED" : "not mended")}, refused {line.MendRefused}, \"{angler.Note}\", line {line.Length:0.0} m, wet {line.Wet}");
+            }
             Step();
             cam.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(node.at.x, node.level, node.at.y) - above));
         }, 55);

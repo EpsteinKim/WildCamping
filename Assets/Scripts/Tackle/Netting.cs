@@ -116,7 +116,8 @@ public partial class Angler
             lastArm = Vector3.Lerp(from, eye.position + turned * new Vector3(-0.24f, -0.36f, 0.3f), Mathf.SmoothStep(0, 1, netUp / Taken)) - lastRaised;
         }
         // Laid aside from wherever it was: the fish may be kept before the net is all the way up.
-        var hoop = lastRaised + turned * new Vector3(-0.5f, -1.1f, -0.1f) * off;
+        // Down first and then aside, or the side of the bag is drawn across the fish.
+        var hoop = lastRaised + turned * new Vector3(-0.5f * off, -1.1f, -0.1f * off) * off;
         var hand = hoop + lastArm;
         var way = (hoop - hand).normalized;
         PutNet(hoop - way * NetPole, way);

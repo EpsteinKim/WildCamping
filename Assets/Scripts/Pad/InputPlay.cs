@@ -53,8 +53,9 @@ public static class InputPlay
 
         void Update()
         {
-            if (Time.realtimeSinceStartup < 150) return;
-            Log("WRONG not finished after two and a half minutes");
+            float limit = stage.StartsWith("first") ? 240 : 150; // the first ten minutes wait for two bites
+            if (Time.realtimeSinceStartup < limit) return;
+            Log($"WRONG not finished after {limit} s");
             Application.Quit();
             enabled = false;
         }
@@ -169,7 +170,7 @@ public static class InputPlay
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
             Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
             yield return Wait(4);
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" => First(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -276,6 +277,120 @@ public static class InputPlay
             yield return Shot("7-float");
         }
 
+
+        // --- the first ten minutes of a new journey, as a newcomer plays them, and every word on the screen with its time
+
+        /// Start, walk to the shore, cast, let one bite go, strike the next, land it, keep it, cast again. Every news and explanation of Hint is
+        /// written with the second it appears and goes. WRONG: two explanations nearer than 5 s that do not answer something just done; one
+        /// while a fish is on (but the words for it); casting, striking or reeling not taught by the time each is needed.
+        IEnumerator First()
+        {
+            FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 10);
+            var hint = typeof(Hint).GetField("self", BindingFlags.NonPublic | BindingFlags.Static);
+            var lessonField = typeof(Hint).GetField("lesson", Hidden);
+            var noteField = typeof(Hint).GetField("note", Hidden);
+            var lessonAge = typeof(Hint).GetField("lessonAge", Hidden);
+            var noteAge = typeof(Hint).GetField("noteAge", Hidden);
+            float lastLesson = -99;
+            bool watching = true;
+            // Words that answer what the player just did, or belong to a fish on: they may follow closely.
+            string[] answers = { "걸렸다", "왼쪽 버튼으로 챕니다", "F로 뜰채", "늦었다", "너무 일렀다", "줄이 늘어져", "바위틈", "봉돌이", "약한 입질" };
+            IEnumerator Watch()
+            {
+                string lesson = "", note = "";
+                float lessonFrom = 0, noteFrom = 0;
+                while (watching)
+                {
+                    var h = hint.GetValue(null);
+                    if (h != null)
+                    {
+                        string l = (string)lessonField.GetValue(h), n = (string)noteField.GetValue(h);
+                        float la = (float)lessonAge.GetValue(h), na = (float)noteAge.GetValue(h);
+                        float now = Time.realtimeSinceStartup;
+                        if (l != lesson || la < 0.05f && now - lessonFrom > 0.5f)
+                        {
+                            if (lesson != "") Log($"  lesson gone after {now - lessonFrom:0.0} s: \"{lesson}\"");
+                            bool answer = answers.Any(l.StartsWith);
+                            Log($"  LESSON \"{l}\" (fish {angler.Sim.Fish})");
+                            if (now - lastLesson < 5 && !answer) Log($"WRONG two explanations {now - lastLesson:0.0} s apart");
+                            if (angler.Fighting && !answer) Log("WRONG an explanation while a fish is on");
+                            (lesson, lessonFrom, lastLesson) = (l, now, now);
+                        }
+                        if (n != note || na < 0.05f && now - noteFrom > 0.5f)
+                        {
+                            if (n != "") Log($"  news \"{n}\"");
+                            (note, noteFrom) = (n, now);
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            StartCoroutine(Watch());
+
+            // To the shore: the nearest flat edge of the lake with deep water a cast out.
+            var start = player.transform.position;
+            Vector3 stand = default, look = default;
+            for (float d = 0; d < 400 && stand == default; d += 0.5f)
+                for (int a = 0; a < 36 && stand == default; a++)
+                {
+                    var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                    var p = start + way * d;
+                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 8) < -1 && Ground(p + way * 12) < -1) (stand, look) = (p, way);
+                }
+            Expect(stand != default, $"a shore {Vector3.Distance(start, stand):0} m from the start");
+            if (stand == default) { watching = false; yield break; }
+            yield return Go(stand, stand + look * 10 + Vector3.down * 0.3f);
+            Expect(angler.isActiveAndEnabled && angler.Way == Tackle.Float, $"the float rod in the hand: {angler.Way}");
+            yield return Wait(5); // standing a moment with the rod: the words on casting come now
+            Expect(Hint.Told("cast"), "taught how to cast before the first cast");
+
+            // Cast: held a second, let go.
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(4);
+            Expect((bool)Of("splashed") && (bool)Of("deep"), $"the float out on deep water: \"{angler.Note}\"");
+
+            // One bite let go by.
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish != FishState.Taking && Time.realtimeSinceStartup - begun < 40;) { if (angler.Sim.Fish == FishState.None) Soon("wait"); yield return null; }
+            Expect(angler.Sim.Fish == FishState.Taking, "a bite");
+            Expect(Hint.Told("float"), "taught when to strike before the first bite");
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish != FishState.None && Time.realtimeSinceStartup - begun < 20;) yield return null;
+            Log($"let go: \"{angler.Note}\"");
+
+            // The next one struck.
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish != FishState.Taking && Time.realtimeSinceStartup - begun < 40;) { if (angler.Sim.Fish == FishState.None) Soon("wait"); yield return null; }
+            yield return Wait(0.4f);
+            yield return Click();
+            yield return Wait(0.5f);
+            Expect(angler.Sim.Fish == FishState.Hooked, $"struck: {angler.Sim.Fish}, \"{angler.Note}\"");
+            Expect(Hint.Told("hooked"), "taught how to reel when it was on");
+
+            // The fight, reeling while the line allows; the fish a little tired so that it takes no minute.
+            typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, Mathf.Min(angler.Sim.Stamina, 0.5f));
+            bool reels = false;
+            for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish == FishState.Hooked && Time.realtimeSinceStartup - begun < 40;)
+            {
+                bool now = angler.Sim.Tension < 7;
+                if (now != reels) Set(MouseButton.Right, reels = now);
+                yield return null;
+            }
+            Set(MouseButton.Right, false);
+            Expect(angler.Sim.Fish == FishState.Landed, $"landed: {angler.Sim.Fish}, \"{angler.Note}\"");
+            yield return Wait(3);
+            yield return Shot("1-landed");
+
+            // Kept, and cast again.
+            var camper = player.GetComponent<Camper>();
+            int had = camper.FishInBag;
+            yield return Click();
+            yield return Wait(2);
+            Expect(camper.FishInBag == had + 1, "kept");
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(10);
+            yield return Shot("2-second-cast");
+            watching = false;
+            yield return null;
+        }
+
         // --- the landing net: offered, never required
 
         /// A tired trout of 1.5 kg on the float rod by day at a lake shore deep enough for the net: from the flat shore landed in the net with the eyes
@@ -367,7 +482,14 @@ public static class InputPlay
                     if (round == 4)
                     {
                         // A heavy, tired fish near by and no water within the net's reach: F does nothing, and nothing breaks.
-                        Look(stand - way * 10);
+                        // Round in half a second, as one turns: in a single frame the rod's tip leaps 5 m, which the game takes for being moved elsewhere (Angler.Tick, NewRig).
+                        for (float left = 180; left > 0;)
+                        {
+                            float by = Mathf.Min(left, 360 * Time.deltaTime, 45);
+                            player.transform.Rotate(0, by, 0);
+                            left -= by;
+                            yield return null;
+                        }
                         yield return Wait(0.3f);
                         Expect(typeof(Angler).GetMethod("NetHoop", Hidden).Invoke(angler, null) == null && angler.Sim.Fish == FishState.Hooked, $"{how}: no water for the net, the fish on: {angler.Sim.Fish}");
                         yield return Press(Key.F);
@@ -525,10 +647,9 @@ public static class InputPlay
             Expect(angler.Nymph && mends == 0, "as far as the nymph");
             yield return Shot("1-nymph");
 
-            // Cast out: the same wheel mends.
-            float turn = 0;
+            // Cast out: the same wheel mends. Four strokes, then the line left on the water until it has lain there a moment.
             string tied = angler.FlyName;
-            for (int tries = 0; tries < 5 && mends == 0; tries++)
+            IEnumerator CastOut()
             {
                 for (int stroke = 0; stroke < 4; stroke++)
                 {
@@ -537,30 +658,56 @@ public static class InputPlay
                     while (Time.time - begun < 0.45f || Time.time - begun < 1.7f && cast.Straight < 0.8f) yield return null;
                 }
                 for (float begun = Time.time; cast.Casting && Time.time - begun < 5;) yield return null;
-                var flow = Vector3.zero;
-                for (int i = 0; i < cast.Count; i++) flow += cast.Flow[i] / cast.Count;
-                Log($"cast {tries + 1}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s, the fly {cast.Fly.y - Ground(cast.Fly):0.00} m above the ground");
-                if (cast.Wet && cast.Length > FlyLine.Least + 0.8f && flow.magnitude > 0.2f)
+                for (float wet = 0, begun = Time.time; wet < 1.2f && Time.time - begun < 4;) { wet = cast.Wet ? wet + Time.deltaTime : 0; yield return null; }
+            }
+            Vector3 Current() { var flow = Vector3.zero; for (int i = 0; i < cast.Count; i++) flow += cast.Flow[i] / cast.Count; return flow; }
+
+            // First up the current, as most cast at a brook: the line lies along it, and the wheel says why it does not mend.
+            yield return CastOut();
+            Log($"up the current: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {Current().magnitude:0.00} m/s");
+            yield return Notch(1);
+            Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
+            if (mends == 0) Expect(angler.Note.Contains("가로질러") || angler.Note.Contains("물에 뜬 줄") || angler.Note.Contains("여유"), $"a mend refused says why: \"{angler.Note}\"");
+
+            // Then across the current where the whole line lies on moving water: the brook's places where MendProbe found mends accepted,
+            // turned 120 to 135 degrees from straight upstream towards the water. The landing point is checked to be water before casting.
+            var places = new List<(Vector3 stand, Vector3 way)>();
+            foreach (var n in Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+            {
+                var up = Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
+                if (up.half < 1) continue;
+                foreach (float side in new[] { 1f, -1f })
                 {
-                    yield return Shot("2-before-mend");
-                    yield return Notch(1);
-                    // As the words say when it lies along the current: cast again across it.
-                    if (mends == 0 && angler.Note.Contains("가로질러"))
+                    var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
+                    var from = new Vector3(foot.x, 0, foot.y);
+                    var ahead = new Vector3(up.at.x - foot.x, 0, up.at.y - foot.y);
+                    var middle = n.at - foot;
+                    float hand = Mathf.Sign(Vector3.Cross(ahead, new Vector3(middle.x, 0, middle.y)).y);
+                    foreach (int turned in new[] { 125, 120, 130, 135 })
                     {
-                        Log($"  not mended: \"{angler.Note}\": cast again across the current");
-                        turn = Mathf.Clamp(turn + 50, -60, 60);
-                        var at = player.transform.position;
-                        Look(at + Quaternion.Euler(0, turn, 0) * (target - at) + Vector3.up * 0.6f);
-                        continue;
+                        var way = (Quaternion.Euler(0, turned * hand, 0) * ahead).normalized;
+                        var land = from + way * 11;
+                        if (Brook.Level(land) - Ground(land) > 0.3f && Brook.Drift(new Vector3(land.x, Brook.Level(land), land.z)).magnitude > 0.2f && Clear(from, from + way * 12) && Clear(from, from - way * 13))
+                            places.Add((from, way));
                     }
-                    Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line: {mends} mends, {angler.FlyName} on it, \"{angler.Note}\"");
-                    yield return Shot("3-mended");
-                    break;
                 }
-                // As an angler does: look as far to the other side of the water as the fly fell off it.
-                var me = player.transform.position;
-                if (!cast.Wet) turn = Mathf.Clamp(turn - Vector3.SignedAngle(Vector3.ProjectOnPlane(target - me, Vector3.up), Vector3.ProjectOnPlane(cast.Fly - me, Vector3.up), Vector3.up), -35, 35);
-                Look(me + Quaternion.Euler(0, turn, 0) * (target - me) + Vector3.up * 0.6f);
+            }
+            Log($"{places.Count} stands across moving water");
+            for (int k = 0; k < places.Count && k < 6 && mends == 0; k++)
+            {
+                var (from, way) = places[k];
+                Set(MouseButton.Right, true);
+                for (float begun = Time.time; cast.Length > FlyLine.Least + 0.1f && Time.time - begun < 15;) yield return null;
+                Set(MouseButton.Right, false);
+                yield return Go(from, from + way * 11 + Vector3.up * 0.4f);
+                yield return CastOut();
+                var flow = Current();
+                Log($"across at {from} towards {way}: line {cast.Length:0.0} m, on the water {cast.Wet}, the water under it {flow.magnitude:0.00} m/s, the fly {cast.Fly.y - Ground(cast.Fly):0.00} m above the ground");
+                if (!cast.Wet || flow.magnitude < 0.15f) continue;
+                yield return Shot("2-before-mend");
+                yield return Notch(1);
+                Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
+                if (mends > 0) { Expect(angler.FlyName == tied, $"the wheel mends the line, the fly stays: {angler.FlyName}"); yield return Shot("3-mended"); }
             }
             Expect(mends > 0, "the line lay on moving water and was mended");
 

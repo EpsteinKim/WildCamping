@@ -24,3 +24,9 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 ## From card to model while walking (2026-12-22)
 - It was seen: the levels switched in one step, and against the sun the card was black where the model is green. Now the last near level melts into the card over about 10 m (`Forest.CardFade`; needs the fir prefabs built again by `WorldBuilder.Build`), and the cards' normals in Wind.hlsl point more upwards. The GPU resident drawer ignores `animateCrossFading`, so the fade is by distance.
 - `TreeCheck.Walk`: strips of eight steps for each fir. Both levels are drawn within the fade: measure the wood in a build.
+
+## The deep wood (2026-12-22)
+- What it costs, in pairs in the editor at the bench's `deep` view (`TreeCheck.DeepCost`, `DeepCostMore`, `DeepCostFar`; the GPU's part is what counts in the game): shadows of all firs 7.2 ms (GPU 3.6), of cards alone 1.9 to 3.4 (GPU 0.2 to 1.0), of models 40 to 70 m off 2.2 (GPU 1.4), of cards beyond 150 m 1.3 (GPU 0.3).
+- Taken: the shadow model is the same twigs without what they hide: a tube for the trunk, 1 branch in 40. 4431/5655/3190 triangles before, 2144/1488/858 now: GPU 1.06 and 0.95 ms less in two runs, no difference to be seen in the morning or at noon. The shadows of all firs then cost 4.0 (GPU 1.0; another run, so only roughly comparable).
+- Not taken: every 4th twig, twice as wide (GPU 0.4 ms more): the patches of light at the feet change shape. No shadows of cards: the far wood turns pale and its ground bright. A lighter model for the third level only: under a low sun its shadow reaches the feet, so patches would jump as one walks.
+- No use: the merged cells beyond 330 m cost 5 to 9 ms in the editor, but 0 to 0.5 ms on the GPU, and 15 % less detail or a shadow distance of 450 m gained nothing that can be measured.

@@ -1200,6 +1200,75 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The surface up close: a fish's ring on the lake at 8, 15 and 25 m by day, at dusk and by moonlight, and in a brook pool; then a spawning
+    /// crucian's back put 8 m off in the reeds, twice. Logs/holding/<time>-surface.
+    public static void Surface()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-surface";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        foreach (var sf in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) sf.decalRegionAnchor = cam.transform;
+        void Shot(string name, Vector3 at, float lens)
+        {
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            cam.targetTexture = rt; cam.fieldOfView = lens; BodyCheck.Render(cam, 12);
+            RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; cam.targetTexture = null;
+        }
+        var rings = life.Get<Rings>();
+        var camp = player.transform.position;
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > 0.05f) shore.x -= 0.2f;
+        foreach (var (hour, when) in new[] { (12f, "day"), (19.6f, "dusk"), (23.5f, "night") })
+        {
+            Set(hour);
+            Clear();
+            Stand(shore + Vector3.right * 1.5f, shore + Vector3.left * 10);
+            foreach (var off in new[] { 8f, 15f, 25f })
+            {
+                var at = shore + Vector3.left * off + Vector3.forward * (off * 0.1f);
+                at.y = 0;
+                rings.Drop(at, 1.0f, 0.8f);
+                Step(0.6f);
+                Shot($"ring-{when}-{off}m", at, off < 10 ? 20 : 12);
+            }
+        }
+        // A rise in the brook's deepest slow pool, from its bank.
+        Set(12);
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var mid = new Vector3(pool.at.x, pool.level, pool.at.y);
+        Stand(mid + new Vector3(-pool.along.y, 0, pool.along.x) * (pool.half + 3), mid);
+        rings.Drop(mid, 0.8f, 0.8f);
+        Step(0.5f);
+        Shot("ring-brook-day", mid, 25);
+
+        // A spawning crucian's back, 8 m off in the reeds, in the middle of a splash, twice.
+        int day = Enumerable.Range(3, 60).First(d => global::Spawn.Last(d) == d);
+        clock = day * 24 + 8.5;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        var sh = Object.FindAnyObjectByType<Shallows>();
+        var reeds = sh.stands.Select(t => t.at).Where(p => Shallows.At(p).weeds > 0.6f && life.Depth(p) is > 0.3f and < 1.1f).First(p => CampLifePlay.Sight(life, p, 7, 9, 0.3f) != null);
+        Stand(CampLifePlay.Sight(life, reeds, 7, 9, 0.3f).Value, reeds);
+        var signs = life.Get<Signs>();
+        var breakIt = typeof(Signs).GetMethod("Break", flags);
+        var spot = new Vector3(reeds.x, Wildlife.Still(reeds), reeds.z);
+        foreach (var name in new[] { "back-1", "back-2" })
+        {
+            rings.Spray(spot, 7, Rings.Heft(0.5f, 1));
+            rings.Drop(spot, 1.1f, 0.8f);
+            breakIt.Invoke(signs, new object[] { spot });
+            for (float t = 0; t < 0.25f; t += Dt) life.Tick(Dt);
+            Shot($"spawn-{name}-8m", spot, 14);
+            for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+        }
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The world built anew (the line's material as the build has it), then Coming.
     public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
 

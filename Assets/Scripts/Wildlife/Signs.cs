@@ -51,7 +51,8 @@ public class Signs : Creature
         Breaking(dt);
     }
 
-    // Spawning crucians thrashing in the reeds now and then show a back and its fin, or a tail, through the splash for half a second.
+    // Spawning crucians thrashing in the reeds now and then show a back and its fin through the splash for half a second. (A tail was tried:
+    // head down, its pale flank and belly shone through the water under the dark fin, brighter than anything round it.)
     // At most three bodies, made once and kept; nothing drawn past 40 m.
     readonly List<(Fish body, float left, Vector3 at, Vector3 go)> breaking = new();
     readonly Stack<Fish> backs = new();
@@ -67,15 +68,13 @@ public class Signs : Creature
         b.Weigh(Random.Range(0.3f, 0.7f));
         float l = b.Length;
         var flat = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
-        bool tail = Random.value < 0.4f;
-        // A back: the body's line a little under the surface, so that the back and the dorsal stand out of it, slipping on. A tail: head down
-        // at 45 degrees, only its last third out above. Both in the middle of the splash.
-        var way = tail ? (flat * Mathf.Cos(45 * Mathf.Deg2Rad) + Vector3.down * Mathf.Sin(45 * Mathf.Deg2Rad)) : flat;
-        var at = new Vector3(p.x, p.y - (tail ? 0.5f : 0.1f) * l, p.z) - flat * (tail ? 0.35f * l : 0.5f * l);
+        // The body's line a little under the surface, so that the back and the dorsal stand out of it, slipping on, in the middle of the splash.
+        var way = flat;
+        var at = new Vector3(p.x, p.y - 0.1f * l, p.z) - flat * (0.5f * l);
         b.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
         b.Veil(0);
         b.gameObject.SetActive(true);
-        breaking.Add((b, Random.Range(0.45f, 0.7f), at, way * (tail ? 0.12f : 0.45f)));
+        breaking.Add((b, Random.Range(0.45f, 0.7f), at, way * 0.45f));
     }
 
     void Breaking(float dt)

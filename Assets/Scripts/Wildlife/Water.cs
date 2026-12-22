@@ -162,9 +162,11 @@ public class Rings : Creature
             int over = 0;
             foreach (var other in pool)
                 if (other.age <= other.life && Flat(other.decal.transform.position, o.decal.transform.position) < (other.decal.regionSize.x + wide) / 2) over++;
+            // And at any distance no steeper than a real ring, slope 0.45: steeper, its far slopes mirrored what lies below the horizon and it read as a
+            // black record on the water instead of sky, lighter on one side of each wave and darker on the other.
             float wave = wide / 2 / 3.6f, steepest = 1.0f / 1.3f / Mathf.Max(1, over) * wave / (2 * Mathf.PI);
             float near = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6, 12, Flat(o.decal.transform.position, w.eye.transform.position)));
-            height = Mathf.Lerp(height, Mathf.Min(height, steepest), near);
+            height = Mathf.Min(Mathf.Lerp(height, Mathf.Min(height, steepest), near), steepest * 0.45f);
         }
         o.decal.amplitude = height * Mathf.Min(1, o.age * 12) * (1 - t) * (1 - t * 0.5f);
     }

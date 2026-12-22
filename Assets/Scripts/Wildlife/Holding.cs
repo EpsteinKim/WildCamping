@@ -18,6 +18,7 @@ public class Holding : Creature
         public float slash; // seconds to the next rush into the small fish under a lamp
         public float big;   // Wary.Bigness
         public float feed, taking; // seconds to the next take of food, and left of this one
+        public float tail;         // seconds to the next stir of a tail that breaks the surface (tailing in the shallows)
         public Vector3 take;       // where it goes for it, from its lie
         public bool dashing;
         public Doing doing;
@@ -423,6 +424,7 @@ public class Holding : Creature
                 if (Flat(f.at, f.goal) > 0.12f) { Swim(g, f, f.goal, 0.16f, dt); break; }
                 // Head down between the stems, now and then on its side: that is the flash one sees.
                 Hold(f, f.way + Vector3.down * (0.55f + 0.2f * Wave(f.seed, w.Now * 0.8f)), dt);
+                Tailing(g, f, dt);
                 if (f.time > 0) break;
                 f.time = Random.Range(3f, 9f) * (g.rests ? 3 : 1);
                 if (Random.value < 0.35f) f.roll = 1;
@@ -490,6 +492,23 @@ public class Holding : Creature
         next.y = Mathf.Clamp(next.y, w.GroundAt(next) + 0.06f, g.level - 0.12f);
         f.at = next;
         Pose(f, f.at, f.way, dt);
+    }
+
+    /// Grubbing head down where the water is not much deeper than it is long, a carp or a crucian breaks the surface with its tail:
+    /// the tail waves out of the water in little stirs, rings spread from it, and that is how one finds them from the bank.
+    void Tailing(Group g, One f, float dt)
+    {
+        float deep = g.level - w.GroundAt(f.at), length = f.body ? f.body.Length : 0.3f;
+        if (deep > length * 0.95f + 0.08f || !f.Seen) return;
+        // Down onto the bottom, steeply: the snout at the bed and so the tail at the top.
+        f.at.y = Mathf.MoveTowards(f.at.y, w.GroundAt(f.at) + 0.03f, 0.15f * dt);
+        Hold(f, Level(f.way).normalized + Vector3.down * 1.8f, dt);
+        if ((f.tail -= dt) > 0) return;
+        f.tail = Random.Range(0.5f, 1.1f);
+        var tail = f.body.Stem.position;
+        tail.y = g.level;
+        w.Get<Rings>().Drop(tail, Random.Range(0.3f, 0.5f), 0.3f);
+        if (Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
     }
 
     void Hold(One f, Vector3 look, float dt)

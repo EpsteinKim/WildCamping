@@ -119,7 +119,7 @@ public class Waterside : MonoBehaviour
         Voices.Run(misting, wet <= 0 ? 0 : level * 0.4f * wet * Mathf.InverseLerp(0.4f, 1.4f, Stream.Flow));
         // High water after rain rolls the stones of a riffle: dull knocks under the rush, the more often the higher it runs.
         float spate = Mathf.InverseLerp(1.15f, 1.7f, Stream.Flow);
-        if (spate > 0 && quick < 25 && (rolled -= dt) < 0)
+        if (spate > 0 && quick < 25 && (rolled -= dt) < 0 && !Lull.Busy) // the knocks would be taken for plucks
         {
             rolled = Random.Range(1.2f, 4.5f) / Mathf.Lerp(0.6f, 1.6f, spate);
             Voices.Play(clacks, riffle + Random.insideUnitSphere * 1.5f + Vector3.down * 0.2f, level * Mathf.Lerp(0.2f, 0.5f, spate) * Random.Range(0.5f, 1), 2.5f, Random.Range(0.85f, 1.15f), 0.05f, true);
@@ -133,6 +133,7 @@ public class Waterside : MonoBehaviour
         bool day = Ambience.Between(7, 18.5f, 0.5f) > 0.5f, night = Ambience.Between(21, 5, 0.5f) > 0.5f;
         high = day ? Random.Range(40f, 120f) : Random.Range(60f, 200f);
         if (Weather.Now.Rain > 0.2f) return;
+        if (!Lull.Take()) { high = Random.Range(4f, 10f); return; }
         if (!day && !night)
         {
             // Dawn and dusk belong to the ptarmigan, croaking from the stones of the slopes round the water.

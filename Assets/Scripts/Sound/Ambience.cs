@@ -50,7 +50,7 @@ public class Ambience : MonoBehaviour
         public Vector2 pause, rest, away;
         public int most;
         public float volume, near, high;
-        public bool onLake;
+        public bool onLake, rare; // rare: kept apart from the other rare sounds (Lull)
         public float wait;
         public int left;
         public Vector3 perch;
@@ -108,12 +108,12 @@ public class Ambience : MonoBehaviour
                 pause = new Vector2(2.5f, 8), rest = new Vector2(6, 40), away = new Vector2(14, 75), most = 8, volume = 0.75f, near = 20, high = 9,
             };
         }
-        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 25, high = 11 }; // far off in the wood, never at the ear
-        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
+        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 25, high = 11, rare = true }; // far off in the wood, never at the ear
+        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true, rare = true };
         // Trunks that lean on one another, now and then, when a gust moves the crowns: most of what is heard of a wood at night.
-        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2 };
+        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2, rare = true };
         // Mornings a woodpecker drums on a dead branch somewhere in the wood, a few bouts and then a long while nothing.
-        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8 };
+        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8, rare = true };
         foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
     }
 
@@ -198,6 +198,7 @@ public class Ambience : MonoBehaviour
         buzz = Random.Range(70f, 200f);
         var sky = Weather.Now;
         if (Between(10, 16.5f, 1) < 0.5f || sky.Sun < 0.5f || sky.Rain > 0 || Wind.Force > 5 || here.y > 300 || Landscape.ShoreDistance(here.x, here.z) < 0) return; // not out on the lake
+        if (!Lull.Take()) { buzz = Random.Range(4f, 12f); return; }
         var side = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 3f);
         Voices.Play(bees, here + side + Vector3.up * Random.Range(-0.6f, 0.4f), level * Random.Range(0.25f, 0.45f), 1.5f, Random.Range(0.88f, 1.15f), 0.02f, true);
     }
@@ -274,6 +275,7 @@ public class Ambience : MonoBehaviour
             else if (woods.Tree(here, s.away.x, s.away.y, out var tree)) s.perch = tree + Vector3.up * (s.high * Random.Range(0.6f, 1.2f));
             else { s.left = 0; return; }
         }
+        if (s.rare && !Lull.Take()) { s.wait = Random.Range(3f, 8f); return; }
         Voices.Play(s.songs, s.perch, s.volume * Random.Range(0.7f, 1), s.near, 1, 0.03f, ambience: true);
         s.left--;
         var gap = s.left > 0 ? s.pause : s.rest;

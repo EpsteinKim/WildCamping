@@ -509,6 +509,7 @@ public class Holding : Creature
         var tail = f.body.Stem.position;
         tail.y = g.level;
         w.Get<Rings>().Drop(tail, Random.Range(0.3f, 0.5f), 0.3f);
+        if (Random.value < 0.35f) FishWater.Say(FishWater.Mark.Dip, tail, f.kg, 0.3f); // now and then the tail slaps the surface softly; heard only from close by
         if (Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
     }
 

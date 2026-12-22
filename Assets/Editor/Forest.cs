@@ -171,6 +171,7 @@ public static class Forest
         importer.mipMapsPreserveCoverage = cutout;
         importer.alphaTestReferenceValue = 0.4f;
         importer.wrapMode = cutout || file.Contains("_card") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        if (file.Contains("fir_") && file.EndsWith("_card.png")) (importer.mipmapFilter, importer.mipMapBias) = (TextureImporterMipFilter.KaiserFilter, -0.5f); // far crowns keep their boughs
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
     }

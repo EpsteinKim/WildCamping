@@ -901,6 +901,15 @@ def kinds():
         put(x, ring([rng.uniform(550, 900), 1800], [0.005, 0.003], [0.6, 0.3], 0.1), rng.uniform(0.04, 0.09), 0.6)
         save(f"Stream/clack_{i}", edges(band(x, 150, 2600), 0.001, 0.06), -30)
 
+    # A common raven (NPS, Grand Teton, public domain) for the ravens over the tarn: its single croaks.
+    nps = os.path.join(ROOT, "Sources/nps/")  # downloaded once, not in git
+    os.makedirs(nps, exist_ok=True)
+    raven = nps + "raven.mp3"
+    if not os.path.exists(raven):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-CommonRavenGRTE.mp3", raven + ".part")
+        os.rename(raven + ".part", raven)
+    calls("Ambience/raven", raven, 5, 300, 3500, -22, above=12, join=0.35, least=0.15, most=2.5)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

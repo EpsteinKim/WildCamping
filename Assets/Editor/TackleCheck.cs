@@ -926,7 +926,7 @@ public static class TackleCheck
                     }
                     foreach (int mode in new[] { 0, 1, 0, 1 })
                     {
-                        bool mend = mode > 0;
+                        bool mend = mode == 1;
                         string jump = "";
                         for (int k = 0; k < fields.Length; k++) { if (fields[k].GetValue(line) is System.Array x) System.Array.Copy((System.Array)kept[k], x, x.Length); else fields[k].SetValue(line, kept[k]); }
                         foreach (var (n, v) in new (string, object)[] { ("drag", 0f), ("bend", Vector3.zero), ("bendSpeed", Vector3.zero) }) typeof(Angler).GetField(n, inside).SetValue(angler, v);

@@ -64,7 +64,7 @@ public static class InputPlay
             else if (i == PadInput.LeftTrigger) held.leftTrigger = down ? 1 : 0;
             else held = held.WithButton(i switch
             {
-                PadInput.South => GamepadButton.South, PadInput.West => GamepadButton.West,
+                PadInput.South => GamepadButton.South, PadInput.West => GamepadButton.West, PadInput.North => GamepadButton.North,
                 PadInput.LeftShoulder => GamepadButton.LeftShoulder, PadInput.RightShoulder => GamepadButton.RightShoulder,
                 _ => throw new ArgumentException(i.ToString()),
             }, down);
@@ -204,10 +204,15 @@ public static class InputPlay
                 Expect(angler.Laid && angler.Sim.Fish == FishState.Taking, $"drawn away from the rod on its rest: {angler.Sim.Fish}, \"{angler.Note}\"");
                 yield return Wait(1.5f);
                 yield return Shot("4-drawn");
+                yield return Press(Key.Tab);
+                Expect(!pouch.Open && angler.enabled, "Tab leaves the pouch shut while the bait is in its mouth");
                 yield return Click();
                 yield return Wait(0.4f);
                 Expect(!angler.Laid && angler.Sim.Fish == FishState.Hooked, $"one press picks the rod up and strikes: {angler.Sim.Fish}, \"{angler.Note}\"");
                 yield return Shot("5-struck");
+                yield return Press(Key.Tab);
+                Expect(!pouch.Open && angler.enabled && angler.Sim.Fish == FishState.Hooked, $"and in the fight, which goes on: {angler.Sim.Fish}");
+                yield return Shot("5b-tab");
 
                 Time.timeScale = 3;
                 begun = Time.realtimeSinceStartup;
@@ -230,6 +235,10 @@ public static class InputPlay
             yield return Click();
             yield return Wait(1.5f);
             Expect(camper.FishInBag == had + 1, "and kept");
+            yield return Press(Key.Tab);
+            Expect(pouch.Open, "the fight over, Tab opens the pouch");
+            yield return Press(Key.Tab);
+            yield return Wait(1);
             yield return Notch(1);
             Expect(!angler.Ledger && !angler.Sim.Ledger, $"the wheel ties the float on again: \"{angler.Note}\"");
             yield return Shot("7-float");

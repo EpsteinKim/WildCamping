@@ -812,18 +812,20 @@ public partial class Angler : MonoBehaviour
             var box = fish.Looks.bounds;
             life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
         }
+        // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
+        if (netted) { var (inBag, lying) = InBag(); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (0, inBag); return; }
         // Lifted over on the line until it hangs in front of the angler.
         lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
         float t = Mathf.SmoothStep(0, 1, lift);
         if (Big)
         {
             var (at, lie) = Armful();
-            fish.Carry(Vector3.Lerp(Sim.FishPosition, at, t), lie, dt);
+            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t), lie, dt);
             (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, -0.33f), fish.Stem);
             ToMouth(n, t);
             return;
         }
-        var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
+        var mouth = Vector3.Lerp(bagged ?? Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
         fish.Hang(mouth, eye.position, dt, Who.nature.wriggle, Eel);
         ToMouth(n, t);
     }

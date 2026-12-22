@@ -1372,7 +1372,7 @@ public static class TackleCheck
     public static void Net() => Run("net", 11, () =>
     {
         var shore = Shore();
-        Stand(shore + new Vector3(1.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
+        Stand(shore + new Vector3(-0.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
         cam.transform.localPosition = Vector3.up * 1.6f;
         angler.TakeUp(Tackle.Float, true);
         for (int i = 0; i < 90; i++) Step();
@@ -1412,7 +1412,7 @@ public static class TackleCheck
         Debug.Log($"NET end: fish {sim.Fish}, held {angler.NetHeld:0.00}");
         cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
         k = 0;
-        Strip("netted", 4, 0.3f, Step);
+        Strip("netted", 8, 0.25f, Step);
         Debug.Log("NET END");
     });
 

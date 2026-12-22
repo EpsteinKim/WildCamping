@@ -572,7 +572,7 @@ public static class LandingCheck
             }
         foreach (var m in f.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials)) m.SetColor("_BaseColor", Color.white);
         // Then hooked and fighting, zigzagging 15 cm down, seen from the eye through a long lens: the flank should flash on the turns.
-        foreach (var kind in new[] { "trout", "char", "carp" })
+        foreach (var (kind, veiled) in new[] { ("trout", 0f), ("trout", 0.5f), ("char", 0f), ("carp", 0f) })
         {
             var g = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{kind}.prefab"));
             g.Weigh(kind == "carp" ? 1.5f : 1);
@@ -581,7 +581,8 @@ public static class LandingCheck
             Vector3 Path(float t) => fishAt + new Vector3(-0.4f * t, 0, 0.7f * Mathf.Sin(t * 2.2f));
             cam.transform.position = eye; cam.transform.LookAt(fishAt); cam.fieldOfView = 14;
             for (; clock < 1; clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f);
-            Strip($"flank-fight-{kind}", step => { for (float t = 0; t < step; t += 1 / 60f, clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f); });
+            g.Veil(veiled, 0, 0.6f);
+            Strip($"flank-fight-{kind}-veil-{veiled}", step => { for (float t = 0; t < step; t += 1 / 60f, clock += 1 / 60f) g.Swim(Path(clock), 0.9f, 1 / 60f); });
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }

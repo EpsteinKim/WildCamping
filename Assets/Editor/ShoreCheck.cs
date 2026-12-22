@@ -24,7 +24,7 @@ public static class ShoreCheck
     static Vector2 Fall(Vector2 p) => new Vector2(Y(p - Vector2.right * 3) - Y(p + Vector2.right * 3), Y(p - Vector2.up * 3) - Y(p + Vector2.up * 3)).normalized;
     static Vector2 Edge(Vector2 p) { for (int i = 0; i < 400 && Mathf.Abs(Y(p)) > 0.05f; i++) p += Fall(p) * (Y(p) > 0 ? 0.15f : -0.15f); return p; }
 
-    public static void Lake() => Look("feet", "along", "cove", "wrack", "drift");
+    public static void Lake() => Look("feet", "along", "fir", "wrack", "drift");
     public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
     public static void Timber() => Look("wood", "fir", "bay", "wood-evening");
     /// Low light, when most people fish.
@@ -126,7 +126,9 @@ public static class ShoreCheck
     static void Rebuilt()
     {
         StreamBuilder.Again(ground);
-        LiesBuilder.FoamSkin();
+        Object.DestroyImmediate(GameObject.Find("Foam lane"));
+        var home = GameObject.Find("Player").transform.position;
+        LiesBuilder.FoamAgain(ground, Edge(new Vector2(home.x, home.z)));
         Felled();
         ShoreBuilder.Add(GameObject.Find("Player"), ground);
     }

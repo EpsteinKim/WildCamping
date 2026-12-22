@@ -234,6 +234,23 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - Wavelets at the waterline and under a boat came from four takes each every 2 to 3 s, so each came round every 10 s or so; now eight of each (pebbles_4 to 7, slap_4 to 7, made the same way at the end of kinds()).
 - Not added: frogs (no fitting free recording of the species of the place; the NPS ones are American), midge hum and damselfly wings (inaudible at the distances they are shown).
 
+## All together: six places, two minutes each, 2026-12-22
+Tools/sound/places_sim.py lays out two minutes at each place from the timers and conditions in the code (no built game may be run now), with each sound's level at the ear (its loudest 400 ms, the code's volume, distance) and the beds as steady levels; `--rule` applies the shared rule. A model, not a recording: what it says about overlaps is reliable, the levels to a few dB.
+
+| place (beds) | rare sounds in 2 min before / after | rare pairs under 3 s apart | longest stretch of only water and wind | near a bite, in the bite's or bell's band |
+|---|---|---|---|---|
+| brook, early morning (brook -30, trees -34) | 16 / 8 | 6 / 0 | 6 / 7 s | 0 |
+| lake shore, noon (lapping -24, wind -31, grasshoppers -40) | 34 / 15 | 16 / 0 | 7 / 13 s | 0 |
+| tarn, night (ridge wind -38, lapping -42, rill -44) | 7 / 5 | 0 / 0 | 45 / 49 s | 0 |
+| night ledger at the brook after rain (spate -27, crickets -38, drip -40) | 21 / 9 | 8 / 0 | 15 / 18 s | 5 / 0 |
+| boat at anchor in a breeze (hull -33, wind -30) | 11 / 7 | 3 / 0 | 23 / 23 s | 0 |
+| plunge pool (roar -26, spray -38) | 9 / 6 | 2 / 0 | 7 / 7 s | 0 |
+
+Judged: nowhere long stretches of nothing but water and wind, except the tarn at night (45 to 49 s), which is meant to be still. Rare sounds fell on top of each other most at the lake at noon (swallow twitters every 3 to 10 s, songs, a bee, a crow, the waiting sounds): 16 pairs within 3 s. At the night ledger the knocking stones of the spate (0.6 to 2.3 kHz, every 2 to 3 s) sat in the band of the float's plucks right through a bite.
+Rule (Lull, Assets/Scripts/Sound/Lull.cs): a rare sound takes its moment only if no other rare sound came within 6 s and no fish has been at the bait (nibbling, taking, hooked) for 8 s; otherwise it tries again a few seconds later. Rare are: the waiting sounds, a bee, a raven, a deer's bark or a ptarmigan at the tarn, a moth on the water, owls, loons, creaking trunks, the woodpecker, and the calls of loons, crows, buzzards and swallows from Wildlife. A sitting songbird's thin call keeps quiet while a fish is at the bait; a startled one still scolds. The spate's knocking stones stop while a fish is at the bait. Bell, plucks, take, strike and drag are never held.
+
+Also in this batch: Music's late-evening hold applies only while the ledger is out (line over 3 m), not merely tied on (review's find). The catfish's gulp in the shallows at night (Signs, fish agent) said FishRise 0.55, which FishWater turned into a 0.6 kg burst with spray; now a low heavy slurp of a 2.5 kg catfish that carries 1.6 times as far. A carp or crucian tailing in the shallows (Holding) slaps the surface softly with every third stir or so (Rise/dip by its weight, heard within a few metres). The eel spinning and the catfish or carp rolling on the line happen under the water: nothing a player on the bank would hear beyond the wake the fish already makes near the surface.
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

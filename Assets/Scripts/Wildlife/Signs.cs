@@ -136,7 +136,7 @@ public class Signs : Creature
         if (Out(Species.Catfish, Waters.Lake, 1.2f) && Random.value < 0.35f * Moonlit.Bite(Moon.Lit(Save.Clock())) && Before(5, 22, 0.6f, 1.6f) is Vector3 gulp)
         {
             Later(0, gulp, 1.5f, 0.7f); Later(0.35f, gulp + Random.insideUnitSphere.normalized * 0.2f, 0.9f, 0.4f);
-            Wildlife.Say(WildSound.FishRise, gulp, 0.55f);
+            FishWater.Say(FishWater.Mark.Slurp, gulp, 2.5f, 0.8f, true, 1.6f, "catfish"); // a heavy gulp at the top, low, carrying in the still night; not the burst a rise of this loudness would give
             if (Flat(gulp, w.Feet) < 20) Hint.Once("catfish gulp", "밤 얕은 곳에서 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
         }
     }

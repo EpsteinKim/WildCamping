@@ -16,6 +16,9 @@ public class AnimalSounds : MonoBehaviour
             // Far birds: soft even when they pass overhead.
             // Crows and buzzards roost at night; Birds still flies them, but they keep quiet.
             case WildSound.CrowCall or WildSound.RaptorCall when Day.IsNight: break;
+            // Calls from the birds and the swallows are rare sounds too: one at a time, and never over a fish at the bait.
+            case WildSound.LoonCall or WildSound.CrowCall or WildSound.RaptorCall or WildSound.SwallowCall when !Lull.Take(): break;
+            case WildSound.SongbirdCall when loud < 1 && Lull.Busy: break;
             case WildSound.CrowCall: Voices.Play(crows, at, loud * 0.5f, 20, 1, 0.04f, true); break;
             case WildSound.CrowWings: Voices.Play(wings, at, loud * 0.4f, 6, 0.9f, 0.1f, true); break;
             case WildSound.RaptorCall: Voices.Play(raptors, at, loud * 0.45f, 24, 1, 0.03f, true); break;

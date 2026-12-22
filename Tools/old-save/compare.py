@@ -25,6 +25,7 @@ held = old["catches"][-1]
 held["released"] = True  # it was in the hands, not in the bag
 wrong = [f"the part {n} is gone" for n in old if n not in new]
 for n in old:
+    if n == "firewood" and n in new: old[n]["y"] = max(old[n]["y"], new[n]["y"])  # new rounds lie at the block as soon as the player is 90 m off (Chopper), as here
     if n in new and n not in MOVING: wrong += lost(old[n], new[n], n)
 wrong += [f"{n} counts as kept" for n in new if n.startswith("old ") and new[n]["kept"]]
 if new["day"] < old["day"]: wrong.append("the clock went back")

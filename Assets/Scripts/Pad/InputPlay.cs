@@ -165,8 +165,10 @@ public static class InputPlay
             land = GameObject.Find("Ground").GetComponent<Terrain>();
             yield return Wait(7);
             yield return Press(Key.Enter); // a new journey, or the saved one when there is one
-            yield return Wait(5);
-            Expect(Cursor.lockState == CursorLockMode.Locked, "the journey began");
+            float pressed = Time.realtimeSinceStartup;
+            while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
+            Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
+            yield return Wait(4);
             yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();

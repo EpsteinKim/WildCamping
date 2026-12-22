@@ -28,8 +28,8 @@ j = bpy.data.images.new('out', w, h); j.pixels.foreach_set(np.clip(a, 0, 1).rave
 # ---------------------------------------------------------------- branches; z is up
 RINGS, SIDES = (8, 5, 3), (6, 4, 3)
 
-def tube(b, uv, path, thick, thin, sides, twig=0):
-    """Its own thickness goes into the second UV: Assets/Shaders/Twigs.hlsl keeps it a pixel wide far away. `twig`: how thick a side twig is at its root, by which it is left out farther off."""
+def tube(b, uv, path, thick, thin, sides, root):
+    """Its own thickness goes into the second UV: Assets/Shaders/Twigs.hlsl keeps it a pixel wide far away. `root`: how thick the branch or twig is where it begins, by which the whole of it is left out farther off."""
     around = []; run = 0; wide = b.loops.layers.uv['thick']; radius = lambda n: thick + (thin - thick) * n / (len(path) - 1)
     for n, p in enumerate(path):
         d = (path[min(n + 1, len(path) - 1)] - path[max(n - 1, 0)]).normalized(); u = d.cross(Vector((.31, .17, .93))).normalized(); v = d.cross(u)
@@ -40,10 +40,10 @@ def tube(b, uv, path, thick, thin, sides, twig=0):
         for s in range(sides):
             f = b.faces.new((around[n][s], around[n][(s + 1) % sides], around[n + 1][(s + 1) % sides], around[n + 1][s])); f.smooth = True
             for loop, at in zip(f.loops, ((s, run), (s + 1, run), (s + 1, run + long), (s, run + long))): loop[uv].uv = (at[0] / sides * .25, at[1] * .5)
-            for loop, m in zip(f.loops, (n, n, n + 1, n + 1)): loop[wide].uv = (radius(m), twig)
+            for loop, m in zip(f.loops, (n, n, n + 1, n + 1)): loop[wide].uv = (radius(m), root)
         run += long
     f = b.faces.new(around[-1]); f.smooth = True
-    for loop in f.loops: loop[wide].uv = (thin, twig)
+    for loop in f.loops: loop[wide].uv = (thin, root)
 
 def along(path, t):
     """A point on the line as it is drawn, not on the curve behind it."""
@@ -55,7 +55,7 @@ def branch(b, uv, level, luck, start, turn, long, whole):
     sag, sway, thick = luck.uniform(.25, .5), luck.uniform(-.12, .12), .012 + long * .0095
     way = lambda t: start + out_ * long * t + side * long * sway * math.sin(t * 3) + Vector((0, 0, long * sag * (t * t * .9 - t * .95)))
     path = [way(whole * n / (RINGS[level] - 1)) for n in range(RINGS[level])]
-    tube(b, uv, path, thick, thick * max(.22, 1 - whole * .85), SIDES[level])
+    tube(b, uv, path, thick, thick * max(.22, 1 - whole * .85), SIDES[level], thick)
     count = int(long * whole * 9)
     for n in range(count):
         t = luck.uniform(.0, .06) + .16 + .8 * n / max(1, count); hand = 1 if n % 2 else -1

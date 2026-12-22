@@ -147,7 +147,7 @@ public class Fish : MonoBehaviour
     {
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
-        (Life, hanging, moved) = (1, false, false);
+        (Life, hanging, moved, Tired) = (1, false, false, 0);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
@@ -186,13 +186,19 @@ public class Fish : MonoBehaviour
         if (!gaitKnown) { gait = Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind); gaitKnown = true; }
         // How each fights on the line, about its own length: an eel spins in bursts to throw the hook, a catfish rolls heavily to and fro, a carp turns its flank.
         float hooked = Mathf.Clamp01((fight - 0.25f) * 3);
-        if (gait.spin > 0) spinning += gait.spin * hooked * Mathf.SmoothStep(0, 1, Mathf.PerlinNoise(clock * 0.5f, seed + 3) * 2 - 0.7f) * dt;
+        if (fight == 0) Tired = Mathf.MoveTowards(Tired, 0, dt / 6); // let go, it rights itself in a few seconds
+        if (gait.spin > 0) spinning += gait.spin * hooked * (1 - 0.7f * Tired) * Mathf.SmoothStep(0, 1, Mathf.PerlinNoise(clock * 0.5f, seed + 3) * 2 - 0.7f) * dt;
         float wanted = gait.rolls * hooked * Mathf.Sin(clock * 2.4f + seed);
         // A hooked trout and its kin flash: in a hard turn or a burst of head shakes it twists onto its side for a moment, and the flank catches the sky.
         float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
         bool twists = gait.spin == 0 && gait.rolls == 0;
         if (twists) wanted += hooked * (Mathf.Clamp01((Mathf.Abs(turn) - 50) / 150) * -Mathf.Sign(turn) * 60
             + Mathf.Clamp01(fight * (Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * 4) * (Mathf.PerlinNoise(seed + 5, clock * 0.4f) > 0.5f ? 50 : -50));
+        // Spent, it lies over on its side, more the more it is done, and rights itself for a moment when it kicks: a trout shows its flank, a carp
+        // rolls over heavily, a catfish nearly onto its back; an eel never lies on its side.
+        float lies = gait.spin > 0 ? 0 : gait.rolls > 50 ? 85 : gait.rolls > 0 ? 75 : 65;
+        float kick = Mathf.Clamp01(Mathf.PerlinNoise(clock * 0.5f, seed + 11) * 2.2f - 1.1f);
+        wanted += lies * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1, Tired)) * (seed > 50 ? 1 : -1) * (1 - 0.7f * kick);
         rolled = Mathf.Lerp(rolled, wanted, 1 - Mathf.Exp(-(twists ? 9 : 3) * dt));
         if (hooked == 0) spinning = Mathf.MoveTowardsAngle(spinning, 0, 200 * dt);
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
@@ -209,7 +215,7 @@ public class Fish : MonoBehaviour
 
         if (!gaitKnown) { gait = Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind); gaitKnown = true; }
         // Beats per second rise with body lengths per second; the wave runs from the gills to the tail and grows on the way.
-        float lengths = speed / Length, beat = (1.1f + 0.75f * Mathf.Min(lengths, 6) + 2.2f * fight) * gait.beat;
+        float lengths = speed / Length, beat = (1.1f + 0.75f * Mathf.Min(lengths, 6) + 2.2f * fight) * gait.beat * Mathf.Lerp(1, 0.55f, Tired); // a spent fish beats slowly
         phase += beat * 2 * Mathf.PI * dt;
         float strength = Mathf.Clamp01(0.35f + lengths * 0.25f) + fight * 0.75f;
         // Some kinds beat in bursts and glide between them; a fighting fish never glides.
@@ -228,6 +234,9 @@ public class Fish : MonoBehaviour
         Bend(dt, 900, 0.6f, Mathf.Sin(phase + 1.2f) * strength * 1.5f + shake * 8 - snap * 6, 2 + fight * 5 + 3 * Mathf.Sin(breath + 0.6f) + snap * 28);
         hanging = false;
     }
+
+    /// 0 fresh to 1 spent: set by the angler from the hooked fish's stamina, for its looks only (slower beats, lying on its side). Fades when let go.
+    public float Tired { get; set; }
 
     float taking, takeHow = 1;
     /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.

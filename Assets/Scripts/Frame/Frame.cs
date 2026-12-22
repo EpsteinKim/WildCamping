@@ -132,10 +132,10 @@ public class Frame : MonoBehaviour
             p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
             return Walker.Free(p); // or a boulder lies there now
         }
+        body.enabled = false; // it would undo the move, and stand in the way of Free
         falls.Camp = Firm(s.camp);
         falls.CampYaw = s.campYaw;
         safe = new Pose(Firm(s.at), Quaternion.Euler(0, s.yaw, 0));
-        body.enabled = false; // it would undo the move
         player.transform.SetPositionAndRotation(safe.position + Vector3.up * 0.05f, safe.rotation);
         body.enabled = true;
         walker.Pitch = s.pitch;

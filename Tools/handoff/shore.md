@@ -23,7 +23,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 
 ## Look for in the built game
 - The brown blade in Logs/input/play-06 to 08 (net) was the check's own fault: it chose its stand by the ground's height, inside the boulder rock_4 at the shore. From within only a fold of the rock is drawn. `InputPlay.Open` now asks for open sky over a stand (InputPlay, PadPlay); InputPlay and TacklePlay write NOTE when they put the player under or into something. Look: the net pictures at the new stand.
-- Inside a boulder: on foot nobody gets in (108 runs with jumps, also at 10 pictures a second), but a save older than the boulder (Shallows since 12-17, Lies since 12-21) or the boat drawn up with the feet behind it can put one there, and 10 of 32 places tried do not let go. `Walker.Free` sets one on the nearest open ground (Frame.Take, Rower.Done). Check: `BuriedCheck.Shore`.
+- Inside a boulder: on foot nobody gets in, but a save older than the boulder, or the boat drawn up with the feet behind it, can put one there. `Walker.Free` (Frame.Take, Rower.Done) sets one on its top if that is flat, roomy and less than 2.2 m up, or else on the nearest open ground at most 5 m higher or lower. Rocks, hollow logs and the cairn only; the body gets out of solid shapes by itself. Checks: `BuriedCheck.Saves` (what must move and what must stay), `BuriedCheck.Shore` (ways in).
 - The light net in motion, whether fish in the shallows are still seen through it, and its cost.
 - Best seen in `-tacklecheck` with the stage `pool` (stands at the outflow, casts to the fall, plays and lands a fish; 18:36) and the Bench view `fall`.
 - Whether the waves from the fall move well and leave the rings of rising fish readable: only stills were seen.

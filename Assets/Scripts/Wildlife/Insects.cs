@@ -33,6 +33,7 @@ public class Midges : Creature
     }
 
     readonly float[] look = new float[2];
+    readonly bool[] told = new bool[2];
 
     public override void Tick(float dt)
     {
@@ -43,7 +44,16 @@ public class Midges : Creature
             if (away > 22 && hour > 0 && (look[c] -= dt) < 0) { look[c] = 0.5f; middle[c] = Find(c) ?? middle[c]; } // twice a second: away from water in a hatch none is found
             shown[c] = Mathf.MoveTowards(shown[c], away < 22 ? hour : 0, dt * 0.5f);
             // They are never drawn smaller than a pixel or two, so from far off the cloud would run together into one white patch.
-            if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30) Draw(c);
+            if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30)
+            {
+                Draw(c);
+                // Seen from the bank with any rod, once a cloud: the notebook writes the hatch down (Met). Not before the first fish is kept: the journey begins in a hatch, and the float is learned first.
+                if (!told[c] && shown[c] > 0.6f && Hint.Told("notebook") && Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
+                {
+                    told[c] = true;
+                    Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 플라이 낚싯대(야영지 받침)에서 휠로 파리를 고르세요");
+                }
+            }
         }
     }
 
@@ -56,12 +66,7 @@ public class Midges : Creature
             // In a hatch they come off the water itself: over it, low, where the fish rise to them.
             if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
             {
-                if (g < -0.5f && Wildlife.Kind(p) != 0 && Flat(p, middle[1 - c]) > 5)
-                {
-                    // Seen from the bank with any rod: the words come here too, not only to the fly rod, and the notebook writes the hatch down (Met).
-                    Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 플라이 낚싯대(야영지 받침)에서 휠로 파리를 고르세요");
-                    shown[c] = 0; return new Vector3(p.x, still + 0.9f, p.z);
-                }
+                if (g < -0.5f && Wildlife.Kind(p) != 0 && Flat(p, middle[1 - c]) > 5) { (shown[c], told[c]) = (0, false); return new Vector3(p.x, still + 0.9f, p.z); }
                 continue;
             }
             if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z); }

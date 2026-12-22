@@ -573,7 +573,7 @@ public class FishingTests
 
     /// A light quick fish swims at the angler faster than the reel takes line in. Winding all the while, the slack does not throw the hook:
     /// the 0.15 kg 산천어 with the simple hand (strike, then reel whenever the tension is under 7) lands 95 of 100 at least. Let the reel go
-    /// for 2.5 s with the line slack, and the hook comes out as before.
+    /// for 2.5 s with the line slack, and the hook comes out as before, also when the reel is touched in between.
     [Test]
     public void WindingTheSlackDoesNotThrowTheHook()
     {
@@ -603,6 +603,20 @@ public class FishingTests
         a.Rod = _ => near;
         a.Run(3.5f, () => a.Sim.Fish != FishState.Hooked);
         Assert.That(threw, Is.True, $"slack 2.5 s without winding throws the hook: {a.Summary}");
+
+        // A touch of the reel now and then does not make good the slack; winding without a stop, the hook stays in.
+        float Out(System.Func<float, bool> wind)
+        {
+            var b = new Angler(60, 2);
+            b.Hook(1.2f, 12);
+            bool off = false;
+            b.Sim.Happened += e => off |= e == FishingEvent.ThrewHook;
+            float t = 0;
+            for (; t < 8 && !off; t += 1 / 60f) b.Sim.Tick(1 / 60f, b.Sim.FishPosition + Vector3.up * 2, 0, wind(t) ? 0.95f : 0); // the rod kept over the fish: slack all the while
+            return off ? t : float.PositiveInfinity;
+        }
+        Assert.That(Out(t => t % 1 > 0.9f), Is.InRange(2.5f, 3), "the reel touched for 0.1 s in each second");
+        Assert.That(Out(_ => true), Is.EqualTo(float.PositiveInfinity), "winding all the while");
     }
 
     static readonly System.Reflection.FieldInfo CapFloat = typeof(FishingSim).GetField("capFloat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

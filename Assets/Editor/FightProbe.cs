@@ -66,8 +66,8 @@ public static class FightProbe
     /// the bait's lying there to the take, how long the take may be struck, and the length of the fight.
     public static void Rates()
     {
-        // The reel let go with the rod held over the fish: how long the line hangs slack before the hook is out, and with the reel touched for a tenth of a second in every second.
-        foreach (bool touched in new[] { false, true })
+        // The reel let go with the rod held over the fish: how long the line hangs slack before the hook is out, with the reel touched for a tenth of a second in every second, and wound all the while.
+        foreach (float touched in new[] { 0, 0.1f, 1 })
             foreach (int rate in new[] { 30, 60, 120 })
             {
                 float sum = 0, longest = 0; int threw = 0;
@@ -83,10 +83,10 @@ public static class FightProbe
                     bool off = false;
                     sim.Happened += e => off |= e == FishingEvent.ThrewHook;
                     float t = 0;
-                    for (; t < 8 && !off; t += 1f / rate) sim.Tick(1f / rate, sim.FishPosition + Vector3.up * 2, 0, touched && t % 1 > 0.9f ? Angler.Winding : 0);
+                    for (; t < 8 && !off; t += 1f / rate) sim.Tick(1f / rate, sim.FishPosition + Vector3.up * 2, 0, t % 1 >= 1 - touched ? Angler.Winding : 0);
                     if (off) { threw++; sum += t; longest = Mathf.Max(longest, t); }
                 }
-                Debug.Log($"RATES slack at {rate}{(touched ? ", the reel touched each second" : "")}: hook out {threw} of 20 after {sum / Mathf.Max(1, threw):0.00} s, at most {longest:0.00} s");
+                Debug.Log($"RATES slack at {rate}{(touched > 0 ? $", wound {touched} s in each second" : "")}: hook out {threw} of 20 after {sum / Mathf.Max(1, threw):0.00} s, at most {longest:0.00} s");
             }
         foreach (var s in Species.All)
             foreach (var h in s.haunts.Where(h => h.large > 0).GroupBy(h => h.ledger).Select(g => g.First()))

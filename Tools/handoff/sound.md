@@ -222,6 +222,8 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - Midday: on land below 300 m, 10:00 to 16:30, sun over 0.5, no rain, wind under 5, every 70 to 200 s a bee passes 1.2 to 3 m off (Ambience/bee: one 2.8 s pass from an NPS recording, public domain; pitch 0.88 to 1.15). The hours from 9 to 17 had only sparse birds and wind before.
 - Plunge pool: within 30 m of where the fall lands (full from 10 m) the spray settling on the stones round it patters under the roar (Rain/stone, the same thing physically), 0.4 at most, by the brook's flow (none below 0.4, full at 1.4).
 - Rain on the boat: out on the lake the rain on water stood at the nearest shore, far off and faint; now on the water it is all round the listener (spread 180). In the boat its boards drum as a roof does (Rain/roof at the boat, 0.55 of the rain).
+- After rain on rock (the tarn, the heights, steep ground): while the ground stays wet (Weather.Wet 0.2 to 0.8) and the rain has stopped, little runnels trickle all round (Stream/trickle at 1.45 pitch, up to 0.3 by how rocky it is). RainBuilder one line.
+- Music and the night ledger: the duck under a pluck now goes down in 0.5 s instead of 3 (the first tings were under a full piece), back over 3 s; and the late-evening dusk moment does not begin while a ledger is out.
 - Not added: frogs (no fitting free recording of the species of the place; the NPS ones are American), midge hum and damselfly wings (inaudible at the distances they are shown).
 
 ## Merging

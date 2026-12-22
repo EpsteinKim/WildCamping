@@ -360,7 +360,7 @@ public class Rower : Chore
         Under = null;
         var feet = transform.position;
         feet.y = Mathf.Max(feet.y, boat.Sim.Ground(feet) + 0.03f);
-        transform.position = feet;
+        transform.position = Walker.Free(feet); // the boat was drawn up through stones, the feet with it
         eye.localPosition = Vector3.up * Camper.Standing;
         body.enabled = true;
         walker.Seated = false;

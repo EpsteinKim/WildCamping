@@ -559,12 +559,12 @@ public static class StreamBuilder
                     var away = (p - Brook.Place(0, Brook.Landing)).normalized;
                     if (r == 0) away = Brook.Face;
                     // The water under the fall heaves.
-                    float boil = Ease(4.5f, 1, from), lift = boil * 0.16f + (Noise(p.x * 1.3f, p.y * 1.3f) - 0.5f) * 0.22f * Ease(6, 1.5f, from);
+                    float boil = Ease(4.5f, 1, from), lift = boil * 0.26f + (Noise(p.x * 1.3f, p.y * 1.3f) - 0.5f) * 0.22f * Ease(6, 1.5f, from);
                     s.points.Add(new Vector3(p.x, Brook.Floor + lift, p.y));
                     s.normals.Add(Vector3.up);
                     s.tangents.Add(new Vector4(away.x, 0, away.y, 1));
                     s.uvs.Add(new Vector2(a * 24f / around, from));
-                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(3.4f, 1.4f, from), 0.62f * Ease(8, 2.5f, from));
+                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(4.4f, 2.2f, from), 0.7f * Ease(8, 3, from));
                     // Towards the outflow it draws together and the sheet of the stream takes over.
                     s.colours.Add(new Color(speed / 5, white, 1, 1));
                 }

@@ -27,7 +27,7 @@ public static class ShoreCheck
     public static void Lake() => Look("feet", "along", "fir", "wrack", "drift");
     public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
     public static void Timber() => Look("wood", "fir", "bay", "wood-evening");
-    public static void Pool() => Look("plunge", "edge", "outflow", "spray", "outflow-evening");
+    public static void Pool() => Look("plunge", "foot", "outflow", "spray", "foot-evening");
     /// A dark box 45 cm long and a white one, 15 cm down and 4 m from the eye: the dark one must be seen by day. After the @ the water's absorptionDistance to try.
     public static void Boxes() => Look("tarnbox", "pondbox@12", "sunkbox");
     /// The lake where clear water shows the bed.
@@ -127,6 +127,7 @@ public static class ShoreCheck
             case "tarnbox": return Box(TarnBuilder.Camp, Tarn.Centre, Tarn.Level);
             case "pondbox": return Box(Sites.Pond + new Vector2(-7, -14), Sites.Pond, Sites.PondLevel);
             case "sunkbox": return Box(Brook.Place(-6, 20), Brook.Place(4, 14.5f), Brook.Floor);
+            case "foot": return (On(Brook.Place(-9, 16.5f)), Water(Brook.Place(0, Brook.Landing), Brook.Floor));
             case "outflow": var o = Brook.Place(-3.5f, Brook.PoolOut + Brook.PoolLong + 1); return (On(o), Water(Brook.Place(-0.5f, Brook.PoolOut + Brook.PoolLong - 1.5f), Brook.Floor));
             case "edge": return (On(Brook.Place(-9.6f, 15.5f)), Water(Brook.Place(-6.5f, 14), Brook.Floor));
             case "spray": var w = Brook.Place(4, Brook.PoolOut + 5); return (new Vector3(w.x, Brook.Floor + 1.7f, w.y), Water(Brook.Place(-6, 1), Brook.Floor + 3));
@@ -216,6 +217,9 @@ public static class ShoreCheck
         int n = 1;
         while (Directory.Exists(folder = $"Logs/shore/{n:00}")) n++;
         Directory.CreateDirectory(folder);
+        // Asked for once: no frame ends here, and what is asked for again would be painted over itself until water and mist are a wall.
+        Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
+        if (names.Any(n => n[0] is 'p' or 'r' or 'o' or 's' or 'e' or 'f' && !n.StartsWith("feet"))) Tell(fall, "Draw", 20f);
         foreach (var name in names)
         {
             var (from, to) = views[name];
@@ -245,15 +249,13 @@ public static class ShoreCheck
             var plants = ShallowsCheck.Plant(shallows, from);
             for (int i = 0; i < 28; i++)
             {
+                // The game makes the light of the sky anew twice a second. Here no time passes: without asking, all shade is black.
+                if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
                 float time = 37 + i / 60f;
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 grow.Invoke(cover, null);
-                if (name[0] is 'p' or 'r' or 'o' or 's' or 'e')
-                {
-                    Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
-                    Tell(fall, "Draw", 1000f); // the sheets alone: the mist needs the frames of a running game, here it is a grey wall
-                }
                 cam.Render();
+                AsyncGPUReadback.WaitAllRequests();
             }
             Object.DestroyImmediate(plants);
             Object.DestroyImmediate(boxes);

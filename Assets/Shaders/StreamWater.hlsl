@@ -78,6 +78,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     rings += RiseRings(p) * 3.5;
 #ifdef WARM
     rings += WarmRings(p);
+#else
+    // Waves run out from where the fall lands and are gone before the banks, where the rings of rising fish are looked for. In the pool uv0.y is the way from there.
+    UNITY_BRANCH if (pool)
+    {
+        float from = input.texCoord0.y;
+        rings += normalize(input.tangentToWorld[0].xyz) * (sin(from * 6.5 - _Brook.y * 6 + big.z * 5) * 0.3 * smoothstep(7.5, 2, from) * calm);
+    }
 #endif
     float3 normal = normalize(n - aside * slope.x - along * slope.y - rings * 0.6);
 

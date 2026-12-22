@@ -1,0 +1,24 @@
+# notebook: what a player learns, and why go fishing again tomorrow
+
+One game day is 40 minutes of play. Weather, hatches, moon and feeding grounds come from the clock alone, so the days below are the same in every journey.
+
+## Before this work (integrate ab2fa51)
+- **Day 1 (40 min).** Learns the float, the first trout or minnow, letting go, that the notebook exists. The notebook has thirteen outlines and a map: reasons enough.
+- **Day 3 (2 h).** First rain (day 2, 13 to 17 h), the brook in spate, midge and mayfly hatches, the old trout rolling, lures and flies. Each is explained by one hint that stays 6 to 9 seconds, once in the life of the save. The notebook writes none of it down: it has only what was landed, by kind.
+- **Day 7 (4 h 40).** Most kinds that bite by day are met. Full moon on day 8 and the first crucian spawn on day 10 are announced once; a player asleep or looking elsewhere never hears of them. "omen rain" was told on the evening of day 2 and never again, so from day 3 the evening sky is there to be read but nothing tells the player that they could. **Here the reasons run out:** every sign has been used up, the book looks the same whether one opens it at dawn or dusk, and nothing in it is about tomorrow.
+- **Day 20 (13 h).** What is left is the taimen, the eel (nights when the brook is up), old fish that come back after 30 days, new moon on day 23, second spawn on day 21. The player cannot know that any of these are near. The eel was not even in the book: landed, it left no trace.
+
+Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint; (3) patterns over days (before rain, where they gather after rain or in wind, which fly in which hatch) are never drawn together; (4) no eel; (5) an old fish's page says that it exists, not when it was seen.
+
+## First round: the first leaf (Diary), the eel's page
+- `Diary` (Fishing assembly) keeps `Seen`, sightings by hint key and hour, once a day each, saved as part "diary". It is fed by `Hint.Met`, raised on every `Hint.Once`, also when the words were said long ago; so a sign counts each evening it is there. **The keys are load-bearing:** "omen rain", "omen mist", "omen spawn", "crucian spawn", "crucian hungry", "ground <Ground>", "old <kind>", "old <kind> on", "hatch", "spate", "pressure".
+- The book is now: the days, the map (`Notebook.MapAt` = 1, moved forward from the end), then the fish, two on a page instead of three (small writing was some 14 px high at 1280x720). The first leaf:
+  - Left, "지난 며칠": what was landed by place, first or biggest of a kind, up to three things seen. Works from the catches of old saves.
+  - Right, "내일" from 17:00, "오늘" before it: only from signs seen the evening before, with what this angler knows to do about them (fly for a midge dawn once matched twice; the crucian's hour once a spawn was seen; the eel once one was landed; the new moon up to six days ahead once a catfish was landed; the lost old fish's return). An evening without high cloud says "내일 비는 없겠다" once the rain sign is known.
+  - "물가에서 알게 된 것": before and after rain (three fish on two days), the grounds after rain and in wind (seen on two such days), fly by hatch (two fish), the spawn, the spate, pressure. In old saves the last three come from the hints told.
+  - "큰 놈": when each old fish was seen or lost, and its clues, which left the trout's page.
+- The eel has a drawing (`make_notebook.py ... eel`) and a page.
+- **Needs WorldBuilder.Build** (PlacesBuilder.Drawings): `Notebook.Kinds` has 14 entries, a scene from before has 13 drawings and the eel would take the old char's.
+- Tests: DiaryTests, with a save from before the diary. Pictures: `Tools/unity.sh NotebookCheck.Pages "NOTEBOOK SEEN"` (spread-1 evening, 8 morning, 9 first evening; the map is not drawn there).
+- In the built game, not done: `Tools/check_species.sh notebook`, `Tools/check_polish.sh <name> map map2`, FrameCheck's notebook step (all three adjusted to the new order). Look for: J and N with a pad, reading the first leaf at dusk, a sign written the evening it is seen.
+- Weak: a day with two places repeats the weather; the leaf does not say where unmet kinds were glimpsed.

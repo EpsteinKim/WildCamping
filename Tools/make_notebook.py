@@ -8,7 +8,8 @@ W, H = 1280, 640
 PAPER = np.array([.86, .82, .73])
 # file, model, strength of the wash, tint, scars
 DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0),
-            ('masu', 'masu', .8, (1, 1, 1), 0), ('lenok', 'lenok', .85, (1, 1, 1), 0), ('mandarin', 'mandarin', .9, (1, 1, 1), 0), ('carp', 'carp', .85, (1, 1, 1), 0), ('crucian', 'crucian', .85, (1, 1, 1), 0), ('smelt', 'smelt', .7, (1, 1, 1), 0), ('taimen', 'taimen', .9, (1, 1, 1), 0)]
+            ('masu', 'masu', .8, (1, 1, 1), 0), ('lenok', 'lenok', .85, (1, 1, 1), 0), ('mandarin', 'mandarin', .9, (1, 1, 1), 0), ('carp', 'carp', .85, (1, 1, 1), 0), ('crucian', 'crucian', .85, (1, 1, 1), 0), ('smelt', 'smelt', .7, (1, 1, 1), 0), ('taimen', 'taimen', .9, (1, 1, 1), 0),
+            ('eel', 'eel', .9, (1, 1, 1), 0)]
 only = sys.argv[sys.argv.index('--') + 2:]
 scene = bpy.context.scene
 
@@ -29,6 +30,9 @@ def render(model):
     parts = [o for o in bpy.data.objects if o.type == 'MESH']
     fish = next(o for o in parts if o.name.endswith('LOD0'))
     for o in parts: o.hide_render = o != fish
+    if model == 'eel':  # straight it is only a line: drawn winding, as it goes
+        ys = [v.co.y for v in fish.data.vertices]; low_y, long = min(ys), max(ys) - min(ys)
+        for v in fish.data.vertices: u = (v.co.y - low_y) / long; v.co.z = v.co.z * math.sqrt(max(0, 1 - max(0, (u - .88) / .12) ** 2)) + long * .055 * math.sin(u * 2 * math.pi * 1.25) * min(1, u * 3)
     m = bpy.data.materials.new('look'); m.use_nodes = True; t = m.node_tree
     i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{art}/{model}_d.jpg')
     b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .9

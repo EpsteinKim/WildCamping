@@ -123,7 +123,7 @@ public class SketchMap : MonoBehaviour
         double hours = Save.Clock();
         var sky = Weather.Now;
         string weather = sky.Rain > 0.5f ? "비" : sky.Rain > 0.05f ? "이슬비" : Day.Mist > 0.4f ? "안개" : sky.Steam > 0.3f ? "비 갠 뒤" : sky.Cloud > 0.5f ? "흐림" : Day.IsNight ? "별 많음" : "맑음";
-        return $"{(int)(hours / 24) + 1}일째 {Notebook.PartOf(hours)}, {weather}";
+        return $"{(int)(hours / 24) + 1}일째 {Diary.PartOf(hours)}, {weather}";
     }
 
     // --- the drawing

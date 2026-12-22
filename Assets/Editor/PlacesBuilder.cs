@@ -112,7 +112,8 @@ public static class PlacesBuilder
         return (top, bottom);
     }
 
-    static void Notes(GameObject player)
+    /// The drawing of each kind, its empty outline, and where its ink lies.
+    public static void Drawings(Notebook book)
     {
         Texture2D Drawing(string name)
         {
@@ -122,11 +123,16 @@ public static class PlacesBuilder
             if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
-        var book = player.AddComponent<Notebook>();
         var names = Notebook.Kinds.Select(k => k == Species.Old ? "old_char" : Species.Of(k).model).ToArray();
         book.drawings = names.Select(Drawing).ToArray();
         book.outlines = names.Select(n => Drawing(n + "_outline")).ToArray();
         (book.inkTop, book.inkBottom) = Ink(names);
+    }
+
+    static void Notes(GameObject player)
+    {
+        var book = player.AddComponent<Notebook>();
+        Drawings(book);
         book.leaf = AssetDatabase.LoadAssetAtPath<Material>(World + "page_7.mat");
         book.cover = Plain("notebook_cover", new Color(0.32f, 0.18f, 0.095f), 0.35f);
         book.cover.SetFloat("_DoubleSidedEnable", 1);

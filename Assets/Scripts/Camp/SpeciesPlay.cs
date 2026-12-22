@@ -224,9 +224,9 @@ public static partial class CampLifePlay
             yield return Wait(1);
             bool Shown() => On<Notebook>().Body && On<Notebook>().Body.gameObject.activeInHierarchy;
             yield return Press(Key.N); yield return Wait(2);
-            for (int i = 0; i <= Notebook.Spreads; i++)
+            for (int i = 0; i < Notebook.Spreads; i++)
             {
-                Expect(Shown(), i < Notebook.Spreads ? $"spread {i + 1} of the fish" : "the map after them");
+                Expect(Shown(), $"spread {i + 1}");
                 yield return Big($"notebook-{i + 1}", 1);
                 yield return Press(Key.E); yield return Wait(1);
             }

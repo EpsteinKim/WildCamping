@@ -246,6 +246,7 @@ public class Fish : MonoBehaviour
     /// `byNeck`: `at` is where a hand grips it behind the head (Neck), not the mouth: so an eel is held.
     public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false)
     {
+        Veil(0); // in the hand nothing veils it; a fish kept in the hands by a way that skipped Angler's own Veil(0) kept the water's dark (a black flank)
         float below = Length * 0.45f;
         if (!hanging)
         {
@@ -311,6 +312,7 @@ public class Fish : MonoBehaviour
     /// `curl`: degrees at each joint, all one way, as a fish lying in a net's bag is bent by it; it then starts afresh each time (no kick).
     public void Carry(Vector3 at, Quaternion lie, float dt, float curl = 0)
     {
+        Veil(0);
         if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
         Life = Mathf.Exp(-hung / 25);

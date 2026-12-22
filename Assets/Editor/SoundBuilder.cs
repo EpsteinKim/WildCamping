@@ -33,6 +33,7 @@ public static class SoundBuilder
         var side = place.gameObject.AddComponent<Waterside>();
         (side.glide, side.ripple, side.reeds, side.ridge) = (Clip("Water/glide"), Clip("Stream/trickle"), Clip("Water/reeds"), Clip("Ambience/ridge"));
         side.blades = Takes("Water/reed");
+        side.spray = Clip("Rain/stone");
         (side.ravens, side.barks, side.clacks) = (Takes("Ambience/raven"), Takes("Ambience/deer"), Takes("Stream/clack"));
         place.gameObject.AddComponent<FishWater>().marks = Enum.GetNames(typeof(FishWater.Mark)).Select(m => new FishWater.Set { takes = Takes("Rise/" + m.ToLower()) }).ToArray();
 

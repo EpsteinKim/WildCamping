@@ -211,6 +211,11 @@ Angler (where the ledger tip is knocked and drawn round) now says `Bell(knock, p
 - Skipped: the nymph take (TackleSound.Bump, a knock felt in the rod, no splash) already fits "a tick with no splash"; the indicator has no motion of its own that would sound. The moon phases change nothing that moves or touches; nothing to add.
 Compile and unit tests (201) only.
 
+## Places and hours, 2026-12-22: the waiting and the night ledger
+Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at rest had one even chuckle whatever the wind; the tarn has few layers and nothing that changes with the hour but the wind; at night music did not step back for plucks and the lantern loop was 8 s.
+- 9709f75: Music.Fighting includes Nibbling (the piece ducks to 35 % while a fish is at the bait, so plucks and the ledger's bell come through). The lantern hiss is 40 s with an unsteady flutter. make_audio keeps the old lantern's random draws in its place so that every other file comes out byte for byte as before; new blocks go at the end of kinds().
+- FishingSounds.Waiting: with the float or ledger out, nothing at the bait and the hands still, every 18 to 50 s (oftener in a wind) one small sound at the angler's end: on the ledger half the time the rod creaking in its rest (Fishing/restcreak), in a gust over 0.35 the line flicking the blank (Fishing/linetick), else one click of the reel's pawl as the line settles (Fishing/pawl). 0.25 to 0.5, never at the float, held off 8 s after any pluck or action. Not with the fly rod (it is held and worked).
+
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.
 - Lines in files of others: Wildlife (enum: FishBolt, FishDimple), Holding.Scatter (says FishBolt), Signs (two FishDimple), Angler.Kilograms, AnglerTackle (FlyCast, TackleSound.Take in Took), Stream.Nearest (one factor), Tarn (loudness of the lapping), HotStone (its own sizzling taken out), StoneBuilder, ShallowsBuilder, RainBuilder, CampLifeBuilder.

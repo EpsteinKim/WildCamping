@@ -20,6 +20,8 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] tings;
     // The eel: it never breaks the surface; a heavy slow thump comes up the line, and in the hand it slithers.
     public AudioClip[] thumps, slithers;
+    // While waiting: the line flicking the blank in a gust, the rod creaking in its rest, a click of the reel as the line settles.
+    public AudioClip[] lineTicks, restCreaks, pawls;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
 
@@ -222,6 +224,7 @@ public class FishingSounds : MonoBehaviour
         LureAtWork(dt, level, inHand);
         AtTheBank(dt, fight);
         Boring(dt, fight);
+        Waiting(dt);
         BaitOn(dt);
         Hanging(dt);
         InTheWater(dt, fight);
@@ -337,7 +340,21 @@ public class FishingSounds : MonoBehaviour
         Voices.Run(ripping, waking < 0.02f ? 0 : level * Mathf.Lerp(0.1f, 0.6f, waking) * Mathf.Clamp(Mathf.Sqrt(angler.Kilograms), 0.4f, 1.3f));
     }
 
-    float bored = 1;
+    float bored = 1, idle = 20;
+
+    /// The quiet of waiting has its own small sounds, all at the angler's end of the line and rare; none while a fish is at the bait or for a while after.
+    void Waiting(float dt)
+    {
+        bool quiet = angler.isActiveAndEnabled && splashed && !sim.LineBroken && sim.Fish is FishState.None or FishState.Approaching && !angler.Reel && !angler.Hold && angler.Way != Tackle.Fly;
+        if (!quiet) { idle = Mathf.Max(idle, 8); return; }
+        if ((idle -= dt) > 0) return;
+        float gust = Mathf.Clamp01(Wind.Gust(transform.position) * Wind.Force / Wind.Speed);
+        idle = Random.Range(18f, 50f) / Mathf.Lerp(0.8f, 1.6f, gust);
+        var tip = sim.Line[0];
+        if (sim.Ledger && Random.value < 0.5f) Voices.Play(restCreaks, Vector3.Lerp(tip, transform.position, 0.8f), Mathf.Lerp(0.25f, 0.5f, gust), 1.5f, 1, 0.08f);
+        else if (gust > 0.35f) Voices.Play(lineTicks, Vector3.Lerp(Hand, tip, 0.3f), Mathf.Lerp(0.25f, 0.5f, gust), 1.2f, 1, 0.1f);
+        else Felt(pawls, 0.35f, 1, 0.08f);
+    }
 
     /// An eel on the line bores for the bottom: slow heavy head-shakes felt in the rod, as hard as the line is loaded.
     void Boring(float dt, bool fight)

@@ -806,9 +806,7 @@ def kinds():
         x = put(silence(0.4), wood(rng.uniform(2.2, 3), 0.35, 0.35), 0, 0.8)
         save(f"Steps/log_{i}", edges(put(x, crunch(rng.uniform(0.08, 0.14), 14, 900, 5000), 0.005, 0.35), 0.002, 0.06), -23)
     # The lantern burning: a thin, even hiss with the flame's slow flutter in it. Loops: the noise is circular.
-    t = np.arange(8 * SR) / SR
-    flutter = 0.8 + 0.12 * np.sin(2 * np.pi * t / 2) + 0.08 * np.sin(2 * np.pi * 3 * t / 8 + 1)
-    save("Camp/lantern", noise(8, 2500, 9000, 2) * flutter + 0.3 * noise(8, 300, 900) * flutter, -36, loop=True)
+    noise(8, 2500, 9000, 2), noise(8, 300, 900), rng.random(8 * SR), rng.random(8 * SR)  # the first lantern's draws and its dither, so that what follows comes out as before; the lantern is made at the end
     # A catfish sucks in the bottom bait: a low gulp, felt in the rod more than heard.
     for i in range(3):
         x = put(silence(0.6), bubble(rng.uniform(70, 110), 0.4, 0.09, 0.5), 0)
@@ -886,6 +884,16 @@ def kinds():
     # Fly tying: thread running off the bobbin round a hook shank, a soft whirring rasp at the bobbin's turn rate. Loops.
     t = np.arange(3 * SR) / SR
     save("Camp/thread", noise(3, 1500, 6000, 2) * (0.5 + 0.5 * np.sin(2 * np.pi * 4 / 3 * t) ** 2) * 0.5 + 0.15 * noise(3, 400, 1200), -36, loop=True)  # 4 turns in the loop, near the bobbin's 1.43 a second
+
+    # The lantern: 40 s and an unsteady flutter, so one sitting by it all evening never hears it come round.
+    flutter = 0.8 + 0.15 * noise(40, 0.2, 1.2, 2) / 3
+    save("Camp/lantern", noise(40, 2500, 9000, 2) * flutter + 0.3 * noise(40, 300, 900) * flutter, -36, loop=True)
+    # The small sounds of waiting: line flicked against the blank by a gust, the rod creaking in its forked rest, one click of the reel's pawl.
+    for i in range(3):
+        x = put(silence(0.3), ring([rng.uniform(3600, 4800), 7400], [0.004, 0.002], [1, 0.4], 0.05), 0, 0.6)
+        save(f"Fishing/linetick_{i}", edges(put(x, noise(0.08, 2500, 8000) * fade(0.08, 0.02) * 0.15, 0.005), 0.0005, 0.05), -34)
+    for i in range(3): save(f"Fishing/restcreak_{i}", edges(creak(rng.uniform(0.2, 0.35), rng.uniform(25, 40), rng.uniform(45, 70), (380, 860, 1500)), 0.01, 0.08), -33)
+    for i in range(3): save(f"Fishing/pawl_{i}", edges(put(silence(0.2), ring(np.array([2100, 3900, 6300]) * rng.uniform(0.97, 1.03), [0.004, 0.0025, 0.0015], [1, 0.8, 0.7], 0.04), 0), 0.0002, 0.03), -34)
 
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):

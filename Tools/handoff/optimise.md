@@ -85,6 +85,14 @@ GPU busy (ms of 16.7), 저녁, 12-17 check_all과 같은 순서로 열한 곳:
 - `sample`처럼 1ms마다 멈추는 도구는 긴 프레임을 스스로 만든다. 개발 빌드도 그 자체로 2프레임에 한 번 33ms라 크기가 아니라 무엇이 들었는지만 본다.
 - Bench 새 스위치: `-try shadow16`, `shadowlow`(실행 중 바꾸면 깨짐), `coverlod:6/14`, `beyond:Far trees=900`, `-dispatch`(렌더러를 켤 때 드는 메인 스레드 시간).
 
+## 2026-12-22: 정상의 868ms 멈춤, 야영지와 풀밭이 무거워진 것 (재지 못함)
+- 근거: integrate e15e5ef 빌드의 bench(agent-acd6f78e00af3e3b8/Logs/bench-1222.txt). top 자리 243번째 프레임 868ms(FinishFrameRendering 849ms), 다음 99ms, 둘레에 32~33ms 아홉. 그때 compile.py가 돌았다.
+- 다시 재려 했지만 맥이 스왑 중이었다(13GB 넘게 쓰고 초당 수천 번 들고 남). 그런 때 잰 값은 쓸모가 없어 재지 않았다.
+- 준비해 둔 것(이 작업 폴더): Builds/Before1221.app(d0e00ff, 12-21 숫자의 빌드), Builds/WildCamping.app(integrate 94541a0). 맥이 조용할 때 바로 잰다:
+  `APP=Builds/Before1221.app,Builds/WildCamping.app ROUNDS=2 ./bench.sh -s -views camp,meadow,deep,top` (GPU busy를 번갈아), 그리고 `./bench.sh -s -views top` 서너 번(SLOW 줄).
+- 야영지와 풀밭의 첫 후보: f80caee에서 호수 고리 데칼을 512에서 2048로(호수가 보이는 자리마다 물 변형 텍스처가 16배). `-try 'on:Lake.WaterSurface.deformationRes=Resolution512'`로 값을 보고, 크면 고리가 보이는 거리만 지키는 방법(예: decalRegionSize를 줄이고 1024)을 찾는다. 그 밖에 399aff5(비 오는 물), 1cec431(개울 고리), 75cac7a(가까운 고리).
+- 정상 멈춤의 후보: 처음 보는 셰이더 변형(12-21 개발 빌드에서 Shader.CreateGPUProgram이 같은 단계에 나옴). 849ms는 물 표면처럼 큰 셰이더를 처음 그릴 때의 크기다. bench의 카메라만 옮기므로 플레이어 몸은 집에 있어 산정 호수 물(Tarn.cs, 700m 안에서 켬)은 켜지지 않는다. 재현되면 개발 빌드(Builder.MacDev)로 같은 자리를 재 표식을 본다.
+
 ## 확인하지 못한 것
 - **모닥불과 오두막 등불의 새 모습.** 불꽃, 장작 빛깔, 물방울 반짝임, 등불을 property block에서 재질로 옮겼는데 켜진 것을 사진으로 보지 못했다(촬영 중에 멈춤). `Tools/check_polish.sh <이름> fire fire2`로 본다. 이상하면 afc7624를 되돌린다.
 - 낚싯대: 물고기와 싸우는 사진에서 휘고 잔상이 없다. 아주 세게 휜 것과 그림자는 사진에 없었다.

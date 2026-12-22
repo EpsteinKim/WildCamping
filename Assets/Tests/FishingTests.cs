@@ -550,4 +550,24 @@ public class FishingTests
         Assert.That(furthest, Is.LessThan(2));
         Assert.That(netted, Is.EqualTo(seen), $"snagged {snagged}, lost otherwise {other}");
     }
+
+    /// The great fish of the game are not lost for resting the reel a minute with the spent fish at the sunk net.
+    [Test]
+    public void ASpentGreatFishWaitsAtTheNet([Values(Species.Old, Species.Taimen)] string kind)
+    {
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            var a = new Angler(60, seed);
+            a.Sim.NetOnly = true;
+            a.Sim.Bottom = 2;
+            a.Sim.Hook(new Vector3(Tip.x, -1, Tip.z + 9), 5, 31, Species.Of(kind).nature);
+            a.Reel = 0.8f;
+            a.Run(300, () => a.Sim.Stamina <= 0.2f || a.Sim.Fish != FishState.Hooked);
+            Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Hooked), $"seed {seed}: spent, {a.Summary}");
+            a.Sim.Net = new Vector3(Tip.x, 0.015f, Tip.z - 0.5f);
+            a.Reel = 0;
+            a.Run(60, () => a.Sim.Fish != FishState.Hooked);
+            Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Hooked).Or.EqualTo(FishState.Landed), $"seed {seed}: {a.Summary}");
+        }
+    }
 }

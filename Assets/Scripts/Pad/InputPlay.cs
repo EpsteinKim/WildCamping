@@ -380,11 +380,21 @@ public static class InputPlay
                 walker.Pitch = 10;
                 yield return Wait(2);
                 yield return Shot($"{round}-held");
+                if (round == 0) Behind();
                 int had = camper.FishInBag;
                 yield return Click();
                 yield return Wait(1.5f);
                 Expect(camper.FishInBag == had + 1, $"{how}: kept");
             }
+        }
+
+        /// Names whatever may be the brown blade that stands behind the held fish in play-06 and play-07: everything drawn whose bounds lie on the way to it, smallest first.
+        void Behind()
+        {
+            var cam = Camera.main;
+            var rays = new[] { new Vector2(722, 310), new Vector2(705, 380), new Vector2(702, 440) }.Select(p => cam.ViewportPointToRay(new Vector3(p.x / 1280, 1 - p.y / 720, 0))).ToArray();
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && rays.Any(ray => r.bounds.IntersectRay(ray, out float d) && d < 40)).OrderBy(r => r.bounds.size.sqrMagnitude).Take(40))
+                Log($"behind: {r.transform.root.name} / {r.name}, {r.GetType().Name}, {(r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh ? f.sharedMesh.name : "-")}, {(r.sharedMaterial ? r.sharedMaterial.name : "-")}, seen {r.isVisible}, {r.bounds}");
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

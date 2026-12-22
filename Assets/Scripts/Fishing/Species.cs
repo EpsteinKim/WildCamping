@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -17,6 +18,15 @@ public struct Catch
     public bool released;
     public bool weak; // let go after too long out of the water: it wobbled off
     public string by; // "fly:N" the pattern, "bait:N" the Food, "lure" or "float"; null in saves from before
+
+    /// For the save. The last fish may still be in the hands, neither kept nor let go: it is written as let go, for it never came into the bag, and an old fish written as kept would never be met again.
+    public static List<Catch> Saved(List<Catch> all, bool inHands)
+    {
+        if (!inHands || all.Count == 0) return all;
+        var last = all[^1];
+        last.released = true;
+        return all.SkipLast(1).Append(last).ToList();
+    }
 }
 
 /// What hangs on the line. Plain is the float as it always was, which every fish takes.

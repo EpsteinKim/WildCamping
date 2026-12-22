@@ -150,8 +150,8 @@ public class Camper : MonoBehaviour
         Bend(dt);
         Held[0] = Held[1] = null;
 
-        // With the rod put away the fight would stand still: until it is over nothing in camp is seen, taken up or opened.
-        bool fights = HandsFree && angler && angler.Fighting;
+        // With the rod put away the fight would stand still, and a fish in the hands be gone: until it is over nothing in camp is seen, taken up or opened.
+        bool fights = HandsFree && angler && angler.Engaged;
         if (fights) turn = tab = thermos = false;
         var spot = walker.HandsFull || fights ? null : Looked();
         bool rod = HandsFree && !walker.HandsFull;

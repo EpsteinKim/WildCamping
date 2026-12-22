@@ -207,7 +207,7 @@ public partial class Angler : MonoBehaviour
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
-        Save.Part("catches", () => Catches, list => Catches = (list ?? new()).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them
+        Save.Part("catches", () => Catch.Saved(Catches, Holding && !Kneeling), list => Catches = (list ?? new()).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; })); // older names, as the map now has them
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
@@ -753,6 +753,8 @@ public partial class Angler : MonoBehaviour
         Glow();
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
+        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
+        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
         if (Flying) { ShowFly(dt); return; }
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
@@ -793,8 +795,6 @@ public partial class Angler : MonoBehaviour
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 
         if (Way != Tackle.Float) ShowLure(dt);
-        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
-        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).

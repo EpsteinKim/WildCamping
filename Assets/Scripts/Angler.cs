@@ -253,6 +253,9 @@ public partial class Angler : MonoBehaviour
     {
         switch (e)
         {
+            case FishingEvent.Nibble:
+                if (fish && fish.gameObject.activeSelf) fish.Take(0.4f); // a pluck: the mouth half open
+                break;
             case FishingEvent.Splash:
                 var f = Sim.FloatPosition;
                 splashed = true;
@@ -697,7 +700,8 @@ public partial class Angler : MonoBehaviour
         bool grasps = Big && (Kneeling ? letting < Swims + 0.5f : lift > 0.6f);
         Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / 0.5f);
         if (Kneeling) { ToMouth(n, 1 - Mathf.InverseLerp(Down, Down + 0.35f, letting)); return; }
-        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
+        // Under a float the fish is drawn from the moment it comes to the bait: where the water is clear and shallow it can be watched nosing and plucking at it.
+        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking || Way == Tackle.Float && Sim.Fish is FishState.Approaching or FishState.Nibbling or FishState.Leaving;
         if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
         fish.gameObject.SetActive(alive || Following);
         if (!alive) return;

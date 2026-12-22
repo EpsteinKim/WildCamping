@@ -212,14 +212,14 @@ public class Fish : MonoBehaviour
         }
         Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
         taking = Mathf.MoveTowards(taking, 0, dt / 0.45f);
-        float snap = Mathf.Sin(Mathf.PI * Mathf.Clamp01(1 - taking)) * (taking > 0 ? 1 : 0); // the mouth flies open and shuts on the bait
+        float snap = Mathf.Sin(Mathf.PI * Mathf.Clamp01(1 - taking)) * (taking > 0 ? takeHow : 0); // the mouth flies open and shuts on the bait
         Bend(dt, 900, 0.6f, Mathf.Sin(phase + 1.2f) * strength * 1.5f + shake * 8 - snap * 6, 2 + fight * 5 + 3 * Mathf.Sin(breath + 0.6f) + snap * 28);
         hanging = false;
     }
 
-    float taking;
-    /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little.
-    public void Take() => taking = 1;
+    float taking, takeHow = 1;
+    /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.
+    public void Take(float how = 1) => (taking, takeHow) = (1, how);
 
     /// Held upright in the water with the snout at `at`, looking along `way`: it breathes and lets its tail play.
     public void Rest(Vector3 at, Vector3 way, float dt)

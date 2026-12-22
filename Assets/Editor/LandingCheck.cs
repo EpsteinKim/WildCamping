@@ -388,6 +388,37 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A fish coming to the float's bait in shallow water and plucking at it, seen from the bank as a player standing there would, looking at it.
+    public static void Nibble()
+    {
+        Open(33.5);
+        player.transform.rotation = Quaternion.Euler(0, -90, 0);
+        cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
+        Physics.SyncTransforms();
+        const float dt = 1 / 60f;
+        void Go(float seconds) { for (float t = 0; t < seconds; t += dt) { angler.Tick(dt); hands.Draw(dt); } }
+        Go(1);
+        bool approached = false, nibbled = false;
+        var seen = FishState.None;
+        for (float time = 0; time < 600 && !nibbled; time += dt)
+        {
+            var sim = angler.Sim;
+            if (sim.Fish == FishState.None && sim.LineLength < 1.2f) { angler.Reel = false; angler.Hold = true; Go(0.8f); angler.Hold = false; Go(4.5f); time += 5.3f; Debug.Log($"LANDING cast: \"{angler.Note}\", float {angler.Sim.FloatPosition}"); continue; }
+            angler.Reel = sim.Fish == FishState.None && time % 40 > 38;
+            if (sim.Fish == FishState.Approaching && !approached && Vector3.Distance(sim.FishPosition, sim.HookPosition) < 0.4f)
+            {
+                approached = true;
+                cam.transform.LookAt(sim.FishPosition);
+                Shot("nibble-1-coming", 24, 30);
+                Debug.Log($"LANDING nibble coming: {Of<string>(angler, "kind")}, {Of<float>(angler, "waterAt") - sim.FishPosition.y:0.00} m under, {Vector3.Distance(cam.transform.position, sim.FishPosition):0.0} m off, active {Of<Fish>(angler, "fish").gameObject.activeSelf}");
+            }
+            if (sim.Fish == FishState.Nibbling && !nibbled) { nibbled = true; Go(0.15f); cam.transform.LookAt(angler.Sim.FishPosition); Shot("nibble-2-plucking", 24, 30); }
+            if (sim.Fish != seen) { Debug.Log($"LANDING state {sim.Fish} at {time:0} s, \"{angler.Note}\", float {sim.FloatPosition}"); seen = sim.Fish; }
+            Go(dt);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

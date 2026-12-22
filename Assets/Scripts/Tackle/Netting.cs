@@ -123,7 +123,7 @@ public partial class Angler
     Vector3? NetHoop()
     {
         var grip = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.22f, -0.32f, 0.5f);
-        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized, NetPole, out float bend) is not { } at) { NetBend = 0; return null; }
+        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } at) { NetBend = 0; return null; }
         NetBend = bend;
         // Shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before. Once sunk, a step on does not take it out.
         return GroundAt(at) < waterAt - (netDown ? 0.12f : 0.22f) ? at : null;

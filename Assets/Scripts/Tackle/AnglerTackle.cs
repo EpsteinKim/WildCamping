@@ -57,7 +57,7 @@ public partial class Angler
             wander = Mathf.Max(wander, from);
             if (from < 1.5f && !bot) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
             bool back = wander > 1.6f && from < 0.8f;
-            if (pressed || Reel || back || from < 1.5f && !bot && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (pressed || Reel || back || Rower.Under || from < 1.5f && !bot && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }
@@ -439,7 +439,7 @@ public partial class Angler
     {
         if (Worked is not { } bait || only != null && only != who.name) return null;
         Be(who, weight);
-        (comer, might) = (who, strength);
+        (comer, might, oldOne) = (who, strength, null);
         Begin(from, bait, bold);
         return fish;
     }
@@ -614,8 +614,8 @@ public partial class Angler
         if (pouch && pouch.Open) return;
         if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
         float wheel = Controls.Wheel;
-        if (wheel == 0) return;
-        Ledger = !Ledger;
+        if (wheel == 0 || wheel < 0 == Ledger) return; // down for the lead, up for the float: one long scroll must not change it back and forth
+        Ledger = wheel < 0;
         NewRig();
         Did?.Invoke(TackleSound.Change, tip);
         Say(Ledger ? "봉돌을 달았다. 미끼가 바닥에 눕는다" : "찌를 달았다");
@@ -687,7 +687,6 @@ public partial class Angler
     void TackleTick(float dt, bool pressed)
     {
         ChooseFly();
-        ChooseRig();
         float pace = (transform.position - lastStood).magnitude / dt;
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;

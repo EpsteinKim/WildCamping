@@ -72,7 +72,7 @@ public class Kettle : Chore
         return (sim.Edible ? "E  그릇에 뜨기" : "E  냄비 들기") + more;
     }
 
-    bool Fishable => camper.FishInBag > 0 && pot.Sim.water > 0.3f && !pot.Sim.Has(Food.Fish);
+    bool Fishable => camper.FishInBag > 0 && pot.Sim.pieces.Count < StewSim.Most && pot.Sim.water > 0.3f && !pot.Sim.Has(Food.Fish);
 
     public override void Use(CampSpot spot)
     {

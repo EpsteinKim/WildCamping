@@ -22,6 +22,8 @@ public class Tying : Chore
     bool held;
 
     public override bool Busy => t >= 0;
+    /// Out of the pouch until the fly is done; a save writes them back into it.
+    public Food[] Holds => Busy ? new[] { Food.Feather, Food.Hair } : new Food[0];
     /// By the fire, where there is light and somewhere to sit.
     public bool Here => camper && camper.fire && (camper.fire.transform.position - transform.position).sqrMagnitude < 16;
     Dressing Now => new(Hatches.Shades[shade], Hatches.Sizes[size]);

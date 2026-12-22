@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse " };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "idea " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
@@ -55,33 +55,57 @@ public static class Diary
 
     // ---- the last days
 
-    /// Up to `most` of the latest days on which something was landed or seen, the oldest first.
-    public static List<string> Days(List<Catch> all, int most) =>
-        all.Select(c => Day(c.hours)).Concat(Seen.Select(s => Day(s.hours))).Distinct().OrderByDescending(d => d).Select(d => Of(d, all)).Where(t => t != null).Take(most).Reverse().ToList();
+    /// Up to `most` of the latest days worth a note, the oldest first: today and yesterday whatever they gave, before them only days on which something happened.
+    public static List<string> Days(List<Catch> all, double clock, int most) =>
+        all.Select(c => Day(c.hours)).Concat(Seen.Select(s => Day(s.hours))).Distinct().Where(d => d <= Day(clock)).OrderByDescending(d => d).Select(d => Of(d, all, clock)).Where(t => t != null).Take(most).Reverse().ToList();
 
-    static string Of(int day, List<Catch> all)
+    /// A day begins with what mattered most in it, and its other fish are only counted.
+    static string Of(int day, List<Catch> all, double clock)
     {
+        var met = all.Where(c => Day(c.hours) == day).OrderBy(c => c.hours).ToList();
+        var seen = Seen.Where(s => Day(s.hours) == day).ToList();
+        string When(Catch c) => $"{Sky(c.hours)} {PartOf(c.hours)}{(string.IsNullOrEmpty(c.where) ? "" : " " + c.where)}";
+        static string In(Catch c) => string.IsNullOrEmpty(c.where) ? "" : "에서";
+        static string Count(IEnumerable<Catch> some) => string.Join(", ", some.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Take(3).Select(g => $"{g.Key} {Many(g.Count())}"));
+        bool First(Catch c) => !all.Exists(o => o.kind == c.kind && o.hours < c.hours);
+        bool Biggest(Catch c) => all.Where(o => o.kind == c.kind && o.hours < c.hours).ToList() is { Count: >= 3 } before && before.TrueForAll(o => o.kg * 1.1f < c.kg);
+
+        var best = met.OrderByDescending(c => c.kg).ToList();
+        var away = seen.Where(s => Old(s, out _, out bool on) && on).Select(s => Sight(s, all)).FirstOrDefault(t => t != null)
+            ?? (seen.Exists(s => s.what == "lost near") ? "큰 놈을 발밑까지 끌어왔다가 놓쳤다." : seen.Exists(s => s.what == "lost broke") ? "큰 놈이 줄을 끊고 갔다." : seen.Exists(s => s.what == "lost threw") ? "큰 놈이 걸렸다가 바늘을 털고 갔다." : null);
         var text = new List<string>();
-        var met = all.Where(c => Day(c.hours) == day).ToList();
-        // The two places that gave most, or the biggest fish; as the day went.
-        var places = met.GroupBy(c => c.where).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(c => c.kg)).Take(2).OrderBy(g => g.First().hours).ToList();
-        string sky = null; // said again only when it changed
-        foreach (var place in places)
+        var told = new List<Catch>();
+        if (best.Where(First).Take(1).ToList() is { Count: 1 } first)
         {
-            double when = place.ElementAt(place.Count() / 2).hours;
-            var kinds = place.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Take(3).Select(g => $"{g.Key} {Many(g.Count())}");
-            text.Add($"{(Sky(when) == sky ? "" : Sky(when) + " ")}{PartOf(when)}{(string.IsNullOrEmpty(place.Key) ? "" : $" {place.Key}에서")} {string.Join(", ", kinds)}.");
-            sky = Sky(when);
+            var c = first[0];
+            text.Add(day % 2 == 0 ? $"{c.kind}를 처음 만났다. {When(c)}{In(c)}." : $"{When(c)}{In(c)} 처음 보는 물고기를 낚았다. {c.kind}였다.");
+            told.Add(c);
         }
-        // One word on the best of them: the first of its kind, or bigger than all before it.
-        foreach (var c in places.SelectMany(g => g).OrderByDescending(c => c.kg))
+        if (best.Where(Biggest).Take(1).ToList() is { Count: 1 } big && told.Count == 0)
         {
-            var before = all.Where(o => o.kind == c.kind && o.hours < c.hours).ToList();
-            if (before.Count is > 0 and < 3 || before.Any(o => o.kg >= c.kg)) continue;
-            text.Add(before.Count == 0 ? $"{c.kind}는 처음이었다." : $"이제껏 가장 큰 {c.kind}였다.");
-            break;
+            var c = big[0];
+            text.Add(day % 2 == 0 ? $"이제껏 가장 큰 {c.kind}를 낚았다. {When(c)}{In(c)}." : $"{When(c)}{In(c)} 낚은 {c.kind}가 이제껏 가장 컸다.");
+            told.Add(c);
         }
-        text.AddRange(Seen.Where(s => Day(s.hours) == day).OrderBy(s => s.what.EndsWith(" on") ? 0 : s.what.StartsWith("glimpse ") ? 2 : 1).Select(s => Sight(s, all)).Where(t => t != null).Distinct().Take(met.Count > 0 ? 2 : 3));
+        if (away != null) text.Add(away);
+        var signs = seen.Where(s => !s.what.EndsWith(" on") && !s.what.StartsWith("omen ")).OrderBy(s => s.what.StartsWith("glimpse ") ? 1 : 0).Select(s => Sight(s, all)).Where(t => t != null).Distinct().ToList();
+        if (text.Count == 0 && met.Count >= 6 && met.GroupBy(c => c.where).OrderByDescending(g => g.Count()).First() is var run && run.Count() >= 5)
+        {
+            text.Add($"{When(run.ElementAt(run.Count() / 2))}{In(run.First())} 잇달아 물었다. {Count(run)}.");
+            told.AddRange(run);
+        }
+        if (text.Count == 0 && signs.Count == 0 && day < Day(clock) - 1 && met.Count > 0) return null; // an ordinary day, some time ago
+        var rest = met.Except(told).ToList();
+        if (rest.Count > 0 && text.Count == 0)
+        {
+            var main = rest.GroupBy(c => c.where).OrderByDescending(g => g.Count()).First().ToList();
+            text.Add($"{When(main[main.Count / 2])}{In(main[0])} {Count(main)}.");
+            rest = rest.Except(main).ToList();
+        }
+        if (rest.Count > 0) text.Add($"그 밖에 {Count(rest)}.");
+        if (met.Count == 0 && away == null && day < Day(clock) && seen.Exists(s => s.what == "cast")) text.Add(day % 2 == 0 ? "빈손으로 돌아왔다." : "한 마리도 낚지 못했다.");
+        text.AddRange(signs.Take(text.Count > 1 ? 1 : 2));
+        if (text.Count == 0) text.AddRange(seen.Where(s => s.what.StartsWith("omen ")).Select(s => Sight(s, all)).Where(t => t != null).Take(1)); // the evening sky, when the day had nothing else
         return text.Count == 0 ? null : $"{day + 1}일째. {string.Join(" ", text)}";
     }
 
@@ -194,8 +218,8 @@ public static class Diary
         else if (clock % 24 >= 20 && (Seen.Exists(s => s.what == "omen rain") || told("omen rain")) && !Tomorrow.Rain(clock) && Weather.At(clock) is { Rain: 0, High: < 0.3f, Cloud: < 0.3f }) lines.Add("엷은 구름 없이 저물었다. 내일 비는 없겠다.");
         // Somebody who has had a catfish watches the moon wane.
         if (tomorrow && all.Exists(c => c.kind == Species.Catfish))
-            for (int n = 0; n <= 6; n++)
-                if (Moon.Named((day - 1 + n) * 24 + 21) == "그믐") { lines.Add(n == 0 ? "오늘 밤은 그믐이다. 메기를 노려 볼 만하다." : $"{(n == 1 ? "내일이면" : n == 2 ? "모레면" : $"{n}일 뒤면")} 그믐이다. 메기 밤낚시를 갈 것."); break; }
+            foreach (int n in new[] { 0, 1, 3, 6 })
+                if (Moon.Named((day - 1 + n) * 24 + 21) == "그믐" && (n == 0 || Moon.Named((day - 2 + n) * 24 + 21) != "그믐")) { lines.Add(n == 0 ? "오늘 밤은 그믐이다. 메기를 노려 볼 만하다." : $"{(n == 1 ? "내일이면" : $"{n}일 뒤면")} 그믐이다. 메기 밤낚시를 갈 것."); break; }
         foreach (var last in Seen.Where(s => s.what.StartsWith("old ") && s.what.EndsWith(" on")).GroupBy(s => s.what).Select(g => g.Last()))
         {
             Old(last, out string kind, out _);
@@ -204,5 +228,51 @@ public static class Diary
             lines.Add(back == day ? $"놓친 큰 {kind}가 {name}쯤 제자리로 돌아올 것이다." : $"놓친 큰 {kind}는 아직 나오지 않을 것이다.");
         }
         return lines;
+    }
+
+    static string Riddle(string kind) => kind switch
+    {
+        "열목어" => "폭포를 뛰어오르던 놈",
+        "잉어" => "죽은 나무 사이로 지나가던 넓은 등",
+        "쏘가리" => "바위 곁에서 잔고기를 흩던 놈",
+        "빙어" => "섬 둘레에서 번쩍이던 은빛 떼",
+        Species.Taimen => "호수 한가운데에서 물을 치던 놈",
+        _ => null,
+    };
+
+    /// One thing still open, for an evening that has no sign to tell: another each day, from this angler's own days. `been` are the waters on their map.
+    /// What was written is remembered, so the one longest unwritten comes next; null while there is nothing to go by, or only what was written in the last three days.
+    public static string Idea(List<Catch> all, double clock, Predicate<string> told, IEnumerable<string> been)
+    {
+        if (all.Count == 0) return null;
+        int day = Day(clock) + (OfTomorrow(clock) ? 1 : 0);
+        var ideas = new List<(string key, string text)>();
+        // What showed itself and was never met.
+        foreach (var s in Seen.Where(s => s.what.StartsWith("glimpse ")).GroupBy(s => s.what).Select(g => g.Last()))
+            if (Riddle(s.what[8..]) is { } riddle && !all.Exists(c => c.kind == s.what[8..])) ideas.Add((s.what, $"{riddle}, 무엇이었을까. {PartOf(s.hours)}에 보았으니 그때 다시 가 볼 것."));
+        foreach (var place in been)
+            if (At(place, all) == null) ideas.Add((place, $"{place}에서는 아직 낚은 것이 없다. 하루 잡고 가 볼 것."));
+        foreach (var s in Seen.Where(s => Old(s, out _, out bool on) && !on).GroupBy(s => s.what).Select(g => g.Last()))
+        {
+            Old(s, out string kind, out _);
+            bool met = all.Exists(c => c.kind == kind && c.hours >= s.hours && c.kg > Species.Of(kind).haunts.Max(h => h.large)), fled = Seen.Exists(o => o.what == s.what + " on" && o.hours + Wise.Learnt > clock);
+            if (!met && !fled) ideas.Add((s.what, $"큰 {kind}가 {PartOf(s.hours)}에 구르던 자리, 멀리서 살며시 던져 볼 것."));
+        }
+        // The kinds longest not met, where and when they came.
+        foreach (var g in all.GroupBy(c => c.kind).Where(g => day - Day(g.Max(c => c.hours)) >= 5 && Species.Of(g.Key) is { single: false }).OrderBy(g => g.Max(c => c.hours)).Take(4))
+        {
+            var last = g.OrderBy(c => c.hours).Last();
+            ideas.Add((g.Key, $"{g.Key}를 본 지 {day - Day(last.hours)}일이 되었다. {PartOf(last.hours)}{(string.IsNullOrEmpty(last.where) ? "" : $" {last.where}에서")}{(string.IsNullOrEmpty(last.where) ? "이었다" : "였다")}."));
+        }
+        if (day >= 4 && !all.Exists(c => PartOf(c.hours) == "새벽")) ideas.Add(("dawn", "새벽에는 아직 낚아 본 적이 없다. 하루는 일찍 일어날 것."));
+        if (day >= 4 && !all.Exists(c => PartOf(c.hours) is "밤" or "한밤")) ideas.Add(("night", "밤에는 아직 낚아 본 적이 없다. 하루는 늦도록 앉아 있어 볼 것."));
+        // The fly has been cast ("drift") but never took; catches from before the way was noted leave it open.
+        if (told("drift") && all.TrueForAll(c => c.by != null && Fly(c.by) == null && c.by != "nymph")) ideas.Add(("fly", "파리로는 아직 한 마리도 못 낚았다. 날벌레 나는 저녁에 다시 해 볼 것."));
+        // For which day a thing was last written: an evening writes for the morrow.
+        int Written(string key) => Seen.FindLastIndex(s => s.what == "idea " + key) is var i and >= 0 ? Day(Seen[i].hours) + (OfTomorrow(Seen[i].hours) ? 1 : 0) : -9;
+        var next = ideas.OrderByDescending(i => Written(i.key) == day).ThenBy(i => Written(i.key)).FirstOrDefault(); // the same all day long
+        if (next.key == null || Written(next.key) != day && day - Written(next.key) <= 3) return null;
+        Saw("idea " + next.key, clock);
+        return next.text;
     }
 }

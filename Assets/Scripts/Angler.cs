@@ -266,6 +266,7 @@ public partial class Angler : MonoBehaviour
 
     void On(FishingEvent e)
     {
+        Notebook.Fished(e, kg, Sim.LineLength);
         switch (e)
         {
             case FishingEvent.Nibble:

@@ -806,7 +806,10 @@ public partial class Angler : MonoBehaviour
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
             tookShown = Sim.Fish == FishState.Taking;
-            fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
+            // In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps it off: drawn over them (Holding.Floor).
+            var drawnAt = Sim.FishPosition;
+            if (Brook.Bed(new Vector2(drawnAt.x, drawnAt.z), out float bed) && bed < waterAt - 0.1f) drawnAt.y = Mathf.Max(drawnAt.y, Mathf.Min(bed + 0.08f, waterAt - 0.03f)); // only ever lifted: a leap stays a leap
+            fish.Swim(drawnAt, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom);
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);

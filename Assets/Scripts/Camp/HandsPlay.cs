@@ -5,21 +5,50 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
-/// Stages `fish-hands-bank`, `fish-hands-boat`, `fish-hands-dusk` and `fish-hands-net` of `-campcheck`: a tired fish brought in on the line, into the hands,
+/// Stages `fish-hands-bank`, `-boat`, `-dusk`, `-net`, `-rock` and `-brook` of `-campcheck`: a tired fish brought in on the line, into the hands,
 /// kept or let go, in sheets of 8 frames of the player's own screen (exposure and mirrored water as they are in play). Tools/check_species.sh hands-bank ...
-/// WRONG when a hand is off the fish that it holds, when a kept fish or the rod is left without a hand, or when the fish jumps.
+/// WRONG when a hand is off the fish or the net's pole that it holds, when the drawn hoop is not where the fish is caught, when a kept fish or the rod is left without a hand, or when the fish jumps.
 public static partial class CampLifePlay
 {
+    /// At the deepest pool of the brook, the feet at the water's edge on one bank (1 or -1), and the way to the water; `seen`: the ground one sees.
+    public static (Vector3 at, Vector3 ahead) BrookBank(int bank, System.Func<Vector3, float> seen)
+    {
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed > 0.3f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        var side = new Vector3(-pool.along.y, 0, pool.along.x) * bank;
+        var at = new Vector3(pool.at.x, 0, pool.at.y);
+        for (int k = 0; k < 60 && seen(at) < pool.level + 0.03f; k++) at += side * 0.1f;
+        at.y = seen(at);
+        return (at, -side);
+    }
+
+    /// The nearest level top of a rock or bank 0.4 to 0.75 m over the lake with open water before it, and the way to that water.
+    public static (Vector3 at, Vector3 ahead)? NetRock(Vector3 near)
+    {
+        static bool Top(Vector3 p, out RaycastHit hit) => Physics.Raycast(new Vector3(p.x, 4, p.z), Vector3.down, out hit, 12, ~0, QueryTriggerInteraction.Ignore) && !hit.collider.GetComponentInParent<Boat>() && hit.collider is not CharacterController;
+        for (float d = 1; d < 300; d += 0.5f)
+            for (int a = 0, n = Mathf.Min(180, 12 + (int)(d * 3)); a < n; a++)
+            {
+                var p = near + Quaternion.Euler(0, a * 360f / n, 0) * Vector3.forward * d;
+                if (!Top(p, out var top) || top.point.y is < 0.4f or > 0.75f || top.normal.y < 0.9f) continue;
+                for (int w = 0; w < 12; w++)
+                {
+                    var way = Quaternion.Euler(0, w * 30, 0) * Vector3.forward;
+                    if (new[] { 1.1f, 1.4f, 1.7f, 3 }.All(f => Top(p + Quaternion.Euler(0, -9, 0) * way * f, out var bed) && bed.point.y < -0.4f)) return (top.point, way);
+                }
+            }
+        return null;
+    }
+
     partial class Runner
     {
         const float Off = 0.04f, Quick = 5; // m between fingers and body; m/s, the lift from the net goes at 3.5
 
         enum Grasp { None, Hands, Water, Kept }
         Grasp how;
-        float held, worstLeft, worstRight, worstKept, worstRod, fastest, longest;
-        int watched, judged;
+        float held, onPole, worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, fastest, longest;
+        int watched, judged, netted;
         Vector3 mouthWas;
-        bool follows;
+        bool follows, changed;
         Transform[][] fingers;
 
         /// How far the nearest finger bone of a hand (0 left, 1 right) is from the line `from` to `to`.
@@ -35,7 +64,15 @@ public static partial class CampLifePlay
             var angler = On<Angler>();
             if (watched == Time.frameCount || Time.deltaTime <= 0 || angler.Sim == null) return;
             watched = Time.frameCount;
+            changed |= angler.Changed;
             bool landed = angler.Sim.Fish == FishState.Landed;
+            onPole = angler.OnNet && !landed ? onPole + Time.deltaTime : 0;
+            if (onPole > 0.8f && angler.Sim.Net is { } hoop) // fetched and in the water
+            {
+                worstPole = Mathf.Max(worstPole, Vector3.Distance(fingers[0].First(t => t.name == "middle_1").position, angler.NetHold.position));
+                worstHoop = Mathf.Max(worstHoop, Vector3.Distance(Of<Transform>(angler, "net").position, hoop));
+                netted++;
+            }
             if (!landed && !angler.Kneeling && !angler.Keeping) { (how, follows) = (Grasp.None, false); return; }
 
             var body = angler.Caught;
@@ -79,7 +116,8 @@ public static partial class CampLifePlay
             Expect(worstKept < Off, $"{what}: the left hand on the kept fish, at worst {worstKept * 100:0.0} cm off");
             Expect(worstRod < Off + 0.02f, $"{what}: the right hand on the rod, at worst {worstRod * 100:0.0} cm from its middle");
             Expect(fastest < Quick, $"{what}: no jump, the longest step in a frame {longest * 100:0.0} cm, at most {fastest:0.0} m/s");
-            (worstLeft, worstRight, worstKept, worstRod, fastest, longest, judged) = (0, 0, 0, 0, 0, 0, 0);
+            if (netted > 0) Expect(worstPole < 0.07f && worstHoop < 0.03f, $"{what}: {netted} frames with the net, the hand at worst {worstPole * 100:0.0} cm from the middle of the pole (4 is a grip), the hoop {worstHoop * 100:0.0} cm from where it catches");
+            (worstLeft, worstRight, worstKept, worstRod, worstPole, worstHoop, fastest, longest, judged, netted) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         /// 8 frames of the screen itself, `gap` seconds apart: Sheet's own render would start exposure and mirrored water afresh.
@@ -108,8 +146,8 @@ public static partial class CampLifePlay
             RenderPipelineManager.beginContextRendering += Watch;
         }
 
-        /// A tired fish on the hook four metres out, wound in until it is landed; `net`: over the sunk net.
-        IEnumerator Bring(string kind, float kg, bool net = false)
+        /// A tired fish on the hook `far` metres out, wound in until it is landed; `net`: over the sunk net.
+        IEnumerator Bring(string kind, float kg, bool net = false, float far = 4)
         {
             var angler = On<Angler>();
             angler.Hold = angler.Reel = false;
@@ -117,7 +155,7 @@ public static partial class CampLifePlay
             yield return Wait(0.5f);
             Call(angler, "Be", Species.Of(kind), kg);
             foreach (string yes in new[] { "thrown", "splashed", "deep" }) Give(angler, yes, true);
-            var at = player.transform.position + player.transform.forward * 4;
+            var at = player.transform.position + player.transform.forward * far;
             at.y = Of<float>(angler, "waterAt") - 0.25f;
             bool on = angler.Sim.Hook(at, kg, 10 + 8 * kg, Species.Of(kind).nature);
             var tired = typeof(FishingSim).GetProperty("Stamina");
@@ -169,6 +207,59 @@ public static partial class CampLifePlay
                 if (reached()) break;
             }
             Expect(reached(), $"a place to stand at {player.transform.position}, the ground {Ground(player.transform.position):0.00}");
+        }
+
+        /// Go puts the feet on the terrain; a rock's top and a brook's stones are over it.
+        IEnumerator StandOn(Vector3 at, Vector3 ahead)
+        {
+            while (On<Walker>().HandsFull) yield return null;
+            On<Walker>().enabled = On<CharacterController>().enabled = false;
+            player.transform.position = at + Vector3.up * 0.05f;
+            yield return Wait(0.1f);
+            On<Walker>().enabled = On<CharacterController>().enabled = true;
+            yield return Wait(0.5f);
+            Turn(Quaternion.LookRotation(ahead).eulerAngles.y, 20);
+            yield return Wait(0.3f);
+            float slid = Vector3.Distance(player.transform.position, at);
+            Expect(slid < 0.3f, $"stands at {at}, {slid:0.00} m from it");
+        }
+
+        IEnumerator HandsRock()
+        {
+            FindAnyObjectByType<Day>().Show(33.5);
+            yield return Wait(1);
+            var found = NetRock(player.transform.position);
+            Expect(found != null, $"a rock over deep water: {found}");
+            if (found is not var (at, ahead)) yield break;
+            yield return StandOn(at, ahead);
+            WatchHands();
+            var angler = On<Angler>();
+            yield return Wait(0.5f);
+            Expect(Call(angler, "NetHoop") != null && angler.NetBend > 0.15f, $"the net reaches the water, bending down {angler.NetBend:0.00} m");
+            yield return Bring("무지개송어", 1.5f, true);
+            yield return Strip("rock-net", 0.2f);
+            yield return Wait(1.5f);
+            Judge("trout from the rock");
+        }
+
+        IEnumerator HandsBrook()
+        {
+            FindAnyObjectByType<Day>().Show(33.5);
+            WatchHands();
+            int turned = 0;
+            foreach (int bank in new[] { 1, -1 })
+            {
+                var (at, ahead) = BrookBank(bank, On<Angler>().SeenBed);
+                yield return StandOn(at, ahead);
+                yield return Bring("산천어", 0.8f, false, 2);
+                yield return Wait(2);
+                string name = "brook-" + (bank > 0 ? "a" : "b");
+                yield return LetIn(name, 0.7f);
+                Judge(name);
+                if (changed) turned++;
+                changed = false;
+            }
+            Expect(turned == 1, $"the hands change jobs on one bank of two, where upstream is to the right: on {turned}");
         }
 
         IEnumerator HandsBank()

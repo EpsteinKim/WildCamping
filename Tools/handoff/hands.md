@@ -48,7 +48,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
 - Keep a fish and cast at once: the right hand must be on the rod (it is in the strip kept-then-cast).
-- Letting go from the boat: the lean over the rail in motion, and the fish swimming off from the hull. Black scraps on the water beside the hands in the editor's strips (Logs/landing/07): the water's screen space reflection (enabledTransparent) counts rays that pass behind a hand or the line as hits; depthBufferThickness 0.001 instead of 0.01 makes them thin. To be mended in MirrorBuilder after a look at the far shore.
+- Letting go from the boat: the lean over the rail in motion, and the fish swimming off from the hull.
 - Baiting and tying bend the head closer: the view narrows by 36 % in 0.7 s, times the setting for head movement (0: not at all), and widens again (Closer, Camper.Bend, Chore.Fine), and the mouse turns as much slower. Leave a tying half way, open the photo camera or the settings during it: the view must come back to the player's own width.
 - Camp work uses the same elbow rule: chop, stew and tea looked right in pictures.
 - While tying, change shade and size while the thread is going round.
@@ -62,9 +62,8 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - Two-handed cast: the sleeves touch a little.
 - No unit test measures the grips; the WRIST lines are the check.
 
-## Stopped here (2026-12-22, paused by the user)
-- Black scraps on the water: not mended. Shown again in Logs/landing/19/boat-water-trout.jpg. The line to try is `screen.depthBufferThickness.Override(0.001f);` in MirrorBuilder.Add after screenFadeDistance; it made them thinner, not gone (Logs/landing/09/2-thin.jpg), and turning the water's reflection off removed them (1-no-mirror-in-water.jpg). The before and after pictures of the lake in Logs/landing/18 are weak: noon was overcast, one dusk view looks inland. GPU time not measured. The temporary shots are in Logs/hands/shards.txt (not in git).
+## For the build
+- Stages: Camp/HandsPlay.cs, `Tools/check_species.sh hands-bank hands-boat hands-dusk hands-net hands-rock hands-brook`. They compile; none has run. Their places and the private names they call are checked in the editor: `Tools/unity.sh LandingCheck.HandsPlaces "LANDING SEEN"`, lines `PLACES`.
+- Black scraps on the water beside hands and line: gone in the editor (Logs/landing/27/held-0.01.jpg; before: 23/held-0.01.jpg). They came from reflection rays that return towards the eye when one looks steeply down. Assets/Shaders/ScreenSpaceReflections.compute, written by Tools/make_water_shader.py, does not trace those; MirrorBuilder puts it in HDRP's global settings. The lake at noon and dusk is the same (24 to 26). GPU time: compare in the build.
 - The brown blade at the shore in Logs/input/play-07 of another worktree is an object, not a reflection; `shore` has it.
-- Build stage: Camp/HandsPlay.cs, `Tools/check_species.sh hands-bank hands-boat hands-dusk hands-net`. It compiles and has never run. Still to add: the net from a rock, and a release in the brook with upstream to the right.
-- Letting go is now offered only where the water over the stones one sees is deep enough; how often the hint is missing along a brook was not looked at.
 - In the boat against the sun the flank of trout and minnow is dark: light, not the pose.

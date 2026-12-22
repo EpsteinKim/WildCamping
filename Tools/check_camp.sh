@@ -9,4 +9,5 @@ for stage in 1 2; do
   open -g -j -n -W -a "$PWD/Builds/CampLife.app" --args -ApplePersistenceIgnoreState YES -campcheck $D $stage -logFile $PWD/Logs/camp-player-$stage.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
   pkill -P $watch; kill $watch 2>/dev/null
   cat $D/report-$stage.txt
+  grep -q '^done$' $D/report-$stage.txt || echo "WRONG $stage did not reach its end"
 done

@@ -76,6 +76,11 @@ public static partial class TacklePlay
 
         static T Field<T>(object on, string name) => (T)on.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(on);
 
+        string said = "";
+
+        /// No fish comes for now.
+        void Quiet() => typeof(Angler).GetField("patience", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 99f);
+
         /// Every change of the two hint lines, as drawn: the explanation's line and above it the news or the offer.
         IEnumerator Words()
         {
@@ -90,7 +95,7 @@ public static partial class TacklePlay
                     string offer = Field<float>(hint, "offerAge") < 0.3f ? Controls.Words(Field<string>(hint, "offer")) : "";
                     int queued = ((System.Collections.ICollection)typeof(Hint).GetField("waiting", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)).Count;
                     string now = $"lesson [{lesson}]  news [{note}]  offer [{offer}]  waiting {queued}{(Field<float>(hint, "noteAge") < 6 ? " news-fresh" : "")}{(Field<float>(hint, "offerAge") < 0.3f ? " offering" : "")}";
-                    if (now != was) Log("SAID " + (was = now));
+                    if (now != was) { Log("SAID " + (was = now)); said += lesson + note; }
                 }
                 yield return null;
             }
@@ -107,19 +112,21 @@ public static partial class TacklePlay
             yield return Go(edge + Vector3.right * 0.6f, edge + new Vector3(-10, 0.5f, 0));
             yield return Shot("first-00-standing");
             yield return Wait(4.5f); // stood still with the rod: what to do
+            Expect(said.Contains("던집니다"), "told how to cast");
             yield return Shot("first-01-told");
             angler.Hold = true; yield return Wait(0.8f); angler.Hold = false;
             yield return Wait(3); yield return Shot("first-02-float");
+            Expect(angler.Sim.LineLength > 5 && Mathf.Abs(angler.Sim.FloatPosition.y) < 0.3f, $"the float lies on the water, {angler.Sim.LineLength:0.0} m of line out");
+            Expect(said.Contains("챕니다"), "told when to strike");
             typeof(Angler).GetField("wait", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 1f);
             float begun = Time.time;
             while (angler.Sim.Fish is not (FishState.Taking) && Time.time - begun < 40) yield return null;
+            Expect(angler.Sim.Fish == FishState.Taking, "a bite");
             yield return Shot("first-03-bite");
             yield return Click();
             yield return Wait(1); yield return Shot("first-04-hooked");
-            yield return Fight("first-05");
-            yield return Wait(2); yield return Shot("first-06-landed");
-            yield return Click();
-            yield return Wait(2); yield return Shot("first-07-kept");
+            Expect(angler.Sim.Fish == FishState.Hooked, "struck with one click");
+            yield return Fight("first-05"); // lands and keeps it
         }
 
         /// The stream at noon: the nymph found on the wheel, drifted under its indicator, a take read from the indicator, struck.
@@ -178,6 +185,7 @@ public static partial class TacklePlay
             typeof(Angler).GetField("wait", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, 0.5f);
             float begun = Time.time;
             while (angler.Sim.Fish is not FishState.Nibbling && Time.time - begun < 30) yield return null;
+            Expect(angler.Sim.Fish == FishState.Nibbling, "a fish knocks at the bait");
             for (int i = 0; i < 3; i++) { yield return Shot("ledger-04-knock-" + i); yield return Wait(0.2f); }
             while (angler.Sim.Fish is not FishState.Taking && Time.time - begun < 50) yield return null;
             yield return Shot("ledger-05-take");
@@ -205,12 +213,13 @@ public static partial class TacklePlay
             yield return LeftClick(); yield return Wait(2.5f);
             yield return Shot("tying-02-chosen");
             yield return Press(Key.E); yield return Wait(1.5f);
-            Expect(angler.Tied.Count == 1, "a fly tied: " + angler.FlyName);
+            Expect(angler.Tied.Count == 1 && angler.Dressed.shade == Hatches.Shades[2] && angler.Dressed.size == Hatches.Sizes[2], "tied as chosen, large and white: " + angler.FlyName);
             yield return Shot("tying-03-done");
             yield return Press(Key.Tab); yield return Wait(1);
             for (int i = 0; i < 3; i++) yield return Notch(1);
             yield return Wait(0.5f);
             yield return Shot("tying-04-in-the-pouch");
+            Expect(pouch.Offer(null).Contains(angler.FlyName), "it lies in the pouch: " + pouch.Offer(null));
             yield return Press(Key.Tab);
         }
 
@@ -225,19 +234,24 @@ public static partial class TacklePlay
             for (int way = 0; way < 4; way++)
             {
                 angler.Hold = true; yield return Wait(1.0f); angler.Hold = false;
-                yield return Wait(way == 3 ? 8 : 3);
+                for (float t = 0; t < 5 && !(bool)Of("splashed"); t += Time.deltaTime) yield return null;
+                yield return Wait(way == 3 ? 8 : way == 1 ? 0 : 2); // stop and go only reads as that off the bed
                 if (way == 0) yield return Shot("retrieves-00-second-cast");
                 float begun = Time.time;
+                var read = new float[Retrieve.Names.Length];
                 while (angler.Sim.LineLength > 1.1f && Time.time - begun < 25)
                 {
                     float t = Time.time - begun;
-                    angler.Reel = way switch { 1 => t % 1.6f < 0.9f, 3 => t % 1 < 0.35f, _ => true };
+                    Quiet(); // one on the line would end the reading
+                    read[(int)(Style)Of("style")] += Time.deltaTime;
+                    angler.Reel = way switch { 1 => t % 2 < 1.1f, 3 => t % 1 < 0.35f, _ => true };
                     if (way == 2 && Mathf.Repeat(t, 0.8f) < Time.deltaTime) yield return Click();
                     if (Mathf.Abs(t - 3) < Time.deltaTime) { Log($"way {way} at 3 s: style {Of("style")}"); yield return Shot($"retrieves-0{way + 1}-working"); }
                     yield return null;
                 }
                 angler.Reel = false;
-                Log($"way {way}: style {Of("style")}, note {angler.Note}");
+                var meant = new[] { Style.Steady, Style.StopGo, Style.Twitch, Style.SlowRoll }[way];
+                Expect(read[(int)meant] > 1.5f && read[(int)meant] >= read.Skip(1).Max(), $"read as {meant}: {string.Join(", ", read.Select((s, i) => $"{(Style)i} {s:0.0} s"))}");
                 yield return Wait(1);
             }
         }
@@ -246,18 +260,33 @@ public static partial class TacklePlay
         IEnumerator MendStage()
         {
             FindAnyObjectByType<Day>().Show(11);
-            var run = Brook.Down.Where(n => n.half > 1.2f && n.speed > 0.5f).OrderByDescending(n => n.deep).First();
-            var across = new Vector2(-run.along.y, run.along.x);
-            var stand = run.at + across * (run.half + 0.7f) + run.along * 5;
-            yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(run.at.x, run.level + 0.5f, run.at.y));
+            var (stand, aim, level, _) = Bank();
+            Expect(stand != default, "a bank of the brook with room for the back cast");
+            yield return Go(new Vector3(stand.x, 0, stand.y), new Vector3(aim.x, level + 0.6f, aim.y));
             yield return TakeUp(Tackle.Fly);
-            yield return Cast(false);
-            yield return Wait(4);
+            yield return Cast(true);
+            var cast = (FlyLine)Of("cast");
+            // How far the line lies downstream of the straight way from the fly to the rod.
+            float Belly()
+            {
+                Vector3 flow = default, mid = default;
+                for (int i = 0; i < cast.Count; i++) { flow += cast.Flow[i]; mid += cast.Points[i]; }
+                flow.y = 0;
+                return Vector3.Dot(mid / cast.Count - (cast.Points[0] + cast.Points[cast.Count - 1]) / 2, flow.normalized);
+            }
+            for (float t = 0; t < 8 && !(!cast.Casting && Belly() > 0.4f); t += Time.deltaTime) { Quiet(); yield return null; }
             yield return Shot("mend-00-drag");
-            Log($"drag {Of("drag"):0.00}");
-            yield return Notch(1); yield return Wait(1);
+            float before = Belly(), least = before;
+            Expect(before > 0.4f && cast.Length > FlyLine.Least + 0.8f, $"the current draws a belly into the line, {before:0.00} m, line {cast.Length:0.0} m, drag {Of("drag"):0.00}");
+            int mends = 0;
+            angler.Did += (what, _) => { if (what == TackleSound.Mend) mends++; };
+            string tied = angler.FlyName;
+            yield return Notch(1);
+            // The drag is no proof: it falls by itself as the cast settles (tried in the editor without a mend, 2026-12-22).
+            for (float t = 0; t < 1; t += Time.deltaTime) { Quiet(); least = Mathf.Min(least, Belly()); yield return null; }
             yield return Shot("mend-01-mended");
-            Log($"drag after the mend {Of("drag"):0.00}");
+            Expect(mends == 1 && angler.FlyName == tied, $"the wheel mends the line and leaves the fly: {mends}, {angler.FlyName}");
+            Expect(least < before - 0.3f, $"the belly lies upstream again, {least:0.00} m, drag {Of("drag"):0.00}");
         }
 
         /// A soft take on the float rod, without its hint: only the line and the rod tell it.
@@ -290,6 +319,7 @@ public static partial class TacklePlay
             while (Ground(edge) > -0.16f) edge.x -= 0.1f;
             yield return Go(edge + Vector3.right * 0.6f, edge + new Vector3(-10, 0, 0));
             yield return TakeUp(Tackle.Float);
+            float last = 0;
             foreach (float hold in new[] { 0.25f, 0.55f, 1.0f })
             {
                 angler.Reel = true; float begun = Time.time; while (angler.Sim.LineLength > 1.1f && Time.time - begun < 20) yield return null; angler.Reel = false;
@@ -298,7 +328,9 @@ public static partial class TacklePlay
                 yield return Wait(4);
                 Look(angler.Sim.FloatPosition + Vector3.up * 0.4f); yield return Wait(0.5f);
                 float far = Vector3.Distance(angler.Sim.FloatPosition, player.transform.position);
-                Log($"float {far:0} m out");
+                var seen = Camera.main.WorldToViewportPoint(angler.Sim.FloatPosition);
+                Expect(far > last + 2 && Mathf.Abs(angler.Sim.FloatPosition.y) < 0.3f && seen.z > 0 && seen.x is > 0 and < 1 && seen.y is > 0 and < 1, $"float {far:0} m out on the water, in view at {seen}");
+                last = far;
                 yield return Shot($"glow-{far:00}m");
             }
         }

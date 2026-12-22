@@ -108,7 +108,7 @@ public static partial class SoundCheck
                     if (!stack.Peek().MoveNext()) { stack.Pop(); continue; }
                     step = stack.Peek().Current;
                 }
-                catch (Exception e) { report.WriteLine("FAILED " + e); break; }
+                catch (Exception e) { report.WriteLine("WRONG " + e); break; }
                 if (step is IEnumerator inner) stack.Push(inner); else yield return step;
             }
             AudioRenderer.Stop();
@@ -244,7 +244,7 @@ public static partial class SoundCheck
                 }
                 angler.Hold = angler.Reel = false;
                 yield return For(3);
-                report.WriteLine($"\n{name}: {until} {(events.GetValueOrDefault(until) > had ? "fired" : "DID NOT FIRE")} after {Time.time - started:0} s, highest tension {strain:0.0} N");
+                report.WriteLine($"\n{name}: {until} {(events.GetValueOrDefault(until) > had ? "fired" : "WRONG, did not fire")} after {Time.time - started:0} s, highest tension {strain:0.0} N");
                 Close(name);
                 // Put the rig away.
                 angler.Hold = true; yield return null; angler.Hold = false;

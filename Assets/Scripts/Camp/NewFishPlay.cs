@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -14,9 +15,17 @@ public static partial class CampLifePlay
         /// The first night, from day 3 on, when the brook is up after rain.
         static double EelNight() => Enumerable.Range(3, 80).Select(d => d * 24 + 23.0).First(c => Spate.At(c) >= 0.45f && Weather.At(c).Rain < 0.3f);
 
+        /// Past the first sight of the lake, the rod away and staying away: the camp's hands would take it up again.
+        IEnumerator Unarmed()
+        {
+            while (On<Walker>().HandsFull) yield return null;
+            On<Camper>().enabled = On<Angler>().enabled = false;
+        }
+
         IEnumerator Moon_()
         {
-            On<Angler>().enabled = false;
+            yield return Unarmed();
+            float light = 0;
             var day = FindAnyObjectByType<Day>();
             var shore = player.transform.position;
             for (int i = 0; i < 40 && Ground(shore) > 0.05f; i++) shore.x -= 0.5f;
@@ -30,6 +39,11 @@ public static partial class CampLifePlay
                 yield return Wait(12); // the eye needs this long after the jump from day to night
                 yield return Shot($"moon-{Moon.Lit(clock):0.00}-day-{(int)(clock / 24)}");
                 Log($"lit {Moon.Lit(clock):0.00} on day {(int)(clock / 24)}, moon {day.moon.intensity:0.000} lux, {Mathf.Asin(toMoon.y) * Mathf.Rad2Deg:0} degrees up, named {Moon.Named(clock) ?? "-"}");
+                var seen = Camera.main.WorldToViewportPoint(Eye.position - day.moon.transform.forward * 1000);
+                Expect(Mathf.Abs(Moon.Lit(clock) - want) < 0.1f, $"a clear night with {want:0.0} of the moon lit");
+                Expect(seen.z > 0 && seen.x is > 0 and < 1 && seen.y is > 0 and < 1, $"the moon in view at {seen}");
+                Expect(day.moon.intensity > light + 0.1f, $"more light than under the smaller moon, {light:0.000}");
+                light = day.moon.intensity;
             }
             // The evening sign on a new moon's evening.
             double dark = Enumerable.Range(2, 60).Select(d => d * 24 + 20.0).First(c => Moon.Lit(c) < 0.05f);
@@ -40,8 +54,7 @@ public static partial class CampLifePlay
 
         IEnumerator Spawn_()
         {
-            var angler = On<Angler>();
-            angler.enabled = false;
+            yield return Unarmed();
             var day = FindAnyObjectByType<Day>();
             int spawnDay = Enumerable.Range(3, 60).First(d => Spawn.Last(d) == d);
             // The evening before: the sign.
@@ -51,20 +64,23 @@ public static partial class CampLifePlay
             yield return Go(stand, new Vector3(reeds.x, 0.6f, reeds.z));
             yield return Wait(4);
             yield return Shot("spawn-0-evening-before");
+            Expect(Spawn.Tomorrow(Save.Clock()), "the evening tells of it");
             day.Show(spawnDay * 24 + 6.5);
             Log($"spawn on day {spawnDay}, now {Spawn.Now(Save.Clock())}; reeds at {reeds}, {Shallows.At(reeds).weeds:0.00} thick, {-Ground(reeds):0.0} m deep; stands {stand}");
+            Expect(Spawn.Now(Save.Clock()) == Spawn.Phase.Spawning, "they spawn at half past six");
             var signs = FindAnyObjectByType<Wildlife>().Get<Signs>();
-            var soon = (IList)typeof(Signs).GetField("soon", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(signs);
+            var soon = (List<(float at, Vector3 where, float reach, float force)>)typeof(Signs).GetField("soon", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(signs);
             int shots = 0;
             float begun = Time.time;
             // Splashes come anywhere in the reeds 6 to 28 m before the walker: wait for one near and in view, look at it, and make a sheet of it.
             var near = float.MaxValue;
             while (shots < 1 && Time.time - begun < 90)
             {
-                int had = soon.Count;
                 yield return null;
-                if (soon.Count <= had + 1) continue;
-                var at = ((System.ValueTuple<float, Vector3, float, float>)soon[soon.Count - 1]).Item2;
+                // Only the crucians strike the water like this (Signs.Spawning); the other signs of the lake go through the same list.
+                int hit = soon.FindIndex(s => s.force == 0.8f && s.reach < 1.5f);
+                if (hit < 0) continue;
+                var at = soon[hit].where;
                 float far = Vector3.Distance(Eye.position, at);
                 near = Mathf.Min(near, far);
                 if (far > 16 && Time.time - begun < 60) continue;
@@ -78,7 +94,7 @@ public static partial class CampLifePlay
             Expect(shots > 0, "splashing in the reeds");
             // Late that afternoon, they feed: a worm by the reeds.
             day.Show(spawnDay * 24 + 17);
-            Log($"at 17: {Spawn.Now(Save.Clock())}");
+            Expect(Spawn.Now(Save.Clock()) == Spawn.Phase.Hungry, $"at 17: {Spawn.Now(Save.Clock())}");
             yield return Wait(3);
             yield return Shot("spawn-4-afternoon");
         }
@@ -108,7 +124,7 @@ public static partial class CampLifePlay
         /// who stands at the edge and looks down at it, as a sheet of 8 frames 0.15 s apart; then crucians tailing in 22 cm of water from 10 m.
         IEnumerator Alive()
         {
-            On<Angler>().enabled = false;
+            yield return Unarmed();
             var day = FindAnyObjectByType<Day>();
             day.Show(24 + 11.5f);
             var edge = player.transform.position;
@@ -142,6 +158,9 @@ public static partial class CampLifePlay
             yield return Go(shallow + Vector3.right * 10, new Vector3(shallow.x, 0, shallow.z));
             yield return Wait(10);
             Look(new Vector3(shallow.x, 0.05f, shallow.z));
+            Holding.One up = null;
+            for (float t = 0; t < 30 && up == null; t += Time.deltaTime) { yield return null; up = g.fish.Find(f => f.Seen && f.body.Stem.position.y > 0.03f); }
+            Expect(up != null, "a crucian's tail stands out of the water" + (up == null ? $"; they are {string.Join(", ", g.fish.Select(f => $"{f.doing} seen {f.Seen} tail at {(f.body ? f.body.Stem.position.y : 0):0.00}"))}" : ""));
             yield return Sheet("alive-tailing", 0.35f);
         }
 
@@ -251,12 +270,16 @@ public static partial class CampLifePlay
             masu.Tried(lie);
             typeof(OldTrout).GetMethod("Fright", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(masu, null);
             Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 3 * 24 + 7, where = "폭포 밑" });
-            Log("clues: " + string.Join(" / ", OldTrout.Clues("산천어")) + " | note: " + OldTrout.Note("산천어", Angler.Catches));
+            var clues = OldTrout.Clues("산천어").ToList();
+            string note = OldTrout.Note("산천어", Angler.Catches);
+            Expect(clues.Count == 2, "a fright and the wrong hour are each noted: " + string.Join(" / ", clues));
+            Expect(note != null, "the smaller one kept does not pass for it: " + note);
             while (On<Walker>().HandsFull) yield return null;
             yield return Wait(1);
             yield return Press(Key.N); yield return Wait(2);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < Notebook.Spreads; i++)
             {
+                Expect(On<Notebook>().Body && On<Notebook>().Body.gameObject.activeInHierarchy, $"the notebook open at spread {i + 1}");
                 yield return Big($"clues-notebook-{i + 1}", 1);
                 yield return Press(Key.E); yield return Wait(1);
             }

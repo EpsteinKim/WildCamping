@@ -113,13 +113,18 @@ public static partial class CampLifePlay
             // Round the basins and through them, from every side, and out again.
             Put(Basins.Step);
             foreach (var k in Basins.All)
+            {
+                int ways = 0;
                 for (int a = 0; a < 8; a++)
                 {
                     Put(k.At);
                     float deep = k.Level - player.transform.position.y;
                     float left = Go(Basins.Edge(k, a * Mathf.PI / 4, 1.1f), 300);
                     Log($"  out of {k.Level} to {a * 45}: {left:0.0} m short, {deep:0.00} m deep, level there {Brook.Level(new Vector3(k.At.x, k.Level - 0.3f, k.At.y)):0.00}");
+                    if (left < 1) ways++;
                 }
+                Expect(ways > 1, $"out of the basin at {k.Level} on {ways} sides of 8");
+            }
         }
 
         /// Runner.Go knows only the terrain, which lies far below the model of the rock here.

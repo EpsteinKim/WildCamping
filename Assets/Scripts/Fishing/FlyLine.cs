@@ -112,17 +112,22 @@ public class FlyLine
     /// A mend: the rod tip rolls the belly of the line lying on the water over to the `way` side (upstream), `metres` at the middle,
     /// without moving the fly; the line then lies upstream of the fly and the current has to carry it round before it drags again.
     /// Points are counted from the fly, so weight 0 at the fly and at the rod, most between.
-    public bool Mend(Vector3 way, float metres)
+    /// Whether a mend `way` would do anything. A line lying up or down the current has no belly to flip: shoving it along itself only bunches
+    /// it at the fly and stretches it at the rod, which then snatches the fly down the stream at metres a second. So only well across the line.
+    public bool CanMend(Vector3 way)
     {
-        if (Casting || Count < 6) return false;
         way.y = 0;
-        if (way.sqrMagnitude < 1e-4f) return false;
-        way.Normalize();
-        // A line lying up or down the current has no belly to flip: shoving it along itself only bunches it at the fly and stretches it at
-        // the rod, which then snatches the fly down the stream at metres a second. Mended only when the way is well across the line.
+        if (Casting || Count < 6 || way.sqrMagnitude < 1e-4f) return false;
         var along = at[Count - 1] - at[0];
         along.y = 0;
-        if (along.sqrMagnitude > 1e-4f && Mathf.Abs(Vector3.Dot(way, along.normalized)) > 0.85f) return false;
+        return along.sqrMagnitude < 1e-4f || Mathf.Abs(Vector3.Dot(way.normalized, along.normalized)) <= 0.85f;
+    }
+
+    public bool Mend(Vector3 way, float metres)
+    {
+        if (!CanMend(way)) return false;
+        way.y = 0;
+        way.Normalize();
         for (int i = 1; i < Count; i++)
         {
             if (Water[i] - at[i].y < -0.05f && i > Count / 2) continue; // what hangs in the air from the rod is not moved

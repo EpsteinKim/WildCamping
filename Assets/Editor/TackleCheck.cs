@@ -1423,4 +1423,25 @@ public static class TackleCheck
 
     static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     static object Call2(object on, string what) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, null);
+
+    /// A journey taken up at night with the rod put away: the angler is off from the first frame and its Start never ran. Taking a rod from
+    /// the rest (Rods.Use, Q) calls Change then; at 23:00 that was a NullReference in Angler.Change (Sim). Logs CHANGE OK or the exception.
+    public static void ChangeBeforeStart()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        player = GameObject.Find("Player");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        foreach (var old in new Component[] { player.GetComponent<Baiting>(), player.GetComponent<Rods>(), player.GetComponent<Hands>() }) if (old) Object.DestroyImmediate(old);
+        BodyBuilder.Add(player, ground);
+        TackleBuilder.Add(player, ground);
+        Object.FindAnyObjectByType<Day>()?.Show(23);
+        angler = player.GetComponent<Angler>();
+        angler.enabled = false; // as Camper leaves it with the hands empty; Start not called
+        try
+        {
+            bool took = angler.Change(Tackle.Fly);
+            Debug.Log($"CHANGE OK: took {took}, sim {angler.Sim != null}, way {angler.Way}");
+        }
+        catch (Exception e) { Debug.Log("CHANGE FAILED " + e); }
+    }
 }

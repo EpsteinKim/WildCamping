@@ -133,8 +133,13 @@ public partial class Angler : MonoBehaviour
 
     void Awake() => home = new Vector2(transform.position.x, transform.position.z); // the scene starts at the first camp
 
+    bool started;
+    /// A journey taken up with the hands empty (asleep, in the tent, the rod put away) leaves this off from the first frame, and Unity runs
+    /// Start only once it is on: what is asked of it before that (a rod taken from the rest, Q) has to set it up first (Ready).
     void Start()
     {
+        if (started) return;
+        started = true;
         eye = GetComponentInChildren<Camera>().transform;
         walker = GetComponent<Walker>();
         life = FindAnyObjectByType<Wildlife>();

@@ -34,10 +34,10 @@ public partial class Angler
         bool heavy = Sim.Fish == FishState.Hooked && kg >= NetKg && !Rower.Under && net;
         var hoop = heavy ? NetHoop() : null;
         if (hoop == null) netDown = false;
-        else if (Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10)
+        else if (netDown || Sim.Stamina < 0.4f && Flat(Sim.FishPosition - transform.position).magnitude < 10) // once sunk it can always be taken back
         {
-            Hint.Once("net", "큰 물고기는 뜰채로: F로 담그고 감아 테 위로 이끄세요");
-            Hint.Offer(netDown ? "오른쪽 버튼  감기        대를 들어 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
+            Hint.Once("net", "F로 뜰채를 담가 큰 물고기를 뜰 수도 있습니다");
+            Hint.Offer(netDown ? "오른쪽 버튼  감아 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
@@ -119,9 +119,10 @@ public partial class Angler
     Vector3 Grip => eye.TransformPoint(new Vector3(-0.22f, -0.32f, 0.5f));
 
     /// The middle of the hoop in the water, at the end of the pole from the left hand and a little to the left; null where it cannot reach.
+    /// Free of the pitch of the view: looking up or down does not move it, turning and walking do.
     Vector3? NetHoop()
     {
-        var grip = Grip;
+        var grip = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.22f, -0.32f, 0.5f);
         float rim = waterAt + 0.015f, drop = (grip.y - rim) / NetPole;
         if (drop is < 0.1f or > 0.95f) return null; // the water out of reach below, or the angler standing in it to the chest
         var level = Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized;
@@ -129,7 +130,8 @@ public partial class Angler
         // The hoop just out at the top of the water, where it is seen; the bag hangs below.
         float bed = GroundAt(at);
         at.y = rim;
-        return bed < waterAt - 0.22f ? at : null; // shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before
+        // Shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before. Once sunk, a step on does not take it out.
+        return bed < waterAt - (netDown ? 0.12f : 0.22f) ? at : null;
     }
 
     /// How much deeper the bag hangs with the fish in it: more for a heavier one.

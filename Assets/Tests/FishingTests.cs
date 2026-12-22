@@ -457,4 +457,29 @@ public class FishingTests
         Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed), $"{kg} kg after {a.Now - from:0.0} s: {a.Summary}");
         TestContext.WriteLine($"{kg} kg netted in {a.Now - from:0.0} s");
     }
+
+    /// The net is offered, not required: a fish of any weight that the net is never sunk for lands at the tip in the very frame it always did,
+    /// and so does one for which the net was sunk and taken back again (F twice), even when it was taken back with the fish tired at the feet.
+    [Test]
+    public void WithoutTheNetAFishLandsAtTheTipAsBefore([Values(1.2f, 2.4f, 5f)] float kg)
+    {
+        Angler plain = new(60, 5), never = new(60, 5), back = new(60, 5);
+        foreach (var a in new[] { plain, never, back }) { a.Hook(kg, 6 + 5 * kg); a.Reel = 0.8f; }
+        float sunk = -1;
+        for (int i = 0; i < 60 * 240 && plain.Sim.Fish == FishState.Hooked; i++)
+        {
+            foreach (var a in new[] { plain, never, back }) a.Run(1 / 60f);
+            if (plain.Sim.Fish != FishState.Hooked) break;
+            // F at the first frame the fish is tired: the net goes down, and a second later it is taken back.
+            if (sunk < 0 && back.Sim.Stamina < 0.4f) { sunk = back.Now; back.Sim.NetOnly = true; }
+            if (sunk >= 0 && back.Now - sunk > 1) back.Sim.NetOnly = false;
+        }
+        Assert.That(plain.Sim.Fish, Is.EqualTo(FishState.Landed), plain.Summary);
+        Assert.That(never.Sim.Fish, Is.EqualTo(FishState.Landed), "never sunk: the same frame");
+        Assert.That(never.Sim.FishPosition, Is.EqualTo(plain.Sim.FishPosition));
+        back.Run(10, () => back.Sim.Fish != FishState.Hooked);
+        Assert.That(back.Sim.Fish, Is.EqualTo(FishState.Landed), "sunk and taken back: at the tip all the same: " + back.Summary);
+        var gap = back.Sim.FishPosition - back.Sim.Line[0];
+        Assert.That(new Vector2(gap.x, gap.z).magnitude, Is.LessThan(3.1f), "at the tip");
+    }
 }

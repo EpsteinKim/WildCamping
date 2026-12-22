@@ -604,4 +604,63 @@ public class FishingTests
         a.Run(3.5f, () => a.Sim.Fish != FishState.Hooked);
         Assert.That(threw, Is.True, $"slack 2.5 s without winding throws the hook: {a.Summary}");
     }
+
+    static readonly System.Reflection.FieldInfo CapFloat = typeof(FishingSim).GetField("capFloat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+    /// The rod swung round with the float out: the line draws the float no faster than 10 m/s (review measured 5.9 m in 0.3 s for 90
+    /// degrees, 33 m in 0.25 s for 180). And what else the float does is the same within 5 cm with the cap and without it: drifting on a
+    /// brook's current, the lead on the bed, a strike into nothing on a taut line, the line picked up to cast again.
+    [Test]
+    public void TheFloatIsNotFlungByASwungRod()
+    {
+        foreach (float turn in new[] { 90f, 180f })
+        foreach (bool capped in new[] { false, true })
+        {
+            CapFloat.SetValue(null, capped);
+            var sim = new FishingSim(Tip, 0, 4);
+            sim.Cast(new Vector3(2, 8, 13));
+            for (int k = 0; k < 9 * 60; k++) sim.Tick(1 / 60f, Tip, 0, 0);
+            var arm = new Vector3(0, 0, 2.6f); // the rod's length from the hands: its tip swings round on that
+            float fastest = 0;
+            var was = sim.FloatPosition;
+            for (int k = 1; k <= 60; k++)
+            {
+                sim.Tick(1 / 60f, Tip - arm + Quaternion.Euler(0, turn * Mathf.Clamp01(k / 18f), 0) * arm, 0, 0);
+                fastest = Mathf.Max(fastest, Vector3.Distance(sim.FloatPosition, was) * 60);
+                was = sim.FloatPosition;
+            }
+            TestContext.WriteLine($"{turn} degrees, capped {capped}: the float at most {fastest:0.0} m/s");
+            if (capped) Assert.That(fastest, Is.LessThan(10.5f), $"{turn} degrees in 0.3 s");
+            else Assert.That(fastest, Is.GreaterThan(10.5f), $"without the cap it was flung: {turn} degrees, {fastest:0.0} m/s");
+        }
+        CapFloat.SetValue(null, true);
+
+        float Differ(System.Func<Angler, IEnumerable<Vector3>> play)
+        {
+            CapFloat.SetValue(null, false);
+            var without = play(new Angler(60, 6)).ToList();
+            CapFloat.SetValue(null, true);
+            var with = play(new Angler(60, 6)).ToList();
+            return with.Zip(without, Vector3.Distance).Max();
+        }
+        IEnumerable<Vector3> Brook(Angler a) { a.CastAndSettle(); a.Sim.Current = new Vector3(0.8f, 0, 0.2f); for (int i = 0; i < 600; i++) { a.Run(1 / 60f); yield return a.Sim.FloatPosition; } }
+        IEnumerable<Vector3> Lead(Angler _)
+        {
+            var sim = new FishingSim(Tip, 0, 6, ledger: true) { Floor = -2.5f };
+            sim.Cast(new Vector3(-9, 6, 2));
+            for (int i = 0; i < 60 * 10; i++) { sim.Hang = 0.05f; sim.Tick(1 / 60f, Tip, 0, i > 300 && i < 360 ? 0.95f : 0); yield return sim.FloatPosition; }
+        }
+        IEnumerable<Vector3> Strike(Angler a) { a.CastAndSettle(); a.Reel = 0.95f; a.Run(1.5f); a.Reel = 0; a.Sim.Strike(); for (int i = 0; i < 90; i++) { a.Run(1 / 60f); yield return a.Sim.FloatPosition; } }
+        IEnumerable<Vector3> PickUp(Angler a)
+        {
+            a.CastAndSettle();
+            float from = a.Now;
+            a.Rod = t => Tip + new Vector3(0, 1.2f, -0.6f) * Mathf.Clamp01((t - from) / 0.5f); // the rod lifted back to cast again
+            a.Reel = 4;
+            for (int i = 0; i < 180; i++) { a.Run(1 / 60f); yield return a.Sim.FloatPosition; }
+        }
+        float brook = Differ(Brook), lead = Differ(Lead), strike = Differ(Strike), pick = Differ(PickUp);
+        TestContext.WriteLine($"with the cap and without, at most: brook {brook:0.000} m, lead {lead:0.000}, strike into nothing {strike:0.000}, picked up {pick:0.000}");
+        Assert.That(new[] { brook, lead, strike, pick }, Has.All.LessThan(0.05f), $"brook {brook:0.000} m, lead {lead:0.000}, strike {strike:0.000}, picked up {pick:0.000}");
+    }
 }

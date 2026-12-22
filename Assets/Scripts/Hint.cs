@@ -10,7 +10,10 @@ public class Hint : MonoBehaviour
     float noteAge = 99, offerAge = 99, shown, lessonAge = 99, lessonLife;
     GUIStyle style;
 
-    const float Stays = 6, Early = 2.5f, Waits = 15; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving
+    const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5; // ... and how far apart two explanations come that answer nothing the player did
+    static float busyUntil;
+    /// The hands are full (a bite, a fight, a fish being lifted): call every frame it holds. Explanations that wait (Once) wait for it to end.
+    public static void Hold() => busyUntil = Time.unscaledTime + 0.25f; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving
 
     static readonly Queue<(string key, string text, float since)> waiting = new();
     static List<string> told = new(); // the first-time words this journey has had, by key
@@ -77,7 +80,8 @@ public class Hint : MonoBehaviour
         shown = Mathf.MoveTowards(shown, offers && noteAge > Stays - 0.5f ? 1 : 0, Time.unscaledDeltaTime * 4);
         // Explanations have a line of their own: one waits only for the one before it and a moment after news, not for a key's words,
         // which may stand there as long as the angler does (beside the rod laid in its rest).
-        if (noteAge > Early && !Reading && waiting.TryDequeue(out var next)) Explain(next.text);
+        // Waiting ones answer nothing just done: they keep apart from the news and from the explanation before, and wait while the hands are full.
+        if (noteAge > Apart && lessonAge > lessonLife + Apart && Time.unscaledTime > busyUntil && waiting.TryDequeue(out var next)) Explain(next.text);
         if (noteAge > Stays && !offers && !Reading && shown == 0 && waiting.Count == 0) enabled = false;
     }
 

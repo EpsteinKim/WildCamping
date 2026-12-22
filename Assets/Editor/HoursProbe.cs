@@ -109,4 +109,67 @@ public static class HoursProbe
             }
         return (arrivals / Hours, kinds);
     }
+
+    /// Fish LANDED an hour by an ordinary player, the things left out of Run put in: for fly and lure each fish that comes is run through the
+    /// game's own Chase (its shyness, and for the dry fly the wrong fly: a player who does not know the hatch ties any of the box, one who
+    /// does the right one; the drag as measured at the brook and on still water), the time of casting (fly 13 s a cast and 20 s of drift,
+    /// lure 3 s and 20 s of retrieve, the float and the lead cast once a fish), the fish's coming (float 8 s of nibbles) and 30 s to fight and
+    /// land each. The strike is taken as made in time.
+    public static void Landed()
+    {
+        var places = new[] { Places[0], Places[1], Places[2], Places[3], Places[5] };
+        places[0].depth = 1.85f; // the camp shore cast 12 m out (DeadWater)
+        var sb = new StringBuilder("LANDED an hour: place | time | float | ledger | lure | dry (not knowing / knowing the hatch) | nymph\n");
+        var lead = new List<float>();
+        foreach (var (time, hour) in new[] { ("dawn", 5.5f), ("noon", 12f), ("evening", 19f), ("night", 23f) })
+        {
+            double clock = Clock(hour, false);
+            bool hatch = Hatches.Now(clock, 0) != Insect.None;
+            foreach (var p in places)
+            {
+                float Of(Way w, bool knows)
+                {
+                    var (rate, kinds) = Hour(p, w, clock);
+                    if (rate <= 0) return 0;
+                    if (w == Way.Dry && hatch && !knows) rate /= 1.8f; // the wrong fly is not the one they look up for
+                    int all = Mathf.Max(1, (int)kinds.Sum(k => k.Value.n));
+                    float took = 0, chased = 0; int runs = 0;
+                    var rnd = new System.Random(3);
+                    foreach (var (name, v) in kinds)
+                        for (int i = 0; i < Mathf.Max(1, (int)(60f * v.n / all)); i++)
+                        {
+                            if (w is Way.Float or Way.Ledger) { took += v.n / all / Mathf.Max(1, (int)(60f * v.n / all)); chased += 8 * v.n / all / Mathf.Max(1, (int)(60f * v.n / all)); continue; }
+                            var s = Species.Of(name);
+                            bool wrong = w == Way.Dry && hatch && (!knows && rnd.Next(3) != 0);
+                            float picky = 0.35f * s.shy + (wrong ? 0.8f : 0);
+                            bool fly = w != Way.Lure;
+                            var bait = Vector3.zero;
+                            var from = bait + Quaternion.Euler(0, (float)rnd.NextDouble() * 360, 0) * Vector3.forward * (fly ? 1.8f : 5) + Vector3.down * 1.2f;
+                            var c = new Chase(from, bait, fly, rnd.Next(1, int.MaxValue), false, picky, false);
+                            float drag = p.stream ? 0.15f : 0.04f, t = 0;
+                            for (; t < 25 && c.State is not (ChaseState.Taken or ChaseState.Gone); t += 1 / 60f)
+                            {
+                                if (!fly) bait += Vector3.back * (0.4f / 60);
+                                c.Tick(1 / 60f, bait, fly ? drag * 0.6f : 0.4f, -2.5f);
+                            }
+                            float share = v.n / all / Mathf.Max(1, (int)(60f * v.n / all));
+                            if (c.State == ChaseState.Taken) took += share;
+                            chased += t * share;
+                            runs++;
+                        }
+                    float fishing = w is Way.Dry or Way.Nymph ? 20f / 33 : w == Way.Lure ? 20f / 23 : 1;
+                    float perSecond = rate / 3600 * fishing * Mathf.Max(took, 1e-4f);
+                    return took <= 0 ? 0 : 3600 / (1 / perSecond + chased / took + 30);
+                }
+                float fl = Of(Way.Float, true), le = Of(Way.Ledger, true), lu = Of(Way.Lure, true), d0 = Of(Way.Dry, false), d1 = Of(Way.Dry, true), ny = Of(Way.Nymph, true);
+                sb.AppendLine($"  {p.name} | {time} | {fl:0.0} | {le:0.0} | {lu:0.0} | {d0:0.0} / {d1:0.0} | {ny:0.0}");
+                float other = Mathf.Max(fl, Mathf.Max(le, lu));
+                if (other > 0) lead.Add(d0 / other);
+            }
+        }
+        Debug.Log(sb.ToString());
+        Debug.Log($"LANDED the dry fly (not knowing the hatch) against the best of float, ledger and lure: median {lead.OrderBy(x => x).ElementAt(lead.Count / 2):0.00} times, above 1.5 times in {lead.Count(x => x > 1.5f)} of {lead.Count}");
+        Debug.Log("LANDED DONE");
+    }
+
 }

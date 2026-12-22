@@ -194,7 +194,7 @@ public static partial class CampLifePlay
         /// Right: the eel spins about itself, the catfish rolls to show its pale belly and back by turns, the carp turns its flank up, the trout stays upright and shakes its head.
         IEnumerator Fights()
         {
-            On<Angler>().enabled = false;
+            yield return Unarmed();
             FindAnyObjectByType<Day>().Show(24 + 11.5f);
             yield return ShallowBefore(4, 0.6f);
             yield return Wait(3);
@@ -215,7 +215,7 @@ public static partial class CampLifePlay
         /// Right: its back tips towards the inside of the circle, the right; never outwards.
         IEnumerator Lean()
         {
-            On<Angler>().enabled = false;
+            yield return Unarmed();
             FindAnyObjectByType<Day>().Show(24 + 11.5f);
             yield return ShallowBefore(3, 0.6f);
             yield return Wait(3);
@@ -235,7 +235,7 @@ public static partial class CampLifePlay
         float brightSeen;
         IEnumerator Moonlit()
         {
-            On<Angler>().enabled = false;
+            yield return Unarmed();
             var day = FindAnyObjectByType<Day>();
             var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
             foreach (float want in new[] { 1f, 0f })

@@ -944,7 +944,7 @@ public static class HoldingCheck
             var aim = node.at - node.along * 8;
             (stand, target) = (new Vector3(bank.x, 0, bank.y), new Vector3(aim.x, node.level, aim.y));
             // Every other one into the pool under the fall, which is wide.
-            if (which % 2 == 1) { Vector2 low = Brook.Place(-4 + which * 0.3f, 15.5f), high = Brook.Place(0, 8); (stand, target) = (new Vector3(low.x, 0, low.y), new Vector3(high.x, Brook.Floor, high.y)); }
+            if (which % 2 == 1) { Vector2 low = Brook.Place(-4 + which * 0.3f, 18.8f), high = Brook.Place(0, 8); (stand, target) = (new Vector3(low.x, 0, low.y), new Vector3(high.x, Brook.Floor, high.y)); }
             Stand(stand, target);
             Step(1.5f);
             for (int stroke = 0; stroke < 2; stroke++)

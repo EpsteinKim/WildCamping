@@ -27,6 +27,7 @@ public static class ShoreCheck
     public static void Lake() => Look("feet", "along", "fir", "wrack", "drift");
     public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
     public static void Timber() => Look("wood", "fir", "bay", "wood-evening");
+    public static void Pool() => Look("plunge", "edge", "outflow", "spray", "outflow-evening");
     /// Low light, when most people fish.
     public static void Evening() => Look("feet-evening", "along-evening", "block-evening", "glide-evening", "tarn-evening");
 
@@ -104,6 +105,9 @@ public static class ShoreCheck
             case "glide": return Brookside(Brook.Down.First(d => d.s >= 357).at, 12, 1);
             case "rim": var r = Brook.Place(9.6f, 13.5f); return (On(r), Water(Brook.Place(4, 11), Brook.Floor));
             case "plunge": var q = Brook.Place(3.5f, Brook.PoolOut + Brook.PoolLong + 0.6f); return (On(q), Water(Brook.Place(0, 7), Brook.Floor));
+            case "outflow": var o = Brook.Place(-3.5f, Brook.PoolOut + Brook.PoolLong + 1); return (On(o), Water(Brook.Place(-0.5f, Brook.PoolOut + Brook.PoolLong - 1.5f), Brook.Floor));
+            case "edge": return (On(Brook.Place(-9.6f, 15.5f)), Water(Brook.Place(-6.5f, 14), Brook.Floor));
+            case "spray": var w = Brook.Place(4, Brook.PoolOut + 5); return (new Vector3(w.x, Brook.Floor + 1.7f, w.y), Water(Brook.Place(-6, 1), Brook.Floor + 3));
             case "tarn":
                 var t = TarnBuilder.Camp;
                 while (Tarn.Out(t) > -0.2f) t += (Tarn.Centre - TarnBuilder.Camp).normalized * 0.1f;
@@ -149,6 +153,15 @@ public static class ShoreCheck
         }
     }
 
+    /// The way round the pool and behind the fall, with ground, wall and stones as the code makes them now.
+    public static void Fallside()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Rebuilt();
+        FixesCheck.BehindFall();
+    }
+
     static void Look(params string[] names)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -163,6 +176,12 @@ public static class ShoreCheck
         typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var shallows = Object.FindAnyObjectByType<Shallows>();
+        // What the fall's and the wall's shaders are told when the game starts: without it the wall is black.
+        var fall = Object.FindAnyObjectByType<Stream>();
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        void Tell(object on, string what, params object[] with) => on.GetType().GetMethod(what, hidden | BindingFlags.Public).Invoke(on, with);
+        Tell(fire, "Begin");
+        Tell(fall, "Start");
         var cam = Camera.main;
         var views = names.ToDictionary(n => n, n => View(n.Split('-')[0]));
         foreach (Transform child in cam.transform.Cast<Transform>().ToArray()) child.gameObject.SetActive(false);
@@ -184,12 +203,19 @@ public static class ShoreCheck
             var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
             if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
             if (profile.TryGet(out Fog fog)) Heights.Sea(fog, from.y);
+            Tell(fire, "LightSmoke", 0f);
+            Tell(fall, "Light", true);
             var plants = ShallowsCheck.Plant(shallows, from);
             for (int i = 0; i < 28; i++)
             {
                 float time = 37 + i / 60f;
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 grow.Invoke(cover, null);
+                if (name[0] is 'p' or 'r' or 'o' or 's' or 'e')
+                {
+                    Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
+                    Tell(fall, "Draw", 1000f); // the sheets alone: the mist needs the frames of a running game, here it is a grey wall
+                }
                 cam.Render();
             }
             Object.DestroyImmediate(plants);

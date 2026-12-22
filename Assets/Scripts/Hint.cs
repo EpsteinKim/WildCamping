@@ -25,6 +25,9 @@ public class Hint : MonoBehaviour
 
     bool Reading => lessonAge < lessonLife;
 
+    /// An explanation on screen that begins with `start` no longer applies: it fades out now.
+    public static void Drop(string start) { if (self && self.Reading && self.lesson.StartsWith(start)) self.lessonAge = Mathf.Max(self.lessonAge, self.lessonLife - 0.5f); }
+
     /// What a key would do right now: call every frame it applies.
     public static void Offer(string text) { Self.offer = text; Self.offerAge = 0; Self.enabled = true; }
 

@@ -121,9 +121,10 @@ public static class InputPlay
             walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
         }
 
-        IEnumerator Go(Vector3 to, Vector3 look)
+        /// `standOn`: `to` is the top of something to stand on (a rock, a log), not the terrain.
+        IEnumerator Go(Vector3 to, Vector3 look, bool standOn = false)
         {
-            to.y = Ground(to) + 0.05f;
+            to.y = (standOn ? to.y : Ground(to)) + 0.05f;
             var body = player.GetComponent<CharacterController>();
             walker.enabled = body.enabled = false;
             player.transform.position = to;
@@ -288,6 +289,25 @@ public static class InputPlay
                     }
                 return null;
             }
+            // What one really stands on, a boulder, a rock or a log as Walker finds its footing, `low` to `high` over the lake (at 0), with water
+            // deep enough where the net really reaches from there (NetReach, from a hand under an eye at standing height).
+            (Vector3, Vector3)? OnTop(float low, float high)
+            {
+                var at = player.transform.position;
+                int seen = 0;
+                for (float d = 0; d < 600; d += 0.5f)
+                    for (int a = 0; a < 72; a++)
+                    {
+                        var way = Quaternion.Euler(0, a * 5, 0) * Vector3.forward;
+                        var p = at + way * d;
+                        if (Ground(p) > 1 || !Physics.Raycast(p + Vector3.up * 5, Vector3.down, out var hit, 8, ~0, QueryTriggerInteraction.Ignore) || hit.point.y < low || hit.point.y > high) continue;
+                        seen++;
+                        var grip = hit.point + Vector3.up * (1.65f - 0.32f) + way * 0.5f;
+                        if (NetReach.Hoop(grip, 0.015f, way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f && Ground(hoop + way * 3) < -0.5f) return (hit.point, way);
+                    }
+                Log($"no top {low}-{high} m over the lake with the net's reach in deep water; {seen} tops at that height looked at");
+                return null;
+            }
             var camper = player.GetComponent<Camper>();
             var be = typeof(Angler).GetMethod("Be", Hidden);
             var tired = typeof(FishingSim).GetProperty("Stamina");
@@ -298,11 +318,12 @@ public static class InputPlay
             {
                 if (round is 0 or 3)
                 {
-                    var found = round == 0 ? Stand(-0.12f, 0.05f) : Stand(0.35f, 0.7f);
+                    var found = round == 0 ? Stand(-0.12f, 0.05f) : OnTop(0.35f, 0.7f);
                     Expect(found != null, $"a stand {(round == 0 ? "on the flat shore" : "on a bank half a metre over the water")}: {found}");
                     if (found == null) continue;
                     (stand, way) = found.Value;
-                    yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f);
+                    yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f, round == 3);
+                    Log($"stands {player.transform.position.y:0.00} m over the lake, eye {Camera.main.transform.position.y:0.00}");
                 }
                 bool withNet = round is 0 or 3;
                 string how = round switch { 0 => "flat shore, with the net", 1 => "without the net", 2 => "net sunk and taken back", _ => "bank, with the net" };

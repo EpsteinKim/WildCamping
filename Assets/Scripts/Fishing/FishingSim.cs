@@ -314,6 +314,17 @@ public class FishingSim
         {
             if (biting) line.Pull(tip, fish.At, ref fish.Velocity, mass, Hang, h);
             fish.Move(h);
+            // A spent fish at the net is led over it by the raised rod: however heavy, it slides towards the hoop at the pace the rod leads it,
+            // as a hand would draw it, not by a force its weight could hold off. Only with the net in the water (Net): the fight before is as it was.
+            if (Fish == FishState.Hooked && Net is { } hoop && Stamina <= 0.2f) // spent, or near it: on a slack moment it gets a little back
+            {
+                var to = hoop - origin + Vector3.down * 0.15f - fish.At; // up under the hoop, too, a spent fish rolls up to the top
+                slackTime = 0; // the rod leads it: a line eased as it comes does not throw the hook
+                // Reeled, it comes the faster the further it lies: a spent fish of 5 kg, ten metres out, is in the net within about ten seconds.
+                fish.At += Vector3.ClampMagnitude(to, (reel > 0 ? Mathf.Clamp(to.magnitude * 0.6f, NetLead, 1.5f) : NetLead) * h);
+                float off = Vector3.Dot(fish.Velocity, -to.normalized); // nor does it swim off from it any more
+                if (off > 0) fish.Velocity += to.normalized * off;
+            }
         }
 
         if (casting)
@@ -462,15 +473,6 @@ public class FishingSim
         Resist(ref fish.Velocity, mass, 0.2f * mass * wet, strength / (FishSpeed * FishSpeed * nature.pace) * wet, h);
         // Between two stones it gives only to a steady, heavy pull, and that is what wears it out.
         if (wedged && hooked && line.Tension < strength * 0.55f) fish.Velocity /= 1 + 14 * h;
-        // A tired fish at the net is led over it by the raised rod: however heavy, it is slid towards the hoop at the pace the rod leads it.
-        // Only with the net in the water (Net), so the fight before is as it was.
-        if (hooked && Net is { } hoop && Stamina <= 0.1f)
-        {
-            var to = hoop - origin - fish.At;
-            to.y = 0;
-            var flat = new Vector3(fish.Velocity.x, 0, fish.Velocity.z);
-            fish.Velocity += (Vector3.ClampMagnitude(to * 1.5f, NetLead) - flat) * Mathf.Min(1, 4 * h);
-        }
     }
 
     /// A tired fish at the feet can be lifted out, however high the rod is held.

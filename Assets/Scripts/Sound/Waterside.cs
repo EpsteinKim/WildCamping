@@ -8,6 +8,8 @@ public class Waterside : MonoBehaviour
     public AudioClip[] blades;
     /// Up at the tarn: ravens over the rim by day, a deer barking down the slope at night, each given back by the hollow.
     public AudioClip[] ravens, barks;
+    /// Stones knocked along the bed of a riffle when the brook runs high after rain.
+    public AudioClip[] clacks;
 
     class Bed { public Vector3 middle; public int count; public readonly List<Vector3> lilies = new(); }
 
@@ -21,7 +23,8 @@ public class Waterside : MonoBehaviour
     readonly Vector3[] at = new Vector3[2];
     readonly float[] thick = new float[2];
     Vector3 slow, stone, rowed;
-    float look, size, far = 999, tarn = 999, high = 40;
+    float look, size, far = 999, tarn = 999, high = 40, quick = 999, rolled = 3;
+    Vector3 riffle;
 
     /// 0 in a smooth glide, 1 where the water is thin and quick or falls from stone to stone: the same measure by which StreamBuilder draws it ruffled.
     public static float Broken(in Brook.Node k) =>
@@ -96,6 +99,13 @@ public class Waterside : MonoBehaviour
         }
         else Voices.Run(over, 0);
         Heights(dt, level);
+        // High water after rain rolls the stones of a riffle: dull knocks under the rush, the more often the higher it runs.
+        float spate = Mathf.InverseLerp(1.15f, 1.7f, Stream.Flow);
+        if (spate > 0 && quick < 25 && (rolled -= dt) < 0)
+        {
+            rolled = Random.Range(1.2f, 4.5f) / Mathf.Lerp(0.6f, 1.6f, spate);
+            Voices.Play(clacks, riffle + Random.insideUnitSphere * 1.5f + Vector3.down * 0.2f, level * Mathf.Lerp(0.2f, 0.5f, spate) * Random.Range(0.5f, 1), 2.5f, Random.Range(0.85f, 1.15f), 0.05f, true);
+        }
     }
 
     /// The tarn's own life through the hours: rare, far, and answered once by the rock walls of the hollow.
@@ -130,13 +140,15 @@ public class Waterside : MonoBehaviour
     void Search(Vector3 here)
     {
         tarn = (here - new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y)).magnitude;
-        float least = float.MaxValue, near = float.MaxValue;
+        float least = float.MaxValue, near = float.MaxValue, broken = float.MaxValue;
         foreach (var k in Brook.Down)
         {
             var p = new Vector3(k.at.x, k.level, k.at.y);
             float d = (p - here).sqrMagnitude;
             if (Broken(k) < 0.25f && d < least) (least, slow) = (d, p);
+            if (Broken(k) > 0.5f && d < broken) (broken, riffle) = (d, p);
         }
+        quick = Mathf.Sqrt(broken);
         far = Mathf.Sqrt(least);
         size = 0;
         if (stream && stream.rocks != null && far < 40)

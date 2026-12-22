@@ -895,6 +895,12 @@ def kinds():
     for i in range(3): save(f"Fishing/restcreak_{i}", edges(creak(rng.uniform(0.2, 0.35), rng.uniform(25, 40), rng.uniform(45, 70), (380, 860, 1500)), 0.01, 0.08), -33)
     for i in range(3): save(f"Fishing/pawl_{i}", edges(put(silence(0.2), ring(np.array([2100, 3900, 6300]) * rng.uniform(0.97, 1.03), [0.004, 0.0025, 0.0015], [1, 0.8, 0.7], 0.04), 0), 0.0002, 0.03), -34)
 
+    # Stones rolled against each other under fast water: a dull click with the water's weight on it, and a small knock of the second stone.
+    for i in range(4):
+        x = put(silence(0.35), ring([rng.uniform(650, 1100), rng.uniform(1700, 2300), 3400], [0.006, 0.004, 0.002], [1, 0.6, 0.3], 0.1), 0)
+        put(x, ring([rng.uniform(550, 900), 1800], [0.005, 0.003], [0.6, 0.3], 0.1), rng.uniform(0.04, 0.09), 0.6)
+        save(f"Stream/clack_{i}", edges(band(x, 150, 2600), 0.001, 0.06), -30)
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

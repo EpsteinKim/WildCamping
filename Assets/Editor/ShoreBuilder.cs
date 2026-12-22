@@ -188,9 +188,13 @@ public static class ShoreBuilder
             }
     }
 
+    /// Where groups with more than one large stone lie, for the pictures.
+    internal static readonly List<Vector3> Grouped = new();
+
     /// As waves leave them on the lake's shore: a few large ones that stay, middling ones caught by them and small ones in their lee, then bare gravel. Close together on the points, where waves have washed the rest away; few and small in the bays.
     static void Groups(List<Step> line)
     {
+        Grouped.Clear();
         float bare = 0;
         foreach (var s in line)
         {
@@ -198,10 +202,10 @@ public static class ShoreBuilder
             var side = new Vector2(s.water.y, -s.water.x);
             // Water on both sides: a point; land on both sides: a bay.
             float point = Ease(-0.35f, 0.35f, s.level - (Y(s.at + side * 7) + Y(s.at - side * 7)) / 2);
-            bare = Mathf.Lerp(9, 3, point) * R(0.6f, 1.6f);
+            bare = Mathf.Lerp(6, 2.5f, point) * R(0.5f, 1.7f);
             var middle = s.at + s.water * R(-1.6f, 1.8f);
             var along = (side + s.water * Bell(0.9f)).normalized;
-            int large = rng.NextDouble() < 0.25f + 0.6f * point ? rng.Next(1, 4) : 0;
+            int large = rng.NextDouble() < 0.4f + 0.5f * point ? rng.Next(1, 4) : 0;
             float reach = R(0.5f, 0.9f) + 0.35f * large;
             var lain = new List<(Vector2 at, float size)>();
             void Lay(Vector2 p, float size)
@@ -211,6 +215,7 @@ public static class ShoreBuilder
             }
             for (int i = 0; i < large; i++) Lay(middle + along * R(-reach, reach) * 0.7f + s.water * Bell(0.7f), R(0.38f, 0.62f) * Mathf.Lerp(0.8f, 1.1f, point));
             int big = lain.Count;
+            if (big > 1) Grouped.Add(new Vector3(middle.x, s.level, middle.y));
             for (int i = rng.Next(2, 5) + large; i > 0; i--) Lay(middle + along * Bell(reach * 1.5f) + s.water * Bell(0.9f), R(0.19f, 0.32f));
             for (int i = rng.Next(3, 7) + large * 2; i > 0; i--)
             {

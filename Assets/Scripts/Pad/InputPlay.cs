@@ -367,10 +367,16 @@ public static class InputPlay
             // The fight, reeling while the line allows; the fish a little tired so that it takes no minute.
             typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, Mathf.Min(angler.Sim.Stamina, 0.5f));
             bool reels = false;
+            float told = 0;
             for (float begun = Time.realtimeSinceStartup; angler.Sim.Fish == FishState.Hooked && Time.realtimeSinceStartup - begun < 40;)
             {
                 bool now = angler.Sim.Tension < 7;
                 if (now != reels) Set(MouseButton.Right, reels = now);
+                if (Time.realtimeSinceStartup >= told)
+                {
+                    told = Time.realtimeSinceStartup + 1;
+                    Log($"  {angler.Kind} {Of("kg"):0.00} kg, tension {angler.Sim.Tension:0.0}, line {angler.Sim.LineLength:0.0} m, {Vector3.Distance(angler.Sim.FishPosition, player.transform.position):0.0} m off, stamina {angler.Sim.Stamina:0.00}, reeling {reels}");
+                }
                 yield return null;
             }
             Set(MouseButton.Right, false);

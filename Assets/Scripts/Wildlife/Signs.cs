@@ -121,7 +121,18 @@ public class Signs : Creature
             return;
         }
         if (Out("붕어", Waters.Lake, 1.2f) && Spawn.Now(Save.Clock()) != Spawn.Phase.Spawning && Before(4, 20, 0.9f, 1.7f) is Vector3 feeding) // spawning, they do not feed
+        {
             for (int k = 0; k < 8; k++) Later(k * 0.35f + Random.value * 0.2f, feeding + new Vector3(Random.Range(-0.3f, 0.3f), 0, k * 0.06f), 0.28f, 0.22f);
+            return;
+        }
+        // Only when nothing else showed, so the others come as often as before: on a dark night a catfish hunting in the shallows
+        // gulps something at the top, a heavy boil without spray, and the sound carries. The darker the night, the oftener (Moonlit).
+        if (Out(Species.Catfish, Waters.Lake, 1.2f) && Random.value < 0.35f * Moonlit.Bite(Moon.Lit(Save.Clock())) && Before(5, 22, 0.6f, 1.6f) is Vector3 gulp)
+        {
+            Later(0, gulp, 1.5f, 0.7f); Later(0.35f, gulp + Random.insideUnitSphere.normalized * 0.2f, 0.9f, 0.4f);
+            Wildlife.Say(WildSound.FishRise, gulp, 0.55f);
+            if (Flat(gulp, w.Feet) < 20) Hint.Once("catfish gulp", "밤 얕은 곳에서 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
+        }
     }
 
     Fish Make(string kind, float kg)

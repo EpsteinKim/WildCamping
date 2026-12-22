@@ -89,6 +89,8 @@ public partial class Angler
     public const Food None = (Food)(-1);
     /// The float hangs at the tip of the rod and the hook can be taken in the hand.
     public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
+    /// A fish is on the hook or has the bait in its mouth: with the rod put away for something else the fight would stand still.
+    public bool Fighting => Sim?.Fish is FishState.Taking or FishState.Hooked || chase?.State == ChaseState.Taken;
     /// The rod can be put away for another.
     public bool Idle => isActiveAndEnabled && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
 
@@ -677,7 +679,7 @@ public partial class Angler
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Wheel;
         if (wheel == 0) return;
-        if (cast.Wet) { Mend(); return; } // on the water the same wheel mends the line
+        if (cast.Wet && cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out on the water the same wheel mends the line; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         fitting = FitSwap;
         Nymph = to == 3;

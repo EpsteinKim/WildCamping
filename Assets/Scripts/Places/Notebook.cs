@@ -1,18 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using static Diary;
 
-/// The player's own notebook. One spread for the fish: a drawing for each kind that was landed, with what was noted about it; a kind not met yet is an empty outline.
-/// The next spread is the map (SketchMap).
+/// The player's own notebook. The first spread is what they have seen and what tomorrow may bring (Diary). The next is the map (SketchMap). Then the fish: a drawing for each kind that was landed, with what was noted about it; a kind not met yet is an empty outline.
 /// Journal lifts it to the eyes.
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
 {
-    public static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, "붕어", "잉어", "빙어", "쏘가리", "산천어", "열목어", Species.Silver, Angler.Old, Species.Taimen };
-    static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 800, 860 }; // of the drawings; small fish are drawn small
+    public static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, "붕어", "잉어", "빙어", "쏘가리", "산천어", "열목어", Species.Silver, Species.Eel, Angler.Old, Species.Taimen };
+    static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
-    static readonly int[] Share = { 2, 3, 3, 3, 1, 1 };
-    public const int Spreads = 3;
+    static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
+    public const int Spreads = 6, MapAt = 1; // the days, the map, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -25,7 +25,7 @@ public class Notebook : MonoBehaviour
 
     public Transform Body => book ? book.transform : null;
 
-    /// The open book, filled in. After the fish comes the map.
+    /// The open book, filled in: the days, the map, the fish.
     public Renderer Open(int at = 0)
     {
         if (!book)
@@ -38,7 +38,7 @@ public class Notebook : MonoBehaviour
             book.gameObject.SetActive(false);
         }
         StopAllCoroutines();
-        StartCoroutine(GetComponent<LastPage>().Print(spread, at == Spreads && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
+        StartCoroutine(GetComponent<LastPage>().Print(spread, at == MapAt && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
         return book;
     }
 
@@ -81,7 +81,7 @@ public class Notebook : MonoBehaviour
 
     readonly Dictionary<string, Texture2D> prints = new();
 
-    void OnDestroy() { foreach (var t in prints.Values) if (t) Destroy(t); }
+    void OnDestroy() { Hint.Met -= Saw; foreach (var t in prints.Values) if (t) Destroy(t); }
 
     /// The picture of the biggest fish of that kind held up to the camera, loaded once.
     Texture2D Print(int k)
@@ -94,18 +94,67 @@ public class Notebook : MonoBehaviour
     float InkTop(int k) => inkTop != null && k < inkTop.Length ? inkTop[k] : 0.15f;
     float InkBottom(int k) => inkBottom != null && k < inkBottom.Length ? inkBottom[k] : 0.85f;
 
+    void Start()
+    {
+        Hint.Met += Saw;
+        Save.Part("diary", () => Seen, Restore);
+    }
+
+    static void Saw(string what) { if (Save.Open) Diary.Saw(what, Save.Clock()); }
+
+    const float Side = 100, Broad = 980; // of the writing on the first spread; LastPage.Lines counts letters wider than they are, so it ends well inside the page
+
+    /// A count stays with its fish at the end of a line.
+    static string Bound(string note) => Widow(note).Replace(" 마리", "\u00a0마리");
+
+    /// Left the last days, right what comes, what is known and the old fish. Pages too full lose their oldest day, or the last of what is known.
+    void DrawDays(UnityEngine.UIElements.VisualElement left, UnityEngine.UIElements.VisualElement right)
+    {
+        var paper = GetComponent<LastPage>();
+        const int title = 76, size = 56, pitch = 60, gap = 26, headed = 104, between = 30;
+        const float foot = LastPage.High - 90;
+        float Tall(IEnumerable<string> lines) => lines.Sum(l => LastPage.Lines(Bound(l), size, Broad).Count * pitch + gap);
+        float Write(UnityEngine.UIElements.VisualElement page, float y, string head, List<string> lines)
+        {
+            if (lines.Count == 0) return y;
+            paper.Write(page, Side, y, Broad, head, title);
+            y += headed;
+            foreach (var note in lines)
+            {
+                foreach (var line in LastPage.Lines(Bound(note), size, Broad)) { paper.Write(page, Side, y, Broad, line, size); y += pitch; }
+                y += gap;
+            }
+            return y + between;
+        }
+        double now = Save.Clock();
+
+        var days = Days(Angler.Catches, 8);
+        while (days.Count > 1 && 70 + headed + Tall(days) > foot) days.RemoveAt(0);
+        Write(left, 70, "지난 며칠", days.Count > 0 ? days : new() { "아직 적을 것이 없다. 물가에 오래 앉아 있어 볼 것." });
+
+        var ahead = Ahead(Angler.Catches, now, Hint.Told);
+        var old = OldTrout.Trails(Angler.Catches).ToList();
+        var known = Diary.Learnt(Angler.Catches, Hint.Told);
+        float Section(List<string> lines) => lines.Count == 0 ? 0 : headed + Tall(lines) + between;
+        while (known.Count > 0 && 70 + Section(ahead) + Section(known) + Section(old) > foot) known.RemoveAt(known.Count - 1);
+        while (old.Count > 0 && 70 + Section(ahead) + Section(old) > foot) old.RemoveAt(old.Count - 1);
+        float y = Write(right, 70, OfTomorrow(now) ? "내일" : "오늘", ahead);
+        y = Write(right, y, "물가에서 알게 된 것", known);
+        Write(right, y, "큰 놈", old);
+    }
+
     void Draw(UnityEngine.UIElements.VisualElement root, int at)
     {
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
+        if (at == 0) { DrawDays(sheets[0], sheets[1]); return; }
+        at -= MapAt + 1;
         for (int side = 0; side < 2; side++)
         {
             int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();
-            // Three on a page stand closer together and in a smaller hand.
-            bool close = many == 3;
             var page = sheets[side];
-            float Top(int i) => close ? 35 + i * 468 : many == 1 ? 330 : 55 + i * 695;
-            float BoxTop(int i) => Top(i) + (close ? 105 : 150) - Long[first + i] / 4;
+            float Top(int i) => many == 1 ? 330 : 55 + i * 695;
+            float BoxTop(int i) => Top(i) + 150 - Long[first + i] / 4;
             for (int i = 0; i < many; i++)
             {
                 int k = first + i;
@@ -119,8 +168,9 @@ public class Notebook : MonoBehaviour
                 float under = 0, beside = wide; // lines above the foot of the print end before it
                 if (Print(k) is { } look)
                 {
-                    float pw = close ? 270 : 320, ph = pw * 2 / 3 + 30, px = 1024 - pw - 50;
-                    float py = Mathf.Max(Top(i) + (close ? 195 : 285), BoxTop(i) + high * InkBottom(k) + 12) + (close ? 70 : 85) - ph;
+                    const float pw = 320;
+                    float ph = pw * 2 / 3 + 30, px = 1024 - pw - 50;
+                    float py = Mathf.Max(Top(i) + 285, BoxTop(i) + high * InkBottom(k) + 12) + 85 - ph;
                     var card = LastPage.Box(page, px, py, pw, pw * 2 / 3 + 30);
                     (under, beside) = (py + ph + 10, px - 100 - 30);
                     card.style.backgroundColor = new Color(0.94f, 0.93f, 0.89f);
@@ -137,10 +187,10 @@ public class Notebook : MonoBehaviour
                 // The ruler under the lowest fin, the name under the ruler, and the notes in a hand small enough to end before the next drawing begins.
                 float ruler = BoxTop(i) + high * InkBottom(k) + 8;
                 Ruler(page, left, ruler, Long[k], met);
-                float y = Mathf.Max(Top(i) + (close ? 195 : 285), ruler + 4);
+                float y = Mathf.Max(Top(i) + 285, ruler + 4);
                 float end = i + 1 < many ? BoxTop(i + 1) + Long[k + 1] / 2 * InkTop(k + 1) - 12 : LastPage.High - 30;
                 var lines = Notes(met).ToList();
-                int name = close ? 78 : 92, size = close ? 50 : 58;
+                int name = 92, size = 58;
                 float Tall(int n, int s) => LastPage.Height(Kinds[k], n, wide) - 30 + lines.Sum(l => LastPage.Height(l, s, wide) - 18);
                 while (size > 32 && y + Tall(name, size) > end) { size -= 3; name = Mathf.Max(60, name - 4); }
                 while (lines.Count > 3 && y + Tall(name, size) > end) lines.RemoveAt(lines.Count - 1); // the taste or the remark gives way before it runs into the next drawing
@@ -175,12 +225,6 @@ public class Notebook : MonoBehaviour
     /// Centimetres from snout to tail, as the model of its kind has it at that weight.
     static float Length(Catch c) => Species.Of(c.kind) is { } kind ? kind.lengthAtKg * Mathf.Pow(c.kg, 1 / 3f) * 100 : 0;
 
-    static string Sky(double hours)
-    {
-        var sky = Weather.At(hours);
-        return sky.Rain > 0.5f ? "비 오는" : sky.Rain > 0.1f ? "이슬비 내리는" : sky.Cloud > 0.5f ? "흐린" : sky.Wind > 1.6f ? "바람 부는" : sky.High > 0.5f ? "엷게 흐린" : "맑은";
-    }
-
     static int Clock(double hours) => ((int)(hours % 24) + 11) % 12 + 1;
 
     /// What was learnt first: how big, what it took, where and when, the big one still there; then how they went back, and the taste or a remark.
@@ -192,7 +236,7 @@ public class Notebook : MonoBehaviour
         string size = cm > 0 ? $",\u00a0{Mathf.RoundToInt(cm)}cm" : ""; // weight and length stay on one line
         // Where it was met most; more would not fit under the drawing.
         var places = met.Select(c => c.where).Where(w => !string.IsNullOrEmpty(w)).GroupBy(w => w).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToArray();
-        string usual = Parts.OrderByDescending(p => met.Count(c => PartOf(c.hours) == p.name)).First().name;
+        string usual = PartNames.OrderByDescending(p => met.Count(c => PartOf(c.hours) == p)).First();
         // The best one where and when they usually come: one line says both, and the first need not tell its day.
         bool together = met.Count > 1 && places.Length == 1 && places[0] == best.where && met.All(c => PartOf(c.hours) == usual);
         yield return met.Count == 1 ? $"한 마리, {Angler.Weight(best.kg)}{size}." : $"모두 {Many(met.Count)}. 가장 큰 것은 {Angler.Weight(best.kg)}{size}" + (together ? "." : $", {Sky(best.hours)} {PartOf(best.hours)} {Clock(best.hours)}시.");
@@ -200,7 +244,6 @@ public class Notebook : MonoBehaviour
         yield return together ? $"{places[0]}에서, {Sky(best.hours)} {usual} {Clock(best.hours)}시 무렵." : (places.Length > 0 ? string.Join(", ", places) + "에서. " : "") + Hours(met) + ".";
         // The big one's place is left out when the line above has just named it.
         if (OldTrout.Note(met[0].kind, met) is { } old) yield return places.FirstOrDefault(p => old.StartsWith(p + "에서 ")) is { } named ? old[(named + "에서 ").Length..] : old;
-        foreach (var clue in OldTrout.Clues(met[0].kind)) yield return clue;
         if (BaitTime(met) is { } hours) yield return hours;
         if (MoonTime(met) is { } moon) yield return moon;
         var kind = Species.Of(met[0].kind);
@@ -242,8 +285,8 @@ public class Notebook : MonoBehaviour
             if (way[0] == "nymph") { (line, most) = ("님프를 깊이 흘려서 물었다" + (n > 1 ? $" ({n}번)." : "."), n); continue; }
             if (way[0] == "tied") // a fly tied at camp, named by how it was dressed
             {
-                if (way.Length < 3 || !float.TryParse(way[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float shade) || !float.TryParse(way[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float size)) continue;
-                (line, most) = (Hatches.Name(new Dressing(shade, size)) + "를 흘려서 물었다" + (n > 1 ? $" ({n}번)." : "."), n);
+                if (Fly(g.Key) is not { } fly) continue;
+                (line, most) = (Hatches.Name(fly) + "를 흘려서 물었다" + (n > 1 ? $" ({n}번)." : "."), n);
                 continue;
             }
             int i = -1;
@@ -265,16 +308,10 @@ public class Notebook : MonoBehaviour
         return last < 0 || last > 11171 || last % 28 == 0 || last % 28 == 8 ? "로" : "으로";
     }
 
-    static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";
-
-    static readonly (string name, int from, int to)[] Parts = { ("새벽", 4, 8), ("아침", 8, 11), ("낮", 11, 17), ("저녁", 17, 21), ("밤", 21, 24), ("한밤", 0, 4) };
-
-    public static string PartOf(double hours) => Parts.First(p => hours % 24 >= p.from && hours % 24 < p.to).name;
-
     /// The two parts of the day they came most, each with the hour they came most often.
-    static string Hours(List<Catch> met) => string.Join(", ", Parts.OrderByDescending(p => met.Count(c => c.hours % 24 >= p.from && c.hours % 24 < p.to)).Take(2).Select(p =>
+    static string Hours(List<Catch> met) => string.Join(", ", PartNames.OrderByDescending(p => met.Count(c => PartOf(c.hours) == p)).Take(2).Select(p =>
     {
-        var hours = met.Select(c => (int)(c.hours % 24)).Where(h => h >= p.from && h < p.to).ToArray();
-        return hours.Length == 0 ? null : $"{p.name} {Clock(hours.GroupBy(h => h).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key)}시";
+        var hours = met.Where(c => PartOf(c.hours) == p).Select(c => (int)(c.hours % 24)).ToArray();
+        return hours.Length == 0 ? null : $"{p} {Clock(hours.GroupBy(h => h).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key)}시";
     }).Where(t => t != null)) + " 무렵";
 }

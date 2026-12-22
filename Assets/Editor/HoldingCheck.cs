@@ -547,7 +547,7 @@ public static class HoldingCheck
         masu.Hooked();
         clock += 0.1;
         Tick();
-        Must(Lines().Contains("놓쳤다"), "no line about the one that got away: " + Lines());
+        Must(Lines().Contains("이틀은"), "no line about the one that got away: " + Lines());
         clock += 50;
         // Kept this time: gone for good.
         masu.Hooked();
@@ -555,6 +555,43 @@ public static class HoldingCheck
         Tick();
         Must(!masu.Takes(lie, Tackle.Fly) && OldTrout.Note("산천어", Angler.Catches) == null && !OldTrout.Clues("산천어").Any(), "still there after it was kept");
         Debug.Log("HOLDING SEEN");
+    }
+
+    /// Crucians grubbing head down in water hardly deeper than they are long: their tails break the surface. From the bank 6 m off, and close.
+    /// Tools/unity.sh HoldingCheck.Tailing "HOLDING SEEN".
+    public static void Tailing()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        string folder = $"Logs/holding/{System.DateTime.Now:MMdd-HHmm}-tailing";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt; cam.fieldOfView = 45;
+        foreach (var s in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) s.decalRegionAnchor = cam.transform;
+        void Shot(string name) { BodyCheck.Render(cam, 22); RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; }
+        Set(7);
+        Clear();
+        // Out from the camp's shore to water 35 cm deep, and back onto the bank 6 m from there.
+        var spot = new Vector3(player.transform.position.x, 0, player.transform.position.z);
+        for (int i = 0; i < 400 && Ground(spot) > -0.35f; i++) spot.x -= 0.1f;
+        var home = new Vector3(spot.x, -0.2f, spot.z);
+        var bank = spot; for (int i = 0; i < 200 && Ground(bank) < 0.05f; i++) bank.x += 0.1f;
+        Stand(bank + Vector3.right * Mathf.Max(0, 6 - (bank.x - spot.x)), home);
+        var g = holding.Put(Species.Of("붕어"), Waters.Lake, home, 0, Vector3.right);
+        for (int i = 0; i < 2; i++) holding.Join(g, 0.6f, 6);
+        for (int i = 0; i < 30; i++) cam.Render();
+        for (float t = 0; t < 12; t += Dt) life.Tick(Dt);
+        var f = g.fish[0];
+        Debug.Log($"HOLDING tailing: {life.Depth(f.at):0.00} m deep, fish {f.body.Length:0.00} m, at {f.at.y:0.00}, ground {Ground(f.at):0.00}, doing {f.doing}");
+        cam.transform.LookAt(new Vector3(f.at.x, 0, f.at.z));
+        Shot("1-from-the-bank");
+        for (float t = 0; t < 0.4f; t += Dt) life.Tick(Dt);
+        cam.transform.position = new Vector3(f.at.x, 0, f.at.z) + (cam.transform.position - new Vector3(f.at.x, 0, f.at.z)).normalized * 2.2f + Vector3.up * 0.9f;
+        cam.transform.LookAt(new Vector3(f.at.x, 0, f.at.z));
+        Shot("2-close");
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
     /// Steps, splashes and the float alone, after the other rods were in the hand.

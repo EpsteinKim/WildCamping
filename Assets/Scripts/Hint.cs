@@ -36,8 +36,15 @@ public class Hint : MonoBehaviour
         return true;
     }
 
+    /// Every time the moment of a first-time explanation comes, also when it was given long ago: the notebook writes down what was seen.
+    public static event System.Action<string> Met;
+    public static bool Told(string key) => told.Contains(key);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Forget() => Met = null;
+
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
-    public static void Once(string key, string text) { if (First(key)) { waiting.Enqueue((key, text, Time.unscaledTime)); Self.enabled = true; } }
+    public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, Time.unscaledTime)); Self.enabled = true; } }
 
     public static void Register() => Save.Part("hints", () => told, list => { told = list ?? new(); waiting.Clear(); });
 
@@ -52,7 +59,7 @@ public class Hint : MonoBehaviour
         // An offer takes the line over once the news has been read; the rest of the news is not repeated.
         if (offers && noteAge is > Early and < Stays - 1) noteAge = Stays - 1;
         shown = Mathf.MoveTowards(shown, offers && noteAge > Stays - 0.5f ? 1 : 0, Time.unscaledDeltaTime * 4);
-        if (noteAge > Stays && !offers && !Reading && waiting.TryDequeue(out var next)) Explain(next.text);
+        if (noteAge > Stays && !Reading && waiting.TryDequeue(out var next)) Explain(next.text); // beside an offer too: some stand all the time, as the anchor's does in the boat
         if (noteAge > Stays && !offers && !Reading && shown == 0 && waiting.Count == 0) enabled = false;
     }
 

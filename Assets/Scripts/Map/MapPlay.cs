@@ -14,7 +14,7 @@ public static partial class CampLifePlay
         {
             Hint.Say("");
             yield return Press(Key.N); yield return Wait(1.4f);
-            for (int i = 0; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
+            for (int i = 0; i < Notebook.MapAt; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
             yield return Wait(0.7f);
             if (!On<Notebook>().Body.gameObject.activeInHierarchy) Log("WRONG the book is not open");
             yield return Shot(name);
@@ -29,8 +29,8 @@ public static partial class CampLifePlay
             while (On<Walker>().HandsFull) yield return null; // the first sight of the lake, with nothing in the hands
             yield return Wait(0.5f);
             Expect(map.Chart.Visited("야영지") && map.Chart.Places.Count == 1, "at first only the camp");
-            yield return Press(Key.N); yield return Wait(1.4f); yield return Shot("fish-spread");
-            for (int i = 1; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
+            yield return Press(Key.N); yield return Wait(1.4f); yield return Shot("days-spread");
+            for (int i = 1; i < Notebook.MapAt; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
             yield return Press(Key.E); yield return Wait(0.25f); yield return Shot("turning"); yield return Wait(1.2f); yield return Shot("map-1-empty");
             yield return Press(Key.N); yield return Wait(0.3f);
             Expect(!On<Walker>().HandsFull, "put away");
@@ -96,7 +96,7 @@ public static partial class CampLifePlay
             yield return Wait(5);
             Expect(map.Chart.Places.Count(p => p.visited) >= 7 && map.Chart.Places.Count(p => p.words == "") >= 6, $"an old save knows {string.Join(", ", map.Chart.Places.Select(p => p.name + " " + p.words))}");
             yield return Press(Key.N); yield return Wait(1);
-            for (int i = 0; i < Notebook.Spreads; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
+            for (int i = 0; i < Notebook.MapAt; i++) { yield return Press(Key.E); yield return Wait(0.7f); }
             yield return Wait(0.7f);
             yield return Shot("map-4-old-save");
         }

@@ -28,11 +28,12 @@ public static class SoundBuilder
         place.owls = Takes("Ambience/owl");
         place.loons = Takes("Ambience/loon");
         place.trunks = Takes("Ambience/trunk");
-        (place.pebbles, place.slaps, place.bees) = (Takes("Water/pebbles"), Takes("Water/slap"), Takes("Ambience/bee"));
+        (place.pebbles, place.slaps, place.bees, place.drums) = (Takes("Water/pebbles"), Takes("Water/slap"), Takes("Ambience/bee"), Takes("Ambience/drum"));
 
         var side = place.gameObject.AddComponent<Waterside>();
         (side.glide, side.ripple, side.reeds, side.ridge) = (Clip("Water/glide"), Clip("Stream/trickle"), Clip("Water/reeds"), Clip("Ambience/ridge"));
         side.blades = Takes("Water/reed");
+        side.spray = Clip("Rain/stone");
         (side.ravens, side.barks, side.clacks) = (Takes("Ambience/raven"), Takes("Ambience/deer"), Takes("Stream/clack"));
         place.gameObject.AddComponent<FishWater>().marks = Enum.GetNames(typeof(FishWater.Mark)).Select(m => new FishWater.Set { takes = Takes("Rise/" + m.ToLower()) }).ToArray();
 
@@ -45,6 +46,7 @@ public static class SoundBuilder
         animals.hooves = Takes("Steps/forest");
         animals.paws = Takes("Steps/grass");
         (animals.deer, animals.moths, animals.swallows) = (Takes("Ambience/deer"), Takes("Ambience/moth"), Takes("Ambience/swallow"));
+        (animals.chips, animals.alarms) = (Takes("Ambience/chip"), Takes("Ambience/alarm"));
 
         var feet = player.AddComponent<Footsteps>();
         feet.ground = ground;

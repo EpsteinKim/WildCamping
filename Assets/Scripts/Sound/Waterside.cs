@@ -5,6 +5,8 @@ using UnityEngine;
 public class Waterside : MonoBehaviour
 {
     public AudioClip glide, ripple, reeds, ridge;
+    /// The fall's spray settling on the stones round the plunge pool: rain on stone is the same thing.
+    public AudioClip spray;
     public AudioClip[] blades;
     /// Up at the tarn: ravens over the rim by day, a deer barking down the slope at night, each given back by the hollow.
     public AudioClip[] ravens, barks;
@@ -18,7 +20,7 @@ public class Waterside : MonoBehaviour
     Stream stream;
     Shallows shallows;
     Boat boat;
-    AudioSource murmur, parting, wind, over;
+    AudioSource murmur, parting, wind, over, misting, legs;
     readonly AudioSource[] rushes = new AudioSource[2];
     readonly Vector3[] at = new Vector3[2];
     readonly float[] thick = new float[2];
@@ -44,6 +46,9 @@ public class Waterside : MonoBehaviour
         for (int i = 0; i < 2; i++) { rushes[i] = Voices.Source("Reeds " + i, transform, reeds, 2.5f); rushes[i].spread = 70; }
         over = Voices.Source("Wind on the ridge", transform, ridge, 300);
         over.spread = 100;
+        legs = Voices.Source("Water round the legs", transform, ripple, 0.8f);
+        misting = Voices.Source("Spray round the plunge pool", transform, spray, 6);
+        misting.spread = 90;
         if (shallows) Gather();
     }
 
@@ -99,6 +104,19 @@ public class Waterside : MonoBehaviour
         }
         else Voices.Run(over, 0);
         Heights(dt, level);
+        // Standing in the brook the current parts round the legs: as loud as it is deep and quick there.
+        var feet = here + Vector3.down * 1.55f;
+        Brook.Push(feet, out float deep);
+        float pace = Brook.Drift(feet).magnitude;
+        legs.transform.position = new Vector3(feet.x, feet.y + Mathf.Max(deep, 0), feet.z);
+        legs.pitch = Mathf.Lerp(1.2f, 0.85f, Mathf.InverseLerp(0.1f, 0.6f, deep));
+        Voices.Run(legs, deep < 0.05f || pace < 0.1f ? 0 : level * Mathf.Lerp(0.15f, 0.55f, Mathf.InverseLerp(0.05f, 0.5f, deep)) * Mathf.InverseLerp(0.1f, 1.2f, pace));
+        // Near the plunge pool the fall's spray drifts down on the stones all round: a fine patter under the roar, more when the brook runs high.
+        var landing = Brook.Place(0, Brook.Landing);
+        var pool = new Vector3(landing.x, Brook.Floor + 1, landing.y);
+        misting.transform.position = pool;
+        float wet = Mathf.InverseLerp(30, 10, Vector3.Distance(here, pool));
+        Voices.Run(misting, wet <= 0 ? 0 : level * 0.4f * wet * Mathf.InverseLerp(0.4f, 1.4f, Stream.Flow));
         // High water after rain rolls the stones of a riffle: dull knocks under the rush, the more often the higher it runs.
         float spate = Mathf.InverseLerp(1.15f, 1.7f, Stream.Flow);
         if (spate > 0 && quick < 25 && (rolled -= dt) < 0)

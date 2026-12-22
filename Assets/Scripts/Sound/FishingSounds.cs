@@ -187,7 +187,9 @@ public class FishingSounds : MonoBehaviour
         float dt = Time.deltaTime;
         if (angler.Sim != sim) Watch(angler.Sim);
         if (sim == null || dt <= 0) return;
-        bool fight = sim.Fish == FishState.Hooked;
+        // The rod can be put out of the hands with a fish on (pouch, cup, rock): the line then stands still as it was, and its loops must not run on.
+        bool fight = sim.Fish == FishState.Hooked && angler.isActiveAndEnabled;
+        if (!angler.isActiveAndEnabled) Voices.Run(ringing, jangling = 0);
         float out_ = (sim.LineLength - length) / dt, winding = 0, slipped = 0;
         length = sim.LineLength;
         if (angler.Reel) flying = false; // turning the handle stops a cast

@@ -65,6 +65,7 @@ public class FishingSounds : MonoBehaviour
     /// The bell on the ledger tip: a ting at each knock, as hard as it knocks; a jangle that follows the pull while a fish draws it round.
     void Ring(float knock, float pull)
     {
+        if (!ringing) return; // a journey continued with the ledger on rings before Start
         var at = sim != null ? sim.Line[0] : transform.position;
         if (knock > 0.5f && knocked <= 0.5f) Voices.Play(tings, at, Mathf.Lerp(0.55f, 0.9f, Random.value), 6, 1, 0.04f); // over the crickets and the lantern by night: +3 to +7 dB in its own band
         knocked = knock;

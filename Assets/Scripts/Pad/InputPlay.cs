@@ -53,8 +53,9 @@ public static class InputPlay
 
         void Update()
         {
-            if (Time.realtimeSinceStartup < 150) return;
-            Log("WRONG not finished after two and a half minutes");
+            float limit = stage.StartsWith("first") ? 240 : 150; // the first ten minutes wait for two bites
+            if (Time.realtimeSinceStartup < limit) return;
+            Log($"WRONG not finished after {limit} s");
             Application.Quit();
             enabled = false;
         }

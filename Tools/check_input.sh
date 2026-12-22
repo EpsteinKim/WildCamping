@@ -11,7 +11,7 @@ for play in ${(z)${plays[*]}/saving/tying threading kept}; do
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
   [[ $play == old-save ]] && mkdir -p $D/save-old-save && cp Tools/old-save/save.json $D/save-old-save/
   open -g -j -n -a "$APP" --args -ApplePersistenceIgnoreState YES -inputcheck $D $play -logFile $D/$play.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
-  for i in {1..165}; do sleep 1; (( i > 20 )) && ! pgrep -f "inputcheck $D $play" >/dev/null && break; done # it saves as it quits, and the next launch may read that
+  for i in {1..255}; do sleep 1; (( i > 20 )) && ! pgrep -f "inputcheck $D $play" >/dev/null && break; done # it saves as it quits, and the next launch may read that
   pkill -f "inputcheck $D $play" && echo "WRONG it had to be ended"
   cat $D/$play.txt 2>/dev/null || grep -A6 Exception $D/$play.log | head -20
   [[ $play == old-save ]] && { python3 Tools/old-save/compare.py $D/save-old-save/save.json || echo "WRONG the saves could not be compared"; grep -n -A4 'Exception' $D/$play.log | head -20 | sed 's/^/WRONG /'; }

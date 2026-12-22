@@ -547,7 +547,7 @@ public class Holding : Creature
         if (g == null) return;
         // Rushing into the lamplight it shows at once: a flank turned to the light.
         float flash = f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0;
-        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g));
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
     }
 
     // ---------------------------------------------------------------- fright

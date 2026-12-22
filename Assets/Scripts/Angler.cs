@@ -275,9 +275,6 @@ public partial class Angler : MonoBehaviour
         Notebook.Fished(e, kg, Sim.LineLength);
         switch (e)
         {
-            case FishingEvent.Nibble:
-                if (fish && fish.gameObject.activeSelf) fish.Take(0.4f); // a pluck: the mouth half open
-                break;
             case FishingEvent.Splash:
                 var f = Sim.FloatPosition;
                 splashed = true;
@@ -759,8 +756,9 @@ public partial class Angler : MonoBehaviour
         bool grasps = Big && (Kneeling ? letting < Swims + 0.5f : Keeping ? load <= 0 && keeping > KeepSeconds - 0.4f : lift > 0.6f); // a cast at once finds the hand on the rod
         Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / 0.5f);
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
-        // Under a float the fish is drawn from the moment it comes to the bait: where the water is clear and shallow it can be watched nosing and plucking at it.
-        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking || Way == Tackle.Float && !Shown && Sim.Fish is FishState.Approaching or FishState.Nibbling or FishState.Leaving;
+        // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
+        // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
+        bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
         if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
         fish.gameObject.SetActive(alive || Following || Keeping);
         if (!alive) return;

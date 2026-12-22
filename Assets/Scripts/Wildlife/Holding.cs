@@ -18,6 +18,7 @@ public class Holding : Creature
         public float slash; // seconds to the next rush into the small fish under a lamp
         public float big;   // Wary.Bigness
         public float feed, taking; // seconds to the next take of food, and left of this one
+        public float tailUp;       // seconds left of standing up with the tail clear of the water
         public float tail;         // seconds to the next stir of a tail that breaks the surface (tailing in the shallows)
         public Vector3 take;       // where it goes for it, from its lie
         public bool dashing;
@@ -496,21 +497,27 @@ public class Holding : Creature
 
     /// Grubbing head down where the water is not much deeper than it is long, a carp or a crucian breaks the surface with its tail:
     /// the tail waves out of the water in little stirs, rings spread from it, and that is how one finds them from the bank.
-    /// False when the water is too deep for it, and the fish has not been moved.
+    /// True when it is tailing (it then takes its own pose).
     bool Tailing(Group g, One f, float dt)
     {
         float deep = g.level - w.GroundAt(f.at), length = f.body ? f.body.Length : 0.3f;
-        if (deep > length * 0.95f + 0.08f || !f.Seen) return false;
-        // Down onto the bottom, steeply: the snout at the bed and so the tail at the top.
+        if (deep > length * 0.85f || !f.Seen) return false;
+        // Down onto the bottom, the snout at the bed. Now and then, for a second or two, it stands up steep enough for the tail fin
+        // and a hand's width of the tail to stand clear of the water, swaying; then it lies down at a slant again.
         f.at.y = Mathf.MoveTowards(f.at.y, w.GroundAt(f.at) + 0.03f, 0.15f * dt);
-        Hold(f, Level(f.way).normalized + Vector3.down * 1.8f, dt);
+        bool up = f.tailUp > 0;
+        float steep = up ? Mathf.Asin(Mathf.Clamp((deep + 0.12f) / length, 0.5f, 0.985f)) : 45 * Mathf.Deg2Rad;
+        steep += up ? 0.06f * Mathf.Sin(w.Now * 2.3f + f.seed) : 0; // the tail sways as it works the bed
+        Hold(f, Level(f.way).normalized * Mathf.Cos(steep) + Vector3.down * Mathf.Sin(steep), dt);
+        if (up) f.tailUp -= dt;
         if ((f.tail -= dt) > 0) return true;
-        f.tail = Random.Range(0.5f, 1.1f);
+        if (!up && Random.value < 0.5f) f.tailUp = Random.Range(1.2f, 2.2f);
+        f.tail = up ? Random.Range(0.4f, 0.7f) : Random.Range(1.5f, 3.5f);
         var tail = f.body.Stem.position;
         tail.y = g.level;
         w.Get<Rings>().Drop(tail, Random.Range(0.3f, 0.5f), 0.3f);
         if (Random.value < 0.35f) FishWater.Say(FishWater.Mark.Dip, tail, f.kg, 0.3f); // now and then the tail slaps the surface softly; heard only from close by
-        if (Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
+        if (f.tailUp > 0 && Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
         return true;
     }
 

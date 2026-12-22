@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -25,8 +26,9 @@ public static class ShoreCheck
 
     public static void Lake() => Look("feet", "along", "cove", "wrack", "drift");
     public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
+    public static void Timber() => Look("wood", "fir", "bay", "wood-evening");
     /// Low light, when most people fish.
-    public static void Evening() => Look("feet-evening", "fir-evening", "along-evening", "block-evening", "tarn-evening");
+    public static void Evening() => Look("feet-evening", "along-evening", "block-evening", "glide-evening", "tarn-evening");
 
     /// The player's own body along the camp's shore, both ways, at the water and further up, first without what ShoreBuilder adds and then with it.
     public static void Walk()
@@ -87,6 +89,10 @@ public static class ShoreCheck
         }
         switch (name)
         {
+            case "wood": // the fallen tree nearest to the camp, from where one fishes
+                var log = GameObject.Find("Lake").scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<LODGroup>()).Where(g => g.name.StartsWith("dead_fir")).OrderBy(g => (g.transform.position - player).sqrMagnitude).First();
+                return (On(shore), log.transform.TransformPoint(Vector3.up * 5));
+            case "bay": var b = Edge(Sites.Bay); return (On(b), Water(Sites.Bay));
             case "camp": return (On(shore - fall * 1.5f), Water(shore + fall * 14));
             case "feet": return (On(shore), Water(shore + fall * 3.2f));
             case "fir":
@@ -121,7 +127,24 @@ public static class ShoreCheck
     {
         StreamBuilder.Again(ground);
         LiesBuilder.FoamSkin();
+        Felled();
         ShoreBuilder.Add(GameObject.Find("Player"), ground);
+    }
+
+    /// The saved trees hold cut copies of the model as it was: cut the present one the same way.
+    static void Felled()
+    {
+        foreach (var g in Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name.StartsWith("dead_fir")))
+        {
+            var parts = g.GetComponentsInChildren<MeshFilter>();
+            var now = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Places/{g.name}.fbx").GetComponentsInChildren<MeshFilter>();
+            int at = parts[0].sharedMesh.name.IndexOf("_dead_fir");
+            string name = at > 0 ? parts[0].sharedMesh.name[..at] : null;
+            foreach (var f in parts) f.sharedMesh = now.First(m => m.name == f.name.Replace("_shadow", "_LOD")).sharedMesh;
+            if (name == null) continue;
+            LiesBuilder.Soaked(g.gameObject, name);
+            Object.DestroyImmediate(g.transform.parent.Cast<Transform>().Last(t => t.name == "Root plate").gameObject);
+        }
     }
 
     static void Look(params string[] names)

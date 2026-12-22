@@ -66,6 +66,8 @@ public static class InputPlay
             {
                 PadInput.South => GamepadButton.South, PadInput.West => GamepadButton.West, PadInput.North => GamepadButton.North,
                 PadInput.LeftShoulder => GamepadButton.LeftShoulder, PadInput.RightShoulder => GamepadButton.RightShoulder,
+                PadInput.East => GamepadButton.East, PadInput.Start => GamepadButton.Start, PadInput.Select => GamepadButton.Select,
+                PadInput.DpadUp => GamepadButton.DpadUp, PadInput.DpadDown => GamepadButton.DpadDown, PadInput.DpadLeft => GamepadButton.DpadLeft, PadInput.DpadRight => GamepadButton.DpadRight,
                 _ => throw new ArgumentException(i.ToString()),
             }, down);
             InputSystem.QueueStateEvent(pad, held);

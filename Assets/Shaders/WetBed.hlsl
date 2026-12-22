@@ -30,7 +30,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (under > 0)
     {
         surfaceData.baseColor *= lerp(1, 1.7, under);
-        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, under);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         float silt = smoothstep(0.15, 0.5, input.color.a * 1.3 - saturate(grey * 1.6) * 0.7 + (cushions - 0.5) * 0.7) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.25, 0.215, 0.15) * (0.75 + 0.5 * cushions), silt * 0.9);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));

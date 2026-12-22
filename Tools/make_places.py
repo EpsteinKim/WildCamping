@@ -24,9 +24,6 @@ def picture(path, name, change=None):
     if change: a = change(a)
     save(name, i.size, a)
 
-def pale(a):  # bark that has stood dead for years: grey, bleached, streaked by its own texture
-    g = a[:, :3].mean(1, keepdims=True); a[:, :3] = (g * .85 + a[:, :3] * .15) * np.array([1.0, .97, .92]) * 2.1 + .1; return a
-
 # ---------------------------------------------------------------- meshes
 
 def mat(name): return bpy.data.materials.get(name) or bpy.data.materials.new(name)
@@ -114,19 +111,7 @@ for level, o in enumerate(firs['b'][:3]):
     m.vertices.foreach_set('co', co.ravel()); drop(o, gone); lods.append(o)
 export('bent_tree', lods)
 
-for k, (kind, top) in enumerate((('a', 12.5), ('b', 14), ('c', 9))):
-    o = copy(firs[kind][0], f'dead_fir_{k}_LOD0'); m = o.data; trunk = np.array(['trunk' in m.materials[s].name for s in slot_of_vertex(m)]); wood(o); co = coords(m); isle = islands(m); n = isle.max() + 1
-    twig = np.array([m.materials[s].name == 'twig' for s in slot_of_vertex(m)]); rng = np.random.default_rng(20 + k); luck = rng.random(n)[isle]
-    r = np.hypot(co[:, 0], co[:, 1]); far = np.bincount(isle, r)[isle] / np.bincount(isle)[isle]; high = np.bincount(isle, co[:, 2])[isle] / np.bincount(isle)[isle]
-    gone = twig | ~trunk & (far > .25) & (luck < .4 + .3 * (high < 4)) | (co[:, 2] > top + .5 * np.sin(co[:, 0] * 31) + .3 * np.sin(co[:, 1] * 47))
-    cut = (.9 + 1.4 * rng.random(n))[isle]  # branches snapped at different lengths
-    gone |= ~trunk & (r > cut)
-    co[:, 2] -= np.clip(r - .2, 0, None) ** 1.6 * .16
-    co[:, 0] += .25 * np.sin(co[:, 2] * .35 + k * 2)
-    m.vertices.foreach_set('co', co.ravel()); drop(o, gone)
-    for i in range(len(m.materials)): m.materials[i] = mat('deadwood')
-    export(f'dead_fir_{k}', [o, decimated(o, f'dead_fir_{k}_LOD1', 6000), decimated(o, f'dead_fir_{k}_LOD2', 1500)])
-picture(f'{art}/Trees/bark_d.jpg', 'deadwood_d.jpg', pale)
+# The drowned firs: Tools/make_dead_firs.py.
 
 with bpy.data.libraries.load(f'{src}/dead_tree_trunk_02/dead_tree_trunk_02.blend') as (a, b): b.objects = list(a.objects)
 snag = next(o for o in b.objects if o.type == 'MESH'); snag.parent = None; snag.modifiers.clear(); snag = copy(snag, 'snag_src')

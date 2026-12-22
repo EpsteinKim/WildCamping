@@ -165,6 +165,25 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// What a dusk leaves behind in the clouds' memory after a night slept through, where twigs stand before the sky.
+    public static void DuskLeft()
+    {
+        Open();
+        cam.transform.position = new Vector3(1033, Mathf.Max(0, ground.SampleHeight(new Vector3(1033, 0, 319)) + Landscape.Bottom) + 1.65f, 319);
+        cam.transform.rotation = Quaternion.Euler(-3, Mathf.Atan2(Sites.Bay.x - 1033, Sites.Bay.y - 8 - 319) * Mathf.Rad2Deg, 0);
+        var day = Object.FindAnyObjectByType<Day>();
+        trees.Spawn();
+        // Asleep at 19:00 until 23:00, as Sleeper and Day.SkipTo do it: 3.5 s at 60 frames, and the lids open half a second later.
+        double from = Moonlit - 4;
+        day.Show(from);
+        for (int i = 0; i < 16; i++) cam.Render();
+        for (int i = 1; i <= 210; i++) { day.Show(from + 4 * Mathf.SmoothStep(0, 1, i / 210f)); if (i % 2 == 0) cam.Render(); } // every other one, for memory: a little harder than the game
+        Shot("woken-half-second", 30);
+        HDCamera.GetOrCreate(cam).Reset();
+        Shot("woken-reset", 8);
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     static Material Dull(Material m)
     {
         var shader = m.shader;

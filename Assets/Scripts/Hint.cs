@@ -36,8 +36,15 @@ public class Hint : MonoBehaviour
         return true;
     }
 
+    /// Every time the moment of a first-time explanation comes, also when it was given long ago: the notebook writes down what was seen.
+    public static event System.Action<string> Met;
+    public static bool Told(string key) => told.Contains(key);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Forget() => Met = null;
+
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
-    public static void Once(string key, string text) { if (First(key)) { waiting.Enqueue((key, text, Time.unscaledTime)); Self.enabled = true; } }
+    public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, Time.unscaledTime)); Self.enabled = true; } }
 
     public static void Register() => Save.Part("hints", () => told, list => { told = list ?? new(); waiting.Clear(); });
 

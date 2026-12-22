@@ -547,7 +547,7 @@ public static class HoldingCheck
         masu.Hooked();
         clock += 0.1;
         Tick();
-        Must(Lines().Contains("놓쳤다"), "no line about the one that got away: " + Lines());
+        Must(Lines().Contains("이틀은"), "no line about the one that got away: " + Lines());
         clock += 50;
         // Kept this time: gone for good.
         masu.Hooked();

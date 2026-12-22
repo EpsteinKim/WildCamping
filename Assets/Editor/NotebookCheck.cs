@@ -14,7 +14,7 @@ public static class NotebookCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var book = Object.FindAnyObjectByType<Notebook>();
         var paper = book.GetComponent<LastPage>();
-        (book.inkTop, book.inkBottom) = PlacesBuilder.Ink(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(Notebook.Kinds, k => k == Species.Old ? "old_char" : Species.Of(k).model)));
+        PlacesBuilder.Drawings(book); // the saved scene may be from before the last kind was added
         double day = 24;
         Angler.Catches.Clear();
         void Caught(string kind, float kg, double hours, string where, bool free = false, bool weak = false, string by = null) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = hours, where = where, released = free, weak = weak, by = by });
@@ -38,10 +38,22 @@ public static class NotebookCheck
         Caught("산천어", 0.3f, 4 * day + 9.4, "개울", true, true, "fly:0");
         Caught("산천어", 0.18f, 6 * day + 8.2, "폭포 턱 밑", true, by: "fly:0");
         Caught(Species.Taimen, 9.5f, 6 * day + 20.3, "호수 한가운데", true);
+        Caught(Species.Eel, 0.6f, 2 * day + 0.5, "개울", by: "ledger:6");
+        // What was seen: signs, hatches, the old fish.
+        Diary.Restore(null);
+        foreach (var (what, d, h) in new[] { ("spate", 1, 18.0), ("hatch", 2, 18.2), ("old 무지개송어", 2, 18.6), ("ground Mouth", 4, 21.5), ("old 무지개송어", 4, 6.3), ("old 산천어", 5, 7.2), ("old 무지개송어", 5, 18.4), ("old 무지개송어 on", 5, 18.5), ("omen rain", 7, 20.0), ("omen spawn", 8, 18.0), ("crucian spawn", 9, 6.0), ("crucian hungry", 9, 13.0), ("omen rain", 9, 20.0), ("pressure", 6, 9.5) })
+            Diary.Saw(what, d * day + h);
         Retrieve.Learnt.Clear();
         foreach (var l in new[] { "무지개송어|3|1", "무지개송어|3|1", "무지개송어|1|0", "쏘가리|4|0", "곤들매기|2|0", "곤들매기|2|0", Species.Taimen + "|2|1" }) Retrieve.Learnt.Add(l);
         OldTrout.All.Clear();
         OldTrout.All.AddRange(Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include));
+        if (OldTrout.All.Count == 0) // a scene from before them
+            foreach (var (kind, kg, place) in new[] { ("무지개송어", 2.6f, "쓰러진 전나무 끝"), ("산천어", 0.9f, "폭포 턱 밑") })
+            {
+                var o = new GameObject("Old " + kind).AddComponent<OldTrout>();
+                (o.kind, o.kg, o.place) = (kind, kg, place);
+                OldTrout.All.Add(o);
+            }
         OldTrout.Seen.Clear();
         foreach (var o in OldTrout.All) OldTrout.Seen.Add(o.kind);
         Learnt();
@@ -69,8 +81,17 @@ public static class NotebookCheck
         Directory.CreateDirectory(folder);
         var draw = typeof(Notebook).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic);
         var runtime = System.Type.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility, UnityEngine.UIElementsModule");
-        for (int at = 0; at < Notebook.Spreads; at++)
+        // The first leaf again in the evening before rain and in the morning after it; then on the first evening, with nothing in it but the first fish.
+        var early = Angler.Catches.Where(c => c.hours < 24).ToList();
+        early.Add(new Catch { kind = "무지개송어", kg = 0.42f, hours = 18.5, where = "동쪽 물가" });
+        for (int shot = 0; shot < Notebook.Spreads + 3; shot++)
         {
+            if (shot == Notebook.MapAt) continue; // MapCheck draws it
+            int at = shot < Notebook.Spreads ? shot : 0;
+            double now = shot == Notebook.Spreads ? 9 * day + 21 : shot == Notebook.Spreads + 1 ? 9 * day + 7 : 20;
+            if (shot == 0) typeof(OldTrout).GetField("clues", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(OldTrout.All[0], 7);
+            Save.Clock = () => shot < Notebook.Spreads ? 7 * day + 21 : now;
+            if (shot == Notebook.Spreads + 2) { Diary.Restore(null); Angler.Catches.Clear(); Angler.Catches.AddRange(early); }
             var spread = LastPage.Blank(LastPage.Wide * 2);
             int page = at;
             var print = paper.Print(spread, root => draw.Invoke(book, new object[] { root, page }));
@@ -85,7 +106,7 @@ public static class NotebookCheck
             RenderTexture.active = spread;
             var image = new Texture2D(spread.width, spread.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, spread.width, spread.height), 0, 0);
-            File.WriteAllBytes($"{folder}/spread-{at + 1}.jpg", image.EncodeToJPG(88));
+            File.WriteAllBytes($"{folder}/spread-{shot + 1}.jpg", image.EncodeToJPG(88));
             RenderTexture.active = null;
         }
         Debug.Log("NOTEBOOK SEEN " + Path.GetFullPath(folder));

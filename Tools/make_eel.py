@@ -3,7 +3,7 @@ over the back and under the rear half that runs round the tail, small breast fin
 Laid out as make_fish.py lays the scanned fish, so that BodyBuilder.FishPrefab and Fish.cs take it as they are:
 head towards -Y, back +Z, one metre long; bones head, jaw, spine_1..7, tail_1..2; LOD0..2; materials eel and eel_fins.
 blender --factory-startup -b -P Tools/make_eel.py -- Assets/Art/Fish"""
-import bpy, sys, os, math
+import bpy, bmesh, sys, os, math
 import numpy as np
 
 out = os.path.abspath(sys.argv[sys.argv.index('--') + 1:][0])
@@ -56,6 +56,8 @@ me = bpy.data.meshes.new('eel_LOD0'); me.from_pydata(V, [], F); me.update()
 uv = me.uv_layers.new(name='uv')
 for poly, uvs in zip(me.polygons, U):
     for li, (u, v) in zip(poly.loop_indices, uvs): uv.data[li].uv = (u, v)
+# Faces wound the right way round, all pointing out: built ring by ring they came out pointing in, and the inside of the far wall was drawn, black.
+bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); me.update()
 body = bpy.data.objects.new('eel_LOD0', me); scene.collection.objects.link(body); only(body); bpy.ops.object.shade_smooth()
 me.materials.append(bpy.data.materials.new('eel')); me.materials.append(bpy.data.materials.new('eel_fins'))
 me.polygons.foreach_set('material_index', np.array(FIN, np.int32))

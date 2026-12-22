@@ -442,13 +442,17 @@ public static class LandingCheck
     }
 
     /// Fish in the hand from the player's eye, as sheets of 8 frames over two seconds: the eel, a trout, a carp, a minnow.
-    public static void HoldStrips()
+    public static void HoldStrips() => HoldStripsAt(33.5, new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("잉어", 1.5f), ("피라미", 0.06f) });
+    /// The eel and a trout held at night, the moon up (22:30 of the first night, half lit).
+    public static void HoldStripsNight() => HoldStripsAt(46.5, new[] { ("뱀장어", 1.3f), ("무지개송어", 0.8f) });
+
+    static void HoldStripsAt(double hour, (string, float)[] fish)
     {
-        Open(33.5);
-        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("잉어", 1.5f), ("피라미", 0.06f) })
+        Open(hour);
+        foreach (var (kind, kg) in fish)
         {
             Land(kind, kg, 0.6f);
-            Strip($"hold-{Species.Of(kind).model}", s => Step(s));
+            Strip($"hold-{Species.Of(kind).model}{(hour % 24 > 20 ? "-night" : "")}", s => Step(s));
             Release(); Step(12);
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));

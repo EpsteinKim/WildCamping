@@ -324,7 +324,7 @@ public static class InputPlay
             {
                 if (round is 0 or 3)
                 {
-                    // A rock 0.4 to 0.75 m over the lake as `hands` checked it (CampLifePlay.NetRock), else one by the net's own reach.
+                    // A stand 0.35 to 0.7 m over the lake within the net's own reach (OnTop).
                     var found = round == 0 ? Stand(-0.12f, 0.05f) : OnTop(0.35f, 0.7f);
                     Expect(found != null, $"a stand {(round == 0 ? "on the flat shore" : "on a bank half a metre over the water")}: {found}");
                     if (found == null) continue;

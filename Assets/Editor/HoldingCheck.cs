@@ -1042,6 +1042,98 @@ public static class HoldingCheck
 
     /// A crucian coming to the float's bait, seen from the eye: 8 frames a second apart from the moment one notices it, then the 4 s around
     /// the take a half second apart. Its gestures: it stops and turns to it, comes, hangs nose to it, and takes. Logs/holding/<time>-coming.
+    /// What clear water now shows of the fish moving, each as a strip of 8 frames 0.35 s apart from where a player stands, by day: trout cruising
+    /// off the bank, a crucian shoal coming after a hooked one, and the crucians spawning in the reeds. Each frame logs what the fish are doing.
+    /// Tools/unity.sh HoldingCheck.Motion "HOLDING SEEN" -> Logs/holding/<time>-motion.
+    public static void Motion()
+    {
+        Open();
+        angler.enabled = true;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-motion";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        void Strip(string name, System.Func<Vector3> aim, float lens, System.Func<string> state)
+        {
+            var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+            var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = small; cam.fieldOfView = lens;
+            var log = new List<string>();
+            for (int i = 0; i < 8; i++)
+            {
+                if (i > 0) Step(0.35f);
+                foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false; // the rod and the float are not looked at here
+                cam.transform.rotation = Quaternion.LookRotation(aim() - cam.transform.position);
+                BodyCheck.Render(cam, i == 0 ? 24 : 6);
+                RenderTexture.active = small;
+                var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
+                Object.DestroyImmediate(frame);
+                log.Add(state());
+            }
+            RenderTexture.active = null; cam.targetTexture = null;
+            File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
+            Object.DestroyImmediate(sheet); small.Release();
+            Debug.Log($"HOLDING motion {name}:\n  {string.Join("\n  ", log)}");
+        }
+        string Fish(Holding.Group g) => string.Join(" | ", g.fish.Select(f => $"{f.doing} {f.speed:0.00} m/s, {f.at.y - life.GroundAt(f.at):0.00} over the ground, {(f.Seen ? "shown" : "hidden")}"));
+        Vector3 Middle(Holding.Group g) => g.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / Mathf.Max(1, g.fish.Count);
+
+        // 1. Trout cruising some 6 m off the open shore below the camp, at noon.
+        Set(12);
+        angler.Tick(Dt);
+        var camp = player.transform.position;
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > -0.2f) shore.x -= 0.2f;
+        var out6 = shore + Vector3.left * 6;
+        Clear();
+        var trout = holding.Put(Species.Of("무지개송어"), Waters.Lake, new Vector3(out6.x, 0, out6.z), 0, Vector3.forward);
+        holding.Join(trout, 0.8f, 8); holding.Join(trout, 0.6f, 6);
+        Stand(shore + Vector3.right * 1.5f, out6);
+        Step(6);
+        Debug.Log($"HOLDING motion trout: habit {trout.habit}, {Vector3.Distance(cam.transform.position, Middle(trout)):0.0} m off, {life.Depth(out6):0.0} m deep");
+        Strip("1-cruising-trout", () => Middle(trout), 32, () => Fish(trout));
+
+        // 2. A crucian shoal in its weed, one of them hooked close by: the others come after it.
+        var (home, bank) = Place("붕어");
+        bank = home + Vector3.Scale(bank - home, new Vector3(1, 0, 1)).normalized * 5.5f; // close, as Coming
+        Clear();
+        Stand(bank, home);
+        var g = Settle("붕어", Waters.Lake, home, 4, 0.4f);
+        Step(10);
+        typeof(Angler).GetMethod("NewRig", flags).Invoke(angler, null);
+        typeof(Angler).GetMethod("Be", flags).Invoke(angler, new object[] { Species.Of("붕어"), 0.4f });
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags).SetValue(angler, true);
+        var at = home + (bank - home).normalized * 1.5f; at.y = -0.5f;
+        Debug.Log($"HOLDING motion hooked {angler.Sim.Hook(at, 0.4f, 3, Species.Of("붕어").nature)}");
+        var tired = typeof(FishingSim).GetProperty("Stamina");
+        for (float t = 0; t < 2.5f; t += Dt) { tired.SetValue(angler.Sim, 0.6f); Step(Dt); }
+        Strip("2-shoal-following", () => angler.Sim.FishPosition, 30, () => $"hooked {angler.Sim.Fish} at {angler.Sim.FishPosition - home}, shoal {Fish(g)}");
+        angler.Reel = false;
+        typeof(Angler).GetMethod("NewRig", flags).Invoke(angler, null);
+
+        // 3. The crucians spawning in thick reeds knee deep, from a dry place some ten metres off, from the first splash on.
+        int day = Enumerable.Range(3, 60).First(d => global::Spawn.Last(d) == d);
+        clock = day * 24 + 6.5;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        Clear();
+        var sh = Object.FindAnyObjectByType<Shallows>();
+        var reeds = sh.stands.Select(t => t.at).Where(p => Shallows.At(p).weeds > 0.6f && life.Depth(p) is > 0.3f and < 1.1f).First(p => CampLifePlay.Sight(life, p, 9, 13, 0.3f) != null);
+        Stand(CampLifePlay.Sight(life, reeds, 9, 13, 0.3f).Value, reeds);
+        var dry = player.transform.position; dry.y = Mathf.Max(Ground(dry), Wildlife.Still(dry)) + 1.6f; // standing on the bank, the eye above the water
+        var signs = life.Get<Signs>();
+        var soon = (System.Collections.IList)typeof(Signs).GetField("soon", flags).GetValue(signs);
+        bool began = false;
+        for (float t = 0; t < 120 && !began; t += Dt) { int had = soon.Count; life.Tick(Dt); began = soon.Count > had + 1; }
+        var reedsAt = new Vector3(reeds.x, Wildlife.Still(reeds), reeds.z);
+        cam.transform.position = dry;
+        Strip("3-spawning", () => { cam.transform.position = dry; return reedsAt; }, 30, () => $"signs waiting {soon.Count}, groups {holding.groups.Count}");
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The world built anew (the line's material as the build has it), then Coming.
     public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
 

@@ -53,7 +53,7 @@ public static class InputPlay
 
         void Update()
         {
-            float limit = stage.StartsWith("first") ? 240 : 150; // the first ten minutes wait for two bites
+            float limit = stage.StartsWith("first") || stage == "fly" ? 240 : 150; // the first ten minutes wait for two bites; fly goes to stands across the current
             if (Time.realtimeSinceStartup < limit) return;
             Log($"WRONG not finished after {limit} s");
             Application.Quit();
@@ -687,13 +687,16 @@ public static class InputPlay
                     {
                         var way = (Quaternion.Euler(0, turned * hand, 0) * ahead).normalized;
                         var land = from + way * 11;
-                        if (Brook.Level(land) - Ground(land) > 0.3f && Brook.Drift(new Vector3(land.x, Brook.Level(land), land.z)).magnitude > 0.2f && Clear(from, from + way * 12) && Clear(from, from - way * 13))
+                        // The whole line on water, not on land or a stone: from two metres out (the rod's length) to the fly every metre.
+                        bool wet = Enumerable.Range(2, 10).All(m => { var p = from + way * m; return Brook.Level(p) - Ground(p) > 0.15f; });
+                        if (wet && Brook.Level(land) - Ground(land) > 0.3f && Brook.Drift(new Vector3(land.x, Brook.Level(land), land.z)).magnitude > 0.2f && Clear(from, from + way * 12) && Clear(from, from - way * 13)
+                            && places.All(q => (q.stand - from).magnitude >= 10))
                             places.Add((from, way));
                     }
                 }
             }
             Log($"{places.Count} stands across moving water");
-            for (int k = 0; k < places.Count && k < 6 && mends == 0; k++)
+            for (int k = 0; k < places.Count && k < 4 && mends == 0; k++)
             {
                 var (from, way) = places[k];
                 Set(MouseButton.Right, true);

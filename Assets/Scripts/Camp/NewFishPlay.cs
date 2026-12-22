@@ -27,7 +27,7 @@ public static partial class CampLifePlay
                 day.Show(clock);
                 var toMoon = -day.moon.transform.forward;
                 yield return Go(shore, shore + new Vector3(toMoon.x, 0, toMoon.z).normalized * 30 + Vector3.up * 8);
-                yield return Wait(1.5f);
+                yield return Wait(12); // the eye needs this long after the jump from day to night
                 yield return Shot($"moon-{Moon.Lit(clock):0.00}-day-{(int)(clock / 24)}");
                 Log($"lit {Moon.Lit(clock):0.00} on day {(int)(clock / 24)}, moon {day.moon.intensity:0.000} lux, {Mathf.Asin(toMoon.y) * Mathf.Rad2Deg:0} degrees up, named {Moon.Named(clock) ?? "-"}");
             }

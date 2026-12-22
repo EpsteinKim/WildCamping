@@ -62,3 +62,6 @@
 
 ## 정리할 것
 - `.claude/worktrees`가 매우 크다(약 200GB). 삭제는 사용자가 원할 때 함께 한다.
+
+## 2026-12-22 fishing-methods: newer methods played in a build (c79d99e)
+Build: Builds/TackleCheck.app from this worktree (TackleBuilder.All, then BuildCheck). Stages run, last result: first-02 ok, nymph-05 ok, nymph-pad-01 (fish refused a dragged nymph, as the rule says), ledger-03 ok, ledger-pad-02 ok, tying-01 ok, tying-pad-01 ok, retrieves-04 ok, soft-02 ok, glow-02 ok, mend-01 inconclusive (the short cast left no drag to mend). Pictures in Logs/tackle/<stage>-NN of that worktree.

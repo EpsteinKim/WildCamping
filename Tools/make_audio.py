@@ -895,6 +895,28 @@ def kinds():
     for i in range(3): save(f"Fishing/restcreak_{i}", edges(creak(rng.uniform(0.2, 0.35), rng.uniform(25, 40), rng.uniform(45, 70), (380, 860, 1500)), 0.01, 0.08), -33)
     for i in range(3): save(f"Fishing/pawl_{i}", edges(put(silence(0.2), ring(np.array([2100, 3900, 6300]) * rng.uniform(0.97, 1.03), [0.004, 0.0025, 0.0015], [1, 0.8, 0.7], 0.04), 0), 0.0002, 0.03), -34)
 
+    # Stones rolled against each other under fast water: a dull click with the water's weight on it, and a small knock of the second stone.
+    for i in range(4):
+        x = put(silence(0.35), ring([rng.uniform(650, 1100), rng.uniform(1700, 2300), 3400], [0.006, 0.004, 0.002], [1, 0.6, 0.3], 0.1), 0)
+        put(x, ring([rng.uniform(550, 900), 1800], [0.005, 0.003], [0.6, 0.3], 0.1), rng.uniform(0.04, 0.09), 0.6)
+        save(f"Stream/clack_{i}", edges(band(x, 150, 2600), 0.001, 0.06), -30)
+
+    # A common raven (NPS, Grand Teton, public domain) for the ravens over the tarn: its single croaks.
+    nps = os.path.join(ROOT, "Sources/nps/")  # downloaded once, not in git
+    os.makedirs(nps, exist_ok=True)
+    raven = nps + "raven.mp3"
+    if not os.path.exists(raven):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-CommonRavenGRTE.mp3", raven + ".part")
+        os.rename(raven + ".part", raven)
+    calls("Ambience/raven", raven, 5, 300, 3500, -22, above=12, join=0.35, least=0.15, most=2.5)
+
+    # A bee going past on a warm day (NPS, Yosemite, public domain): its buzzes, each one pass.
+    bee = nps + "bee.mp3"
+    if not os.path.exists(bee):
+        urllib.request.urlretrieve("https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-BeeYOSE.mp3", bee + ".part")
+        os.rename(bee + ".part", bee)
+    save("Ambience/bee_0", edges(denoise(band(load(bee), 120, 6000)), 0.15, 0.4), -27)  # one pass of 2.8 s; the game varies its pitch
+
 
 for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
     if not ONLY or group.__name__ in ONLY:

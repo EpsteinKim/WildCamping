@@ -49,8 +49,13 @@ public static class TarnPlay
 
             Vector2 camp = new(-327, 1786), summit = Sites.Summit;
             var eye = On(camp, 1.65f);
+            // Where the snowmelt comes in, as FixesCheck.Water takes it in the editor: four metres out over the water, looking up the runnel.
+            var mouth = FindAnyObjectByType<Rill>() is { } rill ? rill.transform.position : eye;
+            var runnel = GameObject.Find("Rill water") is { } course ? course.GetComponent<Renderer>().bounds.center : mouth;
+            var into = Vector3.ProjectOnPlane(mouth - runnel, Vector3.up).normalized;
             foreach (var (name, hour, at, to, lens) in new (string, double, Vector3, Vector3, float)[]
             {
+                ("30-inlet", 13, mouth + into * 4 + Vector3.up * 1.5f, runnel + Vector3.down * 1.2f, 60), ("31-inlet-nowater", 13, mouth + into * 4 + Vector3.up * 1.5f, runnel + Vector3.down * 1.2f, 60),
                 ("01-summit", 17.2, On(summit + new Vector2(-4.2f, 1), 1.65f), Over(0, 0, 0), 60), ("02-camp-evening", 18.6, eye, Over(-12, 8, -1), 70), ("03-camp-noon", 12.5, eye, Over(-12, 8, -1), 70),
                 ("04-dawn", 5.9, On(Tarn.Centre + new Vector2(-30, -22), 1.65f), Over(20, 14, 4), 70), ("05-shore", 15.5, On(Tarn.Centre + new Vector2(26, -20), 1.65f), Over(8, -6, -1.5f), 65),
                 ("06-valley", 18.2, On(Tarn.Centre + new Vector2(-6, 36), 5), new Vector3(-250, 300, 600), 70), ("07-above", 11, Over(95, -75, 70), Over(0, 0, 0), 60), ("08-path", 16, On(new Vector2(-236, 1814), 1.65f), Over(10, 0, 0), 70),
@@ -61,6 +66,7 @@ public static class TarnPlay
             {
                 if (!only.Any(o => name.StartsWith(o))) continue;
                 day.Show(hour);
+                if (Tarn.Water) Tarn.Water.enabled = !name.Contains("nowater"); // is the pale band at the inlet the water or the ground
                 // The player goes along, for water and sounds follow his feet.
                 for (float t = 0; t < 6; t += Time.deltaTime)
                 {
@@ -70,7 +76,8 @@ public static class TarnPlay
                     yield return null;
                 }
                 Save(name);
-                report.WriteLine($"{name} from {at}, water {(Tarn.Water ? "drawn" : "off")}");
+                report.WriteLine($"{name} from {at}, water {(Tarn.Water && Tarn.Water.enabled ? "drawn" : "off")}");
+                if (Tarn.Water) Tarn.Water.enabled = true;
             }
             GetComponent<Camera>().fieldOfView = 65;
             transform.localPosition = Vector3.up * 1.65f;

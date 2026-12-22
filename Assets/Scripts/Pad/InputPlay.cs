@@ -163,6 +163,18 @@ public static class InputPlay
             Application.Quit();
         }
 
+        /// The camp's pot, full, comes before the eyes for a second. It is on its way back when this ends, and still looked at.
+        IEnumerator SeePot()
+        {
+            var pot = FindAnyObjectByType<Pot>();
+            var eye = Camera.main.transform;
+            var stood = new Pose(pot.transform.position, pot.transform.rotation);
+            pot.Sim.water = 1;
+            pot.Stand(new Pose(eye.position + eye.forward * 1.2f + Vector3.down * 0.06f, Quaternion.identity));
+            yield return Wait(1);
+            pot.Stand(stood);
+        }
+
         // --- 1. the ledger
 
         IEnumerator Ledger()
@@ -213,6 +225,12 @@ public static class InputPlay
                 yield return Press(Key.Tab);
                 Expect(!pouch.Open && angler.enabled && angler.Sim.Fish == FishState.Hooked, $"and in the fight, which goes on: {angler.Sim.Fish}");
                 yield return Shot("5b-tab");
+                yield return Press(Key.N);
+                Expect(!walker.HandsFull && angler.enabled, "N leaves the notebook shut");
+                yield return Press(Key.T);
+                Expect(angler.enabled, "T leaves the flask away");
+                yield return SeePot();
+                Expect(angler.enabled && angler.Sim.Fish == FishState.Hooked, $"looking at a pot of water leaves the rod in the hand: {angler.Sim.Fish}");
 
                 Time.timeScale = 3;
                 begun = Time.realtimeSinceStartup;
@@ -235,6 +253,9 @@ public static class InputPlay
             yield return Click();
             yield return Wait(1.5f);
             Expect(camper.FishInBag == had + 1, "and kept");
+            yield return SeePot();
+            Expect(!angler.enabled, "the fight over, the same look puts it away");
+            yield return Wait(1);
             yield return Press(Key.Tab);
             Expect(pouch.Open, "the fight over, Tab opens the pouch");
             yield return Press(Key.Tab);

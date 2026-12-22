@@ -103,6 +103,21 @@ public class Notebook : MonoBehaviour
     /// A sign of a kind on the water, as seen by somebody who may not know yet what made it.
     public static void Glimpsed(string kind) => Saw("glimpse " + kind);
 
+    /// For the day's note: whether a line was cast, and a big fish lost. The angler tells every turn of the fishing.
+    public static void Fished(FishingEvent e, float kg, float line)
+    {
+        if (e == FishingEvent.Splash) Saw("cast");
+        bool lost = on && e is (FishingEvent.LineBroke or FishingEvent.ThrewHook);
+        if (e == FishingEvent.Hooked) on = true;
+        else if (e is not (FishingEvent.Leapt or FishingEvent.FellBack)) on = false;
+        if (lost && kg >= 1) Saw(line < 5 ? "lost near" : e == FishingEvent.LineBroke ? "lost broke" : "lost threw");
+    }
+
+    static bool on; // a fish is hooked: a line that parts on a snag loses nobody
+
+    /// The waters among the drawings of the map.
+    static readonly string[] Pools = { "섬", "폭포", "거울 못", "잠긴 나무", "산정 호수" };
+
     static void Saw(string what) { if (Save.Open) Diary.Saw(what, Save.Clock()); }
 
     const float Side = 100, Broad = 980; // of the writing on the first spread; LastPage.Lines counts letters wider than they are, so it ends well inside the page
@@ -110,7 +125,7 @@ public class Notebook : MonoBehaviour
     /// A count stays with its fish at the end of a line.
     static string Bound(string note) => Widow(note).Replace(" 마리", "\u00a0마리");
 
-    /// Left the last days, right what comes, what is known and the old fish. Pages too full lose their oldest day, or the last of what is known.
+    /// Left the last days and what they taught, right what comes and the old fish. A full left page loses its oldest days down to three, then the last of what is known, then more days.
     void DrawDays(UnityEngine.UIElements.VisualElement left, UnityEngine.UIElements.VisualElement right)
     {
         var paper = GetComponent<LastPage>();
@@ -131,18 +146,22 @@ public class Notebook : MonoBehaviour
         }
         double now = Save.Clock();
 
-        var days = Days(Angler.Catches, 8);
-        while (days.Count > 1 && 70 + headed + Tall(days) > foot) days.RemoveAt(0);
-        Write(left, 70, "지난 며칠", days.Count > 0 ? days : new() { "아직 적을 것이 없다. 물가에 오래 앉아 있어 볼 것." });
-
-        var ahead = Ahead(Angler.Catches, now, Hint.Told);
-        var old = OldTrout.Trails(Angler.Catches).ToList();
+        var days = Days(Angler.Catches, now, 8);
         var known = Diary.Learnt(Angler.Catches, Hint.Told);
         float Section(List<string> lines) => lines.Count == 0 ? 0 : headed + Tall(lines) + between;
-        while (known.Count > 0 && 70 + Section(ahead) + Section(known) + Section(old) > foot) known.RemoveAt(known.Count - 1);
-        while (old.Count > 0 && 70 + Section(ahead) + Section(old) > foot) old.RemoveAt(old.Count - 1);
-        float y = Write(right, 70, OfTomorrow(now) ? "내일" : "오늘", ahead);
-        y = Write(right, y, "물가에서 알게 된 것", known);
+        while (70 + Section(days) + Section(known) - between > foot)
+            if (days.Count > 3) days.RemoveAt(0);
+            else if (known.Count > 1) known.RemoveAt(known.Count - 1);
+            else if (days.Count > 1) days.RemoveAt(0);
+            else break;
+        float y = Write(left, 70, "지난 며칠", days.Count > 0 ? days : new() { "아직 적을 것이 없다. 물가에 오래 앉아 있어 볼 것." });
+        Write(left, y, "물가에서 알게 된 것", known);
+
+        var ahead = Ahead(Angler.Catches, now, Hint.Told);
+        if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
+        var old = OldTrout.Trails(Angler.Catches).ToList();
+        while (old.Count > 0 && 70 + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
+        y = Write(right, 70, OfTomorrow(now) ? "내일" : "오늘", ahead);
         Write(right, y, "큰 놈", old);
     }
 

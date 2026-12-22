@@ -226,6 +226,7 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - Music and the night ledger: the duck under a pluck now goes down in 0.5 s instead of 3 (the first tings were under a full piece), back over 3 s; and the late-evening dusk moment does not begin while a ledger is out.
 - Mornings in the wood (6 to 11, fading in the hour before rain): a woodpecker drums on a dead branch 40 to 120 m off in a tree, two or three bouts 8 to 20 s apart, then 2.5 to 7 minutes nothing (Ambience/drum, generated: 14 to 24 knocks at 16 to 22 a second, quickening and fading). A singer of Ambience; only where there are trees.
 - Wading in the brook: standing in it, the current parts round the legs (Stream/trickle at the feet, near 0.8 m): 0.15 to 0.55 by depth (5 to 50 cm), times how quick it runs there (Brook.Drift, 0.1 to 1.2 m/s), lower in pitch the deeper. Before, only steps in water sounded.
+- Wading in the lake or the tarn (letting a fish go from the shallows): the small waves lap round the legs (the lapping loop at 1.3 pitch at the feet, near 0.8 m), 0.2 to 0.6 by depth, with the same calm-to-choppy as the shore.
 - Not added: frogs (no fitting free recording of the species of the place; the NPS ones are American), midge hum and damselfly wings (inaudible at the distances they are shown).
 
 ## Merging

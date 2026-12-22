@@ -26,7 +26,7 @@ public static class ShoreCheck
     public static void Lake() => Look("feet", "along", "cove", "wrack", "drift");
     public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
     /// Low light, when most people fish.
-    public static void Evening() => Look("feet-evening", "fir-evening", "along-evening", "block-evening", "tarn-evening");
+    public static void Evening() => Look("feet-evening", "along-evening", "block-evening", "glide-evening", "tarn-evening");
 
     /// The player's own body along the camp's shore, both ways, at the water and further up, first without what ShoreBuilder adds and then with it.
     public static void Walk()

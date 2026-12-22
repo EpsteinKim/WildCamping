@@ -19,7 +19,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - The silt tails in rain and at dusk.
 
 ## Weak
-- No light net on the lake's bed: HDRP's caustics made no visible difference in edit mode at band 2, intensity 1.
+- No light net on the lake's bed in edit mode, although WorldBuilder.Lake has caustics on. Look for it in the built game before adding one to Ground.hlsl.
 - The walking check covers the camp's shore only, not the tarn or the plunge pool. Cobbles have no colliders; at the pool two pieces of driftwood do.
 - Undercut banks were left out on purpose: no fish holds there in the code.
 

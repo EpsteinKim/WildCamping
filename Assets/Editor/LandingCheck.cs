@@ -806,7 +806,7 @@ public static class LandingCheck
         // As Bring in HandsPlay does it, through to the hands, at two frame rates: nothing may jump (as `Jump` there), and the net going up to look at.
         foreach (bool early in new[] { false, true })
         foreach (float dt in new[] { 1 / 60f, 1 / 30f })
-            foreach (var (kind, kg, net) in new[] { ("무지개송어", 1, true), ("무지개송어", 1.2f, true), ("무지개송어", 2.4f, true), ("잉어", 5, true), ("무지개송어", 0.8f, false), ("피라미", 0.06f, false), ("잉어", 3, false) })
+            foreach (var (kind, kg, net) in new[] { ("무지개송어", 1, true), ("무지개송어", 1.2f, true), ("무지개송어", 2.4f, true), ("잉어", 5, true), ("뱀장어", 1.2f, true), ("뱀장어", 0.8f, false), ("무지개송어", 0.8f, false), ("피라미", 0.06f, false), ("잉어", 3, false) })
             {
                 void Call(string m, params object[] with) => typeof(Angler).GetMethod(m, Own).Invoke(angler, with);
                 var tired = typeof(FishingSim).GetProperty("Stamina");
@@ -833,6 +833,7 @@ public static class LandingCheck
                 float worst = 0, at = 0;
                 var (was, speed) = (angler.Caught.position, Vector3.zero);
                 int n = 0, through = 0;
+                string where = "";
                 float pole = 0; Vector3 endWas = default, endSpeed = default;
                 var inside = new bool[9];
                 for (float t = dt; t < 2.5f; t += dt, n++)
@@ -856,12 +857,12 @@ public static class LandingCheck
                     {
                         var q = hoop.InverseTransformPoint(angler.Caught.position - angler.Caught.forward * (angler.Caught.GetComponent<Fish>().Length * k / 8));
                         bool below = q.y < 0, near = new Vector2(q.x, q.z).magnitude < 0.2f;
-                        if (inside[k] && below && !near) through++;
+                        if (inside[k] && below && !near) { through++; where += $" {k} at {t:0.00} s {-q.y * 100:0} cm under the rim;"; }
                         inside[k] = below && near;
                     }
-                    if (!early && net && kg < 2 && dt < 0.02f && kg > 1 && n is >= 40 and < 76 && n % 4 == 0) Shot($"net-up-{n:00}", 4);
+                    if (dt < 0.02f && (kg == 5 && !early && n is >= 68 and < 116 || kind == "뱀장어" && early && n is >= 8 and < 56) && n % 8 == 4) Shot($"{(kind == "뱀장어" ? "eel" : "carp")}{(net ? "-net" : "")}-{n:000}", 4);
                 }
-                Debug.Log($"PLACES{(early ? " kept at 0.2 s" : "")} {kind} {kg} kg{(net ? " net" : "")} at {1 / dt:0} a second: {(on && landed && worst < 1 && pole < 1 ? "ok" : "WRONG")}, landed {landed}, pole on the hip {hip:0.0}, jump {worst:0.00} at {at:0.00} s{(net ? $", {through} of 9 places of it through the mesh, the pole {pole:0.00}" : "")}");
+                Debug.Log($"PLACES{(early ? " kept at 0.2 s" : "")} {kind} {kg} kg{(net ? " net" : "")} at {1 / dt:0} a second: {(on && landed && worst < 1 && pole < 1 ? "ok" : "WRONG")}, landed {landed}, pole on the hip {hip:0.0}, jump {worst:0.00} at {at:0.00} s{(net ? $", {through} of 9 places of it through the mesh{where}, the pole {pole:0.00}" : "")}");
             }
 
         foreach (float kg in new[] { 0.15f, 0.8f, 2 })

@@ -75,10 +75,12 @@ public static class ShoreBuilder
             foreach (var s in line)
             {
                 if (!Flat(s) || (s.at - landing).magnitude < 3) continue;
-                if (!high) Cobbles(s, 1.8f, 1);
                 Wrack(s, high ? 0.35f : 1, 0.46f);
             }
         }
+        laid = 0;
+        Groups(lake.Where(s => Flat(s) && (s.at - landing).magnitude >= 4).ToList());
+        Debug.Log($"SHORE stones {laid}, corners {heaps.Values.Sum(h => h.stones[0].points.Count)}");
         // The tarn lies on shelves so nearly level that its waterline runs in long straight cuts, and round spits: strewn by area there, thickest at the line.
         var rill = GameObject.Find("Rill") is { } r ? new Vector2(r.transform.position.x, r.transform.position.z) : Vector2.one * 1e6f;
         Strew(Tarn.Centre, 90, Tarn.Level, 0.9f, p => Mathf.Abs(Tarn.Out(p)) < 12 && (p - rill).magnitude > 4);
@@ -186,6 +188,39 @@ public static class ShoreBuilder
             }
     }
 
+    /// As waves leave them on the lake's shore: a few large ones that stay, middling ones caught by them and small ones in their lee, then bare gravel. Close together on the points, where waves have washed the rest away; few and small in the bays.
+    static void Groups(List<Step> line)
+    {
+        float bare = 0;
+        foreach (var s in line)
+        {
+            if (bare-- > 0) continue;
+            var side = new Vector2(s.water.y, -s.water.x);
+            // Water on both sides: a point; land on both sides: a bay.
+            float point = Ease(-0.35f, 0.35f, s.level - (Y(s.at + side * 7) + Y(s.at - side * 7)) / 2);
+            bare = Mathf.Lerp(9, 3, point) * R(0.6f, 1.6f);
+            var middle = s.at + s.water * R(-1.6f, 1.8f);
+            var along = (side + s.water * Bell(0.9f)).normalized;
+            int large = rng.NextDouble() < 0.25f + 0.6f * point ? rng.Next(1, 4) : 0;
+            float reach = R(0.5f, 0.9f) + 0.35f * large;
+            var lain = new List<(Vector2 at, float size)>();
+            void Lay(Vector2 p, float size)
+            {
+                if (lain.Any(o => (o.at - p).magnitude < (o.size + size) * 0.42f)) return;
+                if (Cobble(new Step { at = p, water = s.water, level = s.level }, size, 0.12f)) lain.Add((p, size));
+            }
+            for (int i = 0; i < large; i++) Lay(middle + along * R(-reach, reach) * 0.7f + s.water * Bell(0.7f), R(0.38f, 0.62f) * Mathf.Lerp(0.8f, 1.1f, point));
+            int big = lain.Count;
+            for (int i = rng.Next(2, 5) + large; i > 0; i--) Lay(middle + along * Bell(reach * 1.5f) + s.water * Bell(0.9f), R(0.19f, 0.32f));
+            for (int i = rng.Next(3, 7) + large * 2; i > 0; i--)
+            {
+                var p = middle + along * Bell(reach * 2.2f) + s.water * Bell(1.3f);
+                if (big > 0 && i % 3 > 0) { var by = lain[rng.Next(big)]; p = by.at + (along * Bell(1.6f) - s.water * R(-0.2f, 1)).normalized * (by.size * 0.5f + R(0.05f, 0.25f)); }
+                Lay(p, R(0.09f, 0.17f));
+            }
+        }
+    }
+
     static void Cobbles(Step s, float number, float large, float spread = 1.5f)
     {
         var side = new Vector2(s.water.y, -s.water.x);
@@ -193,31 +228,43 @@ public static class ShoreBuilder
         {
             if (R(0, 1) > left) break;
             var p = s.at + side * R(-0.5f, 0.5f) + s.water * Bell(spread);
-            if (!Top(p, out float y, true) || y > s.level + 0.9f || y < s.level - 1) continue;
-            if (Mathf.Abs(Y(p + s.water * 0.5f) - Y(p - s.water * 0.5f)) > 0.45f || Mathf.Abs(Y(p + side * 0.5f) - Y(p - side * 0.5f)) > 0.45f) continue; // would have rolled on
-            float roll = R(0, 1), size = Mathf.Lerp(0.15f, 0.5f, roll * roll) * large, tone = R(0.24f, 0.5f);
-            var turn = Quaternion.Euler(R(-12, 12), R(0, 360), R(-12, 12));
-            var kind = cobbles[rng.Next(cobbles.Length)];
-            var heap = At(p, s.level);
-            for (int level = 0; level < 2; level++)
-            {
-                var (mesh, own, scale) = kind[size < 0.2f ? 1 : level]; // small ones need no finer model
-                var m = Matrix4x4.TRS(new Vector3(p.x, y + size * 0.07f, p.y), turn, Vector3.one * size) * Matrix4x4.TRS(Vector3.zero, own, scale);
-                var shape = heap.stones[level];
-                int first = shape.points.Count;
-                var normals = mesh.normals;
-                var points = mesh.vertices;
-                for (int v = 0; v < points.Length; v++)
-                {
-                    var at = m.MultiplyPoint3x4(points[v]);
-                    shape.points.Add(at);
-                    shape.normals.Add(m.inverse.transpose.MultiplyVector(normals[v]).normalized);
-                    shape.colours.Add(new Color(tone, 0, StreamBuilder.Damp(s.level - at.y, 0.42f), 0));
-                }
-                shape.uvs.AddRange(mesh.uv);
-                shape.faces.AddRange(mesh.triangles.Select(t => first + t));
-            }
+            float roll = R(0, 1);
+            Cobble(new Step { at = p, water = s.water, level = s.level }, Mathf.Lerp(0.15f, 0.5f, roll * roll) * large, 0);
         }
+    }
+
+    static int laid;
+
+    /// One stone, let into the ground by `sunk` of its size.
+    static bool Cobble(Step s, float size, float sunk)
+    {
+        var (p, side) = (s.at, new Vector2(s.water.y, -s.water.x));
+        if (!Top(p, out float y, true) || y > s.level + 0.9f || y < s.level - 1) return false;
+        if (Mathf.Abs(Y(p + s.water * 0.5f) - Y(p - s.water * 0.5f)) > 0.45f || Mathf.Abs(Y(p + side * 0.5f) - Y(p - side * 0.5f)) > 0.45f) return false; // would have rolled on
+        float tone = R(0.24f, 0.5f);
+        var turn = Quaternion.Euler(R(-12, 12), R(0, 360), R(-12, 12));
+        var kind = cobbles[rng.Next(cobbles.Length)];
+        var heap = At(p, s.level);
+        for (int level = 0; level < 2; level++)
+        {
+            var (mesh, own, scale) = kind[size < 0.2f ? 1 : level]; // small ones need no finer model
+            var m = Matrix4x4.TRS(new Vector3(p.x, y + size * (0.07f - sunk), p.y), turn, Vector3.one * size) * Matrix4x4.TRS(Vector3.zero, own, scale);
+            var shape = heap.stones[level];
+            int first = shape.points.Count;
+            var normals = mesh.normals;
+            var points = mesh.vertices;
+            for (int v = 0; v < points.Length; v++)
+            {
+                var at = m.MultiplyPoint3x4(points[v]);
+                shape.points.Add(at);
+                shape.normals.Add(m.inverse.transpose.MultiplyVector(normals[v]).normalized);
+                shape.colours.Add(new Color(tone, 0, StreamBuilder.Damp(s.level - at.y, 0.42f), 0));
+            }
+            shape.uvs.AddRange(mesh.uv);
+            shape.faces.AddRange(mesh.triangles.Select(t => first + t));
+        }
+        laid++;
+        return true;
     }
 
     static Material Stone(string name, Color tint)
@@ -288,12 +335,14 @@ public static class ShoreBuilder
         var way = new Vector2(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad));
         var side = new Vector2(way.y, -way.x) * wide;
         int first = shape.points.Count, rows = roll < 0.4f ? 2 : 3;
-        float rest = R(0.004f, 0.012f) + lift * R(0, 1), bent = Bell(0.25f) * half;
+        float rest = R(0.004f, 0.012f) + lift * R(0, 1), bent = Bell(0.25f) * half, last = 0;
         for (int i = 0; i < rows; i++)
         {
             float t = i / (rows - 1f);
             var q = p + way * (half * (t * 2 - 1)) + side / wide * (bent * Mathf.Sin(t * Mathf.PI));
-            if (!Top(q, out float y)) { shape.points.RemoveRange(first, shape.points.Count - first); shape.normals.RemoveRange(first, shape.normals.Count - first); shape.uvs.RemoveRange(first, shape.uvs.Count - first); shape.colours.RemoveRange(first, shape.colours.Count - first); return; }
+            // One end on a rock and the other beside it would draw it out into an upright blade.
+            if (!Top(q, out float y) || i > 0 && Mathf.Abs(y - last) > 2 * half / (rows - 1)) { shape.points.RemoveRange(first, shape.points.Count - first); shape.normals.RemoveRange(first, shape.normals.Count - first); shape.uvs.RemoveRange(first, shape.uvs.Count - first); shape.colours.RemoveRange(first, shape.colours.Count - first); return; }
+            last = y;
             foreach (int e in new[] { -1, 1 })
             {
                 var c = q + side * e;

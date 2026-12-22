@@ -113,6 +113,7 @@ public static class ShoreCheck
             case "bay": // the nearest dry shore
                 var b = Enumerable.Range(0, 36).Select(i => { var w = new Vector2(Mathf.Cos(i * 10 * Mathf.Deg2Rad), Mathf.Sin(i * 10 * Mathf.Deg2Rad)); float d = 0; while (d < 90 && Y(Sites.Bay + w * d) < 0.1f) d += 0.5f; return (d, at: Sites.Bay + w * d); }).OrderBy(x => x.d).First().at;
                 return (On(b), Water(Sites.Bay));
+            case "stand": var st = new Vector3(994.75f, 1.65f, 105.58f); return (st, st + new Vector3(-0.64f, -0.07f, 0.77f) * 10); // InputPlay's net
             case "camp": return (On(shore - fall * 1.5f), Water(shore + fall * 14));
             case "feet": return (On(shore), Water(shore + fall * 3.2f));
             case "fir":
@@ -184,6 +185,8 @@ public static class ShoreCheck
         Rebuilt();
         FixesCheck.BehindFall();
     }
+
+    public static void Stand() => Look("stand");
 
     static void Look(params string[] names)
     {

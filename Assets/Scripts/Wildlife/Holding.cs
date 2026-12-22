@@ -771,7 +771,8 @@ public class Glimpse
             dark = eye.y > surface && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
         }
         float r = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7 + Mathf.Max(0, rough) + 0.4f * Weather.Now.Rain);
-        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.LampLit(new Vector3(at.x, surface, at.z)));
+        float moon = 0.1f * Moon.Light(Moon.Lit(Save.Clock())) * Weather.Now.Sun; // clouds hide it as they hide the sun
+        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.LampLit(new Vector3(at.x, surface, at.z)), moon);
         seen = Mathf.MoveTowards(seen, now, dt * 1.5f);
         // A flank turned to the light shows for a moment through any glare.
         return 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, Mathf.Max(seen, flash)));

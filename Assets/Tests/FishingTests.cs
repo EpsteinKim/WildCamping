@@ -518,4 +518,36 @@ public class FishingTests
         Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed), $"{kg} kg from {stand} m: {a.Summary}");
         Assert.That(took, Is.LessThanOrEqualTo(10), $"{kg} kg from {stand} m: {took:0.0} s from spent within 10 m to netted;{trail}");
     }
+
+    /// A mandarin fish that lies wedged among the stones as the net goes in is not drawn out through them, nor lost as snagged on its way to the net,
+    /// nor does it get its strength back and throw the hook because it is led faster than a gentle hand reels.
+    [Test]
+    public void AWedgedFishIsNotLedThroughTheStones([Values(0.3f, 0.8f)] float reel)
+    {
+        int netted = 0, snagged = 0, other = 0, seen = 0;
+        float furthest = 0;
+        var wedged = typeof(FishingSim).GetField("wedged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            var a = new Angler(60, seed);
+            a.Sim.NetOnly = true;
+            a.Sim.Bottom = 2;
+            a.Sim.Hook(new Vector3(Tip.x, -1.7f, Tip.z + 9), 1.5f, 21, Species.Of("쏘가리").nature);
+            a.Reel = 0.8f;
+            a.Run(120, () => a.Sim.Fish != FishState.Hooked || a.Sim.Stamina <= 0.2f && (bool)wedged.GetValue(a.Sim));
+            if (a.Sim.Fish != FishState.Hooked) continue;
+            seen++;
+            a.Reel = reel;
+            a.Sim.Net = new Vector3(Tip.x, 0.015f, Tip.z - 0.5f);
+            var hole = a.Sim.FishPosition;
+            a.Run(5, () => a.Sim.Fish != FishState.Hooked || !(bool)wedged.GetValue(a.Sim) || a.Sim.Tension > 11);
+            furthest = Mathf.Max(furthest, Vector3.Distance(hole, a.Sim.FishPosition));
+            a.Run(60, () => a.Sim.Fish != FishState.Hooked);
+            if (a.Sim.Fish == FishState.Landed) netted++; else if (a.Saw(FishingEvent.Snagged)) snagged++; else other++;
+        }
+        TestContext.WriteLine($"wedged mandarin, reel {reel}: {seen} seen, netted {netted}, snagged {snagged}, other {other}; out of the hole by {furthest:0.0} m under a light pull");
+        Assert.That(seen, Is.GreaterThan(5));
+        Assert.That(furthest, Is.LessThan(2));
+        Assert.That(netted, Is.EqualTo(seen), $"snagged {snagged}, lost otherwise {other}");
+    }
 }

@@ -360,7 +360,7 @@ public partial class Angler
         bool inHand = rod.gameObject.activeSelf;
         foreach (var r in spinning) r.enabled = Way != Tackle.Fly;
         flyReel.gameObject.SetActive(Way == Tackle.Fly);
-        if (flyGrip)
+        if (flyGrip && spinGuides && flyGuides && rigHook)
         {
             // The fly rod has its own butt; the spinning rods share theirs and their guides.
             flyGrip.gameObject.SetActive(Way == Tackle.Fly);

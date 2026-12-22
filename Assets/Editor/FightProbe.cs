@@ -1,0 +1,64 @@
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+
+/// Tools/unity.sh FightProbe.Run "FIGHT DONE": the float rig's fight in FishingSim alone, as the stage `first` plays it: strike after 0.4 s of
+/// the take, then reel whenever the tension is under 7. For every float species at its usual weight, 100 seeds: how often the hook is thrown,
+/// and for the first of those a trace every 0.25 s. Nothing of the game is changed.
+public static class FightProbe
+{
+    static readonly Vector3 Tip = new(0, 2.5f, 0);
+
+    public static void Run()
+    {
+        Once();
+        Debug.Log("FIGHT DONE");
+    }
+
+    static void Once()
+    {
+        var slack = typeof(FishingSim).GetField("slackTime", BindingFlags.Instance | BindingFlags.NonPublic);
+        var running = typeof(FishingSim).GetField("running", BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (var s in Species.All)
+            foreach (var h in s.haunts.Where(h => !h.ledger && h.large > 0).Take(1))
+            {
+                float kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(0.5f, h.rare)), strength = s.might + (h.pull > 0 ? h.pull : s.pull) * kg;
+                int landed = 0, threw = 0, broke = 0, other = 0, spat = 0;
+                string trace = null;
+                for (int seed = 1; seed <= 100; seed++)
+                {
+                    var sim = new FishingSim(Tip, 0, seed) { Bottom = 3 };
+                    sim.Cast(new Vector3(2, 8, 13));
+                    float t = 0;
+                    void Step(float reel) { sim.Tick(1 / 60f, Tip, 0, reel); t += 1 / 60f; }
+                    for (int i = 0; i < 9 * 60; i++) Step(0);
+                    if (!sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), kg, strength, s.nature)) { other++; continue; }
+                    bool taking = false;
+                    for (int i = 0; i < 60 * 60 && !taking; i++) { Step(0); taking = sim.Fish == FishState.Taking; }
+                    if (!taking) { other++; continue; }
+                    for (int i = 0; i < 24; i++) Step(0);
+                    sim.Strike();
+                    if (sim.Fish != FishState.Hooked) { spat++; continue; }
+                    var log = new System.Text.StringBuilder();
+                    float next = 0;
+                    for (int i = 0; i < 180 * 60 && sim.Fish == FishState.Hooked; i++)
+                    {
+                        float reel = sim.Tension < 7 ? Angler.Winding : 0;
+                        if (t >= next)
+                        {
+                            next = t + 0.25f;
+                            var gap = sim.FishPosition - Tip;
+                            log.Append($"\n  {t:0.00} s tension {sim.Tension:0.0} line {sim.LineLength:0.00} (least 0.5) tip-fish {gap.magnitude:0.00} ({new Vector2(gap.x, gap.z).magnitude:0.00} flat) depth {-sim.FishPosition.y:0.00} stamina {sim.Stamina:0.00} slack {(float)slack.GetValue(sim):0.00} running {running.GetValue(sim)} reel {reel:0.00}");
+                        }
+                        Step(reel);
+                    }
+                    var end = sim.Fish;
+                    // what happened: Landed, or Leaving after ThrewHook / LineBroke / Snagged
+                    if (end == FishState.Landed) landed++;
+                    else if (sim.LineBroken) broke++;
+                    else { threw++; trace ??= $"seed {seed}:" + log.ToString().Split('\n').Reverse().Take(40).Reverse().Aggregate((a, b) => a + "\n" + b); }
+                }
+                Debug.Log($"FIGHT {s.name} {kg:0.00} kg, {strength:0} N, {s.nature}: landed {landed}, hook thrown or lost {threw}, broke {broke}, strike missed {spat}, no take {other}" + (trace != null ? "\n" + trace : ""));
+            }
+    }
+}

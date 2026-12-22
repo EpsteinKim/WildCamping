@@ -1731,6 +1731,9 @@ public static class TackleCheck
                 if (Enumerable.Range(0, 24).Count(i => Before(top.point, i * 15) is { } h && InStone(h)) >= 3) stands.Add(top.point);
             }
         int wrong = stands.Count < 3 ? 1 : 0;
+        Face(stands[0], 345); // a fish on that can be netted, and not ticked from here: only the net moves
+        Call(angler, "Be", Species.Of("무지개송어"), 1.5f);
+        angler.Sim.Hook(stands[0] + new Vector3(-0.26f, -0.2f, 0.97f) * 5, 1.5f, 24, Species.Of("무지개송어").nature);
         foreach (var foot in stands)
         {
             int inBefore = 0, inAfter = 0, noBefore = 0, noAfter = 0, aside = 0, only = 0, lost = 0;
@@ -1744,19 +1747,25 @@ public static class TackleCheck
                 if (now != null && was == null) only++;
                 if (now == null && was is { } h && !InStone(h)) lost++;
             }
-            // Turned slowly with the net in the water: how often it is put on another side.
-            int moves = 0, gone = 0; float side = 0; bool had = false; Sunk(false);
-            for (int yaw = 0; yaw < 360; yaw++)
+            // Turned slowly once round with the net in the water, 15 degrees a second: how often it goes to another side, and how far the hoop is seen to go in one frame.
+            int moves = 0, gone = 0; float side = 0, step = 0; bool had = false; string where = "";
+            Sunk(false); Face(foot, 0); for (int i = 0; i < 60; i++) Call(angler, "Netting", 1 / 60f);
+            var hoop = Of<Transform>(angler, "net"); var last = hoop.position;
+            for (int i = 0; i < 24 * 60; i++)
             {
-                Face(foot, yaw);
-                bool has = net() != null; float to = Of<float>(angler, "netAside");
+                Face(foot, i / 4f);
+                if (!hoop.gameObject.activeSelf) Sunk(net() != null);
+                bool seen = Of<float>(angler, "netBlend") >= 1; // not while it is fetched or put away
+                Call(angler, "Netting", 1 / 60f);
+                bool has = Of<bool>(angler, "netDown"); float to = Of<float>(angler, "netAside");
                 if (has && had && to != side) moves++;
                 if (had && !has) gone++;
-                Sunk(has); (side, had) = (to, has);
+                if (seen && has && Vector3.Distance(hoop.position, last) is var d && d > step) (step, where) = (d, $"yaw {i / 4f}");
+                (side, had, last) = (to, has, hoop.position);
             }
-            Sunk(false);
             wrong += inAfter;
-            Debug.Log($"NET STONES at {foot}, of 72: in stone {inBefore} -> {inAfter}, refused {noBefore} -> {noAfter}, put aside {aside}, newly possible {only}, clear by the closer look but refused {lost}; turned once round with it sunk: other side {moves} times, taken out {gone} times");
+            if (step > 0.1f) wrong++; // it leapt 30 cm to the other side of a stone at once
+            Debug.Log($"NET STONES at {foot}, of 72: in stone {inBefore} -> {inAfter}, refused {noBefore} -> {noAfter}, put aside {aside}, newly possible {only}, clear by the closer look but refused {lost}; turned once round with it sunk: other side {moves} times, taken out {gone} times, furthest in one frame {step * 100:0.0} cm ({where})");
         }
         Face(stands[0], 0);
         net();

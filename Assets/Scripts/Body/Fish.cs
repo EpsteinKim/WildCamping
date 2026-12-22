@@ -113,14 +113,20 @@ public class Fish : MonoBehaviour
     static readonly Color Water = new(0.05f, 0.1f, 0.1f);
 
     /// 0 plain to see, 1 gone into the water: its colours go over to the water's (Holding, from Wary.Sight).
-    public void Veil(float hidden)
+    public void Veil(float hidden) => Veil(hidden, 0);
+
+    /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
+    public void Veil(float hidden, float brown)
     {
         veil = hidden;
-        if (Mathf.Abs(hidden - shownVeil) < 0.02f) return;
-        shownVeil = hidden;
+        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f) return;
+        (shownVeil, shownBrown) = (hidden, brown);
         Own();
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, Water, hidden));
+        var into = Color.Lerp(Water, Muddy, Mathf.Clamp01(brown * 1.5f));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden));
     }
+    static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
+    float shownBrown;
 
     Renderer looks;
     /// The nearest picture of the body, for where water runs off it.

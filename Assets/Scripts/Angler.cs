@@ -811,12 +811,14 @@ public partial class Angler : MonoBehaviour
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
 
         if (Way != Tackle.Float) ShowLure(dt);
+        if (swimsOff == fish && (Following || Keeping)) { swimsOff.Stop(); swimsOff = null; } // the body is wanted for something else
+        if (swimsOff && !swimsOff.Away(dt)) swimsOff = null;
         if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
         bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
-        if (alive && !fish.gameObject.activeSelf) { fish.Weigh(kg); lift = 0; }
-        fish.gameObject.SetActive(alive || Following || Keeping);
+        if (alive && (!fish.gameObject.activeSelf || swimsOff == fish)) { swimsOff = null; fish.Weigh(kg); lift = 0; } // the one swimming off is wanted again
+        if (swimsOff != fish) fish.gameObject.SetActive(alive || Following || Keeping);
         if (!alive) return;
         if (!landed)
         {
@@ -999,9 +1001,11 @@ public partial class Angler : MonoBehaviour
             if (weak) fish.transform.Rotate(0, 0, 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3), Space.Self);
             Opened = Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : 0.2f));
         }
-        else if (fish.gameObject.activeSelf)
+        else if (fish.gameObject.activeSelf && swimsOff != fish)
         {
-            fish.gameObject.SetActive(false);
+            // It swims on and fades rather than vanish where it is (Fish.Away, ticked below whatever the angler does next).
+            fish.Leave(fish.transform.forward, speed, old || Big ? 4 : 2.5f);
+            swimsOff = fish;
             Say(taimen ? "자치는 소리 없이 깊은 곳으로 내려갔다" : old ? "늙은 곤들매기는 천천히 깊은 곳으로 돌아갔다" : "놓아주었다");
         }
         if (letting >= gone + Up) Stand();
@@ -1011,7 +1015,7 @@ public partial class Angler : MonoBehaviour
     {
         eye.localPosition = upright;
         walker.Seated = Rower.Under;
-        fish.gameObject.SetActive(false);
+        if (swimsOff != fish) fish.gameObject.SetActive(false);
         Hint.Once("notebook", "N  낚은 물고기를 적는 수첩");
         (letting, sunk, Opened) = (-1, 0, 0);
         if (!unhooked) NewRig();
@@ -1058,6 +1062,7 @@ public partial class Angler : MonoBehaviour
     }
 
     float raised;
+    Fish swimsOff; // let go, swimming off by itself
 
     /// The line under the water is not drawn: a thread thinner than a pixel is smoothed over frames above it, but below it is seen only through the
     /// water's refraction, which reads the frame unsmoothed, so it fell into a dash that jumped from frame to frame. Line in the water is all but

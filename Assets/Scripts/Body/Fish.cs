@@ -147,7 +147,7 @@ public class Fish : MonoBehaviour
     {
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
-        (Life, hanging, moved, Tired) = (1, false, false, 0);
+        (Life, hanging, moved, Tired, leaveLeft) = (1, false, false, 0, 0);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
@@ -238,6 +238,30 @@ public class Fish : MonoBehaviour
     /// 0 fresh to 1 spent: set by the angler from the hooked fish's stamina, for its looks only (slower beats, lying on its side). Fades when let go.
     public float Tired { get; set; }
 
+    // Let go: it swims on by itself, sinks a little and fades into the bed or the water, and only then goes; in clear water a fish that
+    // vanished on the spot three metres off was plain to see.
+    float leaveLeft, leaveFor, leaveSpeed;
+    Vector3 leaveWay;
+    public bool Leaving => leaveLeft > 0;
+    public void Leave(Vector3 way, float speed, float seconds)
+    {
+        way.y = 0;
+        (leaveWay, leaveSpeed, leaveLeft, leaveFor) = (way.sqrMagnitude > 1e-4f ? way.normalized : transform.forward, Mathf.Max(0.5f, speed), seconds, seconds);
+    }
+    /// One step of going; false once it is gone (and hidden).
+    public bool Away(float dt)
+    {
+        if (leaveLeft <= 0) return false;
+        leaveLeft -= dt;
+        leaveSpeed = Mathf.Max(0.6f, leaveSpeed - 0.6f * dt);
+        Swim(transform.position + leaveWay * (leaveSpeed * dt) + Vector3.down * (0.06f * dt), 0, dt);
+        Veil(Mathf.SmoothStep(0, 1, 1 - leaveLeft / leaveFor), shownBrown, bottom);
+        if (leaveLeft > 0) return true;
+        gameObject.SetActive(false);
+        return false;
+    }
+    public void Stop() => leaveLeft = 0;
+
     float taking, takeHow = 1;
     /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.
     public void Take(float how = 1) => (taking, takeHow) = (1, how);
@@ -256,6 +280,7 @@ public class Fish : MonoBehaviour
     public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false)
     {
         Veil(0); // in the hand nothing veils it; a fish kept in the hands by a way that skipped Angler's own Veil(0) kept the water's dark (a black flank)
+        Tired = 0; // out of the water the fight's lean is over; let go, a weak one wobbles by Angler.LetGo's own measure
         float below = Length * 0.45f;
         if (!hanging)
         {
@@ -322,6 +347,7 @@ public class Fish : MonoBehaviour
     public void Carry(Vector3 at, Quaternion lie, float dt, float curl = 0)
     {
         Veil(0);
+        Tired = 0;
         if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;
         Life = Mathf.Exp(-hung / 25);

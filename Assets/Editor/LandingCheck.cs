@@ -635,6 +635,39 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A trout let go fresh (0.6 s in the air) and spent (45 s, weak), from the bank and over the boat's side: the first ten seconds as strips,
+    /// (fresh 1 s a frame, spent 1.6 s), and the least room it kept over the bed it is seen on, and in the boat where it went against the hull. Logs/landing/<n>/letgo-*.jpg
+    public static void LetGoStrips()
+    {
+        Open(33.5);
+        void One(string name, float air, float gap)
+        {
+            Land("무지개송어", 0.8f, air);
+            Step(0.5f); Release();
+            var fish = Of<Fish>(angler, "fish");
+            float least = 9; var inBoat = new System.Text.StringBuilder();
+            var boat = Rower.Under;
+            Strip($"letgo-{name}", s =>
+            {
+                for (float t = 0; t < s * gap / 0.25f; t += 1 / 60f)
+                {
+                    Step(1 / 60f);
+                    if (fish.gameObject.activeSelf) least = Mathf.Min(least, fish.transform.position.y - angler.SeenBed(fish.transform.position));
+                }
+            });
+            if (boat) inBoat.Append($", last seen at {boat.transform.InverseTransformPoint(fish.transform.position)} in the boat's space");
+            Debug.Log($"LANDING letgo {name}: the snout at least {least:0.00} m over the seen bed{inBoat}");
+            Step(6);
+        }
+        One("bank-fresh", 0.6f, 1);
+        One("bank-spent", 45, 1.6f);
+        Board();
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        One("boat-fresh", 0.6f, 1);
+        One("boat-spent", 45, 1.6f);
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// A masu of 0.8 kg let go in the brook from either bank: the hands belong to its belly and tail whichever way upstream lies.
     public static void BrookStrips()
     {

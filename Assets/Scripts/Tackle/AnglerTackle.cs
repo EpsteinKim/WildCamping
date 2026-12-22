@@ -633,7 +633,7 @@ public partial class Angler
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Wheel;
         if (wheel == 0) return;
-        if (cast.Wet) { Mend(); return; } // on the water the same wheel mends the line
+        if (cast.Wet && cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out on the water the same wheel mends the line; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         Nymph = to == 3;
         if (!Nymph) Tie(to < 3 ? to : to - 1);

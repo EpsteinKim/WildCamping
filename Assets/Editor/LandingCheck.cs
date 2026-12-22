@@ -732,9 +732,9 @@ public static class LandingCheck
         }
         else Debug.Log("PLACES rock: WRONG, none found");
 
-        foreach (float kg in new[] { 0.15f, 0.8f })
+        foreach (float kg in new[] { 0.15f, 0.8f, 2 })
         {
-            Land("산천어", kg, 0.1f);
+            Land("산천어", kg, 0.1f); Of<Fish>(angler, "fish").Weigh(kg);
             float need = 0.09f + Of<Fish>(angler, "fish").Length * 0.17f;
             int all = 0, before = 0, after = 0;
             for (int i = 8; i < Brook.Down.Length - 8; i += 4)

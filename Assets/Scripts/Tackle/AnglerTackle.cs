@@ -59,7 +59,7 @@ public partial class Angler
             wander = Mathf.Max(wander, from);
             if (from < 1.5f && !bot) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
             bool back = wander > 1.6f && from < 0.8f;
-            if (pressed || Reel || back || from < 1.5f && !bot && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (pressed || Reel || back || Rower.Under || from < 1.5f && !bot && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }
@@ -475,7 +475,7 @@ public partial class Angler
     {
         if (Worked is not { } bait || only != null && only != who.name) return null;
         Be(who, weight);
-        (comer, might) = (who, strength);
+        (comer, might, oldOne) = (who, strength, null);
         Begin(from, bait, bold);
         return fish;
     }
@@ -610,8 +610,12 @@ public partial class Angler
         var copy = Instantiate(fly, parent, false);
         copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         copy.gameObject.SetActive(true);
-        var paint = new Material(flyFeather);
-        paint.SetColor("_BaseColor", Shade(d.shade));
+        // One for each shade: the pouch lays its flies out anew every time it is opened.
+        if (!feathers.TryGetValue(d.shade, out var paint))
+        {
+            feathers[d.shade] = paint = new Material(flyFeather);
+            paint.SetColor("_BaseColor", Shade(d.shade));
+        }
         foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
         copy.localScale = Vector3.one * d.size;
@@ -623,6 +627,7 @@ public partial class Angler
     /// The feather's colour for a shade, the box's three exactly as before.
     public static Color Shade(float shade) => shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
+    readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;
     bool wrongFly, jigging;
     /// The lure worked up and down on the bottom under the boat.
@@ -650,8 +655,8 @@ public partial class Angler
         if (pouch && pouch.Open) return;
         if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
         float wheel = Controls.Wheel;
-        if (wheel == 0) return;
-        Ledger = !Ledger;
+        if (wheel == 0 || wheel < 0 == Ledger) return; // down for the lead, up for the float: one long scroll must not change it back and forth
+        Ledger = wheel < 0;
         fitting = FitSwap; // the hand comes up with it
         NewRig();
         Did?.Invoke(TackleSound.Change, tip);
@@ -725,7 +730,6 @@ public partial class Angler
     void TackleTick(float dt, bool pressed)
     {
         ChooseFly();
-        ChooseRig();
         float pace = (transform.position - lastStood).magnitude / dt;
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;

@@ -10,6 +10,8 @@ public class Ambience : MonoBehaviour
     public AudioClip[] birds, owls, loons, trunks;
     /// Wavelets on a pebble beach and in hollows of rock; on sand, mud and grass only the lapping.
     public AudioClip[] pebbles, slaps;
+    /// A bee going past the ear on a warm, still day.
+    public AudioClip[] bees;
 
     /// The hour of the day, 0..24. The day clock sets this: Ambience.Hour = () => clock.Hour;
     public static Func<float> Hour = () => 18.5f;
@@ -56,7 +58,7 @@ public class Ambience : MonoBehaviour
     readonly AudioSource[] soft = new AudioSource[Sides], strong = new AudioSource[Sides], swarms = new AudioSource[Swarms];
     readonly float[] dense = new float[Sides];
     Singer[] singers;
-    float rough = 0.5f, bare, moved, sheltered, hush, chorus, lap;
+    float rough = 0.5f, bare, moved, sheltered, hush, chorus, lap, buzz = 60;
     int beach = -1, pebbleLayer = -1; // beach: 0 soft, 1 pebbles, 2 rock
 
     void Start()
@@ -147,6 +149,7 @@ public class Ambience : MonoBehaviour
         Wavelets(edge, shore, choppy, stirs * level, dt);
 
         Insects(here, dt, level);
+        Bees(here, dt, level);
         foreach (var s in singers) Sing(s, here, edge, shore, dt);
     }
 
@@ -164,6 +167,17 @@ public class Ambience : MonoBehaviour
         if (beach == 0) return;
         var at = edge + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0, 3f);
         Voices.Play(beach == 2 ? slaps : pebbles, at, loud * Mathf.Lerp(0.3f, 0.8f, choppy) * Random.Range(0.6f, 1), 2.5f, Random.Range(0.92f, 1.08f), 0.03f, true);
+    }
+
+    /// Late morning to afternoon, in sun and little wind, below the heights and on land: now and then a bee passes a step or two off.
+    void Bees(Vector3 here, float dt, float level)
+    {
+        if ((buzz -= dt) > 0) return;
+        buzz = Random.Range(70f, 200f);
+        var sky = Weather.Now;
+        if (Between(10, 16.5f, 1) < 0.5f || sky.Sun < 0.5f || sky.Rain > 0 || Wind.Force > 5 || here.y > 300 || Landscape.ShoreDistance(here.x, here.z) < 0) return; // not out on the lake
+        var side = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 3f);
+        Voices.Play(bees, here + side + Vector3.up * Random.Range(-0.6f, 0.4f), level * Random.Range(0.25f, 0.45f), 1.5f, Random.Range(0.88f, 1.15f), 0.02f, true);
     }
 
     /// 0 down in the valley, 1 on high or exposed ground.

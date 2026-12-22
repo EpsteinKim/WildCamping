@@ -46,7 +46,7 @@ Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.o
 달 표면 사진: Unity High Definition Render Pipeline, Unity Companion License
 
 # 도움 받은 소리
-National Park Service: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone). 미국 퍼블릭 도메인
+National Park Service: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone), Common Raven (Grand Teton), Bee (Yosemite). 미국 퍼블릭 도메인
 ---
 # 고맙습니다
 아래 분들은 대가도 조건도 없이 내놓았습니다 (CC0, Public Domain).

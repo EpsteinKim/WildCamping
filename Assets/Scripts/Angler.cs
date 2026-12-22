@@ -103,6 +103,7 @@ public partial class Angler : MonoBehaviour
     float letting = -1, sunk, facing, pitching, speed, reviving, tired;
     float air; // seconds the landed fish has been out of the water
     float dripIn;
+    bool tookShown; // the mouth has been seen to open on this take
     Vector3 bank, going, snout, upright;
     Vector2 home;
 
@@ -295,7 +296,7 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Spooked: Say(scared ?? "너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); PutOn(None); wait = Random.Range(6f, 16f); break;
-            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 세게 당겨 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); break;
+            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 세게 당겨 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 감지 않을 때도 줄은 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             case FishingEvent.Take when Who.nature.lifts && Hint.First("lift"): Hint.Explain("찌가 솟아 눕는다. 붕어는 이렇게 문다"); break; // the float hint speaks of sinking
@@ -327,7 +328,7 @@ public partial class Angler : MonoBehaviour
     void LateUpdate()
     {
         if (Time.timeScale == 0) load = Mathf.Min(load, 0); // a cast being loaded is given up, not thrown on the way back
-        else Tick(Mathf.Min(Time.deltaTime, 0.1f));
+        else if (Time.deltaTime > 0) Tick(Mathf.Min(Time.deltaTime, 0.1f)); // the frame that ends a pause still has 0, and speeds would become NaN for good
     }
 
     public void Tick(float dt)
@@ -431,6 +432,7 @@ public partial class Angler : MonoBehaviour
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
+        ChooseRig();
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition)) * (Sim.Ledger ? Ledgering : 1)) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
         Show(dt);
@@ -744,6 +746,8 @@ public partial class Angler : MonoBehaviour
         if (!alive) return;
         if (!landed)
         {
+            if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
+            tookShown = Sim.Fish == FishState.Taking;
             fish.Swim(Sim.FishPosition, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)));

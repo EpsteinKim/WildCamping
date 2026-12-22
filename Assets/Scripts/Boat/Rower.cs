@@ -374,6 +374,7 @@ public class Rower : Chore
         steer = 1;
         bool here = Island.On(transform.position);
         if (here == Island.On(boat.Sim.At)) return;
+        boat.Sim.Anchor = null; // its rope would drag the boat back across the lake
         boat.Lay(here ? boat.isle : boat.home);
     }
 }

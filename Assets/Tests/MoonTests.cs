@@ -73,6 +73,16 @@ public class MoonTests
     }
 
     [Test]
+    public void AFullMoonShowsAShallowFishFaintlyAndALampBetter()
+    {
+        var eye = new UnityEngine.Vector3(3, 1.7f, 0); var fish = new UnityEngine.Vector3(0, -0.4f, 0); var none = UnityEngine.Vector3.zero; var high = new UnityEngine.Vector3(0, 1, 0);
+        float dark = Wary.Sight(eye, fish, 0, none, 1, 0, false), full = Wary.Sight(eye, fish, 0, none, 1, 0, false, 0, 0.1f * Moon.Light(1)), lamp = Wary.Sight(eye, fish, 0, none, 1, 0, false, 1);
+        Assert.Greater(full, dark * 1.5f, $"dark {dark:0.000}, full moon {full:0.000}");
+        Assert.Greater(lamp, full, "a lamp shows more");
+        Assert.AreEqual(Wary.Sight(eye, fish, 0, high, 1, 0, false), Wary.Sight(eye, fish, 0, high, 1, 0, false, 0, 0.2f), 1e-6f, "by day the moon adds nothing");
+    }
+
+    [Test]
     public void CatfishFeedOnDarkNightsAndShunTheFull()
     {
         double dark = Enumerable.Range(1, 40).Select(d => d * 24 + 23.0).First(c => Moon.Lit(c) < 0.05f);

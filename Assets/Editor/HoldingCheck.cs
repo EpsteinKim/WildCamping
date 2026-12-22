@@ -1040,6 +1040,80 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN");
     }
 
+    /// A crucian coming to the float's bait, seen from the eye: 8 frames a second apart from the moment one notices it, then the 4 s around
+    /// the take a half second apart. Its gestures: it stops and turns to it, comes, hangs nose to it, and takes. Logs/holding/<time>-coming.
+    public static void Coming()
+    {
+        Open();
+        angler.enabled = true;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Set(10.5f);
+        angler.Tick(Dt);
+        var (home, bank) = Place("붕어");
+        bank = home + Vector3.Scale(bank - home, new Vector3(1, 0, 1)).normalized * 5.5f; // close, as one sight-fishing stands; standing still they bear it
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-coming";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        void Sheet(string name, float gap)
+        {
+            var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+            var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = small; cam.fieldOfView = 22;
+            for (int i = 0; i < 8; i++)
+            {
+                if (i > 0) Step(gap);
+                cam.transform.rotation = Quaternion.LookRotation(angler.Sim.HookPosition + Vector3.up * 0.2f - cam.transform.position);
+                BodyCheck.Render(cam, i == 0 ? 24 : 6);
+                RenderTexture.active = small;
+                var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
+                Object.DestroyImmediate(frame);
+            }
+            RenderTexture.active = null; cam.targetTexture = null;
+            File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
+            Object.DestroyImmediate(sheet); small.Release();
+        }
+        for (int seed = 0; seed < 6; seed++)
+        {
+            Random.InitState(seed * 31 + 7);
+            Clear(); Memory.All.Clear();
+            Stand(bank, home);
+            var g = Settle("붕어", Waters.Lake, home, 3, 0.4f);
+            Step(20);
+            // A soft cast that lands 2.5 m beyond the shoal, as a careful angler does.
+            float hold = 0.08f, time = 0;
+            bool shot = false;
+            for (int cast = 0; cast < 6 && !shot; cast++)
+            {
+                angler.Reel = true; for (float t = 0; t < 20 && angler.Sim.LineLength > 1.2f; t += Dt) Step(Dt); Step(Dt * 2); angler.Reel = false; Step(0.6f);
+                angler.Hold = true; Step(hold); angler.Hold = false; Step(3);
+                float off = new Vector2(angler.Sim.FloatPosition.x - bank.x, angler.Sim.FloatPosition.z - bank.z).magnitude, want = (home - bank).magnitude + 3.5f;
+                hold = Mathf.Clamp(hold + (want - off) * 0.03f, 0.05f, 1);
+                // Then wound back gently over them, as a careful angler does, until it lies some 2.5 m from the nearest.
+                for (float t = 0; t < 15 && g.fish.Min(f => Vector3.Distance(f.at, angler.Sim.HookPosition)) > 1.6f; t += Dt) { angler.Reel = true; Step(Dt); }
+                angler.Reel = false;
+                Debug.Log($"HOLDING coming seed {seed} cast {cast + 1}: {off:0.0} m of {want:0.0}, float {g.fish.Min(f => Vector3.Distance(f.at, angler.Sim.HookPosition)):0.0} m from the nearest, line {angler.Sim.LineLength:0.0}, {angler.Sim.Fish}, fish {string.Join(" ", g.fish.Select(f => $"{f.doing} {f.alarm:0.0}"))}, \"{angler.Note}\"");
+                for (time = 0; time < 40 && !shot; time += Dt)
+                {
+                    typeof(Angler).GetField("wait", flags).SetValue(angler, 99f);
+                    Step(Dt);
+                    if (g.fish.Any(f => f.doing == Holding.Doing.Notice))
+                    {
+                        Sheet($"seed{seed}-1-noticed", 1);
+                        for (float t = 0; t < 30 && angler.Sim.Fish == FishState.None && g.fish.Any(f => f.doing is Holding.Doing.Come or Holding.Doing.Look or Holding.Doing.Notice); t += Dt) { Step(Dt); if (g.fish.Any(f => f.doing == Holding.Doing.Look)) break; }
+                        Sheet($"seed{seed}-2-looking-and-taking", 0.5f);
+                        Debug.Log($"HOLDING coming seed {seed}, cast {cast + 1}: {string.Join(", ", g.fish.Select(f => f.doing))}, sim {angler.Sim.Fish}");
+                        shot = true;
+                    }
+                }
+            }
+            if (shot) break;
+        }
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     static T Of<T>(string field) => (T)typeof(Angler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(angler);
     static void Set(string field, object to) => typeof(Angler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, to);
 

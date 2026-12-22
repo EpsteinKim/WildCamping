@@ -635,6 +635,32 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A masu of 0.8 kg let go in the brook from either bank: the hands belong to its belly and tail whichever way upstream lies.
+    public static void BrookStrips()
+    {
+        Open(33.5);
+        var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed > 0.3f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+        foreach (int bank in new[] { 1, -1 })
+        {
+            var side = new Vector3(-pool.along.y, 0, pool.along.x) * bank;
+            var stand = new Vector3(pool.at.x, 0, pool.at.y);
+            for (int k = 0; k < 60 && Ground(stand) < pool.level - 0.05f; k++) stand += side * 0.1f;
+            stand.y = Ground(stand);
+            player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(-side));
+            cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
+            Physics.SyncTransforms();
+            Step(0.5f);
+            Land("산천어", 0.8f, 2);
+            Release();
+            int n = 0;
+            string name = $"brook-upstream-{(angler.Changed ? "right" : "left")}";
+            Strip(name, s => Step(++n < 6 ? 0.35f : 0.8f));
+            Debug.Log($"LANDING {name}: stem {cam.transform.InverseTransformPoint(angler.Stem.position)}, belly {cam.transform.InverseTransformPoint(angler.Cradle)}");
+            Step(10);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

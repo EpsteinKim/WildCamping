@@ -15,6 +15,38 @@ public static class BodyCheck
     public static void Fish() => Run(a => Species(a, 0, 4));
     public static void Fish2() => Run(a => Species(a, 4, 4));
     public static void Fish3() => Run(a => Species(a, 8, 9));
+    /// Each kind's swimming from above, side by side, all swimming the same slow pace (0.6 body lengths a second), at two moments: Logs/body/gaits-*.
+    public static void Gaits() => Run(a =>
+    {
+        var eye = cam.transform;
+        string[] kinds = { "trout", "eel", "catfish", "carp", "minnow", "mandarin" };
+        var made = new System.Collections.Generic.List<Fish>();
+        var middle = eye.position + Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized * 2;
+        var across = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized);
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            var f = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Fish>($"Assets/Art/Fish/{kinds[i]}.prefab"));
+            f.Weigh(kinds[i] is "minnow" ? 0.3f : 0.8f);
+            made.Add(f);
+        }
+        var fwd = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        for (int step = 0; step < 240; step++)
+            for (int i = 0; i < made.Count; i++)
+            {
+                var start = middle + across * ((i - 2.5f) * 0.42f) - fwd * 0.45f + Vector3.up * 0.3f;
+                made[i].Swim(start + fwd * (step / 60f * 0.6f * made[i].Length), 0, 1 / 60f);
+            }
+        var top = middle + fwd * 0.15f + Vector3.up * 1.7f + fwd * 0.01f;
+        Shot("gaits-1", top, middle + fwd * 0.2f);
+        for (int step = 240; step < 255; step++)
+            for (int i = 0; i < made.Count; i++)
+            {
+                var start = middle + across * ((i - 2.5f) * 0.42f) - fwd * 0.45f + Vector3.up * 0.3f;
+                made[i].Swim(start + fwd * (step / 60f * 0.6f * made[i].Length), 0, 1 / 60f);
+            }
+        Shot("gaits-2", top, middle + fwd * 0.2f);
+        foreach (var f in made) Object.DestroyImmediate(f.gameObject);
+    });
     public static void Eel() => Run(a => Species(a, System.Array.IndexOf(global::Species.Models, "eel"), 1));
     public static void Grip() => Run(Holding);
     public static void Catch() => Run(Play);

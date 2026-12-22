@@ -1570,6 +1570,76 @@ public static class TackleCheck
     static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     static object Call2(object on, string what) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, null);
 
+    /// The net does not go into stones: on three rocky shores, every 5 degrees, where it went by the terrain alone and where it goes. Logs NET STONES OK or NET STONES WRONG.
+    public static void NetStones() => Run("net-stones", 11, () =>
+    {
+        const float Pole = 1.699f; // as in the unit test
+        bool Down(Vector3 p, out RaycastHit hit) => Physics.Raycast(p + Vector3.up * 3, Vector3.down, out hit, 6, ~(1 << global::Bather.Water), QueryTriggerInteraction.Ignore);
+        // Closer than the game looks: 25 places over the hoop, and a stone that comes within 5 cm of the top of the water.
+        bool InStone(Vector3 hoop)
+        {
+            for (int i = 0; i < 25; i++)
+                if (Down(hoop + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (i == 24 ? 0 : i < 12 ? 0.25f : 0.13f), out var hit) && hit.collider is not (TerrainCollider or CharacterController) && hit.point.y > -0.05f) return true;
+            return false;
+        }
+        var net = (Func<Vector3?>)Delegate.CreateDelegate(typeof(Func<Vector3?>), angler, typeof(Angler).GetMethod("NetHoop", BindingFlags.Instance | BindingFlags.NonPublic));
+        void Sunk(bool down) => typeof(Angler).GetField("netDown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(angler, down);
+        void Face(Vector3 foot, float yaw) { player.transform.SetPositionAndRotation(foot, Quaternion.Euler(0, yaw, 0)); cam.transform.localRotation = Quaternion.Euler(30, 0, 0); }
+        cam.transform.localPosition = Vector3.up * 1.65f;
+        Face(new Vector3(993.14f, 0.37f, 99.06f), 0);
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 60; i++) Step();
+        float level = Of<float>(angler, "waterAt");
+        Vector3? Before(Vector3 foot, float yaw)
+        {
+            var turn = Quaternion.Euler(0, yaw, 0);
+            return NetReach.Hoop(foot + Vector3.up * 1.65f + turn * new Vector3(-0.22f, -0.32f, 0.5f), level + 0.015f, turn * Quaternion.Euler(0, -9, 0) * Vector3.forward, Pole, out _) is { } at && Ground(at) < level - 0.22f ? at : null;
+        }
+        // The stand of the net play, and the next two stones by the lake, 40 m and more away, where the net went into one.
+        var stands = new System.Collections.Generic.List<Vector3> { new(993.14f, 0.37f, 99.06f) };
+        for (float d = 40; d < 900 && stands.Count < 3; d += 0.5f)
+            for (int a = 0; a < 360 && stands.Count < 3; a += 2)
+            {
+                var p = stands[0] + Quaternion.Euler(0, a, 0) * Vector3.forward * d;
+                if (Mathf.Abs(Ground(p)) > 3 || !Down(p, out var top) || top.collider is TerrainCollider || !top.collider.name.StartsWith("rock") || top.point.y is < 0 or > 0.8f || top.normal.y < 0.7f || stands.Any(s => Flat(s - p) < 40)) continue;
+                if (Enumerable.Range(0, 24).Count(i => Before(top.point, i * 15) is { } h && InStone(h)) >= 3) stands.Add(top.point);
+            }
+        int wrong = stands.Count < 3 ? 1 : 0;
+        foreach (var foot in stands)
+        {
+            int inBefore = 0, inAfter = 0, noBefore = 0, noAfter = 0, aside = 0, only = 0, lost = 0;
+            for (int yaw = 0; yaw < 360; yaw += 5)
+            {
+                Face(foot, yaw); Sunk(false);
+                var (was, now) = (Before(foot, yaw), net());
+                if (was == null) noBefore++; else if (InStone(was.Value)) inBefore++;
+                if (now == null) noAfter++; else if (InStone(now.Value)) { inAfter++; Debug.Log($"NET STONES in a stone still: {foot} yaw {yaw}, {angler.NetWhy}"); }
+                if (now != null && Of<float>(angler, "netAside") != 0) aside++;
+                if (now != null && was == null) only++;
+                if (now == null && was is { } h && !InStone(h)) lost++;
+            }
+            // Turned slowly with the net in the water: how often it is put on another side.
+            int moves = 0, gone = 0; float side = 0; bool had = false; Sunk(false);
+            for (int yaw = 0; yaw < 360; yaw++)
+            {
+                Face(foot, yaw);
+                bool has = net() != null; float to = Of<float>(angler, "netAside");
+                if (has && had && to != side) moves++;
+                if (had && !has) gone++;
+                Sunk(has); (side, had) = (to, has);
+            }
+            Sunk(false);
+            wrong += inAfter;
+            Debug.Log($"NET STONES at {foot}, of 72: in stone {inBefore} -> {inAfter}, refused {noBefore} -> {noAfter}, put aside {aside}, newly possible {only}, clear by the closer look but refused {lost}; turned once round with it sunk: other side {moves} times, taken out {gone} times");
+        }
+        Face(stands[0], 0);
+        net();
+        long had_ = GC.GetAllocatedBytesForCurrentThread(); var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 10000; i++) net();
+        Debug.Log($"NET STONES asked: {(GC.GetAllocatedBytesForCurrentThread() - had_) / 10000f:0.0} bytes, {watch.Elapsed.TotalMilliseconds / 10:0.0} microseconds each");
+        Debug.Log(wrong == 0 ? "NET STONES OK" : $"NET STONES WRONG {wrong}");
+    });
+
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>
     {

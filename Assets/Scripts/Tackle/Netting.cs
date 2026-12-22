@@ -32,14 +32,14 @@ public partial class Angler
         {
             Hint.Once("net", "큰 물고기는 뜰채로 뜹니다. F로 뜰채를 물에 담그고, 지친 물고기를 감아 와 대를 들어 뜰채 위로 이끄세요");
             Hint.Offer(netDown ? "오른쪽 버튼  감기        대를 들어 뜰채 위로        F  뜰채 거두기" : "F  뜰채 담그기");
-            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(TackleSound.Change, NetGrip); }
+            if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
         netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
         Sim.Net = netDown && netBlend > 0.95f ? hoop : null;
         if (!net) return;
         // In the net: it comes up out of the water with the fish and is laid aside as the fish is taken in the arms.
         if (netted) netUp = Mathf.MoveTowards(netUp, 1, dt / 0.9f);
-        if (netted && netUp >= 1) netted = false;
+        if (netted && netUp >= 1) { netted = false; Did?.Invoke(TackleSound.NetLaid, NetGrip); } // laid aside: the pole down on the stones
         bool shown = netBlend > 0 || netted;
         net.gameObject.SetActive(shown);
         if (!shown) return;
@@ -77,6 +77,6 @@ public partial class Angler
     {
         if (!Sim.NetOnly) return;
         (netted, netUp, netDown) = (true, 0, false);
-        Did?.Invoke(TackleSound.Change, NetGrip);
+        Did?.Invoke(TackleSound.Netted, lastHoop);
     }
 }

@@ -22,6 +22,8 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] thumps, slithers;
     // While waiting: the line flicking the blank in a gust, the rod creaking in its rest, a click of the reel as the line settles.
     public AudioClip[] lineTicks, restCreaks, pawls;
+    // The landing net: the hoop slipping into the water, water running out of the mesh, the pole on the stones.
+    public AudioClip[] netIns, netPours, netPoles;
 
     const float ReelPace = 0.8f, DragPace = 2; // line speeds in m/s at which the loops were made
 
@@ -128,6 +130,15 @@ public class FishingSounds : MonoBehaviour
                 break;
             // The belly peels off the water and is laid down again upstream, a little further off than the hand.
             case TackleSound.Mend: Voices.Play(mends, at, 1, 9, 1, 0.08f); break;
+            // The hoop reaches the water about 0.6 s after it is put down (Netting blends it in over 0.7 s).
+            case TackleSound.NetIn: StartCoroutine(Later(0.6f, () => Voices.Play(netIns, at, 0.4f, 3, 1, 0.08f))); break;
+            case TackleSound.NetOut: StartCoroutine(Later(0.4f, () => Voices.Play(netPours, at, 0.25f, 3, 1.15f, 0.08f))); break;
+            case TackleSound.Netted: // lifted with the fish: the water pours through the mesh, the more the heavier, and drips after
+                float heavy = Mathf.InverseLerp(1, 6, angler.Kilograms);
+                StartCoroutine(Later(0.25f, () => Voices.Play(netPours, at, Mathf.Lerp(0.45f, 0.85f, heavy), 3, Mathf.Lerp(1.05f, 0.85f, heavy), 0.06f)));
+                for (int k = 0; k < 6; k++) StartCoroutine(Later(1.2f + k * Random.Range(0.25f, 0.6f) * (1 + k * 0.3f), () => Voices.Play(drips, at, Random.Range(0.08f, 0.2f), 1.2f, 1.2f, 0.2f)));
+                break;
+            case TackleSound.NetLaid: Voices.Play(netPoles, at, 0.3f, 1.2f, 1, 0.08f); break;
             case TackleSound.Unhook: Voices.Play(unhooks, at, 1, 0.6f, 1, 0.1f); break;
             case TackleSound.Branch: Voices.Play(twigs, at, 0.6f, 3, 0.8f, 0.12f); break;
             case TackleSound.Snag:
@@ -343,6 +354,8 @@ public class FishingSounds : MonoBehaviour
     }
 
     float bored = 1, idle = 20;
+
+    static System.Collections.IEnumerator Later(float seconds, System.Action then) { yield return new WaitForSeconds(seconds); then(); }
 
     /// The quiet of waiting has its own small sounds, all at the angler's end of the line and rare; none while a fish is at the bait or for a while after.
     void Waiting(float dt)

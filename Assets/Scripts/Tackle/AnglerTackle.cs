@@ -718,7 +718,8 @@ public partial class Angler
         Say(FlyName + "를 달았다");
     }
 
-    float mended;
+    float mended, rolling; // 1 to 0 while the mended line is seen on its way over
+    readonly Vector3[] rolled = new Vector3[FlyLine.Room]; // from where the mend put each point back to where it was
 
     /// The rod tip rolls the line's belly over upstream (FlyLine.Mend), once in a moment; on still water there is nothing to mend against.
     void Mend()
@@ -738,6 +739,7 @@ public partial class Angler
             });
             return;
         }
+        rolling = 1;
         bendSpeed += Vector3.up * 0.4f; // a small lift of the tip: a sideways flick of the rod moved the tip and drew the fly after it
         Did?.Invoke(TackleSound.Mend, cast.Points[cast.Count / 2]);
     }
@@ -898,11 +900,15 @@ public partial class Angler
         cast.Aim = Vector3.ProjectOnPlane(eye.position + look * 13 - tip, Vector3.up).normalized;
         cast.Sinks = Nymph ? 0.6f : 0;
         cast.Mouth = Nymph && chase?.State == ChaseState.Taken ? chase.At : null; // the fish has the nymph: the indicator stops, dips or is drawn off
+        int had = cast.Count;
+        if (rolling == 1) cast.Points.CopyTo(rolled, 0); // the mend is in the line, not yet in its points
         cast.Tick(dt, (angle, t) =>
         {
             var local = eye.InverseTransformPoint(PoseRod(angle));
             return Vector3.Lerp(was.MultiplyPoint3x4(local), now.MultiplyPoint3x4(local), t) + bent;
         }, back, pullOf);
+        if (rolling == 1) for (int i = 0; i < rolled.Length; i++) rolled[i] = i < Mathf.Min(had, cast.Count) ? rolled[i] - cast.Points[i] : Vector3.zero;
+        rolling = Mathf.MoveTowards(rolling, 0, dt / 0.4f);
         Brush(dt);
         // The line lies straight behind: felt as a tug, which is the moment for the forward cast. It cannot be seen from here.
         bool ripe = cast.Casting && cast.Back && cast.Straight > 0.8f;
@@ -979,6 +985,9 @@ public partial class Angler
         const int Between = 3;
         int n = cast.Count * Between;
         System.Array.Copy(cast.Points, drawn, cast.Count);
+        // A mend is reckoned in one step; it is seen to roll over through the air. At 1, the frame of the mend, the points are still the old ones.
+        if (rolling is > 0 and < 1)
+            for (int i = 0; i < cast.Count; i++) drawn[i] += rolled[i] * Mathf.SmoothStep(0, 1, rolling) + Vector3.up * (0.25f * rolled[i].magnitude * Mathf.Sin(rolling * Mathf.PI));
         for (int pass = 0; pass < 4; pass++)
         {
             var before = drawn[0];

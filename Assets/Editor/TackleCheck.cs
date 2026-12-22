@@ -1863,6 +1863,55 @@ public static class TackleCheck
     });
 
 
+    /// A mended line is seen to roll over instead of leaping there in one frame. Logs MEND ROLL OK or MEND ROLL WRONG.
+    public static void MendRoll() => Run("mend-roll", 11, () =>
+    {
+        foreach (var w in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsSortMode.None)) if (w != angler.water && w != angler.pond) Object.DestroyImmediate(w); // the tarn's, never set up here
+        var inside = BindingFlags.Instance | BindingFlags.NonPublic;
+        var line = Of<FlyLine>(angler, "cast"); var drawn = Of<Vector3[]>(angler, "drawn"); var was = new Vector3[drawn.Length];
+        // Accepted there by MendStands.
+        var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f);
+        int wrong = 0, mended = 0;
+        for (int seed = 7; seed < 27; seed++)
+        {
+            UnityEngine.Random.InitState(seed);
+            angler.TakeUp(Tackle.Fly, true);
+            var to = stand + way * 11; to.y = global::Brook.Level(to) + 0.6f;
+            Stand(stand, to);
+            for (int i = 0; i < 90; i++) Step();
+            for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; for (float t = 0; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+            float wet = 0;
+            void Still() { typeof(Angler).GetField("patience", inside).SetValue(angler, 99f); Step(); }
+            for (int f = 0; f < 420 && wet < 1.2f; f++) { Still(); wet = line.Wet && !line.Casting ? wet + 1 / 60f : 0; }
+            typeof(Angler).GetField("mended", inside).SetValue(angler, -9f);
+            Call(angler, "Mend");
+            if (line.MendRefused != 0) continue;
+            mended++;
+            // Drawn, and the line itself, which goes over at once.
+            float step = 0, own = 0; string when = ""; var points = new Vector3[was.Length];
+            int k = 0;
+            void Frame()
+            {
+                drawn.CopyTo(was, 0); line.Points.CopyTo(points, 0); int n = line.Count; Still();
+                for (int i = 0; i < Mathf.Min(n, line.Count) - 1; i++)
+                {
+                    float d = Vector3.Distance(was[i], drawn[i]), by = Vector3.Distance(points[i], line.Points[i]);
+                    if (k > 0) d -= by; // near the rod it may spring for some frames more, which is its own movement
+                    if (d > step) (step, when) = (d, $"frame {k}, point {i} of {line.Count}");
+                    own = Mathf.Max(own, by);
+                }
+                k++;
+            }
+            if (mended == 1) Strip("roll", 8, 0.067f, Frame, 45);
+            while (k < 60) Frame();
+            float far = Of<Vector3[]>(angler, "rolled").Max(r => r.magnitude);
+            if (step > 0.16f) wrong++;
+            Debug.Log($"MEND ROLL seed {seed}: line {line.Length:0.0} m, laid over {far:0.00} m; in one frame at most {own * 100:0.0} cm the line, {step * 100:0.0} cm drawn beyond that ({when})");
+        }
+        Debug.Log($"MEND ROLL {(wrong == 0 && mended > 0 ? "OK" : "WRONG")}: {mended} mends");
+    });
+
+
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>
     {

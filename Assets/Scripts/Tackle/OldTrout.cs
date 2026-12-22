@@ -80,7 +80,7 @@ public class OldTrout : MonoBehaviour
         }
         if (catches > all.Count) catches = all.Count; // a new game
         // Hooked and neither landed nor on the line any more: it got away.
-        if (hooked >= 0 && Save.Clock() - hooked > 0.05 && angler && angler.Sim.Fish == FishState.None) { hooked = -1; Learn(Wise.Clue.Lost); }
+        if (settled && hooked >= 0 && Save.Clock() - hooked > 0.05 && angler && angler.Sim.Fish == FishState.None) { hooked = -1; Learn(Wise.Clue.Lost); }
     }
 
     /// The line the notebook writes under this kind once its old one was seen and not yet landed.

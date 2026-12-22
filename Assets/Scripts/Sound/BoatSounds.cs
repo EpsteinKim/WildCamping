@@ -9,6 +9,8 @@ public class BoatSounds : MonoBehaviour
     public AudioClip[] dips, lifts, drips, locks, knocks, gravel;
     /// The stone anchor: in with a deep plunge and the rope running out over the rail, a dull knock when it finds the bottom; up hand over hand, dripping.
     public AudioClip[] plunges, ropeOut, bottoms, ropeIn;
+    /// Wavelets slapping the planks of a boat at rest, by the wind.
+    public AudioClip[] slaps;
 
     static BoatSounds now;
     void Awake() => now = this;
@@ -35,7 +37,7 @@ public class BoatSounds : MonoBehaviour
     static System.Collections.IEnumerator After(float seconds, System.Action then) { yield return new WaitForSeconds(seconds); then(); }
 
     AudioSource hull;
-    float loud, ground;
+    float loud, ground, slap = 3;
 
     void Start()
     {
@@ -78,7 +80,15 @@ public class BoatSounds : MonoBehaviour
         float way = sim.Velocity.magnitude;
         bool afloat = sim.Aground < 0;
         // At rest the small waves still chuckle under the planks.
-        loud = Mathf.Lerp(loud, afloat ? 0.1f + 0.6f * Mathf.Clamp01(way / 1.6f) : 0, 1 - Mathf.Exp(-2 * dt));
+        float wind = Mathf.Clamp01(Wind.Gust(boat.transform.position) * Wind.Force / Wind.Speed);
+        loud = Mathf.Lerp(loud, afloat ? 0.08f + 0.2f * wind + 0.6f * Mathf.Clamp01(way / 1.6f) : 0, 1 - Mathf.Exp(-2 * dt));
+        // Lying still in a breeze the small waves knock at the planks, now one side, now the other.
+        if (afloat && way < 0.4f && wind > 0.15f && (slap -= dt) < 0)
+        {
+            slap = Random.Range(1.2f, 4.5f) / Mathf.Lerp(0.7f, 1.6f, wind);
+            var side = boat.transform.TransformPoint(new Vector3(Random.value < 0.5f ? -0.7f : 0.7f, -0.1f, Random.Range(-1.6f, 1.6f)));
+            Voices.Play(slaps, side, Mathf.Lerp(0.15f, 0.5f, wind) * Random.Range(0.6f, 1), 2, Random.Range(1.15f, 1.35f), 0.04f);
+        }
         hull.pitch = 0.82f + 0.2f * Mathf.Clamp01(way / 1.6f);
         Voices.Run(hull, loud * SoundLevels.Effects);
         if (afloat || way < 0.08f) { ground = 0; return; }

@@ -8,7 +8,7 @@ public class RainSounds : MonoBehaviour
     public AudioClip[] thunder, drops;
     public Transform tent, hut;
 
-    AudioSource field, crowns, hard, lake, cloth, boards, late;
+    AudioSource field, crowns, hard, lake, cloth, boards, late, planks;
     Transform ear;
     Woods woods;
     float dense, rock, look, storm = 90;
@@ -28,6 +28,7 @@ public class RainSounds : MonoBehaviour
         lake = Voices.Source("Rain on water", transform, water, 9);
         cloth = Voices.Source("Rain on the tarp", transform, tarp, 1.6f);
         boards = Voices.Source("Rain on the roof", transform, roof, 2.2f);
+        planks = Voices.Source("Rain on the boat", transform, roof, 1.5f); // the boards of a boat drum as a roof does
         cloth.transform.position = tent.position + Vector3.up * 1.2f;
         boards.transform.position = hut.position + Vector3.up * 2.6f;
         foreach (var s in new[] { cloth, boards }) s.spread = 120;
@@ -54,8 +55,10 @@ public class RainSounds : MonoBehaviour
             float metres = Ambience.Shore(here, out var edge);
             var toPond = new Vector3(Sites.Pond.x, Sites.PondLevel, Sites.Pond.y);
             bool pond = (here - toPond).sqrMagnitude < 120 * 120;
-            lake.transform.position = pond ? Vector3.MoveTowards(toPond, here, 12) : edge;
-            lake.spread = Mathf.Lerp(170, 40, metres / 60);
+            // Out on the lake the rain falls on water all round, not at some far shore.
+            bool afloat = Landscape.ShoreDistance(here.x, here.z) < 0;
+            lake.transform.position = afloat ? here : pond ? Vector3.MoveTowards(toPond, here, 12) : edge;
+            lake.spread = afloat ? 180 : Mathf.Lerp(170, 40, metres / 60);
         }
         float outside = 1 - 0.45f * (Rain.Above == Rain.Roof.None ? 0 : under);
         Voices.Run(field, rain * 0.55f * outside * (1 - 0.6f * dense) * (1 - 0.6f * rock));
@@ -64,6 +67,8 @@ public class RainSounds : MonoBehaviour
         Voices.Run(lake, rain * 0.9f * outside);
         Voices.Run(cloth, rain * 0.85f);
         Voices.Run(boards, rain * 0.9f);
+        if (Rower.Under) planks.transform.position = Rower.Under.transform.position;
+        Voices.Run(planks, Rower.Under ? rain * 0.55f : 0);
         Voices.Run(late, level * 0.7f * sky.Drip * dense * outside * (1 - 0.6f * sky.Rain));
 
         // The first heavy drops before it begins, one here and one there, and the last ones out of the trees.

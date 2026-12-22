@@ -361,7 +361,7 @@ public static class PlacesBuilder
         water.refractionColor = new Color(0.2f, 0.5f, 0.45f).linear;
         water.scatteringColor = new Color(0.01f, 0.09f, 0.09f).linear;
         water.maxRefractionDistance = 0.4f;
-        water.absorptionDistance = 5;
+        water.absorptionDistance = 12; // so that a dark fish 15 cm down and 4 m off shows (ShoreCheck.Boxes)
         water.caustics = false;
 
         // Rocks crowd the rim and frame the cleft; some stand in the water.

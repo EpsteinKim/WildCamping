@@ -28,6 +28,10 @@ public static class ShoreCheck
     public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
     public static void Timber() => Look("wood", "fir", "bay", "wood-evening");
     public static void Pool() => Look("plunge", "edge", "outflow", "spray", "outflow-evening");
+    /// A dark box 45 cm long and a white one, 15 cm down and 4 m from the eye: the dark one must be seen by day. After the @ the water's absorptionDistance to try.
+    public static void Boxes() => Look("tarnbox", "pondbox@12", "sunkbox");
+    /// The lake where clear water shows the bed.
+    public static void Clear() => Look("feet", "along", "bay", "feet-evening", "along-evening");
     /// Low light, when most people fish.
     public static void Evening() => Look("feet-evening", "along-evening", "block-evening", "glide-evening", "tarn-evening");
 
@@ -76,6 +80,7 @@ public static class ShoreCheck
 
     static (Vector3 from, Vector3 to) View(string name)
     {
+        name = name.Split('@')[0];
         var player = GameObject.Find("Player").transform.position;
         var shore = Edge(new Vector2(player.x, player.z));
         var fall = Fall(shore);
@@ -88,12 +93,26 @@ public static class ShoreCheck
             var stand = n.at + new Vector2(n.along.y, -n.along.x) * (bank * (n.half + 0.5f));
             return (On(stand), Water(target, k.level));
         }
+        // From the first dry place on the way out of the water, 4 m along the line of sight.
+        (Vector3, Vector3) Box(Vector2 dry, Vector2 middle, float level)
+        {
+            var p = middle;
+            var way = (dry - middle).normalized;
+            while (Y(p) < level + 0.02f) p += way * 0.1f;
+            var eye = On(p);
+            float down = eye.y - level + 0.15f;
+            var at = Water(p - way * Mathf.Sqrt(16 - down * down), level - 0.15f);
+            Debug.Log($"SHORE box over {level - Y(new Vector2(at.x, at.z)):0.00} m of water, eye {eye.y - level:0.00} m above it");
+            return (eye, at);
+        }
         switch (name)
         {
             case "wood": // the fallen tree nearest to the camp, from where one fishes
                 var log = GameObject.Find("Lake").scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<LODGroup>()).Where(g => g.name.StartsWith("dead_fir")).OrderBy(g => (g.transform.position - player).sqrMagnitude).First();
                 return (On(shore), log.transform.TransformPoint(Vector3.up * 5));
-            case "bay": var b = Edge(Sites.Bay); return (On(b), Water(Sites.Bay));
+            case "bay": // the nearest dry shore
+                var b = Enumerable.Range(0, 36).Select(i => { var w = new Vector2(Mathf.Cos(i * 10 * Mathf.Deg2Rad), Mathf.Sin(i * 10 * Mathf.Deg2Rad)); float d = 0; while (d < 90 && Y(Sites.Bay + w * d) < 0.1f) d += 0.5f; return (d, at: Sites.Bay + w * d); }).OrderBy(x => x.d).First().at;
+                return (On(b), Water(Sites.Bay));
             case "camp": return (On(shore - fall * 1.5f), Water(shore + fall * 14));
             case "feet": return (On(shore), Water(shore + fall * 3.2f));
             case "fir":
@@ -105,6 +124,9 @@ public static class ShoreCheck
             case "glide": return Brookside(Brook.Down.First(d => d.s >= 357).at, 12, 1);
             case "rim": var r = Brook.Place(9.6f, 13.5f); return (On(r), Water(Brook.Place(4, 11), Brook.Floor));
             case "plunge": var q = Brook.Place(3.5f, Brook.PoolOut + Brook.PoolLong + 0.6f); return (On(q), Water(Brook.Place(0, 7), Brook.Floor));
+            case "tarnbox": return Box(TarnBuilder.Camp, Tarn.Centre, Tarn.Level);
+            case "pondbox": return Box(Sites.Pond + new Vector2(-7, -14), Sites.Pond, Sites.PondLevel);
+            case "sunkbox": return Box(Brook.Place(-6, 20), Brook.Place(4, 14.5f), Brook.Floor);
             case "outflow": var o = Brook.Place(-3.5f, Brook.PoolOut + Brook.PoolLong + 1); return (On(o), Water(Brook.Place(-0.5f, Brook.PoolOut + Brook.PoolLong - 1.5f), Brook.Floor));
             case "edge": return (On(Brook.Place(-9.6f, 15.5f)), Water(Brook.Place(-6.5f, 14), Brook.Floor));
             case "spray": var w = Brook.Place(4, Brook.PoolOut + 5); return (new Vector3(w.x, Brook.Floor + 1.7f, w.y), Water(Brook.Place(-6, 1), Brook.Floor + 3));
@@ -170,7 +192,7 @@ public static class ShoreCheck
         var player = GameObject.Find("Player");
         Rebuilt();
         Object.FindAnyObjectByType<Trees>().Spawn();
-        Object.FindAnyObjectByType<Tarn>().water.enabled = names.Any(n => n.StartsWith("tarn"));
+        Object.FindAnyObjectByType<Tarn>().water.enabled = names.Any(n => n.Contains("tarn"));
         Physics.SyncTransforms();
         var cover = Object.FindAnyObjectByType<GroundCover>();
         typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
@@ -199,6 +221,21 @@ public static class ShoreCheck
             var (from, to) = views[name];
             player.transform.position = from - Vector3.up * 1.65f;
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+            var waters = Object.FindObjectsByType<WaterSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            waters.First(w => w.name == "Lake").absorptionDistance = 12; // as WorldBuilder has it, the saved world may be older
+            if (name.Contains('@')) waters.First(w => w.name == (name[0] == 't' ? "Tarn water" : "Mirror pond")).absorptionDistance = float.Parse(name.Split('@')[1]);
+            var boxes = new GameObject("Boxes");
+            if (name.Contains("box"))
+                foreach (float aside in new[] { -0.4f, 0.4f })
+                {
+                    var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    box.transform.SetParent(boxes.transform);
+                    box.transform.SetPositionAndRotation(to + cam.transform.right * aside, Quaternion.Euler(0, cam.transform.eulerAngles.y, 0));
+                    box.transform.localScale = new Vector3(0.45f, 0.1f, 0.09f);
+                    var m = new Material(Shader.Find("HDRP/Lit"));
+                    m.SetColor("_BaseColor", aside < 0 ? new Color(0.03f, 0.03f, 0.03f) : Color.white);
+                    box.GetComponent<Renderer>().sharedMaterial = m;
+                }
             Object.FindAnyObjectByType<Day>().Show(name.EndsWith("evening") ? 18 : 13);
             var profile = Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile;
             if (profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
@@ -219,11 +256,12 @@ public static class ShoreCheck
                 cam.Render();
             }
             Object.DestroyImmediate(plants);
+            Object.DestroyImmediate(boxes);
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             RenderTexture.active = null;
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
-            Debug.Log($"SHORE {name} from {from} to {to}");
+            Debug.Log($"SHORE {name} from {from} to {to}, yaw {cam.transform.eulerAngles.y:0}");
         }
         Debug.Log("SHORE SEEN " + Path.GetFullPath(folder));
     }

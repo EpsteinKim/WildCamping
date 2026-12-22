@@ -216,7 +216,7 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - 9709f75: Music.Fighting includes Nibbling (the piece ducks to 35 % while a fish is at the bait, so plucks and the ledger's bell come through). The lantern hiss is 40 s with an unsteady flutter. make_audio keeps the old lantern's random draws in its place so that every other file comes out byte for byte as before; new blocks go at the end of kinds().
 - FishingSounds.Waiting: with the float or ledger out, nothing at the bait and the hands still, every 18 to 50 s (oftener in a wind) one small sound at the angler's end: on the ledger half the time the rod creaking in its rest (Fishing/restcreak), in a gust over 0.35 the line flicking the blank (Fishing/linetick), else one click of the reel's pawl as the line settles (Fishing/pawl). 0.25 to 0.5, never at the float, held off 8 s after any pluck or action. Not with the fly rod (it is held and worked).
 - Boat at rest: the chuckle under the hull follows the wind (0.08 + 0.2 x gust, plus speed as before), and lying still (under 0.4 m/s) in a breeze over 0.15 the small waves knock at the planks, either side, every 1.2 to 4.5 s, oftener and up to 0.5 in a wind (Water/slap pitched up 1.15 to 1.35: the hollow clop under planks). BoatBuilder one line.
-- The tarn through the hours (Waterside.Heights, within 160 m): by day (7 to 18:30) every 40 to 120 s a raven croaks circling 50 to 110 m above the rim (Ambience/raven: four croaks cut from an NPS recording of a common raven, public domain); at night (21 to 5) every 60 to 200 s a deer barks somewhere below the lip; none in rain. Each is given back once by the far wall of the hollow 0.6 to 0.9 s later at 30 %, the same call. Dusk and dawn stay with the wind, the lapping, the rill and the falling stones.
+- The tarn through the hours (Waterside.Heights, within 160 m): by day (7 to 18:30) every 40 to 120 s a raven croaks circling 50 to 110 m above the rim (Ambience/raven: four croaks cut from an NPS recording of a common raven, public domain); at night (21 to 5) every 60 to 200 s a deer barks somewhere below the lip; none in rain. Each is given back once by the far wall of the hollow 0.6 to 0.9 s later at 30 %, the same call. At dawn and dusk (between those hours) every 30 to 90 s a ptarmigan croaks from the stones 50 to 120 m round the water (Ambience/ptarmigan: a short croak and the long rattling call, NPS Denali, public domain), with the same echo.
 - The ledger's bell by night against crickets 0.3, calm lapping and the lantern, in its own 2 to 5 kHz band: a ting at 0.25 was 3.8 dB under, at 0.6 3.8 over. Tings now 0.55 to 0.9 (+3 to +7 dB), the jangle 0.3 to 0.8.
 - The brook after rain: when Stream.Flow runs over 1.15 (full at 1.7), within 25 m of the nearest broken water stones roll along the bed of the riffle: dull underwater knocks (Stream/clack, generated) every 1.2 to 4.5 s, oftener and louder (0.2 to 0.5) the higher it runs.
 - Midday: on land below 300 m, 10:00 to 16:30, sun over 0.5, no rain, wind under 5, every 70 to 200 s a bee passes 1.2 to 3 m off (Ambience/bee: one 2.8 s pass from an NPS recording, public domain; pitch 0.88 to 1.15). The hours from 9 to 17 had only sparse birds and wind before.
@@ -231,7 +231,41 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - FishWater.Heard (review's find): while kneeling, every water sound was turned into the let-go of the fish in the hands, a rise 30 m off too. Now only within 4 m of the angler.
 - Sunny grass by day (10:30 to 17:30, sun, no rain, wind under 6.5, below 500 m): two groups of grasshoppers on grass 6 to 20 m off, fading in and out as one walks (Ambience/grasshoppers, generated 40 s loop: five singers, phrases of rasping pulses 0.8 to 3 s with rests), up to 0.4. The crickets of the night had no day counterpart.
 - Single drops (the first heavy ones before rain, and those from the trees after): where one falls on water (lake, brook, tarn) it is now a smack and a bright bubble plink at the surface (Rain/plink, generated), not a splat on leaves. RainBuilder one line.
+- Wavelets at the waterline and under a boat came from four takes each every 2 to 3 s, so each came round every 10 s or so; now eight of each (pebbles_4 to 7, slap_4 to 7, made the same way at the end of kinds()).
 - Not added: frogs (no fitting free recording of the species of the place; the NPS ones are American), midge hum and damselfly wings (inaudible at the distances they are shown).
+
+## All together: six places, two minutes each, 2026-12-22
+Tools/sound/places_sim.py lays out two minutes at each place from the timers and conditions in the code (no built game may be run now), with each sound's level at the ear (its loudest 400 ms, the code's volume, distance) and the beds as steady levels; `--rule` applies the shared rule. A model, not a recording: what it says about overlaps is reliable, the levels to a few dB.
+
+| place (beds) | rare sounds in 2 min before / after | rare pairs under 3 s apart | longest stretch of only water and wind | near a bite, in the bite's or bell's band |
+|---|---|---|---|---|
+| brook, early morning (brook -30, trees -34) | 16 / 8 | 6 / 0 | 6 / 7 s | 0 |
+| lake shore, noon (lapping -24, wind -31, grasshoppers -40) | 34 / 15 | 16 / 0 | 7 / 13 s | 0 |
+| tarn, night (ridge wind -38, lapping -42, rill -44) | 7 / 5 | 0 / 0 | 45 / 49 s | 0 |
+| night ledger at the brook after rain (spate -27, crickets -38, drip -40) | 21 / 9 | 8 / 0 | 15 / 18 s | 5 / 0 |
+| boat at anchor in a breeze (hull -33, wind -30) | 11 / 7 | 3 / 0 | 23 / 23 s | 0 |
+| plunge pool (roar -26, spray -38) | 9 / 6 | 2 / 0 | 7 / 7 s | 0 |
+
+Judged: nowhere long stretches of nothing but water and wind, except the tarn at night (45 to 49 s), which is meant to be still. Rare sounds fell on top of each other most at the lake at noon (swallow twitters every 3 to 10 s, songs, a bee, a crow, the waiting sounds): 16 pairs within 3 s. At the night ledger the knocking stones of the spate (0.6 to 2.3 kHz, every 2 to 3 s) sat in the band of the float's plucks right through a bite.
+Rule (Lull, Assets/Scripts/Sound/Lull.cs): a rare sound takes its moment only if no other rare sound came within 6 s and no fish has been at the bait (nibbling, taking, hooked) for 8 s; otherwise it tries again a few seconds later. Rare are: the waiting sounds, a bee, a raven, a deer's bark or a ptarmigan at the tarn, a moth on the water, owls, loons, creaking trunks, the woodpecker, and the calls of loons, crows, buzzards and swallows from Wildlife. A sitting songbird's thin call keeps quiet while a fish is at the bait; a startled one still scolds. The spate's knocking stones stop while a fish is at the bait. Bell, plucks, take, strike and drag are never held.
+
+Also in this batch: Music's late-evening hold applies only while the ledger is out (line over 3 m), not merely tied on (review's find). The catfish's gulp in the shallows at night (Signs, fish agent) said FishRise 0.55, which FishWater turned into a 0.6 kg burst with spray; now a low heavy slurp of a 2.5 kg catfish that carries 1.6 times as far. A carp or crucian tailing in the shallows (Holding) slaps the surface softly with every third stir or so (Rise/dip by its weight, heard within a few metres). The eel spinning and the catfish or carp rolling on the line happen under the water: nothing a player on the bank would hear beyond the wake the fish already makes near the surface.
+
+## Thinner still, 2026-12-22 (lead's targets)
+Lull now: 15 s between rare sounds counted from the last call of a bout (Lull.Still), after three in a minute 30 s, never with a fish at the bait or 8 s after; by the plunge pool all rests are up to 4 times longer (Lull.Spacing, from 70 m in to 25 m). Every singer's bout (songbirds, owls, loons, trunks, woodpecker) takes one moment; songbird bouts rest 20 to 60 s and sing two to six songs; from 11:30 to 15:00 they wake at 0.4 of the day's rate. A sitting songbird's thin call is a rare sound too. The ptarmigan calls every 150 to 330 s. Grasshoppers stay 20 m and more from the lake and fade out within 30 to 10 m of it, at 0.3. A moth taken by a fish is not heard while a fish is at the bait.
+Tools/sound/places_sim.py, mean of 8 runs:
+
+| place (beds dB) | rare sounds or bouts in 2 min | telling ones (rises, gulps, stones) | pairs under 3 s | longest stretch of only water and wind | in the bite's band during a bite | shortest rest between bird bouts |
+|---|---|---|---|---|---|---|
+| brook, early morning (brook -30, trees -34) | 5.5 | 3.1 | 0 | 23 s | 0 | 30 s |
+| lake shore, noon (lapping -24, wind -31) | 6.0 | 2.8 | 0 | 26 s | 0 | (no bouts) |
+| tarn, night (ridge wind -38, lapping -42) | 5.0 | 1.4 | 0 | 33 s | 0 | |
+| tarn, dusk | 4.4 | 1.4 | 0 | 33 s | 0 | |
+| night ledger, brook after rain (spate -27, crickets -38) | 7.5 | 0 | 0 | 26 s | 0.5 (a moth just before the first pluck, which no rule can foresee) | |
+| boat at anchor, breeze (hull -33, wind -30) | 5.9 | 2.4 | 0 | 25 s | 0 | |
+| plunge pool (roar -26, spray -38) | 2.8 | 0 | 0 | 61 s | 0 | |
+
+No more sound work until a build has been heard (lead, 2026-12-22). The five moments to listen to are in HANDOFF.md under "다음 빌드에서 꼭 볼 것".
 
 ## Merging
 - Needs one world build: new components (Waterside, FishWater on Ambience; StoneSounds from StoneBuilder) and clips. New files: Assets/Audio/Rise, Water and some in Fishing, Ambience, Rain, Camp. Fishing/snap became snap_0 to 2.

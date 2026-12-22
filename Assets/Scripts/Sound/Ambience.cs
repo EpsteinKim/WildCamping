@@ -50,7 +50,7 @@ public class Ambience : MonoBehaviour
         public Vector2 pause, rest, away;
         public int most;
         public float volume, near, high;
-        public bool onLake;
+        public bool onLake, rare; // rare: kept apart from the other rare sounds (Lull)
         public float wait;
         public int left;
         public Vector3 perch;
@@ -104,16 +104,16 @@ public class Ambience : MonoBehaviour
             singers[i] = new Singer
             {
                 songs = birds, // Before rain they fall silent one after the other; as it clears they all begin at once.
-                awake = () => Mathf.Clamp01(Mathf.Max(Between(4, 9, 1), 0.35f * Between(8, 18, 1), 0.5f * Between(17, 20.5f, 1), 0.85f * chorus * Between(4.5f, 20, 0.5f)) - shy * 0.6f) * (1 - hush),
-                pause = new Vector2(2.5f, 8), rest = new Vector2(6, 40), away = new Vector2(14, 75), most = 8, volume = 0.75f, near = 20, high = 9,
+                awake = () => Mathf.Clamp01(Mathf.Max(Between(4, 9, 1), 0.35f * Between(8, 18, 1) * (1 - 0.6f * Between(11.5f, 15, 1)), 0.5f * Between(17, 20.5f, 1), 0.85f * chorus * Between(4.5f, 20, 0.5f)) - shy * 0.6f) * (1 - hush),
+                pause = new Vector2(2.5f, 8), rest = new Vector2(20, 60), away = new Vector2(14, 75), most = 6, volume = 0.75f, near = 20, high = 9,
             };
         }
-        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 25, high = 11 }; // far off in the wood, never at the ear
-        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true };
+        singers[6] = new Singer { songs = owls, awake = () => Between(20.5f, 4.5f, 1), pause = new Vector2(4, 10), rest = new Vector2(50, 170), away = new Vector2(45, 130), most = 5, volume = 1, near = 25, high = 11, rare = true }; // far off in the wood, never at the ear
+        singers[7] = new Singer { songs = loons, awake = () => Mathf.Max(Between(19, 23, 1), 0.3f * Between(23, 2, 0.5f), Between(4, 7, 1)), pause = new Vector2(7, 20), rest = new Vector2(90, 260), away = new Vector2(90, 260), most = 3, volume = 0.8f, near = 70, onLake = true, rare = true };
         // Trunks that lean on one another, now and then, when a gust moves the crowns: most of what is heard of a wood at night.
-        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2 };
+        singers[8] = new Singer { songs = trunks, awake = () => Mathf.Clamp01(1.4f * Wind.Gust(transform.position) * Wind.Force / Wind.Speed), pause = new Vector2(2, 9), rest = new Vector2(40, 130), away = new Vector2(8, 40), most = 3, volume = 0.45f, near = 7, high = 2, rare = true };
         // Mornings a woodpecker drums on a dead branch somewhere in the wood, a few bouts and then a long while nothing.
-        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8 };
+        singers[9] = new Singer { songs = drums, awake = () => Between(6, 11, 1) * (1 - hush), pause = new Vector2(8, 20), rest = new Vector2(150, 420), away = new Vector2(40, 120), most = 3, volume = 0.6f, near = 35, high = 8, rare = true };
         foreach (var s in singers) s.wait = Random.Range(2, s.rest.y * 0.4f);
     }
 
@@ -198,6 +198,7 @@ public class Ambience : MonoBehaviour
         buzz = Random.Range(70f, 200f);
         var sky = Weather.Now;
         if (Between(10, 16.5f, 1) < 0.5f || sky.Sun < 0.5f || sky.Rain > 0 || Wind.Force > 5 || here.y > 300 || Landscape.ShoreDistance(here.x, here.z) < 0) return; // not out on the lake
+        if (!Lull.Take()) { buzz = Random.Range(4f, 12f); return; }
         var side = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1.2f, 3f);
         Voices.Play(bees, here + side + Vector3.up * Random.Range(-0.6f, 0.4f), level * Random.Range(0.25f, 0.45f), 1.5f, Random.Range(0.88f, 1.15f), 0.02f, true);
     }
@@ -206,7 +207,7 @@ public class Ambience : MonoBehaviour
     void Meadow(Vector3 here, float dt, float level)
     {
         var sky = Weather.Now;
-        float warm = Between(10.5f, 17.5f, 1) * Mathf.Clamp01((sky.Sun - 0.3f) / 0.4f) * Mathf.Clamp01(1 - 5 * sky.Rain) * Mathf.InverseLerp(6.5f, 4, Wind.Force) * Mathf.InverseLerp(500, 300, here.y) * level * 0.4f;
+        float warm = Between(10.5f, 17.5f, 1) * Mathf.Clamp01((sky.Sun - 0.3f) / 0.4f) * Mathf.Clamp01(1 - 5 * sky.Rain) * Mathf.InverseLerp(6.5f, 4, Wind.Force) * Mathf.InverseLerp(500, 300, here.y) * Mathf.InverseLerp(10, 30, Landscape.ShoreDistance(here.x, here.z)) * level * 0.3f; // meadows, not the shore
         var data = ground.terrainData;
         if (grassLayer < 0) grassLayer = System.Array.FindIndex(data.terrainLayers, l => l.name.Contains("grass"));
         foreach (var s in meadow)
@@ -217,7 +218,7 @@ public class Ambience : MonoBehaviour
             var at = here + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(6f, 20f);
             var q = at - ground.transform.position;
             var paint = data.GetAlphamaps(Mathf.Clamp((int)(q.x / data.size.x * data.alphamapWidth), 0, data.alphamapWidth - 1), Mathf.Clamp((int)(q.z / data.size.z * data.alphamapHeight), 0, data.alphamapHeight - 1), 1, 1);
-            if (paint[0, 0, grassLayer] < 0.4f) continue; // only in grass; try again next frame
+            if (paint[0, 0, grassLayer] < 0.4f || Landscape.ShoreDistance(at.x, at.z) < 20) continue; // only in grass away from the water; try again next frame
             at.y = ground.SampleHeight(at) + ground.transform.position.y + 0.2f;
             s.transform.position = at;
         }
@@ -262,6 +263,8 @@ public class Ambience : MonoBehaviour
         bool far = (s.perch - here).sqrMagnitude > s.away.y * s.away.y * 2;
         if (s.left <= 0 || far)
         {
+            // A bout is one rare sound: it begins only when Lull allows; the songs within it follow on their own.
+            if (!Lull.Take()) { s.wait = Random.Range(3f, 8f); return; }
             s.left = Random.Range(2, s.most + 1);
             s.wait = 5;
             if (s.onLake)
@@ -275,6 +278,7 @@ public class Ambience : MonoBehaviour
             else { s.left = 0; return; }
         }
         Voices.Play(s.songs, s.perch, s.volume * Random.Range(0.7f, 1), s.near, 1, 0.03f, ambience: true);
+        Lull.Still();
         s.left--;
         var gap = s.left > 0 ? s.pause : s.rest;
         s.wait = Random.Range(gap.x, gap.y);

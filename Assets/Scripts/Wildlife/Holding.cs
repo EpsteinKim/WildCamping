@@ -415,7 +415,7 @@ public class Holding : Creature
                         var side = Vector3.Cross(Vector3.up, g.face).normalized;
                         (f.feed, f.taking, f.roll) = (Random.Range(5f, 14f), 0.45f, 1);
                         f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나 파리를 흘려 보세요");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나, 플라이 낚싯대에 휠로 고른 님프를 흘려 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
@@ -509,6 +509,7 @@ public class Holding : Creature
         var tail = f.body.Stem.position;
         tail.y = g.level;
         w.Get<Rings>().Drop(tail, Random.Range(0.3f, 0.5f), 0.3f);
+        if (Random.value < 0.35f) FishWater.Say(FishWater.Mark.Dip, tail, f.kg, 0.3f); // now and then the tail slaps the surface softly; heard only from close by
         if (Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
     }
 
@@ -771,7 +772,8 @@ public class Glimpse
             dark = eye.y > surface && Physics.Raycast(through + Vector3.up * 0.05f, new Vector3(look.x, -look.y, look.z), 80);
         }
         float r = Mathf.Clamp01(Wind.Force * Weather.Now.Wind / 7 + Mathf.Max(0, rough) + 0.4f * Weather.Now.Rain);
-        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.LampLit(new Vector3(at.x, surface, at.z)));
+        float moon = 0.1f * Moon.Light(Moon.Lit(Save.Clock())) * Weather.Now.Sun; // clouds hide it as they hide the sun
+        float now = Wary.Sight(eye, at, surface, w.Sunward, Weather.Now.Sun, r, dark || rough < 0, w.LampLit(new Vector3(at.x, surface, at.z)), moon);
         seen = Mathf.MoveTowards(seen, now, dt * 1.5f);
         // A flank turned to the light shows for a moment through any glare.
         return 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.8f, Mathf.Max(seen, flash)));

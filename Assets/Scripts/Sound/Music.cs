@@ -91,7 +91,7 @@ public class Music : MonoBehaviour
         if (Ambience.Between(17.5f, 20.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 60) return Mood.Dusk;
         // Late in the evening, standing still at the water.
         // Not over a ledger set out in the dark, whose bell is all one listens for.
-        if (speed < 0.3f && Ambience.Between(20.5f, 23.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 25 && !(angler && angler.Sim != null && angler.Sim.Ledger)) return Mood.Dusk;
+        if (speed < 0.3f && Ambience.Between(20.5f, 23.5f, 0.01f) > 0 && Ambience.Shore(here, out _) < 25 && !(angler && angler.Sim != null && angler.Sim.Ledger && angler.Sim.LineLength > 3)) return Mood.Dusk; // out, not only tied on
         return null;
     }
 

@@ -15,6 +15,8 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다.
 
+물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
+
 배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 오두막과 같은 Poly Haven wood_planks_grey, old_planks_02, CC0. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
 낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다.
@@ -27,7 +29,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - "Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed. (Steps/water)
 
 ### 표시를 부탁받음 (의무는 아님)
-- National Park Service, 미국 퍼블릭 도메인: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone), Common Raven (Grand Teton), Bee (Yosemite). (Ambience/wind_open, bird, loon, raven, bee)
+- National Park Service, 미국 퍼블릭 도메인: Wind Soundscape from Gem Lake, Dawn Soundscape from Big Meadows, Morning Soundscape from Finch Lake (NPS / J. Job), Common Loon (Yellowstone), Common Raven (Grand Teton), Bee (Yosemite), Ptarmigan (Denali). (Ambience/wind_open, bird, loon, raven, bee, ptarmigan)
 
 ### CC0
 - 음악: Meadow Thoughts (Écrivain, https://opengameart.org/content/meadow-thoughts), Morning Sky, piano (Centurion_of_war, https://opengameart.org/content/morning-sky), Snowfall (Kistol, https://opengameart.org/content/snowfall), Daisy (Kistol, https://opengameart.org/content/daisy), First Light Particles (Yoiyami, https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track), Contemplation (Joth, https://opengameart.org/content/contemplation-0), A Small Fire Will Do (Trex0n, https://opengameart.org/content/a-small-fire-will-do-calming-loop), Beautiful Forest (nene, https://opengameart.org/content/beautiful-forest-orchestra), Derrière les nuages (Monplaisir, https://archive.org/details/Monplaisir-Rose)

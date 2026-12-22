@@ -130,7 +130,7 @@ public class Pouch : Chore
 
     public override void Tick(float dt, Press press)
     {
-        if (press.pouch && closing <= 0 && (open || camper.HandsFree && !(angler && angler.Fighting)))
+        if (press.pouch && closing <= 0 && (open || camper.HandsFree))
         {
             if (open) Fold();
             else

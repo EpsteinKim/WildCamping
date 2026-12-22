@@ -531,8 +531,10 @@ public partial class Angler
         }
     }
 
+    bool followed; // the fish after the lure came up behind it
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
+        followed = false;
         wrongFly = Way == Tackle.Fly && !Nymph && !Hatches.Matches(Dressed, Hatching); // a nymph is fished below what hatches
         soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
@@ -554,7 +556,8 @@ public partial class Angler
         bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * (Way == Tackle.Fly ? 1.2f : 1.8f);
         Did?.Invoke(TackleSound.Bump, at);
         if (life && Way == Tackle.Fly && (last == water || last && last == Tarn.Water)) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f);
-        if (Hint.First("soft")) Hint.Say("약한 입질! 채세요"); // short: it is the cue, the window is the same as any take's
+        // The first one says what it looks like, the rest only that it came: the window is the same as any take's.
+        Teach("soft", "약한 입질! 소리도 물결도 없이 대 끝만 톡톡 떨린다. 곧바로 왼쪽 버튼으로 챕니다", "약한 입질");
     }
 
     void Took()
@@ -657,6 +660,7 @@ public partial class Angler
     }
 
     /// With the float rod's hook at the hand, the wheel changes between the float and the lead on the bottom.
+    float rigTurned = -1;
     void ChooseRig()
     {
         if (Way != Tackle.Float || !HookAtHand) return;
@@ -664,8 +668,13 @@ public partial class Angler
         if (pouch && pouch.Open) return;
         if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
         float wheel = Controls.Wheel;
-        if (wheel == 0 || wheel < 0 == Ledger) return; // down for the lead, up for the float: one long scroll must not change it back and forth
-        Ledger = wheel < 0;
+        // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
+        // must not change it back and forth, so after a change the wheel must stand still for half a second (a Mac trackpad glides on for a second or two).
+        if (wheel == 0) return;
+        bool gliding = Time.time < rigTurned + 0.5f;
+        rigTurned = Time.time;
+        if (gliding) return;
+        Ledger = !Ledger;
         fitting = FitSwap; // the hand comes up with it
         NewRig();
         Did?.Invoke(TackleSound.Change, tip);
@@ -755,11 +764,16 @@ public partial class Angler
             Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
         }
         bool had = chase.State == ChaseState.Taken;
+        followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging;
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
-        if (had) Say(Way == Tackle.Fly ? "늦었다. 파리를 뱉어 버렸다" : "늦었다. 루어를 뱉어 버렸다");
+        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 대 끝이 톡톡 떨릴 때 바로 채야 한다", "늦었다. 살짝 물었다 놓았다");
+        else if (had) Say(Way == Tackle.Lure ? "늦었다. 루어를 뱉어 버렸다" : Nymph ? "늦었다. 님프를 뱉어 버렸다" : "늦었다. 파리를 뱉어 버렸다");
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
         else if (wrongFly) Teach("match", "물고기가 파리를 보고 돌아섰다. 물 위의 날벌레와 다른 파리다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
+        else if (Nymph && drag > 0.22f) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 휠을 굴려 줄을 물살 위쪽으로 고쳐 놓으세요", "님프가 끌려 물고기가 돌아섰다");
+        // A fish that followed the lure in and turned: the way it was worked did not suit it, and that is what to change.
+        else if (followed) Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
         else if (Way == Tackle.Fly && drag > 0.22f) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
         Lose();
     }

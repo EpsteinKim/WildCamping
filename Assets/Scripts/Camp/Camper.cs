@@ -120,15 +120,34 @@ public class Camper : MonoBehaviour
             free ? Controls.Axis(Key.D, Key.A) : 0);
     }
 
+    /// The head bends closer over fine work: the view narrows by a third, softly, and widens again after it. The mouse turns as much slower.
+    void Bend(float dt)
+    {
+        bool fine = false;
+        if (!walker.HandsFull) foreach (var c in chores) fine |= c.Fine;
+        if (bent == 0 && !fine) return;
+        bent = Mathf.MoveTowards(bent, fine ? 1 : 0, dt / 0.7f);
+        var cam = eye.GetComponent<Camera>();
+        if (cam.usePhysicalProperties) { bent = 0; return; } // the photo camera has its own lens
+        Settings.Steady = 1 - Closer * Mathf.SmoothStep(0, 1, bent);
+        cam.fieldOfView = Settings.Now.fieldOfView * Settings.Steady;
+    }
+    const float Closer = 0.36f;
+    float bent;
+
     /// One frame. `push` is one notch of the wheel: away from the body or towards it.
     public void Tick(float dt, bool use, bool turn, float push, bool leave, bool tab = false, bool thermos = false, float roll = 0)
     {
         Settle(dt, leave);
+        Bend(dt);
         Held[0] = Held[1] = null;
 
-        var spot = walker.HandsFull ? null : Looked();
+        // With the rod put away the fight would stand still: until it is over nothing in camp is seen, taken up or opened.
+        bool fights = HandsFree && angler && angler.Fighting;
+        if (fights) turn = tab = thermos = false;
+        var spot = walker.HandsFull || fights ? null : Looked();
         bool rod = HandsFree && !walker.HandsFull;
-        foreach (var c in chores) rod &= !c.Wants(spot);
+        foreach (var c in chores) rod &= fights || !c.Wants(spot);
         if (angler && angler.enabled != rod) angler.enabled = rod;
         if (walker.HandsFull) return;
 
@@ -136,7 +155,7 @@ public class Camper : MonoBehaviour
         var chore = Busy;
         string offer = chore ? chore.Offer(spot) : "";
         if (!chore && HandsFree && sit is 0 or 1)
-            foreach (var c in chores) if ((offer = c.Offer(spot)) != "") { chore = c; break; }
+            foreach (var c in chores) if ((!fights || c is Anchoring) && (offer = c.Offer(spot)) != "") { chore = c; break; } // the anchor leaves the rod in the hand
         if (!chore) offer = Offer(spot);
         if (flask && HandsFree) offer += flask.Aside(spot);
         if (offer != "") Hint.Offer(offer);

@@ -25,6 +25,7 @@ public class Tying : Chore
     bool held;
 
     public override bool Busy => t >= 0;
+    public override bool Fine => t >= 0;
     /// Out of the pouch until the fly is done; a save writes them back into it.
     public Food[] Holds => Busy ? new[] { Food.Feather, Food.Hair } : new Food[0];
     /// By the fire, where there is light and somewhere to sit.
@@ -82,7 +83,7 @@ public class Tying : Chore
         if (press.hold && !held) size = (size + 1) % 3;
         held = press.hold;
 
-        grip.Hold(dt, new Vector3(-0.05f, -0.045f, 0.39f), Upright); // a little to the left, so that the right hand winding does not hide it
+        grip.Hold(dt, new Vector3(-0.045f, -0.035f, 0.36f), Upright); // a little to the left, so that the right hand winding does not hide it
         float k = Shown * Now.size;
         if (!look || shown.shade != Now.shade || shown.size != Now.size)
         {

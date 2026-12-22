@@ -350,6 +350,7 @@ public class FishingSounds : MonoBehaviour
         bool quiet = angler.isActiveAndEnabled && splashed && !sim.LineBroken && sim.Fish is FishState.None or FishState.Approaching && !angler.Reel && !angler.Hold && angler.Way != Tackle.Fly;
         if (!quiet) { idle = Mathf.Max(idle, 8); return; }
         if ((idle -= dt) > 0) return;
+        if (!Lull.Take()) { idle = Random.Range(3f, 8f); return; }
         float gust = Mathf.Clamp01(Wind.Gust(transform.position) * Wind.Force / Wind.Speed);
         idle = Random.Range(18f, 50f) / Mathf.Lerp(0.8f, 1.6f, gust);
         var tip = sim.Line[0];

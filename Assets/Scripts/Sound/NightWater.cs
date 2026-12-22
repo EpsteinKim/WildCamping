@@ -22,6 +22,7 @@ public class NightWater : MonoBehaviour
         next = Random.Range(8f, 25f);
         // Moths stay down in a still night; a wind takes them away.
         if ((light - eye.position).sqrMagnitude > 40 * 40 || Wind.Force > 5.5f || Weather.Now.Rain > 0.05f) return;
+        if (!Lull.Take()) { next = Random.Range(3f, 8f); return; }
         for (int i = 0; i < 6; i++)
         {
             // Out over the water the lantern faces, where its light falls.
@@ -41,6 +42,7 @@ public class NightWater : MonoBehaviour
     IEnumerator Taken(Vector3 at)
     {
         yield return new WaitForSeconds(Random.Range(0.6f, 3f));
+        if (Lull.Busy) yield break; // a fish at the bait: no small water sounds beside the float
         FishWater.Say(FishWater.Mark.Dimple, at, Random.Range(0.03f, 0.1f), 0.8f);
         rings?.Drop(at, 0.6f, 0.3f);
     }

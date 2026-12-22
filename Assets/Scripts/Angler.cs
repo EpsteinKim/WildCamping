@@ -77,6 +77,12 @@ public partial class Angler : MonoBehaviour
     const float Down = 1.4f, Up = 1.3f; // seconds to kneel and to stand up
     public const string Old = Species.Old, Catfish = Species.Catfish;
     static readonly Vector3 HangAt = new(-0.1f, 0.13f, 0.6f);
+    /// An eel is not held up by the line but in the fist, behind the head: lower and nearer.
+    public bool Eel => kind == Species.Eel && !Big;
+    Vector3 Hung => Eel ? new(-0.13f, 0.01f, 0.5f) : HangAt;
+    /// Where the fist closes, with the head ahead, and how thick the eel is there (Tools/make_eel.py).
+    public Pose Neck => new(fish.transform.TransformPoint(0, 0, -0.17f), fish.transform.rotation);
+    public float NeckThick => fish.Length * 0.0225f;
     const int Rings = 30, Sides = 8;
 
     Transform eye, rod, bobber, crank, rotor, spool;
@@ -426,7 +432,8 @@ public partial class Angler : MonoBehaviour
         {
             bool wary = last == pond && pond || InStream, coming = Sim.Fish == FishState.Approaching;
             float pace = (transform.position - stood).magnitude / dt, shy = coming ? Who.shy : wary ? 1 : 0;
-            bool stepped = shy > 0 && pace > 1.2f / shy;
+            // With the ledger rod on its rest the angler may go up the bank about camp: steps there are not heard at the bait, those at the water's edge still are.
+            bool stepped = shy > 0 && pace > 1.2f / shy && !(Laid && Flat(transform.position - layButt).magnitude > 3);
             if (stepped || shy == 1 && splashed && last != pond && Shaded(Sim.FloatPosition))
             {
                 if (wary) wait = Mathf.Max(wait, 9);
@@ -457,7 +464,7 @@ public partial class Angler : MonoBehaviour
         if (!seen) { keeping = 0; return; }
         float t = 1 - keeping / KeepSeconds;
         t *= t * (1.6f - 0.6f * t); // slowly off, and quick when it is out of the way
-        if (!Big) { fish.Hang(eye.TransformPoint(HangAt + new Vector3(-0.16f, -0.62f, -0.26f) * t), eye.position, dt, Who.nature.wriggle * 0.5f); return; }
+        if (!Big) { fish.Hang(eye.TransformPoint(Hung + new Vector3(-0.16f, -0.62f, -0.26f) * t), eye.position, dt, Who.nature.wriggle * 0.5f); return; }
         var (at, lie) = Armful();
         fish.Carry(at + Vector3.down * (0.6f * t), lie, dt);
         (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, -0.33f), fish.Stem);
@@ -786,7 +793,7 @@ public partial class Angler : MonoBehaviour
             ToMouth(n, t);
             return;
         }
-        var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(HangAt), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
+        var mouth = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
         fish.Hang(mouth, eye.position, dt, Who.nature.wriggle);
         ToMouth(n, t);
     }
@@ -957,6 +964,12 @@ public partial class Angler : MonoBehaviour
         }
         var swim = Sim.FishVelocity; swim.y = 0;
         float under = waterAt - Sim.FishPosition.y, fast = swim.magnitude;
+        // At the top a trout shakes its head against the hook, and the water flies off it.
+        if (under is > -0.05f and < 0.15f && fish.Shaking > 0.45f && (shakeIn -= dt) < 0)
+        {
+            shakeIn = 0.22f;
+            rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
+        }
         if (under is > 0 and < 0.25f && fast > 0.6f && (wakeIn -= dt) < 0)
         {
             // Nearer the surface, the more it breaks it.
@@ -974,7 +987,7 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

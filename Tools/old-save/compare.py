@@ -3,7 +3,7 @@ The base is a save of that build (journey "notebook"); most parts were filled in
 and the last catch was in the hands at quitting. Lists may have grown; what lives on by the clock (MOVING) need only be there."""
 import base64, json, os, sys
 
-MOVING = {"day", "fire", "warmth", "warmthDeep", "player", "lantern", "boat", "old 무지개송어", "old 산천어", "pot"}
+MOVING = {"day", "fire", "warmth", "warmthDeep", "player", "lantern", "boat", "old 무지개송어", "old 산천어", "pot", "stone"}
 
 def parts(path): return {p["name"]: json.loads(p["data"])["value"] for p in json.load(open(path))["parts"]}
 

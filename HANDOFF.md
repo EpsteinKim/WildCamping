@@ -1,15 +1,52 @@
-# 인계 (2026-12-22 낮)
+# 인계 (2026-12-22 16시)
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
-## 지금 멈춘 자리 (2026-12-22 14시. 가장 먼저 읽는다)
-- `main`과 `Builds/Play`는 297302d(시험 통과). `integrate`는 그보다 앞서 있고, 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`로 한다. 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서.
-- 세션을 시작하면 `Tools/hide.sh`를 뒤에서 켠다(시험용 게임 창 숨기기). 사용량은 `Tools/usage.sh`, 이번 주는 100%까지.
-- **물속 물고기가 보이지 않던 문제:** fc1b7e6 빌드의 연속 사진에서 찾음. 원인은 호수 absorptionDistance 4. dfe607c에서 12로 바꿈. 빌드 사진(fights, alive, follow, lean, moonlit)으로 확인하는 중. 산정 호수(8)와 못(5)은 shore가 볼 것. 물고기 모델의 면이 바깥을 보는지도 셀 것(뱀장어는 뒤집혀 있어서 2884624에서 고침).
-- **뜰채(사용자가 2026-12-22에 넣기로 함):** 시안, 소리, 쥐는 손은 integrate에 있다. method의 dfdf1ec(그물에 담긴 물고기, 보이는 테)는 **아직 합치지 않음**: Netting.cs가 부딪히고, 1kg 넘는 물고기가 뜰채 없이는 올라오지 않는다. 사용자에게 "안 쓰면 전처럼 대 끝으로"라고 약속했으니 NetOnly는 뜰채를 담갔을 때만. 2.4kg이 가만히 서서 감으면 안 들어오던 것도 고치고 1.2/2.4/5kg 시험을 넣을 것. 이것이 되기 전에는 Play 빌드를 바꾸지 않는다.
-- 담당이 하는 일: fish(물속 물고기), method(뜰채, 그다음 밝은 곳에서 안 읽히는 안내 글과 겹치는 두 줄, 23시 Angler.Change의 NullReference), hands(물고기마다 드는 손), shore(폭포 웅덩이, 맑아진 물의 바닥), notebook(개울 너머 60~200m 나무가 회색 종이판처럼 보임, trees-1222), review(통과만 시키는 시험 고치기, 뜰채가 들어오면 그 길 전부 읽기), sound(쉼).
-- 그다음 빌드에서: `Tools/check_input.sh` 전부와 새 `net`, `Tools/check_species.sh`의 장면들, 물거품이 줄었는지, 비 갠 뒤 새 합창, 산정 호수와 밤 프레임. 통과하면 main과 Play를 바꾼다.
-- 사용자가 정할 것: 줄 굵기 고르기, 밑밥, 개울 버들치, 깊은 숲을 빠르게 하려고 보이는 것을 덜지, `fish-fights-trout-char`, 설정의 "초당 장면" 30을 직접 바꿨는지. 소리는 사람이 들어 봐야 한다(한낮 호숫가 2분).
+## 지금 멈춘 자리 (2026-12-22 16시. 가장 먼저 읽는다)
+사용자가 핸드오프를 써 두라고 했고, 곧이어 계속하라고 했다. 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량 33%(100%까지 써도 됨, 12-28 13:00 초기화).
+
+**어디에 무엇이 있나**
+- `main`과 `Builds/Play`는 297302d(시험 통과). `integrate`는 a3124ae까지 합쳤다(이 글의 커밋은 그 뒤). 모두 push됨.
+- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 82065fa, `Builds/Before.app`은 297302d.
+- 그 작업 폴더에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
+- 다시 시작하면 `Tools/hide.sh`를 뒤에서 켠다. 사용량은 `Tools/usage.sh`.
+
+**297302d 뒤에 들어간 큰 것**: 뜰채(안 쓰면 전처럼 대 끝으로 올림. 사용자에게 한 약속), 물속 물고기가 보이게(호수 absorptionDistance 12), 물고기마다 드는 손과 배에서 놓아주기, 못과 폭포 웅덩이, 웅덩이에 발이 묶이던 것, 물고기를 든 채 끝내면 늙은 물고기를 영영 잃던 것, 먼 나무와 잠긴 나무의 잔가지, 벌레 떼, 돌 위로 올린 개울 물고기.
+
+**82065fa 빌드의 시험 (2026-12-22 15시)**
+- 통과: 단위 시험 240개, 입력 시험 ledger/ledger-pad/lure/fly/tying/threading/kept, `net`과 `net-pad`의 평평한 물가 세 번(뜰채로 2.6초, 없이 2.2초, 거두고 1.3초), 폭포 웅덩이 낚시(tackle pool), follow, eel, masu, fights.
+- WRONG 하나: `net`의 넷째(물 위 0.35~0.7m 물가)는 땅 높이로만 자리를 찾다가 못 찾아 시작하지 못했다. 바위 위 뜰채는 편집기(TackleCheck.NetBank)에서만 확인.
+- 프레임(Before와 세 번씩, GPU busy ms): 깊은 숲 13.0~13.8(Before 13.0~13.3), 물가 9.2~10.3(9.4~9.7), 폭포 7.9~9.1(8.0~8.5), 잠긴 나무 10.9~11.1, 산정 호수 8.8~9.1. 폭포에서 끊김 10번, 가장 길게 199ms(Before 4번, 99ms). 끊긴 자리가 매번 달라 다른 작업 탓으로 보지만 확인 안 함. 조용할 때 다시 잴 것.
+- 그 뒤에 합친 것은 빌드로 보지 않았다: bdbaddb(잠긴 나무), 1346d0c와 a4454fa(물고기, 벌레 떼), 8e924f5(숙이는 손, 뜰채 자리), 9804ad6(NetBank), 08fba55(follow 시험).
+
+**밝혀진 것**
+- 붕어가 13번 던져도 안 물던 것은 게임이 아니라 시험 `follow`의 문제였다(08fba55에서 고침, 편집기에서 20번 중 11번 안 물던 것이 100번 중 1번). `only` 없이 잰 첫 입질: 잠긴 나무 72번 모두 6~40초, 개울 6시 5~13초와 12:30 21~117초, 호수 깊은 물 6~26초. 배 위와 저녁 개울은 재지 않음. 입질 수치는 바꾸지 않았다.
+- 손에 든 송어의 어두운 옆구리는 빛이 아니라 1초에 걸쳐 등을 눈 쪽으로 16도 굴리는 것. 298ae21에서 반대로 11도 눕혀 고침(편집기 사진으로 확인).
+- 물가에 선 갈색 조각(play-07/net-0-held.jpg)은 반사가 아니라 나뭇결이 있는 물건이다. 서는 곳 (994.75, 1.65, 105.58), 보는 쪽 (-0.64, 0, 0.77). 거친 먼 모형이라는 것은 짐작일 뿐. 편집기에서 본 검은 조각(물의 화면 공간 반사)과는 다른 문제.
+
+**Play와 main을 바꾸기 전에 끝낼 것**
+1. method: `net` 넷째가 진짜 바위나 통나무 위에 서게(콜라이더로 찾기). 건진 뒤에도 남는 "F로 뜰채를 담가" 안내와 겹치는 두 줄.
+2. hands의 개울 양쪽 손과 옆구리 11도(298ae21)는 편집기 사진으로 확인. 빌드에서 볼 것.
+3. shore: 갈색 조각.
+4. review: 297302d의 저장이 새 게임에서 그대로 열리는지(플레이어의 저장 폴더는 읽지도 쓰지도 않는다).
+5. 합친 빌드로 시험(아래)하고, 폭포 끊김과 잠긴 나무 프레임(bay, 82065fa는 10.9~11.1ms)을 다시 재기.
+
+**다음 빌드** (build-1222 폴더에서. 옛 앱은 먼저 `Builds/old/`로 mv)
+`export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 origin/integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh; Tools/check_species.sh fights alive follow lean; Tools/check_tackle.sh pool`, 배는 check_boat.sh, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views deep,shore,fall,bay,tarn`.
+통과하면: Play가 실행 중이 아닌지 `pgrep -f "Builds/Play/WildCamping.app"`, 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:main`, 이 글 고치기.
+
+**그 뒤에 할 것**: 물의 검은 조각(반사 두께, WorldBuilder면 주 세션이), 빌드에서 손동작을 볼 장면(HandsPlay), 그물 끈이 점선처럼 끊김, 넘겨받을 때 꼬리가 그물을 뚫음, 플라이 줄 고칠 때 파리가 끌림, 23시 Angler.Change NullReference(Rods.cs), 처음 몇 분 설명 줄이기, 상자 휠을 트랙패드에서 한 칸씩, 물가 조약돌 무리, 먼 나무 카드의 그늘, 한낮 벌레 떼 사진, sound가 안 쓰는 몸부림 소리를 코드에서 빼기.
+
+**사용자가 정할 것** (물어 두었고 답 없음): 줄 굵기 고르기, 밑밥, 개울 버들치, 깊은 숲을 빠르게 하려고 보이는 것을 덜지, `fish-fights-trout-char`(5ea47aa), 설정의 "초당 장면" 30을 직접 바꿨는지. 소리는 사람이 들어 봐야 한다(한낮 호숫가 2분).
+
+**담당이 하는 일** (작업 폴더는 .claude/worktrees 아래)
+- fish(agent-afbf5d79e7f31ba6b): 놀란 무리가 돌아오는지, 한낮 벌레 떼. 커밋 안 한 Holding.cs, Angler.cs, HoldingCheck.cs가 있다.
+- method(agent-a37970846b364c4e6): 위 1번. 커밋 안 한 InputPlay.cs, Netting.cs, Hint.cs, FishingSim.cs, FishingTests.cs가 있다.
+- hands(agent-a07abb83ffbe677b3): 298ae21(개울과 옆구리)까지 됨. e341c40(HandsPlay, 빌드에서 손을 보는 장면)은 컴파일만 되고 돌린 적 없음. Tools/handoff/hands.md.
+- shore(agent-aedfbc5440bc7af81, shore-1222): 갈색 조각, 조약돌. 커밋 안 한 ShoreBuilder.cs, ShoreCheck.cs가 있다.
+- notebook(agent-a6e85f35b0e8ac238, trees-1222): 5879566(먼 나무 카드의 빛과 그늘)은 아직 합치지 않음. 그 위에 Forest.cs, TreeCheck.cs, Wind.hlsl을 고치는 중.
+- review(agent-ae92feafae012dad5, review-1222): 옛 저장이 새 게임에서 열리는지.
+- sound(agent-a61bcec8dfa2391e2): 쉼.
 
 ## 사용자가 정한 것
 - **낚시가 게임의 중심이다.** 낚시와 상관없는 새 기능은 늘리지 않는다. 찌낚시의 손맛은 바꾸지 않는다. 처음부터 찌로 낚던 물고기(무지개송어, 곤들매기 등)의 싸움도 손맛에 든다.

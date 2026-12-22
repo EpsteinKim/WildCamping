@@ -174,9 +174,11 @@ public static partial class CampLifePlay
             float nearest = 99;
             if (follow)
             {
-                // A shoal of its kind where the float will fall, as Holding has them: they should come along with the hooked one.
+                // A shoal of its kind as Holding has them, 3 m short of the float: they should come along with the hooked one. At this hour and depth no other crucian
+                // comes (Species), so the float has to fall where these see it (Notices, 4.5 m), not on their heads.
                 var holding = FindAnyObjectByType<Wildlife>().Get<Holding>();
-                var home = new Vector3(target.x, -Mathf.Min(0.6f, -Ground(target) * 0.5f), target.z);
+                var home = stand + Vector3.ProjectOnPlane(target - stand, Vector3.up).normalized * 9.5f;
+                home.y = -Mathf.Min(0.6f, -Ground(home) * 0.5f);
                 shoal = holding.Put(s, Waters.Lake, home, 0, (stand - target).normalized);
                 for (int i = 0; i < 4; i++) holding.Join(shoal, 0.3f + 0.1f * i, 4);
             }
@@ -195,6 +197,7 @@ public static partial class CampLifePlay
                 if (sim.Fish != last) { if (sim.Fish == FishState.Taking) took = Time.time; if (sim.Fish == FishState.Hooked) hooked = Time.time; last = sim.Fish; }
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
+                    if (shoal != null) foreach (var one in shoal.fish) one.turned = 0; // whether they come along is asked here, not how long they sulk
                     angler.Reel = true; yield return null; yield return null; // the angler has to see it wound in before the button is let go
                     angler.Reel = false;
                     yield return Wait(0.5f);
@@ -215,7 +218,7 @@ public static partial class CampLifePlay
                 if (sim.Fish == FishState.Hooked && follow && !followShot && Time.time - hooked > 2) { followShot = true; Look(sim.FishPosition); var h = FindAnyObjectByType<Wildlife>().Get<Holding>(); Log($"follow: hooked {Vector3.Distance(Eye.position, sim.FishPosition):0.0} m off, {-sim.FishPosition.y:0.0} m down; seen in Holding {h.groups.Sum(gr => gr.fish.Count(x => x.Seen))}"); InView(sim.FishPosition, 15, "the hooked crucian"); Expect(h.groups.Sum(gr => gr.fish.Count(x => x.Seen && Vector3.Distance(x.at, sim.FishPosition) < 4)) > 0, "a shoal fish within 4 m of the hooked one"); yield return Sheet("follow", 0.3f, _ => Look(angler.Sim.FishPosition)); }
                 if (sim.Fish == FishState.Taking && Time.time - took > s.nature.keeps.x * 0.75f && Time.time - strike > 1) { strike = Time.time; yield return Shot($"{s.model}-1-take"); angler.Hold = true; yield return null; yield return null; angler.Hold = false; }
                 if (shoal != null && sim.Fish == FishState.Hooked && Time.time - hooked > 2) foreach (var f in shoal.fish) if (f.Seen) nearest = Mathf.Min(nearest, new Vector2(f.at.x - sim.FishPosition.x, f.at.z - sim.FishPosition.z).magnitude);
-                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > 12;
+                angler.Reel = sim.Fish == FishState.Hooked && sim.Tension < 7 || sim.Fish == FishState.None && Time.time - since > (follow ? 40 : 12);
                 yield return null;
             }
             angler.Reel = false;

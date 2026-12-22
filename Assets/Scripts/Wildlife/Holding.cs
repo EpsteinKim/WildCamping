@@ -755,7 +755,8 @@ public class Holding : Creature
         if (next == null) return;
         var spot = new Spot { waters = Wildlife.Kind(bait) | Waters.Island, depth = w.Depth(bait), hour = (float)(Save.Clock() % 24), rain = Weather.Now.Rain, offer = angler.Offered };
         var who = Species.Choose(spot, () => Random.value, _ => true, out float kg, out float strength);
-        if (who != null && who.shoals) angler.Meet(who, kg, strength, next.at);
+        // The smelt of the shoal is already drawn there: the angler draws its own only from the take, or there would be two.
+        if (who != null && who.shoals && angler.Meet(who, kg, strength, next.at) != null) angler.Shown = true;
     }
 }
 

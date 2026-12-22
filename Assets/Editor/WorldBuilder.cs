@@ -343,6 +343,12 @@ public static class WorldBuilder
         angler.rodSkin = Skin("rod", new Color(0.035f, 0.045f, 0.04f), 0.75f);
         angler.corkSkin = Skin("cork", new Color(0.5f, 0.34f, 0.2f), 0.15f);
         angler.lineSkin = Skin("line", new Color(0.75f, 0.78f, 0.75f), 0.6f);
+        // Drawn as a transparent, which writes no depth: the water's screen reflections then cannot find it. They did, and a thread thinner than a
+        // pixel mirrored without the smoothing it gets above the water fell into a dark dash under the float that jumped from frame to frame.
+        // Set here and not in the running game, or the build would leave this variant of the shader out.
+        HDMaterial.SetSurfaceType(angler.lineSkin, true);
+        HDMaterial.ValidateMaterial(angler.lineSkin);
+        EditorUtility.SetDirty(angler.lineSkin);
         angler.redSkin = Skin("red", new Color(0.7f, 0.05f, 0.02f), 0.8f);
         angler.whiteSkin = Skin("white", new Color(0.85f, 0.84f, 0.8f), 0.8f);
     }

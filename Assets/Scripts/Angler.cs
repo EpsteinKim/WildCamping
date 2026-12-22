@@ -204,12 +204,6 @@ public partial class Angler : MonoBehaviour
         foreach (var f in shoal) { Bounce.On(f); f.gameObject.SetActive(false); }
         fish = shoal[0];
         line = new GameObject("Line").AddComponent<LineRenderer>();
-        // Drawn as a transparent, which writes no depth: the water's screen reflections then cannot find it. They did, and a thread thinner than a
-        // pixel mirrored without the smoothing it gets above the water fell into a dark dash under the float that jumped from frame to frame.
-        // The skin itself is swapped, for the tackle's change of line sets it again (AnglerTackle).
-        lineSkin = new Material(lineSkin) { name = lineSkin.name + " (unmirrored)" };
-        HDMaterial.SetSurfaceType(lineSkin, true);
-        HDMaterial.ValidateMaterial(lineSkin);
         line.sharedMaterial = lineSkin;
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band

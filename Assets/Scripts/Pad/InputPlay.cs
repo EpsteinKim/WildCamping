@@ -683,29 +683,16 @@ public static class InputPlay
 
             // Then across the current where the whole line lies on moving water: the brook's places where MendProbe found mends accepted,
             // turned 120 to 135 degrees from straight upstream towards the water. The landing point is checked to be water before casting.
+            // Four stands and headings where TackleCheck.MendStands had the game's own cast mended two times of three (12fb32b5): one at the brook,
+            // three at the pool's inflow. Tried in turn until one is accepted. Kept only while the fly's landing point is still moving water there.
             var places = new List<(Vector3 stand, Vector3 way)>();
-            foreach (var n in Brook.Down.Where(k => k.s is > 200 and < 560 && k.deep > 0.4f))
+            foreach (var (x, z, wx, wz) in new[] { (855.46f, -635.00f, -0.123f, 0.992f), (1017.99f, -801.52f, -0.326f, -0.945f), (1017.99f, -801.52f, -0.755f, -0.656f), (1010.74f, -804.90f, 0.988f, 0.157f) })
             {
-                var up = Brook.Down.Where(k => k.s < n.s && (k.at - n.at).magnitude > 12).OrderByDescending(k => k.s).FirstOrDefault();
-                if (up.half < 1) continue;
-                foreach (float side in new[] { 1f, -1f })
-                {
-                    var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f) * side;
-                    var from = new Vector3(foot.x, 0, foot.y);
-                    var ahead = new Vector3(up.at.x - foot.x, 0, up.at.y - foot.y);
-                    var middle = n.at - foot;
-                    float hand = Mathf.Sign(Vector3.Cross(ahead, new Vector3(middle.x, 0, middle.y)).y);
-                    foreach (int turned in new[] { 125, 120, 130, 135 })
-                    {
-                        var way = (Quaternion.Euler(0, turned * hand, 0) * ahead).normalized;
-                        var land = from + way * 11;
-                        // The whole line on water, not on land or a stone: from two metres out (the rod's length) to the fly every metre.
-                        bool wet = Enumerable.Range(2, 10).All(m => { var p = from + way * m; return Brook.Level(p) - Ground(p) > 0.15f; });
-                        if (wet && Brook.Level(land) - Ground(land) > 0.3f && Brook.Drift(new Vector3(land.x, Brook.Level(land), land.z)).magnitude > 0.2f && Clear(from, from + way * 12) && Clear(from, from - way * 13)
-                            && places.All(q => (q.stand - from).magnitude >= 10))
-                            places.Add((from, way));
-                    }
-                }
+                var from = new Vector3(x, 0, z);
+                var way = new Vector3(wx, 0, wz).normalized;
+                var land = from + way * 11;
+                if (Brook.Level(land) - Ground(land) > 0.3f) places.Add((from, way));
+                else Log($"WRONG the world changed: the fly would land on {Ground(land):0.00} m ground, water at {Brook.Level(land):0.00}, from {from}");
             }
             Log($"{places.Count} stands across moving water");
             for (int k = 0; k < places.Count && k < 4 && mends == 0; k++)

@@ -29,13 +29,23 @@ public static class ShoreBuilder
     static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
     static Vector2 Fall(Vector2 p) { const float d = 2; return new Vector2(Y(p - Vector2.right * d) - Y(p + Vector2.right * d), Y(p - Vector2.up * d) - Y(p + Vector2.up * d)).normalized; }
 
+    static readonly Dictionary<Mesh, (int[] faces, Color[] colours)> gravel = new();
+
+    /// Gravel thins out where its colour's green nears 1: the shader cuts it away there, but its collider goes on above the ground.
+    static bool Seen(RaycastHit hit)
+    {
+        var mesh = ((MeshCollider)hit.collider).sharedMesh;
+        if (!gravel.TryGetValue(mesh, out var g)) gravel[mesh] = g = (mesh.triangles, mesh.colors);
+        return Enumerable.Range(0, 3).All(i => g.colours[g.faces[hit.triangleIndex * 3 + i]].g < 0.4f);
+    }
+
     /// The ground one stands on there: the land, gravel or, unless it must be `bare`, a rock; false under anything else.
     static bool Top(Vector2 p, out float y, bool bare = false)
     {
         y = 0;
         if (!Physics.Raycast(new Vector3(p.x, Y(p) + 1.5f, p.y), Vector3.down, out var hit, 4, ~0, QueryTriggerInteraction.Ignore)) return false;
         y = hit.point.y;
-        return hit.collider is TerrainCollider || (bare ? hit.collider.name is "rock pool" or "rock bed" : hit.collider.name.StartsWith("rock"));
+        return hit.collider is TerrainCollider || (bare ? hit.collider.name is "rock pool" or "rock bed" && Seen(hit) : hit.collider.name.StartsWith("rock"));
     }
 
     public static void Add(GameObject player, Terrain terrain)
@@ -43,6 +53,7 @@ public static class ShoreBuilder
         ground = terrain;
         rng = new System.Random(61);
         heaps.Clear();
+        gravel.Clear();
         if (GameObject.Find("Shore") is { } old) Object.DestroyImmediate(old);
         Physics.SyncTransforms();
         var root = new GameObject("Shore").transform;
@@ -70,14 +81,7 @@ public static class ShoreBuilder
         }
         // The tarn lies on shelves so nearly level that its waterline runs in long straight cuts, and round spits: strewn by area there, thickest at the line.
         var rill = GameObject.Find("Rill") is { } r ? new Vector2(r.transform.position.x, r.transform.position.z) : Vector2.one * 1e6f;
-        for (float x = -90; x < 90; x += 0.5f)
-            for (float z = -90; z < 90; z += 0.5f)
-            {
-                var p = Tarn.Centre + new Vector2(x, z);
-                if (Mathf.Abs(Tarn.Out(p)) > 12 || (p - rill).magnitude < 4) continue;
-                float off = Mathf.Abs(Y(p) - Tarn.Level);
-                if (off < 0.16f) Cobbles(new Step { at = p, water = Vector2.right, level = Tarn.Level }, 0.5f * (1 - off / 0.16f) * Ease(0.25f, 0.6f, Mathf.PerlinNoise(p.x / 3, p.y / 3)), 0.9f, 0.3f);
-            }
+        Strew(Tarn.Centre, 90, Tarn.Level, 0.9f, p => Mathf.Abs(Tarn.Out(p)) < 12 && (p - rill).magnitude > 4);
         int wood = 0;
         for (int i = 6; i < lake.Count - 6; i += rng.Next(9, 19))
             if (Flat(lake[i]) && (lake[i].at - landing).magnitude > 6 && (lake[i].at - camp).magnitude > 7 && Drift(root, lake[i], new[] { 0, 1, 1, 2, 2, 3 }[rng.Next(6)], 0.5f)) wood++;
@@ -96,10 +100,10 @@ public static class ShoreBuilder
             if (local.y < Brook.WallAt(local.x) + 4) continue;
             Vector2 at = Brook.Place(local.x, local.y), middle = Brook.Place(0, Brook.PoolOut);
             var s = new Step { at = at, water = (middle - at).normalized, level = Brook.Floor };
-            Cobbles(s, 6, 1.1f, 2.2f);
             Wrack(s, 0.8f, 0.3f);
             if (a is 60 or 135 && Drift(root, s, a == 60 ? 1 : 0, 0.35f)) wood++;
         }
+        Strew(Brook.Place(0, Brook.PoolOut), 18, Brook.Floor, 1.3f, _ => true);
         foreach (var b in StreamBuilder.Blocks) Slack(root, b);
 
         var stone = Stone("shore_cobble", Color.white);
@@ -167,6 +171,21 @@ public static class ShoreBuilder
 
     // ---------------------------------------------------------------- stones
 
+    /// By area where the ground lies near the water's level, whatever way its edge runs: patches of large ones, and at the line itself small ones all along, so that no straight cut shows.
+    static void Strew(Vector2 middle, float half, float level, float large, System.Func<Vector2, bool> here)
+    {
+        for (float x = -half; x < half; x += 0.4f)
+            for (float z = -half; z < half; z += 0.4f)
+            {
+                var p = middle + new Vector2(x, z);
+                if (!here(p) || !Top(p, out float y, true)) continue;
+                float off = Mathf.Abs(y - level);
+                var s = new Step { at = p, water = Vector2.right, level = level };
+                if (off < 0.35f) Cobbles(s, 0.22f * (1 - off / 0.35f) * Ease(0.35f, 0.65f, Mathf.PerlinNoise(p.x / 3, p.y / 3)), large, 0.3f);
+                if (off < 0.07f) Cobbles(s, 2.2f * (1 - off / 0.07f), 0.65f, 0.3f);
+            }
+    }
+
     static void Cobbles(Step s, float number, float large, float spread = 1.5f)
     {
         var side = new Vector2(s.water.y, -s.water.x);
@@ -175,13 +194,14 @@ public static class ShoreBuilder
             if (R(0, 1) > left) break;
             var p = s.at + side * R(-0.5f, 0.5f) + s.water * Bell(spread);
             if (!Top(p, out float y, true) || y > s.level + 0.9f || y < s.level - 1) continue;
+            if (Mathf.Abs(Y(p + s.water * 0.5f) - Y(p - s.water * 0.5f)) > 0.45f || Mathf.Abs(Y(p + side * 0.5f) - Y(p - side * 0.5f)) > 0.45f) continue; // would have rolled on
             float roll = R(0, 1), size = Mathf.Lerp(0.15f, 0.5f, roll * roll) * large, tone = R(0.24f, 0.5f);
             var turn = Quaternion.Euler(R(-12, 12), R(0, 360), R(-12, 12));
             var kind = cobbles[rng.Next(cobbles.Length)];
             var heap = At(p, s.level);
             for (int level = 0; level < 2; level++)
             {
-                var (mesh, own, scale) = kind[level];
+                var (mesh, own, scale) = kind[size < 0.2f ? 1 : level]; // small ones need no finer model
                 var m = Matrix4x4.TRS(new Vector3(p.x, y + size * 0.07f, p.y), turn, Vector3.one * size) * Matrix4x4.TRS(Vector3.zero, own, scale);
                 var shape = heap.stones[level];
                 int first = shape.points.Count;

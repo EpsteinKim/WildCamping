@@ -24,7 +24,7 @@ public static class ShoreCheck
     static Vector2 Edge(Vector2 p) { for (int i = 0; i < 400 && Mathf.Abs(Y(p)) > 0.05f; i++) p += Fall(p) * (Y(p) > 0 ? 0.15f : -0.15f); return p; }
 
     public static void Lake() => Look("feet", "along", "cove", "wrack", "drift");
-    public static void Running() => Look("block", "glide", "rim", "plunge", "tarn");
+    public static void Running() => Look("block", "rim", "plunge", "tarn", "tarnedge");
     /// Low light, when most people fish.
     public static void Evening() => Look("feet-evening", "fir-evening", "along-evening", "block-evening", "tarn-evening");
 

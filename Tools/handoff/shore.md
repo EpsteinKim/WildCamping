@@ -19,12 +19,15 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Straw and leaves with one end on a rock and the other beside it were drawn out into upright blades up to 1.6 m high, mostly at the tarn, none within 130 m of the camp. `Bit` leaves them out now.
 - Clear water: `ShoreCheck.Boxes` puts a dark and a white box 15 cm down, 4 m from the eye. Tarn stays at 8 (16 only sharpens the line where the bed ends), Mirror pond 5 to 12, the plunge pool shows the dark box in sun and in shade as it is. `ShoreCheck.Clear`: the camp shore and the bay in the clearer lake, no hard edge or stretched stones found.
 - Light net on the beds of lake, pond and tarn (`Net` in Ground.hlsl), 4 cm to 4.5 m deep, gone 28 m from the eye. Day.cs sets `_LightNet`: from 8 degrees of sun up, full at 30, less under cloud. Pictures: `ShoreCheck.LightNet`.
+- Rain's curtain (Veil.shader): the front was a flat wall in beige, so looking along it just after it had passed cut the sky in two. It runs in tongues now, sets in more slowly the further off it is, and is cool grey. At the eye it keeps the hours of Weather.Fall. Pictures: `ShoreCheck.Front`, `.Coming`.
+- Evening (18:00) seen at the camp's shore, brook and tarn: nothing left to mend.
 - Bench has the views `tarn` and `bay`.
 
 ## Look for in the built game
 - The brown blade in Logs/input/play-06 to 08 (net) was the check's own fault: it chose its stand by the ground's height, inside the boulder rock_4 at the shore. From within only a fold of the rock is drawn. `InputPlay.Open` now asks for open sky over a stand (InputPlay, PadPlay); InputPlay and TacklePlay write NOTE when they put the player under or into something. Look: the net pictures at the new stand.
 - Inside a boulder: on foot nobody gets in, but a save older than the boulder, or the boat drawn up with the feet behind it, can put one there. `Walker.Free` (Frame.Take, Rower.Done) sets one on its top if that is flat, roomy and less than 2.2 m up, or else on the nearest open ground at most 5 m higher or lower. Rocks, hollow logs and the cairn only; the body gets out of solid shapes by itself. Checks: `BuriedCheck.Saves` (what must move and what must stay), `BuriedCheck.Shore` (ways in).
 - The light net in motion, whether fish in the shallows are still seen through it, and its cost.
+- The rain's curtain moving over the lake, its end with the rainbow (day 1, about 17:00), and rain at night: only two stills were seen since its change.
 - Best seen in `-tacklecheck` with the stage `pool` (stands at the outflow, casts to the fall, plays and lands a fish; 18:36) and the Bench view `fall`.
 - Whether the waves from the fall move well and leave the rings of rising fish readable: only stills were seen.
 - Plunge pool: casting from the bank to the fall and landing a fish at the outflow, now that the bar is gone; the stance of SpeciesPlay's lenok picture; HoldingCheck's fly casts into the pool (not run).

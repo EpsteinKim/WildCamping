@@ -168,4 +168,18 @@ public class PadTests
         for (int g = 1; g <= 12; g++) { t += Mathf.Min(0.1f, g * 0.01f); steps += w.Step(0, t); t += 1f / fps; steps += w.Step(0.6f / g, t); }
         Assert.That(steps, Is.EqualTo(0), "a thinning glide gives nothing more");
     }
+
+    /// At 120 frames a second a trackpad that reports 60 times leaves every other frame empty; notches are still told apart.
+    [Test]
+    public void TheWheelStepsTheSameAt120Frames()
+    {
+        var w = new WheelSteps();
+        int steps = 0;
+        for (int f = 0; f < 180; f++) steps += w.Step(f % 2 == 1 ? 0 : 1.2f * (f < 60 ? 1 : Mathf.Exp(-(f - 60) / 40f)), f / 120f);
+        Assert.That(steps, Is.InRange(1, 7), "one brisk swipe, not a step for each of its reports");
+        w = new WheelSteps();
+        steps = 0;
+        for (int f = 0; f < 40; f++) steps += w.Step(f % 4 == 0 ? 1 : 0, f / 120f);
+        Assert.That(steps, Is.EqualTo(10), "a mouse rolled quickly");
+    }
 }

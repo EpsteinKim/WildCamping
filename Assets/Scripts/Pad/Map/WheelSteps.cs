@@ -7,7 +7,7 @@ using UnityEngine;
 /// acceleration): scroll of any size after `Quiet` of none is a step too; a glide thins out with gaps shorter than that, and gives none.
 public class WheelSteps
 {
-    public const float Notch = 1, Gesture = 8, Quiet = 0.2f; // scroll units; scroll units; seconds
+    public const float Notch = 1, Gesture = 8, Quiet = 0.2f, Empty = 0.014f; // scroll units; scroll units; seconds; less than a frame at 60 a second
     float lastScroll = -99;
     float sum;
     bool before; // the frame before had scroll
@@ -16,6 +16,8 @@ public class WheelSteps
     /// This frame's scroll (`raw`, up positive) at time `now`: -1, 0 or 1.
     public int Step(float raw, float now)
     {
+        // Over 60 frames a second a trackpad's scroll leaves frames empty in the middle of a swipe: they are no gap.
+        if (raw == 0 && now - lastScroll < Empty) return 0;
         bool had = before;
         before = raw != 0;
         if (raw == 0) { (sum, stepped) = (0, false); return 0; }

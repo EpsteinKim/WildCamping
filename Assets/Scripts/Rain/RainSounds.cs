@@ -5,10 +5,12 @@ public class RainSounds : MonoBehaviour
 {
     public Terrain ground;
     public AudioClip open, leaves, stone, water, tarp, roof, drip;
+    /// After rain on rock the water runs off in little runnels for a while.
+    public AudioClip runnel;
     public AudioClip[] thunder, drops;
     public Transform tent, hut;
 
-    AudioSource field, crowns, hard, lake, cloth, boards, late, planks;
+    AudioSource field, crowns, hard, lake, cloth, boards, late, planks, running;
     Transform ear;
     Woods woods;
     float dense, rock, look, storm = 90;
@@ -29,6 +31,9 @@ public class RainSounds : MonoBehaviour
         cloth = Voices.Source("Rain on the tarp", transform, tarp, 1.6f);
         boards = Voices.Source("Rain on the roof", transform, roof, 2.2f);
         planks = Voices.Source("Rain on the boat", transform, roof, 1.5f); // the boards of a boat drum as a roof does
+        running = Voices.Source("Runnels on rock", transform, runnel, 0);
+        running.pitch = 1.45f; // thinner water than the brook's
+        running.spread = 140;
         cloth.transform.position = tent.position + Vector3.up * 1.2f;
         boards.transform.position = hut.position + Vector3.up * 2.6f;
         foreach (var s in new[] { cloth, boards }) s.spread = 120;
@@ -45,7 +50,9 @@ public class RainSounds : MonoBehaviour
         ducked = Mathf.MoveTowards(ducked, hold > 0 ? 0.56f : 1, dt * (hold > 0 ? 4.4f : 0.3f));
         level *= ducked;
         float rain = Mathf.Sqrt(sky.Rain) * level, under = Rain.Shelter;
-        if ((look -= dt) < 0 && (rain > 0 || sky.Drip > 0.01f))
+        // Rock sheds its water at once: when the rain has stopped and the ground is still wet, runnels trickle all round on stony ground.
+        Voices.Run(running, rock < 0.05f ? 0 : level * 0.3f * Mathf.Clamp01(rock) * Mathf.InverseLerp(0.2f, 0.8f, sky.Wet) * Mathf.Clamp01(1 - 5 * sky.Rain));
+        if ((look -= dt) < 0 && (rain > 0 || sky.Drip > 0.01f || sky.Wet > 0.2f))
         {
             look = 0.4f;
             var data = ground.terrainData;

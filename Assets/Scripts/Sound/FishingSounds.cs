@@ -196,9 +196,9 @@ public class FishingSounds : MonoBehaviour
         bool inHand = angler.isActiveAndEnabled && !sim.LineBroken && sim.Fish != FishState.Landed;
         if (inHand && !flying)
         {
-            // When the drag slips the handle still turns, so the reel's speed is not simply the line's.
+            // The handle goes round only as fast as line comes in, as it is seen (Angler.Turn); a slipping drag is heard harder while it is pulled against.
             bool turning = angler.Reel && length > 0.55f && (angler.Way != Tackle.Fly || fight);
-            winding = turning ? Mathf.Max(Angler.Winding, -out_) : Mathf.Max(0, -out_);
+            winding = Mathf.Max(0, -out_);
             slipped = Mathf.Max(0, out_ + (turning ? Angler.Winding : 0));
             if (slipped < 0.05f || sim.Spooling) slipped = 0; // behind a sinking spoon the line falls off an open spool
         }

@@ -200,9 +200,16 @@ s.lathe(prof, 'white', 28, 1, paint=float_paint)
 s.ring((0, -.0805, 0), (1, 0, 0), .0018, .0004, 'steel')  # the eye the line runs through
 made.append(s.done('float', 50))
 
-# ---------------------------------------------------------------- the fly reel: 76 mm, a ported spool of yellow line in a dark frame, its handle and foot
+# ---------------------------------------------------------------- the fly reel: 76 mm, a dark frame with its foot; and what turns in it: a ported spool of yellow line, its rim and handle
 s = Solid(); R, W = .038, .013  # radius and half width
 s.lathe([(W, 0), (W, R - .001), (W - .0006, R), (W - .0016, R), (W - .0022, R - .001), (W - .0022, 0)], 'frame', 48, 1)  # back plate
+for a in (.6, 2.4, 4.2):  # pillars of the cage
+    if abs(math.cos(a) - 1) < .2: continue
+    s.tube([(math.cos(a) * (R - .002), W - .002, math.sin(a) * (R - .002)), (math.cos(a) * (R - .002), -W + .0018, math.sin(a) * (R - .002))], .0016, 'frame', 8)
+s.tube([(R - .002, W - .006, 0), (R + .0055, W - .006, 0)], (.0035, .0045), 'frame', 8)  # the stem
+s.tube([(R + .006, W - .006, .022), (R + .0064, W - .006, 0), (R + .006, W - .006, -.022)], (.0012, .0045), 'frame', 8)  # the foot in the rod's seat
+made.append(s.done('flyreel', 40))
+s = Solid()
 s.lathe([(-W, .0045), (-W, .0105), (-W + .0014, .011), (-W + .0014, .0045)], 'frame', 32, 1, loop=True)  # front hub
 s.lathe([(-W, R - .0055), (-W, R - .0005), (-W + .0006, R), (-W + .0016, R), (-W + .0016, R - .0055)], 'frame', 48, 1, loop=True)  # front rim
 for i in range(5):  # spokes between, leaving the ports open
@@ -210,13 +217,8 @@ for i in range(5):  # spokes between, leaving the ports open
 s.lathe([(-W + .0016, 0), (-W + .0016, .0085), (W - .0022, .0085), (W - .0022, 0)], 'frame', 24, 1)  # arbor
 s.lathe([(-W + .0019, .0086)] + [(-W + .0019 + k * .0012, .0305 + .0004 * (k % 2)) for k in range(1, 18)] + [(W - .0026, .0086)], 'line', 48, 1)
 s.lathe([(-W - .0012, 0), (-W - .0012, .0034), (-W, .0045), (-W, 0)], 'steel', 20, 1)  # the cap over the axle
-for a in (.6, 2.4, 4.2):  # pillars of the cage
-    if abs(math.cos(a) - 1) < .2: continue
-    s.tube([(math.cos(a) * (R - .002), W - .002, math.sin(a) * (R - .002)), (math.cos(a) * (R - .002), -W + .0018, math.sin(a) * (R - .002))], .0016, 'frame', 8)
 s.tube([(.026, -W, 0), (.026, -W - .006, 0), (.026, -W - .0175, 0)], lambda t: .0022 + .0018 * (t > .3), 'grip', 12)  # the handle
-s.tube([(R - .002, W - .006, 0), (R + .0055, W - .006, 0)], (.0035, .0045), 'frame', 8)  # the stem
-s.tube([(R + .006, W - .006, .022), (R + .0064, W - .006, 0), (R + .006, W - .006, -.022)], (.0012, .0045), 'frame', 8)  # the foot in the rod's seat
-made.append(s.done('flyreel', 40))
+made.append(s.done('flyspool', 40))
 
 # ---------------------------------------------------------------- rod guides, in the frame of the blank: the blank runs along +z through the origin's
 # line of feet, the guide hangs below (-y) from feet at y = 0, which the code puts on the underside of the blank.

@@ -406,8 +406,14 @@ public static class InputPlay
                 var grip = feet + Vector3.up * 1.65f + Quaternion.LookRotation(way) * new Vector3(-0.22f, -0.32f, 0.5f);
                 return NetReach.Hoop(grip, 0.015f, Quaternion.Euler(0, -9, 0) * way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f;
             }
+            // Dry as far as the pole goes and a little further, a good way to either side: a boulder in the lake has water behind it too.
+            bool Dry(Vector3 feet, Vector3 way)
+            {
+                for (int a = -45; a <= 45; a += 15) for (float d = 0.8f; d < 2.7f; d += 0.3f) if (Ground(feet + Quaternion.Euler(0, a, 0) * way * d) < 0) return false;
+                return true;
+            }
             // Open ground `low` to `high` over the lake, with the net's reach and water for the float; searched round the start.
-            (Vector3, Vector3)? Stand(float low, float high)
+            (Vector3, Vector3)? Stand(float low, float high, bool landBehind = false)
             {
                 var at = player.transform.position;
                 for (float d = 0; d < 400; d += 0.5f)
@@ -419,7 +425,7 @@ public static class InputPlay
                         for (int b = 0; b < 12; b++) // the shore need not face the way one came
                         {
                             var look = Quaternion.Euler(0, b * 30, 0) * way;
-                            if (Ground(p + look * 6) < -0.8f && Reaches(new Vector3(p.x, Ground(p), p.z), look)) return (p, look);
+                            if (Ground(p + look * 6) < -0.8f && Reaches(new Vector3(p.x, Ground(p), p.z), look) && (!landBehind || Dry(p, -look))) return (p, look);
                         }
                     }
                 return null;
@@ -451,11 +457,11 @@ public static class InputPlay
 
             for (int round = 0; round < 5; round++)
             {
-                if (round is 0 or 3)
+                if (round is 0 or 3 or 4)
                 {
                     // A stand 0.35 to 0.7 m over the lake within the net's own reach (OnTop).
-                    var found = round == 0 ? Stand(-0.12f, 0.05f) : OnTop(0.35f, 0.7f);
-                    Expect(found != null, $"a stand {(round == 0 ? "on the flat shore" : "on a bank half a metre over the water")}: {found}");
+                    var found = round == 3 ? OnTop(0.35f, 0.7f) : Stand(-0.12f, 0.05f, round == 4);
+                    Expect(found != null, $"a stand {(round switch { 0 => "on the flat shore", 3 => "on a bank half a metre over the water", _ => "with land behind" })}: {found}");
                     if (found == null) continue;
                     (stand, way) = found.Value;
                     yield return Go(stand, stand + way * 10 + Vector3.down * 0.3f, round == 3);
@@ -491,7 +497,7 @@ public static class InputPlay
                             yield return null;
                         }
                         yield return Wait(0.3f);
-                        Expect(typeof(Angler).GetMethod("NetHoop", Hidden).Invoke(angler, null) == null && angler.Sim.Fish == FishState.Hooked, $"{how}: no water for the net, the fish on: {angler.Sim.Fish}");
+                        Expect(typeof(Angler).GetMethod("NetHoop", Hidden).Invoke(angler, null) == null && angler.Sim.Fish == FishState.Hooked, $"{how}: no water for the net, the fish on: {angler.Sim.Fish}; the game's hoop: {angler.NetWhy}");
                         yield return Press(Key.F);
                         Expect(!(bool)Of("netDown") && !angler.Sim.NetOnly, $"{how}: F leaves the net where it is");
                         yield break;

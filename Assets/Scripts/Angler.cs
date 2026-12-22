@@ -64,6 +64,8 @@ public partial class Angler : MonoBehaviour
     /// How far the hook has been drawn from the mouth, 0 to 1, and which way the fish looks.
     public float Drawing => Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 0.1f, Hookless + 0.12f, letting)) : 0;
     public Transform Caught => fish.transform;
+    /// The way the hook leaves the mouth. An eel lies with its head away from the angler: there it comes out to the right, where the hand is.
+    public Vector3 Out => Eel ? (fish.transform.right * 0.85f + fish.transform.forward * 0.5f).normalized : fish.transform.forward;
     /// Which way its head lies in the hands, or will as soon as it is down.
     public Vector3 Heading => Kneeling ? going : fish.transform.forward;
     /// A fish that is kept goes down to the bag in the hands: seconds left of that.
@@ -819,7 +821,7 @@ public partial class Angler : MonoBehaviour
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
     void ToMouth(int n, float t)
     {
-        var Mouth = this.Mouth + fish.transform.forward * (0.07f * Drawing); // the hook in the fingers
+        var Mouth = this.Mouth + Out * (0.07f * Drawing); // the hook in the fingers
         for (int i = 1; i <= n; i++) line.SetPosition(i, Vector3.Lerp(line.GetPosition(i), Vector3.Lerp(tip, Mouth, i / (float)n), t));
         bobber.position = Vector3.Lerp(bobber.position, Vector3.Lerp(tip, Mouth, 0.5f), t);
     }

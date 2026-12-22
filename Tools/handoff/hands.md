@@ -22,7 +22,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | small fish landed | left on the line above the mouth |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
-| unhook | small: rod under the arm, the right hand turns the hook out. Big: the left does it, then goes under the belly |
+| unhook | small: rod under the arm, the right hand turns the hook out. Big: the left does it, then goes under the belly. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
 | keep | the fish is lowered out of sight at the side (0.8 s, only drawn: the rig is new at once as before) |
 | let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, big, on the tail |
 
@@ -44,7 +44,6 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 
 ## Weak
 - In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
-- The right sleeve is large in the view while it takes the hook out of an eel in the water.
 - Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
 - Two-handed cast: the sleeves touch a little.
 - Big fish kept: the view is empty of hands for about half a second before the rod comes back.

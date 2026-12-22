@@ -170,11 +170,11 @@ public class Hands : MonoBehaviour
         var fish = angler.Caught;
         // The thumb on the side the arm comes from.
         var back = Shoulder(eye, side) - fish.position;
-        var (easy, wrist) = HandHold.Pinched(side, -fish.forward, Vector3.ProjectOnPlane(back, fish.forward));
+        var (easy, wrist) = HandHold.Pinched(side, -angler.Out, Vector3.ProjectOnPlane(back, angler.Out));
         float drawn = angler.Drawing, twist = Mathf.Sin(Mathf.PI * drawn);
         var turned = fish.rotation * Quaternion.Euler(-28 * twist, 0, 24 * side * twist) * Quaternion.Inverse(fish.rotation);
         var turn = turned * easy;
-        var at = fish.position + fish.forward * (0.012f + 0.07f * drawn) + turned * wrist;
+        var at = fish.position + angler.Out * (0.012f + 0.07f * drawn) + turned * wrist;
         float open = Mathf.Sin(t * Mathf.PI);
         to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.04f * side, 0.05f, 0) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, turn, t);

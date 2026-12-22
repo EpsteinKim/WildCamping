@@ -76,9 +76,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     slope *= rough * calm;
     float3 rings = 0;
     Rings_float(p, rings);
-    // A fish's ring no steeper than a real one (slope 0.45 once the 0.6 below is applied): steeper, it mirrored the dark under the horizon, a black record.
+    // A fish's ring no steeper than a real one (slope 0.3 once the 0.6 below is applied): steeper, it mirrored the dark under the horizon, a black record,
+    // and at 0.45 its bent view of the bed reached the brown gravel out of the water, brown bands inside the ring.
     float3 rise = RiseRings(p) * 3.5;
-    rise *= min(1, 0.75 / max(length(rise), 1e-4));
+    rise *= min(1, 0.5 / max(length(rise), 1e-4));
     rings += rise;
 #ifdef WARM
     rings += WarmRings(p);

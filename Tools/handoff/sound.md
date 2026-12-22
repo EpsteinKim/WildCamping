@@ -224,6 +224,8 @@ Weak, in order: the quiet of waiting had nothing of the fishing in it; a boat at
 - Rain on the boat: out on the lake the rain on water stood at the nearest shore, far off and faint; now on the water it is all round the listener (spread 180). In the boat its boards drum as a roof does (Rain/roof at the boat, 0.55 of the rain).
 - After rain on rock (the tarn, the heights, steep ground): while the ground stays wet (Weather.Wet 0.2 to 0.8) and the rain has stopped, little runnels trickle all round (Stream/trickle at 1.45 pitch, up to 0.3 by how rocky it is). RainBuilder one line.
 - Music and the night ledger: the duck under a pluck now goes down in 0.5 s instead of 3 (the first tings were under a full piece), back over 3 s; and the late-evening dusk moment does not begin while a ledger is out.
+- Mornings in the wood (6 to 11, fading in the hour before rain): a woodpecker drums on a dead branch 40 to 120 m off in a tree, two or three bouts 8 to 20 s apart, then 2.5 to 7 minutes nothing (Ambience/drum, generated: 14 to 24 knocks at 16 to 22 a second, quickening and fading). A singer of Ambience; only where there are trees.
+- Wading in the brook: standing in it, the current parts round the legs (Stream/trickle at the feet, near 0.8 m): 0.15 to 0.55 by depth (5 to 50 cm), times how quick it runs there (Brook.Drift, 0.1 to 1.2 m/s), lower in pitch the deeper. Before, only steps in water sounded.
 - Not added: frogs (no fitting free recording of the species of the place; the NPS ones are American), midge hum and damselfly wings (inaudible at the distances they are shown).
 
 ## Merging

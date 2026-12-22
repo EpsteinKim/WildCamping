@@ -295,6 +295,8 @@ public partial class Angler : MonoBehaviour
         return Species.Bites(noon) ? "물이 조용하다. 날이 밝으면 나오겠지" : "물살이 얕다. 웅덩이 깊은 곳으로 던지세요";
     }
 
+    const string Shallow = "너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요";
+
     void On(FishingEvent e)
     {
         Notebook.Fished(e, kg, Sim.LineLength);
@@ -313,7 +315,7 @@ public partial class Angler : MonoBehaviour
                 if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 대 끝이 톡톡 떨다가 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "왼쪽 버튼으로 챕니다: 찌가 쑥 잠기거나 솟아 누울 때"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
-                else Say("너무 얕습니다. 오른쪽 버튼으로 감아 더 멀리 던지세요");
+                else { Say(Shallow); wait = 60; }
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
@@ -482,6 +484,8 @@ public partial class Angler : MonoBehaviour
         Swap(dt);
         ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
+        // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits.
+        else if (!deep && splashed && Sim.Fish == FishState.None && over == 0 && !Reel && (wait -= dt) < 0 && Kinds() is not (0 or Waters.Stream)) { Say(Shallow); wait = 120; }
         else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition)) * (Sim.Ledger ? Ledgering : 1)) < 0) Send(); // the edge of a lantern's light at night: how soon, never how a fish bites
         Show(dt);
         if (keeping > 0) Keep(dt);

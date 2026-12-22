@@ -227,7 +227,9 @@ public class Fish : MonoBehaviour
         hung += dt;
         Life = Mathf.Exp(-hung / 9);
         Wet(-dt / 85);
-        flap = Mathf.Max(0, flap - dt / 0.75f);
+        if (!gaitKnown) { gait = Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind); gaitKnown = true; }
+        bool writhes = gait.waves > 8; // an eel does not flap in bursts: it writhes on and on, round the hand
+        flap = Mathf.Max(writhes ? 0.55f * Mathf.Lerp(0.4f, 1, Life) : 0, flap - dt / 0.75f);
         if ((nextFlap -= dt) < 0)
         {
             flap = 1;
@@ -256,11 +258,13 @@ public class Fish : MonoBehaviour
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
 
         // Each burst curls the body one way and back at about four beats a second.
-        float wave = hung * 26 * Mathf.Clamp(Mathf.Sqrt(0.3f / Length), 0.8f, 1.7f);
+        // Its own beat: a minnow flicks fast, a catfish curls slowly; an eel's waves run all along it.
+        float wave = hung * 26 * Mathf.Clamp(Mathf.Sqrt(0.3f / Length), 0.8f, 1.7f) * (writhes ? 0.45f : gait.beat);
+        float along = writhes ? 7 : 1.1f, swing = writhes ? 13 : 10;
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = flapSide * effort * (Mathf.Sin(wave - t * 1.1f) * 10 + Mathf.Sin(wave * 0.5f) * 4) * (0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
+            aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
         }
         Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), Mathf.Lerp(7, 20, Life) + effort * 6);
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);

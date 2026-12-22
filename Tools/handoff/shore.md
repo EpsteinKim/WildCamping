@@ -11,6 +11,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Foam lane (LiesBuilder.FoamSkin): torn rafts with needles in them instead of flat blobs.
 - ShoreBuilder: cobbles along the waterline of the camp's shore, the tarn and the plunge pool; a line of straw, leaves and twigs above the water; driftwood; sunk leaves behind the brook's stones. Models and grain come from Tools/make_shore.py, no source.
 - Bait stone (TackleBuilder.StreamStone): the stream's material cuts away meshes without vertex colours, so the stone in the hand was invisible. It has its own material now.
+- Dead firs (Tools/make_dead_firs.py, no longer in make_places.py): the old model had lost the branches that bore its twigs, at every level of detail, so all 26 trees had twigs in the air. Branches are now grown from inside the trunk, once per level. Positions, colliders and haunts are as they were.
 
 ## Look for in the built game
 - Frame time at the camp's shore and at the tarn: not measured. Cobbles and litter cast no shadows, in 16 m pieces that stop at some 90 m and 30 m.

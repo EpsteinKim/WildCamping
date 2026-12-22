@@ -1,0 +1,18 @@
+#!/bin/zsh
+# Whether what the game teaches can be done with the keys: a made-up keyboard and mouse does every step, hidden. Plays: ledger, ledger-pad (the same with a pad), lure, fly, saving (three launches); without names, all.
+# APP=<full path of a built game> plays that one. Reports <play>.txt and pictures: a new folder Logs/input/play-NN each time.
+cd "${0:a:h}/.."
+APP=${APP:-$PWD/Builds/WildCamping.app}
+n=1; while [[ -e Logs/input/play-${(l:2::0:)n} ]]; do (( n++ )); done
+D=$PWD/Logs/input/play-${(l:2::0:)n}; mkdir -p $D
+plays=(${@:-ledger ledger-pad lure fly saving})
+for play in ${(z)${plays[*]}/saving/tying threading kept}; do
+  echo "=== $play"
+  while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done
+  open -g -j -n -a "$APP" --args -ApplePersistenceIgnoreState YES -inputcheck $D $play -logFile $D/$play.log -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+  for i in {1..165}; do sleep 1; (( i > 20 )) && ! pgrep -f "inputcheck $D $play" >/dev/null && break; done # it saves as it quits, and the next launch may read that
+  pkill -f "inputcheck $D $play" && echo "WRONG it had to be ended"
+  cat $D/$play.txt 2>/dev/null || grep -A6 Exception $D/$play.log | head -20
+  grep -q '  done$' $D/$play.txt 2>/dev/null || echo "WRONG $play did not reach its end"
+done
+echo "PICTURES $D"

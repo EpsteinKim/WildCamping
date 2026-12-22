@@ -30,6 +30,9 @@ public static class HandsCheck
     static T Of<T>(object on, string field) => (T)on.GetType().GetField(field, Own).GetValue(on);
     static void Call(object on, string what, params object[] with) => on.GetType().GetMethod(what, Own).Invoke(on, with);
 
+    /// The world anew first: the saved scene must be as new as the code.
+    public static void Whole() { WorldBuilder.Build(); Some(); }
+
     public static void Some()
     {
         const string what = "Logs/hands/what.txt";
@@ -52,9 +55,6 @@ public static class HandsCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
-        foreach (var old in new Component[] { player.GetComponent<Baiting>(), player.GetComponent<Rods>(), player.GetComponent<Hands>() }) if (old) Object.DestroyImmediate(old);
-        BodyBuilder.Add(player, ground);
-        TackleBuilder.Add(player, ground);
         Object.FindAnyObjectByType<Day>().Show(11);
         cam = Camera.main;
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

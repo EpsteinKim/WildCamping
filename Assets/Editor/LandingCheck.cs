@@ -419,6 +419,41 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Movement judged from a sheet: 8 frames 0.25 s apart, from the player's own eye (the camera where Angler puts it), 4 across and 2 down.
+    static void Strip(string name, System.Action<float> step)
+    {
+        var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        for (int i = 0; i < 8; i++)
+        {
+            step(0.25f);
+            BodyCheck.Render(cam, i == 0 ? 24 : 6);
+            RenderTexture.active = small;
+            var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+            sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
+            Object.DestroyImmediate(frame);
+        }
+        RenderTexture.active = null;
+        cam.targetTexture = rt;
+        File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
+        Object.DestroyImmediate(sheet); small.Release();
+    }
+
+    /// Fish in the hand from the player's eye, as sheets of 8 frames over two seconds: the eel, a trout, a carp, a minnow.
+    public static void HoldStrips()
+    {
+        Open(33.5);
+        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f), ("잉어", 1.5f), ("피라미", 0.06f) })
+        {
+            Land(kind, kg, 0.6f);
+            Strip($"hold-{Species.Of(kind).model}", s => Step(s));
+            Release(); Step(12);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Hold()
     {
         Open(33.5);

@@ -205,6 +205,8 @@ public static class FixesCheck
         var into = mouth - course.center; into.y = 0; into.Normalize();
         Stand(mouth + into * 4 + Vector3.up * 1.5f);
         Shot("rill-near", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60, Stir);
+        foreach (var d in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterDecal>(FindObjectsSortMode.None)) if (d.name == "Ring") d.gameObject.SetActive(false);
+        Shot("rill-near-norings", mouth + into * 4 + Vector3.up * 1.5f, course.center + Vector3.down * 1.2f, 60);
         var groundSkin = GameObject.Find("Ground").GetComponent<Terrain>().materialTemplate;
         var shape = groundSkin.GetTexture("_GroundShape");
         groundSkin.SetTexture("_GroundShape", Texture2D.whiteTexture);

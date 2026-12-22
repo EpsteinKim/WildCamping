@@ -17,8 +17,8 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | cast, spinning rods | left on the butt; right index finger holds the line while loading and straightens on release |
 | cast, fly | left hand hauls |
 | strip | left draws; the line runs under the index finger of the rod hand, free while casting |
-| reel | left on the knob, the wrist gives with the turn. The handle goes round only as fast as line comes in (Angler.Turn) and stands while the drag gives; the reel's sound follows the same rule |
-| fight on the fly rod | the slack is wound up, the left hand turns the fly reel's own handle (Angler.Knob; piece `flyspool`), now on the left side; when the fish runs the spool spins back and the hand opens beside it (LetRun) |
+| reel | left on the knob, the wrist gives with the turn. While the button is held the handle turns as fast as line comes in, and in a fight at no less than 45 % of the full pace, also while the drag slips; let go, it stops (Angler.Turn) |
+| fight on the fly rod | the slack is wound up, the left hand turns the fly reel's own handle (Angler.Knob; piece `flyspool`), now on the left side; when the fish runs and the button is not held the spool spins back and the hand opens beside it (LetRun) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | small fish landed | left on the line above the mouth |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
@@ -34,7 +34,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 
 ## Look for in the built game
 - Settings during baiting: field of view and head movement changed in the menu, then back to the game.
-- A long run on the fly reel, and reeling against a fish that takes line: the handle stops and starts softly.
+- A long run on the fly reel, and reeling against a fish that takes line: the handle slows under strain and stops when the button is let go.
 - Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
 - Keep a fish and cast at once: the right hand must be on the rod.

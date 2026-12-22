@@ -485,20 +485,20 @@ public partial class Angler : MonoBehaviour
         return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
     }
 
-    /// The handle goes round as fast as line really comes in, and stands still while the drag gives. One turn takes in 70 cm and turns the rotor five times;
+    /// The handle goes round as fast as line comes in, slower under strain, but in a fight never stands still while it is being turned: the drag slips behind it. One turn takes in 70 cm and turns the rotor five times;
     /// on the fly reel, which has no gears, 42. A running fish pulls the spool round backwards.
     void Turn(bool turned, float dt)
     {
         float paid = Sim.LineLength - lastLength, quick = 1 - Mathf.Exp(-9 * dt);
         lastLength = Sim.LineLength;
         bool fighting = Sim.Fish == FishState.Hooked;
-        winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, 0, Winding) / 0.7f : 0, quick);
+        winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, Winding) / 0.7f : 0, quick);
         running = Mathf.Lerp(running, fighting ? Mathf.Max(0, paid / dt) : 0, quick);
-        LetRun = Mathf.MoveTowards(LetRun, Way == Tackle.Fly && running > 0.15f ? 1 : 0, dt / 0.2f);
+        LetRun = Mathf.MoveTowards(LetRun, Way == Tackle.Fly && !turned && running > 0.15f ? 1 : 0, dt / 0.2f);
         if (Way == Tackle.Fly)
         {
             spooled = Mathf.MoveTowards(spooled, Flying ? 0 : 1, dt / 0.4f);
-            if (fighting) flySpool.Rotate(rod.right, (winding * 0.7f * dt - Mathf.Max(0, paid)) / 0.42f * 360, Space.World);
+            if (fighting) flySpool.Rotate(rod.right, (winding * 0.7f * dt - (turned ? 0 : Mathf.Max(0, paid))) / 0.42f * 360, Space.World);
             return;
         }
         // Rotate, not RotateAround: that writes the position too, and its rounding error far from the origin carried the parts off the rod.

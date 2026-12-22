@@ -6,6 +6,8 @@ public class Waterside : MonoBehaviour
 {
     public AudioClip glide, ripple, reeds, ridge;
     public AudioClip[] blades;
+    /// Up at the tarn: ravens over the rim by day, a deer barking down the slope at night, each given back by the hollow.
+    public AudioClip[] ravens, barks;
 
     class Bed { public Vector3 middle; public int count; public readonly List<Vector3> lilies = new(); }
 
@@ -19,7 +21,7 @@ public class Waterside : MonoBehaviour
     readonly Vector3[] at = new Vector3[2];
     readonly float[] thick = new float[2];
     Vector3 slow, stone, rowed;
-    float look, size, far = 999, tarn = 999;
+    float look, size, far = 999, tarn = 999, high = 40;
 
     /// 0 in a smooth glide, 1 where the water is thin and quick or falls from stone to stone: the same measure by which StreamBuilder draws it ruffled.
     public static float Broken(in Brook.Node k) =>
@@ -93,6 +95,32 @@ public class Waterside : MonoBehaviour
             Voices.Run(over, level * Mathf.InverseLerp(150, 60, tarn) * (0.06f + 0.35f * Mathf.Pow(Mathf.Clamp01(blow), 1.4f))); // halved: the hollow is still, the wind only passes over
         }
         else Voices.Run(over, 0);
+        Heights(dt, level);
+    }
+
+    /// The tarn's own life through the hours: rare, far, and answered once by the rock walls of the hollow.
+    void Heights(float dt, float level)
+    {
+        if (tarn > 160 || (high -= dt) > 0) return;
+        bool day = Ambience.Between(7, 18.5f, 0.5f) > 0.5f, night = Ambience.Between(21, 5, 0.5f) > 0.5f;
+        high = day ? Random.Range(40f, 120f) : Random.Range(60f, 200f);
+        if (Weather.Now.Rain > 0.2f || !day && !night) return;
+        var centre = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y);
+        var way = Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward;
+        // A raven croaks circling above the rim; at night a deer barks somewhere below the lip of the hollow.
+        var at = centre + way * (day ? Random.Range(90, 170) : Random.Range(160, 300)) + Vector3.up * (day ? Random.Range(50, 110) : -40);
+        var takes = day ? ravens : barks;
+        if (takes.Length == 0) return;
+        takes = new[] { takes[Random.Range(0, takes.Length)] }; // the echo gives back the same call
+        float pitch = day ? Random.Range(0.72f, 0.84f) : 1, loud = day ? 0.45f : 0.35f;
+        Voices.Play(takes, at, loud, day ? 45 : 60, pitch, 0.04f, true);
+        StartCoroutine(Echo(takes, centre - way * 140 + Vector3.up * 30, loud * 0.3f, pitch));
+    }
+
+    System.Collections.IEnumerator Echo(AudioClip[] takes, Vector3 wall, float loud, float pitch)
+    {
+        yield return new WaitForSeconds(Random.Range(0.6f, 0.9f));
+        Voices.Play(takes, wall, loud, 50, pitch * 0.98f, 0.01f, true);
     }
 
     /// Voices walk along with the listener instead of jumping; far jumps happen out of hearing.

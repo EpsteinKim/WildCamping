@@ -270,6 +270,7 @@ public static class BoatBuilder
         (sounds.dips, sounds.lifts, sounds.drips, sounds.locks, sounds.knocks) = (SoundBuilder.Takes("Boat/dip"), SoundBuilder.Takes("Boat/lift"), SoundBuilder.Takes("Boat/drip"), SoundBuilder.Takes("Boat/lock"), SoundBuilder.Takes("Boat/knock"));
         sounds.gravel = SoundBuilder.Takes("Steps/pebble");
         (sounds.plunges, sounds.ropeOut, sounds.bottoms, sounds.ropeIn) = (SoundBuilder.Takes("Boat/plunge"), SoundBuilder.Takes("Boat/rope_out"), SoundBuilder.Takes("Boat/anchor_bottom"), SoundBuilder.Takes("Boat/rope_in"));
+        sounds.slaps = SoundBuilder.Takes("Water/slap");
         go.SetActive(true);
         var bounce = Object.FindAnyObjectByType<Bounce>();
         bounce.props = bounce.props.Concat(go.GetComponentsInChildren<MeshRenderer>().Where(r => r != lid)).ToArray();

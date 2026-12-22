@@ -288,6 +288,7 @@ public partial class Angler : MonoBehaviour
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
                 (taken, hookedAt) = (Where(), Sim.FishPosition); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감고, 물고기가 세게 차고 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
+                Netted();
                 CaughtKg = kg;
                 air = 0;
                 string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
@@ -418,6 +419,7 @@ public partial class Angler : MonoBehaviour
         Sim.Current = Brook.Drift(new Vector3(Sim.FloatPosition.x, waterAt, Sim.FloatPosition.z)) * Mathf.Clamp01((waterAt - GroundAt(Sim.FloatPosition) - 0.35f) / 0.3f);
         Suit(dt);
         Hull(dt);
+        Netting(dt);
         if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else Sim.Tick(dt, tip, waterAt, reel);
         Turn(reel == Winding ? Winding : 0, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
@@ -628,6 +630,16 @@ public partial class Angler : MonoBehaviour
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             float t = tucked;
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.33f, -0.44f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-30, 27, 0), t));
+        }
+        if (netBlend > 0 && !netted) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
+        {
+            var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+            float t = Mathf.SmoothStep(0, 1, netBlend);
+            var butt = eye.position + level * new Vector3(0.2f, -0.32f, 0.32f);
+            var reach = Flat(lastHoop - butt);
+            var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude)); // the tip right over the hoop: the fish comes in under it
+            var high = over.sqrMagnitude > 0.01f ? Quaternion.LookRotation(over, level * Vector3.up) : level * Quaternion.Euler(-58, -8, 0);
+            rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, high, t));
         }
         if (layBlend > 0) // laid down on the bank and the rest, wherever the angler goes
         {

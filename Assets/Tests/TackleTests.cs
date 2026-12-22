@@ -415,6 +415,52 @@ public class TackleTests
         Assert.That(mended[4], Is.LessThanOrEqualTo(plain[4] + 0.15f), $"the fly dragged by the mend: {mended[4]:0.00} m/s against {plain[4]:0.00} unmended");
     }
 
+    /// A mend keeps the line's length: at any angle of the current to the line it moves the fly less than 0.2 m beyond where the current alone
+    /// would have taken it, and the drag after it is no more than without (review measured 0.9 m at 90 degrees, 1.8 m at 135, before).
+    [Test]
+    public void AMendDoesNotSnatchTheFly([Values(45, 75, 90, 135)] int angle)
+    {
+        const int fps = 60;
+        (Vector3 fly, float drag) Drift(bool mend)
+        {
+            var line = Cast(fps, 0.9f, 4);
+            var up = Vector3.ProjectOnPlane(line.Points[line.Count - 1] - line.Fly, Vector3.up).normalized; // 0 degrees: the current runs down the line to the angler
+            var current = Quaternion.Euler(0, angle, 0) * up * 0.9f;
+            Vector3 at = default;
+            float drag = 0;
+            int n = 0;
+            for (int f = 0; f < 10 * fps; f++)
+            {
+                for (int i = 0; i < line.Count; i++) (line.Water[i], line.Ground[i], line.Flow[i]) = (0, -2, current);
+                if (f == 4 * fps && mend) Assert.That(line.Mend(-current, 1.5f), Is.True, "mended");
+                line.Tick(1f / fps, (swing, _) => Tip(swing, 0), false, 0);
+                if (f == 5 * fps) at = line.Fly;
+                if (f > 5 * fps) { drag += new Vector2(line.FlySpeed.x - current.x, line.FlySpeed.z - current.z).magnitude; n++; }
+            }
+            return (at, drag / n);
+        }
+        var plain = Drift(false);
+        var mended = Drift(true);
+        float moved = Vector3.Distance(mended.fly, plain.fly);
+        TestContext.WriteLine($"{angle} degrees: the fly {moved:0.00} m off the plain drift a second after; drag {plain.drag:0.00} plain, {mended.drag:0.00} mended");
+        Assert.That(moved, Is.LessThan(0.2f), $"{angle} degrees: the mend moved the fly {moved:0.00} m");
+        Assert.That(mended.drag, Is.LessThanOrEqualTo(plain.drag + 0.02f), $"{angle} degrees: drag {mended.drag:0.00} mended against {plain.drag:0.00}");
+    }
+
+    /// The dry fly drifting without a mend, to the last digit: the mend was made anew around it, this must not move.
+    [Test]
+    public void TheDryFlyPathWithoutAMendIsUnchanged()
+    {
+        double sum = 0;
+        foreach (float stroke in new[] { 1f, 0.7f })
+        {
+            var line = Cast(60, stroke, 4, (l, t) => { for (int i = 0; i < l.Count; i++) l.Flow[i] = new Vector3(0.6f, 0, -0.2f); });
+            for (int i = 0; i < line.Count; i++) sum += line.Points[i].x * 1.7 + line.Points[i].y * 3.1 + line.Points[i].z * 0.7;
+            sum += line.Length + line.Tension + line.Count;
+        }
+        Assert.That(sum, Is.EqualTo(779.93237481663539).Within(1e-6), $"{sum:R}");
+    }
+
     /// Cast up the current, the line lies along it: a mend has nothing to flip and leaves the line and the fly as they were (review: the fly
     /// was snatched downstream at 2 to 6 m/s when the line was shoved along itself).
     [Test]
@@ -779,7 +825,8 @@ public class TackleTests
             for (int i = 0; i < line.Count; i++) sum += line.Points[i].x * 1.7 + line.Points[i].y * 3.1 + line.Points[i].z * 0.7;
             sum += line.Length + line.Tension + line.Count;
         }
-        Assert.That(sum, Is.EqualTo(783.81730562448843).Within(1e-6), $"{sum:R}");
+        // 783.81730562448843 until the mend kept the line's length (it is made at t = 5 here); without a mend: TheDryFlyPathWithoutAMendIsUnchanged.
+        Assert.That(sum, Is.EqualTo(784.54881304214655).Within(1e-6), $"{sum:R}");
     }
 
     /// A nymph hangs some 60 cm down while the indicator rides the surface; held by a fish, the fly goes where the mouth goes and drags the indicator after it.

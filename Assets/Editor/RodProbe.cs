@@ -19,7 +19,7 @@ public static partial class TackleCheck
     }
 
     /// Twelve frames `gap` seconds apart from the eye and from a camera beside the angler, as two sheets of 4 by 3.
-    static void Pair(string name, float gap, System.Action step, Vector3 sideAt, Vector3 lookAt)
+    static void Pair(string name, float gap, System.Action step, Vector3 sideAt, Vector3 lookAt, System.Func<(Vector3 at, Vector3 look)> follow = null)
     {
         var side = new GameObject("Side camera").AddComponent<Camera>();
         side.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
@@ -32,6 +32,7 @@ public static partial class TackleCheck
         for (int k = 0; k < 12; k++)
         {
             if (k > 0) for (float t = 0; t < gap - 1e-4f; t += 1 / 60f) step();
+            if (follow != null) { var (fa, fl) = follow(); side.transform.SetPositionAndRotation(fa, Quaternion.LookRotation(fl - fa)); }
             foreach (var (c, sheet) in new[] { (cam, eyeSheet), (side, sideSheet) })
             {
                 c.targetTexture = small;
@@ -319,6 +320,81 @@ public static partial class TackleCheck
         Object.DestroyImmediate(side.gameObject);
         cam.targetTexture = rt;
         cam.fieldOfView = 65;
+    });
+
+    /// The spoon worked, every 0.15 s: wound steadily (cells 1 to 4), a pause (5 to 8), twitched while wound (9 to 12, twitches at 9 and 11).
+    public static void RodLureWork() => Run("rods-lurework", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.3f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        // Wound in to some 7 m, where a spoon in clear water can be made out from the bank.
+        angler.Reel = true;
+        for (int i = 0; i < 1800 && Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition) > 6.5f; i++) Step();
+        var (sideAt, lookAt) = SideOf(0.6f);
+        int frame = 0;
+        var log = new System.Text.StringBuilder();
+        Pair("lure-work", 0.15f, () =>
+        {
+            frame++;
+            angler.Reel = frame < 36 || frame > 72;
+            angler.Hold = frame is > 72 and < 76 or > 90 and < 94;
+            Step();
+            if (frame % 9 == 0) log.Append($" {frame / 9}: {Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition):0.0} m, {Of<float>(angler, "moving"):0.00} m/s, {angler.Sim.FloatPosition.y - Of<float>(angler, "waterAt"):0.00} m under");
+        }, sideAt, lookAt, () =>
+        {
+            // The second sheet from close by, a metre over the water beside the spoon, to judge how it swims, flutters and darts.
+            var l = angler.Sim.FloatPosition; var home = cam.transform.position - l; home.y = 0;
+            return (l + home.normalized * 0.9f + Vector3.Cross(Vector3.up, home.normalized) * 0.6f + Vector3.up * 0.7f, l);
+        });
+        angler.Reel = angler.Hold = false;
+        var spoon = Of<Transform>(angler, "lure");
+        Debug.Log($"RODS lure work:{log}; the lure {(spoon.gameObject.activeInHierarchy ? "shown" : "hidden")} {Vector3.Distance(spoon.position, angler.Sim.FloatPosition):0.00} m from where the sim has it, {spoon.GetComponentsInChildren<Renderer>().Length} renderers, {spoon.lossyScale.x:0.00} scale");
+    });
+
+    /// Numbers only: is the spoon drawn where the sim has it, after a cast and some winding.
+    public static void RodLureSeen() => Run("rods-lureseen", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        var spoon = Of<Transform>(angler, "lure");
+        var near = new GameObject("Near camera").AddComponent<Camera>();
+        near.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (near.nearClipPlane, near.fieldOfView) = (0.02f, 40);
+        var sheet = new Texture2D(640 * 3, 360, TextureFormat.RGB24, false);
+        var small = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        int shot = 0;
+        void Say(string when)
+        {
+            var l = spoon.position; var home = cam.transform.position - l; home.y = 0;
+            var at = l + home.normalized * 0.5f + Vector3.Cross(Vector3.up, home.normalized) * 0.3f + Vector3.up * 0.35f;
+            near.transform.SetPositionAndRotation(at, Quaternion.LookRotation(l - at));
+            near.targetTexture = small; BodyCheck.Render(near, 2); RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, 640, 360), 640 * shot++, 0); near.targetTexture = null; RenderTexture.active = null;
+            Say2(when);
+        }
+        void Say2(string when) => Debug.Log($"RODS lure seen {when}: {(spoon.gameObject.activeInHierarchy ? "shown" : "hidden")}, bare {angler.Bare}, {Vector3.Distance(spoon.position, angler.Sim.FloatPosition):0.00} m from the sim's, {spoon.GetComponentsInChildren<Renderer>(true).Length} renderers ({spoon.GetComponentsInChildren<Renderer>().Length} on), scale {spoon.lossyScale.x:0.00}, at {spoon.position}");
+        Say("in the hand");
+        angler.Hold = true;
+        for (float t = 0; t < 0.3f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        Say("landed");
+        angler.Reel = true;
+        for (int i = 0; i < 120; i++) Step();
+        Say("wound 2 s");
+        angler.Reel = false;
+        System.IO.File.WriteAllBytes($"{folder}/lure-near.jpg", sheet.EncodeToJPG(90));
+        Object.DestroyImmediate(near.gameObject);
+        Debug.Log($"RODS MEASURED {System.IO.Path.GetFullPath(folder)}");
     });
 
     public static void RodMeasures() => Measure(true, true, true);

@@ -427,7 +427,7 @@ public partial class Angler : MonoBehaviour
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && Way != Tackle.Fly) Hint.Once("cast", "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리"); // the fly rod has its own
         if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; Hint.Once("notebook", "N  낚은 것과 본 것을 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
-        else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed -= 1300; } // the strike lifts the rod up and back, some 40 degrees in a fifth of a second, as an angler sweeps it (720 gave 15 to 20, hardly seen from the eye)
+        else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed -= Way == Tackle.Lure && Sim.Fish == FishState.None ? 420 : 1300; } // the strike lifts the rod up and back, some 40 degrees in a fifth of a second, as an angler sweeps it (720 gave 15 to 20, hardly seen from the eye); a twitch of the lure rod only a short flick of the tip, some 12
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
@@ -491,6 +491,8 @@ public partial class Angler : MonoBehaviour
         holding = Mathf.MoveTowards(holding, Sim.Fish == FishState.Hooked && running < 0.08f && Sim.Tension > 2 ? 1 : 0, dt / 0.6f);
         Nod = holding * Mathf.Clamp(Mathf.PerlinNoise(clock * 1.1f, 7.3f) * 2 - 1 + 0.5f * Mathf.Sin(clock * 6.3f) * Mathf.PerlinNoise(clock * 0.4f, 3.1f), -1, 1);
         if (holding > 0 && !Flying) newtons *= 1 + 0.22f * Nod;
+        // A spoon or minnow drawn through the water beats against the line, and the tip trembles with each beat: the angler's sign that it works.
+        if (Way == Tackle.Lure && Sim.Fish == FishState.None && splashed && !Sim.Stuck) newtons *= 1 + 0.4f * Mathf.Clamp01(moving * 2) * Mathf.Sin(wobble * (Wooden ? 1.4f : 1));
         // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
         float knock = Sim.Ledger && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
         newtons += 3 * knock;

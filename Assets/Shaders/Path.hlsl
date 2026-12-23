@@ -4,7 +4,7 @@ SAMPLER(sampler_PebbleM); // the one picture that every pass reads
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
 
-// A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil.
+// A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil, alpha: how much needles of firs fall on it.
 // Over gravel it is laid exactly as the ground lays its pebbles: the same stones run on under the path, their gaps filled with what feet ground small, the larger ones still sticking out.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
@@ -26,6 +26,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // In a meadow bare dark earth, and at the rim grass lying flat and dead.
     float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(1.15, 0.9, 0.5);
     float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
+    // Under firs it is brown with rotten needles, and at the rim they lie on it instead of straw.
+    float3 rotten = surfaceData.baseColor * lerp(float3(0.24, 0.175, 0.13), float3(0.29, 0.232, 0.185), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8));
+    soil = lerp(soil, rotten, input.color.a);
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);

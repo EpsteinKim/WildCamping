@@ -285,6 +285,7 @@ public static class StreamBuilder
         finish.Clear();
         bedSkin = StoneSkin("bed", "Assets/Art/Ground/pebble");
         bedSkin.SetFloat("_NormalScale", 1.3f);
+        bedSkin.SetTexture("_HeightMap", Picture("Assets/Art/Ground/pebble_m.jpg")); // blue: which stones stand out of the moss (WetBed.hlsl)
         waterSkin = Make("water", "WildCamping/Stream");
         waterSkin.SetFloat("_SurfaceType", 1);
         waterSkin.SetFloat("_BlendMode", 0);
@@ -961,10 +962,15 @@ public static class StreamBuilder
     {
         var parts = new[] { "fern_0", "fern_1" }.Select(n => AssetDatabase.LoadAssetAtPath<GameObject>(Cover + n + ".fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
         var skin = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/fern_02.mat");
-        int count = 0;
+        int count = 0, stony = 0;
+        var data = ground.terrainData;
+        float half = Landscape.Size / 2, cell = Landscape.Size / data.alphamapResolution;
         void Fern(Vector2 p)
         {
             if (FromWater(p) < 0.15f) return;
+            // On turf and litter only, and above what the lake's waves reach.
+            var paint = data.GetAlphamaps((int)((p.x + half) / cell), (int)((p.y + half) / cell), 1, 1);
+            if (paint[0, 0, Grass] + paint[0, 0, Litter] < 0.6f || Y(p) < GroundCover.Dry) { stony++; return; }
             var model = parts[rng.Next(2)];
             var go = new GameObject("Fern").transform;
             go.SetParent(root, false);
@@ -973,14 +979,14 @@ public static class StreamBuilder
             Levels(go, (0.2f, new[] { Put(go, "fern", model[1].sharedMesh, skin, false) }), (0.02f, new[] { Put(go, "fern", model[2].sharedMesh, skin, false) }));
             count++;
         }
-        foreach (var k in Brook.Down) if (k.s > 4 && k.s < 400 && rng.NextDouble() < 0.2 && Noise(k.s / 13, 5) > 0.42f) Fern(k.at + Across(k) * ((rng.Next(2) * 2 - 1) * (k.half + R(0.7f, 2))));
+        foreach (var k in Brook.Down) if (k.s > 4 && k.s < 400 && rng.NextDouble() < 0.2 && Noise(k.s / 13, 5) > 0.42f) Fern(k.at + Across(k) * ((rng.Next(2) * 2 - 1) * (k.half + R(1.8f, 3.4f)))); // behind the gravel of Bed()
         for (int i = 0; i < 70; i++)
         {
             float a = R(-0.5f, Mathf.PI + 0.5f), far = R(1.2f, 1.9f);
             var local = new Vector2(Mathf.Cos(a) * Brook.PoolWide * far, Brook.PoolOut + Mathf.Sin(a) * Brook.PoolLong * far);
             if (local.y > Brook.WallAt(local.x) + 3 && Mathf.Abs(local.x) > 3.5f) Fern(Brook.Place(local.x, local.y));
         }
-        Debug.Log($"STREAM ferns {count}");
+        Debug.Log($"STREAM ferns {count}, {stony} left out on stones");
     }
 
     /// The cup, upside down on a flat stone at the back of the hollow, and a few white pebbles that others have laid beside it.

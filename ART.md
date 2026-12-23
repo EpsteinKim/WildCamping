@@ -37,6 +37,8 @@ What worked:
   4. Then `settle` it on each size of the thing: joints may move about 5 degrees, the hand 4 to 15 mm, to press the pads on; say in words where a finger must end (thumb on the near flank, fingertips beyond), or it slips round the other side.
   5. Look at it from four sides on bare shapes (seconds in plain Python), only then in the game.
 - **A pose is one thing, the way into it another.** The first strip of 0.1 s showed the arm thrown across the view as a fish came off the line: the new hold followed the fish's spin. The hand takes the fish as it will lie, and the fish rolls into the grip.
+- **Ninth and last round (2026-12-24, stills and strips): not passed.** Of 10 for shape / skin / hold / wrist: fly reel 7 6 7 6, minnow on the palm 7 6 5 7, spinning reels 6 6 5 5, trout across one hand 6 6 5 5, fly line 6 6 4 5, both hands 4 to 5 5 1 to 4 3; motion 3 to 4. What decided it is not a pose: fins that go through fingers and leave tips afloat (the carp's tail over the right hand, the masu's belly fin). Next: the right wrist over the tail is humped where the photograph shows it nearly straight; pads that do not whiten; nails with too white a rim; thumb and forefinger too close to the line's edge. Only written down: poses are not searched further.
+- **Give the solver the body where the hand really is.** It had the fish thinning towards the head as it does further forward, and in the game the thumb sank into the thicker flank there. The thumb's tip also needs a limit along the fish, or it ends on the gills.
 
 What did not:
 - Light through the skin: HDRP does not shadow it for the sun, fingertips glowed behind rock. Left out.

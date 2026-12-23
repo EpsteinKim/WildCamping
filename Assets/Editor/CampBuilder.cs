@@ -245,7 +245,14 @@ public static class CampBuilder
             made.SetColor("_BaseColor", new Color(0.95f, 0.8f, 0.62f));
             return made;
         }
-        Mesh Kept(Mesh mesh, string name) { mesh.name = name; AssetDatabase.CreateAsset(mesh, World + name + ".asset"); return mesh; }
+        // Into the file that is there: made anew it would leave whatever already shows it without a mesh.
+        Mesh Kept(Mesh mesh, string name)
+        {
+            mesh.name = name;
+            var old = AssetDatabase.LoadAssetAtPath<Mesh>(World + name + ".asset");
+            if (old) EditorUtility.CopySerialized(mesh, old); else AssetDatabase.CreateAsset(mesh, World + name + ".asset");
+            return old ? old : mesh;
+        }
         // Points and normals as they stand in the world.
         Color[] Sooted(Mesh mesh, Matrix4x4 to)
         {
@@ -301,6 +308,20 @@ public static class CampBuilder
             filter.sharedMesh = Kept(mesh, $"hearth_stone_{(block ? "block" : r.bounds.center.x < fire.position.x - 0.33f ? "a" : "b")}{r.name[^5..]}");
             r.sharedMaterial = Dusty(r.sharedMaterial);
             n++;
+        }
+        // The slab for cooking has been used for years: greasy and dark in the middle, a little soot at the rim.
+        foreach (var r in fire.parent.Cast<Transform>().Where(t => t.name == "Flat stone").SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Where(r => !r.sharedMaterial.name.StartsWith("camp_hearth")))
+        {
+            var filter = r.GetComponent<MeshFilter>();
+            var mesh = Object.Instantiate(filter.sharedMesh);
+            mesh.colors = mesh.vertices.Select(v =>
+            {
+                float patchy = Mathf.PerlinNoise(v.x * 13 + 40, v.z * 13 + 40) * 0.6f + Mathf.PerlinNoise(v.x * 41 + 9, v.z * 41 + 9) * 0.4f;
+                float grease = v.y < -0.01f ? 0 : Mathf.SmoothStep(0, 1, 1.45f - new Vector2(v.x / HotStone.Wide, v.z / HotStone.Deep).magnitude * 2.6f + (patchy - 0.5f) * 1.1f);
+                return new Color(Mathf.Lerp(0.27f + 0.1f * patchy, 0.12f, grease), 0, Mathf.Lerp(0.06f, 0.16f, grease), 0);
+            }).ToArray();
+            filter.sharedMesh = Kept(mesh, "hearth_slab_" + r.name[^2..]);
+            r.sharedMaterial = Dusty(r.sharedMaterial);
         }
         Debug.Log($"SOOT on {ring.Length} stones of the ring, {lods.Count} looks, and {n} looks of stones beside it");
     }

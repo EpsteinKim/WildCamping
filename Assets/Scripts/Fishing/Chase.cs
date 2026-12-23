@@ -18,6 +18,10 @@ public class Chase
     /// The rod was struck while it was there.
     public bool Struck { get; private set; }
     public event Action Bumped, Took;
+    /// It came up under the fly, looked it over and is going down without it (`picky`): what made it go, for the angler to be told.
+    public bool Refused => refusing;
+    /// The fly has been drawn faster than the water long enough to put it off.
+    public bool Dragged => dragged > 0.4f;
 
     readonly System.Random random;
     readonly bool fly, jig;

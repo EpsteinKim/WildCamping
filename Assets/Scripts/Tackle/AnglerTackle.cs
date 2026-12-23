@@ -554,10 +554,10 @@ public partial class Angler
         }
     }
 
-    bool followed; // the fish after the lure came up behind it
+    bool followed, alongside; // the fish after the lure came up behind it; and close enough to look it over
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
-        followed = false;
+        followed = alongside = false;
         wrongFly = Way == Tackle.Fly && !Nymph && !Hatches.Matches(Dressed, Hatching); // a nymph is fished below what hatches
         soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
@@ -814,17 +814,31 @@ public partial class Angler
             return; // or the reasons below would blame the fly or the way it was worked
         }
         bool had = chase.State == ChaseState.Taken;
-        followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging;
+        // Close behind the lure counts as a follow too: wound in steadily, faster than it closes, it trails a pace behind and gives up.
+        alongside |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging;
+        followed |= alongside || Way == Tackle.Lure && !jigging && chase.State == ChaseState.Coming && (chase.At - bait).sqrMagnitude < 1.2f * 1.2f;
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
         if (had && soft) Teach("soft late", "늦었다. 약한 입질은 대 끝이 톡톡 떨릴 때 바로 채야 한다", "늦었다. 살짝 물었다 놓았다");
         else if (had) Say(Way == Tackle.Lure ? "늦었다. 루어를 뱉어 버렸다" : Nymph ? "늦었다. 님프를 뱉어 버렸다" : "늦었다. 파리를 뱉어 버렸다");
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
         else if (wrongFly) Teach("match", "물고기가 파리를 보고 돌아섰다. 물 위의 날벌레와 다른 파리다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
-        else if (Nymph && drag > 0.22f) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "님프가 끌려 물고기가 돌아섰다"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
+        // Looked over and left, the fly as it should be: a wary one, and another drift may bring it. On top it shows as a swirl under the fly.
+        else if (Way == Tackle.Fly && chase.Refused)
+        {
+            if (!Nymph && life) life.Get<Rings>().Drop(new Vector3(bait.x, waterAt, bait.z), 0.5f, 0.35f);
+            Teach("refused", Nymph ? "물고기가 님프를 보고 돌아섰다. 조심성 많은 물고기다. 같은 줄기로 몇 번 더 흘려 보세요" : "물 밑에서 소용돌이만 일었다. 물고기가 파리를 보고 돌아섰다. 조심성 많은 물고기다. 같은 줄기로 몇 번 더 흘려 보세요", Nymph ? "님프를 보고 돌아섰다" : "파리를 보고 돌아섰다");
+        }
+        else if (Nymph && chase.Dragged) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "님프가 끌려 물고기가 돌아섰다"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
         // A fish that followed the lure in and turned: the way it was worked did not suit it, and that is what to change.
-        else if (followed) Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
-        else if (Way == Tackle.Fly && drag > 0.22f) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
+        else if (followed)
+        {
+            // Near the top it turns away with a swirl behind the lure.
+            if (waterAt - bait.y < 1 && life) life.Get<Rings>().Drop(new Vector3(chase.At.x, waterAt, chase.At.z), 0.6f, 0.4f);
+            if (alongside) Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
+            else Teach("follow behind", "물고기가 루어 뒤를 따라오다 돌아섰다. 쉬지 않고 빨리 감으면 따라붙지 못한다. 멈췄다 감거나 천천히 감아 보세요", "뒤따라오다 돌아섰다");
+        }
+        else if (Way == Tackle.Fly && chase.Dragged) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
         Lose();
     }
 

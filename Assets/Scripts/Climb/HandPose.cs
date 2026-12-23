@@ -42,9 +42,9 @@ public static class HandShape
     public struct Bar { public Vector3 At, Along; public float Radius, Half; } // Half: half its length
 
     // Thumb, index, middle, ring, little finger of a right hand; the left is its mirror image.
-    static readonly Vector3[] roots = { new(-0.0225f, -0.0125f, 0.0265f), new(-0.0159f, -0.0066f, 0.0881f), new(0, 0, 0.0872f), new(0.0218f, 0.0003f, 0.0892f), new(0.0431f, -0.0066f, 0.0841f) };
+    static readonly Vector3[] roots = { new(-0.0225f, -0.0125f, 0.0225f), new(-0.0199f, -0.0066f, 0.0891f), new(0, 0, 0.0897f), new(0.0195f, -0.002f, 0.0845f), new(0.0371f, -0.007f, 0.0771f) };
     static readonly Vector3[] aims = { default, new(-0.07f, -0.06f, 1), new(0, -0.05f, 1), new(0.09f, -0.06f, 1), new(0.2f, -0.08f, 1) };
-    public static readonly float[,] Lengths = { { 0.044f, 0.0344f, 0.0231f }, { 0.0466f, 0.0271f, 0.0202f }, { 0.0509f, 0.0328f, 0.0231f }, { 0.0455f, 0.0281f, 0.022f }, { 0.0357f, 0.0188f, 0.0188f } };
+    public static readonly float[,] Lengths = { { 0.0418f, 0.0327f, 0.0226f }, { 0.0466f, 0.0271f, 0.0202f }, { 0.0509f, 0.0328f, 0.0231f }, { 0.0455f, 0.0281f, 0.022f }, { 0.0357f, 0.0188f, 0.0188f } };
     public static readonly float[] Radius = { 0.0105f, 0.0086f, 0.0086f, 0.0081f, 0.0071f };
     static readonly float[,] relaxed = { { 8, 15, 12 }, { 22, 28, 15 }, { 26, 32, 18 }, { 30, 34, 20 }, { 33, 34, 20 } };
     static readonly Vector3[] heels = { default, default, default, new(0.012f, -0.004f, 0.018f), new(0.020f, -0.006f, 0.016f) }; // where the palm's bones turn, as in Tools/hands/export.py

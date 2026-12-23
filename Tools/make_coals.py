@@ -11,7 +11,7 @@ args = sys.argv[sys.argv.index('--') + 1:]; kit.out = os.path.abspath(args[0]); 
 def ground(kind, x, y):
     """The ash they lie in."""
     r = np.hypot(x, y) + .022 * np.sin(3 * np.arctan2(y, x) + 1) + .012 * np.sin(5 * np.arctan2(y, x))
-    if kind == 'ash': return .034 * (1 - (np.hypot(x, y) / .5) ** 2) + .012 * np.exp(-(r / .15) ** 2) + .012 * ease(.35, .47, r) - .03 * (np.hypot(x, y) > .49) + .004 * np.array([perlin.noise(Vector((a * 9, b * 9, 2))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
+    if kind == 'ash': return .034 * (1 - (np.hypot(x, y) / .5) ** 2) + .012 * np.exp(-(r / .15) ** 2) - .030 * ease(.455, .50, r) + .004 * np.array([perlin.noise(Vector((a * 9, b * 9, 2))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
     if kind == 'coals': return ground('ash', x, y)
     top, wide = .010, .140
     return top * np.clip(1 - (r / wide) ** 2, -4, 1) + .0022 * np.array([perlin.noise(Vector((a * 28, b * 28, 3))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
@@ -23,7 +23,7 @@ class Lump:
         s.d = np.concatenate([np.repeat([g.uniform(.5, .85), g.uniform(.32, .52), g.uniform(.2, .46)], 2) * g.uniform(.85, 1.15, 6), g.uniform(.38, .62, 7)]); s.cracks = g.uniform(-.45, .45, 3); s.seed = seed; s.stub = stub
         if stub: s.d[:2] = g.uniform(.95, 1.3, 2); s.d[2:6] = g.uniform(.36, .46, 4); s.n[6:, 0] *= .3; s.n[6:] /= np.linalg.norm(s.n[6:], axis=1)[:, None]; s.d[6:] = g.uniform(.40, .55, 7); s.cracks = g.uniform(-1, 1, 5)
     def points(s, q, fine):
-        q = q * ((2.6, 1, 1) if s.stub else (1, 1, 1)); q = q / np.linalg.norm(q, axis=1)[:, None]; r = (np.clip(q @ s.n.T, 0, None) / s.d) ** 24; p = q * (r.sum(1) ** (-1 / 24))[:, None]; off = np.array([.05 * perlin.noise(Vector(a * 3 + s.seed)) + (.022 * perlin.noise(Vector(a * 9 + s.seed)) + .009 * perlin.noise(Vector((a[0] * 9, a[1] * 30, a[2] * 30))) if fine else 0) for a in p])
+        q = q * ((2.6, 1, 1) if s.stub else (1, 1, 1)); q = q / np.linalg.norm(q, axis=1)[:, None]; r = (np.clip(q @ s.n.T, 0, None) / s.d) ** 24; p = q * (r.sum(1) ** (-1 / 24))[:, None]; off = np.array([.05 * perlin.noise(Vector(a * 3 + s.seed)) + (.022 * perlin.noise(Vector(a * 9 + s.seed)) + .024 * perlin.noise(Vector((a[0] * 5, a[1] * 22, a[2] * 22))) + (.07 * perlin.noise(Vector(a * 5 + s.seed + 4)) if s.stub else 0) if fine else 0) for a in p])
         if fine: off -= sum(.05 * np.exp(-((p[:, 0] - c + .03 * np.sin(p[:, 1] * 9 + k) + .02 * np.sin(p[:, 2] * 14)) / .022) ** 2) for k, c in enumerate(s.cracks))
         if s.stub: t = np.clip(np.abs(p[:, 0]) / 1.1 + .25 * np.array([perlin.noise(Vector(a * 2.5 + s.seed + 9)) for a in p]), 0, 1); p = p * np.stack([1 - .14 * t ** 6, 1 - .22 * t ** 5, 1 - .28 * t ** 5], 1)   # burnt through, not sawn
         return p * (1 + off)[:, None]
@@ -33,7 +33,7 @@ class Lump:
 def ico(level): bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=level); o = bpy.context.object; v = np.array([q.co[:] for q in o.data.vertices]); f = [tuple(p.vertices) for p in o.data.polygons]; bpy.data.objects.remove(o); return v, f
 FINE, ROUGH = ico(5), ico(3); shapes = []
 for k in range(16):
-    l = Lump(k, k > 11); o = mesh('rough', l.points(ROUGH[0], False), ROUGH[1], [(0, 0)] * (3 * len(ROUGH[1])), ['coal'], sharp=180); low = [thinned(o, 'low', n) for n in ((190, 90) if k > 11 else (72, 26))]; shapes.append((l.points(FINE[0], True), *[(np.array([q.co[:] for q in t.data.vertices]), [tuple(p.vertices) for p in t.data.polygons]) for t in low])); [bpy.data.objects.remove(q) for q in (o, *low)]
+    l = Lump(k, k > 11); o = mesh('rough', l.points(ROUGH[0], False), ROUGH[1], [(0, 0)] * (3 * len(ROUGH[1])), ['coal'], sharp=180); low = [thinned(o, 'low', n) for n in ((190, 90) if k > 11 else (64, 22))]; shapes.append((l.points(FINE[0], True), *[(np.array([q.co[:] for q in t.data.vertices]), [tuple(p.vertices) for p in t.data.polygons]) for t in low])); [bpy.data.objects.remove(q) for q in (o, *low)]
 
 def piled(kind, count, wide, seed):
     """Dropped from the hand, so that they lie on each other as they fell."""
@@ -42,7 +42,7 @@ def piled(kind, count, wide, seed):
     scene.rigidbody_world.point_cache.frame_end = 200; scene.rigidbody_world.substeps_per_frame = 20; scene.frame_set(1)
     n = 40; xy = np.stack(np.meshgrid(np.linspace(-.4, .4, n), np.linspace(-.4, .4, n)), -1).reshape(-1, 2); base = mesh('base', np.c_[xy, ground(kind, xy[:, 0], xy[:, 1])] * BIG, [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)], [(0, 0)] * (4 * (n - 1) ** 2), ['coal']); only(base); bpy.ops.rigidbody.object_add(type='PASSIVE'); base.rigid_body.collision_shape = 'MESH'; base.rigid_body.friction = 1; bodies = []
     for k in range(count):
-        s = int(g.integers(12)); size = g.uniform(.030, .042) if k % 6 == 0 else g.uniform(.006, .011) if k % 5 == 0 else g.uniform(.015, .026); r, a = wide * g.random() ** .62 * (1 if k % 7 else 1.3), g.uniform(0, TAU); 
+        s = int(g.integers(12)); size = g.uniform(.030, .042) if k % 6 == 0 else g.uniform(.005, .012) if k % 5 < 2 else g.uniform(.015, .026); r, a = wide * g.random() ** .62 * (1 if k % 7 else 1.3), g.uniform(0, TAU); 
         if kind == 'coals' and k >= count - 4: s, size, r, a = 12 + k % 4, g.uniform(.043, .052), wide * g.uniform(.62, .85), (k + g.uniform(-.25, .25)) * TAU / 4 + .5   # stubs fallen from the logs, pointing inwards
         elif kind != 'coals': size = min(size, .031)   # what is raked out lies flat
         o = mesh('body', shapes[s][1][0] * size * BIG, shapes[s][1][1], [(0, 0)] * (3 * len(shapes[s][1][1])), ['coal']); o.location = Vector((r * math.cos(a), r * math.sin(a), .06 + .0016 * k)) * BIG; o.rotation_euler = (g.uniform(0, TAU), 0, a + g.uniform(-.4, .4)) if s > 11 else g.uniform(0, TAU, 3); only(o); bpy.ops.rigidbody.object_add(); b = o.rigid_body; b.collision_shape = 'CONVEX_HULL'; b.friction = .95; b.linear_damping = .3; b.angular_damping = .6; b.use_margin = True; b.collision_margin = .004; bodies.append((s, size, k, o))
@@ -72,7 +72,7 @@ def built(kind, lie, shift):
     for o in (low, high): move(o, Matrix.Translation((shift, 0, 0)))
     print('PILE', kind, len(lie), 'kept', len(keep), 'fine', len(HF), flush=True); return low, high
 
-parts = [built(k, piled(k, n, w, s), x) for k, n, w, s, x in (('coals_raked', 175, .112, 4, 0), ('coals', 215, .128, 7, 1))]
+parts = [built(k, piled(k, n, w, s), x) for k, n, w, s, x in (('coals_raked', 175, .112, 4, 0), ('coals', 330, .118, 7, 1))]
 sizes = [len(p[0].data.polygons) for p in parts]; low = join('low', [p[0] for p in parts]); high = join('high', [p[1] for p in parts])
 only(low); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=.0012); bpy.ops.object.mode_set(mode='OBJECT')
 N = 2048
@@ -96,13 +96,13 @@ side_ = at[..., 0] > .5; mid = np.hypot(at[..., 0] - side_, at[..., 1]) / np.whe
 burnt = picture(f'{kit.out}/char.png'); laid = lambda k: sample(burnt[..., k], skin[..., 0] / .11, skin[..., 1] / .25) * lump   # the picture of charred wood on every lump
 checks = laid(0) ** .7; tone = (laid(1) - .45) / .2
 fibre = cloud(H, (.012, .0011, .0011), 3); grit = cloud(H, .0014, 1); pits = ease(1.3, 1.9, cloud(H, .0028, 2)) * lump
-sharp = np.clip((edge - .5) * 9, -1, 1); film = .36 + .26 * up + .35 * np.clip(-sharp, 0, 1) - .60 * np.clip(sharp, 0, 1) + .12 * cloud(H, .022, 1) + .09 * cloud(H, .0022) + .07 * fibre + .14 * tone + .8 * (own - .5); ash = (.05 + .95 * ease(.05, 1.05, film)) * (.18 + .82 * ease(.30, .95, mid + .15 * cloud(at + 3, .04))) * lump + (1 - lump)   # a thin skin, on the outer and older ones
+sharp = np.clip((edge - .5) * 9, -1, 1); film = .36 + .26 * up + .35 * np.clip(-sharp, 0, 1) - .60 * np.clip(sharp, 0, 1) + .12 * cloud(H, .022, 1) + .09 * cloud(H, .0022) + .07 * fibre + .14 * tone + .8 * (own - .5); ash = np.minimum(1, (.05 + .95 * ease(.05, 1.05, film)) * (.18 + .82 * ease(.30, .95, mid + .15 * cloud(at + 3, .04))) * lump + .7 * lump * ease(.016, .004, at[..., 2] - ground('ash', (at[..., 0] - side_)[::8, ::8], at[..., 1][::8, ::8]).repeat(8, 0).repeat(8, 1)) * ease(.35, .8, mid) + (1 - lump))   # a thin skin, on the outer and older ones, and banked against their feet
 bone = np.array((.27, .258, .243)); char = np.array((.0135, .0125, .0125)); dust = bone * (.92 + .08 * grit + .10 * cloud(H, .03, 2))[..., None]; from_mid = np.where(a > 8, np.hypot(a - 9, b - 9) / .19, np.hypot(a - 7, b - 7) / .27) + .10 * cloud(H, .035) + .05 * cloud(H, .011, 1); dust = mix(dust, np.where((a > 8)[..., None], bone * .50, bone * .85), ease(.5, .95, from_mid))
 col = mix(char * (1 + .2 * fibre + .35 * tone)[..., None].clip(.4, 2.2), bone * (.80 + .10 * grit + .10 * fibre + .22 * (cloud(H, .02) * .5))[..., None].clip(.3, 1.3), ash * (.9 - .35 * pits)); col = mix(col, char * .7, np.clip(checks * .85 + pits * .5, 0, 1)); col = np.where((lump > .5)[..., None], col, dust)
 height = (-1.0 * checks + .10 * tone + .10 * fibre * (1 - .6 * ash) - .35 * pits + .05 * grit) * lump + (1 - lump) * (.12 * grit + .10 * cloud(H, .003, 2)); save('coal_d.jpg', srgb(col)); save('coal_n.jpg', over(made['NORMAL'], bumps(height, mm)))
 # As in the photographs: a hot lump is red over its whole face and its neighbours light the gaps yellow; towards the rim they are dead and black, with a red underside at most.
 shade = ease(.38, .05, ao); heat = ease(1.0, .15, mid + .22 * cloud(at + 3, .045)); live = heat * ease(-.1, .55, own * .8 + heat * .55 - .35)
-fire = np.where(lump > .5, live * (.40 + .13 * np.clip(cloud(H, .012, 2), -1, 1) + .08 * np.clip(tone, -1, 1)) * (1 - .75 * ash) * (1 - .25 * ease(.4, 1, up)) + heat * shade * .62 + heat * checks * .38 + .10 * ease(-.2, -.9, up) * ease(1.1, .6, mid), heat * .85 * ease(.42, .04, blur(ao, 2, 2)) * ease(.95, .5, mid) * (.6 + .4 * np.clip(.5 + .6 * cloud(H, .02, 1), 0, 1))); fire = np.clip(fire, 0, 1) * ~miss
+fire = np.where(lump > .5, live * (.46 + .13 * np.clip(cloud(H, .012, 2), -1, 1) + .08 * np.clip(tone, -1, 1)) * (1 - .75 * ash) * (1 - .25 * ease(.4, 1, up)) + heat * shade * .72 - live * checks * .12 + .10 * ease(-.2, -.9, up) * ease(1.1, .6, mid), heat * .85 * ease(.42, .04, blur(ao, 2, 2)) * ease(.95, .5, mid) * (.6 + .4 * np.clip(.5 + .6 * cloud(H, .02, 1), 0, 1))); fire = np.clip(fire, 0, 1) * ~miss
 k = mask(np.clip(ao * (1 - .5 * checks), 0, 1), np.clip(.07 + .22 * (1 - ash) * lump * (.6 + .4 * np.clip(fibre, -1, 1)), .03, .4)); k[..., 2] = fire; save('coal_m.png', k); print('COAL PICTURES', flush=True)
 
 # ---------------------------------------------------------------- into the game
@@ -113,11 +113,15 @@ for name, x in (('coals_raked', 0), ('coals', 1)):
 # The floor of the hearth, a metre wide: pale ash in the middle, soot and scorched earth towards the stones, crumbs of char trodden in.
 v = [(0, 0)] + [(i / 14 * .5 * math.cos(k * TAU / 40), i / 14 * .5 * math.sin(k * TAU / 40)) for i in range(1, 15) for k in range(40)]; v = np.array(v); at = lambda i, k: 1 + (i - 1) * 40 + k % 40; f = [(0, at(1, k), at(1, k + 1)) for k in range(40)] + [(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)) for i in range(1, 14) for k in range(40)]
 o = mesh('ash', np.c_[v, ground('ash', v[:, 0], v[:, 1])], f, [tuple(.5 + v[i] * .98) for q in f for i in q], ['ash'], sharp=180); export('ash', [o] + [thinned(o, 'ash', n) for n in (400, 100)])
-n = lambda *r: noise(rng, (N, N), *r); y, x = (.5 - (np.mgrid[0:N, 0:N] + .5) / N) / .98; x = -x; r = np.hypot(x, y) + .035 * n(260, 260) + .012 * n(60, 60); pale = ease(.42, .20, r); earth = ease(.37, .47, r)
-c = mix(np.array((.030, .027, .025)) * (1 + .25 * n(40, 40) + .2 * n(4, 4))[..., None], np.array((.075, .056, .040)) * (1 + .2 * n(30, 30) + .2 * n(3, 3))[..., None], earth); drift = np.clip(pale * (.86 + .05 * n(120, 80) + .07 * n(14, 10) + .07 * n(4, 4) + .07 * n(1.3, 1.3)) + .22 * ease(.6, 1.6, n(50, 40)), 0, 1); c = mix(c, bone * (1.02 + .06 * n(3, 3) + .07 * n(30, 30))[..., None], drift); h = 1.0 * n(50, 42) + .7 * n(17, 14) + .28 * n(5, 5) + .10 * n(1.5, 1.5); c = c * (1 + .10 * n(17, 14))[..., None]
+n = lambda *r: noise(rng, (N, N), *r); y, x = (.5 - (np.mgrid[0:N, 0:N] + .5) / N) / .98; x = -x; r = np.hypot(x, y) + .035 * n(260, 260) + .012 * n(60, 60); raw = np.hypot(x, y); worn_ = .045 * n(45, 45) + .030 * n(11, 11) + .018 * n(3, 3)
+earth = ease(-.055, .060, raw - .415 + worn_ + .012 * n(1.3, 1.3)); soot = ease(.03, -.03, raw - .165 + worn_ * .8)   # brown earth breaks through at the rim; under the coals all is black dust
+c = np.array((.25, .24, .228)) * (1 + .09 * n(60, 60) + .06 * n(20, 16) + .07 * n(6, 6) + .10 * n(1.2, 1.2))[..., None]; h = 1.6 * n(50, 42) + 1.1 * n(17, 14) + .30 * n(6, 6) + .12 * n(1.5, 1.5)
+for count, share, tall in ((70, .10, .5), (120, .16, .3), (220, .22, .16)):   # flakes, one over the other, white to dark
+    d, seam, own = cells(rng, N, count, count, 1020); on = ease(.1, .5, seam + .25 * n(2, 2)) * (own < share); tone = .72 + .62 * ((own * 7919) % 1); c = mix(c, np.array((.25, .243, .233)) * tone[..., None] * (1 + .10 * n(2, 2))[..., None], on * .55); h += on * tall
+c = mix(c, np.array((.085, .058, .038)) * (1 + .25 * n(20, 20) + .30 * n(2.5, 2.5))[..., None].clip(.3, 2), earth * .93); c = mix(c, np.array((.030, .028, .027)) * (1 + .4 * n(3, 3))[..., None].clip(.4, 3), soot * .9); drift = 1 - earth
 # Crumbs of char lie thick near the coals, in drifts.
 for count, big, share in ((60, 3.6, .07), (125, 1.7, .12)):
-    d, _, own = cells(rng, N, count, count, 1020); d = d * (1 + .22 * n(9, 9) + .12 * n(3, 3)); q = ease(1, .8, d / np.maximum(big * (.5 + own * .5 / share), .01)) * (own < share * np.clip(1.6 * ease(.36, .14, r) + .8 * n(90, 90) * ease(.45, .3, r), 0, 2)); c = mix(c, np.array((.016, .015, .015)) * (1 + .5 * n(3, 3))[..., None].clip(.4, 3), q * (.92 - .5 * ease(.2, 1.2, n(12, 12)) * drift)); h += q * big * .16
+    d, _, own = cells(rng, N, count, count, 1020); d = d * (1 + .22 * n(9, 9) + .12 * n(3, 3)); q = ease(1, .8, d / np.maximum(big * (.5 + own * .5 / share), .01)) * (own < share * np.clip(2 * ease(.27, .17, raw) + .9 * n(60, 60) * ease(.42, .25, raw), 0, 2)); c = mix(c, np.array((.016, .015, .015)) * (1 + .5 * n(3, 3))[..., None].clip(.4, 3), q * (.92 - .5 * ease(.2, 1.2, n(12, 12)) * drift)); h += q * big * .16
 save('ash_d.jpg', srgb(np.clip(c, 0, 1))); save('ash_n.jpg', bumps(h, (1020 / N, 1020 / N)))
 
 if 'look' in args:

@@ -51,23 +51,35 @@ Shader "WildCamping/Flame"
             Tags { "LightMode" = "ForwardOnly" }
             Cull Front ZWrite Off ZTest Always
             Blend One OneMinusSrcAlpha
+            // It writes no motion, so the upscaler took its old places for its new ones and left a grid in the fast tongues: ExcludeFromTUAndAA (HDStencilUsage) makes it take what is there now.
+            Stencil { WriteMask 2 Ref 2 Comp Always Pass Replace }
 
             HLSLPROGRAM
             #define SKIN 0.1
             // The lit soot of a flame is a thin skin round burning gas: folds seen edge-on are bright lines, a fold seen flat is clear.
             // Above 0 is inside the flame. Both noises stretch and gather speed with the root of the height, as hot air does, so licks grow long and tear off by themselves.
-            float Field(float3 p, float tall, float wide, float2 held)
+            float2 Lean(float y, float tall) { return _Fire.zw * y * (0.4 + 0.6 * y / tall); }
+
+            // How the air rolls the flame sideways. Each noise drifts through the other at its own pace, so what comes round again in height is never the same.
+            float2 Roll(float3 p, float tall)
+            {
+                float y = max(p.y, 0);
+                p.xz -= Lean(y, tall);
+                float3 q = float3(p.x * 0.6 + 0.31, sqrt(y + 0.03) * 0.5 - _FireTime * 0.8, p.z * 0.6);
+                return (float2(Grain(q + float3(_FireTime * 0.07, 0, 0)), Grain(q + float3(-0.31, 0.13, 0.52 + _FireTime * 0.05))) - 0.5) * (0.03 + 0.3 * y);
+            }
+
+            float Field(float3 p, float2 roll, float tall, float wide, float2 held)
             {
                 float y = max(p.y, 0), h = y / tall, up = sqrt(y + 0.03);
-                p.xz -= _Fire.zw * y * (0.4 + 0.6 * h);
-                // Each drifts sideways through the noise at its own pace, so what comes round again in height is never the same.
-                float3 q = float3(p.x * 0.6 + 0.31, up * 0.5 - _FireTime * 0.8, p.z * 0.6);
-                float2 roll = float2(Grain(q + float3(_FireTime * 0.07, 0, 0)), Grain(q + float3(-0.31, 0.13, 0.52 + _FireTime * 0.05))) - 0.5;
-                p.xz += roll * (0.03 + 0.3 * y);
-                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h)));
+                p.xz += roll - Lean(y, tall);
+                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h))), most = 0.35 - 0.9 * away * away - 1.7 * h;
+                if (most < -1.95) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.6 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
+                most += big * 2.6;
+                if (most < -0.65) return most;
                 float fine = Grain(float3(p.x * 3.1 + 0.4, up * 1.05 - _FireTime * 1.4, p.z * 3.1 + _FireTime * 0.17)) - 0.5;
-                float d = big * 2.6 + fine * 0.6 + 0.35 - 0.9 * away * away - 1.7 * h;
+                float d = most + fine * 0.6;
                 if (_Held.w > 0) d -= 0.7 * (1 - saturate(length(p.xz - held) / 0.3)); // low under and beside a fish that roasts
                 return d;
             }
@@ -84,17 +96,22 @@ Shader "WildCamping/Flame"
                 float top = min(tall * 1.15, _Box.y), wide = 0.1 + 0.12 * saturate(_Fire.x);
                 float3 from, ray; float near, far;
                 if (!Enter(i, float3(wide + 0.07 + abs(_Fire.zw) * top, top).xzy, from, ray, near, far)) discard;
-                const int steps = 30;
+                // Thirty steps from a seat by the fire, ten from 8 m on, where a tongue is a few points wide.
+                int steps = clamp(75 / max(near, 0.1), 10, 30);
                 float stride = (far - near) / steps, t = near, light = 0;
                 float3 eyeAt = GetAbsolutePositionWS(GetCurrentViewPosition());
                 float2 held = (_Held.xyz - (eyeAt - from)).xz;
-                float was = Field(from + ray * t, tall, wide, held);
+                // The rolling is broad and slow: read every third step and drawn straight between.
+                float2 roll = Roll(from + ray * t, tall), next = roll;
+                float was = Field(from + ray * t, roll, tall, wide, held);
                 for (int n = 0; n < steps; n++)
                 {
+                    if (n % 3 == 0) { roll = next; next = Roll(from + ray * (t + stride * 3), tall); }
                     t += stride;
                     float3 p = from + ray * t;
-                    float now = Field(p, tall, wide, held), step_ = now - was, middle = clamp((now + was) * 0.5 / SKIN - 1, -9, 9);
+                    float now = Field(p, lerp(roll, next, (n % 3 + 1) / 3.0), tall, wide, held), step_ = now - was, middle = clamp((now + was) * 0.5 / SKIN - 1, -9, 9);
                     float skin = abs(step_) > 0.01 ? (Sum(now) - Sum(was)) / step_ : 1 / (cosh(middle) * cosh(middle)) + (middle > -1 ? 0.09 : 0);
+                    skin = max(skin, 0); // rounding in tanh over a short step: light below 0 is no number to pow
                     was = now;
                     // Clear at the root, where the gas has only begun to burn, and gone well below the top of the box.
                     float root = smoothstep(0.02, 0.11, p.y);
@@ -109,8 +126,12 @@ Shader "WildCamping/Flame"
                     light += skin * stride;
                 }
                 // As a photograph set for the surroundings shows it: red-orange where thin, yellow where several folds lie behind each other, never white.
-                float thick = 1 - exp(-light * 26);
+                float thick = saturate(1 - exp(-light * 26)); // one pixel that is no number blackens the whole picture
+                if (thick < 0.004) discard; // and no mark for the upscaler
                 float3 colour = pow(thick, 0.8) * float3(1, 0.04 + 0.54 * pow(thick, 1.5), 0);
+                // By daylight (dusk at 19 h is 8 EV, a clear noon 13.6) the thin parts are lost against what is lit behind them: pale yellow-orange, strong only where folds lie together or before dark wood.
+                float bright = smoothstep(9, 12.5, -log2(1.2 * GetCurrentExposureMultiplier() + 1e-9));
+                colour = lerp(colour, 1.2 * thick * thick * float3(1, 0.2 + 0.24 * thick, 0.01 + 0.05 * thick), bright);
                 // Its brightness hardly follows the eye: always over what it lights, by night without burning out, by day pale.
                 return float4(colour * 1.45 * pow(26000 * GetCurrentExposureMultiplier() + 1e-6, 0.13), thick * 0.03); // a flame is light, not a veil over what is behind it
             }

@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 /// Pictures of the camp and the boat as they are now, without building the world: Tools/unity.sh CampLook.Shoot "CAMP LOOKED". The scene is not saved.
 /// Logs/look/views.txt, five lines a run at most: <picture> <hour> <lens> <thing in the scene> <eye x y z from it> <look at x y z from it>. An hour of 24 or more is lit by the lantern.
-/// A picture named burn<seconds>... has the fire lit and fed with three logs so long before; with "rake" in its name, coals are raked out to where it looks.
+/// A picture named burn<seconds>... has the fire lit and fed with three logs so long before; with "bare" in its name the flames are left out; with "rake", coals are raked out to where it looks.
 /// Logs/look/remake.txt: models of Assets/Art/Camp whose prefabs are made anew first.
 public static class CampLook
 {
@@ -81,6 +81,7 @@ public static class CampLook
                     if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
                 }
             }
+            if (w[0].Contains("bare")) foreach (var r in fire.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.shader.name.EndsWith("Flame")) r.enabled = false;
             // A scene from before these were built.
             if (GameObject.Find("camp_tarp") is { } tent) (tent.GetComponentInChildren<ClothShade>() is var shade && shade ? shade : CampBuilder.Shade(tent.transform)).Follow();
             if (w[3] == "camp_bag") CampBuilder.Lay(thing.transform);

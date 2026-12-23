@@ -100,6 +100,7 @@ public static class StoneBuilder
         stone.scrapes = SoundBuilder.Takes("Steps/cliff");
         stone.pats = SoundBuilder.Takes("Camp/lay");
         stone.bites = SoundBuilder.Takes("Camp/bite");
+        CampBuilder.Soot(); // the ring is measured above as it was laid
         AssetDatabase.SaveAssets();
         Debug.Log($"STONE ADDED {top - CampBuilder.OnGround(at).y:0.000} m over the ground, coals {heap}, waits {away:0.00} m away");
     }

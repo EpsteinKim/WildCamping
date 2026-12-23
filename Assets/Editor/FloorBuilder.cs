@@ -98,10 +98,41 @@ public static class FloorBuilder
     /// Turf gives way to needles as far as the boughs of a fir reach. Paths, stones and rock keep their share.
     static void Paint(TerrainData data)
     {
+        var shade = Under(data, data.treeInstances);
+        Share(data, (j, i, litter, soil) => Mathf.Max(litter, shade[j, i] * soil));
+    }
+
+    /// Turf again where firs were felled after Paint and no other reaches: else brown discs lie in the open meadow with no tree to them.
+    public static void Regrow(TerrainData data, TreeInstance[] before)
+    {
+        float[,] was = Under(data, before), now = Under(data, data.treeInstances);
+        Share(data, (j, i, litter, soil) => was[j, i] > now[j, i] ? Mathf.Min(litter, now[j, i] * soil) : litter);
+    }
+
+    /// Divides anew what a cell has of turf and needles together.
+    static void Share(TerrainData data, System.Func<int, int, float, float, float> litter)
+    {
+        int res = data.alphamapResolution;
+        var paint = data.GetAlphamaps(0, 0, res, res);
+        Parallel.For(0, res, j =>
+        {
+            for (int i = 0; i < res; i++)
+            {
+                float soil = paint[j, i, Grass] + paint[j, i, Litter];
+                paint[j, i, Litter] = litter(j, i, paint[j, i, Litter], soil);
+                paint[j, i, Grass] = soil - paint[j, i, Litter];
+            }
+        });
+        data.SetAlphamaps(0, 0, paint);
+    }
+
+    /// How deep each cell of the paint lies under these firs.
+    static float[,] Under(TerrainData data, TreeInstance[] trees)
+    {
         int res = data.alphamapResolution;
         float cell = data.size.x / res;
         var shade = new float[res, res];
-        foreach (var t in data.treeInstances)
+        foreach (var t in trees)
         {
             if (t.prototypeIndex >= 3) continue;
             float reach = GroundCover.Boughs[t.prototypeIndex] * t.widthScale, x = t.position.x * res, z = t.position.z * res;
@@ -110,16 +141,6 @@ public static class FloorBuilder
                 for (int i = Mathf.Max(0, (int)x - far); i <= Mathf.Min(res - 1, (int)x + far); i++)
                     shade[j, i] = Mathf.Max(shade[j, i], GroundCover.Shade(new Vector2(i + 0.5f - x, j + 0.5f - z).magnitude * cell, reach));
         }
-        var paint = data.GetAlphamaps(0, 0, res, res);
-        Parallel.For(0, res, j =>
-        {
-            for (int i = 0; i < res; i++)
-            {
-                float soil = paint[j, i, Grass] + paint[j, i, Litter];
-                paint[j, i, Litter] = Mathf.Max(paint[j, i, Litter], shade[j, i] * soil);
-                paint[j, i, Grass] = soil - paint[j, i, Litter];
-            }
-        });
-        data.SetAlphamaps(0, 0, paint);
+        return shade;
     }
 }

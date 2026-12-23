@@ -697,7 +697,7 @@ public static class PlacesBuilder
             for (int i = 0; i < 32 && lake == null; i++)
             {
                 var p = camp + Way(i * 11.25f) * r;
-                if (Y(p.x, p.y) is < -0.15f or > 0.8f) continue;
+                if (Y(p.x, p.y) is < 0.03f or > 0.8f) continue; // dry feet; a step back from a wet place would bring the cast into water too shallow
                 bool Good(float turn) => Y(p.x + Way(turn).x * 4, p.y + Way(turn).y * 4) < -0.1f
                     && new[] { -20, 0, 20 }.All(t => new[] { 23, 27, 31 }.All(far => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Y(p.x + Way(turn + t).x * far, p.y + Way(turn + t).y * far), hour = 12 })))
                     && !trees.Any(t => Flat(At(t)) - p is var o && Vector2.Dot(o, Way(turn)) is > -2 and < 16 && Mathf.Abs(o.x * Way(turn).y - o.y * Way(turn).x) < 4);
@@ -706,7 +706,6 @@ public static class PlacesBuilder
             }
         static Vector2 Way(float turn) => new(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad));
         if (lake is not { } shore) throw new System.Exception("no shore to fish from near the tent");
-        while (Y(shore.at.x, shore.at.y) < 0.03f) shore.at += (camp - shore.at).normalized * 0.25f; // dry feet, but no further: a short cast from there just reaches the 1.6 m fish ask for
         var still = Brook.Down.Last(k => k.deep > 0.7f);
         return new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), ("brook stand", Bank(still, camp, 1.1f), still.at, "falls"), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
     }
@@ -791,6 +790,15 @@ public static class PlacesBuilder
             }
         }
         // Trodden by those who fish, from the water to the path, widest where they stand; there a forked stick is left in the ground for the rod.
+        // Where the way up the brook bends most, some have cut the corner.
+        var bends = ways["falls"];
+        float Off(int i) { var (a, b) = (bends[i - 7], bends[i + 7]); return Mathf.Abs(Vector2.Dot(bends[i] - a, Vector2.Perpendicular((b - a).normalized))); }
+        bool Meadow(Vector2 p) { int res = paint.GetLength(0); return paint[(int)((p.y / Landscape.Size + 0.5f) * res), (int)((p.x / Landscape.Size + 0.5f) * res), 0] > 0.5f; } // over gravel nothing would be seen of it
+        int bend = Enumerable.Range(10, bends.Count - 20).Where(i => Off(i) < 3 && Meadow((bends[i - 7] + bends[i + 7]) / 2)).OrderByDescending(Off).First();
+        var chord = (from: bends[bend - 7], to: bends[bend + 7]);
+        int strides = Mathf.CeilToInt((chord.to - chord.from).magnitude);
+        Lay("cut", Enumerable.Range(0, strides + 1).Select(i => Vector2.Lerp(chord.from, chord.to, i / (float)strides)).ToList(), dirt, new(), bare, new());
+        log.Write($"| cut {bends[bend]} by {Off(bend):0.0} m ");
         foreach (var (name, at, water, from) in Stands(camp))
         {
             var joins = ways[from].OrderBy(p => (p - at).sqrMagnitude).First();
@@ -902,7 +910,7 @@ public static class PlacesBuilder
                 Vector3 rim = points[row * 7 + side], middle = points[row * 7 + 3];
                 var p = Flat(rim) + Flat(rim - middle).normalized * Any(-0.1f, 0.15f);
                 if (Y(p.x, p.y) < 0.35f || middles.Any(m => m.way != Way(path) && (m.at - p).sqrMagnitude < 1)) continue;
-                put.Add((row, own.Next(3), Matrix4x4.TRS(On(p, -0.05f), Quaternion.Euler(Any(-9, 9), Any(0, 360), Any(-9, 9)), Vector3.one * Any(0.8f, 1.25f))));
+                put.Add((row, own.Next(3), Matrix4x4.TRS(On(p, -0.065f), Quaternion.Euler(Any(-9, 9), Any(0, 360), Any(-9, 9)), Vector3.one * Any(0.8f, 1.25f))));
             }
             sum += put.Count;
             // In pieces of some 30 m, or a whole path would be drawn as finely as its nearest stone.
@@ -950,7 +958,7 @@ public static class PlacesBuilder
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
                     float half = 0.2f + 0.3f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
                     // Widest where it leaves the fire: there one has to see it. And where people stand to fish.
-                    half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
+                    if (name == "cut") half = 0.15f; else half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
                     float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 3f); // begins and ends in the grass, not with a cut
                     float gap = i is > 20 and < 200 ? Mathf.Clamp01(3.5f - Mathf.Abs((i - Cairn) % CairnsApart - (CairnsApart - 4))) : 0; // six metres or so before every cairn but the first
                     for (int a = 0; a < across; a++)

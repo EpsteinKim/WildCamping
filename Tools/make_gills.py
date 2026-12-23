@@ -8,7 +8,7 @@ import numpy as np
 args = sys.argv[sys.argv.index('--') + 1:]
 folder = os.path.abspath(args[0])
 # Where the rear edge of the gill cover lies, from the snout, in body lengths (head towards -Y in Blender, one metre long). Read off the painted heads in make_fish.py and the scans.
-EDGE = {'trout': .205, 'minnow': .215, 'char': .21, 'catfish': .2, 'masu': .21, 'lenok': .21, 'mandarin': .31, 'carp': .245, 'crucian': .25, 'smelt': .205, 'taimen': .205}
+EDGE = {'trout': .205, 'minnow': .215, 'char': .21, 'catfish': .2, 'masu': .21, 'lenok': .21, 'mandarin': .31, 'carp': .245, 'crucian': .25, 'smelt': .205, 'taimen': .243}
 
 def ramp(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 

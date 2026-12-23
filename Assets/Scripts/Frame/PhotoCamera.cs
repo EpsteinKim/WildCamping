@@ -49,7 +49,7 @@ public class PhotoCamera : MonoBehaviour
     {
         if (!walker.enabled || walker.HandsFull && !Busy) return false;
         if (TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return false;
-        return !TryGetComponent<Angler>(out var angler) || angler.Sim == null || angler.Sim.Fish == FishState.None && !angler.Kneeling;
+        return !TryGetComponent<Angler>(out var angler) || angler.Sim == null || !angler.Kneeling && (angler.Sim.Fish == FishState.None || angler.Laid);
     }
 
     void Update()

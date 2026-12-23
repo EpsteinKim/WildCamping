@@ -57,9 +57,9 @@ public partial class Angler
         {
             float from = Flat(transform.position - layButt).magnitude;
             wander = Mathf.Max(wander, from);
-            if (from < 1.5f) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
-            bool back = wander > 1.6f && from < 0.8f;
-            if (pressed || Reel || back || Rower.Under || from < 1.5f && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
+            bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
+            if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }
@@ -94,7 +94,7 @@ public partial class Angler
     /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile.
     public bool Engaged => Fighting || Holding || Kneeling;
     /// The rod can be put away for another.
-    public bool Idle => isActiveAndEnabled && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
+    public bool Idle => isActiveAndEnabled && !Elsewhere && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
 
     Transform onHook;
     Threaded threaded;

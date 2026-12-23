@@ -9,5 +9,6 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  knob=(Pinch(.0100,.0125,(-.25,-.55,.8),(-.2,-.8,-.6),1.,('index','middle'),(-62,-112)),(-.012,-.075,.095)),
  flyknob=(Pinch(.0048,.008,(-.25,-.55,.8),(-.2,-.8,-.6),1.,('index','middle'),(-70,-110)),(-.012,-.075,.095)))
+CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,75,100,60],middle=[0,80,100,60],ring=[0,82,98,55],little=[0,82,95,50],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
-for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=-1,top=-2.6),None)
+for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=-1,top=-2.6,over=r<=10),None,CLOSED if r<=10 else dict(START,at=[.45,.065,0,0,90,.2],thumb=[.35,-.6,0,20,15,0]))

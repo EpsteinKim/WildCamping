@@ -5,7 +5,7 @@ G=json.load(open(S+'/out/grips.json')); n=lambda x,d=4:f'{round(float(x),d)+0:g}
 def made(name,up=False):
     X={k:np.array(v) for k,v in G[name].items() if k!='cost'}; g=JOBS[name][0]; T,W=g.place(X['at']); P=pose(X)
     if up: Z=axis((0,0,1),90-math.degrees(math.atan2(T[1,1],T[0,1]))); T,W=Z@T,Z@W
-    aim=P['thumb'][0]; s=[0]+[X[f][0]*30 for f in F[1:]]; b=[x for f in F for x in P[f][1]]
+    aim=P['thumb'][0]; s=[P['thumb'][2]]+[X[f][0]*30 for f in F[1:]]; b=[x for f in F for x in P[f][1]]
     return f'Made({vec(W)}, {vec(T[:,2])}, {vec(T[:,1])}, {vec((-aim[0],aim[1],aim[2]),3)}, '+', '.join(n(x,1) for x in s+b)+')'
 t='''using UnityEngine;
 

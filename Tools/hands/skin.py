@@ -42,7 +42,7 @@ log('masks')
 kn=sum(spot(J[n][1]+np.array((0,0,1))*.006,.0085) for n in F)+.8*sum(spot(J[n][2]+np.array((0,0,1))*.005,.0065) for n in F)+1.0*sum(spot(J[n][0]+np.array((0,0,1))*.012,.011) for n in F[1:])
 tips=sum(spot(J[n][3],.012) for n in F); pads=spot(np.array((.035,-.045,-.03)),.026)+.8*spot(np.array((-.03,-.04,-.03)),.026)+.7*sum(spot(J[n][0]+np.array((0,-.006,-.018)),.011) for n in F[1:])
 # ---- the photograph without its light: only what differs from the skin a centimetre around it
-ok=H*(scn.mean(-1)>.03); ls=np.log(np.clip(scn,.02,1)); g=ls.mean(-1); lo_=mblur(ls,6*mm,ok); rat=ls-lo_; e=np.abs(g-mblur(g,.7*mm,ok)); tear=np.clip(mblur((e>.16).astype(np.float32),2.6*mm)*9,0,1); bad=.9*spot(np.array((.034,-.012,-.018)),.024)+.6*spot(np.array((.045,-.035,-.03)),.016)*(1-seam); wristy=ramp(pos[...,1],-.012,.004); keep=ok*(1-tear)*(1-.6*wristy)*(1-np.clip(bad,0,1)); log('photo',tear.mean())
+ok=H*(scn.mean(-1)>.03); ls=np.log(np.clip(scn,.02,1)); g=ls.mean(-1); lo_=mblur(ls,6*mm,ok); rat=ls-lo_; e=np.abs(g-mblur(g,.7*mm,ok)); tear=np.clip(mblur((e>.16).astype(np.float32),2.6*mm)*9,0,1); bad=1.0*spot(np.array((.004,-.040,-.035)),.017)*(1-seam)+.9*spot(np.array((.034,-.012,-.018)),.024)+.6*spot(np.array((.045,-.035,-.03)),.016)*(1-seam); wristy=ramp(pos[...,1],-.012,.004); keep=ok*(1-tear)*(1-.6*wristy)*(1-np.clip(bad,0,1)); log('photo',tear.mean())
 rat=np.clip(rat,-.36,.24)*keep[...,None]; grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
 # ---- colour, linear-ish mixing in sRGB values
 def C(*c): return np.array(c,np.float32)/255
@@ -82,8 +82,9 @@ def done(r):
     return _d[r]
 col=fill(np.clip(col,0,1),None); smooth=fill(np.clip(smooth,0,1),None); nrm=np.where(hit[...,None],nrm,np.array((0,0,1.)))
 def save(name,a,kind='JPEG',srgb=False):
-    j=bpy.data.images.new(name,SIZE,SIZE,alpha=kind=='PNG'); j.colorspace_settings.name='sRGB' if srgb else 'Non-Color'; o=np.ones((SIZE,SIZE,4),np.float32); o[...,:a.shape[2]]=np.clip(a,0,1); j.pixels.foreach_set(o.ravel()); j.file_format=kind; j.filepath_raw=f'{S}/tex/{name}.'+('png' if kind=='PNG' else 'jpg'); j.save(quality=94) if kind=='JPEG' else j.save()
-save('skin_d',col,srgb=True); save('skin_n',nrm*.5+.5); save('skin_m',np.stack([np.zeros_like(h),ao,1-.35*np.clip(noise(.02,68),0,1)*(1-nailm),smooth],-1),'PNG'); t=fill(thick,None); save('skin_t',np.repeat(t[...,None],3,-1)); log('done',col[hit].mean(0))
+    N=SIZE if name=='skin_w' else SIZE//2; a=np.clip(a,0,1) if N==SIZE else np.clip(a,0,1).reshape(N,2,N,2,-1).mean((1,3))   # kept at half the size it is worked out in: 54 px/cm
+    j=bpy.data.images.new(name,N,N,alpha=kind=='PNG'); j.colorspace_settings.name='sRGB' if srgb else 'Non-Color'; o=np.ones((N,N,4),np.float32); o[...,:a.shape[2]]=a; j.pixels.foreach_set(o.ravel()); j.file_format=kind; j.filepath_raw=f'{S}/tex/{name}.'+('png' if kind=='PNG' else 'jpg'); j.save(quality=94) if kind=='JPEG' else j.save()
+save('skin_d',col,srgb=True); save('skin_n',nrm*.5+.5); save('skin_m',np.stack([np.zeros_like(h),ao,1-.35*np.clip(noise(.02,68),0,1)*(1-nailm),smooth],-1),'PNG'); log('done',col[hit].mean(0))
 
 # ---- water on it: a film and small drops, 4 cm a tile, for HDRP's detail map (red: darker, green and alpha: slope, blue: smoother). Hands.cs turns it up and lets it dry.
 n=1024; px=.04/n; w=np.zeros((n,n),np.float32); q=np.random.default_rng(9)

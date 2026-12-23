@@ -2,8 +2,8 @@ import sys,os,math,numpy as np,bpy
 # The sleeve's own pictures: a twill of 1.2 mm, hem and seam with their stitches, creases, worn edges, and shade in the folds. u once round (30 cm), v from the hem up (as in export.py).
 S=os.environ['HANDS_WORK']; OUT=sys.argv[sys.argv.index('--')+1]; W,H=2048,4096; ROUND,LONG=.30,.585; rng=np.random.default_rng(7)
 def read(p): i=bpy.data.images.load(p); i.colorspace_settings.name='Non-Color'; i.scale(W,W); w,h=i.size; a=np.empty(w*h*4,np.float32); i.pixels.foreach_get(a); return a.reshape(h,w,4)[...,:3]
-def save(name,a,q=93):
-    i=bpy.data.images.new(name,W,H,alpha=a.shape[2]==4); i.colorspace_settings.name='Non-Color'; p=np.ones((H,W,4),np.float32); p[...,:a.shape[2]]=np.clip(a,0,1); i.pixels.foreach_set(p.ravel()); jpg=a.shape[2]==3
+def save(name,a,q=93):   # worked out at twice the size it is kept in, 34 px/cm
+    a=np.clip(a,0,1).reshape(H//2,2,W//2,2,-1).mean((1,3)); i=bpy.data.images.new(name,W//2,H//2,alpha=a.shape[2]==4); i.colorspace_settings.name='Non-Color'; p=np.ones((H//2,W//2,4),np.float32); p[...,:a.shape[2]]=a; i.pixels.foreach_set(p.ravel()); jpg=a.shape[2]==3
     i.file_format='JPEG' if jpg else 'PNG'; i.save(filepath=f"{OUT}/{name}.{'jpg' if jpg else 'png'}",quality=q)
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def noise(nu,nv):   # smooth, closed round the sleeve
@@ -19,15 +19,20 @@ SEAM=.62*ROUND; h+=.0006*(ramp(u,SEAM-.0055,SEAM-.0048)-ramp(u,SEAM+.0048,SEAM+.
 near=np.exp(-((v-.06)/.07)**2)+.8*np.exp(-((v-.25)/.06)**2)+.07; flat=ramp(v,HEM,HEM+.012)
 for nu,nv,amp in ((9,26,.00055),(17,52,.00032),(34,110,.00014)):
     n=noise(nu,nv)+.4*noise(nu*2,nv*2); r=np.exp(-np.abs(n)*4.5); h+=amp*r*near*flat*np.clip(noise(5,11)+.6,0,1.4); wear+=.30*(r>.75)*(r-.75)*4*near*flat*.5
+# the folds that the game's coarse sleeve leaves out, from the simulated one
+sys.path.insert(0,os.environ['HANDS_CODE']); from coarse import PICK,HALF
+d=np.load(S+'/out/sleeve.npz'); sides,rings=int(d['sides']),int(d['rings']); w=d['v'].reshape(rings,sides,3); rad=np.hypot(w[...,0]-w[...,0].mean(1,keepdims=True),w[...,2]-w[...,2].mean(1,keepdims=True))
+yi=np.clip(v[:,0]/LONG*(rings-1),0,rings-1.001); xi=u[0]/ROUND*sides; i,j=yi.astype(int),xi.astype(int)%sides; p,q=(yi-i)[:,None],(xi%1)[None]; J=(j+1)%sides
+over=lambda a:(a[i][:,j]*(1-p)+a[i+1][:,j]*p)*(1-q)+(a[i][:,J]*(1-p)+a[i+1][:,J]*p)*q
+few=rad[PICK][:,::HALF]; few=np.stack([np.interp(np.arange(sides),np.arange(0,sides+1,HALF),np.append(x,x[0])) for x in few]); few=np.stack([np.interp(np.arange(rings),PICK,few[:,k]) for k in range(sides)],1)
+lost=over(rad-few); print('LOST mm',round(1000*float(np.abs(lost).max()),2)); h=h+lost.astype(np.float32)
 gy,gx=np.gradient(h,LONG/H,ROUND/W); gx=(np.roll(h,-1,1)-np.roll(h,1,1))/(2*ROUND/W)
 tn=read(OUT+'/cloth_n.jpg'); td=read(OUT+'/cloth_d.jpg')
 tile=lambda a:np.concatenate([a,a]); nn=tile(tn)*2-1; k=2.2; n=np.stack([nn[...,0]*k-gx,nn[...,1]*k-gy,np.ones((H,W),np.float32)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); save('sleeve_n',n*.5+.5,95)
 # the folds of the model itself: how deep each place lies against its surroundings
-d=np.load(S+'/out/sleeve.npz'); sides,rings=int(d['sides']),int(d['rings']); w=d['v'].reshape(rings,sides,3); rad=np.hypot(w[...,0]-w[...,0].mean(1,keepdims=True),w[...,2]-w[...,2].mean(1,keepdims=True))
 def soft(a,s):
     n=int(3*s)+1; g=np.exp(-.5*(np.arange(-n,n+1)/s)**2); g/=g.sum(); a=sum(g[i+n]*np.roll(a,i,1) for i in range(-n,n+1)); b=np.pad(a,((n,n),(0,0)),'edge'); return sum(g[i]*b[i:i+a.shape[0]] for i in range(2*n+1))
-deep=soft(rad,5)-soft(rad,.8); yi=np.clip(v[:,0]/LONG*(rings-1),0,rings-1.001); xi=u[0]/ROUND*sides; i,j=yi.astype(int),xi.astype(int)%sides; p,q=(yi-i)[:,None],(xi%1)[None]; J=(j+1)%sides
-deep=(deep[i][:,j]*(1-p)+deep[i+1][:,j]*p)*(1-q)+(deep[i][:,J]*(1-p)+deep[i+1][:,J]*p)*q
+deep=over(soft(rad,5)-soft(rad,.8))
 shade=1-.75*ramp(deep,.0003,.0045); wear+=.35*ramp(-deep,.0008,.004)+.35*(1-ramp(v,.0,.0022))
 weave=td.mean(-1); weave=tile(weave/weave.mean()); weave=1+(weave-1)*1.8; dirt=1-.10*ramp(noise(6,12),.2,1.4)-.18*(1-ramp(v,.0,.03))*np.clip(noise(12,24)*.5+.5,0,1)
 # lint and pilled wool: short pale hairs and small knots, thickest where the cloth rubs

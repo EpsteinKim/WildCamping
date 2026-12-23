@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held MoveFloat MoveFly Places Climb), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig MoveFloat MoveFly Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -206,6 +206,78 @@ public static class HandsCheck
             });
         }
         (Wide, High) = (800, 600);
+    }
+
+    /// The arm by itself in its furthest poses, over the water before the eye: hand from the back and the palm, fist, thumb to little finger, a bar, the wrist both ways, the forearm's turn, the elbow.
+    static void Rig() => Run(() =>
+    {
+        Away();
+        cam.transform.localRotation = Quaternion.Euler(-4, 0, 0);
+        foreach (var a in Of<Arm[]>(hands, "arms")) a.gameObject.SetActive(false);
+        var arm = Of<Arm[]>(hands, "arms")[1];
+        arm.gameObject.SetActive(true);
+        var eye = cam.transform;
+        (Columns, Wide, High) = (4, 640, 640);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var bar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        bar.transform.localScale = new Vector3(0.0256f, 0.11f, 0.0256f);
+        bar.SetActive(false);
+        // `view` turns the hand before the eye: fingers up and the back of the hand towards us at none. `bow`: the wrist to the palm. `turn`: the forearm from the thumb up. `elbow`: how far it is bent.
+        void One(HandPose pose, Quaternion view, float bow = 0, float turn = 0, float elbow = 40, float lens = 24, float aim = 0.09f)
+        {
+            var fore = eye.rotation * view * Quaternion.LookRotation(Vector3.up, Vector3.back);
+            pose.Wrist = eye.position + eye.forward * 0.62f - eye.up * 0.07f;
+            pose.Rotation = fore * Quaternion.Euler(bow, 0, 0);
+            pose.Elbow = pose.Wrist - fore * Vector3.forward * HandShape.Forearm;
+            var thumb = fore * Quaternion.Euler(0, 0, -turn) * Vector3.left;
+            pose.Shoulder = pose.Elbow + (Quaternion.AngleAxis(-elbow, Vector3.Cross(-(fore * Vector3.forward), thumb)) * (fore * Vector3.back) is var up && Vector3.Dot(up, thumb) >= 0 ? up : Quaternion.AngleAxis(elbow, Vector3.Cross(-(fore * Vector3.forward), thumb)) * (fore * Vector3.back)) * HandShape.UpperArm;
+            arm.Pose(pose);
+            bar.transform.SetPositionAndRotation(pose.Wrist, pose.Rotation * Quaternion.Euler(0, 0, 90));
+            Shot(eye.position, pose.Wrist + fore * Vector3.forward * aim, lens);
+        }
+        HandPose Open() { var h = new HandPose(); for (int f = 1; f < 5; f++) (h.Bend[f, 0], h.Bend[f, 1], h.Bend[f, 2]) = (4, 7, 4); return h; }
+        HandPose Closed(float radius) { var h = new HandPose(); Grips.Fist(h, 1, radius); return h; }
+        Quaternion none = Quaternion.identity, palm = Quaternion.Euler(0, 180, 0), side = Quaternion.Euler(0, 90, 0), other = Quaternion.Euler(0, -90, 0);
+        One(Open(), none); One(Open(), palm); One(Open(), side); One(Closed(0.004f), none);
+        One(Closed(0.004f), palm); One(Closed(0.004f), side); One(Closed(0.004f), other); One(Meet(), palm);
+        One(Meet(), Quaternion.Euler(0, 130, 0));
+        bar.SetActive(true);
+        var on = Closed(0.0128f); var (at, held) = (on.Wrist, on.Rotation);
+        void Bar(Quaternion view) { var h = Closed(0.0128f); One(h, view); bar.transform.SetPositionAndRotation(h.Wrist - h.Rotation * Quaternion.Inverse(held) * at, h.Rotation * Quaternion.Inverse(held) * Quaternion.Euler(90, 0, 0)); panels.RemoveAt(panels.Count - 1); Shot(eye.position, h.Wrist + h.Rotation * Vector3.forward * 0.06f, 24); }
+        Bar(none); Bar(palm); Bar(other);
+        bar.SetActive(false);
+        One(Open(), side, 85, 0, 40, 30, 0.02f); One(Open(), side, -70, 0, 40, 30, 0.02f); One(Closed(0.004f), other, 60, 0, 40, 30, 0.02f); One(Open(), none, 85, 0, 40, 30, 0.02f);
+        foreach (float turn in new[] { -90f, 0f, 80f }) One(Open(), none, 0, turn, 60, 44, -0.08f);
+        One(Open(), palm, 0, 80, 60, 44, -0.08f);
+        foreach (float elbow in new[] { 5f, 65f, 100f, 135f }) One(Closed(0.0128f), none, 0, 0, elbow, 62, -0.16f);
+        Sheet("rig");
+        (Columns, Wide, High) = (4, 800, 600);
+    });
+
+    /// Thumb and little finger brought together, the pads against each other, by trial.
+    static HandPose Meet()
+    {
+        var dice = new System.Random(3);
+        var (joints, turns, others, theirs) = (new Vector3[4], new Quaternion[3], new Vector3[4], new Quaternion[3]);
+        HandPose best = null;
+        float least = 1e9f;
+        for (int round = 0; round < 60000; round++)
+        {
+            float wide = round < 20000 ? 1 : 0.12f;
+            float Near(float was, float low, float high) => round < 20000 ? Mathf.Lerp(low, high, (float)dice.NextDouble()) : Mathf.Clamp(was + (high - low) * wide * ((float)dice.NextDouble() - 0.5f), low, high);
+            var h = new HandPose { Cup = Near(best?.Cup ?? 0, 0, 22), Thumb = new Vector3(Near(best?.Thumb.x ?? 0, -0.6f, 0.6f), Near(best?.Thumb.y ?? 0, -1, -0.2f), Near(best?.Thumb.z ?? 0, 0.2f, 1)) };
+            for (int f = 1; f < 4; f++) (h.Bend[f, 0], h.Bend[f, 1], h.Bend[f, 2]) = (6 + 5 * f, 10 + 3 * f, 6);
+            float[] most = { 75, 80, 40 }, thumb = { 25, 45, 40 };
+            for (int j = 0; j < 3; j++) (h.Bend[4, j], h.Bend[0, j]) = (Near(best?.Bend[4, j] ?? 0, 0, most[j]), Near(best?.Bend[0, j] ?? 0, 0, thumb[j]));
+            h.Splay[0] = Near(best?.Splay[0] ?? 0, 0, 65);
+            HandShape.Finger(h, 1, 0, joints, turns);
+            HandShape.Finger(h, 1, 4, others, theirs);
+            Vector3 a = joints[3] - turns[2] * Vector3.forward * 0.008f, b = others[3] - theirs[2] * Vector3.forward * 0.007f, way = b - a;
+            float bad = Mathf.Abs(way.magnitude - 0.0135f) * 300 - Vector3.Dot(turns[2] * Vector3.down, way.normalized) + Vector3.Dot(theirs[2] * Vector3.down, way.normalized) + (h.Bend[4, 0] + h.Bend[4, 1] + h.Bend[0, 0] + h.Bend[0, 1]) * 0.001f;
+            if (bad < least) (least, best) = (bad, h);
+        }
+        Debug.Log($"MEET {least:0.00} cup {best.Cup:0} thumb {best.Thumb}");
+        return best;
     }
 
     /// The float rod: at rest, a turn of the reel, a cast. Each time the view, then close.

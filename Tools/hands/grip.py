@@ -15,11 +15,11 @@ i=np.flatnonzero((R.W[:,H]>.55)&(N0[:,1]<-.3)&(R.v[:,2]<.1))[::3]; PALM=R.v[i]; 
 def aimed(n,splay):
     a=np.array(AIM[n],float); t=math.radians(splay); return np.array((a[0]*math.cos(t)+a[2]*math.sin(t),a[1],a[2]*math.cos(t)-a[0]*math.sin(t)))
 def thumbaim(a,e): return np.array((-math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e)))
-def finger(n,aim,b):
+def finger(n,aim,b,roll=0):
     o=parts[n]; v=o.v
     for j in range(3):
         if o.sh[j] is not None: v=v+o.sh[j]*(min(max(b[j]/FULL[j],0),1.1)**2)
-    T=look(aim,UP(n)); at=o.J[0]; r=o.w[:,3:]*v; pts=[at]
+    T=look(aim,UP(n))@axis((0,0,1),roll); at=o.J[0]; r=o.w[:,3:]*v; pts=[at]
     for j in range(3): T=T@axis((1,0,0),b[j]); G=T@o.rest[j].T; r=r+o.w[:,j:j+1]*((v-o.J[j])@G.T+at); at=at+T[:,2]*o.L[j]; pts.append(at)
     return r,np.array(pts)
 def box(p,c,h): q=np.abs(p-np.asarray(c))-np.asarray(h); return np.linalg.norm(np.maximum(q,0),axis=1)+np.minimum(q.max(1),0)
@@ -27,7 +27,7 @@ SOFT,PRESS=.0026,.0014  # how far flesh may give under the thing, and how far it
 LIM=dict(m=(5,82),p=(0,108),d=(-5,72))
 class Grip:
     """radius(z); solids: more signed distances; along: how much the thumb wants to lie along the bar, below 0 it closes round it against the fingers; at: where on the bar; on: fingers that hold, weight each."""
-    def __init__(s,radius,at,solids=(),top=0,along=2.,span=(-9,9),slope=1.75,roll=(0,45),want=None,thumb=True,back=0): s.order=60; s.back=back; s.radius,s.at,s.solids,s.top,s.along,s.span,s.slope,s.roll,s.want,s.thumb=radius,at,solids,top,along,span,slope,roll,want or {},thumb
+    def __init__(s,radius,at,solids=(),top=0,along=2.,span=(-9,9),slope=1.75,roll=(0,45),want=None,thumb=True,back=0,over=False): s.order=60; s.over,s.pads=over,{}; s.back=back; s.radius,s.at,s.solids,s.top,s.along,s.span,s.slope,s.roll,s.want,s.thumb=radius,at,solids,top,along,span,slope,roll,want or {},thumb
     def d(s,p):
         z=np.clip(p[:,2],*s.span); r=np.hypot(p[:,0],p[:,1])-s.radius(z); e=np.abs(p[:,2]-(s.span[0]+s.span[1])/2)-(s.span[1]-s.span[0])/2
         return np.where(e<0,r,np.hypot(np.maximum(r,0),np.maximum(e,0)))
@@ -43,15 +43,16 @@ class Grip:
         T,W=TW; o=parts[n]
         if n=='thumb': aim=thumbaim(y[0],y[1]); b=y[2:5]
         else: aim=aimed(n,y[0]*30); b=y[1:4]
-        q,pts=finger(n,aim,b); p=q@T.T+W; J=pts@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+3*np.clip(-d-SOFT,0,1).sum()
+        q,pts=finger(n,aim,b,y[5] if n=='thumb' and len(y)>5 else 0); p=q@T.T+W; J=pts@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+3*np.clip(-d-SOFT,0,1).sum()
         for g in s.solids: e=g(p); c+=900*np.clip(-e-.0006,0,1).max()
-        w=s.want.get(n,1.)
+        w=s.want.get(n,1.)*(0 if n=='thumb' and s.over else 1)
+        s.pads[n]=q[o.pad&(o.seg==2)]
         for j in range(3):
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
             c+=w*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else (50,26,70)[j])*abs(k+PRESS*.7)
         if n=='thumb':
             m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(4*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
-            c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+.12*(np.clip(-y[1]-1.0,0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2
+            c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
         else:
             c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/9)**2
             for v,(l,h) in zip(b,LIM.values()): c+=(np.clip(l-v,0,99)**2+np.clip(v-h,0,99)**2)*.02
@@ -59,7 +60,7 @@ class Grip:
         return (c,p,J) if full else (c,J)
     def pair(s,a,Ja,b,Jb):
         def line(J,k0): return np.concatenate([J[k]+(J[k+1]-J[k])*np.linspace(0,.92,7)[:,None] for k in range(k0,3)])
-        r=.0164 if 'thumb' not in (a,b) else .0178; D=np.linalg.norm(line(Ja,0)[5:,None]-line(Jb,0)[None,5:],axis=2); c=np.clip(r-D.min(1),0,.01).sum()*45
+        r=.0164 if 'thumb' not in (a,b) else .0192 if s.over else .0178; D=np.linalg.norm(line(Ja,0)[5:,None]-line(Jb,0)[None,5:],axis=2); c=np.clip(r-D.min(1),0,.01).sum()*(200 if s.over else 45)
         if 'thumb' not in (a,b): c+=.6*np.clip(D.min(1)[-9:]-(.019 if not (s.solids and a=='middle') else .034),0,.05).mean()*30
         return c
     def total(s,X):
@@ -68,20 +69,27 @@ class Grip:
             if n=='thumb' and not s.thumb: continue
             k,J[n]=s.part(n,X[n],TW); c+=k
         for a,b in zip(F[1:],F[2:]): c+=s.pair(a,J[a],b,J[b])+s.order*np.clip(.013-(J[a][1:,2]-J[b][1:,2]),0,1).sum()  # and none crosses its neighbour
+        c+=sum(np.clip(X[b][1]-X[a][1]-16,0,90)**2*.012 for a,b in zip(F[1:],F[2:]))  # knuckles stand in a row, none stays behind by much
+        if s.over:  # the thumb lies across the fingers' middle bones
+            T,W=TW; q=s.pads['thumb']@T.T+W
+            for a,w,r in (('index',250,.0088),('middle',400,.0088)):
+                u=J[a][2]-J[a][1]; t=np.clip((q-J[a][1])@u/(u@u),0,1); c+=w*abs(np.sort(np.linalg.norm(q-J[a][1]-t[:,None]*u,axis=1)-r)[:6].mean()+.0005)
+            for a in F[1:]:  # and the finger ends press into the palm
+                D=np.linalg.norm(s.pads[a][::2,None]-PALM[None,::2],axis=2).min(1); c+=70*abs(np.sort(D)[:5].mean()-.003)
         if s.solids: c+=300*(np.clip(s.at+.0145-J['middle'][1:,2],0,1).max()+np.clip(J['ring'][1:,2]-s.at+.0135,0,1).max())  # the reel's stem goes between these two
         if s.thumb: c+=s.pair('thumb',J['thumb'],'index',J['index'])+s.pair('thumb',J['thumb'],'middle',J['middle'])
         return c
 START=dict(at=[1.75,.06,.0,.0,25,.3],index=[0,45,60,30],middle=[0,55,65,35],ring=[0,60,65,35],little=[0,60,60,35],thumb=[.35,-.45,0,10,5])
-SD=dict(at=[.15,.006,.004,.006,6,.08],index=[.2,10,12,10],middle=[.2,10,12,10],ring=[.2,10,12,10],little=[.2,10,12,10],thumb=[.15,.15,9,9,10])
+SD=dict(at=[.15,.006,.004,.006,6,.08],index=[.2,10,12,10],middle=[.2,10,12,10],ring=[.2,10,12,10],little=[.2,10,12,10],thumb=[.15,.15,9,9,10,12])
 def search(g,n=3000,seed=1,start=None,sd=1.):
     rng=np.random.default_rng(seed); X={k:np.array(v,float) for k,v in (start or START).items()}; t=time.time(); c=g.total(X); st={k:sd for k in X}; keys=list(X)
     for it in range(n):
-        k=keys[rng.integers(len(keys))]; s0=np.array(SD[k]); m=rng.random(len(s0))<.5; m[rng.integers(len(s0))]=True; Y=dict(X); Y[k]=X[k]+rng.normal(size=len(s0))*s0*st[k]*m
+        k=keys[rng.integers(len(keys))]; s0=np.array(SD[k])[:len(X[k])]; m=rng.random(len(s0))<.5; m[rng.integers(len(s0))]=True; Y=dict(X); Y[k]=X[k]+rng.normal(size=len(s0))*s0*st[k]*m
         d=g.total(Y)
         if d<c or rng.random()<math.exp(-(d-c)/(.06*max(1e-3,1-it/n/.7)) if it<n*.7 else -9e9): X,c=Y,d; st[k]=min(1.4,st[k]*1.2)
         else: st[k]=max(.03,st[k]*.96)
     print('GRIP',round(c,3),{k:np.round(v,2).tolist() for k,v in X.items()},round(time.time()-t,1),'s',flush=True); return c,X
-def pose(X): return {n:(aimed(n,X[n][0]*30),list(X[n][1:4])) for n in F[1:]}|{'thumb':(thumbaim(X['thumb'][0],X['thumb'][1]),list(X['thumb'][2:5]))}
+def pose(X): return {n:(aimed(n,X[n][0]*30),list(X[n][1:4])) for n in F[1:]}|{'thumb':(thumbaim(X['thumb'][0],X['thumb'][1]),list(X['thumb'][2:5]),X['thumb'][5] if len(X['thumb'])>5 else 0)}
 def best(g,n,seeds=3,start=None):
     if start is None: start=dict(START,at=[g.slope,.065,0,-.014 if g.solids else 0,min(max(22,g.roll[0]),g.roll[1]),.2])
     return min((search(g,n,s,start) for s in range(1,seeds+1)),key=lambda t:t[0])

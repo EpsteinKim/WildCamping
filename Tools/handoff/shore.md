@@ -54,7 +54,7 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 ## The three rods (2026-12-23, branch rods-1223)
 - `Tools/make_rods.py` makes them in Blender (5.5 min with the baking; `quick look <folder>` 25 s a rod for a first look), `RodBuilder.Make()` puts them together as Assets/Art/Rods/rod_float, rod_lure, rod_fly.prefab, each with a `RodModel`. Order: float, lure, fly.
 - z of the tip ring / where the blank starts to bend: float 3.70 / 0.36, lure 1.99 / 0.285, fly 2.695 / 0.235 m. The hand's middle is at z 0.152 on all three; the grips run on behind z 0.
-- `RodModel.Lay(at, eye)` bends 24 bones; blank and guides are skinned, nothing is rewritten each frame. `guides[]` are the rings' middles, the last is the tip ring. The far blank is thickened to about a pixel, the guides are not.
+- `RodModel.Lay(at, eye)` bends 32 bones, close together at the grip so that the arc starts right above it (reference-rods.md); RodCheck logs ROD BEND (off the curve, steps, corners) and ROD WRONG past the limits. `Bent(point)` tells where a point of the straight rod lies now. Blank and guides are skinned, nothing is rewritten each frame. `guides[]` are the rings' middles, the last is the tip ring. The far blank is thickened to about a pixel, the guides are not.
 - Pictures: `Tools/unity.sh RodCheck.Eye "RODS SEEN"`, `.Close`, `.Rings`. The bend in them is the check's own, not the game's.
 - Not joined to the game yet: Angler needs `public RodModel[] rods` (method), WorldBuilder a call that fills it (main). Until then the old rod shows.
-- Weak: the legs of the reels are nearly black in shade; the fly reel's face is plain; frame time not measured (75 to 128 thousand triangles a rod near the eye, 7 to 13 thousand for reel and grip from some 4 m on).
+- Weak: frame time not measured (77 to 121 thousand triangles a rod near the eye, 7 to 13 thousand for reel and grip from some 4 m on).

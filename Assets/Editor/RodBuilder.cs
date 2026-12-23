@@ -38,9 +38,11 @@ public static class RodBuilder
         var looks = Looks(way);
         var root = new GameObject("rod_" + way);
         var rod = root.AddComponent<RodModel>();
-        (rod.length, rod.free, rod.radii) = (plan.length, plan.free, plan.radii);
+        (rod.length, rod.free) = (plan.length, plan.free);
 
         rod.places = Enumerable.Range(0, RodModel.Bones).Select(i => RodModel.Place(i, plan.free, plan.length)).ToArray();
+        // The plan has the blank's radius at even steps from `free` to the tip.
+        rod.radii = rod.places.Select(z => { float at = Mathf.InverseLerp(plan.free, plan.length, z) * (plan.radii.Length - 1); int i = Mathf.Min((int)at, plan.radii.Length - 2); return Mathf.Lerp(plan.radii[i], plan.radii[i + 1], at - i); }).ToArray();
         Transform New(string name, Transform parent, Vector3 at) { var t = new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = at; return t; }
         rod.bones = rod.places.Select((z, i) => New($"bone_{i:00}", root.transform, new Vector3(0, 0, z))).ToArray();
         rod.fat = rod.bones.Select(b => New("fat", b, default)).ToArray();

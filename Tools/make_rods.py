@@ -118,11 +118,11 @@ def pictures():
         shade[at] = (.5 * noise(rng, (big, N), 60, 60) + .5 * noise(rng, (big, N), 22, 16) + .35 * noise(rng, (big, N), 7, 7))[:H] * .5 + rng.uniform(-.8, .8)
         grain[at] = (noise(rng, (H, N), 2.2, 2.2) + .6 * noise(rng, (H, N), 5, 4))
         # The breathing pores of the bark run through the ring: short dark streaks along the rod, a few of them deep, and specks between.
-        s = noise(rng, (big, N), rng.uniform(16, 34), 3.2)[:H] + .5 * noise(rng, (big, N), 50, 40)[:H]; pore[at] = np.clip((s - rng.uniform(2.1, 2.7)) * 1.6, 0, 1)
-        s = noise(rng, (H, N), 3.2, 4.2); pore[at] = np.maximum(pore[at], np.clip((s - 2.75) * 1.6, 0, 1))
+        s = noise(rng, (big, N), rng.uniform(16, 34), 3.2)[:H] + .5 * noise(rng, (big, N), 50, 40)[:H]; pore[at] = np.clip((s - rng.uniform(1.85, 2.5)) * 1.6, 0, 1)
+        s = noise(rng, (H, N), 3.2, 4.2); pore[at] = np.maximum(pore[at], np.clip((s - 2.45) * 1.6, 0, 1)); s = noise(rng, (H, N), 7, 9); pore[at] = np.maximum(pore[at], np.clip((s - 2.7) * 1.4, 0, .8))
     y = (np.arange(N) % H) / H; seam = np.exp(-((np.minimum(y, 1 - y) * H) / 1.6) ** 2)[:, None] * (.55 + .2 * noise(rng, (N, N), 3, 20))
     light, dark, hole = np.array((.62, .405, .215)), np.array((.40, .235, .12)), np.array((.085, .045, .024))
-    t = np.clip(.42 + .24 * shade + .1 * grain, 0, 1)[..., None]; c = light * (1 - t * .8) + dark * t * .8
+    t = np.clip(.42 + .24 * shade + .17 * grain, 0, 1)[..., None]; c = light * (1 - t * .8) + dark * t * .8
     grime = np.clip(noise(rng, (N, N), 90, 120) * .2 + .22, 0, .7)[..., None]; c = c * (1 - grime * .5); c = c * (1 - seam[..., None] * .35); c = c * (1 - pore[..., None]) + hole * pore[..., None]
     mm = (80 / N, 101.6 / N); height = -.28 * blur(pore, .8, .8) + .012 * grain - .05 * np.clip(seam, 0, 1)
     save('cork_d', srgb(c), True); save('cork_n', bumps(height, mm), False)
@@ -137,7 +137,7 @@ def pictures():
 
 # ---------------------------------------------------------------- paints of the reel and the seat, baked to one set of pictures a rod
 PAINT = {  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
-    'black': ((.012, .012, .014), 0, .74, .25), 'satin': ((.055, .057, .062), 1, .56, .35), 'gun': ((.17, .175, .19), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
+    'black': ((.02, .02, .022), 0, .74, .25), 'satin': ((.055, .057, .062), 1, .56, .35), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
     'gold': ((.60, .43, .19), 1, .76, .25), 'bronze': ((.20, .125, .07), 1, .64, .4), 'rubber': ((.017, .017, .018), 0, .34, 0), 'eva': ((.022, .022, .024), 0, .2, 0), 'wood': ((.13, .055, .022), 0, .80, 0),
     'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.05, .085, .035), 0, .34, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
 def paints(kind):
@@ -313,8 +313,9 @@ def flyreel(frame, spool, z=5):
     p.append(lathe('drag', [(13.4, 0), (13.4, 11.4), (14, 12), (19.4, 12), (20.4, 11.2), (20.8, 9.6), (20.2, 8.6), (20, 0)], frame, 120, 0, C, wave=lambda q, l: -.7 * max(0, math.cos(q * 18)) ** 3 if 13.6 < l < 20.2 else 0, sharp=35)); p.append(lathe('dot', [(19.6, 5), (20.5, 5), (20.8, 4.6), (20.8, 0)], 'gold', 36, 0, C))
     made['reel'] = join('reel', p)
     C0 = C; C = (0, 0, 0); on = lambda a, r, x: (x, math.cos(a) * r, math.sin(a) * r)
-    face = lathe('face', [(-13.4, 0), (-13.4, 33), (-14.2, 34.6), (-14.4, 36), (-14.4, 37.4), (-13.8, 38.2), (-12.4, 38.2), (-11.8, 37.6), (-11.8, 0)], spool, 112, 0)
+    face = lathe('face', [(-13.4, 0), (-13.4, 11), (-12.9, 11.5), (-12.9, 19.2), (-13.5, 19.8), (-13.5, 32.6), (-13.1, 33.2), (-13.1, 33.8), (-14.2, 34.6), (-14.4, 36), (-14.4, 37.4), (-13.8, 38.2), (-12.4, 38.2), (-11.8, 37.6), (-11.8, 0)], spool, 112, 0)
     p = [drill(face, [tube('hole', [(-16, math.cos(a) * 26, math.sin(a) * 26), (-9, math.cos(a) * 26, math.sin(a) * 26)], 6.4, 'dark', 28, (0, 1, 0)) for a in np.arange(8) * TAU / 8 + TAU / 16] + [tube('hole', [(-16, math.cos(a) * 16, math.sin(a) * 16), (-9, math.cos(a) * 16, math.sin(a) * 16)], 2.6, 'dark', 20, (0, 1, 0)) for a in np.arange(8) * TAU / 8])]
+    p.append(lathe('edge', [(-13.9, 38.0), (-13.5, 38.5), (-12.7, 38.5), (-12.3, 38.0)], 'silver', 112, 0, loop=True))
     p.append(lathe('rear', [(9.6, 12), (9.6, 37.6), (8.4, 37.6), (8.4, 12)], spool, 96, 0, loop=True)); p.append(lathe('arbor', [(-11.8, 14), (-11.8, 17), (8.6, 17), (8.6, 14)], spool, 48, 0, loop=True))
     p.append(lathe('backing', [(-11.7, 17), (-11.7, 22.5), (8.3, 22.5), (8.3, 17)], 'backing', 56, 0, loop=True))
     coils = [(-11.6 + k * .5, 33.2 + .5 * abs(math.sin(k * math.pi / 2.2)) + .5 * math.sin(k * .31)) for k in range(40)]
@@ -346,8 +347,8 @@ def whip(r, a, b, over=0, trim=()):
 def guide(z, ri, H, r, feet=1, bright=True):
     """A ring of radius ri with a hard polished lining, H below the skin of the blank. feet 1: one foot towards the tip; 2: a foot at each end, as on the big ones."""
     y = -(r(z) + H); frame = []; w = .55 + ri * .05
-    for s in range(1): frame.append(lathe('lining', [(math.sin(a) * w * 1.15, ri + w * .75 + math.cos(a) * w * .75) for a in np.arange(12) * TAU / 12], 'insert', 44 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=70))
-    ro = ri + w * 1.5; frame.append(lathe('rim', [(-w * .8, ro - .1), (-w * .8, ro + w * .55), (-w * .5, ro + w * .8), (w * .5, ro + w * .8), (w * .8, ro + w * .55), (w * .8, ro - .1)], 'frame', 44 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=50))
+    for s in range(1): frame.append(lathe('lining', [(math.sin(a) * w * 1.15, ri + w * .75 + math.cos(a) * w * .75) for a in np.arange(8) * TAU / 8], 'insert', 40 if ri > 3 else 24, 2, (0, y, z), True, bend=z, sharp=70))
+    ro = ri + w * 1.5; frame.append(lathe('rim', [(-w * .8, ro - .1), (-w * .8, ro + w * .55), (-w * .5, ro + w * .8), (w * .5, ro + w * .8), (w * .8, ro + w * .55), (w * .8, ro - .1)], 'frame', 40 if ri > 3 else 24, 2, (0, y, z), True, bend=z, sharp=50))
     leg = .5 + ri * .045; reach = 4 + H * .55; ground = lambda q: -(r(q) + .1)
     ends = [(1, True)] + ([(-1, False)] if feet == 2 else [])
     wraps = []
@@ -422,8 +423,8 @@ def build(way):
     for o in baked + [f for f in far if f.name != 'cork_far']: o.data.materials.clear(); o.data.materials.append(material('reel')); o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
     only(*everything); bpy.ops.export_scene.fbx(filepath=f'{out}/rod_{way}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False)
     spots['keeper'] = ('', keeper)
-    L = where[-1][2]; r = taper(way)[0]; steps = [(b - 2) / 20 for b in range(24)]
-    json.dump({'length': L, 'free': free, 'radii': [r(1000 * min(L, free + (L - free) * t * (1.35 - .35 * t))) * .001 for t in steps], 'parts': [{'name': k, 'parent': parents.get(k, ''), 'at': dict(zip('xyz', o['at'])), 'mesh': True} for k, o in made.items()] + [{'name': k, 'parent': p, 'at': dict(zip('xyz', a)), 'mesh': False} for k, (p, a) in spots.items()],
+    L = where[-1][2]; r = taper(way)[0]  # `radii`: the blank's, at even steps from free to the tip
+    json.dump({'length': L, 'free': free, 'radii': [r(1000 * z) * .001 for z in np.linspace(free, L, 61)], 'parts': [{'name': k, 'parent': parents.get(k, ''), 'at': dict(zip('xyz', o['at'])), 'mesh': True} for k, o in made.items()] + [{'name': k, 'parent': p, 'at': dict(zip('xyz', a)), 'mesh': False} for k, (p, a) in spots.items()],
                'guides': [dict(zip('xyz', g)) for g in where]}, open(f'{out}/rod_{way}.json', 'w'), indent=1)
     if look: show(way, made, far, parents)
 

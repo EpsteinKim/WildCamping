@@ -64,7 +64,20 @@ public static class RodCheck
         float angle = 0, step = (rod.length - rod.free) / N;
         p[0] = new Vector3(0, 0, rod.free);
         for (int i = 1; i <= N; i++) { float t = (float)i / N; angle += how * 2.6f * t * t * (1 - t) * 6 / N; p[i] = p[i - 1] + new Vector3(0, -Mathf.Sin(angle), Mathf.Cos(angle)) * step; }
-        rod.Lay(z => { if (z <= rod.free) return new Vector3(0, 0, z); float at = (z - rod.free) / step; int i = Mathf.Min(N - 1, (int)at); return Vector3.LerpUnclamped(p[i], p[i + 1], at - i); }, cam);
+        Vector3 Curve(float z) { if (z <= rod.free) return new Vector3(0, 0, z); float at = (z - rod.free) / step; int i = Mathf.Min(N - 1, (int)at); return Vector3.LerpUnclamped(p[i], p[i + 1], at - i); }
+        rod.Lay(Curve, cam);
+        // The skin must follow the curve and have no step or corner, above all where the blank leaves the grip.
+        float off = 0, step2 = 0; var last = rod.Bent(new Vector3(0, 0, rod.free - 0.05f), out _); var ahead = Vector3.forward; float corner = 0;
+        for (float z = rod.free - 0.049f; z < rod.length; z += 0.001f)
+        {
+            var q = rod.Bent(new Vector3(0, 0, z), out _);
+            off = Mathf.Max(off, Vector3.Distance(q, Curve(z)));
+            step2 = Mathf.Max(step2, Mathf.Abs(Vector3.Distance(q, last) - 0.001f));
+            corner = Mathf.Max(corner, Vector3.Angle(q - last, ahead));
+            (ahead, last) = (q - last, q);
+        }
+        string told = $"{rod.name} bent {how}: skin {off * 1000:0.0} mm off the curve, longest step {step2 * 1000:0.00} mm, sharpest corner {corner:0.0} degrees a mm";
+        if (off > 0.012f || step2 > 0.0003f || corner > 1.5f) Debug.LogError("ROD WRONG " + told); else Debug.Log("ROD BEND " + told);
     }
 
     static void Aim(string name, Vector3 eye, Vector3 at, float lens)

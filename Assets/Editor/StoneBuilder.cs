@@ -23,10 +23,7 @@ public static class StoneBuilder
         var slab = new GameObject("Flat stone").transform;
         slab.SetParent(camp);
         var skin = CampBuilder.Asset("slab", "HDRP/Lit");
-        // A river stone that has stood by the fire and had fish on it: sooted, darkest on the edge the flames lick (+z, towards the hearth, leaning
-        // or laid), greased brown where the fish lies; not the pale rock of the ground (it stood like chalk). Over the same UV, offset half a tile.
-        skin.SetTexture("_BaseColorMap", Sooted(AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Ground/rock_d.jpg")));
-        skin.SetTextureOffset("_BaseColorMap", new Vector2(0.5f, 0.5f));
+        skin.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Ground/rock_d.jpg"));
         skin.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Ground/rock_n.jpg"));
         skin.SetFloat("_NormalScale", 0.7f);
         HDMaterial.ValidateMaterial(skin);
@@ -118,36 +115,6 @@ public static class StoneBuilder
     {
         var p = Quaternion.Inverse(level) * (v - at);
         return Mathf.Abs(p.x) < HotStone.Wide * 0.42f && Mathf.Abs(p.z) < HotStone.Deep * 0.42f;
-    }
-
-    static Texture2D Sooted(Texture2D rock)
-    {
-        const int size = 512;
-        var rt = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        Graphics.Blit(rock, rt, Vector2.one, new Vector2(0.5f, 0.5f)); // the tile as the UV saw it, shifted half a tile so that the slab sits in [0, 1]
-        var read = new Texture2D(size, size, TextureFormat.RGBA32, false, false);
-        RenderTexture.active = rt; read.ReadPixels(new Rect(0, 0, size, size), 0, 0); RenderTexture.active = null;
-        RenderTexture.ReleaseTemporary(rt);
-        var px = read.GetPixels();
-        Object.DestroyImmediate(read);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float lx = ((x + 0.5f) / size - 0.5f) / 1.6f, lz = ((y + 0.5f) / size - 0.5f) / 1.6f; // metres on the slab (its UV is 1.6 a metre)
-                float n = Mathf.PerlinNoise(lx * 18 + 3.1f, lz * 18 + 7.7f), fine = Mathf.PerlinNoise(lx * 70, lz * 70);
-                float soot = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.02f, 0.17f, lz + 0.05f * (n - 0.5f))) * (0.75f + 0.25f * fine);
-                float grease = Mathf.SmoothStep(0, 1, 1 - Mathf.Clamp01(Mathf.Pow(lx / 0.21f, 2) + Mathf.Pow(lz / 0.14f, 2))) * (0.6f + 0.4f * n);
-                var c = px[y * size + x] * 0.72f;
-                c *= Color.Lerp(Color.white, new Color(0.30f, 0.28f, 0.27f), soot * 0.85f);
-                c *= Color.Lerp(Color.white, new Color(0.72f, 0.64f, 0.54f), grease);
-                c.a = 1;
-                px[y * size + x] = c;
-            }
-        var made = new Texture2D(size, size, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
-        made.SetPixels(px);
-        made.Apply();
-        EditorUtility.CompressTexture(made, TextureFormat.DXT1, TextureCompressionQuality.Best);
-        return Keep(made, "slab_sooted");
     }
 
     static T Keep<T>(T made, string name) where T : Object

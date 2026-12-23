@@ -12,6 +12,16 @@ float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
 // a brown film at the water, moss on the shaded side, lichen where it is dry.
 // Stones of the stream carry colours (StreamBuilder.Boulders): red how pale, green 0, blue up to a half how wet and from there how deep under water, alpha how much moss, and under water silt.
+#if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+// All others carry white and learn here what grows beside them, once a point instead of once a pixel: red grass and needles, blue needles.
+#define HAVE_MESH_MODIFICATION
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+    if (input.color.g > 0.5) input.color.rb = Among(GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS)).xz, 1);
+    return input;
+}
+#endif
+
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
@@ -70,7 +80,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, 0.55, dry * smoothstep(0.52, 0.68, runs) * 0.7);
 
     // What has long lain among trees and grass is weathered to nearly their darkness, or it stood there like fresh chalk: a dark film, on it hard-edged crusts of pale lichen and spots of black.
-    float2 beside = stream ? 0 : Among(p.xz, 1);
+    float2 beside = stream ? 0 : input.color.rb;
     float among = beside.x;
     UNITY_BRANCH if (among > 0)
     {
@@ -90,7 +100,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     surfaceData.normalWS = facing;
     surfaceData.baseColor = colour;
-    surfaceData.perceptualSmoothness = 0.1 + 0.15 * height;
+    surfaceData.perceptualSmoothness = 0.1 + 0.15 * height + max(0, _Smoothness - 0.25); // more only for the cooking slab while it is wet (HotStone.cs)
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
     float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));

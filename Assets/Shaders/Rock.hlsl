@@ -5,6 +5,7 @@ float4 _SunLight, _SunWay; // set by Campfire.cs
 #define STONE_SAMPLER sampler_RockD
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
+#include "Assets/Shaders/Among.hlsl"
 
 // A scanned face of the long climb, covered with the same rock as the mountain around it. The scan only gives the shape between that of the triangles and that
 // of the rock's grain, and only where it is sharp (vertex colour, see Rind.cs: red is how sharp, green is 0 in corners and 1 on edges).
@@ -68,6 +69,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);
     surfaceData.normalWS = normalize(lerp(facing, n, white * 0.7));
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    // The practice cliff stands in the wood.
+    UNITY_BRANCH if (SkyShare() < 1 && input.color.b * input.color.r > 0) Shade(input.color.b * step(0.01, input.color.r) * Among(p.xz, 4).x, surfaceData);
     // The light of the sky was already taken up with the scan's own colour and normal; take it again with those above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // In its folds the sun comes back from the rock and the ground around: without that a face was a black square in the lit mountain.

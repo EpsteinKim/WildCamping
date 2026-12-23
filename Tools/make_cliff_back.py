@@ -116,6 +116,12 @@ def colour(o, sharp):
     m = co
     for _ in range(6): m = mean(m)
     out_ = ((co - m) * no).sum(1); out_ = mean(mean(out_)); out_ /= np.std(out_) * 4
+    # Where a rim was drawn back the scan's picture is drawn out with it: there the mountain's own pattern takes over.
+    me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get('vertices', t); l = np.empty(len(t), int); me.loop_triangles.foreach_get('loops', l); t, l = t.reshape(-1, 3), l.reshape(-1, 3)
+    w = np.empty(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', w); w = w.reshape(-1, 2); E = np.stack((co[t[:, 1]] - co[t[:, 0]], co[t[:, 2]] - co[t[:, 0]]), 2); U = np.stack((w[l[:, 1]] - w[l[:, 0]], w[l[:, 2]] - w[l[:, 0]]), 2)
+    good = abs(np.linalg.det(U)) > 1e-12; way = np.full(len(t), 9.); s_ = np.linalg.svd(E[good] @ np.linalg.inv(U[good]), compute_uv=False); way[good] = np.minimum(9, s_[:, 0] / np.maximum(s_[:, 1], 1e-9))
+    drawn = np.zeros(n); many = np.zeros(n); np.add.at(drawn, t, way[:, None]); np.add.at(many, t, 1); drawn = mean(drawn / np.maximum(many, 1)); print('DRAWN OUT', o.name, np.percentile(drawn, (10, 50, 75, 90, 97)).round(2))
+    sharp = .02 + (sharp - .02) * np.clip((2.6 - drawn) / 1, 0, 1)
     c = np.ones((n, 4), np.float32); c[:, 0] = sharp; c[:, 1] = np.clip(.62 + out_, 0, 1); c[:, 2] = 1; c[:, 3] = 0
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
 bm.to_mesh(cliff.data); colour(cliff, .5); colour(body, .02)

@@ -10,20 +10,21 @@ class Part: pass
 parts={}
 for f,n in enumerate(F):
     o=Part(); w=R.W[:,ix[n]]; i=np.flatnonzero(w.sum(1)>.3)[::3]; o.i=i; o.v=R.v[i]; o.w=np.concatenate([R.W[i][:,ix[n]],1-R.W[i][:,ix[n]].sum(1,keepdims=True)],1); o.seg=R.W[i][:,ix[n]].argmax(1); o.sh=[R.shapes.get(f'{n}_{j}') for j in (1,2,3)]; o.sh=[None if s is None else s[i] for s in o.sh]; o.shut=R.shapes[f'{n}_0'][i] if f'{n}_0' in R.shapes else None
+    o.k=1.
     o.pad=np.array([N0[k]@(-R.rest[n][s][:,1]) for k,s in zip(i,o.seg)])>.45; o.J=R.J[f]; o.L=[np.linalg.norm(o.J[k+1]-o.J[k]) for k in range(3)]; o.rest=R.rest[n]; parts[n]=o
-i=np.flatnonzero((R.W[:,H]>.55)&(N0[:,1]<-.3)&(R.v[:,2]<.1))[::3]; PALM=R.v[i]; SHUT=PALM+sum(d[i] for k,d in R.shapes.items() if k.endswith('_0')); ZONE=dict(heel=(PALM[:,0]>.004)&(PALM[:,2]<.05),pads=(PALM[:,2]>.056)&(PALM[:,0]<.012)); print('ZONE',{k:int(v.sum()) for k,v in ZONE.items()},flush=True)
+i=np.flatnonzero((R.W[:,H]>.55)&(N0[:,1]<-.3)&(R.v[:,2]<.1))[::3]; PALM=R.v[i]; SHUT=PALM+sum(d[i] for k,d in R.shapes.items() if k.endswith('_0')); BACKMOST=int(np.argmin(np.abs(PALM-np.array((.03,PALM[:,1].min(),.022))).sum(1))); LIES=np.load(S+'/out/lies.npz')['at']; ZONE=dict(heel=(PALM[:,0]>.004)&(PALM[:,2]<.05),pads=(PALM[:,2]>.056)&(PALM[:,0]<.012)); print('ZONE',{k:int(v.sum()) for k,v in ZONE.items()},flush=True)
 def aimed(n,splay):
     a=np.array(AIM[n],float); t=math.radians(splay); return np.array((a[0]*math.cos(t)+a[2]*math.sin(t),a[1],a[2]*math.cos(t)-a[0]*math.sin(t)))
 def thumbaim(a,e): return np.array((-math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e)))
 def finger(n,aim,b,roll=0):
-    o=parts[n]; v=o.v if o.shut is None else o.v+o.shut*shut(n,b)
+    o=parts[n]; v=o.v if o.shut is None else o.v+o.shut*(shut(n,b) if n!='thumb' else o.k*along(aim))
     for j in range(3):
         if o.sh[j] is not None: v=v+o.sh[j]*(min(max(b[j]/FULL[j],0),1.1)**2)
     T=look(aim,UP(n))@axis((0,0,1),roll); at=o.J[0]; r=o.w[:,3:]*v; pts=[at]
     for j in range(3): T=T@axis((1,0,0),b[j]); G=T@o.rest[j].T; r=r+o.w[:,j:j+1]*((v-o.J[j])@G.T+at); at=at+T[:,2]*o.L[j]; pts.append(at)
     return r,np.array(pts)
 def box(p,c,h): q=np.abs(p-np.asarray(c))-np.asarray(h); return np.linalg.norm(np.maximum(q,0),axis=1)+np.minimum(q.max(1),0)
-SOFT,PRESS=.0026,.0014  # how far flesh may give under the thing, and how far it does where it holds
+SOFT,PRESS=.0036,.0018  # how far flesh may give under the thing, and how far it does where it holds
 LIM=dict(m=(5,90),p=(0,114),d=(-5,78))
 class Grip:
     """radius(z); solids: more signed distances; along: how much the thumb wants to lie along the bar, below 0 it closes round it against the fingers; at: where on the bar; wrap: how far round it the finger ends reach, degrees; firm: the whole thumb pressed on; close: the finger ends must come round to this angle or beyond (360 the palm, 270 under, 180 opposite, 90 the thumb's)."""
@@ -38,7 +39,12 @@ class Grip:
         T,W=s.place(x); p=SHUT@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+4*np.clip(-d-SOFT,0,1).sum()
         for k,w in dict(heel=110,pads=20 if s.close else 60).items(): q=np.sort(d[ZONE[k]]); c+=w*abs(q[:8].mean()+PRESS)+.35*w*np.clip(q[:len(q)//3].mean(),0,.03)
         c+=sum(500*np.clip(-q(p)-.0005,0,1).max() for q in s.solids)
+        if s.firm:  # as the handle lies in the scan's palm, moved nearer by what the rod is thinner (close.py)
+            q=x-LIES; q[2]+=float(s.radius(np.array([s.at]))[0])-.0128; return c+(q[0]/.06)**2+(q[1]/.003)**2+(q[2]/.0015)**2+(q[5]/.06)**2+(np.clip(abs(x[3])-.028,0,1)/.003)**2+(np.clip(s.roll[0]-x[4],0,90)/12)**2*1.8+(np.clip(x[4]-s.roll[1],0,90)/12)**2*1.8
         k=6 if s.close else 1; return c+((x[0]-s.slope)/.2)**2*.3*k+((x[1]-(.05 if getattr(s,'up',0) else .063 if s.close else .06))/(.004 if s.close else .015))**2*.05*(6 if s.close else 1)+((x[5]-.3)/.3)**2*.05+(np.clip(abs(x[3])-.012,0,1)/.003)**2*(s.close>0)+(np.clip(s.roll[0]-x[4],0,90)/12)**2*.3*k+(np.clip(x[4]-s.roll[1],0,90)/12)**2*.3*k
+    def lies(s,X,TW):
+        """From the thumb's root to the heel the thing lies in the palm: how far each stretch of it stands off the nearest skin."""
+        T,W=TW; y=X['thumb']; q,_=finger('thumb',thumbaim(y[0],y[1]),y[2:5],y[5] if len(y)>5 else 0); p=np.concatenate([SHUT,q])@T.T+W; d=s.d(p); z=np.round((p[:,2]-p[BACKMOST,2])/.006).astype(int); m=(z>=1)&(z<=11); g=np.full(12,.02); np.minimum.at(g,z[m],d[m]); return 45*np.clip(g[1:]-.0002,0,.02).sum()
     def part(s,n,y,TW,full=False):
         T,W=TW; o=parts[n]
         if n=='thumb': aim=thumbaim(y[0],y[1]); b=y[2:5]
@@ -55,7 +61,8 @@ class Grip:
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
             if s.along<-1: c+=250*max(0,q3[2]-.035)+(np.clip(25-y[5],0,90)/15)**2  # under the index finger, not out along the bar
             if getattr(s,'up',0): c+=90*abs(q3[1]+s.up)+(150*max(0,q3[2]-.038) if s.tips else 3*max(0,.55+al[1]))
-            if s.along>1: c+=.5*((b[2]-(24 if s.firm else 16))/8)**2+.2*((b[1]-(18 if s.firm else 8))/10)**2  # pressed on, the end joint bends
+            if s.firm: c+=.6*((b[2]+3)/6)**2+.6*((b[1]-3)/7)**2+.3*(b[0]/8)**2  # it lies along the thing nearly straight, as the scan's does
+            elif s.along>1: c+=.5*((b[2]-16)/8)**2+.2*((b[1]-8)/10)**2
         else:
             if s.over: k=1 if s.radius(np.zeros(1))[0]<.007 else .3; c+=k*(.6*((b[0]-88)/5)**2+.4*((b[1]-(111 if k==1 else 102))/6)**2+.25*((b[2]-(68 if k==1 else 50))/9)**2+.6*(y[0]*30/5)**2)  # a fist people make: right angles at the knuckles, the nails out of sight
             c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/(3 if s.along<-1 else 9))**2
@@ -68,7 +75,7 @@ class Grip:
         if 'thumb' not in (a,b): c+=.6*np.clip(D.min(1)[-9:]-(.019 if not (s.solids and a=='middle') else .034)+.0025*s.over,0,.05).mean()*(90 if s.over else 55)
         return c
     def total(s,X):
-        TW=s.place(X['at']); c=s.body(X['at']); J={}; 
+        TW=s.place(X['at']); parts['thumb'].k=shut('index',X['index'][1:]); c=s.body(X['at'])+(s.lies(X,TW) if s.firm else 0); J={}; 
         for n in F:
             if n=='thumb' and not s.thumb: continue
             k,J[n]=s.part(n,X[n],TW); c+=k

@@ -2,7 +2,7 @@
 # HANDS_GRIPPED: scan.npz with v (metres, Blender's axes) and t. Writes out/fit.npz: the scan in hand space, the handle's axis there and the pose.
 import os,sys; S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE'])
 from rig import *; from mathutils.bvhtree import BVHTree; from mathutils.kdtree import KDTree
-R=Rig(S+'/out/rig.npz'); d=np.load(os.environ.get('HANDS_GRIPPED',S+'/scan-racket/scan.npz')); v=game(d['v'].astype(float)); t=d['t'][:,::-1]
+R=Rig(S+'/out/rig0.npz'); d=np.load(os.environ.get('HANDS_GRIPPED',S+'/scan-racket/scan.npz')); v=game(d['v'].astype(float)); t=d['t'][:,::-1]
 fn=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); n=np.zeros_like(v); [np.add.at(n,t[:,k],fn) for k in range(3)]; n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-15; n*=1 if ((v-v.mean(0))*n).sum()>0 else -1
 # the handle: where it stands free, the axis; elsewhere what lies on its radius and looks straight out of it
 def axisfit(m):
@@ -16,6 +16,10 @@ free=axisfit(v[:,1]>-.045); lo=axisfit((v[:,1]<-.215)&(v[:,0]>.17)); c=np.concat
 ax=unit((kx[0],1,kz[0])); o=np.array((kx[1],0,kz[1])); print('HANDLE axis',ax.round(3),'radii',(c[:,3]*1000).round(1).tolist())
 rel=v-o; al=rel@ax; rad=rel-al[:,None]*ax; r=np.linalg.norm(rad,axis=1); rn=(n*rad).sum(1)/np.maximum(r,1e-9)
 handle=(r<.0225)&(rn>.86)|(r<.018)|(al>-.047)&(r<.0215)|(al<-.205)&(r<.034)&(v[:,0]>.16); hand=~handle; print('POINTS',len(v),'hand',hand.sum())
+bins=np.arange(al.min(),al.max(),.004); RB=np.array([np.percentile(r[handle&(np.abs(al-b)<.004)],40) if (handle&(np.abs(al-b)<.004)).sum()>8 else np.nan for b in bins]); RB=np.interp(bins,bins[~np.isnan(RB)],RB[~np.isnan(RB)]); round_=lambda q:(lambda a,p:(a,p,np.linalg.norm(p,axis=1)))((q-o)@ax,(q-o)-((q-o)@ax)[:,None]*ax)
+def ongrip(p,N,far,least):
+    """Where skin that faces the handle lies on it: the scan has no skin there."""
+    a,rd,l=round_(p); out=rd/np.maximum(l,1e-6)[:,None]; d=l-np.interp(a,bins,RB); return p-out*d[:,None],-out,((np.abs(d)<far)&((N*out).sum(1)<-least)).astype(float)
 edge=BVHTree.FromPolygons(v.tolist(),t[hand[t].all(1)].tolist()); kd=None
 tn=fn/ (np.linalg.norm(fn,axis=1,keepdims=True)+1e-15); tn=tn*(1 if ((v[t].mean(1)-v.mean(0))*tn).sum()>0 else -1); tn=tn[hand[t].all(1)]
 P0=R.polys
@@ -24,14 +28,15 @@ def norms(q):
 SGN=1 if (norms(R.v)*(R.v-R.v.mean(0))).sum()>0 else -1
 FN=F[1:]; J0,V0=R.J.copy(),R.v.copy()
 # parameters: place 6, size 1, forearm 2, fingers 4x4, thumb 5, proportions: roots 4x3, thumb root 3, lengths 5x3
-x0=np.zeros(60); x0[9:25]=[-.05*30,50,72,42, 0,62,72,42, .05*30,68,64,38, .1*30,70,55,34]; x0[25:30]=[.35,-.6,0,5,10]
+x0=np.zeros(60); x0[9:25]=[-.05*30,50,72,42, 0,62,72,42, .05*30,68,64,38, .1*30,70,55,34]; x0[25:30]=[.5,-.3,10,3,3]  # which way, up, its turn about itself, the two outer joints
+
 SCALE=np.r_[[.1]*3,[.01]*3,.01,[.1]*2,np.tile([5,8,8,8],4),[.12,.12,8,8,10],[.002]*12,[.002]*3,[.03]*15]
-PRIOR=np.r_[[0]*6,.02,[0]*2,np.tile([.10,.03,.10,.18],4),[.02,.02,.05,.05,.05],[.15]*15,[.12]*15]
+PRIOR=np.r_[[0]*6,.02,[0]*2,np.tile([.10,.03,.10,.18],4),[.05,.05,.15,.15,.15],[.15]*15,[.12]*15]
 def model(x):
     """The rig with its proportions changed: joints moved and every finger's flesh stretched along its bones."""
     move=x[[42,43,44]+list(range(30,42))].reshape(5,3); return proportioned(V0,R.W,R.names,J0,move,np.exp(x[45:60].reshape(5,3)))
 def pose_of(x):
-    P={k:(aimed(k,x[9+4*i]),list(x[10+4*i:13+4*i])) for i,k in enumerate(FN)}; a,e=x[25],x[26]; P['thumb']=(np.array((-math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e))),list(x[27:30]),0); return P
+    P={k:(aimed(k,x[9+4*i]),list(x[10+4*i:13+4*i])) for i,k in enumerate(FN)}; a,e=x[25],x[26]; P['thumb']=(np.array((-math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e))),[0,x[28],x[29]],x[27]); return P
 def aimed(k,splay): a=np.array(AIM[k],float); s=math.radians(splay); return np.array((a[0]*math.cos(s)+a[2]*math.sin(s),a[1],a[2]*math.cos(s)-a[0]*math.sin(s)))
 # Landmarks read off the scan's pictures (Blender axes, metres): where a knuckle stands out, seen along an axis; the joint lies its depth of flesh below.
 whole=BVHTree.FromPolygons(back(v).tolist(),np.load(os.environ.get('HANDS_GRIPPED',S+'/scan-racket/scan.npz'))['t'].tolist()); bn=back(n); near=KDTree(len(v)); [near.insert(c,i) for i,c in enumerate(back(v).tolist())]; near.balance()
@@ -42,8 +47,8 @@ L={}
 for k,m,pi,di,ti in (('index',(460,330),(409,285),(610,350),(280,335)),('middle',(545,440),(484,410),(680,480),(318,440)),('ring',(595,545),(509,545),(660,603),(252,528)),('little',(655,655),(484,660),(610,688),(232,588))):
     L[k,0]=below((bx(m[0]),.3,bz(m[1])),(0,-1,0),.010); L[k,1]=below((-.5,fy(pi[0]),bz(pi[1])),(1,0,0),.008); L[k,2]=below((-.5,fy(di[0]),bz(di[1])),(1,0,0),.0065); L[k,3]=below((-.185+(ti[0]-400)*.0002,-.2,-.125-(ti[1]-406)*.0002),(0,1,0),.007)
 HOLD=(1,1,.3,.6)
-L['thumb',1]=np.array((-.162,.054,-.108)); L['thumb',2]=np.array((-.170,.054,-.074)); L['thumb',3]=np.array((-.170,.053,-.048))
-wrist=game(np.array((-.135,.060,-.178))); L={k:game(q) for k,q in L.items()}; end=v[back(v)[:,0]>-.06].mean(0); fdir=unit(wrist-end)
+THUMB={1:(.1683,-.1153,-.0429),2:(.1749,-.0748,-.0399),3:(.1768,-.0490,-.0399)}  # the thumb's joints, in game axes
+wrist=game(np.array((-.135,.060,-.178))); L={k:game(q) for k,q in L.items()}|{('thumb',j):np.array(q) for j,q in THUMB.items()}; end=v[back(v)[:,0]>-.06].mean(0); fdir=unit(wrist-end)
 for k in FN: print('MARKS',k,[round(float(np.linalg.norm(L[k,j+1]-L[k,j])*1000),1) for j in range(3)],'to wrist',round(float(np.linalg.norm(L[k,0]-wrist)*1000),1),'mm; ours',[round(float(np.linalg.norm(J0[F.index(k),j+1]-J0[F.index(k),j])*1000),1) for j in range(3)],round(float(np.linalg.norm(J0[F.index(k),0])*1000),1))
 def canon(M,w): z=unit(M[1]-w); x=M[3]-M[0]; x=unit(x-z*(x@z)); y=np.cross(z,x); return ((M-w)@np.stack([x,y,z],1)*1000).round(1).tolist()
 print('KNUCKLES scan',canon(np.array([L[k,0] for k in FN]),wrist),'\nKNUCKLES ours',canon(J0[1:,0],np.zeros(3)))

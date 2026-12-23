@@ -61,7 +61,7 @@ for j,A in ((1,-80),(2,70)):
     x=np.array((1.,0,0)); Rf=axis(x,A); lin=G*(1-share)[:,None]+share[:,None]*(G@Rf.T); th=np.radians(A)*share; c,s_=np.cos(th)[:,None],np.sin(th)[:,None]; goal=G*c+np.cross(x,G)*s_+x*(G@x)[:,None]*(1-c)
     near=np.exp(-(np.linalg.norm(G,axis=1)/.045)**2); goal=smooth(goal,50,.5,near); delta=goal-lin
     M=(1-share)[:,None,None]*np.eye(3)+share[:,None,None]*Rf; delta=np.linalg.solve(M,delta[...,None])[...,0]; delta[np.linalg.norm(delta,axis=1)<2e-5]=0; shapes[f'S_wrist_{j}']=delta; print('SHAPE wrist',j,round(float(np.linalg.norm(delta,axis=1).max())*1000,2),'mm')
-np.savez(S+'/out/rig.npz',v=G,W=W,names=names,J=JG,polys=polys,**shapes)
+np.savez(S+'/out/rig.npz',v=G,W=W,names=names,J=JG,polys=polys,**shapes); np.savez(S+'/out/rig0.npz',v=G,W=W,names=names,J=JG,polys=polys,**shapes)  # close.py adds the scan's shapes to this one
 bpy.ops.wm.save_as_mainfile(filepath=S+'/out/s2.blend')
 rad=lambda f,j:round(float(np.median([np.linalg.norm(np.cross(q-JG[f,j],unit(JG[f,j+1]-JG[f,j]))) for q,w in zip(G,W[:,names.index(f'{F[f]}_{j+1}')]) if w>.6])),4)
 print('RADIUS',[[rad(f,j) for j in range(3)] for f in range(5)])

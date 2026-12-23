@@ -39,9 +39,10 @@ class Rig:
             for k,d in s.shapes.items():
                 n,j=k.rsplit('_',1)
                 if n=='wrist':
+                    if fore is not None and j=='3': v=v+d[idx]*np.clip(-math.degrees(math.atan2(fore[1,2],fore[2,2]))/BACK,0,1); continue
                     if fore is not None: g=math.degrees(math.atan2(fore[1,2],fore[2,2])); v=v+d[idx]*np.clip(g/80 if j=='1' else -g/70,0,1.1)
                     continue
-                if j=='0': v=v+d[idx]*shut(n,pose[n][1]); continue
+                if j=='0': v=v+d[idx]*(shut(n,pose[n][1]) if n!='thumb' else shut('index',pose['index'][1])*along(pose['thumb'][0])); continue
                 b=pose[n][1][int(j)-1]; v=v+d[idx]*(np.clip(b/FULL[int(j)-1],0,1.1)**2)
         o=np.zeros_like(v)
         for k,n in enumerate(s.names):
@@ -49,7 +50,7 @@ class Rig:
             if m.any(): G,t=fr[n]; o[m]+=w[m,None]*(v[m]@G.T+t)
         return o,pts
 # The mesh's knuckles stood in a level row and its thumb was long; measured on a scan of a real hand round a handle (fit.py): metres each root moves, and what each bone is multiplied by.
-MOVE=np.array(((0,0,-4),(-4,0,1),(0,0,2.5),(-2.3,-2.3,-4.7),(-6,-.4,-7)))/1000; LONG=np.array(((.95,.91,.94),)+((1,1,1),)*4)
+MOVE=np.array(((0,0,-4),(-4,0,1),(0,0,2.5),(-2.3,-2.3,-4.7),(-6,-.4,-7)))/1000; LONG=np.array(((.95,.95,.98),)+((1,1,1),)*4)
 def proportioned(v,W,names,J,move=MOVE,long=LONG):
     """Moves the knuckles and stretches every finger's flesh along its bones; the palm goes with the knuckles, less and less towards the wrist."""
     K=J.copy(); K[:,0]+=move; off=np.zeros_like(v)
@@ -60,7 +61,9 @@ def proportioned(v,W,names,J,move=MOVE,long=LONG):
     pw=np.zeros(len(v)); po=np.zeros_like(v)
     for f in range(5): h=np.exp(-(np.linalg.norm(v[:,[0,2]]-J[f,0][[0,2]],axis=1)/.016)**2); pw+=h; po+=h[:,None]*move[f]
     return v+off+W[:,names.index('hand'),None]*po/np.maximum(pw,.35)[:,None],K
-FULL=(80,95,65); CLOSED=dict(index=130,middle=148,ring=136,little=125)  # where close.py found the scan's fingers: first two joints together
+FULL=(80,95,65); CLOSED=dict(index=142,middle=155,ring=147,little=134)  # where close.py found the scan's fingers: first two joints together
+BACK=43  # and its wrist, bent to the back of the hand
+ALONG=unit((-.59,-.31,.74)); along=lambda aim:float(np.clip(1.4-math.degrees(math.acos(np.clip(unit(aim)@ALONG,-1,1)))/40,0,1))  # the thumb's part belongs to a thumb that lies as the scan's
 shut=lambda n,b:np.clip((b[0]+b[1])/CLOSED[n],0,1)**3
 def straight(): return {n:(np.array(AIM[n],float),[0,0,0]) for n in F[1:]}|{'thumb':(np.array((-.44,-.3,.85)),[0,0,0])}
 

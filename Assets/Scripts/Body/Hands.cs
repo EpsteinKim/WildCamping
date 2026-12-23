@@ -22,6 +22,8 @@ public class Hands : MonoBehaviour
     Tackle gripped;
     bool fromButt;
     float crossed = 1, lowered, inAir, neckThick, turnedOver, bow, raised, raisedSpeed, finger, idle, step, strain;
+    readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
+    readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
     readonly Vector3[] elbows = new Vector3[2], elbowSpeeds = new Vector3[2]; // from the eye, turned with the body
     Vector3 knobAt;
     HandHold onHook, onEnd; // only for how the fingers bend, and in the view's axes
@@ -48,20 +50,36 @@ public class Hands : MonoBehaviour
             && (!angler.Laid || raised > 0.03f && !(camper && (camper.Held[0] != null || camper.Held[1] != null))); // the rod laid down, they draw back out of sight
         if (!fishing) raised = raisedSpeed = 0;
         bool camping = !climbing && !fishing && camper;
-        for (int i = 0; i < 2; i++) arms[i].gameObject.SetActive(climbing || fishing || camping && camper.Held[i] != null);
-        if (camping)
+        for (int i = 0; i < 2; i++) arms[i].gameObject.SetActive(climbing || fishing || camping && (camper.Held[i] != null || since[i] < 1));
+        if (!camping) since[0] = since[1] = 1;
+        else
             for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? -1 : 1;
+                var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+                var hip = new Vector3(side * 0.22f, -0.55f, 0.12f);
                 if (camper.Held[i] is { } held && held.on)
                 {
                     raised = 1; // the thing itself comes up from below, and the hand with it
-                    int side = i == 0 ? -1 : 1;
                     held.Place(side, holding);
                     if (held.Turns > 0) Turn(holding, held.Middle, held.Along, side, held.Turns);
                     // A hand that reaches for something comes from beside the hip, as fast as people do (Tools/hands/mocap.py), and closes as it arrives.
-                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.22f, -0.55f, 0.12f), holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
+                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + ahead * hip, holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
                     Reach(holding, side);
-                    arms[i].Pose(holding);
+                    freed[i].Set(holding);
+                    (freed[i].Wrist, freed[i].Rotation, since[i]) = (Quaternion.Inverse(ahead) * (holding.Wrist - eye.position), Quaternion.Inverse(ahead) * holding.Rotation, 0);
                 }
+                else if (since[i] < 1)
+                {
+                    since[i] = Mathf.Min(1, since[i] + dt / 0.35f);
+                    holding.Set(freed[i]);
+                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * Vector3.Lerp(freed[i].Wrist, hip, Mathf.SmoothStep(0, 1, since[i])), ahead * freed[i].Rotation);
+                    for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, 0.6f), since[i] * 3);
+                    Reach(holding, side);
+                }
+                else continue;
+                arms[i].Pose(holding);
+            }
         if (climbing) for (int i = 0; i < 2; i++) arms[i].Pose(climber.Hands[i]);
         if (fishing) Fish(dt);
     }
@@ -436,6 +454,7 @@ public class Hands : MonoBehaviour
         pose.Shoulder = shoulder;
         pose.Elbow = reached ? easy : HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, easy - shoulder);
         if (angler.Kneeling) pose.Elbow = HandShape.Above(angler.SeenBed(pose.Elbow) + 0.09f, shoulder, pose.Wrist, pose.Elbow); // low over a bank of stones: not in them
+        else if (camper && (camper.Held[0] != null || camper.Held[1] != null)) pose.Elbow = HandShape.Above(camper.ground.SampleHeight(pose.Elbow) + camper.ground.transform.position.y + 0.08f, shoulder, pose.Wrist, pose.Elbow); // picking things up: the sleeve was cut in two by the ground
         // However the arm had to come, no wrist bends further than this: the elbow gives, and the shoulder, which nobody sees, goes with it.
         Vector3 straight = pose.Rotation * Vector3.back, lower = pose.Elbow - pose.Wrist;
         if (Vector3.Angle(straight, lower) <= Bends) return;

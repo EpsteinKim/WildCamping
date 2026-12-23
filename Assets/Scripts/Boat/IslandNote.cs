@@ -10,6 +10,7 @@ public class IslandNote : Chore
 
     Pose lies;
     Transform paper;
+    HandHold[] holds;
     float lift;
     bool up;
 
@@ -20,6 +21,8 @@ public class IslandNote : Chore
         base.Begin(owner);
         paper = sheet.transform;
         lies = new Pose(paper.position, paper.rotation);
+        var size = sheet.GetComponent<MeshFilter>().sharedMesh.bounds;
+        holds = new[] { HandHold.Leaf(paper, -1, size.extents.x, size.max.z), HandHold.Leaf(paper, 1, size.extents.x, size.max.z) };
     }
 
     public override string Offer(CampSpot spot) => up ? "E  도로 넣어 두기" : lift == 0 && Near ? "E  읽기" : "";
@@ -52,6 +55,7 @@ public class IslandNote : Chore
         float k = Mathf.SmoothStep(0, 1, lift), t = Time.time;
         var at = eye.TransformPoint(new Vector3(0, -0.012f, 0.27f) + new Vector3(Mathf.Sin(t * 0.9f), Mathf.Sin(t * 1.4f + 1)) * 0.0012f);
         paper.SetPositionAndRotation(Vector3.Lerp(lies.position, at, k), Quaternion.Slerp(lies.rotation, eye.rotation * Quaternion.Euler(4, 0, -1.5f) * Upright, k));
+        for (int i = 0; i < 2; i++) { holds[i].Closed = lift; camper.Held[i] = holds[i]; }
         if (lift == 0) sheet.SetPropertyBlock(null);
     }
 }

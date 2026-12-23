@@ -405,7 +405,8 @@ public static class RockScan
         if (File.ReadLines("Logs/rocks/views.txt").First() == "stream") { StreamBuilder.Again(ground); Physics.SyncTransforms(); } // its rock and stones anew, unsaved
         if (File.ReadLines("Logs/rocks/views.txt").First() == "cliff") { ClimbBuilder.Again(ground); Physics.SyncTransforms(); } // the practice cliff
         var at = ground.transform.position;
-        Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Awake
+        Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Tell
+        Shader.SetGlobalTexture("_GroundPaint", ground.terrainData.alphamapTextures[0]);
         Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
         var cover = Object.FindAnyObjectByType<GroundCover>();
         const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;

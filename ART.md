@@ -48,7 +48,7 @@ What did not:
 
 - Leaves (2026-12-23): HDRP gives whatever lets light through a full mirror at grazing angles, however rough. Leaves and grass against the sun turned white, and darkening their colour only hid it. `Wind.hlsl` turns the normal towards the eye instead (`GetLeafAndBuiltinData`).
 - Trees: branches of a modelled bush, stretched, with sprays of scanned leaves where its leaf clusters were, look grown; branches from a script did not. Keep the thickest branches per level, let the bark's picture go round once.
-- Dark things (needles) need a light profile whose index of refraction is 1: the usual four parts in a hundred of mirrored light are brighter than their green, and boughs in the sun stood grey.
+- Dark things (needles) need a light profile whose index of refraction is 1: the usual four parts in a hundred of mirrored light are brighter than their green, and boughs in the sun stood grey. The same holds for all that is dark and matt (needles on the ground, moss, bilberry; .01 to .03 of the light): in the sun half its brightness is that gloss, in the shade there is none, so colour and contrast go. Take the gloss away before touching colours or the light of the shade.
 - Thin a scan first and bend it afterwards; decimation tears folded faces. The skirt of ground around a scanned trunk goes into the earth.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
 - A floor of a wood is mostly its paint: darker needles, moss by a height mask, then few flat pieces on it. A closed low heap at a leaning trunk looks grown; an open ring stands off it.
@@ -107,4 +107,6 @@ What did not:
 - **Pictures from the editor:** what is handed to Graphics outside play mode stays for all later renders. Drawn each frame, the fall lay over itself dozens of times and was judged as smoke; RockScan.Look draws it once a run.
 - **Falling water from a photograph, not a drawn picture:** Tools/make_fall_texture.py ranks a CC0 photograph of torn water, so a threshold leaves exactly the share asked for. Sharp it looked like flakes of torn paper: it falls on while one looks, so read it blurred downward (Fall.shader, `dy.y`).
 - **Stones make the white:** a riffle painted white on a smooth mesh stayed a sheet; loose bars of stones out of the water with a broken tail behind each made it a brook.
+- **An open scan shows its back somewhere:** LitSurface turns the normal of a back face only in its own copy of the input. A shader that wraps it must call ApplyDoubleSidedFlipOrMirror itself, or such patches are lit from within: hard-edged, by day hardly seen, navy at dusk (Rock.hlsl).
+- **A scan with level beds may not lie flat as it stands:** its lines run towards whoever looks along x and seem to flow downhill (Grain in Stone.hlsl turns them). Where a sheet is drawn out, take its own picture away by vertex colour (make_cliff_back.py, `drawn`).
 - The fall had 3 of 5 (2026-12-24, not a pass): two waters over each other from afar, hard flakes, a weak landing, foam like lace. All four were mended afterwards and not judged again.

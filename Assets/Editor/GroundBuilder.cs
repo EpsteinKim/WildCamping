@@ -89,10 +89,10 @@ public static class GroundBuilder
         EditorUtility.SetDirty(layer);
     }
 
-    /// The cliff that lies on far rock: four measures, no colour (Tools/make_crag.py).
-    internal static Texture2D Crag()
+    /// The cliff that lies on far rock (Tools/make_crag.py) and the stones fallen from it (Tools/make_scree.py): four measures each, no colour.
+    static Texture2D Measures(string name)
     {
-        const string path = Art + "crag.png";
+        string path = Art + name + ".png";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         (importer.sRGBTexture, importer.anisoLevel, importer.maxTextureSize, importer.textureCompression) = (false, 6, 2048, TextureImporterCompression.CompressedHQ);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
@@ -106,7 +106,8 @@ public static class GroundBuilder
         m.EnableKeyword("_MASKMAP");
         m.SetTexture("_GroundNoise", noise);
         m.SetTexture("_GroundShape", Openness(terrain.terrainData, name));
-        m.SetTexture("_GroundCrag", Crag());
+        m.SetTexture("_GroundCrag", Measures("crag"));
+        m.SetTexture("_GroundScree", Measures("scree"));
         m.SetFloat("_Canopy", canopy ? 1 : 0);
         m.SetVector("_Pond", new Vector4(Sites.Pond.x, Sites.Pond.y, canopy ? 0 : PondShore, Sites.PondLevel));
         EditorUtility.SetDirty(m);

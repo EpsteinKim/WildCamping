@@ -52,14 +52,31 @@ Look Flat(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
     return k;
 }
 
+// Stones freshly broken off the walls, 5 to 15 cm where they are not `coarse`, 20 to 55 cm where they are, and small ones between the large in the middle. scree.png, Tools/make_scree.py: brightness (1 on average here), height, slope.
+TEXTURE2D(_GroundScree);
+Look Scree(float coarse, float2 p, float2 dx, float2 dy)
+{
+    float4 small = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, p / 0.9, dx / 0.9, dy / 0.9);
+    float4 large = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, float2(p.y, -p.x) / 3.4 + 0.37, float2(dx.y, -dx.x) / 3.4, float2(dy.y, -dy.x) / 3.4);
+    float t = saturate((coarse * 1.6 - 0.3 + (large.g - small.g) * 0.6) * 4 - 1.5);
+    float2 slope = lerp(small.ba, float2(1 - large.a, large.b), t) * 4 - 2;
+    float high = lerp(small.g, large.g, t);
+    Look k;
+    k.colour = lerp(small.r, large.r, t) * 3 * (0.5 + 1.05 * high); k.slope = float3(slope.x, 0, slope.y); k.mask = float3(0.05, lerp(0.35, 1, high), high);
+    return k;
+}
+
 float2 Across(float3 p, int axis) { return axis == 0 ? p.zy : axis == 1 ? p.xz : p.xy; }
 float3 Back(float2 s, int axis) { return axis == 0 ? float3(0, s.y, s.x) : axis == 1 ? float3(s.x, 0, s.y) : float3(s.x, s.y, 0); }
+
+// On a slope of 45 degrees the beds of the rock are read from the side, where they run level; from above they ran down it like syrup.
+static const float Lying = 0.6;
 
 // Triplanar, but only the two planes that face the surface most; the third always has no weight where it is swapped.
 // `turn` lays the level plane exactly as Flat does.
 Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float level, float3 p, float3 dx, float3 dy, float3 n, bool turn = false)
 {
-    float3 a = abs(n);
+    float3 a = turn ? abs(n) : normalize(abs(n) * float3(1, Lying, 1));
     int first = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 1 : 2;
     int last = a.x < a.y && a.x < a.z ? 0 : a.y < a.z ? 1 : 2;
     if (last == first) last = (first + 1) % 3;
@@ -84,10 +101,10 @@ Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 TEXTURE2D(_GroundCrag);
 Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken, float away)
 {
-    float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1);
+    float3 a = abs(n) * float3(1, Lying, 1), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1);
     w /= w.x + w.y + w.z;
     Look k = (Look)0;
-    float fine = 1 - smoothstep(180, 420, away);
+    float fine = 1 - smoothstep(180, 420, away), close = smoothstep(5, 14, away) * (1 - smoothstep(50, 120, away));
     for (int axis = 0; axis < 3; axis++)
     {
         UNITY_BRANCH if (w[axis] > 0.02)
@@ -101,6 +118,12 @@ Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken, float away)
                 float4 ledge = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, at / 53 + 0.71, ax / 53, ay / 53);
                 slope += (ledge.gb - 0.5) * 5 * fine * lerp(0.15, 1, broken);
                 shade *= lerp(1, ledge.a * 2.4 * lerp(0.6, 1.2, ledge.r), fine * lerp(0.15, 1, broken));
+            }
+            UNITY_BRANCH if (close > 0) // cracks a stride or two apart: without them the rock 20 to 60 m off had only its soft bends
+            {
+                float4 crack = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, at / 14 + 0.23, ax / 14, ay / 14);
+                slope += (crack.gb - 0.5) * 5 * close;
+                shade *= lerp(1, crack.a * 2 * lerp(0.35, 1.45, crack.r), close * 0.8);
             }
             k.slope += w[axis] * Back(slope, axis);
             k.colour += w[axis] * shade;
@@ -130,6 +153,7 @@ float Broken(float3 p, float4 wide, float4 near)
 }
 
 // Only the relief of a scan, on the two planes that face the surface most. Returns its slope, and its height in w.
+// The cliff's beds run level. On what lies they run north to south, as the practice cliff's rim does: along x they looked drawn out down the slope to whoever stood on it.
 float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n)
 {
     float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1); // never nothing at all: a face that looks along none of the axes was divided by it and stood black, like a hole
@@ -140,7 +164,9 @@ float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, 
         UNITY_BRANCH if (w[axis] > 0.02)
         {
             float2 uv = Across(p, axis) / tile, ux = Across(dx, axis) / tile, uy = Across(dy, axis) / tile;
-            k.xyz += w[axis] * Back(UnpackDerivativeNormalRGorAG(SAMPLE_TEXTURE2D_GRAD(normal, STONE_SAMPLER, uv, ux, uy), 1), axis);
+            if (axis == 1) { uv = uv.yx; ux = ux.yx; uy = uy.yx; }
+            float2 slope = UnpackDerivativeNormalRGorAG(SAMPLE_TEXTURE2D_GRAD(normal, STONE_SAMPLER, uv, ux, uy), 1);
+            k.xyz += w[axis] * Back(axis == 1 ? slope.yx : slope, axis);
             k.w += w[axis] * SAMPLE_TEXTURE2D_GRAD(mask, STONE_SAMPLER, uv, ux, uy).b;
         }
     }

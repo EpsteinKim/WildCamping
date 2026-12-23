@@ -15,7 +15,7 @@ public class HandHold
     readonly Vector3 at, index, back;
     readonly float radius, half;
     readonly bool palm, pinch, over;
-    bool across;
+    bool across, leaf;
     HandPose pose, grip, mixed;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
@@ -51,6 +51,10 @@ public class HandHold
     /// A flat thing `high` half its height, lying along its own z across the fingers as a small fish does: their tips come up its near side, its upper edge stays free.
     public static HandHold Across(Transform on, Vector3 at, float high) => new(on, at, Vector3.forward, Vector3.up, high) { across = true };
 
+    /// The lower corner of a sheet or an open book `half` its width, lying face up in its own space with its top towards -z: it goes between the thumb, which comes up
+    /// over the lower edge onto the page, and the fingers behind it.
+    public static HandHold Leaf(Transform on, int side, float half, float foot) => new(on, new Vector3(-side * half, -0.002f, foot), new Vector3(side * 0.25f, 0, -1)) { leaf = true };
+
     /// The left hand holding a hook, lure or fly before the eyes, and the right one what it brings to it, in the view's own axes: the things point at each
     /// other, the fingers come up from below with the thumb underneath. Turned so by a search for the wrists' ease; the pads towards the eye would break them.
     public static Vector3 Ahead(int side) => new(-0.93f * side, -0.25f, 0.12f);
@@ -72,6 +76,19 @@ public class HandHold
         {
             Grips.Lying(pose, side, radius);
             pose.Wrist += at;
+            return pose;
+        }
+        if (leaf)
+        {
+            // The hand is rolled so that the thumb's side is before the page and the little finger's behind it. `face`: where the page looks, in the hand's axes.
+            const float roll = 35 * Mathf.Deg2Rad;
+            var face = new Vector3(-side * Mathf.Sin(roll), -Mathf.Cos(roll), 0);
+            var beside = new Vector3(side * Mathf.Cos(roll), -Mathf.Sin(roll), 0);
+            pose.Rotation = Quaternion.LookRotation(index, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(Vector3.forward, face));
+            pose.Wrist = at - pose.Rotation * (face * 0.034f - beside * 0.012f + Vector3.forward * 0.058f);
+            pose.Thumb = new Vector3(0.15f, -0.24f, 0.96f);
+            float[] bends = { 4, 8, 6, 0, 3, 3, 6, 10, 6, 12, 16, 10, 22, 22, 14 }; // each until it touches the back of the page
+            for (int k = 0; k < 15; k++) pose.Bend[k / 3, k % 3] = bends[k];
             return pose;
         }
         if (pinch)

@@ -8,7 +8,7 @@ using UnityEngine.Rendering.HighDefinition;
 public class Day : MonoBehaviour
 {
     /// Real minutes in one day, and the hour the game starts at.
-    public const float Minutes = 40, Start = 17.7f;
+    public const float Minutes = 90, Start = 17.7f;
 
     // With these the sun stands at Start exactly where the evening scene was built.
     const float Latitude = 42, SunTilt = 14.55f, MoonTilt = -8;

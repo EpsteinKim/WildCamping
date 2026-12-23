@@ -15,10 +15,19 @@ def under(h,w):  # a bigger one along the hand's way under the belly: the palm b
         got=settle('open',h,w,.47,O,sides=[('thumb',3,(1,0,0),.75),('thumb',3,(0,1,0),-.5-.33*k),('thumb',2,(1,0,0),.7),('thumb',3,(0,0,-1),-near/w)]+[(n,3,(-1,0,0),.3) for n in F[1:]],turns=.2,slides=(.25,.4,.04),stiff=.8)
         if not best or got[1]<best[1]: best=got
     return best
+TAIL=HELD['tail']
 def tail(h,w):  # from above round the root of the tail: a thick one is not reached round
-    Q={('thumb',2):1,('thumb',1):.4,('index',0):.4,('index',1):.6,('index',2):.6,('middle',1):.7,('middle',2):1,('ring',1):.7,('ring',2):1,('little',1):.5,('little',2):.8,'palm':1}; k=np.clip((h-.024)/.022,0,1)
-    return settle('tail',h,w,.78,Q,W=(0,h-.018,.012+.03*k),natural=dict(index=[10,62-14*k,14,8],middle=[8,63-16*k,75-55*k,45-28*k],ring=[0,67-18*k,80-58*k,45-28*k],little=[-2,62-16*k,78-56*k,42-26*k]),sides=[('thumb',3,(-1,0,0),.7),('thumb',2,(-1,0,0),.7)],slides=(.3,.3,.1))
-TABLE=dict(lying=(lying,((.0121,.007),(.02,.011),(.028,.014),(.034,.0165))),unders=(under,((.034,.018),(.040,.0195),(.051,.0232),(.0685,.0426),(.085,.05))),tails=(tail,((.017,.008),(.024,.012),(.032,.014),(.046,.021))))
+    # In the photograph another looks on and the forearm comes from above. Before one's own body the elbow hangs at the right: the hand is rolled `p` of the way round to it, or the wrist is bent by 40 degrees.
+    Q={('thumb',2):1,('thumb',1):.4,('index',0):.4,('index',1):.6,('index',2):.6,('middle',1):.7,('middle',2):1,('ring',1):.7,('ring',2):1,('little',1):.5,('little',2):.8,'palm':1}; k=np.clip((h-.024)/.022,0,1); best=None
+    T,W=np.array(TAIL['at']),np.array(TAIL['wrist']); elbow=np.array((-.64,-.15,-.75))/.997; a=np.cross(-T[:,2],elbow); a/=np.linalg.norm(a); full=math.acos(-T[:,2]@elbow); K=np.array(((0,-a[2],a[1]),(a[2],0,-a[0]),(-a[1],a[0],0)))
+    for p in (.5,.55,.6,.65,.7):
+        for lift in (.3,.5,.75,1,1.5):  # from one start alone the fingers may end within the fish
+            M=np.eye(3)+math.sin(full*p)*K+(1-math.cos(full*p))*K@K; HELD['tail']=dict(TAIL,at=(M@T).tolist(),wrist=(M@W).tolist())
+            got=settle('tail',h,w,.78,Q,W=(0,lift*(h-.018),.012+.03*k),natural=dict(index=[10,62-14*k,14,8],middle=[8,63-16*k,75-55*k,45-28*k],ring=[0,67-18*k,80-58*k,45-28*k],little=[-2,62-16*k,78-56*k,42-26*k]),sides=[('thumb',3,(-1,0,0),.7),('thumb',2,(-1,0,0),.7)],slides=(.3,.3,.1),turns=.15)
+            bent=math.degrees(math.acos(np.clip(-got[0].split(got[2])[2][:,2]@elbow,-1,1))); score=got[1]+10*max(0,bent-22)
+            if not best or score<best[0]: best=(score,got)
+    return best[1]
+TABLE=dict(lying=(lying,((.0121,.007),(.02,.011),(.028,.014),(.034,.0165))),unders=(under,((.034,.018),(.040,.0195),(.051,.0232),(.0685,.0426),(.085,.05))),tails=(tail,((.017,.008),(.022,.011),(.027,.013),(.034,.015),(.046,.021))))
 if __name__=='__main__':
     path=sys.argv[-1]; t=open(path).read()
     for name,key in (('FlyKnob','reel'),('Line','line')):  # what the photograph gave, as it is

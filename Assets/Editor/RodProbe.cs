@@ -146,11 +146,17 @@ public static partial class TackleCheck
         angler.Hold = false;
         for (int i = 0; i < 180; i++) Step();
         var (sideAt, lookAt) = SideOf(0.2f);
-        float held = 0;
+        // Further out to the side and higher, to have the whole of both loops, behind and in front, in the picture.
+        var out_ = sideAt - lookAt; out_.y = 0;
+        (sideAt, lookAt) = (sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
+        float held = 0, ripe = -1;
         angler.Hold = true;
-        Pair("fly-cast", 0.25f, () =>
+        Pair("fly-cast", 0.2f, () =>
         {
-            if ((held += 1 / 60f) > 1.5f) { held = 0; angler.Hold = !angler.Hold; } // 13 m of line wants a longer wait than the film's
+            // Forward a tenth of a second after the line lies straight behind (the tug, the sound, the rumble); back again 1.1 s after that.
+            held += 1 / 60f;
+            if (angler.Hold && line.Ripe && ripe < 0) ripe = held;
+            if (angler.Hold && (ripe >= 0 && held > ripe + 0.1f || held > 2.5f) || !angler.Hold && held > 1.1f) { held = 0; ripe = -1; angler.Hold = !angler.Hold; }
             Step();
         }, sideAt, lookAt);
         angler.Hold = false;

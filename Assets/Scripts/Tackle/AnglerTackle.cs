@@ -961,7 +961,7 @@ public partial class Angler
         rolling = Mathf.MoveTowards(rolling, 0, dt / 0.4f);
         Brush(dt);
         // The line lies straight behind: felt as a tug, which is the moment for the forward cast. It cannot be seen from here.
-        bool ripe = cast.Casting && cast.Back && cast.Straight > 0.8f;
+        bool ripe = cast.Ripe;
         if (ripe && !tugged) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 5; Did?.Invoke(TackleSound.Strip, tip); }
         tugged = cast.Back && (tugged || ripe);
         return cast.Swing;
@@ -1106,7 +1106,7 @@ public partial class Angler
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
         // Pulled straight by the loop behind, it goes taut in the hand: the moment for the forward cast, while the rod is out of sight.
-        taut = Mathf.MoveTowards(taut, Flying && cast.Casting && cast.Back && cast.Straight > 0.8f ? 1 : 0, Time.deltaTime / 0.08f);
+        taut = Mathf.MoveTowards(taut, Flying && cast.Ripe ? 1 : 0, Time.deltaTime / 0.08f);
         float hang = (0.16f + 0.22f * Drawn) * (1 - 0.85f * taut);
         for (int i = 1; i <= 20; i++)
         {

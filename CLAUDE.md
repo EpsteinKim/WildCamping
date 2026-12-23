@@ -12,7 +12,7 @@ First-person calm fishing game, Unity 6 HDRP, macOS. Read in this order: HANDOFF
 - Everything the user reads is Korean. Never write U+00B7.
 - Never type `rm` or `find -delete`: move old things to Builds/old or Logs/old, or write to a new folder.
 - Windows open hidden in the background; Unity only through Tools/unity.sh, Blender only in background mode via Tools/make_*.py.
-- Build content first; the merged build is tested once, near the end of the usage budget. Check usage with Tools/usage.sh before new work.
+- Until the user says otherwise (2026-12-23): time goes into new code, better assets and realism, not into testing. Unity runs are for making a thing and seeing it; compile.py and a short test of your own new logic are enough. No TestRun.All, no repeated checks, no measuring series, no test tools for their own sake. The merged build and its tests wait for the user's word. Check usage with Tools/usage.sh before new work.
 - The game must stay playable with keyboard and mouse and with a gamepad; new controls get both, and pad hints.
 - Assets: only free for commercial use without login; record them in CREDITS.md (and credits.txt for CC BY).
 - Personal repo: commit and push as EpsteinKim (see ../CLAUDE.md).

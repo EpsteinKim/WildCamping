@@ -142,7 +142,7 @@ public static class RodBuilder
         }
         // Each rod's own thread and bands, as whipped: bottle green and gold, black and copper, chestnut and silver. A shade lighter than the
         // blank, as filmed, so that a wrap marks every guide down to the tip over dark water and stones.
-        var (thread, trim) = way switch { "float" => (new Color(0.1f, 0.24f, 0.17f), new Color(0.86f, 0.62f, 0.28f)), "lure" => (new Color(0.17f, 0.17f, 0.18f), new Color(0.75f, 0.36f, 0.2f)), _ => (new Color(0.5f, 0.24f, 0.1f), new Color(0.8f, 0.8f, 0.78f)) };
+        var (thread, trim) = way switch { "float" => (new Color(0.18f, 0.38f, 0.27f), new Color(0.86f, 0.62f, 0.28f)), "lure" => (new Color(0.32f, 0.32f, 0.34f), new Color(0.75f, 0.36f, 0.2f)), _ => (new Color(0.62f, 0.36f, 0.15f), new Color(0.8f, 0.8f, 0.78f)) };
         var blank = way switch { "float" => new Color(0.75f, 0.85f, 0.82f), "lure" => Color.white, _ => new Color(1, 0.6f, 0.32f) };
         return new()
         {

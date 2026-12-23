@@ -1088,6 +1088,12 @@ public partial class Angler
             var before = drawn[0];
             for (int i = 1; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }
         }
+        // The last metre to the tip again, eight more times: a thick line bends no tighter than some 25 cm from the ring down to the water.
+        for (int pass = 0, from = Mathf.Max(1, cast.Count - 4); pass < 8; pass++)
+        {
+            var before = drawn[from - 1];
+            for (int i = from; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }
+        }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;
         for (int i = 0; i <= n; i++)

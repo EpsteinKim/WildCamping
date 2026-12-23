@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Places Climb), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held MoveFloat MoveFly Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -241,6 +241,68 @@ public static class HandsCheck
         Sheet("fly");
     });
 
+    /// Movements as a player sees them, a picture every 0.05 s, eight in a row: the cast, the strike, winding, a run, and letting go.
+    static void MoveFloat() => Move(Tackle.Float);
+    static void MoveFly() => Move(Tackle.Fly);
+
+    static void Move(Tackle way)
+    {
+        (Wide, High, Columns) = (480, 300, 8);
+        string name = "move-" + way.ToString().ToLower() + "-";
+        void Film(string what, float seconds, float every = 0.05f)
+        {
+            Debug.Log($"FILM {way} {what}");
+            for (float t = 0; t < seconds - 1e-3f; t += every) { Step(every); Seen(Eyes); }
+        }
+        Run(() =>
+        {
+            Take(way);
+            Step(1.5f);
+            if (way == Tackle.Fly)
+            {
+                for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; if (stroke < 2) Step(0.72f); else Film("stroke " + stroke, 0.7f); }
+                Film("after", 0.8f);
+                Sheet(name + "cast");
+                Step(2);
+                angler.Reel = true; Film("strip", 1.2f); angler.Reel = false; Film("strip ends", 0.8f);
+                Sheet(name + "strip");
+            }
+            else
+            {
+                angler.Hold = true; Film("load", 1);
+                angler.Hold = false; Film("throw", 1);
+                Sheet(name + "cast");
+                Step(3);
+            }
+            Hooked(2.8f, 9);
+            Step(0.3f);
+            Set(angler, "swingSpeed", 420f); Film("strike", 0.6f);
+            angler.Reel = true; Film("wind", 1);
+            Sheet(name + "strike");
+            Set(angler.Sim, "running", true); Film("run against the handle", 0.6f);
+            angler.Reel = false; Film("run", 1);
+            Sheet(name + "run");
+            if (way == Tackle.Fly) return;
+            Land("무지개송어", 0.7f); Step(2.2f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            Film("down, hook out", 3.2f, 0.1f); Step(0.4f);
+            Film("goes", 1.6f);
+            Sheet(name + "letting-go");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// A carp on the line so far out, not running.
+    static void Hooked(float kg, float far)
+    {
+        Call(angler, "Be", Species.Of("잉어"), kg);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-far, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.5f;
+        if (!angler.Sim.Hook(at, kg, 26)) Debug.LogError("Exception: not hooked");
+        Set(angler.Sim, "running", false); Set(angler.Sim, "timer", 99f);
+    }
+
     static void FightFloat() => Run(() => Fight(Tackle.Float));
     static void FightLure() => Run(() => Fight(Tackle.Lure));
     static void FightFly() => Run(() => Fight(Tackle.Fly));
@@ -274,13 +336,8 @@ public static class HandsCheck
             angler.Hold = true; Step(0.9f); Look();
             angler.Hold = false; Step(0.08f); Look(); Step(0.15f); Look(); Step(4); Look();
         }
-        Call(angler, "Be", Species.Of("잉어"), 2.8f);
-        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
-        var at = player.transform.position + new Vector3(-9, 0, 0);
-        at.y = Of<float>(angler, "waterAt") - 0.5f;
-        if (!angler.Sim.Hook(at, 2.8f, 26)) Debug.LogError("Exception: not hooked");
+        Hooked(2.8f, 9);
         void Run(bool runs) { Set(angler.Sim, "running", runs); Set(angler.Sim, "timer", 99f); }
-        Run(false);
         Set(angler, "swingSpeed", 420f);
         Watch("strike", 3, 0.12f);
         Step(0.5f);

@@ -1,8 +1,9 @@
-TEXTURE2D(_PebbleD); TEXTURE2D(_PebbleN); TEXTURE2D(_PebbleM); TEXTURE2D(_GrassD);
+TEXTURE2D(_PebbleD); TEXTURE2D(_PebbleN); TEXTURE2D(_PebbleM); TEXTURE2D(_GrassD); TEXTURE2D(_NeedleD); TEXTURE2D(_NeedleN); TEXTURE2D(_NeedleM);
 SAMPLER(sampler_PebbleM); // the one picture that every pass reads
 #define STONE_SAMPLER sampler_PebbleM
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
+#include "Assets/Shaders/SkyShare.hlsl"
 
 // A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil, alpha: how much needles of firs fall on it.
 // Over gravel it is laid exactly as the ground lays its pebbles: the same stones run on under the path, their gaps filled with what feet ground small, the larger ones still sticking out.
@@ -20,15 +21,28 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     float earth = Grey(surfaceData.baseColor), gravel = smoothstep(0.3, 0.7, input.color.g + (stones.mask.b - 0.5) * 0.4);
     float trod = input.color.r + ((Cloud(p.xz / 5.3).r - 0.5) * 0.7 + (Cloud(p.zx / 1.7).b - 0.5) * 0.8 * saturate(1.6 - input.color.r * 1.6)) * saturate(input.color.r * 4), tall = lerp(saturate(earth * 2.2), stones.mask.b, gravel);
-    clip(trod * 1.5 - 0.35 - tall * 0.5); // towards the rim only the gaps between stones and tufts are left of it
+    float rim = trod * 1.5 - 0.35 - tall * 0.5; // towards the rim only the gaps between stones and tufts are left of it
+    // Under firs feet push the needles aside: they lie heaped along both rims and thin out into the wood's own.
+    float fir = input.color.a * (1 - gravel);
+    Look needles = (Look)0;
+    UNITY_BRANCH if (fir > 0.01)
+    {
+        needles = Flat(_NeedleD, _NeedleN, _NeedleM, 2.2, 0, p, sx * 0.6, sy * 0.6);
+        rim = lerp(rim, trod * 1.5 - 0.08 - (1 - needles.mask.b) * 0.4, fir);
+    }
+    clip(rim);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 n = normalize(input.tangentToWorld[2]);
+    float day = saturate(SkyShare() * 2.5 - 1.5);
     // In a meadow bare dark earth, and at the rim grass lying flat and dead.
     float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(1.15, 0.9, 0.5);
-    float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
-    // Under firs it is brown with rotten needles, and at the rim they lie on it instead of straw.
-    float3 rotten = surfaceData.baseColor * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8));
-    soil = lerp(soil, rotten, input.color.a);
+    float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37) * lerp(1, 0.72, day), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
+    // Under firs it is brown with rotten needles. By day the hollow and its rims show the way and it is hardly paler than the floor; by little light it stays as pale as it was, for then nothing else is seen.
+    float middle = smoothstep(0.45, 0.8, trod + (earth - 0.25) * 0.5 - (needles.mask.b - 0.45) * 0.5);
+    float3 rotten = surfaceData.baseColor * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8)) * lerp(1, float3(0.74, 0.7, 0.66), day);
+    float3 heaped = needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35);
+    soil = ByNight(lerp(soil, lerp(heaped, rotten, middle), input.color.a)) / lerp(0.85, 1, SkyShare()); // its colour goes by night, not its light
+    fir *= 1 - middle;
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
@@ -37,8 +51,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
     surfaceData.baseColor = lerp(soil, worn, gravel);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n - (slope - n * dot(n, slope)) * 1.2, gravel));
+    surfaceData.normalWS = normalize(surfaceData.normalWS - (needles.slope - n * dot(n, needles.slope)) * fir);
     surfaceData.perceptualSmoothness = lerp(0.12, lerp(stones.mask.r * 0.7, 0.12, fill), gravel);
-    surfaceData.ambientOcclusion = lerp(1, lerp(stones.mask.g, grit.mask.g, fill), gravel);
+    surfaceData.ambientOcclusion = lerp(1 - 0.35 * day * input.color.a, lerp(stones.mask.g, grit.mask.g, fill), gravel); // the floor beside it lies in the hollows of its needles
     // The lake's waves wet it as they do the stones beside it, see Ground.hlsl.
     float damp = Cloud(q / 210).b - 0.5, high = stones.mask.b * (1 - fill);
     float wet = max(smoothstep(0.68, 0.46, p.y + damp * 0.35 + high * 0.1), 0.6 * smoothstep(1.15, 0.5, p.y + damp * 0.6 + high * 0.3));
@@ -46,5 +61,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
     Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+    builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a); // as the floor beside it
 #endif
 }

@@ -745,8 +745,13 @@ public static class PlacesBuilder
             // Trodden to bare earth, narrow, as a mesh: the ground's paint has cells of 2 m. Up the mountain only the first metres are, then it is worn here and there, for feet spread where the ground is easy.
             var way = Enumerable.Range(0, line.Count).Select(i => { var p = Vector2.zero; int k = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j]; return p / k; }).ToList();
             way.Reverse();
-            // Behind a hump of the bank the path is lost from sight, so one more cairn stands on top.
-            if (name == "falls") cairns.Add(way.OrderBy(p => (p - new Vector2(932, -182)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
+            // The mean above draws the ends in: the first steps, from the fire's own gravel on, are put back.
+            // Not the fall's path, which begins at the brook.
+            if ((way[0] - camp).magnitude < 8) for (var first = way[0]; (way[0] - camp).magnitude > 1;) way.Insert(0, way[0] + (camp - first).normalized);
+            // Behind a hump of the bank, and of the gravel before the brook, the path is lost from sight, so one more cairn stands on top.
+            void Top(float x, float z) => cairns.Add(way.OrderBy(p => (p - new Vector2(x, z)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
+            if (name == "falls") Top(932, -182);
+            if (name == "brook") Top(950, -70);
             if (name != "boat") Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {
@@ -761,12 +766,17 @@ public static class PlacesBuilder
             }
         }
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
+        // Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
+        var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        int next = 0;
         foreach (var c in cairns)
         {
-            var cairn = Model("cairn", Stones);
-            cairn.transform.SetPositionAndRotation(On(c, -0.05f), Quaternion.Euler(0, R(0, 360), 0));
-            cairn.transform.localScale *= R(0.45f, 0.6f);
-            Lods(cairn, 0.4f, 0.1f, 0.004f);
+            var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
+            cairn.name = "cairn"; // Walker and others know it by this
+            cairn.transform.SetPositionAndRotation(On(c, -0.04f), Quaternion.Euler(0, R(0, 360), 0));
+            cairn.transform.localScale *= R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
+            Lods(cairn, 0.12f, 0.03f, 0.003f);
+            cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }
         log.Write($"| cairns {cairns.Count} ");
@@ -830,7 +840,7 @@ public static class PlacesBuilder
         bool Free(Vector2 p) => !laid.Any(q => (q - p).sqrMagnitude < 1.5f * 1.5f);
         int start = way.FindIndex(p => Free(p));
         if (start < 0) return;
-        way = way.Skip(Mathf.Max(0, start - 2)).ToList();
+        way = way.Skip(Mathf.Max(0, start - 4)).ToList(); // a little over the other, or its faded end leaves grass between
         int parts = 0;
         for (int from = 0; from < way.Count - 1; from += piece)
         {
@@ -847,7 +857,7 @@ public static class PlacesBuilder
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
                     float half = 0.2f + 0.3f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
                     half = Mathf.Max(half, Mathf.Lerp(0.6f, 0.2f, i / 25f)); // widest where it leaves the fire: there one has to see it
-                    float here = Mathf.Clamp01(Mathf.Min(i + 1.5f, way.Count - 1 - i) / 2.5f); // begins and ends in the grass, not with a cut
+                    float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 3f); // begins and ends in the grass, not with a cut
                     float gap = i is > 20 and < 200 ? Mathf.Clamp01(3.5f - Mathf.Abs((i - Cairn) % CairnsApart - (CairnsApart - 4))) : 0; // six metres or so before every cairn but the first
                     for (int a = 0; a < across; a++)
                     {
@@ -855,7 +865,7 @@ public static class PlacesBuilder
                         var q = p + right * (off + 0.35f * (Mathf.PerlinNoise(p.x / 9 + 71, p.y / 9 + 13) - 0.5f));
                         s.points.Add(On(q, up));
                         s.uvs.Add(q / 1.8f);
-                        s.colours.Add(new Color(Mathf.Clamp01(0.5f - edge / 0.9f) * Mathf.Lerp(0.4f, 1, here), 0, gap, 0));
+                        s.colours.Add(new Color(Mathf.Clamp01(0.5f - edge / 0.9f) * here, 0, gap, 0));
                         if (wear && edge < 0.1f) bare.Add(Vector2Int.FloorToInt(q * 2));
                     }
                     rows++;

@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly Places Climb), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly Catch Scenes Throw Chores Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -66,6 +66,7 @@ public static class HandsCheck
         angler.bot = true;
         Object.FindAnyObjectByType<Wildlife>().Begin();
         angler.rods = RodBuilder.Ways.Select(w => UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray(); // however old the saved scene is
+        angler.fishes = fishes ??= BodyBuilder.Fishes(); // likewise, with their girths
         Call(angler, "Start");
         if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
@@ -83,6 +84,7 @@ public static class HandsCheck
     }
 
     static bool made;
+    static Fish[] fishes;
 
     static void Take(Tackle way)
     {
@@ -124,7 +126,7 @@ public static class HandsCheck
         (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, lens, 0.02f);
         BodyCheck.Render(cam, panels.Count == 0 ? 20 : 6);
         RenderTexture.active = rt;
-        var image = new Texture2D(Wide, High, TextureFormat.RGB24, false);
+        var image = new Texture2D(Wide, High, TextureFormat.RGB24, false) { hideFlags = HideFlags.HideAndDontSave }; // outlives another scene
         image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
         RenderTexture.active = null;
         panels.Add(image);
@@ -183,7 +185,6 @@ public static class HandsCheck
                     {
                         if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
                         BodyCheck.Render(cam, 1);
-                        AsyncGPUReadback.WaitAllRequests();
                         player.GetComponent<Bounce>().Refresh();
                     }
                     if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
@@ -269,7 +270,6 @@ public static class HandsCheck
             {
                 if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
                 BodyCheck.Render(cam, 1);
-                AsyncGPUReadback.WaitAllRequests();
                 player.GetComponent<Bounce>().Refresh();
             }
             Near(Wrist(1), new Vector3(-0.42f, 0.02f, 0.1f), 30); Seen(Eyes);
@@ -382,6 +382,24 @@ public static class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void MoveFly() => Move(Tackle.Fly);
+
+    /// Every 0.1 s from the throw to the first turns of the handle.
+    static void Throw()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+            Run(() =>
+            {
+                Take(way);
+                Step(1.5f);
+                angler.Hold = true; Step(1.3f);
+                angler.Hold = false;
+                for (int i = 0; i < 30; i++) { angler.Reel = i >= 23; Step(0.1f); Seen(Eyes); }
+                angler.Reel = false;
+                Sheet("throw-" + way.ToString().ToLower());
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
 
     static void Move(Tackle way)
     {
@@ -778,6 +796,102 @@ public static class HandsCheck
         Seen(); angler.Hold = true; Step(Dt); angler.Hold = false;
         for (int i = 0; i < 11; i++) { Step(0.1f); Seen(); }
         Sheet(size + "kept");
+    }
+
+    /// Fish of all sizes as they lie in the hands: from the eye, the belly and the tail close, and the belly from the other side.
+    static void Catch() => Run(() =>
+    {
+        foreach (var (kind, kg) in new[] { ("피라미", 0.03f), ("붕어", 0.3f), ("붕어", 0.7f), ("무지개송어", 0.7f), ("잉어", 2.8f) })
+        {
+            Land(kind, kg); Step(3.5f);
+            Seen(); Near(angler.Cradle, null, 24); Near(angler.InArms ? angler.Stem.position : angler.Mouth, null, 24); Near(angler.Cradle, new Vector3(-0.1f, 0.1f, 0.42f), 32);
+        }
+        Sheet("catch");
+    });
+
+    /// One moment each, the eye turned to the hands: held, the hook drawn, upright in the water, the hand opening, gone, on its way into the bag.
+    static void Scenes() => Run(() =>
+    {
+        Columns = 7;
+        foreach (var (kind, kg) in new[] { ("피라미", 0.03f), ("붕어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) })
+        {
+            Land(kind, kg); Step(3);
+            Near(angler.Cradle, null, 34);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            Step(1.55f); Near(angler.Mouth, null, 34); Step(0.25f); Near(angler.Mouth, null, 34);
+            Step(1.35f); Near(angler.Cradle, null, 34);
+            float free = (float)typeof(Angler).GetProperty("Swims", Own).GetValue(angler);
+            Step(free + 0.15f - 3.15f); Near(angler.Cradle, null, 34);
+            Step(0.5f); Near(angler.Cradle, null, 34);
+            Step(9);
+            Land(kind, kg); Step(3); angler.Hold = true; Step(Dt); angler.Hold = false; Step(0.3f); Near(angler.Cradle, null, 34);
+            Step(4);
+        }
+        Sheet("scenes");
+        Columns = 4;
+    });
+
+    /// The other close work, one or two moments each: lure, worm, fly, oars, a pinch of bait thrown in, the stick over the fire, the hatchet.
+    static void Chores()
+    {
+        Run(() =>
+        {
+            Take(Tackle.Lure); Step(1.5f);
+            angler.Tie(true); Step(0.45f); Near(Wrist(0), null, 34); Step(0.35f); Near(Wrist(0), null, 34);
+            Step(2); Away();
+            var baiting = player.GetComponent<Baiting>();
+            baiting.Begin(Food.Worm);
+            Chore(baiting, 1.1f); Near(GameObject.Find("Hook in hand").transform.position, null, 26); Chore(baiting, 0.8f); Near(GameObject.Find("Hook in hand").transform.position, null, 26);
+            Chore(baiting, 3);
+            var tying = player.GetComponent<Tying>();
+            tying.Begin();
+            foreach (float wait in new[] { 1.25f, 1 }) { Chore(tying, wait); Near(GameObject.Find("Fly in the vice").transform.position, null, 26); }
+            Call(tying, "End", false);
+            var boat = Object.FindAnyObjectByType<Boat>();
+            Call(boat, "Awake");
+            boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
+            typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
+            var rower = player.AddComponent<Rower>();
+            rower.boat = boat;
+            rower.Begin(camper);
+            Set(rower, "act", Enum.Parse(typeof(Rower).GetNestedType("Act", Own), "Row"));
+            player.transform.rotation = Quaternion.Euler(0, -90, 0);
+            Set(rower, "yawWas", boat.Sim.Yaw);
+            boat.Stowed = 0;
+            foreach (float wait in new[] { 1.5f, 0.6f })
+            {
+                for (float s = 0; s < wait; s += Dt) { boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Call(rower, "Sit", Dt); Chore(rower, Dt); }
+                Seen(); Near(Wrist(0), null, 26); Near(Wrist(1), null, 26);
+            }
+            typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
+        });
+        CampLifeCheck.Open();
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); // the other went with its scene
+        (cam, player) = (Camera.main, GameObject.Find("Player"));
+        (hands, camper) = (player.GetComponent<Hands>(), player.GetComponent<Camper>());
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var f in new[] { Food.Berries, Food.Garlic, Food.Berries }) pouch.Put(f);
+        CampLifeCheck.Look(cam.transform.position + new Vector3(1, -0.45f, 1));
+        CampLifeCheck.Play(0.2f); CampLifeCheck.Play(1.4f, tab: true); Seen();
+        foreach (var (name, to) in new (string, object)[] { ("tossed", Food.Worm), ("tossTo", cam.transform.position + cam.transform.forward * 5), ("tossFrom", cam.transform.position), ("pinchFrom", cam.transform.TransformPoint(0, -0.2f, 0.4f)), ("tossing", 0f) }) Set(pouch, name, to);
+        CampLifeCheck.Play(0.28f); Near(Wrist(1), null, 34);
+        CampLifeCheck.Play(1); CampLifeCheck.Play(0.8f, tab: true);
+        camper.GiveFish(0.6f);
+        Object.FindAnyObjectByType<Campfire>().rakedShape = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Camp/coals_raked.fbx"); // however old the saved scene is
+        CampLifeCheck.Burn();
+        CampLifeCheck.Stand(CampLifeCheck.Hearth + new Vector3(-0.9f, 0, -0.9f), CampLifeCheck.Hearth + Vector3.up * 0.2f);
+        CampLifeCheck.Play(0.2f); CampLifeCheck.Play(1.2f, use: true); CampLifeCheck.Look(CampLifeCheck.Hearth + Vector3.up * 0.55f); CampLifeCheck.Play(3, hold: true);
+        Near(Wrist(1), null, 26);
+        CampLifeCheck.Open();
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        (cam, player) = (Camera.main, GameObject.Find("Player"));
+        hands = player.GetComponent<Hands>();
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        CampLifeCheck.Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
+        CampLifeCheck.Play(0.1f); CampLifeCheck.Play(0.8f, use: true); CampLifeCheck.Look(top + Vector3.up * 0.34f); CampLifeCheck.Play(0.8f);
+        Near(Wrist(1), null, 34);
+        Sheet("chores");
     }
 
     static void Small() => Run(() => Landing("무지개송어", 0.7f));

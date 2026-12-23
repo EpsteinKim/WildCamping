@@ -9,6 +9,11 @@ public class Fish : MonoBehaviour
     public float lengthAtKg = 0.44f;
     /// The model's name (BodyBuilder sets it), for the way this kind swims; an older prefab is known by its name.
     public string kind;
+    /// Half its width, its lowest and highest point without the fins, in its own lengths: at the belly and at the root of the tail. BodyBuilder measures them.
+    public Vector3 belly = new(0.05f, -0.1f, 0.09f), tail = new(0.024f, -0.037f, 0.045f);
+
+    /// The dress few of this kind wear, a courting male's; null where all look alike. The same fish always wears the same (Weigh).
+    public Texture dress;
 
     /// How a kind swims: how many body waves run down it (in radians from gills to tail), how far the head and the tail swing (degrees a bone),
     /// how the swing grows along it, how fast it beats against a trout, and how much it glides between beats.
@@ -41,7 +46,12 @@ public class Fish : MonoBehaviour
     readonly Vector3[] upright = new Vector3[Bones]; // the fish's up axis in the space of each bone's parent
     readonly float[] bend = new float[Bones], bendSpeed = new float[Bones], aim = new float[Bones];
     Transform head, jaw;
-    Transform[] gills = { };
+    Transform[] gills = { }, paddles = { }; // paddles: breast and belly fins, made lying back along the body
+    Quaternion[] paddleRest;
+    Vector3[] paddleUp;
+    float[] paddleOut, paddleOpen;
+    bool[] breast;
+    float rowing;
     Quaternion[] gillRest;
     Vector3[] gillUp;
     float[] gillOut;
@@ -83,6 +93,12 @@ public class Fish : MonoBehaviour
         gillUp = gills.Select(g => g.parent.InverseTransformDirection(transform.up)).ToArray();
         // Turning about the fish's up axis, this sign takes the rear edge away from the middle (see make_gills.py).
         gillOut = gills.Select(g => -Mathf.Sign(transform.InverseTransformPoint(g.position).x)).ToArray();
+        paddles = GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("pectoral_") || t.name.StartsWith("pelvic_")).ToArray();
+        paddleRest = paddles.Select(g => g.localRotation).ToArray();
+        paddleUp = paddles.Select(g => g.parent.InverseTransformDirection(transform.up)).ToArray();
+        paddleOut = paddles.Select(g => -Mathf.Sign(transform.InverseTransformPoint(g.position).x)).ToArray();
+        breast = paddles.Select(g => g.name.StartsWith("pec")).ToArray();
+        paddleOpen = new float[paddles.Length];
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
@@ -140,6 +156,8 @@ public class Fish : MonoBehaviour
         if (skins != null) return;
         skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
         smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
+        plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
+        thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
     }
 
@@ -147,6 +165,12 @@ public class Fish : MonoBehaviour
     {
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
+        if (dress)
+        {
+            Own();
+            bool bright = Mathf.Repeat(Mathf.Round(kg * 10000) * 0.618034f, 1) < 0.12f; // from its weight, so that on the line, in the hand and on the stringer it is the same fish
+            for (int i = 0; i < skins.Length; i++) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
+        }
         (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
@@ -154,6 +178,8 @@ public class Fish : MonoBehaviour
     }
 
     Material[] skins;
+    Texture[] plain;
+    bool[] thin; // the fins: a wet film, never the glaze of the body
     float[] smooth;
     float dry, shownDry = -1;
 
@@ -169,8 +195,8 @@ public class Fish : MonoBehaviour
         Own();
         for (int i = 0; i < skins.Length; i++)
         {
-            skins[i].SetFloat("_Smoothness", Mathf.Lerp(Mathf.Min(0.92f, smooth[i] + 0.32f), smooth[i] * 0.7f, dry));
-            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", Mathf.Lerp(0.85f, 0.1f, dry));
+            skins[i].SetFloat("_Smoothness", Mathf.Lerp(Mathf.Min(0.92f, smooth[i] + (thin[i] ? 0.1f : 0.32f)), smooth[i] * 0.7f, dry));
+            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", Mathf.Lerp(thin[i] ? 0.15f : 0.85f, thin[i] ? 0 : 0.1f, dry));
         }
     }
 
@@ -229,6 +255,7 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f;
         }
+        rowing = Mathf.Clamp01(1.4f - lengths * 0.5f) * (1 - 0.6f * fight);
         Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
         taking = Mathf.MoveTowards(taking, 0, dt / 0.45f);
         float snap = Mathf.Sin(Mathf.PI * Mathf.Clamp01(1 - taking)) * (taking > 0 ? takeHow * gait.gape : 0); // the mouth flies open and shuts on the bait: a mandarin's is a gulf, a carp's a small sucking mouth
@@ -379,6 +406,13 @@ public class Fish : MonoBehaviour
         breath += pace * dt;
         float lift = flare * Mathf.Pow(Mathf.Max(0, -Mathf.Sin(breath - 0.5f)), 1.5f);
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
+        // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
+        for (int i = 0; i < paddles.Length; i++)
+        {
+            float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
+            paddleOpen[i] = Mathf.MoveTowards(paddleOpen[i], open, 170 * dt);
+            paddles[i].localRotation = Quaternion.AngleAxis(paddleOut[i] * paddleOpen[i], paddleUp[i]) * paddleRest[i];
+        }
     }
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.

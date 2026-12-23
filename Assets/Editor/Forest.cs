@@ -13,6 +13,35 @@ public static class Forest
     public static DiffusionProfileSettings Leaves => AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(
         "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/FoliageDiffusionProfile.asset");
 
+    /// The light in needles: as Leaves, but without the four parts in a hundred that any leaf mirrors. Needles are darker than that shine, and a bough in the sun stood there as a grey rag.
+    static DiffusionProfileSettings Needles()
+    {
+        const string path = Art + "needles.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+        if (!profile)
+        {
+            AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(Leaves), path);
+            profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+            profile.indexOfRefraction = 1;
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssetIfDirty(profile);
+        }
+        return profile;
+    }
+
+    /// A profile works only when the scene's volume lists it.
+    public static void ListNeedles()
+    {
+        var profile = Needles();
+        foreach (var volume in Object.FindObjectsByType<UnityEngine.Rendering.Volume>())
+            if (volume.sharedProfile && volume.sharedProfile.TryGet<DiffusionProfileList>(out var list) && System.Array.IndexOf(list.diffusionProfiles.value, profile) < 0)
+            {
+                var all = new System.Collections.Generic.List<DiffusionProfileSettings>(list.diffusionProfiles.value) { profile };
+                list.diffusionProfiles.Override(all.ToArray());
+                EditorUtility.SetDirty(list);
+            }
+    }
+
     /// 0..1, metres from the map's corner: a wood stands from 0.42 on.
     public static float Wood(float x, float z) => Mathf.PerlinNoise(x / 190 + 40, z / 190 + 40) * 0.7f + Mathf.PerlinNoise(x / 45 + 90, z / 45 + 90) * 0.3f;
 
@@ -71,6 +100,7 @@ public static class Forest
         var firs = new[] { "fir_a", "fir_b", "fir_c" };
         forest.cards = System.Array.ConvertAll(firs, f => AssetDatabase.LoadAssetAtPath<Mesh>(World + f + "_card.asset"));
         forest.farSkins = System.Array.ConvertAll(firs, f => Card(f).far);
+        ListNeedles();
         Debug.Log("TREES " + trees.Count);
 
         var cover = new GameObject("Ground cover").AddComponent<GroundCover>();
@@ -83,6 +113,7 @@ public static class Forest
     {
         var blades = new[] { Soft("turf") };
         var fern = new[] { Soft("fern_02") };
+        fern[0].SetColor("_BaseColor", new Color(0.84f, 0.8f, 0.84f)); // the scan is a fern in full light; those of the wood shone on its dark floor
         return new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }
 
@@ -94,11 +125,18 @@ public static class Forest
         // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
         near.shader = Shader.Find("HDRP/Lit");
         near.SetFloat("_MaterialID", 5);
-        near.SetFloat("_Thickness", 0.4f); // as the leaves themselves: Wind.hlsl and Sift.hlsl go by it
+        Thin(near);
         HDMaterial.ValidateMaterial(near);
         near.shader = Shader.Find("WildCamping/Foliage");
         near.EnableKeyword("_CARD");
         return (near, null); // none stands beyond the reach of single trees
+    }
+
+    /// Alder leaves, near and on the card: thinner than a bough of needles, but only the sun shines through a crown. With all of the sky's light from behind they glowed after sunset (LeafLight.hlsl).
+    static void Thin(Material m)
+    {
+        m.SetFloat("_Thickness", 0.4f);
+        m.SetFloat("_ATDistance", 0.15f);
     }
 
     /// Bark and leaves of a tree, as its model names them.
@@ -109,20 +147,27 @@ public static class Forest
         var m = Surface(name, picture + (leaf ? "_d.png" : "_d.jpg"), picture + "_n.jpg", leaf);
         // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
         if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
-        else m.SetFloat("_NormalScale", 1.6f);
-        if (picture == "leafy") m.SetFloat("_Thickness", 0.4f); // thinner than a bough of needles
+        else
+        {
+            m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
+            m.SetColor("_BaseColor", name == "alder_bark" ? new Color(0.76f, 0.75f, 0.76f) : Color.white); // the scan is a pale bark: after sunset stems stood whitish
+        }
+        if (picture == "leafy") Thin(m);
+        if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
         return m;
     }
 
-    static Material Soft(string name)
+    public static Material Soft(string name, string picture = null)
     {
-        var m = Surface(name, name + "_d.png", name + "_n.jpg", true, CoverArt);
+        picture ??= CoverArt + name;
+        var m = Surface(name, picture + "_d.png", picture + "_n.jpg", true, "");
+        m.SetFloat("_ATDistance", 0.4f); // little of the sky shines through from below (LeafLight.hlsl): by the moon ferns glowed on the dark floor
         m.EnableKeyword("_SOFT_PLANT");
         return m;
     }
 
-    static GroundCover.Plant Plant(string name, Material[] surfaces)
+    public static GroundCover.Plant Plant(string name, Material[] surfaces)
     {
         var plant = new GroundCover.Plant { lods = new Mesh[3] };
         foreach (var f in AssetDatabase.LoadAssetAtPath<GameObject>(CoverArt + name + ".fbx").GetComponentsInChildren<MeshFilter>())
@@ -180,6 +225,12 @@ public static class Forest
             m.SetFloat("_MaterialID", normal == null ? 1 : 5); // near needles are translucent: the low sun glows through
             m.SetFloat("_Thickness", 0.6f);
             HDMaterial.SetDiffusionProfile(m, Leaves);
+        }
+        if (name.EndsWith("_bark"))
+        {
+            // Dry bark is dull. HDRP mirrors the sky at grazing angles however rough a thing is, and after sunset the trunks stood white.
+            m.SetFloat("_MaterialID", 4);
+            m.SetColor("_SpecularColor", Color.black);
         }
         // HDRP only derives keywords for its own shaders, so set up as Lit and then swap.
         // The card pictures are toned by Tools/make_fir_cards.py to look like the near trees.
@@ -279,7 +330,7 @@ public static class Forest
         if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.1f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer
+        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.025f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer; there are few of them, and side by side against dark firs their crossed cards look folded down the middle, so the 1200 triangles of the third model reach to the camp
         MeshRenderer shade = null;
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {

@@ -38,7 +38,7 @@ class Grip:
         T,W=s.place(x); p=PALM@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+4*np.clip(-d-SOFT,0,1).sum()
         for k,w in dict(heel=110,pads=60).items(): q=np.sort(d[ZONE[k]]); c+=w*abs(q[:8].mean()+PRESS)+.35*w*np.clip(q[:len(q)//3].mean(),0,.03)
         c+=sum(500*np.clip(-q(p)-.0005,0,1).max() for q in s.solids)
-        return c+((x[0]-s.slope)/.2)**2*.3+((x[1]-.06)/.015)**2*.05+((x[5]-.3)/.3)**2*.05+(np.clip(s.roll[0]-x[4],0,90)/12)**2*.3+(np.clip(x[4]-s.roll[1],0,90)/12)**2*.3
+        return c+((x[0]-s.slope)/.2)**2*.3+((x[1]-(.05 if getattr(s,'up',0) else .06))/.015)**2*.05+((x[5]-.3)/.3)**2*.05+(np.clip(s.roll[0]-x[4],0,90)/12)**2*.3+(np.clip(x[4]-s.roll[1],0,90)/12)**2*.3
     def part(s,n,y,TW,full=False):
         T,W=TW; o=parts[n]
         if n=='thumb': aim=thumbaim(y[0],y[1]); b=y[2:5]
@@ -49,14 +49,16 @@ class Grip:
         s.pads[n]=q[o.pad&(o.seg==2)]
         for j in range(3):
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
-            c+=w*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((90,60,95) if s.firm else (45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
+            c+=w*(.25 if j<2 and n!='thumb' and getattr(s,'tips',False) else 1)*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((90,60,95) if s.firm else (45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
         if n=='thumb':
-            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(4*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
+            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(-4*s.along*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
+            if s.along<-1: c+=250*max(0,q3[2]-.035)+(np.clip(25-y[5],0,90)/15)**2  # under the index finger, not out along the bar
+            if getattr(s,'up',0): c+=90*abs(q3[1]+s.up)+(150*max(0,q3[2]-.038) if s.tips else 3*max(0,.55+al[1]))
             if s.along>1: c+=.5*((b[2]-(24 if s.firm else 16))/8)**2+.2*((b[1]-(18 if s.firm else 8))/10)**2  # pressed on, the end joint bends
         else:
             if s.over: k=1 if s.radius(np.zeros(1))[0]<.007 else .3; c+=k*(.6*((b[0]-88)/5)**2+.4*((b[1]-(111 if k==1 else 102))/6)**2+.25*((b[2]-(68 if k==1 else 50))/9)**2+.6*(y[0]*30/5)**2)  # a fist people make: right angles at the knuckles, the nails out of sight
-            c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/9)**2
+            c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/(3 if s.along<-1 else 9))**2
             for v,(l,h) in zip(b,LIM.values()): c+=(np.clip(l-v,0,99)**2+np.clip(v-h,0,99)**2)*.02
             m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:10]].mean(0); a=(math.degrees(math.atan2(q3[1],q3[0]))-s.back)%360; c+=(np.clip(s.wrap-a,0,180)/25)**2*.12*s.want.get(n,1)
         return (c,p,J) if full else (c,J)
@@ -71,7 +73,7 @@ class Grip:
             if n=='thumb' and not s.thumb: continue
             k,J[n]=s.part(n,X[n],TW); c+=k
         for a,b in zip(F[1:],F[2:]): c+=s.pair(a,J[a],b,J[b])+s.order*np.clip(.013-(J[a][1:,2]-J[b][1:,2]),0,1).sum()  # and none crosses its neighbour
-        c+=sum(np.clip(X[b][1]-X[a][1]-16,0,90)**2*.012 for a,b in zip(F[1:],F[2:]))*(not s.solids)  # knuckles stand in a row, none stays behind by much, but where a reel's stem parts them
+        c+=sum(np.clip(X[b][1]-X[a][1]-16,0,90)**2*.012+(max(0,X[a][1]-X[b][1]-8)**2*.012+max(0,X[b][1]-X[a][1]-7)**2*.06 if s.along<-1 else 0) for a,b in zip(F[1:],F[2:]))*(not s.solids)  # knuckles stand in a row, none stays behind by much, but where a reel's stem parts them
         if s.over:  # the thumb lies across the fingers' middle bones
             T,W=TW; q=s.pads['thumb']@T.T+W
             for a,w,r in (('index',250,.0088),('middle',400,.0088)):
@@ -82,6 +84,13 @@ class Grip:
         if s.solids: c+=300*(np.clip(s.at+.0145-J['middle'][1:,2],0,1).max()+np.clip(J['ring'][1:,2]-s.at+.0135,0,1).max())  # the reel's stem goes between these two
         if s.thumb: c+=s.pair('thumb',J['thumb'],'index',J['index'])+s.pair('thumb',J['thumb'],'middle',J['middle'])
         return c
+class Body(Grip):
+    """A fish lying along z: half as wide as `w`, half as high as `h`, a little fuller than an ellipse; turned by `lean` about z. Its lowest point is the origin (middle: its middle), its back towards -y. tips: a loose hand round a small one, the finger ends hold it and the thumb stays on its body. thumb_up: so high up the near flank its pad lies."""
+    def __init__(s,w,h,lean=0,middle=False,tips=False,thumb_up=0,**k): s.tips,s.up=tips,thumb_up; Grip.__init__(s,lambda z:np.zeros_like(z),0,span=(-.3,.3),**k); s.w,s.h,s.c=w,h,np.array((0.,0. if middle else -h)); s.A=np.array(((math.cos(math.radians(lean)),math.sin(math.radians(lean))),(-math.sin(math.radians(lean)),math.cos(math.radians(lean)))))
+    def field(s,p):
+        q=(p[:,:2]-s.c)@s.A.T; n=2.4; X,Y=np.abs(q[:,0])/s.w+1e-9,np.abs(q[:,1])/s.h+1e-9; g=(X**n+Y**n)**(1/n); G=np.stack([np.sign(q[:,0])*(X/g)**(n-1)/s.w,np.sign(q[:,1])*(Y/g)**(n-1)/s.h],1); l=np.linalg.norm(G,axis=1)
+        return (g-1)/l,(G/l[:,None])@s.A
+    def d(s,p): return s.field(p)[0]
 START=dict(at=[1.75,.06,.0,.0,25,.3],index=[0,45,60,30],middle=[0,55,65,35],ring=[0,60,65,35],little=[0,60,60,35],thumb=[.35,-.45,0,10,5])
 SD=dict(at=[.15,.006,.004,.006,6,.08],index=[.2,10,12,10],middle=[.2,10,12,10],ring=[.2,10,12,10],little=[.2,10,12,10],thumb=[.15,.15,9,9,10,12])
 def search(g,n=3000,seed=1,start=None,sd=1.):
@@ -123,7 +132,7 @@ def psearch(g,at,n=9000,seeds=3,start=None):
 
 def pressed(g,TW,q,P):
     """Moves of the skin, at rest, that bring what sinks into the thing back to its surface and carry the flesh around along."""
-    T,W=TW; p=q@T.T+W; d=g.d(p); off=np.zeros_like(p); m=(d<.0002)&(d>-.006); r=np.hypot(p[:,0],p[:,1])[:,None]; off[m]=(np.stack([p[:,0],p[:,1],np.zeros(len(p))],1)/np.maximum(r,1e-6)*(.0002-d)[:,None])[m]
+    T,W=TW; p=q@T.T+W; d=g.d(p); off=np.zeros_like(p); m=(d<.0002)&(d>-.006); r=np.hypot(p[:,0],p[:,1])[:,None]; out=np.concatenate([g.field(p)[1],np.zeros((len(p),1))],1) if isinstance(g,Body) else np.stack([p[:,0],p[:,1],np.zeros(len(p))],1)/np.maximum(r,1e-6); off[m]=(out*(.0002-d)[:,None])[m]
     e=np.concatenate([R.polys[:,[k,(k+1)%4]] for k in range(4)]); s=off.copy()
     for _ in range(10):
         a,c=np.zeros_like(s),np.zeros(len(s)); np.add.at(a,e[:,0],s[e[:,1]]); np.add.at(a,e[:,1],s[e[:,0]]); np.add.at(c,e[:,0],1); np.add.at(c,e[:,1],1); s=a/np.maximum(c,1)[:,None]*.96; s[m]=off[m]

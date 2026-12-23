@@ -2,6 +2,13 @@
 
 One section a subject. The standard is Tools/ART_BRIEF.md; how to run the tools is in Tools/handoff/.
 
+## Rods and reels (2026-12-23)
+- **Reel paint is lacquer (metal 0), not metal.** At dusk Day lifts only diffuse light; the first graphite with metal 1 was a black lump at 19 h. Rings and spool lip stay metal.
+- **The bail wire makes a spinning reel.** Turned to the side the angler sees, it gave the outline that no change of the body had given.
+- **Name the photograph's parts before modelling:** wedge-shaped gearbox, rotor as a bell, broad levers at the bail, three finishes. The first round, made without them, was called a blob.
+- **Not passed (five rounds):** float and lure narrowly failed, fly passed. Finish was turned in every round, the rotor arms stayed tubes: shape first.
+- **Look at the check before the asset:** dotted edges, bright water at dusk and white stones came from the check's pictures and cost two rounds.
+
 ## Hands and sleeves (2026-12-23)
 What makes a hand look real, from the photographs (rod held from the side and from the eye, open hand, fist):
 1. In a grip the pads and the web lie on the cork, the thumb's end joint is bent 15 degrees and presses.
@@ -28,7 +35,10 @@ What did not:
 
 - Leaves (2026-12-23): HDRP gives whatever lets light through a full mirror at grazing angles, however rough. Leaves and grass against the sun turned white, and darkening their colour only hid it. `Wind.hlsl` turns the normal towards the eye instead (`GetLeafAndBuiltinData`).
 - Trees: branches of a modelled bush, stretched, with sprays of scanned leaves where its leaf clusters were, look grown; branches from a script did not. Keep the thickest branches per level, let the bark's picture go round once.
+- Dark things (needles) need a light profile whose index of refraction is 1: the usual four parts in a hundred of mirrored light are brighter than their green, and boughs in the sun stood grey.
+- Thin a scan first and bend it afterwards; decimation tears folded faces. The skirt of ground around a scanned trunk goes into the earth.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
+- A floor of a wood is mostly its paint: darker needles, moss by a height mask, then few flat pieces on it. A closed low heap at a leaning trunk looks grown; an open ring stands off it.
 
 ## Camp and boat (2026-12-23)
 - **A thing must show what it is for.** The sleeping bag was called a lounger until its upper layer lay folded back with a checked lining; no better cloth had changed that.

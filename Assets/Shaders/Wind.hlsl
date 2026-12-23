@@ -61,6 +61,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 away = here.xz - _Walker.xz;
     float apart = length(away), near = saturate(1 - apart / 0.7) * step(abs(root.y - _Walker.y), 1.5);
     push.xz += away / max(apart, 0.05) * near * near * 1.6;
+    push *= _Thickness < 0.8; // needles, moss and fallen wood lie still
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
     here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;
@@ -98,9 +99,24 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
-    // Within a crown of thin leaves the light of the sky passes from leaf to leaf, so its shade is green and not black. Needles and grass (thickness 0.6) stay as they are.
-    builtinData.bakeDiffuseLighting *= 1 + 14 * max(0, 0.6 - _Thickness);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
+#elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_ALPHATEST_ON)
+// Bark. The sky's light is left as it is: a factor 2 was once set by pictures that lacked that light, and by moonlight trunks stood white.
+void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+{
+    GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+    // Moss climbs out of the litter, higher on some sides, first in the cracks. Far cards come here too, and the pixel does not know their keyword: only bark keeps the thickness of 1.
+    if (_Thickness > 0.9)
+    {
+        float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
+        float side = atan2(up.z, up.x), climbs = 0.3 + 0.16 * sin(side * 2 + up.y * 3) + 0.1 * sin(side * 5 + 2);
+        float moss = saturate((climbs - up.y) * 4) * saturate(1.3 - 6 * Luminance(surfaceData.baseColor));
+        float3 was = max(surfaceData.baseColor, 0.02);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
+        builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the bare bark with the sky
+    }
+}
+#define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif
 #endif

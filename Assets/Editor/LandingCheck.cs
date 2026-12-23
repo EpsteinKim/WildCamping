@@ -31,7 +31,8 @@ public static class LandingCheck
         foreach (var old in new Component[] { player.GetComponent<Baiting>(), player.GetComponent<Rods>(), player.GetComponent<Hands>() }) if (old) Object.DestroyImmediate(old);
         System.Array.Resize(ref player.GetComponent<Camper>().roasts, 0); // the saved ones may hold materials that are no more
         BodyBuilder.Add(player, ground);
-        TackleBuilder.Add(player, ground);
+        try { TackleBuilder.Add(player, ground); }
+        catch (System.ArgumentOutOfRangeException) { Debug.Log("The saved scene's ground is older than the code: the tarn's rill is left out"); } // it comes last, the tackle is on by then
         Object.FindAnyObjectByType<Trees>().Spawn();
         Object.FindAnyObjectByType<Day>().Show(hour);
         Physics.SyncTransforms();
@@ -51,6 +52,8 @@ public static class LandingCheck
         while (Ground(p) > -0.1f) p.x -= 0.2f;
         p.y = Ground(p);
         player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -60, 0));
+        foreach (var w in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var r in w.meshRenderers) if (r && r.TryGetComponent(out MeshFilter shape) && !shape.sharedMesh) { shape.sharedMesh = new Mesh(); Debug.Log("LANDING no mesh for " + w.name); } // made by the world build only; without one HDRP throws and every picture stays empty
         cam.transform.localRotation = Quaternion.Euler(6, 0, 0);
         Step(1);
     }
@@ -137,8 +140,8 @@ public static class LandingCheck
     public static void CloseUp3() => CloseUp(11);
 
     /// The kinds named in Logs/landing/art.txt (up to three, one a line: name kg), each from the player's own eye and close up, in the late morning; ArtEvening the same in the evening.
-    public static void Art() => ArtAt(35);
-    public static void ArtEvening() => ArtAt(43);
+    public static void Art() => ArtAt(36);
+    public static void ArtEvening() => ArtAt(41.7);
     static void ArtAt(double hour)
     {
         Open(hour);
@@ -354,6 +357,7 @@ public static class LandingCheck
         var stone = player.GetComponent<HotStone>();
         var camper = player.GetComponent<Camper>();
         Shader.SetGlobalTexture("_Grain", camper.fire.grain);
+        if (camper.roasts.Length < CampBuilder.Roasts().Length) { camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler); } // the scene is older than CampBuilder
         stone.Begin(camper);
         stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
         angler.Rod.gameObject.SetActive(false);

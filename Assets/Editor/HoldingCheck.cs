@@ -1335,7 +1335,6 @@ public static class HoldingCheck
                     var move = Shader.GetGlobalVector("_RainMove");
                     Shader.SetGlobalVector("_RainMove", new Vector4(move.x, move.y - 0.1f, move.z, seconds += 1 / 60f));
                     cam.Render();
-                    UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
                 }
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
@@ -1539,7 +1538,12 @@ public static class HoldingCheck
         var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         for (int k = 0; k < 8; k++)
         {
-            for (float t = 0; t < (k == 0 ? 0 : 8.5f); t += Dt) { drift.Invoke(pouch, new object[] { Dt }); Step(Dt); }
+            for (float t = 0; t < (k == 0 ? 0 : 8.5f); t += Dt)
+            {
+                // To prove the picture shows rings at all: an ordinary fish rise 2.5 m to the side, just before each picture.
+                if (t + Dt >= 8.5f - 0.6f && t < 8.5f - 0.6f) life.Get<Rings>().Drop(new Vector3(spot.x, Wildlife.Still(spot), spot.z + 2.5f), 1, 1);
+                drift.Invoke(pouch, new object[] { Dt }); Step(Dt);
+            }
             foreach (var r in Of<Transform>("bobber").GetComponentsInChildren<Renderer>()) r.enabled = false;
             cam.transform.rotation = Quaternion.LookRotation(spot - cam.transform.position);
             (cam.targetTexture, cam.fieldOfView) = (small, 40);

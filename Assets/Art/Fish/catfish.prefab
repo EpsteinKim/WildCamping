@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.51
   kind: catfish
+  belly: {x: 0.04006849, y: -0.06530153, z: 0.075046346}
+  tail: {x: 0.01418872, y: -0.016454548, z: 0.07706636}
 --- !u!1001 &121586288664176124
 PrefabInstance:
   m_ObjectHideFlags: 0

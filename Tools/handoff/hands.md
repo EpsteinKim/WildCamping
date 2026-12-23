@@ -14,8 +14,10 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii.
 - The crank: thumb behind the knob, two fingers in front, wrist 14 to 29 degrees, elbow 41 to 63 cm under the eye. `Turn(..., 150)` lets the hand go round with it. Gaps -0.6 to -1.5 mm (pressed in) on all three reels.
 - The elbow goes first (Hands.Reach): the forearm lies along the butt, 19 degrees over it, the shoulder gives up to 12 cm, the elbow swings after with weight.
-- A fist on a bar (tail, net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn).
-- A left hand on a spinning rod that has done nothing for 1.2 s goes down out of view (Job.Rest). On the fly rod LineHand (AnglerTackle.cs) rests by the hip, below the view, and comes up only to strip, haul and cast.
+- The hands on a catch are solved too (holds.py `fish*` and `tail*`: the fish is a body of its true width and height, not a round bar). Six bellies (half width 7.5 to 62 mm) and three tails (half height 20 to 46 mm); the game goes between them by girth (Grips.Palm, Grips.Tail). Each fish prefab carries its own girth (Fish.belly, Fish.tail, in lengths), measured by BodyBuilder.Girths when the prefab is made: a new fish model needs its prefab made again and no new search. The belly's height is that of our species at that width; a much flatter or rounder fish will not fit as well.
+- Fist 18 (oar, hatchet) is solved closer than the others (`along` below -1 in holds.py): the thumb under the index finger, the fingers in one row. Seen from the thumb's side, as the oars are, the thumb still looks long. 30 to 60 have not been solved so.
+- A fist on a bar (net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn).
+- A left hand on a spinning rod that has done nothing for 1.2 s, counted from when it has reached the crank, goes down out of view (Job.Rest); called back on its way, it turns round at once. On the fly rod LineHand (AnglerTackle.cs) rests by the hip, below the view, and comes up only to strip, haul and cast.
 - Skin has no transmission: HDRP does not shadow the sun that comes through thick things, and fingertips glowed red behind rock.
 
 ## Motion from motion capture
@@ -27,6 +29,7 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 
 ## Pictures
 Movement: `MoveFloat MoveFly` in what.txt, a picture every 0.05 s, eight in a row (cast, strike, winding, run, letting go); `CampLifeCheck.Strips` "LIFE DONE" the same for lantern, pouch, stick and tea (Logs/camplife/strip-*.jpg), also chop and pick.
+`Scenes`: each size of fish held, unhooked, in the water, let go, on its way to the bag. `Chores`: lure, worm, fly, oars, pinch of bait, stick, hatchet; one cell each from the eye.
 `Likeness`: the poses of the reference photographs at noon, overcast and dusk. `Rig`: open, fist, thumb to little finger, bar, wrist at 90 degrees, forearm turned, elbow bent. `Reel`: three rods at rest and at four angles of the crank, with `KNOB` lines (gaps in mm).
 Stick over the fire: held knuckles up, the elbow 20 cm below the hand; with the back of the hand to the right the sleeve covered the corner. Lantern: hand at (-0.3, -0.23, 0.38), low and near the body.
 `ClimbBuilder.Check` works on a copy of the ground since 2026-12-23. Before, every run dug the saved Ground.asset again, the cliff moved to another place and the upper climb failed; a worktree where it ran often needs a fresh Ground.asset.
@@ -34,7 +37,7 @@ From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh 
 The Net sheet has `net-lift-<kg>`: from the bag to the hands every 0.08 s; `NETLIFT` lines give fish and hands in the eye's space and the longest way the fish goes in one frame.
 `Rock` in what.txt: the net from 0, 0.3, 0.5 and 0.75 m over the water; `ROCK` lines say WRONG when the drawn hoop is off the place where it catches or the hand off the pole. Both banks of the brook: `Tools/unity.sh LandingCheck.BrookStrips "LANDING SEEN"`.
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
-`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly Catch Scenes Throw Chores); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The Fight sheets show the wait, the cast, the strike, reeling in and a run for one rod; their `REEL` lines in the log compare the turns of the handle with the line that came in.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
@@ -44,7 +47,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | bait | hook in the left fingertips, point up; the right hand draws the bait over the point and round the bend in three pulls, the ends hang and writhe (Baiting; BaitLine is the line, Threaded bends the mesh). The rig's hook carries it bent the same way |
 | fly at camp | held by the bend, eye to the right; the right hand winds the thread, fetches a feather, winds it into the hackle while the bobbin hangs, finishes with the thread (Tying; Dressed grows the fly's mesh). Still 2.6 s |
 | another lure, fly, float or lead | the left hand takes the end of the line, goes down with it, comes up with the new one and lets it swing out (Angler.Fit) |
-| cast, spinning rods | left on the butt; right index finger holds the line while loading and straightens on release |
+| cast, spinning rods | left on the butt until 0.8 s after the throw (0.45 s if the player winds), the rod stopped and sinking; then half shut from below to the crank, the back of the hand turned to the eye first. Both casts of CMU 79_35 keep both hands on the rod for more than a second after the stroke. Right index finger holds the line while loading and straightens on release |
 | cast, fly | left hand hauls |
 | strip | left draws; the line runs under the index finger of the rod hand, free while casting |
 | reel | left on the knob, the wrist gives with the turn. While the button is held the handle turns as fast as line comes in, and in a fight at no less than 45 % of the full pace, also while the drag slips; let go, it stops (Angler.Turn) |
@@ -56,10 +59,10 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | fish in both hands or the palm | its back lies 11 degrees away from the eyes (Armful), so that the flank shows; towards them, the flank turned down into the shade and looked black within a second |
 | let go from the boat | straight over the side looked to (never askew, or an arm goes through the planks), the fish carried in an arc over the rail, both shoulders out past it (Angler.Bank, Knees) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
-| under 0.5 kg landed | comes up on the line, then lies in the open left hand, mouth to the right; the rod stays in the right hand |
+| under 0.5 kg landed | comes up on the line, then lies across the left hand, the head to the left and free past forefinger and thumb (Angler.Belly: the hand 13 cm behind the snout, at 0.5 to 0.62 of the length); the rod stays in the right hand |
 | 0.5 kg and more landed | comes up on the line (from 1.5 kg level), then lies across both hands: left under the belly, right round the tail's root, the rod in the crook of the arm (Angler.InArms). `Big` (1.5 kg) still sets the times and how it swims off |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
-| unhook | under 0.5 kg: rod under the arm, the right hand turns the hook out. 0.5 kg and more: the left does it, then goes under the belly. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
+| unhook | under 0.5 kg: rod under the arm, the head turned ahead (30 degrees to the left), the right hand pinches the hook from the side and draws it out. 0.5 kg and more: the left does it, then goes under the belly. The hook leaves towards the hand that draws it (Angler.Out): straight ahead it showed an open palm, and from above the hand hid a small fish. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
 | keep | the right hand lets go of the tail at once and has the rod back in view after 0.3 s, while the left lowers the fish to the hip; out of sight after 0.4 s (0.8 s in all, only drawn: the rig is new at once as before) |
 | let go | left under the belly, at the mouth only for the half second in which the hook comes out, and down out of the view as soon as the fish leaves; right on the rod or, from 0.5 kg, on the tail. Then the hand goes to the rod under the arm first and lifts it (Carried: hand 1 to 0.35, rod 0.5 to 0) |
 
@@ -82,6 +85,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 
 ## Weak
 
+- Hands on the catch, after three rounds (`Catch`; handover/catch-round3.jpg): the minnow's tail is hidden in the fist, its thumb lies just behind the eye; the carp's breast fin goes through the thumb, and other fins through fingers.
 - **The hand did not pass the judge after five rounds** (marks and what to do next: ART.md). Side view of the rod grip: the palm stands off the cork, ring and little fingertip hang under it. Fist from the front: ringed fingers, a hollow beside the index finger, the thumb hangs below. Overcast light: skin pale and flat. The pictures are in ~/Library/Caches/WildCampingWork/hands/handover (sheet-round5.jpg).
 - The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.

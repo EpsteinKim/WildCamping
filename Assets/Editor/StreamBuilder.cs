@@ -41,7 +41,7 @@ public static class StreamBuilder
         Skins();
         Wall();
         Firs();
-        Larches();
+        Alders();
         Boulders();
         var rocks = stones.Where(s => s.size > 0.15f).Select(s => new Vector3(s.at.x, s.size, s.at.y)).ToArray();
         Brook.Rocks = rocks;
@@ -159,37 +159,26 @@ public static class StreamBuilder
         Debug.Log($"STREAM firs {i}");
     }
 
-    internal static (Material needles, Dictionary<char, Material> cards) LarchSkins()
+    /// Alders follow the water up from the lake, light green before the dark wood: from the camp they are the mark of the brook. On the fan they stand behind it, further up on both sides.
+    /// Their crowns begin at a man's knee: none reaches over the path, and the bank one casts into a pool from stays open.
+    static void Alders()
     {
-        static Material Light(string name, string colour, string normal, Color tint)
+        var kinds = "abc".Select(c => Forest.Tree("alder_" + c)).ToArray();
+        // How far each reaches out, its whole crown and what of it hangs lower than a man can walk under.
+        var reach = kinds.Select(k =>
         {
-            var m = Forest.Surface(name, colour, normal, true);
-            m.SetColor("_BaseColor", tint);
-            m.SetFloat("_ATDistance", 0.15f); // LeafLight.hlsl: they glow with the sun, not with the evening sky
-            if (normal != null) return m;
-            // Unlike the firs' the cards let light through as the near needles do: at the hour the game begins the sun stands behind them, and light leaves glow then.
-            m.shader = Shader.Find("HDRP/Lit");
-            m.SetFloat("_MaterialID", 5);
-            HDMaterial.ValidateMaterial(m);
-            m.shader = Shader.Find("WildCamping/Foliage");
-            m.EnableKeyword("_CARD");
-            return m;
-        }
-        return (Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.15f, 1.12f, 0.62f)),
-            "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.0f, 1.0f, 0.5f))));
-    }
-
-    /// Larches follow the water up from the lake, light green before the dark wood: from the camp they are the mark of the brook. On the fan they stand behind it, further up on both sides.
-    /// shortcut: the firs' models with light needles; when alders are there, only `look` and the two materials change.
-    static void Larches()
-    {
-        var (needles, cards) = LarchSkins();
+            var points = k.GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith("LOD0")).sharedMesh.vertices.Select(v => k.transform.InverseTransformPoint(v)).ToArray();
+            float Out(IEnumerable<Vector3> at) => at.Select(v => new Vector2(v.x, v.z).magnitude).DefaultIfEmpty().Max();
+            return (crown: Out(points), low: Out(points.Where(v => v.y < 2.4f)));
+        }).ToArray();
+        Debug.Log("STREAM alders reach " + string.Join(", ", reach.Select(r => $"{r.crown:0.0} low {r.low:0.0}")));
         var own = new System.Random(41);
         float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
-        var grown = new List<Vector2>();
-        var path = new HashSet<Vector2Int>(Object.FindAnyObjectByType<GroundCover>().trodden);
+        var grown = new List<(Vector2 at, float crown)>();
+        var path = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
+        var pools = Brook.Down.Where(k => k.deep > 0.5f && k.half > 1.5f && k.speed < 1.2f).ToArray(); // as in Holding
         float end = Brook.Down[^1].s;
-        for (int i = Brook.Down.Length - 26; i > 0 && Brook.Down[i].s > end - 330; i -= 2)
+        for (int i = Brook.Down.Length - 26; i > 0 && Brook.Down[i].s > end - 330; i--)
         {
             var k = Brook.Down[i];
             var out_ = Across(k);
@@ -197,23 +186,25 @@ public static class StreamBuilder
             float up = end - k.s;
             foreach (bool behind in new[] { true, false })
             {
-                if (Any(0, 1) > (behind ? Mathf.Lerp(0.55f, 0.16f, up / 330) : 0.2f) || !behind && up < 100) continue;
-                var p = k.at + away * ((behind ? 1 : -1) * (k.half + (behind ? Any(2, 8) : Any(1.6f, 3.2f))));
-                if (FromWater(p) < 1.5f || Enumerable.Range(0, 49).Any(c => path.Contains(Vector2Int.FloorToInt(p * 2) + new Vector2Int(c % 7 - 3, c / 7 - 3))) || grown.Exists(g => (g - p).sqrMagnitude < 5)) continue;
-                grown.Add(p);
-                char kind = "abc"[own.Next(3)];
-                float size = up < 130 ? Any(0.45f, 0.8f) : Any(0.34f, 0.62f), wide = size * Any(1.15f, 1.45f);
-                var tree = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/fir_{kind}_look.prefab"), root);
-                tree.name = "Larch";
+                // In clumps with gaps, as seed and floods leave them, and thinner further up.
+                float thick = Ease(0.35f, 0.6f, Noise(k.s / 17, behind ? 3 : 47));
+                if (Any(0, 1) > Mathf.Lerp(0.05f, behind ? 0.9f : 0.45f, thick) * Mathf.Lerp(1, 0.5f, up / 330) || !behind && up < 100) continue;
+                var p = k.at + away * ((behind ? 1 : -1) * (k.half + (behind ? Any(1.8f, 10) : Any(1.6f, 4))));
+                int kind = own.Next(3);
+                float size = Mathf.Lerp(1.15f, 0.95f, up / 330) * Any(0.72f, 1), crown = reach[kind].crown * size;
+                if (FromWater(p) < 1.5f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * 0.6f)) continue;
+                if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) continue;
+                if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) continue;
+                grown.Add((p, crown));
+                var tree = (GameObject)PrefabUtility.InstantiatePrefab(kinds[kind], root);
+                tree.name = "Alder";
                 tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, Any(0, 360), 0));
-                tree.transform.localScale = new Vector3(wide, size, wide);
-                foreach (var r in tree.GetComponentsInChildren<MeshRenderer>())
-                    r.sharedMaterials = r.sharedMaterials.Select(m => m.name.EndsWith("_card") ? cards[kind] : m.name == "twig" ? needles : m).ToArray();
-                var trunk = tree.AddComponent<CapsuleCollider>();
-                (trunk.radius, trunk.height, trunk.center) = (0.2f, 12, Vector3.up * 6);
+                tree.transform.localScale = Vector3.one * size;
+                tree.GetComponent<CapsuleCollider>().height = 4; // the stems part above that
+                tree.GetComponent<CapsuleCollider>().center = Vector3.up * 2;
             }
         }
-        Debug.Log($"STREAM larches {grown.Count}");
+        Debug.Log($"STREAM alders {grown.Count}");
     }
 
     static void Paint()

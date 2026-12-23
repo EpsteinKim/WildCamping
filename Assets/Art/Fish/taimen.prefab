@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.47
   kind: taimen
+  belly: {x: 0.04041855, y: -0.08455953, z: 0.077880576}
+  tail: {x: 0.02161907, y: -0.030939588, z: 0.036684252}
 --- !u!1001 &2794772818044341740
 PrefabInstance:
   m_ObjectHideFlags: 0

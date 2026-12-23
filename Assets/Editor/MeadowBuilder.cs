@@ -20,7 +20,7 @@ public static class MeadowBuilder
         for (int kind = 0; kind < 3; kind++) plants.Add(Flower(kind, skin));
         foreach (int k in new[] { 7, 10 }) plants.Add(Stone("rock_" + k));
         cover.plants = plants.ToArray();
-        EditorUtility.SetDirty(cover);
+        FloorBuilder.Add(ground, cover);
     }
 
     /// Soil over stone is thin in places: there pebbles come through the grass.

@@ -139,6 +139,7 @@ public static class StreamBuilder
             float top = t.position.y * data.size.y + ground.transform.position.y + 17 * t.heightScale;
             return top < Mathf.Lerp(eye.y, foot.y, along / far);
         }), true);
+        FloorBuilder.Regrow(data, before);
         Debug.Log($"STREAM cleared {firs - Firs()} firs of {firs}, {before.Length - data.treeInstances.Length} trees and rocks");
     }
 

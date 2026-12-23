@@ -1,4 +1,4 @@
-"""Blender: short turf for GroundCover, as pictures of a strip of grass (turf_d.png, turf_n.jpg) on small leaning cards with a few real blades between, in three kinds: short, tall with last year's stalks, thin with much straw for borders and woods.
+"""Blender: short turf for GroundCover, as pictures of a strip of grass (turf_d.png, turf_n.jpg) on small leaning cards with a few real blades between, in three kinds: short, tall with last year's stalks, both closed over two metres, and a single tuft for the sides of paths, the rim of gravel and the wood.
 blender --factory-startup -b -P Tools/make_turf.py -- Assets/Art/Cover [picture.jpg]"""
 import bpy, sys, os, math
 import numpy as np
@@ -23,7 +23,7 @@ def blade(rng, x, y, high, wide, way, bend, colour, steps):
 
 def strip(rng, kind):
     v, f, c = [], [], []
-    count, low, top, straw, lie = ((620, .035, .12, .10, .7), (520, .07, .21, .20, .6), (230, .03, .13, .5, 1.1), (400, .05, .15, .2, .8))[kind]
+    count, low, top, straw, lie = ((620, .05, .17, .10, .7), (520, .10, .27, .20, .6), (230, .05, .19, .5, 1.1), (400, .08, .23, .2, .8))[kind]
     for _ in range(count):
         tuft = int(rng.integers(TUFTS)); off = float(np.clip(rng.normal(0, .3), -.8, .8)); x = (tuft + .5 + off * .42) * WIDE / TUFTS; y = rng.uniform(0, .12); clump = (.65 + .35 * math.sin(tuft * 2.4 + kind)) * (1 - .5 * off * off); high = rng.uniform(low, top) * clump; dead = rng.random() < straw
         p, g, k = blade(rng, x, y, high, rng.uniform(.0014, .0032), (0 if rng.normal(off, .35) > 0 else math.pi) + rng.uniform(-.8, .8), (rng.uniform(.1, lie) + abs(off) * .9) * (1.5 if dead else 1), STRAW if dead else GREENS[int(rng.integers(4))], 6)
@@ -82,16 +82,15 @@ class Patch:
         for p in m.polygons: p.use_smooth = True
         m.normals_split_custom_set_from_vertices([tuple(q) for q in self.n]); o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); return o
 
-SORTS = ((0, 0, 0, 3), (1, 1, 3, 0), (2, 2, 0, 2))
+SORTS = ((0, 0, 0, 3), (1, 1, 3, 0), (1, 3, 2, 3))
 shown = []
 for k, sort in enumerate(SORTS):
     lods = []
-    for level, (count, wide) in enumerate((((240, .15), (90, .30), (28, .6)))):
+    for level, (count, wide) in enumerate((((36, .15), (14, .15), (5, .3)) if k == 2 else ((240, .15), (90, .30), (28, .6)))):
         rng = np.random.default_rng(k * 10 + 3); p = Patch(); spots = []
-        if k == 2: count = count * 2 // 3
-        while len(spots) < count:  # thinner towards the edge, so that neighbours run into each other
-            q = rng.normal(0, .42, 2)
-            if np.hypot(*q) < .95 and all(np.hypot(*(q - s)) > .5 / math.sqrt(count) for s in spots): spots.append(q)
+        while len(spots) < count:  # a patch lies even to its rim, or a meadow of them is a row of heaps; a tuft crowds in the middle
+            q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)
+            if np.hypot(*q) < (.34 if k == 2 else .95) and all(np.hypot(*(q - s)) > (.1 if k == 2 else .5) / math.sqrt(count) for s in spots): spots.append(q)
         for i, q in enumerate(spots): r = np.hypot(*q); p.card(rng, q, rng.uniform(0, math.tau), wide, sort[i % 4], rng.uniform(.45, 1.15) * (1 - .3 * r), rng.uniform(-.24, .24), None)
         lods.append(p.make(f'grass_{k}_LOD{level}'))
     bpy.ops.object.select_all(action='DESELECT')

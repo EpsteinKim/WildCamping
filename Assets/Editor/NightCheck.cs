@@ -182,7 +182,7 @@ public static class NightCheck
         double clock = When(hour, moon, cloud);
         Save.Clock = () => clock;
         Wildlife.Hour = () => (float)(clock % 24);
-        if (name == "rods") angler.rods = RodBuilder.Ways.Select(w => AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray(); // however old the saved scene is
+        angler.rods = RodBuilder.Ways.Select(w => AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray(); // however old the saved scene is
         Object.FindAnyObjectByType<Trees>().Spawn();
         shallows.Sow();
         angler.bot = true;

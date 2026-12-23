@@ -1,4 +1,4 @@
-"""Barks for Tools/make_wood.py: blender --factory-startup -b -P Tools/make_barks.py -- <folder with the ambientCG scans> Assets/Art/Trees
+"""Barks for Tools/make_wood.py: blender --factory-startup -b -P Tools/make_barks.py -- <folder with the scans: pine_bark of Poly Haven, Bark004 of ambientCG; a missing one is left as it is> Assets/Art/Trees
 Scans made a little darker or greyer."""
 import bpy, sys, os
 import numpy as np
@@ -17,6 +17,11 @@ def lenticels():
         w, t = rng.uniform(10, 34), rng.uniform(2, 4.5); dash = np.exp(-((x / w) ** 2 + (y / t) ** 2) * 2) * rng.uniform(.06, .18); r, c = rng.integers(0, N, 2)
         a[np.ix_((r + np.arange(-8, 9)) % N, (c + np.arange(-40, 41)) % N, [0])] += dash[..., None]
     return a
-for name, scan, colour, grey in (('spruce_bark', 'Bark014', (.70, .68, .66), .62), ('alder_bark', 'Bark004', (.88, .87, .80), .6)):
-    p = f'{src}/{scan}/{scan}_2K-JPG_'; ao = load(p + 'AmbientOcclusion.jpg'); c = toned(load(p + 'Color.jpg'), colour, grey) * (.35 + .65 * ao); save(name + '_d', c.mean((0, 1)) + (c - c.mean((0, 1))) * (1.7 if name == 'spruce_bark' else .5) + (lenticels() if name == 'alder_bark' else 0)); save(name + '_n', load(p + 'NormalGL.jpg'))
+# An old spruce sheds round scales: a scan of pine bark, its orange and its white drops of resin taken out.
+p = f'{src}/pine_bark/pine_bark_'
+if os.path.exists(p + 'Diffuse.jpg'):
+    c = load(p + 'Diffuse.jpg'); deep = load(p + 'Displacement.jpg')[..., :1]; g = c.mean(-1, keepdims=True); c = np.minimum(c * .28 + g * .72, .44) * np.array((.99, .95, .92)); c *= .5 + .62 * np.clip((deep - np.percentile(deep, 3)) / np.ptp(np.percentile(deep, (3, 97))), 0, 1); save('spruce_bark_d', c); save('spruce_bark_n', load(p + 'nor_gl.jpg')); print('SPRUCE', c.mean((0, 1)))
+for name, scan, colour, grey in (('alder_bark', 'Bark004', (.88, .87, .80), .6),):
+    if not os.path.isdir(f'{src}/{scan}'): continue
+    p = f'{src}/{scan}/{scan}_2K-JPG_'; ao = load(p + 'AmbientOcclusion.jpg'); c = toned(load(p + 'Color.jpg'), colour, grey) * (.35 + .65 * ao); save(name + '_d', c.mean((0, 1)) + (c - c.mean((0, 1))) * .5 + lenticels()); save(name + '_n', load(p + 'NormalGL.jpg'))
 print('BARKS DONE')

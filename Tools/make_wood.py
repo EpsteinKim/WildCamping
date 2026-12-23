@@ -19,10 +19,10 @@ class Sheet:
     """Where the leaves of each tile lie: `edge(tile, t0, t1)` is how far they reach to either side of the axis between two places along it."""
     def __init__(self, name):
         self.metres, self.tiles = SHEETS[name]; self.across = name == 'leafy'  # its boughs stand upright in the picture
-        i = bpy.data.images.load(f'{out}/{name}_d.png'); a = np.empty(len(i.pixels), np.float32); i.pixels.foreach_get(a); a = a.reshape(i.size[1], i.size[0], 4)[..., 3] > .3; n = len(a); self.reach = {}
+        i = bpy.data.images.load(f'{out}/{name}_d.png'); a = np.empty(len(i.pixels), np.float32); i.pixels.foreach_get(a); a = a.reshape(i.size[1], i.size[0], 4)[..., 3] > .3; n = len(a); self.reach, self.ends, self.solid = {}, {}, a
         for t, (l, b, w, h) in self.tiles.items():
             p = a[int(b * n):int((b + h) * n), int(l * n):int((l + w) * n)]; p = p if self.across else p.T  # rows run along the axis
-            k = p.shape[1]; some = p.any(1); lo = np.where(some, p.argmax(1), k / 2) / k; hi = np.where(some, k - p[:, ::-1].argmax(1), k / 2) / k; self.reach[t] = (lo, hi)
+            k = p.shape[1]; some = p.any(1); lo = np.where(some, p.argmax(1), k / 2) / k; hi = np.where(some, k - p[:, ::-1].argmax(1), k / 2) / k; self.reach[t] = (lo, hi); on = np.flatnonzero(some); self.ends[t] = (max(0, on[0] / len(p) - .01), min(1, (on[-1] + 1) / len(p) + .01))
     def edge(self, tile, t0, t1):
         lo, hi = self.reach[tile]; n = len(lo); s = slice(max(0, int(t0 * n)), max(1, min(n, int(math.ceil(t1 * n))))); return max(0, lo[s].min() - .015), min(1, hi[s].max() + .015)
     def uv(self, tile, t, s):
@@ -43,18 +43,19 @@ class Mesh:
                 a = k % sides / sides * math.tau; w = side * math.cos(a) + o * math.sin(a); r = radii[i] * (flare(i, a) if flare else 1)
                 self.v.append(p + w * r); self.uv.append((k / sides * turns, run / tile)); self.n.append(w)
             if i: self.f += [(b + (i - 1) * (sides + 1) + k, b + (i - 1) * (sides + 1) + k + 1, b + i * (sides + 1) + k + 1, b + i * (sides + 1) + k) for k in range(sides)]; self.m += [0] * sides
-    def card(self, sheet, tile, path, side, wide, rows, fold, crown, soft=.6, t0=0., t1=1.):
-        """`path(t)`: the axis in space for t of the picture; `side`: across it. Two columns, the sides hanging by `fold` of their width. `crown(p)`: outwards there."""
-        b = len(self.v); ts = [t0 + (t1 - t0) * i / rows for i in range(rows + 1)]; step = (t1 - t0) / rows; low = math.inf
+    def card(self, sheet, tile, path, side, wide, rows, fold, crown, soft=.6, t0=0., t1=1., flat=False):
+        """`path(t)`: the axis in space for t of the picture; `side`: across it. Two columns, the sides hanging by `fold` of their width, or `flat`: one, cut closer for as many triangles. `crown(p)`: outwards there."""
+        if flat: (t0, t1), fold = sheet.ends[tile], 0
+        w = 2 if flat else 3; b = len(self.v); ts = [t0 + (t1 - t0) * i / rows for i in range(rows + 1)]; step = (t1 - t0) / rows; low = math.inf
         for i, t in enumerate(ts):
             lo, hi = sheet.edge(tile, max(t0, t - step * .55), min(t1, t + step * .55)); p = path(t); d = unit(path(min(1, t + .03)) - path(max(0, t - .03))); s = unit(side - d * np.dot(side, d)); up = np.cross(d, s)
             if up[2] < 0: up = -up
-            for a in (lo, .5, hi):
+            for a in ((lo, hi) if flat else (lo, .5, hi)):
                 x = (a - .5) * wide; q = p + s * x - up * abs(x) * fold; self.v.append(q); self.uv.append(sheet.uv(tile, t, a))
                 own = unit(up + s * np.sign(x) * fold); self.n.append((own, unit(crown(q))))
         for i in range(rows):
-            for k in range(2):
-                q = [b + i * 3 + k, b + i * 3 + k + 1, b + i * 3 + k + 4, b + i * 3 + k + 3]; g = np.cross(self.v[q[1]] - self.v[q[0]], self.v[q[3]] - self.v[q[0]]); to = sum(self.n[j][1] for j in q) + UP * .8
+            for k in range(w - 1):
+                q = [b + i * w + k, b + i * w + k + 1, b + i * w + k + w + 1, b + i * w + k + w]; g = np.cross(self.v[q[1]] - self.v[q[0]], self.v[q[3]] - self.v[q[0]]); to = sum(self.n[j][1] for j in q) + UP * .8
                 self.f.append(tuple(q) if np.dot(g, to) > 0 else tuple(q[::-1])); self.m.append(1)
         for j in range(b, len(self.v)):
             own, away = self.n[j]; own = own if np.dot(own, away + UP * .8) > 0 else -own; self.n[j] = unit(own * (1 - soft) + away * soft + UP * .15)
@@ -180,6 +181,7 @@ def hang(m, s, tile, a, b, mid, deep, fold, crown, start, parts):
         q = [k + i * 2, k + i * 2 + 1, k + i * 2 + 3, k + i * 2 + 2]; g = np.cross(m.v[q[1]] - m.v[q[0]], m.v[q[3]] - m.v[q[0]]); m.f.append(tuple(q) if np.dot(g, out_) > 0 else tuple(q[::-1])); m.m.append(1)
 
 # ---------------------------------------------------------------- trees with leaves
+HIDDEN = .08  # share of the seen leaves that may be lost with hidden cards
 SOURCE = os.path.expanduser('~/Library/Caches/WildCampingWork/forest-art/src/searsia_lucida/searsia_lucida.blend')  # Poly Haven, CC0
 
 def gather(points, count, rng):
@@ -188,6 +190,25 @@ def gather(points, count, rng):
     for _ in range(8):
         own = np.concatenate([((c[:, None] - at[None]) ** 2).sum(-1).argmin(1) for c in np.array_split(points, 40)]); total = np.zeros_like(at); np.add.at(total, own, points); n = np.bincount(own, minlength=count)[:, None]; at = np.where(n > 0, total / np.maximum(n, 1), at)
     return [points[own == k] for k in range(count) if (own == k).sum() > 2]
+
+def shown(m, sheet, first, each):
+    """How often each card of `each` faces, from face `first` on, is the first leaf that an eye round the tree meets."""
+    from mathutils.bvhtree import BVHTree
+    tris, own = [], []
+    for k, f in enumerate(m.f[first:]): tris += [(f[0], f[1], f[2]), (f[0], f[2], f[3])]; own += [k // each] * 2
+    v, uv = np.array(m.v), np.array(m.uv); tree = BVHTree.FromPolygons([Vector(p) for p in v], tris); count = np.zeros(own[-1] + 1, int); n = len(sheet.solid); high = v[:, 2].max(); r = np.hypot(v[:, 0], v[:, 1]).max()
+    for d in range(16):
+        a = d * math.tau / 16; eye, side = V(math.cos(a), math.sin(a), 0) * (r + 6) + UP * 1.65, V(-math.sin(a), math.cos(a), 0)
+        for x in np.linspace(-r, r, 70):
+            for z in np.linspace(.1, high, 70):
+                p = Vector(eye); go = Vector(unit(side * x + UP * z - eye)); left = 60
+                while left:
+                    hit, _, f, _ = tree.ray_cast(p, go); left -= 1
+                    if hit is None: break
+                    A, B, C = v[list(tris[f])]; e, g, h = B - A, C - A, np.array(hit) - A; q = np.array([[e @ e, e @ g], [e @ g, g @ g]]); s, t = np.linalg.solve(q, (h @ e, h @ g)); U_ = uv[list(tris[f])]; u = U_[0] * (1 - s - t) + U_[1] * s + U_[2] * t
+                    if sheet.solid[min(n - 1, max(0, int(u[1] * n))), min(n - 1, max(0, int(u[0] * n)))]: count[own[f]] += 1; break
+                    p = hit + go * 1e-4
+    return count
 
 def alder(seed, name, tall, broad, spray):
     """The stems and branches of a modelled bush with many stems from one root, drawn out to the slender build of a grey alder by a brook; where its small leaves sat, sprays of scanned alder leaves."""
@@ -227,15 +248,19 @@ def alder(seed, name, tall, broad, spray):
         bpy.data.objects.remove(o)
     bm.free(); crown = lambda q: (q - mid) * V(1, 1, .7)
     for level, (count, grow, rows) in enumerate(((1680, .6, 1), (380, 1.2, 1), (165, 1.7, 1), (95, 2.1, 1))):
+        cards = []; close = level < 2  # where every layer of leaves is paid for by the pixel
         for i, c in enumerate(gather(leaves, count, rng)):
             at = c.mean(0); axis = np.linalg.eigh(np.cov((c - at).T))[1][:, -1]; away = unit(crown(at)); axis = axis if np.dot(axis, away + UP * .5) > 0 else -axis; aim = unit((axis + away * .5) * V(1, 1, .5) + UP * .1)
             big = spray * grow * U(.8, 1.2) * (1 - .25 * max(0, at[2] / top - .6)); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); roll = U(-.6, .6); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.05, .2); foot = at - aim * big * .5
-            lods[level].card(s, f'tip{i % 12}' if level == 0 else f'alder{i % 3}', lambda q: foot + aim * big * q - UP * hangs * big * q * q, side, big * wide / long, rows, U(.05, .35), crown, .8)
+            cards.append((s, f'tip{i % 12}' if level == 0 else f'alder{i % 3}', lambda q, foot=foot, aim=aim, big=big, hangs=hangs: foot + aim * big * q - UP * hangs * big * q * q, side, big * wide / long, 2 if close else rows, U(.05, .35), crown, .8))
+        if close:  # what hides within the crown goes: the cards that together make up the last of what is seen
+            trial = Mesh(); [trial.card(*c, flat=True) for c in cards]; often = shown(trial, s, 0, 2); order_ = np.argsort(often); gone = set(order_[np.cumsum(often[order_]) < HIDDEN * often.sum()].tolist()); print('ALDER', name, 'level', level, 'cards', len(cards), 'hidden', len(gone)); cards = [c for k, c in enumerate(cards) if k not in gone]
+        for c in cards: lods[level].card(*c, flat=close)
     bpy.data.objects.remove(source); return lods, ('alder_bark', 'leafy_leaf')
 
 TREES = {
     'fir_a': lambda: spruce(3, 19, 1.05, 1, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c'),   # at the wood's edge or alone: boughs to the ground
-    'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', thin_=.25),              # within the wood: the lower third dead
+    'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', 'fir_tree_01_trunk_a', thin_=.25),              # within the wood: the lower third dead
     'fir_c': lambda: spruce(5, 9.5, 1.3, .25, 1.9, 'fir_sapling_medium_a', young=1),            # young
     'alder_a': lambda: alder(2, 'a', 4.7, 2.9, 1.1),
     'alder_b': lambda: alder(4, 'b', 4.5, 2.9, 1.1),

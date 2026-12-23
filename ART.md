@@ -31,3 +31,4 @@ What did not:
 - Dark things (needles) need a light profile whose index of refraction is 1: the usual four parts in a hundred of mirrored light are brighter than their green, and boughs in the sun stood grey.
 - Thin a scan first and bend it afterwards; decimation tears folded faces. The skirt of ground around a scanned trunk goes into the earth.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
+- A floor of a wood is mostly its paint: darker needles, moss by a height mask, then few flat pieces on it. A closed low heap at a leaning trunk looks grown; an open ring stands off it.

@@ -17,6 +17,12 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two cushions of moss, two fallen branches, a seedling.
+    public const int Floor = 10;
+    /// Metres from the trunk to where needles fall, for each of the three firs, and the trunk's radius at the ground.
+    public static readonly float[] Boughs = { 7.5f, 7, 4.5f };
+    static readonly float[] Trunk = { 0.28f, 0.36f, 0.12f };
+    public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
     const float Cell = 8, Spacing = 1.15f;
     static readonly float[] LodEnds = { 10, 20 };
@@ -25,6 +31,7 @@ public class GroundCover : MonoBehaviour
     class Patch { public Matrix4x4[][] at; public Bounds bounds; }
 
     readonly Dictionary<Vector2Int, Patch> cells = new();
+    readonly Dictionary<Vector2Int, List<TreeInstance>> firs = new();
     readonly List<Vector2Int> old = new();
     /// Cells around the camera, nearest first: what is behind near blades is then dropped before it is shaded.
     readonly List<Vector2Int> rings = new();
@@ -42,6 +49,15 @@ public class GroundCover : MonoBehaviour
         batch = new Matrix4x4[plants.Length * 3][];
         count = new int[batch.Length];
         for (int i = 0; i < batch.Length; i++) batch[i] = new Matrix4x4[1023];
+        var data = ground.terrainData;
+        var origin = ground.transform.position;
+        foreach (var t in data.treeInstances)
+        {
+            if (t.prototypeIndex >= 3) continue;
+            var key = new Vector2Int(Mathf.FloorToInt((origin.x + t.position.x * data.size.x) / Cell), Mathf.FloorToInt((origin.z + t.position.z * data.size.z) / Cell));
+            if (!firs.TryGetValue(key, out var list)) firs[key] = list = new();
+            list.Add(t);
+        }
     }
 
     void LateUpdate()
@@ -129,6 +145,7 @@ public class GroundCover : MonoBehaviour
         var origin = ground.transform.position;
         bare ??= new(trodden);
         var rng = new System.Random(key.x * 73856093 ^ key.y * 19349663);
+        var wild = new System.Random(key.x * 19349663 ^ key.y * 83492791);
         float R() => (float)rng.NextDouble();
         var lists = new List<Matrix4x4>[plants.Length];
         for (int i = 0; i < lists.Length; i++) lists[i] = new();
@@ -138,6 +155,25 @@ public class GroundCover : MonoBehaviour
         if (u0 < 0 || v0 < 0 || u0 + span >= 1 || v0 + span >= 1) return null;
         int px = (int)(u0 * res), pz = (int)(v0 * res), wide = Mathf.Min(Mathf.CeilToInt(span * res) + 1, res - Mathf.Max(px, pz));
         var paint = data.GetAlphamaps(px, pz, wide, wide); // layers: grass, forest, rock, pebble, snow, cliff
+        var over = new List<Vector3>(); // x, z and reach of the firs whose needles fall here
+        for (int j = -1; j <= 1; j++)
+            for (int i = -1; i <= 1; i++)
+                if (firs.TryGetValue(key + new Vector2Int(i, j), out var near))
+                    foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Boughs[t.prototypeIndex] * t.widthScale));
+        float Dark(float x, float z)
+        {
+            float most = 0;
+            foreach (var f in over) most = Mathf.Max(most, Shade(new Vector2(x - f.x, z - f.y).magnitude, f.z));
+            return most;
+        }
+        void Lay(int kind, float u, float v, float turn, Vector3 size)
+        {
+            var up = data.GetInterpolatedNormal(u, v);
+            float y = data.GetInterpolatedHeight(u, v) + origin.y;
+            if (kind >= plants.Length || up.y < 0.8f || y < 0.2f) return;
+            low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+            lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
+        }
         for (int j = 0; j < across; j++)
             for (int i = 0; i < across; i++)
             {
@@ -156,6 +192,20 @@ public class GroundCover : MonoBehaviour
                     if (rare < 0.8f * Mathf.Clamp01((Mathf.PerlinNoise(wx / 17 + sort * 37, wz / 17) - 0.58f) * 5)) (kind, size) = (Flowers + sort, 0.8f + 0.4f * roll);
                     else if (rare > 0.975f) (kind, size) = (Stones + (pick < 0.5f ? 0 : 1), 0.16f + 0.34f * roll * roll);
                 }
+                // Little grows on needles. A generator of its own, so that the meadow stays as it was.
+                float dark = Dark(wx - 5000, wz - 5000);
+                if (dark > 0.05f)
+                {
+                    if (kind is >= 0 and < Flowers && wild.NextDouble() < dark * (kind < 3 ? 0.75f : 0.3f)) kind = -1;
+                    float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
+                    float cushions = Mathf.Clamp01((Mathf.PerlinNoise(wx / 4.3f, wz / 4.3f) - 0.42f) * 4);
+                    bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2));
+                    if (!open || paint[b, a, 0] + paint[b, a, 1] < 0.6f) { }
+                    else if (what < 0.38f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
+                    else if (what < 0.38f * dark + 0.42f * cushions) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, new Vector3(1, 0.7f + which, 1) * (0.4f + 1.1f * big * big));
+                    else if (what > 1 - 0.1f * dark) Lay(Floor + 6 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
+                    else if (what > 0.84f && dark < 0.7f) Lay(Floor + 8, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
+                }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.
                 var half = Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2);
                 if (bare.Contains(half))
@@ -171,6 +221,12 @@ public class GroundCover : MonoBehaviour
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y);
                 lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z),
                     Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), new Vector3(size, size * (0.8f + pick * 0.5f), size)));
+            }
+        if (firs.TryGetValue(key, out var stand))
+            foreach (var t in stand)
+            {
+                float round = Trunk[t.prototypeIndex] * t.widthScale;
+                Lay(Floor, t.position.x, t.position.z, t.rotation * Mathf.Rad2Deg, new Vector3(round, Mathf.Lerp(round, 0.6f, 0.4f), round) * 2);
             }
         if (low > high) return null;
         var bounds = new Bounds();

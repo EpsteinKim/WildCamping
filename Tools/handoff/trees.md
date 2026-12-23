@@ -49,3 +49,13 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 ## Night (2026-12-23)
 - Firs, grass and reeds looked at under the full moon, firs, an alder and grass by the fire (no reeds stand near it), after the change of normals: nothing glows or turns black. Pictures: Logs/trees/16, 17, 20, 21.
 - Two faults of `TreeCheck.Eyes`, not of the game: a night picture right after a day one has white lamps on the ridges (take the night first), and reeds seen from far leave their cards in the next picture, black or pale.
+
+## The floor of the wood (2026-12-23)
+- `Tools/make_floor.py` (moss, twigs and bark from scans) makes `Assets/Art/Cover/floor_d.png`, `floor_n.jpg` and foot_0, litter_0..2, moss_0..1, branch_0..1, seedling_0. `FloorBuilder.Add`, called by `MeadowBuilder.Add`, paints needles under each fir as far as `GroundCover.Boughs` reaches and hangs the pieces onto `cover.plants` from `GroundCover.Floor` on; `GroundCover.Grow` lays them. Moss on the feet of trunks and between the needles is in `Wind.hlsl` (bark) and `Ground.hlsl` (`looks[1]`).
+- `FloorBuilder.Lay` does it to a scene that is built already, saves it and counts. At (1110, 130), all round, within 55 m: 492,290 triangles before, 431,723 now. Two materials more, two pictures of 2048, no shadows. Not measured: the frame, and the overdraw of the flat pieces.
+- Take pictures in a run of their own after `Lay`: in a scene opened twice in one run the far trees have no crowns.
+- `_SOFT_PLANT` and `_CARD` are keywords of the vertex stage: a pixel never sees them. `Wind.hlsl` tells bark by its `_Thickness` of 1. The light thrown back on bark (factor 2) also falls on the firs' far cards, which use the same branch.
+- `FloorBuilder.Skin` and `.Plant` repeat `Forest.Soft` and `Forest.Plant`, because Forest.cs was in other hands; join them later.
+- No free scan of a spruce cone was found: there are none.
+- Alders: `make_wood.py` cuts the near cards closer and leaves out those that nobody sees from without (`HIDDEN`). Cards on a covered pixel from 6 m: 5.2 / 5.6 / 5.2 (95 %: 12 / 13 / 12), sky seen through as before (.21). LOD0 11379 / 10692 / 11116 triangles.
+- fir_b has the trunk and foot of fir_tree_01_trunk_a; the bark of all firs is Poly Haven pine_bark, greyed.

@@ -615,10 +615,15 @@ public static class PlacesBuilder
         int n = h.GetLength(0);
         float cell = Landscape.Size / (n - 1), up = Landscape.Height;
         var steep = slope = new float[n * n];
+        var shun = new bool[n * n]; // feet stay dry where they can, and go round the hut to its open side
         System.Threading.Tasks.Parallel.For(1, n - 1, z =>
         {
             for (int x = 1; x < n - 1; x++)
+            {
                 steep[z * n + x] = Mathf.Atan(new Vector2(h[z, x + 1] - h[z, x - 1], h[z + 1, x] - h[z - 1, x]).magnitude * up / (2 * cell)) * Mathf.Rad2Deg;
+                var p = new Vector2(x * cell - Landscape.Size / 2, z * cell - Landscape.Size / 2);
+                shun[z * n + x] = h[z, x] * up + Landscape.Bottom < 0.4f || (p - Sites.Hut).sqrMagnitude < 16 || Brook.Near(p) && Brook.Bed(p, out _);
+            }
         });
         var cost = new float[n * n]; var before = new int[n * n];
         System.Array.Fill(cost, float.MaxValue); System.Array.Fill(before, -1);
@@ -637,7 +642,8 @@ public static class PlacesBuilder
                     int x = x0 + dx, z = z0 + dz, to = z * n + x;
                     if (to == at || x < edge || z < edge || x >= n - edge || z >= n - edge || steep[to] > limit || h[z, x] < wade) continue;
                     float step = cell * (dx != 0 && dz != 0 ? 1.4142f : 1), grade = Mathf.Abs(h[z, x] - h[z0, x0]) * up / step, tilt = steep[to] / 34;
-                    float c = first.cost + step * (1 + 14 * grade * grade + tilt * tilt * tilt);
+                    float softer = 0.75f + 0.8f * Mathf.PerlinNoise(x * cell / 31 + 60, z * cell / 31 + 20); // level ground is not the same everywhere: without it a path runs by the ruler
+                    float c = first.cost + step * (softer + 14 * grade * grade + tilt * tilt * tilt + (shun[to] ? 10 : 0));
                     if (c >= cost[to]) continue;
                     if (cost[to] < float.MaxValue) open.Remove((cost[to], to));
                     cost[to] = c; before[to] = at; open.Add((c, to));
@@ -668,11 +674,18 @@ public static class PlacesBuilder
     internal static (string name, Vector2 at, Color colour, bool trodden)[] Goals(Vector2 camp) => new[]
     {
         ("boat", camp + new Vector2(-1, -6.5f), new Color(0.7f, 1, 0.7f), true), ("bay", new Vector2(1008, 396), new Color(0.3f, 0.9f, 1), true),
-        ("brook", Brook.Mouth + (camp - Brook.Mouth).normalized * 11, new Color(0.2f, 0.5f, 1), true), ("falls", Brook.Place(18, 17), Color.white, true),
-        ("spring", Basins.Centre + new Vector2(-6, 2), new Color(1, 0.6f, 0.6f), true), ("pass", Sites.Pass + new Vector2(3.5f, -2), new Color(1, 0.85f, 0.2f), false),
-        ("hut", Sites.Hut + (camp - Sites.Hut).normalized * 3.5f, new Color(1, 0.5f, 0.15f), false), ("pond", Sites.Pond + new Vector2(-19, -13), new Color(0.5f, 0.6f, 1), false),
+        ("brook", Bank(Brook.Down[^32], camp), new Color(0.2f, 0.5f, 1), true), ("falls", Brook.Place(18, 17), Color.white, true),
+        ("spring", Basins.Centre + new Vector2(-9, 3), new Color(1, 0.6f, 0.6f), true), ("pass", Sites.Pass + new Vector2(3.5f, -2), new Color(1, 0.85f, 0.2f), false),
+        ("hut", Sites.Hut + (camp - Sites.Hut).normalized * 5.5f, new Color(1, 0.5f, 0.15f), false), ("pond", Sites.Pond + new Vector2(-19, -13), new Color(0.5f, 0.6f, 1), false),
         ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f), false),
     };
+
+    /// Dry ground beside the brook, on the camp's side.
+    static Vector2 Bank(in Brook.Node k, Vector2 camp)
+    {
+        var side = new Vector2(-k.along.y, k.along.x);
+        return k.at + side * ((k.half + 6) * Mathf.Sign(Vector2.Dot(side, camp - k.at)));
+    }
 
     /// Paths along the cheapest ways on foot, and a map of them in Logs/places-map.png.
     static string Trails(Vector2 camp)
@@ -706,7 +719,7 @@ public static class PlacesBuilder
             log.Write(line.Count > 1 ? $"| {name} {length:0} m, steepest {line.Max(p => slope[Sample(p, n)]):0} deg " : $"| {name} not on foot ");
             if (line.Count < 2) throw new System.Exception(name + " cannot be reached on foot");
             foreach (var p in line) Dot(p, 3, colour);
-            // Trodden bare to the water near by, a little wider here than there; up the mountain worn only here and there, for feet spread where the ground is easy.
+            // Trodden bare to the water near by, a little wider here than there (narrower than the paint's 2 m cells it would break up); up the mountain worn only here and there, for feet spread where the ground is easy.
             for (int i = 0; i < line.Count; i++)
             {
                 if (!worn.Add(line[i])) continue;
@@ -714,7 +727,7 @@ public static class PlacesBuilder
                 for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j];
                 p /= k;
                 float use = Mathf.PerlinNoise(p.x / 37 + 80, p.y / 37 + 20);
-                Tint(p, trodden ? Mathf.Lerp(1.4f, 2, use) : 1.5f, Pebble, trodden ? Mathf.Lerp(0.8f, 0.95f, use) : Mathf.Lerp(0.25f, 0.85f, use));
+                Tint(p, trodden ? Mathf.Lerp(2, 2.6f, use) : 1.5f, Pebble, trodden ? Mathf.Lerp(0.8f, 0.95f, use) : Mathf.Lerp(0.25f, 0.85f, use));
                 Clear(p, trodden ? 3 : 1.7f);
             }
         }

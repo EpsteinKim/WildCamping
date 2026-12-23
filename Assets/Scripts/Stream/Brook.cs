@@ -36,7 +36,7 @@ public static class Brook
     }
 
     /// Whether a place on the map can belong to the stream at all.
-    static bool Near(Vector2 at) => (at -= Land.Stream) is { x: > 700 and < 1070, y: > -890 and < -450 };
+    public static bool Near(Vector2 at) => (at -= Land.Stream) is { x: > 700 and < 1070, y: > -890 and < -450 };
 
     /// Below the pool, and above the fall.
     public static readonly Node[] Down = Run(Course, 11), Up = Run(Above(), 5);

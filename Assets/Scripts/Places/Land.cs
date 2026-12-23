@@ -37,7 +37,7 @@ public static class Land
         new() { reach = 60, soft = 50, line = Line(640, -110) },                                         // the island's part of the lake
         new() { shore = true, reach = 95, soft = 60, line = Line(1010, -40, 1030, 50, 1040, 150, 1030, 250, 990, 370, 975, 440) },
         new() { shore = true, move = Stream, reach = 52, soft = 50, line = Line(709, -462, 770, -520, 820, -590, 870, -660, 950, -725, 1010, -794, 1018, -811, 1045, -875) },
-        new() { move = Gap, reach = 55, soft = 60, line = Line(985, 1092, 1000, 1058) },
+        new() { move = Gap, reach = 48, soft = 100, line = Line(985, 1092, 1000, 1058) },
         new() { move = North, reach = 215, soft = 60, line = Line(-340, 1760, 130, 1760) },               // the north wall, the summit and the tarn behind it
         new() { move = North, reach = 95, soft = 60, line = Line(40, 1478, 180, 1254, 505, 1474) },      // the foot of the wall, the hut, the pond
         new() { move = Warm, lift = WarmLift, reach = 26, soft = 34, line = Line(1020, -1166) },
@@ -127,7 +127,10 @@ public static class Land
                 {
                     int x0 = x - Mathf.RoundToInt(k.move.x / cell), z0 = z - Mathf.RoundToInt(k.move.y / cell);
                     if (x0 < 0 || z0 < 0 || x0 >= n || z0 >= n) continue;
-                    float w = Ease(k.soft, 0, k.Off(new Vector2(x0 * cell - half, z0 * cell - half)));
+                    float off = k.Off(new Vector2(x0 * cell - half, z0 * cell - half));
+                    if (off > k.soft * 1.5f) continue;
+                    // The seam runs in and out: an even one shows from above as a drawn line.
+                    float w = Ease(k.soft * (0.5f + Mathf.Clamp01(Mathf.PerlinNoise(x0 * cell / 37 + 90, z0 * cell / 37 + 90))), 0, off);
                     if (w <= 0) continue;
                     share[z, x] = Mathf.Max(share[z, x], w);
                     w /= 1.0001f - w;

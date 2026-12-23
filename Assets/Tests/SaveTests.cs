@@ -203,7 +203,7 @@ public class SaveTests
         }
 
         // A list handed over as a copy, whose JSON the other thread makes.
-        Save.Part("test-fish", () => new List<Fish>(caught), list => caught = list, true);
+        Save.Part("test-fish", () => new List<Fish>(caught), list => caught = list, copy: true);
         caught.Clear();
         for (int i = 0; i < 20000; i++) caught.Add(new Fish { kg = 1 });
         Save.WriteAside();

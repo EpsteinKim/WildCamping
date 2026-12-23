@@ -27,6 +27,7 @@ public class Walker : MonoBehaviour
     {
         body = GetComponent<CharacterController>();
         eye = GetComponentInChildren<Camera>().transform;
+        eye.gameObject.AddComponent<ClearEye>();
     }
 
     /// Climbing and falls switch this off and on; carry on from where they left the view, standing still.

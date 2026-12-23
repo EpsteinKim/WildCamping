@@ -6,18 +6,25 @@ public class Lantern : Chore
 {
     public Transform lantern;
     public Light flame;
-    /// In the hand this lights the way, forwards and down; the flame's own light would burn out the arm right above it.
+    /// Lights the ground all round, evenly to some five metres (Spread); the flame's own light would burn out what is next to it and leave the rest black.
     public Light beam;
 
     /// For sound: taken up, put down, and the flame lit or put out.
     public event Action Took, SetDown;
     public event Action<bool> Lit;
 
-    const float Standing = 14, Carried = 0.25f; // candela
+    const float Standing = 3, Carried = 0.25f, Beam = 80, InBoat = 9; // candela
+    /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
+    const float Over = 0.6f;
+    /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
+    public static readonly Vector3 Aboard = new(0, 0.21f, -1.5f);
 
-    [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit; }
+    [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard; }
 
     bool carried, was;
+    Transform ashore; // what it belongs to while it is not in the boat
+    Boat boat;
+    Cubemap standing, inHand;
     Grip grip;
     HandHold onHandle;
     float held, top, swing, swingSpeed, roll, rollSpeed;
@@ -28,6 +35,8 @@ public class Lantern : Chore
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
+        ashore = lantern.parent;
+        (standing, inHand) = (Spread(false), Spread(true));
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
@@ -37,6 +46,7 @@ public class Lantern : Chore
         var first = new Pose(lantern.position, lantern.rotation);
         Save.Part("lantern", Keep, s =>
         {
+            if (s.aboard && FindAnyObjectByType<Boat>() is { } b) { Board(b); Light(s.lit); return; }
             // Set down on the gravel in the plunge pool, which is gone since 2026-12-22, it would hang over deep water out of reach: back to the first camp.
             if (!camper.Within(s.at) || Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
             if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
@@ -48,7 +58,7 @@ public class Lantern : Chore
     {
         // Saved while carried, it stands where the player stood.
         var at = carried ? new Vector3(transform.position.x, camper.ground.SampleHeight(transform.position) + camper.ground.transform.position.y, transform.position.z) : lantern.position;
-        return new State { at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled };
+        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled };
     }
 
     void Light(bool on)
@@ -57,12 +67,50 @@ public class Lantern : Chore
         flame.transform.GetChild(0).gameObject.SetActive(on);
         flame.intensity = carried ? Carried : Standing;
         flame.range = carried ? 1.5f : 7;
-        beam.enabled = on && carried;
+        beam.enabled = on;
+        beam.intensity = boat ? InBoat : Beam; // there the hands are close before it
+        beam.cookie = carried ? inHand : standing;
+        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
+    }
+
+    Quaternion Level => Quaternion.Euler(0, transform.eulerAngles.y, 0);
+
+    /// The share of the beam that goes each way: little down, so that the ground is as bright three metres off as at the foot, all of it out to the sides, and none up into the hand and the face.
+    /// In the hand none goes back either, where the arm is close to it and the body stands.
+    static Cubemap Spread(bool carried)
+    {
+        const int n = 64;
+        var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Lantern spread", wrapMode = TextureWrapMode.Clamp };
+        var side = new Color[n * n];
+        for (int f = 0; f < 6; f++)
+        {
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    float u = (i + 0.5f) * 2 / n - 1, v = (j + 0.5f) * 2 / n - 1;
+                    float up = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
+                    float share = up < 0 ? Mathf.Min(1, 0.015f / Mathf.Pow(-up, 3)) : 1 - Ease(0, 0.37f, up);
+                    if (carried) share *= 1 - Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v));
+                    side[j * n + i] = new Color(share, share, share);
+                }
+            made.SetPixels(side, (CubemapFace)f);
+        }
+        made.Apply(false);
+        return made;
+    }
+
+    void Board(Boat to)
+    {
+        Drop(new Pose(to.transform.TransformPoint(Aboard), to.transform.rotation));
+        lantern.SetParent(to.transform, true);
+        boat = to;
+        Light(flame.enabled);
     }
 
     void Drop(Pose at)
     {
-        carried = false;
+        (carried, boat) = (false, null);
+        lantern.SetParent(ashore, true);
         lantern.SetPositionAndRotation(at.position, at.rotation);
         foreach (var c in lantern.GetComponentsInChildren<Collider>()) c.enabled = true;
         Light(flame.enabled);
@@ -72,20 +120,25 @@ public class Lantern : Chore
     {
         if (!carried) return Is(spot, CampSpot.Kind.Lantern) ? "E  등불 들기" : "";
         // Said for the first moments only; after that it would be in the way of the night.
-        return held > 5 ? "" : "E  등불 내려놓기   왼쪽 버튼  " + (flame.enabled ? "끄기" : "켜기");
+        return held > 5 && !Into(spot) ? "" : (Into(spot) ? "E  배에 등불 놓기" : "E  등불 내려놓기") + "   왼쪽 버튼  " + (flame.enabled ? "끄기" : "켜기");
     }
+
+    /// The boat one sits in or looks at.
+    static Boat Into(CampSpot spot) => Rower.Under ? Rower.Under : Is(spot, CampSpot.Kind.Boat) ? spot.GetComponentInParent<Boat>() : null;
 
     public override void Use(CampSpot spot)
     {
         if (carried)
         {
+            if (Into(spot) is { } into) { Board(into); SetDown?.Invoke(); return; }
             if (!Floor(out var at, out _)) { Hint.Say("여기에는 등불을 내려놓을 자리가 없습니다"); return; }
             Drop(new Pose(at, Quaternion.Euler(0, transform.eulerAngles.y, 0)));
             SetDown?.Invoke();
             return;
         }
         if (!Is(spot, CampSpot.Kind.Lantern)) return;
-        carried = true;
+        (carried, boat) = (true, null);
+        lantern.SetParent(ashore, true);
         held = 0;
         foreach (var c in lantern.GetComponentsInChildren<Collider>()) c.enabled = false;
         grip = new Grip(lantern, eye);
@@ -122,6 +175,7 @@ public class Lantern : Chore
             roll = Mathf.Clamp(roll + rollSpeed * h, -35, 35);
         }
         var hang = Quaternion.Euler(swing, 20, roll);
-        grip.Hold(dt, new Vector3(-0.3f, -0.06f, 0.62f) + hang * Vector3.down * top, hang, 0.8f);
+        grip.Hold(dt, new Vector3(-0.3f, -0.11f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
+        beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
     }
 }

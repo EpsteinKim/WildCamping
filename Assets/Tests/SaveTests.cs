@@ -179,6 +179,49 @@ public class SaveTests
         Assert.That(Directory.GetFiles(folder), Has.Some.Matches<string>(f => File.ReadAllText(f) == elsewhere));
     }
 
+    /// The game's own saving, on another thread: what is written after it stands, and another copy's journey stays.
+    [Test]
+    public void WrittenAside()
+    {
+        Save.WriteAside();
+        Save.Restart();
+        Assert.That(Save.Exists, Is.False, "nothing is written before a journey is open");
+        caught.Add(new Fish { kg = 1 });
+        Save.WriteAside();
+        caught[0] = new Fish { kg = 2 }; // must not reach the file any more
+        Forget();
+        Assert.That(Save.Continue());
+        Assert.That(caught[0].kg, Is.EqualTo(1));
+
+        for (int i = 3; i < 23; i++)
+        {
+            caught[0] = new Fish { kg = i };
+            Save.WriteAside();
+            caught[0] = new Fish { kg = i + 0.5f };
+            Assert.That(Save.Write());
+            Assert.That(File.ReadAllText(Slot), Does.Contain($"{i}.5"), "the older state came last");
+        }
+
+        // A list handed over as a copy, whose JSON the other thread makes.
+        Save.Part("test-fish", () => new List<Fish>(caught), list => caught = list, true);
+        caught.Clear();
+        for (int i = 0; i < 20000; i++) caught.Add(new Fish { kg = 1 });
+        Save.WriteAside();
+        for (int i = 0; i < 20000; i++) caught[i] = new Fish { kg = 2 };
+        Assert.That(Save.Continue());
+        Assert.That(caught.Count == 20000 && caught.TrueForAll(f => f.kg == 1));
+        caught = new() { new Fish { kg = 22.5f } };
+        Assert.That(Save.Write());
+
+        string elsewhere = File.ReadAllText(Slot).Replace("22.5", "77.5");
+        File.WriteAllText(Slot, elsewhere);
+        File.SetLastWriteTimeUtc(Slot, DateTime.UtcNow.AddMinutes(1));
+        Save.WriteAside();
+        Save.Close();
+        Assert.That(Save.Continue());
+        Assert.That(File.ReadAllText(Slot), Is.EqualTo(elsewhere));
+    }
+
     [Test]
     public void OlderFileKeepsWhatItHasAndLosesNothingUnknown()
     {

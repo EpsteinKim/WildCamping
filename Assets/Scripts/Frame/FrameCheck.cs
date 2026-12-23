@@ -130,6 +130,22 @@ public static class FrameCheck
             Application.Quit();
         }
 
+        /// Put against the face of a stone, the eye is drawn further back, and stands where it was put once the picture is done.
+        IEnumerator AtAStone()
+        {
+            var from = Eye.position;
+            var stone = FindObjectsByType<MeshCollider>().Where(c => c.name.StartsWith("rock") && !c.convex).OrderBy(c => (c.bounds.center - from).sqrMagnitude).First();
+            var way = (stone.bounds.center - from).normalized;
+            if (!stone.Raycast(new Ray(from, way), out var hit, 500)) { Log("WRONG no face on " + stone.name); yield break; }
+            Vector3 rest = Eye.localPosition, put = hit.point - way * 0.05f, drawn = default;
+            void Note(ScriptableRenderContext context, Camera cam) { if (cam == Camera.main) drawn = cam.transform.position; }
+            RenderPipelineManager.beginCameraRendering += Note;
+            Eye.position = put; yield return null; yield return null;
+            RenderPipelineManager.beginCameraRendering -= Note;
+            Expect((drawn - put).magnitude is > 0.02f and < 0.5f && (Eye.position - put).magnitude < 0.001f, $"at a stone the eye is drawn {(drawn - put).magnitude:0.000} m back and returns to {(Eye.position - put).magnitude:0.0000} m from its place");
+            Eye.localPosition = rest;
+        }
+
         IEnumerator First()
         {
             yield return Wait(6);
@@ -139,6 +155,7 @@ public static class FrameCheck
             ExpectPlaying("after a new journey");
             yield return Shot("02-play");
             var home = Player.transform.position;
+            yield return AtAStone();
 
             yield return Press(Key.Escape);
             yield return Wait(0.8f);
@@ -267,6 +284,7 @@ public static class FrameCheck
             Expect(hips == climber.Sim.Hips, "the climber hangs still");
             yield return Press(Key.Space); yield return Wait(0.6f);
             Expect(climber.Climbing && Cursor.lockState == CursorLockMode.Locked, "Space on 이어하기 does not let go of the wall");
+            yield return Due(false, "on the wall");
             Save.Write();
             Log("saved on the wall: " + File.ReadAllText(Path.Combine(Save.Folder, "save.json")).Replace("\n", " "));
             Log($"foot of the wall {foot}");
@@ -297,6 +315,19 @@ public static class FrameCheck
             Log("WRONG 나가기 did not quit");
         }
 
+        static string Slot => Path.Combine(Save.Folder, "save.json");
+
+        /// The five minutes are over: does the journey write itself down now?
+        IEnumerator Due(bool should, string where)
+        {
+            var before = File.GetLastWriteTimeUtc(Slot); // 1601 when there is none
+            var unsaved = typeof(Frame).GetField("unsaved", Inside);
+            unsaved.SetValue(FindAnyObjectByType<Frame>(), 1e6f);
+            yield return Wait(1);
+            Expect(File.GetLastWriteTimeUtc(Slot) != before == should, $"{(should ? "saves" : "does not save")} by itself {where}");
+            unsaved.SetValue(FindAnyObjectByType<Frame>(), 0f);
+        }
+
         IEnumerator Second()
         {
             yield return Wait(9);
@@ -324,6 +355,20 @@ public static class FrameCheck
             ExpectPlaying("in the newly loaded scene");
             Expect(Photos.All.Count == 0 && File.Exists(Path.Combine(Save.Folder, "save-previous.json")), $"a fresh start: {Photos.All.Count} photos at {Player.transform.position}, old save kept aside");
             yield return Shot("33-anew");
+
+            yield return Press(Key.C); yield return Wait(0.8f);
+            yield return Due(false, "with the camera up");
+            yield return Press(Key.C); yield return Wait(0.8f);
+            yield return Due(true, "standing on the shore");
+            var held = new List<double>();
+            for (int i = 0; i < 9; i++)
+            {
+                yield return Wait(0.3f);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                Save.WriteAside();
+                held.Add(clock.Elapsed.TotalMilliseconds);
+            }
+            Expect(held.OrderBy(t => t).ElementAt(4) < 2, "saving by itself holds the frame up for " + string.Join(" ", held.Select(t => t.ToString("0.00"))) + " ms");
         }
 
         /// Only pictures, for another screen size; leaves from the title, which must not touch the save.

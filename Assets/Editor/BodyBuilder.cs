@@ -113,6 +113,7 @@ public static class BodyBuilder
         skin.SetTexture("_ThicknessMap", Picture(HandArt + "skin_t.jpg", false));
         skin.SetFloat("_MaterialID", 0); // light goes a little way into skin, and through the edges of fingers held against the sun
         skin.SetFloat("_TransmissionEnable", 1);
+        skin.SetVector("_ThicknessRemap", new Vector4(0.6f, 1)); // of 8 mm: thinner, whole fingertips glow red in the sun
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
         var coat = Lit(HandArt + "sleeve.mat");

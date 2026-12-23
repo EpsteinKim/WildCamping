@@ -366,7 +366,7 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.66f, 0.75f, 0.96f));
+    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.88f, 0.92f, 0.96f)); // Boulder.hlsl has taken most of the brown already: bluer, they lay there like slabs of ice
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)

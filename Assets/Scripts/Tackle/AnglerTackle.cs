@@ -62,6 +62,7 @@ public partial class Angler
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }

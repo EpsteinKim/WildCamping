@@ -2429,6 +2429,22 @@ public static class TackleCheck
         for (int i = 0; i < 3000 && sim.Fish != FishState.None; i++) Go(1);
         At(24 * 6 + 5, -1); Go(600);
         Must(angler.Laid && angler.Sim == sim && !sim.LineBroken, $"a night slept through, it lies there still: {sim.Fish}, line {sim.LineLength:0.0} m");
+
+        // Into the boat with a fish at the bait of the rod left on the bank: the hands are on the hull and the oars meanwhile.
+        Call(camper, "PutBack");
+        sim.SendFish(sim.HookPosition + new Vector3(1.5f, 0.3f, 0.5f), 1.2f, 6, Nature.Plain);
+        for (int i = 0; i < 1500 && sim.Fish != FishState.Taking; i++) Go(1);
+        Must(sim.Fish == FishState.Taking, $"a fish at the rod on the bank: {sim.Fish}");
+        Hint.Say("");
+        walker.HandsFull = true;
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
+        Go(60);
+        player.transform.position += new Vector3(-6, 0, 0); Physics.SyncTransforms();
+        Go(60);
+        walker.HandsFull = false;
+        Go(60);
+        Must(Note() == "" && !angler.Laid && angler.Sim.Fish == FishState.None && angler.Sim.LineLength < 1.2f, $"rowed off, the oars in: the rod in the hand, {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, \"{Note()}\"");
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
         Debug.Log(wrong == 0 ? "NETS OK" : $"NETS WRONG {wrong}");
     });
 

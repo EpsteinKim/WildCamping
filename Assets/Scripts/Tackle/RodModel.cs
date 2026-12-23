@@ -79,7 +79,8 @@ public class RodModel : MonoBehaviour
             turn = Quaternion.FromToRotation(ahead, way) * turn; // no twist
             ahead = way;
             bones[i].SetLocalPositionAndRotation(p, turn);
-            float thick = eye ? Mathf.Clamp(0.55f * pixel * Vector3.Distance(eye.transform.position, bones[i].position) / radii[i], 1, 4) : 1;
+            // Never under 1.3 pixels wide: thinner, the tip broke into dots as it fell between them (up to 12 times, for the last of a 3.7 m tip far off).
+            float thick = eye ? Mathf.Clamp(0.65f * pixel * Vector3.Distance(eye.transform.position, bones[i].position) / radii[i], 1, 12) : 1;
             fat[i].localScale = new Vector3(thick, thick, 1);
         }
         for (int g = 0; g < guides.Length; g++) guides[g].SetLocalPositionAndRotation(Bent(rings[g], out var way), way);

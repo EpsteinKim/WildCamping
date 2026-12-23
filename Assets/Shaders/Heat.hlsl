@@ -64,8 +64,12 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
         float gone = smoothstep(0.1, 0.9, _Burn.x), far = max(length(p.xy), 1e-4);
         float left = 0.056 + 0.034 * (Grain(float3(_Burn.z, 0.3, p.z * 1.6 + _Burn.z)) - 0.5) + 0.012 * (Grain(p * 5 + _Burn.z) - 0.5);
         float within = far / pow(1 + pow(far / left, 4), 0.25);
-        input.positionOS.xy = p.xy * lerp(1, within / far, gone);
+        // The ends burn first: thin, uneven tips instead of the saw's flat cut. Every third log or so is eaten through in the middle and sags there.
+        float along = abs(p.z) / 0.2, ragged = Grain(p * 7 + _Burn.z) - 0.5, tip = smoothstep(0.62, 1.02, along + ragged * 0.3);
+        float through = step(0.5, frac(_Burn.z * 0.5)) * smoothstep(0.45, 0.85, _Burn.x), off = (p.z - 0.03) / 0.035, waist = exp(-off * off);
+        input.positionOS.xy = p.xy * lerp(1, within / far, gone) * (1 - 0.62 * gone * tip) * (1 - 0.8 * through * waist * (0.8 + ragged));
         input.positionOS.z = p.z * (1 - 0.07 * gone * saturate(far / 0.06));
+        input.positionOS.xyz -= TransformWorldToObjectDir(float3(0, 1, 0)) * (0.05 * through * saturate(1 - along));
     #ifdef ATTRIBUTES_NEED_NORMAL
         input.normalOS = normalize(lerp(input.normalOS, float3(p.xy / far, input.normalOS.z * 0.5), 0.6 * gone * smoothstep(0.6, 1.2, far / left) * step(abs(input.normalOS.z), 0.8)));
     #endif
@@ -107,20 +111,27 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Wood scorches brown, then chars black from its edges on, and the char splits into blocks along the grain (z). Laid on from the side the face looks to.
         float3 to = abs(side), u = to.x > to.y && to.x > to.z ? float3(0, 1, 0) : float3(1, 0, 0), v = to.z > max(to.x, to.y) ? float3(0, 1, 0) : float3(0, 0, 1);
         float2x3 lay = float2x3(u, v);
-        const float2 wide = float2(6.25, 2.78); // char.png shows 16 by 36 cm of a burnt plank (Tools/make_firewood.py)
-        float4 split = SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, mul(lay, q) * wide, mul(lay, ddx(p)) * wide, mul(lay, ddy(p)) * wide);
-        split.x *= to.z > max(to.x, to.y) ? 0.35 : 1; // a sawn end stays whole, with the cracks of its own picture
-        float broad = Grain(q * 1.3), gone = _Burn.x * 2.6 - broad * 0.9 - fine * 0.25;
+        bool end = to.z > max(to.x, to.y);
+        // Long narrow pieces along the grain in one place, small square ones where it burnt hottest: the same picture drawn out or drawn together.
+        float broad = Grain(q * 1.3), hottest = end ? 1 : smoothstep(0.46, 0.58, Grain(q * 0.9 + 3.7) + (fine - 0.5) * 0.15);
+        float2 at = mul(lay, q), dx = mul(lay, ddx(p)), dy = mul(lay, ddy(p)), narrow = float2(8.5, 1.7), square = float2(10, 5.2);
+        float4 split = lerp(SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, at * narrow, dx * narrow, dy * narrow), SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, at * square, dx * square, dy * square), hottest);
+        // A few deep cracks run far along it, across all the pieces.
+        float deep = end ? 0 : smoothstep(0.022, 0.006, abs(Grain(float3(at.x * 3.2, at.y * 0.45, _Burn.z)) - 0.5));
+        split.x = max(split.x, deep);
+        float gone = _Burn.x * 2.6 - broad * 0.9 - fine * 0.25;
         float black = smoothstep(0, 0.22, gone), scorched = smoothstep(-0.22, 0.06, gone) * step(0.001, _Burn.x);
-        float ash = smoothstep(0.45, 1.05, split.y * 0.7 + _Burn.x * 0.5 - 0.45 + broad * 0.55) * saturate(facing * 0.5 + 0.6);
+        // Pale ash lies on what looks up and round the burnt tips, in flakes; the flanks stay black.
+        float lies = smoothstep(-0.1, 0.75, facing) + 0.5 * smoothstep(0.13, 0.19, abs(p.z));
+        float ash = smoothstep(0.62, 0.92, split.y * 0.55 + broad * 0.45 + fine * 0.35 + (_Burn.x - 0.75) * 0.5) * saturate(lies) * (1 - split.x);
         surfaceData.baseColor *= lerp(1, float3(0.42, 0.27, 0.17), scorched);
-        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.27, 0.26, 0.25), ash * 0.7) * (1 - 0.7 * split.x), black);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.36, 0.35, 0.335), ash) * (1 - 0.7 * split.x), black);
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.3, 0.05, ash), black);
         surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
-        float2 lean = (split.zw * 2 - 1) * black * (to.z > max(to.x, to.y) ? 0.35 : 1);
+        float2 lean = (split.zw * 2 - 1) * black * (1 - 0.6 * ash);
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
-        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (0.5 + split.x * 0.35) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
+        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.12 + 0.9 * split.x : 0.5 + split.x * 0.35) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the raw wood with the sky: charred logs were brick red by day
     // Deep red at the edge of the heat, yellow in the middle of it, and no blue at all: night takes colour away, and red with a little blue turned pink.

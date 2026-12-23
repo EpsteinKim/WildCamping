@@ -266,9 +266,10 @@ public partial class Angler
                 ["back"] = Wood(new Color(0.1f, 0.16f, 0.1f)), ["flank"] = Wood(new Color(0.72f, 0.66f, 0.46f)), ["belly"] = Wood(new Color(0.88f, 0.84f, 0.72f)),
                 ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
                 ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
-                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
+                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
+            wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
             Piece("flyspool", flySpool, looks);
             looks["hazel"] = Paint(whiteSkin, new Color(0.3f, 0.23f, 0.15f), 0.3f);
@@ -1020,6 +1021,8 @@ public partial class Angler
         if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
+            // The fly touching down leaves a small ring, the spot to watch: a little wider than a real one's, to be found 14 m off.
+            if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.6f, 0.25f);
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
@@ -1239,6 +1242,7 @@ public partial class Angler
     }
 
     Material[] glints = new Material[0], flanks = new Material[0];
+    Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

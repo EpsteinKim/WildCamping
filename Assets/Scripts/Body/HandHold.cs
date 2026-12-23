@@ -8,18 +8,28 @@ public class HandHold
     public float Closed = 1;
     /// Degrees a fist may be turned about the bar, towards where the elbow hangs.
     public float Turns;
+    /// Another hold of the same thing, and how far the hand is on its way to it.
+    public (HandHold to, float t) Regrip;
     public Vector3 Middle => on.TransformPoint(at);
     public Vector3 Along => on.rotation * index;
     readonly Vector3 at, index, back;
     readonly float radius, half;
     readonly bool palm, pinch, over;
     bool across;
-    HandPose pose;
+    HandPose pose, grip, mixed;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
     public void Place(int side, HandPose to)
     {
         var held = Pose(side);
+        if (Regrip.t > 0)
+        {
+            var other = Regrip.to.Pose(side);
+            mixed ??= new HandPose();
+            (mixed.Wrist, mixed.Rotation) = (Vector3.Lerp(held.Wrist, other.Wrist, Regrip.t), Quaternion.Slerp(held.Rotation, other.Rotation, Regrip.t));
+            mixed.Fingers(held, other, Regrip.t);
+            held = mixed;
+        }
         float k = Mathf.SmoothStep(0, 1, Closed);
         to.Set(held);
         to.Rotation = on.rotation * held.Rotation;
@@ -35,7 +45,7 @@ public class HandHold
     public HandHold(Transform on, Vector3 at, Vector3 ahead, bool over = false) => (this.on, this.at, index, palm, this.over) = (on, at, ahead, true, over);
 
     /// Between the tips of thumb and index finger. The thing sticks out along `ahead`; the thumb lies on its `thumb` side.
-    public static HandHold Pinch(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => new(on, at, ahead, thumb);
+    public static HandHold Pinch(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb, HandPose grip = null) => new(on, at, ahead, thumb) { grip = grip };
     HandHold(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => (this.on, this.at, index, back, pinch) = (on, at, ahead, thumb, true);
 
     /// A flat thing `high` half its height, lying along its own z across the fingers as a small fish does: their tips come up its near side, its upper edge stays free.
@@ -66,8 +76,8 @@ public class HandHold
         }
         if (pinch)
         {
-            pose.Set(Grips.Pinch, side);
-            var (turn, wrist) = Pinched(side, index, back);
+            pose.Set(grip ?? Grips.Pinch, side);
+            var (turn, wrist) = Pinched(side, index, back, grip);
             (pose.Rotation, pose.Wrist) = (turn, at + wrist);
             return pose;
         }

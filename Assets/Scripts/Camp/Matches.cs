@@ -20,12 +20,12 @@ public class Matches : Chore
     static readonly Vector3 Before = new(-0.05f, -0.14f, 0.36f);
     static readonly Quaternion BoxTurn = Quaternion.LookRotation(new Vector3(0.72f, 0.3f, 0.55f), new Vector3(-0.42f, 0.86f, -0.2f)),
         MatchTurn = Quaternion.LookRotation(new Vector3(-0.72f, -0.42f, 0.5f), Vector3.up),
-        Low = Quaternion.LookRotation(new Vector3(-0.38f, -0.75f, 0.5f), Vector3.up);
+        Low = Quaternion.Euler(20, -35, 30); // with it the wrist is straight and the arm 10 cm over the stones, from every side
 
-    HandHold onBox, onMatch, round;
+    HandHold onBox, onMatch, onAhead, round;
     Transform fingers; // where the match is while it is held: thrown, it leaves them
-    Renderer stick, sheet;
-    MaterialPropertyBlock block, look;
+    Renderer stick;
+    MaterialPropertyBlock block;
     Vector3 lean, kindling, tipWas;
     float t = -1, yaw, yawTo, pitch, pitchTo, crouch, ahead, size, back;
     bool sat, lit, still, broken;
@@ -39,13 +39,15 @@ public class Matches : Chore
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
-        (block, look, sheet) = (new MaterialPropertyBlock(), new MaterialPropertyBlock(), flame.GetComponent<Renderer>());
+        block = new MaterialPropertyBlock();
         stick = match.GetComponentInChildren<Renderer>();
         onBox = HandHold.Across(box, new Vector3(0, -0.004f, 0.026f), 0.022f);
-        // The fingers as they hold a hook before the eyes: the tips come from below, with the thumb underneath.
         fingers = new GameObject("Match hand").transform;
         fingers.SetParent(match.parent, false);
+        // Struck, it is held as a hook is before the eyes: the tips come from below, with the thumb underneath.
         onMatch = HandHold.Pinch(fingers, new Vector3(0, 0, 0.012f), Vector3.forward, Quaternion.Inverse(MatchTurn) * HandHold.ThumbSide(1));
+        // Under the wood it goes on ahead of the fingers: held across them, the elbow had to go under the ground.
+        onAhead = HandHold.Pinch(fingers, new Vector3(0, 0, 0.012f), Quaternion.Euler(0, 37, 0) * Vector3.forward, Vector3.up, Grips.Line);
         round = new HandHold(box, Vector3.zero, Vector3.forward);
     }
 
@@ -56,11 +58,11 @@ public class Matches : Chore
         (sat, walker.Seated, lit, still, broken, back) = (walker.Seated, true, false, false, false, 0); // the feet stay
         var hearth = camper.fire.transform.position;
         var from = Vector3.ProjectOnPlane(eye.position - hearth, Vector3.up).normalized;
-        kindling = hearth + from * 0.15f + Vector3.up * 0.07f;
-        // Down and forward until the arm just reaches it, as in Forage: with the elbow bent the sleeve went through the stones round the fire.
+        kindling = hearth + from * 0.18f + Vector3.up * 0.12f;
+        // Down and forward until the arm reaches it, as in Forage.
         var to = kindling - eye.position;
         float flat = new Vector2(to.x, to.z).magnitude;
-        (crouch, ahead, lean) = (Mathf.Clamp(-to.y - 0.74f, 0.05f, 1.1f), Mathf.Clamp(flat - 0.5f, 0, 0.9f), eye.localPosition);
+        (crouch, ahead, lean) = (Mathf.Clamp(-to.y - 0.78f, 0.05f, 1.1f), Mathf.Clamp(flat - 0.5f, 0, 0.9f), eye.localPosition);
         (yaw, pitch) = (transform.eulerAngles.y, walker.Pitch);
         yawTo = yaw + Mathf.DeltaAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
         pitchTo = Mathf.Atan2(-to.y - crouch, Mathf.Max(flat - ahead, 0.1f)) * Mathf.Rad2Deg - 6;
@@ -101,11 +103,13 @@ public class Matches : Chore
         {
             // Back from the heat, and flicks of the wrist put it out.
             world = Vector3.Lerp(world, place + view * new Vector3(0.12f, -0.24f, 0.42f), away);
+            turn = Quaternion.Slerp(turn, view * MatchTurn, away);
             turn *= Quaternion.Euler(16 * Mathf.Sin((t - Lights) * 26) * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(Lights + 0.15f, Out + 0.1f, t)), 0, 0);
             // Thrown with a turn of the wrist, it lands among the flames.
             world += view * new Vector3(-0.02f, 0.05f, 0.09f) * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(Out, Thrown + 0.2f, t));
         }
         (world, tip) = (Vector3.Lerp(world, place + view * right, Mathf.Max(gone, hip)), world);
+        onMatch.Regrip = (onAhead, go * (1 - away));
         fingers.SetPositionAndRotation(world - turn * new Vector3(0, 0, Head), turn);
         float flight = Mathf.InverseLerp(Thrown, Thrown + 0.38f, t);
         if (flight <= 0) match.SetPositionAndRotation(fingers.position, turn);
@@ -116,7 +120,7 @@ public class Matches : Chore
         }
         // In rain the left hand comes back without the box and is held round the flame.
         float cup = camper.fire.Sim.Rain > 0.05f ? Ease(Takes + 0.5f, There + 0.1f, t) * (1 - Ease(Lights + 0.1f, Out, t)) * (1 - hip) : 0;
-        if (cup > 0) box.SetPositionAndRotation(Vector3.Lerp(place + view * left, tip + view * new Vector3(-0.055f, 0.005f, 0.01f), cup), view * Quaternion.LookRotation(new Vector3(0.1f, 0.45f, 0.9f), new Vector3(1, 0.1f, -0.25f)));
+        if (cup > 0) box.SetPositionAndRotation(Vector3.Lerp(place + view * left, tip + view * new Vector3(-0.06f, -0.045f, 0) + Vector3.up * 0.06f, cup), view * Quaternion.LookRotation(new Vector3(0.12f, 0, 1), new Vector3(1, 0.1f, -0.25f)));
         bool boxed = t > 0.35f && off < 1 && hip < 1 && cup <= 0, held = t > 0.35f && gone < 1 && hip < 1;
         if (box.gameObject.activeSelf != boxed) box.gameObject.SetActive(boxed);
         bool seen = t > 0.35f && flight < 1 && hip < 1;
@@ -151,10 +155,7 @@ public class Matches : Chore
         float flicker = Mathf.PerlinNoise(t * 9, 0.3f) - 0.5f;
         var rise = (Vector3.up - Vector3.ClampMagnitude(drift, 1.6f) * 0.9f + eye.right * flicker * 0.25f).normalized;
         flame.SetPositionAndRotation(at - rise * 0.004f, Quaternion.LookRotation(Vector3.ProjectOnPlane(flame.position - eye.position, rise), rise));
-        flame.localScale = new Vector3(0.02f * Mathf.Sqrt(size), 0.044f * size * (1 + 0.25f * flicker), 1);
-        // By night the eye is wide open: as bright as by day it was a white ball without a shape.
-        look.SetVector("_EmissiveColor", new Vector4(1, 0.92f, 0.85f) * Mathf.Lerp(900, 16000, Shader.GetGlobalVector("_SunLight").x / 6000));
-        sheet.SetPropertyBlock(look);
+        flame.localScale = new Vector3(0.024f * Mathf.Sqrt(size), 0.052f * size * (1 + 0.25f * flicker), 1);
         glow.intensity = 0.9f * size * (1 + 0.5f * flicker);
     }
 

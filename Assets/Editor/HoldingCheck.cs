@@ -1486,6 +1486,11 @@ public static class HoldingCheck
             player.transform.position = boatAt; Physics.SyncTransforms();
             eyeAt = boatAt + Vector3.up;
             for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+            // Their dimples: how many rings are spreading just now, and the newest one through a long lens.
+            var pool = (System.Array)typeof(Rings).GetField("pool", flags).GetValue(life.Get<Rings>());
+            Vector3? Newest() { Vector3? best = null; float young = 9; foreach (var o in pool) { float age = (float)o.GetType().GetField("age").GetValue(o), lifeOf = (float)o.GetType().GetField("life").GetValue(o); var d = (UnityEngine.Rendering.HighDefinition.WaterDecal)o.GetType().GetField("decal").GetValue(o); if (age <= lifeOf && age < young && d.gameObject.activeSelf) (young, best) = (age, d.transform.position); } return best; }
+            int Live() { int n = 0; foreach (var o in pool) if ((float)o.GetType().GetField("age").GetValue(o) <= (float)o.GetType().GetField("life").GetValue(o)) n++; return n; }
+            Strip($"4-smelt-dimple-{name}", () => Newest() ?? Mid(), 10, () => $"rings spreading {Live()}, newest {(Newest() is Vector3 r ? Vector3.Distance(r, cam.transform.position).ToString("0.0") + " m" : "none")}");
             Strip($"4-smelt-boat-{name}", Mid, 30, () => $"smelt {list.Count}, {Vector3.Distance(Mid(), cam.transform.position):0.0} m off");
         }
         eyeAt = null;

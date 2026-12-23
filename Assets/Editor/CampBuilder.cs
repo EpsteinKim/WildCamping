@@ -95,7 +95,7 @@ public static class CampBuilder
         // The points lie on a grid about the middle, so each slope of the best plane comes out by itself.
         float across = on.Sum(p => p.x * p.y) / on.Sum(p => p.x * p.x), along = on.Sum(p => p.z * p.y) / on.Sum(p => p.z * p.z);
         float high = on.Max(p => p.y - across * p.x - along * p.z);
-        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.01f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
+        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.02f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
     }
 
     /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).
@@ -432,7 +432,7 @@ public static class CampBuilder
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
             "bag" or "pillow" => Skin(name, "bag", white, 1, weave: new Vector2(43, 43)),
-            "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
+            "mat" => Skin(name, null, new Color(0.09f, 0.115f, 0.125f), 0.22f, weave: new Vector2(9, 9)), // closed foam: the grain of its skin
             "glass" => Glass(),
             "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
             "porcini" => Skin(name, name, white, 0.35f),

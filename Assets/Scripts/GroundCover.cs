@@ -147,7 +147,7 @@ public class GroundCover : MonoBehaviour
                 // Grass stands in tussocks with short turf between; each sort of flower keeps to its own places, and a few stones lie half in the ground.
                 float wx = origin.x + u * data.size.x + 5000, wz = origin.z + v * data.size.z + 5000;
                 float tussock = Mathf.Clamp01((Mathf.PerlinNoise(wx / 11, wz / 11) * 0.55f + Mathf.PerlinNoise(wx / 2.9f, wz / 2.9f) * 0.45f - 0.3f) * 2.4f);
-                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * Mathf.Lerp(0.7f, 1, tussock) + forest * 0.35f ? (int)(pick * 2.999f) : -1;
+                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * Mathf.Lerp(0.7f, 1, tussock) + forest * 0.3f ? (forest > pick ? 2 : pick < 0.2f ? 2 : tussock > 0.45f + 0.3f * roll ? 1 : 0) : -1;
                 if (kind is >= 0 and < 3) size *= Mathf.Lerp(0.7f, 1.3f, tussock);
                 float rare = R();
                 if (grass > 0.45f && plants.Length > Stones)

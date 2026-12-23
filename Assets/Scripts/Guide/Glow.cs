@@ -16,21 +16,22 @@ public static class Glow
     {
         public Renderer look; // none: a ring
         public Vector3 at;
-        public float radius, until, level;
+        public float radius, tall, until, level; // tall: half the straight side of an upright one, a column's
         public Color colour;
         public int parts; // 0 for a ring
         public Texture cut; // the picture a leaf is cut out of
     }
 
     /// Things that come and go by themselves and have no body to outline (a rise, a swarm): they are shown and named while the player looks round.
-    ///   Glow.Note("날벌레 떼", position, 0.8f, 0.5f);    // again as long as it is there; a rise once, with the seconds it stays worth casting to
-    public static void Note(string name, Vector3 at, float radius, float seconds)
+    ///   Glow.Note("물고기", position, 0.5f, 8);    // again as long as it is there; a rise once, with the seconds it stays worth casting to
+    /// `called`, 0 to 1: outlined and named without being asked for, as strongly.
+    public static void Note(string name, Vector3 at, float radius, float seconds, float tall = 0, float called = 0)
     {
         for (int i = noted.Count - 1; i >= 0; i--) if (Time.time > noted[i].until || noted[i].name == name && (noted[i].at - at).sqrMagnitude < Same * Same) noted.RemoveAt(i);
-        noted.Add((name, at, radius, Time.time + seconds));
+        noted.Add((name, at, radius, Time.time + seconds, tall, called));
     }
-    static readonly List<(string name, Vector3 at, float radius, float until)> noted = new();
-    internal static List<(string name, Vector3 at, float radius, float until)> Noted { get { noted.RemoveAll(n => Time.time > n.until); return noted; } }
+    static readonly List<(string name, Vector3 at, float radius, float until, float tall, float called)> noted = new();
+    internal static List<(string name, Vector3 at, float radius, float until, float tall, float called)> Noted { get { noted.RemoveAll(n => Time.time > n.until); return noted; } }
 
     public static readonly List<Shape> Shapes = new();
     /// What is sunk in it never shows: a block or a tent peg ends at the ground.
@@ -99,13 +100,13 @@ public static class Glow
         return all.ToArray();
     }
 
-    public static void At(Vector3 at, float radius, Color colour, float seconds)
+    public static void At(Vector3 at, float radius, Color colour, float seconds, float tall = 0)
     {
         if (Off) return;
         Shape s = null;
         foreach (var o in Shapes) if (o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
         if (s == null) Shapes.Add(s = new Shape());
-        (s.at, s.radius, s.colour, s.until) = (at, radius, colour, Time.time + seconds);
+        (s.at, s.radius, s.tall, s.colour, s.until) = (at, radius, tall, colour, Time.time + seconds);
     }
 
     /// Nothing glows any more, at once: between the pictures of a check.

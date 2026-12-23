@@ -1,0 +1,123 @@
+// Dancing columns of midges (Midges in Insects.cs): one draw without a mesh for all of them, every speck placed, moved and lit here from its number.
+// No wings are seen in life, only points a few millimetres wide that bob on the spot: white where the sun strikes them before a dark bank, dark before the sky.
+Shader "WildCamping/Swarm"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "HDUnlitShader" }
+        Pass
+        {
+            Name "ForwardOnly"
+            Tags { "LightMode" = "ForwardOnly" }
+            Cull Off ZWrite Off ZTest LEqual
+            Blend One OneMinusSrcAlpha
+            // StencilUsage.ExcludeFromTUAndAA: a point that is elsewhere in the next frame is noise to the upscaler, which would wipe it out.
+            Stencil { Ref 2 WriteMask 2 Comp Always Pass Replace }
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma only_renderers d3d11 playstation xboxone xboxseries vulkan metal switch switch2
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+
+            #define EACH 400 // as Midges.Each
+            float4 _Swarm[3];     // xyz: the foot of a column, w: how much of it is there
+            float4 _SwarmLook[3]; // how tall, how wide (radius), its own number, how much sun reaches it
+            float4 _SwarmLean[3]; // xy: how far the whole of it has wandered over the ground, zw: and its top leans with the wind
+            float4 _SwarmAir;     // x: seconds, y: 1 for mayflies, larger, paler and slower
+            float4 _SwarmLamp, _SwarmCandela; // xyz: a lit lantern; how strong its flame is, and the wide light round it (Lantern.Spread)
+            float4 _SunLight, _SunWay, _Hearth;  // Campfire
+
+            struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float4 spot : TEXCOORD0; }; // spot: place in it in pixels, half its streak, radius
+
+            float Dice(uint n, uint side) { return GenerateHashedRandomFloat(uint2(n, side)); }
+
+            float3 Fly(uint n, uint c, float t)
+            {
+                float tall = _SwarmLook[c].x, own = _SwarmLook[c].z;
+                float h = (Dice(n, 1) + Dice(n, 2)) * 0.5; // thickest in the middle, thin at both ends
+                float round = Dice(n, 3) * TWO_PI, out_ = sqrt(-0.35 * log(max(Dice(n, 4), 0.01)));
+                // A few come and go farther out.
+                float wide = _SwarmLook[c].y * (0.55 + 0.45 * sin(PI * (0.1 + 0.8 * h))) * (Dice(n, 5) > 0.94 ? 2.4 : 1);
+                float3 p = float3(cos(round) * out_ * wide, h * tall, sin(round) * out_ * wide);
+                // It keeps to its place loosely.
+                float slow = 0.35 + 0.6 * Dice(n, 6), turn = Dice(n, 7) * TWO_PI;
+                p += float3(sin(t * slow + turn), 0.6 * sin(t * slow * 0.8 + turn * 2), cos(t * slow * 1.23 + turn)) * float3(wide, 0.25, wide) * 0.45;
+                p.xz += float2(sin(t * (3.1 + 2 * slow) + turn), cos(t * (2.7 + 2.6 * slow) + turn * 3)) * 0.035;
+                // The dance: up quickly on the wings, then sinking back, now high, now low.
+                float beat = frac(t * lerp(0.75, 1.3, Dice(n, 8)) + Dice(n, 9));
+                float lift = beat < 0.38 ? smoothstep(0, 0.38, beat) : 1 - smoothstep(0.38, 1, beat);
+                p.y += lift * lerp(0.09, 0.26, Dice(n, 10)) * (0.7 + 0.3 * sin(t * 0.9 + turn));
+                // The whole of it breathes, wanders and leans with the wind, most at its top.
+                float high = p.y / tall;
+                p.y += 0.07 * sin(t * 1.7 + own);
+                p.xz += _SwarmLean[c].xy + _SwarmLean[c].zw * high * high;
+                return _Swarm[c].xyz + p;
+            }
+
+            float3 Lamp(float3 p, float3 at, float flame, float wide)
+            {
+                float3 off = p - at;
+                float far2 = dot(off, off) + 0.05, up = off.y / sqrt(far2);
+                wide *= up < 0 ? min(1, 0.015 / max(-up * up * up, 0.0001)) : 1 - smoothstep(0, 0.37, up);
+                return float3(1, 0.4, 0.1) * (flame + wide) / far2 * INV_PI;
+            }
+
+            // Glassy wings: most of the light goes on forward, and each beat throws some of it to the eye.
+            float3 Lit(float3 p, uint c, uint n, float t)
+            {
+                float3 view = -GetWorldSpaceNormalizeViewDir(GetCameraRelativePositionWS(p));
+                float forth = saturate(dot(view, _SunWay.xyz) * 0.5 + 0.5);
+                float glint = 1 + 0.6 * sin(t * (17 + 12 * Dice(n, 11)) + n);
+                float pale = lerp(0.3, 0.6, _SwarmAir.y);
+                float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * pale * 0.5;
+                // _SunLight fades too little near the horizon for a thing so thin: there the sky behind is the brighter, and they stand dark before it.
+                light += _SunLight.rgb * _SwarmLook[c].w * saturate(_SunWay.y * 3.5) * glint * (pale + 1.3 * pow(forth, 6));
+                light += (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
+                return light;
+            }
+
+            Mid Vert(uint id : SV_VertexID)
+            {
+                static const float2 Corners[6] = { float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, -1), float2(1, 1), float2(-1, 1) };
+                Mid o;
+                ZERO_INITIALIZE(Mid, o);
+                uint n = id / 6, c = n / EACH, k = n % EACH;
+                // Far off no speck can be drawn as small as it is: fewer of them, or the column would close up into one pale blot.
+                float share = _Swarm[c].w * EACH * lerp(1, 0.4, saturate((length(GetCameraRelativePositionWS(_Swarm[c].xyz)) - 10) / 18)) - k;
+                if (share <= 0) return o; // nothing of it is drawn
+                float may = _SwarmAir.y, t = _SwarmAir.x * lerp(1, 0.55, may);
+                float3 p = Fly(n, c, t);
+                float4 now = TransformWorldToHClip(GetCameraRelativePositionWS(p)), was = TransformWorldToHClip(GetCameraRelativePositionWS(Fly(n, c, t - 0.012)));
+                if (min(now.w, was.w) < 0.2) return o;
+
+                // In pixels of the scene's own size: as large as in life, but never less than one or two, and never more than a few. What had to be made larger is thinner for it.
+                float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
+                float streak = min(length(way), 5);
+                way = streak > 0.01 ? normalize(way) : float2(0, 1);
+                float real = lerp(0.003, 0.006, may) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, 0.5, 2);
+                float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
+                now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
+                o.at = now;
+                o.spot = float4(at, streak * 0.5, r);
+
+                o.colour = float4(Lit(p, c, n, t) * GetCurrentExposureMultiplier(), 0.92 * saturate(share) * pow(saturate(real / r), 0.9));
+                return o;
+            }
+
+            float4 Frag(Mid i) : SV_Target
+            {
+                float off = length(float2(max(abs(i.spot.x) - i.spot.z, 0), i.spot.y));
+                float a = saturate(i.spot.w - off + 0.5) * i.colour.a;
+                if (a < 0.02) discard;
+                return float4(i.colour.rgb * a, a);
+            }
+            ENDHLSL
+        }
+    }
+}

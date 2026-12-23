@@ -8,7 +8,7 @@ public class HandHold
     public float Closed = 1;
     readonly Vector3 at, index, back;
     readonly float radius, half;
-    readonly bool palm, pinch;
+    readonly bool palm, pinch, over;
     HandPose pose;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
@@ -26,8 +26,8 @@ public class HandHold
     /// `index` is the bar's direction on the index finger's side, `back` where the back of the hand looks.
     public HandHold(Transform on, Vector3 at, Vector3 index, Vector3 back, float radius, float half = 1) => (this.on, this.at, this.index, this.back, this.radius, this.half) = (on, at, index, back, radius, half);
 
-    /// The open hand, palm up, fingers along `ahead`, with its middle at a place.
-    public HandHold(Transform on, Vector3 at, Vector3 ahead) => (this.on, this.at, index, palm) = (on, at, ahead, true);
+    /// The open hand, palm up, fingers along `ahead`, with its middle at a place; `over`: the thumb comes up round the edge and lies on what the palm carries.
+    public HandHold(Transform on, Vector3 at, Vector3 ahead, bool over = false) => (this.on, this.at, index, palm, this.over) = (on, at, ahead, true, over);
 
     /// Between the tips of thumb and index finger. The thing sticks out along `ahead`; the thumb lies on its `thumb` side.
     public static HandHold Pinch(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => new(on, at, ahead, thumb);
@@ -66,6 +66,7 @@ public class HandHold
         pose.Wrist = at - pose.Rotation * new Vector3(0, -0.026f, 0.07f);
         for (int f = 1; f < 5; f++) (pose.Bend[f, 0], pose.Bend[f, 1], pose.Bend[f, 2]) = (4, 9, 6); // flat, but not a board
         (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (-6, 6, 4);
+        if (over) (pose.Thumb, pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (new Vector3(0.55f * -side, -0.75f, 0.5f), 12, 34, 26);
         return pose;
     }
 }

@@ -132,7 +132,7 @@ public static class LiesBuilder
         stake.transform.SetPositionAndRotation(new Vector3(foot.x, Y(foot) - 0.15f, foot.y), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
         stake.GetComponent<MeshFilter>().sharedMesh = Branch(0.65f - Y(foot));
         var wood = stake.GetComponent<MeshRenderer>();
-        wood.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/bark.mat");
+        wood.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/spruce_bark.mat");
         wood.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var top = new GameObject("Stringer").transform;
         top.SetParent(root, false);

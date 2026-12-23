@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -310,58 +311,111 @@ public static class FixesCheck
         Debug.Log("SHELF READ");
     }
 
-    /// Midge clouds over the lake by day, in the evening and at dusk, the eye on them through ten seconds of ticks before the picture (the case that
-    /// once piled every draw into a white tangle), near and from 15 m: small dark specks, amber only with the sun behind them. Logs/water/midges-*.jpg.
-    public static void Midges()
+    /// The dancing column of midges from the bank, 5, 15 and 30 m off, with the guide's outline, and a strip of eight pictures 0.1 s apart. Logs/midges/.
+    /// Tools/unity.sh FixesCheck.MidgesDusk "MIDGES SHOT"
+    public static void MidgesNoon() => Midges(12);
+    public static void MidgesDusk() => Midges(18.6f);
+    public static void MidgesNight() => Midges(22.5f);
+    public static void MidgesLantern() => Midges(22.5f, true);
+
+    static void Midges(float hour, bool lanternOnly = false)
     {
-        foreach (float hour in new[] { 17.5f, 19.4f }) // by day (11) no cloud is put out
+        var made = WildlifeBuilder.Midge(); // the saved scene may be older
+        AssetDatabase.SaveAssetIfDirty(made);
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        double clock = hour;
+        while (Weather.At(clock).Rain > 0 || Weather.At(clock).Sun < 0.7f || hour == 18.6f && Hatches.Now(clock, 0) != Insect.Midge) clock += 24;
+        Save.Clock = () => clock;
+        Wildlife.Hour = () => hour;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        cam = Camera.main;
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        float Y(Vector3 q) => ground.SampleHeight(q) + ground.transform.position.y;
+        var shore = player.transform.position;
+        while (Y(shore) > -0.05f) shore.x -= 0.2f;
+        shore.y = 0;
+        player.transform.position = new Vector3(shore.x + 1, Y(shore + Vector3.right), shore.z);
+        Physics.SyncTransforms();
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        Object.FindAnyObjectByType<Trees>()?.Spawn();
+        var camper = player.GetComponent<Camper>();
+        camper.fire.Begin();
+        typeof(Campfire).GetMethod("LightSmoke", Hidden).Invoke(camper.fire, new object[] { 0f }); // the sun as smoke and specks have it
+        var guide = player.GetComponent<Guide>();
+        guide.Begin();
+        guide.Think();
+        if (hour > 21)
         {
-            EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
-            Physics.SyncTransforms();
-            Save.Clock = () => hour;
-            Wildlife.Hour = () => hour;
-            cam = Camera.main;
-            rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            // To the water's edge west of where a journey starts: they hang over the water and the grass by it.
-            var player = GameObject.Find("Player").transform;
-            var ground = GameObject.Find("Ground").GetComponent<Terrain>();
-            float Y(Vector3 q) => ground.SampleHeight(q) + ground.transform.position.y;
-            var feet = player.position;
-            while (Y(feet) > 0.1f) feet.x -= 0.25f;
-            feet.y = Y(feet);
-            player.position = feet + Vector3.right * 1.5f;
-            Physics.SyncTransforms();
-            var life = Object.FindAnyObjectByType<Wildlife>();
-            life.Begin();
-            Object.FindAnyObjectByType<Day>().Show(hour);
-            var midges = life.Get<global::Midges>();
-            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            var middle = (Vector3[])typeof(global::Midges).GetField("middle", flags).GetValue(midges);
-            var shown = (float[])typeof(global::Midges).GetField("shown", flags).GetValue(midges);
-            for (int i = 0; i < 600; i++) life.Tick(1 / 60f); // the clouds find their places and thicken
-            for (int c = 0; c < shown.Length; c++) shown[c] = 1; // by day too, to see how they look then
-            var eye = cam.transform.position;
-            var at = middle.OrderBy(m => (m - eye).sqrMagnitude).First();
-            Debug.Log($"MIDGES {hour} clouds at {string.Join(", ", middle.Select(m => $"{Vector3.Distance(m, eye):0.0} m"))}");
-            // "game": as the player stands and looks out over the water at the usual lens, level: what a newcomer sees in the first two seconds.
-            foreach (var (name, back, lens) in new[] { ("game", -1f, 60f), ("near", 0f, 60f), ("15m", 1f, 60f), ("15m-zoom", 1f, 8f) })
-            {
-                cam.fieldOfView = lens;
-                var from = back > 0 ? at + Vector3.Scale(eye - at, new Vector3(1, 0, 1)).normalized * 15 + Vector3.up * 1.6f : eye;
-                var aim = back < 0 ? from + Vector3.Scale(at - from, new Vector3(1, 0, 1)).normalized * 10 + Vector3.down * 0.8f : at + Vector3.up * 0.3f;
-                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim - from));
-                for (int i = 0; i < 300; i++) { life.Tick(1 / 60f); for (int c = 0; c < shown.Length; c++) shown[c] = 1; }
-                cam.targetTexture = rt;
-                BodyCheck.Render(cam, 22);
-                RenderTexture.active = rt;
-                var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
-                image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
-                Directory.CreateDirectory("Logs/water");
-                File.WriteAllBytes($"Logs/water/midges-{hour}-{name}.jpg", image.EncodeToJPG(90));
-                RenderTexture.active = null;
-                Debug.Log($"MIDGES {hour} {name}: cloud {at - from}, sun behind them {Vector3.Dot((at - from).normalized, life.Sunward):0.00}");
-            }
+            var lantern = player.GetComponent<Lantern>();
+            lantern.Begin(camper);
+            typeof(Lantern).GetMethod("Drop", Hidden).Invoke(lantern, new object[] { new Pose(new Vector3(shore.x + 0.3f, Y(shore + Vector3.right * 0.3f), shore.z), Quaternion.identity) });
+            typeof(Lantern).GetMethod("Light", Hidden).Invoke(lantern, new object[] { true });
         }
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        life.Begin();
+        var midges = life.Get<global::Midges>();
+        T Of<T>(string field) => (T)typeof(global::Midges).GetField(field, Hidden).GetValue(midges);
+        var (middle, shown, called) = (Of<Vector3[]>("middle"), Of<float[]>("shown"), Of<float[]>("called"));
+        for (int i = 0; i < 600; i++) life.Tick(1 / 60f); // they find their places by themselves
+        Debug.Log($"MIDGES {hour} day {(int)(clock / 24)} {Hatches.Now(clock, 0)}: {string.Join(", ", middle.Select((m, c) => $"{Vector3.Distance(m, cam.transform.position):0.0} m at {shown[c]:0.0}"))}, lamp {Lamplight.At}, sunward {life.Sunward}");
+        var own = middle[0];
+        Directory.CreateDirectory("Logs/midges");
+        const int W = 1920, H = 1080;
+        rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt;
+        var eye = player.transform.position + Vector3.up * 1.62f;
+        // Each frame moves them on, as in play.
+        void Frames(int n) { for (int i = 0; i < n; i++) { if (hour != 22.5f) for (int c = 0; c < 3; c++) shown[c] = 1; life.Tick(1 / 60f); cam.Render(); } }
+        void Aim(Vector3 at) => cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(at + Vector3.up * 0.5f - eye));
+        void Take(string name, bool words)
+        {
+            RenderTexture.active = rt;
+            if (words) { Ink.Begin(W, H); guide.Draw(W, H); Ink.End(); }
+            var image = new Texture2D(W, H, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            File.WriteAllBytes($"Logs/midges/{hour:0.0}-{name}.jpg", image.EncodeToJPG(92));
+            RenderTexture.active = null;
+        }
+        void Outlined(string name)
+        {
+            called[0] = life.Now - 3;
+            life.Tick(1 / 60f);
+            guide.Settle(false);
+            guide.Outline(false);
+            Glow.Tick(1);
+            guide.glow.enabled = true;
+            Frames(4);
+            Take(name, true);
+            Glow.Clear();
+            guide.glow.enabled = false;
+        }
+        if (hour > 21) { Aim(own); Frames(22); Take("lantern", false); Outlined("lantern-guide"); }
+        if (lanternOnly) { Debug.Log("MIDGES SHOT"); return; }
+        foreach (float far in new[] { 5f, 15f, 30f })
+        {
+            middle[0] = new Vector3(eye.x - far, 0.9f, eye.z + far * 0.1f);
+            (middle[1], middle[2]) = (new Vector3(eye.x - far - 5, 0.9f, eye.z + 6), new Vector3(eye.x - far - 8, 0.9f, eye.z - 7));
+            Aim(middle[0]);
+            Frames(22);
+            Take($"{far:0}m", false);
+            if (far == 15 && hour < 21) Outlined("15m-guide");
+        }
+        middle[0] = new Vector3(eye.x - 5, 0.9f, eye.z);
+        Aim(middle[0]);
+        Frames(12);
+        const int Wide = 240, High = 540;
+        var strip = new Texture2D(Wide * 8, High, TextureFormat.RGB24, false);
+        for (int k = 0; k < 8; k++)
+        {
+            Frames(6);
+            RenderTexture.active = rt;
+            strip.ReadPixels(new Rect(W / 2 - Wide / 2, H / 2 - High / 2, Wide, High), Wide * k, 0);
+            RenderTexture.active = null;
+        }
+        File.WriteAllBytes($"Logs/midges/{hour:0.0}-strip.jpg", strip.EncodeToJPG(94));
         Debug.Log("MIDGES SHOT");
     }
 }

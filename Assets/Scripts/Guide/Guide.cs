@@ -134,7 +134,7 @@ public partial class Guide : MonoBehaviour
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     /// The bank nearest to the tent (to the player, when far from it) from where a cast of about a second lands among fish, by the same rule as the float asks: Species.Bites.
-    /// Loaded for 0.55, 0.8 and 1.1 s a float lies 18, 23 and 30 m out (GuideCheck). Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
+    /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
         var from = Flat(camp - transform.position).magnitude < 150 ? camp : transform.position;
@@ -302,9 +302,10 @@ public partial class Guide : MonoBehaviour
         {
             Useful(Far);
             foreach (var u in useful) Light(u, Glow.Bright, false);
-            foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, Lasts);
+            foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, Lasts, n.tall);
             return;
         }
+        foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called), Lasts, n.tall);
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
@@ -513,7 +514,7 @@ public partial class Guide : MonoBehaviour
         taken.Add(new Rect(0, high * (Hint.Line - 0.03f), wide, high * 0.06f));
         DrawLine(wide, high);
         foreach (var s in spots) Place_(s, wide, high);
-        if (look > 0) Names(wide, high);
+        Names(wide, high);
     }
 
     static Color Fade(Color c, float a) => new(c.r, c.g, c.b, c.a * a);
@@ -623,15 +624,15 @@ public partial class Guide : MonoBehaviour
     const int Names_ = 14; // more of them nobody reads
     readonly List<(string name, Vector3 at)> told = new();
 
-    /// While looking round: the names of the things, nearest first, none over another.
+    /// While looking round: the names of the things, nearest first, none over another. What is called (Glow.Note) has its name without that.
     void Names(float wide, float high)
     {
         float text = high / 54, scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
         told.Clear();
-        if (Wanted is { } first) One(Name(first), first.transform.position); // before what only happens to be nearer
-        foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at);
-        foreach (var u in useful) One(u.name, u.at);
-        void One(string name, Vector3 at)
+        if (look > 0 && Wanted is { } first) One(Name(first), first.transform.position, look); // before what only happens to be nearer
+        foreach (var n in Glow.Noted) if (Mathf.Max(look, n.called) is > 0 and var seen && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
+        if (look > 0) foreach (var u in useful) One(u.name, u.at, look);
+        void One(string name, Vector3 at, float look, bool stay = false)
         {
             if (name == "" || told.Count >= Names_ || placed.Contains(name)) return;
             foreach (var t in told) if (t.name == name && (t.at - at).sqrMagnitude < 64) return;
@@ -639,6 +640,7 @@ public partial class Guide : MonoBehaviour
             if (v.z > -0.3f) return;
             var p = new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale - text);
             float w = Ink.Wide(name, text);
+            if (stay) p.y = Mathf.Max(p.y, high * 0.13f); // close by, the top of a tall one is above the picture
             if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || Room(p, w, text) is not { } free) return;
             // Moved out of the way of another: a thin line says whose it is.
             if (free != p) { ends[0] = free + new Vector2(0, free.y < p.y ? text * 0.7f : -text * 0.7f); ends[1] = p + new Vector2(0, free.y < p.y ? text : -text * 0.4f); Ink.Stroke(ends, high / 900, Fade(Ink.White, look * 0.7f)); }

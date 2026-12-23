@@ -13,7 +13,7 @@ public class GlowPass : CustomPass
     Material paint;
     RTHandle shapes;
 
-    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Cells = Shader.PropertyToID("_GlowCells"), Through = Shader.PropertyToID("_GlowThrough"),
+    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Tall = Shader.PropertyToID("_GlowTall"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Cells = Shader.PropertyToID("_GlowCells"), Through = Shader.PropertyToID("_GlowThrough"),
         Land = Shader.PropertyToID("_GlowLand"), LandAt = Shader.PropertyToID("_GlowLandAt"), LandHigh = Shader.PropertyToID("_GlowLandHigh");
 
     protected override bool executeInSceneView => false;
@@ -21,7 +21,8 @@ public class GlowPass : CustomPass
     protected override void Setup(ScriptableRenderContext context, CommandBuffer cmd)
     {
         paint = CoreUtils.CreateEngineMaterial(shader);
-        shapes = RTHandles.Alloc(Vector2.one * 0.5f, TextureXR.slices, dimension: TextureXR.dimension, colorFormat: GraphicsFormat.R8G8B8A8_UNorm, useDynamicScale: true, name: "Glow shapes");
+        // Four samples a dot: one alone gives a slanting rod steps two dots high, and a fine line along them falls into dashes.
+        shapes = RTHandles.Alloc(Vector2.one * 0.5f, TextureXR.slices, dimension: TextureXR.dimension, colorFormat: GraphicsFormat.R8G8B8A8_UNorm, useDynamicScale: true, msaaSamples: MSAASamples.MSAA4x, name: "Glow shapes");
     }
 
     /// For the check of its cost: drawn so many times over, since once is less than the noise of the machine.
@@ -73,6 +74,7 @@ public class GlowPass : CustomPass
             if (s.parts > 0) continue;
             ctx.cmd.SetGlobalVector(Colour, Shade(s, pulse));
             ctx.cmd.SetGlobalVector(Ring, new Vector4(s.at.x, s.at.y, s.at.z, s.radius));
+            ctx.cmd.SetGlobalFloat(Tall, s.tall);
             ctx.cmd.DrawProcedural(Matrix4x4.identity, paint, 2, MeshTopology.Triangles, 6);
         }
     }

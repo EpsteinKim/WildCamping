@@ -7,6 +7,7 @@
 담당은 이름으로 깨워지지 않고 번호로 깨워진다(SendMessage의 to). 18시 앞에 일하는 여덟: 손 a07abb83ffbe677b3, 낚싯대 amethod-b78fd99d25289e7e, 안내와 날벌레 anotebook-ca2c955b22fcff41, 굽기 afish-aeb63dfdeb039286, 맵 amap-d444e10f1864d372, 야영지 에셋 acamp-art-e9da86c7a217f4a6(camp-art-1223), 물고기 에셋 afish-art-3726de7f3ee9d9a9(fish-art-1223), 밤과 물빛 ashore-72e08042e1f52379(night-1223).
 앞의 것이 끝나면 깨울 둘: 나무 aforest-art-c603f79f7226b931(forest-art-1223, 개울가 오리나무부터), 바위 areview-e33377c5197fb61c(rock-art-1223, 새 땅에서 RockScan.Build 한 번).
 그 뒤 이 맥의 integrate에만 합친 것(빌드로는 확인 안 함): 굽기 ac5314d7, 싸움 규칙 41f09f6d(달아날 때 감으면 줄이 끊어진다, 따로 되돌릴 수 있음), 안내 글씨와 줄 우는 소리 47f73c7c, 플라이 c4cce30b, 새 땅과 개울 c034fa19. 새 땅은 세계를 다시 지어야 맞고, 빌드 때 old-save로 옛 저장이 옮겨지는지 꼭 본다.
+18시 뒤에 더 합친 것(빌드로는 확인 안 함): 밤과 황혼의 빛 8d90b032, 낚싯대 휨 9bb5b942, 까맣게 갈라진 장작과 밑밥 파문 d075eb57, 날벌레 기둥 0e2cc5cb, 끊기지 않는 외곽선 31ec3a04와 d8725903. 빌드에서 먼저 볼 것은 `Tools/handoff/guide.md`.
 
 ## 지금 멈춘 자리 (2026-12-23 12시 반. 가장 먼저 읽는다)
 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량은 `Tools/usage.sh`(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).

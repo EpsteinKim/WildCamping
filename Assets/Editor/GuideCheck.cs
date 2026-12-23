@@ -11,6 +11,62 @@ public static class GuideCheck
 {
     const int W = 2560, H = 1440;
 
+    /// The line round a trout on a stick, the rod rest and the boat from 5 and 20 m, and the hearth. It must not break into dashes, nor run round the chinks between the stones. Logs/guide/edge-*.jpg
+    /// Tools/unity.sh GuideCheck.Edge "EDGE SHOT"
+    public static void Edge()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Object.FindAnyObjectByType<Day>().Show(12);
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        var cam = player.GetComponentInChildren<Camera>();
+        var guide = player.GetComponent<Guide>();
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        guide.Begin();
+        guide.glow.enabled = true;
+        // As over the fire: aslant, the stick through it from mouth to tail.
+        var held = new GameObject("held").transform;
+        held.SetPositionAndRotation(cam.transform.TransformPoint(0.05f, 0, 0.8f), cam.transform.rotation * Quaternion.Euler(0, 0, 35) * Quaternion.Euler(0, 90, 0));
+        var fish = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Fish/trout.prefab"), held, false);
+        fish.transform.localScale *= 0.55f;
+        var stick = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+        stick.SetParent(held, false);
+        stick.localRotation = Quaternion.Euler(90, 0, 0);
+        stick.localScale = new Vector3(0.012f, 0.6f, 0.012f);
+        stick.GetComponent<Renderer>().sharedMaterial = player.GetComponent<Camper>().stickShape.GetComponentInChildren<Renderer>().sharedMaterial;
+        Physics.SyncTransforms();
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(W, H, TextureFormat.RGB24, false);
+        cam.targetTexture = rt;
+        void Shot(string name, Component thing, float strong)
+        {
+            Glow.Clear();
+            Glow.Eye = cam.transform.position;
+            Glow.Show(thing, new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, strong), 99);
+            Glow.Tick(1);
+            for (int i = 0; i < 20; i++) cam.Render();
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            Directory.CreateDirectory("Logs/guide");
+            File.WriteAllBytes($"Logs/guide/edge-{name}.jpg", image.EncodeToJPG(94));
+            RenderTexture.active = null;
+            Debug.Log($"EDGE {name}: {Glow.Shapes.Count} shapes");
+        }
+        Shot("fish", fish.transform, 0.5f);
+        held.gameObject.SetActive(false);
+        var rest = Object.FindObjectsByType<CampSpot>(FindObjectsInactive.Include).First(s => s.kind == CampSpot.Kind.Rod).transform.parent;
+        foreach (var (name, thing) in new[] { ("rest", rest), ("boat", Object.FindAnyObjectByType<Boat>().transform), ("hearth", player.GetComponent<Camper>().fire.transform) })
+            foreach (float far in name == "hearth" ? new[] { 3f } : new[] { 5f, 20f })
+            {
+                var from = thing.position + new Vector3(0.8f, 0, 0.6f) * far; // from the land
+                from.y = ground.SampleHeight(from) + ground.transform.position.y + Camper.Standing;
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(thing.position + Vector3.up * 0.4f - from));
+                Shot($"{name}-{far:0}m", thing, 1);
+            }
+        Glow.Clear();
+        Debug.Log("EDGE SHOT");
+    }
+
     /// The tests of the goals, without a scene. Tools/unity.sh GuideCheck.Logic "LOGIC CHECKED"
     public static void Logic() => Debug.Log(MapCheck.Tests("LOGIC", "GoalTests") ? "LOGIC CHECKED" : "LOGIC FAILED");
 

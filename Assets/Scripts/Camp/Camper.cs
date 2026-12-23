@@ -362,9 +362,9 @@ public class Camper : MonoBehaviour
             meal += dt;
             float low = Mathf.SmoothStep(0, 1, meal / 0.6f), bite = Mathf.Clamp(meal - 0.6f, 0, 3 * BiteSeconds - 0.001f) / BiteSeconds;
             float up = Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2);
-            fist = Mathf.Lerp(fist, length * 0.5f + 0.24f, low); // the hand slides up the stick, or the mouth would be out of its reach
-            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.52f, 0.43f), new Vector3(0.72f, -0.42f, 0.32f), up)), low);
-            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.06f, -0.27f, 0.5f), new Vector3(0.05f, -0.165f, 0.35f), up)), low);
+            fist = Mathf.Lerp(fist, length * 0.5f + 0.13f, low); // the hand slides up the stick close to the fish: within reach of the mouth, and seen
+            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.36f, 0.42f), new Vector3(0.72f, -0.33f, 0.31f), up)), low);
+            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.0f, -0.17f, 0.5f), new Vector3(0.0f, -0.14f, 0.35f), up)), low);
             Nod(up);
             for (int i = 0; i < 3; i++) if (bite > i + 0.42f && bitten == i) { bitten++; Bit?.Invoke(Cooking.Is); }
             for (int i = 0; i < 3; i++) eaten[i] = Mathf.Clamp01((bite - i - 0.42f) / 0.12f);
@@ -424,7 +424,7 @@ public class Camper : MonoBehaviour
         {
             var downSide = downLeft ? Cooking.Left : Cooking.Right;
             bool ready = Cooking.Is == Doneness.Right || downSide.Is == Doneness.Right && downSide.Brown <= 1.25f;
-            Glow.Show(fish.GetComponent<MeshRenderer>(), ready ? Glow.Bright : new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, 0.3f), 0.3f);
+            Glow.Show(fish.GetComponent<MeshRenderer>(), ready ? new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, 0.5f) : new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, 0.25f), 0.3f); // faint: the fins are too thin for the half-sized outline picture and break it into dots
         }
         // The flames round it light its near side too: the cook sees what he is roasting, by night as by day.
         if (cooking) fire.Show(middle, eye.position);

@@ -4,10 +4,10 @@
 CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC BY 0.0 (라이선스 링크). Modified: 바꾼 것.` 모양으로 쓴다.
 
 바닥 재질: Poly Haven (polyhaven.com), CC0. 오솔길: grass_path_2
-- grass: rocky_terrain_02 / forest: forest_leaves_03 / rock: rock_boulder_dry / cliff: lichen_rock / pebble: ganges_river_pebbles / snow: snow_02
+- grass: forrest_ground_01 / forest: forrest_ground_03 / rock: rock_boulder_dry / cliff: lichen_rock / pebble: ganges_river_pebbles / snow: snow_02
 - `_m.jpg`(매끈함, 가림, 높이)는 같은 재질의 arm, disp 그림으로 Tools/make_ground_masks.py가 만들었다.
 
-나무: Poly Haven fir_tree_01, CC0. Tools/make_trees.py로 거리별 모델을 만들었다.
+나무(전나무 세 그루, 오리나무 세 그루): 바늘잎은 Poly Haven fir_tree_01, 오리나무의 줄기와 가지는 Poly Haven searsia_lucida, 잎은 ambientCG LeafSet024, 껍질은 ambientCG Bark004, Bark014, 모두 CC0. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
 
 풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다.
 
@@ -133,6 +133,7 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 ## 손
 - 손과 팔뚝의 모양: Blender Studio "Human Base Meshes" 1.4.1, CC0, https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip (GEO-body_male_realistic). 뼈, 굽힌 마디의 모양, 색은 Tools/make_hands.sh가 만든다.
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: only its creases, veins and nails, laid on the hand above. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
+- 팔의 움직임(던지기의 손 길, 팔꿈치가 가는 쪽, 손 뻗는 빠르기): CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu). 연구와 상업용에 제한 없이 쓸 수 있다. BVH 변환 Bruce Hahne(추가 제한 없음), github.com/una-dinosauria/cmu-mocap. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." 쓴 클립은 Tools/hands/mocap.py 머리말. 클립은 저장소에 넣지 않고 읽어 낸 숫자만 코드에 있다.
 - 소매 천: Poly Haven terlenka, CC0. 소매의 주름은 Tools/make_hands.sh가 천을 흔들어 만든다. 옛 릴과 손잡이는 Tools/make_hands.py.
 
 수첩의 지도: 게임의 지형에서 그때그때 그린다(SketchMap). 장소 그림도 직접 만들었다.

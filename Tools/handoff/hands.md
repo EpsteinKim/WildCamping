@@ -5,7 +5,7 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 ## The new hand (2026-12-23)
 - Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve bend cloth bakes skin grips code export` makes all of it. What lies between the stages is in ~/Library/Caches/WildCampingWork/hands (HANDS_WORK; not in the repo, not in /tmp: a crash emptied that). `look` draws it on the rods.
 - `bakes` lays out the UVs anew in every run: after it always run `skin` and `export` too, or nails and shades sit in the wrong places. `skin` alone, `weights skin code export` and `grips code` are safe. Skin pictures land in the work folder's tex/ and are copied to Assets/Art/Hands by hand (skin_d, skin_n, skin_m, skin_w).
-- One arm: skin 24,544 and sleeve 4,928 triangles, two materials. `coarse.py` takes the sleeve down; its folds are in the normal map. 20 bones on the skin (palm bones of ring and little finger, three forearm twist bones), 5 on the sleeve.
+- One arm: skin 24,560 and sleeve 4,928 triangles, two materials. `coarse.py` takes the sleeve down; its folds are in the normal map. 20 bones on the skin (palm bones of ring and little finger, three forearm twist bones), 5 on the sleeve.
 - A bent joint has a shape of its own (16 blend shapes on the skin with the two of the wrist; Arm.cs sets them). `weights` makes them: the knuckle's head stands out 3 mm, and the sides of the finger swell 2.4 and 1.4 mm, so that no light comes between the fingers of a fist. The sleeve has two for the elbow at 65 and 130 degrees (`bend`: cloth simulation).
 - Arm.cs changes the skin with the hand: the baked shade inside a closed hand (`_AORemapMin`, taken back to a fifth as it opens) and the wrinkles (`_NormalScale`, half as strong in a fist). Water: a detail map (skin_w) that dries over a minute, drops first; the cuff darkens too (`Arm.Wet`).
 - Skin pictures (skin.py): from the scan only what differs within 2 mm. Its broader marks look like bruises or wax, and the scan's normals are flattened by 40 to 60 %. Thumb edge, where back and palm of the scan meet, is made by us.
@@ -19,6 +19,14 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - A fist on a bar (net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn).
 - A left hand on a spinning rod that has done nothing for 1.2 s, counted from when it has reached the crank, goes down out of view (Job.Rest); called back on its way, it turns round at once. On the fly rod LineHand (AnglerTackle.cs) rests by the hip, below the view, and comes up only to strip, haul and cast.
 - Skin has no transmission: HDRP does not shadow the sun that comes through thick things, and fingertips glowed red behind rock.
+
+- The arms are exported in centimetres (export.py). In metres Unity flipped a third of the normals round a nail when it worked out those of the shapes, and dark spots stood on the ring finger's nail in every grip. In Blender nothing of it shows.
+- `S_<finger>_0` moves nail and bed as one stiff piece (rig.py `stiff`), or the ring nail is dented when the hand closes.
+- Skin colour: tanned (sRGB 172, 132, 112 on the back). Lighter it burnt out white in the boat, over dark water.
+- Dusk: `Bounce.Paler` takes the violet out of the sky's light for what is held, `Day.Twilight` says when; in a wood a fifth of that sky is left, or the hand is chalk white before dark trunks. Look at `SeatFly` (row 2) and `Wood` side by side.
+- The net's pole is bent at the yoke: hold it with `Netting.HoldPole`, not on the line from its end to the middle of the hoop. The net rises at a third of its pace until the hand is back from the reel.
+- A thing that is tipped over (`HandHold.Turns`): the fist goes round it towards the elbow, or the sleeve lies across the view (flask).
+- `SeatFly`, `SeatLure`, `SeatFish`, `Seat` in what.txt: large pictures of the eye's view and close by, 1280 x 720, two in a row. These are the ones to judge by. Not more than three or four sheets a run, or the memory guard stops it.
 
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).

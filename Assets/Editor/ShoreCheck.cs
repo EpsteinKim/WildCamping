@@ -348,7 +348,6 @@ public static class ShoreCheck
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 grow.Invoke(cover, null);
                 cam.Render();
-                AsyncGPUReadback.WaitAllRequests();
             }
             shot = Time.realtimeSinceStartupAsDouble;
             Object.DestroyImmediate(plants);

@@ -187,9 +187,10 @@ public class Day : MonoBehaviour
 
     void Overcast(Weather.Sky weather, float dark)
     {
-        clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f + 0.13f * dark, weather.Cloud);
-        // A closed deck by night has no light and shade to show it. What tells it from a clear sky is that it hides the peaks, though never the place where one stands.
+        clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f + 0.18f * dark, weather.Cloud);
+        // A closed deck by night has no light and shade to show it, only thicker and thinner places. What else tells it from a clear sky is that it hides the peaks, though never the place where one stands.
         clouds.bottomAltitude.Override(Mathf.Lerp(2200, eye ? Mathf.Max(500, eye.position.y + 350) : 500, weather.Cloud * dark));
+        clouds.erosionOcclusion.Override(Mathf.Lerp(0.1f, 1, weather.Cloud * dark));
         clouds.densityMultiplier.value = Mathf.Lerp(thick, 0.6f, weather.Cloud);
         // Deep cloud turns brown in HDRP, because the sky lights it from all sides already warm. Taking red out leaves it grey.
         clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud);

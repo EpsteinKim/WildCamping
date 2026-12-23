@@ -76,7 +76,6 @@ public static class PolishCheck
                 Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
                 Call(fall, "Draw", Vector3.Distance(at, Brook.Pool));
                 cam.Render();
-                AsyncGPUReadback.WaitAllRequests();
             }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);

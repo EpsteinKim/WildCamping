@@ -998,7 +998,19 @@ def kinds():
         save(f"Fishing/netpole_{i}", edges(put(x, ring([rng.uniform(140, 200)], [0.015], [1], 0.1), 0, 0.5), 0.0005, 0.06), -31)
 
 
-for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds):
+def bail():
+    """The spinning reel's bail snapping shut as the handle is first turned: the spring's flick of the wire over, then its knock on the stop
+    a fiftieth of a second later, bright steel. A group of its own, so that the others are not made anew."""
+    for i in range(3):
+        x = put(silence(0.18), ring(np.array([3300, 5200, 7900]) * rng.uniform(0.96, 1.04), [0.006, 0.004, 0.002], [0.7, 0.5, 0.35], 0.06), 0)
+        put(x, noise(0.004, 3000, 12000) * 0.6, 0)
+        late = rng.uniform(0.016, 0.026)
+        put(x, ring(np.array([2200, 4400, 6800]) * rng.uniform(0.96, 1.04), [0.009, 0.005, 0.003], [1, 0.6, 0.4], 0.08), late)
+        put(x, noise(0.003, 2000, 10000) * 0.8, late)
+        save(f"Fishing/bail_{i}", edges(x, 0.0002, 0.04), -30)
+
+
+for group in (beds, wildlife, voices, walking, fishing, camp, paper, music, rain, stream, boat, spring, tackle, rises, edges_of_water, weather, stone, kinds, bail):
     if not ONLY or group.__name__ in ONLY:
         print(group.__name__)
         rng = np.random.default_rng(5)  # the same files whether one group is made or all

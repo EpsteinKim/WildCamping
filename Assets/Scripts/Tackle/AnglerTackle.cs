@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
-public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend, NetIn, NetOut, Netted, NetLaid }
+public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend, NetIn, NetOut, Netted, NetLaid, Bail }
 
 /// The two other rods. The fly line and the lure lead to a fish on the line; from there on the fight, the landing and the letting go are those of the float.
 public partial class Angler
@@ -266,9 +266,10 @@ public partial class Angler
                 ["back"] = Wood(new Color(0.1f, 0.16f, 0.1f)), ["flank"] = Wood(new Color(0.72f, 0.66f, 0.46f)), ["belly"] = Wood(new Color(0.88f, 0.84f, 0.72f)),
                 ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
                 ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
-                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
+                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
+            wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
             Piece("flyspool", flySpool, looks);
             looks["hazel"] = Paint(whiteSkin, new Color(0.3f, 0.23f, 0.15f), 0.3f);
@@ -296,8 +297,16 @@ public partial class Angler
             foreach (var k in new[] { "steel", "brass", "nickel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
             flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("nymph", fly, looks) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
-            Piece("spoon", spoon, looks);
-            Piece("minnow", minnowLure, looks);
+            // Its own copies of the metal, which flash in the sun (Glint).
+            var blade = Piece("spoon", spoon, looks).GetComponent<MeshRenderer>();
+            blade.sharedMaterials = blade.sharedMaterials.Select(m => m.GetFloat("_Metallic") > 0.5f ? new Material(m) : m).ToArray();
+            glints = blade.sharedMaterials.Where(m => m.GetFloat("_Metallic") > 0.5f).ToArray();
+            foreach (var m in glints) m.SetFloat("_EmissiveExposureWeight", 0);
+            // The minnow's flank is foil under the paint: it flashes as it wags, less than the spoon.
+            var body = Piece("minnow", minnowLure, looks).GetComponent<MeshRenderer>();
+            body.sharedMaterials = body.sharedMaterials.Select(m => m == looks["flank"] ? new Material(m) : m).ToArray();
+            flanks = body.sharedMaterials.Where(m => m.name.StartsWith(looks["flank"].name) && m != looks["flank"]).ToArray();
+            foreach (var m in flanks) m.SetFloat("_EmissiveExposureWeight", 0);
             looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // pale knotted cord, which reads against stones
             looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
@@ -339,7 +348,7 @@ public partial class Angler
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
-        loose.widthMultiplier = 0.002f;
+        loose.widthMultiplier = 0.0013f; // a 5-weight line is round and 1 to 1.5 mm thick: at 2 mm a flat ribbon near by
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
         if (rods != null && rods.Length == 3 && rods.All(r => r))
         {
@@ -1012,6 +1021,8 @@ public partial class Angler
         if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
+            // The fly touching down leaves a small ring, the spot to watch: a little wider than a real one's, to be found 14 m off.
+            if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.6f, 0.25f);
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
@@ -1076,7 +1087,8 @@ public partial class Angler
         var rest = cast.Wet ? Quaternion.Euler(0, eye.eulerAngles.y + 200, 0) : Quaternion.LookRotation((cast.Points[1] - cast.Fly).normalized + Vector3.up * 0.001f);
         bool taken = chase?.State == ChaseState.Taken;
         fly.SetPositionAndRotation(taken ? chase.At : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
-        fly.localScale = Vector3.one * Mathf.Clamp(far / 1.6f, 1, 7);
+        // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
+        fly.localScale = Vector3.one * Mathf.Clamp(far / 1.4f, 1, 10);
         bool marked = Nymph && cast.Indicator > 0;
         if (indicator.gameObject.activeSelf != marked) indicator.gameObject.SetActive(marked);
         if (marked)
@@ -1096,6 +1108,16 @@ public partial class Angler
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
     readonly Keyframe[] widths = new Keyframe[16];
 
+    /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
+    /// the grip was guessed in the rod's own space, the line kinked in the air beside the finger on the new seats.
+    Vector3 Forefinger()
+    {
+        if (!fingerBone && TryGetComponent<Hands>(out var both) && both.right)
+            fingerBone = both.right.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_2");
+        return fingerBone && fingerBone.gameObject.activeInHierarchy ? fingerBone.position + rod.up * -0.006f : rod.TransformPoint(0, -0.021f, 0.188f);
+    }
+    Transform fingerBone;
+
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     float crooked = 1, spooled;
     float taut;
@@ -1105,7 +1127,7 @@ public partial class Angler
         crooked = Mathf.MoveTowards(crooked, Flying && cast.Casting ? 0 : 1, Time.deltaTime / 0.15f);
         // Hooked, the slack is wound up and the line runs straight to the reel.
         var first = guides?.FirstOrDefault(g => g.look.gameObject.activeInHierarchy).look; // it goes with the bent blank
-        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = rod.TransformPoint(0, -0.021f, 0.188f),
+        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = Forefinger(),
             reel = Made ? Made.roller.position : flyReel.position + rod.forward * 0.03f;
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
@@ -1184,6 +1206,7 @@ public partial class Angler
             fly.SetPositionAndRotation(Sim.Fish == FishState.Landed ? Mouth : Sim.HookPosition, Quaternion.LookRotation((tip - Sim.HookPosition).normalized + Vector3.up * 0.001f));
             fly.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, fly.position) / 1.6f, 1, 7);
             Slack();
+            Glint(fly.position, dt, true); // keeps the spoon dark
             return;
         }
         bool held = Sim.Fish is FishState.Hooked or FishState.Landed; // let go again it hangs at the end of the line
@@ -1196,7 +1219,9 @@ public partial class Angler
         // The spoon rocks from side to side; the minnow wags its tail, nose down.
         if (Wooden && splashed && beat < 0.2f) along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
         var want = Quaternion.LookRotation(along) * (Wooden ? Quaternion.Euler(16 * beat, Mathf.Sin(wobble * 1.4f) * 17 * beat, Mathf.Sin(wobble * 1.4f + 0.8f) * 13 * beat)
-            : Quaternion.Euler(Mathf.Sin(wobble * 0.5f) * 14 * beat, Mathf.Cos(wobble) * 20 * beat, Mathf.Sin(wobble) * 55 * beat));
+            : Quaternion.Euler((30 + 16 * Mathf.Sin(wobble * 0.5f)) * beat, Mathf.Cos(wobble) * 20 * beat, Mathf.Sin(wobble) * 55 * beat));
+        // Drawn nose down against the pull, as a wound spoon swims: its broad side then turns towards the bank at each beat, where lying level it
+        // showed the eye only its edge.
         // A twitch throws it on its side and off the line for a moment, the flash a fish turns on; a pause lets a spoon flutter down,
         // rocking slowly as a leaf falls, and a minnow rise nose up.
         darted = Mathf.Max(0, darted - dt);
@@ -1204,9 +1229,69 @@ public partial class Angler
         if (sinking > 0) { wobble += dt * 6 * sinking; want *= Quaternion.Euler(0, 0, Mathf.Sin(wobble * 0.9f) * 50 * sinking); }
         if (darted > 0) want *= Quaternion.Euler(0, 38 * Mathf.Sin(darted / 0.35f * Mathf.PI) * (Mathf.Repeat(wobble, 2) < 1 ? 1 : -1), 70 * darted / 0.35f);
         lureTurn = Quaternion.Slerp(lureTurn, want, 1 - Mathf.Exp(-25 * dt));
-        lure.SetPositionAndRotation(at - lureTurn * Vector3.forward * 0.027f, lureTurn);
-        lure.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, at) / 5, 1, 2.5f);
+        // Seen from the eye: never shorter than some 14 px of a 1440 picture out to 12 m and beyond, growing smoothly, its true size within 4 m.
+        float away = Vector3.Distance(eye.position, at), seen = Mathf.Clamp(14f / 1440 * 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) * away / (Wooden ? 0.07f : 0.055f), 1, 4);
+        // Skimming at the top it was cut by the water's surface and not drawn through it: held a little under, as deep as its drawn size needs.
+        var drawn = at;
+        if (splashed && !held && GroundAt(at) < waterAt - 0.1f && at.y > waterAt - 0.035f * seen && at.y < waterAt + 0.05f) drawn.y = waterAt - 0.035f * seen;
+        lure.SetPositionAndRotation(drawn - lureTurn * Vector3.forward * 0.027f, lureTurn);
+        lure.localScale = Vector3.one * seen;
+        Glint(drawn, dt, held);
+        Wake(at, dt, held);
         if (!held && !Kneeling) ShowChase(dt);
+    }
+
+    Material[] glints = new Material[0], flanks = new Material[0];
+    Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
+    float glinted, lureWakeIn;
+
+    /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,
+    /// strong at a twitch, slow on the pause. None in shade, none deep down, none at night without the moon. How spoons are seen 10 m off.
+    void Glint(Vector3 at, float dt, bool held)
+    {
+        if (glints.Length == 0) return;
+        float flash = 0;
+        if (!held && lure.gameObject.activeInHierarchy)
+        {
+            var sunward = life ? life.Sunward : Vector3.zero;
+            float light = sunward != Vector3.zero ? Weather.Now.Sun : 0;
+            if (light <= 0 && day && day.moon && day.moon.isActiveAndEnabled && day.moon.transform.forward.y < -0.05f) (sunward, light) = (-day.moon.transform.forward, 0.12f * Weather.Now.Sun);
+            float deep = waterAt - at.y;
+            if (light > 0 && deep < 1.5f && !Shaded(at) && !Physics.Raycast(at + Vector3.up * Mathf.Max(0.05f, deep + 0.05f), sunward, 80))
+            {
+                var half = (sunward + (eye.position - at).normalized).normalized;
+                // A curved blade gives back over some 30 degrees; both faces are bright metal.
+                float face = Mathf.Abs(Vector3.Dot(half, lureTurn * (Wooden ? Vector3.right : Vector3.up)));
+                flash = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.86f, 0.97f, face)) * light * Mathf.Lerp(1, 0.35f, Mathf.Clamp01(deep / 1.5f)) * (Wooden ? 0.5f : 1);
+            }
+        }
+        // It comes and goes within 0.05 to 0.1 s as the blade turns through.
+        glinted = Mathf.Max(flash, glinted - dt / 0.06f);
+        // Brighter with the distance, a little over life, so that the glare of it carries through the water's top as a real one's does to the eye.
+        float far = Mathf.Max(1, Vector3.Distance(eye.position, at) / 4);
+        foreach (var m in Wooden ? flanks : glints) m.SetColor("_EmissiveColor", new Color(1, 0.97f, 0.9f) * (9 * far * glinted));
+    }
+    Day day => dayFound ? dayFound : dayFound = FindAnyObjectByType<Day>();
+    Day dayFound;
+
+    /// A lure running near the top pushes a small bulge and wake, and the line's way into the water cuts along it as it comes.
+    void Wake(Vector3 at, float dt, bool held)
+    {
+        if (!life || held || !splashed || Sim.Stuck || (lureWakeIn -= dt) > 0) return;
+        float deep = waterAt - at.y;
+        if (moving < 0.35f || GroundAt(at) > waterAt - 0.08f) return;
+        lureWakeIn = Random.Range(0.06f, 0.12f);
+        var rings = life.Get<global::Rings>();
+        var way = tip - at; way.y = 0;
+        if (deep < 0.12f) rings.Cut(new Vector3(at.x, waterAt, at.z), way.normalized, Mathf.Min(moving, 2), 0.5f);
+        var l = Sim.Line;
+        for (int i = 1; i < l.Length; i++)
+            if (l[i - 1].y > waterAt && l[i].y <= waterAt)
+            {
+                var cut = Vector3.Lerp(l[i - 1], l[i], (l[i - 1].y - waterAt) / Mathf.Max(l[i - 1].y - l[i].y, 1e-4f));
+                if ((cut - at).sqrMagnitude > 0.25f) rings.Cut(cut, way.normalized, Mathf.Min(moving, 2), 0.3f);
+                break;
+            }
     }
 
     /// A fish turning away under the top: the swirl of Risers, seen and heard.

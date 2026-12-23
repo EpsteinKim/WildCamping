@@ -59,7 +59,10 @@ Shader "WildCamping/Smoke"
                 float3 sun = _SunLight.rgb * (0.35 + 1.1 * pow(saturate(ahead * 0.5 + 0.5), 4)) * (0.7 + 0.3 * puff);
                 float3 off = p - _Hearth.xyz;
                 float3 fire = float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
-                return float4(i.colour.rgb * (sky + sun + fire) * GetCurrentExposureMultiplier() * a, a);
+                // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
+                fire *= GetCurrentExposureMultiplier();
+                fire /= 1 + fire.r / 0.5;
+                return float4(i.colour.rgb * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }
             ENDHLSL
         }

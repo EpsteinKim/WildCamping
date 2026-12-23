@@ -10,6 +10,9 @@ public class GroundCover : MonoBehaviour
 
     public Terrain ground;
     public Plant[] plants;
+    /// Half metres of the map, x and z, that feet have worn bare: nothing grows there. PlacesBuilder lays the paths.
+    public Vector2Int[] trodden = { };
+    HashSet<Vector2Int> bare;
     /// Metres of grass around the camera.
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
@@ -124,6 +127,7 @@ public class GroundCover : MonoBehaviour
     {
         var data = ground.terrainData;
         var origin = ground.transform.position;
+        bare ??= new(trodden);
         var rng = new System.Random(key.x * 73856093 ^ key.y * 19349663);
         float R() => (float)rng.NextDouble();
         var lists = new List<Matrix4x4>[plants.Length];
@@ -139,11 +143,11 @@ public class GroundCover : MonoBehaviour
             {
                 float s = (i + R()) / across, t = (j + R()) / across, u = u0 + s * span, v = v0 + t * span;
                 int a = Mathf.Min((int)(s * (wide - 1)), wide - 1), b = Mathf.Min((int)(t * (wide - 1)), wide - 1);
-                float grass = paint[b, a, 0], forest = paint[b, a, 1], roll = R(), pick = R(), turn = R() * 360, size = 0.75f + R() * 0.6f;
+                float grass = paint[b, a, 0], forest = Mathf.Max(0, paint[b, a, 1] - 2 * paint[b, a, 3]), roll = R(), pick = R(), turn = R() * 360, size = 0.75f + R() * 0.6f;
                 // Grass stands in tussocks with short turf between; each sort of flower keeps to its own places, and a few stones lie half in the ground.
                 float wx = origin.x + u * data.size.x + 5000, wz = origin.z + v * data.size.z + 5000;
                 float tussock = Mathf.Clamp01((Mathf.PerlinNoise(wx / 11, wz / 11) * 0.55f + Mathf.PerlinNoise(wx / 2.9f, wz / 2.9f) * 0.45f - 0.3f) * 2.4f);
-                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * Mathf.Lerp(0.7f, 1, tussock) + forest * 0.35f ? (int)(pick * 2.999f) : -1;
+                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * Mathf.Lerp(0.7f, 1, tussock) + forest * 0.3f ? (forest > pick ? 2 : pick < 0.2f ? 2 : tussock > 0.45f + 0.3f * roll ? 1 : 0) : -1;
                 if (kind is >= 0 and < 3) size *= Mathf.Lerp(0.7f, 1.3f, tussock);
                 float rare = R();
                 if (grass > 0.45f && plants.Length > Stones)
@@ -151,6 +155,14 @@ public class GroundCover : MonoBehaviour
                     int sort = (int)(pick * 2.999f);
                     if (rare < 0.8f * Mathf.Clamp01((Mathf.PerlinNoise(wx / 17 + sort * 37, wz / 17) - 0.58f) * 5)) (kind, size) = (Flowers + sort, 0.8f + 0.4f * roll);
                     else if (rare > 0.975f) (kind, size) = (Stones + (pick < 0.5f ? 0 : 1), 0.16f + 0.34f * roll * roll);
+                }
+                // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.
+                var half = Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2);
+                if (bare.Contains(half))
+                {
+                    bool rim = !bare.Contains(half + Vector2Int.right) || !bare.Contains(half + Vector2Int.left) || !bare.Contains(half + Vector2Int.up) || !bare.Contains(half + Vector2Int.down);
+                    kind = plants.Length > Stones && rare < (rim ? 0.3f : 0.08f) ? Stones + (pick < 0.5f ? 0 : 1) : -1;
+                    size = 0.06f + 0.16f * roll * roll;
                 }
                 var up = data.GetInterpolatedNormal(u, v);
                 if (kind < 0 || up.y < 0.8f) continue;

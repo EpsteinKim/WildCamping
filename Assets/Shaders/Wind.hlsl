@@ -91,4 +91,22 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here + move));
     return input;
 }
+
+#ifdef _MATERIAL_FEATURE_TRANSMISSION
+// HDRP lets whatever light passes through mirror fully at a grazing angle, however rough it is: leaves and grass between the eye and the sun turned white. So no leaf is lit as if seen edge-on.
+void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+{
+    GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+    surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
+}
+#define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
+#elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_ALPHATEST_ON)
+// Bark: half of the light on the shaded side of a trunk comes back from the ground and the leaves around it, which the sky's light knows nothing of. Without it trunks were charcoal at noon.
+void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+{
+    GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+    builtinData.bakeDiffuseLighting *= 2;
+}
+#define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
+#endif
 #endif

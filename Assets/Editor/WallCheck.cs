@@ -69,12 +69,12 @@ public static class WallCheck
     {
         Open();
         Object.FindAnyObjectByType<Day>().Show(10);
-        Shot("far-low", new Vector3(75, 520, 1560), new Vector3(70, 500, 1650), 70);
-        Shot("far-cone", new Vector3(60, 1080, 1960), new Vector3(-70, 1060, 1850), 60);
+        Shot("far-low", WallBuilder.North(75, 520, 1560), WallBuilder.North(70, 500, 1650), 70);
+        Shot("far-cone", WallBuilder.North(60, 1080, 1960), WallBuilder.North(-70, 1060, 1850), 60);
         var way = WallBuilder.Ways[1];
         Shot("far-ledge", On(way[4].x, way[4].z), On(way[1].x, way[1].z, 1), 70);
         Shot("far-below", WallBuilder.Find("p02").At(1, 1.65f, 2.6f), WallBuilder.Find("p02").At(0, 10, 0), 70);
-        Shot("far-air", new Vector3(60, 700, 1150), On(-80, 1720, 0), 60);
+        Shot("far-air", WallBuilder.North(60, 700, 1150), On(Land.North.x - 80, Land.North.y + 1720, 0), 60);
         Debug.Log("FAR SHOT");
     }
 
@@ -102,7 +102,7 @@ public static class WallCheck
         foreach (var (name, x, z, yaw, pitch) in new[] { ("foot", 46f, 1476f, -12f, -32f), ("foot-right", 46, 1476, 25, -35), ("ledge", 66, 1664.5f, 20, -30), ("stripe", 66, 1664.5f, 10, 12) })
         {
             Object.FindAnyObjectByType<Day>().Show(10);
-            var from = On(x, z);
+            var from = On(x + Land.North.x, z + Land.North.y);
             Shot("ground-" + name, from, from + Quaternion.Euler(pitch, yaw, 0) * Vector3.forward);
         }
         Debug.Log("GROUND SHOT");
@@ -310,7 +310,7 @@ public static class WallCheck
         day.Show(5.75);
         Shot("summit-dawn", On(Sites.Summit.x - 4.5f, Sites.Summit.y + 1.5f), top + new Vector3(8, 0.4f, -1.5f));
         day.Show(6.1);
-        Shot("summit-mist", On(Sites.Summit.x + 4, Sites.Summit.y - 14), new Vector3(500, 500, 300));
+        Shot("summit-mist", On(Sites.Summit.x + 4, Sites.Summit.y - 14), WallBuilder.North(500, 500, 300));
         Shot("camp-summit", WallBuilder.Camps[2].at + new Vector3(0.5f, 2, 4.2f), WallBuilder.Camps[2].at + new Vector3(0, 0.4f, -1));
         var player = GameObject.Find("Player");
         var stone = Object.FindAnyObjectByType<SummitStone>();

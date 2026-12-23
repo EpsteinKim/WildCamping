@@ -17,10 +17,17 @@ def lost(a, b, at):
         if abs(a - b) > 1e-3 * max(1, abs(a)): yield f"{at}: {a} became {b}"
     elif at == "map.land":
         x, y = base64.b64decode(a), base64.b64decode(b)
-        if len(x) != len(y) or any(q < p for p, q in zip(x, y)): yield "map.land: drawn land is gone"
+        known = lambda b: sum(bin(v).count("1") for v in b)
+        if len(x) != len(y) or known(y) < known(x) / 4: yield f"map.land: of {known(x)} drawn squares {known(y)} are left"  # the land is smaller since 2026-12-23
     elif a != b: yield f"{at}: {a} became {b}"
 
 old, new = parts(os.path.join(os.path.dirname(os.path.abspath(__file__)), "save.json")), parts(sys.argv[1])
+def moved(p):
+    """Where a place on the first land lies now: only the brook's (Land.Stream) and the camp's, which stays, occur here."""
+    return {**p, "x": p["x"] + 154, "z": p["z"] + 332} if p["z"] < -400 else p
+for n in ("pressure", "fishMemory"):
+    for one in old[n]: one["at"] = moved(one["at"])
+old["map"]["way"] = [{**s, **moved(s)} for s in old["map"]["way"]]
 held = old["catches"][-1]
 held["released"] = True  # it was in the hands, not in the bag
 wrong = [f"the part {n} is gone" for n in old if n not in new]

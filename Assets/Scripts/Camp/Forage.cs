@@ -411,7 +411,7 @@ public class Forage : Chore
         eye.localPosition = lean + new Vector3(0, -crouch, ahead) * down;
 
         // It is worked loose: mushrooms turned, bushes and leaves pulled.
-        onFind.Closed = Mathf.InverseLerp(0.35f, 1.05f, t);
+        onFind.Closed = Mathf.InverseLerp(0.2f, 1.05f, t);
         if (picking.lid)
         {
             onFind.Closed = loose ? 1 : Mathf.InverseLerp(1.05f, Loose, t);
@@ -457,7 +457,7 @@ public class Forage : Chore
             var lie = picking.food switch { Food.Mushroom => Quaternion.Euler(-14, show, 8), Food.Garlic => Quaternion.Euler(52, 192 + show * 0.2f, 0), Food.Twigs => Quaternion.Euler(-12, 62 + show * 0.2f, 0), _ => Quaternion.Euler(-28, show * 0.3f, 0) };
             grip.Hold(dt, put ? new Vector3(-0.22f, -0.6f, 0.2f) : new Vector3(0.02f, upright ? -0.14f : -0.09f, 0.36f), lie);
         }
-        if (t > 0.35f) camper.Held[1] = onFind;
+        if (t > 0.2f) camper.Held[1] = onFind;
         if (t < Long) return;
         Pot.Discard(inHand.gameObject);
         pouch.Put(picking.food);

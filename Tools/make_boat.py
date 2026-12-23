@@ -1,14 +1,34 @@
-"""Blender: the rowing boat and its oar, all made here. The planks use the hut's pictures (Assets/Art/Places/planks_*.jpg).
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/make_boat.py -- Assets/Art/Boat
+"""Blender: the rowing boat and its oar, all made here. Paint and wood come from scans (Tools/camp/fetch.py ph green_rough_planks rough_wood); wet, dirt and wear are laid over the whole boat on its second layout.
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/make_boat.py -- Assets/Art/Boat <folder of fetch.py> [look <folder>]
 Measures are in Unity's axes: x right, y up from the waterline, z to the bow."""
 import bpy, bmesh, sys, os, math
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
+import kit
+from kit import picture, save, linear, srgb, mix, ease, noise, over, bumps, mask, sample, TAU
 
-out = os.path.abspath(sys.argv[sys.argv.index('--') + 1]); os.makedirs(out, exist_ok=True)
+args = sys.argv[sys.argv.index('--') + 1:]; out = kit.out = os.path.abspath(args[0]); src = os.path.abspath(args[1]); os.makedirs(out, exist_ok=True)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 rng = np.random.default_rng(8)
 PLANK = [(i / 5 + .01, (i + 1) / 5 - .01) for i in range(5)]
 STERN, BOW, STRAKES, SKIN = -1.9, 1.95, 6, .013
+
+# ---------------------------------------------------------------- pictures: five planks side by side, 0.7 m across and 2.2 m along
+def planks(name, asset, column, turned, stretch, colour, smooth):
+    """`column(i)`: where in the scan the i-th plank lies across; `stretch`: scan lengths in 2.2 m; `turned`: its grain runs across the picture."""
+    W, H = 1024, 2048; y, x = (np.mgrid[0:H, 0:W] + .5) / np.array([H, W])[:, None, None]; i = np.floor(x * 5).astype(int); f = x * 5 - i; a, b = (np.array([column(k)[q] for k in range(5)])[i] for q in (0, 1)); u, v = a + (b - a) * f, y * stretch + i * .37
+    if turned: u, v = v, u
+    get = lambda kind, e='jpg': sample(picture(f'{src}/{asset}/{kind}.{e}')[..., :3], u, v); n = get('nor_gl')
+    if turned: n = np.stack([n[..., 1], 1 - n[..., 0], n[..., 2]], -1)
+    m = lambda *r: noise(np.random.default_rng(31), (H, W), *r); c, rough = colour(linear(get('Diffuse')), i, m), get('Rough')[..., 0]
+    save(f'{name}_d.jpg', srgb(c)); save(f'{name}_n.jpg', n); save(f'{name}_m.png', mask(get('AO')[..., 0], np.clip(smooth(1 - rough), .03, .8))); 
+def paint(c, i, m):
+    """Blue-green once, chalky now; where it has come off, grey wood and not white primer."""
+    bare = ease(.16, .34, c.min(-1)) ; grey = np.array((.30, .245, .175)) * (.55 + .7 * c.mean(-1))[..., None] * (1 + .12 * m(40, 1.5))[..., None]; lum = c.mean(-1, keepdims=True); p = (c * .72 + lum * .28) * np.array((1.12, 1.0, 1.02)) * np.array((.92, 1.06, .98, 1.1, .9))[i][..., None] * (1 + .07 * m(120, 30))[..., None]; return mix(p, grey, bare)
+def timber(c, i, m): lum = c.mean(-1, keepdims=True); return (lum * .55 + c * .45) * np.array((1.32, 1.05, .78)) * 1.25 * np.array((1.0, 1.12, .88, 1.05, .94))[i][..., None] * (1 + .06 * m(90, 20))[..., None]
+edges = [97 / 636, 210 / 636, 342 / 636, 472 / 636, 602 / 636, 733 / 636]
+planks('boat_paint', 'green_rough_planks', lambda k: (1 - edges[k + 1] + .012, 1 - edges[k] - .012), True, 1.5, paint, lambda s: s * .75 + .05)
+planks('boat_wood', 'rough_wood', lambda k: (.02 + k * .19, .02 + k * .19 + .17), False, 2.0, timber, lambda s: s * .8 + .06)
 
 # ---------------------------------------------------------------- lines of the hull
 def beam(z): return .68 * (1 - max(0, (z + .1) / 2.05) ** 2.4) if z > -.1 else .68 * (1 - .27 * ((-.1 - z) / 1.8) ** 2)
@@ -28,6 +48,9 @@ def inside(z, y):
     return skin(z, lo, -SKIN)[0]
 
 # ---------------------------------------------------------------- solids
+def CHAMFER(w, t, by=.003):
+    """Corners of a board of width w and thickness t with their edges worn off, as shares of both."""
+    x, y = .5 - by / w, .5 - by / t; return ((-x, -.5), (x, -.5), (.5, -y), (.5, y), (x, .5), (-x, .5), (-.5, y), (-.5, -y))
 class Solid:
     def __init__(s): s.v, s.f, s.uv, s.m, s.mats = [], [], [], [], []
     def slot(s, name):
@@ -42,6 +65,7 @@ class Solid:
         edge = [0]
         for k in range(c): edge.append(edge[-1] + np.linalg.norm(np.subtract(rings[n // 2][(k + 1) % c], rings[n // 2][k])))
         wide = [u0 + (u1 - u0) * (1 - abs(2 * e / edge[-1] - 1)) for e in edge]
+        if mat == 'rope': wide = [k / c for k in range(c + 1)]; along = [a * 2.2 / .066 for a in along]   # one turn of its strands to the picture
         for i in range(n - 1):
             for k in range(c):
                 j = (k + 1) % c; s.f.append([base + q for q in (i * c + k, i * c + j, (i + 1) * c + j, (i + 1) * c + k)]); s.m.append(m)
@@ -50,7 +74,7 @@ class Solid:
             for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(u0 + (u1 - u0) * (p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(wide[k], v + .02 * (k % 2)) for k in range(c)])
     def board(s, a, b, across, thick, mat, rough=.002):
         a, b, w, t = (np.array(x, float) for x in (a, b, across, thick))
-        s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))] for e in (a, (a + b) / 2, b)], mat)
+        s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in CHAMFER(np.linalg.norm(w), np.linalg.norm(t))] for e in (a, a + (b - a) * .25, (a + b) / 2, a + (b - a) * .75, b)], mat)
     def tube(s, points, radii, mat, sides=10, flat=None):
         pts = [np.array(p, float) for p in points]; rings = []; side = None
         for i, p in enumerate(pts):
@@ -104,6 +128,14 @@ for s in (-1, 1):
         for u in us:
             p, q = skin(z, u, -SKIN), skin(z, u, -SKIN - .018); rings.append([np.array([c[0], c[1], z + w]) * side for c, w in ((p, -.013), (p, .013), (q, .011), (q, -.011))])
         b.loft(rings, 'boat_wood')
+    # Copper rivets through every lap at every rib, a dome outside and a rove inside.
+    for z in np.arange(-1.6, 1.5, .29):
+        for i in range(1, STRAKES):
+            u = i / STRAKES - .014
+            for off, high in ((SKIN + .0005, .0032), (-SKIN - .0005, -.0022)):
+                if off < 0: z_ = z + .024
+                else: z_ = z
+                c, n = skin(z_, u, off), skin(z_, u, off + high) - skin(z_, u, off); n = n / np.linalg.norm(n); t = np.array([0, 0, 1.]); w = np.cross(n, t); ring = lambda r, h: [(c + (t * math.cos(q) + w * math.sin(q)) * r + n * h) * side for q in np.arange(6) * TAU / 6]; b.loft([ring(.0068, 0), ring(.0045, abs(high))], 'boat_iron')
     # Where the oar lies: a block on the rail and an iron rowlock in it.
     x, y = beam(.4) + .004, sheer(.4) + .022; b.board((x * s, y + .012, .28), (x * s, y + .012, .52), (.062, 0, 0), (0, .03, 0), 'boat_wood')
     b.tube([(x * s, y + .02, .4), (x * s, y + .045, .4)], .009, 'boat_iron', 8)
@@ -123,9 +155,40 @@ for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):  # thwarts
     for s in (-1, 1): w0, w1 = (inside(z + e, y - .07) - .026 for e in (-.2, .2)); b.board((w0 * s, y - .045, z - .2), (w1 * s, y - .045, z + .2), (.024, 0, 0), (0, .034, 0), 'boat_wood')
 b.tube([(0, FLOOR, -.15), (0, .155, -.15)], .022, 'boat_wood', 8)  # post under the middle thwart
 coil = [(.02 + (.15 - .0005 * i) * math.cos(i * .42), FLOOR + .012 + .0011 * i, .72 + (.15 - .0005 * i) * math.sin(i * .42) * .8) for i in range(62)]
-b.tube(coil + [(.1, .05, .95), (.03, .2, 1.28), (.02, .36, 1.6), (0, sheer(1.85) - .01, 1.86)], .0075, 'rope', 6)
+b.tube(coil + [(.1, .05, .95), (.03, .2, 1.28), (.02, .36, 1.6), (0, sheer(1.85) - .01, 1.86)], .0085, 'rope', 8)
 b.tube([(.03 * math.cos(a), sheer(1.84) - .02 + .03 * math.sin(a), 1.87) for a in np.linspace(0, 6.1, 12)], .005, 'boat_iron', 6)
 hull = b.done('boat_LOD0')
+
+# ---------------------------------------------------------------- what years on the lake left, over the whole boat
+def baked(o, size, node):
+    """What a shader node gives at every point of the model, on the layout now active."""
+    m = bpy.data.materials.new('bake'); m.use_nodes = True; t = m.node_tree; e = t.nodes.new('ShaderNodeEmission'); g = t.nodes.new('ShaderNodeNewGeometry'); t.links.new(g.outputs[node], e.inputs[0]); t.links.new(e.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0]); return shot(o, size, m, 'EMIT', 1)
+def shot(o, size, m, kind, samples):
+    i = bpy.data.images.new('b', size, size, float_buffer=True); i.colorspace_settings.name = 'Non-Color'; p = m.node_tree.nodes.new('ShaderNodeTexImage'); p.image = i; m.node_tree.nodes.active = p; c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); c.data.materials.clear(); c.data.materials.append(m)
+    c.data.polygons.foreach_set('material_index', [0] * len(c.data.polygons)); o.hide_render = True; bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.context.view_layer.objects.active = c; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; bpy.ops.object.bake(type=kind, margin=8); a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); bpy.data.objects.remove(c); o.hide_render = False; return a.reshape(size, size, 4)[..., :3]
+def second(o, name, stain):
+    d = o.data; d.uv_layers.new(name='UV2'); d.uv_layers['UV2'].active = True; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0015); bpy.ops.object.mode_set(mode='OBJECT')
+    N = 2048 if name == 'boat_worn' else 512; P, Q = baked(o, N, 'Position'), baked(o, N, 'Normal'); m = bpy.data.materials.new('ao'); m.use_nodes = True; bpy.context.scene.world = bpy.context.scene.world or bpy.data.worlds.new('w'); ao = shot(o, N, m, 'AO', 48)[..., 0]
+    x, y, z = -P[..., 0], P[..., 2], -P[..., 1]; nx, ny = -Q[..., 0], Q[..., 2]; dark, wet = stain(x, y, z, nx, ny, ao); half = np.full((N, N), .5); dark[:8, :8] = wet[:8, :8] = 0; save(name + '.png', np.stack([.5 + .5 * np.clip(dark, -1, 1), half, .5 + .5 * np.clip(wet, -1, 1), half], -1)); d.uv_layers['UVMap'].active = True
+GRID = np.random.default_rng(12).standard_normal((32, 32, 32))
+def cloud(x, y, z, size):
+    """Smooth noise in space, so that a stain goes on from one plank to the next."""
+    p = [q / size + 100 for q in (x, y, z)]; i = [np.floor(q).astype(int) for q in p]; f = [(q - k) ** 2 * (3 - 2 * (q - k)) for q, k in zip(p, i)]; total = 0
+    for a in (0, 1):
+        for b_ in (0, 1):
+            for c in (0, 1): total = total + GRID[(i[0] + a) % 32, (i[1] + b_) % 32, (i[2] + c) % 32] * (f[0] if a else 1 - f[0]) * (f[1] if b_ else 1 - f[1]) * (f[2] if c else 1 - f[2])
+    return total * 1.7
+def years(x, y, z, nx, ny, ao):
+    """Dark (-) or rubbed pale (+), and wet (+) or dry."""
+    out_ = nx * np.sign(x) > .12; far, near, fine = cloud(x, y, z, .35), cloud(x, y, z, .07), cloud(x, y, z, .018); inner = ~out_; n = .5 * far + .35 * near + .2 * fine
+    dark = -.62 * (1 - ao) ** .8 + .07 * n; wet = -.05 * np.ones_like(x)
+    low = ease(.015, -.075, y + .02 * far + .006 * near) * inner; dark -= .50 * low; wet += .62 * low * np.clip(.85 + .15 * near, 0, 1)                      # rain and spray stand in the bilge
+    line = np.exp(-((y - .012 + .006 * n) / .014) ** 2) * out_; under = ease(.02, -.03, y + .008 * n) * out_; dark -= .42 * line + .34 * under; wet += .18 * under   # scum at the waterline, weed below
+    top = ny > .75; feet = top & (y < 0); dark -= .16 * ease(-.5, 1.5, .5 * near + far) * feet; dark += .14 * ease(.2, 1.4, fine + near) * feet          # boots
+    seat = top & (y > .12) & (np.abs(x) < .42) & (np.abs(z) < 1.6); dark += .20 * np.exp(-(x / .22) ** 2) * seat * np.clip(.8 + .3 * near, 0, 1); wet += .20 * np.exp(-(x / .2) ** 2) * seat   # polished by sitting
+    rail = (y > .30) & (np.abs(z - .4) < .4); dark += .30 * np.exp(-((z - .4) / .12) ** 2) * rail * np.clip(.6 + .5 * fine, 0, 1); runs = cloud(x * 0 + 1, y * .12, z, .03); dark -= .16 * ease(.6, 1.6, runs) * (np.abs(ny) < .8)   # the oars; streaks of rain
+    return dark, wet
+second(hull, 'boat_worn', years)
 
 def shell(name, points, faces):
     m = bpy.data.meshes.new(name); m.from_pydata([(-p[0], -p[2], p[1]) for p in points], [], faces); m.uv_layers.new(name='UVMap'); o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o); return o
@@ -143,12 +206,21 @@ o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73
 o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 12)
 half = lambda z: np.interp(z, (1.36, 1.48, 1.68, 1.96, 2), (.018, .052, .066, .064, .052))
 o.loft([[np.array([x, y * half(z), z]) for x, y in ((.0055, -.92), (.0085, 0), (.0055, .92), (0, 1), (-.0055, .92), (-.0085, 0), (-.0055, -.92), (0, -1))] for z in np.linspace(1.36, 2, 12)], 'boat_paint')
-oar = o.done('oar_LOD0'); export('oar', [oar, lod(oar, 'oar_LOD1', 160)])
-for name, obs, at, to in (('boat', [hull], (-3.2, 3.6, -.5), (0, .1, .05)), ('oar', [oar], (-1.9, -.6, .8), (0, -.6, 0))):
-    if '--look' not in sys.argv: break
-    from mathutils import Vector
-    import bpy as _b
-    for x in bpy.data.objects: x.hide_render = x.type == 'MESH' and x not in obs
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.scene.collection.objects.link(cam); cam.location = at; cam.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
-    sc = bpy.context.scene; sc.camera = cam; sc.render.engine = 'BLENDER_WORKBENCH'; sc.display.shading.show_cavity = True; sc.render.resolution_x, sc.render.resolution_y = 1400, 800; sc.render.filepath = sys.argv[sys.argv.index('--look') + 1] + f'/{name}.png'; bpy.ops.render.render(write_still=True)
+oar = o.done('oar_LOD0'); layer = oar.data.uv_layers.new(name='UV2'); layer.data.foreach_set('uv', [0.0] * (2 * len(oar.data.loops))); oar.data.uv_layers['UVMap'].active = True; export('oar', [oar, lod(oar, 'oar_LOD1', 160)])
+if 'look' in args:
+    kit.clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; [bpy.data.materials.remove(m) for m in list(bpy.data.materials)]; folder = args[args.index('look') + 1]; kit.sky((.8, 0, .9), 4.2)
+    for name, at in (('boat', (0, 0, .19)), ('oar', (1.35, .3, .05))):
+        was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{out}/{name}.fbx')
+        for o in set(bpy.data.objects) - was:
+            o.hide_render = not o.name.endswith('LOD0')
+            if o.name.endswith('LOD0'): w = o.matrix_world.copy(); o.parent = None; o.matrix_world = kit.Matrix.Translation(at) @ w
+    for m in bpy.data.materials:
+        if m.name == 'rope': m.name = 'cord'
+    kit.dress({'planks_warm': ('boat_wood', (1.1, 1.05, 1), 1), 'planks_grey': ('boat_wood', (.8, .84, .88), 1), 'boat_wood': ('boat_wood', (.62, .5, .4), 1), 'boat_iron': (None, (.12, .07, .045), .4), 'leather': (None, (.05, .03, .02), .45), 'cord': (None, (.3, .24, .16), .1)})
+    for m in bpy.data.materials:   # the second layer as the game lays it on
+        if m.name.split('.')[0] in ('boat_paint', 'boat_wood', 'planks_warm', 'planks_grey'):
+            t = m.node_tree; b_ = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); uv = t.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UV2'; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(out + '/boat_worn.png', check_existing=True); i.image.colorspace_settings.name = 'Non-Color'; i.image.alpha_mode = 'CHANNEL_PACKED'; t.links.new(uv.outputs[0], i.inputs[0]); sep = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(i.outputs[0], sep.inputs[0])
+            mul = t.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 2; t.links.new(sep.outputs[0], mul.inputs[0]); x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; was = b_.inputs['Base Color'].links[0].from_socket; t.links.new(was, x.inputs[6]); t.links.new(mul.outputs[0], x.inputs[7]); t.links.new(x.outputs[2], b_.inputs['Base Color'])
+            r_ = b_.inputs['Roughness'].links[0].from_socket; k = t.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY_ADD'; k.inputs[1].default_value = -1.6; k.inputs[2].default_value = .8; t.links.new(sep.outputs[2], k.inputs[0]); a = t.nodes.new('ShaderNodeMath'); a.use_clamp = True; t.links.new(k.outputs[0], a.inputs[0]); t.links.new(r_, a.inputs[1]); t.links.new(a.outputs[0], b_.inputs['Roughness'])
+    kit.shoot(folder + '/boat.jpg', (2.2, -1.9, 1.75), (0, 0, .15), 55); kit.shoot(folder + '/boat-in.jpg', (.15, 1.75, 1.35), (0, -.4, .1), 60); kit.shoot(folder + '/boat-near.jpg', (.75, .75, .9), (.35, -.35, .25), 45)
 print('BOAT DONE')

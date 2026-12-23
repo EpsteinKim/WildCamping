@@ -9,7 +9,7 @@ public static class Lamplight
     /// Level, from the lantern towards the water it stands by.
     public static Vector3 Toward { get; private set; }
 
-    /// The lantern's place, or null when it is carried, out, not by water or it is day.
+    /// The lantern's place, or null when it is carried, in the boat, out, not by water or it is day.
     public static Vector3? At
     {
         get
@@ -17,10 +17,13 @@ public static class Lamplight
             if (Time.time - checkedAt < 0.5f) return at;
             checkedAt = Time.time;
             if (!lantern) lantern = Object.FindAnyObjectByType<Lantern>();
-            at = lantern && lantern.flame && lantern.flame.enabled && !lantern.Busy && Night && ByWater(lantern.lantern.position) ? lantern.lantern.position : null;
+            at = lantern && lantern.flame && lantern.flame.enabled && !lantern.Busy && !lantern.lantern.GetComponentInParent<Boat>() && Night && ByWater(lantern.lantern.position) ? lantern.lantern.position : null;
             return at;
         }
     }
+
+    /// The lantern while it burns, wherever it is.
+    public static Lantern Lit { get { if (!lantern) lantern = Object.FindAnyObjectByType<Lantern>(); return lantern && lantern.flame && lantern.flame.enabled ? lantern : null; } }
 
     /// The lake's own ground: Terrain.activeTerrain is the distant mountains, under water everywhere here.
     public static Terrain Land => lantern.GetComponent<Camper>().ground;

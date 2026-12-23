@@ -156,7 +156,7 @@ public static class BoatBuilder
         Lods(ring, 0.3f, 0.1f, 0.02f);
 
         // A trunk to sit on, the ring before it and the north wall beyond.
-        var north = (new Vector2(0, 1640) - Ring).normalized;
+        var north = (new Vector2(0, 1640) + Land.North - Ring).normalized;
         var at = Ring - north * 1.55f;
         var log = Stone(root, "dead_tree_trunk", at, 0.8f, 0);
         var box = log.GetComponentInChildren<MeshFilter>().sharedMesh.bounds;
@@ -178,6 +178,7 @@ public static class BoatBuilder
         var bag = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + "camp_bag.prefab"), root);
         var bed = Ring + new Vector2(-3.1f, -1.2f);
         bag.transform.SetPositionAndRotation(On(bed, 0.015f), Quaternion.Euler(0, 75, 0));
+        CampBuilder.Lay(bag.transform);
         bag.AddComponent<CampSpot>().kind = CampSpot.Kind.Bed;
         var beds = Object.FindAnyObjectByType<Bivouacs>();
         beds.bags = beds.bags.Append(bag.transform).ToArray();
@@ -227,11 +228,14 @@ public static class BoatBuilder
         boat.isle = Lie(isle.at, -isle.out_);
         go.transform.SetPositionAndRotation(boat.home.position, boat.home.rotation);
 
-        var paint = Skin("boat_paint", "planks_grey", new Color(0.52f, 0.66f, 0.62f), 0.34f);
-        var wood = Skin("boat_wood", "planks_warm", new Color(0.62f, 0.5f, 0.4f), 0.36f);
+        var paint = Skin("boat_paint", "boat_paint", Color.white);
+        var wood = Skin("boat_wood", "boat_wood", new Color(0.62f, 0.5f, 0.4f)); // oiled once
+        var thwarts = Skin("boat_thwarts", "boat_wood", Color.white);
+        var floor = Skin("boat_floor", "boat_wood", new Color(0.8f, 0.84f, 0.88f));
         var iron = World + "iron.mat";
-        var leather = Skin("boat_leather", "planks_warm", new Color(0.16f, 0.09f, 0.055f), 0.45f);
-        string Look(string n) => n switch { "boat_paint" => paint, "boat_wood" => wood, "boat_iron" => iron, "leather" => leather, _ => World + n + ".mat" };
+        var leather = Skin("boat_leather", "boat_wood", new Color(0.16f, 0.09f, 0.055f));
+        CampBuilder.Skin("cord", "cord", Color.white, 1);
+        string Look(string n) => n switch { "boat_paint" => paint, "boat_wood" => wood, "boat_iron" => iron, "leather" => leather, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
 
         var body = Model(Art + "boat.fbx", go.transform, Look);
         MeshFilter Part(string end) => body.GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith(end));
@@ -306,13 +310,27 @@ public static class BoatBuilder
         }).ToArray(), true);
     }
 
-    static string Skin(string name, string planks, Color tint, float smooth)
+    static string Skin(string name, string picture, Color tint)
     {
-        var m = Forest.Surface(name, planks + "_d.jpg", planks + "_n.jpg", false, Places, "HDRP/Lit");
+        var m = Forest.Surface(name, picture + "_d.jpg", picture + "_n.jpg", false, Art, "HDRP/Lit");
+        m.SetTexture("_MaskMap", Flat(picture + "_m.png"));
         m.SetColor("_BaseColor", tint);
-        m.SetFloat("_Smoothness", smooth);
+        m.SetFloat("_Smoothness", 1);
+        // Wet, dirt and wear lie over the whole boat on its second layout.
+        m.SetTexture("_DetailMap", Flat("boat_worn.png"));
+        m.SetFloat("_LinkDetailsWithBase", 0);
+        m.SetFloat("_UVDetail", 1);
+        m.SetVector("_UVDetailsMappingMask", new Vector4(0, 1, 0, 0));
         HDMaterial.ValidateMaterial(m);
         return World + name + ".mat";
+    }
+
+    /// A picture that holds numbers, not colours.
+    static Texture2D Flat(string file)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(Art + file);
+        if (importer.sRGBTexture) { importer.sRGBTexture = false; importer.SaveAndReimport(); }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
     }
 
     /// Crests that run out from the bow on both sides and a few rounder ones astern, as they stand behind a hull at a rower's pace.

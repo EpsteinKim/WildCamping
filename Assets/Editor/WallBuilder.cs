@@ -47,7 +47,10 @@ public static class WallBuilder
     };
 
     static Pitch P(string name, float x, float z, float y, float yaw, float high, float wide, float lean, bool bold = false) =>
-        new() { name = name, foot = new Vector3(x, y, z), into = Quaternion.Euler(0, yaw, 0) * Vector3.forward, high = high, wide = wide, lean = lean, bold = bold };
+        new() { name = name, foot = North(x, y, z), into = Quaternion.Euler(0, yaw, 0) * Vector3.forward, high = high, wide = wide, lean = lean, bold = bold };
+
+    /// All of the wall is measured on the first land.
+    internal static Vector3 North(float x, float y, float z) => new(x + Land.North.x, y, z + Land.North.y);
 
     public static Pitch Find(string name) => Pitches.First(p => p.name == name);
 
@@ -80,7 +83,7 @@ public static class WallBuilder
         new[] { W(-71.1f, 1153, 1815.4f), W(-73.3f, 1153, 1818), W(-76.5f, 1156.1f, 1821.7f), W(-83, 1161.2f, 1825.9f), W(-86.8f, 1165.3f, 1831), W(-90.9f, 1169.4f, 1836), W(-96.7f, 1174.1f, 1840.2f), W(-103, 1178.8f, 1843.9f), W(-116.4f, 1188.9f, 1835.7f), W(-117.7f, 1189, 1835), W(-117.1f, 1189, 1833.6f), W(-115.1f, 1192.5f, 1828.5f), W(-112, 1197.1f, 1822), W(-109.7f, 1200.3f, 1817.7f), W(-112, 1204.9f, 1811) },
     };
 
-    static Vector4 W(float x, float y, float z, float half = 1.9f) => new(x, y, z, half);
+    static Vector4 W(float x, float y, float z, float half = 1.9f) => new(x + Land.North.x, y, z + Land.North.y, half);
 
     internal static Terrain ground;
     static float Y(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;
@@ -107,7 +110,7 @@ public static class WallBuilder
 
     // ---- the mountain ----
 
-    static readonly RectInt Area = new(-290, 1460, 520, 520); // x and z in metres, square
+    static readonly RectInt Area = new(-290 + (int)Land.North.x, 1460 + (int)Land.North.y, 520, 520); // x and z in metres, square
 
     static float Soft(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
 
@@ -138,7 +141,7 @@ public static class WallBuilder
         {
             for (int i = 0; i < w; i++)
             {
-                float x = (x0 + i) * cell - half, z = (z0 + j) * cell - half, mean = broad[j, i] * Landscape.Height + Landscape.Bottom;
+                float x = (x0 + i) * cell - half, z = (z0 + j) * cell - half, mean = broad[j, i] * Landscape.Height + Landscape.Bottom, X = x - Land.North.x, Z = z - Land.North.y; // the last two for the noise, which keeps its shapes
                 // The teeth of the mountain are too rough to walk between: near the way it keeps only its large shape.
                 float apart = float.MaxValue;
                 foreach (var (a, b, _, _) in level)
@@ -152,13 +155,13 @@ public static class WallBuilder
                 float Whole(int di, int dj) => whole[Mathf.Clamp(j + dj, 0, d - 1), Mathf.Clamp(i + di, 0, w - 1)];
                 var rise = new Vector2(Whole(3, 0) - Whole(-3, 0), Whole(0, 3) - Whole(0, -3));
                 // In place of the teeth: ribs and gullies, and beds that stand out or fall back. Metres towards the valley, so that steep ground keeps its steepness.
-                float rib = Mathf.PerlinNoise(x / 15 + 20, z / 15 + 20) - 0.5f, bed = Mathf.PerlinNoise(mean / 8 + rib * 2, (x + z) / 45 + 50) - 0.5f;
+                float rib = Mathf.PerlinNoise(X / 15 + 20, Z / 15 + 20) - 0.5f, bed = Mathf.PerlinNoise(mean / 8 + rib * 2, (X + Z) / 45 + 50) - 0.5f;
                 y += Mathf.Min(3.5f, rise.magnitude * Landscape.Height / (6 * cell)) * (rib * 5 + bed * 3) * Soft(3, 9, apart) * (1 - Soft(35, 60, apart));
                 // The cairn, the pages and the blocks at both ends already stand on their ground.
                 float own = Mathf.Max(1 - Soft(6, 11, Vector2.Distance(new Vector2(x, z), Sites.Summit)), 1 - Soft(17, 22, Vector2.Distance(new Vector2(x, z), Sites.Foot))), old = h[j, i];
                 // Behind a face the ground follows the same lean, hidden under the rock in the middle and covering its sides, here more, there less.
                 bool under = false; // a face, or so close to its side that the two must fit
-                float behind = 0, before = 0, cover = Mathf.PerlinNoise(x / 2.9f + 30, z / 2.9f + y / 5 + 30) * 2.2f;
+                float behind = 0, before = 0, cover = Mathf.PerlinNoise(X / 2.9f + 30, Z / 2.9f + y / 5 + 30) * 2.2f;
                 foreach (var p in Pitches)
                 {
                     var off = new Vector3(x, 0, z) - new Vector3(p.foot.x, 0, p.foot.z);
@@ -167,18 +170,18 @@ public static class WallBuilder
                     if (side > p.wide / 2 + 8 || into < -1 || into > p.Depth + 1.2f) continue;
                     under |= side < p.wide / 2 + 2;
                     // Beside the face the cut runs out unevenly, and the rock over it rises higher here than there: from across the valley an even one is a square step.
-                    float beside = Soft(p.wide / 2 + 1.5f, p.wide / 2 + 3.5f, side), uneven = beside * (Mathf.PerlinNoise(into / p.Slope / 6 + 80, x / 25 + 80) - 0.5f) * 7;
-                    float crown = beside * Mathf.Max(0, Mathf.PerlinNoise(x / 6 + 160, z / 6 + 160) - 0.3f) * 11;
+                    float beside = Soft(p.wide / 2 + 1.5f, p.wide / 2 + 3.5f, side), uneven = beside * (Mathf.PerlinNoise(into / p.Slope / 6 + 80, X / 25 + 80) - 0.5f) * 7;
+                    float crown = beside * Mathf.Max(0, Mathf.PerlinNoise(X / 6 + 160, Z / 6 + 160) - 0.3f) * 11;
                     float weight = 1 - Soft(p.wide / 2 + 1.5f, p.wide / 2 + 8, side + uneven), deep = Mathf.Lerp(1.35f, -0.5f, Soft(p.wide / 2 - 3.6f + cover, p.wide / 2 - 1.8f + cover, side));
                     float wall = p.foot.y + Mathf.Clamp((into - deep) / p.Slope, 0, p.high - 0.1f + crown);
                     y = Mathf.Lerp(y, wall, weight);
                     if (into < p.Depth + 0.4f) behind = Mathf.Max(behind, weight);
                 }
                 float most = float.MaxValue, least = float.MinValue, near = float.MaxValue, flat = 0, share = 0;
-                float ragged = (Mathf.PerlinNoise(x / 5.3f + 70, z / 5.3f + 70) - 0.5f) * 1.1f;
+                float ragged = (Mathf.PerlinNoise(X / 5.3f + 70, Z / 5.3f + 70) - 0.5f) * 1.1f;
                 // The outer edge of a ledge runs in and out, but never into the way, nor before a face. Cuts and falls are steeper here than there.
-                float bulge = Mathf.Max(0, Mathf.PerlinNoise(x / 6.5f + 110, z / 6.5f + 110) - 0.35f) * 4 * (1 - before);
-                float steep = Mathf.Lerp(3.5f, 7, Mathf.PerlinNoise(x / 10 + 140, z / 10 + 140));
+                float bulge = Mathf.Max(0, Mathf.PerlinNoise(X / 6.5f + 110, Z / 6.5f + 110) - 0.35f) * 4 * (1 - before);
+                float steep = Mathf.Lerp(3.5f, 7, Mathf.PerlinNoise(X / 10 + 140, Z / 10 + 140));
                 // Rounded where it begins: the grid turns a sharp kink into saw teeth.
                 float Bent(float a) => a <= 0 ? 0 : under ? a * 8 : steep * a * a / (a + 1.3f);
                 float mixed = 0, shares = 0;
@@ -193,7 +196,7 @@ public static class WallBuilder
                     // Cut and filled steeper than the mountain itself, so that both run out soon.
                     float here = Mathf.Lerp(a.y, b.y, t);
                     // Beyond the way the lip sags, here more, there less: seen from below it is the lip that draws the ledge, and a level one draws a ruled line.
-                    if (outside) here -= Soft(0.15f, 1.6f, away) * Mathf.Max(0, Mathf.PerlinNoise(x / 4.3f + 170, z / 4.3f + 170) - 0.25f) * 3.2f * (1 - before);
+                    if (outside) here -= Soft(0.15f, 1.6f, away) * Mathf.Max(0, Mathf.PerlinNoise(X / 4.3f + 170, Z / 4.3f + 170) - 0.25f) * 3.2f * (1 - before);
                     float above = here + (outside ? 0.25f * Mathf.Max(0, past) + 2.5f * Mathf.Max(0, past - 13) : Bent(past)), below = here - Bent(past) * 0.7f;
                     most = Mathf.Min(most, above);
                     if (behind < 0.5f || here < y + 1) least = Mathf.Max(least, below);
@@ -209,7 +212,7 @@ public static class WallBuilder
                 // One ledge close above another: neither cut nor fill has room, so the rock goes evenly from one to the other. Else it would drop twenty metres in one cell.
                 float between = least > most && !under ? mixed / shares : Mathf.Min(least, most);
                 y = near <= 0 ? flat / share : Mathf.Max(Mathf.Min(y, most), between);
-                if (near <= 0.5f) y += (Mathf.PerlinNoise(x / 2.7f, z / 2.7f) - 0.5f) * 0.09f;
+                if (near <= 0.5f) y += (Mathf.PerlinNoise(X / 2.7f, Z / 2.7f) - 0.5f) * 0.09f;
                 walked[j, i] = Mathf.Clamp01(1 - near / 1.5f);
                 loose[j, i] = near > 0.8f && apart < 45 && !under && own == 0;
                 h[j, i] = Mathf.Lerp((y - Landscape.Bottom) / Landscape.Height, old, own);
@@ -253,7 +256,7 @@ public static class WallBuilder
                 float wall = 0;
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) wall = Mathf.Max(wall, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
                 float steep = Mathf.InverseLerp(40, 50, wall);
-                float patch = Mathf.PerlinNoise((ax + i) / 3.1f, (az + j) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow) * Mathf.Lerp(0.25f, 1, Soft(0.3f, 0.6f, patch)); // in patches, or a ledge would be drawn along the mountain as a line
+                float patch = Mathf.PerlinNoise((ax + i - Land.North.x * res / Landscape.Size) / 3.1f, (az + j - Land.North.y * res / Landscape.Size) / 3.1f), snow = level * Mathf.Clamp01(Soft(560, 800, y) * 1.3f - patch * 0.45f), stone = level * (1 - snow) * Mathf.Lerp(0.25f, 1, Soft(0.3f, 0.6f, patch)); // in patches, or a ledge would be drawn along the mountain as a line
                 void Blend(float amount, int a, int b, float share)
                 {
                     if (amount <= 0) return;
@@ -470,7 +473,7 @@ public static class WallBuilder
 
     public static readonly (string name, Vector3 at, float yaw)[] Camps =
     {
-        ("low", new Vector3(66, 521, 1663), 182), ("shoulder", new Vector3(-46, 904.5f, 1931.4f), 335), ("summit", new Vector3(-62.3f, 1139, 1816.2f), 95),
+        ("low", North(66, 521, 1663), 182), ("shoulder", North(-46, 904.5f, 1931.4f), 335), ("summit", North(-62.3f, 1139, 1816.2f), 95),
     };
 
     /// A low wall against the wind, a bag, and a stone to sit on with the view ahead.
@@ -485,6 +488,7 @@ public static class WallBuilder
             return go;
         }
         var bag = Put(World + "camp_bag.prefab", new Vector3(-1.9f, 0, -0.5f), 90);
+        CampBuilder.Lay(bag.transform);
         bag.AddComponent<CampSpot>().kind = CampSpot.Kind.Bed;
         var seat = Stone(root, at + turn * new Vector3(0.2f, 0, -0.2f), 0.42f, 9);
         seat.transform.rotation = turn;
@@ -551,7 +555,7 @@ public static class WallBuilder
         climber.strikes = Clips("Camp/pick_");
 
         // A bank of cloud hangs on the mountain below its last third; one climbs out of it into the light.
-        foreach (var (at, size, thick) in new[] { (new Vector3(-60, 985, 1860), new Vector3(330, 46, 300), 34f), (new Vector3(30, 905, 1985), new Vector3(420, 40, 170), 60f), (new Vector3(120, 800, 1700), new Vector3(300, 34, 260), 90f) })
+        foreach (var (at, size, thick) in new[] { (North(-60, 985, 1860), new Vector3(330, 46, 300), 34f), (North(30, 905, 1985), new Vector3(420, 40, 170), 60f), (North(120, 800, 1700), new Vector3(300, 34, 260), 90f) })
         {
             var fog = new GameObject("Cloud").AddComponent<LocalVolumetricFog>();
             fog.transform.SetParent(root, false);

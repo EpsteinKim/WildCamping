@@ -203,7 +203,7 @@ public class SaveTests
         }
 
         // A list handed over as a copy, whose JSON the other thread makes.
-        Save.Part("test-fish", () => new List<Fish>(caught), list => caught = list, true);
+        Save.Part("test-fish", () => new List<Fish>(caught), list => caught = list, copy: true);
         caught.Clear();
         for (int i = 0; i < 20000; i++) caught.Add(new Fish { kg = 1 });
         Save.WriteAside();
@@ -273,5 +273,25 @@ public class SaveTests
         Assert.That(all[1].released, Is.False);
         Assert.That(Catch.Saved(all, false), Is.SameAs(all));
         Assert.That(Catch.Saved(new(), true), Is.Empty);
+    }
+
+    /// Since 2026-12-23 the land is smaller: a journey from before is moved once, and only once.
+    [Test]
+    public void PlacesOnTheFirstLandAreMovedOnce()
+    {
+        Vector3 stands = new(5, 5, 5), left = default;
+        void Own() => Save.Part("test-stand", () => stands, p => stands = p, p => p + Vector3.right * 100);
+        Own();
+        Save.Restart();
+        Assert.That(stands, Is.EqualTo(new Vector3(5, 5, 5)), "a new journey begins where it begins");
+
+        File.WriteAllText(Slot, @"{""version"":1,""parts"":[{""name"":""test-stand"",""data"":""{\""value\"":{\""x\"":1,\""y\"":2,\""z\"":3}}""},{""name"":""test-late"",""data"":""{\""value\"":{\""x\"":1,\""y\"":2,\""z\"":3}}""}]}");
+        Assert.That(Save.Continue());
+        Assert.That(stands, Is.EqualTo(new Vector3(101, 2, 3)));
+        Assert.That(Save.Write());
+        Assert.That(Save.Continue());
+        Assert.That(stands, Is.EqualTo(new Vector3(101, 2, 3)), "not again");
+        Save.Part("test-late", () => left, p => left = p, p => p + Vector3.right * 100);
+        Assert.That(left, Is.EqualTo(new Vector3(101, 2, 3)), "a part nobody had asked for is still from the first land");
     }
 }

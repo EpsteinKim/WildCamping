@@ -32,6 +32,74 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
+    /// "name hour alder 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. Night before day, and reeds first: the picture before leaves traces. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
+    public static void Eyes()
+    {
+        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
+            if (File.GetLastWriteTime($"Assets/Art/Trees/{name}.fbx") > File.GetLastWriteTime($"Assets/World/{name}_look.prefab")) Forest.Tree(name);
+        UnityEditor.AssetDatabase.SaveAssets();
+        Open();
+        var data = ground.terrainData;
+        data.SetTreeInstances(data.treeInstances.Select(t => { if (t.prototypeIndex < 3) t.prototypeIndex = Forest.Kind(Forest.Wood(t.position.x * data.size.x, t.position.z * data.size.z), (int)(t.rotation * 1e4f) % 100); return t; }).ToArray(), false);
+        var lines = File.ReadAllLines("Logs/trees/eyes.txt").Where(l => l.Trim() != "").ToArray();
+        foreach (var w in lines.Where(l => l[0] == '+').Select(l => l.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries)))
+        {
+            float x = float.Parse(w[2], System.Globalization.CultureInfo.InvariantCulture), z = float.Parse(w[3], System.Globalization.CultureInfo.InvariantCulture);
+            var tree = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/{w[1]}_look.prefab"), new Vector3(x, ground.SampleHeight(new Vector3(x, 0, z)) + Landscape.Bottom, z), Quaternion.Euler(0, x * 57, 0));
+            tree.transform.localScale = Vector3.one * float.Parse(w[4], System.Globalization.CultureInfo.InvariantCulture);
+        }
+        var line = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Alder").Select(l => l.transform).OrderBy(t => t.position.x).ThenBy(t => t.position.z).ToArray();
+        Debug.Log($"ALDERS {line.Length}: {string.Join(" ", line.Select((t, i) => $"{i}({t.position.x:0},{t.position.z:0})"))}");
+        cam.targetTexture = rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsSortMode.None)) if (water.geometryType == WaterGeometryType.Custom) water.gameObject.SetActive(false); // far ones, whose shape only a freshly built world has
+        cam.transform.SetParent(null);
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        Forest.Plants().CopyTo(cover.plants, 0);
+        var shallows = Object.FindAnyObjectByType<Shallows>();
+        shallows.Sow();
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
+        bool failed = false;
+        Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
+        foreach (var shot in lines.Where(l => l[0] != '+').Take(5))
+        {
+            var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
+            var n = w.Skip(1).Where(t => t != "alder" && t != "fire").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            if (w[2] == "fire")
+            {
+                var fire = Object.FindAnyObjectByType<Campfire>();
+                if (!fire.Sim.Lit) { fire.Begin(); fire.Light(); for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f); }
+                var from = fire.transform.position - Quaternion.Euler(0, n[1], 0) * Vector3.forward * n[2] + Vector3.up * 1.65f;
+                cam.transform.SetPositionAndRotation(from, Quaternion.Euler(8, n[1], 0));
+            }
+            else if (n.Length == 3)
+            {
+                var to = line[(int)n[1]].position;
+                var from = to + Vector3.ProjectOnPlane(new Vector3(1036, 0, 52) - to, Vector3.up).normalized * n[2];
+                from.y = Mathf.Max(0, ground.SampleHeight(from) + Landscape.Bottom) + 1.65f;
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to + Vector3.up * 3 - from));
+            }
+            else cam.transform.SetPositionAndRotation(new Vector3(n[1], Mathf.Max(0, ground.SampleHeight(new Vector3(n[1], 0, n[2])) + Landscape.Bottom) + n[3], n[2]), Quaternion.Euler(n[5], n[4], 0));
+            cam.fieldOfView = n.Length > 3 ? n[6] : 65;
+            Object.FindAnyObjectByType<Day>().Show(n[0]);
+            trees.Spawn();
+            for (int i = 0; i < 26; i++)
+            {
+                if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                grow.Invoke(cover, null);
+                shallows.Draw(cam);
+                MirrorBuilder.Fresh();
+                cam.Render();
+                if (failed) throw new System.Exception("not drawn: " + w[0]);
+                if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+            }
+            Shot(w[0], 1);
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The three places at noon, in the evening and under a full moon. Two runs, because pictures pile up in memory.
     public static void Views() => Look(("brook", 12), ("brook", 17), ("brook", Moonlit), ("camp", 17));
     public static void MoreViews() => Look(("meadow", 12), ("meadow", 17), ("meadow", Moonlit), ("camp", 12), ("camp", Moonlit));
@@ -298,7 +366,7 @@ public static class TreeCheck
         var reach = volume.profile.Add<HDShadowSettings>();
         reach.maxShadowDistance.Override(900);
         reach.cascadeShadowSplitCount.Override(Settings.Cascades);
-        var at = new Vector3(-1564, 0, -39);
+        var at = new Vector3(-406, 0, 88);
         cam.transform.SetPositionAndRotation(new Vector3(at.x, ground.SampleHeight(at) + Landscape.Bottom + 1.65f, at.z), Quaternion.Euler(4, 90, 0));
         trees.Spawn();
         var firs = trees.GetComponentsInChildren<LODGroup>().Where(g => g.lodCount == 4).ToArray();
@@ -376,6 +444,7 @@ public static class TreeCheck
     static void Open()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Forest.ListNeedles(); // before the volume is copied
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
         UnityEditor.ShaderUtil.allowAsyncCompilation = false;
         Shader.SetGlobalVector("_Walker", new Vector4(1e6f, 0, 1e6f, 55));

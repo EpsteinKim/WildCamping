@@ -30,3 +30,22 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 - Taken: the shadow model is the same twigs without what they hide: a tube for the trunk, 1 branch in 40. 4431/5655/3190 triangles before, 2144/1488/858 now: GPU 1.06 and 0.95 ms less in two runs, no difference to be seen in the morning or at noon. The shadows of all firs then cost 4.0 (GPU 1.0; another run, so only roughly comparable).
 - Not taken: every 4th twig, twice as wide (GPU 0.4 ms more): the patches of light at the feet change shape. No shadows of cards: the far wood turns pale and its ground bright. A lighter model for the third level only: under a low sun its shadow reaches the feet, so patches would jump as one walks.
 - No use: the merged cells beyond 330 m cost 5 to 9 ms in the editor, but 0 to 0.5 ms on the GPU, and 15 % less detail or a shadow distance of 450 m gained nothing that can be measured.
+
+## Alders at the brook (2026-12-23)
+- `alder_a`, `alder_b`, `alder_c` (about 11, 9, 7 m, several stems from one root): `Forest.Tree("alder_a")` gives `Assets/World/alder_a_look.prefab`, with a collider `alder_a.prefab`. Made by `Tools/make_barks.py`, `make_sprays.py leafy`, `make_wood.py alder_a,alder_b,alder_c`, `make_fir_cards.py`; the source bush is Poly Haven searsia_lucida (~/Library/Caches/WildCampingWork/forest-art/src).
+- `StreamBuilder.Alders` plants them; `TreeCheck.Eyes` looks at them by number ("name hour alder 60 40": from 40 m at the 60th). The sky's light on their leaves is no longer raised in `Wind.hlsl` but lowered from behind (`Forest.Thin`): they glowed at dusk and by night.
+- No free scan of an alder, willow or birch was found (Poly Haven, ambientCG).
+- `Tools/check_asset.py ... near` does not pass: far levels under 5 px/cm and the leaves' round normals are meant; 188 edges in LOD0's branches where decimation folds faces are not mended and cannot be seen.
+- LOD0 has 1680 sprays of half the size since 9540cb31. Overdraw from 6 m, cards on a covered pixel: 5.4 / 7.1 / 5.4 before, 7.0 / 8.6 / 7.1 now (95 %: 18 / 25 / 18); leaves really there 2.3 / 2.9 / 2.4; the crown covers some 22 % of the screen.
+- Verdict of another agent after seven rounds (photographs beside renders): 190 m passed earlier, 40 m passes barely at noon and fails in the evening, 6 m fails: leaves like round paper, no veins and no difference between their sides; bark nearly black at noon. Not to be turned further without a scan of a broadleaf tree.
+
+## Firs from a model (2026-12-23)
+- Trunk with its foot, dead branches, and place, length and bend of the living branches come from Poly Haven fir_tree_01 and fir_sapling_medium; where the model has no branch a script puts one (model's own: 122 of 239, 52 of 188, 72 of 138). Needles are the old cards. `make_wood.py fir_a,fir_b,fir_c`, then `make_fir_cards.py`.
+- Triangles LOD0 / 1 / 2 / shadow: fir_a 8066 3287 951 487, fir_b 8079 3115 764 399, fir_c 5332 2095 588 311; before 7628 3262 960 488, 5388 2582 688 376, 5256 2054 602 340.
+- `Assets/Art/Trees/needles.asset` is the light profile of needles, without mirror; `Forest.ListNeedles` puts it on the scene's volume. A profile missing there makes needles purple.
+- Verdict: 40 m and more passes. 5 m fails: sprays are flat plates seen close; bark streaked lengthwise where a real one has small scales; every tall fir has the same boot-shaped foot, cut off sharply by bare ground. Next: needles as short modelled twigs within some 8 m, a second trunk, litter around the foot (GroundCover). The ribs under the lowest boughs were thinned after that verdict.
+- `check_asset.py near` does not pass: fir_a 3.8 px/cm at LOD0, some folded edges in the thinned trunk.
+
+## Night (2026-12-23)
+- Firs, grass and reeds looked at under the full moon, firs, an alder and grass by the fire (no reeds stand near it), after the change of normals: nothing glows or turns black. Pictures: Logs/trees/16, 17, 20, 21.
+- Two faults of `TreeCheck.Eyes`, not of the game: a night picture right after a day one has white lamps on the ridges (take the night first), and reeds seen from far leave their cards in the next picture, black or pale.

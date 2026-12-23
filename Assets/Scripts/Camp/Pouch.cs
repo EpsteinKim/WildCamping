@@ -51,7 +51,7 @@ public class Pouch : Chore
         tying = GetComponent<Tying>();
         angler = GetComponent<Angler>();
         cloth.gameObject.SetActive(false);
-        onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
+        onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
     }
 
     void Start()
@@ -306,17 +306,33 @@ public class Pouch : Chore
         if ((dimple -= dt) > 0) return;
         rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
         shoal ??= FindAnyObjectByType<Wildlife>()?.Get<Shoal>();
-        // Where the small fish have really come to the cloud the water says so: the dimples come thicker and a little stronger (Shoal.Here).
+        // Where the small fish have really come to the cloud the surface says so, as it does in nature, for from the bank nobody sees them under
+        // the mirror of the sky: rings that keep coming in one patch a metre or two wide, about one every half second to a second, more while the bait
+        // lasts, fewer as it goes; one in ten breaks the top with a small splash. Seen and heard only.
         float come = shoal != null && found ? shoal.Here(cloudAt, 2) : 0;
-        dimple = UnityEngine.Random.Range(0.6f, 1.6f) / (1 + 2 * come);
-        var near = come > 0.2f && UnityEngine.Random.value < come ? cloudAt : eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
-        float cloud = Chum.Cloud(near, clock) * (1 + 1.5f * come);
+        if (come > 0.2f)
+        {
+            float busy = come * Mathf.Clamp01(Chum.Cloud(cloudAt, clock) * 1.5f);
+            dimple = UnityEngine.Random.Range(0.5f, 1f) / Mathf.Max(busy, 0.3f); // one every half second to a second while the bait lasts
+            var at = cloudAt + Quaternion.Euler(0, UnityEngine.Random.value * 360, 0) * Vector3.forward * (Mathf.Sqrt(UnityEngine.Random.value) * 0.8f);
+            float top = Water(at);
+            if (rings == null || float.IsNaN(top)) return;
+            at.y = top;
+            bool breaks = UnityEngine.Random.value < 0.1f;
+            rings.Drop(at, breaks ? 0.9f : UnityEngine.Random.Range(0.45f, 0.8f), breaks ? 1 : 0.45f); // rings start small and spread; smaller than the water's 3 cm texels allow they never show
+            if (breaks) rings.Spray(at, 2, 0.2f);
+            Wildlife.Say(breaks ? WildSound.FishRise : WildSound.FishDimple, at, breaks ? 0.3f : 0.25f);
+            return;
+        }
+        dimple = UnityEngine.Random.Range(0.6f, 1.6f);
+        var near = eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
+        float cloud = Chum.Cloud(near, clock);
         if (rings == null || UnityEngine.Random.value > cloud) return;
-        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f)) * (come > 0.2f ? 0.6f : 1);
+        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
         float water = Water(spot);
         if (float.IsNaN(water)) return;
         spot.y = water;
-        rings.Drop(spot, 0.4f + 0.15f * come, 0.35f + 0.15f * come);
+        rings.Drop(spot, 0.4f, 0.35f);
         Wildlife.Say(WildSound.FishDimple, spot, 0.35f);
     }
 

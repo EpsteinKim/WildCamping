@@ -1,12 +1,12 @@
-"""Blender: the pictures on the far firs' cards, from the near model: its bare colour, darkened where the crown shades itself.
-blender --factory-startup -b -P Tools/make_fir_cards.py -- Assets/Art/Trees [folder to write to instead]
+"""Blender: the pictures on the far trees' cards, from the near model: its bare colour, darkened where the crown shades itself.
+blender --factory-startup -b -P Tools/make_fir_cards.py -- Assets/Art/Trees <tree,tree|all>
 A flat card has one normal, so without this a far crown is one even green. Only the sky's light is baked, no sun: it must fit every hour. """
 import bpy, sys, os, math
 import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
-art = os.path.abspath(args[0]); out = os.path.abspath(args[-1]); os.makedirs(out, exist_ok=True)
-STRENGTH, TONE = 1.7, .62  # how deep the shade is (1: as the sky lights it), and how much of the bare colour is left: in the game a near crown also lies in its own sunlight's shadow. Matched to the near model with TreeCheck.Goal
+art = out = os.path.abspath(args[0]); names = ['fir_a', 'fir_b', 'fir_c', 'alder_a', 'alder_b', 'alder_c'] if args[1] == 'all' else args[1].split(',')
+STRENGTH, TONE = 1.7, .85  # how deep the shade is (1: as the sky lights it), and how much of the bare colour is left: in the game a near crown also lies in its own sunlight's shadow. Matched to the near model with TreeCheck.Goal
 scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 scene.render.engine = 'CYCLES'; scene.cycles.samples = 128; scene.cycles.transparent_max_bounces = 64; scene.cycles.max_bounces = 3; scene.cycles.use_denoising = False
@@ -23,11 +23,14 @@ back, end = t.nodes.new('ShaderNodeBackground'), t.nodes.new('ShaderNodeOutputWo
 ramp.inputs['From Min'].default_value, ramp.inputs['From Max'].default_value, ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = -.2, .8, .12, 1
 t.links.new(at.outputs['Generated'], axes.inputs[0]); t.links.new(axes.outputs[2], ramp.inputs[0]); t.links.new(ramp.outputs[0], back.inputs[1]); t.links.new(back.outputs[0], end.inputs[0])
 
+TINT = dict(leafy=(.73, .67, .79), spruce=(.71, .67, .89))  # as in Forest.Skin, linear
+
 def dress(m, bare):
-    twig = 'twig' in m.name
+    skin = m.name.split('.')[0]; twig = skin.endswith('_leaf')
     m.use_nodes = True; t = m.node_tree; t.nodes.clear()
-    pic = t.nodes.new('ShaderNodeTexImage'); pic.image = bpy.data.images.load(f'{art}/{"twig_d.png" if twig else "bark_d.jpg"}', check_existing=True)
-    if bare: skin = t.nodes.new('ShaderNodeEmission'); t.links.new(pic.outputs[0], skin.inputs[0])
+    pic = t.nodes.new('ShaderNodeTexImage'); pic.image = bpy.data.images.load(f'{art}/{skin[:-5]}_d.png' if twig else f'{art}/{skin}_d.jpg', check_existing=True)
+    tint = t.nodes.new('ShaderNodeVectorMath'); tint.operation = 'MULTIPLY'; tint.inputs[1].default_value = TINT[skin[:-5]] if twig else (1, 1, 1); t.links.new(pic.outputs[0], tint.inputs[0])
+    if bare: skin = t.nodes.new('ShaderNodeEmission'); t.links.new(tint.outputs[0], skin.inputs[0])
     else: skin = t.nodes.new('ShaderNodeBsdfDiffuse'); skin.inputs[0].default_value = (.35, .35, .35, 1)
     if twig:
         clear, mix = t.nodes.new('ShaderNodeBsdfTransparent'), t.nodes.new('ShaderNodeMixShader')
@@ -41,12 +44,12 @@ def shot(name):
 
 linear = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 coded = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
-for name in ('fir_a', 'fir_b', 'fir_c'):
+for name in names:
     had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{art}/{name}.fbx'); new = [o for o in bpy.data.objects if o not in had]
     tree = next(o for o in new if o.name.startswith(f'{name}_LOD0'))
     for o in new: o.hide_render = o != tree
-    h = max((tree.matrix_world @ v.co).z for v in tree.data.vertices)
-    cam.data.ortho_scale = h * 1.02; cam.location = (0, -60, h * .51); cam.rotation_euler = (math.pi / 2, 0, 0)
+    far = next(o for o in new if o.name.startswith(f'{name}_LOD3')); h = max((far.matrix_world @ v.co).z for v in far.data.vertices)
+    cam.data.ortho_scale = h; cam.location = (0, -60, h / 2); cam.rotation_euler = (math.pi / 2, 0, 0)
     for m in tree.data.materials: dress(m, True)
     card = shot(name)
     for m in tree.data.materials: dress(m, False)

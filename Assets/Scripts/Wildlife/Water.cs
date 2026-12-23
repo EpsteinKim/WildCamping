@@ -181,7 +181,16 @@ public class Rings : Creature
         wait = Appetite.Beat;
         Omens(Save.Clock());
         if (w.Feet.y - Wildlife.Around(w.Feet) > 12) return;
-        if (Appetite.Rises(w.Feet, w.Depth, Wildlife.Kind, Save.Clock(), () => Random.value, out var at, out float deep, p => (1 + 0.8f * Grounds.In(p)) * (Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.None ? 1 : 2) * (1 + 2 * Lamplight.Edge(p)) * Pressure.Factor(p, Save.Clock()))) Rise(at, deep); // a hatch brings them up
+        if (Appetite.Rises(w.Feet, w.Depth, Wildlife.Kind, Save.Clock(), () => Random.value, out var at, out float deep, p => (1 + 0.8f * Grounds.In(p)) * (Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.None ? 1 : 2) * (1 + 2 * Lamplight.Edge(p)) * Pressure.Factor(p, Save.Clock())))
+        {
+            // In a hatch most come up under a cloud of them, where the flies fall: as many rises, in the place the eye already looks.
+            if (Midges.Over.Count > 0 && Random.value < 0.6f)
+            {
+                var under = Midges.Over[Random.Range(0, Midges.Over.Count)] + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0, 1.4f);
+                if (w.Depth(under) >= Appetite.Deep) (at, deep) = (under, w.Depth(under));
+            }
+            Rise(at, deep); // a hatch brings them up
+        }
     }
 
     /// Once each, the first evening a sign of tomorrow is there to see (Tomorrow; the haze is Weather's, the mist Day's).

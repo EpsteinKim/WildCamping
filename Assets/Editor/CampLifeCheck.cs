@@ -24,7 +24,7 @@ public static class CampLifeCheck
     static RenderTexture rt;
     static Texture2D image;
     static ParticleSystem[] all;
-    static Vector3 Hearth => fire.transform.position;
+    internal static Vector3 Hearth => fire.transform.position;
 
     public static void Prepare()
     {
@@ -62,7 +62,7 @@ public static class CampLifeCheck
         Debug.Log("HANDWORK SEEN");
     }
 
-    /// The hands at camp in motion, a picture every 0.07 s, eight in a row: the lantern taken and carried, the pouch, a fish on the stick, tea.
+    /// The hands at camp in motion, a picture every 0.07 s, eight in a row: the lantern taken and carried, the pouch, a fish on the stick, tea, splitting wood, picking.
     public static void Strips()
     {
         var panels = new System.Collections.Generic.List<Texture2D>();
@@ -130,10 +130,27 @@ public static class CampLifeCheck
         Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, 5, -20)); Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.9f);
         Film(4, thermos: true); Film(1.4f, hold: true);
         Sheet("tea");
+
+        Open();
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
+        Play(0.1f); Film(0.8f, use: true); Look(top + Vector3.up * 0.34f); Play(0.5f); Film(0.8f, hold: true); Film(1);
+        Sheet("chop");
+
+        Open();
+        foreach (var food in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs })
+        {
+            var at = Nearest(food);
+            Stand(at + new Vector3(-0.9f, 0, -0.9f), at);
+            Object.FindAnyObjectByType<Trees>().Spawn();
+            Play(0.1f); Film(2.1f, use: true);
+        }
+        Sheet("pick");
         Debug.Log("LIFE DONE");
     }
 
-    static void Open()
+    internal static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
             try { m.Invoke(Activator.CreateInstance(m.DeclaringType), null); Debug.Log("LIFE ok " + m.Name); } catch (Exception e) { Debug.Log("LIFE FAIL " + m.Name + " " + e.InnerException?.Message.Replace('\n', ' ')); }
@@ -165,7 +182,7 @@ public static class CampLifeCheck
 
     static string offer = "";
 
-    static void Play(float seconds, bool use = false, bool hold = false, float push = 0, bool leave = false, bool tab = false, bool thermos = false)
+    internal static void Play(float seconds, bool use = false, bool hold = false, float push = 0, bool leave = false, bool tab = false, bool thermos = false)
     {
         const float dt = 1 / 30f;
         for (float t = 0; t < seconds; t += dt)
@@ -188,7 +205,7 @@ public static class CampLifeCheck
         if (hint) Object.DestroyImmediate(hint.gameObject);
     }
 
-    static void Look(Vector3 at)
+    internal static void Look(Vector3 at)
     {
         var d = at - eye.position;
         player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
@@ -197,7 +214,7 @@ public static class CampLifeCheck
         Physics.SyncTransforms();
     }
 
-    static void Stand(Vector3 p, Vector3 at)
+    internal static void Stand(Vector3 p, Vector3 at)
     {
         p.y = ground.SampleHeight(p) + ground.transform.position.y;
         player.transform.position = p;
@@ -213,14 +230,14 @@ public static class CampLifeCheck
         {
             if (i % 10 == 0) ((UnityEngine.Rendering.HighDefinition.HDRenderPipeline)UnityEngine.Rendering.RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
             cam.Render();
-            if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+            if (i % 10 == 5) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
         }
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
     }
 
-    static void Burn()
+    internal static void Burn()
     {
         fire.Light();
         Play(60);
@@ -270,24 +287,25 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    static Vector3 Nearest(Food food)
+    {
+        var forage = player.GetComponent<Forage>();
+        for (int ring = 1; ring < 12; ring++)
+            for (int i = 0; i < 12; i++)
+            {
+                var p = Hearth + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (ring * 60);
+                p.y = ground.SampleHeight(p) + ground.transform.position.y;
+                if (p.y < 1) continue;
+                player.transform.position = p;
+                forage.Follow(int.MaxValue);
+                foreach (var f in forage.Around) if (f.food == food) return f.at;
+            }
+        throw new Exception("none");
+    }
+
     public static void Picking()
     {
         Open();
-        var forage = player.GetComponent<Forage>();
-        Vector3 Nearest(Food food)
-        {
-            for (int ring = 1; ring < 12; ring++)
-                for (int i = 0; i < 12; i++)
-                {
-                    var p = Hearth + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (ring * 60);
-                    p.y = ground.SampleHeight(p) + ground.transform.position.y;
-                    if (p.y < 1) continue;
-                    player.transform.position = p;
-                    forage.Follow(int.MaxValue);
-                    foreach (var f in forage.Around) if (f.food == food) return f.at;
-                }
-            throw new Exception("none");
-        }
         foreach (var food in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs })
         {
             var at = Nearest(food);

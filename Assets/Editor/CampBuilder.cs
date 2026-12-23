@@ -18,7 +18,7 @@ public static class CampBuilder
     public static void Add(GameObject player, Terrain ground)
     {
         land = ground;
-        skins.Clear();
+        Afresh();
         hearth = OnGround(player.transform.position + new Vector3(3.2f, 0, 3.4f));
         camp = new GameObject("Camp").transform;
         camp.position = hearth;
@@ -28,10 +28,12 @@ public static class CampBuilder
         Seat(Prop("stool", 1.5f, -20, -70, 0.01f), new Vector3(0, 0.442f, 0));
         Seat(Prop("seat", 1.75f, -105, 8, -0.15f), new Vector3(0, 0.2f, 0));
         var tent = Prop("tarp", 4.1f, 40, 62, 0, 0);
+        Shade(tent);
         var bag = Prop("bag", 0, 0, 0, 0, 0.5f);
         // The feet look out of the open end and the pillow lies just under its edge: sky and lake to see, and dry in the rain.
         var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
-        bag.SetPositionAndRotation(bed + Vector3.up * 0.015f, Tilt(bed, tent.eulerAngles.y + 180, 1));
+        bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
+        Lay(bag);
         Prop("thermos", 1.3f, 14, 200);
         Prop("pot", 0.98f, 62, 30);
         Lantern(Prop("lantern", 1.62f, 22, 70));
@@ -59,6 +61,41 @@ public static class CampBuilder
         var q = land.transform.InverseTransformPoint(p);
         var up = land.terrainData.GetInterpolatedNormal(q.x / land.terrainData.size.x, q.z / land.terrainData.size.z);
         return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), follow) * Quaternion.Euler(0, yaw, 0);
+    }
+
+    /// Lets a copy of the tent cast its shadow, see ClothShade.
+    internal static ClothShade Shade(Transform tent)
+    {
+        var lods = tent.GetComponentInChildren<LODGroup>().GetLODs();
+        foreach (var r in lods.SelectMany(l => l.renderers)) r.shadowCastingMode = ShadowCastingMode.Off;
+        var from = lods[1].renderers[0];
+        var shade = new GameObject("Tent shadow", typeof(MeshFilter), typeof(MeshRenderer));
+        shade.transform.SetParent(tent);
+        shade.transform.SetPositionAndRotation(from.transform.position, from.transform.rotation);
+        shade.transform.localScale = from.transform.localScale;
+        shade.GetComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
+        var cast = shade.GetComponent<MeshRenderer>();
+        cast.sharedMaterials = from.sharedMaterials;
+        cast.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+        var follow = shade.AddComponent<ClothShade>();
+        follow.day = Object.FindAnyObjectByType<Day>();
+        return follow;
+    }
+
+    /// Turns a bed to the ground under all of it and lifts it until nothing comes through its mat.
+    internal static void Lay(Transform bag)
+    {
+        Physics.SyncTransforms();
+        var on = new List<Vector3>();
+        for (int i = -1; i <= 1; i++)
+            for (int j = -4; j <= 4; j++)
+                foreach (var hit in Physics.RaycastAll(bag.position + bag.rotation * new Vector3(i * 0.4f, 0, j * 0.25f) + Vector3.up * 0.5f, Vector3.down, 1.5f).OrderBy(h => h.distance))
+                    if (!hit.collider.transform.IsChildOf(bag)) { on.Add(Quaternion.Inverse(bag.rotation) * (hit.point - bag.position)); break; }
+        if (on.Count < 27) throw new System.Exception("no ground under a bed at " + bag.position);
+        // The points lie on a grid about the middle, so each slope of the best plane comes out by itself.
+        float across = on.Sum(p => p.x * p.y) / on.Sum(p => p.x * p.x), along = on.Sum(p => p.z * p.y) / on.Sum(p => p.z * p.z);
+        float high = on.Max(p => p.y - across * p.x - along * p.z);
+        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.01f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
     }
 
     /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).
@@ -135,12 +172,7 @@ public static class CampBuilder
         fire.grain = Noise();
         fire.logShapes = new[] { Model("split_0"), Model("split_1"), Model("split_2") };
 
-        var bed = ((GameObject)PrefabUtility.InstantiatePrefab(Model("coals"))).transform;
-        bed.SetParent(root);
-        bed.SetPositionAndRotation(hearth, Tilt(hearth, 0, 1));
-        bed.localScale = new Vector3(1.05f, 1, 1.05f);
-        fire.bed = bed.GetComponentsInChildren<Renderer>();
-        Object.DestroyImmediate(bed.GetComponent<Collider>());
+        Coals(fire);
 
         var twigs = new List<Renderer>();
         for (int i = 0; i < 6; i++)
@@ -165,7 +197,7 @@ public static class CampBuilder
         fire.flame.shadowCastingMode = ShadowCastingMode.Off;
 
         fire.smoke = Particles("Smoke", root, 7.5f, 1.15f, 0.2f, 2.9f, 0.1f);
-        fire.sparks = Particles("Sparks", root, 1.6f, 1.9f, 0.007f, 0.004f, 0.14f, true);
+        fire.sparks = Particles("Sparks", root, 0.5f, 1.9f, 0.002f, 0.0012f, 0.14f, true); // points under 2 mm, gone within half a second (Campfire.Points)
 
         var glow = new GameObject("Firelight");
         glow.transform.SetParent(root, false);
@@ -180,7 +212,21 @@ public static class CampBuilder
         fire.glow.useColorTemperature = true;
         fire.glow.lightUnit = LightUnit.Candela;
         fire.glow.enabled = false;
+        fire.cook = CookLight(root);
         return fire;
+    }
+
+    /// The light the flames and coals throw on the near side of a fish held in them: small, warm, without shadows, on only while it roasts (Camper).
+    internal static Light CookLight(Transform root)
+    {
+        var go = new GameObject("Cook's light");
+        go.transform.SetParent(root, false);
+        var data = go.AddHDLight(LightType.Point);
+        data.SetRange(1.6f);
+        data.shapeRadius = 0.15f;
+        var light = go.GetComponent<Light>();
+        (light.shadows, light.useColorTemperature, light.colorTemperature, light.lightUnit, light.enabled) = (LightShadows.None, true, 1900, LightUnit.Candela, false);
+        return light;
     }
 
     internal static ParticleSystem Particles(string name, Transform parent, float life, float rise, float from, float to, float wide, bool spark = false)
@@ -229,7 +275,7 @@ public static class CampBuilder
         look.sharedMaterial.SetFloat("_Spark", spark ? 1 : 0);
         look.shadowCastingMode = ShadowCastingMode.Off;
         look.maxParticleSize = 3;
-        if (spark) { look.renderMode = ParticleSystemRenderMode.Stretch; look.velocityScale = 0.018f; look.lengthScale = 1; }
+        if (spark) { look.renderMode = ParticleSystemRenderMode.Stretch; look.velocityScale = 0.006f; look.lengthScale = 1; }
         return ps;
     }
 
@@ -291,24 +337,24 @@ public static class CampBuilder
     }
 
     /// The hatchet stands in the block where the firewood was split.
-    static void Chopping()
+    internal static void Chopping()
     {
-        // The sitting log's twin, upright and mostly underground.
-        var block = Prop("seat", 2.7f, -30, 0);
-        var foot = block.position;
+        var block = Prop("block", 2.7f, -30, 40, 0, 0.5f);
         block.name = "Chopping block";
         block.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
-        block.SetPositionAndRotation(foot + Vector3.down * 0.42f, Tilt(foot, 40, 0.5f) * Quaternion.Euler(90, 0, 0));
-        Physics.SyncTransforms();
-        Physics.Raycast(foot + Vector3.up * 2, Vector3.down, out var top, 3);
         var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
         hatchet.SetParent(camp);
         hatchet.localScale = Vector3.one * 1.35f; // the scan is of a very small one
         hatchet.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
-        hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(118, 0, 0);
-        var edge = Edge(hatchet);
-        hatchet.position += top.point + Vector3.down * 0.022f - edge;
+        Strike(hatchet, block);
         Physics.SyncTransforms();
+    }
+
+    internal static void Strike(Transform hatchet, Transform block)
+    {
+        hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(106, 0, 0);
+        var edge = Edge(hatchet);
+        hatchet.position += block.TransformPoint(Vector3.up * 0.374f) + Vector3.down * 0.03f - edge; // the middle of the sawn face; the collider bridges its rim, 2 cm higher
     }
 
     /// Lowest point of a placed model.
@@ -319,6 +365,24 @@ public static class CampBuilder
     }
 
     // --- assets
+
+    /// The coals in the middle of the hearth, and those to be raked out of it.
+    internal static void Coals(Campfire fire)
+    {
+        var hearth = fire.transform.position;
+        if (fire.bed is { Length: > 0 } old) Object.DestroyImmediate((old[0].transform.parent == fire.transform ? old[0].transform : old[0].transform.parent).gameObject);
+        var bed = ((GameObject)PrefabUtility.InstantiatePrefab(Model("coals"))).transform;
+        bed.SetParent(fire.transform);
+        bed.SetPositionAndRotation(hearth, Tilt(hearth, 0, 1));
+        bed.localScale = new Vector3(1.05f, 1, 1.05f);
+        fire.bed = bed.GetComponentsInChildren<Renderer>();
+        Object.DestroyImmediate(bed.GetComponent<Collider>());
+        fire.rakedShape = Model("coals_raked", false);
+        fire.charred = Picture("char.png", false, false);
+    }
+
+    /// Makes every prefab and material again when it is next asked for.
+    internal static void Afresh() => skins.Clear();
 
     internal static GameObject Model(string name, bool solid = true)
     {
@@ -361,16 +425,14 @@ public static class CampBuilder
         var white = Color.white;
         return name switch
         {
-            "log" => Skin(name, "log", new Color(0.9f, 0.86f, 0.82f), 0.15f, heat: "_CHARRED"),
-            "split" => Skin(name, "split", new Color(1, 0.8f, 0.58f), 0.2f, heat: "_CHARRED"),
-            "rings" => Skin(name, "rings", new Color(0.85f, 0.78f, 0.7f), 0.2f, heat: "_CHARRED"),
-            "ember" => Skin(name, null, new Color(0.03f, 0.028f, 0.026f), 0.15f, heat: "_CHARRED"),
+            "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
+            "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
-            "tarp" => Skin(name, "cloth", new Color(0.33f, 0.32f, 0.2f), 0.12f, cloth: true),
-            "bag" => Skin(name, "cloth", new Color(0.52f, 0.2f, 0.07f), 0.28f),
-            "pillow" => Skin(name, "cloth", new Color(0.46f, 0.44f, 0.38f), 0.1f),
+            "cord" or "rope" => Skin(name, "cord", white, 1),
+            "ash" => Skin(name, name, white, 0.05f), // dry as dust
+            "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
+            "bag" or "pillow" => Skin(name, "bag", white, 1, weave: new Vector2(43, 43)),
             "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
-            "rope" => Skin(name, null, new Color(0.5f, 0.44f, 0.32f), 0.1f),
             "glass" => Glass(),
             "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
             "porcini" => Skin(name, name, white, 0.35f),
@@ -415,7 +477,7 @@ public static class CampBuilder
         return m;
     }
 
-    internal static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false, float metal = 0)
+    internal static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false, float metal = 0, Vector2 weave = default)
     {
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Asset(name, "HDRP/Lit");
@@ -438,6 +500,14 @@ public static class CampBuilder
             m.SetFloat("_MaterialID", 5);
             m.SetFloat("_Thickness", 0.35f);
             HDMaterial.SetDiffusionProfile(m, Forest.Leaves);
+            if (Picture(picture + "_t.png", false, false) is { } thickness) { m.SetTexture("_ThicknessMap", thickness); m.SetVector("_ThicknessRemap", new Vector4(0, 1)); }
+        }
+        if (weave != default)
+        {
+            // The threads of the canvas, seen from near.
+            m.SetTexture("_DetailMap", Picture("weave.png", false, false));
+            m.SetTextureScale("_DetailMap", weave);
+            m.SetFloat("_LinkDetailsWithBase", 0);
         }
         HDMaterial.ValidateMaterial(m);
         if (heat != null)

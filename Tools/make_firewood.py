@@ -1,0 +1,233 @@
+"""Blender: the camp's wood: bark, sawn ends and split faces, then the firewood, the rounds, the chopping block and the log to sit on.
+Tools/blender.sh --factory-startup -b -P Tools/make_firewood.py -- <Poly Haven folder of Tools/camp/fetch.py> Assets/Art/Camp [pictures] [models] [look <folder>]
+Bark is Poly Haven's pine_bark (CC0) at half its size, as on a young tree; sawn ends and split faces are drawn here. `rings` holds four ends: grey, seasoned, fresh, stained."""
+import sys, os, math
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
+import kit
+from kit import *
+args = sys.argv[sys.argv.index('--') + 1:]
+src, kit.out = os.path.abspath(args[0]), os.path.abspath(args[1]); clean()
+BARK = 1.0      # metres that the bark's picture is wide and high
+DEEP = .011     # metres from its cracks to its plates
+SPLIT = .5      # metres of the split faces' picture
+def source(asset, kind): d = f'{src}/{asset}/{kind}'; return picture(d + ('.jpg' if os.path.exists(d + '.jpg') else '.png'))
+
+# ---------------------------------------------------------------- pictures
+def bark():
+    d, n, a, r = (source('pine_bark', k)[..., :3] for k in ('Diffuse', 'nor_gl', 'AO', 'Rough')); c = linear(d); rng = np.random.default_rng(3); shape = c.shape[:2]
+    # The scan was taken of an old red pine: less orange, greyer where rain runs, a little green low in the cracks.
+    g = c.mean(-1, keepdims=True); c = g + (c - g) * .55; c = mix(c, g * np.array((.96, .92, .84)) * 1.15, np.clip(.35 + .3 * noise(rng, shape, 60, 25), 0, .8)); h = source('pine_bark', 'Displacement')[..., 0]
+    low = ease(.5, .25, (h - h.min()) / np.ptp(h)); c = mix(c, np.array((.055, .06, .03)), low * np.clip(.25 + .3 * noise(rng, shape, 50, 50), 0, .5)); c *= (.55 + .45 * a)
+    save('log_d.jpg', srgb(c * 1.12)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
+
+def sawn():
+    """Four ends of 1024: growth rings, heart, checks from drying, the marks of the saw, and the bark's own ring at the rim."""
+    N = 1024; sheet = [np.zeros((2 * N, 2 * N, 3)) for _ in range(3)]; y, x = (np.mgrid[0:N, 0:N] + .5) / N * 2 - 1; x, y = x / .97, y / .97; far = np.hypot(x, y); MM = 105 / (N / 2 * .97)
+    for k in range(4):
+        rng = np.random.default_rng(40 + k); n = lambda *r: noise(rng, (N, N), *r); px, py = rng.uniform(-.1, .1, 2)
+        a = np.arctan2(y - py, x - px); ray = np.hypot(x - px, y - py)
+        # Rings are round at the heart and take the outline's shape towards the bark; every tree's own waves run through them all.
+        rim = -(px * np.cos(a) + py * np.sin(a)) + np.sqrt(np.maximum(1 - (px * np.sin(a) - py * np.cos(a)) ** 2, .01)); r = ray / rim
+        wave = sum(rng.uniform(.004, .014) / (j ** .6) * np.sin(j * a + rng.uniform(0, TAU)) for j in range(2, 9)); q = r * (1 + wave * 1.6 * r) + .0016 * n(9, 9)
+        wide = np.clip(np.exp(rng.normal(0, .38, 90)) * np.interp(np.arange(90), (0, 6, 25, 60), (1.5, 1.7, 1, .55)), .3, 4); at = np.cumsum(wide); count = np.searchsorted(at, at[-1] * rng.uniform(.5, .62)); at = np.concatenate([[0], at[:count] / at[count - 1] * .945])
+        i = np.clip(np.searchsorted(at, q) - 1, 0, count - 1); t = np.clip((q - at[i]) / (at[i + 1] - at[i]), 0, 1); dense = rng.uniform(.45, 1, count + 1)[i]
+        late = ease(.35, .93, t) ** 1.7 * (1 - ease(.955, 1, t)) * dense   # summer wood darkens slowly and ends at a sharp line
+        wood = q < .945; heart = ease(.62, .54, q + .02 * n(40, 40)); fine = .5 * n(.7, .7) + .5 * n(1.6, 1.6)
+        rays = blur(rng.standard_normal((1, 4096)), 0, 1.2)[0]; rays /= rays.std(); rays = rays[((a / TAU + .5) * 4095).astype(int)]
+        light, dark = np.array((.50, .345, .195)), np.array((.255, .135, .058)); c = mix(np.broadcast_to(light, (N, N, 3)), dark, np.clip(late * .82, 0, 1)); c = mix(c, c * np.array((.86, .72, .60)), heart * .8)
+        c = c * (1 + .045 * rays + .05 * fine)[..., None]
+        # The saw: shallow arcs, all from one side, a few of them deep.
+        ang = rng.uniform(0, TAU); sx, sy = x * math.cos(ang) + y * math.sin(ang), -x * math.sin(ang) + y * math.cos(ang); arc = np.hypot(sx + 3.2, sy) * 105; band = blur(rng.standard_normal(4096), 1.6); band = band / band.std() + 1.2 * np.maximum(noise(rng, 4096, 5) - 1.3, 0)
+        saw = np.interp(arc * 7 % 4096, np.arange(4096), band) * (.6 + .4 * n(50, 50)); c *= (1 + .035 * saw)[..., None]
+        # Drying opens it along the rays, widest near the bark. One or two run to the heart.
+        deep = np.zeros((N, N)); m = rng.integers(16, 26)
+        for j in range(m):
+            big = j < (1 if k % 2 else 2); turn = rng.uniform(-math.pi, math.pi); reach = .02 if big else rng.uniform(.3, .92); stop = .95 if big or rng.random() < .6 else rng.uniform(reach + .02, .96); width = (rng.uniform(1.6, 2.8) if big else rng.uniform(.25, .95)) / 105
+            jag = np.interp(r, np.linspace(0, 1.2, 60), blur(rng.standard_normal(60), 1.2) * .035) * .6; off = np.abs((a - turn - jag + math.pi) % TAU - math.pi) * ray; w = width * ease(reach - .02, min(1, reach + .5), r) * ease(stop + .012, stop - .05, r) if not big else width * (.25 + .75 * r) * ease(.99, .95, r)
+            deep = np.maximum(deep, np.clip(1.25 - off / np.maximum(w, 1e-4), 0, 1) * (w > 6e-4))
+        # Weather: sun and rain turn the straw colour grey and fill the grain with dirt, most near the rim.
+        grey, dirt = ((.85, .55), (.5, .3), (.12, .1), (.4, .3))[k]; g = c.mean(-1, keepdims=True); aged = g * np.array((1.13, .97, .75)) * .9
+        c = mix(c, aged, np.clip(grey + .1 * n(45, 45) + .06 * n(6, 6), 0, 1)); c = mix(c, c * .45, np.clip(dirt * (.35 + .5 * ease(.4, .95, r)) + .18 * dirt * n(22, 22) + .1 * dirt * n(4, 4), 0, .85))
+        if k == 3: blue = ease(.55, .72, r) * np.clip(.5 + .5 * np.interp(a, np.linspace(-math.pi, math.pi, 40), np.r_[(b := blur(rng.standard_normal(39), 2)) / b.std(), b[0] / b.std()]), 0, 1); c = mix(c, c * np.array((.5, .56, .62)), blue * .75)
+        if k == 2:  # resin wells out of the young wood just under the bark
+            wet = ease(1.3, 2.4, n(7, 7)) * ease(.8, .9, r) * wood; c = mix(c, c * np.array((.95, .66, .32)), wet)
+        # Bast and bark.
+        edge = .945 + .004 * n(5, 5); skin = np.clip((r - edge) / (1 - .945), 0, 1); layer = .5 + .5 * np.sin(skin * 21 + 1.5 * n(10, 10)); husk = mix(np.broadcast_to(np.array((.115, .062, .034)), (N, N, 3)), np.array((.045, .03, .021)), np.clip(layer * .8 + .15 * n(3, 3), 0, 1)); isbark = ease(-.02, .1, (r - edge) / .055)
+        c = mix(c, husk * (1 + .15 * fine)[..., None], isbark); c = mix(c, np.array((.035, .02, .012)), np.exp(-((r - edge) / .005) ** 2) * .7); c = mix(c, np.array((.018, .012, .008)), deep * .93)
+        h = .05 * late * (1 + 2 * grey) + .045 * saw + .02 * fine - 3.5 * blur(deep, .8, .8) - isbark * (.5 + .35 * layer + .25 * n(3, 3))
+        b = (slice(k // 2 * N, k // 2 * N + N), slice(k % 2 * N, k % 2 * N + N)); sheet[0][b] = srgb(c); sheet[1][b] = bumps(h, (MM, MM)); sheet[2][b] = np.stack([1 - .85 * blur(deep, 1.5, 1.5) - .25 * isbark, np.clip(.2 - .1 * grey - .03 * late - .1 * deep + (.4 * wet if k == 2 else 0), .03, 1), r], -1)
+    save('rings_d.jpg', sheet[0]); save('rings_n.jpg', sheet[1]); save('rings_m.png', mask(np.clip(sheet[2][..., 0], 0, 1), sheet[2][..., 1]))
+
+def charred():
+    """What Heat.hlsl lays over burning wood, 20 cm: red the checks between the blocks, green where ash stays, blue and alpha the slope across and along the wood."""
+    N = 1024; mm = 200 / N; rng = np.random.default_rng(23); n = lambda *r: noise(rng, (N, N), *r)
+    _, big, own = cells(rng, N, 13, 13, 200, .5); _, small, _ = cells(rng, N, 28, 40, 200, .6); wide = .55 + .5 * np.clip(n(60, 60), -.8, 2); crack = np.exp(-(big / wide) ** 2); fine = np.exp(-(small / .28) ** 2) * ease(-.2, .8, n(70, 70))
+    h = 1.5 * (1 - np.exp(-big / 1.6)) - 1.1 * crack - .4 * fine + .5 * (own - .5) * (1 - crack) + .10 * n(26, 1.2) + .05 * n(1.5, 1.5)
+    ash = np.clip(.42 + .30 * n(90, 60) + .12 * n(14, 9) + .10 * n(9, 1.6) + .30 * np.exp(-((big - 1.1) / .8) ** 2) + .5 * (own - .5), 0, 1) * (1 - crack); s = bumps(h, (mm, mm)); save('char.png', np.stack([np.clip(crack + .55 * fine, 0, 1), ash, s[..., 0], s[..., 1]], -1))
+
+def torn():
+    """Where the wedge has run through: fibres along the wood, the year's rings as stripes, steps where a layer tore off, and one knot."""
+    N = 2048; mm = SPLIT * 1000 / N; rng = np.random.default_rng(17); n = lambda *r: noise(rng, (N, N), *r); y, x = np.mgrid[0:N, 0:N] / N
+    knot = [(.27, .62, .030), (.71, .17, .017)]; bend = .006 * n(300, 60) + .0022 * n(120, 18)
+    for kx, ky, kr in knot: dx, dy = (x - kx + .5) % 1 - .5, (y - ky + .5) % 1 - .5; bend += np.sign(dx) * kr * 1.1 * np.exp(-np.abs(dx) / (kr * 1.8)) * np.exp(-(dy / (kr * 2.6)) ** 2)
+    u = x - bend; count = 150; wide = np.exp(rng.normal(0, .4, count)); at = np.concatenate([[0], np.cumsum(wide) / wide.sum()]); q = u % 1; i = np.clip(np.searchsorted(at, q) - 1, 0, count - 1); t = (q - at[i]) / (at[i + 1] - at[i]); late = ease(.3, .92, t) ** 1.6 * (1 - ease(.95, 1, t)) * rng.uniform(.35, 1, count)[i]
+    def along(a, k): return sample(a, x - bend * k, y)
+    fibre = along(n(70, .8), 1); hair = along(n(26, .55), 1); broad = along(n(230, 9), 1)
+    # A layer tears off in long tongues: steps between levels, running along the grain with ragged ends.
+    level = 1.5 * along(n(260, 26), 1) + .75 * along(n(90, 7), 1) + .22 * fibre; step = np.floor(level * 1.15); inside = level * 1.15 - step; lip = np.exp(-inside / .06) ; h = .55 * (step + ease(0, .12, inside)) + .16 * fibre + .09 * hair + .12 * late + 1.1 * broad
+    c = mix(np.broadcast_to(np.array((.50, .345, .20)), (N, N, 3)), np.array((.30, .165, .075)), late * .62); c = c * (1 + .10 * fibre + .055 * hair + .05 * broad)[..., None]; c = mix(c, c * np.array((.62, .52, .42)), lip * .32)
+    tone = np.clip(.5 + .32 * along(n(320, 45), 1), 0, 1); c = mix(c, c * np.array((.93, .78, .62)), tone * .5)   # heartwood in one piece, sapwood in the next
+    g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.15, .97, .74)), np.clip(.45 + .14 * along(n(120, 30), 1), 0, .9)); c = mix(c, c * .5, np.clip(.16 * n(40, 22) + .1 * n(9, 5) + .04, 0, .5)); gap = ease(1.9, 2.7, along(n(120, 1.1), 1)); c = mix(c, np.array((.05, .03, .018)), gap * .8); h -= 1.2 * gap
+    for kx, ky, kr in knot:
+        dx, dy = (x - kx + .5) % 1 - .5, (y - ky + .5) % 1 - .5; e = np.hypot(dx, dy * .62) / kr * (1 + .06 * n(14, 14)); w = ease(1.05, .92, e); rr = .5 + .5 * np.sin(e * 24); kc = mix(np.broadcast_to(np.array((.24, .115, .045)), (N, N, 3)), np.array((.12, .05, .02)), rr); c = mix(c, kc, w); c = mix(c, np.array((.03, .018, .01)), np.exp(-((e - 1) / .07) ** 2) * .85); h = h * (1 - w) + w * (1.6 - e * 1.2 + .12 * rr)
+    save('split_d.jpg', srgb(c)); save('split_n.jpg', bumps(h * .8, (mm, mm))); save('split_m.png', mask(np.clip(1 - .35 * lip - .6 * gap, 0, 1), np.clip(.17 + .04 * fibre - .08 * lip + .1 * late, .04, .5), np.clip((h - np.percentile(h, 1)) / (np.percentile(h, 99) - np.percentile(h, 1)), 0, 1)))
+    return h
+
+def scarred():
+    """The top of the chopping block: the seasoned end, cut into by years of blows, most of them near the middle and across each other a little."""
+    N = 1024; d, n = (picture(f'{kit.out}/rings_{k}.jpg')[N:, N:, :3] if k == 'd' else picture(f'{kit.out}/rings_{k}.jpg')[N:, N:, :3] for k in 'dn'); d = linear(d); rng = np.random.default_rng(77); y, x = (np.mgrid[0:N, 0:N] + .5) / N * 2 - 1; MM = 200 / (N / 2); cut = np.zeros((N, N)); fresh = np.zeros((N, N)); far = np.hypot(x, y)
+    for k in range(120):
+        px, py = rng.normal(0, .26, 2); t = rng.normal(.5, .33); long = rng.uniform(.10, .19); u, v = (x - px) * math.cos(t) + (y - py) * math.sin(t), -(x - px) * math.sin(t) + (y - py) * math.cos(t); w = rng.uniform(.0035, .011); s = np.clip(1 - np.abs(v) / (w * np.sqrt(np.clip(1 - (u / long) ** 2, 1e-4, 1))), 0, 1) * (np.abs(u) < long) * rng.uniform(.35, 1); cut = np.maximum(cut, s); fresh = np.where(s > .02, np.maximum(fresh, (rng.random() < .3) * s), fresh)
+    m = lambda *r: noise(rng, (N, N), *r); beaten = np.exp(-(far / .5) ** 2) * np.clip(.7 + .3 * m(8, 8), 0, 1); c = mix(d, d.mean((0, 1)) * np.array((1.5, 1.35, 1.1)) * (1 + .14 * m(1.2, 1.2) + .1 * m(5, 5))[..., None], beaten * .55); c = mix(c, c * .28, np.clip(cut * 1.5, 0, 1) * (1 - .8 * fresh)); c = mix(c, np.array((.50, .36, .2)), fresh * .5); c = mix(c, c * .55, np.clip(.22 + .16 * m(60, 60) + .1 * m(14, 14), 0, .6))
+    save('block_d.jpg', srgb(c)); save('block_n.jpg', over(n, bumps(-3.2 * blur(cut, .7, .7) + .22 * beaten * m(2.2, 2.2) - .1 * beaten * m(1, 1), (MM, MM)))); save('block_m.png', mask(np.clip(1 - .7 * blur(cut, 2, 2), 0, 1), np.clip(.13 + .02 * m(9, 9), .03, .3)))
+
+def poles():
+    """A thin stem that lost its bark and stood in the weather for years: Poly Haven's rough_wood, less of its great cracks."""
+    d, n, a, r = (source('rough_wood', k)[..., :3] for k in ('Diffuse', 'nor_gl', 'AO', 'Rough')); rng = np.random.default_rng(5); c = linear(d); m = c.mean((0, 1)); g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.12, .97, .78)), .5); c = mix(c, np.array((.085, .055, .035)), ease(.6, 1.5, noise(rng, c.shape[:2], 130, 40)) * .7)
+    save('pole_d.jpg', srgb(c * 1.05)); save('pole_n.jpg', n); save('pole_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .6, .04, .4)))
+
+if 'pictures' in args: bark(); charred(); sawn(); scarred(); poles(); print('WOOD PICTURES', flush=True)
+H = torn()
+
+# ---------------------------------------------------------------- shapes
+high = source('pine_bark', 'Displacement')[..., 0]; high = (high - np.percentile(high, 1)) / (np.percentile(high, 99) - np.percentile(high, 1)); high = blur(np.clip(high, 0, 1), 1.5, 1.5)
+def end_uv(k, x, y): return ((k % 2) + .5 + x * .485) / 2, ((k // 2) + .5 + y * .485) / 2
+
+class Stem:
+    """The outside of a piece of trunk along y: how far the bark stands from the middle at an angle and a height."""
+    def __init__(s, seed, R, long, taper=.04, uneven=.03, knots=0):
+        s.rng = np.random.default_rng(seed); s.R, s.long, s.taper = R, long, taper; s.off = s.rng.random(2); s.round = max(1, round(TAU * R / BARK * 2) / 2); s.wave = [(j, uneven / j ** .8 * s.rng.uniform(.4, 1), s.rng.uniform(0, TAU), s.rng.uniform(-1, 1)) for j in (2, 3, 5)]
+        s.sweep = s.rng.uniform(-1, 1, 2) * .012 * long; s.knots = [(s.rng.uniform(0, TAU), s.rng.uniform(-.38, .38), s.rng.uniform(.014, .024)) for _ in range(knots)]
+    def uv(s, a, t): return a / TAU * s.round + s.off[0], (t * s.long) / BARK + s.off[1]
+    def radius(s, a, t):
+        """t: -.5 to .5 along."""
+        r = s.R * (1 - s.taper * t) * (1 + sum(w * np.sin(j * a + p + 2 * q * t) for j, w, p, q in s.wave))
+        for ka, kt, kr in s.knots: d = np.hypot(((a - ka + math.pi) % TAU - math.pi) * s.R, (t - kt) * s.long) / kr; r = r + .011 * np.exp(-(d / 1.5) ** 2) - .006 * np.exp(-(d / .45) ** 4)
+        return r - DEEP * (1 - sample(high, *s.uv(a, t))) * min(1, s.R / .12)
+    def at(s, a, t, k=1.): r = s.radius(a, t) * k; bow = np.cos(np.pi * t); return np.stack([np.cos(a) * r + s.sweep[0] * bow, t * s.long + 0 * a, np.sin(a) * r + s.sweep[1] * bow], -1)
+
+def quads(rows, cols, close, base=0):
+    i, j = np.meshgrid(np.arange(rows - 1), np.arange(cols if close else cols - 1), indexing='ij'); i, j = i.ravel(), j.ravel(); k = (j + 1) % cols; return np.stack([i * cols + j, i * cols + k, (i + 1) * cols + k, (i + 1) * cols + j], -1) + base, i, j
+def ends(s, V, F, U, I, rng, kinds, slope=.012, rings=(1, .93, .72, .45, .2), mat=1, wear=None):
+    """Sawn faces closing a round whose outline is the stem's own. `wear`: how far the rim is worn or broken down, by angle and end."""
+    c = s.cols; a = np.arange(c) / c * TAU
+    for e, t in enumerate((-.5, .5)):
+        lean = rng.uniform(-1, 1, 2) * slope; spin = rng.uniform(0, TAU); first = len(V)
+        for k in rings:
+            p = s.at(a, t, k); p[:, 1] += lean[0] * p[:, 0] / s.R + lean[1] * p[:, 2] / s.R
+            if wear and k == 1: p[:, 1] -= math.copysign(1, t) * wear(a, e)
+            V.extend(p)
+        V.append(np.mean(V[-c:], 0)); mid = len(V) - 1
+        def uv(ring, j): k = rings[ring]; return end_uv(kinds[e], math.cos(j / c * TAU + spin) * k, math.sin(j / c * TAU + spin) * k)
+        for q in range(len(rings) - 1):
+            for j in range(c):
+                j1 = j + 1; f = [first + q * c + j, first + q * c + j1 % c, first + (q + 1) * c + j1 % c, first + (q + 1) * c + j]; w = [uv(q, j), uv(q, j1), uv(q + 1, j1), uv(q + 1, j)]
+                if e: f, w = f[::-1], w[::-1]
+                F.append(f); U.extend(w); I.append(mat)
+        for j in range(c):
+            f = [first + (len(rings) - 1) * c + j, first + (len(rings) - 1) * c + (j + 1) % c, mid]; w = [uv(len(rings) - 1, j), uv(len(rings) - 1, j + 1), end_uv(kinds[e], 0, 0)]
+            if e: f, w = f[::-1], w[::-1]
+            F.append(f); U.extend(w); I.append(mat)
+
+def whole(name, s, cols, rows, kinds, mat='log', slope=.012, wear=None):
+    """A round with bark all about and both ends sawn, as fine as the grid."""
+    s.cols = cols; a = np.arange(cols) / cols * TAU; t = np.linspace(-.5, .5, rows); V = list(s.at(np.tile(a, rows), np.repeat(t, cols))); f, i, j = quads(rows, cols, True); F = [q[::-1] for q in f.tolist()]; U = []
+    for r, k in zip(i, j):
+        w = [s.uv(k / cols * TAU, t[r]), s.uv((k + 1) / cols * TAU, t[r]), s.uv((k + 1) / cols * TAU, t[r + 1]), s.uv(k / cols * TAU, t[r + 1])]; U.extend(w[::-1])
+    I = [0] * len(F); rng = np.random.default_rng(int(s.R * 1e4)); ends(s, V, F, U, I, rng, kinds, slope, wear=wear); V = np.array(V)
+    # The bark follows the saw's slope, more and more towards the cut, so that its last row ends on the sawn face and none stands over it.
+    first = rows * cols; side = V[:first].reshape(rows, cols, 3)
+    for e, row in ((0, 0), (1, rows - 1)): side[..., 1] += (V[first + e * (cols * 5 + 1):first + e * (cols * 5 + 1) + cols, 1] - side[row, :, 1]) * np.clip(1 - np.abs(np.arange(rows) - row) / (rows * .3), 0, 1)[:, None]
+    for e, row in ((0, 0), (1, rows - 1)): V[row * cols:(row + 1) * cols] = V[first + e * (cols * 5 + 1):first + e * (cols * 5 + 1) + cols]
+    return mesh(name, V, F, U, [mat, 'rings'], I, 40)
+
+def cleft(name, seed, span, s, rows, arc, flat, kind, turn=0, shift=None):
+    """Part of a round between two split faces that meet at the heart, or one face through it when the span is half the round. Bark on the outside."""
+    rng = np.random.default_rng(seed); t = np.linspace(-.5, .5, rows); a = turn + np.linspace(-span / 2, span / 2, arc + 1); half = abs(span - math.pi) < .01; off = rng.random(4)
+    def face(a0, k, inward):
+        """Points from the bark at angle a0 to the heart, pushed out of the plane by the torn wood."""
+        r0 = s.radius(np.full(rows, a0), t); q = np.linspace(1, 0, flat + 1)[None, :] * r0[:, None]; u = q / SPLIT + off[k]; v = np.broadcast_to((t[:, None] * s.long) / SPLIT + off[k + 2], u.shape)
+        lump = (sample(H, u, v) - H.mean()) * .0014 + .006 * np.array([[perlin.noise(Vector((x * 9 + seed, y * s.long * 3.1, k * 5.))) for x in line] for line, y in zip(q, t)]); lump *= np.clip(q / (s.R * .25), .25, 1)
+        n = np.array((-math.sin(a0), 0, math.cos(a0))) * inward; d = np.array((math.cos(a0), 0, math.sin(a0))); bow = np.cos(np.pi * t)[:, None]
+        return d * q[..., None] + n * lump[..., None] + np.stack([s.sweep[0] * bow + 0 * q, t[:, None] * s.long + 0 * q, s.sweep[1] * bow + 0 * q], -1), np.stack([u, v], -1)
+    skin = s.at(np.tile(a, rows), np.repeat(t, arc + 1)).reshape(rows, arc + 1, 3); su, sv = s.uv(np.tile(a, (rows, 1)), np.repeat(t[:, None], arc + 1, 1)); one, w1 = face(a[-1], 0, 1); two, w2 = face(a[0], 1, -1); one[:, 0], two[:, 0] = skin[:, -1], skin[:, 0]; heart = (one[:, -1] + two[:, -1]) / 2; one[:, -1] = two[:, -1] = heart
+    V, F, U, I = [], [], [], []
+    def sheet(P, W, m, flip):
+        b = len(V); r, c = P.shape[:2]; V.extend(P.reshape(-1, 3)); f, i, j = quads(r, c, False, b)
+        for q, x, y in zip(f.tolist(), i, j): w = [W[x, y], W[x, y + 1], W[x + 1, y + 1], W[x + 1, y]]; F.append(q[::-1] if flip else q); U.extend(w[::-1] if flip else w); I.append(m)
+    sheet(skin, np.stack([su, sv], -1), 0, True); sheet(one, w1, 1, True); sheet(two, w2, 1, False)
+    # Sawn ends: the wedge of the round's own end picture. A little of the fibres stands proud at the split edges.
+    loop = [skin[:, k] for k in range(arc + 1)] + [one[:, k] for k in range(1, flat + 1)] + [two[:, k] for k in range(flat - 1, 0, -1)]; m = len(loop); mid = np.array([s.sweep[0], 0, s.sweep[1]])
+    for e, row in ((0, 0), (1, -1)):
+        P = np.array([l[row] for l in loop]); b = len(V); V.extend(P); C = P[:arc + 1].mean(0) * .5 + heart[row] * .5; G = np.c_[P[:, 0], P[:, 2], np.ones(m)]; plane = np.linalg.lstsq(G, P[:, 1], rcond=None)[0]; level = lambda q: np.c_[q[:, 0], q[:, [0, 2]] @ plane[:2] + plane[2], q[:, 2]]; Q = level(P + (C - P) * .05); V.extend(Q); size = s.radius(a, t[row]).mean()   # flat where the saw went, ragged only at its rim
+        uv = [end_uv(kind[e], p[0] / size, p[2] / size) for p in np.vstack([P, Q])]
+        for f in [[k, (k + 1) % m, m + (k + 1) % m, m + k] for k in range(m)] + [list(range(m, 2 * m))]: w = [uv[q] for q in f]; f = [b + q for q in f]; F.append(f if not e else f[::-1]); U.extend(w if not e else w[::-1]); I.append(2)
+    V = np.array(V)
+    if shift is not None: V = V + np.array(shift)
+    o = mesh(name, V, F, U, ['log', 'split', 'rings'], I, 40); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=2e-5); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free()
+    for p in o.data.polygons: p.use_smooth = True
+    o.data.set_sharp_from_angle(angle=math.radians(40)); return o
+
+def worn(name, s, wood, moss):
+    """A log's own picture, round and along: bark, bare wood where `wood(a, t)` says so, moss. Gives the depth in metres that the bark is gone by."""
+    N = 2048; t, a = (np.mgrid[0:N, 0:N] + .5) / N; a = a * TAU; t = t - .5; rng = np.random.default_rng(8); m = lambda *r: noise(rng, (N, N), *r); B = {k: picture(f'{kit.out}/log_{k}.{"png" if k == "m" else "jpg"}') for k in 'dnm'}; P = {k: picture(f'{kit.out}/pole_{k}.{"png" if k == "m" else "jpg"}') for k in 'dnm'}
+    u, v = s.uv(a, t); pu, pv = a / TAU * 3, t * s.long / .5 + .3; take = lambda D, k, x, y: sample(D[k], x, y)[..., :4 if k == 'm' else 3]; h = sample(high, u, v)
+    gone = ease(-.05, .05, wood(a, t) + .22 * m(60, 45) + .1 * m(14, 11) + .05 * m(4, 4) - .22 * (h - .5)); c = linear(take(B, 'd', u, v)); w = linear(take(P, 'd', pu, pv)); w = w * np.array((1.3, 1.18, 1.0)); w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6)); c = mix(c, w, gone); lip = np.clip((blur(gone, 5, 5) - gone) * 2.2, 0, 1); c = mix(c, c * .4, np.clip((gone - blur(gone, 7, 7)) * 2.4, 0, 1)); c = mix(c, np.array((.13, .07, .04)), lip * .6)
+    g = np.clip(moss(a, t) + .34 * m(45, 45) + .22 * m(9, 9) + .2 * (h - .5), 0, 1); g = ease(.35, .75, g); c = mix(c, np.array((.062, .085, .022)) * 1.0 * (1 + .35 * np.clip(m(1.6, 1.6), -2, 2))[..., None].clip(.3, 2), g * .9); MM = (TAU * s.R * 1000 / N, s.long * 1000 / N)
+    n = take(B, 'n', u, v) * (1 - gone[..., None]) + take(P, 'n', pu, pv) * gone[..., None]; n = over(n, bumps(-5 * gone + 1.6 * g * (1 + .35 * m(2.2, 2.2)), MM)); k = take(B, 'm', u, v) * (1 - gone[..., None]) + take(P, 'm', pu, pv) * gone[..., None]; polish = np.exp(-((a - math.pi / 2) / .5) ** 2) * gone
+    save(name + '_d.jpg', srgb(c)); save(name + '_n.jpg', n); save(name + '_m.png', mask(np.clip(k[..., 1] - .4 * lip, 0, 1), np.clip(k[..., 3] + .2 * polish - .1 * g, .03, .5))); return gone, g
+
+class Worn(Stem):
+    def uv(s, a, t): return Stem.uv(s, a, t) if not getattr(s, 'own', None) else (a / TAU, t + .5)
+    def radius(s, a, t):
+        own, s.own = getattr(s, 'own', None), None; r = Stem.radius(s, a, t); s.own = own
+        if own: gone, g = own; bare = s.R - DEEP * .8 + .0015 * np.sin(5 * a + 9 * t); x = sample(gone, a / TAU, t + .5); r = r * (1 - x) + (bare * r / r + (r - s.R) * .25) * x + .005 * sample(g, a / TAU, t + .5)
+        return r
+
+if 'models' in args:
+    # The log to sit on, its middle at the origin: bark gone where people sit, moss towards the ground.
+    s = Worn(3, .19, 1.6, .06, .035, 2); up = lambda a: np.cos(a - math.pi / 2)
+    s.own = worn('seat', s, lambda a, t: (up(a) - .62) * 1.5 - 1.5 * np.maximum(0, np.abs(t + .03) - .3) + .75 * np.exp(-((a - 5.6) / .5) ** 2 - ((t + .32) / .09) ** 2), lambda a, t: .42 - .75 * up(a) * .9 + .25 * np.sin(a + 1))
+    distances('seat', whole('seat', s, 190, 240, (0, 0), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
+    # The block, standing on the ground, 0.38 m of it above.
+    # Missed blows have broken its upper rim away in places.
+    chips = ((.5, .10, .022), (1.35, .05, .012), (2.3, .16, .028), (3.6, .07, .016), (4.4, .12, .010), (5.5, .09, .024)); s = Stem(12, .195, .52, -.07, .045, 1); o = whole('block', s, 170, 110, (0, 0), wear=lambda a, e: e * (.004 + sum(d * np.exp(-((a - at) / w) ** 4) for at, w, d in chips))); m = o.data; m.materials.append(material('block')); top = [p for p in m.polygons if p.material_index == 1 and p.center.y > 0]; uv = m.uv_layers[0].data
+    for p in top:
+        p.material_index = 2
+        for l in p.loop_indices: uv[l].uv = uv[l].uv * 2
+    for v in m.vertices:
+        if v.co.y > .24: d = math.hypot(v.co.x, v.co.z) / .195; v.co.y -= .006 * math.exp(-(d / .55) ** 2)   # hollowed by the blows
+    move(o, Matrix.Translation((0, 0, .12)) @ Matrix.Rotation(math.pi / 2, 4, 'X')); distances('block', o, (6500, 1500, 220))
+    # The crane over the fire: a forked stick, a long pole weighted at its butt, and a hook with notches. The tip of the pole is above the origin, the pole comes from +x.
+    tip, fork = Vector((0, 0, 1.18)), Vector((.86, 0, .92)); butt = fork + (fork - tip) * 1.16; butt.z = .035
+    line = [tip.lerp(butt, t) + Vector((-.05, 0, 0)) * (1 - t) + Vector((0, .02 * math.sin(t * 7), .03 * math.sin(t * math.pi))) for t in np.linspace(0, 1, 9)]
+    parts = branch(line, .0125, .0245, 4, 16, 7) + branch([(.865, .004, -.22), (.857, .002, .1), (.866, -.004, .45), (.862, .0, .72), (.868, .032, .85), (.873, .058, .95), (.878, .068, 1.03)], .0215, .0125, 9, 16, 4) + branch([(.862, .004, .66), (.864, -.012, .76), (.868, -.037, .87), (.866, -.056, .97), (.872, -.06, 1.05)], .0155, .011, 14, 14, 1)
+    distances('crane', join('crane', parts), (4200, 1100, 240))
+    parts = branch([(.004 * math.sin(t * 9), .006 * math.sin(t * 5), t * .66) for t in np.linspace(0, 1, 8)], .0078, .009, 21, 14, 3, tile=.3) + branch([(0, 0, .016), (.012, 0, .003), (.029, 0, .009), (.038, 0, .032)], .0082, .0045, 22, 12, 0, tile=.3)
+    for k in range(6): parts.append(tube([(.0015, .0065, .06 + k * .1), (.0065, .0070, .07 + k * .1), (.0125, .0070, .079 + k * .1)], [.0058, .0046, .0022], 8, 'split', None, .5))
+    distances('hanger', join('hanger', parts), (2600, 700, 160))
+    # Three pieces for the pile and the fire, lying along y with the heart to the left of the origin as before.
+    for k, (span, R, L, kind) in enumerate(((1.5, .112, .40, (0, 1)), (2.05, .088, .42, (1, 3)), (1.12, .124, .38, (3, 0)))): distances(f'split_{k}', cleft(f'split_{k}', 5 + k, span, Stem(20 + k, R, L, .05, .04, k % 2), 90, 46, 26, kind, 0, (-R * .55, 0, 0)), (4200, 1000, 160))
+    distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (1, 2)), (6000, 1300, 200))
+    distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (1, 2)), (4500, 1000, 160))
+    print('WOOD MODELS', flush=True)
+
+if 'look' in args:
+    clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; names = [a for a in args[args.index('look') + 2:]] or ['split_0', 'split_1', 'split_2', 'round', 'half', 'seat', 'block', 'crane']; sky(power=4.2)
+    for n in names:
+        was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{kit.out}/{n}.fbx'); new = [o for o in bpy.data.objects if o not in was]
+        for o in new: o.hide_render = not o.name.endswith('LOD0')
+        o = next(o for o in new if o.name.endswith('LOD0')); o.parent = None; was_ = o.matrix_world.copy(); lie = {'split_0': (-.75, -.35, .06, 0), 'split_1': (-.72, -.62, .06, .3), 'split_2': (-.45, -.5, .06, -.2), 'round': (.05, -.55, .1, .5), 'half': (.4, -.65, .02, -.9), 'seat': (0, .45, .14, 1.5), 'block': (.85, -.25, 0, 0), 'crane': (-1.3, 1.1, 0, 0)}[n]
+        o.matrix_world = Matrix.Translation(lie[:3]) @ Matrix.Rotation(lie[3], 4, 'Z') @ (Matrix.Rotation(-math.pi / 2 if n.startswith(('split', 'half')) else 0, 4, 'Y')) @ was_
+    dress(); shoot(folder + '/wood.jpg', (.1, -2.3, 1.5), (.05, -.1, .15), 44); shoot(folder + '/wood-near.jpg', (-.15, -1.25, .6), (-.3, -.4, .05), 40); shoot(folder + '/wood-block.jpg', (.6, -1.1, .95), (.82, -.25, .3), 40)
+print('WOOD DONE')

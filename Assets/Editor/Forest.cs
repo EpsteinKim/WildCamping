@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
-/// Imports the fir models made by Tools/make_trees.py and plants them on the terrain.
+/// Imports the trees made by Tools/make_wood.py and plants them on the terrain.
 public static class Forest
 {
     const int Rocks = 13;
@@ -13,14 +13,46 @@ public static class Forest
     public static DiffusionProfileSettings Leaves => AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(
         "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/FoliageDiffusionProfile.asset");
 
+    /// The light in needles: as Leaves, but without the four parts in a hundred that any leaf mirrors. Needles are darker than that shine, and a bough in the sun stood there as a grey rag.
+    static DiffusionProfileSettings Needles()
+    {
+        const string path = Art + "needles.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+        if (!profile)
+        {
+            AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(Leaves), path);
+            profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+            profile.indexOfRefraction = 1;
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssetIfDirty(profile);
+        }
+        return profile;
+    }
+
+    /// A profile works only when the scene's volume lists it.
+    public static void ListNeedles()
+    {
+        var profile = Needles();
+        foreach (var volume in Object.FindObjectsByType<UnityEngine.Rendering.Volume>())
+            if (volume.sharedProfile && volume.sharedProfile.TryGet<DiffusionProfileList>(out var list) && System.Array.IndexOf(list.diffusionProfiles.value, profile) < 0)
+            {
+                var all = new System.Collections.Generic.List<DiffusionProfileSettings>(list.diffusionProfiles.value) { profile };
+                list.diffusionProfiles.Override(all.ToArray());
+                EditorUtility.SetDirty(list);
+            }
+    }
+
+    /// 0..1, metres from the map's corner: a wood stands from 0.42 on.
+    public static float Wood(float x, float z) => Mathf.PerlinNoise(x / 190 + 40, z / 190 + 40) * 0.7f + Mathf.PerlinNoise(x / 45 + 90, z / 45 + 90) * 0.3f;
+
+    /// Deep in a wood stand tall firs, dead below; towards its edge, where light comes in, full ones with boughs to the ground, and young ones everywhere between. `dice`: 0..99.
+    public static int Kind(float wood, int dice) => dice < 22 ? 2 : dice < 22 + 78 * Mathf.Clamp01((wood - 0.48f) / 0.08f) ? 1 : 0;
+
     public static void Plant(Terrain ground, Vector3 camp)
     {
-        var bark = Surface("bark", "bark_d.jpg", "bark_n.jpg", false);
-        var twig = Surface("twig", "twig_d.png", "twig_n.jpg", true);
-        twig.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.72f)); // the scan is too lime in backlight
         var kinds = new List<TreePrototype>();
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c" })
-            kinds.Add(new TreePrototype { prefab = Tree(name, bark, twig, Card(name).near) });
+            kinds.Add(new TreePrototype { prefab = Tree(name) });
 
         foreach (var name in new[] { "dead_tree_trunk", "tree_stump_01" }) kinds.Add(new TreePrototype { prefab = Rock(name, name) });
         for (int i = 0; i < Rocks; i++) kinds.Add(new TreePrototype { prefab = Rock("rock_" + i, i < 6 ? "rock_moss_set_01" : "rock_moss_set_02") });
@@ -36,7 +68,7 @@ public static class Forest
                 float R() => (float)rng.NextDouble();
                 float px = x + (R() - 0.5f) * step, pz = z + (R() - 0.5f) * step, u = px / Landscape.Size, v = pz / Landscape.Size;
                 float y = data.GetInterpolatedHeight(u, v) + Landscape.Bottom, roll = R();
-                float wood = Mathf.PerlinNoise(px / 190 + 40, pz / 190 + 40) * 0.7f + Mathf.PerlinNoise(px / 45 + 90, pz / 45 + 90) * 0.3f;
+                float wood = Wood(px, pz);
                 float treeLine = Mathf.Clamp01((430 + wood * 120 - y) / 160);
                 float density = Mathf.Clamp01((wood - 0.4f) / 0.18f) * 0.8f * treeLine + 0.012f * treeLine;
                 float steep = data.GetSteepness(u, v), fromCamp = new Vector2(px - Landscape.Size / 2 - camp.x, pz - Landscape.Size / 2 - camp.z).magnitude;
@@ -52,7 +84,7 @@ public static class Forest
                 }
                 // Shorter towards the tree line and at the edge of a wood.
                 float size = Mathf.Lerp(0.55f, 1.25f, R() * 0.5f + Mathf.Clamp01((wood - 0.42f) * 3) * 0.5f) * Mathf.Lerp(0.5f, 1, treeLine);
-                Add(rng.Next(3), size * (0.9f + R() * 0.2f), size);
+                Add(Kind(wood, rng.Next(100)), size * (0.9f + R() * 0.2f), size);
 
                 void Add(int kind, float wide, float high) => trees.Add(new TreeInstance
                 {
@@ -68,17 +100,58 @@ public static class Forest
         var firs = new[] { "fir_a", "fir_b", "fir_c" };
         forest.cards = System.Array.ConvertAll(firs, f => AssetDatabase.LoadAssetAtPath<Mesh>(World + f + "_card.asset"));
         forest.farSkins = System.Array.ConvertAll(firs, f => Card(f).far);
+        ListNeedles();
         Debug.Log("TREES " + trees.Count);
 
         var cover = new GameObject("Ground cover").AddComponent<GroundCover>();
         cover.ground = ground;
-        var blades = new[] { Soft("grass_medium_01"), Soft("grass_medium_02") };
+        cover.plants = Plants();
+    }
+
+    /// What GroundCover grows before the flowers: short turf, taller grass with last year's stalks, thin grass for borders and woods, two ferns.
+    public static GroundCover.Plant[] Plants()
+    {
+        var blades = new[] { Soft("turf") };
         var fern = new[] { Soft("fern_02") };
-        cover.plants = new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
+        return new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }
 
     /// The far picture of a fir: with wind for the single trees, without for the merged cells.
-    public static (Material near, Material far) Card(string fir) => (Surface(fir + "_card", fir + "_card.png", null, true), Surface(fir + "_far", fir + "_card.png", null, true));
+    public static (Material near, Material far) Card(string fir)
+    {
+        var near = Surface(fir + "_card", fir + "_card.png", null, true);
+        if (!fir.StartsWith("alder")) return (near, Surface(fir + "_far", fir + "_card.png", null, true));
+        // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
+        near.shader = Shader.Find("HDRP/Lit");
+        near.SetFloat("_MaterialID", 5);
+        Thin(near);
+        HDMaterial.ValidateMaterial(near);
+        near.shader = Shader.Find("WildCamping/Foliage");
+        near.EnableKeyword("_CARD");
+        return (near, null); // none stands beyond the reach of single trees
+    }
+
+    /// Alder leaves, near and on the card: thinner than a bough of needles, but only the sun shines through a crown. With all of the sky's light from behind they glowed after sunset (LeafLight.hlsl).
+    static void Thin(Material m)
+    {
+        m.SetFloat("_Thickness", 0.4f);
+        m.SetFloat("_ATDistance", 0.15f);
+    }
+
+    /// Bark and leaves of a tree, as its model names them.
+    static Material Skin(string name)
+    {
+        bool leaf = name.EndsWith("_leaf");
+        string picture = leaf ? name[..^5] : name;
+        var m = Surface(name, picture + (leaf ? "_d.png" : "_d.jpg"), picture + "_n.jpg", leaf);
+        // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
+        if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
+        else m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
+        if (picture == "leafy") Thin(m);
+        if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
+        if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
+        return m;
+    }
 
     static Material Soft(string name)
     {
@@ -146,11 +219,17 @@ public static class Forest
             m.SetFloat("_Thickness", 0.6f);
             HDMaterial.SetDiffusionProfile(m, Leaves);
         }
+        if (name.EndsWith("_bark"))
+        {
+            // Dry bark is dull. HDRP mirrors the sky at grazing angles however rough a thing is, and after sunset the trunks stood white.
+            m.SetFloat("_MaterialID", 4);
+            m.SetColor("_SpecularColor", Color.black);
+        }
         // HDRP only derives keywords for its own shaders, so set up as Lit and then swap.
-        // The card pictures hold the bare scan colour, the near needles are toned down: match them, or far woods glow lime at noon.
+        // The card pictures are toned by Tools/make_fir_cards.py to look like the near trees.
         if (name.EndsWith("_card") || name.EndsWith("_far"))
         {
-            m.SetColor("_BaseColor", new Color(0.6f, 0.64f, 0.62f));
+            m.SetColor("_BaseColor", Color.white);
             // No shine: the flat card faces up and is seen edge-on, where any surface mirrors the sky and the sun and the green turns grey.
             m.SetFloat("_MaterialID", 4);
             m.SetColor("_SpecularColor", Color.black);
@@ -168,71 +247,12 @@ public static class Forest
         var importer = (TextureImporter)AssetImporter.GetAtPath(file);
         importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
         importer.alphaIsTransparency = cutout;
-        importer.mipMapsPreserveCoverage = cutout;
-        importer.alphaTestReferenceValue = 0.4f;
+        if (cutout) importer.anisoLevel = 4; // sprays seen edge-on ran into streaks
+        importer.mipMapsPreserveCoverage = false; // Sift.hlsl shows as much of a leaf as its alpha says: with coverage kept, far needles ran together into plates with holes
         importer.wrapMode = cutout || file.Contains("_card") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-        if (file.Contains("fir_") && file.EndsWith("_card.png")) (importer.mipmapFilter, importer.mipMapBias) = (TextureImporterMipFilter.KaiserFilter, -0.5f); // far crowns keep their boughs
+        if (cutout) (importer.mipmapFilter, importer.mipMapBias) = (TextureImporterMipFilter.KaiserFilter, file.EndsWith("_card.png") ? -0.5f : -0.9f); // the picture is drawn smaller than the screen and pieced together over frames: needles finer than its pixels still show
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
-    }
-
-    /// For the shadow: every other twig, enlarged to shade as much as everything did, a plain tube for the trunk, and the few longest branches: the others lie in the shade of the twigs, and were most of the triangles.
-    static Mesh Shade(string name, Mesh full, int twigs)
-    {
-        var mesh = Object.Instantiate(full);
-        mesh.name = name + "_shadow";
-        var points = mesh.vertices;
-        for (int part = 0; part < mesh.subMeshCount; part++)
-        {
-            var faces = mesh.GetTriangles(part);
-            if (part != twigs && faces.Length > 900 && faces.Min(i => points[i].y) < 0.5f)
-            {
-                // The trunk: a plain tube through its middle.
-                const int Rings = 24, Sides = 6;
-                var up = faces.Distinct().Select(i => points[i]).OrderBy(p => p.y).ToArray();
-                int first = points.Length;
-                points = points.Concat(Enumerable.Range(0, Rings).SelectMany(k =>
-                {
-                    var slice = up[(up.Length * k / Rings)..(up.Length * (k + 1) / Rings)];
-                    var mid = slice.Aggregate((a, b) => a + b) / slice.Length;
-                    float thick = slice.Average(p => new Vector2(p.x - mid.x, p.z - mid.z).magnitude);
-                    mid.y = k == 0 ? up[0].y : k == Rings - 1 ? up[^1].y : mid.y;
-                    return Enumerable.Range(0, Sides).Select(s => mid + Quaternion.Euler(0, s * 360f / Sides, 0) * Vector3.forward * thick);
-                })).ToArray();
-                mesh.vertices = points;
-                mesh.SetTriangles(Enumerable.Range(0, (Rings - 1) * Sides).SelectMany(q =>
-                {
-                    int a = first + q, b = first + q / Sides * Sides + (q + 1) % Sides;
-                    return new[] { a, a + Sides, b, b, a + Sides, b + Sides };
-                }).ToArray(), part);
-                continue;
-            }
-            // Pieces that hang together, seams in the picture aside.
-            var root = Enumerable.Range(0, points.Length).ToArray();
-            int Root(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
-            for (int i = 0; i < faces.Length; i += 3) { root[Root(faces[i])] = Root(faces[i + 1]); root[Root(faces[i + 1])] = Root(faces[i + 2]); }
-            if (part != twigs)
-            {
-                var first = new Dictionary<Vector3, int>();
-                foreach (int i in faces) if (!first.TryAdd(points[i], i)) root[Root(i)] = Root(first[points[i]]);
-            }
-            var pieces = faces.Distinct().GroupBy(Root).Select(g =>
-            {
-                var box = new Bounds(points[g.First()], Vector3.zero);
-                foreach (int i in g) box.Encapsulate(points[i]);
-                return (key: g.Key, all: g.ToArray(), box);
-            }).ToArray();
-            pieces = part == twigs ? pieces.Where((_, n) => n % 2 == 0).ToArray() : pieces.OrderByDescending(p => p.box.size.magnitude).Take((pieces.Length + 39) / 40).ToArray();
-            if (part == twigs) foreach (var p in pieces) foreach (int i in p.all) points[i] = p.box.center + (points[i] - p.box.center) * 1.55f;
-            var kept = pieces.Select(p => p.key).ToHashSet();
-            mesh.SetTriangles(faces.Where((_, at) => kept.Contains(Root(faces[at / 3 * 3]))).ToArray(), part);
-        }
-        mesh.vertices = points;
-        mesh.Optimize();
-        mesh.RecalculateBounds();
-        Debug.Log($"SHADOW {name}: {full.triangles.Length / 3} to {mesh.triangles.Length / 3} triangles");
-        AssetDatabase.CreateAsset(mesh, World + name + "_shadow.asset");
-        return mesh;
     }
 
     /// The same card cut close to the tree in its picture: the empty corners cost as much to draw as needles do.
@@ -295,32 +315,27 @@ public static class Forest
     /// The model melts into the card over the last 15 % of its distance (about 10 m): both are drawn there, so no wider. The GPU resident drawer knows no fading over time.
     public const float CardFade = 0.12f;
 
-    static GameObject Tree(string name, Material bark, Material twig, Material card)
+    /// A tree from Tools/make_wood.py (fir_a, fir_b, fir_c, alder_a, alder_b, alder_c) as a prefab with a trunk to walk into. It stands with its foot at the ground, may be turned and scaled, and draws itself light with the distance.
+    /// The same without the trunk's collider is saved as World/<name>_look.
+    public static GameObject Tree(string name)
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(Art + name + ".fbx");
         if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = { 1.1f, 0.42f, 0.17f, 0.002f };
+        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.025f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer; there are few of them, and side by side against dark firs their crossed cards look folded down the middle, so the 1200 triangles of the third model reach to the camp
+        MeshRenderer shade = null;
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {
-            var mats = r.sharedMaterials;
-            for (int i = 0; i < mats.Length; i++)
-                mats[i] = mats[i].name.Contains("card") ? card : mats[i].name.Contains("twig") ? twig : bark;
-            r.sharedMaterials = mats;
+            r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m.name.Contains("card") ? Card(name).near : Skin(m.name));
+            if (r.name.EndsWith("_shadow")) { shade = r; continue; }
             int level = r.name[^1] - '0';
             lods[level] = new LOD(until[level], new Renderer[] { r });
         }
         var flat = lods[3].renderers[0].GetComponent<MeshFilter>();
         flat.sharedMesh = Snug(name, flat.sharedMesh);
         // One light mesh casts the shadow at all three near levels: every tree is drawn again in each of the four shadow maps.
-        var caster = new GameObject("shadow", typeof(MeshFilter), typeof(MeshRenderer));
-        caster.transform.SetParent(lods[2].renderers[0].transform, false);
-        caster.transform.SetParent(model.transform, true);
-        var shade = caster.GetComponent<MeshRenderer>();
-        shade.sharedMaterials = lods[2].renderers[0].sharedMaterials;
         shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-        caster.GetComponent<MeshFilter>().sharedMesh = Shade(name, lods[2].renderers[0].GetComponent<MeshFilter>().sharedMesh, System.Array.IndexOf(shade.sharedMaterials, twig));
         for (int i = 0; i < 3; i++)
         {
             lods[i].renderers[0].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -333,9 +348,9 @@ public static class Forest
         group.RecalculateBounds();
         PrefabUtility.SaveAsPrefabAsset(model, World + name + "_look.prefab");
         var trunk = model.AddComponent<CapsuleCollider>();
-        trunk.radius = 0.22f;
+        trunk.radius = name.StartsWith("alder") ? 0.35f : 0.22f; // several stems from one root
         trunk.height = 12;
-        trunk.center = Vector3.up * 6;
+        trunk.center = Vector3.up * trunk.height / 2;
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, World + name + ".prefab");
         Object.DestroyImmediate(model);
         return prefab;

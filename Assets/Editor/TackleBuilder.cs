@@ -18,6 +18,8 @@ public static class TackleBuilder
     {
         made.Clear();
         player.GetComponent<Angler>().tackle = Models();
+        // The three rods of Tools/make_rods.py (RodBuilder), as the angler holds them: float, lure, fly. Missing, the old drawn blank stays.
+        player.GetComponent<Angler>().rods = RodBuilder.Ways.Select(w => AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray();
         player.GetComponent<Angler>().cordSkin = Cord();
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap(), Feather(), Hair() }).ToArray();

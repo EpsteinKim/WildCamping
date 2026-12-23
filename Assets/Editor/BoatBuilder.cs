@@ -309,10 +309,13 @@ public static class BoatBuilder
         var wood = Skin("boat_wood", "boat_wood", new Color(0.62f, 0.5f, 0.4f)); // oiled once
         var thwarts = Skin("boat_thwarts", "boat_wood", Color.white);
         var floor = Skin("boat_floor", "boat_wood", new Color(0.8f, 0.84f, 0.88f));
+        // Shafts are planed round and rubbed smooth by hands.
+        var shaft = Skin("boat_oar", "boat_wood", new Color(0.86f, 0.77f, 0.64f));
+        AssetDatabase.LoadAssetAtPath<Material>(shaft).SetFloat("_NormalScale", 0.25f);
         var iron = World + "iron.mat";
         var leather = Skin("boat_leather", "boat_wood", new Color(0.16f, 0.09f, 0.055f));
         CampBuilder.Skin("cord", "cord", Color.white, 1);
-        return n => n switch { "boat_paint" => paint, "boat_wood" => wood, "boat_iron" => iron, "leather" => leather, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
+        return n => n switch { "boat_paint" => paint, "boat_wood" => wood, "oar_wood" => shaft, "boat_iron" => iron, "leather" => leather, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
     }
 
     static string Skin(string name, string picture, Color tint)

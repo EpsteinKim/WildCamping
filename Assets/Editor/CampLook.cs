@@ -39,8 +39,9 @@ public static class CampLook
         Object.FindAnyObjectByType<Pot>().Begin();
         typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Object.FindAnyObjectByType<Boat>(), null);
         var skins = BoatBuilder.Skins();
-        foreach (var r in Object.FindAnyObjectByType<Boat>().GetComponentsInChildren<MeshRenderer>().Where(r => r.name.Contains("_LOD")))
-            r.sharedMaterials = r.sharedMaterials.Select(m => AssetDatabase.LoadAssetAtPath<Material>(skins(m.name switch { "iron" => "boat_iron", "boat_leather" => "leather", var n => n }))).ToArray();
+        foreach (var file in new[] { "boat", "oar" }) foreach (var made in AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Boat/{file}.fbx").GetComponentsInChildren<MeshRenderer>())
+            foreach (var r in Object.FindAnyObjectByType<Boat>().GetComponentsInChildren<MeshRenderer>().Where(r => r.name == made.name && r.name.Contains("_LOD")))
+                r.sharedMaterials = made.sharedMaterials.Select(m => AssetDatabase.LoadAssetAtPath<Material>(skins(m.name))).ToArray();
         var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
         cam.targetTexture = rt;

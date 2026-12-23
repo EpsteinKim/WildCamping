@@ -125,10 +125,10 @@ for s in (-1, 1):
     rings = []
     for i, p in enumerate(path):
         d = path[min(i + 1, 25)] - path[max(i - 1, 0)]; d /= np.linalg.norm(d); w = np.array([d[2], 0, -d[0]]); w /= np.linalg.norm(w)
-        rings.append([(p + w * x + np.array([0, y, 0])) * side for x, y in ((-.03, -.02), (.028, -.024), (.032, .008), (.024, .016), (-.026, .016), (-.03, .01))])
+        rings.append([(p + w * x + np.array([0, y, 0])) * side for x, y in ((-.038, -.02), (.028, -.024), (.032, .008), (.024, .016), (-.034, .016), (-.038, .01))])
     b.loft(rings, 'boat_wood')
     for z in np.arange(-1.6, 1.5, .29):  # ribs
-        us = np.linspace(.02, .97, 16); rings = []
+        us = np.linspace(.02, 1, 16); rings = []
         for u in us:
             p, q = skin(z, u, -SKIN), skin(z, u, -SKIN - .018); rings.append([np.array([c[0], c[1], z + w]) * side for c, w in ((p, -.013), (p, .013), (q, .011), (q, -.011))])
         b.loft(rings, 'boat_wood')
@@ -153,10 +153,10 @@ for i in range(-2, 3):
     fits = [z for z in np.linspace(-1.75, 1.2, 60) if inside(z, FLOOR - .018) > abs(i) * .115 + .062]; b.board((i * .115, FLOOR - .009, fits[0]), (i * .115, FLOOR - .009, fits[-1]), (.105, 0, 0), (0, .018, 0), 'planks_grey')
 for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):  # thwarts
     for k in range(n):
-        zz = z + (k - (n - 1) / 2) * .135; ring = [np.array([0, y - .014 + .028 * j, zz + .128 * i]) for i, j in CHAMFER(.128, .028)]; b.loft([[q * (0, 1, 1) + np.array([(inside(q[2], q[1]) + .005) * e, 0, 0]) + rng.normal(0, .0012, 3) * (abs(e) < 1) for q in ring] for e in (-1, -.5, 0, .5, 1)], 'planks_warm')   # cut to the slope of the planking
+        zz = z + (k - (n - 1) / 2) * .135; ring = [np.array([0, y - .014 + .028 * j, zz + .128 * i]) for i, j in CHAMFER(.128, .028)]; b.loft([[q * (0, 1, 1) + np.array([(inside(q[2], q[1]) + .0115) * e, 0, 0]) + rng.normal(0, .0012, 3) * (abs(e) < 1) for q in ring] for e in (-1, -.5, 0, .5, 1)], 'planks_warm', plank=PLANK[int(k * 2 + (z + 2) * 2) % 5])   # cut to the slope of the planking
 for s in (-1, 1):   # the risers they rest on run along the ribs
     b.loft([[np.array([(inside(z, h + .034 * j) - .018 - .020 * (.5 - i)) * s, h + .034 * j, z]) for i, j in CHAMFER(.02, .034)] for z in np.linspace(-1.78, 1.3, 16) for h in [np.interp(z, (.2, 1.0), (.152, .172)) - .017]], 'boat_wood')
-for z, y in ((-1.5, .18), (-.15, .18), (1.1, .2)):   # a grown knee holds each end of a thwart to the side
+for z, y in ((-.15, .18), (1.1, .2)):   # a grown knee holds each end of a thwart to the side
     for s in (-1, 1):
         wall = lambda h: inside(z, h) - .014; foot, corner, arm = np.array([wall(y) - .17, y - .002]), np.array([wall(y), y - .002]), np.array([wall(y + .105), y + .105]); bend = corner + (-.03, .032); rings = []
         for t in np.linspace(0, 1, 11):
@@ -164,8 +164,14 @@ for z, y in ((-1.5, .18), (-.15, .18), (1.1, .2)):   # a grown knee holds each e
             rings.append([np.array([c[0] * s, c[1], z + w]) for c, w in ((o_, -.013), (o_, .013), (q, .011), (q, -.011))])
         b.loft(rings, 'boat_wood')
 b.tube([(0, FLOOR, -.15), (0, .155, -.15)], .022, 'boat_wood', 8)  # post under the middle thwart
-coil = [(.02 + (.15 - .0005 * i) * math.cos(i * .42), FLOOR + .012 + .0011 * i, .72 + (.15 - .0005 * i) * math.sin(i * .42) * .8) for i in range(62)]
-b.tube(coil + [(.1, .05, .95), (.03, .2, 1.28), (.02, .36, 1.6), (0, sheer(1.85) - .01, 1.86)], .0085, 'rope', 8)
+wander = lambda i, q: .5 * math.sin(i * .137 + q) + .5 * math.sin(i * .071 + 2.3 * q)   # loops dropped by hand: none lies on the one below
+coil = [(.02 + .022 * wander(i, 1) + (.145 + .028 * wander(i, 4)) * math.cos(i * .42), FLOOR + .012 + .0008 * i + .004 * (1 + wander(i, 6)), .72 + .025 * wander(i, 2.5) + (.12 + .02 * wander(i, 5)) * math.sin(i * .42)) for i in range(62)]
+def slack(points, n):
+    P = np.array([points[0], *points, points[-1]], float); out_ = []
+    for i in range(1, len(P) - 2):
+        for t in np.arange(n) / n: a, b_, c, d = P[i - 1:i + 3]; out_.append(tuple(.5 * (2 * b_ + (c - a) * t + (2 * a - 5 * b_ + 4 * c - d) * t * t + (3 * b_ - a - 3 * c + d) * t ** 3)))
+    return out_ + [tuple(P[-1])]
+b.tube(coil[:-1] + slack([coil[-1], (.12, FLOOR + .02, .93), (.05, -.052, 1.1), (-.03, -.04, 1.28), (.0, .02, 1.48), (.012, .13, 1.66), (.005, .28, 1.8), (0, sheer(1.85) - .01, 1.86)], 4), .0085, 'rope', 8)
 b.tube([(.03 * math.cos(a), sheer(1.84) - .02 + .03 * math.sin(a), 1.87) for a in np.linspace(0, 6.1, 12)], .005, 'boat_iron', 6)
 hull = b.done('boat_LOD0')
 
@@ -213,7 +219,7 @@ export('boat', [hull, lod(hull, 'boat_LOD1', 3500), lod(hull, 'boat_LOD2', 600),
 
 # ---------------------------------------------------------------- the oar: origin where it lies in the rowlock, blade to +z and upright
 o = Solid()
-o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'boat_wood', 20)
+o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'oar_wood', 20)
 o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 20)
 half = lambda z: np.interp(z, (1.36, 1.48, 1.68, 1.96, 2), (.018, .052, .066, .064, .052))
 o.loft([[np.array([x, y * half(z), z]) for x, y in ((.0055, -.92), (.0085, 0), (.0055, .92), (0, 1), (-.0055, .92), (-.0085, 0), (-.0055, -.92), (0, -1))] for z in np.linspace(1.36, 2, 12)], 'boat_paint')
@@ -227,7 +233,7 @@ if 'look' in args:
             if o.name.endswith('LOD0'): w = o.matrix_world.copy(); o.parent = None; o.matrix_world = kit.Matrix.Translation(at) @ w
     for m in bpy.data.materials:
         if m.name == 'rope': m.name = 'cord'
-    kit.dress({'planks_warm': ('boat_wood', (1.1, 1.05, 1), 1), 'planks_grey': ('boat_wood', (.8, .84, .88), 1), 'boat_wood': ('boat_wood', (.62, .5, .4), 1), 'boat_iron': (None, (.12, .07, .045), .4), 'leather': (None, (.05, .03, .02), .45), 'cord': (None, (.3, .24, .16), .1)})
+    kit.dress({'planks_warm': ('boat_wood', (1.1, 1.05, 1), 1), 'planks_grey': ('boat_wood', (.8, .84, .88), 1), 'boat_wood': ('boat_wood', (.62, .5, .4), 1), 'oar_wood': ('boat_wood', (1, .85, .66), 1), 'boat_iron': (None, (.12, .07, .045), .4), 'leather': (None, (.05, .03, .02), .45), 'cord': (None, (.3, .24, .16), .1)})
     for m in bpy.data.materials:   # the second layer as the game lays it on
         if m.name.split('.')[0] in ('boat_paint', 'boat_wood', 'planks_warm', 'planks_grey'):
             t = m.node_tree; b_ = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); uv = t.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UV2'; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(out + '/boat_worn.png', check_existing=True); i.image.colorspace_settings.name = 'Non-Color'; i.image.alpha_mode = 'CHANNEL_PACKED'; t.links.new(uv.outputs[0], i.inputs[0]); sep = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(i.outputs[0], sep.inputs[0])

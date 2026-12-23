@@ -216,7 +216,9 @@ public class GroundCover : MonoBehaviour
                     else if (kind < 0 && wild.NextDouble() < 0.4f * light && paint[b, a, 0] + paint[b, a, 1] > 0.6f) (kind, size) = (pick < 0.5f ? 3 : 4, 0.35f + 0.95f * roll * roll);
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
-                    bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2));
+                    bool open = true; // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
+                    var foot = Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2);
+                    for (int n = 0; n < 9; n++) open &= !bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * 2);
                     if (!open || paint[b, a, 0] + paint[b, a, 1] < 0.6f) { }
                     else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     // Cushions raise the rim of a carpet. Shrubs stand close in patches, on moss and beside it, where some light falls.

@@ -27,7 +27,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(1.15, 0.9, 0.5);
     float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
     // Under firs it is brown with rotten needles, and at the rim they lie on it instead of straw.
-    float3 rotten = surfaceData.baseColor * lerp(float3(0.24, 0.175, 0.13), float3(0.29, 0.232, 0.185), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8));
+    float3 rotten = surfaceData.baseColor * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8));
     soil = lerp(soil, rotten, input.color.a);
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));

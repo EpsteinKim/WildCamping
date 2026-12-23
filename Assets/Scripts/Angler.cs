@@ -827,10 +827,10 @@ public partial class Angler : MonoBehaviour
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
         // over the lure; and the reel and the winding hand come into view at the lower middle.
         float aside = Mathf.SmoothStep(0, 1, retrieving);
-        at += new Vector3(-0.02f, 0.03f, 0) * aside; // the hand up a little, so that reel and winding hand stay whole in the lower middle of the view
+        at += new Vector3(-0.03f, -0.01f, 0.01f) * aside; // the reel leans over to the winding hand: with it upright the elbow has to stand out and the forearm lies across the view
         // Walking, the arm is drawn in and gives with the steps: lowest a moment after the foot comes down, over to the side of the foot that carries, the tip after the hand.
         at += new Vector3(0.009f * Mathf.Sin((stride - 0.1f) * Mathf.PI), -0.02f - 0.010f * Mathf.Cos((stride - 0.12f) * 2 * Mathf.PI), -0.025f) * walking;
-        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 30 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + 14 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 22 * aside + Drift(4) * 1.6f, -12 * side + 8 * aside));
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + 14 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 11 * aside + Drift(4) * 1.6f, -12 * side - 38 * aside));
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {

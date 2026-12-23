@@ -91,7 +91,7 @@ public class Flask : Chore
         bool away = act == Act.Away;
         float pour = act == Act.Pour ? Ease(0.7f, 1.15f, t) * (1 - Ease(1.9f, 2.3f, t)) : 0, drink = act == Act.Sip ? Ease(0, 0.55f, t) * (1 - Ease(1.1f, 1.6f, t)) : 0;
         var rest = new Vector3(-0.07f, -0.2f, 0.36f);
-        cupHeld.Hold(dt, away ? new Vector3(-0.2f, -0.7f, 0.3f) : Vector3.Lerp(rest, new Vector3(0, -0.125f, 0.125f), drink), Quaternion.Euler(-48 * drink * (1.3f - 0.3f * left), 0, 0), 1 - drink * 0.9f);
+        cupHeld.Hold(dt, away ? new Vector3(-0.2f, -0.7f, 0.3f) : Vector3.Lerp(rest, new Vector3(0, -0.15f, 0.2f), drink), Quaternion.Euler(-48 * drink * (1.3f - 0.3f * left), 0, 0), 1 - drink * 0.9f);
         if (act == Act.Pour)
         {
             bool leaves = t > 2.3f;

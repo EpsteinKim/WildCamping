@@ -10,7 +10,7 @@ public static class Ink
     /// Set by the Guide, whose reference keeps the shader in the build. Without it words stand alone.
     public static Shader Paint;
     public static readonly Color White = new(1, 0.98f, 0.94f), Warm = new(1, 0.8f, 0.42f);
-    static readonly Color Dark = new(0.03f, 0.025f, 0.02f);
+    static readonly Color Dark = new(0.004f, 0.003f, 0.002f); // so dark that it stays so where the screen takes it for light and not for paint: 0.03 came out grey, and was lost on stones at dusk
 
     class Words { public readonly List<UIVertex> corners = new(); public float wide; }
 
@@ -86,7 +86,7 @@ public static class Ink
         if (alpha <= 0.01f || !Ready(Icon.Back)) return;
         float cap = high * 0.9f, x = middle.x - wide / 2, y = middle.y - high * 0.9f, tall = high * 1.8f;
         GL.Begin(GL.QUADS);
-        GL.Color(new Color(Dark.r, Dark.g, Dark.b, alpha));
+        GL.Color(new Color(Dark.r, Dark.g, Dark.b, Mathf.Min(1, alpha * 1.25f)));
         Part(x - cap, x, 0, 0.5f);
         Part(x, x + wide, 0.5f, 0.5f);
         Part(x + wide, x + wide + cap, 0.5f, 1);
@@ -123,7 +123,7 @@ public static class Ink
     }
 
     /// A line through the points, whole or in pieces `piece` long with as much between them.
-    public static void Stroke(List<Vector2> points, float thick, Color colour, float piece = 0)
+    public static void Stroke(IReadOnlyList<Vector2> points, float thick, Color colour, float piece = 0)
     {
         if (colour.a <= 0.01f || points.Count < 2 || !Ready(Icon.Dash)) return;
         GL.Begin(GL.QUADS);
@@ -188,7 +188,7 @@ public static class Ink
                     Icon.Dash => Line(p, new(0, -0.6f), new(0, 0.6f)) - 0.16f,
                     _ => 0,
                 };
-                float a = icon == Icon.Back ? Mathf.SmoothStep(1, 0, p.magnitude) : Mathf.Clamp01(0.5f - far * n / 2);
+                float a = icon == Icon.Back ? Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.3f, 1, p.magnitude)) : Mathf.Clamp01(0.5f - far * n / 2);
                 dots[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
             }
         look.SetPixels32(dots);

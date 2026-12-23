@@ -22,7 +22,7 @@ public partial class Guide : MonoBehaviour
     readonly Stack<Spot> spare = new();
 
     /// Metres: nearer than this a thing is outlined and needs no mark, usable things are outlined within, looking round reaches.
-    const float Near = 7, Hand = 6, Far = 40, Arm = 2.7f, ReadOut = 3, Lasts = 0.2f, Behind = 0.3f; // seconds a glow is asked for, twice as long as until it is asked again; how strongly hidden parts show while looking round
+    const float Near = 7, Hand = 6, Far = 40, Wide = 14, Arm = 2.7f, ReadOut = 3, Lasts = 0.2f, Behind = 0.3f; // seconds a glow is asked for, twice as long as until it is asked again; how strongly hidden parts show while looking round
 
     Transform eye;
     Camera cam;
@@ -201,7 +201,7 @@ public partial class Guide : MonoBehaviour
         }
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
@@ -293,6 +293,7 @@ public partial class Guide : MonoBehaviour
     /// What can be used, near by; everything useful while looking round.
     public void Outline(bool all)
     {
+        Glow.Eye = eye.position;
         if (all)
         {
             Useful(Far);
@@ -301,6 +302,8 @@ public partial class Guide : MonoBehaviour
             return;
         }
         if (Busy) return;
+        // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
+        if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         Useful(Hand);
         if (Under() is { } spot) Glow.Show(spot, Glow.Bright, Lasts);
         else
@@ -317,6 +320,17 @@ public partial class Guide : MonoBehaviour
             if (Ahead(u) < 0.7f) continue;
             if (n6++ > 5) break;
             Light(u, new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, Glow.Warm.a * Mathf.InverseLerp(Hand, Hand - 2, u.far)), true);
+        }
+    }
+
+    /// The thing the task is about, when it stands in sight of here.
+    CampSpot Wanted
+    {
+        get
+        {
+            if (goalAt is not { } at || (at - eye.position).sqrMagnitude > Wide * Wide) return null;
+            foreach (var t in things) if (t && t.isActiveAndEnabled && (t.transform.position - at).sqrMagnitude < 0.5f) return t;
+            return null;
         }
     }
 
@@ -516,17 +530,17 @@ public partial class Guide : MonoBehaviour
         foreach (var s in spots)
         {
             var to = s.at - transform.position;
-            if (Flat(to).magnitude < (s.goal || s.own ? Near : 25)) continue;
+            if (Flat(to).magnitude < (s.goal ? 4 : s.own ? Near : 25)) continue;
             float px = X(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             if (s.goal || s.own) px = Mathf.Clamp(px, wide / 2 - half, wide / 2 + half);
             Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, new Vector2(px, y + text * 1.05f), text * (s.goal ? 0.62f : 0.45f), Fade(s.goal ? Ink.Warm : Ink.White, s.goal || s.own ? alpha : Edge(px) * 0.8f));
         }
     }
 
-    /// Room for words that wide about a middle: there, or moved up or down by a row or two when others stand there already; null when it is all taken.
+    /// Room for words that wide about a middle: there, or moved up or down by some rows when others stand there already; null when it is all taken.
     Vector2? Room(Vector2 middle, float wide, float text)
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 9; i++)
         {
             float off = (i + 1) / 2 * (i % 2 == 1 ? -1 : 1) * text * 1.9f;
             var box = new Rect(middle.x - wide / 2 - text * 0.6f, middle.y + off - text * 0.9f, wide + text * 1.2f, text * 1.8f);
@@ -545,10 +559,10 @@ public partial class Guide : MonoBehaviour
         float far = Flat(s.at - transform.position).magnitude;
         bool now = s.name == called && calledAge < 12, first = s.goal || s.own || now;
         // The camp and the boat are seen as soon as one is near them.
-        float alpha = (first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
+        float alpha = (s.goal ? Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
         if (alpha <= 0) return;
         float text = high / 50, rim = high * 0.07f;
-        var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * Mathf.Lerp(1.6f, 4, far / 200));
+        var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * (far < 16 ? Mathf.Lerp(0.6f, 1.6f, (far - 4) / 12) : Mathf.Lerp(1.6f, 4, far / 200)));
         float scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2), ahead = -v.z;
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
@@ -601,6 +615,7 @@ public partial class Guide : MonoBehaviour
 
     readonly List<Rect> taken = new();
     readonly HashSet<string> placed = new(); // places whose name is on the screen
+    readonly Vector2[] ends = new Vector2[2];
     const int Names_ = 14; // more of them nobody reads
     readonly List<(string name, Vector3 at)> told = new();
 
@@ -609,6 +624,7 @@ public partial class Guide : MonoBehaviour
     {
         float text = high / 54, scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
         told.Clear();
+        if (Wanted is { } first) One(Name(first), first.transform.position); // before what only happens to be nearer
         foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at);
         foreach (var u in useful) One(u.name, u.at);
         void One(string name, Vector3 at)
@@ -620,6 +636,8 @@ public partial class Guide : MonoBehaviour
             var p = new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale - text);
             float w = Ink.Wide(name, text);
             if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || Room(p, w, text) is not { } free) return;
+            // Moved out of the way of another: a thin line says whose it is.
+            if (free != p) { ends[0] = free + new Vector2(0, free.y < p.y ? text * 0.7f : -text * 0.7f); ends[1] = p + new Vector2(0, free.y < p.y ? text : -text * 0.4f); Ink.Stroke(ends, high / 900, Fade(Ink.White, look * 0.7f)); }
             p = free;
             told.Add((name, at));
             Ink.Back(p, w, text * 1.5f, 0.55f * look);

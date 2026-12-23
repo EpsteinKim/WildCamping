@@ -23,6 +23,7 @@ public static class WalkCheck
     static Guide guide;
     static Hands hands;
     static float clock;
+    static bool inHand;
 
     static object Of(object on, string field) => on.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(on);
     static void Call(object on, string what) => on.GetType().GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(on, null);
@@ -46,8 +47,11 @@ public static class WalkCheck
         camper.fire.Begin();
         Object.FindAnyObjectByType<Pot>().Begin();
         Call(Object.FindAnyObjectByType<Boat>(), "Awake"); // the rower holds its oars
+        Call(player.GetComponent<Rods>(), "Awake");
         angler.bot = true;
         Call(angler, "Start");
+        typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, null); // the animals are not awake here
+        inHand = true;
         camper.Begin();
         hands.Setup();
         GuideBuilder.Survey(player.GetComponent<SketchMap>());
@@ -65,6 +69,7 @@ public static class WalkCheck
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             camper.Tick(Dt, use, turn, 0, false);
             if (angler.enabled) angler.Tick(Dt);
+            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
             guide.Step(Dt);
             if (Words && Words.enabled) Words.Tick(Dt);
@@ -133,7 +138,7 @@ public static class WalkCheck
 
     public static void Fishing()
     {
-        Begin(10);
+        Begin(Day.Start);
         var home = player.transform.position;
         Play(7);
         Shot("01-start");
@@ -160,7 +165,7 @@ public static class WalkCheck
         // Who does not know that one has to wind: until the line hangs.
         if (Until(() => (float)Of(guide, "slack") > 1.2f || angler.Sim.Fish != FishState.Hooked, 40)) Shot("09-slack");
         angler.Reel = true;
-        if (Until(() => angler.Sim.Tension > 7.5f || angler.Sim.Fish != FishState.Hooked, 40)) { Play(0.3f); Shot("10-pull"); }
+        if (Until(() => angler.Sim.LineLength < 20 && angler.Sim.Tension > 1 || angler.Sim.Fish != FishState.Hooked, 40)) Shot("10-pull");
         Until(() => angler.Sim.Fish != FishState.Hooked, 150);
         angler.Reel = false;
         Until(() => angler.Lifted > 0.98f, 10); Play(0.5f); Shot("11-caught");
@@ -172,7 +177,7 @@ public static class WalkCheck
 
     public static void Supper()
     {
-        Begin(17.5f);
+        Begin(Day.Start + 1); // four minutes later
         typeof(Hint).GetMethod("First").Invoke(null, new object[] { "cast" });
         var fire = camper.fire.transform.position;
         var kept = Of(guide, "kept");

@@ -6,7 +6,7 @@ public static class Goals
     /// The state of the journey.
     public struct Now
     {
-        public bool cast, fight, held, bag, roasting, log, lit, ate, bait, night, slept, rod, boat; // fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; rod: another than the float rod was taken
+        public bool cast, fight, held, bag, roasting, log, laid, lit, ate, bait, night, slept, rod, boat; // fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; rod: another than the float rod was taken
         public int fish, kinds, stream, dark; // caught: all, of how many kinds, in running water, by night
         public string ground; // where the fish gather today
     }
@@ -25,7 +25,7 @@ public static class Goals
         ("cast", Bank, _ => true, s => s.cast || s.fish > 0, _ => "물가에 서서 찌를 던지기", _ => "왼쪽 버튼을 1초쯤 눌렀다 놓기"),
         ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼"),
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", _ => "장작더미를 보고 E"),
-        ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", _ => "모닥불을 보고 E로 장작을 넣고, 다시 E로 불 붙이기"),
+        ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", s => s.laid ? "모닥불을 보고 E  불 붙이기" : "모닥불을 보고 E로 장작을 넣고, 다시 E로 불 붙이기"),
         ("cook", Fire, s => s.bag, s => s.ate, s => s.roasting ? "꼬치를 돌려 굽고, 익으면 먹기" : "모닥불에서 물고기 굽기", s => s.roasting ? "왼쪽 버튼  돌리기   휠  멀리, 가까이   익으면 불 밖을 보고 E  먹기" : "타는 모닥불을 보고 E"),
         ("dark", Bank, s => s.night, s => s.dark > 0, _ => "물가에 등불을 내려놓고 밤낚시 하기", _ => "등불을 보고 E로 들고, 물가 바닥을 보고 E로 내려놓기"),
         ("sleep", Bed, s => s.night, s => s.slept, _ => "침낭에서 자기", _ => "침낭을 보고 E"),

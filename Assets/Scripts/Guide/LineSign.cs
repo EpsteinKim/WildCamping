@@ -7,6 +7,7 @@ public partial class Guide
 {
     const float Late = 0.8f, SnagLoad = 8; // seconds of slack before it is spoken of; newtons, from where on a snagged line reddens
     const int Learnt = 2; // fish landed, after which the float is left alone
+    bool warned; // of the slack that hangs there now
     float slack, limp, sign; // limp: seconds without a pull, whoever winds
     readonly List<Vector2> stroke = new();
 
@@ -19,8 +20,9 @@ public partial class Guide
         limp = on && sim.Tension < 0.2f ? limp + dt : 0;
         sign = Mathf.MoveTowards(sign, on || rod && sim.Stuck && sim.Tension > SnagLoad ? 1 : 0, dt * 3);
         if (Level == 0 || !rod) return;
-        if (slack > Late && (Hint.First("slack") || Hint.First("slack 2"))) Hint.Explain("줄이 늘어져 있다! 바늘이 빠지기 전에 오른쪽 버튼을 누르고 감으세요");
-        if (slack == 0) Hint.Drop("줄이 늘어져 있다!");
+        // Before the first fish every time: who never winds never lands one (GuideCheck.Fights).
+        if (slack > Late && !warned && (Hint.First("slack") || Angler.Catches.Count == 0)) { warned = true; Hint.Explain("줄이 늘어져 있다! 바늘이 빠지기 전에 오른쪽 버튼을 누르고 감으세요"); }
+        if (slack == 0 && warned) { warned = false; Hint.Drop("줄이 늘어져 있다!"); }
         // Pressed again and again by one who wants to throw anew: nothing at all came of it.
         if (sim.Fish == FishState.None && angler.Way == Tackle.Float && sim.LineLength > 3 && Cursor.lockState == CursorLockMode.Locked && Controls.LeftPressed)
             Hint.Once("not yet", "아직 물지 않았습니다. 다시 던지려면 오른쪽 버튼을 누르고 줄을 끝까지 감으세요");
@@ -54,8 +56,11 @@ public partial class Guide
         if (Level < 2 || Angler.Catches.Count >= Learnt || angler.Way != Tackle.Float || !angler.isActiveAndEnabled || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
         bool now = sim.Fish == FishState.Taking;
         if (OnScreen(sim.Ledger ? sim.Line[0] : sim.FloatPosition, wide, high) is not { } at) return;
-        float size = high / (now ? 14 : 18), text = high / 42;
-        Ink.Mark(Ink.Icon.Ring, at, size, Fade(now ? Ink.Warm : Ink.White, now ? 1 : 0.6f));
+        float size = high / (now ? 10 : 12), text = high / 42;
+        // Thin and wide: it is the float that one has to learn to look at.
+        stroke.Clear();
+        for (int i = 0; i <= 32; i++) stroke.Add(at + size / 2 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
+        Ink.Stroke(stroke, high / (now ? 330 : 500), Fade(now ? Ink.Warm : Ink.White, now ? 1 : 0.6f));
         string words = now ? Controls.Words("지금! 왼쪽 버튼") : "아직 기다리기";
         var over = at + new Vector2(0, -size / 2 - text);
         Ink.Back(over, Ink.Wide(words, text), text * 1.6f, 0.5f);

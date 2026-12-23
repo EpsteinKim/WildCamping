@@ -127,6 +127,12 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     if (_Thickness > 0.9)
     {
         float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
+        // The scales stand out more towards the foot, where they are oldest and lift at the rim.
+        float old = saturate(1.1 - up.y / 1.8);
+        surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.5 * old));
+        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old);
+        surfaceData.baseColor *= gaps;
+        builtinData.bakeDiffuseLighting *= gaps;
         float side = atan2(up.z, up.x), climbs = 0.3 + 0.16 * sin(side * 2 + up.y * 3) + 0.1 * sin(side * 5 + 2);
         float moss = saturate((climbs - up.y) * 4) * saturate(1.3 - 6 * Luminance(surfaceData.baseColor));
         float3 was = max(surfaceData.baseColor, 0.02);

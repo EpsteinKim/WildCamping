@@ -1,4 +1,4 @@
-"""Barks for Tools/make_wood.py: blender --factory-startup -b -P Tools/make_barks.py -- <folder with the scans: pine_bark of Poly Haven, Bark004 of ambientCG; a missing one is left as it is> Assets/Art/Trees
+"""Barks for Tools/make_wood.py: blender --factory-startup -b -P Tools/make_barks.py -- <folder with the scans Bark006 and Bark004 of ambientCG; a missing one is left as it is> Assets/Art/Trees
 Scans made a little darker or greyer."""
 import bpy, sys, os
 import numpy as np
@@ -17,10 +17,16 @@ def lenticels():
         w, t = rng.uniform(10, 34), rng.uniform(2, 4.5); dash = np.exp(-((x / w) ** 2 + (y / t) ** 2) * 2) * rng.uniform(.06, .18); r, c = rng.integers(0, N, 2)
         a[np.ix_((r + np.arange(-8, 9)) % N, (c + np.arange(-40, 41)) % N, [0])] += dash[..., None]
     return a
-# An old spruce sheds round scales: a scan of pine bark, its orange and its white drops of resin taken out.
-p = f'{src}/pine_bark/pine_bark_'
-if os.path.exists(p + 'Diffuse.jpg'):
-    c = load(p + 'Diffuse.jpg'); deep = load(p + 'Displacement.jpg')[..., :1]; g = c.mean(-1, keepdims=True); c = np.minimum(c * .28 + g * .72, .44) * np.array((.99, .95, .92)); c *= .5 + .62 * np.clip((deep - np.percentile(deep, 3)) / np.ptp(np.percentile(deep, (3, 97))), 0, 1); save('spruce_bark_d', c); save('spruce_bark_n', load(p + 'nor_gl.jpg')); print('SPRUCE', c.mean((0, 1)))
+def fine(a, wide):
+    """What is smaller than `wide` pixels; the picture goes on past its edges."""
+    y, x = np.meshgrid(np.fft.fftfreq(N), np.fft.fftfreq(N), indexing='ij'); return a - np.fft.ifft2(np.fft.fft2(a, axes=(0, 1)) * np.exp(-2 * (np.pi * wide) ** 2 * (x * x + y * y))[..., None], axes=(0, 1)).real
+# A spruce sheds small round scales, 1.5 to 2 cm wide where the picture is 60 cm (Forest.Skin). Its orange wounds are taken out, and the swell of the scan, which would dent the trunk.
+p = f'{src}/Bark006/Bark006_2K-JPG_'
+if os.path.exists(p + 'Color.jpg'):
+    c = load(p + 'Color.jpg'); wound = np.clip((c[..., :1] - c[..., 2:] - .12) * 5, 0, 1); g = c.mean(-1, keepdims=True); c = c * .25 + g * .75; c *= 1 - .22 * wound
+    gap = load(p + 'AmbientOcclusion.jpg')[..., :1]; high = fine(load(p + 'Displacement.jpg')[..., :1], 5); tone = c - c.mean((0, 1)) - .6 * (g - fine(g, 60) - g.mean())
+    c = (1 + 1.8 * tone + 2.6 * high) * (.35 + .65 * gap); c *= np.array((.287, .264, .243)) / c.mean((0, 1)); save('spruce_bark_d', c) # as light as the far cards (make_fir_cards.py), which are painted from it
+    n = load(p + 'NormalGL.jpg'); n[..., :2] = .5 + fine(n[..., :2], 24); save('spruce_bark_n', n); print('SPRUCE', c.mean((0, 1)), c.mean(-1).std(), (n[..., :2] - .5).std((0, 1)))
 for name, scan, colour, grey in (('alder_bark', 'Bark004', (.88, .87, .80), .6),):
     if not os.path.isdir(f'{src}/{scan}'): continue
     p = f'{src}/{scan}/{scan}_2K-JPG_'; ao = load(p + 'AmbientOcclusion.jpg'); c = toned(load(p + 'Color.jpg'), colour, grey) * (.35 + .65 * ao); save(name + '_d', c.mean((0, 1)) + (c - c.mean((0, 1))) * .5 + lenticels()); save(name + '_n', load(p + 'NormalGL.jpg'))

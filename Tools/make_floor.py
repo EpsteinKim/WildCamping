@@ -32,7 +32,7 @@ x, y, w, h = TILES['bark']; soil_bark = Heap(); soil_bark.v.append(QUAD * V(w, h
 x, y, w, h = TILES['bark']; first = len(moss.tone); carpet(9000, lambda: (lambda p: p if rough(p[0] * 3, p[1] * 1.5, 72) > .25 else None)((U(x, x + w), U(y, y + h))), lambda *p: .03, size=(1.2, 2.0)); moss.tone[first:] = [t * .5 for t in moss.tone[first:]]  # on roots and fallen boughs; this tile gets no shade of its own
 cones = Heap(); x, y, w, h = TILES['cone']; cone(cones, V(x + w / 2, y + h / 2 - .03, .1), (0, 0, math.pi / 2), .55)
 mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.72, .72, .62)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
-        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', P('dry_branches_medium_01', 'diff_2k.jpg'), grade=(.72, .58, .48)), material('cone', None, colour=(.105, .064, .036))]
+        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.3, 1.4, 1.75)), material('cone', None, colour=(.105, .064, .036))]
 for h_, (m, _, _) in zip((moss, wood, flake, soil, needle, spray, soil_bark, cones), mats): h_.make(m.name, m)
 
 camera(SIZE, METRES)
@@ -45,7 +45,9 @@ for _ in range(24):  # colour runs on beyond every edge, or the small pictures g
     new = ~seen & (n > 0); colour[new] = grown[new] / n[new][:, None]; seen = seen | new
 colour[~seen] = colour[seen].mean(0); colour = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-9) ** (1 / 2.4) - .055)
 def save(name, a, fmt): j = bpy.data.images.new(name, SIZE, SIZE, alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); j.file_format = fmt; j.filepath_raw = f'{out}/{name}'; j.save(quality=93) if fmt == 'JPEG' else j.save()
-save('floor_d.png', np.dstack([colour, bare[..., 3]]), 'PNG'); facing[bare[..., 3] <= .4, :3] = (.5, .5, 1); n = facing[..., :3] * 2 - 1; n = n * V(.8, .8, 1); n /= np.linalg.norm(n, axis=-1, keepdims=True); save('floor_n.jpg', np.dstack([n * .5 + .5, np.ones((SIZE, SIZE))]), 'JPEG')
+save('floor_d.png', np.dstack([colour, bare[..., 3]]), 'PNG'); facing[bare[..., 3] <= .4, :3] = (.5, .5, 1); n = facing[..., :3] * 2 - 1; n = n * V(.8, .8, 1)
+q = int(TILES['bark'][2] * SIZE / METRES); i = bpy.data.images.load(art + '/Trees/spruce_bark_n.jpg'); i.scale(q, q); rough_ = np.empty(q * q * 4, np.float32); i.pixels.foreach_get(rough_); n[:q, -q:, :2] += (rough_.reshape(q, q, 4)[..., :2] * 2 - 1) * 1.3  # the bark tile, the lower right corner, is one flat sheet; its grade above takes back what the floor's tint (FloorBuilder) takes from the trunk's colour
+n /= np.linalg.norm(n, axis=-1, keepdims=True); save('floor_n.jpg', np.dstack([n * .5 + .5, np.ones((SIZE, SIZE))]), 'JPEG')
 
 # ---------------------------------------------------------------- the pieces
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -71,7 +73,7 @@ def roots(p, count, along, across):
         def at(s, t):
             r = .10 + (far - .10) * t; a = a0 + bend * t * t + .09 * math.sin(6 * t + i); half = wide * (1.25 - t) * (1 + .9 * max(0, .25 - t) * 4 * .5); o, n = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0); z = np.interp(r, (.10, .30, .5, .68, .95, 1.25, 2), (.42, .24, .16, .10, .045, .01, -.01))
             return o * r + n * half * (2 * s - 1) + UP * (z + half * .75 * math.sin(math.pi * s) * (1 - t ** 3) - .05 * abs(2 * s - 1) - .20 * t ** 3)
-        p.sheet(at, line(across), line(along), lambda s, t: ((x + w * (.08 + .16 * i + .14 * s)) / METRES, (y + h * (.04 + .9 * t)) / METRES))
+        p.sheet(at, line(across), line(along), lambda s, t: ((x + w * (.05 + .05 * i + .7 * (s if i % 2 else 1 - s))) / METRES, (y + h * (.03 + .94 * abs((t * along + 1) % 2 - 1))) / METRES))  # to and fro between the rows, or the scales are drawn out
 def foot():
     """A low heap against a trunk of 1 m across at the ground, closed over its middle: trunks lean, and a ring stood off them. GroundCover scales it."""
     got = []; way = [(1.25, .0), (.95, .035), (.68, .08), (.42, .15), (.12, .19)]

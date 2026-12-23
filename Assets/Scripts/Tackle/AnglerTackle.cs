@@ -181,13 +181,24 @@ public partial class Angler
 
     /// The left hand on the fly line, and how far its fingers are opened.
     /// It hangs low by the hip and comes up only to strip and to haul.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(new(-0.075f, -0.26f, 0.47f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
-    float atLine;
+    // The pull begins right behind the rod hand's forefinger, where the line runs over it (hands): fixed in the eye's space the left hand began
+    // at the very bottom edge of the view, and the line could end in the air. Not while the rod hand is up in the cast: the left hand stays
+    // low by the waist to haul, where it went up with the forefinger and filled the view.
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(Vector3.Lerp(new(-0.075f, -0.26f, 0.47f), eye.InverseTransformPoint(Forefinger()) + new Vector3(-0.03f, -0.03f, -0.05f), atFinger), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
+    float atLine, atFinger; // atFinger only while it strips: in a cast it would go along with the rod hand and lie over it
     /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
     float hauled = -1;
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
     float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
+    const float Lift = 0.5f; // seconds the rod comes up from the water before the back stroke
+    float lifting; bool takingSlack, tookSlack;
+    /// How many pulls the left hand has made since the line was last cast: the loops that hang from it (Hands).
+    public int Strips { get; private set; }
+    /// 0 to 1: the rod coming up from the water before a back cast.
+    public float Lifting => Mathf.SmoothStep(0, 1, Mathf.Clamp01(lifting / Lift));
+    /// Degrees the lift has raised the rod: up to 25 over the lift, given back over the back stroke that starts from there, which carries it on.
+    float LiftAngle => lifting <= 0 ? 0 : lifting < Lift ? 25 * Lifting : 25 * (1 - Mathf.SmoothStep(0, 1, cast.Back ? cast.Since / 0.35f : 1));
     const float Pull = 0.5f, PullSeconds = 0.85f, QuickPull = 0.42f; // metres of line and seconds for one pull of the hand and its way back; quick, with nothing on
     float stripping; // seconds the hand has been stripping without a break
 
@@ -906,18 +917,31 @@ public partial class Angler
         if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0), eye.forward); }
         flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
+        // From the water the rod first comes up smoothly from its low rest, the line peeling off towards the angler; the stroke only when most
+        // of it is off. Held at once into the stroke from the tip by the water, the line was torn off it in one jerk.
+        lifting = back && (lifting > 0 || cast.Wet && !cast.Casting) ? lifting + dt : 0;
+        if (lifting > 0 && lifting < Lift) back = false;
         if (back && !cast.Back)
         {
             // From the water a back cast lifts some 7.5 m (FlyLine.Lifted) and hauls the rest; with 13 to 15 m out the stage saw it lay the line behind.
             if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 오른쪽 버튼으로 조금 감아 들인 뒤 던지세요");
-            Threw?.Invoke(0.35f); lies = false; hauled = 0;
+            Threw?.Invoke(0.35f); lies = false; hauled = 0; Strips = 0;
         }
         if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
         if (hauled >= 0) hauled += dt;
         if (back && chase != null && chase.State != ChaseState.Taken) Lose();
 
         // The hand draws line past the reel and goes back for more.
-        bool pulls = Reel && !back && !Changing && cast.Length > FlyLine.Least + 0.05f;
+        // The fly down, the left hand takes up the slack at once: a pull or two until the line out is the way to the fly and some 3 % more.
+        // Only the slack: the fly does not move for it, so its drift, the take and the strike are as they were (Chase reads the fly's way and
+        // speed, FishingSim.Hook the distance to the fish, not this length).
+        float slack = cast.Length - Vector3.Distance(tip, cast.Fly) * 1.03f;
+        if (!cast.Wet || cast.Casting || back) takingSlack = false;
+        else if (!tookSlack && slack > 0.35f) (takingSlack, tookSlack) = (true, true);
+        // A pull is begun only while there is a whole pull's slack left: the last ones drew the fly 0.7 m back when the line came tight.
+        if (takingSlack && slack < Pull && strip == 0) takingSlack = false;
+        if (cast.Casting) tookSlack = false;
+        bool pulls = (Reel || takingSlack) && !back && !Changing && cast.Length > FlyLine.Least + 0.05f;
         float before = Drawn;
         if (pulls || strip > 0)
         {
@@ -925,10 +949,11 @@ public partial class Angler
             // Nothing on and nothing coming, after a second of it the hand strips quickly, as an angler gathers line to cast again or change the
             // fly: some 1.2 m a second instead of 0.6, the cast of 13 m in in about ten seconds. With a fish about, the slow even pulls as before.
             stripping = pulls ? stripping + dt : 0;
-            strip += dt / (stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
-            if (strip >= 1) strip = 0;
+            strip += dt / (takingSlack || stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
+            if (strip >= 1) { strip = 0; Strips++; }
         }
         atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
+        atFinger = Mathf.MoveTowards(atFinger, strip > 0 ? 1 : 0, dt / 0.2f);
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;
 
         for (int i = 0; i < cast.Count; i++)
@@ -1073,7 +1098,16 @@ public partial class Angler
         // A thin ribbon catches little light of its own; a dyed one gives back more than falls on it, and nothing at night.
         float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
         // As the light goes it gives back less, faster than the day itself: at 19:30 it stood out as a glowing yellow wire (Logs/tackle-edit/02-rods-flywater).
-        flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day * day));
+        // With the sun: high, it gives back much; low and at 19:30, little, as bright as the pale pebbles, found but not a glowing wire.
+        float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
+        float lit = sunUp * sunUp * Weather.Now.Sun;
+        if (Mathf.Abs(lit - flyLit) > 0.01f)
+        {
+            flyLit = lit;
+            flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
+            // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
+            flyLine.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
+        }
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
@@ -1103,6 +1137,7 @@ public partial class Angler
     }
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
+    float flyLit = -1; // the light the fly line was last given
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
 
 
@@ -1143,7 +1178,7 @@ public partial class Angler
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
         // Pulled straight by the loop behind, it goes taut in the hand: the moment for the forward cast, while the rod is out of sight.
         taut = Mathf.MoveTowards(taut, Flying && cast.Ripe ? 1 : 0, Time.deltaTime / 0.08f);
-        float hang = (0.16f + 0.22f * Drawn) * (1 - 0.85f * taut);
+        float hang = (0.16f + 0.22f * Drawn + 0.12f * Mathf.Min(Strips, 3)) * (1 - 0.85f * taut); // a loop more for each pull taken in
         for (int i = 1; i <= 20; i++)
         {
             float t = i / 20f;

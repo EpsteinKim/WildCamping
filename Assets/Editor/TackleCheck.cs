@@ -2070,6 +2070,108 @@ public static class TackleCheck
     });
 
 
+    /// Whole ways of a player across features: the ledger rod on its rest while the hands do something else, picked up from far off, Q with the lantern in the hand, the camera
+    /// while a fish has the fly in its mouth, leaving with a fish on the stick. Logs PATHS OK or PATHS WRONG.
+    public static void Paths() => Run("paths", 22, () =>
+    {
+        int wrong = 0;
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"{(so ? "ok   " : "WRONG")} {what}"); }
+        void Set(object on, string field, object to) => on.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(on, to);
+        const float dt = 1 / 60f;
+        var said = Object.FindAnyObjectByType<Hint>(FindObjectsInactive.Include);
+        string Note() => (said ? said : said = Object.FindAnyObjectByType<Hint>()) ? Of<string>(said, "note") : "";
+        void Go(int frames, CampSpot use = null) { for (int i = 0; i < frames; i++) { bool on = angler.enabled; camper.Tick(dt, false, false, 0, false); if (on != angler.enabled) Call(angler, on ? "OnDisable" : "OnEnable"); if (angler.enabled) angler.Tick(dt); } } // outside play Unity does not tell it
+        bool Rod() => angler.Rod.gameObject.activeInHierarchy;
+        var rods = player.GetComponent<Rods>();
+        Call(rods, "Awake");
+        Set(rods, "spare", (int)Tackle.Lure);
+
+        var shore = Shore();
+        Stand(shore + new Vector3(2, 0, 0), shore + new Vector3(-10, -0.5f, 0));
+        cam.transform.localPosition = Vector3.up * 1.6f;
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 90; i++) Step();
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
+        Call(angler, "NewRig");
+        angler.Hold = true; for (int i = 0; i < 30; i++) Step();
+        angler.Hold = false; for (int i = 0; i < 600; i++) Step();
+        Call(angler, "Lay");
+        Go(60);
+        Must(angler.Laid && Rod(), "the ledger rod lies on its rest");
+        var lead = angler.Sim.FloatPosition;
+
+        // The lantern taken up beside it.
+        var lantern = player.GetComponent<global::Lantern>();
+        var spot = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Lantern);
+        lantern.Use(spot);
+        Set(angler, "wait", 5f);
+        Go(30);
+        Must(lantern.Busy && Rod() && angler.Laid, $"with the lantern in the hand the rod still lies there (seen {Rod()}, laid {angler.Laid})");
+        Go(120);
+        Must(Of<float>(angler, "wait") < 4.5f || angler.Sim.Fish != FishState.None, $"and goes on fishing (wait {Of<float>(angler, "wait"):0.0} of 5 s after 2.5 s)");
+        Set(angler, "wait", 500f);
+        angler.Hold = true; Go(5); angler.Hold = false; Go(5);
+        Must(angler.Laid, "the left button is the lantern's then: the rod stays down");
+        Hint.Say(""); rods.Swap();
+        Must(!Note().Contains("감아"), $"Q with the lantern in the hand: \"{Note()}\"");
+        // A page of the journal within reach, the lantern still in the hand: read, it would hang in the air where it was.
+        var journal = player.GetComponent<Journal>();
+        Call(journal, "Start");
+        var (stood, looked) = (player.transform.position, cam.transform.rotation);
+        var page = journal.pages[0].bounds.center;
+        player.transform.position = page + new Vector3(1, 0, 0) - (cam.transform.position - player.transform.position);
+        cam.transform.LookAt(page);
+        int Nearest() => (int)typeof(Journal).GetMethod("Nearest", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(journal, null);
+        int full = Nearest();
+        Set(lantern, "carried", false);
+        int empty = Nearest();
+        Set(lantern, "carried", true);
+        Must(full < 0 && empty == 0, $"a page is read with empty hands ({empty}), not with the lantern in one ({full})");
+        player.transform.position = stood; cam.transform.rotation = looked;
+        lantern.Use(null);
+        if (lantern.Busy) typeof(global::Lantern).GetMethod("Drop", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(lantern, new object[] { new Pose(player.transform.position + Vector3.right, Quaternion.identity) });
+        Go(30);
+        Must(angler.Laid && Rod() && (angler.Sim.FloatPosition - lead).magnitude < 0.5f, "put down again: the rod on its rest, the lead where it was");
+
+        // A page or the camera in the hands.
+        player.GetComponent<Walker>().HandsFull = true;
+        Go(30);
+        Must(Rod() && angler.Laid, "the same with the notebook in the hands");
+        player.GetComponent<Walker>().HandsFull = false;
+        Go(5);
+
+        // Picked up from far off by a press.
+        var home = player.transform.position;
+        for (int i = 1; i <= 600; i++) { player.transform.position = home + new Vector3(0.1f * i, 0, 0); Physics.SyncTransforms(); Go(1); }
+        Must(angler.Laid, "60 m away it still lies there");
+        angler.Hold = true; Go(2); angler.Hold = false;
+        for (int s = 0; s < 6; s++) { Go(60); Debug.Log($"  {s + 1} s after a press 60 m away: laid {angler.Laid}, line {angler.Sim.LineLength:0.0} m, lead {(angler.Sim.FloatPosition - angler.Rod.position).magnitude:0} m off, broken {angler.Sim.LineBroken}, tension {angler.Sim.Tension:0.0}, \"{Note()}\""); }
+
+        // A fish with the fly in its mouth: no camera.
+        player.transform.position = home; Go(5);
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 60; i++) Step();
+        var chase = new Chase(angler.FlyCast.Fly, angler.FlyCast.Fly, true, 1, true);
+        typeof(Chase).GetProperty("State").SetValue(chase, ChaseState.Taken);
+        Set(angler, "chase", chase);
+        var photo = player.GetComponent<PhotoCamera>();
+        Set(photo, "walker", player.GetComponent<Walker>()); Set(photo, "prints", player.GetComponent<Prints>());
+        Must(angler.Engaged && !photo.Free(), "with the fly in a fish's mouth the camera stays away");
+        Set(angler, "chase", null);
+
+        // Leaving with a fish on the stick.
+        Save.Folder = Path.GetFullPath(folder) + "/save";
+        camper.roasts = new Camper.OnStick[1];
+        Call(camper, "Start");
+        Save.Restart();
+        camper.GiveFish(0.4f, "무지개송어"); camper.GiveFish(0.2f, "산천어");
+        typeof(Camper).GetMethod("TakeStick", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(camper, new object[] { camper.TakeFish() });
+        Save.Write();
+        Save.Continue();
+        Must(camper.FishInBag == 2 && camper.NextFish.kind == "무지개송어", $"saved with a fish on the stick, taken up: {camper.FishInBag} fish in the bag, first {(camper.FishInBag > 0 ? camper.NextFish.kind : "none")}");
+        Debug.Log(wrong == 0 ? "PATHS OK" : $"PATHS WRONG {wrong}");
+    });
+
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>
     {

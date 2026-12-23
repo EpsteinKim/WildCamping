@@ -83,10 +83,12 @@ public class Camper : MonoBehaviour
     void Start()
     {
         Begin();
-        Save.Part("bag", () => bag.Select(f => f.kg).ToList(), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue((kg, "")); });
+        // The fish on the stick, not bitten into yet, is written back into the bag as the next one.
+        IEnumerable<(float kg, string kind)> Whole() => Cooking != null && meal < 0 ? bag.Prepend((Cooking.Kg, roasting)) : bag;
+        Save.Part("bag", () => Whole().Select(f => f.kg).ToList(), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue((kg, "")); });
         Save.Part("tasted", () => Flavour.Tasted.ToList(), list => { Flavour.Tasted.Clear(); if (list != null) Flavour.Tasted.UnionWith(list); });
         // Of its own, after the weights: saves from before the catfish have only those.
-        Save.Part("bagKinds", () => bag.Select(f => f.kind).ToList(), list =>
+        Save.Part("bagKinds", () => Whole().Select(f => f.kind).ToList(), list =>
         {
             var fish = bag.Select((f, i) => (f.kg, i < list.Count ? list[i] : "")).ToArray();
             bag.Clear();
@@ -156,7 +158,8 @@ public class Camper : MonoBehaviour
         var spot = walker.HandsFull || fights ? null : Looked();
         bool rod = HandsFree && !walker.HandsFull;
         foreach (var c in chores) rod &= fights || !c.Wants(spot);
-        if (angler && angler.enabled != rod) angler.enabled = rod;
+        // Laid down on its rest the rod stays there and goes on fishing, whatever the hands do meanwhile.
+        if (angler) { angler.Elsewhere = !rod; if (angler.enabled != (rod || angler.Laid)) angler.enabled = rod || angler.Laid; }
         if (walker.HandsFull) return;
 
         // Whoever has something in the hands answers; with free hands, the first that has an offer.

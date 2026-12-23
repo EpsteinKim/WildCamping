@@ -130,7 +130,7 @@ public static class Save
         try
         {
             var book = JsonUtility.FromJson<Book>(File.ReadAllText(path));
-            if (book?.version > 0) return book;
+            if (book?.version is > 0 and <= Version) return book; // one of a newer game is not understood here: written back, it would be lost to that game too
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { Debug.LogWarning($"{path}: {e.Message}"); }
         SetAside(path);

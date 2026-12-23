@@ -153,6 +153,17 @@ public class SaveTests
     }
 
     [Test]
+    public void ASaveOfANewerGameIsNotWrittenOver()
+    {
+        Play(1);
+        string newer = File.ReadAllText(Slot).Replace("\"version\": 1", "\"version\": 2");
+        File.WriteAllText(Slot, newer);
+        Forget();
+        if (Save.Continue()) { Save.Write(); Save.Write(); }
+        Assert.That(Directory.GetFiles(folder), Has.Some.Matches<string>(f => File.ReadAllText(f) == newer));
+    }
+
+    [Test]
     public void OlderFileKeepsWhatItHasAndLosesNothingUnknown()
     {
         // Written before there were places, with a fish that had no time yet, and with a part of a feature not in this game.

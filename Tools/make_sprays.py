@@ -8,7 +8,7 @@ import numpy as np
 SHEETS = {
     'spruce': (4.0, {'bough0': (0, .75, .5, .25), 'bough1': (.5, .75, .5, .25), 'bough2': (0, .5, .5, .25), 'curtain0': (.5, .5, .5, .25),
                      'curtain1': (0, .25, .5, .25), 'dead0': (.5, .25, .5, .25), 'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'dead1': (.75, 0, .25, .25)}),
-    'leafy': (2.4, {'alder0': (0, .5, 1 / 3, .5), 'alder1': (0, 0, 1 / 3, .5), 'birch0': (1 / 3, .5, 1 / 3, .5), 'birch1': (1 / 3, 0, 1 / 3, .5), 'willow0': (2 / 3, .5, 1 / 3, .5), 'willow1': (2 / 3, 0, 1 / 3, .5)}),
+    'leafy': (2.4, {f'alder{k}': (k % 3 / 3, k // 3 / 2, 1 / 3, .5) for k in range(6)}),
 }
 
 import bpy
@@ -25,8 +25,6 @@ NEEDLES = [((1143, 465), (1155, 205), 52), ((1668, 530), (1705, 95), 50), ((990,
 SPRIGS = [((988, 1585), (1000, 830), 335), ((1655, 750), (1660, 90), 300), ((1616, 1695), (1640, 930), 330), ((625, 635), (620, 95), 245)]
 def leaf(l, t, r, b): return (((l + r) / 2, b), ((l + r) / 2, t), (r - l) / 2)
 ALDER = [leaf(*b) for b in ((799, 8, 1250, 660), (95, 13, 595, 671), (1473, 14, 1945, 663), (1471, 695, 1931, 1355), (108, 705, 573, 1342), (797, 721, 1260, 1353), (783, 1381, 1260, 2030), (105, 1383, 569, 2023))]
-BIRCH = [leaf(*b) for b in ((792, 56, 1273, 951), (1492, 102, 1926, 939), (116, 111, 527, 1023), (831, 1080, 1300, 1974), (1482, 1092, 1912, 1975), (126, 1109, 613, 1965))]
-WILLOW = [leaf(*b) for b in ((675, 106, 850, 878), (1409, 115, 1583, 857), (1025, 120, 1204, 884), (385, 167, 538, 817))]
 
 class Lay:
     """Collects cards of one source picture, and one mesh of plain wood."""
@@ -149,12 +147,10 @@ for name, (l, b, w, h) in tiles.items():
         for t in np.arange(.06, .8, .055):
             for s in (1, -1): sprig((x + w * t, mid), s * U(.75, 1.05), h * .40 * (1 - t) * U(.7, 1.1) + .07, U(-.02, .02), .95)
     elif name.startswith('alder'): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .080, .74, .042, .9)
-    elif name.startswith('birch'): leafy(x + w / 2, y + .01, h * .86, .58, BIRCH, 'birch', (2048, 2048), .058, .60, .032, 1.)
-    elif name.startswith('willow'): leafy(x + w / 2, y + .01, h * .86, .52, WILLOW, 'willow', (2048, 1024), .090, .26, .030, .8)
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
-PICS = {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',), 'birch': (f'{scans}/LeafSet014/LeafSet014_2K-JPG_',), 'willow': (f'{scans}/LeafSet013/LeafSet013_2K-JPG_',)}
-GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'birch': (.80, .84, .50), 'willow': (.68, .86, 1.5), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1)}
+PICS = {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}
+GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1)}
 mats = {}
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new
@@ -192,7 +188,7 @@ def shot(what):
     i = bpy.data.images.load(scene.render.filepath); a = np.empty(len(i.pixels), np.float32); i.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4); a[..., :3] /= np.maximum(a[..., 3:], 1e-4); return a
 bare, lit, facing = shot('bare'), shot('lit'), shot('facing')
 seen = bare[..., 3] > .4
-light = lit[..., :3].mean(-1); light = np.clip(1 + (light / light[seen].mean() - 1) * 1.8, .14, 1.9)
+light = lit[..., :3].mean(-1); light = np.clip(1 + (light / light[seen].mean() - 1) * (1.8 if kind == 'spruce' else 1), .14, 1.9)  # deep in a spruce's bough it is nearly black
 colour = bare[..., :3] * light[..., None]
 colour = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-9) ** (1 / 2.4) - .055)
 def save(name, a, fmt):

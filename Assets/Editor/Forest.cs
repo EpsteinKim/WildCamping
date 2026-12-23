@@ -87,7 +87,18 @@ public static class Forest
     }
 
     /// The far picture of a fir: with wind for the single trees, without for the merged cells.
-    public static (Material near, Material far) Card(string fir) => (Surface(fir + "_card", fir + "_card.png", null, true), Surface(fir + "_far", fir + "_card.png", null, true));
+    public static (Material near, Material far) Card(string fir)
+    {
+        var near = Surface(fir + "_card", fir + "_card.png", null, true);
+        if (!fir.StartsWith("alder")) return (near, Surface(fir + "_far", fir + "_card.png", null, true));
+        // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
+        near.shader = Shader.Find("HDRP/Lit");
+        near.SetFloat("_MaterialID", 5);
+        HDMaterial.ValidateMaterial(near);
+        near.shader = Shader.Find("WildCamping/Foliage");
+        near.EnableKeyword("_CARD");
+        return (near, null); // none stands beyond the reach of single trees
+    }
 
     /// Bark and leaves of a tree, as its model names them.
     static Material Skin(string name)
@@ -257,7 +268,7 @@ public static class Forest
     /// The model melts into the card over the last 15 % of its distance (about 10 m): both are drawn there, so no wider. The GPU resident drawer knows no fading over time.
     public const float CardFade = 0.12f;
 
-    /// A tree from Tools/make_wood.py (fir_a, fir_b, fir_c, alder, birch, willow) as a prefab with a trunk to walk into. It stands with its foot at the ground, may be turned and scaled, and draws itself light with the distance.
+    /// A tree from Tools/make_wood.py (fir_a, fir_b, fir_c, alder_a, alder_b, alder_c) as a prefab with a trunk to walk into. It stands with its foot at the ground, may be turned and scaled, and draws itself light with the distance.
     /// The same without the trunk's collider is saved as World/<name>_look.
     public static GameObject Tree(string name)
     {
@@ -290,8 +301,8 @@ public static class Forest
         group.RecalculateBounds();
         PrefabUtility.SaveAsPrefabAsset(model, World + name + "_look.prefab");
         var trunk = model.AddComponent<CapsuleCollider>();
-        trunk.radius = name == "willow" ? 0.3f : 0.22f;
-        trunk.height = name == "willow" ? 1.5f : 12;
+        trunk.radius = name.StartsWith("alder") ? 0.35f : 0.22f; // several stems from one root
+        trunk.height = 12;
         trunk.center = Vector3.up * trunk.height / 2;
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, World + name + ".prefab");
         Object.DestroyImmediate(model);

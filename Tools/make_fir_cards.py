@@ -5,7 +5,7 @@ import bpy, sys, os, math
 import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
-art = out = os.path.abspath(args[0]); names = ['fir_a', 'fir_b', 'fir_c', 'alder', 'birch', 'willow'] if args[1] == 'all' else args[1].split(',')
+art = out = os.path.abspath(args[0]); names = ['fir_a', 'fir_b', 'fir_c', 'alder_a', 'alder_b', 'alder_c'] if args[1] == 'all' else args[1].split(',')
 STRENGTH, TONE = 1.7, .85  # how deep the shade is (1: as the sky lights it), and how much of the bare colour is left: in the game a near crown also lies in its own sunlight's shadow. Matched to the near model with TreeCheck.Goal
 scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)

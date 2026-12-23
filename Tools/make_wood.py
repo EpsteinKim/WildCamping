@@ -1,5 +1,5 @@
 """Blender: grows the trees: a trunk with roots, boughs from the pictures of Tools/make_sprays.py on bent cards cut close to what is painted on them, three levels, a light caster of shadow, and the crossed cards of the far level.
-blender --factory-startup -b -P Tools/make_wood.py -- Assets/Art/Trees <tree,tree|all> [picture to look at]
+Tools/blender.sh --factory-startup -b -P Tools/make_wood.py -- Assets/Art/Trees <tree,tree|all> [picture to look at]
 Run Tools/make_fir_cards.py afterwards: it paints the far level's pictures.
 Normals lie between the card's own and outwards from the crown, so that light goes round a tree as it does in life. A face always points out of the crown; the game turns the normal when it is seen from within."""
 import ast, bpy, math, os, sys
@@ -8,7 +8,7 @@ from mathutils import Vector
 
 args = sys.argv[sys.argv.index('--') + 1:]
 out = os.path.abspath(args[0]); here = os.path.dirname(os.path.abspath(__file__))
-SHEETS = next(ast.literal_eval(n.value) if False else eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and n.targets[0].id == 'SHEETS')
+SHEETS = next(eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and n.targets[0].id == 'SHEETS')
 scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 unit = lambda v: v / (np.linalg.norm(v) + 1e-9)
@@ -145,45 +145,66 @@ def hang(m, s, tile, a, b, mid, deep, fold, crown, start, parts):
         q = [k + i * 2, k + i * 2 + 1, k + i * 2 + 3, k + i * 2 + 2]; g = np.cross(m.v[q[1]] - m.v[q[0]], m.v[q[3]] - m.v[q[0]]); m.f.append(tuple(q) if np.dot(g, out_) > 0 else tuple(q[::-1])); m.m.append(1)
 
 # ---------------------------------------------------------------- trees with leaves
-def leafy(seed, kind, high, stems, r0, spread, first, reach, rise, droop, spray, gap, every, tile, top=1.):
-    """`stems` from one foot leaning out by `spread`; side branches from `first` of the height, as long as `reach` where the crown is widest; sprays of leaves along them."""
-    rng = np.random.default_rng(seed); s = Sheet('leafy'); U = lambda a, b: float(rng.uniform(a, b)); lods = [Mesh() for _ in range(LEVELS)]; mid = V(0, 0, high * (.5 + first * .4)); sprays = []; turn = U(0, 6)
-    long, wide = s.size(kind + '0')
-    def limb(pts, radii, sides, least=0): [m.tube(pts if k < 2 else pts[::2] if len(pts) > 4 else [pts[0], pts[-1]], radii if k < 2 else radii[::2] if len(pts) > 4 else [radii[0], radii[-1]], max(3, sides - 2 * k), tile) for k, m in enumerate(lods) if k <= least]
-    for j in range(stems):
-        a0 = turn + (j + U(-.25, .25)) / stems * math.tau; tall = high * (1 if j == 0 else U(.66, .95)); out0 = V(math.cos(a0), math.sin(a0), 0); lean = spread * (U(.6, 1.2) if stems > 1 else 1); ph = U(0, 6)
-        stem = lambda q: out0 * (.12 * min(stems - 1, 1) + tall * lean * (q ** .8 if spread > .3 else q ** 1.2)) + V(math.sin(q * 5 + ph), math.cos(q * 4 + ph), 0) * .03 * tall * q + UP * tall * q * (1 - .5 * lean * lean * q)
-        thick = lambda q: r0 * (1 if j == 0 else .75) * (1 - q) ** .8 + .006; n = 12
-        for k, m in enumerate(lods):
-            qs = np.linspace(0, 1, (n, 7, 4, 3)[k]); pts = [stem(q) for q in qs]; pts = [pts[0] - UP * .3] + pts; m.tube(pts, [thick(0)] + [thick(q) for q in qs], (10, 6, 4, 3)[k] if r0 > .05 else (6, 4, 3, 3)[k], tile, lambda i, a: 1.55 if i == 0 else 1.28 if i == 1 else 1)
-        q = first; a = U(0, 6)
-        while q < .97:
-            t = (q - first) / (1 - first); l = reach * (math.sin(math.pi * min(1, (t * .82 + .18) ** .8)) ** .8 * .95 + .12) * U(.7, 1.15) * (1 if stems == 1 else .8); a += 2.4 + U(-.4, .4); o = V(math.cos(a), math.sin(a), 0)
-            if stems > 1 and np.dot(o, out0) < -.3 and rng.random() < .6: o = unit(o + out0 * 1.2)
-            foot = stem(q); up = rise * U(.8, 1.2) * (.6 + .7 * t); bend = droop * U(.7, 1.3)
-            arm = lambda w, foot=foot, o=o, l=l, up=up, bend=bend: foot + o * l * w * (1 - .15 * up) + UP * l * (up * w - bend * w * w)
-            limb([arm(w) for w in (0, .3, .65, 1)], [min(thick(q) * .7, .006 + .013 * l) * f for f in (1, .75, .5, .25)], 5, 1 if l > .9 else 0)
-            w = .22 if l > 1 else .4; flip = 1
-            while w < 1.02:
-                d = unit(arm(min(1, w + .05)) - arm(w - .05)); side = unit(np.cross(d, UP)); flip = -flip; aim = unit(d * U(.5, 1) + side * flip * U(.2, .95) * (1 if w < .95 else .2) + UP * U(-.45, .75)); sprays.append((arm(min(1, w)), aim, U(.75, 1.15) * spray * (1 - .2 * w), t)); w += gap / l * U(.8, 1.2)
-            q += every / tall * (1 + .4 * (1 - t)) * U(.8, 1.2)
-        for k in range(2): sprays.append((stem(.93 + .05 * k), unit(stem(1) - stem(.9) + V(U(-.3, .3), U(-.3, .3), 0) * .3), spray * .9 * top, 1.))
-    for i, (p, aim, l, t) in enumerate(sprays):
-        roll = U(-1.1, 1.1); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.1, .5) * (droop + .3); foldby = U(.05, .35)
-        crown = lambda q: (q - mid) * V(1, 1, .7)
-        for level, (keep, grow_, rows) in enumerate(((1, 1, 2), (.60, 1.24, 1), (.28, 1.75, 1), (.22, 1.9, 1))):
-            if (i * .618034) % 1 >= keep: continue
-            big = l * grow_; path = lambda q, big=big: p + aim * big * (q - .06) - UP * hangs * big * q * q
-            lods[level].card(s, f'{kind}{i % 2}', path, side, big * wide / long, rows, foldby, crown, .55)
-    return lods, (('birch' if kind == 'birch' else 'alder') + '_bark', 'leafy_leaf')
+SOURCE = os.path.expanduser('~/Library/Caches/WildCampingWork/forest-art/src/searsia_lucida/searsia_lucida.blend')  # Poly Haven, CC0
+
+def gather(points, count, rng):
+    """k-means: `count` tufts of the leaves."""
+    at = points[rng.choice(len(points), count, replace=False)]
+    for _ in range(8):
+        own = np.concatenate([((c[:, None] - at[None]) ** 2).sum(-1).argmin(1) for c in np.array_split(points, 40)]); total = np.zeros_like(at); np.add.at(total, own, points); n = np.bincount(own, minlength=count)[:, None]; at = np.where(n > 0, total / np.maximum(n, 1), at)
+    return [points[own == k] for k in range(count) if (own == k).sum() > 2]
+
+def alder(seed, name, tall, broad, spray):
+    """The stems and branches of a modelled bush with many stems from one root, drawn out to the slender build of a grey alder by a brook; where its small leaves sat, sprays of scanned alder leaves."""
+    import bmesh
+    rng = np.random.default_rng(seed); s = Sheet('leafy'); U = lambda a, b: float(rng.uniform(a, b)); lods = [Mesh() for _ in range(LEVELS)]; size = V(broad, broad, tall); 
+    with bpy.data.libraries.load(SOURCE) as (a, b): b.objects = [f'searsia_lucida_{name}_LOD0']
+    source = b.objects[0]; names = [x.name.split('.')[0] for x in source.material_slots]; wood, leaf = names.index('searsia_lucida'), names.index('searsia_lucida_leaves')
+    leaves = np.array([p.center[:] for p in source.data.polygons if p.material_index == leaf]) * size - UP * .25
+    top = leaves[:, 2].max(); mid = V(leaves[:, 0].mean(), leaves[:, 1].mean(), top * .5); long, wide = s.size('alder0')
+    bm = bmesh.new(); bm.from_mesh(source.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != wood], context='FACES')
+    for v in bm.verts: v.co = Vector(V(*v.co) * size - UP * .25)
+    layer = bm.loops.layers.uv.active; seen, pieces = set(), []
+    for v in bm.verts:
+        if v in seen: continue
+        stack, piece = [v], []; seen.add(v)
+        while stack:
+            q = stack.pop(); piece.append(q)
+            for e in q.link_edges:
+                o = e.other_vert(q)
+                if o not in seen: seen.add(o); stack.append(o)
+        
+        c = np.array([q.co[:] for q in piece]); loops = [l for q in piece for l in q.link_loops]; edges = [((l.link_loop_next.vert.co - l.vert.co).length, abs(d.x), abs(d.y)) for l in loops for d in (l.link_loop_next[layer].uv - l[layer].uv,)]; round_ = [e / x * .04 for e, x, y in edges if x > .002 and y < .1 * x]; along = [e / y for e, x, y in edges if y > .001 and x < .1 * y]
+        if not round_ or not along: continue  # bare points and slivers
+        run = float(np.median(along))
+        girth = min(.8, float(np.median(round_))); pieces.append((np.ptp(c, 0).max() * girth, piece))  # the bark goes round once, so its pattern is as long as the branch is thick
+        for l in loops: u = l[layer].uv; l[layer].uv = ((u.x - .89) / .04, u.y * run / max(.15, girth))
+    pieces.sort(key=lambda x: -x[0]); print('ALDER', name, 'branches', len(pieces))
+    order = {v: k for k, (_, piece) in enumerate(pieces) for v in piece}
+    for level, (keep, faces) in enumerate(((420, 6500), (110, 2200), (16, 620), (9, 260))):
+        c = bm.copy(); c.verts.ensure_lookup_table(); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v, keep) >= keep]; bmesh.ops.delete(c, geom=short, context='VERTS'); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
+        o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in me.polygons))); d.use_collapse_triangulate = True
+        done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); uv = done.uv_layers.active.data; m = lods[level]
+        for p in done.polygons:
+            b_ = len(m.v)
+            for l in p.loop_indices: v = done.vertices[done.loops[l].vertex_index]; m.v.append(V(*v.co)); m.n.append(V(*v.normal)); m.uv.append(tuple(uv[l].uv))
+            m.f.append(tuple(range(b_, len(m.v)))); m.m.append(0)
+        bpy.data.objects.remove(o)
+    bm.free(); crown = lambda q: (q - mid) * V(1, 1, .7)
+    for level, (count, grow, rows) in enumerate(((560, 1, 2), (290, 1.35, 1), (125, 1.95, 1), (95, 2.1, 1))):
+        for i, c in enumerate(gather(leaves, count, rng)):
+            at = c.mean(0); axis = np.linalg.eigh(np.cov((c - at).T))[1][:, -1]; away = unit(crown(at)); axis = axis if np.dot(axis, away + UP * .5) > 0 else -axis; aim = unit(axis + away * .5 + UP * .15)
+            big = spray * grow * U(.8, 1.2) * (1 - .25 * max(0, at[2] / top - .6)); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); roll = U(-.9, .9); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.05, .3); foot = at - aim * big * .5
+            lods[level].card(s, f'alder{i % 6}', lambda q: foot + aim * big * q - UP * hangs * big * q * q, side, big * wide / long, rows, U(.05, .35), crown, .55)
+    bpy.data.objects.remove(source); return lods, ('alder_bark', 'leafy_leaf')
 
 TREES = {
     'fir_a': lambda: spruce(3, 19, .27, .55, 3.3, .012),                       # at the wood's edge or alone: boughs to the ground
     'fir_b': lambda: spruce(8, 21.5, .24, 7.5, 2.5, .02, thin_=.25),           # within the wood: the lower third dead
     'fir_c': lambda: spruce(5, 9.5, .115, .25, 1.9, .02, young=1),             # young
-    'alder': lambda: leafy(2, 'alder', 10.5, 3, .13, .17, .16, 2.3, .55, .30, 1.05, .20, .19, .7),
-    'birch': lambda: leafy(4, 'birch', 13, 1, .13, .025, .24, 2.5, .85, .75, 1.05, .19, .14, .7),
-    'willow': lambda: leafy(6, 'willow', 3.8, 8, .035, .50, .22, .75, .60, .35, .90, .19, .16, .5),
+    'alder_a': lambda: alder(2, 'a', 4.7, 2.9, 1.1),
+    'alder_b': lambda: alder(4, 'b', 4.5, 2.9, 1.1),
+    'alder_c': lambda: alder(6, 'c', 4.3, 3.0, 1.0),
 }
 wanted = list(TREES) if args[1] == 'all' else args[1].split(',')
 made = {}

@@ -33,10 +33,10 @@ public static class TreeCheck
     }
 
     /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
-    /// A line "+ alder x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
+    /// "name hour larch 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
     public static void Eyes()
     {
-        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder", "birch", "willow" })
+        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
             if (File.GetLastWriteTime($"Assets/Art/Trees/{name}.fbx") > File.GetLastWriteTime($"Assets/World/{name}_look.prefab")) Forest.Tree(name);
         UnityEditor.AssetDatabase.SaveAssets();
         Open();
@@ -49,6 +49,16 @@ public static class TreeCheck
             var tree = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/{w[1]}_look.prefab"), new Vector3(x, ground.SampleHeight(new Vector3(x, 0, z)) + Landscape.Bottom, z), Quaternion.Euler(0, x * 57, 0));
             tree.transform.localScale = Vector3.one * float.Parse(w[4], System.Globalization.CultureInfo.InvariantCulture);
         }
+        // shortcut: until StreamBuilder.Larches stands alders there itself
+        var line = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Larch").Select(l => l.transform).OrderBy(t => t.position.x).ThenBy(t => t.position.z).ToArray();
+        for (int i = 0; i < line.Length; i++)
+        {
+            var tree = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/alder_{"abc"[i % 3]}_look.prefab"), line[i].position, line[i].rotation);
+            tree.transform.localScale = Vector3.one * Mathf.Lerp(0.65f, 1.1f, Mathf.InverseLerp(0.34f, 0.8f, line[i].localScale.y));
+            Object.DestroyImmediate(line[i].gameObject);
+            line[i] = tree.transform;
+        }
+        Debug.Log($"LARCHES {line.Length}: {string.Join(" ", line.Select((t, i) => $"{i}({t.position.x:0},{t.position.z:0})"))}");
         cam.targetTexture = rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsSortMode.None)) if (water.geometryType == WaterGeometryType.Custom) water.gameObject.SetActive(false); // far ones, whose shape only a freshly built world has
         cam.transform.SetParent(null);
@@ -59,18 +69,26 @@ public static class TreeCheck
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
-        foreach (var line in lines.Where(l => l[0] != '+').Take(5))
+        foreach (var shot in lines.Where(l => l[0] != '+').Take(5))
         {
-            var w = line.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-            var n = w.Skip(1).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            cam.transform.SetPositionAndRotation(new Vector3(n[1], Mathf.Max(0, ground.SampleHeight(new Vector3(n[1], 0, n[2])) + Landscape.Bottom) + n[3], n[2]), Quaternion.Euler(n[5], n[4], 0));
-            cam.fieldOfView = n[6];
+            var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
+            var n = w.Skip(1).Where(t => t != "larch").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            if (n.Length == 3)
+            {
+                var to = line[(int)n[1]].position;
+                var from = to + Vector3.ProjectOnPlane(new Vector3(1036, 0, 52) - to, Vector3.up).normalized * n[2];
+                from.y = Mathf.Max(0, ground.SampleHeight(from) + Landscape.Bottom) + 1.65f;
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to + Vector3.up * 3 - from));
+            }
+            else cam.transform.SetPositionAndRotation(new Vector3(n[1], Mathf.Max(0, ground.SampleHeight(new Vector3(n[1], 0, n[2])) + Landscape.Bottom) + n[3], n[2]), Quaternion.Euler(n[5], n[4], 0));
+            cam.fieldOfView = n.Length > 3 ? n[6] : 65;
             Object.FindAnyObjectByType<Day>().Show(n[0]);
             trees.Spawn();
             for (int i = 0; i < 26; i++)
             {
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
                 grow.Invoke(cover, null);
+                MirrorBuilder.Fresh();
                 cam.Render();
                 if (failed) throw new System.Exception("not drawn: " + w[0]);
                 if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive

@@ -91,4 +91,14 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here + move));
     return input;
 }
+
+#ifdef _MATERIAL_FEATURE_TRANSMISSION
+// HDRP lets whatever light passes through mirror fully at a grazing angle, however rough it is: leaves and grass between the eye and the sun turned white. So no leaf is lit as if seen edge-on.
+void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+{
+    GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+    surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
+}
+#define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
+#endif
 #endif

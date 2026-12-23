@@ -146,7 +146,7 @@ for name, (l, b, w, h) in tiles.items():
         needles((x + .01, mid), 0, w * .92, .02, 1.05)
         for t in np.arange(.06, .8, .055):
             for s in (1, -1): sprig((x + w * t, mid), s * U(.75, 1.05), h * .40 * (1 - t) * U(.7, 1.1) + .07, U(-.02, .02), .95)
-    elif name.startswith('alder'): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .080, .74, .042, .9)
+    elif name.startswith('alder'): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .066, .74, .036, .9)
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
 PICS = {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}

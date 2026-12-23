@@ -94,6 +94,7 @@ public static class Forest
         // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
         near.shader = Shader.Find("HDRP/Lit");
         near.SetFloat("_MaterialID", 5);
+        near.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f)); // a flat card lacks the shade the leaves of a crown throw on each other
         HDMaterial.ValidateMaterial(near);
         near.shader = Shader.Find("WildCamping/Foliage");
         near.EnableKeyword("_CARD");
@@ -276,7 +277,7 @@ public static class Forest
         if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = { 1.1f, 0.42f, 0.17f, 0.002f };
+        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.1f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer
         MeshRenderer shade = null;
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {

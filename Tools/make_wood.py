@@ -181,7 +181,7 @@ def alder(seed, name, tall, broad, spray):
         for l in loops: u = l[layer].uv; l[layer].uv = ((u.x - .89) / .04, u.y * run / max(.15, girth))
     pieces.sort(key=lambda x: -x[0]); print('ALDER', name, 'branches', len(pieces))
     order = {v: k for k, (_, piece) in enumerate(pieces) for v in piece}
-    for level, (keep, faces) in enumerate(((420, 6500), (110, 2200), (16, 620), (9, 260))):
+    for level, (keep, faces) in enumerate(((420, 6500), (110, 2200), (16, 560), (9, 260))):
         c = bm.copy(); c.verts.ensure_lookup_table(); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v, keep) >= keep]; bmesh.ops.delete(c, geom=short, context='VERTS'); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
         o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in me.polygons))); d.use_collapse_triangulate = True
         done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); uv = done.uv_layers.active.data; m = lods[level]
@@ -191,7 +191,7 @@ def alder(seed, name, tall, broad, spray):
             m.f.append(tuple(range(b_, len(m.v)))); m.m.append(0)
         bpy.data.objects.remove(o)
     bm.free(); crown = lambda q: (q - mid) * V(1, 1, .7)
-    for level, (count, grow, rows) in enumerate(((560, 1, 2), (290, 1.35, 1), (125, 1.95, 1), (95, 2.1, 1))):
+    for level, (count, grow, rows) in enumerate(((560, 1, 2), (380, 1.2, 1), (165, 1.7, 1), (95, 2.1, 1))):
         for i, c in enumerate(gather(leaves, count, rng)):
             at = c.mean(0); axis = np.linalg.eigh(np.cov((c - at).T))[1][:, -1]; away = unit(crown(at)); axis = axis if np.dot(axis, away + UP * .5) > 0 else -axis; aim = unit(axis + away * .5 + UP * .15)
             big = spray * grow * U(.8, 1.2) * (1 - .25 * max(0, at[2] / top - .6)); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); roll = U(-.9, .9); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.05, .3); foot = at - aim * big * .5

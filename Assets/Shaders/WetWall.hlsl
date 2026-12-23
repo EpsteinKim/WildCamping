@@ -42,16 +42,21 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Drench(wet, streak, surfaceData);
     // From the camp it is one with the mountain: as bright, and with the shape of its great pieces, not a smooth dark sign cut out of it.
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // by night as Ground.hlsl does with the mountain, or the wall stood pale in the dark
-    surfaceData.baseColor = lerp(surfaceData.baseColor, ByNight(surfaceData.baseColor) * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * lerp(1.4, 2, ByDay()), far) * moonlit;
+    // Close by the moss kept a full yellow green by moonlight, which no eye sees, and where the moon shone on it the wall stood white as plaster, three stops over the grass.
+    // Most of that was the raised light of the sky on dry pale rock: it is brought down towards the wet rock beside the fall, which stays.
+    float moonlight = pow(SkyShare(), 0.85);
+    float3 dim = ByNight(surfaceData.baseColor);
+    float3 dull = dim * pow(min(1, 0.045 / max(dot(dim, float3(0.21, 0.72, 0.07)), 0.001)), 1.2 * (1 - SkyShare()));
+    surfaceData.baseColor = lerp(lerp(dull, ByNight(dull), moss) * moonlight, dim * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * lerp(1.4, 2, ByDay()), far) * moonlit;
     surfaceData.normalWS = normalize(surfaceData.normalWS + 0.6 * far * n);
     // What stands or hangs over mirrors the valley and dark water, not the sky HDRP takes it for.
     surfaceData.perceptualSmoothness *= lerp(1, 0.35, smoothstep(0.1, -0.35, n.y));
-    surfaceData.specularOcclusion = lerp(0.06, 0.4, smoothstep(0.1, 0.9, n.y)); // more of it drew every edge white, like frost
+    surfaceData.specularOcclusion = lerp(0.06, 0.13, smoothstep(0.1, 0.9, n.y)); // more of it drew every edge white, like frost, and every wet ledge blue
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // What the fall, the mist and the sunlit side opposite throw back, which the light of the open sky does not know.
     // The valley floor before it lies in the sun even while the wall has none.
     // What hangs over sees only dark water and the ledge below it.
-    builtinData.bakeDiffuseLighting *= lerp(0.45, 1, smoothstep(-0.7, 0.05, surfaceData.normalWS.y)) * lerp(1, 0.6, Wet(p)) * lerp(1, SkyShare(), far) / moonlit;
+    builtinData.bakeDiffuseLighting *= lerp(0.45, 1, smoothstep(-0.7, 0.05, surfaceData.normalWS.y)) * lerp(1, 0.6, Wet(p)) * lerp(lerp(float3(0.86, 1, 1.09), 1, SkyShare()) / moonlight, SkyShare() / moonlit, far);
     builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.13 + 0.13 * _FallShade.y + 0.12 * far);
 #endif
 }

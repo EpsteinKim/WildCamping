@@ -51,8 +51,8 @@ public static class MirrorBuilder
         s.cubeResolution.useOverride = true;
         s.cubeResolution.@override = CubeReflectionResolution.CubeReflectionResolution1024;
         s.lighting.fadeDistance = 100000;
-        // The rod, the hands and the grass at the feet move; leave them to the screen.
-        s.cameraSettings.frustum.nearClipPlaneRaw = 8;
+        // The rod, the hands and the grass at the feet move; leave them to the screen. And from under the shore a boulder close by, cut at 8 m, hung as a dark sickle in the rainy lake.
+        s.cameraSettings.frustum.nearClipPlaneRaw = 16;
         s.cameraSettings.frustum.farClipPlaneRaw = 20000;
         s.cameraSettings.customRenderingSettings = true;
         void Set(FrameSettingsField field, bool on)

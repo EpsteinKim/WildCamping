@@ -395,7 +395,7 @@ public static class RockScan
         Debug.Log($"ROCKS SCANNED {list.Count} finds in {Path.GetFullPath(folder)}");
     }
 
-    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it (38: the first rain), "fire" lights the camp's. A name that ends in "strip" gives five pictures, 0.1 s apart. How far the first eye stands from the fall decides for all whether its near or far water is drawn.
+    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it (38: the first rain), "fire" lights the camp's. A name that ends in "strip" gives eight pictures, 0.1 s apart. How far the first eye stands from the fall decides for all whether its near or far water is drawn.
     public static void Look()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -466,7 +466,7 @@ public static class RockScan
             drawn = true;
             Draw(frames);
             frames = 7;
-            for (int i = 0; i < (w[0].EndsWith("strip") ? 5 : 1); i++)
+            for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)
             {
                 if (i > 0) Draw(6);
                 RenderTexture.active = target;

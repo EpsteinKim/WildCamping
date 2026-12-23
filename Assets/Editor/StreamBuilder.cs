@@ -161,6 +161,7 @@ public static class StreamBuilder
         {
             var m = Forest.Surface(name, colour, normal, true);
             m.SetColor("_BaseColor", tint);
+            m.SetFloat("_ATDistance", 0.15f); // LeafLight.hlsl: they glow with the sun, not with the evening sky
             if (normal != null) return m;
             // Unlike the firs' the cards let light through as the near needles do: at the hour the game begins the sun stands behind them, and light leaves glow then.
             m.shader = Shader.Find("HDRP/Lit");
@@ -170,8 +171,8 @@ public static class StreamBuilder
             m.EnableKeyword("_CARD");
             return m;
         }
-        return (Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.25f, 1.25f, 0.66f)),
-            "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.1f, 1.12f, 0.52f))));
+        return (Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.15f, 1.12f, 0.62f)),
+            "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.0f, 1.0f, 0.5f))));
     }
 
     /// Larches follow the water up from the lake, light green before the dark wood: from the camp they are the mark of the brook. On the fan they stand behind it, further up on both sides.

@@ -64,17 +64,30 @@ def spread(a):
     low = levels[-1][0] / np.maximum(levels[-1][1], 1e-6)
     for r, k in levels[-2::-1]: low = low.repeat(2, 0).repeat(2, 1); t = np.clip(k * 4, 0, 1); low = low * (1 - t) + r / np.maximum(k, 1e-6) * t
     return np.dstack([low, a[..., 3]])
-save('turf_d.png', spread(shoot('Standard')), 'PNG')
+art = spread(shoot('Standard')); save('turf_d.png', art, 'PNG')
 for o in strips: o.data.materials[0] = lie
 n = shoot('Raw'); n = spread(n); n[..., 3] = 1; save('turf_n.jpg', n, 'JPEG')
 for o in strips: bpy.data.objects.remove(o)
 
+# Nine tenths of a square card were holes, and each is looked at before it is thrown away. So its four corners follow the blades; one pixel in a hundred may be cut off.
+FOOT, fits = .004, {}
+def fit(kind, first, n):
+    """Corners (across 0..1, up 0..1) of the least card round n tufts of a strip, lower left, lower right, upper left, upper right, and how much of the square it had was blades."""
+    if (kind, first, n) in fits: return fits[kind, first, n]
+    size = 2048 // ROWS; cell = 2048 // TUFTS; y, x = np.nonzero(art[kind * size:(kind + 1) * size, first * cell:(first + n) * cell, 3] > .35); x = (x + .5) / (n * cell); y = (y + .5) / size
+    top = min(((k + a / 2, a, k) for a in np.linspace(-.6, .6, 25) for k in [np.quantile(y - a * x, .99) + .006]))
+    side = [max(((s * (k + a * top[0] / 2), a, k) for a in np.linspace(-1, 1, 41) for k in [np.quantile(x - a * y, .01 if s > 0 else .99) - s * .004])) for s in (1, -1)]
+    up = [(k + a * top[2]) / (1 - a * top[1]) for _, a, k in side]
+    corners = [(k + a * FOOT, FOOT) for _, a, k in side] + [(q, top[2] + top[1] * q) for q in up]; fits[kind, first, n] = [(min(1, max(0, q)), min(.985, h)) for q, h in corners], len(x) / (size * n * cell); return fits[kind, first, n]
+def area(c): (a, b, d, e) = [np.array(p) for p in c]; cross = lambda u, v: abs(u[0] * v[1] - u[1] * v[0]) / 2; return cross(b - a, e - a) + cross(e - a, d - a)
 class Patch:
-    def __init__(self): self.v, self.f, self.uv, self.n = [], [], [], []
+    def __init__(self): self.v, self.f, self.uv, self.n, self.was, self.now, self.leaf = [], [], [], [], 0, 0, 0
     def card(self, rng, at, turn, wide, kind, grow, lean, crown):
-        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); u = int(rng.integers(TUFTS - n + 1)) / TUFTS; wide = 1.2 * n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
-        for z, push in ((-.012, 0), (tall, lean)):
-            for q in (-.5, .5): self.v.append(np.array([*at, 0]) + side * wide * q * (grow if z > 0 else 1) + face * push + np.array([0, 0, z])); self.uv.append((u + (q + .5) * n / TUFTS, (kind + (.004 if z < 0 else .985)) / ROWS)); up = np.array([0, 0, 1]) + face * .35 * np.sign(lean) + side * q * .3; self.n.append(up / np.linalg.norm(up))
+        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); first = int(rng.integers(TUFTS - n + 1)); wide = 1.2 * n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
+        corners, leaf = fit(kind, first, n); square = wide * tall * (1 + grow) / 2; self.was += square; self.now += square * area(corners); self.leaf += square * leaf
+        for x, h in corners:
+            t = (h - FOOT) / (.985 - FOOT); q = x - .5
+            self.v.append(np.array([*at, 0]) + side * wide * q * (1 + (grow - 1) * t) + face * lean * t + np.array([0, 0, (tall + .012) * t - .012])); self.uv.append(((first + x * n) / TUFTS, (kind + h) / ROWS)); up = np.array([0, 0, 1]) + face * .35 * np.sign(lean) + side * q * .3; self.n.append(up / np.linalg.norm(up))
         self.f.append((b, b + 1, b + 3, b + 2))
     def make(self, name):
         m = bpy.data.meshes.new(name); m.from_pydata([tuple(p) for p in self.v], [], self.f); u = m.uv_layers.new(name='UVMap')
@@ -93,7 +106,7 @@ for k, sort in enumerate(SORTS):
             q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)
             if np.hypot(*q) < (.34 if k == 2 else .95) and all(np.hypot(*(q - s)) > (.1 if k == 2 else .5) / math.sqrt(count) for s in spots): spots.append(q)
         for i, q in enumerate(spots): r = np.hypot(*q); p.card(rng, q, rng.uniform(0, math.tau), wide, sort[i % 4], rng.uniform(.45, 1.15) * (1 - .3 * r), rng.uniform(-.24, .24), None)
-        lods.append(p.make(f'grass_{k}_LOD{level}'))
+        lods.append(p.make(f'grass_{k}_LOD{level}')); print('CARDS', k, level, f'{p.was:.2f} -> {p.now:.2f} m2, holes {1 - p.leaf / p.was:.0%} -> {1 - p.leaf / p.now:.0%}')
     bpy.ops.object.select_all(action='DESELECT')
     for o in lods: o.select_set(True)
     print('TURF', k, [len(o.data.polygons) * 2 for o in lods], [round(d, 2) for d in lods[0].dimensions])

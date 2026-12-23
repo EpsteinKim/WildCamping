@@ -35,6 +35,3 @@ for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.1 if r==18 else .45,roll=(90
 PALMS=((7.5,14,-.35),(13,28,-.3),(17,37,-.25),(22,48,-.2),(42,75,-.2),(62,108,-.2))
 up=lambda w,h:min(48 if w<50 else 28,(1.55 if w>10 else 1.75)*h)
 for w,h,sl in PALMS: JOBS[f'fish{w:g}']=(Body(w/1000,h/1000,slope=sl,roll=(62,88),back=90,along=.1,top=-math.pi+math.atan(w/up(w,h)),thumb_up=up(w,h)/1000,wrap=195 if w<10 else 150,tips=w<10),None,dict(START,at=[sl,.07,0,0,75,.05],index=[0,45,45,25],middle=[0,45,45,25],ring=[0,45,45,25],little=[0,45,45,25],thumb=[.5,-.9,0,15,10]))
-# The fist round the root of the tail, by half its height in mm; the hand comes over the back from the near side.
-TAILS=((20,6),(33,14),(46,21))
-for h,w in TAILS: JOBS[f'tail{h}']=(Body(w/1000,h/1000,lean=-35,middle=True,slope=.45,roll=(90,90),back=90,along=-1,top=-2.6),None,dict(START,at=[.45,.065,0,0,90,.2],thumb=[.35,-.6,0,20,15,0]))

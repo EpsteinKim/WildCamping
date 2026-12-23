@@ -114,7 +114,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float grown = Overgrow(moss * smoothstep(0.36, 0.62, tuft), 0.1 + 0.8 * height, small.b, surfaceData);
     surfaceData.baseColor *= lerp(1, 0.45 + 1.0 * height, grown);
 
-    Soak(Wet(p) * (1 - under), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    float rain = Wet(p) * (1 - under);
+    Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet * (1 - under), 1 - height, surfaceData);
     // Under water no film of it shines. Silt settles on top and in the gaps.
     UNITY_BRANCH if (under > 0)

@@ -18,7 +18,7 @@ public static class CampBuilder
     public static void Add(GameObject player, Terrain ground)
     {
         land = ground;
-        skins.Clear();
+        Afresh();
         hearth = OnGround(player.transform.position + new Vector3(3.2f, 0, 3.4f));
         camp = new GameObject("Camp").transform;
         camp.position = hearth;
@@ -291,14 +291,12 @@ public static class CampBuilder
     }
 
     /// The hatchet stands in the block where the firewood was split.
-    static void Chopping()
+    internal static void Chopping()
     {
-        // The sitting log's twin, upright and mostly underground.
-        var block = Prop("seat", 2.7f, -30, 0);
+        var block = Prop("block", 2.7f, -30, 40, 0, 0.5f);
         var foot = block.position;
         block.name = "Chopping block";
         block.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
-        block.SetPositionAndRotation(foot + Vector3.down * 0.42f, Tilt(foot, 40, 0.5f) * Quaternion.Euler(90, 0, 0));
         Physics.SyncTransforms();
         Physics.Raycast(foot + Vector3.up * 2, Vector3.down, out var top, 3);
         var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
@@ -319,6 +317,9 @@ public static class CampBuilder
     }
 
     // --- assets
+
+    /// Makes every prefab and material again when it is next asked for.
+    internal static void Afresh() => skins.Clear();
 
     internal static GameObject Model(string name, bool solid = true)
     {
@@ -361,16 +362,14 @@ public static class CampBuilder
         var white = Color.white;
         return name switch
         {
-            "log" => Skin(name, "log", new Color(0.9f, 0.86f, 0.82f), 0.15f, heat: "_CHARRED"),
-            "split" => Skin(name, "split", new Color(1, 0.8f, 0.58f), 0.2f, heat: "_CHARRED"),
-            "rings" => Skin(name, "rings", new Color(0.85f, 0.78f, 0.7f), 0.2f, heat: "_CHARRED"),
+            "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "ember" => Skin(name, null, new Color(0.03f, 0.028f, 0.026f), 0.15f, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
-            "tarp" => Skin(name, "cloth", new Color(0.33f, 0.32f, 0.2f), 0.12f, cloth: true),
-            "bag" => Skin(name, "cloth", new Color(0.52f, 0.2f, 0.07f), 0.28f),
-            "pillow" => Skin(name, "cloth", new Color(0.46f, 0.44f, 0.38f), 0.1f),
+            "cord" or "rope" => Skin(name, "cord", white, 1),
+            "ash" => Skin(name, name, white, 0.05f), // dry as dust
+            "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
+            "bag" or "pillow" => Skin(name, "bag", white, 1, weave: new Vector2(43, 43)),
             "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
-            "rope" => Skin(name, null, new Color(0.5f, 0.44f, 0.32f), 0.1f),
             "glass" => Glass(),
             "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
             "porcini" => Skin(name, name, white, 0.35f),
@@ -415,7 +414,7 @@ public static class CampBuilder
         return m;
     }
 
-    internal static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false, float metal = 0)
+    internal static Material Skin(string name, string picture, Color tint, float smoothness, string heat = null, bool cloth = false, float metal = 0, Vector2 weave = default)
     {
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Asset(name, "HDRP/Lit");
@@ -438,6 +437,14 @@ public static class CampBuilder
             m.SetFloat("_MaterialID", 5);
             m.SetFloat("_Thickness", 0.35f);
             HDMaterial.SetDiffusionProfile(m, Forest.Leaves);
+            if (Picture(picture + "_t.png", false, false) is { } thickness) { m.SetTexture("_ThicknessMap", thickness); m.SetVector("_ThicknessRemap", new Vector4(0, 1)); }
+        }
+        if (weave != default)
+        {
+            // The threads of the canvas, seen from near.
+            m.SetTexture("_DetailMap", Picture("weave.png", false, false));
+            m.SetTextureScale("_DetailMap", weave);
+            m.SetFloat("_LinkDetailsWithBase", 0);
         }
         HDMaterial.ValidateMaterial(m);
         if (heat != null)

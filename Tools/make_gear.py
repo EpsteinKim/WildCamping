@@ -1,0 +1,80 @@
+"""Blender: the hatchet (a scan, its edge honed) and the sleeping bag with its pillow (blown up and sewn down by simulation, its folds baked).
+blender --factory-startup -b -P Tools/make_gear.py -- <folder of Tools/camp/fetch.py> Assets/Art/Camp [hatchet] [bag] [look <folder>]"""
+import sys, os, math
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
+import kit
+from kit import *
+args = sys.argv[sys.argv.index('--') + 1:]; src, kit.out = os.path.abspath(args[0]), os.path.abspath(args[1]); clean()
+
+def painted(o, weights, size):
+    """A number per vertex as a picture on the model's own layout."""
+    m = material('bake_paint'); m.use_nodes = True; t = m.node_tree; a = o.data.attributes.new('w', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.asarray(weights, np.float32)); n = t.nodes.new('ShaderNodeAttribute'); n.attribute_name = 'w'; e = t.nodes.new('ShaderNodeEmission'); t.links.new(n.outputs['Fac'], e.inputs[0]); t.links.new(e.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
+    i = bpy.data.images.new('w', size, size, float_buffer=True); i.colorspace_settings.name = 'Non-Color'; p = t.nodes.new('ShaderNodeTexImage'); p.image = i; t.nodes.active = p; o.data.materials.clear(); o.data.materials.append(m); scene.render.engine = 'CYCLES'; scene.cycles.samples = 1; only(o); bpy.ops.object.bake(type='EMIT', margin=6); a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(size, size, 4)[..., 0]
+
+if 'hatchet' in args:
+    folder = src + '/wooden_axe_02'; clean()
+    with bpy.data.libraries.load(folder + '/wooden_axe_02.blend') as (a, b): b.objects = a.objects
+    o = next(x for x in b.objects if x and x.type == 'MESH'); scene.collection.objects.link(o); bpy.context.view_layer.update(); o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix(); P = np.array([v.co[:] for v in o.data.vertices])
+    # 42 cm long once the game has enlarged it by 1.35; the hand holds it at (0, 0, -.035), two fingers' breadth above its end.
+    k = .42 / 1.35 / (P[:, 2].max() - P[:, 2].min()); lift = -.078 - P[:, 2].min() * k; grip = np.abs(P[:, 2] * k + lift + .035) < .02; mid = (P[grip].min(0) + P[grip].max(0)) / 2 * k; move(o, Matrix.Translation((-mid[0], -mid[1], lift)) @ Matrix.Scale(k, 4)); o.data.materials.clear(); o.data.materials.append(material('hatchet'))
+    fine = copy(o, 'fine'); s = fine.modifiers.new('s', 'SUBSURF'); s.subdivision_type = 'SIMPLE'; s.levels = 3; only(fine); bpy.ops.object.modifier_apply(modifier='s'); Q = np.array([v.co[:] for v in fine.data.vertices]); head = Q[:, 1] < -.012; z = np.round(Q[:, 2] / .002).astype(int); low = {h: Q[z == h, 1].min() for h in np.unique(z)}; far = Q[:, 1] - np.array([low[h] for h in z]); blade = Q[:, 1].min(); w = np.where((Q[:, 1] < blade + .022), np.clip(1 - far / .008, 0, 1), 0)
+    N = 2048; edge = painted(fine, w, N); bpy.data.objects.remove(fine); T = folder + '/textures/wooden_axe_02_'; c = linear(picture(T + 'diff_2k.jpg')[..., :3]); n = picture(T + 'nor_gl_2k.exr')[..., :3]; rough = picture(T + 'rough_2k.exr')[..., 0]; metal = picture(T + 'metal_2k.exr')[..., 0]; rng = np.random.default_rng(2)
+    honed = ease(.12, .3, edge + .05 * noise(rng, (N, N), 5, 5)); steel = np.array((.46, .455, .44)) * (1 + .1 * noise(rng, (N, N), 1, 14) + .08 * noise(rng, (N, N), 14, 1))[..., None]; c = mix(c, steel, honed * .92); smooth = np.clip(1 - rough, 0, 1); smooth = smooth * (1 - honed) + honed * np.clip(.62 + .06 * noise(rng, (N, N), 1, 14), .3, .8)
+    k = mask(np.ones((N, N)), smooth); k[..., 0] = np.maximum(metal, honed); save('hatchet_d.jpg', srgb(c)); save('hatchet_n.jpg', n); save('hatchet_m.png', k); distances('hatchet', o, (4200, 1000, 220))
+
+# ---------------------------------------------------------------- the sleeping bag
+WIDE, LONG, LAYOUT = .80, 1.98, 2.06   # the picture is LAYOUT metres wide and high: the top, beside it the underside, then the pillow
+def sewn(name, wide, long, step, seams, blow, shape, spare, frames, floor_, at, mat, u0, v0, under):
+    """Two sheets sewn round the rim and along the seams, then filled."""
+    nx, ny = round(wide / step), round(long / step); V, F, U, E = [], [], [], []; W = nx + 1; size = W * (ny + 1)
+    for k in range(2):
+        for j in range(ny + 1):
+            for i in range(W):
+                x, y = (i / nx - .5) * wide, (j / ny - .5) * long; q = shape(x, y); V.append((q[0], q[1], .014 * (k - .5) * (0 if i in (0, nx) or j in (0, ny) else 1) + .001 * perlin.noise(Vector((x * 9, y * 9, k * 5)))))
+                if i < nx and j < ny:
+                    c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; c = c if k else c[::-1]; F.append([k * size + b * W + a for a, b in c]); U += [((a * step + (u0 if k else under[0])) / LAYOUT, (b * step + (v0 if k else under[1])) / LAYOUT) for a, b in c]
+    rows = [round(ny * s) for s in seams]; E = [(j * W + i, size + j * W + i) for j in rows for i in range(1, nx)]
+    weld = lambda i: i - size if i >= size and ((i - size) % W in (0, nx) or (i - size) // W in (0, ny)) else i; F = [[weld(i) for i in f] for f in F]
+    m = bpy.data.meshes.new(name); m.from_pydata(V, E, F); m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(U, np.float32).ravel()); m.materials.append(material(mat)); o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); o.location = at
+    bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, floor_)); ground = bpy.context.object; ground.modifiers.new('c', 'COLLISION'); ground.collision.thickness_outer = .002; ground.collision.cloth_friction = 20
+    c = o.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 8; s.mass = .02; s.tension_stiffness = s.compression_stiffness = 12; s.shear_stiffness = 3; s.bending_stiffness = .03; s.air_damping = 2; s.effector_weights.gravity = .5; s.use_pressure = True; s.uniform_pressure_force = blow; s.use_sewing_springs = True; s.sewing_force_max = 40; s.shrink_min = -spare; c.collision_settings.distance_min = .003; c.point_cache.frame_end = frames
+    for i in range(1, frames + 1): scene.frame_set(i)
+    b = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); b.transform(o.matrix_world); low = np.percentile([v.co.z for v in b.vertices], 12)
+    for v in b.vertices: v.co.z = floor_ + max(v.co.z - low, 0)   # pressed flat where it lies
+    r = bpy.data.objects.new(name, b); scene.collection.objects.link(r)
+    P = np.array([v.co[:] for v in b.vertices])
+    for x in (o, ground): bpy.data.objects.remove(x)
+    g = bmesh.new(); g.from_mesh(b); [g.edges.remove(e) for e in list(g.edges) if not e.link_faces]; [g.verts.remove(v) for v in list(g.verts) if not v.link_faces]; g.to_mesh(b); g.free(); b.polygons.foreach_set('use_smooth', [True] * len(b.polygons)); print('SEWN', name, P.min(0).round(3), P.max(0).round(3), flush=True); return r, P[:size].reshape(ny + 1, W, 3), rows
+
+if 'bag' in args:
+    clean(); scene.frame_set(1); n = 13; seams = [i / n for i in range(1, n)]; narrow = lambda x, y: (x * (1 - .30 * max(0, -y / (LONG / 2)) ** 1.6 - .06 * max(0, y / (LONG / 2) - .7)), y + .022 * math.sin(x * 4) * max(0, y))
+    bag, rim, rows = sewn('bag', WIDE, LONG, .0110, seams, 8, narrow, .05, 70, .012, (0, 0, .03), 'bag', .02, .03, (.86, .03)); top = max(v.co.z for v in bag.data.vertices if abs(v.co.y - .8) < .14)
+    pillow, _, _ = sewn('pillow', .30, .44, .0095, [], 9, lambda x, y: (x, y), .03, 60, 0, (0, 0, .02), 'pillow', 1.72, .05, (1.72, .55))
+    for v in pillow.data.vertices: d = math.hypot(v.co.x / .10, v.co.y / .12); v.co.z -= .035 * math.exp(-d * d) * (v.co.z > .03)   # where the head lay
+    move(pillow, Matrix.Translation((0, .80, top - .022)) @ Matrix.Rotation(.10, 4, 'X') @ Matrix.Rotation(math.pi / 2 + .06, 4, 'Z'))
+    # Binding round the rim, a zip's slider with its cord.
+    loop = np.concatenate([rim[::2, 0], rim[-1, ::2], rim[::-2, -1], rim[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); band = tube(loop, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in band.data.uv_layers[0].data]
+    high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2')]); lows = [thinned(bag, 'bag', 9500), thinned(pillow, 'p', 1800)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
+    # Colours: rust cotton, darker where hands and mud reach, pale on the puffs; the pillow in undyed flannel.
+    rng = np.random.default_rng(5); j, i = (np.mgrid[0:N, 0:N] + .5) / N * LAYOUT; m = lambda *r: noise(rng, (N, N), *r); on = i > 1.71; band_ = on & (j > 1.85); y = (j - .03) / LONG; mm = (LAYOUT * 1000 / N,) * 2
+    c = np.where(on[..., None], linear(np.array((166, 156, 134)) / 255), linear(np.array((122, 72, 46)) / 255)) * np.ones((N, N, 1)); line = np.zeros((N, N)); 
+    for r in rows:
+        d = (j - .03 - r * .0110); t = np.exp(-(d / .0016) ** 2) * (~on); line = np.maximum(line, t * (np.abs((i / .0075) % 1 - .5) * 2 < .62))
+    ao = np.clip(made['AO'][..., 0], 0, 1); c = mix(c, c * 1.32, np.clip((ao - .75) * 1.6 + .12 * m(60, 60), 0, .7)); c = c * (1 + .05 * m(1.2, 1.2) + .05 * m(12, 12))[..., None]; c = mix(c, c * np.array((.62, .56, .5)), np.clip(.24 * m(110, 110) + .10 * m(25, 25) + .25 * ease(.22, 0, y) * ~on, 0, .6)); c = mix(c, linear(np.array((188, 140, 98)) / 255), line * .6)
+    c = np.where(band_[..., None], np.array((.028, .024, .021)) * (1 + .1 * m(2, 2))[..., None], c); wr = -.55 * np.abs(m(9, 9)) - .3 * np.abs(m(4, 4)); near = np.exp(-(np.abs(((j - .03) / LONG * 13 + .5) % 1 - .5) / .16) ** 2) * ~on; height = wr * .55 + near * m(26, 3.4) * .55 - 1.1 * line
+    save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.clip(.2 + .03 * m(20, 20) - .06 * on, .05, .35)); k[..., 2] = 1; save('bag_m.png', k)
+    # A mat of closed foam, worn round at its corners, curling a little at the foot.
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=24, size=2); mat = bpy.context.object; mat.data.materials.append(material('mat')); move(mat, Matrix.Diagonal((.34, 1.02, 1, 1))); apply(mat, 'SOLIDIFY', thickness=.014, offset=-1); apply(mat, 'BEVEL', width=.004, segments=2, limit_method='ANGLE')
+    for v in mat.data.vertices: v.co.z += .0125 + .020 * max(0, (-v.co.y - .9) / .12) ** 2 + .002 * perlin.noise(v.co * 5)
+    mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [thinned(bag, 'bag', a) if a != 9500 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1800 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])
+    lods = [thin(9500, 1800, 3000, 900), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; [bpy.data.objects.remove(x) for x in (bag, pillow, band, mat, *lows)]; export('bag', lods)
+
+if 'look' in args:
+    clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; sky((.8, 0, .9), 4.2)
+    for n, at, turn in (('hatchet', (.62, -.5, .09), 0), ('bag', (0, 0, 0), 0)):
+        was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{kit.out}/{n}.fbx')
+        for o in set(bpy.data.objects) - was:
+            o.hide_render = not o.name.endswith('LOD0')
+            if o.name.endswith('LOD0'): w = o.matrix_world.copy(); o.parent = None; o.matrix_world = Matrix.Translation(at) @ Matrix.Scale(1.35 if n == 'hatchet' else 1, 4) @ w
+    dress({'pillow': ('bag', (1, 1, 1), 1), 'mat': (None, (.07, .1, .12), .3)}); shoot(folder + '/bag.jpg', (1.5, -1.6, 1.5), (0, 0, .05), 46); shoot(folder + '/bag-near.jpg', (.75, .35, .75), (.05, .72, .1), 46); shoot(folder + '/hatchet.jpg', (1.12, -.78, .4), (.62, -.5, .16), 36)
+print('GEAR DONE')

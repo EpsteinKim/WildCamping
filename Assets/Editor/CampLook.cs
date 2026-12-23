@@ -1,0 +1,78 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object = UnityEngine.Object;
+
+/// Pictures of the camp and the boat as they are now, without building the world: Tools/unity.sh CampLook.Shoot "CAMP LOOKED". The scene is not saved.
+/// Logs/look/views.txt, five lines a run at most: <picture> <hour> <lens> <thing in the scene> <eye x y z from it> <look at x y z from it>. An hour of 24 or more is lit by the lantern.
+/// Logs/look/remake.txt: models of Assets/Art/Camp whose prefabs are made anew first.
+public static class CampLook
+{
+    public static void Shoot()
+    {
+        CampBuilder.Afresh();
+        if (File.Exists("Logs/look/remake.txt")) foreach (var name in File.ReadAllText("Logs/look/remake.txt").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)) CampBuilder.Model(name, !CampLifeBuilder.Loose(name));
+        AssetDatabase.SaveAssets();
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        // The saved world may still hold an older block, which stood otherwise.
+        (CampBuilder.land, CampBuilder.camp) = (ground, GameObject.Find("Camp").transform);
+        CampBuilder.hearth = CampBuilder.camp.position;
+        foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
+        CampBuilder.Chopping();
+        var day = Object.FindAnyObjectByType<Day>();
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var cam = Camera.main;
+        fire.Begin();
+        Object.FindAnyObjectByType<Pot>().Begin();
+        typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Object.FindAnyObjectByType<Boat>(), null);
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+        cam.targetTexture = rt;
+        cam.transform.SetParent(null);
+        foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsInactive.Include)) if (water.geometryType == WaterGeometryType.Custom) Object.DestroyImmediate(water); // far ones, whose shape only a freshly built world has
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
+        exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could adapt
+        bool failed = false;
+        Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
+        string folder = "Logs/look/" + DateTime.Now.ToString("HHmmss");
+        Directory.CreateDirectory(folder);
+        foreach (var line in File.ReadAllLines("Logs/look/views.txt").Where(l => l.Trim() != "").Take(5))
+        {
+            var w = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            float N(int i) => float.Parse(w[i], CultureInfo.InvariantCulture);
+            var thing = GameObject.Find(w[3].Replace('_', ' ')) ?? GameObject.Find(w[3]) ?? throw new Exception("no " + w[3]);
+            var at = thing.transform.position;
+            at.y = ground.SampleHeight(at) + ground.transform.position.y;
+            Vector3 eye = at + new Vector3(N(4), N(5), N(6)), to = at + new Vector3(N(7), N(8), N(9));
+            player.transform.position = new Vector3(eye.x, at.y, eye.z);
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
+            cam.fieldOfView = N(2);
+            day.Show(N(1));
+            var lantern = GameObject.Find("Lantern light");
+            lantern.GetComponent<Light>().enabled = N(1) >= 24;
+            lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24);
+            for (int i = 0; i < 30; i++)
+            {
+                if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                cam.Render();
+                if (failed) throw new Exception("not drawn: " + w[0]);
+                if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+            }
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            File.WriteAllBytes($"{folder}/{w[0]}.jpg", image.EncodeToJPG(92));
+        }
+        Debug.Log("CAMP LOOKED " + Path.GetFullPath(folder));
+    }
+}

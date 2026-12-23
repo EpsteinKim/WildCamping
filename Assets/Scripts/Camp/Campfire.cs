@@ -38,6 +38,10 @@ public class Campfire : MonoBehaviour
         public float seed, air; // air: seconds until it lands
         public Vector3 from;
         public Quaternion turned;
+        // As it lies in the stack: how far it reaches below and above its middle, its upper edge there, how steeply it leans.
+        public float low, high, crown, slope;
+        public Vector3 at, along;
+        public Quaternion turn;
     }
 
     readonly List<Wood> woods = new();
@@ -118,28 +122,73 @@ public class Campfire : MonoBehaviour
         // In the fire only looks count: the fire has its own collider.
         foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;
         var wood = new Wood { log = log, body = body, looks = body.GetComponentsInChildren<Renderer>(), place = placed, seed = placed * 1.37f % 5 + 0.3f, air = held ? 0.55f : 0, from = body.localPosition, turned = body.localRotation };
+        Measure(wood);
         woods.Add(wood);
         placed++;
-        if (!held) (wood.body.localPosition, wood.body.localRotation) = Rest(wood);
+        if (held) return;
+        Stack();
+        (wood.body.localPosition, wood.body.localRotation) = (wood.at, wood.turn);
     }
 
-    static float Thick(Wood w) => 0.1f * Mathf.Lerp(1, 0.4f, w.log.Burnt);
+    const float Bed = 0.03f; // the ashes the lowest logs lie in
 
-    /// Logs lie crosswise in pairs; each pair rests on what is left of the pairs below.
-    (Vector3, Quaternion) Rest(Wood wood)
+    static float Left(Wood w) => Mathf.Lerp(1, 0.4f, w.log.Burnt);
+    static float Roll(Wood w) => 40 + 50 * Mathf.Sin(w.seed * 11);
+
+    /// How far a split log reaches below and above its middle, lying as it will in the fire.
+    static void Measure(Wood w)
     {
-        int level = wood.place / 2, seen = -1;
-        float height = 0.085f, under = 0;
+        var turn = Quaternion.Euler(0, 0, Roll(w));
+        (w.low, w.high) = (float.MaxValue, float.MinValue);
+        var shape = w.body.GetComponentsInChildren<MeshFilter>()[^1];
+        foreach (var v in shape.sharedMesh.vertices)
+        {
+            float y = (turn * w.body.InverseTransformPoint(shape.transform.TransformPoint(v))).y;
+            (w.low, w.high) = (Mathf.Min(w.low, y), Mathf.Max(w.high, y));
+        }
+    }
+
+    /// Logs lie crosswise in pairs, each on the edges of the pair below as it is by now: where one of the two is thinner or gone, the log above leans.
+    void Stack()
+    {
+        Wood a = null, b = null, first = null, second = null;
+        int level = -1;
         foreach (var w in woods)
         {
-            if (w.place / 2 >= level) break;
-            if (w.place / 2 != seen) { height += under; under = 0; seen = w.place / 2; }
-            under = Mathf.Max(under, Thick(w));
+            if (w.place / 2 != level)
+            {
+                level = w.place / 2;
+                if (first != null) (a, b) = (first, second);
+                first = second = null;
+            }
+            Lie(w, a, b);
+            if (first == null) first = w; else second = w;
         }
-        float side = wood.place % 2 == 0 ? -1 : 1, turn = level % 2 * 90 + 25 + Mathf.Sin(wood.seed * 7) * 11;
-        var across = Quaternion.Euler(0, turn, 0);
-        return (across * new Vector3(side * (0.095f + 0.02f * Mathf.Sin(wood.seed * 3)), 0, 0.02f * Mathf.Sin(wood.seed * 5)) + Vector3.up * (height + under), across * Quaternion.Euler(0, side > 0 ? 0 : 180, 40 + 50 * Mathf.Sin(wood.seed * 11)));
     }
+
+    static void Lie(Wood w, Wood a, Wood b)
+    {
+        float side = w.place % 2 == 0 ? -1 : 1;
+        var across = Quaternion.Euler(0, w.place / 2 % 2 * 90 + 25 + Mathf.Sin(w.seed * 7) * 11, 0);
+        var at = across * new Vector3(side * (0.095f + 0.02f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
+        w.along = across * Vector3.forward;
+        float height = Bed;
+        w.slope = 0;
+        if (a != null)
+        {
+            var (near, over) = Crossing(a, at, w.along);
+            // With a single log below, the other end has come down to the ashes.
+            var (far, under) = b != null ? Crossing(b, at, w.along) : (-0.19f * Mathf.Sign(near), Bed);
+            w.slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f);
+            height = over - w.slope * near;
+        }
+        w.crown = height + (w.high - w.low) * Left(w);
+        w.at = at + Vector3.up * (height - w.low * Left(w));
+        w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
+    }
+
+    /// Where along a log it crosses one below it, and how high that one is there.
+    static (float, float) Crossing(Wood below, Vector3 at, Vector3 along) => (Vector3.Dot(below.at - at, along), below.crown + below.slope * Vector3.Dot(at - below.at, below.along));
 
     public void Tick(float dt)
     {
@@ -152,11 +201,12 @@ public class Campfire : MonoBehaviour
         float flames = Sim.Flame, coals = Sim.Coals;
 
         Top = 0.12f;
+        Stack();
         for (int i = woods.Count - 1; i >= 0; i--)
         {
             var w = woods[i];
             if (w.log.Burnt >= 1) { if (w.looks.Length > 0) painted.Remove(w.looks[0]); Discard(w.body.gameObject); woods.RemoveAt(i); continue; }
-            var (at, turn) = Rest(w);
+            var (at, turn) = (w.at, w.turn);
             if (w.air > 0)
             {
                 w.air = Mathf.Max(0, w.air - dt);
@@ -171,9 +221,9 @@ public class Campfire : MonoBehaviour
                 w.body.localPosition = Vector3.Lerp(w.body.localPosition, at, settle);
                 w.body.localRotation = Quaternion.Slerp(w.body.localRotation, turn, settle);
             }
-            float left = Mathf.Lerp(1, 0.4f, w.log.Burnt) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
+            float left = Left(w) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
             w.body.localScale = new Vector3(left, left, Mathf.Lerp(1, 0.7f, w.log.Burnt));
-            Top = Mathf.Max(Top, at.y + Thick(w) * 0.6f);
+            Top = Mathf.Max(Top, w.crown);
             Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
         }
         Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);

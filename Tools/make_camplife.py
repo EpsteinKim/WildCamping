@@ -52,6 +52,7 @@ def decimated(obj, name, faces):
     return o
 
 def export(name, obj, counts):
+    if name in ('crane', 'hanger', 'round', 'half'): bpy.data.objects.remove(obj); return  # made better by Tools/make_wood.py
     lo, hi = box(obj)
     lods = [decimated(obj, f'{name}_LOD{i}', n) for i, n in enumerate(counts)]; bpy.data.objects.remove(obj)
     bpy.ops.object.select_all(action='DESELECT')

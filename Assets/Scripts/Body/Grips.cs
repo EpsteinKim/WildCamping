@@ -6,8 +6,8 @@ public static class Grips
 {
     /// In the space of a rod: the reel's stem between middle and ring finger, or the cork of a fly rod, the thumb on top. Butt: the other hand, about z = 0.
     public static readonly HandPose
-        Spin = Made(new(0.0339f, 0.0531f, 0.0942f), new(0.0439f, -0.7603f, 0.6481f), new(0.996f, -0.0172f, -0.0877f), new(0.403f, -0.477f, 0.781f), 0f, -2.4f, -9.3f, 8f, 10.4f, -8.3f, 11.8f, 0.5f, 38f, 85.8f, 60.4f, 54f, 89f, 59.3f, 81f, 70f, 36f, 93.7f, 52.7f, 30.8f),
-        Fly = Made(new(0.0347f, 0.051f, 0.0791f), new(0.009f, -0.7924f, 0.6099f), new(0.9999f, 0.0158f, 0.0057f), new(0.294f, -0.669f, 0.682f), 0f, 18.7f, 12.4f, 14.1f, 13.6f, -34.8f, 6.3f, 22.9f, 63.1f, 94.3f, 49.6f, 81.5f, 89.8f, 44.1f, 92.1f, 62.4f, 35.4f, 97.4f, 52f, 15f),
+        Spin = Made(new(0.0357f, 0.0349f, 0.0979f), new(-0.0859f, -0.7135f, 0.6954f), new(0.9766f, -0.1985f, -0.0829f), new(0.46f, -0.35f, 0.816f), 14.5f, 10.2f, 3.3f, 5.8f, 2.9f, -0.5f, 0.9f, -3.6f, 52.1f, 99.1f, 52.6f, 71f, 93.2f, 40.5f, 94.8f, 69f, 38.9f, 94.8f, 61.2f, 20.4f),
+        Fly = Made(new(0.0258f, 0.051f, 0.0582f), new(0.1041f, -0.8398f, 0.5328f), new(0.9944f, 0.0786f, -0.0703f), new(0.622f, -0.301f, 0.723f), 15f, 10.1f, 11.6f, 11.9f, 9.6f, -2f, 2.5f, -3.3f, 80.6f, 89.8f, 47.6f, 91.4f, 84f, 42.6f, 93.5f, 72.3f, 28.6f, 95.6f, 60.9f, 28.6f),
         Butt = Made(new(0.0574f, 0.03f, -0.0356f), new(-0.3777f, -0.6085f, 0.6979f), new(0.861f, -0.5081f, 0.0231f), new(0.29f, -0.437f, 0.851f), 0f, -4.8f, -3.4f, 3.2f, -1.9f, -9.9f, -3.4f, -5.8f, 16.6f, 98.5f, 50.1f, 61.8f, 93.4f, 51.1f, 82.3f, 71.7f, 42f, 83.3f, 70f, 32.8f);
 
     /// Between the pads: +z sticks out, the thumb lies on the +y side. A hook or line; the knob of a spinning reel; that of a fly reel.

@@ -14,13 +14,13 @@ class Seat(Grip):
         c=np.interp(-p[:,1],(.013,.022,.036,.05,.062,.074),(.1552,.1543,.152,.147,.1425,.14)); g=np.clip(1-(-p[:,1]-.0145)/.006,0,1); q=np.hypot(np.maximum(np.abs(p[:,0])-.0012,0)/(.0036+.0022*g),(p[:,2]-c)/(.0082+.0025*g))
         leg=np.where((p[:,1]<-.012)&(p[:,1]>-.075),(q-1)*np.minimum(.0036+.0022*g+np.abs(p[:,2]-c)*.55,.0082),.02); return .0013+np.minimum(leg,box(p,(0,-.085,.138),(.014,.019,.025)))
 # The fist closed on the reel seat, the stem between middle and ring finger; the start has it there, a blind search leaves it behind the ring finger.
-spin=Seat(.155,roll=(3,20),want=dict(middle=1.8),firm=True,along=.4,top=-.75,close=165,wrap=95)
-SPIN=dict(at=[*LIES[:3],0,10,LIES[5]],index=[-.35,50,80,42],middle=[-.45,50,92,50],ring=[.45,77,78,34],little=[.4,78,68,34],thumb=[.6,-.3,0,0,0,0])
-fly=Grip(lambda z:np.interp(z,(.05,.06,.075,.1,.128,.15,.165,.18,.195,.21,.222),(.0128,.0134,.0135,.0131,.0125,.0127,.0126,.0119,.0106,.009,.007)),.106,span=(.052,.222),roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150)
-FLY=dict(SPIN,at=[*LIES[:3],0,10,LIES[5]],index=[-.1,55,80,42],middle=[0,62,84,40],ring=[0,68,78,38],little=[.05,72,68,34])
+spin=Seat(.155,slope=1.0,roll=(-14,-5),want=dict(middle=1.8),firm=True,along=.4,top=-.35,close=165,wrap=95)
+SPIN=dict(at=[1.0,*LIES[1:3],0,-9,LIES[5]],index=[-.35,50,80,42],middle=[-.45,50,92,50],ring=[.45,77,78,34],little=[.4,78,68,34],thumb=[.6,-.3,0,0,0,0])
+fly=Grip(lambda z:np.interp(z,(.05,.06,.075,.1,.128,.15,.165,.18,.195,.21,.222),(.0128,.0134,.0135,.0131,.0125,.0127,.0126,.0119,.0106,.009,.007)),.106,span=(.052,.222),slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150)
+FLY=dict(SPIN,at=[1.0,*LIES[1:3],0,10,LIES[5]],index=[-.1,55,80,42],middle=[0,62,84,40],ring=[0,68,78,38],little=[.05,72,68,34])
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
-JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
+JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,slope=.8,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # a reel's handle turns across the forearm: it sticks out of the palm's side, the thumb behind it and the fingers in front, and the wrist stays straight
  knob=(Pinch(.0100,.0125,(-.25,-.87,.42),(-.12,-.42,-.9),1.,('index','middle'),(-62,-112)),(-.02,-.06,.075)),

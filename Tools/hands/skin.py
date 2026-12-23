@@ -39,6 +39,14 @@ for n in F:
     c,u=nail[n]; al=unit(J[n][3]-J[n][2]); al=unit(al-u*(al@u)); s=np.cross(al,u); w,l=SZ[n]; q=pos-(c-al*.0008); x,y,z=q@s/w,q@al/l,q@u
     d=(np.abs(x)**3.2+np.abs(y)**3.2)**(1/3.2); near=(np.abs(z)<.006)&(on@u>.05); k=(1-ramp(d,.93,1.02))*near; nailm=np.maximum(nailm,k); free=np.maximum(free,k*ramp(y,.70,.86)); moon=np.maximum(moon,k*(1-ramp(y+.25*x*x,-.72,-.52))); fold=np.maximum(fold,np.exp(-((d-1.06)/.07)**2)*near*(y<.6))
 log('masks')
+# folds of loose skin over the finger's joints: arcs across the finger, bowed away from the joint on either side
+lines=np.zeros(pos.shape[:2],np.float32)
+for n in F:
+    for k,(wide,reach) in ((1,(.0085,.0062)),(2,(.0068,.0036))):
+        if n=='thumb' and k==1: continue
+        al=unit(J[n][k+1]-J[n][k-1]); u=nail[n][1] if n=='thumb' else np.array((0,0,1.)); u=unit(u-al*(al@u)); s=np.cross(al,u); q=pos-J[n][k]; x,y,z=q@s,q@al,q@u; near=ramp(z,.001,.005)*np.exp(-(x/wide)**4)
+        for i,c in enumerate(np.linspace(-1,1,5 if k==1 else 3)): lines=np.maximum(lines,near*(1-.45*abs(c))*np.exp(-((y-c*reach*(1-.5*(x/wide)**2)-.0004*noise(.004,90+i))/.00042)**2)*np.clip(.75+.6*noise(.005,95+i),.2,1))
+lines*=1-nailm
 kn=sum(spot(J[n][1]+np.array((0,0,1))*.006,.0095) for n in F)+.8*sum(spot(J[n][2]+np.array((0,0,1))*.005,.0065) for n in F)+.7*sum(spot(J[n][0]+np.array((0,0,1))*.012,.014) for n in F[1:])
 tips=sum(spot(J[n][3],.012) for n in F); pads=spot(np.array((.035,-.045,-.03)),.026)+.8*spot(np.array((-.03,-.04,-.03)),.026)+.7*sum(spot(J[n][0]+np.array((0,-.006,-.018)),.011) for n in F[1:])
 # ---- the photograph without its light: only what differs from the skin a centimetre around it
@@ -51,7 +59,7 @@ rat=rat*(1-.35*np.clip(sum(spot(J[n][1]+np.array((0,0,1))*.006,.011) for n in F)
 def C(*c): return np.array(c,np.float32)/255
 def mix(a,b,t): return a+(b-a)*t[...,None]
 back_,palm_,pink,vein=C(185,143,121),C(201,147,127),C(200,111,95),C(158,142,136)
-col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.34*kn*seam+.36*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.7)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
+col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.50*kn*seam+.36*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.7)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
 # blood in patches under the skin, paler islands between
 blot=np.clip(noise(.013,62)*.8+noise(.0045,63)*.25,-1,1); col*=1+blot[...,None]*np.array((.010,-.022,-.026),np.float32)
 # veins, low contrast, wandering over the back of the hand
@@ -60,7 +68,7 @@ def path(ps):
     for a,b in zip(ps[:-1],ps[1:]): t=np.clip((xy-a)@(b-a)/((b-a)@(b-a)),0,1); d=np.minimum(d,np.linalg.norm(xy-a-t[...,None]*(b-a),axis=-1))
     return d
 V=[[(-.033,-.083),(-.028,-.062),(-.017,-.042),(-.013,-.012),(-.012,.05)],[(-.011,-.082),(-.013,-.060),(-.017,-.042)],[(.011,-.080),(.009,-.055),(.017,-.032),(.021,.0),(.02,.05)],[(-.011,-.066),(.009,-.052)],[(.034,-.052),(.022,-.026)]]
-vd=np.min([path(v) for v in V],0); vm=np.exp(-(vd/.0023)**2)*np.clip(.75+.6*noise(.011,69),.25,1.1)*seam*ramp(on[...,2],.25,.7); col=mix(col,vein,.34*vm)
+vd=np.min([path(v) for v in V],0); vm=np.exp(-(vd/.0023)**2)*np.clip(.75+.6*noise(.011,69),.25,1.1)*seam*ramp(on[...,2],.25,.7); col=mix(col,vein,.30*vm); col=mix(col,C(140,82,68),.38*lines)
 col=col*np.exp(rat*np.array((.70,.80,.82)))*(1+.0*grey)[...,None]
 d1,d2=cells(.00085,7); log('cells'); line=1-ramp(d2-d1,.02,.22); 
 fr=(rng.random(1)*0)[0]; freck=np.clip(noise(.0022,21)*.6+noise(.006,22)*.6-.62,0,1)*seam; col*= (1-.35*freck)[...,None]*np.array((1,1,1))
@@ -71,15 +79,15 @@ col=mix(col,C(190,122,108),.35*fold); col=mix(col,nc,nailm)
 # two creases across the palm side of the wrist
 bend_=sum(np.exp(-((pos[...,1]-y0-.0016*noise(.02,81)-.12*pos[...,0]**2/.03)/.0011)**2) for y0 in (.001,-.0075))*(1-seam)*np.clip(.6+.7*noise(.012,82),0,1); col=col*(1-.07*bend_)[...,None]
 # ---- relief in metres
-h=(.00016*np.clip(grey,-.4,.2)+.00022*fineg)*(1-nailm)*(1-.0*seam); h+=-.000036*line*(.35+.65*seam)*(1-nailm)+.000018*noise(.0006,41)*(1-nailm); h+=.00022*vm*(1-nailm); h+=-.00006*fold; h+=-.00016*bend_
+h=(.00016*np.clip(grey,-.4,.2)+.00022*fineg)*(1-nailm)*(1-.0*seam); h+=-.000036*line*(.35+.65*seam)*(1-nailm)+.000018*noise(.0006,41)*(1-nailm); h+=.00022*vm*(1-nailm); h+=-.00011*lines; h+=-.00006*fold; h+=-.00016*bend_
 h=np.where(hit,h,0); dx=(np.roll(h,-1,1)-np.roll(h,1,1))*.5*ppm; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*.5*ppm; lim=1.0; s=np.sqrt(dx*dx+dy*dy)+1e-9; k_=np.minimum(1,lim/s); dx*=k_; dy*=k_
 b=tn/np.maximum(np.linalg.norm(tn,axis=-1,keepdims=True),1e-6); b=np.where(b[...,2:]>.2,b,np.array((0,0,1.))); flat_=np.maximum(.9*edge,.4*np.maximum(seam*ramp(pos[...,1],.004,-.012)*(1-ramp(-pos[...,1],.082,.094)),.6*(1-seam)))[...,None]; b=b*(1-flat_)+np.array((0,0,1.))*flat_;  # the scan's tendons stood out like wax
 nrm=np.stack([b[...,0]/b[...,2]-dx,b[...,1]/b[...,2]-dy,np.ones_like(h)],-1); nrm/=np.linalg.norm(nrm,axis=-1,keepdims=True)
-smooth=.41+.09*noise(.0045,51)+.085*noise(.0011,52)-.04*seam-.16*np.clip(-grey*4,0,1)+.05*tips+.06*kn*seam-.09*line*(.4+.6*seam)-.25*dirt; smooth=smooth*(1-nailm)+(.62-.12*free)*nailm
+smooth=.41+.09*noise(.0045,51)+.085*noise(.0011,52)-.04*seam-.16*np.clip(-grey*4,0,1)+.05*tips+.06*kn*seam-.09*line*(.4+.6*seam)-.25*dirt; smooth=smooth*(1-nailm)+(.58+.03*noise(.0012,53)-.14*free)*nailm
 ao=np.clip(1+1.2*np.clip(grey,-.4,0),.5,1)*(1-.25*fold)
 # What a closed hand hides from the sky: rays from every vertex of the hand in its grip. Arm.cs takes it back as the fingers open.
 from mathutils.bvhtree import BVHTree; from mathutils.kdtree import KDTree; from grip import pose as posed
-grip_={'index':[.13,52,87,45],'middle':[-.07,70,83,44],'ring':[-.01,81,64,37],'little':[.05,83,49,24],'thumb':[.69,-.63,-16,27,40,42]}
+grip_=json.load(open(S+'/out/grips.json'))['spin']; grip_={k:grip_[k] for k in F}
 v,_=R.skin(posed({k:np.array(a) for k,a in grip_.items()})); P_=R.polys; nv=np.zeros_like(v); q=np.cross(v[P_[:,2]]-v[P_[:,0]],v[P_[:,3]]-v[P_[:,1]]); [np.add.at(nv,P_[:,k],q) for k in range(4)]; nv/=np.linalg.norm(nv,axis=1,keepdims=True)+1e-12
 if ((v-v.mean(0))*nv).sum()<0: nv=-nv
 tree=BVHTree.FromPolygons(v.tolist(),P_.tolist()); u_=np.random.default_rng(4).normal(size=(72,3)); u_/=np.linalg.norm(u_,axis=1,keepdims=True); FAR=.09; open_=np.ones(len(v))

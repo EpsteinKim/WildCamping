@@ -40,7 +40,7 @@ class Grip:
         for k,w in dict(heel=110,pads=20 if s.close else 60).items(): q=np.sort(d[ZONE[k]]); c+=w*abs(q[:8].mean()+PRESS)+.35*w*np.clip(q[:len(q)//3].mean(),0,.03)
         c+=sum(500*np.clip(-q(p)-.0005,0,1).max() for q in s.solids)
         if s.firm:  # as the handle lies in the scan's palm, moved nearer by what the rod is thinner (close.py)
-            q=x-LIES; q[2]+=float(s.radius(np.array([s.at]))[0])-.0128; return c+(q[0]/.06)**2+(q[1]/.003)**2+(q[2]/.0015)**2+(q[5]/.06)**2+(np.clip(abs(x[3])-.028,0,1)/.003)**2+(np.clip(s.roll[0]-x[4],0,90)/12)**2*1.8+(np.clip(x[4]-s.roll[1],0,90)/12)**2*1.8
+            q=x-LIES; q[0]=x[0]-s.slope; q[2]+=float(s.radius(np.array([s.at]))[0])-.0128; return c+(q[0]/.06)**2+(q[1]/.003)**2+(q[2]/.0015)**2+(q[5]/.06)**2+(np.clip(abs(x[3])-.028,0,1)/.003)**2+(np.clip(s.roll[0]-x[4],0,90)/12)**2*1.8+(np.clip(x[4]-s.roll[1],0,90)/12)**2*1.8
         k=6 if s.close else 1; return c+((x[0]-s.slope)/.2)**2*.3*k+((x[1]-(.05 if getattr(s,'up',0) else .063 if s.close else .06))/(.004 if s.close else .015))**2*.05*(6 if s.close else 1)+((x[5]-.3)/.3)**2*.05+(np.clip(abs(x[3])-.012,0,1)/.003)**2*(s.close>0)+(np.clip(s.roll[0]-x[4],0,90)/12)**2*.3*k+(np.clip(x[4]-s.roll[1],0,90)/12)**2*.3*k
     def lies(s,X,TW):
         """From the thumb's root to the heel the thing lies in the palm: how far each stretch of it stands off the nearest skin."""
@@ -57,7 +57,7 @@ class Grip:
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
             c+=w*(.25 if j<2 and n!='thumb' and getattr(s,'tips',False) else 1)*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((240,160,110) if s.close else (90,60,95) if s.firm else (45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
         if n=='thumb':
-            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(-4*s.along*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+(4 if s.close else .45)*abs(math.atan2(q3[0],q3[1])-s.top)
+            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(-4*s.along*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])*(12 if s.firm else 1)+6*max(0,.3-al[2]))+(4 if s.close else .45)*abs(math.atan2(q3[0],q3[1])-s.top)
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
             if s.along<-1: c+=250*max(0,q3[2]-.035)+(np.clip(25-y[5],0,90)/15)**2  # under the index finger, not out along the bar
             if getattr(s,'up',0): c+=90*abs(q3[1]+s.up)+(150*max(0,q3[2]-.038) if s.tips else 3*max(0,.55+al[1]))
@@ -89,7 +89,7 @@ class Grip:
             for a in F[1:]:  # and the finger ends press into the palm
                 D=np.linalg.norm(s.pads[a][::2,None]-PALM[None,::2],axis=2).min(1); c+=70*abs(np.sort(D)[:5].mean()-.003)
         if s.solids:  # the reel's stem goes between these two, where they pass below the bar
-            for a,w,at in (('middle',1,.1675),('ring',-1,.1415)):
+            for a,w,at in (('middle',1,.1660),('ring',-1,.1430)):
                 q=np.concatenate([J[a][k]+(J[a][k+1]-J[a][k])*np.linspace(0,1,8)[:,None] for k in (0,1,2)]); q=q[(q[:,1]<-.011)&(np.abs(q[:,0])<.014)]; c+=1500*np.clip(w*(at-q[:,2]),0,1).max() if len(q) else 0
         if s.thumb: c+=s.pair('thumb',J['thumb'],'index',J['index'])+s.pair('thumb',J['thumb'],'middle',J['middle'])
         return c

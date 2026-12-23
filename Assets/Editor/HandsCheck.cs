@@ -155,6 +155,53 @@ public static class HandsCheck
     static void Places() => LandingCheck.HandsPlaces();
     static void Climb() => ClimbBuilder.Check();
 
+    /// The light of an hour on scene and hands, with the exposure set by it.
+    static void Hour(float hour)
+    {
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        if (hour > 20)
+        {
+            // Set down on the stones beside the angler, as for a night by the water.
+            var lantern = player.GetComponent<Lantern>();
+            lantern.Begin(camper);
+            var at = cam.transform.position + player.transform.rotation * new Vector3(-0.8f, 0, 1.5f);
+            at.y = Mathf.Max(Ground(at), 0);
+            Call(lantern, "Drop", new Pose(at, Quaternion.identity));
+            Call(lantern, "Light", true);
+        }
+        cam.targetTexture = rt;
+        // No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
+        HDCamera.GetOrCreate(cam).Reset();
+        for (int i = 0; i < 30; i++)
+        {
+            if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+            BodyCheck.Render(cam, 1);
+            player.GetComponent<Bounce>().Refresh();
+        }
+    }
+
+    /// The hand with a spinning rod from the player's eye and close by. A row each: waiting at noon and at dusk, drawn back, the frame of the throw, winding a lure at noon and at dusk, a fish held.
+    static void Seat() => Run(() => { SeatRows(Tackle.Float); });
+    static void SeatLure() => Run(() => { Take(Tackle.Lure); SeatRows(Tackle.Lure); });
+    static void SeatRows(Tackle way)
+    {
+        (Wide, High, Columns) = (1280, 720, 2);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        void Look() { Seen(Eyes); Near(angler.Rod.TransformPoint(new Vector3(0, 0, 0.155f)), null, 22); }
+        Step(1.5f);
+        Hour(12);
+        if (way == Tackle.Float) { Look(); Hour(19.4f); Look(); Hour(12); }
+        angler.Hold = true; Step(1.3f); Look();
+        angler.Hold = false; Step(2 * Dt); Look();
+        Step(4);
+        if (way == Tackle.Lure) { angler.Reel = true; Step(1.5f); Look(); Hour(19.4f); Look(); Hour(12); angler.Reel = false; }
+        Hooked(2.8f, 9);
+        Set(angler, "swingSpeed", 420f); Step(1.5f); angler.Reel = true; Step(1); Look(); angler.Reel = false;
+        Sheet("seat-" + way.ToString().ToLower());
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
     static void Held()
     {
         foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })
@@ -167,26 +214,7 @@ public static class HandsCheck
                 if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
                 foreach (float hour in new[] { 11f, 19.4f, 23.5f })
                 {
-                    Object.FindAnyObjectByType<Day>().Show(hour);
-                    if (hour > 20)
-                    {
-                        // Set down on the stones beside the angler, as for a night by the water.
-                        var lantern = player.GetComponent<Lantern>();
-                        lantern.Begin(camper);
-                        var at = cam.transform.position + player.transform.rotation * new Vector3(-0.8f, 0, 1.5f);
-                        at.y = Mathf.Max(Ground(at), 0);
-                        Call(lantern, "Drop", new Pose(at, Quaternion.identity));
-                        Call(lantern, "Light", true);
-                    }
-                    cam.targetTexture = rt;
-                    // No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
-                    HDCamera.GetOrCreate(cam).Reset();
-                    for (int i = 0; i < 30; i++)
-                    {
-                        if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
-                        BodyCheck.Render(cam, 1);
-                        player.GetComponent<Bounce>().Refresh();
-                    }
+                    Hour(hour);
                     if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
                     var grip = angler.Rod.TransformPoint(new Vector3(0, 0, way == Tackle.Fly ? 0.13f : 0.155f));
                     Seen(Eyes); Near(grip, null, 20); Near(grip, Left); Near(grip, Right);

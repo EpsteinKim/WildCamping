@@ -13,6 +13,35 @@ public static class Forest
     public static DiffusionProfileSettings Leaves => AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(
         "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/FoliageDiffusionProfile.asset");
 
+    /// The light in needles: as Leaves, but without the four parts in a hundred that any leaf mirrors. Needles are darker than that shine, and a bough in the sun stood there as a grey rag.
+    static DiffusionProfileSettings Needles()
+    {
+        const string path = Art + "needles.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+        if (!profile)
+        {
+            AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(Leaves), path);
+            profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+            profile.indexOfRefraction = 1;
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssetIfDirty(profile);
+        }
+        return profile;
+    }
+
+    /// A profile works only when the scene's volume lists it.
+    public static void ListNeedles()
+    {
+        var profile = Needles();
+        foreach (var volume in Object.FindObjectsByType<UnityEngine.Rendering.Volume>())
+            if (volume.sharedProfile && volume.sharedProfile.TryGet<DiffusionProfileList>(out var list) && System.Array.IndexOf(list.diffusionProfiles.value, profile) < 0)
+            {
+                var all = new System.Collections.Generic.List<DiffusionProfileSettings>(list.diffusionProfiles.value) { profile };
+                list.diffusionProfiles.Override(all.ToArray());
+                EditorUtility.SetDirty(list);
+            }
+    }
+
     /// 0..1, metres from the map's corner: a wood stands from 0.42 on.
     public static float Wood(float x, float z) => Mathf.PerlinNoise(x / 190 + 40, z / 190 + 40) * 0.7f + Mathf.PerlinNoise(x / 45 + 90, z / 45 + 90) * 0.3f;
 
@@ -71,6 +100,7 @@ public static class Forest
         var firs = new[] { "fir_a", "fir_b", "fir_c" };
         forest.cards = System.Array.ConvertAll(firs, f => AssetDatabase.LoadAssetAtPath<Mesh>(World + f + "_card.asset"));
         forest.farSkins = System.Array.ConvertAll(firs, f => Card(f).far);
+        ListNeedles();
         Debug.Log("TREES " + trees.Count);
 
         var cover = new GameObject("Ground cover").AddComponent<GroundCover>();
@@ -111,6 +141,7 @@ public static class Forest
         if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
         else m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
         if (picture == "leafy") m.SetFloat("_Thickness", 0.4f); // thinner than a bough of needles
+        if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
         return m;
     }

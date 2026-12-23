@@ -98,18 +98,18 @@ def scan(model, stem, high, bare, broad, thicker):
         bins = [np.abs(at_ - q) < .12 for q in np.linspace(0, 1, 7)]; feet.append((foot[2], way, long, np.array([[(d[k] @ side).mean() / long, d[k][:, 2].mean() / long] if k.any() else (np.nan, np.nan) for k in bins])))
     c, faces = own.copy(), own_faces
     if stem: c, faces = np.array([v.co[:] for v in b.objects[1].data.vertices]), [list(f.vertices) for f in b.objects[1].data.polygons]
-    c = c * V(thicker, thicker, high * .985 / c[:, 2].max()) - UP * .12; at, thick = middle(c)  # sunk a little: the scan ends in a skirt of ground
+    c = c * V(thicker, thicker, high * .985 / c[:, 2].max()) - UP * .12; at, thick = middle(c)
     lo, hi, most = min(f[0] for f in feet), max(f[0] for f in feet), max(f[2] for f in feet); real = [(bare + (z - lo) / (hi - lo) * (high - bare - .7), w, l / most * broad, curve) for z, w, l, curve in feet]
     dry = [(np.array([at(q[2] / lo * max(bare, 1.5) + 0) + (q - was(q[2])) * V(1, 1, 0) for q in c_]), f) for c_, f in dead]
     for o in list(b.objects): bpy.data.objects.remove(o)
     bpy.ops.outliner.orphans_purge(do_recursive=True); return at, thick, (c, faces), real, dry
 
-def fewer(mesh, points, faces, want, uv):
+def fewer(mesh, points, faces, want, uv, bend=lambda q: q):
     """Lays a scanned piece into the mesh with some `want` triangles; `uv(corners)` puts the bark on."""
     me = bpy.data.meshes.new('wood'); me.from_pydata(points.tolist(), [], faces); o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, want / max(1, sum(len(f) - 2 for f in faces))); d.use_collapse_triangulate = True
     done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     for f in done.polygons:
-        q = np.array([done.vertices[i].co[:] for i in f.vertices]); b = len(mesh.v); mesh.v += list(q); mesh.n += [V(*done.vertices[i].normal) for i in f.vertices]; mesh.uv += [tuple(x) for x in uv(q)]; mesh.f.append(tuple(range(b, len(mesh.v)))); mesh.m.append(0)
+        q = np.array([bend(V(*done.vertices[i].co)) for i in f.vertices]); b = len(mesh.v); mesh.v += list(q); mesh.n += [V(*done.vertices[i].normal) for i in f.vertices]; mesh.uv += [tuple(x) for x in uv(q)]; mesh.f.append(tuple(range(b, len(mesh.v)))); mesh.m.append(0)
     bpy.data.objects.remove(o)
 
 # ---------------------------------------------------------------- spruce
@@ -119,7 +119,11 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
     at, thick, (points, faces), real, dry = scan(model, stem, high, bare, broad, thicker); lods = [Mesh() for _ in range(LEVELS)]
     def around(q):
         a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)), q[:, 2] / 1.5], 1)
-    for m, want in zip(lods, (1800, 600, 130, 80)): fewer(m, points, faces, want, around)
+    swell = 1.45 * thick(1.6)
+    def root(q):
+        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces."""
+        return q - UP * 2 * max(0, np.hypot(*(q - at(max(.3, q[2])))[:2]) - swell) if q[2] < 1.2 else q
+    for m, want in zip(lods, (1800, 600, 130, 80)): fewer(m, points, faces, want, around, root)
     h = bare; turn = U(0, 6); count = 0; boughs = []
     while h < high - .55:
         t = (h - bare) / (high - bare); each = 5 if t > .15 else 4
@@ -152,7 +156,7 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
                 hang(m, s, c, path(.14), path(.90), path(.55), deep, 0, lambda p, side=side, f=f: side * f + out_ * .2, dice[3], 1 if level == 2 else 2)
                 if level < 2 or i % 3 == 0:
                     q = U(.45, .62); p = path(q); w = l * ratio(tile) * (.72 if level < 2 else 1.1); hang(m, s, c, p - side * w / 2, p + side * w / 2, p, deep * .9, fold, crown, dice[1], 2)
-        if l > 1.3 and h < 5: lods[0].tube([path(q) - UP * .012 for q in (0, .12, .3, .5)], [.014 + .011 * l, .012 + .008 * l, .008 + .005 * l, .004], 4, .85)
+        if l > 1.3 and h < 5: lods[0].tube([path(q) - UP * .012 for q in (0, .10, .22, .36)], [.009 + .006 * l, .007 + .004 * l, .005 + .002 * l, .003], 4, .85)  # thicker or longer ones stood under the needles like an umbrella's ribs
     # Dead wood under the crown, as it stands on the model.
     if bare > 1:
         for level, (some, want) in enumerate(((len(dry), 2400), (14, 420))):
@@ -171,7 +175,7 @@ def hang(m, s, tile, a, b, mid, deep, fold, crown, start, parts):
     down = -UP + .22 * unit(V(out_[0], out_[1], 0)); lo = s.edge(tile, t0, t0 + share)[0]; top = .5 + (.5 - .10); body = top - lo
     for i, p in enumerate(ps):
         p = p - UP * (.01 if p is mid else fold * wide * .25 + .01); x = i / (len(ps) - 1)
-        for e in (0, 1): q = p + down * deep * e * (1 if e == 0 else (1, .95, .8)[int(x * 2)]); m.v.append(q); m.uv.append(s.uv(tile, t0 + share * x, top - body * e)); m.n.append(unit(unit(crown(q)) + UP * (.40 - .35 * e)))
+        for e in (0, 1): q = p + down * deep * e * ((.3, 1.15, .25) if parts == 2 else (1, .8, .8))[int(x * 2)]; m.v.append(q); m.uv.append(s.uv(tile, t0 + share * x, top - body * e)); m.n.append(unit(unit(crown(q)) + UP * (.40 - .35 * e)))
     for i in range(len(ps) - 1):
         q = [k + i * 2, k + i * 2 + 1, k + i * 2 + 3, k + i * 2 + 2]; g = np.cross(m.v[q[1]] - m.v[q[0]], m.v[q[3]] - m.v[q[0]]); m.f.append(tuple(q) if np.dot(g, out_) > 0 else tuple(q[::-1])); m.m.append(1)
 
@@ -230,7 +234,7 @@ def alder(seed, name, tall, broad, spray):
     bpy.data.objects.remove(source); return lods, ('alder_bark', 'leafy_leaf')
 
 TREES = {
-    'fir_a': lambda: spruce(3, 19, 1.05, .55, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c'),   # at the wood's edge or alone: boughs to the ground
+    'fir_a': lambda: spruce(3, 19, 1.05, 1, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c'),   # at the wood's edge or alone: boughs to the ground
     'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', thin_=.25),              # within the wood: the lower third dead
     'fir_c': lambda: spruce(5, 9.5, 1.3, .25, 1.9, 'fir_sapling_medium_a', young=1),            # young
     'alder_a': lambda: alder(2, 'a', 4.7, 2.9, 1.1),

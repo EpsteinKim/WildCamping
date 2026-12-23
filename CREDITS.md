@@ -21,7 +21,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 
-배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 페인트와 나뭇결은 Poly Haven green_rough_planks, rough_wood, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
+배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 Poly Haven hinoki_planks, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
 낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다.
 

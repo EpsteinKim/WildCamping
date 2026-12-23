@@ -79,8 +79,8 @@ public class Pot : MonoBehaviour
     void Update() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
 
     float HookHeight => Pole - (0.06f + 0.1f * notch);
-    /// Over the top of the wood: Top is where the logs lie, and a log leaning across the others (Campfire's Stack) stands higher at one end.
-    const float Clear = 0.2f;
+    /// Over the top of the wood, whose leaning logs Campfire.Top reckons at their high side.
+    const float Clear = 0.03f;
 
     public void Take()
     {

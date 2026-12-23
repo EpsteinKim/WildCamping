@@ -3,9 +3,10 @@ SAMPLER(sampler_RockN);
 #define STONE_SAMPLER sampler_RockN
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
-#include "Assets/Shaders/Land.hlsl"
+#include "Assets/Shaders/Among.hlsl"
 #include "Assets/Shaders/Spray.hlsl"
 
+float4 _SunLight, _SunWay; // set by Campfire.cs
 float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its water. Set by WaterLevel.cs
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
@@ -68,6 +69,21 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Black weathering runs down from the top where rain runs.
     colour *= lerp(1, 0.55, dry * smoothstep(0.52, 0.68, runs) * 0.7);
 
+    // What has long lain among trees and grass is weathered to nearly their darkness, or it stood there like fresh chalk: a dark film, on it hard-edged crusts of pale lichen and spots of black.
+    float2 beside = stream ? 0 : Among(p.xz, 1);
+    float among = beside.x;
+    UNITY_BRANCH if (among > 0)
+    {
+        float3 side = abs(lie);
+        int axis = side.x > max(side.y, side.z) ? 0 : side.y > side.z ? 1 : 2;
+        float4 spots = 0.5;
+        UNITY_BRANCH if (rough > 0) spots = lerp(0.5, SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, Across(own, axis) / 0.7 + near.rg, Across(ox, axis) / 0.7, Across(oy, axis) / 0.7), rough);
+        float3 old = colour * lerp(float3(0.34, 0.345, 0.31), float3(0.52, 0.51, 0.48), smoothstep(0.35, 0.65, small.g));
+        old = lerp(old, float3(0.1, 0.104, 0.086) * (0.5 + height), 0.75 * smoothstep(0.66, 0.71, spots.a * 0.6 + near.a * 0.4 + (height - 0.5) * 0.12));
+        old *= lerp(1, 0.45, smoothstep(0.64, 0.69, spots.r * 0.7 + small.b * 0.3));
+        colour = lerp(colour, old * lerp(1, 0.7, beside.y), among * dry); // the floor of the wood is darker than a meadow
+    }
+
     // Waves scour what they reach; above, water leaves a dark rim, below a brown film grows in the light.
     colour *= lerp(1, float3(0.58, 0.56, 0.5), stain * (1 - under));
     colour = lerp(colour, colour * float3(0.85, 0.62, 0.32) + float3(0.012, 0.012, 0), under * 0.85);
@@ -77,11 +93,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height;
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
     float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
-    surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
+    surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
     surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough);
 
     // Moss sits in cushions on the shaded side and in the damp near the ground, never where waves scour.
-    float damp = 0.32 + 0.3 * n.z + 0.35 * (wide.g - 0.5) + 0.25 * smoothstep(0.7, 0.1, foot);
+    float damp = 0.32 + 0.3 * n.z + 0.35 * (wide.g - 0.5) + 0.25 * smoothstep(0.7, 0.1, foot) + among * (0.45 * smoothstep(0.35, 0.9, n.y) + 0.25 * smoothstep(0.7, 0.1, foot));
     float moss = stream ? input.color.a * (1 - under) : dry * saturate(damp) * smoothstep(-0.2, 0.6, n.y + 0.3) * saturate((700 - p.y) / 300);
     // Two clouds that lie across each other, or it hangs down the sides in stripes.
     float tuft = small.g * 0.3 + tussock * 0.35 + near.r * 0.15 + (height - 0.5) * 0.7 + scan * 0.3;
@@ -97,7 +113,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float silt = smoothstep(0.35, 0.8, (stream ? input.color.a : saturate(-over / 2.2)) + (n.y - 0.6) * 0.6 + (near.r - height) * 0.5) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.25, 0.215, 0.15) * (0.75 + 0.5 * near.r), silt * 0.8);
     }
+    Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+    // Sunlit ground throws light back at what looks along it or down (as in Rock.hlsl): the shaded side of a stone was a black hole in a noon meadow.
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * saturate(_SunWay.y * 4) * saturate(1 - surfaceData.normalWS.y);
 #endif
 }

@@ -216,6 +216,8 @@ public static class GroundBuilder
     /// Four unrelated cloudy patterns that repeat.
     static Texture2D Clouds()
     {
+        // Made anew it left every material that already held it without: all loose stones had lost their lichen, moss and weathering. To change the patterns, move the file away.
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(World + "Ground noise.asset") is { } kept) return kept;
         const int n = 512;
         var pixels = new Color32[n * n];
         static float Hash(int x, int y, int seed)

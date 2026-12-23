@@ -109,8 +109,8 @@ def curve(points, steps=6):
     return np.array(o + [p[-2]])
 
 def branch(points, r0, r1, seed, sides=14, knots=4, mat='pole', end='split', round_=1, tile=.5):
-    """A thin stem along a rough line: crooked, thinning, with the scars of its twigs."""
-    rng = np.random.default_rng(seed); p = curve(points, 14); n = len(p); t = np.linspace(0, 1, n); r = r0 + (r1 - r0) * t; wide = np.linalg.norm(p[-1] - p[0]); q = np.array([[perlin.noise(Vector((x * wide * 3.2 + seed, k * 7., 0))) + .4 * perlin.noise(Vector((x * wide * 9 + seed, k * 7., 3))) for k in range(3)] for x in t]) * r0 * .75 * np.minimum(1, np.minimum(t, 1 - t) * 6)[:, None]
+    """A thin stem along a rough line: thinning, with the scars of its twigs. A sapling sweeps in one or two long bends and kinks only slightly where a twig left."""
+    rng = np.random.default_rng(seed); p = curve(points, 14); n = len(p); t = np.linspace(0, 1, n); r = r0 + (r1 - r0) * t; wide = np.linalg.norm(p[-1] - p[0]); q = np.array([[1.3 * perlin.noise(Vector((x * wide * 1.0 + seed + .37, k * 7.3, .4))) + .12 * perlin.noise(Vector((x * wide * 7 + seed, k * 7., 3))) for k in range(3)] for x in t]) * r0 * .75 * np.minimum(1, np.minimum(t, 1 - t) * 6)[:, None]
     r = r * (1 + .07 * np.sin(t * wide * 11 + seed))
     for _ in range(knots): at = rng.uniform(.06, .94); r = r + r0 * rng.uniform(.14, .3) * np.exp(-((t - at) * wide / (r0 * .7)) ** 2)
     parts = [tube(p + q, r, sides, mat, end, tile, round_, .05, seed, start=rng.random())]

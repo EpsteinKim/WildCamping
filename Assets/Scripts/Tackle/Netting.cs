@@ -9,7 +9,7 @@ public partial class Angler
     /// From this weight the net is offered.
     public const float NetKg = 1;
     // The model's grip end, from the middle of the hoop: its pole is bent up 40 degrees at the yoke (make_tackle.py).
-    static readonly Vector3 GripEnd = new(0, 0.9642f, -1.3991f);
+    static readonly Vector3 GripEnd = new(0, 0.9642f, -1.3991f), Yoke = new(0, 0, -0.25f);
     static readonly float NetPole = GripEnd.magnitude, Bent = Mathf.Atan2(GripEnd.y, -GripEnd.z) * Mathf.Rad2Deg;
 
     Transform net, netBag;
@@ -64,7 +64,7 @@ public partial class Angler
         if (netted)
         {
             float was = netUp;
-            netUp = Mathf.MoveTowards(netUp, 1, dt / (Big ? 1.9f : 1.1f));
+            netUp = Mathf.MoveTowards(netUp, 1, dt / (Big ? 1.9f : 1.1f) * (netHip > 0 ? 0.3f : 1)); // hardly up before the hand is back from the reel, or the net rises by itself
             if (was < 0.15f && netUp >= 0.15f) Did?.Invoke(TackleSound.Netted, net.position); // the weight of the fish comes out of the water
             if (life && netUp > 0.15f && netUp < Taken && Random.value < dt * 14) life.Get<Rings>().Drip(netBag.TransformPoint(Random.insideUnitCircle.x * 0.15f, -0.43f * netBag.localScale.y, Random.insideUnitCircle.y * 0.15f));
         }
@@ -98,7 +98,7 @@ public partial class Angler
         var held = turned * new Vector3(-0.35f, 0.2f, 0.9f).normalized;
         var way = Vector3.Slerp(Vector3.Slerp(turned * new Vector3(-0.85f, 0.25f, -0.45f).normalized, held, t), Vector3.Slerp(held, into, t), t);
         PutNet(netHip > 0 ? lastHoop - way * NetPole : grip, way);
-        NetHold = new(net.TransformPoint(GripEnd) + way * 0.11f, Quaternion.LookRotation(way, Vector3.up));
+        HoldPole(grip);
     }
 
     /// Where the end of the pole rests against the hip, the hoop where it is in the water.
@@ -129,7 +129,16 @@ public partial class Angler
         var hand = hoop + lastArm;
         var way = (hoop - hand).normalized;
         PutNet(hoop - way * NetPole, way);
-        NetHold = new(hoop - way * Mathf.Clamp(Vector3.Distance(hoop, hand), 0.36f, NetPole - 0.11f), Quaternion.LookRotation(way, Vector3.up));
+        HoldPole(hand);
+    }
+
+    /// On the pole itself where it passes nearest to `hand`. It is bent at the yoke: the straight line from its end to the middle of the hoop runs up to 8 cm beside it.
+    void HoldPole(Vector3 hand)
+    {
+        Vector3 yoke = net.TransformPoint(Yoke), pole = net.TransformPoint(GripEnd) - yoke;
+        float length = pole.magnitude;
+        pole /= length;
+        NetHold = new(yoke + pole * Mathf.Clamp(Vector3.Dot(hand - yoke, pole), 0.15f, length - 0.11f), Quaternion.LookRotation(-pole, Vector3.up));
     }
 
     /// The pole's end at a place and the pole along `way`. The head is turned away from the angler, and tipped about the yoke as far as the pole is steeper or flatter than its bend.

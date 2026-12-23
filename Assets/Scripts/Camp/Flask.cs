@@ -94,6 +94,7 @@ public class Flask : Chore
         cupHeld.Hold(dt, away ? new Vector3(-0.2f, -0.7f, 0.3f) : Vector3.Lerp(rest, new Vector3(0, -0.15f, 0.2f), drink), Quaternion.Euler(-48 * drink * (1.3f - 0.3f * left), 0, 0), 1 - drink * 0.9f);
         if (act == Act.Pour)
         {
+            onFlask.Turns = 60 * pour; // tipped over, the arm would come straight from the eyes and its sleeve hide the cup
             bool leaves = t > 2.3f;
             if (leaves && t - dt <= 2.3f) flaskHeld.Again(); // before it is held: after, it had jumped down in one frame
             flaskHeld.Hold(dt, leaves ? new Vector3(0.3f, -0.8f, 0.3f) : Vector3.Lerp(new Vector3(0.13f, -0.32f, 0.42f), new Vector3(0.11f, -0.17f, 0.38f), pour), Quaternion.Euler(0, 0, 98 * pour), 1);

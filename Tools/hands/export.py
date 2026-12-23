@@ -61,8 +61,12 @@ def arm(side):
     y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); W=np.concatenate([t[:,None],(1-t)[:,None]*turned(y,.85)],1); weigh(coat,W,['upper','fore','twist_1','twist_2','twist_3'])
     coat.shape_key_add(name='Basis'); base=(V.reshape(-1,3)*m).astype(np.float32)
     for k,x in bends.items(): s=coat.shape_key_add(name=k); s.data.foreach_set('co',(base+np.concatenate([np.zeros((len(inn),n,3)),x]).reshape(-1,3)*m).astype(np.float32).ravel()); s.value=0
+    # In centimetres: Unity works out the normals of a shape from the numbers in the file. In metres, with triangles of half a millimetre, a third of a nail's came out flipped and stood on it as dark spots.
+    for o in (a,skin,coat): only(o); o.scale=(100,)*3; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    sc.unit_settings.scale_length=.01
     for o in (skin,coat): o.parent=a; o.modifiers.new('rig','ARMATURE').object=a
-    name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat); bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
+    name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat)
+    bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
     if side>0: bpy.ops.wm.save_as_mainfile(filepath=S+'/out/arm.blend',copy=True)
     for o in (skin,coat,a): bpy.data.objects.remove(o)
 arm(1); arm(-1)

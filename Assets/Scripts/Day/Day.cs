@@ -61,6 +61,8 @@ public class Day : MonoBehaviour
         return Mathf.Clamp01(Mathf.InverseLerp(Mathf.Log(7), Mathf.Log(120), Mathf.Log(Mathf.Max(lux, 1e-3f))));
     }
     IndirectLightingController bounce;
+    /// 1 while the sun is gone and the sky still bright, 0 by day and in deep night.
+    public static float Twilight { get; private set; }
     /// The share of the raised light of the sky that is left under trees, as trunks and leaves have it (SkyShare.hlsl, LeafLight.hlsl); 1 by day.
     public static float SkyInWood { get; private set; } = 1;
     ShadowsMidtonesHighlights deep;
@@ -156,7 +158,7 @@ public class Day : MonoBehaviour
         Mist = mist;
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
-        float twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
+        float twilight = Twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
         exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
         // Under a low sun nothing burns, and held it would leave them in the dark.

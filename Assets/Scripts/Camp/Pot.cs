@@ -282,7 +282,7 @@ public class Pot : MonoBehaviour
                             }
                             else
                             {
-                                done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.06f, 1.04f, 1.0f), k));
+                                done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.8f, 0.78f, 0.74f), k));
                                 done.SetFloat("_SmoothnessRemapMax", Mathf.Lerp(0.85f, 0.3f, k));
                             }
                             r.SetPropertyBlock(done, m);
@@ -312,9 +312,9 @@ public class Pot : MonoBehaviour
             var tilt = Quaternion.Euler(Mathf.Sin(now * 3.1f + angle) * 14 * Sim.Boil, 0, Mathf.Sin(now * 3.7f + angle * 2) * 14 * Sim.Boil);
             if (food == Food.Fish && Raw is { Length: > 0 })
             {
-                // On its side, its length pointing to the middle, two thirds under (it is 3.3 cm across), a little askew.
+                // On its side, its length pointing to the middle, two thirds under (it is 3.3 cm across; at 0.55 cm down it was seen floating on top), a little askew.
                 var radial = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                body.localPosition = new Vector3(at.x, Level + sway * Mathf.Sin(now * 5 + angle * 3) - 0.0055f, at.z);
+                body.localPosition = new Vector3(at.x, Level + sway * Mathf.Sin(now * 5 + angle * 3) - 0.016f, at.z);
                 body.localRotation = tilt * Quaternion.LookRotation(radial) * Quaternion.Euler(6 * Mathf.Sin(angle * 1.7f), 0, 90 + 12 * Mathf.Cos(angle * 2.3f));
                 continue;
             }

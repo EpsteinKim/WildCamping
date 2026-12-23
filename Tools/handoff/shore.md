@@ -75,3 +75,11 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - The float's tip is 5 x 10 pixels at 15 m and reads at every hour: nothing changed. The bell rod's bead is 2 to 3 pixels at 14 m: asked of method (AnglerTackle.Rest, clamp 4 to 8).
 
 Look for in the built game: the lantern into the boat and out (E looking back at the thwart), rowing off with it, a save made there; walking with it uphill and among trees; the eye opening after the fire; frame time with the lantern standing (one more light without shadows, nothing measured).
+
+## Water and sky at dusk and by night (branch night-1223, after the restart)
+- The white water, the bright bands at the screen's edges and the black hands of Logs/walk/17/55-dusk and 56-night were faults of the picture, not of the game: HDRP draws the sky that lights and is mirrored anew every half second of play, and outside play mode no time passes, so noon's sky lay in the water at dusk and the eye closed against it. `BodyCheck.Render` now asks for the sky before every render, so every check that uses it follows Day.Show. `WalkCheck.Shot` also takes the mirror and a settled exposure.
+- `MirrorBuilder.Take` now works for several hours in one run: a face a render, readbacks waited for, all six faces twice.
+- In the game a smaller form of it was real (read from HDRP's code, `SetupAmbientProbe`, not seen in play): a face is lit with the sky light of the time it was last drawn. After more than 0.2 h without a picture (out of the woods to the lake at dusk) the first one showed old, too bright land and mist for 5 s. `Mirror` draws twice then and shows only the second.
+- Day.cs: + 3 x twilight on the indirect light; the moon's glint off while less than 8 % of it is lit; closed cloud by night is grey (moon colour) and sinks to 500 m, never nearer than 350 m above the eye.
+- `Tools/unity.sh NightCheck.Water "NIGHT SEEN"`: one place at noon, dusk, clear, moonless and overcast night in one run.
+- Rods: Tools/make_rods.py already takes off unseen faces and empty faces and mends the UVs (in quick builds check_asset passed for all three at 34.3k, 30.7k and 24.6k triangles; thinned further since, not built). Assets/Art/Rods is still the old bake: bake again through Tools/blender.sh once `method` is done with the bend.

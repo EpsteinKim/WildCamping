@@ -286,8 +286,8 @@ public class SpeciesTests
         {
             // A hand that only takes in what the fish gives.
             if (Fought(mandarin, 0.8f, 14, seed, t => t < 1.5f ? 0.6f : 0, 2.5f).events.Contains("Snagged")) lostSoft++;
-            // One that keeps winding against it.
-            if (Fought(mandarin, 0.8f, 14, seed, _ => 1, 2.5f).events.Contains("Snagged")) lostHard++;
+            // One that hauls whenever it does not run.
+            if (Fought(mandarin, 0.8f, 14, seed, t => t < 7.5f ? 1 : 0, 2.5f).events.Contains("Snagged")) lostHard++;
         }
         Assert.That(lostSoft, Is.GreaterThanOrEqualTo(3));
         Assert.That(lostHard, Is.LessThan(lostSoft));

@@ -615,7 +615,7 @@ def tackle():
     # Close to breaking a line whistles, thin and unsteady.
     t = np.arange(6 * SR) / SR
     sing = sum(a * noise(6, f * 0.994, f * 1.006, 8) for f, a in ((1180, 1), (1775, 0.6), (2370, 0.35)))
-    save("Fishing/hum", sing * (0.65 + 0.35 * np.sin(2 * np.pi * 7 * t + 1.5 * np.sin(2 * np.pi * t / 2))), -24, loop=True)
+    save("Fishing/hum", sing * (0.65 + 0.35 * np.sin(2 * np.pi * 7 * t + 1.5 * np.sin(2 * np.pi * t / 2))), -14, loop=True)  # over drag, waves and wind: Tools/sound/singing.py
     # A fish hanging from the line twists: two to four quick wet flaps, and the drops it throws fall in below.
     for i in range(3):
         x, t = silence(0.9), 0.0

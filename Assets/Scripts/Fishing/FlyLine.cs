@@ -41,7 +41,7 @@ public class FlyLine
 
     /// How the rod leans out to the side while it casts, for its swing in degrees. Straight up, the loop would unroll in one plane with the eye and be a single stroke to see; leaned over, its two legs lie apart.
     /// The same lean all the way, or the line flies off to the side; and a little inwards, so that it still goes where one looks.
-    public static Quaternion Lean(float swing) => Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(0, -8.5f, -27), swing / -14);
+    public static Quaternion Lean(float swing) => Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(0, -4, -15), swing / -14); // 27 degrees threw the back cast 2.6 m aside
 
     readonly Vector3[] at = new Vector3[Room], before = new Vector3[Room], speed = new Vector3[Room];
     readonly float[] light = new float[Room], a = new float[Room], b = new float[Room], c = new float[Room], d = new float[Room];
@@ -62,8 +62,9 @@ public class FlyLine
 
     public FlyLine(Vector3 rodTip) => Reset(rodTip);
 
-    /// Hanging from the tip with as little line out as there can be.
-    public void Reset(Vector3 rodTip)
+    /// Hanging from the tip with as little line out as there can be: straight down, or with `lying` out in front and down, as a line just
+    /// taken up from the water lies (hung straight down from a tip 2.7 m up it stood in the view like a pole).
+    public void Reset(Vector3 rodTip, Vector3 lying = default)
     {
         origin = new Vector3(Mathf.Round(rodTip.x), 0, Mathf.Round(rodTip.z));
         tip = rodTip - origin;
@@ -75,7 +76,8 @@ public class FlyLine
             light[i] = 1 / (i == 0 ? FlyMass : LineMass * (i < LeaderPieces ? Mathf.Lerp(0.12f, 0.8f, i / (float)LeaderPieces) : 1));
             (Water[i], Ground[i], Flow[i]) = (float.NaN, float.NegativeInfinity, Vector3.zero);
         }
-        for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + Vector3.down * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
+        var hang = lying.sqrMagnitude > 1e-4f ? (new Vector3(lying.x, 0, lying.z).normalized * 0.6f + Vector3.down * 0.8f).normalized : Vector3.down;
+        for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + hang * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
         (haul, feed) = (0, 0);
         (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since, strokeTo, Reach) = (0, 0, 0, 0, 0, 0, 0, 9, float.NaN, 0);
         Back = Casting = false;
@@ -94,8 +96,11 @@ public class FlyLine
             ahead += Step;
             since += Step;
             // As filmed (Tools/handoff/reference-rods.md, angles from level forward): the back stroke stops near 112 degrees and drifts on to
-            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it.
-            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -114) : !Casting ? 0 : since < 0.75f ? -14 : 5;
+            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it. Ours stops at 62: stopped at
+            // 46, the tip was still going 25 degrees down and threw the rod's leg down, an open loop with its front hanging (legs 1.3 to 2.8 m apart);
+            // at 62 the tip goes level and the legs run 0.6 to 0.8 m apart.
+            // The film's drift to 146 is for a long line; with ours the rod drifts to about 124, or the arc is 100 degrees and the loop opens wide.
+            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -92) : !Casting ? 0 : since < 0.75f ? -30 : 5;
             Stroke(rest);
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
@@ -119,7 +124,7 @@ public class FlyLine
     {
         if (rest != strokeTo)
         {
-            bool drive = Back ? rest == -80 : Casting && rest == -14;
+            bool drive = Back ? rest == -80 : Casting && rest == -30;
             (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
             (reachFrom, reachTo) = (Reach, Back ? 1 : 0);
             strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 80, 0.5f, 1.2f) : Lowering;

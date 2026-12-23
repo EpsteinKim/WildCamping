@@ -156,7 +156,7 @@ public static class BoatBuilder
         Lods(ring, 0.3f, 0.1f, 0.02f);
 
         // A trunk to sit on, the ring before it and the north wall beyond.
-        var north = (new Vector2(0, 1640) - Ring).normalized;
+        var north = (new Vector2(0, 1640) + Land.North - Ring).normalized;
         var at = Ring - north * 1.55f;
         var log = Stone(root, "dead_tree_trunk", at, 0.8f, 0);
         var box = log.GetComponentInChildren<MeshFilter>().sharedMesh.bounds;

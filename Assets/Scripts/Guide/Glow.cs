@@ -38,7 +38,10 @@ public static class Glow
     /// How strongly the parts behind something show, 0 to 1: only while the player looks round.
     public static float Through;
     static readonly Dictionary<Renderer, Shape> known = new();
-    static readonly Dictionary<Component, Renderer[]> wholes = new();
+    static readonly Dictionary<(Component, bool), Renderer[]> wholes = new();
+    /// Where the player looks from: what is farther off than some steps is drawn from its coarser model.
+    public static Vector3 Eye;
+    const float Coarse = 5;
     const float Fade = 0.25f, Same = 0.6f; // seconds; metres within which a ring is taken for the one before
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -57,24 +60,28 @@ public static class Glow
         (s.colour, s.until) = (colour, Time.time + seconds);
     }
 
-    /// Every model of a thing; of one with levels of detail the finest.
+    /// Every model of a thing; of one with levels of detail the finest, or the next one from farther off.
     public static void Show(Component thing, Color colour, float seconds)
     {
         if (Off || !thing) return;
-        if (wholes.Count > 400) wholes.Clear(); // what grew along the way is gone again
-        if (!wholes.TryGetValue(thing, out var looks)) wholes[thing] = looks = Models(thing);
-        foreach (var r in looks) if (r && r.enabled && r.gameObject.activeInHierarchy) Show(r, colour, seconds);
+        foreach (var r in Whole(thing)) if (r && r.enabled && r.gameObject.activeInHierarchy) Show(r, colour, seconds);
     }
 
     /// As Show, but it never dims what is already shown brighter.
     internal static void Hum(Component thing, Color colour, float seconds)
     {
         if (Off || !thing) return;
-        if (!wholes.TryGetValue(thing, out var looks)) wholes[thing] = looks = Models(thing);
-        foreach (var r in looks) if (r && r.enabled && r.gameObject.activeInHierarchy && !(known.TryGetValue(r, out var s) && s.colour.a > colour.a && Time.time < s.until)) Show(r, colour, seconds);
+        foreach (var r in Whole(thing)) if (r && r.enabled && r.gameObject.activeInHierarchy && !(known.TryGetValue(r, out var s) && s.colour.a > colour.a && Time.time < s.until)) Show(r, colour, seconds);
     }
 
-    internal static Renderer[] Models(Component thing)
+    static Renderer[] Whole(Component thing)
+    {
+        if (wholes.Count > 400) wholes.Clear(); // what grew along the way is gone again
+        var key = (thing, (thing.transform.position - Eye).sqrMagnitude > Coarse * Coarse);
+        return wholes.TryGetValue(key, out var looks) ? looks : wholes[key] = Models(thing, key.Item2);
+    }
+
+    static Renderer[] Models(Component thing, bool coarse)
     {
         var all = new List<Renderer>();
         foreach (var r in thing.GetComponentsInChildren<Renderer>(true))
@@ -82,7 +89,8 @@ public static class Glow
         foreach (var group in thing.GetComponentsInChildren<LODGroup>(true))
         {
             var lods = group.GetLODs();
-            for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (System.Array.IndexOf(lods[0].renderers, r) < 0) all.Remove(r);
+            int one = coarse && lods.Length > 1 && lods[1].renderers.Length > 0 ? 1 : 0;
+            for (int i = 0; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (System.Array.IndexOf(lods[one].renderers, r) < 0) all.Remove(r);
         }
         // The rings along a rod and the like: a draw each, and nothing to be seen of their edge.
         float most = 0;

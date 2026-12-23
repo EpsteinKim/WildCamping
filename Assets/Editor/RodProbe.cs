@@ -216,6 +216,62 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly: line {line.Length:0.0} m, fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, wet {line.Wet}");
     });
 
+    /// The strike on the float rod, every 0.1 s: the float out and settled, the tap at the third cell, a 1 kg trout on at the fifth.
+    public static void RodStrike() => Run("rods-strike", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.4f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 240; i++) Step();
+        var (sideAt, lookAt) = SideOf(0.6f);
+        int frame = 0;
+        Pair("strike", 0.1f, () =>
+        {
+            frame++;
+            angler.Hold = frame is >= 12 and < 16;
+            if (frame == 24) Hooked("무지개송어", 1, angler.Sim.FloatPosition + Vector3.down * 0.8f);
+            angler.Reel = frame > 24 && angler.Sim.Tension < 7;
+            Step();
+        }, sideAt, lookAt);
+        angler.Hold = angler.Reel = false;
+    });
+
+    /// A 2 kg trout on the float rod as one who plays it right: holding (RodFightHold), and from the start of its first run (RodFightRun), every
+    /// 0.15 s. The hand lets go 0.7 s into a hard pull and winds 0.7 s after it eases.
+    public static void RodFightHold() => Fought(false);
+    public static void RodFightRun() => Fought(true);
+    static void Fought(bool run) => Run("rods-fought", 12, () =>
+    {
+        var shore = Shore();
+        UnityEngine.Random.InitState(7);
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        // Cast out first, and the fish takes under the float: hooked without a cast, the float hung under the tip as if the fish were there.
+        angler.Hold = true;
+        for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 120; i++) Step();
+        Hooked("무지개송어", 2, angler.Sim.FloatPosition + Vector3.down * 0.8f);
+        float hard = 0, soft = 9;
+        void Play() { (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f); angler.Reel = hard < 0.7f && soft > 0.7f; Step(); }
+        for (int i = 0; i < 90; i++) Play();
+        // Holding: the fish bores on a tight line without running off. The run: its first rush, line going out (a 2 kg trout makes no second before it is in, Logs/tackle-edit/05-rods-fought).
+        for (int i = 0; i < 2400 && angler.Sim.Fish == FishState.Hooked && (run ? Of<float>(angler, "running") < 0.15f : Of<float>(angler, "running") > 0.05f || angler.Sim.Tension < 3); i++) Play();
+        Debug.Log($"RODS fought: from {(run ? "the run" : "holding")}, {angler.Sim.Fish}, running {Of<float>(angler, "running"):0.00} m/s");
+        var (sideAt, lookAt) = SideOf(1.5f);
+        var pulls = new System.Text.StringBuilder(); int frame = 0;
+        Pair(run ? "fight-run" : "fight-hold", 0.15f, () => { Play(); if (++frame % 9 == 0) pulls.Append($" {frame / 9}: {angler.Sim.Tension:0.0} N {Of<float>(angler, "running"):0.0} m/s{(angler.Reel ? " winding" : "")}"); }, sideAt, lookAt);
+        angler.Reel = false;
+        Debug.Log($"RODS fought each cell:{pulls}");
+    });
+
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);

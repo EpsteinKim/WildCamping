@@ -426,17 +426,21 @@ public partial class Angler : MonoBehaviour
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && Way != Tackle.Fly) Hint.Once("cast", "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리"); // the fly rod has its own
         if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; Hint.Once("notebook", "N  낚은 것과 본 것을 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
-        else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed -= 720; } // the strike lifts the rod up and back, some 45 degrees, as an angler sweeps it (it used to dip it forward)
+        else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { Sim.Strike(); swingSpeed -= 1300; } // the strike lifts the rod up and back, some 40 degrees in a fifth of a second, as an angler sweeps it (720 gave 15 to 20, hardly seen from the eye)
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
         if (flickFor > 0) { float part = Mathf.Min(dt, flickFor); swingSpeed += flick * part / flickOver; flickFor -= part; }
         // The arm: draws the rod back while loading, whips it forward on release, and settles.
-        float rest = load > 0 ? -70 * Mathf.SmoothStep(0, 1, load / FullLoad) : Sim.Fish == FishState.Hooked ? -6 : -34 * sunk;
+        // Drawn back past upright within 0.8 s, the float rod drifting on to 110 or 120 degrees, the spinning rod only just past it (reference-rods.md);
+        // at -70 over the whole load it stood straight up when let go.
+        float rest = load > 0 ? (Way == Tackle.Lure ? -76 : -92) * Mathf.SmoothStep(0, 1, Mathf.Min(1, load / 0.8f)) : Sim.Fish == FishState.Hooked ? -6 : -34 * sunk;
+        // The spinning rod's forward stroke is a snap, over in 0.2 to 0.3 s: a stiffer arm for it while the throw goes on; the float rod's a sweep.
+        float stiff = Way == Tackle.Lure && follow > 0 ? 420 : 160, damp = 2 * Mathf.Sqrt(stiff) * (25 / (2 * Mathf.Sqrt(160)));
         for (float left = dt; left > 0; left -= 0.004f)
         {
             float h = Mathf.Min(left, 0.004f);
-            swingSpeed += ((rest - swing) * 160 - swingSpeed * 25) * h; // critically damped: swung past and back, the butt turned against the blank still unloading after a throw and the tip hung low
+            swingSpeed += ((rest - swing) * stiff - swingSpeed * damp) * h; // critically damped: swung past and back, the butt turned against the blank still unloading after a throw and the tip hung low
             swing += swingSpeed * h;
         }
 

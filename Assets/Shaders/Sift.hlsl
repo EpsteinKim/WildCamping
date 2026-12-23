@@ -8,7 +8,11 @@ float Sift(float limit, float2 pixel)
 #else
     int frame = (int)_TaaFrameInfo.z;
 #endif
-    return limit * (0.4 + 1.5 * InterleavedGradientNoise(pixel, frame));
+    float noise = InterleavedGradientNoise(pixel, frame);
+#if SHADERPASS == SHADERPASS_SHADOWS
+    if (noise < 1.5 * (0.6 - _Thickness)) return 2; // thin leaves let a part of the sun through, so a crown has greens between sunlit and black
+#endif
+    return limit * (0.4 + 1.5 * noise);
 }
 #undef GENERIC_ALPHA_TEST
 #define GENERIC_ALPHA_TEST(alpha, limit) DoAlphaTest(alpha, Sift(limit, posInput.positionSS));

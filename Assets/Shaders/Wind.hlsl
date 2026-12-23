@@ -99,7 +99,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
     // Within a crown of thin leaves the light of the sky passes from leaf to leaf, so its shade is green and not black. Needles and grass (thickness 0.6) stay as they are.
-    builtinData.bakeDiffuseLighting *= 1 + 7 * max(0, 0.6 - _Thickness);
+    builtinData.bakeDiffuseLighting *= 1 + 14 * max(0, 0.6 - _Thickness);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
 #endif

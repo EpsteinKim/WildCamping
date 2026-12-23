@@ -94,7 +94,7 @@ public static class Forest
         // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
         near.shader = Shader.Find("HDRP/Lit");
         near.SetFloat("_MaterialID", 5);
-        near.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f)); // a flat card lacks the shade the leaves of a crown throw on each other
+        near.SetFloat("_Thickness", 0.4f); // as the leaves themselves: Wind.hlsl and Sift.hlsl go by it
         HDMaterial.ValidateMaterial(near);
         near.shader = Shader.Find("WildCamping/Foliage");
         near.EnableKeyword("_CARD");
@@ -203,6 +203,7 @@ public static class Forest
         var importer = (TextureImporter)AssetImporter.GetAtPath(file);
         importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
         importer.alphaIsTransparency = cutout;
+        if (cutout) importer.anisoLevel = 4; // sprays seen edge-on ran into streaks
         importer.mipMapsPreserveCoverage = false; // Sift.hlsl shows as much of a leaf as its alpha says: with coverage kept, far needles ran together into plates with holes
         importer.wrapMode = cutout || file.Contains("_card") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         if (cutout) (importer.mipmapFilter, importer.mipMapBias) = (TextureImporterMipFilter.KaiserFilter, file.EndsWith("_card.png") ? -0.5f : -0.9f); // the picture is drawn smaller than the screen and pieced together over frames: needles finer than its pixels still show

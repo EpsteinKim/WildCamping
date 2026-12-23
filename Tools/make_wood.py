@@ -193,8 +193,8 @@ def alder(seed, name, tall, broad, spray):
     bm.free(); crown = lambda q: (q - mid) * V(1, 1, .7)
     for level, (count, grow, rows) in enumerate(((560, 1, 2), (380, 1.2, 1), (165, 1.7, 1), (95, 2.1, 1))):
         for i, c in enumerate(gather(leaves, count, rng)):
-            at = c.mean(0); axis = np.linalg.eigh(np.cov((c - at).T))[1][:, -1]; away = unit(crown(at)); axis = axis if np.dot(axis, away + UP * .5) > 0 else -axis; aim = unit(axis + away * .5 + UP * .15)
-            big = spray * grow * U(.8, 1.2) * (1 - .25 * max(0, at[2] / top - .6)); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); roll = U(-.9, .9); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.05, .3); foot = at - aim * big * .5
+            at = c.mean(0); axis = np.linalg.eigh(np.cov((c - at).T))[1][:, -1]; away = unit(crown(at)); axis = axis if np.dot(axis, away + UP * .5) > 0 else -axis; aim = unit((axis + away * .5) * V(1, 1, .5) + UP * .1)
+            big = spray * grow * U(.8, 1.2) * (1 - .25 * max(0, at[2] / top - .6)); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); roll = U(-.6, .6); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.05, .2); foot = at - aim * big * .5
             lods[level].card(s, f'alder{i % 6}', lambda q: foot + aim * big * q - UP * hangs * big * q * q, side, big * wide / long, rows, U(.05, .35), crown, .55)
     bpy.data.objects.remove(source); return lods, ('alder_bark', 'leafy_leaf')
 

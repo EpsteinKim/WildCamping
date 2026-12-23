@@ -192,7 +192,7 @@ public static class HandsCheck
     {
         (Wide, High, Columns) = (1280, 720, 2);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        foreach (var (kind, kg) in new[] { ("붕어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) })
+        foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.15f), ("붕어", 0.3f), ("붕어", 0.5f), ("무지개송어", 0.3f), ("무지개송어", 0.8f), ("산천어", 0.3f), ("쏘가리", 1), ("잉어", 2.8f) })
         {
             Land(kind, kg); Step(3); Seen(Eyes); Near(angler.Cradle, null, 34); Step(6);
         }
@@ -462,6 +462,7 @@ public static class HandsCheck
     static void MoveFly() => Move(Tackle.Fly);
 
     /// Every 0.1 s from the throw to the first turns of the handle.
+    static void Elbow() { var held = Of<HandPose>(hands, "holding"); Debug.Log($"ELBOW {held.Elbow.y - held.Wrist.y:0.00} m over the hand, {cam.transform.InverseTransformPoint(held.Elbow):0.00}"); }
     static void Throw()
     {
         (Wide, High, Columns) = (640, 400, 6);
@@ -472,9 +473,18 @@ public static class HandsCheck
                 Step(1.5f);
                 angler.Hold = true; Step(1.3f);
                 angler.Hold = false;
-                for (int i = 0; i < 30; i++) { angler.Reel = i >= 23; Step(0.1f); Seen(Eyes); }
+                for (int i = 0; i < 30; i++) { angler.Reel = i >= 23; Step(0.1f); Seen(Eyes); if (i < 14) Elbow(); }
                 angler.Reel = false;
                 Sheet("throw-" + way.ToString().ToLower());
+                // Looking round quickly the rod comes after the view (Angler.HeldYaw): a third of a turn each way in 0.3 s.
+                Step(3);
+                foreach (int side in new[] { 1, -1 })
+                    for (int i = 0; i < 12; i++)
+                    {
+                        for (int k = 0; k < 4; k++) { if (i is >= 1 and < 6) player.transform.Rotate(0, side * 110 / 20f, 0); Step(Dt); }
+                        Seen(Eyes); Elbow();
+                    }
+                Sheet("turn-" + way.ToString().ToLower());
             });
         (Wide, High, Columns) = (800, 600, 4);
     }

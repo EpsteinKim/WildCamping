@@ -289,15 +289,24 @@ public class Hands : MonoBehaviour
         var up = Vector3.ProjectOnPlane(Vector3.Slerp(Vector3.RotateTowards(Vector3.up, angler.Caught.up, 0.35f, 0), level * new Vector3(-0.9f * side, 0.1f, -0.35f), hangs), head).normalized;
         if (Vector3.Dot(Vector3.Cross(head, -up) * -side, fingers) < 0) head = -head;
         Grips.Palm(to, side, size.x);
-        // Behind the head: under a short fish the thumb would lie over its mouth. The belly is a little higher there.
-        float aft = 0.35f * Mathf.Clamp(0.3f - angler.Caught.localScale.z, 0, 0.08f);
+        // Solved for a bare body the thumb stood up like a peg, through the breast fin, and fingertips stood over a small fish's back. These holds were searched
+        // for on crucians and trout of 20 to 30 cm: no finger seen past the body, none through it, the thumb pressed on the flank behind the gill cover.
+        // Round a slim one the fingers curl up behind it; a big one lies on the palm, the thumb along its belly line. On an open hand a small one seemed to float.
+        float length = angler.Caught.localScale.z, small = Mathf.InverseLerp(0.03f, 0.02f, size.x), laid = Mathf.InverseLerp(0.01f, 0.012f, size.x), slim = small * laid, on = 1 - hangs; // laid: a minnow keeps the solved fingers
+        float aft = 0.018f * Mathf.InverseLerp(0.4f, 0.32f, length) * Mathf.InverseLerp(0.2f, 0.24f, (size.z - size.y) / length); // the jaw of a short deep fish would lie on the thumb
         Round(to, to, 1, angler.Cradle + up * (Mathf.Lerp(size.y + 0.25f * aft, -size.x, hangs)) - snout * aft, head, -up);
-        // The hand lies more on the far side than straight below, the palm close under the belly; from a small fish the fingers lean to the tail. Straight
-        // below, one saw the open palm under a gap and the edge of the hand end like a stump.
-        float slim = Mathf.InverseLerp(0.03f, 0.02f, size.x), on = 1 - hangs;
+        // Straight below a big fish one saw the open palm under a gap and the edge of the hand end like a stump: it lies more on the far side, close under the belly.
         var middle = angler.Cradle + up * Mathf.Lerp(size.y, size.z, 0.375f);
-        var turn = Quaternion.AngleAxis(Mathf.Lerp(25, 6, slim) * on, Vector3.Cross(up, level * Vector3.back)) * Quaternion.AngleAxis(12 * slim * on, Vector3.Cross(fingers, -snout));
+        var turn = Quaternion.AngleAxis(Mathf.Lerp(25, 0, small) * on, Vector3.Cross(up, level * Vector3.back)) * Quaternion.AngleAxis(-8 * small * on, Vector3.Cross(fingers, -snout));
         (to.Wrist, to.Rotation) = (middle + turn * (to.Wrist + up * 0.003f * on - middle), turn * to.Rotation);
+        float rise = Mathf.Lerp(24 * laid, Mathf.Lerp(40, 10, Mathf.Abs(length - 0.255f) / 0.045f), slim) * Mathf.Deg2Rad;
+        var lies = Quaternion.Inverse(to.Rotation) * (snout * Mathf.Cos(rise) + up * Mathf.Sin(rise) + Vector3.Cross(head, -up) * (-side * Mathf.Lerp(0.2f, 0.6f, slim)));
+        to.Thumb = new Vector3(-side * lies.x, lies.y, lies.z).normalized;
+        for (int j = 0; j < 3; j++)
+        {
+            to.Bend[0, j] = Mathf.Lerp(to.Bend[0, j], j * Mathf.Lerp(10, 17, slim), laid);
+            for (int f = 1; f < 5; f++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], j == 0 ? 20 : j == 1 ? 90 : 50, slim);
+        }
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
@@ -339,6 +348,11 @@ public class Hands : MonoBehaviour
             var fore = Quaternion.Inverse(pose.Rotation) * -usual;
             var bent = Vector2.ClampMagnitude(new(Mathf.Clamp(Mathf.Atan2(-fore.y, new Vector2(fore.x, fore.z).magnitude) * Mathf.Rad2Deg, 0, 22), Mathf.Clamp(Mathf.Atan2(-fore.x, fore.z) * Mathf.Rad2Deg, 0, 20)), 24);
             easy = pose.Wrist - pose.Rotation * (Quaternion.Euler(bent.x, -bent.y, 0) * Vector3.forward) * HandShape.Forearm;
+            // In a throw and a quick turn, with nothing on the line, the wrist gives all it can and the elbow stays under the hand: level with it the sleeve lay across the view.
+            float hang = angler.Loading ? 0 : Mathf.Max(angler.Casting ? 1 : 0, Mathf.InverseLerp(8, 40, Mathf.Abs(angler.Trailing)));
+            var down = (easy - pose.Wrist) / HandShape.Forearm;
+            float drop = Mathf.Min(down.y, Mathf.Lerp(down.y, -0.6f, hang));
+            easy = pose.Wrist + (new Vector3(down.x, 0, down.z).normalized * Mathf.Sqrt(1 - drop * drop) + Vector3.up * drop) * HandShape.Forearm;
         }
         // A throw cocks the wrist instead of lifting the elbow over the eyes. It has weight: it comes after the hand and swings a little past.
         int i = side < 0 ? 0 : 1;

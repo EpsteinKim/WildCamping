@@ -177,11 +177,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         if (!pool) from = lerp(0.98, lerp(0.2, 0.34, saturate((away - 8) / 12)), saturate(white)); // more rents further off, where a chute in the sun was one white cloth; a chute is white all the time and streaks run through it: with less it came and went as a whole
         if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.45 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
         // At one's feet it is lumps and beads the size of a fingertip that glint one by one: without them it slid down like a cloth, as in a long exposure.
-        float near = saturate((10 - away) / 6);
+        float near = saturate((26 - away) / 16);
         UNITY_BRANCH if (near > 0) beads = lerp(0.5, Carried(torn.yx + 9.7, way.yx * pulled.yx, 3.6, time, 0.35).yxz, near);
         foamy += (beads.z - 0.5) * (pool ? 0.6 : 1.1);
 #endif
-        foam = smoothstep(from, from + (pool ? 0.4 : lerp(0.42, 0.28, saturate((10 - away) / 6))), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
+        foam = smoothstep(from, from + (pool ? 0.4 : lerp(0.42, 0.28, saturate((26 - away) / 16))), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.75), foamy); // lumps and hollows in it, not a white cloth
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm + (beads.xy - 0.5) * 2;
         lumps = normalize(n - aside * heap.x - along * heap.y);

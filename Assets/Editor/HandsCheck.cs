@@ -185,7 +185,6 @@ public static class HandsCheck
                     {
                         if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
                         BodyCheck.Render(cam, 1);
-                        AsyncGPUReadback.WaitAllRequests();
                         player.GetComponent<Bounce>().Refresh();
                     }
                     if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
@@ -271,7 +270,6 @@ public static class HandsCheck
             {
                 if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
                 BodyCheck.Render(cam, 1);
-                AsyncGPUReadback.WaitAllRequests();
                 player.GetComponent<Bounce>().Refresh();
             }
             Near(Wrist(1), new Vector3(-0.42f, 0.02f, 0.1f), 30); Seen(Eyes);

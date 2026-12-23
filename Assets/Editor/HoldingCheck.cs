@@ -1335,7 +1335,6 @@ public static class HoldingCheck
                     var move = Shader.GetGlobalVector("_RainMove");
                     Shader.SetGlobalVector("_RainMove", new Vector4(move.x, move.y - 0.1f, move.z, seconds += 1 / 60f));
                     cam.Render();
-                    UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
                 }
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);

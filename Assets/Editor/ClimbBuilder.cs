@@ -46,6 +46,14 @@ public static class ClimbBuilder
     }
 
     /// A slope rising away from the camp, off to the side away from the lake.
+    /// Where one stands to look up at it, whether it is there already or not.
+    internal static Vector3 Before(Terrain ground, Vector2 camp)
+    {
+        if (GameObject.Find("Practice cliff") is { } cliff) return cliff.transform.position + cliff.transform.forward * 3.5f;
+        var (foot, uphill) = Site(new Vector3(camp.x, ground.SampleHeight(new Vector3(camp.x, 0, camp.y)) + ground.transform.position.y, camp.y), ground);
+        return foot - uphill * 3.5f;
+    }
+
     static (Vector3 foot, Vector3 uphill) Site(Vector3 camp, Terrain ground)
     {
         float Height(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;

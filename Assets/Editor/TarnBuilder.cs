@@ -230,6 +230,24 @@ public static class TarnBuilder
                 for (int i = 1; i < W - 1; i++)
                     if (loose[j, i] > 0) h[j, i] = Mathf.Lerp(was[j, i], (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16, loose[j, i]);
         }
+        // A strip of the mountain a metre thin, left between two cuts, stands like a blade.
+        int blades = 0;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var was = (float[,])h.Clone();
+            for (int j = 2; j < D - 2; j++)
+                for (int i = 2; i < W - 2; i++)
+                {
+                    if (near[j, i] < 0.35f || Kept(new Vector2(X0 + i * cell, Z0 + j * cell))) continue;
+                    float lowest = was[j, i];
+                    foreach (var (dx, dz) in new[] { (2, 0), (0, 2), (2, 2), (2, -2) }) lowest = Mathf.Min(lowest, Mathf.Max(was[j + dz, i + dx], was[j - dz, i - dx]));
+                    if ((was[j, i] - lowest) * Landscape.Height > 1.5f) { h[j, i] = lowest; blades++; }
+                }
+        }
+        // A face is an open shell: where no ground reaches up to its rim from behind it would hang in the air.
+        cut = (float[,])h.Clone();
+        int open = slabs.RemoveAll(s => new[] { -0.3f, 0, 0.3f }.Any(o => { var q = s.foot + s.Right * (o * s.Wide) + s.into * (s.Depth + 1); return Ground(new Vector2(q.x, q.z)) < s.foot.y + s.High - 2.5f; }));
+        Debug.Log($"TARN {blades} samples of blades taken away, {open} faces that stood free, {slabs.Count} left");
         data.SetHeights(x0, z0, h);
         Paint(data, near, cell);
 
@@ -361,12 +379,12 @@ public static class TarnBuilder
         var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
         go.transform.SetPositionAndRotation(On(at, -sink * size), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.6f) * Quaternion.Euler(0, R(0, 360), 0));
         go.transform.localScale = Vector3.one * size;
-        // The forest's stones are brown with lichen and moss. Up here they are of the mountain's grey.
+        // Up here they are of the mountain's grey, a little darker than in the forest. The scan is grey itself: a bluer tint, from when it was brown, made them blue as cobalt.
         foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Grey(r.sharedMaterial);
         return go;
     }
 
-    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.66f, 0.75f, 0.96f));
+    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.7f, 0.68f, 0.64f));
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)

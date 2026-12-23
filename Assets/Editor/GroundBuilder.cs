@@ -146,6 +146,7 @@ public static class GroundBuilder
         var smooth = Landscape.Blur(h, Mathf.RoundToInt(40 / cell));
         var paint = data.GetAlphamaps(0, 0, res, res);
         var fallen = everything ? null : Fallen(h, cell);
+        var strewn = new float[res, res];
         float wind = Wind.Heading * Mathf.Deg2Rad;
         float windX = Mathf.Cos(wind), windZ = Mathf.Sin(wind);
         float Up(int x, int z) => h[Mathf.Clamp(z, 0, n - 1), Mathf.Clamp(x, 0, n - 1)] * Landscape.Height + Landscape.Bottom;
@@ -186,6 +187,7 @@ public static class GroundBuilder
                 // It slides off steep rock, but fills the gullies between the ribs.
                 float snow = Soft(line - 70, line + 130, y) * (1 - 0.85f * Soft(0.95f, 1.75f, slope - Mathf.Clamp(hollow * 0.02f, 0, 0.5f)));
 
+                strewn[j, i] = scree;
                 float mine = everything ? 1 : Mathf.Max(Soft(260, 330, y), scree);
                 if (mine <= 0) continue;
                 float left = 1;
@@ -206,6 +208,21 @@ public static class GroundBuilder
             }
         });
         data.SetAlphamaps(0, 0, paint);
+        // Stones fill the hollows they come to lie in: left open, they stood in the fans as round black holes.
+        if (fallen != null)
+        {
+            var level = Landscape.Blur(h, Mathf.RoundToInt(8 / cell));
+            Parallel.For(0, n, z =>
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    var p = new Vector2(x * cell - size / 2, z * cell - size / 2);
+                    float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude); // the climb begins on the ground as it was, and the pond keeps its shore
+                    h[z, x] += Mathf.Clamp(level[z, x] - h[z, x], 0, 3 / Landscape.Height) * Soft(0.2f, 0.7f, strewn[z * (res - 1) / (n - 1), x * (res - 1) / (n - 1)]) * Soft(40, 70, off);
+                }
+            });
+            data.SetHeights(0, 0, h);
+        }
         // No tree takes root where stones still come down.
         if (fallen != null)
             data.SetTreeInstances(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex > 2 || fallen[Mathf.RoundToInt(t.position.z * (n - 1)) * n + Mathf.RoundToInt(t.position.x * (n - 1))] < 0.7f), true);

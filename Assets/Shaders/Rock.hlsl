@@ -28,11 +28,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     k = Mix(k, b, smoothstep(0.9, 0.65, lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
     k.colour = lerp(Grey(k.colour).xxx, k.colour, 0.45) * tint;
     // The scan's white crusts, brightened with the rest, stood on dark stone like flakes of paint.
-    k.colour /= 1 + max(0, Grey(k.colour) - 0.2) * 3;
+    float home = input.color.b * step(0.01, input.color.r); // the practice cliff
+    k.colour /= 1 + max(0, Grey(k.colour) - lerp(0.2, 0.13, home)) * lerp(3, 7, home);
     // The practice cliff is of the same stone as the boulders at its foot (blue; make_cliff_back.py).
-    k.colour = lerp(k.colour, Grey(k.colour) * float3(1.2, 1.14, 1.05), 0.95 * input.color.b * step(0.01, input.color.r));
+    k.colour = lerp(k.colour, Grey(k.colour) * float3(1.09, 1.07, 1.03), 0.95 * home);
     // The practice cliff's own scan is soft and blotched seen from near: the relief of the stone gives it its edges back.
-    float practice = input.color.b * step(0.01, input.color.r) * saturate((16 - away) / 8);
+    float practice = home * saturate((16 - away) / 8);
     UNITY_BRANCH if (practice > 0)
     {
         float4 g = Grain(_CliffN, _CliffM, 1.3, p, sx, sy, lie);
@@ -53,9 +54,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 whole = normalize(TransformObjectToWorldDir(float3(0, 0.22, 1)));
     float sharp = input.color.r * (1 - far), edge = input.color.g;
     float own = Grey(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb) / max(0.02, Grey(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 7).rgb));
-    k.colour *= lerp(1, clamp(own, 0.45, 1.5), sharp * 0.6);
+    k.colour *= lerp(1, clamp(own, lerp(0.45, 0.75, home), lerp(1.5, 1.2, home)), sharp * 0.6);
     // Corners hold dirt, edges are worn bright.
-    k.colour *= lerp(0.62, 1.2, saturate(lerp(edge, 0.62, far * 0.8) + (k.mask.b - 0.5) * 0.3));
+    k.colour *= lerp(lerp(0.62, 0.8, home), lerp(1.2, 1.1, home), saturate(lerp(edge, 0.62, far * 0.8) + (k.mask.b - 0.5) * 0.3));
     float3 rough = normalize(lerp(lerp(n, surfaceData.normalWS, sharp * 0.85), whole, far * 0.7));
     float3 facing = normalize(rough - (k.slope - rough * dot(rough, k.slope)) * 1.2);
     Grow(k, 0.35, facing, n, p, near, open);
@@ -70,6 +71,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The light of the sky was already taken up with the scan's own colour and normal; take it again with those above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // In its folds the sun comes back from the rock and the ground around: without that a face was a black square in the lit mountain.
-    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.07 * saturate(_SunWay.y * 4) * (1 - far) * saturate(0.4 + edge);
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.07 + 0.07 * home) * saturate(_SunWay.y * 4) * (1 - far) * saturate(0.4 + edge);
 #endif
 }

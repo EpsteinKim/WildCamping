@@ -217,13 +217,18 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     k.colour *= lerp(1, lerp(0.38, 0.72, under), wet);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
-    surface.albedo = lerp(surface.albedo, ByNight(surface.albedo), saturate(w[1]));
+    // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.
+    float far = smoothstep(80, 300, away);
+    surface.albedo = lerp(surface.albedo, ByNight(surface.albedo), max(saturate(w[1]), far));
+    surface.albedo *= lerp(1, float3(0.78, 1, 1.16), far * (1 - SkyShare())); // after sunset the blue sky alone lights a wall; HDRP's twilight is brown
+    float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // rock under a full moon stood as bright as its sky, on photographs two stops under it. Taken from what the moon itself lights: the sky's part gets it back below
+    surface.albedo *= moonlit;
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     groundDull = 0.85 * saturate(w[1]) * (1 - wet); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
-    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])); // under the firs, where needles lie
+    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), far) / moonlit; // under the firs, where needles lie
 #endif
 }
 #endif

@@ -230,12 +230,20 @@ public static class CampBuilder
         var coals = fire.position + Vector3.up * 0.2f;
         if (fire.Find("Ring of stones") is { } old) Object.DestroyImmediate(old.gameObject);
 
+        // Pale lichen grows where the clouds' red is high (Boulder.hlsl). None lives where a fire burns, and by its light the crust on the block shone like a lamp. The ground's own clouds, a quarter as fine, with little red.
+        var clouds = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/World/Ground noise.asset");
+        var bare = new Texture2D(clouds.width / 4, clouds.height / 4, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+        bare.SetPixels32(clouds.GetPixels32(2).Select(c => new Color32((byte)(c.r * 0.45f), c.g, c.b, c.a)).ToArray());
+        bare.Apply();
+        AssetDatabase.CreateAsset(bare, World + "hearth_noise.asset");
+
         Material Dusty(Material from)
         {
             string path = World + "hearth_" + from.name + ".mat";
             var made = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (!made) AssetDatabase.CreateAsset(made = new Material(from), path); else made.CopyPropertiesFromMaterial(from);
             Forest.Boulder(made); // it alone reads the colours of the points
+            made.SetTexture("_GroundNoise", bare);
             made.SetColor("_BaseColor", new Color(0.95f, 0.8f, 0.62f));
             return made;
         }
@@ -597,8 +605,27 @@ public static class CampBuilder
         {
             m.shader = Shader.Find("WildCamping/Heat");
             m.EnableKeyword(heat);
+            if (heat == "_BROTH") SeeThrough(m);
         }
         return skins[name] = m;
+    }
+
+    // A liquid one sees into: blended over the pot floor and the pieces under its line, its mirror kept whole, no screen-space reflection
+    // (that one painted ghosts of the pieces standing in front of the water).
+    internal static void SeeThrough(Material m)
+    {
+        var heat = m.shader;
+        var own = m.shaderKeywords.Where(k => k is "_CHARRED" or "_ROASTED" or "_BROTH").ToArray(); // Lit's validation clears keywords it does not know
+        m.shader = Shader.Find("HDRP/Lit");
+        m.SetFloat("_SurfaceType", 1);
+        m.SetFloat("_BlendMode", 0);
+        m.SetFloat("_EnableBlendModePreserveSpecularLighting", 1);
+        m.SetFloat("_ReceivesSSRTransparent", 0);
+        HDMaterial.ValidateMaterial(m);
+        int queue = m.renderQueue;
+        m.shader = heat;
+        m.renderQueue = queue;
+        foreach (var k in own) m.EnableKeyword(k);
     }
 
     static Material Glass()

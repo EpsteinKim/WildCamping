@@ -323,7 +323,7 @@ public class GroundCover : MonoBehaviour
             {
                 float round = Trunk[t.prototypeIndex] * t.widthScale;
                 Lay(Floor, t.position.x, t.position.z, t.rotation * Mathf.Rad2Deg, new Vector3(round, Mathf.Lerp(round, 0.6f, 0.4f), round) * 2);
-                // Ferns keep to the foot of one trunk in five.
+                // Ferns keep to the foot of nearly every second tall trunk.
                 float side = 6.283f * (float)wild.NextDouble();
                 if (t.prototypeIndex < 2 && wild.NextDouble() < 0.45f) Ferns(origin.x + t.position.x * data.size.x + 1.2f * Mathf.Cos(side), origin.z + t.position.z * data.size.z + 1.2f * Mathf.Sin(side));
             }

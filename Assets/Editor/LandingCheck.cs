@@ -394,7 +394,7 @@ public static class LandingCheck
                 var fire = camper.fire;
                 if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
                 if (name.StartsWith("1")) { fire.Begin(); fire.Light(); for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform); for (float t = 0; t < 30; t += 1 / 30f) fire.Tick(1 / 30f); }
-                for (int i = 0; i < 6; i++) { fire.Show(middle, cam.transform.position); fire.Tick(1 / 30f); }
+                for (int i = 0; i < 6; i++) { fire.Show(middle, cam.transform.position, false, 2800, 0.5f); fire.Tick(1 / 30f); }
             }
             Shot("fillet-" + (hours > 40 ? "night-" : "") + name, 24, 40);
             foreach (var go in made) Object.DestroyImmediate(go);

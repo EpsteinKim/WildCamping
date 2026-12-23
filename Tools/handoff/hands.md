@@ -5,7 +5,7 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 ## The new hand (2026-12-23)
 - Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve bend cloth bakes skin grips code export` makes all of it. What lies between the stages is in ~/Library/Caches/WildCampingWork/hands (HANDS_WORK; not in the repo, not in /tmp: a crash emptied that). `look` draws it on the rods.
 - `bakes` lays out the UVs anew in every run: after it always run `skin` and `export` too, or nails and shades sit in the wrong places. `skin` alone, `weights skin code export` and `grips code` are safe. Skin pictures land in the work folder's tex/ and are copied to Assets/Art/Hands by hand (skin_d, skin_n, skin_m, skin_w).
-- One arm: skin 24,544 and sleeve 4,928 triangles, two materials. `coarse.py` takes the sleeve down; its folds are in the normal map. 20 bones on the skin (palm bones of ring and little finger, three forearm twist bones), 5 on the sleeve.
+- One arm: skin 24,560 and sleeve 4,928 triangles, two materials. `coarse.py` takes the sleeve down; its folds are in the normal map. 20 bones on the skin (palm bones of ring and little finger, three forearm twist bones), 5 on the sleeve.
 - A bent joint has a shape of its own (16 blend shapes on the skin with the two of the wrist; Arm.cs sets them). `weights` makes them: the knuckle's head stands out 3 mm, and the sides of the finger swell 2.4 and 1.4 mm, so that no light comes between the fingers of a fist. The sleeve has two for the elbow at 65 and 130 degrees (`bend`: cloth simulation).
 - Arm.cs changes the skin with the hand: the baked shade inside a closed hand (`_AORemapMin`, taken back to a fifth as it opens) and the wrinkles (`_NormalScale`, half as strong in a fist). Water: a detail map (skin_w) that dries over a minute, drops first; the cuff darkens too (`Arm.Wet`).
 - Skin pictures (skin.py): from the scan only what differs within 2 mm. Its broader marks look like bruises or wax, and the scan's normals are flattened by 40 to 60 %. Thumb edge, where back and palm of the scan meet, is made by us.
@@ -19,6 +19,23 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - A fist on a bar (net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn).
 - A left hand on a spinning rod that has done nothing for 1.2 s, counted from when it has reached the crank, goes down out of view (Job.Rest); called back on its way, it turns round at once. On the fly rod LineHand (AnglerTackle.cs) rests by the hip, below the view, and comes up only to strip, haul and cast.
 - Skin has no transmission: HDRP does not shadow the sun that comes through thick things, and fingertips glowed red behind rock.
+
+- The arms are exported in centimetres (export.py). In metres Unity flipped a third of the normals round a nail when it worked out those of the shapes, and dark spots stood on the ring finger's nail in every grip. In Blender nothing of it shows.
+- `S_<finger>_0` moves nail and bed as one stiff piece (rig.py `stiff`), or the ring nail is dented when the hand closes.
+- Skin colour: tanned (sRGB 172, 132, 112 on the back). Lighter it burnt out white in the boat, over dark water.
+- Dusk: `Bounce.Paler` takes the violet out of the sky's light for what is held, `Day.Twilight` says when; in a wood a fifth of that sky is left, or the hand is chalk white before dark trunks. Look at `SeatFly` (row 2) and `Wood` side by side.
+- The net's pole is bent at the yoke: hold it with `Netting.HoldPole`, not on the line from its end to the middle of the hoop. The net rises at a third of its pace until the hand is back from the reel.
+- A thing that is tipped over (`HandHold.Turns`): the fist goes round it towards the elbow, or the sleeve lies across the view (flask).
+- `SeatFly`, `SeatLure`, `SeatFish`, `Seat` in what.txt: large pictures of the eye's view and close by, 1280 x 720, two in a row. These are the ones to judge by. Not more than three or four sheets a run, or the memory guard stops it.
+
+## From the water into the hands (Tackle/Landing.cs, 2026-12-24)
+- One rule: a landed fish stays where the net, the shallows or the line has it until a hand has closed round it (`InHand`); from then on it goes only where that hand goes. `lift` waits at `Taken` (0.6), the net too. A press for the next thing waits for the hands (`toKeep`).
+- 0.5 kg and more out of the net, and `Big` ones from the shore without a net: the right hand first, by the root of the tail (`TailFirst`), the left under the belly 0.4 s later, the net falls away. Without a net a big fish is drawn through the water to the feet, not swung up on the line. Smaller ones, and from high rocks and the boat: on the line, the left hand first.
+- `Bowed` lowers both shoulders to the fish, not the eye; `Follow` nods the view down to it, at most 22 degrees times the setting for head movement.
+- In the net the fish turns until its tail points right and away (`InBag`): lying the other way the forearm came down the line of sight and its sleeve hid hand and fish.
+- On the line a fish shows the left flank, as in the hands. It showed the right one, had to flip over within half a second, and the arm with it.
+- `Handover` in what.txt: trout 2.4 kg in the net, crucian 0.5, carp 5, every 0.1 s, with `HANDOVER` lines (when it is held, how far the hand is off).
+- Editor pictures of the arms only through `BodyCheck.Render`: outside play mode a skinned mesh keeps the shape of its first picture, and the hand stands beside what it holds.
 
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
@@ -54,13 +71,13 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | fight on the fly rod | the slack is wound up, the left hand turns the fly reel's own handle (Angler.Knob; piece `flyspool`), now on the left side; when the fish runs and the button is not held the spool spins back and the hand opens beside it (LetRun) |
 | landing net | the left hand leaves the reel, brings the net round from behind the shoulder and holds the cork while the hoop lies on the water (Job.Net; Angler.OnNet, NetHold). To wind it goes back to the reel and the end of the pole leans on the hip under the forearm, the hoop unmoved (netHip); 0.4 s after the last winding it takes the pole again |
 | net from a rock or high bank | the hand and the left shoulder go down by Angler.Stoop, which follows `method`'s NetBend (0 to 0.55 m); the view stays, or the rod's tip would go down with it. The pole's grip does not follow the pitch of the view, as NetHoop does not: the drawn hoop is where the fish is caught |
-| lift in the net | as long as the fish's own lift; the hand slides down the pole towards the hoop, the pole goes back past the hip; at 0.6 (hanging fish 0.7) of it the hand goes over to the fish and the net drops away to the left (Netting.Raise) |
+| lift in the net | as long as the fish's own lift; the hand slides down the pole towards the hoop, held low before the belt; there it waits until the right hand has the tail, then the left goes under the belly and the net drops away to the left (Netting.Raise) |
 | let go in a brook | the head is upstream. Lies that to the right, a fish in both hands changes hands on the way down: left on the tail, right takes out the hook and goes under the belly (Angler.Changed, Hands Job.Tail). It lies over the stones one sees, not in them, and is only let go where the water over them is deep enough (Angler.SeenBed: Brook.Bed is up to 0.3 m over the terrain, along the bank too). Kneeling, an elbow that would be in the stones turns up and out (HandShape.Above) |
 | fish in both hands or the palm | its back lies 11 degrees away from the eyes (Armful), so that the flank shows; towards them, the flank turned down into the shade and looked black within a second |
 | let go from the boat | straight over the side looked to (never askew, or an arm goes through the planks), the fish carried in an arc over the rail, both shoulders out past it (Angler.Bank, Knees) |
 | rod to its rest | the right hand goes down with it, opens, both draw back |
 | under 0.5 kg landed | comes up on the line, then lies across the left hand, the head to the left and free past forefinger and thumb (Angler.Belly: the hand 13 cm behind the snout, at 0.5 to 0.62 of the length); the rod stays in the right hand |
-| 0.5 kg and more landed | comes up on the line (from 1.5 kg level), then lies across both hands: left under the belly, right round the tail's root, the rod in the crook of the arm (Angler.InArms). `Big` (1.5 kg) still sets the times and how it swims off |
+| 0.5 kg and more landed | from 1.5 kg drawn to the feet and lifted by the tail, below that up on the line; then lies across both hands: left under the belly, right round the tail's root, the rod in the crook of the arm (Angler.InArms). `Big` (1.5 kg) still sets the times and how it swims off |
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
 | unhook | under 0.5 kg: rod under the arm, the head turned ahead (30 degrees to the left), the right hand pinches the hook from the side and draws it out. 0.5 kg and more: the left does it, then goes under the belly. The hook leaves towards the hand that draws it (Angler.Out): straight ahead it showed an open palm, and from above the hand hid a small fish. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
 | keep | the right hand lets go of the tail at once and has the rod back in view after 0.3 s, while the left lowers the fish to the hip; out of sight after 0.4 s (0.8 s in all, only drawn: the rig is new at once as before) |
@@ -86,11 +103,11 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 ## Weak
 
 - Hands on the catch, after three rounds (`Catch`; handover/catch-round3.jpg): the minnow's tail is hidden in the fist, its thumb lies just behind the eye; the carp's breast fin goes through the thumb, and other fins through fingers.
-- **The hand did not pass the judge after five rounds** (marks and what to do next: ART.md). Side view of the rod grip: the palm stands off the cork, ring and little fingertip hang under it. Fist from the front: ringed fingers, a hollow beside the index finger, the thumb hangs below. Overcast light: skin pale and flat. The pictures are in ~/Library/Caches/WildCampingWork/hands/handover (sheet-round5.jpg).
+- **The hand has not passed the judge** (six rounds; marks: ART.md). What the sixth named, on game pictures: the hand under a fish like a stump and the skin like wax (both mended after it, not judged again), the left hand on fly line and crank a lump, the wrist without tendons, the cuff flush on the skin like a ring.
 - The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
-- Net to hands at 1 to 1.5 kg: for about 0.15 s the fish is before the eyes with no hand on it, 5.8 cm in a frame at most (2.4 kg: 3.3). `method` changed two lines of Netting.Raise for it (8f7b15a, tried here before): the left hand meets it sooner, the pace is the same. The tail goes through the side of the bag on the way out.
-- Wrists reach 55 to 62 degrees for a moment (float cast 55; one picture of the fly strips 62).
+- Net to hands: the sleeve goes through the rim of the hoop, and the tail through the side of the bag on the way out.
+- Wrists: held to 37 degrees since 268f7707 (`Bends`), 25 under load; before that 55 to 62 for a moment.
 - No LODs on the arms: they are always near the eye.
 - Hands by the fire at night have not been looked at closely. The walk with the rod (arm gives with the steps, Footsteps.Stride, Angler.PoseRod) is seen in pictures only (`Walk`, which also shows the wet hand).
 - Wrists at bait, tying and a lure change have not been measured with the new hand.

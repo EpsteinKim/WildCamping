@@ -433,10 +433,7 @@ public partial class Angler : MonoBehaviour
             float power = load > 0.12f ? load / FullLoad : 0; // a click only flicks it out, for pools too small for a cast
             var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-            // The long float rod (3.7 m) lets go a metre further out and higher than the old 2.6 m one: thrown as hard, the float went 1 to 1.5 m
-            // further; the throw is eased so each hold lands where it did (4.8, 16.6, 24.8, 29.7 m for 0.1, 0.4, 0.8, 1.3 s).
-            float longer = Way == Tackle.Float ? Mathf.Clamp((RodLength - 2.6f) / 1.1f, 0, 1) : 0;
-            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1) * Mathf.Lerp(1, power > 0 ? 0.945f + 0.02f * power : 0.6f, longer))); // a flick falls from higher still
+            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)));
             swingSpeed += 900 * Mathf.Max(power, 0.2f);
             if (thrown) { Threw?.Invoke(power); Hint.Done("cast"); } // a cast made needs no telling how
         }

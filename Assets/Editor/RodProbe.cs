@@ -36,7 +36,9 @@ public static partial class TackleCheck
             {
                 c.targetTexture = small;
                 if (c == cam) c.fieldOfView = 60;
-                BodyCheck.Render(c, k == 0 ? 4 : 2); // 26 renders a sheet: memory is freed only between runs (AGENT_RULES); the first twice over, or what the last frame left shows
+                // From the eye the pose is held over 8 renders, or the frame before shows through (temporal antialiasing); the side 2. One pair a run
+                // keeps the renders near the limit (AGENT_RULES: memory is freed only between runs).
+                BodyCheck.Render(c, c == cam ? 8 : 2);
                 RenderTexture.active = small;
                 sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
                 c.targetTexture = null;
@@ -96,13 +98,15 @@ public static partial class TackleCheck
 
     /// A rod with a 0.5 kg and a 2 kg trout on, 14 m out, reeled whenever the line is under 7 N, every 0.25 s, from the eye and the side:
     /// four pictures, one run. TackleCheck.RodFishFloat, RodFishLure, RodFishFly.
-    public static void RodFishFloat() => Fish(Tackle.Float);
-    public static void RodFishLure() => Fish(Tackle.Lure);
-    public static void RodFishFly() => Fish(Tackle.Fly);
-    static void Fish(Tackle way) => Run("rods-fish", 12, () =>
+    public static void RodFishFloat() => Fish(Tackle.Float, 0.5f, 2);
+    public static void RodFishLure() => Fish(Tackle.Lure, 0.5f, 2);
+    public static void RodFishFly() => Fish(Tackle.Fly, 0.5f, 2);
+    /// One fish a run, now that the eye's pictures take 8 renders a cell.
+    public static void RodFishFloat2() => Fish(Tackle.Float, 2);
+    static void Fish(Tackle way, params float[] weights) => Run("rods-fish", 12, () =>
     {
         var shore = Shore();
-        foreach (float kg in new[] { 0.5f, 2f })
+        foreach (float kg in weights)
         {
             Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
             angler.TakeUp(way, true);
@@ -110,8 +114,13 @@ public static partial class TackleCheck
             Hooked("무지개송어", kg, shore + new Vector3(-14, -1, 1));
             for (int i = 0; i < 60; i++) { angler.Reel = angler.Sim.Tension < 7; Step(); } // into the fight pose
             var (sideAt, lookAt) = SideOf(1.5f);
-            float most = 0;
-            Pair($"{way.ToString().ToLower()}-{kg}kg", 0.25f, () => { angler.Reel = angler.Sim.Tension < 7; Step(); most = Mathf.Max(most, angler.Sim.Tension); }, sideAt, lookAt);
+            float most = 0; int frame = 0; var pulls = new System.Text.StringBuilder();
+            Pair($"{way.ToString().ToLower()}-{kg}kg", 0.25f, () =>
+            {
+                angler.Reel = angler.Sim.Tension < 7; Step(); most = Mathf.Max(most, angler.Sim.Tension);
+                if (++frame % 15 == 0) pulls.Append($" {frame / 15}: {angler.Sim.Tension:0.0} N");
+            }, sideAt, lookAt);
+            Debug.Log($"RODS {way} {kg} kg, the pull at each cell:{pulls}");
             angler.Reel = false;
             Debug.Log($"RODS {way} {kg} kg: {angler.Sim.Fish}, the line up to {most:0.0} N");
         }

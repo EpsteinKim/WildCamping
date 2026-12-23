@@ -61,10 +61,12 @@ public class Bounce : MonoBehaviour
     {
         block ??= new MaterialPropertyBlock();
         if (!ground) ground = GetComponent<Camper>().ground;
-        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
         // In sixteenths, so that walking through a wood gives few new blocks.
+        float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
+        // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
+        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness()) * Mathf.Lerp(1, 0.35f, wood);
         // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
-        float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16);
+        float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
         if (!fresh && Mathf.Abs(share - shared) < 0.01f && Alike(light, given)) return;
         fresh = false;

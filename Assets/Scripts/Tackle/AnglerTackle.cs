@@ -1095,6 +1095,8 @@ public partial class Angler
             if (i > 0 && Mathf.Abs(p.y - waterAt) < 0.03f) p.y = Mathf.Max(p.y, waterAt + 0.012f);
             line.SetPosition(i, Rower.Under && i > 0 ? Rower.Under.Round(p) : p);
         }
+        // Even 1.2 cm over the still level, the crests by the bank (2 cm) hid the piece nearest the tip (Logs/tackle-edit/21-rods-flywater): it rides them, a read every metre or so.
+        if (cast.Wet) Afloat(n, Mathf.Clamp(Mathf.CeilToInt(cast.Length), 5, 12));
         // A thin ribbon catches little light of its own; a dyed one gives back more than falls on it, and nothing at night.
         float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
         // As the light goes it gives back less, faster than the day itself: at 19:30 it stood out as a glowing yellow wire (Logs/tackle-edit/02-rods-flywater).

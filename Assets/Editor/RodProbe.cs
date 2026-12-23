@@ -868,7 +868,9 @@ public static partial class TackleCheck
         var line = Of<FlyLine>(angler, "cast");
         for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
         angler.Hold = false;
-        for (int i = 0; i < 180; i++) Step();
+        for (int i = 0; i < 90; i++) Step();
+        cam.transform.rotation = Quaternion.LookRotation(line.Fly - cam.transform.position); // looking at the fly
+        for (int i = 0; i < 90; i++) Step();
         var (sideAt, lookAt) = SideOf(0.2f);
         var out_ = sideAt - lookAt; out_.y = 0;
         (sideAt, lookAt) = (sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
@@ -912,7 +914,7 @@ public static partial class TackleCheck
         for (int i = 0; i < 240; i++)
         {
             Step();
-            if (i == 239) cam.transform.rotation = Quaternion.LookRotation(line.Fly + Vector3.up * 1.2f - cam.transform.position); // looking out at the fly, as one fishing does
+            if (i == 150) cam.transform.rotation = Quaternion.LookRotation(line.Fly - cam.transform.position); // looking at the fly, as one fishing does; early enough for arm, rod and line to follow (turned on the last step they were left behind in pieces)
             if (i % 30 == 29) log.Append($"\n  {(i + 1) / 60f:0.0} s: tip {Of<Vector3>(angler, "tip").y - Of<float>(angler, "waterAt"):0.00} m over the water, line {line.Length:0.00} m for {Vector3.Distance(Of<Vector3>(angler, "tip"), line.Fly):0.00} m to the fly, pulls {angler.Strips}, the fly moved {Vector3.Distance(flyAt, line.Fly):0.00} m");
         }
         BodyCheck.Render(cam, 8);
@@ -921,6 +923,15 @@ public static partial class TackleCheck
         sheet.ReadPixels(new Rect(0, 0, w, h), 0, 0);
         RenderTexture.active = null;
         System.IO.File.WriteAllBytes($"{folder}/fly-water-{name}.jpg", sheet.EncodeToJPG(92));
+        // The pieces nearest the tip, where the line fell apart in the picture: over the water, over the ground, where in the picture.
+        log.Append("\n  from the tip:");
+        for (int k = line.Count - 1; k >= Mathf.Max(0, line.Count - 14); k--)
+        {
+            var sp = cam.WorldToScreenPoint(line.Points[k]);
+            var ask = new UnityEngine.Rendering.HighDefinition.WaterSearchParameters { startPositionWS = line.Points[k], targetPositionWS = line.Points[k], error = 0.005f, maxIterations = 8 };
+            float wave = angler.water.ProjectPointOnWaterSurface(ask, out var got) ? got.projectedPositionWS.y - line.Water[k] : float.NaN;
+            log.Append($" [{line.Count - 1 - k}: {line.Points[k].y - line.Water[k]:0.000} over water, the wave {wave:0.000}, ground {line.Ground[k] - line.Water[k]:0.00}, at {sp.x:0},{h - sp.y:0}]");
+        }
         cam.targetTexture = rt;
         Debug.Log($"RODS fly water {name}: line {line.Length:0.0} m, wet {line.Wet}, fly {Vector3.Distance(cam.transform.position, line.Fly):0.0} m off{log}");
     });

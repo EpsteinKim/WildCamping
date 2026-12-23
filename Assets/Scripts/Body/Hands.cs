@@ -113,7 +113,11 @@ public class Hands : MonoBehaviour
         }
         // Down into the net the forearm goes over the rim, but from the right: from straight above the sleeve hid the fish. On the tail before the body the elbow hangs: level with the hand the sleeve filled the view.
         var elbow = Vector3.Slerp(new(0.62f, 0.5f, -0.6f), new(0.5f, -0.75f, -0.43f), angler.OutOfNet);
-        Reach(holding, 1, angler.Laid, angler.Bowed, angler.Carried > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * elbow, 0.45f * angler.Carried) : null, wrist: !(angler.Laid || angler.Carried > 0 || angler.Unhooking > 0));
+        // The fly rod resting, pointed down at the water: the forearm comes in nearly level from the right, the elbow out to the side and below
+        // the hand, out of the picture (the footage at rest, jhRT61Ulz78 at 101 s). Along the rod the forearm bent up over it like a knee (method).
+        float rest = angler.FlyRest;
+        var resting = Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.82f, -0.3f, -0.48f).normalized, rest);
+        Reach(holding, 1, angler.Laid, angler.Bowed, angler.Carried > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * elbow, 0.45f * angler.Carried) : rest > 0 ? resting : null, wrist: !(angler.Laid || angler.Carried > 0 || angler.Unhooking > 0 || rest > 0.5f));
         // A fish leaves its water on the hands that hold it.
         if (angler.InArms) foreach (var a in arms) a.Wet(0.75f);
         else if (angler.Unhooking > 0 || job is Job.Water or Job.Neck) arms[0].Wet(0.75f);

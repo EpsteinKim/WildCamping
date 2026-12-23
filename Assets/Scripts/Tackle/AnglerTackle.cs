@@ -919,6 +919,9 @@ public partial class Angler
         bool back = Hold && load >= 0 && !Changing;
         // From the water the rod first comes up smoothly from its low rest, the line peeling off towards the angler; the stroke only when most
         // of it is off. Held at once into the stroke from the tip by the water, the line was torn off it in one jerk.
+        // Let go while the rod still comes up, nothing is cast and the rod sinks again: said why, once. Held on, the cast from the water goes
+        // further than it did without the lift (13.1 to 13.8 m against 12.6 to 13.0, TackleCheck.RodFlyCasts "pickup").
+        if (!back && lifting > 0 && lifting < Lift) Teach("lift", "줄이 물에서 떨어지는 동안 왼쪽 버튼을 누르고 있다가, 줄이 뒤로 다 펴지면 놓으세요");
         lifting = back && (lifting > 0 || cast.Wet && !cast.Casting) ? lifting + dt : 0;
         if (lifting > 0 && lifting < Lift) back = false;
         if (back && !cast.Back)

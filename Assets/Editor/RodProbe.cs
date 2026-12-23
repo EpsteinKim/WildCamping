@@ -983,9 +983,12 @@ public static partial class TackleCheck
                 angler.Hold = stroke % 2 == 0; float t = 0;
                 var path = new System.Collections.Generic.List<Vector3>();
                 float ripe = -1;
-                for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
+                // Held through the lift off the water and then as before, as one does who waits for the line behind; let go in it, nothing is cast.
+                float from = 0;
+                for (; t - from < 0.45f || angler.Lifting is > 0 and < 1 || t - from < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
                 {
                     Step();
+                    if (angler.Lifting is > 0 and < 1) { if (from == 0) Debug.Log($"RODS fly {turn} stroke {stroke}: lifted off the water first, the line {line.Length:0.0} m"); from = t; }
                     if (ripe < 0 && line.Ripe) { ripe = t; Debug.Log($"RODS fly {turn} stroke {stroke}: the pull behind (Ripe) after {t:0.00} s"); }
                     if (t < 0.36f) path.Add(Of<Vector3>(angler, "tip"));
                     if (t + 1 / 60f >= 0.36f && t < 0.36f && turn == 0)
@@ -1006,6 +1009,20 @@ public static partial class TackleCheck
             for (int i = 0; i < 300 && !line.Wet; i++) Step();
             var p = line.Fly - player.transform.position;
             Debug.Log($"RODS fly cast {turn}: line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}, wet {line.Wet}, said \"{angler.Note}\"");
+            // Cast again from the water as one fishing does: a second to lie, the lift, held until the line is behind, then forward.
+            for (int i = 0; i < 60; i++) Step();
+            angler.Hold = true;
+            float held = 0, after = 0, gotRipe = -1;
+            for (; after < 0.45f || angler.Lifting is > 0 and < 1 || after < 1.7f && !line.Ripe; held += 1 / 60f)
+            {
+                Step();
+                after = angler.Lifting is > 0 and < 1 ? 0 : after + 1 / 60f;
+                if (gotRipe < 0 && line.Ripe) gotRipe = held;
+            }
+            angler.Hold = false;
+            for (int i = 0; i < 300 && (line.Casting || !line.Wet); i++) Step();
+            p = line.Fly - player.transform.position;
+            Debug.Log($"RODS fly pickup {turn}: held {held:0.00} s, the pull behind after {gotRipe:0.00} s, line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}");
         }
         // Fights: each kind at its usual weight, 12 seeds, on the lure rod and the float rod, reeled whenever the line is under 7 N.
         foreach (var way in fights ? new[] { Tackle.Lure, Tackle.Float } : new Tackle[0])

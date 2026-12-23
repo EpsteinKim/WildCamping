@@ -191,6 +191,7 @@ public class Pot : MonoBehaviour
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
                 var body = Instantiate(bits[(int)p.food], transform).transform;
+                if (p.food == Food.Mushroom) body.localScale = Vector3.Scale(body.localScale, new Vector3(1, 0.55f, 1)); // sliced thin
                 Tint(body, p.food);
                 bool spread = Count[(int)p.food] == 1; // made as one scattered handful
                 afloat.Add((body, n * 2.4f, spread ? 0 : 0.028f + 0.045f * Mathf.Repeat(n * 0.618f, 1), p.food));
@@ -216,7 +217,7 @@ public class Pot : MonoBehaviour
         foreach (var (body, angle, far, food) in afloat)
         {
             float a = angle + turned, sway = Sim.Boil * 0.006f;
-            var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.011f : 0), Mathf.Sin(a) * far);
+            var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.016f : food == Food.Mushroom ? 0.004f : 0), Mathf.Sin(a) * far);
             var tilt = Quaternion.Euler(Mathf.Sin(now * 3.1f + angle) * 14 * Sim.Boil, 0, Mathf.Sin(now * 3.7f + angle * 2) * 14 * Sim.Boil);
             body.localPosition = at;
             body.localRotation = tilt * Quaternion.Euler(0, -a * Mathf.Rad2Deg + angle * 57, 0) * (food == Food.Fish ? Quaternion.Euler(90, 0, 0) : Quaternion.identity);

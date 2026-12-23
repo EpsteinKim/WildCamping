@@ -647,7 +647,7 @@ public static class HoldingCheck
             {
                 for (float t = 0; t < 0.35f; t += Dt) life.Tick(Dt);
                 if (g.fish.Exists(f => f.tailUp > 0)) up++;
-                BodyCheck.Render(cam, k == 0 ? 24 : 6);
+                BodyCheck.Render(cam, k == 0 ? 12 : 3); // about 30 renders for the strip (Tools/AGENT_RULES.md)
                 RenderTexture.active = small;
                 var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
                 frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
@@ -717,7 +717,7 @@ public static class HoldingCheck
                 if (angler.Sim.Fish == FishState.Taking && k >= 5) { angler.Hold = true; Step(Dt * 2); angler.Hold = false; } // struck, to see it through the take
                 counts.Append($"{angler.Sim.Fish}:{Near()} ");
                 cam.transform.LookAt(angler.Sim.HookPosition);
-                BodyCheck.Render(cam, k == 0 ? 24 : 6);
+                BodyCheck.Render(cam, k == 0 ? 12 : 3); // about 30 renders for the strip (Tools/AGENT_RULES.md)
                 RenderTexture.active = small;
                 var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
                 frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
@@ -1543,7 +1543,7 @@ public static class HoldingCheck
             foreach (var r in Of<Transform>("bobber").GetComponentsInChildren<Renderer>()) r.enabled = false;
             cam.transform.rotation = Quaternion.LookRotation(spot - cam.transform.position);
             (cam.targetTexture, cam.fieldOfView) = (small, 40);
-            BodyCheck.Render(cam, k == 0 ? 24 : 6);
+            BodyCheck.Render(cam, k == 0 ? 12 : 3); // about 30 renders for the strip (Tools/AGENT_RULES.md)
             RenderTexture.active = small;
             var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
             frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);

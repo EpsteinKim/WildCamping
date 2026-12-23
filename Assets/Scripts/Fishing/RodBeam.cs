@@ -11,7 +11,7 @@ public class RodBeam
     /// One kind of rod. `length` from the butt to the top guide, `free` where the blank leaves the grip; `hz` its first swing held still at the
     /// grip, how quick a rod is; `action` how its stiffness falls along the blank: above 1 it stays stiff and gives late (fast, bends at the
     /// tip), 1 evenly (through the middle), below 1 early (slow, into the grip); `soft` the tip's stiffness against the butt's; `mass` of the
-    /// blank in kg, a quarter as heavy a metre at the tip as at the butt; `damping` of the first swing against the critical.
+    /// blank in kg, a tenth as heavy a metre at the tip as at the butt; `damping` of the first swing against the critical.
     [Serializable]
     public struct Taper
     {
@@ -21,8 +21,10 @@ public class RodBeam
 
         /// A long float rod: slow, through action. A spinning rod for spoons and minnows: fast. A 9 ft fly rod for a 5-weight line: medium-fast.
         /// The swing is a measured rod's, scaled to the length as a blank of the same make is (1/L^1.5 with its weight).
-        public static Taper Float(float length) => new(length, 0.33f, 2.4f * Mathf.Pow(2.6f / length, 1.5f), 0.9f, 0.006f, 0.03f * length);
-        public static Taper Lure(float length) => new(length, 0.33f, 3.2f * Mathf.Pow(2.2f / length, 1.5f), 2.0f, 0.02f, 0.04f * length);
+        /// First swings: a fly rod's is about 2.65 Hz and rods lie between 2 and 6 (US patent 6,092,324); a 3.7 m carbon match rod about 2.5, droops
+        /// 10 to 15 cm at the tip held level; a 2.1 m spinning rod about 5.5.
+        public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 0.9f, 0.006f, 0.03f * length, 0.45f);
+        public static Taper Lure(float length) => new(length, 0.33f, 5.5f * Mathf.Pow(2.1f / length, 1.5f), 2.0f, 0.02f, 0.04f * length, 0.4f);
         public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.012f, 0.022f * length, 0.5f); // more than the others: at the stop the tip dips once and rests, it does not spring back up and lift the loop
     }
 
@@ -78,8 +80,9 @@ public class RodBeam
         return Mathf.Exp(Mathf.Log(t.soft) * Mathf.Pow(u, t.action));
     }
 
-    /// Mass a metre at a place, against the butt's.
-    static float Heft(Taper t, float arc) => Mathf.Lerp(1, 0.25f, Mathf.Clamp01((arc - t.free) / (t.length - t.free)));
+    /// Mass a metre at a place, against the butt's: a tenth of it at the tip, as a blank's wall and width both thin out (a quarter left the tip
+    /// so heavy that a float rod hung and swayed like a noodle).
+    static float Heft(Taper t, float arc) => Mathf.Lerp(1, 0.1f, Mathf.Clamp01((arc - t.free) / (t.length - t.free)));
 
     /// Straight out of the hand, still.
     public void Reset(Vector3 grip, Quaternion holds)

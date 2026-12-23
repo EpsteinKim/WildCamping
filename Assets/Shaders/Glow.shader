@@ -7,6 +7,7 @@ Shader "Hidden/WildCamping/Glow"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
 
     float4 _GlowColour, _GlowRing; // the alpha is its strength; the ring's place and radius
+    float _GlowTall; // half the straight side of an upright ring, in metres
     float _GlowThrough; // how strongly hidden parts show, 0 but while looking round
     TEXTURE2D(_GlowCut);
     TEXTURE2D(_GlowLand); // the heights of the terrain, how to find a place in them, and how to read them
@@ -112,7 +113,7 @@ Shader "Hidden/WildCamping/Glow"
             HLSLPROGRAM
             #pragma vertex RingVert
             #pragma fragment RingFrag
-            struct Point { float4 at : SV_POSITION; float2 p : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+            struct Point { float4 at : SV_POSITION; float2 p : TEXCOORD0; float side : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
             Point RingVert(uint id : SV_VertexID)
             {
                 static const float2 Corners[6] = { float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, -1), float2(1, 1), float2(-1, 1) };
@@ -123,13 +124,15 @@ Shader "Hidden/WildCamping/Glow"
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
                 // Never so small that it is lost: a hundredth of the picture's height.
                 float far = max(0.1, TransformWorldToHClip(mid).w), radius = max(_GlowRing.w, far * 0.012);
+                o.side = _GlowTall / radius;
+                o.p.y += sign(o.p.y) * o.side;
                 o.at = TransformWorldToHClip(mid + (right * o.p.x + up * o.p.y) * radius);
                 return o;
             }
             float4 RingFrag(Point i) : SV_Target
             {
-                float r = length(i.p), w = max(fwidth(r), 1e-4), off = abs(r - 1);
-                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * 0.35, fill = saturate(1 - r) * 0.12;
+                float r = length(float2(i.p.x, max(abs(i.p.y) - i.side, 0))), w = max(fwidth(r), 1e-4), off = abs(r - 1);
+                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = saturate(1 - r) * 0.12;
                 float k = _GlowColour.a * Clear(uint2(i.at.xy), i.at.w, 0.6, _GlowThrough);
                 return float4(_GlowColour.rgb * (edge * 1.15 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3)) * k;
             }

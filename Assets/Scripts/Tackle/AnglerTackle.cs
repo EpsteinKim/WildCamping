@@ -1011,7 +1011,7 @@ public partial class Angler
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
-            if (Hatching != Insect.None) Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
+            if (Hatching != Insect.None) Hint.Once("hatch fly", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
@@ -1059,11 +1059,13 @@ public partial class Angler
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
-        float high = eye.GetComponent<Camera>().pixelHeight;
+        var lens = eye.GetComponent<Camera>();
+        float pixel = 2 * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / lens.pixelHeight; // a pixel's width a metre off
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * (t < 0.8f ? 2.5f : 1.3f) / high));
+            // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off.
+            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * pixel * (t < 0.8f ? 2.2f : 1.5f)) / Mathf.Max(0.2f, line.widthMultiplier));
         }
         line.widthCurve = new AnimationCurve(widths);
 

@@ -4,6 +4,8 @@ using System.Linq;
 using System.Reflection;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// The first ten minutes as a newcomer has them, played over the saved lake by the game's own Angler, Camper, Guide and Hint without play mode: a picture, the words and the seconds of every step, in Logs/walk/NN/.
@@ -111,6 +113,8 @@ public static class WalkCheck
         cam.targetTexture = rt;
         guide.Outline(all);
         guide.glow.enabled = Glow.Tick(1);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
+        MirrorBuilder.Take(cam);
         BodyCheck.Render(cam, 10);
         RenderTexture.active = rt;
         Ink.Begin(W, H);

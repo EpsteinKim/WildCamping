@@ -13,6 +13,7 @@ public static class GrillCheck
     // One hour a run: four pictures, under the five a run may make (Tools/AGENT_RULES.md).
     public static void Night() => Grill(21.5);
     public static void Noon() => Grill(12);
+    public static void Dusk() => Grill(19.6);
 
     static void Grill(double hour)
     {
@@ -76,7 +77,7 @@ public static class GrillCheck
                 BodyCheck.Render(cam, frames);
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                File.WriteAllBytes($"{folder}/{(hour > 20 ? "2130" : "1200")}-{name}.jpg", image.EncodeToJPG(90));
+                File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
                 RenderTexture.active = null;
                 cam.targetTexture = null;
                 var c = camper.Cooking;

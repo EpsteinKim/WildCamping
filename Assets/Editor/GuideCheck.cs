@@ -95,41 +95,6 @@ public static class GuideCheck
             Shot($"{when}-4-water", true);
         }
 
-        // What it costs: the thinking and drawing on the processor, and the whole picture with and without the outlines.
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        double Took(int times, System.Action what) { clock.Restart(); for (int i = 0; i < times; i++) what(); return clock.Elapsed.TotalMilliseconds / times; }
-        Object.FindAnyObjectByType<Day>()?.Show(11);
-        Stand(rest + (fire - rest).normalized * 2.4f, rest + Vector3.up * 0.7f);
-        guide.Settle(false);
-        var small = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        cam.targetTexture = small;
-        var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
-        void Frame() { cam.Render(); RenderTexture.active = small; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); }
-        // One picture without and one with, over and over: the machine is never quiet, so only the middle of the differences says anything.
-        string Costs(bool all)
-        {
-            Glow.Clear();
-            guide.Outline(all);
-            Glow.Tick(1);
-            var more = new System.Collections.Generic.List<double>();
-            for (int i = 0; i < 44; i++)
-            {
-                bool first = i % 2 == 0; // neither always goes first
-                double One(bool on) { guide.glow.enabled = on; return Took(1, Frame); }
-                double a = One(first), b = One(!first);
-                if (i > 3) more.Add(first ? a - b : b - a);
-            }
-            more.Sort();
-            return $"{more[20]:0.00} ms (half of them {more[10]:0.00} to {more[30]:0.00}) with {Glow.Shapes.Count} outlines";
-        }
-        string near = Costs(false), around = Costs(true);
-        Glow.Clear();
-        RenderTexture.active = small;
-        double draw = Took(50, () => { Ink.Begin(W, H); guide.Draw(W, H); Ink.End(); });
-        Debug.Log($"GUIDE cost: think {Took(50, guide.Think):0.000} ms four times a second, outline {Took(50, () => guide.Outline(false)):0.000} ms ten times a second, words {draw:0.000} ms a frame, near by {near}, looking round {around}");
-        RenderTexture.active = null;
-        cam.targetTexture = null;
-
         // As after words about the brook and the island.
         foreach (string said in new[] { "비로 개울이 불고 흐려졌다", "섬에서 큰 곤들매기가 솟았다" }) typeof(Guide).GetMethod("Listen", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(guide, new object[] { said });
         guide.Think();
@@ -159,5 +124,59 @@ public static class GuideCheck
         File.WriteAllBytes($"{folder}/map.jpg", drawn.EncodeToJPG(90));
         RenderTexture.active = null;
         Debug.Log((good ? "GUIDE CHECKED " : "GUIDE TESTS FAILED ") + Path.GetFullPath(folder));
+    }
+
+    /// What it costs at 2560 x 1440: thinking and words on the processor, and the pictures with the outlines against those without. Tools/unity.sh GuideCheck.Cost "GUIDE COST"
+    public static void Cost()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        if (!player.GetComponent<Guide>()) GuideBuilder.Add(player, ground);
+        var (cam, guide, fire) = (player.GetComponentInChildren<Camera>(), player.GetComponent<Guide>(), player.GetComponent<Camper>().fire.transform.position);
+        player.GetComponent<SketchMap>().Begin();
+        Object.FindAnyObjectByType<Trees>()?.Spawn();
+        guide.Begin();
+        Object.FindAnyObjectByType<Day>()?.Show(11);
+        var rest = guide.Where(Goals.Rest) ?? fire;
+        var at = rest + (fire - rest).normalized * 2.4f;
+        at.y = ground.SampleHeight(at) + ground.transform.position.y;
+        player.transform.position = at;
+        cam.transform.position = at + Vector3.up * Camper.Standing;
+        cam.transform.LookAt(rest + Vector3.up * 0.7f);
+        guide.Think();
+        guide.Settle(false);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double Took(int times, System.Action what) { clock.Restart(); for (int i = 0; i < times; i++) what(); return clock.Elapsed.TotalMilliseconds / times; }
+        var small = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+        void Frame() { cam.Render(); RenderTexture.active = small; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); }
+        for (int i = 0; i < 20; i++) Frame();
+        // One picture without and one with, over and over: the machine is never quiet, so only the middle of the differences says anything.
+        void Costs(string name, System.Action on, System.Action off)
+        {
+            var more = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 44; i++)
+            {
+                bool first = i % 2 == 0; // neither always goes first
+                double One(bool with) { if (with) on(); else off(); return Took(1, Frame); }
+                double a = One(first), b = One(!first);
+                if (i > 3) more.Add(first ? a - b : b - a);
+            }
+            more.Sort();
+            Debug.Log($"GUIDE COST {name}: {more[20]:0.00} ms, half of them {more[10]:0.00} to {more[30]:0.00}, {Glow.Shapes.Count} outlines");
+        }
+        void Shine(bool all) { Glow.Clear(); guide.Outline(all); Glow.Tick(1); guide.glow.enabled = true; }
+        Costs("nothing against nothing", () => guide.glow.enabled = false, () => guide.glow.enabled = false);
+        Costs("the pass with nothing to draw", () => { Glow.Clear(); guide.glow.enabled = true; }, () => guide.glow.enabled = false);
+        Costs("near by", () => Shine(false), () => guide.glow.enabled = false);
+        Costs("looking round", () => Shine(true), () => guide.glow.enabled = false);
+        RenderTexture.active = small;
+        double draw = Took(50, () => { Ink.Begin(W, H); guide.Draw(W, H); Ink.End(); });
+        Debug.Log($"GUIDE COST processor: think {Took(50, guide.Think):0.000} ms four times a second, outline {Took(50, () => guide.Outline(false)):0.000} ms ten times a second, words {draw:0.000} ms a frame");
+        RenderTexture.active = null;
+        cam.targetTexture = null;
     }
 }

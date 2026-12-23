@@ -17,7 +17,10 @@ public class GoalTests
         Assert.That(Next(s), Is.EqualTo("fire"));
         s.lit = true;
         Assert.That(Next(s), Is.EqualTo("cook"));
-        (s.ate, s.bag) = (true, false);
+        string before = Goals.Next(s).words;
+        s.roasting = true;
+        Assert.That(Goals.Next(s).words, Is.Not.EqualTo(before), "over the fire it says when and how to eat");
+        (s.ate, s.bag, s.roasting) = (true, false, false);
         Assert.That(Next(s), Is.EqualTo("bait"));
         s.bait = true;
         Assert.That(Next(s), Is.EqualTo("rod"));

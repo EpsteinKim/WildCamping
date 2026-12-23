@@ -133,7 +133,7 @@ public class Guide : MonoBehaviour
         var sim = camper.fire.Sim;
         return new Goals.Now
         {
-            cast = angler.Sim is { LineLength: > 3 } || Diary.Seen.Exists(s => s.what == "cast"), bag = camper.FishInBag > 0 || camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, lit = sim.Lit,
+            cast = angler.Sim is { LineLength: > 3 } || Diary.Seen.Exists(s => s.what == "cast"), bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f,
             fish = all.Count, kinds = all.Select(c => c.kind).Distinct().Count(), stream = all.Count(c => c.where is "개울" or "폭포 밑" or "폭포 아래"), dark = all.Count(c => c.hours % 24 is > 19.5 or < 5),
@@ -195,7 +195,8 @@ public class Guide : MonoBehaviour
         {
             if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
             if ((played += dt) > 25 && !Busy) Hint.Once("look round", "V를 누르고 있으면 둘레에서 쓸 수 있는 것과 갈 곳이 보입니다");
-            if (played > 60 && !Busy && Where(goal.where) is { } to && Flat(to - transform.position).magnitude > 150) Hint.Once("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 왼쪽 버튼으로 가고 싶은 곳을 표시할 수 있습니다");
+            if (played > 60 && !Busy && Where(goal.where) is { } far && Flat(far - transform.position).magnitude > 100) Hint.Once("run", "먼 곳은 Shift를 누르고 달려가세요");
+            if (played > 60 && !Busy && Where(goal.where) is { } to && Flat(to - transform.position).magnitude > 150 && Hint.Told("run")) Hint.Once("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 왼쪽 버튼으로 가고 싶은 곳을 표시할 수 있습니다");
         }
         Pencil();
     }

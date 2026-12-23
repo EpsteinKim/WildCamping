@@ -3,26 +3,38 @@
 Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shoulder and elbow), HandHold.cs (holds of camp things), Grips.cs (solved holds, written by a tool), Climb/HandPose.cs (measures of the hand), Arm.cs (model). Angler.cs and Tackle/AnglerTackle.cs tell the hands what to do; `method` owns them.
 
 ## The new hand (2026-12-23)
-- Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve cloth bakes skin grips code export` makes all of it; HANDS_WORK, HANDS_BODY and HANDS_SCAN are explained in the script. `look` draws it on the rods of make_rods.py.
-- Sleeve: Tools/hands/sleeve.py lays the cloth in soft slanted swells, the hem without any; `cloth` bakes its pictures (sleeve_d/n/m: 1.2 mm twill, seams, wear). It lies 3.5 mm outside the skin, or the forearm shows through at the cuff.
-- A bent joint has a shape of its own (14 blend shapes, Arm.cs sets them). The hand's measures are in HandShape: change them only with the model.
-- Holds are solved, not set by hand: `GRIPS=spin,fly STEPS=12000 Tools/make_hands.sh grips` searches until the skin touches, `code` writes Grips.cs. What is held is in Tools/hands/holds.py. Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii, thumb round the bar against the fingers (`along=-1` in holds.py).
-- The elbow goes first (Hands.Reach): the forearm lies along the butt, 19 degrees over it, the shoulder gives up to 12 cm, the elbow swings after with weight. Wrist by calculation: 26 degrees on the spinning rods, 13 on the fly rod (43 to 62 before).
-- A fist on a bar (tail, net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn): net and tail 12 to 24 degrees, 55 to 60 before.
+- Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve bend cloth bakes skin grips code export` makes all of it. What lies between the stages is in ~/Library/Caches/WildCampingWork/hands (HANDS_WORK; not in the repo, not in /tmp: a crash emptied that). `look` draws it on the rods.
+- `bakes` lays out the UVs anew in every run: after it always run `skin` and `export` too, or nails and shades sit in the wrong places. `skin` alone, `weights skin code export` and `grips code` are safe. Skin pictures land in the work folder's tex/ and are copied to Assets/Art/Hands by hand (skin_d, skin_n, skin_m, skin_w).
+- One arm: skin 24,544 and sleeve 4,928 triangles, two materials. `coarse.py` takes the sleeve down; its folds are in the normal map. 20 bones on the skin (palm bones of ring and little finger, three forearm twist bones), 5 on the sleeve.
+- A bent joint has a shape of its own (16 blend shapes on the skin with the two of the wrist; Arm.cs sets them). `weights` makes them: the knuckle's head stands out 3 mm, and the sides of the finger swell 2.4 and 1.4 mm, so that no light comes between the fingers of a fist. The sleeve has two for the elbow at 65 and 130 degrees (`bend`: cloth simulation).
+- Arm.cs changes the skin with the hand: the baked shade inside a closed hand (`_AORemapMin`, taken back to a fifth as it opens) and the wrinkles (`_NormalScale`, half as strong in a fist). Water: a detail map (skin_w) that dries over a minute, drops first; the cuff darkens too (`Arm.Wet`).
+- Skin pictures (skin.py): from the scan only what differs within 2 mm. Its broader marks look like bruises or wax, and the scan's normals are flattened by 40 to 60 %. Thumb edge, where back and palm of the scan meet, is made by us.
+- Holds are solved, not set by hand: `GRIPS=spin,fly STEPS=12000 Tools/make_hands.sh grips` searches until the skin touches; `AGAIN=1` starts from the last solution, `ONLY=thumb` moves nothing else. `code` replaces only the holds it finds solved in Grips.cs. What is held is in Tools/hands/holds.py. `HandPose.Splay[0]` is the roll of the thumb, `HandPose.Cup` hollows the palm.
+- `spin` is not solved from scratch: a blind search leaves the reel's stem behind the ring finger or the fingertips off the rod. Its fingers are the old ones, only the thumb is new.
+- Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii.
+- The crank: thumb behind the knob, two fingers in front, wrist 14 to 29 degrees, elbow 41 to 63 cm under the eye. `Turn(..., 150)` lets the hand go round with it. Gaps -0.6 to -1.5 mm (pressed in) on all three reels.
+- The elbow goes first (Hands.Reach): the forearm lies along the butt, 19 degrees over it, the shoulder gives up to 12 cm, the elbow swings after with weight.
+- A fist on a bar (tail, net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn).
 - A left hand on a spinning rod that has done nothing for 1.2 s goes down out of view (Job.Rest). On the fly rod LineHand (AnglerTackle.cs) rests by the hip, below the view, and comes up only to strip, haul and cast.
-- The arm with the rod may bring its shoulder 20 cm round (Reach, `far`): wrist 22 degrees with the rod back over the shoulder, 54 before.
 - Skin has no transmission: HDRP does not shadow the sun that comes through thick things, and fingertips glowed red behind rock.
-- HandsCheck puts the arms of the art folder and the new rods into the scene by itself (Dress). `Held` in what.txt: each rod at 11, 19 and by the lantern; it asks for the light of the sky and waits, or evening and night keep the light of noon. `Places` and `Climb` there run LandingCheck.HandsPlaces and the climbing check; Climb in a run of its own, together they pass 12 GB.
+
+## Motion from motion capture
+- Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
+- The cast is cut short on the way back: a real hand goes behind the ear, and the player would not see how far the rod is drawn.
+- No clip fits: line stripping, unhooking, tying, baiting, winding, netting. Those are ours. Fingers have no data in CMU. The fly cast belongs to FlyLine. Climbing stays as it was.
+- Fight pose (Angler.PoseRod): the rod 7 cm up, fly 11 cm, or reel and left hand lie under the picture.
+- Camp: lantern and hatchet are reached for first, then lifted; the hatchet is let go after the split; the thermos goes down the way it came; the stick is held 13 cm from the fish while eating, in view.
 
 ## Pictures
-Movement: `MoveFloat MoveFly` in what.txt, a picture every 0.05 s, eight in a row (cast, strike, winding, run, letting go); `CampLifeCheck.Strips` "LIFE DONE" the same for lantern, pouch, stick and tea (Logs/camplife/strip-*.jpg).
-Stick over the fire: held knuckles up, the elbow 20 cm below the hand; with the back of the hand to the right the sleeve covered the corner. Lantern: hand at (-0.3, -0.11, 0.55).
+Movement: `MoveFloat MoveFly` in what.txt, a picture every 0.05 s, eight in a row (cast, strike, winding, run, letting go); `CampLifeCheck.Strips` "LIFE DONE" the same for lantern, pouch, stick and tea (Logs/camplife/strip-*.jpg), also chop and pick.
+`Likeness`: the poses of the reference photographs at noon, overcast and dusk. `Rig`: open, fist, thumb to little finger, bar, wrist at 90 degrees, forearm turned, elbow bent. `Reel`: three rods at rest and at four angles of the crank, with `KNOB` lines (gaps in mm).
+Stick over the fire: held knuckles up, the elbow 20 cm below the hand; with the back of the hand to the right the sleeve covered the corner. Lantern: hand at (-0.3, -0.23, 0.38), low and near the body.
 `ClimbBuilder.Check` works on a copy of the ground since 2026-12-23. Before, every run dug the saved Ground.asset again, the cliff moved to another place and the upper climb failed; a worktree where it ran often needs a fresh Ground.asset.
 From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh LandingCheck.BoatStrips "LANDING SEEN"` (Logs/landing/NN).
 The Net sheet has `net-lift-<kg>`: from the bag to the hands every 0.08 s; `NETLIFT` lines give fish and hands in the eye's space and the longest way the fish goes in one frame.
 `Rock` in what.txt: the net from 0, 0.3, 0.5 and 0.75 m over the water; `ROCK` lines say WRONG when the drawn hoop is off the place where it catches or the hand off the pole. Both banks of the brook: `Tools/unity.sh LandingCheck.BrookStrips "LANDING SEEN"`.
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
-`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The Fight sheets show the wait, the cast, the strike, reeling in and a run for one rod; their `REEL` lines in the log compare the turns of the handle with the line that came in.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
@@ -69,10 +81,14 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - While tying, change shade and size while the thread is going round.
 
 ## Weak
+
+- **The hand did not pass the judge after five rounds** (marks and what to do next: ART.md). Side view of the rod grip: the palm stands off the cork, ring and little fingertip hang under it. Fist from the front: ringed fingers, a hollow beside the index finger, the thumb hangs below. Overcast light: skin pale and flat. The pictures are in ~/Library/Caches/WildCampingWork/hands/handover (sheet-round5.jpg).
 - The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
 - Net to hands at 1 to 1.5 kg: for about 0.15 s the fish is before the eyes with no hand on it, 5.8 cm in a frame at most (2.4 kg: 3.3). `method` changed two lines of Netting.Raise for it (8f7b15a, tried here before): the left hand meets it sooner, the pace is the same. The tail goes through the side of the bag on the way out.
-- In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
+- Wrists reach 55 to 62 degrees for a moment (float cast 55; one picture of the fly strips 62).
+- No LODs on the arms: they are always near the eye.
+- Hands by the fire at night have not been looked at closely. The walk with the rod (arm gives with the steps, Footsteps.Stride, Angler.PoseRod) is seen in pictures only (`Walk`, which also shows the wet hand).
 - Wrists at bait, tying and a lure change have not been measured with the new hand.
 - Two-handed cast: the sleeves touch a little.
 - No unit test measures the grips; the WRIST lines are the check.

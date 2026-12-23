@@ -74,6 +74,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float drop = smoothstep(0.1, 0.35, n.y - lie.y);
     w[2] += (w[0] + w[1] + w[3]) * drop;
     w[0] *= 1 - drop; w[1] *= 1 - drop; w[3] *= 1 - drop;
+    // Moss lies in cushions on the needles, and needles in the hollows of the turf.
+    float moss = w[1] * smoothstep(0.5, 0.72, near.b * 0.7 + wide.g * 0.3) * 0.75, needles = w[0] * smoothstep(0.62, 0.8, near.g * 0.8 + wide.b * 0.2) * 0.5;
+    w[0] += moss - needles; w[1] += needles - moss;
     float open = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).r;
 
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
@@ -82,15 +85,15 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     UNITY_BRANCH if (w[0] > 0.01)
     {
-        looks[0] = Flat(_Splat0, _Normal0, _Mask0, 6, min(soilLevel, 1), bent, dx, dy);
+        looks[0] = Flat(_Splat0, _Normal0, _Mask0, 2.4, min(soilLevel, 2), bent, dx, dy);
         // Worn to the earth in places, and straw-coloured round them.
         float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + (looks[0].mask.b - 0.5) * 0.12);
-        looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.8);
-        looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.7) * _DiffuseRemapScale0.rgb * lerp(float3(1.12, 1.04, 0.84), float3(0.72, 0.92, 0.66), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
+        looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.45);
+        looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.88) * _DiffuseRemapScale0.rgb * lerp(float3(1.12, 1.04, 0.84), float3(0.72, 0.92, 0.66), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
-        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.6, 0, bent, dx, dy);
+        looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.2, min(soilLevel, 1), bent, dx, dy);
         looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.62, 0.72, 0.5), float3(1, 0.95, 0.85), near.g);
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.1, 0.105, 0.045), 0.6 * saturate((away - 30) / 200));
@@ -106,7 +109,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // River pebbles at the lake, broken grey rock higher up.
         float scree = saturate((p.y - 6) / 20);
         float grey = Grey(looks[3].colour);
-        looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb;
+        looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
     }
     UNITY_BRANCH if (w[4] > 0.01)
     {

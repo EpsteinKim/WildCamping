@@ -27,6 +27,10 @@ public class FlyLine
     public float Shoot { get; private set; }
     /// How far the line is stretched out between tip and fly: 1 is straight.
     public float Straight => Vector3.Distance(origin + tip, Points[0]) / Length;
+    /// The back cast has unrolled: the line lies out straight behind. The moment to come forward. (Straight alone was high already as the
+    /// back cast began, the line still lying out in front.)
+    /// With the fly hanging at the tip when the back cast began there is no heading (Turn): then behind is away from where the caster looks.
+    public bool Ripe => Casting && Back && Straight > 0.8f && Vector3.Dot(at[0] - tip, heading != Vector3.zero ? heading : -new Vector3(Aim.x, 0, Aim.z).normalized) > 0.5f * Length;
     public bool Wet => Points[0].y < Water[0] + 0.03f;
     /// The caster: no line passes through this upright post.
     public Vector3 Body { get; set; }
@@ -96,11 +100,12 @@ public class FlyLine
             ahead += Step;
             since += Step;
             // As filmed (Tools/handoff/reference-rods.md, angles from level forward): the back stroke stops near 112 degrees and drifts on to
-            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it. Ours stops at 62: stopped at
+            // 146 while the loop unrolls behind. Ours stops at 100 and drifts to 116: stopped at 112, the line behind had sunk half a metre below the
+            // tip by the time it lay straight, and the forward cast drew it up from below through the rod's leg (a closed knot at the front); the forward stroke stops near 45 and the rod settles near 28 after it. Ours stops at 62: stopped at
             // 46, the tip was still going 25 degrees down and threw the rod's leg down, an open loop with its front hanging (legs 1.3 to 2.8 m apart);
             // at 62 the tip goes level and the legs run 0.6 to 0.8 m apart.
             // The film's drift to 146 is for a long line; with ours the rod drifts to about 124, or the arc is 100 degrees and the loop opens wide.
-            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -92) : !Casting ? 0 : since < 0.75f ? -30 : 5;
+            float rest = Back ? (since < BackStroke + 0.05f ? -68 : -84) : !Casting ? 0 : since < 0.75f ? -30 : 5;
             Stroke(rest);
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
@@ -124,7 +129,7 @@ public class FlyLine
     {
         if (rest != strokeTo)
         {
-            bool drive = Back ? rest == -80 : Casting && rest == -30;
+            bool drive = Back ? rest == -68 : Casting && rest == -30;
             (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
             (reachFrom, reachTo) = (Reach, Back ? 1 : 0);
             strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 80, 0.5f, 1.2f) : Lowering;

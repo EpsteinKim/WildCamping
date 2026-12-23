@@ -5,7 +5,7 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 
 - **할 일**: `Goals.cs`의 표가 전부다. 게임 상태(`Goals.Now`)만 보고 위에서부터 맞는 첫 줄을 고른다. 새 할 일은 표에 한 줄과 `GoalTests`에 한 줄.
 - **곳**: 자리는 `Guide.Where(name)`이 그때그때 Brook, Sites, CampSpot, SketchMap에서 읽는다. 숫자로 적은 자리는 없다. 말에 장소 이름이 나오면(`Goals.Named`) 표시가 뜬다. 새 장소 이름은 그 표에 넣는다.
-- **외곽선**: `Glow.Show(renderer 또는 component, colour, seconds)`, `Glow.At(at, radius, colour, seconds)`, 몸이 없는 것의 이름은 `Glow.Note(name, at, radius, seconds, tall, called)`: V를 누르면 보이고, `called`가 0보다 크면 누르지 않아도 외곽선과 이름이 나온다. `tall`은 세로로 긴 테두리. 아무것도 빛나지 않으면 패스가 꺼진다.
+- **외곽선**: `Glow.Show(renderer 또는 component, colour, seconds)`, `Glow.At(at, radius, colour, seconds)`, 몸이 없는 것의 이름은 `Glow.Note(name, at, radius, seconds, tall, called)`: V를 누르면 보이고, `called`가 0보다 크면 누르지 않아도 외곽선과 이름이 나온다. `tall`은 세로로 긴 테두리. 아무것도 빛나지 않으면 패스가 꺼진다. 반 크기 그림의 알파는 덮인 정도, 가장 밝은 색은 세기다. 선은 반쯤 덮인 곳에서 시작한다(조금이라도 덮인 곳에서 재면 계단을 따라 점선이 된다). 그림은 점마다 4번 재고(MSAA 4x), 5 m에서 15 m 사이에서 세기를 0.45배까지 낮추면 선도 함께 가늘어진다. 네 쪽이 다 덮인 틈(1440p에서 12점쯤까지)은 덮인 것으로 친다. 그림: `Tools/unity.sh GuideCheck.Edge "EDGE SHOT"`.
 - **글씨**: `Ink`는 OnGUI와 편집기 검사가 같은 코드로 그린다. 그래서 검사 그림이 게임 화면과 같다.
 - **조작**: V 누르고 있기(R3 꾹) 둘러보기, M(보기 단추 꾹) 지도, H(R3 꾹 + 보기 단추) 숨기기. 패드의 J와 N은 이제 떼는 순간에 듣는다.
 - **설정** `Settings.Now.guide`: 0 끄기, 1 조금(할 일, 목표, 보고 있는 것), 2 자세히.
@@ -25,7 +25,7 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 
 처음 10분을 그림으로: `Tools/unity.sh WalkCheck.Fishing "WALKED"`, `WalkCheck.Fight`, `WalkCheck.Supper`, 글씨가 읽히는지는 `WalkCheck.Read`(대비도 잰다)(Logs/walk/NN), 그다음 `WalkCheck.Strip "STRIP"`(Logs/walk/captions.txt에서). 걷는 것과 마우스는 해 보지 않는다. 사람은 자리마다 옮겨 놓는다.
 검사: `Tools/unity.sh GuideCheck.Run "GUIDE"` (그림 Logs/guide/NN), `GuideCheck.Cost "GUIDE COST"`, `GuideCheck.Logic "LOGIC CHECKED"`.
-비용(편집기, 2560x1440, 2026-12-23): 외곽선 한 번 그리기 0.16 ms(곁의 12개), V를 누를 때 0.37 ms(59개; 그 뒤 화면 밖의 것을 빼고 빈 칸을 건너뛰게 고쳤으나, 고친 뒤의 값은 맥이 붐빌 때 잰 0.44 ms뿐이라 줄었는지 모른다). 한 장에 21번 겹쳐 그려 잰 값이다. 글씨 0.05 ms, 쓰레기 0. 빌드에서는 재지 않았다.
+비용(편집기, 2560x1440, 2026-12-23): 외곽선 한 번 그리기 0.16 ms(곁의 12개), V를 누를 때 0.37 ms(59개; 그 뒤 화면 밖의 것을 빼고 빈 칸을 건너뛰게 고쳤으나, 고친 뒤의 값은 맥이 붐빌 때 잰 0.44 ms뿐이라 줄었는지 모른다). 한 장에 21번 겹쳐 그려 잰 값이다. MSAA를 켜기 전의 값이다. 글씨 0.05 ms, 쓰레기 0. 빌드에서는 재지 않았다.
 던지기(게임의 낚싯줄로 계산, 물가에서): 0.3초 13 m, 0.55초 18 m, 0.8초 23 m, 1.1초 30 m. 천막 앞의 깊이는 차례로 약 1.0, 1.4, 1.7, 2.3 m이고 찌에는 1.6 m보다 깊어야 온다(갈대 속 붕어는 예외).
 
 ## 처음 하는 사람의 첫 20분 (코드의 순서로 따라간 것, 직접 해 본 것이 아님)
@@ -48,3 +48,12 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 - 메시도 행렬도 없다: `Graphics.RenderPrimitives` 한 번에 세 기둥 x 400점, 자리와 춤과 빛은 셰이더가 번호로 셈한다. 값은 자기 재질에만 넣는다. 스텐실 2(ExcludeFromTUAndAA)가 업스케일러에게 지워지지 않게 한다.
 - 밤에는 물가에 내려놓은 등불(Lamplight.At) 앞에 하나가 모인다. 말은 "hatch" 하나, 플라이를 고르라는 말은 "hatch fly"(AnglerTackle).
 - 그림: `Tools/unity.sh FixesCheck.MidgesDusk "MIDGES SHOT"` (Noon, Night도), Logs/midges/.
+
+## 빌드에서 먼저 볼 것 (in the build, look first at)
+
+- 날벌레가 움직일 때 깜박이거나 지워지는지(업스케일러에서 빼 두었다), 고개를 돌릴 때도.
+- 저녁 물가에 처음 섰을 때 2초 안에 떼가 눈에 띄는지, 안내 표시를 끄고도.
+- 외곽선이 걸을 때와 밤에, 1440p에서 끊기거나 너무 굵지 않은지.
+- 줄이 우는 소리가 놓을 때를 알려 줄 만큼 들리는지.
+- 패드의 떨림이 줄의 세기를 따라가는지(진짜 패드로는 해 본 적이 없다).
+- V를 누를 때의 비용(마지막 값 0.44 ms, 맥이 붐빌 때).

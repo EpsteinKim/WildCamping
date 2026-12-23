@@ -8,7 +8,9 @@ public class HandPose
     public Quaternion Rotation = Quaternion.identity;
     public Vector3 Thumb = new(0.44f, -0.3f, 0.85f); // where the thumb points before it bends; x is away from the fingers
     public readonly float[,] Bend = new float[5, 3]; // degrees towards the palm, thumb first, knuckle to tip
-    public readonly float[] Splay = new float[5]; // degrees sideways at the knuckle, positive towards the little finger; the thumb has Thumb instead
+    public readonly float[] Splay = new float[5]; // degrees sideways at the knuckle, positive towards the little finger; the thumb has Thumb instead and turns about its own length by this, as when it comes across the palm
+
+    public float Cup; // degrees that the bone of the little finger in the palm comes forward, half as much for the ring finger: a hollow hand
 
     public static Quaternion Own(Quaternion q, int side) => side > 0 ? q : new Quaternion(q.x, -q.y, -q.z, q.w);
 
@@ -23,6 +25,7 @@ public class HandPose
     public void Fingers(HandPose a, HandPose b, float t)
     {
         Thumb = Vector3.Slerp(a.Thumb, b.Thumb, t);
+        Cup = Mathf.Lerp(a.Cup, b.Cup, t);
         for (int f = 0; f < 5; f++)
         {
             Splay[f] = Mathf.Lerp(a.Splay[f], b.Splay[f], t);
@@ -44,6 +47,7 @@ public static class HandShape
     public static readonly float[,] Lengths = { { 0.044f, 0.0344f, 0.0231f }, { 0.0466f, 0.0271f, 0.0202f }, { 0.0509f, 0.0328f, 0.0231f }, { 0.0455f, 0.0281f, 0.022f }, { 0.0357f, 0.0188f, 0.0188f } };
     public static readonly float[] Radius = { 0.0105f, 0.0086f, 0.0086f, 0.0081f, 0.0071f };
     static readonly float[,] relaxed = { { 8, 15, 12 }, { 22, 28, 15 }, { 26, 32, 18 }, { 30, 34, 20 }, { 33, 34, 20 } };
+    static readonly Vector3[] heels = { default, default, default, new(0.012f, -0.004f, 0.018f), new(0.020f, -0.006f, 0.016f) }; // where the palm's bones turn, as in Tools/hands/export.py
     static readonly float[] most = { 95, 105, 75 }, closed = { 60, 88, 45 };
 
     /// World position and direction of the bones of one finger. `joints` gets four points: root, two joints, tip.
@@ -51,7 +55,10 @@ public static class HandShape
     {
         Vector3 root = roots[finger], aim = finger == 0 ? new Vector3(-hand.Thumb.x, hand.Thumb.y, hand.Thumb.z) : Quaternion.Euler(0, hand.Splay[finger], 0) * aims[finger];
         if (side < 0) { root.x = -root.x; aim.x = -aim.x; }
-        var turn = hand.Rotation * Frame(finger, side, aim);
+        var hollow = Hollow(hand, side, finger, out var heel);
+        root = heel + hollow * (root - heel);
+        var turn = hand.Rotation * hollow * Frame(finger, side, aim);
+        if (finger == 0) turn *= Quaternion.Euler(0, 0, side * hand.Splay[0]);
         joints[0] = hand.Wrist + hand.Rotation * root;
         for (int j = 0; j < 3; j++)
         {
@@ -59,6 +66,25 @@ public static class HandShape
             turns[j] = turn;
             joints[j + 1] = joints[j] + turn * Vector3.forward * Lengths[finger, j];
         }
+    }
+
+    /// The turn of a finger's bone in the palm about its heel, in the hand's axes. It comes forward and rolls a little towards the thumb.
+    public static Quaternion Hollow(HandPose hand, int side, int finger, out Vector3 heel)
+    {
+        heel = new Vector3(heels[finger].x * side, heels[finger].y, heels[finger].z);
+        float turn = finger < 3 ? 0 : finger == 3 ? hand.Cup / 2 : hand.Cup;
+        return Quaternion.Euler(turn, 0, side * -0.7f * turn);
+    }
+
+    /// The way the elbow goes, in the body's axes and mirrored for the left arm, by where the wrist is from the shoulder: down beside a low hand, forward and out under a
+    /// raised one. Fitted to 3356 poses of people who fish, chop, drink and pick things up (CMU motion capture, Tools/hands/mocap.py), 17 degrees off on average.
+    public static Vector3 Pole(Vector3 wrist, int side)
+    {
+        wrist /= UpperArm + Forearm;
+        wrist.x *= side;
+        var pole = new Vector3(0.13f, -0.19f, 0.18f) + new Vector3(-0.44f, 0, -0.47f) * wrist.x + new Vector3(0.2f, -0.02f, 1.17f) * wrist.y + new Vector3(0.53f, -0.73f, -0.23f) * wrist.z;
+        pole.x *= side;
+        return pole;
     }
 
     /// Fingers bend about the hand's x axis; the thumb's axis is turned so that it closes across the palm.

@@ -1,0 +1,43 @@
+TEXTURE2D(_PebbleD); TEXTURE2D(_PebbleN); TEXTURE2D(_PebbleM); TEXTURE2D(_GrassD);
+SAMPLER(sampler_PebbleM); // the one picture that every pass reads
+#define STONE_SAMPLER sampler_PebbleM
+#include "Assets/Shaders/Stone.hlsl"
+#include "Assets/Shaders/Rain.hlsl"
+
+// A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil.
+// Over gravel it is laid exactly as the ground lays its pebbles: the same stones run on under the path, their gaps filled with what feet ground small, the larger ones still sticking out.
+void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
+{
+    LitSurface(input, V, posInput, surfaceData, builtinData);
+    float3 p = GetAbsolutePositionWS(posInput.positionWS);
+    float away = distance(p, _WorldSpaceCameraPos);
+    float2 q = Spread(p);
+    float3 bent = Seat(p, q), sx = ddx(posInput.positionWS), sy = ddy(posInput.positionWS), dx = sx + ddx(bent - p), dy = sy + ddy(bent - p);
+    Look stones = Flat(_PebbleD, _PebbleN, _PebbleM, 3, min(max(0, 0.5 * log2(max(away, 1) / 14)), 1), bent, dx, dy); // as in Ground.hlsl
+
+    float earth = Grey(surfaceData.baseColor), gravel = smoothstep(0.3, 0.7, input.color.g + (stones.mask.b - 0.5) * 0.4);
+    float trod = input.color.r + (Cloud(p.xz / 5.3).r - 0.5) * 0.7, tall = lerp(saturate(earth * 2.2), stones.mask.b, gravel);
+    clip(trod * 1.5 - 0.35 - tall * 0.5); // towards the rim only the gaps between stones and tufts are left of it
+#if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    float3 n = normalize(input.tangentToWorld[2]);
+    // In a meadow bare dark earth, and at the rim grass lying flat and dead.
+    float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(1.15, 0.9, 0.5);
+    float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
+    // Over gravel, grit of the same stones, darker the more it is trodden.
+    float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
+    Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
+    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, surfaceData.baseColor, 0.35) * lerp(0.7, 0.4, saturate(trod)), fill);
+    float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
+    surfaceData.baseColor = lerp(soil, worn, gravel);
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n - (slope - n * dot(n, slope)) * 1.2, gravel));
+    surfaceData.perceptualSmoothness = lerp(0.12, lerp(stones.mask.r * 0.7, 0.12, fill), gravel);
+    surfaceData.ambientOcclusion = lerp(1, lerp(stones.mask.g, grit.mask.g, fill), gravel);
+    // The lake's waves wet it as they do the stones beside it, see Ground.hlsl.
+    float damp = Cloud(q / 210).b - 0.5, high = stones.mask.b * (1 - fill);
+    float wet = max(smoothstep(0.68, 0.46, p.y + damp * 0.35 + high * 0.1), 0.6 * smoothstep(1.15, 0.5, p.y + damp * 0.6 + high * 0.3));
+    surfaceData.baseColor *= lerp(1, 0.38, wet);
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
+    Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+#endif
+}

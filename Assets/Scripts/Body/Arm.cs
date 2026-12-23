@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// One arm of Assets/Art/Hands/arm_L or arm_R: jacket sleeve, hand and every finger bone. Give Pose a HandPose and it stands like that.
 ///
-/// Bones: upper > fore > hand > thumb_1..3, index_1..3, middle_1..3, ring_1..3, little_1..3, each finger ending in <finger>_tip.
+/// Bones: upper > fore > twist_1..3 > hand > thumb_1..3, index_1..3, middle_1..3, palm_ring > ring_1..3, palm_little > little_1..3, each finger ending in <finger>_tip.
+/// The elbow is a hinge: upper arm and forearm lie so that it bends towards the thumb's side of twist 0. The hand's turn is shared out by thirds along the forearm.
 /// Hand space: origin at the wrist, +z to the fingers, +y out of the back of the hand, +x to the right. The left arm mirrors the right across x.
 /// Bending: index to little turn about the hand's own +x, positive towards the palm. The thumb turns about +x of a frame
 /// that looks along HandPose.Thumb, so it closes across the palm. HandShape.Finger does this; the imported bone axes are never used.
@@ -17,7 +18,11 @@ public class Arm : MonoBehaviour
     public int side = 1; // -1 left, 1 right
 
     Transform upper, fore, hand;
+    readonly Transform[] twists = new Transform[3], palms = new Transform[2];
     Quaternion upperRest, foreRest, handRest;
+    readonly Quaternion[] twistRest = new Quaternion[3], palmRest = new Quaternion[2];
+    float twist;
+    const float MostTwist = 110; // each way from the thumb up: a little more than people turn it, the wrist and shoulder of a player give too
     readonly Transform[,] bones = new Transform[5, 3];
     readonly Quaternion[,] rest = new Quaternion[5, 3]; // bone against the frame that HandShape gives its segment
 
@@ -25,6 +30,19 @@ public class Arm : MonoBehaviour
     static readonly float[] full = { 80, 95, 65 };
     SkinnedMeshRenderer skin;
     readonly int[,] shapes = new int[5, 3];
+
+    readonly int[] wrists = { -1, -1 };
+    // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
+    readonly int[] folds = { -1, -1 };
+    static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin"), relief = Shader.PropertyToID("_NormalScale");
+    float closedShown = -1;
+    SkinnedMeshRenderer coat;
+
+    // Water darkens and smooths skin and cuff by the detail maps of their materials, and dries off them.
+    const float SkinDries = 60, CuffDries = 300;
+    static readonly int albedo = Shader.PropertyToID("_DetailAlbedoScale"), normal = Shader.PropertyToID("_DetailNormalScale"), smooth = Shader.PropertyToID("_DetailSmoothnessScale");
+    float skinWetAt = -1e4f, cuffWetAt = -1e4f, skinShown = -1, cuffShown = -1;
+    Material skinLook, coatLook;
 
     void Bind()
     {
@@ -34,17 +52,26 @@ public class Arm : MonoBehaviour
         // The sleeve is an open tube; a round shoulder closes it for a view straight down.
         var shoulder = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         if (Application.isPlaying) Destroy(shoulder.GetComponent<Collider>()); else DestroyImmediate(shoulder.GetComponent<Collider>());
-        foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") shoulder.GetComponent<MeshRenderer>().sharedMaterial = r.sharedMaterial;
+        foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
+        coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
+        shoulder.GetComponent<MeshRenderer>().sharedMaterial = coatLook;
+        for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) folds[coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_65") ? 0 : 1] = k;
         shoulder.name = "Shoulder";
         shoulder.transform.SetParent(upper, false);
         shoulder.transform.position = upper.position;
         shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
         skin = GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin");
+        skin.sharedMaterial = skinLook = new Material(skin.sharedMaterial);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
         for (int k = 0; k < skin.sharedMesh.blendShapeCount; k++)
+        {
+            for (int j = 0; j < 2; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"wrist_{j + 1}")) wrists[j] = k;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"{fingers[f]}_{j + 1}")) shapes[f, j] = k;
+        }
         var back = Quaternion.Inverse(transform.rotation);
         (upperRest, foreRest, handRest) = (back * upper.rotation, back * fore.rotation, back * hand.rotation);
+        for (int k = 0; k < 3; k++) twistRest[k] = back * (twists[k] = Find($"twist_{k + 1}")).rotation;
+        for (int k = 0; k < 2; k++) palmRest[k] = back * (palms[k] = Find("palm_" + fingers[3 + k])).rotation;
         for (int f = 0; f < 5; f++)
         {
             for (int j = 0; j < 3; j++) bones[f, j] = Find($"{fingers[f]}_{j + 1}");
@@ -62,13 +89,31 @@ public class Arm : MonoBehaviour
     public void Pose(HandPose pose)
     {
         Bind();
-        var back = pose.Rotation * Vector3.up;
-        upper.SetPositionAndRotation(pose.Shoulder, Quaternion.LookRotation(pose.Elbow - pose.Shoulder, back) * upperRest);
-        fore.SetPositionAndRotation(pose.Elbow, Quaternion.LookRotation(pose.Wrist - pose.Elbow, back) * foreRest);
+        // The hinge: twist 0 has the thumb on the side to which the elbow bends.
+        Vector3 along = (pose.Wrist - pose.Elbow).normalized, up = (pose.Elbow - pose.Shoulder).normalized;
+        var inner = Vector3.ProjectOnPlane(-up, along);
+        if (inner.sqrMagnitude < 1e-6f) inner = pose.Rotation * Vector3.left * side;
+        var hinge = Vector3.Cross(along, -side * inner.normalized);
+        var lower = Quaternion.LookRotation(along, hinge);
+        upper.SetPositionAndRotation(pose.Shoulder, Quaternion.LookRotation(up, hinge) * upperRest);
+        fore.SetPositionAndRotation(pose.Elbow, lower * foreRest);
+        // The hand against the forearm: its turn about the forearm, and what is left is the wrist's bend.
+        var turn = Quaternion.Inverse(lower) * pose.Rotation;
+        twist = Mathf.Clamp(twist + Mathf.DeltaAngle(twist, 2 * Mathf.Rad2Deg * Mathf.Atan2(turn.z, turn.w)), -MostTwist, MostTwist);
+        for (int k = 0; k < 3; k++) twists[k].rotation = lower * Quaternion.Euler(0, 0, twist * (k + 1) / 3) * twistRest[k];
         hand.SetPositionAndRotation(pose.Wrist, pose.Rotation * handRest);
+        var ahead = Quaternion.Euler(0, 0, -twist) * turn * Vector3.forward;
+        float bow = Mathf.Atan2(-ahead.y, Mathf.Max(ahead.z, 0.01f)) * Mathf.Rad2Deg, folded = Vector3.Angle(up, along);
+        Shape(skin, wrists[0], bow / 80);
+        Shape(skin, wrists[1], bow / -70);
+        Shape(coat, folds[0], folded < 65 ? folded / 65 : 2 - folded / 65);
+        Shape(coat, folds[1], folded / 65 - 1);
+        for (int k = 0; k < 2; k++) palms[k].rotation = pose.Rotation * HandShape.Hollow(pose, side, 3 + k, out _) * palmRest[k];
+        float water = WaterLevel.Still(pose.Wrist), low = pose.Wrist.y;
         for (int f = 0; f < 5; f++)
         {
             HandShape.Finger(pose, side, f, joints, turns);
+            low = Mathf.Min(low, joints[3].y);
             for (int j = 0; j < 3; j++)
             {
                 bones[f, j].rotation = turns[j] * rest[f, j];
@@ -76,5 +121,45 @@ public class Arm : MonoBehaviour
                 if (shapes[f, j] >= 0) skin.SetBlendShapeWeight(shapes[f, j], bent * bent * 100);
             }
         }
+        // The skin's shadow map is that of a closed hand: an open one keeps a fifth of it.
+        float closed = 0;
+        for (int f = 1; f < 5; f++) closed += (pose.Bend[f, 0] + pose.Bend[f, 1]) / 600;
+        closed = Mathf.Clamp01(closed);
+        if (Mathf.Abs(closed - closedShown) > 0.02f)
+        {
+            skinLook.SetFloat(shadeLeast, Mathf.Lerp(0.8f, 0.15f, closedShown = closed));
+            skinLook.SetFloat(relief, Mathf.Lerp(1, 0.5f, closed)); // skin drawn tight over bent joints loses its wrinkles
+        }
+        if (low < water) Wet(1);
+        if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
+        Dry();
+    }
+
+    static void Shape(SkinnedMeshRenderer on, int shape, float weight) { if (shape >= 0) on.SetBlendShapeWeight(shape, Mathf.Clamp(weight, 0, 1.1f) * 100); }
+
+    /// Water on the skin: 1 straight out of the lake, less from a wet fish. It never makes a wet hand drier.
+    public void Wet(float amount) => skinWetAt = Mathf.Max(skinWetAt, Time.time - SkinDries * (1 - amount));
+
+    void Dry()
+    {
+        float wet = Mathf.Clamp01(1 - (Time.time - skinWetAt) / SkinDries), cuff = Mathf.Clamp01(1 - (Time.time - cuffWetAt) / CuffDries);
+        if (Mathf.Abs(wet - skinShown) > 0.01f)
+        {
+            skinShown = wet;
+            skinLook.SetFloat(albedo, wet);
+            skinLook.SetFloat(smooth, wet);
+            skinLook.SetFloat(normal, wet * wet); // the drops go before the film
+        }
+        if (Mathf.Abs(cuff - cuffShown) > 0.01f)
+        {
+            cuffShown = cuff;
+            coatLook.SetFloat(albedo, cuff);
+            coatLook.SetFloat(smooth, cuff);
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (Application.isPlaying) { Destroy(skinLook); Destroy(coatLook); } else { DestroyImmediate(skinLook); DestroyImmediate(coatLook); }
     }
 }

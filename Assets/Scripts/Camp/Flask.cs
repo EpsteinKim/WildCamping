@@ -95,6 +95,7 @@ public class Flask : Chore
         if (act == Act.Pour)
         {
             bool leaves = t > 2.3f;
+            if (leaves && t - dt <= 2.3f) flaskHeld.Again(); // before it is held: after, it had jumped down in one frame
             flaskHeld.Hold(dt, leaves ? new Vector3(0.3f, -0.8f, 0.3f) : Vector3.Lerp(new Vector3(0.13f, -0.32f, 0.42f), new Vector3(0.11f, -0.17f, 0.38f), pour), Quaternion.Euler(0, 0, 98 * pour), 1);
             bool runs = t is > 1.12f and < 1.9f;
             if (stream.gameObject.activeSelf != runs) stream.gameObject.SetActive(runs);
@@ -104,7 +105,6 @@ public class Flask : Chore
                 Level(Mathf.InverseLerp(1.12f, 1.9f, t) * Sips);
                 Kettle.Stream(stream, new Vector3(cup.position.x, Mathf.Max(cup.position.y + 0.065f, flask.TransformPoint(0, 0.29f, 0).y), cup.position.z), tea.transform.position.y, 0.0065f, own.colour);
             }
-            if (leaves && t - dt <= 2.3f) flaskHeld.Again();
             if (t > 2.9f) { flask.gameObject.SetActive(false); left = Sips; Level(left); own.cups--; Go(Act.Drink); }
         }
         if (act is Act.Drink or Act.Sip)

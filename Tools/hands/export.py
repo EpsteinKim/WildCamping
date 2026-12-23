@@ -2,6 +2,7 @@
 import bpy,sys,os,math,numpy as np
 from mathutils import Vector,Matrix
 S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); from rig import *
+from coarse import PICK,HALF
 OUT=sys.argv[sys.argv.index('--')+1]
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc=bpy.context.scene; R=Rig(S+'/out/rig.npz'); uv=np.load(S+'/out/uv.npy').astype(np.float32)
@@ -13,35 +14,55 @@ def weigh(o,W,names):
     for k,n in enumerate(names):
         g=o.vertex_groups.new(name=n)
         for i in np.flatnonzero(W[:,k]>0): g.add([int(i)],float(W[i,k]),'REPLACE')
+TW=(.19,.11,.03); CMC=dict(ring=(.012,-.004,.018),little=(.020,-.006,.016))   # the forearm turns by thirds; HandShape.Heel in the game
+def turned(y,most):
+    """How the turn of the hand is shared out along the forearm: weights for fore, twist_1..3."""
+    s=np.interp(y,(.02,.11,.19,.25),(1,2/3,1/3,0))*most*3; return np.maximum(0,1-np.abs(s[:,None]-np.arange(4)))
 def arm(side):
     m=np.array((side,1.,1.)); flip=lambda f:[tuple(p)[::-1] for p in f] if side<0 else [tuple(p) for p in f]
     a=bpy.data.objects.new('arm',bpy.data.armatures.new('arm')); sc.collection.objects.link(a); only(a); bpy.ops.object.mode_set(mode='EDIT'); e=a.data.edit_bones
     def bone(n,h,t,p): b=e.new(n); b.head,b.tail,b.parent=Vector(np.asarray(h,float)*m),Vector(np.asarray(t,float)*m),p; return b
-    J=back(R.J); up=bone('upper',(0,FORE+UPPER,0),(0,FORE,0),None); fo=bone('fore',(0,FORE,0),(0,0,0),up); pa=bone('hand',(0,0,0),J[2,0],fo)
+    J=back(R.J); up=bone('upper',(0,FORE+UPPER,0),(0,FORE,0),None); last=bone('fore',(0,FORE,0),(0,TW[0],0),up)
+    for k in range(3): last=bone(f'twist_{k+1}',(0,TW[k],0),(0,(TW+(0.,))[k+1],0),last)
+    pa=bone('hand',(0,0,0),J[2,0],last); palms={n:bone('palm_'+n,back(np.array(CMC[n])),J[F.index(n),0],pa) for n in CMC}
     for f,n in enumerate(F):
-        l=pa
+        l=palms.get(n,pa)
         for j in range(3): l=bone(f'{n}_{j+1}',J[f,j],J[f,j+1],l)
         bone(f'{n}_tip',J[f,3],J[f,3]*1.05-J[f,2]*.05,l).use_deform=False
     bpy.ops.object.mode_set(mode='OBJECT')
-    v=back(R.v)*m; u=uv.reshape(-1,4,2); skin=made('skin',v,flip(R.polys),(u[:,::-1] if side<0 else u)); weigh(skin,R.W,R.names)
+    # ---- the hand: what lies more than 2 cm inside the cuff is left out
+    keep=back(R.v)[R.polys].mean(1)[:,1]<.061; P=R.polys[keep]; used,ix=np.unique(P,return_inverse=True); P=ix.reshape(-1,4); g=R.v[used]; v=back(g)*m; u=uv.reshape(-1,4,2)[keep]
+    names=[n for n in R.names if n!='fore']+['palm_ring','palm_little','fore','twist_1','twist_2','twist_3']; W=np.zeros((len(g),len(names))); W0=R.W[used]
+    for k,n in enumerate(R.names):
+        if n!='fore': W[:,names.index(n)]=W0[:,k]
+    W[:,-4:]=W0[:,R.names.index('fore')][:,None]*turned(v[:,1],1)
+    # the outer edge of the palm goes with its two bones, so that it can hollow
+    h=W[:,names.index('hand')].copy(); deep=ramp(g[:,2],.012,.055); li=ramp(g[:,0],.024,.042)*deep; ri=ramp(g[:,0],.004,.022)*deep*(1-li); W[:,names.index('palm_little')]=h*li; W[:,names.index('palm_ring')]=h*ri; W[:,names.index('hand')]=h*(1-li-ri)
+    k4=np.sort(W,1)[:,-4][:,None]; W[W<np.maximum(k4,.004)]=0; W/=W.sum(1,keepdims=True)
+    skin=made('skin',v,flip(P),(u[:,::-1] if side<0 else u)); weigh(skin,W,names)
     skin.shape_key_add(name='Basis')
-    for k,d in R.shapes.items(): s=skin.shape_key_add(name=k); s.data.foreach_set('co',(back(R.v+d)*m).astype(np.float32).ravel()); s.value=0
-    d=np.load(S+'/out/sleeve.npz'); w=d['v'].astype(float); n,r=int(d['sides']),int(d['rings']); rows=w.reshape(r,n,3); ax=rows[:,:].mean(1,keepdims=True)
+    for k,d in R.shapes.items(): s=skin.shape_key_add(name=k); s.data.foreach_set('co',(back(g+d[used])*m).astype(np.float32).ravel()); s.value=0
+    # ---- the sleeve, from the grid of the simulated one: cloth.py puts what is lost into its picture
+    d=np.load(S+'/out/sleeve.npz'); w=d['v'].astype(float); n,r=int(d['sides']),int(d['rings']); rows=w.reshape(r,n,3); ax=rows.mean(1,keepdims=True)
     # the simulated arm was round, this one is not: the cloth goes outside of it, lining and all
     skin_v=back(R.v)
     for i in range(r):
         if rows[i,:,1].mean()>.2: break
         c=ax[i,0]; q=skin_v[np.abs(skin_v[:,1]-rows[i,:,1].mean())<.006]-c; at=np.round(np.arctan2(q[:,2],q[:,0])/(2*math.pi)*72).astype(int)%72; far=np.zeros(72); np.maximum.at(far,at,np.hypot(q[:,0],q[:,2])); far=np.maximum(far,np.maximum(np.roll(far,1),np.roll(far,-1))); far=(np.roll(far,1)+2*far+np.roll(far,-1))/4
         d_=rows[i]-c; rr=np.hypot(d_[:,0],d_[:,2]); need=np.interp((np.arctan2(d_[:,2],d_[:,0])/(2*math.pi)*72)%72,np.arange(73),np.append(far,far[0]))+(.0035 if i<8 else .0045); rows[i,:,::2]+=d_[:,::2]*(np.maximum(1,need/rr)-1)[:,None]
-    inn=[rows[0]+(ax[0]-rows[0])*np.array((1,0,1))*.03+np.array((0,-.0012,0))]+[rows[k]+(ax[k]-rows[k])*np.array((1,0,1))*.085 for k in (0,2,6,12)]; V=np.concatenate([np.stack(inn[::-1]),rows]); N=len(V)
+    pick=np.array(PICK); rows=rows[pick][:,::HALF]; ax=ax[pick]; N0=n//HALF; bends={k:x.reshape(r,n,3)[pick][:,::HALF] for k,x in np.load(S+'/out/bend.npz').items()}; n=N0
+    lining=[(0,-.0012,.03),(0,0,.085),(2,0,.085),(4,0,.085)]; inn=[rows[k]+(ax[k]-rows[k])*np.array((1,0,1))*t+np.array((0,y,0)) for k,y,t in lining]; V=np.concatenate([np.stack(inn[::-1]),rows]); N=len(V)
     # hem: two pressed edges, a doubled strip between them
     f=[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(N-1) for j in range(n)]; U=[]
-    along=[k/(r-1) for k in (12,6,2,0,0)]+[k/(r-1) for k in range(r)]   # the lining takes the cloth's own picture back up inside
+    along=[pick[4]/(r-1),pick[2]/(r-1),.9/(r-1),.4/(r-1)]+[k/(r-1) for k in pick]   # the lining takes the cloth's own picture back up inside
     for i in range(N-1):
         for j in range(n): U+=[(j/n,along[i]),(j/n,along[i+1]),((j+1)/n,along[i+1]),((j+1)/n,along[i])]
     U=np.array(U).reshape(-1,4,2); coat=made('sleeve',V.reshape(-1,3)*m,flip(f),(U[:,::-1] if side<0 else U)); only(coat); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
-    y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); weigh(coat,np.stack([t,1-t],1),['upper','fore'])
+    y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); W=np.concatenate([t[:,None],(1-t)[:,None]*turned(y,.85)],1); weigh(coat,W,['upper','fore','twist_1','twist_2','twist_3'])
+    coat.shape_key_add(name='Basis'); base=(V.reshape(-1,3)*m).astype(np.float32)
+    for k,x in bends.items(): s=coat.shape_key_add(name=k); s.data.foreach_set('co',(base+np.concatenate([np.zeros((len(inn),n,3)),x]).reshape(-1,3)*m).astype(np.float32).ravel()); s.value=0
     for o in (skin,coat): o.parent=a; o.modifiers.new('rig','ARMATURE').object=a
     name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat); bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
+    if side>0: bpy.ops.wm.save_as_mainfile(filepath=S+'/out/arm.blend',copy=True)
     for o in (skin,coat,a): bpy.data.objects.remove(o)
 arm(1); arm(-1)

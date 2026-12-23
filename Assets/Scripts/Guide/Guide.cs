@@ -134,7 +134,7 @@ public partial class Guide : MonoBehaviour
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     /// The bank nearest to the tent (to the player, when far from it) from where a cast of about a second lands among fish, by the same rule as the float asks: Species.Bites.
-    /// Loaded for 0.55, 0.8 and 1.1 s a float lies 18, 23 and 30 m out (GuideCheck). Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
+    /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
         var from = Flat(camp - transform.position).magnitude < 150 ? camp : transform.position;

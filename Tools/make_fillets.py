@@ -35,9 +35,6 @@ def fillet(kind, head_cut, tail_cut):
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in fins], context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     for f in bm.faces: f.material_index = 0
-    # Close where the fins sat, so that every cut leaves a closed shell and its faces all look out (open, some of a crucian's faced in: holes).
-    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
-    for f in bm.faces: f.material_index = 0
     ys = [v.co.y for v in bm.verts]; lo, hi = min(ys), max(ys); full = hi - lo
     near = lambda f: max((abs(v.co.x) for v in bm.verts if abs(v.co.y - (lo + f * full)) < 0.03 * full), default=0)
     head_low = near(0.12) > near(0.88)  # the tail end is the narrow one
@@ -47,7 +44,22 @@ def fillet(kind, head_cut, tail_cut):
     cut(bm, (0, head, 0), (0, sign, 0), True)   # the normal points to the tail: keep behind the head
     cut(bm, (0, tail, 0), (0, sign, 0), False)  # keep before the tail
     mid = [v.co.x for v in bm.verts]; cx = (min(mid) + max(mid)) / 2
-    cut(bm, (cx, 0, 0), (1, 0, 0), True)        # one flank
+    cut(bm, (cx + 0.01 * full, 0, 0), (1, 0, 0), True)  # one flank, cut 3 mm off the middle line, clear of the holes where the fins sat: through them the edge was a saw, closed they stood up as plates
+    # Only the fillet itself: a scrap of the crucian's fin root, left loose by the cuts, stood up beside it as a thin plate.
+    islands, seen = [], set()
+    for f in bm.faces:
+        if f in seen: continue
+        part, todo = [], [f]; seen.add(f)
+        while todo:
+            g = todo.pop(); part.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in seen: seen.add(h); todo.append(h)
+        islands.append(part)
+    islands.sort(key=len)
+    bmesh.ops.delete(bm, geom=[f for part in islands[:-1] for f in part], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    print('ISLANDS', kind, [len(p) for p in islands])
     zs = [v.co.z for v in bm.verts]; zmid, zhalf = (min(zs) + max(zs)) / 2, (max(zs) - min(zs)) / 2
     uv = bm.loops.layers.uv.active
     def flesh_uv(f, uv=uv):
@@ -75,11 +87,14 @@ def fillet(kind, head_cut, tail_cut):
                 l[uv].uv = (min(max((v - box[2]) / (box[3] - box[2]), 0), 1), 0.5 + 0.5 * min(max((u - box[0]) / (box[1] - box[0]), 0), 1))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     print('OPEN EDGES', kind, sum(1 for e in bm.edges if e.is_boundary))
-    # Down to about 1,100 triangles, keeping the UV seams (the rim between skin and flesh is one).
+    # Down to about 1,100 triangles (the rim kept by a vertex group drew long flaps; the saw came from the cut through the fin bases, now off the middle).
+    rim = [v.index for v in bm.verts if len({f.material_index for f in v.link_faces}) > 1]
     m = bpy.data.meshes.new('whole'); bm.to_mesh(m); bm.free()
     o = bpy.data.objects.new('whole', m); bpy.context.scene.collection.objects.link(o)
     tris = sum(len(p.vertices) - 2 for p in m.polygons)
     d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 1100 / tris); d.use_collapse_triangulate = True
+    # The rim between skin and flesh decimated with the rest went zig-zag (a saw along a crucian's belly): it keeps its points.
+    free = o.vertex_groups.new(name='free'); free.add(list(range(len(m.vertices))), 1.0, 'REPLACE'); free.add(rim, 0.0, 'REPLACE'); d.vertex_group = 'free'
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='d')
     bm = bmesh.new(); bm.from_mesh(o.data); bpy.data.objects.remove(o)
     uv = bm.loops.layers.uv.active
@@ -172,4 +187,4 @@ def atlas(kind, bm, uv, box):
     save(normal, f'{out}/fillet_{kind}_atlas_n.png', True)
 
 fillet('trout', 0.24, 0.80)
-fillet('crucian', 0.30, 0.72)  # behind the anal fin: further back a grey notch of its base was left
+fillet('crucian', 0.30, 0.78)  # long as a fillet is; the anal fin's base is closed now (holes_fill), no grey notch

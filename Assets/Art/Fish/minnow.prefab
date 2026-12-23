@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.48
   kind: minnow
+  belly: {x: 0.05268569, y: -0.07995943, z: 0.111769505}
+  tail: {x: 0.018969148, y: -0.0062743225, z: 0.077056155}
 --- !u!1001 &7818555725375258780
 PrefabInstance:
   m_ObjectHideFlags: 0

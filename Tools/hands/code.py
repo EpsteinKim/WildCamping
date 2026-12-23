@@ -10,6 +10,7 @@ def made(name,up=False):
 path=sys.argv[-1]; t=open(path).read(); MADE=r'Made\(new\(.*?\)(?=[,;]?\n)'
 for k,name in dict(spin='Spin',fly='Fly',butt='Butt',pinch='Pinch',knob='Knob',flyknob='FlyKnob',net='Net').items():
     if k in G: t,c=re.subn(rf'(\b{name} = ){MADE}',lambda m:m[1]+made(k,k=='net'),t); assert c==1,name
-head,tail=t.split('fists =\n',1); rows=iter(FISTS)
-def fist(m): r=next(rows,None); return made(f'fist{r}',True) if r is not None and f'fist{r}' in G else m[0]
-open(path,'w').write(head+'fists =\n'+re.sub(MADE,fist,tail)); print('GRIPS WRITTEN',*G)
+for name,job,sizes,up in (('fists','fist',FISTS,True),('palms','fish',[w for w,*_ in PALMS],False),('tails','tail',[h for h,_ in TAILS],False)):
+    head,tail=t.split(name+' =\n',1); body,rest=tail.split('};',1); had=re.findall(MADE,body+'\n'); rows=[made(f'{job}{r:g}',up) if f'{job}{r:g}' in G else had[k] for k,r in enumerate(sizes)]
+    t=head+name+' =\n    {\n'+',\n'.join('        '+r for r in rows)+'\n    };'+rest
+open(path,'w').write(t); print('GRIPS WRITTEN',*G)

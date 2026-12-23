@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.42
   kind: mandarin
+  belly: {x: 0.05532521, y: -0.13001424, z: 0.11382295}
+  tail: {x: 0.014976565, y: -0.14177912, z: 0.06284034}
 --- !u!1001 &2186130898547188841
 PrefabInstance:
   m_ObjectHideFlags: 0

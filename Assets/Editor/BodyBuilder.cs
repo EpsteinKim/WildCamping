@@ -11,7 +11,7 @@ public static class BodyBuilder
     public static void Add(GameObject player, Terrain ground)
     {
         var angler = player.GetComponent<Angler>();
-        angler.fishes = Species.Models.Select(m => FishPrefab(m, Species.All.First(s => s.model == m).lengthAtKg)).ToArray();
+        angler.fishes = Fishes();
         angler.handle = Handle();
         var hands = player.AddComponent<Hands>();
         (hands.left, hands.right) = (ArmPrefab("arm_L", -1), ArmPrefab("arm_R", 1));
@@ -54,6 +54,8 @@ public static class BodyBuilder
             EditorUtility.SetDirty(skin);
         }
     }
+
+    internal static Fish[] Fishes() => Species.Models.Select(m => FishPrefab(m, Species.All.First(s => s.model == m).lengthAtKg)).ToArray();
 
     static Fish FishPrefab(string name, float lengthAtKg)
     {
@@ -98,6 +100,7 @@ public static class BodyBuilder
         group.RecalculateBounds();
         var made = root.AddComponent<Fish>();
         (made.lengthAtKg, made.kind) = (lengthAtKg, name);
+        (made.belly, made.tail) = Girths(made, lods[0]);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
         Object.DestroyImmediate(root);
         return prefab;
@@ -196,6 +199,30 @@ public static class BodyBuilder
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, HandArt + "rod.prefab");
         Object.DestroyImmediate(model);
         return prefab;
+    }
+
+    /// Fish.belly and Fish.tail, for the hands that hold it.
+    static (Vector3, Vector3) Girths(Fish fish, SkinnedMeshRenderer skin)
+    {
+        var mesh = new Mesh();
+        skin.BakeMesh(mesh, true);
+        var to = fish.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+        var all = mesh.vertices;
+        var points = mesh.GetIndices(0).Distinct().Select(i => to.MultiplyPoint3x4(all[i])).ToArray(); // the second material is the fins
+        Object.DestroyImmediate(mesh);
+        Vector3 Slice(float at)
+        {
+            var ring = points.Where(p => Mathf.Abs(-p.z - at) < 0.012f).ToArray();
+            var across = ring.Select(p => Mathf.Abs(p.x)).OrderBy(x => x).ToArray();
+            float wide = across[across.Length * 9 / 10];
+            var flesh = ring.Where(p => Mathf.Abs(p.x) >= wide * 0.35f && Mathf.Abs(p.x) <= wide).Select(p => p.y).OrderBy(y => y).ToArray();
+            return new Vector3(wide, flesh[flesh.Length / 50], flesh[flesh.Length * 49 / 50]);
+        }
+        var cuts = new[] { 0.33f, 0.4f, 0.45f }.Select(Slice).ToArray();
+        float Median(System.Func<Vector3, float> of) => cuts.Select(of).OrderBy(x => x).ElementAt(1);
+        var belly = new Vector3(Median(c => c.x), Median(c => c.y), Median(c => c.z));
+        belly.y = Mathf.Max(belly.y, -2.35f * belly.x); // some older models have the belly fins in the skin's mesh
+        return (belly, Slice(-fish.transform.InverseTransformPoint(fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_1").position).z));
     }
 
     /// The fish as one stiff mesh, for roasting on a stick.

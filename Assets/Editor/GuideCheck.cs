@@ -11,6 +11,42 @@ public static class GuideCheck
 {
     const int W = 2560, H = 1440;
 
+    /// The line round a trout held aslant before the eye, thin fins and all, as strong as over the fire; then everything of the camp. It must not break into dashes. Logs/guide/edge-*.jpg
+    /// Tools/unity.sh GuideCheck.Edge "EDGE SHOT"
+    public static void Edge()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Object.FindAnyObjectByType<Day>().Show(12);
+        var player = GameObject.Find("Player");
+        var cam = player.GetComponentInChildren<Camera>();
+        var guide = player.GetComponent<Guide>();
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        guide.Begin();
+        guide.glow.enabled = true;
+        var fish = (GameObject)Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Fish/trout.prefab"));
+        fish.transform.SetPositionAndRotation(cam.transform.TransformPoint(0.1f, 0, 1.1f), cam.transform.rotation * Quaternion.Euler(0, 0, 35) * Quaternion.Euler(0, 90, 0));
+        Physics.SyncTransforms();
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+        cam.targetTexture = rt;
+        foreach (bool all in new[] { false, true })
+        {
+            Glow.Clear();
+            guide.Settle(all);
+            if (all) { fish.SetActive(false); var camp = guide.Where("야영지").Value; cam.transform.position = camp + new Vector3(5, 2.2f, 4); cam.transform.LookAt(camp + Vector3.up * 0.5f); guide.Outline(true); }
+            else Glow.Show(fish.transform, new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, 0.5f), 99);
+            Glow.Tick(1);
+            for (int i = 0; i < 20; i++) cam.Render();
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            Directory.CreateDirectory("Logs/guide");
+            File.WriteAllBytes($"Logs/guide/edge-{(all ? "camp" : "fish")}.jpg", image.EncodeToJPG(94));
+            RenderTexture.active = null;
+            Debug.Log($"EDGE {(all ? "camp" : "fish")}: {Glow.Shapes.Count} shapes");
+        }
+        Debug.Log("EDGE SHOT");
+    }
+
     /// The tests of the goals, without a scene. Tools/unity.sh GuideCheck.Logic "LOGIC CHECKED"
     public static void Logic() => Debug.Log(MapCheck.Tests("LOGIC", "GoalTests") ? "LOGIC CHECKED" : "LOGIC FAILED");
 

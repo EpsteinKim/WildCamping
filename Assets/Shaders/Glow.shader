@@ -7,6 +7,7 @@ Shader "Hidden/WildCamping/Glow"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
 
     float4 _GlowColour, _GlowRing; // the alpha is its strength; the ring's place and radius
+    float _GlowTall; // half the straight side of an upright ring, in metres
     float _GlowThrough; // how strongly hidden parts show, 0 but while looking round
     TEXTURE2D(_GlowCut);
     TEXTURE2D(_GlowLand); // the heights of the terrain, how to find a place in them, and how to read them
@@ -53,7 +54,7 @@ Shader "Hidden/WildCamping/Glow"
                 float ground = SAMPLE_TEXTURE2D_LOD(_GlowLand, s_linear_clamp_sampler, i.place.xz * _GlowLandAt.xy + _GlowLandAt.zw, 0).r * _GlowLandHigh.x + _GlowLandHigh.y;
                 // Never nothing: the shape goes on there, so no line is drawn along the grass before it.
                 float k = _GlowColour.a * Clear(uint2(i.at.xy) * 2, i.at.w, 0.05 + i.at.w * 0.01, i.place.y < ground - 0.02 ? 0.04 : max(_GlowThrough, 0.04));
-                return float4(_GlowColour.rgb * k, k); // the picture is half as wide as the scene
+                return float4(_GlowColour.rgb / max(max(_GlowColour.r, max(_GlowColour.g, _GlowColour.b)), 1e-4) * k, 1); // the picture is half as wide as the scene
             }
             ENDHLSL
         }
@@ -80,24 +81,33 @@ Shader "Hidden/WildCamping/Glow"
                 return o;
             }
             static const float2 Ways[8] = { float2(1, 0), float2(0.707, 0.707), float2(0, 1), float2(-0.707, 0.707), float2(-1, 0), float2(-0.707, -0.707), float2(0, -1), float2(0.707, -0.707) };
+            float Most(float3 c) { return max(c.r, max(c.g, c.b)); }
             float4 Shape(float2 uv) { return SAMPLE_TEXTURE2D_X_LOD(_GlowShapes, s_linear_clamp_sampler, uv * _RTHandleScale.xy, 0); }
             float4 EdgeFrag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float2 uv = i.positionCS.xy * _ScreenSize.zw;
                 float one = _ScreenSize.y / 960; // the line is as wide at any size of the picture
-                float4 here = Shape(uv), line_ = 0;
-                float halo = 0;
+                // Alpha says how much of a dot is covered, the brightest of the three colours how strongly it glows there.
+                float4 here = Shape(uv), near[8];
+                float3 colour = 0;
+                float halo = 0, reach = 0, cover = here.a;
                 for (int k = 0; k < 8; k++)
                 {
-                    line_ = max(line_, Shape(uv + Ways[k] * 1.9 * one * _ScreenSize.zw));
-                    if (k & 1) halo += Shape(uv + Ways[k] * 4.5 * one * _ScreenSize.zw).a;
+                    near[k] = Shape(uv + Ways[k] * 1.9 * one * _ScreenSize.zw);
+                    colour = max(colour, near[k].rgb / max(near[k].a, 0.1));
+                    reach = max(reach, near[k].a);
+                    if (k & 1) halo += Most(Shape(uv + Ways[k] * 4.5 * one * _ScreenSize.zw).rgb);
                 }
-                float inside = saturate(here.a * 50);
-                float3 colour = line_.rgb / max(line_.a, 1e-4);
+                // What lies between two covered dots is covered too: a fin thinner than a dot of this half-sized picture leaves holes in it.
+                for (int j = 0; j < 4; j++) cover = max(cover, min(near[j].a, near[j + 4].a));
+                float strong = Most(colour);
+                colour /= max(strong, 1e-4);
+                // The rim is where a dot is half covered. Taken where it is covered at all, it followed the steps of the dots and broke the line into dashes.
+                float inside = smoothstep(0.3, 0.7, cover);
                 // What is hidden is in the picture at 0.04 only to say that the shape goes on: too little for a line.
-                float edge = saturate((line_.a - 0.05) / 0.95) * (1 - inside), dark = saturate((halo / 4 - 0.05) * 1.5) * (1 - inside) * 0.45;
-                float fill = here.a * 0.025 * inside;
+                float edge = saturate((strong - 0.05) / 0.95) * smoothstep(0.1, 0.5, reach) * (1 - inside), dark = saturate((halo / 4 - 0.05) * 1.5) * (1 - inside) * 0.45;
+                float fill = Most(here.rgb) * 0.025 * inside;
                 // A bright line with a dark rim, so that it holds on sunlit stones as in the night; and a breath of light on the thing itself.
                 return float4(colour * (edge * 1.6 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3));
             }
@@ -112,7 +122,7 @@ Shader "Hidden/WildCamping/Glow"
             HLSLPROGRAM
             #pragma vertex RingVert
             #pragma fragment RingFrag
-            struct Point { float4 at : SV_POSITION; float2 p : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+            struct Point { float4 at : SV_POSITION; float2 p : TEXCOORD0; float side : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
             Point RingVert(uint id : SV_VertexID)
             {
                 static const float2 Corners[6] = { float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, -1), float2(1, 1), float2(-1, 1) };
@@ -123,13 +133,15 @@ Shader "Hidden/WildCamping/Glow"
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
                 // Never so small that it is lost: a hundredth of the picture's height.
                 float far = max(0.1, TransformWorldToHClip(mid).w), radius = max(_GlowRing.w, far * 0.012);
+                o.side = _GlowTall / radius;
+                o.p.y += sign(o.p.y) * o.side;
                 o.at = TransformWorldToHClip(mid + (right * o.p.x + up * o.p.y) * radius);
                 return o;
             }
             float4 RingFrag(Point i) : SV_Target
             {
-                float r = length(i.p), w = max(fwidth(r), 1e-4), off = abs(r - 1);
-                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * 0.35, fill = saturate(1 - r) * 0.12;
+                float r = length(float2(i.p.x, max(abs(i.p.y) - i.side, 0))), w = max(fwidth(r), 1e-4), off = abs(r - 1);
+                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = saturate(1 - r) * 0.12;
                 float k = _GlowColour.a * Clear(uint2(i.at.xy), i.at.w, 0.6, _GlowThrough);
                 return float4(_GlowColour.rgb * (edge * 1.15 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3)) * k;
             }

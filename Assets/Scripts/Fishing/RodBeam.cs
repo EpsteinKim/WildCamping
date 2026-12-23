@@ -15,16 +15,22 @@ public class RodBeam
     [Serializable]
     public struct Taper
     {
-        public float length, free, hz, action, soft, mass, damping;
-        public Taper(float length, float free, float hz, float action, float soft, float mass, float damping = 0.25f)
-            => (this.length, this.free, this.hz, this.action, this.soft, this.mass, this.damping) = (length, free, hz, action, soft, mass, damping);
+        public float length, free, hz, action, soft, mass, damping, through;
+        /// `through`: the share of the fall in stiffness spread evenly from the grip, the rest as `action` gives it; with a soft tip on top a
+        /// light pull bends only the tip, which then lies along the line, and a heavy one carries the bend on down into the butt.
+        public Taper(float length, float free, float hz, float action, float soft, float mass, float damping = 0.25f, float through = 0)
+            => (this.length, this.free, this.hz, this.action, this.soft, this.mass, this.damping, this.through) = (length, free, hz, action, soft, mass, damping, through);
 
+        /// Under a fish held up at 65 degrees (offline, line 25 degrees down), where half the bend is made, from the grip: the float rod at 0.65 of
+        /// its blank under 1 N and at 0.45 under 13 N, its lower third then turned 34 degrees (with action 0.9 alone 0.70 to 0.55 and 23, a little
+        /// more bend in all); the spinning rod 0.70 to 0.60, the fly rod, untouched, 0.70 to 0.45. First swing and droop as before (9.5 and 2.0 cm
+        /// held level). The float rod's damping back to 0.55: at 0.7 a released tip no longer swung back past straight at all (RodBeamTests).
         /// A long float rod: slow, through action. A spinning rod for spoons and minnows: fast. A 9 ft fly rod for a 5-weight line: medium-fast.
         /// The swing is a measured rod's, scaled to the length as a blank of the same make is (1/L^1.5 with its weight).
         /// First swings: a fly rod's is about 2.65 Hz and rods lie between 2 and 6 (US patent 6,092,324); a 3.7 m carbon match rod about 2.5, droops
         /// 10 to 15 cm at the tip held level; a 2.1 m spinning rod about 5.5.
-        public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 0.9f, 0.006f, 0.03f * length, 0.7f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
-        public static Taper Lure(float length) => new(length, 0.33f, 5.5f * Mathf.Pow(2.1f / length, 1.5f), 2.0f, 0.02f, 0.04f * length, 0.4f);
+        public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 6, 0.006f, 0.03f * length, 0.55f, 0.3f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
+        public static Taper Lure(float length) => new(length, 0.33f, 5.5f * Mathf.Pow(2.1f / length, 1.5f), 3, 0.01f, 0.04f * length, 0.4f, 0.3f);
         public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.012f, 0.022f * length, 0.5f); // more than the others: at the stop the tip dips once and rests, it does not spring back up and lift the loop
     }
 
@@ -78,7 +84,7 @@ public class RodBeam
     public static float Stiffness(Taper t, float arc)
     {
         float u = Mathf.Clamp01((arc - t.free) / (t.length - t.free));
-        return Mathf.Exp(Mathf.Log(t.soft) * Mathf.Pow(u, t.action));
+        return Mathf.Exp(Mathf.Log(t.soft) * (t.through * u + (1 - t.through) * Mathf.Pow(u, t.action)));
     }
 
     /// Mass a metre at a place, against the butt's: a tenth of it at the tip, as a blank's wall and width both thin out (a quarter left the tip

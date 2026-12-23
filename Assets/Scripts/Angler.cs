@@ -473,7 +473,8 @@ public partial class Angler : MonoBehaviour
         lowered = Mathf.MoveTowards(lowered, resting ? 1 : 0, dt / (resting ? 0.8f : 0.15f));
         // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
         // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
-        lowered2 = Mathf.MoveTowards(lowered2, Mathf.Clamp01(running / 0.6f), dt / (running > 0.3f ? 0.6f : 1.5f));
+        // Fully down from 0.3 m/s of line going out: a 2 kg trout's rush is no faster, and at half down a run could not be told from holding.
+        lowered2 = Mathf.MoveTowards(lowered2, Mathf.Clamp01(running / 0.3f), dt / (running > 0.15f ? 0.6f : 1.5f));
         var straight = PoseRod(swing);
         // The blank is a beam the hand carries by the grip and the line pulls through the guides (RodBeam): it loads on a swing, bends deep with a fish, springs back.
         var beam = Beam();
@@ -485,6 +486,10 @@ public partial class Angler : MonoBehaviour
         beam.Carried = atTip ? Way == Tackle.Lure ? (Wooden ? 0.008f : 0.014f) : Ledger ? 0.03f : 0.015f : 0;
         var toward = Flying ? cast.Points[cast.Count - 1] - tip : Sim.Line.Length > 1 ? Sim.Line[1] - Sim.Line[0] : Vector3.zero;
         float newtons = Flying ? cast.Tension : Sim.Line.Length > 1 ? Mathf.Min(Sim.Tension, 25) : 0;
+        // A fish that holds and bores shakes its head against the line: slow, heavy nods through the tip, about one a second, none two alike.
+        // In a run it swims and pulls evenly, the drag gives, and the tip only stays down. Drawn on the rod, the fight's pull is the sim's.
+        holding = Mathf.MoveTowards(holding, Sim.Fish == FishState.Hooked && running < 0.08f && Sim.Tension > 2 ? 1 : 0, dt / 0.6f);
+        if (holding > 0 && !Flying) newtons *= 1 + 0.22f * holding * (Mathf.PerlinNoise(clock * 1.1f, 7.3f) * 2 - 1 + 0.5f * Mathf.Sin(clock * 6.3f) * Mathf.PerlinNoise(clock * 0.4f, 3.1f));
         // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
         float knock = Sim.Ledger && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
         newtons += 3 * knock;
@@ -597,7 +602,7 @@ public partial class Angler : MonoBehaviour
         bool fighting = Sim.Fish == FishState.Hooked;
         winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, Winding) / 0.7f : 0, quick);
         running = Mathf.Lerp(running, fighting ? Mathf.Max(0, paid / dt) : 0, quick);
-        LetRun = Mathf.MoveTowards(LetRun, Way == Tackle.Fly && !turned && running > 0.15f ? 1 : 0, dt / 0.2f);
+        LetRun = Mathf.MoveTowards(LetRun, !turned && running > 0.15f ? 1 : 0, dt / 0.2f); // off the handle as the drag gives, on any reel
         if (Way == Tackle.Fly)
         {
             spooled = Mathf.MoveTowards(spooled, Flying ? 0 : 1, dt / 0.4f);
@@ -1155,7 +1160,8 @@ public partial class Angler : MonoBehaviour
             cutWas = at;
             // A jump of the crossing from one point of the line to the next is not a movement.
             if (moved.magnitude < 0.3f) Cutting = moved.magnitude / dt;
-            if (Cutting > 0.6f && Sim.Tension > 1 && (cutIn -= dt) < 0)
+            // From a slow run on: the line slicing sideways is what tells a run from the bank, more than the fish's own speed (at 0.6 a 2 kg trout's rush showed nothing).
+            if (Cutting > 0.3f && Sim.Tension > 1 && (cutIn -= dt) < 0)
             {
                 cutIn = Random.Range(0.04f, 0.09f);
                 rings.Cut(at, moved.normalized, Mathf.Min(Cutting, 4), 1);
@@ -1268,12 +1274,13 @@ public partial class Angler : MonoBehaviour
         if (thrown && !splashed && Sim.Fish == FishState.None && Way != Tackle.Fly && walker)
         {
             var to = eye.InverseTransformPoint(Sim.FloatPosition);
-            if (to.z > 1) want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg - Lens.fieldOfView * 0.5f * 0.65f, 0, 18);
+            if (to.z > 1) want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg - Lens.fieldOfView * 0.5f * 0.65f, 0, 18 * Settings.HeadMovement); // the settings' head movement: off for one who gets sick of it
         }
         float next = Mathf.MoveTowards(eyeLifted, want, (want > eyeLifted ? 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }
+    float holding; // 0 to 1, how much the hooked fish holds and nods rather than runs
     float landing; // seconds the float is still coming up from its landing
     float eyeLifted; // degrees the eye is lifted after the flying float
 

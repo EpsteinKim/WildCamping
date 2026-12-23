@@ -272,6 +272,55 @@ public static partial class TackleCheck
         Debug.Log($"RODS fought each cell:{pulls}");
     });
 
+    /// The bend under a fish from the eye: rows float, lure, fly; columns 0.5, 2 and 5 kg trout 2.5 s into the fight, played right, and the 2 kg
+    /// one again from the side. One picture.
+    public static void RodBendEye() => Run("rods-bend", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 640, h = 360;
+        var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var side = new GameObject("Side camera").AddComponent<Camera>();
+        side.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (side.nearClipPlane, side.fieldOfView) = (0.05f, 55);
+        var ways = new[] { Tackle.Float, Tackle.Lure, Tackle.Fly };
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 4; col++)
+            {
+                float kg = col == 0 ? 0.5f : col == 2 ? 5 : 2;
+                UnityEngine.Random.InitState(3);
+                Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+                angler.TakeUp(ways[row], true);
+                for (int i = 0; i < 150; i++) Step();
+                if (ways[row] != Tackle.Fly)
+                {
+                    angler.Hold = true;
+                    for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                    angler.Hold = false;
+                    for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                    for (int i = 0; i < 60; i++) Step();
+                }
+                Hooked("무지개송어", kg, ways[row] != Tackle.Fly ? angler.Sim.FloatPosition + Vector3.down * 0.8f : shore + new Vector3(-14, -1, 1));
+                float hard = 0, soft = 9;
+                for (int i = 0; i < 150; i++) { (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f); angler.Reel = hard < 0.7f && soft > 0.7f; Step(); }
+                angler.Reel = false;
+                var c = cam;
+                if (col == 3) { var (at, look) = SideOf(1.5f); side.transform.SetPositionAndRotation(at, Quaternion.LookRotation(look - at)); c = side; }
+                c.targetTexture = small;
+                if (c == cam) c.fieldOfView = 60;
+                BodyCheck.Render(c, c == cam ? 8 : 2);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (2 - row) * h);
+                c.targetTexture = null;
+                Debug.Log($"RODS bend {ways[row]} {kg} kg: {angler.Sim.Fish}, pull {angler.Sim.Tension:0.0} N");
+            }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/bend.jpg", sheet.EncodeToJPG(88));
+        Object.DestroyImmediate(side.gameObject);
+        cam.targetTexture = rt;
+        cam.fieldOfView = 65;
+    });
+
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);

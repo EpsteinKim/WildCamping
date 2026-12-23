@@ -57,12 +57,56 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
-    /// Without fire or lamp: the water's edge from 10 m up the beach and the camp from the shore, at new moon and under closed cloud; the edge under a full moon.
+    /// As the player does it: at the lantern, then 13 m off.
+    static void LeaveLow()
+    {
+        Call(lantern, "Light", false);
+        player.transform.position = lantern.lantern.position + Vector3.left * 2; lantern.Tick(Dt, default);
+        player.transform.position = lantern.lantern.position + Vector3.left * 13; lantern.Tick(Dt, default);
+        if (!lantern.Low || Lamplight.At != null) throw new System.Exception("the lantern was not left low, or gathers fish");
+    }
+
+    /// From the fire into the dark at new moon, 2.5 m a second for 8 s, the eye opening at the game's own pace: no time passes here, so its way is reckoned as HDRP does it and the exposure set to it.
+    public static void Away()
+    {
+        Open("away", 24, m => m < 0.05f);
+        LeaveLow();
+        var hearth = Object.FindAnyObjectByType<Campfire>().transform.position;
+        var out_ = Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized;
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
+        float own = exposure.compensation.value, eye = 0, before = 0, at = 0;
+        foreach (float t in new[] { 0f, 1, 2, 4, 8 })
+        {
+            // At 0 s one still looks into the fire, then turns and goes.
+            var from = On(hearth + out_ * (2 + 2.5f * t));
+            Stand(from, Quaternion.LookRotation(t == 0 ? -out_ : out_).eulerAngles.y, 6);
+            exposure.compensation.value = own;
+            Shot("target");
+            float goal = Seen();
+            if (t == 0) eye = goal;
+            else for (float s = at; s < t; s += 0.02f) { float want = Mathf.Lerp(at == 0 ? goal : before, goal, (s - at) / (t - at)); eye += (want - eye) * (1 - Mathf.Pow(2, -0.02f * (want < eye ? exposure.adaptationSpeedLightToDark.value : exposure.adaptationSpeedDarkToLight.value))); }
+            (before, at) = (goal, t);
+            exposure.compensation.value = own + goal - eye;
+            Shot($"{t:0}s");
+            Debug.Log($"NIGHT away {t:0} s, {2 + 2.5f * t:0} m: the eye at {eye:0.0} EV on its way to {goal:0.0}, drawn at {Seen():0.0}");
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static float Seen()
+    {
+        float ev = float.NaN;
+        var eye = typeof(HDCamera).GetProperty("currentExposureTextures", Own)?.GetValue(HDCamera.GetOrCreate(cam)) is { } both ? both.GetType().GetField("current", Own).GetValue(both) as RTHandle : null;
+        if (eye != null) AsyncGPUReadback.Request(eye.rt, 0, TextureFormat.RGFloat, r => { if (!r.hasError) ev = r.GetData<Vector2>()[0].y; }).WaitForCompletion();
+        return ev;
+    }
+
+    /// Without fire, the lantern left low: the water's edge from 10 m up the beach and the camp from the shore, at new moon and under closed cloud; the edge under a full moon.
     public static void Edge()
     {
         Open("edge", 24, m => m < 0.05f);
         Object.FindAnyObjectByType<Campfire>().gameObject.SetActive(false);
-        Call(lantern, "Light", false);
+        LeaveLow();
         var day = Object.FindAnyObjectByType<Day>();
         foreach (var (name, hour, least, most, cloud) in new[] { ("edge-new", 24f, 0f, 0.05f, false), ("edge-cloud", 21.5f, 0f, 1f, true), ("edge-full", 24f, 0.93f, 1f, false) })
         {
@@ -334,10 +378,7 @@ public static class NightCheck
         File.WriteAllBytes($"{folder}/{moment}-{name}.png", picture.EncodeToPNG());
         // Lower half: how much of it a screen shows as plain black, and its middle grey.
         var low = picture.GetPixels32().Take(Wide * High / 2).Select(c => (c.r * 54 + c.g * 183 + c.b * 19) >> 8).OrderBy(v => v).ToArray();
-        float ev = float.NaN;
-        var eye = typeof(HDCamera).GetProperty("currentExposureTextures", Own)?.GetValue(HDCamera.GetOrCreate(cam)) is { } both ? both.GetType().GetField("current", Own).GetValue(both) as RTHandle : null;
-        if (eye != null) AsyncGPUReadback.Request(eye.rt, 0, TextureFormat.RGFloat, r => { if (!r.hasError) ev = r.GetData<Vector2>()[0].y; }).WaitForCompletion();
-        Debug.Log($"NIGHT {moment}-{name}: exposure {ev:0.0} EV, lower half {100f * low.Count(v => v < 8) / low.Length:0} % under 8 of 255, median {low[low.Length / 2]}, brightest tenth from {low[low.Length * 9 / 10]}");
+        Debug.Log($"NIGHT {moment}-{name}: exposure {Seen():0.0} EV, lower half {100f * low.Count(v => v < 8) / low.Length:0} % under 8 of 255, median {low[low.Length / 2]}, brightest tenth from {low[low.Length * 9 / 10]}");
         cam.targetTexture = null;
         Object.DestroyImmediate(plants);
         Object.DestroyImmediate(picture);

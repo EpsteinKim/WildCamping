@@ -19,7 +19,12 @@ public class Lantern : Chore
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
     public static readonly Vector3 Aboard = new(0, 0.21f, -1.5f);
 
-    [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard; }
+    /// Whoever leaves the camp towards evening leaves the lantern burning low, to find the way back by. It gathers no fish (Lamplight) and goes out at sunrise.
+    public bool Low { get; private set; }
+    const float Turned = 0.15f; // the share of its light that is left
+    bool near, refused; // the player was at it; and put it out by hand this night, which holds
+
+    [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard, low; }
 
     bool carried, was;
     Transform ashore; // what it belongs to while it is not in the boat
@@ -51,6 +56,7 @@ public class Lantern : Chore
             // Set down on the gravel in the plunge pool, which is gone since 2026-12-22, it would hang over deep water out of reach: back to the first camp.
             if (!camper.Within(s.at) || Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
             if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
+            Low = s.low; // after Drop, which clears it with a flame that is out
             Light(s.lit);
         }, s => { s.at = Land.At(s.at, camper.ground); return s; });
     }
@@ -59,17 +65,18 @@ public class Lantern : Chore
     {
         // Saved while carried, it stands where the player stood.
         var at = carried ? new Vector3(transform.position.x, camper.ground.SampleHeight(transform.position) + camper.ground.transform.position.y, transform.position.z) : lantern.position;
-        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled };
+        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled, low = Low };
     }
 
     void Light(bool on)
     {
         flame.enabled = on;
         flame.transform.GetChild(0).gameObject.SetActive(on);
-        flame.intensity = carried ? Carried : Standing;
+        Low &= on && !carried && !boat;
+        flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        beam.intensity = boat ? InBoat : Beam; // there the hands are close before it
+        beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
     }
@@ -117,6 +124,24 @@ public class Lantern : Chore
         Light(flame.enabled);
     }
 
+    void Leave()
+    {
+        bool evening = Day.IsNight || Day.Hour > 16.5f;
+        if (!evening)
+        {
+            refused = false;
+            if (Low) Light(false);
+        }
+        float away = Vector3.Distance(transform.position, lantern.position);
+        if (away < 8) near = true;
+        if (away < 12 || !near) return;
+        near = false;
+        if (!evening || refused || boat || flame.enabled || Vector3.Distance(lantern.position, camper.fire.transform.position) > 15) return;
+        Low = true;
+        Light(true);
+        Hint.Say("야영지에 등불을 낮게 켜 두었습니다. 어두워지면 그 불빛을 보고 돌아오세요");
+    }
+
     public override string Offer(CampSpot spot)
     {
         if (!carried) return Is(spot, CampSpot.Kind.Lantern) ? "E  등불 들기" : "";
@@ -153,12 +178,12 @@ public class Lantern : Chore
     {
         bool click = press.hold && !was;
         was = press.hold;
-        if (!carried) return;
+        if (!carried) { Leave(); return; }
         held += dt;
         reach = Mathf.Min(1, reach + dt / 0.6f);
         onHandle.Closed = reach;
         camper.Held[0] = onHandle;
-        if (click && grip.There) { Light(!flame.enabled); Lit?.Invoke(flame.enabled); held = 0; }
+        if (click && grip.There) { Light(!flame.enabled); Lit?.Invoke(flame.enabled); held = 0; refused = !flame.enabled; }
 
         // A pendulum pushed by every change of pace and by each step.
         var speed = dt > 0 ? (transform.position - before) / dt : Vector3.zero;

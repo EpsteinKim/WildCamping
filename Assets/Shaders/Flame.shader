@@ -17,6 +17,7 @@ Shader "WildCamping/Flame"
 
         float4 _Box;   // xyz: metres
         float4 _Fire;  // x: flame 0..1.4, y: coals 0..1.2, zw: metres the top leans per metre of height
+        float4 _Held;  // a fish held in the fire (Camper): xyz its middle in the world, w its reach; 0 for none
         struct Corner { float4 at : SV_POSITION; float3 world : TEXCOORD0; };
         Corner Vert(float3 p : POSITION)
         {
@@ -51,7 +52,7 @@ Shader "WildCamping/Flame"
             Blend One OneMinusSrcAlpha
 
             HLSLPROGRAM
-            float2 Sample(float3 p, float tall)
+            float2 Sample(float3 p, float tall, float top)
             {
                 float y = p.y / tall;
                 p.xz -= _Fire.zw * p.y * (0.4 + 0.6 * y);
@@ -66,11 +67,13 @@ Shader "WildCamping/Flame"
                 float wide = 0.115 + 0.12 * saturate(_Fire.x);
                 float body = 1 - around / (wide * (1.25 - 0.85 * saturate(y))) ;
                 float torn = Grain(q * float3(2.6, 1.5, 2.6)) * 0.65 + Grain(q * float3(5.6, 3.1, 5.6) + 0.4) * 0.35;
-                float d = min(body * 1.5, 1.15 * reach - y) + (torn - 0.62) * (0.5 + 0.9 * y);
+                float d = min(body * 1.5, 1.15 * reach - y) + (torn - 0.62) * (0.5 + 0.45 * y);
                 float dense = saturate(d * 4.5);
                 // Burning gas is thin in the middle of a tongue and bright at its skin.
                 dense *= 1 - 0.55 * saturate(d * 1.6 - 0.35);
                 dense *= smoothstep(0, 0.1, p.y + 0.03);
+                // Thinning out well below the top of the box, so no tongue is cut off straight.
+                dense *= 1 - smoothstep(top * 0.62, top, p.y); // edges in rising order: Metal leaves the other way undefined
                 float heat = saturate(0.5 + d * 0.95 - y * 0.42 + (torn - 0.5) * 0.35);
                 return float2(dense, heat);
             }
@@ -78,20 +81,25 @@ Shader "WildCamping/Flame"
             float4 Frag(Corner i) : SV_Target
             {
                 if (_Fire.x < 0.005) discard;
-                float tall = 0.26 + 0.5 * _Fire.x;
+                // Lower while something grills before it (Camper), so it stands behind the fish and not over it.
+                float tall = (0.26 + 0.5 * _Fire.x) * (_Held.w > 0 ? 0.72 : 1), top = min(tall * 1.15, _Box.y);
                 float3 from, ray; float near, far;
-                if (!Enter(i, min(tall * 1.15, _Box.y), from, ray, near, far)) discard;
+                if (!Enter(i, top, from, ray, near, far)) discard;
                 const int steps = 30;
                 float stride = (far - near) / steps, t = near + stride * InterleavedGradientNoise(i.at.xy, _FrameCount % 16);
                 float3 light = 0; float clear = 1;
+                float3 eyeAt = GetAbsolutePositionWS(GetCurrentViewPosition());
                 for (int n = 0; n < steps; n++, t += stride)
                 {
-                    float2 s = Sample(from + ray * t, tall);
+                    float2 s = Sample(from + ray * t, tall, top);
+                    // The flames part round a fish held in them, as they do round anything put into a fire: so it is seen in them.
+                    if (_Held.w > 0) s.x *= smoothstep(0.45, 1.0, length(eyeAt + ray * t - _Held.xyz) / _Held.w);
                     float amount = s.x * stride * 7.5 * saturate(_Fire.x * 4);
-                    light += clear * amount * Glow(s.y);
+                    light += clear * amount * Glow(s.y * 0.85);
                     clear *= exp(-amount * 0.35);
                 }
-                return float4(light * Shown(26000), (1 - clear) * 0.35);
+                // Bright enough to light the night, not so bright that its heart burns out white: yellow and orange with its tongues still drawn.
+                return float4(light * Shown(26000) * (_Held.w > 0 ? 0.32 : 0.6), (1 - clear) * 0.35);
             }
             ENDHLSL
         }

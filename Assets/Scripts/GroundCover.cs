@@ -10,6 +10,9 @@ public class GroundCover : MonoBehaviour
 
     public Terrain ground;
     public Plant[] plants;
+    /// Half metres of the map, x and z, that feet have worn bare: nothing grows there. PlacesBuilder lays the paths.
+    public Vector2Int[] trodden = { };
+    HashSet<Vector2Int> bare;
     /// Metres of grass around the camera.
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
@@ -124,6 +127,7 @@ public class GroundCover : MonoBehaviour
     {
         var data = ground.terrainData;
         var origin = ground.transform.position;
+        bare ??= new(trodden);
         var rng = new System.Random(key.x * 73856093 ^ key.y * 19349663);
         float R() => (float)rng.NextDouble();
         var lists = new List<Matrix4x4>[plants.Length];
@@ -154,6 +158,7 @@ public class GroundCover : MonoBehaviour
                 }
                 var up = data.GetInterpolatedNormal(u, v);
                 if (kind < 0 || up.y < 0.8f) continue;
+                if (bare.Contains(Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2))) continue;
                 float y = data.GetInterpolatedHeight(u, v) + origin.y;
                 if (y < -0.02f) continue; // the mud of the lake is painted like the floor of the wood, but no fern grows there
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y);

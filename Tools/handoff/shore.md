@@ -63,3 +63,23 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - One picture of cork serves all grips by the place along the rod: hands have soiled it round z 0.14, -0.12, 0.05 and 0.24.
 - More pictures: `RodCheck.Evening` (19 h), `.Night` (lantern at the feet), `.Rest` (laid on the bank, near and far model).
 - Weak: frame time not measured (28 to 40 thousand triangles a rod near, 3 to 5 thousand far). At 19 h against the light the rod in the hand is nearly a silhouette. Not seen: with hands on it, moving; the left hand holding it at the landing.
+
+# Night and dusk (branch night-1223)
+
+`Tools/unity.sh NightCheck.<Dusk|Late|Cloud|Moon|Dark|Dawn|Lamp> "NIGHT SEEN"`: 2560 x 1440 at the game's lens, one moment a run, Logs/night/NN; the log says how much of the lower half is under 8 of 255. Strips now against new: Logs/night/strips (left column now). In the "now" camp pictures the white pillar is the check's own fault (smoke still lit by the evening sun).
+
+- Day.cs: at night the exposure sits half a stop higher (compensation -0.5, was -1; 0.3 darker under cloud) and the sky's light on the ground counts 9.1, was 5.1. In twilight (sun 1 to 16 degrees down) half a stop more and a cool filter: HDRP's twilight is brown.
+- Lantern: `beam` is now a point light with a cube cookie made in Lantern.Spread, dim downwards so that the ground is even to some 5 m; it burns while the lantern stands (0.6 m over the flame) as well as in the hand, where none goes back to the arm. The flame's own light is 3 cd, was 14: it burnt hand and sleeve.
+- The lantern goes in the boat: E with it in hand, looking at the boat or sitting in it, puts it on the thwart behind the rower; it rides along and is saved so (`aboard`). There Lamplight.At is null, so no fish gather and no bite changes.
+- Smoke.shader: what the fire lights stays orange and under half of white.
+- The float's tip is 5 x 10 pixels at 15 m and reads at every hour: nothing changed. The bell rod's bead is 2 to 3 pixels at 14 m: asked of method (AnglerTackle.Rest, clamp 4 to 8).
+
+Look for in the built game: the lantern into the boat and out (E looking back at the thwart), rowing off with it, a save made there; walking with it uphill and among trees; the eye opening after the fire; frame time with the lantern standing (one more light without shadows, nothing measured).
+
+## Water and sky at dusk and by night (branch night-1223, after the restart)
+- The white water, the bright bands at the screen's edges and the black hands of Logs/walk/17/55-dusk and 56-night were faults of the picture, not of the game: HDRP draws the sky that lights and is mirrored anew every half second of play, and outside play mode no time passes, so noon's sky lay in the water at dusk and the eye closed against it. `BodyCheck.Render` now asks for the sky before every render, so every check that uses it follows Day.Show. `WalkCheck.Shot` also takes the mirror and a settled exposure.
+- `MirrorBuilder.Take` now works for several hours in one run: a face a render, readbacks waited for, all six faces twice.
+- In the game a smaller form of it was real (read from HDRP's code, `SetupAmbientProbe`, not seen in play): a face is lit with the sky light of the time it was last drawn. After more than 0.2 h without a picture (out of the woods to the lake at dusk) the first one showed old, too bright land and mist for 5 s. `Mirror` draws twice then and shows only the second.
+- Day.cs: + 3 x twilight on the indirect light; the moon's glint off while less than 8 % of it is lit; closed cloud by night is grey (moon colour) and sinks to 500 m, never nearer than 350 m above the eye.
+- `Tools/unity.sh NightCheck.Water "NIGHT SEEN"`: one place at noon, dusk, clear, moonless and overcast night in one run.
+- Rods: Tools/make_rods.py already takes off unseen faces and empty faces and mends the UVs (in quick builds check_asset passed for all three at 34.3k, 30.7k and 24.6k triangles; thinned further since, not built). Assets/Art/Rods is still the old bake: bake again through Tools/blender.sh once `method` is done with the bend.

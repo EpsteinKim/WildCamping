@@ -15,14 +15,14 @@ public static class TarnRock
 
     // ---------------------------------------------------------------- the peaks
 
-    const int PX = -768, PZ = 1536, N = 513; // metres; a metre a sample
+    const int FX = -768, FZ = 1536, N = 513; // metres; a metre a sample. On the first land, which the noise goes by
+    static readonly int PX = FX + (int)Land.North.x, PZ = FZ + (int)Land.North.y;
 
     /// Wears the old blunt teeth west and north of the tarn down to ridges and gullies, as Landscape.Valleys does with the mountains further off, which it runs into.
     public static void Peaks(TerrainData data, Vector3[] path)
     {
         int x0 = PX + (int)(Landscape.Size / 2), z0 = PZ + (int)(Landscape.Size / 2);
         var h = data.GetHeights(x0, z0, N, N);
-        var wide = Landscape.Blur(h, 50);
         var free = new float[N, N];
         Parallel.For(0, N, j =>
         {
@@ -32,9 +32,35 @@ public static class TarnRock
                 float apart = 99;
                 foreach (var s in path) if (Mathf.Abs(s.x - p.x) < 60 && Mathf.Abs(s.z - p.y) < 60) apart = Mathf.Min(apart, (new Vector2(s.x, s.z) - p).magnitude);
                 // The climb has cut its own ground in the east, and in the west and south the mountain is worn already or leads to the hut.
-                free[j, i] = Soft(28, 62, Tarn.Out(p)) * Soft(22, 50, apart) * Soft(-296, -335, p.x) * Soft(PX + 2, PX + 120, p.x) * Soft(PZ + 2, PZ + 90, p.y);
+                free[j, i] = Soft(28, 62, Tarn.Out(p)) * Soft(22, 50, apart) * Soft(FX + 472 + Land.North.x, FX + 433 + Land.North.x, p.x) * Soft(PX + 2, PX + 120, p.x) * Soft(PZ + 2, PZ + 90, p.y);
             }
         });
+        Worn(h, free);
+        // The rock behind the water was fitted to mountains that wear down together with the first land around them. On its piece the ground is theirs.
+        if (Land.First != null)
+        {
+            var old = data.GetHeights(x0, z0, N, N);
+            float Share(int j, int i) => Land.Northern(new Vector2(PX + i, PZ + j));
+            Parallel.For(0, N, j =>
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    int half = (int)Landscape.Size / 2, x = FX + i + half, z = FZ + j + half, last = Land.First.GetLength(0) - 1;
+                    float There(int a, int b) => Land.First[Mathf.Min(b, last), Mathf.Min(a, last)];
+                    float first = (There(x / 2, z / 2) + There((x + 1) / 2, z / 2) + There(x / 2, (z + 1) / 2) + There((x + 1) / 2, (z + 1) / 2)) / 4;
+                    old[j, i] = Mathf.Lerp(first, old[j, i], Share(j, i));
+                }
+            });
+            Worn(old, free);
+            Parallel.For(0, N, j => { for (int i = 0; i < N; i++) h[j, i] = Mathf.Lerp(h[j, i], old[j, i], Share(j, i)); });
+        }
+        data.SetHeights(x0, z0, h);
+        Snow(data, free);
+    }
+
+    static void Worn(float[,] h, float[,] free)
+    {
+        var wide = Landscape.Blur(h, 50);
         float[,] made = null;
         for (int cell = 8; cell >= 2; cell /= 2)
         {
@@ -44,7 +70,7 @@ public static class TarnRock
                 for (int x = 0; x < m; x++)
                 {
                     int i = z * m + x;
-                    float px = PX + x * cell, pz = PZ + z * cell, was = Up(h[z * cell, x * cell]), mass = Up(wide[z * cell, x * cell]);
+                    float px = FX + x * cell, pz = FZ + z * cell, was = Up(h[z * cell, x * cell]), mass = Up(wide[z * cell, x * cell]);
                     share[i] = free[z * cell, x * cell];
                     goal[i] = mass + 70 + (Noise(px / 170, pz / 170, 3) - 0.5f) * 230 + (Noise(px / 60, pz / 60, 13) - 0.5f) * 70;
                     if (goal[i] > 1080) goal[i] = 1080 + (goal[i] - 1080) * 0.25f; // the summit stays the highest
@@ -73,8 +99,6 @@ public static class TarnRock
                 h[j, i] = Mathf.Lerp(h[j, i], Down(y), free[j, i]);
             }
         });
-        data.SetHeights(x0, z0, h);
-        Snow(data, free);
     }
 
     public static float Up(float h) => h * Landscape.Height + Landscape.Bottom;
@@ -83,6 +107,7 @@ public static class TarnRock
     /// What hard and soft beds and joints add to an even slope of rock, in metres: steps that stand out, ribs and notches.
     public static float Beds(Vector2 p, float y)
     {
+        p -= Land.North;
         float bed = (y + p.x * 0.16f + p.y * 0.07f + (Noise(p.x / 23, p.y / 23, 80) - 0.5f) * 8) / 5.2f, f = bed - Mathf.Floor(bed);
         return (Soft(0.28f, 0.72f, f) - f) * 5.2f * 0.75f + (Noise(p.x / 11, p.y / 11, 30) - 0.5f) * 5 + (Noise(p.x / 4.3f, p.y / 4.3f, 50) - 0.5f) * 2;
     }
@@ -102,13 +127,13 @@ public static class TarnRock
                 int x = Mathf.Clamp(i * per + 1, 2, N - 3), z = Mathf.Clamp(j * per + 1, 2, N - 3);
                 float mine = free[z, x];
                 if (mine == 0) continue;
-                float y = Up(h[z, x]), patch = Noise((PX + x) / 13f, (PZ + z) / 13f, 60);
+                float y = Up(h[z, x]), patch = Noise((FX + x) / 13f, (FZ + z) / 13f, 60);
                 var rise = new Vector2(Up(h[z, x + 2]) - Up(h[z, x - 2]), Up(h[z + 2, x]) - Up(h[z - 2, x])) / 4;
                 float slope = rise.magnitude, hollow = Up(smooth[z, x]) - y;
                 var down = -rise / Mathf.Max(slope, 0.01f);
                 float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) - down.y * 100 - Vector2.Dot(down, wind) * 45;
                 float snow = Soft(line - 70, line + 130, y) * (1 - 0.88f * Soft(0.9f, 1.6f, slope - Mathf.Clamp(hollow * 0.02f, 0, 0.5f)));
-                float scree = (1 - snow) * Soft(0.95f, 0.7f, slope) * 0.7f, rock = 1 - snow - scree, strata = Soft(0.25f, 0.75f, Noise((PX + x) / 37f, y / 14 + (PZ + z) / 60f, 70));
+                float scree = (1 - snow) * Soft(0.95f, 0.7f, slope) * 0.7f, rock = 1 - snow - scree, strata = Soft(0.25f, 0.75f, Noise((FX + x) / 37f, y / 14 + (FZ + z) / 60f, 70));
                 for (int l = 0; l < paint.GetLength(2); l++)
                     paint[j, i, l] = Mathf.Lerp(paint[j, i, l], l switch { 2 => rock * (1 - strata), 3 => scree, 4 => snow, 5 => rock * strata, _ => 0 }, mine);
             }

@@ -640,7 +640,7 @@ public static class InputPlay
         {
             FindAnyObjectByType<Day>().Show(24 + 11);
             // Accepted there in the editor (TackleCheck.MendStands, MendRoll).
-            var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f);
+            var stand = new Vector3(1017.99f + Land.Stream.x, 0, -801.52f + Land.Stream.y); var way = new Vector3(-0.326f, 0, -0.945f);
             var to = stand + way * 11; to.y = Brook.Level(to) + 0.6f;
             yield return Go(stand, to);
             Expect(angler.Change(Tackle.Fly), $"the fly rod in the hand, at {player.transform.position}");

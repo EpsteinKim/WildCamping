@@ -1,0 +1,230 @@
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object = UnityEngine.Object;
+
+/// Dusk and night as the player sees them, 2560 x 1440 at the game's lens, without play mode, in Logs/night/<NN>. The scene is not saved.
+/// Tools/unity.sh NightCheck.Dusk "NIGHT SEEN": from the shore, the camp, the way to the brook and the boat. Late and Cloud (21:30), Moon and Dark (24:00), Dawn (04:30).
+/// NightCheck.Lamp: with the lantern at the feet, in the hand and in the boat, then the float and the bell rod's tip 15 m off, on the darkest clear night.
+public static class NightCheck
+{
+    const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+    const float Dt = 1 / 60f;
+    const int Wide = 2560, High = 1440;
+    static Camera cam;
+    static GameObject player;
+    static Terrain ground;
+    static Angler angler;
+    static Hands hands;
+    static Lantern lantern;
+    static Boat boat;
+    static Camper camper;
+    static Shallows shallows;
+    static string folder, moment;
+    static Vector3 home, shore;
+
+    public static void Dusk() => Hour("1930", 19.5f, m => m is > 0.4f and < 0.75f);
+    public static void Late() => Hour("2130", 21.5f, m => m is > 0.4f and < 0.75f);
+    public static void Moon() => Hour("2400-moon", 24, m => m is > 0.45f and < 0.8f);
+    public static void Dark() => Hour("2400-dark", 24, m => m < 0.05f);
+    public static void Cloud() => Hour("2130-cloud", 21.5f, _ => true, true);
+    public static void Dawn() => Hour("0430", 28.5f, m => m is > 0.4f and < 0.75f);
+
+    /// One place at noon, dusk, clear and overcast night.
+    public static void Water()
+    {
+        Open("water-1230", 12.5f, _ => true);
+        AtShore(); Cast(15);
+        Call(angler, "NewRig");
+        for (int i = 0; i < 60; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        Shot("shore");
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var (name, hour, cloud) in new[] { ("water-1924", 19.4f, false), ("water-2230", 22.5f, false), ("water-2230-dark", 22.5f, false), ("water-2130-cloud", 21.5f, true) })
+        {
+            moment = name;
+            double clock = When(hour, m => name.EndsWith("dark") ? m < 0.05f : cloud || m is > 0.4f and < 0.75f, cloud);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            Shot("shore");
+            if (name.EndsWith("dark")) { player.transform.rotation = Quaternion.Euler(0, -115, 0); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Shot("moon"); AtShore(); }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
+
+    static void Hour(string name, float hour, System.Func<float, bool> moon, bool cloud = false)
+    {
+        Open(name, hour, moon, cloud);
+        AtShore(); Cast(15); Shot("shore");
+        AtCamp(); Shot("camp");
+        OnTheWay(); Shot("way");
+        InBoat(); Shot("boat");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    public static void Lamp()
+    {
+        Open("lamp", 24, m => m < 0.05f);
+        AtShore();
+        Put(On(player.transform.position + new Vector3(0.35f, 0, -0.75f)), 0);
+        cam.transform.localRotation = Quaternion.Euler(16, 0, 0);
+        Call(player.GetComponent<LampOnWater>(), "Update");
+        Shot("lamp-feet");
+        player.GetComponent<LampOnWater>().glow.enabled = false;
+        OnTheWay();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        lantern.lantern.position = cam.transform.TransformPoint(0, -1, 0.6f);
+        lantern.Use(lantern.lantern.GetComponent<CampSpot>());
+        for (int i = 0; i < 90; i++) { lantern.Tick(Dt, default); hands.Draw(Dt); }
+        Shot("lamp-hand");
+        angler.enabled = true;
+        Call(angler, "Stow", true);
+        camper.Held[0] = null;
+        InBoat();
+        Call(lantern, "Board", boat);
+        Shot("lamp-boat");
+        Call(lantern, "Light", false);
+        // The ledger rod laid on its rest, from 12 m up the bank: only its tip tells of a bite.
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
+        Call(angler, "NewRig");
+        AtShore(); Cast(15); Call(angler, "Lay");
+        for (int i = 0; i < 120; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        Stand(On(shore + Vector3.right * 12), -90, 4);
+        Debug.Log($"NIGHT bell rod laid {angler.Laid}, its bead {(typeof(Angler).GetField("bead", Own).GetValue(angler) as Transform)?.position} from the eye at {cam.transform.position}");
+        Shot("bell");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    static Vector3 On(Vector3 p) => new(p.x, Mathf.Max(Ground(p), Physics.Raycast(new Vector3(p.x, Ground(p) + 1.2f, p.z), Vector3.down, out var hit, 1.3f) && hit.collider.gameObject != player ? hit.point.y : -99), p.z);
+    static void Set(object on, string field, object to) => on.GetType().GetField(field, Own).SetValue(on, to);
+    static void Call(object on, string what, params object[] with) => on.GetType().GetMethod(what, Own).Invoke(on, with);
+
+    static void Open(string name, float hour, System.Func<float, bool> moon, bool cloud = false)
+    {
+        moment = name;
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        player = GameObject.Find("Player");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        (cam, angler, hands, lantern) = (Camera.main, player.GetComponent<Angler>(), player.GetComponent<Hands>(), player.GetComponent<Lantern>());
+        (boat, shallows) = (Object.FindAnyObjectByType<Boat>(), Object.FindAnyObjectByType<Shallows>());
+        double clock = When(hour, moon, cloud);
+        Save.Clock = () => clock;
+        Wildlife.Hour = () => (float)(clock % 24);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        shallows.Sow();
+        angler.bot = true;
+        Object.FindAnyObjectByType<Wildlife>().Begin();
+        Call(angler, "Start");
+        hands.Setup();
+        camper = player.GetComponent<Camper>();
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
+        foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
+        if (lantern.beam.type != LightType.Point) lantern.beam.type = LightType.Point; // the saved scene may be older than CampLifeBuilder
+        camper.Begin();
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        fire.Begin();
+        fire.Light();
+        for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f);
+        foreach (var smoke in new[] { fire.smoke, fire.sparks }) smoke.Simulate(6, true, true);
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        fire.Tick(0.1f); // the smoke takes the sun's light as it is now
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
+        exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
+        if (Object.FindAnyObjectByType<GroundCover>() is { } cover) Call(cover, "Start");
+        home = shore = player.transform.position;
+        while (Ground(shore) > -0.1f) shore.x -= 0.2f;
+        int n = 1;
+        string last = Directory.Exists("Logs/night") ? Directory.GetDirectories("Logs/night", "??").OrderBy(f => f).LastOrDefault() : null;
+        // Runs of different moments share a folder until one of them comes again.
+        if (last != null) { n = int.Parse(Path.GetFileName(last)); if (Directory.GetFiles(last, name + "*").Length > 0) n++; }
+        Directory.CreateDirectory(folder = $"Logs/night/{n:00}");
+        float lit = global::Moon.Lit(clock);
+        Debug.Log($"NIGHT {name}: clock {clock}, moon lit {lit:0.00} up {cam && Object.FindAnyObjectByType<Day>().moon.gameObject.activeInHierarchy}, weather sun {Weather.Now.Sun:0.000}, lens {Settings.Now.fieldOfView}");
+    }
+
+    static void Stand(Vector3 feet, float yaw, float pitch)
+    {
+        player.transform.SetPositionAndRotation(feet, Quaternion.Euler(0, yaw, 0));
+        cam.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        Physics.SyncTransforms();
+        for (int i = 0; i < 90; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+    }
+
+    static void AtShore() { var p = shore; p.y = Ground(p); Stand(p, -90, 8); }
+
+    static void AtCamp()
+    {
+        Call(angler, "NewRig");
+        var hearth = Object.FindAnyObjectByType<Campfire>().transform.position;
+        Call(lantern, "Light", true);
+        var way = home - hearth; way.y = 0;
+        var from = On(hearth + way.normalized * 7.5f);
+        Stand(from, Quaternion.LookRotation(hearth - from).eulerAngles.y, 6);
+    }
+
+    /// Half way between the camp and the brook, towards the brook, without a light.
+    static void OnTheWay()
+    {
+        Call(lantern, "Light", false);
+        var flat = new Vector2(home.x, home.z);
+        var brook = Brook.Down.OrderBy(k => (k.at - flat).sqrMagnitude).First().at;
+        var from = On(new Vector3((flat.x + brook.x) / 2, 0, (flat.y + brook.y) / 2));
+        Debug.Log($"NIGHT the brook is {(brook - flat).magnitude:0} m from the camp");
+        Stand(from, Quaternion.LookRotation(new Vector3(brook.x - from.x, 0, brook.y - from.z)).eulerAngles.y, 8);
+    }
+
+    /// Seated 25 m out, looking along the shore.
+    static void InBoat()
+    {
+        boat.transform.SetPositionAndRotation(new Vector3(shore.x - 25, 0, shore.z), Quaternion.Euler(0, -50, 0));
+        var seat = boat.transform.TransformPoint(new Vector3(0, 0.94f, -0.03f)); // Rower.Seat
+        Stand(seat - cam.transform.localPosition, -50, 14);
+    }
+
+    static void Put(Vector3 at, float yaw) { lantern.lantern.SetPositionAndRotation(at, Quaternion.Euler(0, player.transform.eulerAngles.y + 20, 0)); Call(lantern, "Light", true); }
+
+    static void Cast(float far)
+    {
+        // A throw that comes down about there.
+        float v = Mathf.Sqrt(far * 9.81f);
+        angler.Sim.Cast(new Vector3(-v * 0.72f, v * 0.6f, 0)); Set(angler, "thrown", true); Set(angler, "splashed", true);
+        for (int i = 0; i < 60 * 8; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        Debug.Log($"NIGHT float {Vector3.Distance(angler.Sim.FloatPosition, cam.transform.position):0.0} m off");
+    }
+
+    static void Shot(string name)
+    {
+        var rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, Settings.Now.fieldOfView, 0.05f);
+        var feet = player.transform.position;
+        Shader.SetGlobalVector("_Walker", new Vector4(feet.x, feet.y, feet.z, 55));
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Fog fog);
+        Heights.Sea(fog, cam.transform.position.y);
+        MirrorBuilder.Take(cam);
+        var plants = ShallowsCheck.Plant(shallows, cam.transform.position);
+        for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+        BodyCheck.Render(cam, 14);
+        RenderTexture.active = rt;
+        var picture = new Texture2D(Wide, High, TextureFormat.RGB24, false);
+        picture.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/{moment}-{name}.png", picture.EncodeToPNG());
+        // Lower half: how much of it a screen shows as plain black, and its middle grey.
+        var low = picture.GetPixels32().Take(Wide * High / 2).Select(c => (c.r * 54 + c.g * 183 + c.b * 19) >> 8).OrderBy(v => v).ToArray();
+        float ev = float.NaN;
+        var eye = typeof(HDCamera).GetProperty("currentExposureTextures", Own)?.GetValue(HDCamera.GetOrCreate(cam)) is { } both ? both.GetType().GetField("current", Own).GetValue(both) as RTHandle : null;
+        if (eye != null) AsyncGPUReadback.Request(eye.rt, 0, TextureFormat.RGFloat, r => { if (!r.hasError) ev = r.GetData<Vector2>()[0].y; }).WaitForCompletion();
+        Debug.Log($"NIGHT {moment}-{name}: exposure {ev:0.0} EV, lower half {100f * low.Count(v => v < 8) / low.Length:0} % under 8 of 255, median {low[low.Length / 2]}, brightest tenth from {low[low.Length * 9 / 10]}");
+        cam.targetTexture = null;
+        Object.DestroyImmediate(plants);
+        Object.DestroyImmediate(picture);
+        rt.Release();
+    }
+}

@@ -17,6 +17,7 @@ public class FishingTests
         public Func<float, float> Water = _ => 0;
         public Action EachFrame = () => { };
         public float Reel;
+        bool lets; // go of the handle while a fish runs, as one has to
         readonly int fps;
         int frame;
         Vector3 lastFloat, lastHook, lastFish;
@@ -37,8 +38,9 @@ public class FishingTests
             for (int end = frame + Mathf.RoundToInt(seconds * fps); frame < end;)
             {
                 if (frame % (fps / 30) == 0 && until != null && until()) return;
+                if (frame % (fps / 30) == 0) lets = Sim.Fish == FishState.Hooked && Reel > 0 && Sim.Tension > 7;
                 frame++;
-                Sim.Tick(1f / fps, Rod(Now), Water(Now), Reel);
+                Sim.Tick(1f / fps, Rod(Now), Water(Now), lets ? 0 : Reel);
                 CheckSane();
                 EachFrame();
             }
@@ -295,6 +297,27 @@ public class FishingTests
         Assert.That(a.Sim.LineBroken, Is.False);
         Assert.That(most, Is.EqualTo(a.Sim.Drag).Within(0.01f));
         Assert.That(a.Sim.LineLength, Is.GreaterThan(before + 1));
+    }
+
+    [Test]
+    public void WindingAgainstABigFishThatRunsCostsTheLineAndLettingGoSavesIt()
+    {
+        // One that never lets go, and one that does when the line is heard to sing.
+        FishingSim Fight(float kg, bool heeds)
+        {
+            var sim = new FishingSim(Tip, 0, 3) { Bottom = 3 };
+            sim.Hook(new Vector3(1, -0.6f, 15), kg, kg * 10);
+            float rest = 0;
+            for (int i = 0; i < 120 * 60 && sim.Fish == FishState.Hooked; i++)
+            {
+                if (heeds && sim.Tension > 0.8f * sim.BreakingLoad) rest = 1.2f;
+                sim.Tick(1 / 60f, Tip, 0, (rest -= 1 / 60f) > 0 ? 0 : 0.95f);
+            }
+            return sim;
+        }
+        Assert.That(Fight(2, false).LineBroken, Is.True);
+        Assert.That(Fight(2, true).Fish, Is.EqualTo(FishState.Landed));
+        Assert.That(Fight(0.4f, false).Fish, Is.EqualTo(FishState.Landed), "a small one may be wound in as anyone would");
     }
 
     [Test]

@@ -2,6 +2,12 @@
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
+## 2026-12-23 17:02 맥이 멈췄다 다시 켜짐
+블렌더 14개가 46 GB를 잡아(메모리는 24 GB) 커널 패닉. 지금은 블렌더를 `Tools/blender.sh`로만 켜고, 주 세션이 `Tools/memory.sh`와 `Tools/hide.sh`를 뒤에서 켜 둔다. /private/tmp는 비워졌다.
+담당은 이름으로 깨워지지 않고 번호로 깨워진다(SendMessage의 to). 18시 앞에 일하는 여덟: 손 a07abb83ffbe677b3, 낚싯대 amethod-b78fd99d25289e7e, 안내와 날벌레 anotebook-ca2c955b22fcff41, 굽기 afish-aeb63dfdeb039286, 맵 amap-d444e10f1864d372, 야영지 에셋 acamp-art-e9da86c7a217f4a6(camp-art-1223), 물고기 에셋 afish-art-3726de7f3ee9d9a9(fish-art-1223), 밤과 물빛 ashore-72e08042e1f52379(night-1223).
+앞의 것이 끝나면 깨울 둘: 나무 aforest-art-c603f79f7226b931(forest-art-1223, 개울가 오리나무부터), 바위 areview-e33377c5197fb61c(rock-art-1223, 새 땅에서 RockScan.Build 한 번).
+그 뒤 이 맥의 integrate에만 합친 것(빌드로는 확인 안 함): 굽기 ac5314d7, 싸움 규칙 41f09f6d(달아날 때 감으면 줄이 끊어진다, 따로 되돌릴 수 있음), 안내 글씨와 줄 우는 소리 47f73c7c, 플라이 c4cce30b, 새 땅과 개울 c034fa19. 새 땅은 세계를 다시 지어야 맞고, 빌드 때 old-save로 옛 저장이 옮겨지는지 꼭 본다.
+
 ## 지금 멈춘 자리 (2026-12-23 12시 반. 가장 먼저 읽는다)
 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량은 `Tools/usage.sh`(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).
 

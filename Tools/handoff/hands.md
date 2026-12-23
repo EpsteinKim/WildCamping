@@ -9,10 +9,15 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Holds are solved, not set by hand: `GRIPS=spin,fly STEPS=12000 Tools/make_hands.sh grips` searches until the skin touches, `code` writes Grips.cs. What is held is in Tools/hands/holds.py. Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii, thumb round the bar against the fingers (`along=-1` in holds.py).
 - The elbow goes first (Hands.Reach): the forearm lies along the butt, 19 degrees over it, the shoulder gives up to 12 cm, the elbow swings after with weight. Wrist by calculation: 26 degrees on the spinning rods, 13 on the fly rod (43 to 62 before).
 - A fist on a bar (tail, net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn): net and tail 12 to 24 degrees, 55 to 60 before.
-- A left hand on a spinning rod that has done nothing for 1.2 s goes down out of view (Job.Rest). On the fly rod it stays: the line is drawn to LineHand.
+- A left hand on a spinning rod that has done nothing for 1.2 s goes down out of view (Job.Rest). On the fly rod LineHand (AnglerTackle.cs) rests by the hip, below the view, and comes up only to strip, haul and cast.
+- The arm with the rod may bring its shoulder 20 cm round (Reach, `far`): wrist 22 degrees with the rod back over the shoulder, 54 before.
+- Skin has no transmission: HDRP does not shadow the sun that comes through thick things, and fingertips glowed red behind rock.
 - HandsCheck puts the arms of the art folder and the new rods into the scene by itself (Dress). `Held` in what.txt: each rod at 11, 19 and by the lantern; it asks for the light of the sky and waits, or evening and night keep the light of noon. `Places` and `Climb` there run LandingCheck.HandsPlaces and the climbing check; Climb in a run of its own, together they pass 12 GB.
 
 ## Pictures
+Movement: `MoveFloat MoveFly` in what.txt, a picture every 0.05 s, eight in a row (cast, strike, winding, run, letting go); `CampLifeCheck.Strips` "LIFE DONE" the same for lantern, pouch, stick and tea (Logs/camplife/strip-*.jpg).
+Stick over the fire: held knuckles up, the elbow 20 cm below the hand; with the back of the hand to the right the sleeve covered the corner. Lantern: hand at (-0.3, -0.11, 0.55).
+`ClimbBuilder.Check` works on a copy of the ground since 2026-12-23. Before, every run dug the saved Ground.asset again, the cliff moved to another place and the upper climb failed; a worktree where it ran often needs a fresh Ground.asset.
 From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh LandingCheck.BoatStrips "LANDING SEEN"` (Logs/landing/NN).
 The Net sheet has `net-lift-<kg>`: from the bag to the hands every 0.08 s; `NETLIFT` lines give fish and hands in the eye's space and the longest way the fish goes in one frame.
 `Rock` in what.txt: the net from 0, 0.3, 0.5 and 0.75 m over the water; `ROCK` lines say WRONG when the drawn hoop is off the place where it catches or the hand off the pole. Both banks of the brook: `Tools/unity.sh LandingCheck.BrookStrips "LANDING SEEN"`.
@@ -44,7 +49,7 @@ The log has `WRIST n left a right b`: degrees between forearm and hand in that p
 | eel landed, let go | the left fist closes round it behind the head (Job.Neck; Fish.Neck, NeckThick, Hang byNeck). In the water its head lies ahead and its body comes back beside the arm; the fist opens only to let it go. The body below the fist belongs to `fish` |
 | unhook | under 0.5 kg: rod under the arm, the right hand turns the hook out. 0.5 kg and more: the left does it, then goes under the belly. Eel: the right hand comes from the lower right and draws the hook out to that side (Angler.Out) |
 | keep | the right hand lets go of the tail at once and has the rod back in view after 0.3 s, while the left lowers the fish to the hip; out of sight after 0.4 s (0.8 s in all, only drawn: the rig is new at once as before) |
-| let go | left under the belly, fingers up one flank and thumb up the other, opening only as it goes; right on the rod or, from 0.5 kg, on the tail |
+| let go | left under the belly, at the mouth only for the half second in which the hook comes out, and down out of the view as soon as the fish leaves; right on the rod or, from 0.5 kg, on the tail. Then the hand goes to the rod under the arm first and lifts it (Carried: hand 1 to 0.35, rod 0.5 to 0) |
 
 Nothing here delays or moves the simulation: the timers `fitting`, `keeping`, `risen` and `Unhooking` only draw. `risen` lifts the rod into view for 0.4 s, and only with no line in the water, because the tip carries the line.
 

@@ -7,7 +7,7 @@ using UnityEngine;
 public static class BoulderBuilder
 {
     /// The middle of each heap, on ground one to two metres under water. Found with SpeciesCheck.Heaps.
-    public static readonly Vector2[] Heaps = { new(1009, 160), new(1029, 236), new(941, -48), new(861, -188) };
+    public static readonly Vector2[] Heaps = { new(1009, 160), new(1029, 236), new(941, -48), new(807, -193) };
 
     public static void Add(GameObject player, Terrain ground) => Lay(ground, Heaps);
 

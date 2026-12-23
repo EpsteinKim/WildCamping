@@ -229,10 +229,10 @@ public class FishingSounds : MonoBehaviour
         Voices.Run(slipping, slip < 0.03f ? 0 : level * Mathf.Lerp(1, 1.4f, Mathf.Sqrt(Weather.Now.Rain)) * (0.4f * Mathf.Clamp01(slip / 0.5f) + 0.25f * Mathf.InverseLerp(0.5f, 3, slip)));
         straining.pitch = Mathf.Lerp(0.8f, 1.45f, load);
         Voices.Run(straining, load < 0.01f ? 0 : level * Mathf.Lerp(0.05f, 0.8f, load));
-        // The last third before it breaks has a voice of its own.
-        float edge = Mathf.InverseLerp(0.62f, 0.95f, load);
-        singing.pitch = Mathf.Lerp(0.9f, 1.35f, edge);
-        Voices.Run(singing, edge * edge * level * 0.6f);
+        // The last third before it breaks has a voice of its own, and a line wound against a running fish has it early, while there is still time to let go: over the drag and the waves from Worn 0.35 on (Tools/sound/singing.py).
+        float edge = Mathf.Max(Mathf.InverseLerp(0.62f, 0.95f, load), inHand ? Mathf.InverseLerp(0.15f, 1, sim.Worn) : 0);
+        singing.pitch = Mathf.Lerp(0.9f, 1.5f, edge);
+        Voices.Run(singing, Mathf.Pow(edge, 0.4f) * level);
 
         FlyLineInTheAir(dt, level);
         LureAtWork(dt, level, inHand);

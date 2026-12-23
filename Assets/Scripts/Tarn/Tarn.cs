@@ -5,18 +5,18 @@ using UnityEngine.Rendering.HighDefinition;
 /// The lake behind the summit, which nobody sees from below.
 public class Tarn : MonoBehaviour
 {
-    public static readonly Vector2 Centre = new(-366, 1811);
+    public static readonly Vector2 Centre = new Vector2(-366, 1811) + Land.North;
     public const float Level = 834, Reach = 60; // metres above the lake; nothing of its water lies further from the middle
     const float Long = 42, Wide = 25; // half axes
 
     /// From the last stretch of the climb, right under the summit, to the camp: x and z; the height falls evenly along it.
-    public static readonly Vector2[] Way =
+    public static readonly Vector2[] Way = System.Array.ConvertAll(new Vector2[]
     {
         new(-103, 1843.9f), new(-116, 1850), new(-127, 1843), new(-133, 1828), new(-139, 1812), new(-143, 1796), new(-151, 1780), new(-160, 1767), new(-169, 1768), new(-172, 1780),
         new(-168, 1796), new(-161, 1812), new(-159, 1828), new(-161, 1844), new(-170, 1858), new(-186, 1866), new(-200, 1861), new(-206, 1846), new(-205, 1828), new(-210, 1812),
         new(-219, 1799), new(-229, 1800), new(-236, 1814), new(-242, 1830), new(-251, 1845), new(-265, 1852), new(-278, 1844), new(-282, 1828), new(-284, 1812), new(-283, 1797),
         new(-288, 1789), new(-296, 1794), new(-301, 1808), new(-306, 1817), new(-312, 1813), new(-310, 1800), new(-308, 1788), new(-314, 1782), new(-322, 1783),
-    };
+    }, p => p + Land.North);
 
     /// The path in steps of about two metres, rounded at the turns.
     public static List<Vector2> Curve()

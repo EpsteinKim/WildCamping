@@ -12,10 +12,10 @@ public static partial class CampLifePlay
     partial class Runner
     {
         /// The way up from the camp that the land offers, every 40 metres or so.
-        static readonly Vector2[] Way = { new(1036, 52), new(1040, -104), new(1040, -248), new(1008, -424), new(956, -572), new(936, -688), new(876, -844), new(832, -928), new(776, -988), new(732, -1068), new(716, -1132), new(716, -1180), new(712, -1232), new(760, -1272), new(824, -1256), new(880, -1252), new(956, -1212), new(985, -1200) };
+        static readonly Vector2[] Way = { new(1036, 52), new(1072, 56), new(1112, 16), new(1152, 2), new(1192, -34), new(1232, -72), new(1272, -86), new(1312, -124), new(1350, -164), new(1386, -204), new(1410, -244), new(1440, -284), new(1452, -322), new(1478, -338) };
 
         /// The same, turn by turn, for feet.
-        static readonly Vector2[] Steps = { new(1036, 52), new(1044, -8), new(1040, -68), new(1040, -132), new(1040, -196), new(1040, -260), new(1040, -324), new(1024, -388), new(996, -448), new(984, -512), new(956, -572), new(936, -632), new(932, -696), new(916, -760), new(888, -816), new(876, -840), new(857, -884), new(843, -910), new(818, -948), new(803, -970), new(796, -976), new(780, -984), new(772, -996), new(764, -1004), new(760, -1012), new(736, -1056), new(732, -1068), new(724, -1088), new(720, -1100), new(720, -1108), new(716, -1116), new(716, -1180), new(716, -1216), new(712, -1224), new(712, -1240), new(720, -1256), new(728, -1264), new(736, -1280), new(744, -1280), new(776, -1264), new(788, -1260), new(800, -1256), new(828, -1256), new(836, -1253), new(854, -1253), new(876, -1251), new(898, -1249), new(920, -1230), new(932, -1220), new(940, -1212), new(948, -1216), new(972, -1204), new(984, -1204), new(992, -1200), new(1000, -1192) };
+        static readonly Vector2[] Steps = { new(1036, 52), new(1032, 60), new(1042, 60), new(1052, 60), new(1062, 60), new(1072, 56), new(1082, 46), new(1092, 36), new(1102, 26), new(1112, 16), new(1122, 6), new(1132, 2), new(1142, 2), new(1152, 2), new(1162, -6), new(1172, -14), new(1182, -24), new(1192, -34), new(1202, -44), new(1212, -52), new(1222, -62), new(1232, -72), new(1242, -82), new(1252, -86), new(1262, -86), new(1272, -86), new(1282, -94), new(1292, -104), new(1302, -114), new(1312, -124), new(1322, -134), new(1332, -144), new(1342, -154), new(1350, -164), new(1360, -174), new(1370, -184), new(1380, -194), new(1386, -204), new(1386, -214), new(1390, -224), new(1400, -234), new(1410, -244), new(1420, -254), new(1430, -264), new(1430, -274), new(1440, -284), new(1442, -294), new(1442, -304), new(1448, -314), new(1452, -322), new(1452, -330), new(1462, -334), new(1470, -336), new(1478, -338), new(1484, -332), new(1492, -332) };
 
         static Vector3 Over(Vector2 p, float up = 1.65f)
         {
@@ -33,7 +33,7 @@ public static partial class CampLifePlay
             On<Angler>().enabled = On<Camper>().enabled = On<Walker>().enabled = On<CharacterController>().enabled = false;
             var day = FindAnyObjectByType<Day>();
             Vector3 main = Water(Basins.Main), column = main + Vector3.up * 14;
-            Vector3 camp = Over(Way[0]), west = Over(new Vector2(-900, 420)), pass = Over(Sites.BentTree + new Vector2(-1, -3)), lake = new(-500, 0, 800);
+            Vector3 camp = Over(Way[0]), west = Over(new Vector2(-40, 281)), pass = Over(Sites.BentTree + new Vector2(-1, -3)), lake = new(global::Land.Lake.x, 0, global::Land.Lake.y);
             Vector3 edge = Over(Basins.Place(-4.6f, -3.4f)), below = Over(Basins.Place(-4.5f, 7.5f)), wide = Over(Basins.Place(-9, -9), 2.4f), bank = Over(Basins.Place(3.4f, -2), 1.5f);
             Vector3 seat = new(Basins.Seat.x, Basins.Main.Level + 0.32f, Basins.Seat.y);
             float dawn = 6.2f, noon = 12.3f, dusk = 18.7f, night = 23.5f;
@@ -229,7 +229,7 @@ public static partial class CampLifePlay
             cam.targetTexture = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             Settings.Fit(2560, 1440);
             var main = Water(Basins.Main);
-            foreach (var (name, hour, at, to) in new[] { ("in the water, dawn", 6.2, new Vector3(Basins.Seat.x, Basins.Main.Level + 0.32f, Basins.Seat.y), new Vector3(-300, 0, -100)), ("edge, dawn", 6.2, Over(Basins.Place(-4.6f, -3.4f)), main), ("camp, dawn", 6.2, Over(Way[0]), main) })
+            foreach (var (name, hour, at, to) in new[] { ("in the water, dawn", 6.2, new Vector3(Basins.Seat.x, Basins.Main.Level + 0.32f, Basins.Seat.y), new Vector3(global::Land.Lake.x, 0, global::Land.Lake.y)), ("edge, dawn", 6.2, Over(Basins.Place(-4.6f, -3.4f)), main), ("camp, dawn", 6.2, Over(Way[0]), main) })
             {
                 day.Show(hour);
                 player.transform.SetPositionAndRotation(at - Vector3.up * 1.65f, Quaternion.identity);

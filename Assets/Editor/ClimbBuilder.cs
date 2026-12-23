@@ -196,6 +196,8 @@ public static class ClimbBuilder
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        // Add digs at the foot of the cliff and BodyBuilder saves: on the world's own ground each check would dig deeper.
+        ground.GetComponent<TerrainCollider>().terrainData = ground.terrainData = Object.Instantiate(ground.terrainData);
         foreach (var old in new Object[] { player.GetComponent<Climber>(), player.GetComponent<Falls>(), player.GetComponent<StandInLegs>(), GameObject.Find("Practice cliff") }) if (old) Object.DestroyImmediate(old); // the saved world may have them
         Add(player, ground);
         BodyBuilder.Add(player, ground);

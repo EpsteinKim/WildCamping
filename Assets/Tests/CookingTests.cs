@@ -92,4 +92,17 @@ public class CookingTests
         Assert.That(Burn(2, 1), Is.InRange(0.15f, 0.8f * Burn(2, 0)));
         Assert.That(Burn(4, 1) / Burn(4, 0), Is.GreaterThan(Burn(2, 1) / Burn(2, 0)));
     }
+    [Test]
+    public void TheCookIsToldPlainlyWhatTheSideDownIsDoing()
+    {
+        var sim = new CookingSim(0.5f);
+        Assert.That(sim.Line(true), Is.EqualTo("아래쪽: 덜 익음"));
+        for (int t = 0; t < 4000 && sim.Left.Is != Doneness.Right; t++) sim.Tick(1, 230, 0);
+        Assert.That(sim.Line(true), Is.EqualTo("아래쪽: 알맞게 익음, 뒤집으세요"), "the side down done, the other raw");
+        for (int t = 0; t < 4000 && sim.Left.Brown <= 1.25f; t++) sim.Tick(1, 230, 0);
+        Assert.That(sim.Line(true), Does.StartWith("아래쪽: 타기 직전").Or.StartWith("아래쪽: 탔습니다"));
+        var even = new CookingSim(0.5f);
+        for (int t = 0; t < 4000 && even.Is != Doneness.Right; t++) even.Tick(1, 230, 230);
+        Assert.That(even.Line(false), Does.StartWith("다 익었습니다"), "both sides done");
+    }
 }

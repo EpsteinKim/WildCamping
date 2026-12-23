@@ -10,6 +10,7 @@ WIDE, HIGH, ROWS, TUFTS = 1.2, .3, 4, 8  # metres of one strip; four strips abov
 # Albedo, linear: where the blade leaves the ground, its middle, its tip.
 GREENS = [((.065, .065, .028), (.044, .090, .018), (.080, .125, .032)), ((.07, .065, .03), (.060, .104, .022), (.115, .135, .045)), ((.052, .056, .026), (.032, .070, .018), (.056, .098, .026)), ((.08, .072, .034), (.080, .108, .028), (.17, .145, .06))]
 STRAW = ((.12, .085, .045), (.24, .175, .095), (.30, .235, .14)); SEED = ((.27, .20, .11), (.36, .28, .165), (.43, .35, .215))  # ripe heads are the palest thing in a meadow
+THATCH = ((.030, .022, .013), (.085, .060, .033), (.15, .11, .062))
 
 def blade(rng, x, y, high, wide, way, bend, colour, steps):
     """One bent blade: points, faces of a ribbon whose flat side looks to -y, a colour per point."""
@@ -22,12 +23,17 @@ def blade(rng, x, y, high, wide, way, bend, colour, steps):
     return pts, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)], cols
 
 def strip(rng, kind):
-    v, f, c = [], [], []
+    v, f, c = [], [], []; foot = np.random.default_rng(kind + 70)
     count, low, top, straw, lie = ((640, .06, .17, .07, .7), (560, .10, .27, .12, .6), (230, .05, .19, .45, 1.1), (440, .08, .22, .14, .8))[kind]
     for _ in range(count):
         tuft = int(rng.integers(TUFTS)); off = float(np.clip(rng.normal(0, .3), -.8, .8)); x = (tuft + .5 + off * .42) * WIDE / TUFTS; y = rng.uniform(0, .12); clump = (.65 + .35 * math.sin(tuft * 2.4 + kind)) * (1 - .5 * off * off); high = rng.uniform(low, top) * clump; dead = rng.random() < straw
         p, g, k = blade(rng, x, y, high, rng.uniform(.0014, .0032), (0 if rng.normal(off, .35) > 0 else math.pi) + rng.uniform(-.8, .8), (rng.uniform(.1, lie) + abs(off) * .9) * (1.5 if dead else 1), STRAW if dead else GREENS[int(rng.integers(4))], 6)
-        shade = 1 - .3 * y / .12; b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += [np.append(q[:3] * shade * (.7 + .3 * min(1, max(0, z[2]) / .05)), 1) for q, z in zip(k, p)]
+        # Seen from above the foot of a tuft is round: what stands at its sides comes out of the ground further back. All from one line, or from under the ground, cards looked cut off with scissors.
+        rise = .008 + .075 * off * off + foot.uniform(0, .014); shade = 1 - .3 * y / .12; b = len(v); f += [tuple(b + i for i in q) for q in g]; c += [np.append(q[:3] * shade * (.45 + .55 * min(1, max(0, z[2]) / .05)), 1) for q, z in zip(k, p)]; v += [q + np.array([0, 0, rise]) for q in p]
+    for _ in range(count // 3):  # last year's leaves hang round it, curled down to the ground
+        off = float(np.clip(foot.normal(0, .38), -.95, .95)); x = (int(foot.integers(TUFTS)) + .5 + off * .42) * WIDE / TUFTS; long = foot.uniform(.02, .06)
+        p, g, k = blade(foot, x, foot.uniform(-.01, .03), long, foot.uniform(.0014, .003), (0 if foot.normal(off, .3) > 0 else math.pi) + foot.uniform(-.8, .8), foot.uniform(1, 2.1), THATCH, 5); rise = .004 + .075 * off * off + foot.uniform(0, .016)
+        b = len(v); v += [np.array([q[0], q[1], max(-.008, q[2] + rise)]) for q in p]; f += [tuple(b + i for i in q) for q in g]; c += k
     if kind in (1, 3):  # stalks with seeds, most of them last year's
         for _ in range(26 if kind == 3 else 9):
             x = (rng.integers(TUFTS) + rng.uniform(.4, .6)) * WIDE / TUFTS; high = rng.uniform(.17, .275); lean = rng.uniform(-.35, .35); way = 0 if lean > 0 else math.pi; colour = STRAW if rng.random() < .7 else GREENS[3]

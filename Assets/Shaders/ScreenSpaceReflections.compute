@@ -464,6 +464,12 @@ void ScreenSpaceReflectionsTracing(uint3 groupId          : SV_GroupID,
         t = min(dist.x, dist.y);
     }
 
+    // Ours: things close by are taken for 35 cm thick. HDRP's hundredth of the distance is 4 cm at a boat's side, and rays that went on behind it brought back the sky, in blue saw teeth under the hull.
+    // Not farther off, where twigs would mirror as curtains.
+    float thickness = min(0.1, 0.35 / LinearEyeDepth(deviceDepth, _ZBufferParams));
+    float thickScale = min(_SsrThicknessScale, rcp(1 + thickness));
+    float thickBias = min(_SsrThicknessBias, -_ProjectionParams.y / (_ProjectionParams.z - _ProjectionParams.y) * thickness * rcp(1 + thickness));
+
     float3 rayPos;
 
     int  mipLevel  = 0;
@@ -497,7 +503,7 @@ void ScreenSpaceReflectionsTracing(uint3 groupId          : SV_GroupID,
         // b = ((f - n) * d - n * thickness) / ((f - n) * (1 + thickness))
         // b = d / (1 + thickness) - n / (f - n) * (thickness / (1 + thickness))
         // b = d * k_s + k_b
-        bounds.w = bounds.z * _SsrThicknessScale + _SsrThicknessBias;
+        bounds.w = bounds.z * thickScale + thickBias;
 
         float4 dist      = bounds * rcpRayDir.xyzz - (rayOrigin.xyzz * rcpRayDir.xyzz);
         float  distWall  = min(dist.x, dist.y);

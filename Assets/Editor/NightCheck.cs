@@ -144,6 +144,31 @@ public static class NightCheck
         foreach (var child in own) child.SetParent(t, true);
     }
 
+    /// What water close by mirrors: the beached boat from 3.7 m and the nearest drowned twigs from 4 m, at noon and in the evening.
+    public static void Hull()
+    {
+        Open("hull", 12, _ => true);
+        Call(boat, "Awake");
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var hull = boat.transform.position;
+        var side = hull - Vector3.ProjectOnPlane(boat.transform.right, Vector3.up).normalized * 3.7f;
+        var twigs = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.sharedMaterial && r.sharedMaterial.name.Contains("wood") && r.bounds.min.y < -0.05f && r.bounds.max.y > 0.4f).OrderBy(r => (r.bounds.center - hull).sqrMagnitude).First().bounds.center;
+        var near = twigs + Vector3.ProjectOnPlane(home - twigs, Vector3.up).normalized * 4;
+        foreach (var (name, hour) in new[] { ("noon", 12f), ("dusk", 17.7f) })
+        {
+            double clock = When(hour, _ => true, false);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            foreach (var (what, from, to) in new[] { ("boat", side, hull), ("twigs", near, twigs) })
+            {
+                player.transform.position = On(from);
+                Look(new Vector3(from.x, Mathf.Max(0, Ground(from)) + 1.6f, from.z), new Vector3(to.x, 0.1f, to.z), 50, 2560, 1440, 16, $"hull-{name}-{what}");
+            }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
 
     static void Hour(string name, float hour, System.Func<float, bool> moon, bool cloud = false)

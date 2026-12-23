@@ -76,7 +76,7 @@ public class Guide : MonoBehaviour
     {
         if (Goals.Named(words) is not { } name) return;
         (called, calledAge) = (name, 0);
-        if (!kept.heard.Contains(name)) kept.heard.Add(name);
+        if (name != Goals.Reeds && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
     }
 
     // --- places
@@ -121,6 +121,7 @@ public class Guide : MonoBehaviour
         Goals.Stream => Brookside(),
         Goals.Bank => bank,
         Goals.Bait => Lid(),
+        Goals.Reeds => Reeds(),
         Goals.Ground => On(Grounds.Where(Grounds.Now)),
         _ => SketchMap.Where(name) ?? Lair(name),
     };
@@ -157,6 +158,23 @@ public class Guide : MonoBehaviour
     {
         for (int turn = -60; turn <= 60; turn += 30) if (Physics.Raycast(from, Quaternion.Euler(0, turn, 0) * way, Mathf.Abs(turn) > 30 ? 3 : 14)) return false;
         return true;
+    }
+
+    Vector3? reeds;
+    Vector3 reedsFrom = Vector3.one * 1e6f;
+    /// The nearest thick reeds in water a crucian feeds in, looked for again after some steps.
+    Vector3? Reeds()
+    {
+        if ((transform.position - reedsFrom).sqrMagnitude < 20 * 20) return reeds;
+        reedsFrom = transform.position;
+        reeds = null;
+        for (float r = 4; r < 120; r += 4)
+            for (int i = 0; i < 24; i++)
+            {
+                var p = transform.position + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * r;
+                if (Height(p) is < -0.6f and > -1.7f && Shallows.At(p).weeds > 0.6f) return reeds = new Vector3(p.x, 0, p.z);
+            }
+        return null;
     }
 
     /// The last two words of a ground's name.

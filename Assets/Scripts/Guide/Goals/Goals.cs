@@ -16,7 +16,7 @@ public static class Goals
     /// How many kinds the notebook has a page for.
     public const int Kinds = 14;
     /// Names the guide finds a place for.
-    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리";
+    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대";
 
     static readonly (string key, string where, Func<Now, bool> fits, Func<Now, bool> done, Func<Now, string> words, Func<Now, string> keys)[] all =
     {
@@ -46,7 +46,7 @@ public static class Goals
 
     static readonly (string word, string place)[] named =
     {
-        ("모여 먹는다", Ground), ("쓰러진 전나무 끝", "쓰러진 전나무 끝"), // the ground's own name may hold another place
+        ("모여 먹는다", Ground), ("자리를 옮기거나", Ground), ("갈대", Reeds), ("쓰러진 전나무 끝", "쓰러진 전나무 끝"), // the ground's own name may hold another place
         ("개울 어귀", Stream), ("개울", Stream), ("폭포", "폭포"), ("거울 못", "거울 못"), ("연못", "거울 못"), ("산정 호수", "산정 호수"), ("섬", "섬"), ("북쪽 만", "잠긴 나무"), ("잠긴 나무", "잠긴 나무"),
         ("온천", "산속 온천"), ("대피소", "대피소"), ("낚싯대 받침", Rest), ("야영지 받침", Rest), ("야영지", "야영지"), ("모닥불", Fire), ("장작", Pile), ("침낭", Bed), ("배를", Boat), ("배에", Boat),
     };

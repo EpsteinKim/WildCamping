@@ -91,6 +91,8 @@ public class Campfire : MonoBehaviour
         sun = RenderSettings.sun;
         if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         twig = kindling[0].transform.localScale;
+        // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
+        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
@@ -261,7 +263,12 @@ public class Campfire : MonoBehaviour
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);
-        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Mathf.Min(grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker, pot.w > 0 ? transform.InverseTransformPoint(pot).y - 0.12f : 99), breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        // In the flames, but under the bottom of a pot hung over them (its mouth would be lit from within), never lower than just over the coals;
+        // back up smoothly when the pot is taken away.
+        float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker;
+        if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
+        lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
+        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -308,6 +315,8 @@ public class Campfire : MonoBehaviour
 
     float showUntil, grillUntil;
     static readonly int HungPotId = Shader.PropertyToID("_HungPot");
+    float lightHeight = -1;
+    public float LightHeight => lightHeight; // for the checks
 
     /// Something roasts before the fire this frame (Camper): the flames are drawn low then, and the light comes from the coals.
     public void Grill() => grillUntil = clock + 0.2f;

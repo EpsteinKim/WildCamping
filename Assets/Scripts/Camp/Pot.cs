@@ -140,7 +140,7 @@ public class Pot : MonoBehaviour
 
         Pass(dt);
         Show(dt);
-        // Where the smoke must go round it (Smoke.shader); set only when it moves.
+        // Where it hangs, for the fire's light to stay under it (Campfire); set only when it moves.
         var hungAt = Hung ? new Vector4(transform.position.x, transform.position.y + 0.06f, transform.position.z, 0.13f) : Vector4.zero;
         if ((hungAt - shownHung).sqrMagnitude > 1e-4f) Shader.SetGlobalVector(HungPotId, shownHung = hungAt);
     }

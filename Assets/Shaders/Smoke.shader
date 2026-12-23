@@ -27,7 +27,6 @@ Shader "WildCamping/Smoke"
             float4 _SunLight; // radiance of white smoke in the sun
             float4 _SunWay;   // towards the sun
             float4 _Hearth;   // xyz: fire, w: candela
-            float4 _HungPot;  // xyz: the middle of a pot hung over the fire, w: its radius; 0 for none (Pot.cs)
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
             struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; };
@@ -55,13 +54,6 @@ Shader "WildCamping/Smoke"
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;
                 a *= lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2));
-                // Smoke goes round a pot hung in it, not through it: none inside its round nor just over its mouth.
-                if (_HungPot.w > 0)
-                {
-                    float3 pot = p - _HungPot.xyz;
-                    float round = length(pot.xz) / _HungPot.w;
-                    a *= lerp(1, smoothstep(0.75, 1.15, round), step(-0.15, pot.y) * step(pot.y, 0.25));
-                }
                 if (a < 0.002) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);

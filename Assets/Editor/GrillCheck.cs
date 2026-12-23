@@ -76,6 +76,7 @@ public static class GrillCheck
             RenderTexture.active = null; cam.targetTexture = null;
             var brothBlock = new MaterialPropertyBlock(); pot.broth.GetPropertyBlock(brothBlock);
             Debug.Log($"GRILL BROTH {name}: {pot.broth.name} active {pot.broth.gameObject.activeInHierarchy} material {pot.broth.sharedMaterial.name} / {pot.broth.sharedMaterial.shader.name} keywords {string.Join(" ", pot.broth.sharedMaterial.shaderKeywords)} _Broth {brothBlock.GetVector("_Broth")} at {pot.broth.transform.position - pot.transform.position}");
+            Debug.Log($"GRILL HEIGHTS {name}: top of the wood {fire.Top:0.00}, light {fire.LightHeight:0.00}, pot bottom {fire.transform.InverseTransformPoint(pot.transform.position).y:0.00} over the hearth");
             Debug.Log($"GRILL STEW {name}: {pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}, colour {pot.Sim.Colour}, {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.00")))}");
         }
         Shot("1-filled");

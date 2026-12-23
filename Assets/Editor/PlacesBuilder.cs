@@ -691,10 +691,24 @@ public static class PlacesBuilder
     /// Where one stands to fish, the water before one's feet, and the path that leads by: the shore below the tent (Guide.Bank finds the same), the first deep still pool of the brook, and the pool under the fall, beside where it runs out.
     static (string name, Vector2 at, Vector2 water, string from)[] Stands(Vector2 camp)
     {
-        var lake = camp;
-        while (Y(lake.x, lake.y) > 0.25f) lake += new Vector2(-0.49f, -0.09f);
+        // The same shore Guide.Bank marks, looked for in the same order and by the same rule: from there a cast of about a second lands where fish come. Here too with no tree before it, and along the middle of the ways that will do.
+        (Vector2 at, Vector2 over)? lake = null;
+        for (float r = 0; r < 160 && lake == null; r += 2)
+            for (int i = 0; i < 32 && lake == null; i++)
+            {
+                var p = camp + Way(i * 11.25f) * r;
+                if (Y(p.x, p.y) is < -0.15f or > 0.8f) continue;
+                bool Good(float turn) => Y(p.x + Way(turn).x * 4, p.y + Way(turn).y * 4) < -0.1f
+                    && new[] { -20, 0, 20 }.All(t => new[] { 23, 27, 31 }.All(far => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Y(p.x + Way(turn + t).x * far, p.y + Way(turn + t).y * far), hour = 12 })))
+                    && !trees.Any(t => Flat(At(t)) - p is var o && Vector2.Dot(o, Way(turn)) is > -2 and < 16 && Mathf.Abs(o.x * Way(turn).y - o.y * Way(turn).x) < 4);
+                var good = Enumerable.Range(0, 16).Select(k => k * 22.5f).Where(Good).ToArray();
+                if (good.Length > 0) lake = (p, Way(good[good.Length / 2]));
+            }
+        static Vector2 Way(float turn) => new(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad));
+        if (lake is not { } shore) throw new System.Exception("no shore to fish from near the tent");
+        while (Y(shore.at.x, shore.at.y) < 0.03f) shore.at += (camp - shore.at).normalized * 0.25f; // dry feet, but no further: a short cast from there just reaches the 1.6 m fish ask for
         var still = Brook.Down.Last(k => k.deep > 0.7f);
-        return new[] { ("lake stand", lake, lake + Vector2.left * 5, "brook"), ("brook stand", Bank(still, camp, 1.1f), still.at, "falls"), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
+        return new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), ("brook stand", Bank(still, camp, 1.1f), still.at, "falls"), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
     }
 
     /// Paths along the cheapest ways on foot, and a map of them in Logs/places-map.png.
@@ -785,7 +799,10 @@ public static class PlacesBuilder
             var aside = new Vector2(at.y - joins.y, joins.x - at.x) * 0.06f;
             var way = Enumerable.Range(0, steps + 1).Select(i => Vector2.Lerp(at, joins, i / (float)steps) + aside * Mathf.Sin(i * Mathf.PI / steps)).ToList();
             Lay(name, way, dirt, laid, bare, new());
-            log.Write($"| {name} {at} ");
+            log.Write($"| {name} {at} towards {(water - at).normalized} ");
+            // Where it leaves the path a cairn stands: from thirty metres off the turning itself is not seen.
+            var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
+            if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
             foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
             var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject, root);

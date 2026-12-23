@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Likeness MoveFloat MoveFly Places Climb), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness MoveFloat MoveFly Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -65,10 +65,10 @@ public static class HandsCheck
         camper = player.GetComponent<Camper>();
         angler.bot = true;
         Object.FindAnyObjectByType<Wildlife>().Begin();
+        angler.rods = RodBuilder.Ways.Select(w => UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray(); // however old the saved scene is
         Call(angler, "Start");
         if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
-        Dress();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
         foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
         camper.Begin();
@@ -84,23 +84,10 @@ public static class HandsCheck
 
     static bool made;
 
-    /// The arms and rods of the art folders, however old the saved scene is. Until Angler lays the new rods itself they are put into its hands here, straight.
-    static void Dress()
-    {
-        foreach (var old in angler.Rod.GetComponentsInChildren<RodModel>()) Object.DestroyImmediate(old.gameObject);
-        foreach (var r in angler.Rod.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
-        var rod = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{angler.Way.ToString().ToLower()}.prefab"), angler.Rod);
-        rod.transform.SetLocalPositionAndRotation(default, Quaternion.identity);
-        rod.Lay(z => new Vector3(0, 0, z));
-        if (angler.Way == Tackle.Fly) { Set(angler, "flySpool", rod.crank); Set(angler, "flyKnob", rod.knob); }
-        else { Set(angler, "crank", rod.crank); Set(angler, "rotor", rod.rotor); Set(angler, "knob", rod.knob); }
-    }
-
     static void Take(Tackle way)
     {
         if (way == Tackle.Float) return;
         angler.TakeUp(way, true);
-        Dress();
     }
 
     static void Step(float seconds)
@@ -461,6 +448,62 @@ public static class HandsCheck
         Run(true); Watch("run against the handle", 3, 0.3f);
         angler.Reel = false; Watch("run", 3, 0.4f);
         Sheet("fight-" + way.ToString().ToLower());
+    }
+
+    /// The left hand on the crank of each new rod: at rest after winding, then in a fight at each quarter of a turn. A row each: the player's eye, from the left, from above, from the front.
+    /// The log tells how far thumb, index and middle finger are from the knob, below 0 pressed in.
+    static void Reel()
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly }) Run(() =>
+        {
+            Take(way);
+            var skin = new Mesh();
+            void Look(string what)
+            {
+                Seen(Eyes); var at = angler.Knob.position; Near(at, Left * 0.8f, 32); Near(at, Above, 32); Near(at, Front, 32);
+                // The knob's own outline (make_rods.py), millimetres from its middle along the pin and out from it.
+                var along = way == Tackle.Fly ? new Keyframe[] { new(-10, 4), new(-7, 4.9f), new(-4, 4.1f), new(0.6f, 3.7f), new(5.6f, 4.4f), new(9, 3.6f) }
+                    : new Keyframe[] { new(-13, 4), new(-11.2f, 7.8f), new(-6.5f, 9.9f), new(-2, 10.5f), new(2, 10.3f), new(7, 9.2f), new(11, 7.7f), new(13.8f, 5.4f) };
+                var body = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+                body.BakeMesh(skin, true);
+                var (v, w, names) = (skin.vertices, body.sharedMesh.boneWeights, body.bones.Select(b => b.name).ToArray());
+                var text = "";
+                foreach (string tip in new[] { "thumb_3", "index_3", "middle_3" })
+                {
+                    float least = 99;
+                    for (int i = 0; i < v.Length; i++)
+                    {
+                        if (names[w[i].boneIndex0] != tip) continue;
+                        var q = angler.Rod.InverseTransformVector(body.transform.TransformPoint(v[i]) - at) * 1000;
+                        float r = new Vector2(q.y, q.z).magnitude, beyond = Mathf.Max(0, Mathf.Abs(q.x) - 13);
+                        int k = 1; while (k < along.Length - 1 && along[k].time < q.x) k++;
+                        float d = r - Mathf.Lerp(along[k - 1].value, along[k].value, Mathf.InverseLerp(along[k - 1].time, along[k].time, q.x));
+                        least = Mathf.Min(least, beyond > 0 ? new Vector2(Mathf.Max(0, d), beyond).magnitude : d);
+                    }
+                    text += $" {tip} {least:0.0}";
+                }
+                var arm = Of<Arm[]>(hands, "arms")[0];
+                Vector3 elbow = cam.transform.InverseTransformPoint(Of<Transform>(arm, "fore").position), hand = cam.transform.InverseTransformPoint(Of<Transform>(arm, "hand").position);
+                Debug.Log($"KNOB {way} {what} mm:{text}; elbow {elbow:0.00}, wrist {hand:0.00} in the view");
+            }
+            angler.Reel = true; Step(1.4f); angler.Reel = false; Step(0.5f);
+            Look("at rest");
+            Hooked(2.8f, 9);
+            Step(1);
+            angler.Reel = true; Step(0.8f);
+            var hub = angler.Knob.parent;
+            for (int quarter = 0; quarter < 4; quarter++)
+            {
+                for (int i = 0; i < 240; i++)
+                {
+                    var round = angler.Rod.InverseTransformVector(angler.Knob.position - hub.position);
+                    if (Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(round.z, round.y) * Mathf.Rad2Deg, quarter * 90)) < 14) break;
+                    Set(angler.Sim, "running", false); Step(Dt);
+                }
+                Look($"fight {quarter * 90}");
+            }
+            Sheet("reel-" + way.ToString().ToLower());
+        });
     }
 
     /// The landing net fetched, laid on the water, the hand to the reel and back, the fish lifted in it: a big one, then one that hangs from the line.

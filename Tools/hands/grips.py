@@ -4,7 +4,7 @@ from holds import *; from look import *
 if __name__=='__main__':
     n=int(sys.argv[-1]); which=sys.argv[sys.argv.index('--')+1].split(','); path=S+'/out/grips.json'; out=json.load(open(path)) if os.path.exists(path) else {}
     for nm in (JOBS if which==['all'] else which):
-        g,at,*start=JOBS[nm]; c,X=best(g,n,3,*start) if at is None else psearch(g,at,n); X={k:np.asarray(v).tolist() for k,v in X.items()}; X['cost']=c; out[nm]=X; T,W=g.place(np.array(X['at']))
+        g,at,*start=JOBS[nm]; c,X=best(g,n,3,*start) if at is None else psearch(g,at,n,3,*start); X={k:np.asarray(v).tolist() for k,v in X.items()}; X['cost']=c; out[nm]=X; T,W=g.place(np.array(X['at']))
         for f in F: k=g.part(f,np.array(X[f]),(T,W)); print('PART',nm,f,round(k[0],2))
         sc=view.scene(700,32,.55); sk=skinmat(); co=view.mat('c',(.42,.27,.14),.8); dk=view.mat('d',(.05,.05,.06),.4); Pz=pose({k:np.array(v) for k,v in X.items() if k in F}); q,_=R.skin(Pz); keep=R.v; R.v=R.v+pressed(g,(T,W),q,Pz); q,_=R.skin(Pz); R.v=keep; o=view.mesh('h',back(q@T.T+W),R.polys,sk); o.data.uv_layers.new(name='UVMap').data.foreach_set('uv',uv.astype(np.float32).ravel())
         l0,l1=(max(g.span[0],-.12),min(g.span[1],.28)); z=np.linspace(l0,l1,40); 

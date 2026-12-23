@@ -13,8 +13,8 @@ public static class Grips
     /// Between the pads: +z sticks out, the thumb lies on the +y side. A hook or line; the knob of a spinning reel; that of a fly reel.
     public static readonly HandPose
         Pinch = Made(new(-0.0583f, 0.1079f, -0.0365f), new(0.1184f, -0.9491f, -0.2919f), new(-0.3329f, 0.239f, -0.9122f), new(0.099f, -0.599f, 0.795f), 0f, -0.1f, 1.7f, 0f, -0.5f, -7.8f, 18.1f, 5.8f, 52.7f, 41.1f, 22.6f, 43.1f, 62f, 31.7f, 50.5f, 58.9f, 29.5f, 53f, 54.9f, 26.5f),
-        Knob = Made(new(0.0303f, 0.041f, -0.1134f), new(0.3048f, -0.7777f, 0.5497f), new(0.7451f, -0.1647f, -0.6462f), new(0.062f, -0.858f, 0.511f), 0f, -0.7f, 1.2f, 0.6f, -0.5f, -7.7f, 10.6f, -12.1f, 55.1f, 39.5f, 20.7f, 58.7f, 46.3f, 23f, 51.4f, 58.1f, 28.3f, 53f, 54.8f, 26.4f),
-        FlyKnob = Made(new(0.0225f, 0.0652f, -0.1078f), new(0.1582f, -0.9026f, 0.4004f), new(0.5628f, -0.2508f, -0.7876f), new(-0.029f, -0.675f, 0.738f), 0f, 5.7f, 2.5f, -0.1f, -0.6f, -1.3f, 7.7f, -1.8f, 52.5f, 31.6f, 19.2f, 42f, 57.6f, 32.9f, 50.2f, 58.6f, 29.5f, 52.7f, 54.7f, 26.4f);
+        Knob = Made(new(-0.0557f, 0.0495f, -0.0782f), new(0.6072f, -0.7876f, 0.1051f), new(0.09f, -0.0632f, -0.9939f), new(0.472f, -0.289f, 0.833f), 0f, 0.7f, 2.6f, 0.4f, -0.4f, 9.4f, 49.6f, 20.5f, 40.1f, 74.7f, 31.2f, 48.4f, 71.8f, 34.3f, 52.3f, 61.4f, 31.4f, 53.7f, 55.5f, 27f),
+        FlyKnob = Made(new(0.009f, 0.0731f, -0.0982f), new(0.2497f, -0.9444f, 0.214f), new(0.4701f, -0.075f, -0.8794f), new(0.339f, -0.154f, 0.928f), 0f, 3.7f, 1.4f, 0.3f, -0.5f, 30.9f, 25.9f, 8.1f, 63.8f, 28.7f, 11.2f, 50.1f, 58.5f, 28.3f, 51.1f, 59f, 29.3f, 53.1f, 54.9f, 26.5f);
 
     /// Round a bar along z, the back of the hand at +y. The pole of the net with the thumb along it; whole fists for bars of the radii below.
     public static readonly HandPose Net = Made(new(-0.0529f, 0.0378f, -0.0438f), new(0.6959f, -0.0046f, 0.7181f), new(0f, 1f, 0.0064f), new(0.338f, -0.414f, 0.845f), 0f, 3.7f, 2.2f, 5.3f, -1.5f, -5.1f, -6.4f, -10.4f, 21f, 84.8f, 48.8f, 57.6f, 85.9f, 44.4f, 83f, 60.9f, 34f, 83f, 59.7f, 30.4f);

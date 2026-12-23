@@ -157,9 +157,18 @@ public static partial class TackleCheck
             for (int stroke = 0; stroke < 4; stroke++)
             {
                 angler.Hold = stroke % 2 == 0; float t = 0;
+                var path = new System.Collections.Generic.List<Vector3>();
                 for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
                 {
                     Step();
+                    if (t < 0.36f) path.Add(Of<Vector3>(angler, "tip"));
+                    if (t + 1 / 60f >= 0.36f && t < 0.36f && turn == 0)
+                    {
+                        // How level the tip runs in the stroke: the most it leaves the straight way from where it began to where it stopped.
+                        var ch = path[^1] - path[0]; float off = 0;
+                        foreach (var q in path) { var d = q - path[0]; off = Mathf.Max(off, (d - ch.normalized * Vector3.Dot(d, ch.normalized)).magnitude); }
+                        Debug.Log($"RODS fly stroke {stroke}: the tip went {ch.magnitude:0.00} m and left the straight way by {off:0.00} m ({off / Mathf.Max(0.01f, ch.magnitude):0%})");
+                    }
                     if (turn != 0 || f++ % 3 != 0) continue;
                     var eyeAt = cam.transform.InverseTransformPoint(Of<Vector3>(angler, "tip"));
                     float low = 9; for (int i = 0; i < line.Count; i++) low = Mathf.Min(low, line.Points[i].y - line.Ground[i]);

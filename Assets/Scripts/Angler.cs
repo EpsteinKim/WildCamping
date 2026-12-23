@@ -701,7 +701,7 @@ public partial class Angler : MonoBehaviour
         float back = Mathf.Clamp01(-angle / 70), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
         var at = new Vector3(0.18f, -0.27f, 0.4f) + new Vector3(0.02f, 0.02f, -0.02f) * back + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         // The fly caster's hand goes 30 to 40 cm with the stroke, up beside the ear and back, and forward again (reference-rods.md).
-        if (Way == Tackle.Fly) at += new Vector3(0, 0.2f, -0.26f) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-10, -114, angle));
+        if (Way == Tackle.Fly && cast != null) at += new Vector3(0, 0.2f, -0.26f) * cast.Reach;
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
         var lean = Flying ? Vector3.zero : Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f);
         float Drift(float seed) => Mathf.PerlinNoise(clock * 0.45f, seed) - 0.5f;

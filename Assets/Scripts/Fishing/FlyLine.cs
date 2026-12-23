@@ -77,7 +77,7 @@ public class FlyLine
         }
         for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + Vector3.down * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
         (haul, feed) = (0, 0);
-        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since, strokeTo) = (0, 0, 0, 0, 0, 0, 0, 9, float.NaN);
+        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since, strokeTo, Reach) = (0, 0, 0, 0, 0, 0, 0, 9, float.NaN, 0);
         Back = Casting = false;
         Show(1);
     }
@@ -109,7 +109,10 @@ public class FlyLine
 
     // The stroke: the hand speeds up all the way through it and stops dead, as a caster's does: u^5 (6 - 5u) covers two thirds of its angle
     // in the last third and stops in the last sixth. The rod loads on the way and unloads into the line at the stop. Drifting and lowering after it are slow.
-    float strokeFrom, strokeTo = float.NaN, strokeAt, strokeFor;
+    float strokeFrom, strokeTo = float.NaN, strokeAt, strokeFor, reachFrom, reachTo;
+    /// Where the casting hand is, 0 forward at rest to 1 up beside the ear and back. It goes early in the stroke and the rod turns late, so the
+    /// tip runs nearly level instead of round an arc (the straight line path of the cast).
+    public float Reach { get; private set; }
     const float BackStroke = 0.35f, ForwardStroke = 0.35f, Lowering = 0.6f;
 
     void Stroke(float rest)
@@ -118,12 +121,14 @@ public class FlyLine
         {
             bool drive = Back ? rest == -80 : Casting && rest == -14;
             (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
+            (reachFrom, reachTo) = (Reach, Back ? 1 : 0);
             strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 80, 0.5f, 1.2f) : Lowering;
             driving = drive;
         }
         strokeAt += Step;
         float u = Mathf.Clamp01(strokeAt / strokeFor), f = driving ? u * u * u * u * u * (6 - 5 * u) : Mathf.SmoothStep(0, 1, u);
         Swing = Mathf.Lerp(strokeFrom, strokeTo, f);
+        Reach = Mathf.Lerp(reachFrom, reachTo, driving ? Mathf.SmoothStep(0, 1, u / 0.6f) : Mathf.SmoothStep(0, 1, u));
     }
     bool driving;
 

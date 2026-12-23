@@ -57,8 +57,18 @@ Shader "Hidden/WildCamping/Glow"
             Cull Off
             Blend One OneMinusSrcAlpha
             HLSLPROGRAM
-            #pragma vertex Vert
+            #pragma vertex BoxVert
             #pragma fragment EdgeFrag
+            float4 _GlowBox; // of all the shapes in the picture, from -1 to 1, y upwards
+            Varyings BoxVert(uint id : SV_VertexID)
+            {
+                static const float2 Corners[6] = { float2(0, 0), float2(1, 0), float2(1, 1), float2(0, 0), float2(1, 1), float2(0, 1) };
+                Varyings o;
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                float2 p = clamp(lerp(_GlowBox.xy, _GlowBox.zw, Corners[id]), -1, 1);
+                o.positionCS = float4(p.x, p.y * _ProjectionParams.x, UNITY_RAW_FAR_CLIP_VALUE, 1);
+                return o;
+            }
             static const float2 Ways[8] = { float2(1, 0), float2(0.707, 0.707), float2(0, 1), float2(-0.707, 0.707), float2(-1, 0), float2(-0.707, -0.707), float2(0, -1), float2(0.707, -0.707) };
             float4 Shape(float2 uv) { return SAMPLE_TEXTURE2D_X_LOD(_GlowShapes, s_linear_clamp_sampler, uv * _RTHandleScale.xy, 0); }
             float4 EdgeFrag(Varyings i) : SV_Target
@@ -71,14 +81,14 @@ Shader "Hidden/WildCamping/Glow"
                 for (int k = 0; k < 8; k++)
                 {
                     line_ = max(line_, Shape(uv + Ways[k] * 1.9 * one * _ScreenSize.zw));
-                    halo += Shape(uv + Ways[k] * 4.5 * one * _ScreenSize.zw).a;
+                    if (k & 1) halo += Shape(uv + Ways[k] * 4.5 * one * _ScreenSize.zw).a;
                 }
                 float inside = saturate(here.a * 8);
                 float3 colour = line_.rgb / max(line_.a, 1e-4);
-                float edge = line_.a * (1 - inside), dark = saturate(halo / 8 * 1.4) * (1 - inside) * 0.45;
-                float fill = here.a * 0.07 * inside;
+                float edge = line_.a * (1 - inside), dark = saturate(halo / 4 * 1.4) * (1 - inside) * 0.45;
+                float fill = here.a * 0.025 * inside;
                 // A bright line with a dark rim, so that it holds on sunlit stones as in the night; and a breath of light on the thing itself.
-                return float4(colour * (edge * 1.15 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3));
+                return float4(colour * (edge * 1.6 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3));
             }
             ENDHLSL
         }

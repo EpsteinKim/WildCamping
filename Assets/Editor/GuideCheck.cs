@@ -41,12 +41,12 @@ public static class GuideCheck
         foreach (var name in new[] { "야영지", Goals.Fire, Goals.Pile, Goals.Bed, Goals.Rest, Goals.Boat, Goals.Stream, Goals.Bank, Goals.Bait, Goals.Ground, "거울 못", "섬", "산속 온천", "폭포" })
             Debug.Log($"GUIDE place {name}: {(guide.Where(name) is { } at ? $"{at}, {Vector3.Distance(at, player.transform.position):0} m" : "NONE")}");
 
-        void Shot(string name, bool all, bool outline = true)
+        void Shot(string name, bool all)
         {
             guide.Settle(all);
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             cam.targetTexture = rt;
-            if (outline) guide.Outline(all);
+            guide.Outline(all);
             Glow.Tick(1);
             guide.glow.enabled = true;
             for (int i = 0; i < 14; i++) cam.Render();
@@ -61,8 +61,7 @@ public static class GuideCheck
             cam.targetTexture = null;
             rt.Release();
             Debug.Log($"GUIDE {name}: {Glow.Shapes.Count} shapes");
-            System.Threading.Thread.Sleep(250); // what glowed in the last picture has run out
-            Glow.Tick(1);
+            Glow.Clear();
         }
         var fire = camper.fire.transform.position;
         void Stand(Vector3 at, Vector3 to)
@@ -87,8 +86,53 @@ public static class GuideCheck
             Shot($"{when}-2-rods", false);
             Stand(fire + (rest - fire).normalized * 7 + Vector3.right * 2, fire);
             Shot($"{when}-3-look-around", true);
+            // A swarm and a rise, as the wildlife tells of them.
+            var bank = guide.Where(Goals.Bank) ?? fire;
+            var out_ = (bank - fire).normalized;
+            Glow.Note("날벌레 떼", new Vector3(bank.x, 1.2f, bank.z) + out_ * 7, 0.8f, 99);
+            Glow.Note("물고기", new Vector3(bank.x, 0.05f, bank.z) + out_ * 14 + Vector3.right * 5, 0.5f, 99);
+            Stand(bank, bank + out_ * 12);
+            Shot($"{when}-4-water", true);
         }
 
+        // What it costs: the thinking and drawing on the processor, and the whole picture with and without the outlines.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double Took(int times, System.Action what) { clock.Restart(); for (int i = 0; i < times; i++) what(); return clock.Elapsed.TotalMilliseconds / times; }
+        Object.FindAnyObjectByType<Day>()?.Show(11);
+        Stand(rest + (fire - rest).normalized * 2.4f, rest + Vector3.up * 0.7f);
+        guide.Settle(false);
+        var small = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+        void Frame() { cam.Render(); RenderTexture.active = small; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); }
+        // One picture without and one with, over and over: the machine is never quiet, so only the middle of the differences says anything.
+        string Costs(bool all)
+        {
+            Glow.Clear();
+            guide.Outline(all);
+            Glow.Tick(1);
+            var more = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 44; i++)
+            {
+                bool first = i % 2 == 0; // neither always goes first
+                double One(bool on) { guide.glow.enabled = on; return Took(1, Frame); }
+                double a = One(first), b = One(!first);
+                if (i > 3) more.Add(first ? a - b : b - a);
+            }
+            more.Sort();
+            return $"{more[20]:0.00} ms (half of them {more[10]:0.00} to {more[30]:0.00}) with {Glow.Shapes.Count} outlines";
+        }
+        string near = Costs(false), around = Costs(true);
+        Glow.Clear();
+        RenderTexture.active = small;
+        double draw = Took(50, () => { Ink.Begin(W, H); guide.Draw(W, H); Ink.End(); });
+        Debug.Log($"GUIDE cost: think {Took(50, guide.Think):0.000} ms four times a second, outline {Took(50, () => guide.Outline(false)):0.000} ms ten times a second, words {draw:0.000} ms a frame, near by {near}, looking round {around}");
+        RenderTexture.active = null;
+        cam.targetTexture = null;
+
+        // As after words about the brook and the island.
+        foreach (string said in new[] { "비로 개울이 불고 흐려졌다", "섬에서 큰 곤들매기가 솟았다" }) typeof(Guide).GetMethod("Listen", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(guide, new object[] { said });
+        guide.Think();
         // The page: paper, the drawing, then the red pencil.
         var map = player.GetComponent<SketchMap>();
         map.Glance();

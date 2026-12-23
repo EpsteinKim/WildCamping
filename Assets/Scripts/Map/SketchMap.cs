@@ -34,7 +34,7 @@ public class SketchMap : MonoBehaviour
     const float Around = 130, First = 220, Look = 4, Beat = 0.5f; // metres of land seen around the way and at the start, seconds of looking, seconds between two glances
 
     readonly Dictionary<string, float> looked = new();
-    readonly Queue<int> undrawn = new();
+    readonly Queue<int> undrawn = new(), coast = new(); // coast: squares where only the faint line of the water is still to be drawn
     readonly List<int> fresh = new(), near = new();
     readonly Pencil land = new(W, H), page = new(W, H);
     Texture2D shown;
@@ -63,6 +63,7 @@ public class SketchMap : MonoBehaviour
             looked.Clear();
             undrawn.Clear();
             Array.Clear(land.Sheet, 0, land.Sheet.Length);
+            Coast();
             foreach (int cell in Chart.Land) undrawn.Enqueue(cell);
         });
     }
@@ -80,6 +81,32 @@ public class SketchMap : MonoBehaviour
         }
         Place("폭포", new Vector3(Brook.Foot.x + Brook.Face.x * 3, Brook.Lip - 4, Brook.Foot.y + Brook.Face.y * 3), Marks.Falls, 45, 1600);
         Place("섬", On(Island.Centre) + Vector3.up * 4, Marks.Island, 28, 900);
+        Coast();
+    }
+
+    /// The lake and the brook are on the page from the start, faintly, as one knows them by hearsay: without them a goal far off would lie on white paper.
+    void Coast()
+    {
+        coast.Clear();
+        for (int cell = 0; cell < Chart.Side * Chart.Side; cell++)
+            if (Inside(Dot((cell % Chart.Side + 0.5f) * Chart.Cell - Chart.Half, (cell / Chart.Side + 0.5f) * Chart.Cell - Chart.Half))) coast.Enqueue(cell);
+    }
+
+    void DrawCoast(int cell)
+    {
+        float x = cell % Chart.Side * Chart.Cell - Chart.Half, z = cell / Chart.Side * Chart.Cell - Chart.Half;
+        float a = Height(x, z), b = Height(x + Chart.Cell, z), c = Height(x + Chart.Cell, z + Chart.Cell), d = Height(x, z + Chart.Cell);
+        Span<Vector2> cut = stackalloc Vector2[4];
+        int n = 0;
+        if (a < 0 != b < 0) cut[n++] = Dot(x + Chart.Cell * a / (a - b), z);
+        if (b < 0 != c < 0) cut[n++] = Dot(x + Chart.Cell, z + Chart.Cell * b / (b - c));
+        if (c < 0 != d < 0) cut[n++] = Dot(x + Chart.Cell * d / (d - c), z + Chart.Cell);
+        if (d < 0 != a < 0) cut[n++] = Dot(x, z + Chart.Cell * a / (a - d));
+        for (int i = 0; i + 1 < n; i += 2) land.Line(Shake(cut[i], 3, 7), Shake(cut[i + 1], 3, 7), 1.6f, 0.3f);
+        foreach (var run in new[] { Brook.Up, Brook.Down })
+            for (int i = 0; i + 10 < run.Length; i += 10)
+                if (run[i].at.x >= x && run[i].at.x < x + Chart.Cell && run[i].at.y >= z && run[i].at.y < z + Chart.Cell)
+                    land.Line(Shake(Dot(run[i].at.x, run[i].at.y), 3, 5), Shake(Dot(run[i + 10].at.x, run[i + 10].at.y), 3, 5), 1.6f, 0.3f);
     }
 
     Vector3 On(Vector2 p) => new(p.x, Height(p.x, p.y), p.y);
@@ -92,6 +119,7 @@ public class SketchMap : MonoBehaviour
         // A few squares at a time, so that opening the book costs little.
         double until = Time.realtimeSinceStartupAsDouble + 0.0006;
         while (undrawn.Count > 0 && Time.realtimeSinceStartupAsDouble < until) Draw(undrawn.Dequeue());
+        while (coast.Count > 0 && Time.realtimeSinceStartupAsDouble < until) DrawCoast(coast.Dequeue());
     }
 
     void Learn(Vector3 at, float reach)
@@ -268,6 +296,7 @@ public class SketchMap : MonoBehaviour
     public List<(string name, string note, Rect at)> Compose()
     {
         while (undrawn.Count > 0) Draw(undrawn.Dequeue());
+        while (coast.Count > 0) DrawCoast(coast.Dequeue());
         land.Sheet.CopyTo(page.Sheet, 0);
 
         float gone = 0;

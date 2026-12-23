@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 /// The alpha of the colour is how strong it is. Drawn by GlowPass; does nothing when the player has switched the guide off.
 public static class Glow
 {
-    public static readonly Color Warm = new(1, 0.72f, 0.25f, 0.55f), Bright = new(1, 0.86f, 0.5f, 1), Water = new(0.45f, 0.85f, 1, 0.7f);
+    public static readonly Color Warm = new(1, 0.72f, 0.25f, 0.7f), Bright = new(1, 0.86f, 0.5f, 1), Water = new(0.45f, 0.85f, 1, 0.7f);
 
     static bool Off => Settings.Now.guide == 0;
 
@@ -80,6 +80,10 @@ public static class Glow
             var lods = group.GetLODs();
             for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (System.Array.IndexOf(lods[0].renderers, r) < 0) all.Remove(r);
         }
+        // The rings along a rod and the like: a draw each, and nothing to be seen of their edge.
+        float most = 0;
+        foreach (var r in all) most = Mathf.Max(most, r.bounds.size.magnitude);
+        all.RemoveAll(r => r.bounds.size.magnitude < most * 0.06f);
         return all.ToArray();
     }
 
@@ -90,6 +94,9 @@ public static class Glow
         if (s == null) Shapes.Add(s = new Shape());
         (s.at, s.radius, s.colour, s.until) = (at, radius, colour, Time.time + seconds);
     }
+
+    /// Nothing glows any more, at once: between the pictures of a check.
+    public static void Clear() { Shapes.Clear(); known.Clear(); }
 
     /// Once a frame, before it is drawn. True while there is something to draw.
     public static bool Tick(float dt)

@@ -21,7 +21,7 @@ public class Guide : MonoBehaviour
     readonly List<Spot> spots = new();
 
     /// Metres: nearer than this a thing is outlined and needs no mark, usable things are outlined within, looking round reaches.
-    const float Near = 7, Hand = 6, Far = 40, Arm = 2.7f, ReadOut = 3;
+    const float Near = 7, Hand = 6, Far = 40, Arm = 2.7f, ReadOut = 3, Lasts = 0.2f; // seconds a glow is asked for, twice as long as until it is asked again
 
     Transform eye;
     Camera cam;
@@ -36,7 +36,7 @@ public class Guide : MonoBehaviour
     Vector3? bank;
     Goals.Goal goal;
     string ticked, called;
-    float tickAge = 99, calledAge = 99, calm, look, wait, search, listed;
+    float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
     Vector2 pen;
     bool mapped;
     Vector3 drawnAt;
@@ -112,10 +112,17 @@ public class Guide : MonoBehaviour
                 for (int k = 0; k < 8; k++)
                 {
                     var over = Quaternion.Euler(0, k * 45, 0) * Vector3.forward;
-                    if (Height(p + over * 5) < -0.3f && Height(p + over * 11) < -1.3f) return new Vector3(p.x, h, p.z);
+                    if (Height(p + over * 6) < -0.2f && Height(p + over * 13) < -1.1f && Open(new Vector3(p.x, h + 1.5f, p.z), over)) return new Vector3(p.x, h, p.z);
                 }
             }
         return null;
+    }
+
+    /// No rock or tree in the way of a cast, nor close at the side of it.
+    static bool Open(Vector3 from, Vector3 way)
+    {
+        for (int turn = -60; turn <= 60; turn += 30) if (Physics.Raycast(from, Quaternion.Euler(0, turn, 0) * way, Mathf.Abs(turn) > 30 ? 6 : 14)) return false;
+        return true;
     }
 
     static string Brief(string ground) { var w = ground.Split(' '); return w.Length > 2 ? string.Join(' ', w[^2..]) : ground; }
@@ -184,7 +191,12 @@ public class Guide : MonoBehaviour
         bool all = Level > 0 && !Quiet && !journal.Map && Controls.Held(Key.V);
         calm = Mathf.MoveTowards(calm, Busy && !all ? 0 : 1, dt * 1.5f);
         look = Mathf.MoveTowards(look, all ? 1 : 0, dt * 5);
-        if (Level > 0 && !Quiet && !journal.Map) Outline(all);
+        if (Level > 0 && !Quiet && !journal.Map)
+        {
+            if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
+            if ((played += dt) > 25 && !Busy) Hint.Once("look round", "V를 누르고 있으면 둘레에서 쓸 수 있는 것과 갈 곳이 보입니다");
+            if (played > 60 && !Busy && Where(goal.where) is { } to && Flat(to - transform.position).magnitude > 150) Hint.Once("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 왼쪽 버튼으로 가고 싶은 곳을 표시할 수 있습니다");
+        }
         Pencil();
     }
 
@@ -195,21 +207,21 @@ public class Guide : MonoBehaviour
     {
         if (all)
         {
-            foreach (var (body, _, at) in Useful(Far)) foreach (var b in body) Glow.Show(b, Glow.Bright, 0.2f);
-            foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, 0.2f);
+            foreach (var (body, _, at) in Useful(Far)) foreach (var b in body) Glow.Show(b, Glow.Bright, Lasts);
+            foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, Lasts);
             return;
         }
         if (Busy) return;
-        if (Under() is { } spot) Glow.Show(spot, Glow.Bright, 0.15f);
+        if (Under() is { } spot) Glow.Show(spot, Glow.Bright, Lasts);
         else if (Useful(2.2f).OrderBy(u => -Vector3.Dot((u.at - eye.position).normalized, eye.forward)).FirstOrDefault() is { body: { } } find && Vector3.Dot((find.at - eye.position).normalized, eye.forward) > 0.97f)
-            foreach (var b in find.body) Glow.Show(b, Glow.Bright, 0.15f);
+            foreach (var b in find.body) Glow.Show(b, Glow.Bright, Lasts);
         if (Level < 2) return;
         int n6 = 0;
         foreach (var (body, _, at) in Useful(Hand).Where(u => Vector3.Dot((u.at - eye.position).normalized, eye.forward) > 0.7f).OrderBy(u => (u.at - eye.position).sqrMagnitude))
         {
             if (n6++ > 5) break;
             float k = Mathf.InverseLerp(Hand, Hand - 2, (at - eye.position).magnitude);
-            foreach (var b in body) Glow.Hum(b, new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, Glow.Warm.a * k), 0.15f);
+            foreach (var b in body) Glow.Hum(b, new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, Glow.Warm.a * k), Lasts);
         }
     }
 
@@ -269,9 +281,13 @@ public class Guide : MonoBehaviour
     /// Red pencil on the page: here, the goal and one's own mark. `turn` in degrees, clockwise.
     public IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> OnMap()
     {
-        foreach (var s in spots) if (s.goal && SketchMap.Inside(SketchMap.Dot(s.at))) yield return (Ink.Icon.Ring, SketchMap.Dot(s.at), 74, s.name, 0);
+        foreach (var s in spots) if (s.goal && SketchMap.Inside(SketchMap.Dot(s.at))) yield return (Ink.Icon.Ring, SketchMap.Dot(s.at), 64, s.name, 0);
+        // Places heard of and not yet drawn.
+        foreach (var name in kept.heard) if (name != goal.where && !InCamp(name) && !SketchMap.Known.Contains(name) && Where(name) is { } at && SketchMap.Inside(SketchMap.Dot(at))) yield return (Ink.Icon.Diamond, SketchMap.Dot(at), 34, name, 0);
         if (kept.marked) yield return (Ink.Icon.Cross, SketchMap.Dot(new Vector3(kept.x, 0, kept.z)), 52, null, 0);
-        if (SketchMap.Inside(SketchMap.Dot(transform.position))) yield return (Ink.Icon.Arrow, SketchMap.Dot(transform.position), 58, "여기", transform.eulerAngles.y);
+        // Close to the goal its ring is enough of a word.
+        var here = SketchMap.Dot(transform.position);
+        if (SketchMap.Inside(here)) yield return (Ink.Icon.Arrow, here, 48, spots.Exists(s => s.goal && (SketchMap.Dot(s.at) - here).magnitude < 160) ? null : "여기", transform.eulerAngles.y);
     }
 
     public static void Mark(VisualElement page, LastPage paper, IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> marks)
@@ -326,6 +342,7 @@ public class Guide : MonoBehaviour
             Ink.Text(words, new Vector2(x + text, y), text, Fade(Ink.White, quiet * fresh * (was > 0 ? 0.75f : 1)));
         }
         if (Level > 1) Strip(wide, high, calm);
+        taken.Clear();
         foreach (var s in spots) Place_(s, wide, high);
         if (look > 0) Names(wide, high);
     }
@@ -338,7 +355,7 @@ public class Guide : MonoBehaviour
         if (alpha <= 0) return;
         float text = high / 54, y = high * 0.042f, half = high * 0.36f, facing = eye.eulerAngles.y;
         var middle = new Vector2(wide / 2, y);
-        Ink.Back(middle, half * 2, text * 1.9f, 0.5f * alpha);
+        Ink.Back(middle, half * 2, text * 1.9f, 0.4f * alpha);
         float X(float bearing) => wide / 2 + Mathf.DeltaAngle(facing, bearing) / 75 * half;
         float Edge(float px) => alpha * Mathf.Clamp01((half - Mathf.Abs(px - wide / 2)) / (half * 0.15f));
         for (int i = 0; i < 8; i++)
@@ -346,11 +363,20 @@ public class Guide : MonoBehaviour
         foreach (var s in spots)
         {
             var to = s.at - transform.position;
-            if (Flat(to).magnitude < Near) continue;
+            if (Flat(to).magnitude < (s.goal || s.own ? Near : 25)) continue;
             float px = X(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             if (s.goal || s.own) px = Mathf.Clamp(px, wide / 2 - half, wide / 2 + half);
             Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, new Vector2(px, y + text * 1.05f), text * (s.goal ? 0.62f : 0.45f), Fade(s.goal ? Ink.Warm : Ink.White, s.goal || s.own ? alpha : Edge(px) * 0.8f));
         }
+    }
+
+    /// Whether words there would run into words that stand already; if not, the room is theirs.
+    bool Meets(float x, float y, float wide, float high)
+    {
+        var box = new Rect(x, y, wide, high);
+        if (taken.Exists(t => t.Overlaps(box))) return true;
+        taken.Add(box);
+        return false;
     }
 
     /// A mark over a place, with its name and how far it is; the goal and one's own mark at the edge of the screen when they lie elsewhere.
@@ -358,7 +384,8 @@ public class Guide : MonoBehaviour
     {
         float far = Flat(s.at - transform.position).magnitude;
         bool now = s.name == called && calledAge < 12, first = s.goal || s.own || now;
-        float alpha = Mathf.InverseLerp(Near, Near + 4, far) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
+        // The camp and the boat are seen as soon as one is near them.
+        float alpha = (first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
         if (alpha <= 0) return;
         float text = high / 50, rim = high * 0.07f;
         var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * Mathf.Lerp(1.6f, 4, far / 200));
@@ -377,6 +404,8 @@ public class Guide : MonoBehaviour
             float level = Mathf.Clamp(high / 2 - v.y / Mathf.Max(Mathf.Abs(ahead), 8) * scale, high * 0.3f, high * 0.68f);
             p = new Vector2(right ? wide - rim * 0.6f : rim * 0.6f, level);
             float w = Ink.Wide(words, text), side = right ? -1 : 1;
+            // Two that lie the same way stand one under the other, the goal first.
+            while (Meets(right ? wide - w : 0, p.y - text * 0.8f, w, text * 1.6f)) p.y += text * 1.7f;
             Ink.Back(p + new Vector2(side * (w / 2 + text * 1.1f), 0), w, text * 1.6f, 0.55f * alpha);
             Ink.Mark(Ink.Icon.Arrow, p, text, Fade(colour, alpha), right ? 90 : -90);
             Ink.Text(words, p + new Vector2(side * text * 1.1f, 0), text, Fade(Ink.White, alpha), right ? 1 : 0);
@@ -387,30 +416,32 @@ public class Guide : MonoBehaviour
         Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         float span = Ink.Wide(words, text);
         var under = p + new Vector2(0, -text * 1.25f);
+        if (Meets(under.x - span / 2, under.y - text * 0.7f, span, text * 1.4f)) return;
         Ink.Back(under, span, text * 1.5f, 0.5f * alpha);
         Ink.Text(words, under, text, Fade(Ink.White, alpha), 0.5f);
     }
 
     readonly List<Rect> taken = new();
+    readonly List<(string name, Vector3 at)> named = new();
 
     /// While looking round: the names of the things, nearest first, none over another.
     void Names(float wide, float high)
     {
         float text = high / 54, scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
-        taken.Clear();
+        named.Clear();
         foreach (var (name, at) in Useful(Far).Select(u => (u.name, u.at)).Concat(Glow.Noted.Where(n => (n.at - eye.position).magnitude < Far).Select(n => (n.name, n.at))).OrderBy(u => (u.at - eye.position).sqrMagnitude))
         {
-            if (name == "") continue;
+            if (name == "" || named.Exists(n => n.name == name && (n.at - at).sqrMagnitude < 16)) continue;
             var v = cam.worldToCameraMatrix.MultiplyPoint(at + Vector3.up * 0.35f);
             if (v.z > -0.3f) continue;
             var p = new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale - text);
             float w = Ink.Wide(name, text);
             var box = new Rect(p.x - w / 2 - text * 0.4f, p.y - text * 0.7f, w + text * 0.8f, text * 1.4f);
-            if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || taken.Exists(t => t.Overlaps(box))) continue;
-            taken.Add(box);
+            if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || Meets(box.x, box.y, box.width, box.height)) continue;
+            named.Add((name, at));
             Ink.Back(p, w, text * 1.5f, 0.55f * look);
             Ink.Text(name, p, text, Fade(Ink.White, look), 0.5f);
-            if (taken.Count > 24) break;
+            if (named.Count > 24) break;
         }
     }
 }

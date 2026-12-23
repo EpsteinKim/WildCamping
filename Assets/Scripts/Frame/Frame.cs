@@ -263,7 +263,7 @@ public class Frame : MonoBehaviour
         var from = player.transform.position;
         bool Stands() => (player.transform.position - from).sqrMagnitude < 1.5f * 1.5f;
         walker.HandsFull = walker.Gazing = true;
-        for (float t = 0; t < 16 && Stands(); t += Time.deltaTime) yield return null;
+        for (float t = 0; t < 6 && Stands(); t += Time.deltaTime) yield return null;
         walker.HandsFull = walker.Gazing = false;
         if (Stands()) Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
     }

@@ -51,18 +51,24 @@ public static partial class TackleCheck
         Save.Clock = () => clock;
         var sums = new Dictionary<string, Dictionary<string, int>>();
         var empty = new Dictionary<string, (float fishing, float waiting)>();
+        var kinds = new Dictionary<string, Dictionary<string, int[]>>(); // came, hooked, told it followed and turned
         void Tick() { angler.Tick(1 / 60f); clock += 1 / 6000.0; }
-        foreach (var (way, where, stands) in new[] { ("lure", "lake", lake), ("lure-pause", "lake", lake), ("dry", "brook", brook), ("dry", "lake", lake.Take(3).ToList()), ("nymph", "brook", brook) })
+        foreach (var (way, where, stands) in new[] { ("lure", "lake", lake), ("lure-pause", "lake", lake), ("lure-twitch", "lake", lake), ("lure-slow", "lake", lake), ("dry", "brook", brook), ("dry", "lake", lake.Take(3).ToList()), ("nymph", "brook", brook) })
             foreach (double hour in new[] { 7.0, 12.5, 19.5 })
             {
                 string key = way + " " + where;
                 if (!sums.ContainsKey(key)) { sums[key] = new(); empty[key] = (0, 0); }
                 var tally = sums[key];
                 void Count(string what) => tally[what] = tally.TryGetValue(what, out int n) ? n + 1 : 1;
+                if (!kinds.ContainsKey(key)) kinds[key] = new();
+                void Kind(string who, int what) { if (!kinds[key].ContainsKey(who)) kinds[key][who] = new int[3]; kinds[key][who][what]++; }
+                string kind = "?";
+                // The fly at the brook three times over with other seeds: few fish come there, and a handful says little.
+                for (int rep = 0, reps = where == "brook" ? 3 : 1; rep < reps; rep++)
                 for (int k = 0; k < stands.Count; k++)
                 {
                     clock = hour + k * 0.01;
-                    UnityEngine.Random.InitState(11 + k);
+                    UnityEngine.Random.InitState(11 + k + 1000 * rep);
                     angler.TakeUp(way.StartsWith("lure") ? Tackle.Lure : Tackle.Fly, true);
                     if (!way.StartsWith("lure")) nymph.GetSetMethod(true).Invoke(angler, new object[] { way == "nymph" });
                     var (at, ahead) = stands[k];
@@ -80,21 +86,24 @@ public static partial class TackleCheck
                         Vector3 landed = default;
                         float out_ = 0, react = -1;
                         bool reeling = false, came = false;
-                        Chase seen = null; ChaseState last = ChaseState.Coming; bool refusing = false, struck = false; float dragged = 0, still = 0, timer = 0, gap = 9, apart = 0, lived = 0, speed = 0; string said = angler.Note;
+                        Chase seen = null; ChaseState last = ChaseState.Coming; bool refusing = false, struck = false; float dragged = 0, still = 0, timer = 0, gap = 9, apart = 0, lived = 0, speed = 0, off = 0, under = 0; string said = angler.Note;
                         while (out_ < (way.StartsWith("lure") ? 40 : 22))
                         {
                             // The lure counted down three seconds after it lands, then wound in steadily; the fly left to drift.
-                            if (way.StartsWith("lure") && !reeling && out_ > 4.5f) reeling = true;
-                            // The one who took the advice: wound a second and a half, stopped half a second.
-                            angler.Reel = reeling && seen?.State != ChaseState.Taken && (way == "lure" || out_ % 2.1f < 1.5f);
+                            // lure-slow lets it sink to the bed first (the tick), then winds in short pulls to keep it low.
+                            if (way.StartsWith("lure") && !reeling && (way == "lure-slow" ? Of<bool>(angler, "bedded") || out_ > 20 : out_ > 4.5f)) reeling = true;
+                            // The others as the hint names the ways: wound a second and a half and stopped half a second; or wound on with a jerk of the rod every 0.7 s.
+                            angler.Reel = reeling && seen?.State != ChaseState.Taken && way switch { "lure-pause" => out_ % 2.1f < 1.5f, "lure-slow" => out_ % 1.2f < 0.4f, _ => true };
+                            if (way == "lure-twitch" && reeling && seen?.State != ChaseState.Taken && react < 0 && out_ % 0.7f < 1 / 60f) { angler.Hold = true; Tick(); angler.Hold = false; }
                             var chase = (Chase)chaseOf.GetValue(angler);
-                            if (chase != null && chase != seen) { seen = chase; came = true; Count("came"); note.Invoke(angler, new object[] { "" }); said = ""; struck = false; lived = 0; }
+                            if (chase != null && chase != seen) { seen = chase; came = true; Count("came"); kind = Of<Species>(angler, "comer")?.name ?? "?"; Kind(kind, 0); note.Invoke(angler, new object[] { "" }); said = ""; struck = false; lived = 0; }
                             if (chase != null)
                             {
                                 last = chase.State;
                                 refusing = Of<bool>(chase, "refusing"); dragged = Of<float>(chase, "dragged"); still = Of<float>(chase, "still"); timer = Of<float>(chase, "timer");
                                 gap = Of<Vector3>(chase, "bait").y - Ground(chase.At);
                                 apart = Vector3.Distance(chase.At, Of<Vector3>(chase, "bait")); lived += 1 / 60f; speed = Of<float>(angler, "moving");
+                                off = new Vector2(chase.At.x - at.x, chase.At.z - at.z).magnitude; under = (float.IsNaN(global::Brook.Level(chase.At)) ? 0 : global::Brook.Level(chase.At)) - Of<Vector3>(chase, "bait").y;
                                 // Struck as the hint tells it: the lure at the jolt, the dry fly a beat after the rise, the nymph when the tuft stops.
                                 if (chase.State == ChaseState.Taken && react < 0) react = way == "dry" ? 0.5f : 0.3f;
                             }
@@ -113,12 +122,13 @@ public static partial class TackleCheck
                                     : gap < 0.2f ? (last == ChaseState.Coming ? "shallow, coming" : "shallow, following")
                                     : last == ChaseState.Coming && timer < 0.05f ? "never reached it" : "other " + last;
                                 Count(why + (told ? " [told]" : " [silent]"));
-                                Debug.Log($"NEW {key} {hour} stand {k}: {why}, told {told} \"{(told ? angler.Note : "")}\" | after {lived:0.0} s, {apart:0.00} m apart, bait {speed:0.00} m/s, {gap:0.00} m over the bed under the fish");
+                                if (angler.Note.Contains("따라오다")) Kind(kind, 2);
+                                Debug.Log($"NEW {key} {hour} stand {k}: {why}, told {told} \"{(told ? angler.Note : "")}\" | after {lived:0.0} s, {apart:0.00} m apart, bait {speed:0.00} m/s, {gap:0.00} m over the bed under the fish, {off:0.0} m from the feet, bait {under:0.00} m under the top");
                                 seen = null; react = -1;
                             }
                             if (angler.Sim.Fish == FishState.Hooked)
                             {
-                                Count("hooked");
+                                Count("hooked"); Kind(kind, 1);
                                 string before = angler.Note;
                                 for (float f = 0; f < 90 && angler.Sim.Fish == FishState.Hooked; f += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Tick(); session += 1 / 60f; }
                                 angler.Reel = false;
@@ -148,6 +158,72 @@ public static partial class TackleCheck
             }
         foreach (var (key, tally) in sums)
             Debug.Log($"NEWSUM {key}: waiting with nothing near {empty[key].waiting / Mathf.Max(1, empty[key].fishing):0%} of {empty[key].fishing / 60:0} min | " + string.Join(", ", tally.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value}")));
+        foreach (var (key, by) in kinds)
+            Debug.Log($"NEWKIND {key}: " + string.Join(", ", by.OrderByDescending(p => p.Value[0]).Select(p => $"{p.Key} {p.Value[1]}/{p.Value[0]} hooked ({p.Value[2]} followed)")));
         Debug.Log("NEWCOMER DONE");
+    });
+
+    /// Tools/unity.sh TackleCheck.ChaseStyles "STYLES DONE": the Chase alone, a fish starting 5 m behind a lure wound in at 0.96 m/s (the reel's
+    /// speed) 2 m over a deep bed, worked in each of the four ways, for a fish that likes the way (Retrieve.Liking 1.8) and one that does not (0.7);
+    /// 400 seeds each, the fish seeing it anywhere along a 34 m retrieve: how many come alongside and take it before it is at the feet. No scene.
+    public static void ChaseStyles()
+    {
+        foreach (var style in new[] { Style.Steady, Style.StopGo, Style.Twitch, Style.SlowRoll })
+            foreach (float liking in new[] { 1.8f, 0.7f })
+            {
+                int near = 0, took = 0, still = 0, timedOut = 0, shallow = 0;
+                for (int seed = 1; seed <= 400; seed++)
+                {
+                    var rnd = new System.Random(seed);
+                    float bed = -8, over = style == Style.SlowRoll ? 0.4f : 2;
+                    var bait = new Vector3(0, bed + over, 6 + 28 * (float)rnd.NextDouble()); // where the lure is when it is seen, out of a 34 m cast
+                    var from = bait + Quaternion.Euler(0, (float)rnd.NextDouble() * 360, 0) * Vector3.forward * 5; from.y = bait.y - 1.2f;
+                    var chase = new Chase(from, bait, false, seed) { Liking = liking };
+                    bool wasNear = false;
+                    for (float t = 0; bait.z > 1 && chase.State is not (ChaseState.Gone or ChaseState.Taken); t += 1 / 60f) // at the feet it is lifted out
+                    {
+                        bool reel = style switch { Style.StopGo => t % 2.1f < 1.5f, Style.SlowRoll => t % 1.2f < 0.4f, _ => true };
+                        bool twitch = style == Style.Twitch && t % 0.7f < 1 / 60f;
+                        float speed = reel ? (style == Style.SlowRoll ? 0.96f : 0.96f) : 0;
+                        bait += Vector3.back * speed / 60;
+                        chase.Tick(1 / 60f, bait, speed, bed, twitch);
+                        wasNear |= chase.State == ChaseState.Near;
+                    }
+                    if (wasNear) near++;
+                    if (chase.State == ChaseState.Taken) took++;
+                }
+                Debug.Log($"STYLE {style} liking {liking}: came alongside {near}, took {took} of 400");
+            }
+        Debug.Log("STYLES DONE");
+    }
+
+    /// The swirls of a fish that turns away, at the distance they come in Newcomer: behind a lure near the top 6 m out from the lake shore, and
+    /// under a dry fly 4 m up the brook; noon (Swirls) and evening (SwirlsEvening). Pictures swirl-lure-noon.jpg and so on, the ring 0.4 s open, held still.
+    public static void Swirls() => Swirls(12.5);
+    public static void SwirlsEvening() => Swirls(19.5); // a run of its own: a second scene in one Unity draws the evening without its sky
+    static void Swirls(double hour) => Run("swirls-" + (hour < 15 ? "noon" : "evening"), hour, () =>
+    {
+        string when = hour < 15 ? "noon" : "evening";
+        Save.Clock = () => hour;
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var rings = life.Get<Rings>();
+        void Swirl(Vector3 at, float reach, float force, string name)
+        {
+            for (int i = 0; i < 30; i++) life.Tick(1 / 60f); // where the feet are
+            rings.Drop(at, reach, force);
+            for (int i = 0; i < 25; i++) life.Tick(1 / 60f);
+            Shot(name, 45, () => life.Tick(0), 4);
+        }
+        var shore = Shore();
+        var out_ = shore + new Vector3(-6, 0, 0);
+        Stand(shore + new Vector3(0.8f, 0, 0), out_ + Vector3.down * 0.3f);
+        Swirl(new Vector3(out_.x, 0, out_.z), 2.6f, 0.45f, $"swirl-lure-{when}"); // as Angler.Swirl after a follow
+        var n = global::Brook.Down.First(k => k.s is > 200 and < 560 && k.deep > 0.4f);
+        var foot = n.at + new Vector2(-n.along.y, n.along.x) * (n.half + 0.6f);
+        var up = n.at - n.along * 4;
+        float level = global::Brook.Level(new Vector3(up.x, 0, up.y));
+        Stand(new Vector3(foot.x, 0, foot.y), new Vector3(up.x, level - 0.2f, up.y));
+        Swirl(new Vector3(up.x, level, up.y), 1.3f, 0.45f, $"swirl-fly-{when}"); // as Angler.Swirl after a refusal
     });
 }

@@ -17,7 +17,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Of the valley's grey stone: with all of the mountain's red it looked purple under the sky.
     surfaceData.baseColor = lerp(Grey(surfaceData.baseColor) * float3(1.03, 1, 0.95), surfaceData.baseColor, 0.25) * 1.25;
     // Pale crust and dark bed, each as large as a hand, made it flicker like snow on earth.
-    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, 0.8);
+    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, 0.55);
     surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 1, 0.5);
     // Water runs down in streaks, and moss keeps beside them.
     float3 n = normalize(input.tangentToWorld[2]);
@@ -36,6 +36,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // What the fall, the mist and the sunlit side opposite throw back, which the light of the open sky does not know.
     // The valley floor before it lies in the sun even while the wall has none.
-    builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.07 + 0.13 * _FallShade.y);
+    builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.13 + 0.13 * _FallShade.y);
 #endif
 }

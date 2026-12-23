@@ -141,6 +141,49 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// How the flame moves, from where one sits: twenty pictures 0.05 s apart, three frames each as in play, ten at full burn and ten when only coals are left; then the same fire still at noon.
+    public static void Flame()
+    {
+        Open("flame", 24, m => m < 0.05f);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var hearth = fire.transform.position;
+        var from = On(hearth + Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized * 1.6f) + Vector3.up;
+        foreach (var part in player.GetComponentsInChildren<Renderer>()) part.enabled = false;
+        const int wide = 384, high = 512;
+        var rt = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, 30, 0.05f);
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(hearth + Vector3.up * 0.42f - from));
+        void Strip(string name)
+        {
+            BodyCheck.Render(cam, 10);
+            var strip = new Texture2D(wide * 5, high * 2, TextureFormat.RGB24, false);
+            for (int k = 0; k < 10; k++)
+            {
+                for (int i = 0; i < 3; i++) { fire.Tick(1 / 60f); MirrorBuilder.Fresh(); cam.Render(); }
+                RenderTexture.active = rt;
+                strip.ReadPixels(new Rect(0, 0, wide, high), k % 5 * wide, k < 5 ? high : 0);
+                RenderTexture.active = null;
+            }
+            File.WriteAllBytes($"{folder}/flame-{name}.png", strip.EncodeToPNG());
+            Object.DestroyImmediate(strip);
+        }
+        Strip("1-burning");
+        double clock = When(12, _ => true, false);
+        Save.Clock = () => clock;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        Strip("2-noon");
+        clock = When(24, m => m < 0.05f, false);
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        for (int i = 0; i < 20000 && fire.Sim.Flame > 0.15f; i++) fire.Tick(0.1f);
+        Strip("3-coals");
+        Debug.Log($"NIGHT flame at the end {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}");
+        cam.targetTexture = null;
+        rt.Release();
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static float Seen()
     {
         float ev = float.NaN;

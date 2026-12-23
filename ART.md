@@ -60,6 +60,6 @@ What did not:
 - The scanned stones reflected 5 to 7 %, dry granite 25 to 35 %: that is why they were black lumps. Measure the median of the colour picture before touching any light (Tools/make_rock_skin.py).
 - One 1024 picture with slope in red and green and brightness in blue (boulder_grain.jpg) at 1.5 m and 0.37 m gives every stone a grain for one read a plane. A height map of broad clouds does not: it looks like a blurred texture.
 - What tells where a stone lies (soil at the foot, wet band, film under water, moss in the shade, lichen above) comes from its place in the world, not from the picture, so thirteen stones do for the valley.
-- Noise never made a cliff: beds at even distances read as ribs. The depth of a real scan laid over the shape did (Tools/make_fall_relief.py), and it costs nothing in the game.
+- Noise never made a cliff: beds at even distances read as ribs. The depth of a real scan laid over the shape (Tools/make_fall_relief.py) helped a little; the scanned faces themselves, bent to the wall with their folds and sunk into it at their rims (StreamBuilder.Scans), helped far more and needed fewer triangles. Shown to a judge it still fell short: neighbouring faces have different grain, and moss coloured by the vertex shows the coarse triangles.
 - Moss: grain in its colour squared and twice in its normal; even so it reads as paint on smooth steep faces.
 - Give the judging agent the sheet without any word of what was changed. It was right about the ribs and the ledge when I was content.

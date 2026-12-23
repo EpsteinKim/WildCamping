@@ -95,7 +95,7 @@ public class Campfire : MonoBehaviour
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
         if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
-        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.25f, 1.7f, 0.45f); glow.transform.rotation = Quaternion.identity; }
+        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.19f, 1.6f, 0.45f); glow.transform.rotation = Quaternion.identity; }
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
@@ -371,7 +371,7 @@ public class Campfire : MonoBehaviour
         if (!raked.activeSelf) raked.SetActive(true);
         // On the ash of the hearth, which slopes down from its middle (Tools/make_coals.py, ground).
         var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
-        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
+        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) + 0.012f * Mathf.Exp(-away.sqrMagnitude / (0.15f * 0.15f)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
         Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
         // A drop of fat on the coals flares up for a moment.
         if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)

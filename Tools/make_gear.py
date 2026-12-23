@@ -60,16 +60,17 @@ if 'bag' in args:
     from mathutils.bvhtree import BVHTree
     under_ = BVHTree.FromPolygons([v.co.copy() for v in bag.data.vertices], [tuple(q.vertices) for q in bag.data.polygons]); spots = [(a, b) for a in (-.04, 0, .04) for b in (-.05, -.02, .02, .05)]
     def drape(x, y):
-        y += FOLD - BACK / 2; hits = [under_.ray_cast(Vector((x + a, min(y + b, FOLD - .06), 1)), Vector((0, 0, -1)))[0] for a, b in spots]; return y, np.mean([h.z for h in hits if h is not None] or [.05]) - .012
+        y += FOLD - BACK / 2; hits = [under_.ray_cast(Vector((x + a, min(y + b, FOLD - .06), 1)), Vector((0, 0, -1)))[0] for a, b in spots]; z = [h.z for h in hits if h is not None] or [.05]; side = float(ease(.27, .33, abs(x))); return y, np.mean(z) * (1 - side) + max(z) * side - .010 * (1 - side) + .004 * side   # along its sides it lies on top of the tubes, or they come through
     for o_ in ([v.co for v in flap.data.vertices], turned.reshape(-1, 3)):
         for q in o_: y, z = drape(q[0], q[1]); q[1] = y; q[2] = q[2] * .8 + z
     top = max(v.co.z for v in bag.data.vertices if abs(v.co.y - .8) < .14)
-    pillow, _, _ = sewn('pillow', .30, .44, .0095, [], 9, lambda x, y: (x, y), .03, 60, 0, (0, 0, .02), 'pillow', 1.72, .05, (1.72, .55))
-    for v in pillow.data.vertices: d = math.hypot(v.co.x / .10, v.co.y / .12); v.co.z -= .035 * math.exp(-d * d) * (v.co.z > .03)   # where the head lay
-    move(pillow, Matrix.Translation((0, .80, top - .022)) @ Matrix.Rotation(.10, 4, 'X') @ Matrix.Rotation(math.pi / 2 + .06, 4, 'Z'))
+    pillow, piped, _ = sewn('pillow', .30, .44, .0095, [], 9, lambda x, y: (x, y), .03, 60, 0, (0, 0, .02), 'pillow', 1.72, .05, (1.72, .55))
+    for v in pillow.data.vertices: d = math.hypot(v.co.x / .10, v.co.y / .12); v.co.z -= .022 * math.exp(-d * d) * (v.co.z > .03)   # where the head lay
+    seam_ = np.concatenate([piped[::2, 0], piped[-1, ::2], piped[::-2, -1], piped[0, ::-2]]); seam_ = np.array([p for i, p in enumerate(seam_) if i == 0 or np.linalg.norm(p - seam_[i - 1]) > .004]); piping = tube(seam_, .0032, 5, 'pillow', caps=False); [setattr(q, 'uv', ((1.76 + .2 * (q.uv[0] % 1)) / LAYOUT, (.10 + .2 * (q.uv[1] % 1)) / LAYOUT)) for q in piping.data.uv_layers[0].data]; piping.data.transform(Matrix.Translation((0, .80, top - .030)) @ Matrix.Rotation(.10, 4, 'X') @ Matrix.Rotation(math.pi / 2 + .06, 4, 'Z'))
+    move(pillow, Matrix.Translation((0, .80, top - .030)) @ Matrix.Rotation(.10, 4, 'X') @ Matrix.Rotation(math.pi / 2 + .06, 4, 'Z'))
     # Binding round the rim, a zip's slider with its cord.
     loop = np.concatenate([rim[::2, 0], rim[-1, ::2], rim[::-2, -1], rim[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); band = tube(loop, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in band.data.uv_layers[0].data]
-    hem = np.concatenate([turned[::-2, 0], turned[0, ::2], turned[::2, -1]]); hem = np.array([p for i, p in enumerate(hem) if i == 0 or np.linalg.norm(p - hem[i - 1]) > .004]); edge = tube(hem, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in edge.data.uv_layers[0].data]; band = join('band', [band, edge])
+    hem = np.concatenate([turned[::-2, 0], turned[0, ::2], turned[::2, -1]]); hem = np.array([p for i, p in enumerate(hem) if i == 0 or np.linalg.norm(p - hem[i - 1]) > .004]); edge = tube(hem, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in edge.data.uv_layers[0].data]; band = join('band', [band, edge, piping])
     high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2'), copy(flap, 'h3')]); bag = join('bag', [bag, flap]); lows = [thinned(bag, 'bag', 5600), thinned(pillow, 'p', 1000)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
     # Colours: rust cotton, darker where hands and mud reach, pale on the puffs; the pillow in undyed flannel.
     rng = np.random.default_rng(5); j, i = (np.mgrid[0:N, 0:N] + .5) / N * LAYOUT; m = lambda *r: noise(rng, (N, N), *r); on = i > 1.71; band_ = on & (j > 1.85); y = (j - .03) / LONG; mm = (LAYOUT * 1000 / N,) * 2
@@ -83,12 +84,17 @@ if 'bag' in args:
     c = np.where(lining[..., None], check, c); line = line * ~lining
     ao = np.where(band_, 1, np.clip(made['AO'][..., 0], 0, 1)); c = mix(c, c * 1.32, np.clip((ao - .75) * 1.6 + .12 * m(60, 60), 0, .7)); c = c * (1 + .04 * m(1.2, 1.2) + .02 * m(12, 12))[..., None]; c = mix(c, c * np.array((.62, .56, .5)), np.clip(.12 * m(110, 110) + .04 * m(25, 25) + .25 * ease(.22, 0, y) * ~on, 0, .6)); c = mix(c, linear(np.array((188, 140, 98)) / 255), line * .6)
     c = np.where(band_[..., None], np.array((.028, .024, .021)) * (1 + .1 * m(2, 2))[..., None], c); wr = -.55 * np.abs(m(9, 9)) - .3 * np.abs(m(4, 4)); near = np.exp(-(np.abs(((j - .03) / LONG * 13 + .5) % 1 - .5) / .16) ** 2) * ~on; height = wr * .4 + near * m(26, 3.4) * .55 - 1.1 * line
+    height -= on * (1.3 * np.abs(m(30, 9)) ** .7 + .8 * np.abs(m(8, 22)) ** .7)
     # Thin cloth sewn down over down: crisp little creases run out from the seams across every tube.
     height -= (.35 + 1.0 * near) * ~on * (1.5 * np.abs(m(24, 5)) ** .7 + .7 * np.abs(m(11, 2.4)) ** .7)
     save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.clip(.2 + .03 * m(20, 20) - .06 * on, .05, .35)); k[..., 2] = 1; save('bag_m.png', k)
     # A mat of closed foam, worn round at its corners, curling a little at the foot.
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=24, size=2); mat = bpy.context.object; mat.data.materials.append(material('mat')); move(mat, Matrix.Diagonal((.34, 1.02, 1, 1))); apply(mat, 'SOLIDIFY', thickness=.014, offset=-1); apply(mat, 'BEVEL', width=.004, segments=2, limit_method='ANGLE')
-    for v in mat.data.vertices: v.co.z += .0125 + .020 * max(0, (-v.co.y - .9) / .12) ** 2 + .002 * perlin.noise(v.co * 5)
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=24, size=2); mat = bpy.context.object; mat.data.materials.append(material('mat')); move(mat, Matrix.Diagonal((.34, 1.02, 1, 1))); apply(mat, 'SOLIDIFY', thickness=.014, offset=-1); corner = np.array([.34, 1.02]) - .06
+    for v in mat.data.vertices:
+        q = np.array([abs(v.co.x), abs(v.co.y)]) - corner
+        if q.min() > 0 and np.hypot(*q) > .06: q *= .06 / np.hypot(*q); v.co.x, v.co.y = math.copysign(corner[0] + q[0], v.co.x), math.copysign(corner[1] + q[1], v.co.y)
+    apply(mat, 'BEVEL', width=.004, segments=2, limit_method='ANGLE')
+    for v in mat.data.vertices: v.co.z += .0125 + .020 * max(0, (-v.co.y - .9) / .12) ** 2 + .005 * perlin.noise(v.co * 5)
     for p in mat.data.polygons:
         for l in p.loop_indices: v = mat.data.vertices[mat.data.loops[l].vertex_index].co; mat.data.uv_layers[0].data[l].uv = (v.x + v.z, v.y + v.z)
     mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [thinned(bag, 'bag', a) if a != 5600 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1000 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])

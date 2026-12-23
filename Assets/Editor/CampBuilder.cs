@@ -432,7 +432,7 @@ public static class CampBuilder
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
             "bag" or "pillow" => Skin(name, "bag", white, 1, weave: new Vector2(43, 43)),
-            "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
+            "mat" => Skin(name, null, new Color(0.09f, 0.115f, 0.125f), 0.22f, weave: new Vector2(9, 9)), // closed foam: the grain of its skin
             "glass" => Glass(),
             "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
             "porcini" => Skin(name, name, white, 0.35f),

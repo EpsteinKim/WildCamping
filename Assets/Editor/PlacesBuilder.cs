@@ -1019,7 +1019,7 @@ public static class PlacesBuilder
                     float half = 0.08f + 0.6f * Mathf.PerlinNoise(p.x / 4.7f + 11, p.y / 4.7f + 47); // twice as wide in one place as in another
                     // Widest where it leaves the fire: there one has to see it. And where people stand to fish.
                     if (name == "cut") half = 0.15f; else half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
-                    float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 3f); // begins and ends in the grass, not with a cut
+                    float here = Mathf.Clamp01((name.EndsWith("stand") && name != "lake stand" ? i : Mathf.Min(i, way.Count - 1 - i)) / 3f); // begins and ends in the grass, not with a cut; but from where one fishes it runs into the path, or a green patch lay between
                     float gap = i is > 20 and < 200 ? Mathf.Clamp01(3.5f - Mathf.Abs((i - Cairn) % CairnsApart - (CairnsApart - 4))) : 0; // six metres or so before every cairn but the first
                     for (int a = 0; a < across; a++)
                     {

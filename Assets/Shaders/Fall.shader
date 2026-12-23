@@ -232,7 +232,7 @@ Shader "WildCamping/Fall"
                     if (ball <= 0) discard;
                     float3 cloud = i.p / 5.5 - float3(_FallWind.x, 0.35, _FallWind.y) * _Brook.y * 0.11;
                     float puff = Grain(cloud) * 0.6 + Grain(cloud * 3.7 + 0.3) * 0.4;
-                    a = ball * ball * (0.25 + 1.5 * puff * puff) * i.uv.w; // never quite gone between the swirls, or it has holes with edges
+                    a = ball * ball * (0.5 + 0.8 * puff * puff) * i.uv.w; // one veil, not puffs of smoke; // never quite gone between the swirls, or it has holes with edges
                     float behind = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) - i.at.w;
                     // The pool is not in that depth: without the second part the mist would end on it in a line.
                     a *= saturate(behind / (i.more.y * 0.6)) * smoothstep(0, i.more.z, i.p.y - _FallFoot.y) * saturate((i.at.w - 0.3) / 2);
@@ -249,7 +249,7 @@ Shader "WildCamping/Fall"
                 {
                     // Dozens of faint layers lose the rock behind them step by step: the picture has too few shades for each. A few firmer specks, chosen by chance, add up to the same
                     // and blend less often; history makes one veil of them.
-                    const float least = 0.035;
+                    const float least = 0.02;
                     if (a < least && a < least * frac(InterleavedGradientNoise(i.at.xy, _FrameCount % 64) + i.more.x * 7.13)) discard; // spread evenly: by plain chance history left it grainy
                     a = max(a, least);
                 }

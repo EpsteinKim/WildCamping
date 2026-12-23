@@ -523,6 +523,9 @@ public partial class Angler : MonoBehaviour
         // A rig hanging at the tip before the cast goes with the tip, as mass on it (RodBeam.Carried): its weight and its pull as the rod is swung
         // come from that, not from the stiff half metre of line, which jerked to 4 N and drew the blank over by 45 degrees.
         else if (Sim.Fish == FishState.None && beam.Carried > 0) beam.Line(0, toward);
+        // Landed: the load is on the tip only while the fish hangs on the line, swung in; as the hand closes on it the angler gives slack and
+        // the blank goes straight within half a second (it stayed bent as in a fight, the fish in the hand: Logs/tackle-edit/01-rods-lineheld).
+        else if (Sim.Fish == FishState.Landed) beam.Line(newtons * (1 - Slackened), toward);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else beam.Line(newtons, Sim.Line[1], FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength));
@@ -827,7 +830,7 @@ public partial class Angler : MonoBehaviour
         at += new Vector3(-0.02f, 0.03f, 0) * aside; // the hand up a little, so that reel and winding hand stay whole in the lower middle of the view
         // Walking, the arm is drawn in and gives with the steps: lowest a moment after the foot comes down, over to the side of the foot that carries, the tip after the hand.
         at += new Vector3(0.009f * Mathf.Sin((stride - 0.1f) * Mathf.PI), -0.02f - 0.010f * Mathf.Cos((stride - 0.12f) * 2 * Mathf.PI), -0.025f) * walking;
-        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 30 * aside + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + 14 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 22 * aside + Drift(4) * 1.6f, -12 * side + 8 * aside));
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 30 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + 14 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 22 * aside + Drift(4) * 1.6f, -12 * side + 8 * aside));
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {
@@ -1066,9 +1069,15 @@ public partial class Angler : MonoBehaviour
     void ToMouth(int n, float t)
     {
         var Mouth = this.Mouth + Out * (0.07f * Drawing); // the hook in the fingers
-        for (int i = 1; i <= n; i++) line.SetPosition(i, Vector3.Lerp(line.GetPosition(i), Vector3.Lerp(tip, Mouth, i / (float)n), t));
-        bobber.position = Vector3.Lerp(bobber.position, Vector3.Lerp(tip, Mouth, 0.5f), t);
+        // Given slack, it hangs between tip and mouth in a soft bow, a float down at its lowest.
+        float bow = 0.12f * Vector3.Distance(tip, Mouth) * Slackened;
+        for (int i = 1; i <= n; i++) { float u = i / (float)n; line.SetPosition(i, Vector3.Lerp(line.GetPosition(i), Vector3.Lerp(tip, Mouth, u) + Vector3.down * (bow * 4 * u * (1 - u)), t)); }
+        bobber.position = Vector3.Lerp(bobber.position, Vector3.Lerp(tip, Mouth, 0.5f) + Vector3.down * bow, t);
     }
+
+    /// 0 to 1: how far the angler has given slack to a fish that lies in the hand.
+    /// The same 0.55 s as the fish goes from the line into the hands (taken, in Land); an eel hangs on the line to the end.
+    float Slackened => Sim != null && Sim.Fish == FishState.Landed && !Eel ? Mathf.Max(Mathf.SmoothStep(0, 1, Carried), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, lift))) : 0;
 
     // --- letting go
 

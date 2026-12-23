@@ -27,8 +27,8 @@ public class NightWater : MonoBehaviour
             // Out over the water the lantern faces, where its light falls.
             var p = light + Quaternion.Euler(0, Random.Range(-60f, 60f), 0) * Lamplight.Toward * Random.Range(1.2f, 4f);
             float level = Wildlife.Still(p);
-            var ground = Terrain.activeTerrain;
-            if (!ground || ground.SampleHeight(p) + ground.transform.position.y > level - 0.1f) continue; // must be on water, the lake's or the tarn's
+            var ground = Lamplight.Land;
+            if (ground.SampleHeight(p) + ground.transform.position.y > level - 0.1f) continue; // must be on water, the lake's or the tarn's
             if (!Lull.Take()) { next = Random.Range(3f, 8f); return; }
             p.y = level;
             rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();

@@ -101,4 +101,5 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - `NightCheck.Full`, `.Dark`, `.Cloud` (shore, camp, way, boat, wood) and `.Edge` (water's edge from 10 m, the camp without a fire); `CardCheck.Night` for the light itself. Lower half under 8 of 255 before / now: cloud way 55 / 12 %, wood 43 / 1 %, boat 41 / 19 %; new moon way 45 / 26 %, wood 39 / 15 %.
 - Under closed cloud HDRP's ambient is stronger from below than from above and brown (the planet's ground under an undimmed moon). Only its colour is mended, by the filter.
 - Weak: without a fire the tent is hard to tell from the rocks 30 m off. Eye adaptation from fire to dark not seen in play.
+- Blue saw teeth in the water under the beached boat: reflection rays passed behind the hull and brought back the sky, because HDRP takes things for a hundredth of their distance thick (4 cm there). `ScreenSpaceReflections.compute` now takes 35 cm close by, HDRP's own value from 35 m on. Ten hundredths everywhere turned the mirrored twigs into curtains. Pictures: `NightCheck.Hull`. Weak: behind a lying trunk the dark mirror image is a little larger and ragged. GPU time not measured.
 

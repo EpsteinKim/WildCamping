@@ -765,7 +765,9 @@ public static class PlacesBuilder
         {
             var cairn = Model("cairn", Stones);
             cairn.transform.SetPositionAndRotation(On(c, -0.05f), Quaternion.Euler(0, R(0, 360), 0));
-            cairn.transform.localScale *= R(0.45f, 0.6f);
+            // Low broad heaps, each another: scaled evenly they were all the summit's pointed cone.
+            float wide = R(0.55f, 0.75f);
+            cairn.transform.localScale = Vector3.Scale(cairn.transform.localScale, new Vector3(wide, R(0.34f, 0.5f), wide * R(0.8f, 1.2f)));
             Lods(cairn, 0.4f, 0.1f, 0.004f);
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }

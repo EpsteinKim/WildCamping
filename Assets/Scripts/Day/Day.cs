@@ -67,12 +67,11 @@ public class Day : MonoBehaviour
     public static float SkyInWood { get; private set; } = 1;
     ShadowsMidtonesHighlights deep;
     CloudLayer veil;
-    ScreenSpaceReflection mirror;
     HDAdditionalLightData sunMore, moonMore;
     Transform eye;
     Angler angler;
     Color moonColour;
-    float edge, thick, clearView, hazeTop, glare, skyPeriod, brightness, darkest;
+    float thick, clearView, hazeTop, glare, skyPeriod, brightness, darkest;
 
     /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
     public static void SkipTo(float hour, float seconds = 8)
@@ -159,6 +158,8 @@ public class Day : MonoBehaviour
         Mist = mist;
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
+        // Under closed cloud a camera set for the land leaves the sky nearly white. Ours met so much sky and water at the lake that the stones at one's feet were black under a mid-grey sky.
+        exposure.limitMax.value = Mathf.Lerp(15, 11, weather.Cloud * (1 - dark));
         float twilight = Twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
         // Closed cloud over a low sun: HDRP lights it with the warm sky behind it, so the ground lay brown and nearly black under a grey sky.
         float low = Ease(35, 8, height) * (1 - dark) * weather.Cloud;
@@ -186,7 +187,7 @@ public class Day : MonoBehaviour
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
-        fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.45f, weather.Rain);
+        fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.6f, weather.Rain);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
         fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.75f * mist)) * (1 + 0.9f * mist); // morning mist is blue against the first warm light, or all of it turns one brown
         fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
@@ -215,8 +216,6 @@ public class Day : MonoBehaviour
         // HDRP lets the sun shine into the air under closed cloud: a white glow hung in the rain where the sun would stand. Now only a wide faint brightening is left.
         // The sky's tables are made anew at each change, so it changes in steps.
         sky.aerosolAnisotropy.Override(0.8f - 0.1f * Mathf.Round(3 * weather.Cloud));
-        // Haze does not reach the mirrored picture, so that has to fade long before the edge of the screen.
-        mirror.screenFadeDistance.value = Mathf.Lerp(edge, 0.5f, weather.Rain);
         // The thin cloud is painted again whenever it changes, so it changes in steps.
         if (veil) veil.opacity.value = Mathf.Round(weather.High * (1 - weather.Cloud) * 28) / 40;
     }
@@ -244,8 +243,6 @@ public class Day : MonoBehaviour
         brightness = exposure.compensation.value;
         darkest = exposure.limitMin.value;
         profile.TryGet(out veil);
-        profile.TryGet(out mirror);
-        edge = mirror.screenFadeDistance.value;
         moonColour = moon.color;
         thick = clouds.densityMultiplier.value;
         sunMore = sun.GetComponent<HDAdditionalLightData>();

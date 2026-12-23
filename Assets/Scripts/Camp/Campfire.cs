@@ -409,7 +409,12 @@ public class Campfire : MonoBehaviour
     void LightSmoke(float candela)
     {
         Shader.SetGlobalVector(HearthId, (Vector4)glow.transform.position + new Vector4(0, 0, 0, candela));
-        if (!sun) return;
+        if (sun) TellSun(sun);
+    }
+
+    /// For smoke, spray, rock and stones. Day calls it too: in pictures taken without playing no fire is tended.
+    public static void TellSun(Light sun)
+    {
         // shortcut: a rough air-mass fade stands in for HDRP's atmosphere and nothing shades the smoke; sample the real sun in the shader if that shows.
         var way = -sun.transform.forward;
         float thick = 1 / (Mathf.Max(way.y, 0) + 0.06f), up = Mathf.Clamp01(way.y * 12 + 0.2f);

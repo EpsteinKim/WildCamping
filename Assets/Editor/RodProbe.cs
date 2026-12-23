@@ -612,6 +612,61 @@ public static partial class TackleCheck
         cam.targetTexture = rt;
     });
 
+    /// The lure rod's bail: loading (open, the finger on the line), 0.25 s into the throw (coils off the lip), the spoon sinking (open), the
+    /// handle turned (shut). Top row beside the reel from 0.35 m, bottom row the eye. Logs each click.
+    public static void RodBail() => Run("rods-bail", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        int clicks = 0;
+        angler.Did += (what, at) => { if (what == TackleSound.Bail) clicks++; };
+        const int w = 960, h = 540;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var near = new GameObject("Near camera").AddComponent<Camera>();
+        near.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (near.nearClipPlane, near.fieldOfView) = (0.01f, 50);
+        var model = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
+        var log = new System.Text.StringBuilder();
+        void Shot(int col, string when)
+        {
+            var rod = angler.Rod; var reel = model.spool.position;
+            var at = reel - rod.right * 0.33f + rod.up * 0.06f + rod.forward * 0.12f;
+            near.transform.SetPositionAndRotation(at, Quaternion.LookRotation(reel + rod.forward * 0.12f - at, rod.up));
+            foreach (var (c, row) in new[] { (near, 0), (cam, 1) })
+            {
+                c.targetTexture = small;
+                if (c == cam) c.fieldOfView = 65;
+                BodyCheck.Render(c, c == cam ? 6 : 4);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (1 - row) * h);
+                c.targetTexture = null;
+            }
+            log.Append($"\n  {when}: bail {Of<float>(angler, "bailShown"):0.00}, clicks {clicks}");
+        }
+        angler.Hold = true;
+        for (float t = 0; t < 0.4f; t += 1 / 60f) Step();
+        Shot(0, "loading");
+        for (float t = 0; t < 0.1f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 15; i++) Step();
+        Shot(1, "0.25 s thrown");
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        Shot(2, "sinking");
+        angler.Reel = true;
+        for (int i = 0; i < 20; i++) Step();
+        Shot(3, "wound");
+        angler.Reel = false;
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/bail.jpg", sheet.EncodeToJPG(90));
+        Object.DestroyImmediate(near.gameObject);
+        cam.targetTexture = rt;
+        Debug.Log($"RODS bail:{log}");
+    });
+
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);

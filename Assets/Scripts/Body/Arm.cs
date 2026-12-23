@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 /// One arm of Assets/Art/Hands/arm_L or arm_R: jacket sleeve, hand and every finger bone. Give Pose a HandPose and it stands like that.
@@ -20,6 +21,11 @@ public class Arm : MonoBehaviour
     readonly Transform[,] bones = new Transform[5, 3];
     readonly Quaternion[,] rest = new Quaternion[5, 3]; // bone against the frame that HandShape gives its segment
 
+    // Shapes named <finger>_<joint>: what a bent joint of flesh does that turning bones alone do not. Made by Tools/make_hands.py for these angles.
+    static readonly float[] full = { 80, 95, 65 };
+    SkinnedMeshRenderer skin;
+    readonly int[,] shapes = new int[5, 3];
+
     void Bind()
     {
         if (hand) return;
@@ -33,6 +39,10 @@ public class Arm : MonoBehaviour
         shoulder.transform.SetParent(upper, false);
         shoulder.transform.position = upper.position;
         shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
+        skin = GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin");
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
+        for (int k = 0; k < skin.sharedMesh.blendShapeCount; k++)
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"{fingers[f]}_{j + 1}")) shapes[f, j] = k;
         var back = Quaternion.Inverse(transform.rotation);
         (upperRest, foreRest, handRest) = (back * upper.rotation, back * fore.rotation, back * hand.rotation);
         for (int f = 0; f < 5; f++)
@@ -59,7 +69,12 @@ public class Arm : MonoBehaviour
         for (int f = 0; f < 5; f++)
         {
             HandShape.Finger(pose, side, f, joints, turns);
-            for (int j = 0; j < 3; j++) bones[f, j].rotation = turns[j] * rest[f, j];
+            for (int j = 0; j < 3; j++)
+            {
+                bones[f, j].rotation = turns[j] * rest[f, j];
+                float bent = Mathf.Clamp(pose.Bend[f, j] / full[j], 0, 1.1f);
+                if (shapes[f, j] >= 0) skin.SetBlendShapeWeight(shapes[f, j], bent * bent * 100);
+            }
         }
     }
 }

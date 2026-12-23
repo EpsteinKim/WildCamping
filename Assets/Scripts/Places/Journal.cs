@@ -94,7 +94,7 @@ public class Journal : MonoBehaviour
     bool Free()
     {
         bool free = !walker.HandsFull && !Fighting && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
-        if (!free && !walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
+        if (!free && !walker.Gazing) Hint.Say(Fighting ? "걸린 물고기를 먼저 챙기거나 놓아주세요" : "먼저 손에 든 것을 E로 내려놓으세요");
         return free;
     }
 

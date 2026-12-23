@@ -13,7 +13,8 @@ public class GlowPass : CustomPass
     Material paint;
     RTHandle shapes;
 
-    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Box = Shader.PropertyToID("_GlowBox");
+    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Box = Shader.PropertyToID("_GlowBox"), Through = Shader.PropertyToID("_GlowThrough"),
+        Land = Shader.PropertyToID("_GlowLand"), LandAt = Shader.PropertyToID("_GlowLandAt"), LandHigh = Shader.PropertyToID("_GlowLandHigh");
 
     protected override bool executeInSceneView => false;
 
@@ -23,10 +24,24 @@ public class GlowPass : CustomPass
         shapes = RTHandles.Alloc(Vector2.one * 0.5f, TextureXR.slices, dimension: TextureXR.dimension, colorFormat: GraphicsFormat.R8G8B8A8_UNorm, useDynamicScale: true, name: "Glow shapes");
     }
 
-    protected override void Execute(CustomPassContext ctx)
+    /// For the check of its cost: drawn so many times over, since once is less than the noise of the machine.
+    public static int Times = 1;
+
+    protected override void Execute(CustomPassContext ctx) { for (int i = 0; i < Times; i++) Paint(ctx); }
+
+    void Paint(CustomPassContext ctx)
     {
         if (Glow.Shapes.Count == 0) return;
         float pulse = 0.82f + 0.18f * Mathf.Sin(Time.time * 3);
+        ctx.cmd.SetGlobalFloat(Through, Glow.Through);
+        if (Glow.Ground)
+        {
+            var (data, at) = (Glow.Ground.terrainData, Glow.Ground.transform.position);
+            float n = data.heightmapResolution, half = 0.5f / n, share = (n - 1) / n; // the first and last height stand on the rim, half a dot inside the picture
+            ctx.cmd.SetGlobalTexture(Land, data.heightmapTexture);
+            ctx.cmd.SetGlobalVector(LandAt, new Vector4(share / data.size.x, share / data.size.z, half - at.x * share / data.size.x, half - at.z * share / data.size.z));
+            ctx.cmd.SetGlobalVector(LandHigh, new Vector4(data.size.y * 65535f / 32766f, at.y)); // half of the 16 bits hold the whole height
+        }
         CoreUtils.SetRenderTarget(ctx.cmd, shapes, ClearFlag.Color, Color.clear);
         bool any = false;
         var box = new Vector4(1, 1, -1, -1); // left, bottom, right and top of all of them in the picture, from -1 to 1

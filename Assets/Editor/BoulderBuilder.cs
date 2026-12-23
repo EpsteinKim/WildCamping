@@ -28,7 +28,7 @@ public static class BoulderBuilder
                 var at = heap + (Vector2)(Quaternion.Euler(0, 0, i * 72 + R(-18, 18)) * Vector2.right) * (i == 0 ? 0 : R(1.9f, 2.9f));
                 float bed = ground.SampleHeight(new Vector3(at.x, 0, at.y)) + origin.y, top = i == 0 ? 0.85f : i == 2 ? 0.45f : i == 3 ? 0.2f : R(-0.7f, -0.35f);
                 var (kind, box) = tall[rng.Next(tall.Length)];
-                float size = Mathf.Max(0.75f, (top - bed) / box.max.y), wide = Mathf.Min(size, 3.4f / Mathf.Max(box.size.x, box.size.z));
+                float size = Mathf.Max(0.75f, (top - bed) / box.max.y), wide = Mathf.Min(size * 1.15f, 4.8f / Mathf.Max(box.size.x, box.size.z)); // narrower than high it stood there like a gravestone
                 // Trees.Stand sinks it on a slope by its width.
                 var up = data.GetInterpolatedNormal((at.x - origin.x) / data.size.x, (at.y - origin.z) / data.size.z);
                 size += wide * 0.4f * Mathf.Sqrt(Mathf.Max(0, 1 - up.y * up.y)) / up.y / box.max.y;

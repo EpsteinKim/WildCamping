@@ -65,7 +65,20 @@ public static class StoneBed
         var looks = Object.FindAnyObjectByType<Trees>().looks;
         var kept = new List<TreeInstance>();
         let = 0;
-        foreach (var t in data.treeInstances)
+        // What frost broke off a great block lies at its foot.
+        var rng = new System.Random(31);
+        float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+        var chips = new List<TreeInstance>();
+        foreach (var t in data.treeInstances.Where(t => t.prototypeIndex >= 5 && t.widthScale > 1.2f && t.position.y * data.size.y + ground.transform.position.y is > -0.2f and < 400))
+            for (int i = rng.Next(2, 5); i > 0; i--)
+            {
+                float way = R(0, Mathf.PI * 2), off = t.widthScale * R(0.75f, 1.15f), size = R(0.12f, 0.34f);
+                var at = t.position + new Vector3(Mathf.Sin(way) * off / data.size.x, 0, Mathf.Cos(way) * off / data.size.z);
+                at.y = data.GetInterpolatedHeight(at.x, at.z) / data.size.y;
+                chips.Add(new TreeInstance { position = at, prototypeIndex = 5 + rng.Next(13), rotation = R(0, 6.28f), widthScale = size, heightScale = size * R(0.7f, 1), color = Color.white, lightmapColor = Color.white });
+            }
+        Debug.Log($"STONES chips at the feet of great ones: {chips.Count}");
+        foreach (var t in data.treeInstances.Concat(chips))
         {
             var tree = t;
             if (t.prototypeIndex >= 5)

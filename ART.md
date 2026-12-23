@@ -52,3 +52,13 @@ What did not:
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
 - **Still pictures in the editor (CampLook):** wait for the sky's readback (AsyncGPUReadback.WaitAllRequests), or shade is black; turn TAA and dynamic resolution off, or speckled ghosts of other frames stay. The old Lake scene wears old materials: dress what you photograph. When something looks wrong, first render once with those off.
 - **Not passed (five rounds or more each, or stopped):** burning logs and coals (too even in size and char; no free scan found), sleeping bag (four rounds: no zip, angular rim), boat (last left: planks gather in pleats at the bow, laps outside hardly show, wear too even). Passed: firewood, tent, seat log, block.
+
+## Rocks and cliffs (2026-12-23)
+- A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
+- Scans of cliffs are open sheets. Draw their open edges back into the hill (Tools/make_cliff_back.py): boundary loops, a dozen rows, noise that is nothing at the edge itself. No picture from the front shows the fault; look from the side and from above.
+- The scanned stones reflected 5 to 7 %, dry granite 25 to 35 %: that is why they were black lumps. Measure the median of the colour picture before touching any light (Tools/make_rock_skin.py).
+- One 1024 picture with slope in red and green and brightness in blue (boulder_grain.jpg) at 1.5 m and 0.37 m gives every stone a grain for one read a plane. A height map of broad clouds does not: it looks like a blurred texture.
+- What tells where a stone lies (soil at the foot, wet band, film under water, moss in the shade, lichen above) comes from its place in the world, not from the picture, so thirteen stones do for the valley.
+- Noise never made a cliff: beds at even distances read as ribs. The depth of a real scan laid over the shape did (Tools/make_fall_relief.py), and it costs nothing in the game.
+- Moss: grain in its colour squared and twice in its normal; even so it reads as paint on smooth steep faces.
+- Give the judging agent the sheet without any word of what was changed. It was right about the ribs and the ledge when I was content.

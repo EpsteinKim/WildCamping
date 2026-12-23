@@ -3,6 +3,7 @@ Shader "WildCamping/WetWall"
 {
     Properties
     {
+        [NoScaleOffset] _Speck("Grain", 2D) = "gray" {}
         [NoScaleOffset] _GroundNoise("Noise", 2D) = "gray" {}
         [NoScaleOffset] _GroundShape("GroundShape", 2D) = "gray" {}
         [NoScaleOffset] _RockD("RockD", 2D) = "gray" {}

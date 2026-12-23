@@ -204,6 +204,36 @@
     "z": 0.352
    },
    "mesh": false
+  },
+  {
+   "name": "tail",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 0,
+    "z": -0.215
+   },
+   "mesh": false
+  },
+  {
+   "name": "left",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 0,
+    "z": -0.12
+   },
+   "mesh": false
+  },
+  {
+   "name": "fork",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": -0.0040627857474858885,
+    "z": 1.04
+   },
+   "mesh": false
   }
  ],
  "guides": [

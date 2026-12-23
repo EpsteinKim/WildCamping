@@ -13,10 +13,17 @@ quick = 'quick' in args; look = os.path.abspath(args[args.index('look') + 1]) if
 ways = [w for w in ('float', 'lure', 'fly') if w in args] or ['float', 'lure', 'fly']
 TAU = 2 * math.pi
 scene = bpy.context.scene
+LIGHT = False  # each rod is built twice: fine, to be baked from, and light, for the game: fewer sides, and screws, knurls and threads only in the pictures
+def fewer(n, least=6): return max(least, int(round(n * .55))) if LIGHT else n
+def finely(make):
+    """What is cast is always melted from fine parts and thinned afterwards, so that the light one lies on the fine one."""
+    global LIGHT
+    was, LIGHT = LIGHT, False; made = make(); LIGHT = was; return made
 
 # ---------------------------------------------------------------- shapes
 def smooth(points, steps=6):
     """A Catmull-Rom curve through the points."""
+    if LIGHT: steps = max(2, steps // 2)
     p = np.array(points, float); p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); o = []
     for i in range(1, len(p) - 2):
         for t in np.arange(steps) / steps:
@@ -51,6 +58,7 @@ def loft(name, rings, mat, caps=True, loop=False, tile=(1, 20), sharp=38, bend=N
 def lathe(name, prof, mat, sides=64, axis=2, at=(0, 0, 0), loop=False, wave=None, tile=(1, 20), sharp=38, bend=None):
     """prof: (along, radius) about axis 0 x, 1 y or 2 z. wave(angle, along) is added to the radius."""
     rings = []
+    if LIGHT: sides, wave = 52 if sides > 90 else fewer(sides, 8), None
     for l, r in prof:
         ring = []
         for q in np.arange(sides) * TAU / sides:
@@ -60,7 +68,7 @@ def lathe(name, prof, mat, sides=64, axis=2, at=(0, 0, 0), loop=False, wave=None
     return loft(name, rings, mat, True, loop, tile, sharp, bend)
 def tube(name, pts, radii, mat, sides=12, side=(1, 0, 0), power=2, sharp=50, bend=None):
     """A swept bar. radii: number, (across `side`, the other way), or a function of 0..1 giving either. power 2 is an ellipse, more is squarer."""
-    pts = np.asarray(pts, float); rings = []; s = np.array(side, float)
+    pts = np.asarray(pts, float); rings = []; s = np.array(side, float); sides = fewer(sides, 5)
     for i, p in enumerate(pts):
         d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d); s = s - d * s.dot(d); s /= np.linalg.norm(s); u = np.cross(s, d)
         r = radii(i / (len(pts) - 1)) if callable(radii) else radii; rx, ry = r if hasattr(r, '__len__') else (r, r)
@@ -68,7 +76,7 @@ def tube(name, pts, radii, mat, sides=12, side=(1, 0, 0), power=2, sharp=50, ben
         rings.append([p + s * P(math.cos(q)) * rx + u * P(math.sin(q)) * ry for q in (np.arange(sides) + .5) * TAU / sides])
     return loft(name, rings, mat, sharp=sharp, bend=bend)
 def torus(name, at, r, wire, mat, sides=10, steps=40, flat=1, bend=None):
-    return lathe(name, [(math.sin(a) * wire * flat, r + math.cos(a) * wire) for a in np.arange(sides) * TAU / sides], mat, steps, 2, at, True, bend=bend, sharp=60)
+    sides = fewer(sides, 4); return lathe(name, [(math.sin(a) * wire * flat, r + math.cos(a) * wire) for a in np.arange(sides) * TAU / sides], mat, steps, 2, at, True, bend=bend, sharp=60)
 def only(*objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
@@ -83,7 +91,7 @@ def apply(o, kind, **how):
 def cast(name, parts, mat, tris, voxel=.5, rounds=6):
     """Solids melted into one, as a casting: the corners between them get a fillet."""
     o = join(name, parts); apply(o, 'REMESH', mode='VOXEL', voxel_size=voxel * .001); apply(o, 'SMOOTH', factor=.5, iterations=rounds)
-    apply(o, 'DECIMATE', ratio=min(1, tris / (2 * len(o.data.polygons)))); o.data.materials.clear(); o.data.materials.append(material(mat))
+    apply(o, 'DECIMATE', ratio=min(1, tris * (.32 if LIGHT else 1) / (2 * len(o.data.polygons)))); o.data.materials.clear(); o.data.materials.append(material(mat))
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
     for p in o.data.polygons: p.use_smooth = True
     o.data.set_sharp_from_angle(angle=math.radians(60)); return o
@@ -110,23 +118,25 @@ def bumps(h, mm, strength=1):
     return n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5
 def srgb(c): c = np.clip(c, 0, 1); return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
 def pictures():
-    rng = np.random.default_rng(11); N = 2048
-    # Cork: 80 mm round, eight rings of 12.7 mm along. Every ring is cut from another piece of bark: its own shade, its own pores.
-    rings = 8; H = N // rings; shade = np.zeros((N, N)); pore = np.zeros((N, N)); grain = np.zeros((N, N))
+    rng = np.random.default_rng(11)
+    # Cork, 80 mm round and 43 rings of 12.7 mm along, z 0 at its foot: one picture for every grip, soiled where hands lie. Every ring is cut from another piece of bark.
+    W, L, rings = 1024, 4096, 43; mm = (80 / W, rings * 12.7 / L); edge = np.round(np.arange(rings + 1) * L / rings).astype(int); shade, pore, grain, joint = (np.zeros((L, W)) for _ in range(4))
     for k in range(rings):
-        big = N; at = slice(k * H, (k + 1) * H)
-        shade[at] = (.5 * noise(rng, (big, N), 60, 60) + .5 * noise(rng, (big, N), 22, 16) + .35 * noise(rng, (big, N), 7, 7))[:H] * .5 + rng.uniform(-.8, .8)
-        grain[at] = (noise(rng, (H, N), 2.2, 2.2) + .6 * noise(rng, (H, N), 5, 4))
-        # The breathing pores of the bark run through the ring: short dark streaks along the rod, a few of them deep, and specks between.
-        s = noise(rng, (big, N), rng.uniform(16, 34), 3.2)[:H] + .5 * noise(rng, (big, N), 50, 40)[:H]; pore[at] = np.clip((s - rng.uniform(1.85, 2.5)) * 1.6, 0, 1)
-        s = noise(rng, (H, N), 3.2, 4.2); pore[at] = np.maximum(pore[at], np.clip((s - 2.45) * 1.6, 0, 1)); s = noise(rng, (H, N), 7, 9); pore[at] = np.maximum(pore[at], np.clip((s - 2.7) * 1.4, 0, .8))
-    y = (np.arange(N) % H) / H; seam = np.exp(-((np.minimum(y, 1 - y) * H) / 1.6) ** 2)[:, None] * (.55 + .2 * noise(rng, (N, N), 3, 20))
-    light, dark, hole = np.array((.62, .405, .215)), np.array((.40, .235, .12)), np.array((.085, .045, .024))
-    t = np.clip(.42 + .24 * shade + .17 * grain, 0, 1)[..., None]; c = light * (1 - t * .8) + dark * t * .8
-    grime = np.clip(noise(rng, (N, N), 90, 120) * .2 + .22, 0, .7)[..., None]; c = c * (1 - grime * .5); c = c * (1 - seam[..., None] * .35); c = c * (1 - pore[..., None]) + hole * pore[..., None]
-    mm = (80 / N, 101.6 / N); height = -.28 * blur(pore, .8, .8) + .012 * grain - .05 * np.clip(seam, 0, 1)
+        at = slice(edge[k], edge[k + 1]); h = edge[k + 1] - edge[k]; n = lambda *r: noise(rng, (512, W), *r)[:h]
+        shade[at] = .25 * n(22, 30) + .25 * n(8, 8) + .2 * n(2.6, 3.5) + rng.uniform(-.8, .8); grain[at] = n(.8, 1) + .6 * n(1.9, 2)
+        # The breathing pores of the bark run through the ring: dark streaks along the rod, and pits and specks between, more in one ring than in another.
+        pore[at] = np.clip((n(rng.uniform(6, 13), 1.6) + .5 * n(19, 20) - rng.uniform(1.75, 2.5)) * 1.6, 0, 1); pore[at] = np.maximum(pore[at], np.clip((n(1.2, 1.7) - 2.3) * 1.8, 0, 1)); pore[at] = np.maximum(pore[at], np.clip((n(2.6, 3.6) - 2.35) * 1.5, 0, .9))
+        y = np.arange(h) * mm[1]; joint[at] = (np.exp(-(np.minimum(y, h * mm[1] - y) / .16) ** 2) * rng.uniform(.5, 1))[:, None]
+    joint *= np.clip(.8 + .35 * noise(rng, (L, W), 1, 14), 0, 1)
+    light, dark, hole, dust = np.array((.55, .385, .235)), np.array((.32, .19, .10)), np.array((.075, .04, .022)), np.array((.40, .285, .175))
+    t = np.clip(.42 + .24 * shade + .2 * grain, 0, 1)[..., None]; c = light * (1 - t * .8) + dark * t * .8
+    # Sanding dust and filler sit in the middle of most pits, paler than their rim.
+    filled = np.clip((blur(pore, 1.3, 1.1) - .5) * 3, 0, 1) * np.clip(noise(rng, (L, W), 14, 18) + .6, 0, 1); c = c * (1 - pore[..., None]) + (hole * (1 - filled[..., None]) + dust * filled[..., None]) * pore[..., None]
+    z = np.arange(L) * mm[1]; z = np.where(z > 340, z - rings * 12.7, z); worn = np.exp(-((z - 138) / 42) ** 2) + .8 * np.exp(-((z + 118) / 45) ** 2) + .5 * np.exp(-((z - 50) / 25) ** 2) + .4 * np.exp(-((z - 238) / 14) ** 2)
+    grime = np.clip(worn[:, None] * (.42 + .2 * noise(rng, (L, W), 30, 45) + .1 * noise(rng, (L, W), 5, 7)) + .08 + .05 * noise(rng, (L, W), 40, 60), 0, .8)
+    c = c * (1 - grime[..., None] * np.array((.42, .5, .55))); c = c * (1 - joint[..., None] * .5); height = -.22 * blur(pore, .6, .8) * (1 - .6 * filled) + .014 * grain - .06 * joint
     save('cork_d', srgb(c), True); save('cork_n', bumps(height, mm), False)
-    save('cork_m', np.stack([np.zeros((N, N)), 1 - .7 * blur(pore, 1.5, 1.5), np.zeros((N, N)), np.clip(.27 + .05 * shade - .2 * pore, 0, 1)], -1), False)
+    save('cork_m', np.stack([np.zeros((L, W)), 1 - .7 * blur(pore, .8, 1) - .3 * joint, np.zeros((L, W)), np.clip(.15 + .03 * shade - .1 * pore + .16 * grime, 0, 1)], -1), False)
     # Carbon as it comes off the mandrel, unsanded: the tape that pressed it leaves a slow screw of fine ridges, 50 mm to the picture, under clear lacquer.
     W, L = 256, 1024; u, v = np.meshgrid(np.arange(W) / W, np.arange(L) / L); turn = (v * 18 + u) % 1; ridge = np.minimum(turn, 1 - turn) * 2
     h = .006 * (1 - np.clip(ridge * 3, 0, 1)) ** 2 + .001 * noise(rng, (L, W), 40, 8); fibre = noise(rng, (L, W), 40, 1.2)
@@ -136,8 +146,9 @@ def pictures():
     k = (.35 + .65 * round_) * each * (1 + .06 * noise(rng, (L, W), 1, 5)); save('thread_d', srgb(np.stack([k] * 3, -1) * .8), True); save('thread_n', bumps(.02 * round_, (30 / W, 6 / L), .6), False)
 
 # ---------------------------------------------------------------- paints of the reel and the seat, baked to one set of pictures a rod
-PAINT = {  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
-    'black': ((.02, .02, .022), 0, .74, .25), 'satin': ((.055, .057, .062), 1, .56, .35), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
+PAINT = {  # `paint` and `black` are lacquer: they keep a shape in the shade, where bare dark metal goes black. `turned` shows the rings of the lathe
+    'paint': ((.045, .047, .052), 0, .56, .5), 'turned': ((.20, .205, .22), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
+    'black': ((.034, .034, .037), 0, .60, .5), 'satin': ((.10, .103, .11), 1, .55, .35), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
     'gold': ((.60, .43, .19), 1, .76, .25), 'bronze': ((.20, .125, .07), 1, .64, .4), 'rubber': ((.017, .017, .018), 0, .34, 0), 'eva': ((.022, .022, .024), 0, .2, 0), 'wood': ((.13, .055, .022), 0, .80, 0),
     'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.05, .085, .035), 0, .34, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
 def paints(kind):
@@ -161,16 +172,20 @@ def paints(kind):
             return x.outputs[0]
         if kind == 'normal':
             b = new('ShaderNodeBsdfPrincipled'); normal = bevel.outputs[0]
-            fine = {'rubber': (2500, .1), 'eva': (3000, .16), 'black': (900, .012), 'flyline': (0, 0), 'braid': (4000, .2), 'backing': (3000, .2)}.get(name, (0, 0))
+            fine = {'rubber': (2500, .1), 'eva': (3000, .16), 'black': (900, .012), 'paint': (900, .012), 'flyline': (0, 0), 'braid': (4000, .2), 'backing': (3000, .2)}.get(name, (0, 0))
             if fine[1]:
                 u = new('ShaderNodeBump'); u.inputs['Strength'].default_value = 1; u.inputs['Distance'].default_value = fine[1] * .001; l.new(grain(fine[0]), u.inputs['Height']); l.new(normal, u.inputs['Normal']); normal = u.outputs[0]
+            if name == 'turned':  # about the fly reel's axle: Blender's x through y -5, z -58 mm
+                off = new('ShaderNodeVectorMath', operation='ADD'); off.inputs[1].default_value = (0, .005, .058); flat = new('ShaderNodeVectorMath', operation='MULTIPLY'); flat.inputs[1].default_value = (0, 1, 1); far = new('ShaderNodeVectorMath', operation='LENGTH')
+                l.new(where.outputs['Object'], off.inputs[0]); l.new(off.outputs[0], flat.inputs[0]); l.new(flat.outputs[0], far.inputs[0]); u = new('ShaderNodeBump'); u.inputs['Strength'].default_value = 1; u.inputs['Distance'].default_value = .000014
+                l.new(math_('SINE', math_('MULTIPLY', far.outputs['Value'], TAU / .0008), 0), u.inputs['Height']); l.new(normal, u.inputs['Normal']); normal = u.outputs[0]
             l.new(normal, b.inputs['Normal']); l.new(b.outputs[0], o.inputs[0]); continue
         geometry = new('ShaderNodeNewGeometry'); dot = new('ShaderNodeVectorMath', operation='DOT_PRODUCT'); l.new(bevel.outputs[0], dot.inputs[0]); l.new(geometry.outputs['Normal'], dot.inputs[1])
         turn = math_('SUBTRACT', 1, dot.outputs['Value']); worn = math_('MULTIPLY', math_('SUBTRACT', math_('MULTIPLY', turn, 7), math_('MULTIPLY', grain(420, 5), .9)), edge * 1.6, clamp=True)
         smudge = math_('SUBTRACT', grain(90, 5), .5); emit = new('ShaderNodeEmission'); l.new(emit.outputs[0], o.inputs[0])
         if kind == 'colour':
             mix = new('ShaderNodeMix', data_type='RGBA'); a, b = mix.inputs[6], mix.inputs[7]
-            a.default_value = (*colour, 1); b.default_value = ((.33, .33, .34, 1) if metal or name == 'black' else (*colour, 1))
+            a.default_value = (*colour, 1); b.default_value = ((.33, .33, .34, 1) if metal or name in ('paint', 'black') else (*colour, 1))
             if name == 'wood':
                 # Burr walnut: a warped, streaky figure.
                 g = grain(160, 8, (1, .22, 1)); ramp = new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements; e[0].position, e[1].position = .36, .66; e[0].color, e[1].color = (.028, .011, .005, 1), (.23, .098, .034, 1); l.new(g, ramp.inputs[0]); l.new(ramp.outputs[0], a)
@@ -178,26 +193,28 @@ def paints(kind):
             l.new(worn, mix.inputs[0]); l.new(mix.outputs[2], emit.inputs[0])
         else:
             s = math_('MULTIPLY_ADD', smudge, .16, shine); s = math_('SUBTRACT', s, math_('MULTIPLY', worn, .12), clamp=True); c = new('ShaderNodeCombineColor'); c.inputs[0].default_value = metal; l.new(s, c.inputs[2])
-            if name == 'black': l.new(worn, c.inputs[0])
+            if name in ('paint', 'black'): l.new(worn, c.inputs[0])
             l.new(c.outputs[0], emit.inputs[0])
-def bake(way, parts):
-    """Unwraps the parts into one square and bakes how they are painted, their occlusion and their rounded edges. Returns nothing: writes the pictures."""
-    size = 1024 if quick else 2048
-    only(*parts); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=.0015, area_weight=.3, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
+def whole(parts):
+    """A copy of the parts, each in its place, as one."""
     copies = []
     for p in parts:
-        c = p.copy(); c.data = p.data.copy(); scene.collection.objects.link(c); c.data.transform(__import__('mathutils').Matrix.Translation((-p['at'][0], -p['at'][2], p['at'][1]))); copies.append(c)
-    only(*copies); bpy.ops.object.join(); all_ = bpy.context.object
+        c = p.copy(); c.data = p.data.copy(); scene.collection.objects.link(c); at = p['at']; c.data.transform(__import__('mathutils').Matrix.Translation((-at[0], -at[2], at[1]))); copies.append(c)
+    only(*copies); bpy.ops.object.join(); return bpy.context.object
+def bake(way, fine, parts):
+    """Unwraps the light parts into one square and bakes on them how the fine ones are painted, their occlusion, their small shapes and rounded edges. Writes the pictures."""
+    size = 1024 if quick else 2048
+    only(*parts); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=.0015, area_weight=.3, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode='OBJECT'); all_ = whole(parts)
     i = bpy.data.images.get('bake')
     if i: bpy.data.images.remove(i)
     i = bpy.data.images.new('bake', size, size, alpha=False, float_buffer=True); i.colorspace_settings.name = 'Non-Color'
     scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.render.bake.margin = 6; scene.world = scene.world or bpy.data.worlds.new('w'); scene.world.light_settings.distance = .012
-    def take(kind, pass_, samples):
-        paints(kind); scene.cycles.samples = samples; only(all_); bpy.ops.object.bake(type=pass_, use_clear=True); a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(size, size, 4)[..., :3].copy()
+    def take(kind, pass_, samples, across=True):
+        paints(kind); scene.cycles.samples = samples; only(*([all_, fine] if across else [all_])); fine.hide_render = not across; bpy.ops.object.bake(type=pass_, use_clear=True, use_selected_to_active=across, use_cage=True, cage_extrusion=.0007, max_ray_distance=.0022); a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(size, size, 4)[..., :3].copy()
     n = 4 if quick else 24
-    colour = take('colour', 'EMIT', n); mask = take('mask', 'EMIT', n); normal = take('normal', 'NORMAL', n); shade = take('mask', 'AO', 16 if quick else 64)[..., 0]
-    bpy.data.objects.remove(all_)
+    colour = take('colour', 'EMIT', n); mask = take('mask', 'EMIT', n); normal = take('normal', 'NORMAL', n); shade = take('mask', 'AO', 16 if quick else 64, False)[..., 0]  # the light one's own: taken across, every edge of the fine one shows as a dark line
+    bpy.data.objects.remove(all_); bpy.data.objects.remove(fine)
     # Dust and skin lie in the corners: a little of the occlusion goes into the colour and takes the shine off.
     grime = np.clip((.75 - shade) / .75, 0, 1); colour = colour * (1 - .45 * grime[..., None]); mask[..., 2] *= 1 - .25 * grime
     save(f'reel_{way}_d', srgb(colour), True); save(f'reel_{way}_n', normal, False); save(f'reel_{way}_m', np.stack([mask[..., 0], shade, 0 * shade, mask[..., 2]], -1), False)
@@ -207,33 +224,34 @@ def seat(fixed, thread, z0=84, z1=222, r=11.6, foot=(122, 190)):
     """A tube with a fixed hood behind the reel's foot, a sliding hood before it and a knurled ring on the thread."""
     def hood(name, a, b, open_, mat):
         """A ring over the seat with a pocket below for the end of the foot; open_ is the end the foot comes in at."""
-        rings = []
-        for s in np.linspace(0, 1, 13):
+        rings = []; n = fewer(56)
+        for s in np.linspace(0, 1, 9 if LIGHT else 13):
             z = a + (b - a) * s; e = min(1, min(s, 1 - s) / .12); rr = r + .35 + 1.55 * math.sqrt(e * (2 - e)); near = s if open_ > 0 else 1 - s; pocket = (1.2 + 2.7 * near) * math.sqrt(e * (2 - e))
-            rings.append([(math.cos(q) * (rr + .2), math.sin(q) * rr - pocket * max(0, -math.sin(q)) ** 2.2, z) for q in np.arange(56) * TAU / 56])
-        inner = [[(math.cos(q) * (r - .3), math.sin(q) * (r - .3), z) for q in np.arange(56) * TAU / 56] for z in (b, a)]
+            rings.append([(math.cos(q) * (rr + .2), math.sin(q) * rr - pocket * max(0, -math.sin(q)) ** 2.2, z) for q in np.arange(n) * TAU / n])
+        inner = [[(math.cos(q) * (r - .3), math.sin(q) * (r - .3), z) for q in np.arange(n) * TAU / n] for z in (b, a)]
         return loft(name, rings + inner, mat, loop=True)
     p = [lathe('tube', [(z0, 9), (z0, r - .5), (z0 + .6, r)] + [(z0 + 8 + 2 * k, r) for k in range(3)] + [(z1 - .6, r), (z1, r - .5), (z1, 9)], fixed, 64)]
-    for k, z in enumerate(np.arange(196, 217, 1.4)): p.append(torus('thread', (0, 0, z), r - .05, .42, fixed, 6, 56))
+    for z in () if LIGHT else np.arange(196, 217, 1.4): p.append(torus('thread', (0, 0, z), r - .05, .42, fixed, 6, 56))
     p.append(hood('hood', foot[0] - 17, foot[0] + 8, 1, thread)); p.append(hood('hood', foot[1] - 7, foot[1] + 9, -1, thread))
     p.append(torus('trim', (0, 0, foot[0] - 17.6), r + .35, .55, 'steel', 8, 56)); p.append(torus('trim', (0, 0, foot[1] + 9.5), r + .35, .5, 'steel', 8, 56))
     p.append(lathe('ring', [(200, r - .2), (200, r + 1.5), (200.7, r + 2.2), (209.3, r + 2.2), (210, r + 1.5), (210, r - .2)], thread, 120, loop=True, wave=lambda q, l: .35 * math.cos(q * 40) if 200.5 < l < 209.5 else 0, sharp=30))
     return p
 def cork(name, prof, sides=56):
-    """Turned cork, its picture 80 mm round and 101.6 mm along."""
-    pts = smooth(prof, 4); return lathe(name, [(pts[0][0], 4)] + [tuple(q) for q in pts] + [(pts[-1][0], 4)], 'cork', sides, tile=(1, 101.6), sharp=42)
+    """Turned cork; its picture is laid by the place along the rod."""
+    pts = smooth(prof, 6); return lathe(name, [(pts[0][0], 4)] + [tuple(q) for q in pts] + [(pts[-1][0], 4)], 'cork', sides, tile=(1, 43 * 12.7), sharp=42)
 
 # ---------------------------------------------------------------- a 2500 fixed-spool reel; paints: body, side plates and rotor trim, spool, line, knob
 AY, CZ = -83, 143  # the spool's axis below the rod's, the crank's place along the rod
 def foot(z0, z1, half, thick, r=11.7, mat='body'):
     rings = []
-    for s in np.linspace(0, 1, 25):
-        e = math.sin(math.pi * s) ** .55 if 0 < s < 1 else 0; h, w = 1.1 + (thick - 1.1) * e, half * (.62 + .38 * e); xs = np.linspace(-w, w, 12)
+    for s in np.linspace(0, 1, 9 if LIGHT else 25):
+        e = math.sin(math.pi * s) ** .55 if 0 < s < 1 else 0; h, w = 1.1 + (thick - 1.1) * e, half * (.62 + .38 * e); xs = np.linspace(-w, w, 5 if LIGHT else 12)
         rings.append([(x, -math.sqrt(r * r - x * x), z0 + (z1 - z0) * s) for x in xs] + [(x, -math.sqrt(r * r - x * x) - h * (1 - .35 * (x / w) ** 4), z0 + (z1 - z0) * s) for x in xs[::-1]])
     return loft('foot', rings, mat)
 def screw(at, axis, sign, r=1.7):
     """A small cap screw with a dark socket, its head towards sign on the axis."""
-    p = [0, 0, 0]; p[axis] = 1; f = lambda l: l * sign
+    if LIGHT: return []
+    f = lambda l: l * sign
     return [lathe('screw', [(f(-1.2), r), (f(.5), r), (f(.8), r - .35), (f(.8), .95 * r / 1.7), (f(-.2), .9 * r / 1.7), (f(-.2), 0)], 'steel', 20, axis, at), lathe('socket', [(f(-.15), 0), (f(-.12), .85 * r / 1.7), (f(-.3), .85 * r / 1.7)], 'dark', 6, axis, at)]
 def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     made = {}
@@ -243,10 +261,10 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     rings = []
     for x in np.linspace(-1, 1, 25):
         k = (1 - abs(x * .995) ** 3.2) ** (1 / 2.6); rings.append([(x * 14.2, AY - 1 + outline(q)[1] * k, 138 + outline(q)[0] * k) for q in np.arange(48) * TAU / 48])
-    leg = smooth([(0, -13, 155), (0, -22, 154.5), (0, -36, 152), (0, -50, 147), (0, -62, 142.5), (0, -74, 140)], 5)
-    parts = [loft('case', rings, body), foot(122, 190, 8, 4.2, 11.0, body),
-             tube('leg', leg, lambda t: (4.7 + 2.8 * max(0, 1 - t * 6) + 5 * max(0, t - .5) / .5, 8 + 7 * max(0, 1 - t * 6) ** 1.5 + 8 * max(0, t - .4) / .6), body, 28, power=2.3),
-             lathe('collar', [(145, 14), (158, 16.4), (166, 17.2), (166, 5)], body, 48, 2, (0, AY, 0))]
+    leg = lambda: smooth([(0, -13, 155), (0, -22, 154.5), (0, -36, 152), (0, -50, 147), (0, -62, 142.5), (0, -74, 140)], 5)
+    parts = finely(lambda: [loft('case', rings, body), foot(122, 190, 8, 4.2, 11.0, body),
+             tube('leg', leg(), lambda t: (4.7 + 2.8 * max(0, 1 - t * 6) + 5 * max(0, t - .5) / .5, 8 + 7 * max(0, 1 - t * 6) ** 1.5 + 8 * max(0, t - .4) / .6), body, 28, power=2.3),
+             lathe('collar', [(145, 14), (158, 16.4), (166, 17.2), (166, 5)], body, 48, 2, (0, AY, 0))])
     p = [cast('case', parts, body, 9000)]
     p.append(lathe('ring', [(165.4, 12), (165.4, 17.4), (166, 18), (168.4, 18), (169, 17.4), (169, 12)], trim, 64, 2, (0, AY, 0)))
     for s in (-1, 1):  # side covers, a turned step and a groove, three screws each
@@ -257,12 +275,14 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     p.append(tube('switch', [(0, AY - 21.5, 128), (0, AY - 23.3, 131), (0, AY - 23.6, 136), (0, AY - 22, 139)], (3.2, 1.6), 'rubber', 14))
     made['reel'] = join('reel', p)
     # Rotor: a cup under the spool's skirt and two arms round it that carry the bail.
-    arms = []
-    for s in (-1, 1):
+    def arms():
+      o = []
+      for s in (-1, 1):
         q = smooth([(0, 15, 172), (0, 23, 173.5), (0, 29.2, 180), (0, 31.6, 190), (0, 32.2, 202), (0, 32.4, 213)], 4); q[:, 1] *= s
-        arms += [tube('arm', q, lambda t: (13.5 - 8.7 * min(1, t * 1.25) ** .8, 2.6 - .7 * t), rotor, 20, power=2.6), lathe('boss', [(s * 29.8, 5), (s * 30.3, 6), (s * 33.9, 6), (s * 34.4, 5)], rotor, 28, 1, (0, 0, 213))]
-    cup = lathe('cup', [(169.6, 8), (169.6, 18.6), (171, 21.4), (174, 23.3), (178, 23.4), (180, 22), (182, 20.9), (200.5, 20.7), (200.5, 18.6), (180, 18.4), (177, 8)], rotor, 64, loop=True)
-    c = cast('shell', arms + [cup], rotor, 9000, .45, 4)
+        o += [tube('arm', q, lambda t: (13.5 - 8.7 * min(1, t * 1.25) ** .8, 2.6 - .7 * t), rotor, 20, power=2.6), lathe('boss', [(s * 29.8, 5), (s * 30.3, 6), (s * 33.9, 6), (s * 34.4, 5)], rotor, 28, 1, (0, 0, 213))]
+      return o
+    cup = lambda: lathe('cup', [(169.6, 8), (169.6, 18.6), (171, 21.4), (174, 23.3), (178, 23.4), (180, 22), (182, 20.9), (200.5, 20.7), (200.5, 18.6), (180, 18.4), (177, 8)], rotor, 64, loop=True)
+    c = cast('shell', finely(lambda: arms() + [cup()]), rotor, 9000, .45, 4)
     p = [c, lathe('shaft', [(170, 4), (204, 4)], 'steel', 16)]
     for s in (-1, 1): p.append(lathe('pin', [(s * 34, 3.4), (s * 35.1, 3.4), (s * 35.5, 2.9), (s * 35.5, 1.4), (s * 34.9, 1.2), (s * 34.9, 0)], 'steel', 24, 1, (0, 0, 213)))
     p.append(lathe('band', [(175.4, 23.1), (175.4, 23.75), (177.1, 23.75), (177.1, 23.1)], trim, 72, loop=True))
@@ -282,7 +302,7 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     for k in range(12):
         a = k * TAU / 12; u = np.array((math.cos(a), math.sin(a), 0)); holes.append(tube('hole', [u * 20 + (0, 0, 194.5), u * 27 + (0, 0, 194.5)], 2.6, 'dark', 20, (0, 0, 1)))
     p = [drill(skirt, holes), lathe('floor', [(201.8, 5), (201.8, 21.8), (202.8, 21.8), (202.8, 5)], spool, 48, loop=True)]
-    turns = [(204.4 + k * .28, 21.35 + .14 * (k % 2) - .75 * (k / 60) + .04 * math.sin(k * .5)) for k in range(61)]
+    turns = [(204.4, 21.4), (221.2, 20.65)] if LIGHT else [(204.4 + k * .28, 21.35 + .14 * (k % 2) - .75 * (k / 60) + .04 * math.sin(k * .5)) for k in range(61)]
     p.append(lathe('line', [(204.4, 15)] + turns + [(221.3, 15)], line, 72, sharp=80))
     p.append(lathe('lip', [(221.3, 15), (221.3, 22.6), (222, 23.8), (223.2, 24.2), (224.6, 24.0), (226.6, 22.6), (228.3, 20.6), (228.7, 19.6), (228.4, 18.6), (227, 18), (226.6, 15)], lip, 96, loop=True))
     p.append(lathe('front', [(226.4, 18.6), (226.9, 17.6), (226.4, 16.6), (226.4, 13), (224, 13), (224, 18.6)], spool, 72, loop=True))
@@ -292,7 +312,7 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     made['spool'] = join('spool', p, (0, 0, 204)); made['spool']['at'] = [0, AY * .001, .204]
     # Crank on the angler's left, about x, the arm hanging down; the round knob turns on its own pin.
     p = [lathe('hub', [(-17, 4), (-17, 6.4), (-17.6, 7), (-21, 7), (-22, 6.4), (-23, 5.6), (-28.6, 5.4), (-29.4, 4.6), (-29.4, 0)], trim, 40, 0)]
-    q = smooth([(-25.4, 5, 0), (-25.6, 0, 0), (-26.6, -10, 0), (-29.6, -25, 0), (-32.6, -40, 0), (-33.8, -50, 0), (-34, -57, 0)], 6); p.append(cast('arm', [tube('arm', q, lambda t: (2.1 - .3 * t, 6.4 - 2.2 * math.sin(math.pi * min(1, t * 1.05)) ** .8 - .6 * t), body, 24, power=2.8), lathe('eye', [(-36, 4.6), (-35.4, 5.4), (-32.4, 5.4), (-31.8, 4.6)], body, 32, 0, (0, -52, 0))], trim, 2600, .4, 3))
+    q = lambda: smooth([(-25.4, 5, 0), (-25.6, 0, 0), (-26.6, -10, 0), (-29.6, -25, 0), (-32.6, -40, 0), (-33.8, -50, 0), (-34, -57, 0)], 6); p.append(cast('arm', finely(lambda: [tube('arm', q(), lambda t: (2.1 - .3 * t, 6.4 - 2.2 * math.sin(math.pi * min(1, t * 1.05)) ** .8 - .6 * t), body, 24, power=2.8), lathe('eye', [(-36, 4.6), (-35.4, 5.4), (-32.4, 5.4), (-31.8, 4.6)], body, 32, 0, (0, -52, 0))]), trim, 2600, .4, 3))
     p.append(lathe('pin', [(-35, 3.2), (-37.5, 3.2), (-37.9, 2.6), (-42.5, 2.6)], 'steel', 24, 0, (0, -52, 0))); p += screw((-31.7, -52, 0), 0, 1, 2.2)
     made['crank'] = join('crank', p); made['crank']['at'] = [0, AY * .001, CZ * .001]
     p = [lathe('knob', [(-40.2, 3), (-40.2, 5.4), (-41, 6.6), (-43, 7.7), (-47, 9.2), (-52, 10.3), (-56, 10.5), (-60.5, 9.9), (-64, 8.6), (-65.2, 7.8), (-65.2, 0)], knob, 56, 0), lathe('cap', [(-64.6, 7.7), (-65.6, 7.7), (-66.7, 6.6), (-67.2, 4), (-67.3, 0)], lip, 40, 0), lathe('band', [(-40.0, 3), (-40.0, 5.7), (-40.7, 6.5), (-41.6, 6.9), (-41.6, 3)], lip, 40, 0)]
@@ -307,18 +327,20 @@ def flyreel(frame, spool, z=5):
     p = [drill(back, [hole(k * TAU / 7 + .2, 25, 7.2, 8, 16) for k in range(7)] + [hole(k * TAU / 7 + .2 + TAU / 14, 32.2, 2.7, 8, 16) for k in range(7)])]
     p.append(lathe('front', [(-12.4, R - 1.7), (-12.4, R - .7), (-12, R - .2), (-9.4, R - .2), (-9, R - .7), (-9, R - 1.7)], frame, 112, 0, C, loop=True))
     for a in (-.42, .42, 1.75, 2.8, 3.48, 4.53): p.append(tube('pillar', [on(a, R - 1.5, -10), on(a, R - 1.5, 0), on(a, R - 1.5, 11)], lambda t: 1.5 + .7 * abs(2 * t - 1) ** 3, frame, 16, (0, 1, 0)))
-    strap = [[(x, y, C[2] + d) for x, y in ((-12, C[1] + math.sqrt(R * R - d * d) - 1.2), (12.6, C[1] + math.sqrt(R * R - d * d) - 1.2), (12.6, C[1] + math.sqrt(R * R - d * d) + .7), (-12, C[1] + math.sqrt(R * R - d * d) + .7))] for d in np.linspace(-15, 15, 13)]
-    p.append(loft('strap', strap, frame)); p.append(cast('stand', [foot(-30, 38, 6.2, 3, 10.4, frame), tube('stem', [(0, -12.5, z - 1), (0, -15, z - 1), (0, -19.4, z - 1)], lambda t: (4.4 + 2 * abs(2 * t - 1), 13 + 4 * abs(2 * t - 1)), frame, 28, power=3)], frame, 2600, .4, 4))
+    strap = [[(x, y, C[2] + d) for x, y in ((-6, C[1] + math.sqrt(R * R - d * d) - 1.2), (12.6, C[1] + math.sqrt(R * R - d * d) - 1.2), (12.6, C[1] + math.sqrt(R * R - d * d) + .7), (-6, C[1] + math.sqrt(R * R - d * d) + .7))] for d in np.linspace(-15, 15, 13)]
+    p.append(loft('strap', strap, frame)); p.append(cast('stand', finely(lambda: [foot(-30, 38, 6.2, 3, 10.4, frame), tube('stem', [(0, -12.5, z - 1), (0, -15, z - 1), (0, -19.4, z - 1)], lambda t: (4.4 + 2 * abs(2 * t - 1), 13 + 4 * abs(2 * t - 1)), frame, 28, power=3)]), frame, 2600, .4, 4))
     for k in (-8, 6): p += screw((0, -17.2, z + k), 1, -1, 1.5)
     p.append(lathe('drag', [(13.4, 0), (13.4, 11.4), (14, 12), (19.4, 12), (20.4, 11.2), (20.8, 9.6), (20.2, 8.6), (20, 0)], frame, 120, 0, C, wave=lambda q, l: -.7 * max(0, math.cos(q * 18)) ** 3 if 13.6 < l < 20.2 else 0, sharp=35)); p.append(lathe('dot', [(19.6, 5), (20.5, 5), (20.8, 4.6), (20.8, 0)], 'gold', 36, 0, C))
     made['reel'] = join('reel', p)
     C0 = C; C = (0, 0, 0); on = lambda a, r, x: (x, math.cos(a) * r, math.sin(a) * r)
-    face = lathe('face', [(-13.4, 0), (-13.4, 11), (-12.9, 11.5), (-12.9, 19.2), (-13.5, 19.8), (-13.5, 32.6), (-13.1, 33.2), (-13.1, 33.8), (-14.2, 34.6), (-14.4, 36), (-14.4, 37.4), (-13.8, 38.2), (-12.4, 38.2), (-11.8, 37.6), (-11.8, 0)], spool, 112, 0)
-    p = [drill(face, [tube('hole', [(-16, math.cos(a) * 26, math.sin(a) * 26), (-9, math.cos(a) * 26, math.sin(a) * 26)], 6.4, 'dark', 28, (0, 1, 0)) for a in np.arange(8) * TAU / 8 + TAU / 16] + [tube('hole', [(-16, math.cos(a) * 16, math.sin(a) * 16), (-9, math.cos(a) * 16, math.sin(a) * 16)], 2.6, 'dark', 20, (0, 1, 0)) for a in np.arange(8) * TAU / 8])]
-    p.append(lathe('edge', [(-13.9, 38.0), (-13.5, 38.5), (-12.7, 38.5), (-12.3, 38.0)], 'silver', 112, 0, loop=True))
+    face = lathe('face', [(-13.4, 0), (-13.4, 11), (-12.9, 11.5), (-12.9, 19.2), (-13.5, 19.8), (-13.5, 32.6), (-13.1, 33.2), (-13.1, 33.8), (-14.2, 34.6), (-14.4, 36), (-14.4, 37.4), (-14.2, 40.8), (-13.4, 41.7), (-7.4, 41.7), (-7, 41.3), (-7, 40.7), (-12.7, 40.5), (-12.7, 38.2), (-11.8, 37.6), (-11.8, 0)], spool, 112, 0)
+    p = [drill(face, [tube('hole', [(-16, math.cos(a) * 26, math.sin(a) * 26), (-13.2, math.cos(a) * 26, math.sin(a) * 26), (-12.5, math.cos(a) * 26, math.sin(a) * 26), (-9, math.cos(a) * 26, math.sin(a) * 26)], lambda t: 7.4 if t < .5 else 6.3, 'dark', 28, (0, 1, 0)) for a in np.arange(8) * TAU / 8 + TAU / 16] + [tube('hole', [(-16, math.cos(a) * 16, math.sin(a) * 16), (-13.3, math.cos(a) * 16, math.sin(a) * 16), (-12.8, math.cos(a) * 16, math.sin(a) * 16), (-9, math.cos(a) * 16, math.sin(a) * 16)], lambda t: 3.2 if t < .5 else 2.5, 'dark', 20, (0, 1, 0)) for a in np.arange(8) * TAU / 8])]
+    if not LIGHT:
+        p.append(lathe('edge', [(-14.1, 40.9), (-13.9, 41.45), (-13.35, 41.85), (-13.2, 41.2)], 'silver', 112, 0, loop=True))
+        for a in np.arange(4) * TAU / 4 + .4: p += screw((-13.4, math.cos(a) * 9.6, math.sin(a) * 9.6), 0, -1, 1.1)
     p.append(lathe('rear', [(9.6, 12), (9.6, 37.6), (8.4, 37.6), (8.4, 12)], spool, 96, 0, loop=True)); p.append(lathe('arbor', [(-11.8, 14), (-11.8, 17), (8.6, 17), (8.6, 14)], spool, 48, 0, loop=True))
     p.append(lathe('backing', [(-11.7, 17), (-11.7, 22.5), (8.3, 22.5), (8.3, 17)], 'backing', 56, 0, loop=True))
-    coils = [(-11.6 + k * .5, 33.2 + .5 * abs(math.sin(k * math.pi / 2.2)) + .5 * math.sin(k * .31)) for k in range(40)]
+    coils = [(-11.6, 33.5), (7.9, 33.5)] if LIGHT else [(-11.6 + k * .5, 33.2 + .5 * abs(math.sin(k * math.pi / 2.2)) + .5 * math.sin(k * .31)) for k in range(40)]
     p.append(lathe('line', [(-11.6, 22)] + coils + [(8.2, 22)], 'flyline', 88, 0, wave=lambda q, l: .22 * math.sin(q * 2 + l * .8), sharp=80))
     p.append(lathe('axle', [(-13.2, 8), (-14.6, 8), (-15.4, 7.2), (-15.4, 3.4), (-14.8, 3), (-14.8, 0)], 'steel', 48, 0)); p.append(lathe('weight', [(-13.2, 4.2), (-15.4, 4.2), (-16, 3.6), (-16, 0)], frame, 28, 0, on(math.pi, 29.5, 0)[0:1] + (29.5, 0)))
     p.append(lathe('post', [(-13.2, 3.6), (-14.8, 3.6), (-15.4, 2.4), (-16.4, 2.4)], 'steel', 24, 0, (0, -29.5, 0)))
@@ -338,17 +360,17 @@ def taper(way):
     return r, joints, z1
 def whip(r, a, b, over=0, trim=()):
     """Thread from a to b under resin that bulges a little and runs out thin on the blank; `over` lifts it below, where a guide's foot lies. trim: where the bright bands are."""
-    parts = []; zs = np.linspace(a, b, 9)
-    def ring(z, extra, low=0): return [(math.cos(q) * (r(z) + extra), math.sin(q) * (r(z) + extra) - low * max(0, -math.sin(q)) ** 3, z) for q in np.arange(16) * TAU / 16]
+    parts = []; zs = a + (b - a) * np.array((0, .12, .5, .88, 1))
+    def ring(z, extra, low=0): return [(math.cos(q) * (r(z) + extra), math.sin(q) * (r(z) + extra) - low * max(0, -math.sin(q)) ** 3, z) for q in np.arange(12) * TAU / 12]
     h = lambda s: .26 * min(1, 9 * min(s, 1 - s)) ** .5
-    parts.append(loft('wrap', [ring(z, h(k / 8) + .02, over * math.sin(math.pi * k / 8)) for k, z in enumerate(zs)], 'thread', False, tile=(1, 6), sharp=80, bend=zs))
-    for z in trim: e = np.array((z - .6, z - .5, z + .5, z + .6)); parts.append(loft('trim', [ring(x, y) for x, y in zip(e, (.02, .31, .31, .02))], 'trim', False, sharp=80, bend=e))
+    parts.append(loft('wrap', [ring(z, h((z - a) / (b - a)) + .02, over * math.sin(math.pi * (z - a) / (b - a))) for z in zs], 'thread', False, tile=(1, 6), sharp=80, bend=zs))
+    for z in trim: e = np.array((z - .55, z, z + .55)); parts.append(loft('trim', [ring(x, y) for x, y in zip(e, (.2, .34, .2))], 'trim', False, sharp=80, bend=e))
     return parts
 def guide(z, ri, H, r, feet=1, bright=True):
     """A ring of radius ri with a hard polished lining, H below the skin of the blank. feet 1: one foot towards the tip; 2: a foot at each end, as on the big ones."""
     y = -(r(z) + H); frame = []; w = .55 + ri * .05
-    for s in range(1): frame.append(lathe('lining', [(math.sin(a) * w * 1.15, ri + w * .75 + math.cos(a) * w * .75) for a in np.arange(8) * TAU / 8], 'insert', 40 if ri > 3 else 24, 2, (0, y, z), True, bend=z, sharp=70))
-    ro = ri + w * 1.5; frame.append(lathe('rim', [(-w * .8, ro - .1), (-w * .8, ro + w * .55), (-w * .5, ro + w * .8), (w * .5, ro + w * .8), (w * .8, ro + w * .55), (w * .8, ro - .1)], 'frame', 40 if ri > 3 else 24, 2, (0, y, z), True, bend=z, sharp=50))
+    for s in range(1): frame.append(lathe('lining', [(math.sin(a) * w * 1.15, ri + w * .75 + math.cos(a) * w * .75) for a in np.arange(5) * TAU / 5], 'insert', 48 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=70))
+    ro = ri + w * 1.5; frame.append(lathe('rim', [(-w * .8, ro - .1), (-w * .7, ro + w * .7), (w * .7, ro + w * .7), (w * .8, ro - .1)], 'frame', 48 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=50))
     leg = .5 + ri * .045; reach = 4 + H * .55; ground = lambda q: -(r(q) + .1)
     ends = [(1, True)] + ([(-1, False)] if feet == 2 else [])
     wraps = []
@@ -364,19 +386,21 @@ def guide(z, ri, H, r, feet=1, bright=True):
     return frame + wraps, [0, y * .001, z * .001]
 def snake(z, size, r, bright):
     """One bright wire bent into a loop, a foot at each end."""
-    pts = [(3.0 * math.sin(2 * math.pi * u) * size, -r(z) - .2 - 8.2 * math.sin(math.pi * u) ** .85 * size, z - 9 * math.cos(math.pi * u) * size) for u in np.linspace(0, 1, 26)]; e = 9 * size
+    pts = [(3.0 * math.sin(2 * math.pi * u) * size, -r(z) - .2 - 8.2 * math.sin(math.pi * u) ** .85 * size, z - 9 * math.cos(math.pi * u) * size) for u in np.linspace(0, 1, 15)]; e = 9 * size
     p = [tube('snake', [(0, -r(z) - .1, z - e - 6), (0, -r(z) - .15, z - e - 2)] + pts + [(0, -r(z) - .15, z + e + 2), (0, -r(z) - .1, z + e + 6)], .42, 'frame', 8, bend=z)]
     for d in (-1, 1): a, b = sorted((z + d * (e + .3), z + d * (e + 8))); p += whip(r, a, b, .45, ((a if d > 0 else b) + d * 1.2,) if bright else ())
     return p, [0, (-r(z) - 5 * size) * .001, z * .001]
 def tiptop(z1, ri, r):
     y = -(r(z1) + ri + 1.0); w = .5
-    p = [lathe('lining', [(math.sin(a) * w, ri + w * .7 + math.cos(a) * w * .7) for a in np.arange(10) * TAU / 10], 'insert', 28, 2, (0, y, z1), True, bend=z1, sharp=70), lathe('rim', [(-.45, ri + .7), (-.45, ri + 1.15), (.45, ri + 1.15), (.45, ri + .7)], 'frame', 28, 2, (0, y, z1), True, bend=z1),
+    p = [lathe('lining', [(math.sin(a) * w, ri + w * .7 + math.cos(a) * w * .7) for a in np.arange(5) * TAU / 5], 'insert', 24, 2, (0, y, z1), True, bend=z1, sharp=70), lathe('rim', [(-.45, ri + .7), (-.45, ri + 1.15), (.45, ri + 1.15), (.45, ri + .7)], 'frame', 28, 2, (0, y, z1), True, bend=z1),
          lathe('sleeve', [(-11, r(z1) + .05), (-11, r(z1) + .32), (-1, r(z1) + .32), (.6, .3)], 'frame', 16, 2, (0, 0, z1), bend=z1)]
     for s in (-1, 1): p.append(tube('stay', [(s * .4, -r(z1) * .5, z1 - 6), (s * (ri + .9) * .8, y + .5, z1 - .4), (s * (ri + .9), y, z1)], .32, 'frame', 8, bend=z1))
     return p + whip(r, z1 - 17, z1 - 10.4, 0, (z1 - 16,)), [0, y * .001, z1 * .001]
 def upper(way, start):
-    r, joints, z1 = taper(way); zs = set(np.linspace(start, z1, 150 if way == 'float' else 110)); [zs.update((j - .01, j, j + 30, j + 60, j + 90)) for j in joints]; zs = np.array(sorted(zs))
-    blank = [loft('blank', [[(math.cos(q) * r(z), math.sin(q) * r(z), z) for q in np.arange(20) * TAU / 20] for z in zs], 'blank', tile=(1, 50), sharp=60, bend=zs)]
+    r, joints, z1 = taper(way); zs = set(np.linspace(start, z1, 90 if way == 'float' else 70)); [zs.update((j - .01, j, j + 45, j + 90)) for j in joints]; zs = np.array(sorted(zs))
+    blank = [loft('blank', [[(math.cos(q) * r(z), math.sin(q) * r(z), z) for q in np.arange(14) * TAU / 14] for z in zs], 'blank', tile=(1, 50), sharp=60, bend=zs)]
+    # Far off: a bare blank of few rings, not a thinned one, whose long faces would not bend.
+    few = zs[::3] if len(zs) % 3 == 1 else np.append(zs[::3], zs[-1]); far = loft('blank_far', [[(math.cos(q) * r(z), math.sin(q) * r(z), z) for q in np.arange(6) * TAU / 6] for z in few], 'blank', tile=(1, 50), sharp=80, bend=few)
     parts, where = [], []
     for j in joints: blank += whip(r, j + .3, j + 26, 0, (j + 2.5, j + 23)); blank += whip(r, j - 18, j - 6, 0, (j - 7.5,))
     if way == 'float':
@@ -390,40 +414,56 @@ def upper(way, start):
     k = {'float': 352, 'lure': 284, 'fly': 246}[way]; e = r(k); parts.append(tube('keeper', smooth([(0, -e, k - 7), (0, -e - .3, k - 4), (0, -e - 4.4, k - 2.6), (0, -e - 4.4, k + 2.6), (0, -e - .3, k + 4), (0, -e, k + 7)], 5), .4, 'frame', 8, bend=k)); parts += whip(r, k - 10, k - 3.6, .3) + whip(r, k + 3.6, k + 10, .3)
     blank += whip(r, k + 14, k + 34, 0, (k + 15.5, k + 18, k + 32.5))
     whips = [p for p in parts if p.data.materials[0].name in ('thread', 'trim')]; stiff = [p for p in parts if p not in whips]
-    return join('blank', blank + whips), join('guides', stiff), where, [0, (-r(k) - 4) * .001, k * .001]
+    return join('blank', blank + whips), join('guides', stiff), join('blank_far', [far]), where, [0, (-r(k) - 4) * .001, k * .001]
 
 # ---------------------------------------------------------------- the three
-def build(way):
-    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+def rigid(way):
+    """All but the blank and its guides, and the numbers that go with it."""
     if way == 'float':
         corks = [cork('rear', [(-203, 12.6), (-196, 13.6), (-180, 13.4), (-120, 12.5), (-20, 12.3), (40, 12.7), (70, 12.8), (82, 12.4)]), cork('fore', [(224, 12), (232, 12.6), (250, 12.4), (290, 10.9), (318, 9.2), (328, 8.0)])]
-        rigid = seat('black', 'gun') + [lathe('butt', [(-215, 0), (-214.6, 7), (-212.5, 11.4), (-209, 13.6), (-205, 14.1), (-203, 13.9), (-202.6, 12)], 'rubber', 48), lathe('check', [(327.6, 5), (327.6, 8.3), (328.6, 8.6), (331, 7.6), (334, 6), (334.4, 5)], 'gun', 48)]
-        rigid += [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 56, loop=True) for a in (81.8, 221.6)]
-        made, parents, spots = spinner('gun', 'satin', 'satin', 'gun', 'gold', 'mono', 'wood', 'black'); start, free = 320, .36
+        stiff = seat('black', 'gun') + [lathe('butt', [(-215, 0), (-214.6, 7), (-212.5, 11.4), (-209, 13.6), (-205, 14.1), (-203, 13.9), (-202.6, 12)], 'rubber', 48), lathe('check', [(327.6, 5), (327.6, 8.3), (328.6, 8.6), (331, 7.6), (334, 6), (334.4, 5)], 'gun', 48)]
+        stiff += [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 56, loop=True) for a in (81.8, 221.6)]
+        made, parents, spots = spinner('paint', 'satin', 'paint', 'gun', 'gold', 'mono', 'wood', 'black'); start, free = 320, .36
     elif way == 'lure':
         corks = [cork('rear', [(-103, 12.0), (-98, 13.6), (-84, 14.3), (-66, 13.6), (-54, 10.6), (-49, 8.0)]), cork('mid', [(18, 8.0), (24, 9.8), (38, 12.0), (58, 12.8), (74, 12.7), (82, 12.3)]), cork('fore', [(224, 12), (230, 12.4), (242, 11.4), (254, 9.0), (260, 7.4)])]
-        rigid = seat('satin', 'black') + [lathe('butt', [(-112, 0), (-111.7, 7), (-110, 11), (-107, 13), (-103.6, 13.2), (-103, 12)], 'rubber', 48), lathe('check', [(259.6, 4.6), (259.6, 7.7), (260.6, 8), (263, 6.8), (266, 5.4), (266.4, 4.6)], 'steel', 48)]
-        rigid += [lathe('check', [(a, 5), (a, 8.2), (a + .8, 8.5), (a + 3.2, 7.3), (a + 5, 5.6), (a + 5.2, 5)] if d > 0 else [(a, 5), (a, 8.2), (a - .8, 8.5), (a - 3.2, 7.3), (a - 5, 5.6), (a - 5.2, 5)], 'steel', 48) for a, d in ((-49.4, 1), (18.4, -1))] + [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 56, loop=True) for a in (81.8, 221.6)]
+        stiff = seat('satin', 'black') + [lathe('butt', [(-112, 0), (-111.7, 7), (-110, 11), (-107, 13), (-103.6, 13.2), (-103, 12)], 'rubber', 48), lathe('check', [(259.6, 4.6), (259.6, 7.7), (260.6, 8), (263, 6.8), (266, 5.4), (266.4, 4.6)], 'steel', 48)]
+        stiff += [lathe('check', [(a, 5), (a, 8.2), (a + .8, 8.5), (a + 3.2, 7.3), (a + 5, 5.6), (a + 5.2, 5)] if d > 0 else [(a, 5), (a, 8.2), (a - .8, 8.5), (a - 3.2, 7.3), (a - 5, 5.6), (a - 5.2, 5)], 'steel', 48) for a, d in ((-49.4, 1), (18.4, -1))] + [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 56, loop=True) for a in (81.8, 221.6)]
         made, parents, spots = spinner('black', 'gun', 'black', 'bronze', 'silver', 'braid', 'eva', 'satin'); start, free = -60, .285
     else:
         corks = [cork('grip', [(52, 12.2), (56, 13.2), (72, 13.5), (96, 13.1), (124, 12.5), (152, 12.7), (172, 12.3), (190, 10.9), (206, 9.4), (217, 7.6), (222, 6.0)])]
-        rigid = [lathe('spacer', [(-36, 0), (-36, 10.2), (50, 10.2), (50, 0)], 'wood', 56), lathe('cap', [(-45.5, 0), (-45, 7), (-43.4, 10.4), (-41, 11.6), (-38.6, 11.6), (-38, 11)], 'gun', 56), lathe('screwed', [(-39, 0), (-39, 10.6), (-24, 10.6), (-24, 0)], 'gun', 56),
+        stiff = [lathe('spacer', [(-36, 0), (-36, 10.2), (50, 10.2), (50, 0)], 'wood', 56), lathe('cap', [(-45.5, 0), (-45, 7), (-43.4, 10.4), (-41, 11.6), (-38.6, 11.6), (-38, 11)], 'gun', 56), lathe('screwed', [(-39, 0), (-39, 10.6), (-24, 10.6), (-24, 0)], 'gun', 56),
                  lathe('hood', [(38, 10.2), (38, 13.6), (39, 14.2), (46, 13.8), (51, 12.9), (52.4, 12.2), (52.4, 10.2)], 'gun', 64, loop=True), lathe('slide', [(-26, 10.3), (-26, 12.4), (-25, 13), (-20, 14), (-15.6, 14.2), (-14.8, 13.6), (-14.8, 10.3)], 'gun', 64, loop=True)]
-        rigid += [lathe('lock', [(a, 10.5), (a, 12.2), (a + .5, 12.8), (a + 3.6, 12.8), (a + 4.1, 12.2), (a + 4.1, 10.5)], 'gun', 120, loop=True, wave=lambda q, l: .28 * math.cos(q * 40), sharp=30) for a in (-35.4, -30.8)] + [lathe('check', [(221.6, 3.5), (221.6, 6.4), (222.6, 6.6), (225, 5.4), (227, 4.3), (227.2, 3.5)], 'steel', 48)]
-        for a in np.arange(-38.6, -24, 1.1): rigid.append(torus('thread', (0, 0, a), 10.5, .34, 'gun', 6, 56))
-        made, parents, spots = flyreel('satin', 'gun'); start, free = 215, .235
-    made['cork'] = join('cork', corks); made['handle'] = join('handle', rigid); blank, guides, where, keeper = upper(way, start); made['blank'], made['guides'] = blank, guides
-    baked = [made[k] for k in made if k not in ('cork', 'blank', 'guides')]; bake(way, baked)
-    far = []
+        stiff += [lathe('lock', [(a, 10.5), (a, 12.2), (a + .5, 12.8), (a + 3.6, 12.8), (a + 4.1, 12.2), (a + 4.1, 10.5)], 'gun', 120, loop=True, wave=lambda q, l: .28 * math.cos(q * 40), sharp=30) for a in (-35.4, -30.8)] + [lathe('check', [(221.6, 3.5), (221.6, 6.4), (222.6, 6.6), (225, 5.4), (227, 4.3), (227.2, 3.5)], 'steel', 48)]
+        for a in () if LIGHT else np.arange(-38.6, -24, 1.1): stiff.append(torus('thread', (0, 0, a), 10.5, .34, 'gun', 6, 56))
+        made, parents, spots = flyreel('satin', 'turned'); start, free = 215, .235
+    made['cork'] = join('cork', corks); made['handle'] = join('handle', stiff); return made, parents, spots, start, free
+def build(way):
+    global LIGHT
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    def placed(made, parents):
+        """What is baked, each with its place in the rod as `at`; `own` keeps its place in what carries it."""
+        for k, o in made.items(): o['own'] = list(o['at'])
+        for k in ('knob', 'bail'):
+            if k in made: made[k]['at'] = [a + b for a, b in zip(made[k]['own'], made[parents[k]]['own'])]
+        return [made[k] for k in made if k != 'cork']
+    LIGHT = False; made, parents = rigid(way)[:2]; fine = whole(placed(made, parents))
+    for o in made.values(): bpy.data.objects.remove(o)
+    LIGHT = True; made, parents, spots, start, free = rigid(way); baked = placed(made, parents); bake(way, fine, baked)
+    for o in made.values(): o['at'] = list(o['own'])
+    blank, guides, bare, where, keeper = upper(way, start); made['blank'], made['guides'] = blank, guides
+    far = [bare]
     for k in [k for k in made if k not in ('blank', 'guides')]:  # for a rod lying in its rest
-        o = made[k].copy(); o.data = made[k].data.copy(); o.name = o.data.name = k + '_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.14 if k != 'cork' else .3); far.append(o)
+        o = made[k].copy(); o.data = made[k].data.copy(); o.name = o.data.name = k + '_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.13); far.append(o)
+    o = guides.copy(); o.data = guides.data.copy(); o.name = o.data.name = 'guides_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.2); far.append(o)
     everything = list(made.values()) + far
+    print('ROD', way, 'near', sum(len(p.vertices) - 2 for o in made.values() for p in o.data.polygons), 'far', sum(len(p.vertices) - 2 for o in far for p in o.data.polygons))
     for o in everything: print('ROD', way, o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), [round(x * 1000, 1) for x in o.dimensions], list(o.data.materials.keys()))
     # One material for all that was baked.
-    for o in baked + [f for f in far if f.name != 'cork_far']: o.data.materials.clear(); o.data.materials.append(material('reel')); o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
+    for o in baked + [f for f in far if f.name not in ('cork_far', 'blank_far', 'guides_far')]: o.data.materials.clear(); o.data.materials.append(material('reel')); o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
     only(*everything); bpy.ops.export_scene.fbx(filepath=f'{out}/rod_{way}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False)
-    spots['keeper'] = ('', keeper)
-    L = where[-1][2]; r = taper(way)[0]  # `radii`: the blank's, at even steps from free to the tip
+    r = taper(way)[0]; tail, left, fork = {'float': (-215, -120, 1040), 'lure': (-112, -80, 950), 'fly': (-45.5, 90, 865)}[way]  # the butt's end, the other hand, where a rod rest takes the blank clear of its guides
+    spots |= {'keeper': ('', keeper), 'tail': ('', [0, 0, tail * .001]), 'left': ('', [0, 0, left * .001]), 'fork': ('', [0, -r(fork) * .001, fork * .001])}
+    L = where[-1][2]  # `radii`: the blank's, at even steps from free to the tip
     json.dump({'length': L, 'free': free, 'radii': [r(1000 * z) * .001 for z in np.linspace(free, L, 61)], 'parts': [{'name': k, 'parent': parents.get(k, ''), 'at': dict(zip('xyz', o['at'])), 'mesh': True} for k, o in made.items()] + [{'name': k, 'parent': p, 'at': dict(zip('xyz', a)), 'mesh': False} for k, (p, a) in spots.items()],
                'guides': [dict(zip('xyz', g)) for g in where]}, open(f'{out}/rod_{way}.json', 'w'), indent=1)
     if look: show(way, made, far, parents)

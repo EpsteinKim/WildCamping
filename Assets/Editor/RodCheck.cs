@@ -13,7 +13,63 @@ public static class RodCheck
     static Camera cam;
     static Terrain ground;
 
-    public static void Eye() => Run(rod => { Bend(rod, 0.35f); Shot(rod.name + "_eye", 2560, 1440, 60, 14); });
+    public static void Eye() => Run(Held);
+    public static void Evening() => Run(Held, 19);
+    /// The lantern on the ground beside the feet.
+    public static void Night() => Run(Held, 22.5f, true);
+
+    static void Held(RodModel rod)
+    {
+        Bend(rod, 0.35f);
+        var line = Line(rod);
+        Shot(rod.name + "_eye", 2560, 1440, 60, 14);
+        Object.DestroyImmediate(line);
+    }
+
+    /// Laid on the bank by the camp, late in the day, near and then as it is drawn from far.
+    public static void Rest() => Run(Laid, 17);
+
+    /// From the reel through every ring and out to the water.
+    static GameObject Line(RodModel rod)
+    {
+        var go = new GameObject("line", typeof(LineRenderer));
+        var line = go.GetComponent<LineRenderer>();
+        var out_ = cam.transform.position + Quaternion.Euler(0, cam.transform.eulerAngles.y, 0) * new Vector3(0, 0, 9);
+        out_.y = 0;
+        var points = new[] { rod.roller.position }.Concat(rod.guides.Select(g => g.position)).Concat(Enumerable.Range(1, 30).Select(i => Vector3.Lerp(rod.guides[^1].position, out_, i / 30f) + Vector3.down * (0.5f * Mathf.Sin(Mathf.PI * i / 30f)))).ToArray();
+        (line.sharedMaterial, line.widthMultiplier, line.positionCount, line.shadowCastingMode) = (cam.GetComponentInParent<Angler>().lineSkin, 0.0012f, points.Length, UnityEngine.Rendering.ShadowCastingMode.Off);
+        line.SetPositions(points);
+        return go;
+    }
+
+    /// The butt on the bank, the blank in the rest 45 cm up, seen from where the angler stands beside it: a step off, and three.
+    static void Laid(RodModel rod)
+    {
+        cam.transform.position = home + Vector3.up * 1.65f;
+        Bend(rod, 0.05f);
+        rod.transform.SetParent(null, true);
+        var level = Quaternion.Euler(0, cam.transform.eulerAngles.y, 0);
+        var butt = cam.transform.position + level * new Vector3(0.5f, 0, 0.7f);
+        butt.y = Y(butt) + 0.02f;
+        var way = level * new Vector3(-0.35f, 0, 1).normalized;
+        float reach = rod.fork.localPosition.z - rod.tail.localPosition.z;
+        var fork = butt + way * Mathf.Sqrt(reach * reach - 0.45f * 0.45f) + Vector3.up * 0.45f;
+        rod.transform.rotation = Quaternion.LookRotation(fork - butt);
+        rod.transform.position += butt - rod.tail.position;
+        var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject);
+        rest.transform.SetPositionAndRotation(rod.fork.position + Vector3.down * 0.008f, Quaternion.LookRotation(way));
+        rest.transform.localScale = new Vector3(1, rod.fork.position.y - Y(rod.fork.position) + 0.1f, 1); // as Angler.LayDown
+        var steel = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Rods/frame.mat");
+        rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(_ => steel).ToArray();
+        var line = Line(rod);
+        Aim(rod.name + "_laid", cam.transform.position, rod.transform.TransformPoint(0, 0, 0.5f), 50);
+        if (rod.name == "rod_float") { Far(rod, true); Aim(rod.name + "_far", cam.transform.position - way * 2.5f, rod.transform.TransformPoint(0, 0, 0.9f), 50); }
+        Object.DestroyImmediate(line); Object.DestroyImmediate(rest);
+    }
+    /// Every skin would be drawn at once here, near and far (BodyCheck.Render).
+    static void Far(RodModel rod, bool far) { foreach (var s in rod.GetComponentsInChildren<SkinnedMeshRenderer>()) s.enabled = s.name.EndsWith("_far") == far; }
+    static Vector3 home;
+    static float Y(Vector3 q) => ground.SampleHeight(q) + ground.transform.position.y;
     public static void Close() => Run(rod =>
     {
         Bend(rod, 0.1f);
@@ -28,20 +84,29 @@ public static class RodCheck
         if (rod.name == "rod_float") Aim(rod.name + "_bent", rod.transform.position + cam.transform.TransformDirection(new Vector3(-3.2f, 0.5f, 0.8f)), rod.transform.TransformPoint(0, 0, rod.length * 0.45f), 55);
     });
 
-    static void Run(System.Action<RodModel> look)
+    static void Run(System.Action<RodModel> look, float hour = 11, bool lantern = false)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var rods = RodBuilder.Make(); // after the scene: opening one unloads them
         var player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
-        Object.FindAnyObjectByType<Day>().Show(11);
+        Object.FindAnyObjectByType<Day>().Show(hour);
         cam = Camera.main;
-        float Y(Vector3 q) => ground.SampleHeight(q) + ground.transform.position.y;
         var p = player.transform.position;
+        home = p; home.y = Y(p);
         while (Y(p) > -0.1f) p.x -= 0.2f;
         p.y = Y(p);
         player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -90, 0));
         cam.transform.localRotation = Quaternion.Euler(8, 0, 0);
+        if (lantern)
+        {
+            var lamp = Object.FindAnyObjectByType<Lantern>();
+            var on = p + new Vector3(-0.5f, 0, -0.7f);
+            lamp.lantern.position = new Vector3(on.x, Mathf.Max(Y(on), 0) + 0.02f, on.z);
+            lamp.flame.enabled = true;
+            foreach (Transform c in lamp.flame.transform) c.gameObject.SetActive(true);
+            lamp.flame.intensity = Mathf.Max(lamp.flame.intensity, 2);
+        }
         int n = 1;
         while (Directory.Exists(folder = $"Logs/rods/{n:00}")) n++;
         Directory.CreateDirectory(folder);
@@ -50,6 +115,7 @@ public static class RodCheck
             var rod = Object.Instantiate(prefab, cam.transform);
             rod.name = prefab.name;
             rod.transform.SetLocalPositionAndRotation(new Vector3(0.18f, -0.27f, 0.4f), Quaternion.Euler(-32, -5, 0)); // Angler.PoseRod
+            Far(rod, false);
             look(rod);
             Object.DestroyImmediate(rod.gameObject);
         }

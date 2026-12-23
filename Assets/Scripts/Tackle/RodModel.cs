@@ -8,6 +8,8 @@ public class RodModel : MonoBehaviour
     /// Where the tip ring and the first bending place are, metres along z; `radii` is the blank's radius at each bone.
     public float length, free;
     public Transform hold, foot, crank, knob, rotor, bail, spool, roller, keeper;
+    /// The other hand's place on the grip, the butt's end, and the underside of the blank where a rod rest takes it.
+    public Transform left, tail, fork;
     /// The middle of every ring from the reel out; the last is the tip ring. The line goes through them.
     public Transform[] guides;
     /// All children of the rod, none of each other. The blank hangs on `fat`, a child of each bone that can be thicker; the guides on the bones.

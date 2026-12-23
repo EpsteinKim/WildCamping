@@ -113,6 +113,9 @@ public class SaveTests
         Assert.That(Save.Continue());
         Assert.That(caught, Has.Count.EqualTo(1));
         Assert.That(Directory.GetFiles(folder, "save-damaged-*"), Is.Not.Empty);
+        Assert.That(Save.Harmed, "and the player is told");
+        Save.Write();
+        Assert.That(Save.Continue() && !Save.Harmed, "once");
 
         // And when the copy is gone as well, the game still starts.
         File.WriteAllText(Slot, rubbish);
@@ -190,6 +193,7 @@ public class SaveTests
         Save.Continue();
         Save.Part("test-elsewhere", () => seven, v => seven = v);
         Assert.That(seven, Is.EqualTo(7));
+        Assert.That(Save.Harmed, Is.False, "an older file is not a damaged one");
     }
 
     /// Quitting with a fish in the hands: in the file it was let go, in the running game nothing is decided yet.

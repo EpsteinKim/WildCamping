@@ -27,6 +27,9 @@ public static class Save
     public static bool Open { get; private set; }
     public static bool Exists => File.Exists(Slot) || File.Exists(Slot + ".bak");
 
+    /// Something of the journey taken up could not be read: an older copy, or a part of it begun anew, stands in its place.
+    public static bool Harmed { get; private set; }
+
     static string folder;
     static string Slot => Path.Combine(Folder, "save.json");
 
@@ -49,6 +52,7 @@ public static class Save
     /// Takes up the saved journey. False when there is none that can be read; nothing has changed then.
     public static bool Continue()
     {
+        Harmed = false;
         var book = Read(Slot) ?? Read(Slot + ".bak");
         if (book == null) return false;
         known = File.GetLastWriteTimeUtc(Slot);
@@ -76,6 +80,7 @@ public static class Save
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); } // the journey begins all the same
         known = default;
+        Harmed = false;
         kept = new();
         Open = true;
         foreach (var name in owners.Keys.ToArray()) Hand(name);
@@ -147,6 +152,7 @@ public static class Save
     /// A file that could not be understood is kept, so that it can still be rescued after the next write.
     static void SetAside(string path, string why = "damaged")
     {
+        Harmed |= why == "damaged";
         try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"save-{why}-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); }
     }

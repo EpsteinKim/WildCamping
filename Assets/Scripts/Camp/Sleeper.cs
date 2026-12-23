@@ -34,7 +34,7 @@ public class Sleeper : Chore
     {
         if (act == Act.Lie) { nap.Begin(); Go(Act.Sleep); return; }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Bed) || camper.Seated) return;
-        walker.Seated = true;
+        walker.Seated = walker.Gazing = true;
         Go(Act.Down);
         (stood, eyeStood, yaw, pitch) = (transform.position, eye.localPosition, transform.eulerAngles.y, walker.Pitch);
         lies = bag.TransformPoint(pillow);
@@ -70,7 +70,7 @@ public class Sleeper : Chore
                 if (t < long_) return;
                 if (act == Act.Down) { Go(Act.Lie); told = 9; return; }
                 GetComponent<CharacterController>().enabled = true;
-                walker.Seated = false;
+                walker.Seated = walker.Gazing = false;
                 act = Act.None;
                 break;
             case Act.Lie:

@@ -901,6 +901,7 @@ public static class PlacesBuilder
     {
         var shapes = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "roots.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray();
         var skin = Skin("roots", "Places/roots_d.jpg", "Places/roots_n.jpg", 0.25f);
+        skin.SetColor("_BaseColor", new Color(0.96f, 1, 1.1f)); // the scan is reddish brown and lay in the moonlight like clay; much greyer, and by day it looked like concrete
         var needles = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Cover/litter_1.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).First();
         var floor = AssetDatabase.LoadAssetAtPath<Material>(World + "floor.mat");
         var own = new System.Random(31);
@@ -952,7 +953,8 @@ public static class PlacesBuilder
         string Way(MeshFilter f) => f.transform.parent.name[5..f.transform.parent.name.LastIndexOf(' ')];
         var middles = paths.SelectMany(f => f.sharedMesh.vertices.Where((_, i) => i % 7 == 3).Select(v => (way: Way(f), at: Flat(v)))).ToArray();
         var shapes = Enumerable.Range(0, 3).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>(Art + $"wayside_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
-        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "waymark.mat");
+        var skin = Skin("pale_stone", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        Forest.Boulder(skin); // lichen, moss, earth at the foot
         var own = new System.Random(23);
         float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
         int sum = 0;
@@ -979,6 +981,7 @@ public static class PlacesBuilder
                 {
                     var mesh = new Mesh { name = $"{path.sharedMesh.name}_stones_{piece.Key}_{level}" };
                     mesh.CombineMeshes(piece.Select(s => new CombineInstance { mesh = shapes[s.kind][level].sharedMesh, transform = s.at * shapes[s.kind][level].transform.localToWorldMatrix }).ToArray());
+                    mesh.colors = Enumerable.Repeat(new Color(0.55f, 0.25f, 0, 0.35f), mesh.vertexCount).ToArray(); // see Boulder.hlsl
                     AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
                     return new[] { StreamBuilder.Put(part, "pale stones", mesh, skin, level == 0) };
                 }

@@ -256,9 +256,10 @@ public class Campfire : MonoBehaviour
         float candela = Candela * (flames * flicker + coals * 0.12f);
         glow.enabled = candela > 2;
         glow.intensity = candela;
-        glow.colorTemperature = Mathf.Lerp(1900, 2200, flames); // embers and flame
+        bool grilling = clock < grillUntil;
+        glow.colorTemperature = grilling ? 1850 : Mathf.Lerp(1900, 2200, flames); // embers and flame; while grilling the coals give the light
         Lit = candela;
-        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Top + 0.22f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -301,7 +302,10 @@ public class Campfire : MonoBehaviour
         look.lengthScale = 1;
     }
 
-    float showUntil;
+    float showUntil, grillUntil;
+
+    /// Something roasts before the fire this frame (Camper): the flames are drawn low then, and the light comes from the coals.
+    public void Grill() => grillUntil = clock + 0.2f;
     Vector3 showAt;
 
     /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
@@ -316,6 +320,9 @@ public class Campfire : MonoBehaviour
 
     /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
     /// None (null) takes them back into the fire.
+    /// A drop of fat fell on the raked coals and flared (CampSounds spits).
+    public event Action<Vector3> Dripped;
+
     public void Rake(Vector3? at, float fat, float dt)
     {
         if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
@@ -337,6 +344,7 @@ public class Campfire : MonoBehaviour
             var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
             if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
             sparks.Emit(new ParticleSystem.EmitParams { position = spot, velocity = Vector3.up * 0.5f, startSize = 0.0015f, startLifetime = 0.35f, applyShapeToPosition = false }, 2);
+            Dripped?.Invoke(raked.transform.position); // and it spits
         }
     }
 

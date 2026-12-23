@@ -33,7 +33,7 @@ public static class TreeCheck
     }
 
     /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
-    /// "name hour larch 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. Night before day, and reeds first: the picture before leaves traces. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
+    /// "name hour alder 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. Night before day, and reeds first: the picture before leaves traces. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
     public static void Eyes()
     {
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
@@ -49,16 +49,8 @@ public static class TreeCheck
             var tree = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/{w[1]}_look.prefab"), new Vector3(x, ground.SampleHeight(new Vector3(x, 0, z)) + Landscape.Bottom, z), Quaternion.Euler(0, x * 57, 0));
             tree.transform.localScale = Vector3.one * float.Parse(w[4], System.Globalization.CultureInfo.InvariantCulture);
         }
-        // shortcut: until StreamBuilder.Larches stands alders there itself
-        var line = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Larch").Select(l => l.transform).OrderBy(t => t.position.x).ThenBy(t => t.position.z).ToArray();
-        for (int i = 0; i < line.Length; i++)
-        {
-            var tree = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/alder_{"abc"[i % 3]}_look.prefab"), line[i].position, line[i].rotation);
-            tree.transform.localScale = Vector3.one * Mathf.Lerp(0.65f, 1.1f, Mathf.InverseLerp(0.34f, 0.8f, line[i].localScale.y));
-            Object.DestroyImmediate(line[i].gameObject);
-            line[i] = tree.transform;
-        }
-        Debug.Log($"LARCHES {line.Length}: {string.Join(" ", line.Select((t, i) => $"{i}({t.position.x:0},{t.position.z:0})"))}");
+        var line = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Alder").Select(l => l.transform).OrderBy(t => t.position.x).ThenBy(t => t.position.z).ToArray();
+        Debug.Log($"ALDERS {line.Length}: {string.Join(" ", line.Select((t, i) => $"{i}({t.position.x:0},{t.position.z:0})"))}");
         cam.targetTexture = rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsSortMode.None)) if (water.geometryType == WaterGeometryType.Custom) water.gameObject.SetActive(false); // far ones, whose shape only a freshly built world has
         cam.transform.SetParent(null);
@@ -74,7 +66,7 @@ public static class TreeCheck
         foreach (var shot in lines.Where(l => l[0] != '+').Take(5))
         {
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-            var n = w.Skip(1).Where(t => t != "larch" && t != "fire").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var n = w.Skip(1).Where(t => t != "alder" && t != "fire").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             if (w[2] == "fire")
             {
                 var fire = Object.FindAnyObjectByType<Campfire>();

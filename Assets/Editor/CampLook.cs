@@ -74,6 +74,10 @@ public static class CampLook
                     if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
                 }
             }
+            // A scene from before these were built.
+            if (GameObject.Find("camp_tarp") is { } tent) (tent.GetComponentInChildren<ClothShade>() is var shade && shade ? shade : CampBuilder.Shade(tent.transform)).Follow();
+            if (w[3] == "camp_bag") CampBuilder.Lay(thing.transform);
+            if (w[3] == "Chopping_block") CampBuilder.Strike(GameObject.Find("camp_hatchet").transform, thing.transform);
             var lantern = GameObject.Find("Lantern light");
             lantern.GetComponent<Light>().enabled = N(1) >= 24;
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24);
@@ -82,7 +86,7 @@ public static class CampLook
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
                 cam.Render();
                 if (failed) throw new Exception("not drawn: " + w[0]);
-                if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+                if (i % 10 == 5) AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
             }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);

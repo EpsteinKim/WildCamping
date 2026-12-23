@@ -124,11 +124,18 @@ public static class Forest
         // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
         near.shader = Shader.Find("HDRP/Lit");
         near.SetFloat("_MaterialID", 5);
-        near.SetFloat("_Thickness", 0.4f); // as the leaves themselves: Wind.hlsl and Sift.hlsl go by it
+        Thin(near);
         HDMaterial.ValidateMaterial(near);
         near.shader = Shader.Find("WildCamping/Foliage");
         near.EnableKeyword("_CARD");
         return (near, null); // none stands beyond the reach of single trees
+    }
+
+    /// Alder leaves, near and on the card: thinner than a bough of needles, but only the sun shines through a crown. With all of the sky's light from behind they glowed after sunset (LeafLight.hlsl).
+    static void Thin(Material m)
+    {
+        m.SetFloat("_Thickness", 0.4f);
+        m.SetFloat("_ATDistance", 0.15f);
     }
 
     /// Bark and leaves of a tree, as its model names them.
@@ -140,7 +147,7 @@ public static class Forest
         // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
         if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
         else m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
-        if (picture == "leafy") m.SetFloat("_Thickness", 0.4f); // thinner than a bough of needles
+        if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
         return m;
@@ -316,7 +323,7 @@ public static class Forest
         if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.1f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer
+        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.025f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer; there are few of them, and side by side against dark firs their crossed cards look folded down the middle, so the 1200 triangles of the third model reach to the camp
         MeshRenderer shade = null;
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {

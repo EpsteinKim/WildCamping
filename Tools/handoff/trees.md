@@ -33,7 +33,7 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 
 ## Alders at the brook (2026-12-23)
 - `alder_a`, `alder_b`, `alder_c` (about 11, 9, 7 m, several stems from one root): `Forest.Tree("alder_a")` gives `Assets/World/alder_a_look.prefab`, with a collider `alder_a.prefab`. Made by `Tools/make_barks.py`, `make_sprays.py leafy`, `make_wood.py alder_a,alder_b,alder_c`, `make_fir_cards.py`; the source bush is Poly Haven searsia_lucida (~/Library/Caches/WildCampingWork/forest-art/src).
-- `StreamBuilder.Larches` still plants firs with pale needles; `TreeCheck.Eyes` swaps alders in for its pictures ("name hour larch 60 40": from 40 m at the 60th). When Larches plants alders itself, that loop goes.
+- `StreamBuilder.Alders` plants them; `TreeCheck.Eyes` looks at them by number ("name hour alder 60 40": from 40 m at the 60th). The sky's light on their leaves is no longer raised in `Wind.hlsl` but lowered from behind (`Forest.Thin`): they glowed at dusk and by night.
 - No free scan of an alder, willow or birch was found (Poly Haven, ambientCG).
 - `Tools/check_asset.py ... near` does not pass: far levels under 5 px/cm and the leaves' round normals are meant; 188 edges in LOD0's branches where decimation folds faces are not mended and cannot be seen.
 - LOD0 has 1680 sprays of half the size since 9540cb31. Overdraw from 6 m, cards on a covered pixel: 5.4 / 7.1 / 5.4 before, 7.0 / 8.6 / 7.1 now (95 %: 18 / 25 / 18); leaves really there 2.3 / 2.9 / 2.4; the crown covers some 22 % of the screen.

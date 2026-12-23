@@ -134,12 +134,16 @@ def bake(low, high, name, size, reach=.02, kinds=('NORMAL', 'AO'), samples=48):
     """What the fine model has and the light one has not, on the light one's own picture."""
     scene.render.engine = 'CYCLES'; scene.cycles.samples = samples; scene.cycles.device = 'CPU'; made = {}
     m = material('bake_' + name); m.use_nodes = True; was = list(low.data.materials); low.data.materials.clear(); low.data.materials.append(m); node = m.node_tree.nodes.new('ShaderNodeTexImage'); m.node_tree.nodes.active = node
+    # Anything else would shade what is baked, worst of all the original of a copy, which lies in the very same place.
+    shown = [o for o in scene.objects if o not in (low, high) and not o.hide_render]
+    for o in shown: o.hide_render = True
     for kind in kinds:
         i = bpy.data.images.new(kind, size, size, float_buffer=True); i.colorspace_settings.name = 'Non-Color'; node.image = i
         if high is low: only(low)
         else: only(low, high)
         bpy.ops.object.bake(type=kind, use_selected_to_active=high is not low, cage_extrusion=reach, max_ray_distance=reach * 2.5, margin=12, normal_space='TANGENT')
         a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); made[kind] = a.reshape(size, size, 4)[..., :3]
+    for o in shown: o.hide_render = False
     low.data.materials.clear()
     for w in was: low.data.materials.append(w)
     return made

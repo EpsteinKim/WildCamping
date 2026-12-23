@@ -14,8 +14,10 @@ public static class GrillCheck
     public static void Night() => Grill(21.5);
     public static void Noon() => Grill(12);
     public static void Dusk() => Grill(19.6);
+    /// The fire alone by night, eight pictures a tenth of a second apart: how the tongues move.
+    public static void FireStrip() => Grill(21.5, true);
 
-    static void Grill(double hour)
+    static void Grill(double hour, bool strip = false)
     {
         int n = 1;
         string folder;
@@ -75,6 +77,7 @@ public static class GrillCheck
             var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
             void Shot(string name, int frames = 30)
             {
+                Object.FindAnyObjectByType<Day>().Show(24 + hour); // the colour of the night as the fire now has it
                 cam.targetTexture = rt;
                 BodyCheck.Render(cam, frames);
                 RenderTexture.active = rt;
@@ -122,6 +125,27 @@ public static class GrillCheck
             Look(stool.position + Vector3.up * 0.4f);
             Play(0.1f); Play(0.8f, true); Play(1.2f);
             Play(30);
+            Look(coals); Play(0.2f);
+            if (strip)
+            {
+                var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+                var cell = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                for (int k = 0; k < 8; k++)
+                {
+                    Play(0.1f);
+                    cam.targetTexture = small;
+                    BodyCheck.Render(cam, 3);
+                    RenderTexture.active = small;
+                    cell.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                    sheet.SetPixels(960 * (k % 4), 540 * (1 - k / 4), 960, 540, cell.GetPixels());
+                }
+                RenderTexture.active = null; cam.targetTexture = null;
+                File.WriteAllBytes($"{folder}/2130-fire-strip.jpg", sheet.EncodeToJPG(88));
+                Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                return;
+            }
+            Shot("0-fire"); // the fire alone, before anything grills over it
             camper.GiveFish(0.6f);
             Look(coals); Play(0.1f);
             Play(1.2f, true); Play(0.5f);

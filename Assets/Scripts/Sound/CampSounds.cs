@@ -24,17 +24,18 @@ public class CampSounds : MonoBehaviour
 
     void OnEnable()
     {
-        fire.Ignited += Ignited; fire.LogLanded += LogLanded; fire.WentOut += WentOut; fire.Crackle += Crackle;
+        fire.Ignited += Ignited; fire.Dripped += Dripped; fire.LogLanded += LogLanded; fire.WentOut += WentOut; fire.Crackle += Crackle;
         camper.TookLog += TookLog; camper.Turned += Turned; camper.Sizzle += Sizzle; camper.Bit += Bit; camper.Sat += Sat;
     }
 
     void OnDisable()
     {
-        fire.Ignited -= Ignited; fire.LogLanded -= LogLanded; fire.WentOut -= WentOut; fire.Crackle -= Crackle;
+        fire.Ignited -= Ignited; fire.Dripped -= Dripped; fire.LogLanded -= LogLanded; fire.WentOut -= WentOut; fire.Crackle -= Crackle;
         camper.TookLog -= TookLog; camper.Turned -= Turned; camper.Sizzle -= Sizzle; camper.Bit -= Bit; camper.Sat -= Sat;
     }
 
     void Ignited() => Voices.Play(ignite, Hearth, 0.6f, 1.5f);
+    void Dripped(Vector3 at) => Voices.Play(pops, at, 0.22f, 1.2f, 1.7f, 0.2f); // fat spitting on the coals: a small high pop
     void LogLanded() => Voices.Play(logs, Hearth, 0.7f, 2, 1, 0.08f);
     void WentOut() => Voices.Play(goneOut, Hearth, 0.5f, 1.5f);
     void Crackle(float level) => burn = level;

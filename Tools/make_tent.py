@@ -1,5 +1,5 @@
 """Blender: the canvas shelter of the camp: cloth hung by simulation over a rope between two pairs of crossed poles, with its seams, hems, eyelets, knots and stakes.
-blender --factory-startup -b -P Tools/make_tent.py -- Assets/Art/Camp [pictures] [models] [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_tent.py -- Assets/Art/Camp [pictures] [models] [look <folder>]
 The cloth is 3.2 m over the ridge (across the picture) and 2.5 m along it. Three widths are sewn together; the seams end at the stakes."""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
@@ -35,10 +35,16 @@ def canvas():
     for at in np.arange(-1.4, 1.41, .4): fold += np.exp(-np.abs(x - at - .004 * m(70, 5)) / .005) * rng.uniform(.4, 1) * rng.choice((-1, 1)) * np.clip(.6 + .4 * m(60, 60), 0, 1.4)
     for at in np.arange(-1.0, 1.01, .5): fold += np.exp(-np.abs(y - at - .004 * m(5, 70)) / .005) * rng.uniform(.4, 1) * rng.choice((-1, 1)) * np.clip(.6 + .4 * m(60, 60), 0, 1.4)
     crumple = sum(w * np.abs(m(r, r)) for r, w in ((46, 2.6), (21, 1.2), (10, .4))); pucker = near * m(16, 5) * .9
-    height = h + 1.1 * fold - 1.0 * crumple + pucker + .1 * m(1, 1)
+    # The ropes pull at the hem: sharp creases fan out from every eyelet up into the cloth, longest straight away from the stake.
+    pull = np.zeros((N, N))
+    for e in (-1, 1):
+        for s in (-HALF + .02, *SEAMS, HALF - .02):
+            u, v = (ACROSS / 2 - .02) - e * x, y - s; d = np.hypot(u, v); a = np.arctan2(v, u); mid_ = -np.sign(s) * .5 * (abs(s) > 1)
+            for t in np.linspace(-1.0, 1.0, 7): t = mid_ + t + rng.normal(0, .07); long = .48 * math.cos((t - mid_) * 1.1) * rng.uniform(.6, 1.2); pull += rng.uniform(3.5, 6.5) * np.exp(-((a - t - .05 * np.sin(d * 14 + s)) * np.maximum(d, .02) / (.004 + .022 * d)) ** 2) * np.exp(-d / long) * ease(.015, .035, d) * (u > 0)
+    height = h + pull + 1.1 * fold - 1.0 * crumple + pucker + .1 * m(1, 1)
     # Olive drab, bleached along the ridge and on the sunny side, dark and stained at the foot.
     base = linear(np.array((104, 98, 70)) / 255); pale = linear(np.array((143, 134, 104)) / 255); sun = np.clip(.62 - .55 * down + .18 * (x > 0) + .12 * m(150, 150) + .05 * m(30, 30), 0, 1); c = mix(np.broadcast_to(base, (N, N, 3)), pale, sun)
-    c = c * (1 + .014 * m(.8, 30) + .014 * m(30, .8) + .035 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .2 + stitch * .1, 0, .4)); 
+    c = c * (1 + .014 * m(.8, 30) + .014 * m(30, .8) + .035 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .2 + pull * .05 + stitch * .1, 0, .4)); 
     # Rain runs down it and leaves tide marks; mud splashes up from the ground; mildew where it stayed damp.
     runs = noise(rng, (N, N), 5, 170); c = mix(c, c * .72, np.clip(runs * .28 - .1, 0, .5) * ease(.1, .6, down)); tide = m(75, 75) + .12 * m(9, 9); c = mix(c, c * np.array((.72, .64, .5)), (np.exp(-((tide - .9) / .09) ** 2) * .16 * np.clip(.5 + .5 * m(30, 30), 0, 1) + ease(.9, 1.3, tide) * .12))
     low = ease(.80, 1.02, down + .035 * m(26, 26) + .02 * m(7, 7)); mud = linear(np.array((92, 78, 58)) / 255); c = mix(c, mud, low * .62); spots = ease(2.1, 3.0, m(1.1, 1.1) + .5 * m(12, 12) + 1.2 * ease(.72, 1, down)); c = mix(c, mud * .8, spots * .5 * ease(.62, .8, down)); mould = ease(2.1, 2.7, m(1.5, 1.5)) * ease(.4, 1.4, m(60, 60) + .5 * down); c = mix(c, np.array((.02, .022, .016)), mould * .55)
@@ -95,8 +101,8 @@ def tied(a, b, seed):
 if 'models' in args:
     cloth = hung(); P = np.array([v.co[:] for v in cloth.data.vertices]).reshape(NY + 1, NX + 1, 3); q = P[:, :NX // 2 + 1]; flat = lambda A: float(np.abs(A - (A[:, :1] + (A[:, -1:] - A[:, :1]) * np.linspace(0, 1, A.shape[1])[None, :, None])).max()); print('SAG', round(flat(q), 3), 'hem', (P[:, 0, 0].max() - P[:, 0, 0].min()).round(3), flush=True); print('CLOTH', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True); hard, thin = [], []
     # The rope sewn into the hem makes the edge as thick as it looks; it shows the hem's own cloth.
-    for i, u in ((0, .0008), (NX, .9992)): o = tube(P[::2, i], .0045, 6, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (u, q.uv[1] * .3 / ALONG)) for q in l]; hard.append(o)
-    for j, v in ((0, .001), (NY, .999)): o = tube(P[j, ::2], .003, 5, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (q.uv[1] * .3 / ACROSS, v)) for q in l]; hard.append(o)
+    for i, u in ((0, .0008), (NX, .9992)): o = tube(P[::2, i], .0045, 6, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (u + (q.uv[0] - .5) * .001, q.uv[1] * .3 / ALONG)) for q in l]; hard.append(o)
+    for j, v in ((0, .001), (NY, .999)): o = tube(P[j, ::2], .003, 5, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (q.uv[1] * .3 / ACROSS, v + (q.uv[0] - .5) * .001)) for q in l]; hard.append(o)
     n = 0
     for e in (-1, 1):
         y = e * (HALF + .05); up = []
@@ -109,7 +115,7 @@ if 'models' in args:
         for q, j in ((-1, 0), (-1 / 3, NY // 3), (1 / 3, 2 * NY // 3), (1, NY)): at, notch = stake((s * (SIDE + .15), q * (HALF + .03), .0), (s, q * .4, 0), 60 + n); thin.append(at); thin += tied(Vector(P[j, i]) + Vector((-s * .016, 0, .012)), notch, n); n += 1
     hard, thin = join('hard', hard), join('thin', thin); lods = []
     # The last one is what one bumps into and what rain falls on: without ropes and stakes, over which nobody should be caught.
-    for soft, stiff, fine in ((10500, 4600, 6400), (2600, 1100, 1500), (420, 420, 0)): lods.append(join('tarp', [thinned(cloth, 'c', soft), thinned(hard, 'h', stiff)] + ([thinned(thin, 't', fine)] if fine else [])))
+    for soft, stiff, fine in ((5600, 2700, 3700), (2400, 1100, 1500), (420, 420, 0)): lods.append(join('tarp', [thinned(cloth, 'c', soft), thinned(hard, 'h', stiff)] + ([thinned(thin, 't', fine)] if fine else []))); lods[-1].data.set_sharp_from_angle(angle=math.radians(70))
     for o in (cloth, hard, thin): bpy.data.objects.remove(o)
     export('tarp', lods)
 

@@ -30,7 +30,7 @@ public class GroundCover : MonoBehaviour
         var q = new Vector2(p.x, p.z) + (20 - Mathf.Abs(p.y - 20)) * new Vector2(0.6f, -0.8f);
         Color At(float x, float y) => clouds.GetPixelBilinear(x, y);
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
-        return near.b * 0.7f + wide.g * 0.3f - 0.61f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
+        return near.b * 0.7f + wide.g * 0.3f - 0.76f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
     public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
@@ -209,19 +209,25 @@ public class GroundCover : MonoBehaviour
                 if (dark > 0.05f)
                 {
                     // Ferns and young firs stand together where the wood lets light in, and nearly none between.
-                    float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 7.7f + 50, wz / 7.7f) - 0.5f) * 5);
+                    float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 5.1f + 50, wz / 5.1f) - 0.56f) * 7);
                     if (kind is >= 0 and < Flowers && wild.NextDouble() < (kind < 3 ? 0.75f * dark : 1 - 0.9f * light)) kind = -1;
-                    else if (kind < 0 && wild.NextDouble() < 0.4f * light) (kind, size) = (pick < 0.5f ? 3 : 4, 0.35f + 0.95f * roll * roll);
+                    else if (kind < 0 && wild.NextDouble() < 0.6f * light) (kind, size) = (pick < 0.5f ? 3 : 4, 0.35f + 0.95f * roll * roll);
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
-                    bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2));
-                    if (!open || paint[b, a, 0] + paint[b, a, 1] < 0.6f) { }
+                    bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2)) && paint[b, a, 0] + paint[b, a, 1] >= 0.6f;
+                    if (!open) { }
                     else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
-                    // Cushions raise the rim of a carpet. Shrubs stand close in patches, on moss and beside it, where some light falls.
-                    else if (kind < 3 && moss is > -0.03f and < 0.09f && what < 0.55f) Lay(Floor + 7, u, v, turn, new Vector3(1, 0.7f + 0.8f * which, 1) * (0.7f + 1.1f * big));
-                    else if (moss > -0.12f && what < 0.9f && Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.25f * which > 0.68f) Lay(Floor + 8, u, v, turn, Vector3.one * (0.7f + 0.8f * big));
-                    else if (what > 1 - 0.1f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
-                    else if (what > 1 - 0.1f * dark - 0.3f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
+                    // Cushions swell out of a carpet, long and low: round and high they lay there like bowls.
+                    else if (kind < 3 && moss > -0.03f && what < 0.6f) Lay(Floor + 7, u, v, turn, new Vector3(0.7f + 1.5f * big, 0.45f + 0.75f * which, 0.6f + 0.8f * which));
+                    else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
+                    else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
+                    // Bilberry and thin grass stand in groups, most where the boughs end and light comes in, with bare needles between.
+                    if (open && Mathf.PerlinNoise(wx / 4.3f + 90, wz / 4.3f) + 0.6f * dark * (1 - dark) > 0.65f)
+                        for (int n = 0; n < 4; n++)
+                        {
+                            float W() => (float)wild.NextDouble();
+                            Lay(W() < 0.88f ? Floor + 8 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.6f + 0.8f * W()));
+                        }
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.
                 var half = Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2);

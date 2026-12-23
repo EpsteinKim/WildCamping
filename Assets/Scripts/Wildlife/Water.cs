@@ -255,6 +255,17 @@ public class Shoal : Creature
         var lit = sun == Vector3.zero ? feet : feet - new Vector3(sun.x, 0, sun.z) / Mathf.Max(sun.y, 0.12f) * Mathf.Max(0, w.Feet.y);
 
         roam += dt; scared = Mathf.Max(0, scared - dt);
+        // Over groundbait (Gather): the shoal goes there at its own pace and mills about over it; when no more is thrown it goes back to its own place.
+        if (Gathers && Lamp == null)
+        {
+            bool called = Time.time - gatherCalled < 2 && gatherHow > 0 && Flat(gatherAt, home) < 40 && Flat(gatherAt, w.Feet) < 40;
+            if (called && wildHome == null) wildHome = home;
+            var goal = called ? gatherAt : wildHome ?? home;
+            if (!called && wildHome is Vector3 back && Flat(home, back) < 0.3f) wildHome = null;
+            var step = Vector3.MoveTowards(new Vector3(home.x, 0, home.z), new Vector3(goal.x, 0, goal.z), 0.3f * dt);
+            if (Good(step) || w.Depth(step) > 0.15f) home = new Vector3(step.x, home.y, step.z);
+            if (called && roam > 2) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(0.3f, Mathf.Lerp(2.5f, 1.0f, gatherHow)); if (w.Depth(p) > 0.25f) centre = p; }
+        }
         if (roam > 5) { roam = 0; var p = home + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (Lamp != null ? Random.Range(0.2f, 0.9f) : Random.Range(0.5f, 3.5f)); if (Lamp != null ? w.Depth(p) > 0.2f : Good(p)) centre = p; }
         foreach (var f in fish)
         {
@@ -274,6 +285,14 @@ public class Shoal : Creature
             if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
         }
     }
+
+    static Vector3 gatherAt;
+    static float gatherHow, gatherCalled = -9;
+    Vector3? wildHome;
+
+    /// Keeps the small fish of the shore about a point, `how` from 0 (as ever) to 1 (close over it): called each frame while there is something
+    /// to gather for (Pouch, over groundbait). The nearest shoal within 40 m swims there at its own pace; none is ever put there. Looks only.
+    public static void Gather(Vector3 at, float how) => (gatherAt, gatherHow, gatherCalled) = (at, Mathf.Clamp01(how), Time.time);
 
     protected virtual int Many => 16;
     /// Comes to a lamp by the water at night.

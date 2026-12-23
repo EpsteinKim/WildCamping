@@ -52,6 +52,20 @@ public static class Chum
         return s;
     }
 
+    /// The strongest cloud within `within` metres of `near` (the place of its middle), and how strong it is there; false for none.
+    public static bool Strongest(Vector3 near, float within, double clock, out Vector3 at, out float strength)
+    {
+        (at, strength) = (default, 0);
+        foreach (var p in patches)
+        {
+            var here = new Vector3(p.at.x, 0, p.at.y);
+            if (Vector2.Distance(p.at, new Vector2(near.x, near.z)) > within) continue;
+            float s = Cloud(here, clock);
+            if (s > strength) (at, strength) = (here, s);
+        }
+        return strength > 0;
+    }
+
     /// How full the fish there are of it: what was thrown lately, sunk or not.
     public static float Fed(Vector3 at, double clock)
     {

@@ -1492,6 +1492,55 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The shore's small fish and groundbait: a shoal settled 8 m off a spot 5 m out from the bank, a handful thrown there, and the spot pictured
+    /// before and a minute later, the shoal's distance from it logged. Pouch's caller is played here each frame (Pouch ticks only in play).
+    public static void Groundbait()
+    {
+        Open();
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-groundbait";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Shot(string name, Vector3 at, float lens)
+        {
+            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
+            foreach (var r in Of<Transform>("bobber").GetComponentsInChildren<Renderer>()) r.enabled = false;
+            cam.targetTexture = rt; cam.fieldOfView = lens; BodyCheck.Render(cam, 22);
+            RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; cam.targetTexture = null;
+        }
+        Set(10);
+        Clear();
+        Chum.Clear();
+        var camp = player.transform.position;
+        var shore = new Vector3(camp.x, 0, camp.z);
+        while (Ground(shore) > 0.05f) shore.x -= 0.2f;
+        var spot = shore + Vector3.left * 5; spot.y = 0;
+        for (int i = 0; i < 30 && life.Depth(spot) < 0.6f; i++) spot += Vector3.left * 0.5f; // where one would throw it: a little deeper
+        Stand(shore + Vector3.right * 1.2f, spot);
+        var minnows = life.Get<Shoal>();
+        var from = spot + Vector3.forward * 8;
+        for (int i = 0; i < 30 && life.Depth(from) < 0.4f; i++) from += Vector3.left * 0.5f;
+        minnows.Settle(from);
+        Step(3);
+        float Off() => new Vector2(minnows.Centre.x - spot.x, minnows.Centre.z - spot.z).magnitude;
+        Shot("1-before", spot, 35); Shot("1-before-close", spot, 10);
+        Debug.Log($"HOLDING groundbait before: shoal {minnows.fish.Count} fish, {Off():0.0} m from the spot");
+        Chum.Throw(spot, Save.Clock(), 1);
+        for (float t = 0; t < 60; t += Dt)
+        {
+            if (Chum.Strongest(cam.transform.position, 40, Save.Clock(), out var at, out float strongest) && strongest > 0.3f) Shoal.Gather(at, Mathf.InverseLerp(0.3f, 1.5f, strongest));
+            Step(Dt);
+            if (Mathf.Abs(t - Mathf.Round(t / 15) * 15) < Dt / 2) Debug.Log($"HOLDING groundbait {t:0} s: cloud {Chum.Cloud(spot, Save.Clock()):0.00}, shoal {Off():0.0} m from the spot");
+        }
+        Shot("2-a-minute-after", spot, 35); Shot("2-a-minute-after-close", spot, 10);
+        Debug.Log($"HOLDING groundbait spot {Vector3.Distance(cam.transform.position, spot):0.0} m from the eye, {life.Depth(spot):0.0} m deep");
+        Debug.Log($"HOLDING groundbait after a minute: shoal {Off():0.0} m from the spot");
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The world built anew (the line's material as the build has it), then Coming.
     public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
 

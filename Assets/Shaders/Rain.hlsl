@@ -38,10 +38,31 @@ float Wet(float3 p)
 }
 
 // Darkens and polishes a surface by what Wet gives. `soft`: 1 soaks it up (soil, bark, rough rock), 0 does not.
-void Soak(float wet, float up, float soft, inout float3 colour, inout float smoothness)
+// `gloss`: how smooth its film of water lies: 0.82 on pebbles, half on whatever is rough itself. Rough rock as smooth as pebbles was tinfoil once the sun came out.
+void Soak(float wet, float up, float soft, inout float3 colour, inout float smoothness, float gloss = 0.5)
 {
     wet *= saturate(0.55 + 0.6 * up);
     colour *= lerp(1, 0.52, wet * soft);
-    smoothness = lerp(smoothness, max(smoothness, lerp(0.6, 0.82, saturate(up))), wet);
+    smoothness = lerp(smoothness, max(smoothness, gloss * lerp(0.73, 1, saturate(up))), wet);
+}
+
+// After Soak: how much of HDRP's mirrored sky a wet surface shows, 0..1. `n`: its normal, `eye`: from the surface to the eye in metres.
+// Without it gravel and far slopes in the rain were white as frost, brighter than the sky over them.
+float Film(float wet, float3 n, float3 eye, inout float smoothness)
+{
+    float share = 1;
+    UNITY_BRANCH if (_Wetness > 0) // a dry day pays nothing
+    {
+        // Relief finer than a pixel breaks the mirror up, and so does all that a far slope is made of.
+        float away = length(eye), rough = 1 - smoothness;
+        float3 dx = ddx(n), dy = ddy(n);
+        rough = sqrt(sqrt(Pow4(rough) + min(0.2 * (dot(dx, dx) + dot(dy, dy)), 0.06)));
+        smoothness = lerp(smoothness, min(1 - rough, lerp(0.82, 0.3, smoothstep(15, 180, away))), wet);
+        // Water mirrors half of what HDRP takes for granted (2 % against 4 %), and low over the ground stand woods and mountains, not the sky.
+        float3 v = eye / away;
+        float up = 2 * dot(n, v) * n.y - v.y;
+        share = lerp(1, lerp(0.25, 0.75, smoothstep(-0.05, 0.3, up)), wet);
+    }
+    return share;
 }
 #endif

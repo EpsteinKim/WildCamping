@@ -85,6 +85,26 @@ public static class TreeCheck
             cam.fieldOfView = n.Length > 3 ? n[6] : 65;
             Object.FindAnyObjectByType<Day>().Show(n[0]);
             trees.Spawn();
+            // What the running game tells the shaders of rain. Drops and curtain are asked for once: no frame ends here, and asked again they lie over each other, whiter with every picture.
+            if (Weather.Now.Wet > 0 || Shader.GetGlobalFloat("_Wetness") > 0)
+            {
+                var rain = Object.FindAnyObjectByType<Rain>();
+                void Tell(string what, params object[] with) => typeof(Rain).GetMethod(what, hidden).Invoke(rain, with);
+                var at = cam.transform.position;
+                bool first = UnityEditor.AssetDatabase.Contains(rain.puddle);
+                if (first) { rain.puddle = new Material(rain.puddle); Tell("Awake"); }
+                typeof(Rain).GetField("eye", hidden).SetValue(rain, cam.transform);
+                for (int i = 0; i < 20; i++) Tell("Chart", at);
+                if (first) Tell("Update");
+                var sky = Weather.Now;
+                var spell = Weather.Near(Day.Clock);
+                Tell("Pool", sky.Puddles);
+                Shader.SetGlobalFloat("_Wetness", sky.Wet);
+                Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
+                Shader.SetGlobalVector("_RainEye", new Vector4(at.x, at.y, at.z, Shader.GetGlobalVector("_RainEye").w));
+                Shader.SetGlobalVector("_Spell", new Vector4((float)(Day.Clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
+                Debug.Log($"EYES rain {sky.Rain:0.00} wet {sky.Wet:0.00} puddles {sky.Puddles:0.00} sun {sky.Sun:0.000}");
+            }
             for (int i = 0; i < 26; i++)
             {
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();

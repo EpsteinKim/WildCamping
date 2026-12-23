@@ -133,3 +133,10 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - The slab for cooking: CampBuilder.Soot gives it point colours (greasy and dark in the middle) and the hearth's stone; HotStone.cs still darkens it while it is wet, and Boulder.hlsl lets _Smoothness over 0.25 shine for that. `Soot` now writes into meshes that are there.
 - Waymarks, cairns and wayside stones are HDRP/Lit (waymark.mat): they never ask Among. Leave them so.
 - Left: stones of 30 cm against the light are still nearly black at noon.
+
+## Wet ground (rain by day)
+- `Soak(..., gloss)` in Rain.hlsl: how smooth the film of water lies, 0.82 on pebbles, 0.42 on turf, needles and rock, 0.5 by default (Rock.hlsl and Wet.hlsl take that). All at 0.82 was frost in the rain and tinfoil in the sun after it.
+- `Film(...)` after Soak gives the share of HDRP's mirrored sky that is left (specularOcclusion): water mirrors 2 %, not 4 %, and low over the ground stand woods, not sky. It also dulls relief finer than a pixel and all that is far. No texture read, nothing on a dry day. Rock.hlsl does not call it yet (its owner has work there); WetWall.hlsl sets its own.
+- Looked at the game's own weather with TreeCheck.Eyes, which now switches rain on as Rain.cs does: hour 3348.5 is noon in steady rain, 5657 is 17:00, 779.8 an hour after rain in the late morning sun, 885 rain by night. Drops are drawn in the first picture of a run only. Time stands still there, so streaks come out bolder than in the game.
+- Real mountains in the rain (Norway, 2 photographs): slopes grey and darker than the sky, no shine on them at all.
+- Left: puddles are pale sheets where the sky is all they see; before the fall sunlit gravel burns out at noon, because the shaded wall fills the picture and the exposure follows it.

@@ -73,7 +73,8 @@ public class Camper : MonoBehaviour
     MaterialPropertyBlock block;
     CampSpot seat;
     Vector3 stoodAt, satAt;
-    Vector3 seatedEye;
+    Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
+    float lean;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
     int bitten;
     bool sitting, turning;
@@ -334,10 +335,11 @@ public class Camper : MonoBehaviour
         // The stick comes in from low on the right, so that a whole flank of the fish faces the player.
         // Looking down at the fish where it is drawn (Broadside) holds it no lower than the coals: it cooks where it would when looking at the fire.
         var toward = eye.forward;
-        var overCoals = fire.transform.position + Vector3.up * (fire.Top + 0.12f) - eye.position;
+        var upright = eye.position - leaned; // the stick is held from where one sits: leaning in to watch moves neither the fish nor its heat
+        var overCoals = fire.transform.position + Vector3.up * (fire.Top + 0.12f) - upright;
         float least = overCoals.y / Mathf.Max(overCoals.magnitude, 1e-3f);
         if (toward.y < least) toward = Vector3.ProjectOnPlane(toward, Vector3.up).normalized * Mathf.Sqrt(1 - least * least) + Vector3.up * least;
-        var aim = eye.position + toward * reach;
+        var aim = upright + toward * reach;
         var grip = aim + eye.TransformDirection(new Vector3(0.72f, -0.28f, -0.62f)) * along;
         // Never through the logs or the ground.
         var off = aim - fire.transform.position;
@@ -552,6 +554,7 @@ public class Camper : MonoBehaviour
 
     void Settle(float dt, bool leave)
     {
+        leaned = Vector3.zero;
         if (!seat) return;
         if (leave && sit == 1) sitting = false;
         if (!sitting && sit == 1) Sat?.Invoke(false);
@@ -567,6 +570,15 @@ public class Camper : MonoBehaviour
         // Over the seat first, then down; the reverse on getting up.
         transform.position = Vector3.Lerp(stoodAt, satAt, Mathf.SmoothStep(0, 1, sit * 1.35f));
         eye.localPosition = Vector3.Lerp(Vector3.up * Standing, seatedEye, Mathf.SmoothStep(0, 1, (sit - 0.2f) / 0.8f));
+        // Roasting, one leans forward over the knees towards the fire, to hold the fish over the coals and watch it.
+        lean = Mathf.MoveTowards(lean, sitting && Cooking != null && meal < 0 ? 1 : 0, dt / 0.8f);
+        if (lean > 0)
+        {
+            var inward = transform.InverseTransformDirection(Vector3.ProjectOnPlane(fire.transform.position - transform.position, Vector3.up).normalized);
+            var bent = (inward * 0.42f + Vector3.down * 0.3f) * Mathf.SmoothStep(0, 1, lean);
+            eye.localPosition += bent;
+            leaned = transform.TransformVector(bent);
+        }
         if (sit > 0) return;
         seat = null;
         body.enabled = true;

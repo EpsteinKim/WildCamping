@@ -10,13 +10,16 @@ public static class GrillCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
-    public static void Night()
+    // One hour a run: four pictures, under the five a run may make (Tools/AGENT_RULES.md).
+    public static void Night() => Grill(21.5);
+    public static void Noon() => Grill(12);
+
+    static void Grill(double hour)
     {
         int n = 1;
         string folder;
         while (Directory.Exists(folder = $"Logs/grill/{n:00}")) n++;
         Directory.CreateDirectory(folder);
-        foreach (var hour in new[] { 21.5, 12.0 })
         {
             EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
             var player = GameObject.Find("Player");
@@ -119,7 +122,7 @@ public static class GrillCheck
             Look(held.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); Play(1); // the cook watches the fish, where it is drawn
             Shot("1-raw");
             Play(34); Shot("2-one-side-half");
-            Play(1.45f, false, true); Play(34); Play(1.45f, false, true); Play(34);
+            Play(1.45f, false, true); Play(26); Play(1.45f, false, true); Play(26); // the fish is looked at over the fire now: the heat as when looking at it
             Shot("3-golden");
             fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
             Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up

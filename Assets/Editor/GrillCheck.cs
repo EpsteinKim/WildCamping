@@ -13,6 +13,7 @@ public static class GrillCheck
     // One hour a run: four pictures, under the five a run may make (Tools/AGENT_RULES.md).
     public static void Night() => Grill(21.5);
     public static void Noon() => Grill(12);
+    public static void Dusk() => Grill(19.6);
 
     static void Grill(double hour)
     {
@@ -76,7 +77,7 @@ public static class GrillCheck
                 BodyCheck.Render(cam, frames);
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                File.WriteAllBytes($"{folder}/{(hour > 20 ? "2130" : "1200")}-{name}.jpg", image.EncodeToJPG(90));
+                File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
                 RenderTexture.active = null;
                 cam.targetTexture = null;
                 var c = camper.Cooking;
@@ -101,6 +102,9 @@ public static class GrillCheck
                         }
                     }
                     Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {wide:0.00} of the width, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
+                    bool leftSeen = Vector3.Dot(onStick.rotation * Vector3.left, eye.position - b.center) > 0, leftDown = (bool)typeof(Camper).GetField("downLeft", Own).GetValue(camper);
+                    var tall = onStick.rotation * Vector3.up;
+                    Debug.Log($"GRILL SIDES {name}: {(leftSeen ? "left" : "right")} seen, {(leftDown ? "left" : "right")} to the coals, back {(tall.y > 0 ? "up" : "down")} ({tall.y:0.00})");
                     Debug.Log($"GRILL FLANK {hour} {name}: luminance {lum / count:0.000}, warmth (red/blue) {red / System.Math.Max(blue, 1e-4):0.00}");
                 }
                 Debug.Log($"GRILL {hour} {name}: " + (c != null ? $"L cooked {c.Left.Cooked:0.00} brown {c.Left.Brown:0.00} | R cooked {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} = {c.Is}; " : "") + $"told \"{Told()}\"");

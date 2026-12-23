@@ -160,8 +160,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 tallW = TransformObjectToWorldDir(float3(0, (_High.y - _Low.y) * 0.5, 0), false);
     float rise = dot(posInput.positionWS - midW, tallW) / max(dot(tallW, tallW), 1e-10); // -1 at the belly, 1 at the back
     float fromLow = 1 - (tallW.y > 0 ? -rise : rise); // 0 at the lowest edge, 2 at the highest
-    float wrap = smoothstep(0.08, -0.08, fromLow - saturate(under.z) * 0.7 - saturate(under.y) * 0.5 - (mottle - 0.5) * 0.15) * step(-0.5, _Spine.x);
-    flank.yz = max(flank.yz, under.yz * wrap * float2(1, 0.9));
+    float wrap = (1 - smoothstep(-0.08, 0.08, fromLow - min(saturate(under.z) * 1.1 + saturate(under.y) * 0.8, 0.8) - (mottle - 0.5) * 0.15)) * step(-0.5, _Spine.x);
+    flank.yz = max(flank.yz, under.yz * wrap * float2(1, 1.3)); // a little browner than it is, so the band is seen at a glance
 
     float3 skin = surfaceData.baseColor;
 
@@ -184,13 +184,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Raw, a whole fish is wet bright silver, a little blue.
     float3 colour = lerp(lerp(skin, skin * float3(1.6, 1.75, 1.95) + float3(0.05, 0.06, 0.08), whole), done, saturate(flank.y * 1.5));
     // Gold first, then deep brown where it is thin or has lain longest, then black.
-    colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), colour * float3(0.9, 0.56, 0.26) + float3(0.10, 0.045, 0), whole), smoothstep(0.1, 0.7, brown) * 0.8);
+    colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), colour * float3(0.85, 0.52, 0.24) + float3(0.17, 0.085, 0.015), whole), smoothstep(0.1, 0.7, brown) * 0.8); // gold shows on the dark back too
     colour = lerp(colour, lerp(float3(0.33, 0.15, 0.04), colour * float3(0.55, 0.32, 0.14), whole), smoothstep(lerp(0.6, 0.85, whole), lerp(1.25, 1.45, whole), brown + (speck - 0.5) * 0.25) * 0.85);
     colour = lerp(colour, float3(0.11, 0.04, 0.012), smoothstep(lerp(1.1, 1.3, whole), lerp(1.6, 1.6, whole), brown + (speck - 0.5) * 0.45) * 0.9);
     // A mushroom browns by darkening what it is, so that its gills and skin still show: chestnut, then nearly black.
     float3 fried = lerp(skin, done, saturate(flank.y * 1.5)) * lerp(1, float3(0.58, 0.44, 0.32), smoothstep(0.1, 0.9, brown));
     fried *= lerp(1, 0.35, smoothstep(0.9, 1.6, brown + (speck - 0.5) * 0.4));
     colour = lerp(colour, fried, shroom);
+    // Golden skin keeps patches of silver low on the flank, and the back goes darkest.
+    float keep = whole * smoothstep(0.55, 0.8, mottle) * saturate(-high * 1.5 + 0.3) * (1 - smoothstep(0.9, 1.4, brown)) * smoothstep(0.3, 0.7, brown);
+    colour = lerp(colour, skin * float3(1.1, 1.1, 1.15) * 0.8 + float3(0.06, 0.05, 0.03), keep * 0.7);
+    colour *= lerp(1, 0.55, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown));
     // Where the browned skin has split along the flank the pale flesh shows.
     float split = whole * smoothstep(0.55, 0.9, brown) * (1 - smoothstep(1.5, 1.8, brown)) * smoothstep(0.9, 0.97, 1 - abs(frac(at.z * 4.5 + Grain(p * _Low.w * 3.1) * 1.4) - 0.5) * 2) * smoothstep(0.3, 0.6, Grain(p * _Low.w * 1.7 + 7));
     colour = lerp(colour, float3(0.72, 0.64, 0.50), split * 0.85);
@@ -207,7 +211,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float skinSide = step(0.5, input.texCoord0.y);
     colour = lerp(colour, lerp(flesh, crisp, skinSide), fishCut);
     // Burnt: a whole fish chars black first at the belly, fins and tail, in patches that join, cracked, with brown left between them.
-    float black = lerp(smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1), smoothstep(1.45, 1.8, brown + thin * 0.5 + (mottle - 0.5) * 0.6), whole);
+    float black = lerp(smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1), smoothstep(0.45, 0.65, saturate((brown - 1.4) * 0.6) + thin * 0.25 + (Grain(p * _Low.w * 2.5 + 11) - 0.5) * 0.9), whole); // in patches, brown left between them
     float cracked = whole * smoothstep(0.8, 0.95, 1 - abs(frac(at.z * 16 + at.y * 5 + Grain(p * _Low.w * 5) * 2.2) - 0.5) * 2) * smoothstep(0.4, 0.9, black);
     black *= 1 - 0.7 * cracked;
     // and a few flakes of grey ash.

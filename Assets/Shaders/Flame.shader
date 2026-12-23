@@ -73,7 +73,7 @@ Shader "WildCamping/Flame"
                 dense *= 1 - 0.55 * saturate(d * 1.6 - 0.35);
                 dense *= smoothstep(0, 0.1, p.y + 0.03);
                 // Thinning out well below the top of the box, so no tongue is cut off straight.
-                dense *= smoothstep(top, top * 0.62, p.y);
+                dense *= 1 - smoothstep(top * 0.62, top, p.y); // edges in rising order: Metal leaves the other way undefined
                 float heat = saturate(0.5 + d * 0.95 - y * 0.42 + (torn - 0.5) * 0.35);
                 return float2(dense, heat);
             }

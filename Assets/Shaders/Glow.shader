@@ -97,19 +97,26 @@ Shader "Hidden/WildCamping/Glow"
                 float halo = 0, reach = 0, cover = here.a;
                 for (int k = 0; k < 8; k++)
                 {
-                    near[k] = Shape(uv + Ways[k] * 1.9 * one * _ScreenSize.zw);
+                    near[k] = Shape(uv + Ways[k] * 1.3 * one * _ScreenSize.zw);
                     colour = max(colour, near[k].rgb / max(near[k].a, 0.1));
                     reach = max(reach, near[k].a);
                     if (k & 1) halo += Most(Shape(uv + Ways[k] * 4.5 * one * _ScreenSize.zw).rgb);
                 }
                 // What lies between two covered dots is covered too: a fin thinner than a dot of this half-sized picture leaves holes in it.
                 for (int j = 0; j < 4; j++) cover = max(cover, min(near[j].a, near[j + 4].a));
+                // A hole that is covered on all four sides within 8 dots of the scene, 12 of a 1440p picture, is no rim: the chinks between the stones of the hearth.
+                if (reach > 0.02 && cover < 0.7)
+                {
+                    float4 round = 0;
+                    for (int m = 0; m < 4; m++) round[m] = Shape(uv + Ways[m * 2 + 1] * 8 * one * _ScreenSize.zw).a;
+                    cover = max(cover, min(min(round.x, round.y), min(round.z, round.w)));
+                }
                 float strong = Most(colour);
                 colour /= max(strong, 1e-4);
                 // The rim is where a dot is half covered. Taken where it is covered at all, it followed the steps of the dots and broke the line into dashes.
                 float inside = smoothstep(0.3, 0.7, cover);
                 // What is hidden is in the picture at 0.04 only to say that the shape goes on: too little for a line.
-                float edge = saturate((strong - 0.05) / 0.95) * smoothstep(0.1, 0.5, reach) * (1 - inside), dark = saturate((halo / 4 - 0.05) * 1.5) * (1 - inside) * 0.45;
+                float edge = saturate((strong - 0.05) / 0.95) * smoothstep(0.05, 0.75, reach) * (1 - inside), dark = saturate((halo / 4 - 0.05) * 1.5) * (1 - inside) * 0.45;
                 float fill = Most(here.rgb) * 0.025 * inside;
                 // A bright line with a dark rim, so that it holds on sunlit stones as in the night; and a breath of light on the thing itself.
                 return float4(colour * (edge * 1.6 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3));

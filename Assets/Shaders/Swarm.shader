@@ -28,7 +28,8 @@ Shader "WildCamping/Swarm"
             #define EACH 400 // as Midges.Each
             float4 _Swarm[3];     // xyz: the foot of a column, w: how much of it is there
             float4 _SwarmLook[3]; // how tall, how wide (radius), its own number, how much sun reaches it
-            float4 _SwarmAir;     // xy: way of the wind over the ground, z: seconds, w: 1 for mayflies, larger, paler and slower
+            float4 _SwarmLean[3]; // xy: how far the whole of it has wandered over the ground, zw: and its top leans with the wind
+            float4 _SwarmAir;     // x: seconds, y: 1 for mayflies, larger, paler and slower
             float4 _SwarmLamp, _SwarmCandela; // xyz: a lit lantern; how strong its flame is, and the wide light round it (Lantern.Spread)
             float4 _SunLight, _SunWay, _Hearth;  // Campfire
 
@@ -55,7 +56,7 @@ Shader "WildCamping/Swarm"
                 // The whole of it breathes, wanders and leans with the wind, most at its top.
                 float high = p.y / tall;
                 p.y += 0.07 * sin(t * 1.7 + own);
-                p.xz += float2(sin(t * 0.31 + own), cos(t * 0.23 + own * 2)) * 0.14 + _SwarmAir.xy * high * high * (0.22 + 0.16 * sin(t * 0.6 + own + high * 1.5));
+                p.xz += _SwarmLean[c].xy + _SwarmLean[c].zw * high * high;
                 return _Swarm[c].xyz + p;
             }
 
@@ -73,7 +74,7 @@ Shader "WildCamping/Swarm"
                 float3 view = -GetWorldSpaceNormalizeViewDir(GetCameraRelativePositionWS(p));
                 float forth = saturate(dot(view, _SunWay.xyz) * 0.5 + 0.5);
                 float glint = 1 + 0.6 * sin(t * (17 + 12 * Dice(n, 11)) + n);
-                float pale = lerp(0.3, 0.6, _SwarmAir.w);
+                float pale = lerp(0.3, 0.6, _SwarmAir.y);
                 float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * pale * 0.5;
                 // _SunLight fades too little near the horizon for a thing so thin: there the sky behind is the brighter, and they stand dark before it.
                 light += _SunLight.rgb * _SwarmLook[c].w * saturate(_SunWay.y * 3.5) * glint * (pale + 1.3 * pow(forth, 6));
@@ -90,7 +91,7 @@ Shader "WildCamping/Swarm"
                 // Far off no speck can be drawn as small as it is: fewer of them, or the column would close up into one pale blot.
                 float share = _Swarm[c].w * EACH * lerp(1, 0.4, saturate((length(GetCameraRelativePositionWS(_Swarm[c].xyz)) - 10) / 18)) - k;
                 if (share <= 0) return o; // nothing of it is drawn
-                float may = _SwarmAir.w, t = _SwarmAir.z * lerp(1, 0.55, may);
+                float may = _SwarmAir.y, t = _SwarmAir.x * lerp(1, 0.55, may);
                 float3 p = Fly(n, c, t);
                 float4 now = TransformWorldToHClip(GetCameraRelativePositionWS(p)), was = TransformWorldToHClip(GetCameraRelativePositionWS(Fly(n, c, t - 0.012)));
                 if (min(now.w, was.w) < 0.2) return o;

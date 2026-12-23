@@ -16,9 +16,9 @@ public class Midges : Creature
     readonly bool[] told = new bool[Clouds];
     // Unlike one another: tall and thin, short and stout.
     static readonly float[] Tall = { 2.3f, 1.7f, 2.9f }, Wide = { 0.34f, 0.42f, 0.38f };
-    readonly Vector4[] places = new Vector4[Clouds], looks = new Vector4[Clouds];
+    readonly Vector4[] places = new Vector4[Clouds], looks = new Vector4[Clouds], leans = new Vector4[Clouds];
     Material specks;
-    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Air = Shader.PropertyToID("_SwarmAir"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
+    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
     bool atLamp;
     static int renders, queued = -1;
     static bool counting;
@@ -37,6 +37,7 @@ public class Midges : Creature
         bool night = hour < 0.05f && !Wildlife.Raining && Lamplight.At is { } l && Flat(l, w.Feet) < 25;
         Over.Clear();
         bool any = false;
+        var wind = Vector3.ClampMagnitude(w.Breeze, 2);
         var box = new Bounds();
         for (int c = 0; c < Clouds; c++)
         {
@@ -62,13 +63,18 @@ public class Midges : Creature
             var foot = middle[c] + Vector3.down * Low;
             places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.35f : 1));
             if (shown[c] < 0.02f) continue;
-            var heart = foot + Vector3.up * (tall / 2 + 0.1f);
+            // It wanders about its place and leans with the wind, most at its top; its middle, and so the outline, goes with it.
+            float t = w.Now, own = c * 2.4f, bend = 0.22f + 0.16f * Mathf.Sin(t * 0.6f + own);
+            leans[c] = new Vector4(Mathf.Sin(t * 0.31f + own) * 0.14f, Mathf.Cos(t * 0.23f + own * 2) * 0.14f, wind.x * bend, wind.z * bend);
+            const float half = 0.3f; // of the lean, at the middle of it
+            var heart = foot + new Vector3(leans[c].x + leans[c].z * half, tall / 2 + 0.08f, leans[c].y + leans[c].w * half);
             var body = new Bounds(heart, new Vector3(2.6f, tall + 1.2f, 2.6f));
             if (any) box.Encapsulate(body); else box = body;
             any = true;
             if (shown[c] < 0.3f) continue;
             // Named for the guide (V), and outlined with its name for a while once the hint has spoken of it, and again whenever a new one is first seen.
-            Glow.Note("날벌레 떼", heart, 0.62f, 0.5f, tall / 2 - 0.3f, Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
+            float round = Wide[c] + 0.1f + 0.3f * bend * wind.magnitude;
+            Glow.Note("날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).
             if (told[c] && Hint.Told("hatch") || shown[c] < 0.6f || away > 20 || !hatch && !(c == 0 && atLamp) || !Hint.Told("notebook") || !w.InView(heart, 0.5f)) continue;
             (told[c], called[c]) = (true, w.Now);
@@ -113,8 +119,8 @@ public class Midges : Creature
         if (!GeometryUtility.TestPlanesAABB(w.View, box)) return;
         specks.SetVectorArray(Swarm, places);
         specks.SetVectorArray(Look, looks);
-        var wind = Vector3.ClampMagnitude(w.Breeze, 2);
-        specks.SetVector(Air, new Vector4(wind.x, wind.z, w.Now, Mayfly ? 1 : 0));
+        specks.SetVectorArray(Lean, leans);
+        specks.SetVector(Air, new Vector4(w.Now, Mayfly ? 1 : 0));
         var lantern = Lamplight.Lit;
         specks.SetVector(LampAt, lantern ? lantern.flame.transform.position : Vector3.zero);
         specks.SetVector(Candela, lantern ? new Vector4(lantern.flame.intensity, lantern.beam ? lantern.beam.intensity : 0) : Vector4.zero);

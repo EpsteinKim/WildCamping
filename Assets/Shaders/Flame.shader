@@ -99,7 +99,7 @@ Shader "WildCamping/Flame"
                     clear *= exp(-amount * 0.35);
                 }
                 // Bright enough to light the night, not so bright that its heart burns out white: yellow and orange with its tongues still drawn.
-                return float4(light * Shown(26000) * (_Held.w > 0 ? 0.32 : 0.6), (1 - clear) * 0.35);
+                return float4(light * Shown(26000) * (_Held.w > 0 ? 0.5 : 0.7), (1 - clear) * 0.18); // little veil: a flame is light, not smoke
             }
             ENDHLSL
         }

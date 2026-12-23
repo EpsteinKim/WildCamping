@@ -493,7 +493,9 @@ public partial class Angler : MonoBehaviour
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
         // (Logs/tackle-edit/01-rods-flywater). Up again at once as a cast begins.
         bool resting = Way == Tackle.Fly && Flying && cast != null && !cast.Casting && cast.Wet;
-        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.15f)); // up with the lift
+        // Up with the lift; struck, up over 0.3 s as a strike lifts the rod (over 0.15 s it stood from the water to upright between two
+        // pictures 0.1 s apart, Logs/tackle-edit/02-rods-flytake).
+        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.3f));
         // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
         // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
         // Fully down from 0.3 m/s of line going out: a 2 kg trout's rush is no faster, and at half down a run could not be told from holding.
@@ -847,8 +849,15 @@ public partial class Angler : MonoBehaviour
         // Waiting on the back cast the hand drifts up and back a few centimetres as the loop unrolls, never twice the same; it stood dead still.
         // Resting, the hand stays up and comes forward, the cork in the lower right third as filmed: only the rod points down. Lowered 14 cm
         // the hand dragged the sleeve up over it like a knee; Hands lays the forearm level from the right for it instead (FlyRest).
-        at += new Vector3(-0.06f, 0, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // up and forward, the hand and cork in the lower right third as filmed; only the rod points down
-        if (Way == Tackle.Fly && cast != null && cast.Back) at += new Vector3(0, 0.6f, -0.6f) * ((0.035f + 0.025f * Mathf.PerlinNoise(clock * 0.7f, 11)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, cast.Since)));
+        at += new Vector3(0.08f, -0.03f, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // forward and out to the right, the hand at 0.66 to 0.75 of the picture as filmed and most of the sleeve out of it; only the rod points down
+        // The forward stroke starts from where the drift ended and takes it back over 0.3 s: dropped in one frame, the hand jumped 5 cm forward
+        // as the stroke began and threw a wave into the line.
+        if (Way == Tackle.Fly && cast != null)
+        {
+            if (cast.Back) backDrift = new Vector3(0, 0.6f, -0.6f) * ((0.035f + 0.025f * Mathf.PerlinNoise(clock * 0.7f, 11)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, cast.Since)));
+            else if (!cast.Casting) backDrift = Vector3.zero;
+            at += cast.Back ? backDrift : backDrift * (1 - Mathf.SmoothStep(0, 1, cast.Since / 0.3f));
+        }
 
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
         var lean = Flying || Sim == null || Sim.Tension < 1 ? Vector3.zero : Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f); // and not with nothing pulling: drawn back for a cast, it moved the hand by the blank's own lag
@@ -928,6 +937,7 @@ public partial class Angler : MonoBehaviour
     }
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
+    Vector3 backDrift; // where the hand had drifted to on the back cast, carried into the forward stroke
     /// 0 to 1: the fly rod resting, pointed down at the fly (Hands lays the forearm level from the right for it).
     public float FlyRest => Way == Tackle.Fly ? Mathf.SmoothStep(0, 1, lowered) : 0;
     float lowered2;  // 0 to 1: the rod down and level while a fish runs

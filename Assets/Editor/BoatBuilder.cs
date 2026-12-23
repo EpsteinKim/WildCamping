@@ -178,6 +178,7 @@ public static class BoatBuilder
         var bag = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + "camp_bag.prefab"), root);
         var bed = Ring + new Vector2(-3.1f, -1.2f);
         bag.transform.SetPositionAndRotation(On(bed, 0.015f), Quaternion.Euler(0, 75, 0));
+        CampBuilder.Lay(bag.transform);
         bag.AddComponent<CampSpot>().kind = CampSpot.Kind.Bed;
         var beds = Object.FindAnyObjectByType<Bivouacs>();
         beds.bags = beds.bags.Append(bag.transform).ToArray();

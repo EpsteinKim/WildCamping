@@ -36,7 +36,7 @@ public static partial class TackleCheck
             {
                 c.targetTexture = small;
                 if (c == cam) c.fieldOfView = 60;
-                BodyCheck.Render(c, 2); // 24 renders a sheet: memory is freed only between runs (AGENT_RULES)
+                BodyCheck.Render(c, k == 0 ? 4 : 2); // 26 renders a sheet: memory is freed only between runs (AGENT_RULES); the first twice over, or what the last frame left shows
                 RenderTexture.active = small;
                 sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
                 c.targetTexture = null;
@@ -105,9 +105,9 @@ public static partial class TackleCheck
         var (sideAt, lookAt) = SideOf(0.2f);
         float held = 0;
         angler.Hold = true;
-        Pair("fly-cast", 0.2f, () =>
+        Pair("fly-cast", 0.25f, () =>
         {
-            if ((held += 1 / 60f) > 1.1f) { held = 0; angler.Hold = !angler.Hold; }
+            if ((held += 1 / 60f) > 1.5f) { held = 0; angler.Hold = !angler.Hold; } // 13 m of line wants a longer wait than the film's
             Step();
         }, sideAt, lookAt);
         angler.Hold = false;
@@ -201,6 +201,85 @@ public static partial class TackleCheck
                     time += t;
                 }
                 Debug.Log($"RODS fight {way} {kind} {kg} kg: landed {landed}, broke {broke}, thrown or still on {threw} of 12, mean {time / 12:0} s, peak {peak:0.0} N, mean pull {pulled / Mathf.Max(1, frames):0.0} N, slack {slack / Mathf.Max(1, frames):0%}");
+            }
+        Debug.Log("RODS MEASURED");
+    });
+
+    /// The loop of the fly line, false casting as filmed (a stroke and its wait 1.1 s), at the camp shore: for each stroke how level the tip
+    /// ran, and 0.35 and 0.6 s after the stop where the loop's front is and how far apart its two legs are, up and to the side, halfway out.
+    /// Tools/unity.sh TackleCheck.RodLoop "RODS MEASURED"
+    public static void RodLoop() => Run("rodloop", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+        angler.Hold = false;
+        for (int i = 0; i < 180; i++) Step();
+        var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+        var right = Vector3.Cross(Vector3.up, ahead);
+        for (int stroke = 0; stroke < 4; stroke++)
+        {
+            angler.Hold = stroke % 2 == 0;
+            var way = angler.Hold ? -ahead : ahead;
+            var path = new System.Collections.Generic.List<Vector3>();
+            for (float t = 0; t < 1.1f; t += 1 / 60f)
+            {
+                Step();
+                var tip = Of<Vector3>(angler, "tip");
+                if (t < 0.36f) path.Add(tip);
+                if (Mathf.Abs(t - 0.36f) < 0.5f / 60)
+                {
+                    var ch = path[^1] - path[0]; float off = 0;
+                    foreach (var q in path) { var d = q - path[0]; off = Mathf.Max(off, (d - ch.normalized * Vector3.Dot(d, ch.normalized)).magnitude); }
+                    Debug.Log($"RODS loop stroke {stroke} ({(angler.Hold ? "back" : "forward")}): the tip went {ch.magnitude:0.00} m, {off / Mathf.Max(0.01f, ch.magnitude):0%} off straight, ending {(path[^1] - cam.transform.position).y:0.00} m over the eye");
+                }
+                foreach (float at in new[] { 0.7f, 0.95f })
+                    if (Mathf.Abs(t - at) < 0.5f / 60) Debug.Log($"RODS loop stroke {stroke} at {at:0.00} s: " + Loop(line, tip, way, right));
+            }
+        }
+        Debug.Log("RODS MEASURED");
+    });
+
+    static string Loop(FlyLine line, Vector3 tip, Vector3 way, Vector3 right)
+    {
+        int n = line.Count, front = 0; float most = -9;
+        for (int i = 0; i < n; i++) { float a = Vector3.Dot(line.Points[i] - tip, way); if (a > most) (most, front) = (a, i); }
+        // The rod's leg runs from the tip (the last point) out to the front, the fly's back from the front to the fly (0).
+        bool Leg(int from, int to, float along, out Vector3 at)
+        {
+            int step = from < to ? 1 : -1;
+            for (int i = from; i != to; i += step)
+            {
+                float a0 = Vector3.Dot(line.Points[i] - tip, way), a1 = Vector3.Dot(line.Points[i + step] - tip, way);
+                if ((a0 - along) * (a1 - along) <= 0 && a0 != a1) { at = Vector3.Lerp(line.Points[i], line.Points[i + step], (along - a0) / (a1 - a0)); return true; }
+            }
+            at = default; return false;
+        }
+        float half = most / 2;
+        bool r = Leg(n - 1, front, half, out var rodLeg), f = Leg(front, 0, half, out var flyLeg);
+        var fly = line.Points[0];
+        string legs = r && f ? $"legs {flyLeg.y - rodLeg.y:+0.00;-0.00} m apart up, {Vector3.Dot(flyLeg - rodLeg, right):+0.00;-0.00} m aside, the rod's leg rising {(rodLeg.y - tip.y) / Mathf.Max(0.1f, half):+0.00;-0.00} a metre out" : "the fly's leg does not reach halfway: no loop yet or it has turned over";
+        return $"front {most:0.0} m out at {line.Points[front].y - tip.y:+0.00;-0.00} m against the tip, fly {Vector3.Dot(fly - tip, way):0.0} m out at {fly.y - tip.y:+0.00;-0.00} m; {legs}; straight {line.Straight:0.00}";
+    }
+
+    /// What stands in the view by the fly rod as it is taken up: every thing a ray through there meets, with a picture.
+    public static void RodPole() => Run("rods-pole", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        Shot("fly-taken-up", 60);
+        foreach (float x in new[] { 0.40f, 0.44f, 0.47f, 0.5f })
+            foreach (float y in new[] { 0.45f, 0.8f })
+            {
+                var ray = cam.ViewportPointToRay(new Vector3(x, y, 0));
+                foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                    if (r.enabled && r.gameObject.activeInHierarchy && r.bounds.IntersectRay(ray, out float d) && d < 60 && r.bounds.size.magnitude < 60)
+                        Debug.Log($"RODS in view at {x} {y}: {r.name} ({r.GetType().Name}) under {r.transform.parent?.name}, {d:0.0} m, bounds {r.bounds.center} {r.bounds.size}, {r.sharedMaterial?.name}");
             }
         Debug.Log("RODS MEASURED");
     });

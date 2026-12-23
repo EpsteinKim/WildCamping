@@ -562,6 +562,56 @@ public static partial class TackleCheck
         Debug.Log($"TACKLE SEEN {System.IO.Path.GetFullPath(folder)}");
     });
 
+    /// The line on the reel and the rod: rows float, lure, fly (the fly with line out, at rest on the water); columns the eye, beside the reel,
+    /// under the grip, from 0.4 m. Noon.
+    public static void RodReels() => Run("rods-reels", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 960, h = 540;
+        var sheet = new Texture2D(w * 3, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var near = new GameObject("Near camera").AddComponent<Camera>();
+        near.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (near.nearClipPlane, near.fieldOfView) = (0.01f, 50);
+        var ways = new[] { Tackle.Float, Tackle.Lure, Tackle.Fly };
+        for (int row = 0; row < 3; row++)
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(ways[row], true);
+            for (int i = 0; i < 150; i++) Step();
+            if (ways[row] == Tackle.Fly)
+            {
+                var line = Of<FlyLine>(angler, "cast");
+                for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+                angler.Hold = false;
+                for (int i = 0; i < 180; i++) Step();
+            }
+            var model = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
+            var reel = model.spool.position;
+            var rod = angler.Rod;
+            for (int col = 0; col < 3; col++)
+            {
+                var c = cam;
+                if (col > 0)
+                {
+                    var at = col == 1 ? reel - rod.right * 0.35f + rod.up * 0.05f + rod.forward * 0.1f : reel - rod.up * 0.3f - rod.right * 0.15f + rod.forward * 0.25f;
+                    near.transform.SetPositionAndRotation(at, Quaternion.LookRotation(reel + rod.forward * 0.15f - at, rod.up));
+                    c = near;
+                }
+                c.targetTexture = small;
+                if (c == cam) c.fieldOfView = 65;
+                BodyCheck.Render(c, c == cam ? 8 : 4);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (2 - row) * h);
+                c.targetTexture = null;
+            }
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/reels.jpg", sheet.EncodeToJPG(90));
+        Object.DestroyImmediate(near.gameObject);
+        cam.targetTexture = rt;
+    });
+
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);

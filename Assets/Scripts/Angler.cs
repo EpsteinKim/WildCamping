@@ -225,7 +225,13 @@ public partial class Angler : MonoBehaviour
         // A copy of its own, whose light Glow sets without exposure in it, as the float's paint.
         lineSkin = new Material(lineSkin);
         lineSkin.SetFloat("_EmissiveExposureWeight", 0);
+        // A pixel wide, it crosses pixels from frame to frame, and blended with the frames before it fell into dashes (as the fly line did).
+        lineSkin.SetFloat("_ExcludeFromTUAndAA", 1);
+        HDMaterial.ValidateMaterial(lineSkin);
         line.sharedMaterial = lineSkin;
+        // The line on the rod: off the spool, over the bail's roller and through every ring to the tip (RodModel.Thread).
+        inner = new GameObject("Line on the rod").AddComponent<LineRenderer>();
+        (inner.sharedMaterial, inner.shadowCastingMode, inner.motionVectorGenerationMode, inner.numCornerVertices) = (lineSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 2);
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band
         line.numCapVertices = 0;
@@ -888,7 +894,7 @@ public partial class Angler : MonoBehaviour
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
         bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
         Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : grasps ? 0.5f : 0.7f));
-        if (Flying) { ShowFly(dt); return; }
+        if (Flying) { inner.enabled = false; ShowFly(dt); return; } // the spinning reel's line is not on the fly rod
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
         if (Sim.Ledger) sinker.SetPositionAndRotation(Sim.FloatPosition, Quaternion.FromToRotation(Vector3.up, (Sim.Line[^2] - Sim.Line[^1]).normalized));
@@ -936,6 +942,7 @@ public partial class Angler : MonoBehaviour
         float pixel = 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, Lens.pixelHeight); // a pixel's width a metre off
         line.startWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.Line[0]) * pixel * 1.25f);
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.LineBroken ? Sim.Line[^1] : f) * Mathf.Max(0.0005f, pixel * 1.25f)); // parted, its end springs back to the rod
+        OnTheRod(pixel);
 
         if (Way != Tackle.Float) ShowLure(dt);
         if (swimsOff == fish && (Following || Keeping)) { swimsOff.Stop(); swimsOff = null; } // the body is wanted for something else
@@ -1283,6 +1290,24 @@ public partial class Angler : MonoBehaviour
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }
+    LineRenderer inner;
+    Vector3[] ringPath = new Vector3[0];
+    AnimationCurve innerWidths;
+
+    /// The spinning rod's line from the spool to the tip, whole and faint: as thin as it is (0.25 mm), never thinner than a pixel.
+    void OnTheRod(float pixel)
+    {
+        bool shown = Made && Way != Tackle.Fly && line.gameObject.activeInHierarchy && !Sim.LineBroken && !(Sim.Lure && Bare);
+        inner.enabled = shown;
+        if (!shown) return;
+        if (ringPath.Length != Made.guides.Length + 2) (ringPath, innerWidths) = (new Vector3[Made.guides.Length + 2], new AnimationCurve(Enumerable.Range(0, Made.guides.Length + 2).Select(i => new Keyframe(i / (Made.guides.Length + 1f), 0.001f)).ToArray())); // made once, its keys moved each frame
+        int n = Made.Thread(ringPath);
+        inner.positionCount = n;
+        inner.SetPositions(ringPath);
+        for (int i = 0; i < n; i++) innerWidths.MoveKey(i, new Keyframe(i / (n - 1f), Mathf.Max(0.00025f, Vector3.Distance(eye.position, ringPath[i]) * pixel)));
+        inner.widthCurve = innerWidths;
+    }
+
     float holding; // 0 to 1, how much the hooked fish holds and nods rather than runs
     /// -1 to 1: the holding fish's head against the line just now, nothing while it runs. The one curve the rod's tip, the pad and the creak follow.
     public float Nod { get; private set; }

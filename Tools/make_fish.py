@@ -293,7 +293,7 @@ def spread(ring, free, squat):
     if (R[0, 2] < R[-1, 2]) if tail else (R[0, 1] > R[-1, 1]): R, C = R[::-1], C[::-1]
     A, B = R[0], R[-1]; along = B - A; long = np.linalg.norm(along); along = along / max(long, 1e-6)
     off = R - A; off = np.linalg.norm(off - (off @ along)[:, None] * along, axis=1); m = len(R)
-    first, last = (int(off[:m // 2].argmax()), m // 2 + int(off[m // 2:].argmax())) if tail else (int(off.argmax()), m - 1)
+    first, last = (int(off[:m // 2].argmax()), m // 2 + int(off[m // 2:].argmax())) if tail else (int((off >= .88 * off.max()).argmax()), m - 1)  # its first corner: a long low fin may be highest far back
     def walk(line, k):
         run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; return np.stack([np.interp(np.linspace(0, run[-1], k), run, line[:, i]) for i in range(3)], -1)
     span = np.linalg.norm(np.diff(R[first:last + 1], axis=0), axis=1).sum(); a, b = int(np.clip(span / .008, 14, 44)), int(np.clip(off.max() / .012, 5, 10))
@@ -315,8 +315,10 @@ def paired(name, tree, shape):
             for k in range(u.shape[1]):
                 hit = tree.ray_cast(Vector((sx * .5, y[i, k], z[i, k])), Vector((-sx, 0, 0)))[0]
                 if hit and hit.x * sx > 0 and (k == 0 or abs(hit.x * sx - last) < .03): last = hit.x * sx
-                x[i, k] = last + (-.004 if k == 0 else .003 + .009 * u[0, k] ** 1.5)
+                x[i, k] = last + (-.002 if k == 0 else .004 + .008 * u[0, k] ** 1.5)
+        least = x - .0005
         for _ in range(4): q = np.pad(x, 1, 'edge'); x = np.maximum(x, (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4)  # over the bumps, not round them
+        x[:, 1:] = np.maximum(x, least)[:, 1:]
         made.append((*cloth(np.stack([sx * x, np.broadcast_to(y, x.shape), np.broadcast_to(z, x.shape)], -1), 65), 'pectoral_' + tag))
         a = np.radians(17 - 13 * t); far = vl * (.9 + .1 * ramp(t, 0, .2)) * (1 - .45 * t ** 1.4); x0 = np.interp(vy, cs, wide) * (.38 - .24 * t); z0 = np.array([(lambda h: h.z if h else float(np.interp(vy, cs, lo)))(tree.ray_cast(Vector((sx * float(q), vy, -.5)), Vector((0, 0, 1)))[0]) for q in x0[:, 0]])[:, None]
         net = np.stack([sx * (x0 + u * far * np.sin(a) * .6), vy + .010 * t + u * far * np.cos(a), z0 + .004 - .003 * t - u * far * np.sin(a) * .8], -1); made.append((*cloth(net, 59), 'pelvic_' + tag))
@@ -701,11 +703,11 @@ def slope(h, p):
 def finned(c, normal, p, ray, sheets, own):
     """Fins as thin skin over rays that fork twice on their way out and are jointed; `own` is how much of the scan's own marks stay."""
     t, u, many = ray[..., 0], ray[..., 1], np.round(ray[..., 2] * 100); on = sheets & (many > 0); k = sheets[..., None].astype(np.float32); loose = many > 50; many = np.where(loose, many - 50, many)  # above 50: made without a scan under it, so without a colour
-    if loose.any(): mean = np.median(c[on & ~loose], 0); c = np.where(loose[..., None], mean * 1.12, c)
-    f = np.modf(t * many)[0]; a, b, e = .25 * ramp(u, .25, .6), .125 * ramp(u, .5, .85), .0625 * ramp(u, .75, 1); d = np.min([np.abs(f - .5 - i * a - j * b - l * e) for i in (-1, 1) for j in (-1, 1) for l in (-1, 1)], 0)
-    bone = np.exp(-(d / (.10 - .075 * ramp(u, .15, .85))) ** 2); joint = .5 + .5 * np.sin(u * 300 + np.floor(t * many) * 1.7)
+    if loose.any(): mean = np.median(c[on & ~loose], 0); c = np.where(loose[..., None], mean, c)
+    f = np.modf(t * many)[0]; a, b = .25 * ramp(u, .25, .6), .125 * ramp(u, .55, .9) * ~loose; d = np.min([np.abs(f - .5 - i * a - j * b) for i in (-1, 1) for j in (-1, 1)], 0)  # no finer than the picture can hold: thinner lines broke into dots
+    bone = np.exp(-(d / np.where(loose, .17, .12 - .055 * ramp(u, .2, .8))) ** 2); joint = .5 + .5 * np.sin(u * 300 + np.floor(t * many) * 1.7)
     wide = blur(c, k, 36); marks = np.clip(blur(c, k, 1).mean(-1) / np.maximum(wide.mean(-1), .01), .4, 1.8) ** own
-    shade = marks * (1.10 - bone * (.50 - .12 * joint * ramp(u, .3, .5))) * (1 - .08 * ramp(u, .9, 1)); root = ramp(u, .0, .06)
+    shade = marks * (1.10 - bone * (.58 - .06 * joint * ramp(u, .3, .5))) * (1 - .08 * ramp(u, .9, 1)); root = ramp(u, .0, .06)
     new = np.where(loose[..., None], wide * shade[..., None], mix(c, wide * shade[..., None], root)); n = slope(bone * .00012 * (1 - .6 * u), p) * .5 + .5
     return np.where(on[..., None], new, c), np.where(on[..., None], n, normal)
 
@@ -714,7 +716,7 @@ PAINT = {'minnow': paint_plain, 'catfish': paint_catfish, 'trout': paint_trout, 
 TINT = {'carp': (.95, .94, .84), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.90, .90, .86)}
 FADED = {'carp': .52, 'crucian': .5}  # share of its colour a living one keeps of the scan's: dead ones brown
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
-TONE = {'minnow': ((.88, .84, .66, .32), .74), 'carp': ((.88, .80, .62, .30), .54), 'crucian': ((.93, .90, .80, .40), .64)}
+TONE = {'minnow': ((.88, .84, .66, .32), .50), 'carp': ((.88, .80, .62, .30), .36), 'crucian': ((.93, .90, .80, .40), .42)}
 SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0011, .5, .247), 'minnow': (44, 14, .0004, .22, .222)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends
 SILVER = {'trout': .5, 'minnow': .55, 'char': .15, 'catfish': 0, 'masu': .42, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .3, 'smelt': .62, 'taimen': .4, 'eel': 0}
 

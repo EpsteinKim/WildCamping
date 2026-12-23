@@ -38,19 +38,21 @@ def mesh(name, v, f, mat, uv=None, sharp=38, bend=None):
     if uv is not None: l.data.foreach_set('uv', np.array([c for face in uv for c in face], np.float32).ravel())
     if bend is not None:
         l = m.uv_layers.new(name='Bend'); l.data.foreach_set('uv', np.array([(bend[i] * .001, 0) for p in m.polygons for i in p.vertices], np.float32).ravel())
-    b = bmesh.new(); b.from_mesh(m); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-7); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free()
+    b = bmesh.new(); b.from_mesh(m); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-6); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free()
     for p in m.polygons: p.use_smooth = True
     m.set_sharp_from_angle(angle=math.radians(sharp)); return o
 def loft(name, rings, mat, caps=True, loop=False, tile=(1, 20), sharp=38, bend=None):
     """Closed rings joined one to the next. The picture goes once round (times tile[0]) and once every tile[1] mm along."""
     n, c = len(rings), len(rings[0]); v = [p for r in rings for p in r]; f, uv = [], []
     mid = [np.mean(r, 0) for r in rings]; along = np.concatenate([[0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(mid, mid[1:])])]) + mid[0][2]
+    # On a flat end, and where a loop closes, the rings lie in one place along: there the picture goes by the way over the surface, or it would be drawn out of a line.
+    step = [np.linalg.norm(mid[(i + 1) % n] - mid[i]) for i in range(n)]; over = [np.linalg.norm(np.subtract(rings[(i + 1) % n], rings[i]), axis=1).mean() for i in range(n)]; step = [s if s > .2 * o else o for s, o in zip(step, over)]
     for i in range(n if loop else n - 1):
         for k in range(c):
             j, i1 = (k + 1) % c, (i + 1) % n; f.append((i * c + k, i * c + j, i1 * c + j, i1 * c + k))
-            a, b = along[i] / tile[1], along[min(i + 1, n - 1)] / tile[1]; uv.append([(k / c * tile[0], a), ((k + 1) / c * tile[0], a), ((k + 1) / c * tile[0], b), (k / c * tile[0], b)])
+            a, b = along[i] / tile[1], (along[i] + step[i]) / tile[1]; uv.append([(k / c * tile[0], a), ((k + 1) / c * tile[0], a), ((k + 1) / c * tile[0], b), (k / c * tile[0], b)])
     if caps and not loop:
-        for i in (0, n - 1): f.append(tuple(i * c + k for k in range(c))); uv.append([(rings[i][k][0] / 40 + .5, rings[i][k][1] / 40 + .5) for k in range(c)])
+        for i in (0, n - 1): p, q = np.argsort(np.ptp(rings[i], axis=0))[1:]; f.append(tuple(i * c + k for k in range(c))); uv.append([(rings[i][k][p] / 40 + .5, rings[i][k][q] / 40 + .5) for k in range(c)])
     if bend is None: b = None
     elif np.ndim(bend) == 0: b = [bend] * len(v)
     else: b = np.repeat(bend, c)
@@ -58,17 +60,17 @@ def loft(name, rings, mat, caps=True, loop=False, tile=(1, 20), sharp=38, bend=N
 def lathe(name, prof, mat, sides=64, axis=2, at=(0, 0, 0), loop=False, wave=None, tile=(1, 20), sharp=38, bend=None):
     """prof: (along, radius) about axis 0 x, 1 y or 2 z. wave(angle, along) is added to the radius."""
     rings = []
-    if LIGHT: sides, wave = 52 if sides > 90 else fewer(sides, 8), None
+    if LIGHT: sides, wave = 46 if sides > 90 else fewer(sides, 8), None
     for l, r in prof:
         ring = []
         for q in np.arange(sides) * TAU / sides:
-            p = [0., 0., 0.]; rr = max(r + (wave(q, l) if wave else 0), 1e-3); p[axis] = l; p[(axis + 1) % 3] = math.cos(q) * rr; p[(axis + 2) % 3] = math.sin(q) * rr; ring.append(np.add(p, at))
+            p = [0., 0., 0.]; rr = max(r + (wave(q, l) if wave else 0), 0); p[axis] = l; p[(axis + 1) % 3] = math.cos(q) * rr; p[(axis + 2) % 3] = math.sin(q) * rr; ring.append(np.add(p, at))
         rings.append(ring)
     if bend == 'own': bend = [l + at[2] for l, r in prof]
     return loft(name, rings, mat, True, loop, tile, sharp, bend)
 def tube(name, pts, radii, mat, sides=12, side=(1, 0, 0), power=2, sharp=50, bend=None):
     """A swept bar. radii: number, (across `side`, the other way), or a function of 0..1 giving either. power 2 is an ellipse, more is squarer."""
-    pts = np.asarray(pts, float); rings = []; s = np.array(side, float); sides = fewer(sides, 5)
+    pts = np.asarray(pts, float); rings = []; s = np.array(side, float); sides = fewer(sides, 4)
     for i, p in enumerate(pts):
         d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d); s = s - d * s.dot(d); s /= np.linalg.norm(s); u = np.cross(s, d)
         r = radii(i / (len(pts) - 1)) if callable(radii) else radii; rx, ry = r if hasattr(r, '__len__') else (r, r)
@@ -91,7 +93,7 @@ def apply(o, kind, **how):
 def cast(name, parts, mat, tris, voxel=.5, rounds=6):
     """Solids melted into one, as a casting: the corners between them get a fillet."""
     o = join(name, parts); apply(o, 'REMESH', mode='VOXEL', voxel_size=voxel * .001); apply(o, 'SMOOTH', factor=.5, iterations=rounds)
-    apply(o, 'DECIMATE', ratio=min(1, tris * (.32 if LIGHT else 1) / (2 * len(o.data.polygons)))); o.data.materials.clear(); o.data.materials.append(material(mat))
+    apply(o, 'DECIMATE', ratio=min(1, tris * (.22 if LIGHT else 1) / (2 * len(o.data.polygons)))); o.data.materials.clear(); o.data.materials.append(material(mat))
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
     for p in o.data.polygons: p.use_smooth = True
     o.data.set_sharp_from_angle(angle=math.radians(60)); return o
@@ -100,6 +102,29 @@ def drill(o, cutters):
         apply(o, 'BOOLEAN', object=c, operation='DIFFERENCE', solver='EXACT'); bpy.data.objects.remove(c)
     for p in o.data.polygons: p.use_smooth = True
     o.data.set_sharp_from_angle(angle=math.radians(38)); return o
+def tidy(o, sharp=None):
+    """Melts needles and slivers under 0.01 mm away, as cutting and thinning leave them; `sharp` sets the hard edges anew."""
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=b.faces); seen = lambda f: f.calc_area() > 1e-6 * max(e.calc_length() for e in f.edges)
+    for dist in (5e-6, 1e-5, 2e-5, 4e-5):
+        bmesh.ops.dissolve_degenerate(b, dist=dist, edges=b.edges); bmesh.ops.triangulate(b, faces=b.faces)
+        # A flat triangle with three long sides: its longest side is turned over into the neighbour.
+        for f in [f for f in b.faces if not seen(f)]:
+            if f.is_valid: bmesh.ops.rotate_edges(b, edges=[max(f.edges, key=lambda e: e.calc_length())])
+        if all(map(seen, b.faces)): break
+    bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free()
+    if sharp: o.data.set_sharp_from_angle(angle=math.radians(sharp))
+def bare(*parts):
+    """Takes off the faces that can never be seen, however the rod is turned: from them every way out ends on one of `parts`, which must not move against each other."""
+    from mathutils import Vector; from mathutils.bvhtree import BVHTree
+    place = lambda o: Vector((-o['at'][0], -o['at'][2], o['at'][1])); v, f = [], []
+    for o in parts: n, at = len(v), place(o); v += [p.co + at for p in o.data.vertices]; f += [[n + i for i in p.vertices] for p in o.data.polygons]
+    tree = BVHTree.FromPolygons(v, f); golden = [(math.sqrt(1 - z * z), 2.39996 * k, z) for k in range(160) for z in [1 - (2 * k + 1) / 160]]; ways = [Vector((r * math.cos(a), r * math.sin(a), z)) for r, a, z in golden]
+    for o in parts:
+        at = place(o); b = bmesh.new(); b.from_mesh(o.data); gone = []
+        for p in b.faces:
+            mid = p.calc_center_median(); out_ = [w for w in ways if w.dot(p.normal) > .03]
+            if not any(tree.ray_cast(q + at + p.normal * 2e-6 + w * 1e-6, w, .5)[0] is None for q in [mid] + [mid.lerp(c.co, .85) for c in p.verts] for w in out_): gone.append(p)
+        bmesh.ops.delete(b, geom=gone, context='FACES'); b.to_mesh(o.data); b.free()
 def arc(r, a, b, n): return [(r * math.cos(t), r * math.sin(t)) for t in np.linspace(a, b, n)]
 
 # ---------------------------------------------------------------- pictures that repeat: cork, carbon, thread
@@ -147,8 +172,8 @@ def pictures():
 
 # ---------------------------------------------------------------- paints of the reel and the seat, baked to one set of pictures a rod
 PAINT = {  # `paint` and `black` are lacquer: they keep a shape in the shade, where bare dark metal goes black. `turned` shows the rings of the lathe
-    'paint': ((.045, .047, .052), 0, .56, .5), 'turned': ((.20, .205, .22), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
-    'black': ((.034, .034, .037), 0, .60, .5), 'satin': ((.10, .103, .11), 1, .55, .35), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
+    'paint': ((.070, .072, .077), 0, .56, .5), 'turned': ((.20, .205, .22), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
+    'black': ((.052, .052, .055), 0, .60, .5), 'satin': ((.10, .103, .11), 1, .55, .35), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
     'gold': ((.60, .43, .19), 1, .76, .25), 'bronze': ((.20, .125, .07), 1, .64, .4), 'rubber': ((.017, .017, .018), 0, .34, 0), 'eva': ((.022, .022, .024), 0, .2, 0), 'wood': ((.13, .055, .022), 0, .80, 0),
     'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.05, .085, .035), 0, .34, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
 def paints(kind):
@@ -363,15 +388,16 @@ def taper(way):
 def whip(r, a, b, over=0, trim=()):
     """Thread from a to b under resin that bulges a little and runs out thin on the blank; `over` lifts it below, where a guide's foot lies. trim: where the bright bands are."""
     parts = []; zs = a + (b - a) * np.array((0, .12, .5, .88, 1))
-    def ring(z, extra, low=0): return [(math.cos(q) * (r(z) + extra), math.sin(q) * (r(z) + extra) - low * max(0, -math.sin(q)) ** 3, z) for q in np.arange(12) * TAU / 12]
+    def ring(z, extra, low=0): return [(math.cos(q) * (r(z) + extra), math.sin(q) * (r(z) + extra) - low * max(0, -math.sin(q)) ** 3, z) for q in np.arange(n) * TAU / n]
+    n = 12 if a < 1700 else 8  # beyond, the blank is a few points wide on the screen
     h = lambda s: .26 * min(1, 9 * min(s, 1 - s)) ** .5
     parts.append(loft('wrap', [ring(z, h((z - a) / (b - a)) + .02, over * math.sin(math.pi * (z - a) / (b - a))) for z in zs], 'thread', False, tile=(1, 6), sharp=80, bend=zs))
     for z in trim: e = np.array((z - .55, z, z + .55)); parts.append(loft('trim', [ring(x, y) for x, y in zip(e, (.2, .34, .2))], 'trim', False, sharp=80, bend=e))
     return parts
 def guide(z, ri, H, r, feet=1, bright=True):
     """A ring of radius ri with a hard polished lining, H below the skin of the blank. feet 1: one foot towards the tip; 2: a foot at each end, as on the big ones."""
-    y = -(r(z) + H); frame = []; w = .55 + ri * .05
-    for s in range(1): frame.append(lathe('lining', [(math.sin(a) * w * 1.15, ri + w * .75 + math.cos(a) * w * .75) for a in np.arange(5) * TAU / 5], 'insert', 48 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=70))
+    y = -(r(z) + H); frame = []; w = .55 + ri * .05; turns, wire = (5, 10) if z < 1700 else (4, 7)
+    for s in range(1): frame.append(lathe('lining', [(math.sin(a) * w * 1.15, ri + w * .75 + math.cos(a) * w * .75) for a in np.arange(turns) * TAU / turns], 'insert', 48 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=70))
     ro = ri + w * 1.5; frame.append(lathe('rim', [(-w * .8, ro - .1), (-w * .7, ro + w * .7), (w * .7, ro + w * .7), (w * .8, ro - .1)], 'frame', 48 if ri > 3 else 28, 2, (0, y, z), True, bend=z, sharp=50))
     leg = .5 + ri * .045; reach = 4 + H * .55; ground = lambda q: -(r(q) + .1)
     ends = [(1, True)] + ([(-1, False)] if feet == 2 else [])
@@ -381,8 +407,8 @@ def guide(z, ri, H, r, feet=1, bright=True):
         if split:  # two legs spread from the foot to the sides of the ring
             for s in (-1, 1):
                 a = .62; q = smooth([(s * math.sin(1.9) * (ro + .3), y + math.cos(1.9) * (ro + .3), z), (s * math.sin(a) * (ro + .4), y + math.cos(a) * (ro + .4), z + d * .3), (s * .55 * math.sin(a) * ro, (y + ro + ground(tip)) / 2, z + d * reach * .5), (s * .45, ground(tip), tip), (s * .4, ground(tip + d * 3), tip + d * 3)], 5)
-                frame.append(tube('leg', q, leg, 'frame', 10, bend=z))
-        else: frame.append(tube('leg', smooth([(0, y + ro, z), (0, y + ro + H * .3, z + d * reach * .35), (0, ground(tip), tip), (0, ground(tip + d * 3), tip + d * 3)], 5), leg * 1.15, 'frame', 10, bend=z))
+                frame.append(tube('leg', q, leg, 'frame', wire, bend=z))
+        else: frame.append(tube('leg', smooth([(0, y + ro, z), (0, y + ro + H * .3, z + d * reach * .35), (0, ground(tip), tip), (0, ground(tip + d * 3), tip + d * 3)], 5), leg * 1.15, 'frame', wire, bend=z))
         long_ = 7 + ri * .9; frame.append(tube('foot', [(0, ground(tip) - .05, tip), (0, ground(tip + d * long_ * .5), tip + d * long_ * .5), (0, ground(tip + d * long_) + .1, tip + d * long_)], lambda t: (1.25 * (1 - .5 * t), .42 * (1 - .7 * t) + .08), 'frame', 10, bend=z))
         a, b = sorted((tip + d * .8, tip + d * (long_ + 3))); edge = a if d > 0 else b; wraps += whip(r, a, b, .55, (edge + d * 1.4,) if bright else ())
     return frame + wraps, [0, y * .001, z * .001]
@@ -399,7 +425,7 @@ def tiptop(z1, ri, r):
     for s in (-1, 1): p.append(tube('stay', [(s * .4, -r(z1) * .5, z1 - 6), (s * (ri + .9) * .8, y + .5, z1 - .4), (s * (ri + .9), y, z1)], .32, 'frame', 8, bend=z1))
     return p + whip(r, z1 - 17, z1 - 10.4, 0, (z1 - 16,)), [0, y * .001, z1 * .001]
 def upper(way, start):
-    r, joints, z1 = taper(way); zs = set(np.linspace(start, z1, 90 if way == 'float' else 70)); [zs.update((j - .01, j, j + 45, j + 90)) for j in joints]; zs = np.array(sorted(zs))
+    r, joints, z1 = taper(way); zs = set(np.linspace(start, z1, 70)); [zs.update((j - .01, j, j + 45, j + 90)) for j in joints]; zs = np.array(sorted(zs))
     blank = [loft('blank', [[(math.cos(q) * r(z), math.sin(q) * r(z), z) for q in np.arange(14) * TAU / 14] for z in zs], 'blank', tile=(1, 50), sharp=60, bend=zs)]
     # Far off: a bare blank of few rings, not a thinned one, whose long faces would not bend.
     few = zs[::3] if len(zs) % 3 == 1 else np.append(zs[::3], zs[-1]); far = loft('blank_far', [[(math.cos(q) * r(z), math.sin(q) * r(z), z) for q in np.arange(6) * TAU / 6] for z in few], 'blank', tile=(1, 50), sharp=80, bend=few)
@@ -450,13 +476,18 @@ def build(way):
         return [made[k] for k in made if k != 'cork']
     LIGHT = False; made, parents = rigid(way)[:2]; fine = whole(placed(made, parents))
     for o in made.values(): bpy.data.objects.remove(o)
-    LIGHT = True; made, parents, spots, start, free = rigid(way); baked = placed(made, parents); bake(way, fine, baked)
+    LIGHT = True; made, parents, spots, start, free = rigid(way); baked = placed(made, parents)
+    for o in made.values(): tidy(o)
+    bare(*[made[k] for k in ('reel', 'handle', 'cork')])
+    for k in made:
+        if k not in ('reel', 'handle', 'cork'): bare(made[k])
+    bake(way, fine, baked)
     for o in made.values(): o['at'] = list(o['own'])
-    blank, guides, bare, where, keeper = upper(way, start); made['blank'], made['guides'] = blank, guides
-    far = [bare]
+    blank, guides, thin, where, keeper = upper(way, start); made['blank'], made['guides'] = blank, guides; tidy(blank); tidy(guides); bare(blank, guides)
+    far = [thin]
     for k in [k for k in made if k not in ('blank', 'guides')]:  # for a rod lying in its rest
-        o = made[k].copy(); o.data = made[k].data.copy(); o.name = o.data.name = k + '_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.13); far.append(o)
-    o = guides.copy(); o.data = guides.data.copy(); o.name = o.data.name = 'guides_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.2); far.append(o)
+        o = made[k].copy(); o.data = made[k].data.copy(); o.name = o.data.name = k + '_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.13); tidy(o, 50); far.append(o)
+    o = guides.copy(); o.data = guides.data.copy(); o.name = o.data.name = 'guides_far'; scene.collection.objects.link(o); apply(o, 'DECIMATE', ratio=.2); tidy(o, 50); far.append(o)
     everything = list(made.values()) + far
     print('ROD', way, 'near', sum(len(p.vertices) - 2 for o in made.values() for p in o.data.polygons), 'far', sum(len(p.vertices) - 2 for o in far for p in o.data.polygons))
     for o in everything: print('ROD', way, o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), [round(x * 1000, 1) for x in o.dimensions], list(o.data.materials.keys()))

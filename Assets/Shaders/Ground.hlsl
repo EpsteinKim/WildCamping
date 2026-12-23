@@ -229,6 +229,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
+    // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.
+    groundMatt = saturate(w[1]) * (1 - wet) * (1 - Wet(p)) * ByDay();
+    surface.albedo += 0.013 * groundMatt;
     groundDull = 0.85 * saturate(w[1]) * (1 - wet); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), far) / moonlit; // under the firs, where needles lie
 #endif

@@ -7,7 +7,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// The first ten minutes as a newcomer has them, played over the saved lake by the game's own Angler, Camper, Guide and Hint without play mode: a picture, the words and the seconds of every step, in Logs/walk/NN/.
-/// Two runs, for the memory: Tools/unity.sh WalkCheck.Fishing "WALK" and WalkCheck.Supper "WALK". Then a caption for each picture in captions.txt (name, tab, sentence), and WalkCheck.Strip "STRIP".
+/// Three runs, for the memory: Tools/unity.sh WalkCheck.Fishing "WALKED", WalkCheck.Fight and WalkCheck.Supper. Then a caption for each picture in captions.txt (name, tab, sentence), and WalkCheck.Strip "STRIP".
 /// Not played: the title, walking from place to place (the player is set down there), the mouse.
 public static class WalkCheck
 {
@@ -133,7 +133,39 @@ public static class WalkCheck
         var goal = (Goals.Goal)Of(guide, "goal");
         string says = "";
         if (Words && Words.enabled) says = (float)Of(Words, "news") > 0.5f ? $"news '{Of(Words, "note")}'" : (float)Of(Words, "key") > 0.5f ? $"offer '{Of(Words, "offer")}'" : (float)Of(Words, "taught") > 0.5f ? $"lesson '{Of(Words, "lesson")}'" : "";
-        Debug.Log($"WALK {clock,5:0} s {name}: task '{goal.words}' / '{goal.keys}'; {(says == "" ? "nothing said" : says)}; fish {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, pull {angler.Sim.Tension:0.0} N");
+        Debug.Log($"WALK {clock,5:0} s {name}: task '{goal.words}' / '{goal.keys}'; {(says == "" ? "nothing said" : says)}; fish {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, pull {angler.Sim.Tension:0.0} N of {angler.Sim.BreakingLoad:0.0}, worn {angler.Sim.Worn:0.00}");
+    }
+
+    static void Shore()
+    {
+        Until(() => guide.Where(Goals.Bank) != null, 9);
+        var bank = guide.Where(Goals.Bank).Value;
+        var fishable = typeof(Guide).GetMethod("Fishable", BindingFlags.NonPublic | BindingFlags.Instance);
+        var out_ = Enumerable.Range(0, 16).Select(i => Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward).First(w => (bool)fishable.Invoke(guide, new object[] { bank, w }));
+        var ahead = bank + out_ * 20;
+        Stand(bank, ahead);
+        Play(4.5f);
+    }
+
+    static void Cast() { angler.Hold = true; Play(1); angler.Hold = false; Play(3.5f); }
+
+    /// A big fish wound in without a thought: the line sings, let go it calms, wound on it parts.
+    public static void Fight()
+    {
+        Begin(Day.Start);
+        Shore();
+        Cast();
+        Play(3);
+        angler.Meet(Species.Of("무지개송어"), 2.2f, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Shot("41-now"); Press(); }
+        Play(1); Shot("42-hooked");
+        angler.Reel = true;
+        Until(() => angler.Sim.Worn > 0.6f || angler.Sim.Fish != FishState.Hooked, 60); Shot("43-sings");
+        angler.Reel = false; Play(1.5f); Shot("44-let-go");
+        angler.Reel = true;
+        Until(() => angler.Sim.LineBroken || angler.Sim.Fish != FishState.Hooked, 90); Play(0.5f);
+        angler.Reel = false; Shot("45-parted");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
     public static void Fishing()
@@ -142,18 +174,8 @@ public static class WalkCheck
         var home = player.transform.position;
         Play(7);
         Shot("01-start");
-        var bank = guide.Where(Goals.Bank).Value;
-        var fishable = typeof(Guide).GetMethod("Fishable", BindingFlags.NonPublic | BindingFlags.Instance);
-        var out_ = Enumerable.Range(0, 16).Select(i => Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward).First(w => (bool)fishable.Invoke(guide, new object[] { bank, w }));
-        var ahead = bank + out_ * 20;
-        Stand(bank, ahead);
-        Play(4.5f);
+        Shore();
         Shot("02-bank");
-        void Cast()
-        {
-            angler.Hold = true; Play(1); angler.Hold = false;
-            Play(3.5f);
-        }
         Cast();
         Shot("03-float");
         Play(9);

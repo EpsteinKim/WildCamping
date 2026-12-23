@@ -340,7 +340,7 @@ public partial class Angler : MonoBehaviour
             case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;
             case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 오른쪽 버튼으로 세게 감아 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 감아 줄을 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
-            case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); WhyBroken(); break;
+            case FishingEvent.LineBroke: Parted(); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             // Not in the second the float moves, when the eyes must be on it: after the strike or the miss, when the hands are free (Hint.Hold).
             case FishingEvent.Take when Who.nature.lifts && !Sim.Ledger: Hint.Once("lift", "찌가 솟아 누운 것이 붕어의 입질이었다"); break; // the float hint speaks of sinking
             case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 서두르지 말고 왼쪽 버튼으로 챕니다"); break;
@@ -828,7 +828,7 @@ public partial class Angler : MonoBehaviour
             if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
             line.SetPosition(i, p);
         }
-        line.SetPosition(n, Sim.Lure && (Sim.LineBroken || Bare) ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition + Vector3.up * raised);
+        line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition + Vector3.up * raised);
         Drown(n);
         if (splashed || Sim.Lure) Afloat(n);
         if (rigHook)
@@ -844,7 +844,7 @@ public partial class Angler : MonoBehaviour
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen.
         line.widthCurve = AnimationCurve.Constant(0, 1, 1);
         line.startWidth = 0.0012f;
-        line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, f) * 0.0005f);
+        line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.LineBroken ? Sim.Line[^1] : f) * 0.0005f); // parted, its end springs back to the rod
 
         if (Way != Tackle.Float) ShowLure(dt);
         if (swimsOff == fish && (Following || Keeping)) { swimsOff.Stop(); swimsOff = null; } // the body is wanted for something else

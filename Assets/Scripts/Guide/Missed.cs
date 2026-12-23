@@ -1,9 +1,10 @@
 /// What a strike at the wrong moment, or a line lost to a fish, is answered with: why the fish is gone, and what to look for next time. After the first two of a kind only why.
 public partial class Angler
 {
-    void WhyBroken()
+    void Parted()
     {
-        if (Sim.Worn >= 1 && (Hint.First("worn") || Hint.First("worn 2"))) Hint.Explain("물고기가 달아나는 동안 계속 감으면 줄이 꼬여 끊어집니다. 줄이 울면 손을 떼고, 멈추면 다시 감으세요");
+        if (Sim.Worn >= 1 && (Hint.First("worn") || Hint.First("worn 2"))) Hint.Explain("줄이 끊어졌다. 달아날 때 계속 감으면 줄이 꼬여 끊어집니다. 줄이 울면 손을 떼고, 멈추면 다시 감으세요");
+        else Say("줄이 끊어졌다");
     }
 
     string Missed(bool early)

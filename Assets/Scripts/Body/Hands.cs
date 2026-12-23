@@ -85,7 +85,7 @@ public class Hands : MonoBehaviour
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = onRod.Bend[f, j] + (j == 2 ? squeeze : 0);
         // The index finger reaches down for the line, holds it while the cast is loaded and straightens to let it go.
-        finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / 0.09f);
+        finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / (angler.Casting && !angler.Loading ? 0.015f : 0.09f)); // it lets go at once, or the line would hang on it
         for (int j = 0; j < 3; j++) holding.Bend[1, j] = Mathf.Lerp(holding.Bend[1, j], finger > 0 ? onLineFinger[j] : 6, Mathf.Abs(finger));
         turnedOver = angler.Carried <= 0 ? 0 : Mathf.MoveTowards(turnedOver, angler.Changed ? 1 : 0, dt / 0.5f);
         if (angler.Carried > 0)
@@ -109,8 +109,7 @@ public class Hands : MonoBehaviour
             if (angler.Laid) (holding.Wrist, holding.Rotation) = (eye.TransformPoint(leftAt), eye.rotation * leftTurn);
             else (leftAt, leftTurn) = (eye.InverseTransformPoint(holding.Wrist), Quaternion.Inverse(eye.rotation) * holding.Rotation);
         }
-        // With only the rod in it the forearm lies along the butt, a little above.
-        Reach(holding, 1, angler.Laid, 0, angler.Laid || angler.Carried > 0 || angler.Unhooking > 0 ? null : rod.rotation * new Vector3(0.06f, 0.34f, -1).normalized);
+        Reach(holding, 1, angler.Laid, wrist: !(angler.Laid || angler.Carried > 0 || angler.Unhooking > 0));
         // A fish leaves its water on the hands that hold it.
         if (angler.InArms) foreach (var a in arms) a.Wet(0.75f);
         else if (angler.Unhooking > 0 || job is Job.Water or Job.Neck) arms[0].Wet(0.75f);
@@ -287,7 +286,7 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
     }
 
-    const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;
+    const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f, Bends = 37;
     /// As far from the shoulder as a fist can hold something: the wrist lies up to 9 cm behind it.
     public const float Grasp = Arms + Lean - 0.095f;
 
@@ -308,7 +307,7 @@ public class Hands : MonoBehaviour
 
     /// Shoulder and elbow. The elbow goes first to where the wrist is easy, `along` from it or straight back from the hand, and the shoulder comes along as far as a
     /// body gives. The shoulders stay with the body when the head looks down, and lean after a hand that goes too far. `bow`: how far the body bends down with it.
-    void Reach(HandPose pose, int side, bool rising = true, float bow = 0, Vector3? along = null)
+    void Reach(HandPose pose, int side, bool rising = true, float bow = 0, Vector3? along = null, bool wrist = false)
     {
         var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var low = rising ? Vector3.down * ((1 - raised) * 0.45f) : Vector3.zero; // a rod that comes out brings its hand along
@@ -317,6 +316,13 @@ public class Hands : MonoBehaviour
         var body = Shoulder(eye, side) + low + Vector3.down * (bow + 0.003f * Mathf.Sin(Time.time * 1.5f)) + ahead * new Vector3(0, -0.01f, 0.045f) * strain;
         var usual = (HandShape.Middle(body, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, pose.Wrist, side)) - pose.Wrist).normalized;
         var easy = pose.Wrist + Vector3.RotateTowards(usual, along ?? pose.Rotation * Vector3.back, side > 0 && angler.Casting && !angler.Loading ? 0.4f : 1, 0) * HandShape.Forearm;
+        if (wrist)
+        {
+            // Round a rod the wrist gives only so much, to the back of the hand and to the little finger: past that the elbow goes with the hand. It hangs as low as that lets it.
+            var fore = Quaternion.Inverse(pose.Rotation) * -usual;
+            var bent = Vector2.ClampMagnitude(new(Mathf.Clamp(Mathf.Atan2(-fore.y, new Vector2(fore.x, fore.z).magnitude) * Mathf.Rad2Deg, 0, 22), Mathf.Clamp(Mathf.Atan2(-fore.x, fore.z) * Mathf.Rad2Deg, 0, 20)), 24);
+            easy = pose.Wrist - pose.Rotation * (Quaternion.Euler(bent.x, -bent.y, 0) * Vector3.forward) * HandShape.Forearm;
+        }
         // A throw cocks the wrist instead of lifting the elbow over the eyes. It has weight: it comes after the hand and swings a little past.
         int i = side < 0 ? 0 : 1;
         var to = Quaternion.Inverse(ahead) * (easy - eye.position);
@@ -331,7 +337,7 @@ public class Hands : MonoBehaviour
         easy = pose.Wrist + (easy - pose.Wrist).normalized * HandShape.Forearm;
         var give = easy + (body - easy).normalized * HandShape.UpperArm - body;
         // The arm with the rod comes from further round, so that it is not the wrist that bends when the rod goes back over the shoulder.
-        float far = side > 0 && along != null ? 0.2f : 0.12f;
+        float far = wrist ? 0.2f : 0.12f;
         var shoulder = body + Vector3.ClampMagnitude(give, far);
         const float most = Arms;
         var arm = pose.Wrist - shoulder;
@@ -345,6 +351,12 @@ public class Hands : MonoBehaviour
         pose.Shoulder = shoulder;
         pose.Elbow = reached ? easy : HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, easy - shoulder);
         if (angler.Kneeling) pose.Elbow = HandShape.Above(angler.SeenBed(pose.Elbow) + 0.09f, shoulder, pose.Wrist, pose.Elbow); // low over a bank of stones: not in them
+        // However the arm had to come, no wrist bends further than this: the elbow gives, and the shoulder, which nobody sees, goes with it.
+        Vector3 straight = pose.Rotation * Vector3.back, lower = pose.Elbow - pose.Wrist;
+        if (Vector3.Angle(straight, lower) <= Bends) return;
+        var upper = (pose.Shoulder - pose.Elbow).normalized * HandShape.UpperArm;
+        pose.Elbow = pose.Wrist + Vector3.RotateTowards(straight, lower.normalized, Bends * Mathf.Deg2Rad, 0) * HandShape.Forearm;
+        pose.Shoulder = pose.Elbow + upper;
     }
 
     static void Place(HandPose pose, Transform on, HandPose to)

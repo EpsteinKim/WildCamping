@@ -39,7 +39,7 @@ public class Kettle : Chore
         base.Begin(owner);
         block = new MaterialPropertyBlock();
         onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f);
-        onBowl = new HandHold(bowl, new Vector3(0, 0.036f, 0), Vector3.up, Vector3.left, 0.056f, 0.03f);
+        onBowl = new HandHold(bowl, Vector3.zero, new Vector3(0.6f, 0, 0.8f)); // carried on the open palm: the wall opens too wide for a thumb round it
         onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.back, new Vector3(1, 0.2f, 0), 0.007f);
         Show(bowl, false); Show(spoon, false); Show(stream, false);
         Show(bowlBroth.transform, false);

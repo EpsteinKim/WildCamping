@@ -29,6 +29,9 @@ public static partial class TackleCheck
         var eyeSheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
         var sideSheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
         var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        // The eye's picture set while stepping: lines are made a pixel or two wide for the picture they are drawn into, and stepped for 1440
+        // and drawn at 360 the fly line fell into dots (Angler.Pixel).
+        cam.targetTexture = small; cam.fieldOfView = 60;
         for (int k = 0; k < 12; k++)
         {
             if (k > 0) for (float t = 0; t < gap - 1e-4f; t += 1 / 60f) step();
@@ -46,7 +49,7 @@ public static partial class TackleCheck
                 if (thread) thread.enabled = true;
                 RenderTexture.active = small;
                 sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
-                c.targetTexture = null;
+                c.targetTexture = c == cam ? small : null;
             }
         }
         RenderTexture.active = null;
@@ -831,6 +834,26 @@ public static partial class TackleCheck
         }, sideAt, lookAt);
         angler.Hold = false;
         Debug.Log($"RODS throw (released at 0.15 s):{log}");
+    });
+
+    /// Numbers only: the fly line's widths in a back cast, keys and points.
+    public static void RodFlyWidths() => Run("rods-flywidths", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        var fl = Of<FlyLine>(angler, "cast");
+        for (int stroke = 0; stroke < 3; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && fl.Straight < 0.8f; t += 1 / 60f) Step(); }
+        cam.targetTexture = rt;
+        for (int i = 0; i < 12; i++) Step();
+        var line = Of<LineRenderer>(angler, "line");
+        var pts = new Vector3[line.positionCount]; line.GetPositions(pts);
+        float gaps = 0, most = 0; for (int i = 1; i < pts.Length; i++) { float g = Vector3.Distance(pts[i - 1], pts[i]); gaps += g; most = Mathf.Max(most, g); }
+        Debug.Log($"RODS fly widths: {line.positionCount} points, {gaps:0.0} m, longest piece {most:0.00} m, multiplier {line.widthMultiplier:0.00}, keys " + string.Join(" ", line.widthCurve.keys.Select(k => $"{k.time:0.00}:{k.value * 1000:0.0}")) + $", a pixel at 1 m {Angler.Pixel(cam) * 1000:0.00} mm");
+        angler.Hold = false;
+        cam.targetTexture = null;
+        Debug.Log("RODS MEASURED");
     });
 
     public static void RodMeasures() => Measure(true, true, true);

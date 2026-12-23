@@ -238,6 +238,7 @@ public static class CampLifeCheck
 
     internal static void Burn()
     {
+        fire.rakedShape = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Camp/coals_raked.fbx"); // however old the saved scene is
         fire.Light();
         Play(60);
     }

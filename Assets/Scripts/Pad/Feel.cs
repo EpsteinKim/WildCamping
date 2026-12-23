@@ -120,7 +120,7 @@ public class Feel : MonoBehaviour
         float load = sim.BreakingLoad > 0 ? sim.Tension / sim.BreakingLoad : 0, t = Time.time;
         var felt = Buzz.Warning(Mathf.Max(load, 0.8f + 0.2f * sim.Worn), t); // from the first twist of the line on, growing
         if (sim.Fish == FishState.Hooked && angler.Who is { } who)
-            felt = Buzz.Mix(Buzz.Mix(felt, Buzz.Fight(load, t, angler.Kilograms, who.nature.wriggle, who.nature.hugs, who.nature.pace)), Buzz.Cut(angler.Cutting));
+            felt = Buzz.Mix(Buzz.Mix(felt, Buzz.Fight(load, t, angler.Kilograms, who.nature.wriggle, who.nature.hugs, who.nature.pace, angler.Nod)), Buzz.Mix(Buzz.Cut(angler.Cutting), Buzz.Drag(angler.Giving)));
         else if (stuck) felt = Buzz.Mix(felt, new Vector2(0.5f * load, 0));
         Rumble.Hold(felt);
     }

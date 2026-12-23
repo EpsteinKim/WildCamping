@@ -291,6 +291,9 @@ public partial class Angler
             spinGuides = Guides("Guides", looks, Paint(rodSkin, SpinThread, 0.75f), SpinRings);
             flyGuides = Guides("Fly guides", looks, Paint(rodSkin, FlyThread, 0.7f), FlyRings);
             looks["bead"] = Paint(rodSkin, new Color(0.85f, 0.62f, 0.25f), 0.85f, 1); // the nymph's gold bead
+            // What swims is drawn opaque: through the water HDRP shows only what was drawn before the transparents, and on rodSkin's material the
+            // spoon's blade, the hooks and the bead were gone under the surface, only the red bead left (Logs/tackle-edit/02-rods-lureseen).
+            foreach (var k in new[] { "steel", "brass", "nickel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
             flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("nymph", fly, looks) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             Piece("spoon", spoon, looks);
@@ -472,6 +475,7 @@ public partial class Angler
             if (Sim.Stuck) Shake();
             if (chase?.State == ChaseState.Taken) Strike();
             else if (jigging) Sim.Jerk(1.8f, 0.3f); // lifted some 55 cm, to flutter down again
+            else if (splashed) { Sim.Dart(1.8f, 0.12f); darted = 0.35f; } // a twitch: the lure darts aside and on, and flashes
             return true;
         }
         if (chase == null) return false;
@@ -1170,6 +1174,8 @@ public partial class Angler
         if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at)) * Chum.Factor(at, Save.Clock())) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
     }
 
+    float darted; // seconds left of a twitch's dart, for the lure's sideways kick
+
     void ShowLure(float dt)
     {
         if (Way == Tackle.Fly)
@@ -1191,6 +1197,12 @@ public partial class Angler
         if (Wooden && splashed && beat < 0.2f) along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
         var want = Quaternion.LookRotation(along) * (Wooden ? Quaternion.Euler(16 * beat, Mathf.Sin(wobble * 1.4f) * 17 * beat, Mathf.Sin(wobble * 1.4f + 0.8f) * 13 * beat)
             : Quaternion.Euler(Mathf.Sin(wobble * 0.5f) * 14 * beat, Mathf.Cos(wobble) * 20 * beat, Mathf.Sin(wobble) * 55 * beat));
+        // A twitch throws it on its side and off the line for a moment, the flash a fish turns on; a pause lets a spoon flutter down,
+        // rocking slowly as a leaf falls, and a minnow rise nose up.
+        darted = Mathf.Max(0, darted - dt);
+        float sinking = splashed && !Wooden && !Sim.Stuck && !held && !Reel && darted <= 0 ? Mathf.Clamp01((at.y - GroundAt(at) - 0.05f) / 0.1f) * Mathf.Clamp01(waterAt - at.y) : 0;
+        if (sinking > 0) { wobble += dt * 6 * sinking; want *= Quaternion.Euler(0, 0, Mathf.Sin(wobble * 0.9f) * 50 * sinking); }
+        if (darted > 0) want *= Quaternion.Euler(0, 38 * Mathf.Sin(darted / 0.35f * Mathf.PI) * (Mathf.Repeat(wobble, 2) < 1 ? 1 : -1), 70 * darted / 0.35f);
         lureTurn = Quaternion.Slerp(lureTurn, want, 1 - Mathf.Exp(-25 * dt));
         lure.SetPositionAndRotation(at - lureTurn * Vector3.forward * 0.027f, lureTurn);
         lure.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, at) / 5, 1, 2.5f);

@@ -162,10 +162,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (white > 0.02)
     {
         // Rafts of it, and the bubbles they are made of. Even in the whitest water there are rents where the dark shows.
-        float4 rafts = Carried(torn, way * pulled, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
+#ifdef WARM
+        float2 combed = 1;
+#else
+        float2 combed = pool ? 1 : float2(2.2, 0.7); // the current draws it out into streaks, that tear and end
+#endif
+        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
-        foam = smoothstep(from, from + (pool ? 0.4 : 0.27), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
-        thick = smoothstep(from + 0.04, from + 0.42, foamy);
+#ifndef WARM
+        if (!pool) from = lerp(0.98, 0.18, saturate(white)); // a chute is white all the time and streaks run through it: with less it came and went as a whole
+        if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.45 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
+#endif
+        foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
+        thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.75), foamy); // lumps and hollows in it, not a white cloth
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm;
         lumps = normalize(n - aside * heap.x - along * heap.y);
     }
@@ -188,8 +197,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.85, 0.84, thick), max(foam, rim));
-    surfaceData.baseColor *= lerp(1, 0.8 * pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.85, 0.76, thick), max(foam, rim));
+#ifdef WARM
+    float upper = 0;
+#else
+    float upper = step(_FallFoot.y + _FallFoot.w - 0.5, p.y); // the run above the fall
+#endif
+    surfaceData.baseColor *= lerp(1, (upper > 0 ? 0.38 : 0.8) * pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit, and by day it was brighter than the fall
     surfaceData.specularOcclusion = 1 - foam * 0.8;
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, foam);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam));
@@ -207,6 +221,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         builtinData.emissiveColor += (_FallSun.rgb * _FallShade.y * 0.5 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 / SkyShare()) * seen * fresnel * (1 - foam);
     }
 #endif
-    builtinData.opacity = edge;
+    builtinData.opacity = edge * lerp(1, smoothstep(0.12, 0.45, broken), upper * smoothstep(80, 300, away)); // from afar only what is white of it is seen, not the wet rock beside it
 #endif
 }

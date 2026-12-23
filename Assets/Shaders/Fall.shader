@@ -26,6 +26,7 @@ Shader "WildCamping/Fall"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/AtmosphericScattering/AtmosphericScattering.hlsl"
             #include "Assets/Shaders/Rain.hlsl"
             #include "Assets/Shaders/Fire.hlsl"
@@ -37,7 +38,7 @@ Shader "WildCamping/Fall"
             float _Kind;
             #endif
             float4 _Brook;                          // x: how much water comes down, y: seconds
-            float4 _FallFoot, _FallRight, _FallFace; // the wall's foot on the pool's level (w: height of the fall); right; out from the wall (w: how far out the water lands)
+            float4 _FallFoot, _FallRight, _FallFace; // the wall's foot on the pool's level (w: height of the fall); right (w: how far below the lip most of it strikes a step); out from the wall (w: how far out the water lands)
             float4 _FallSun, _FallWay, _FallShade;  // light of sun or moon on white; the way to it; how much of it reaches lip, middle and foot
             float4 _FallWind;                       // xz: metres the air has moved at the foot
 
@@ -75,9 +76,10 @@ Shader "WildCamping/Fall"
                 {
                     // What went over the lip together stays together, so a rope that swings there falls as a wave.
                     float t = uv.y, left = time - t, seed = more.x;
-                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9) * 0.18 + sin(left * 5.3 + seed * 23) * 0.08) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t * (1.5 - more.y);
+                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9) * 0.11 + sin(left * 5.3 + seed * 23) * 0.05) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t * (1.5 - more.y);
                     // It comes in surges: a rope swells and thins as it falls, and the whole has no straight side.
-                    uv.w *= 1 + 0.5 * saturate(t) * sin(left * 3.1 + seed * 41) * sin(left * 1.3 + seed * 13);
+                    uv.w *= 1 + 0.7 * saturate(t) * sin(left * 4.3 + seed * 41) * sin(left * 1.3 + seed * 13);
+                    uv.w *= 1 + 1.3 * saturate(t - 0.4) * smoothstep(90, 220, distance(eye, _FallFoot.xyz)); // from afar the strands run into one plume: apart they were two white bars
                     // Ropes are round: they turn to whoever looks.
                     if (uv.w > 0) { p += normalize(cross(float3(0, 1, 0), p - eye)) * uv.z * uv.w; uv.x += uv.z * uv.w; }
                     more.z = 1.5 * exp2(clamp(floor(log2(distance(eye, _FallFoot.xyz + float3(0, 4, 0)) / 14)), 0, 5)); // metres across the picture: from afar only the great clumps are seen
@@ -91,12 +93,16 @@ Shader "WildCamping/Fall"
                 if (_Kind < 1.5)
                 {
                     if (a.x > 0.35 + 0.5 * flow) return None();
-                    float whole = sqrt(_FallFoot.w / Pull), turn = time / whole + a.y, t = frac(turn) * whole;
+                    // Four of five strike the step and fly out from there as a fan (as in StreamBuilder.Sheets).
+                    bool struck = id % 5 > 0;
+                    float hit = struck ? sqrt(_FallRight.w / Pull) : 99, whole = struck ? hit + (sqrt(0.25 + 4 * Pull * (_FallFoot.w - _FallRight.w)) - 0.5) / (2 * Pull) : sqrt(_FallFoot.w / Pull);
+                    float turn = time / whole + a.y, t = frac(turn) * whole, low = min(t, hit), on = t - low, flown = 1 - exp(-2.5 * on);
                     float2 e = RainHash(id * 31 + (uint)turn * 7919), f = RainHash(id * 17 + (uint)turn * 104729);
-                    float side = (e.x + e.y - 1) * 2.1 * (0.75 + 0.35 * flow), spread = (f.x - 0.5) * 0.75 * t;
-                    float3 p = _FallFoot.xyz + float3(0, _FallFoot.w - Pull * t * t, 0) + _FallRight.xyz * (side + spread) + _FallFace.xyz * (2.2 + (_FallFace.w - 2.2) * t / whole + (f.y - 0.45) * 0.6 * t);
+                    float side = (struck ? -0.2 : 1.45) + (e.x + e.y - 1) * (struck ? 0.8 : 0.45) * (0.75 + 0.35 * flow), spread = (f.x - 0.5) * (0.5 * low + 0.3 * on) + (f.x > 0.45 ? 0.45 : -1.2) * flown * (struck ? 0.6 + 0.8 * d.x : 0);
+                    float3 p = _FallFoot.xyz + float3(0, _FallFoot.w - Pull * low * low - 0.5 * on - Pull * on * on, 0) + _FallRight.xyz * (side + spread)
+                        + _FallFace.xyz * (1.95 + (struck ? 0.55 : 0.95) * low + (f.y - 0.45) * 0.4 * low + flown * (0.9 + 1.7 * d.y));
                     float3 to = p - eye, fall = float3(0, 1, 0), across = normalize(cross(fall, to));
-                    float size = lerp(0.008, 0.034, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * t / 110; // as far as it falls while one looks
+                    float size = lerp(0.006, 0.02, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * (on > 0 ? on : t) / 60; // as far as it falls while one looks
                     float far = length(to);
                     float wide = max(size, far * 0.0011);
                     p += across * (c.x - 0.5) * 2 * wide + fall * (c.y - 0.3) * tall;
@@ -111,13 +117,14 @@ Shader "WildCamping/Fall"
                     float life = lerp(5, 9, a.x), turn = time / life + a.y, t = frac(turn);
                     float2 e = RainHash(id * 13 + (uint)turn * 7919);
                     float round_ = e.x * 6.2832;
-                    bool high = id % 5 == 4, burst = id % 5 < 2; // shreds that come off on the way down; what bursts out of the pool where it lands
+                    bool high = id % 5 == 4, burst = id % 5 < 2, ledge = id % 5 == 1; // shreds that come off on the way down; what bursts out of the pool where it lands, and from the step above
                     if (burst) { life = lerp(0.9, 1.7, a.x); turn = time / life + a.y; t = frac(turn); e = RainHash(id * 13 + (uint)turn * 7919); round_ = e.x * 6.2832; }
                     float out_ = burst ? 0.2 + 1.1 * b.y + 2.6 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
                     float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * cos(round_) * out_;
                     p.y += burst ? 0.3 + (2.2 + 2.4 * e.y) * t - 1.4 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
+                    if (ledge) p += float3(0, _FallFoot.w - _FallRight.w - 0.3 - 2.5 * t * t, 0) - _FallFace.xyz * (_FallFace.w - 3.2) - _FallRight.xyz * 0.6;
                     p.xz += _FallWind.xy * life * t * (high ? 0.5 : 0.25 + 0.5 * t);
-                    float size = burst ? 0.9 + 2.3 * t : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
+                    float size = burst ? (0.9 + 2.3 * t) * (ledge ? 0.8 : 1) : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
                     float3 to = p - eye;
                     float far = length(to);
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view)), up = cross(view, across);
@@ -126,7 +133,7 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (burst ? 0.42 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
+                    o.p = p; o.uv = float4(c, 2, (burst ? 0.55 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
@@ -139,13 +146,15 @@ Shader "WildCamping/Fall"
                     float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * (0.9 * e.y + quick * t)) + _FallRight.xyz * cos(round_) * (1.9 * e.y + quick * t);
                     p.y += (2.2 + 3.2 * f.y) * t - 4.9 * t * t;
                     if (p.y < _FallFoot.y) return None();
+                    bool ledge = id % 3 == 0; // from the step in the wall
+                    if (ledge) p += float3(0, _FallFoot.w - _FallRight.w, 0) - _FallFace.xyz * (_FallFace.w - 3.1) - _FallRight.xyz * 0.5;
                     float3 to = p - eye;
                     float far = length(to), size = max(0.008 + 0.045 * b.x * b.x * b.x, far * 0.001);
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view));
                     p += across * (c.x - 0.5) * 2 * size + float3(0, 1, 0) * (c.y - 0.5) * 2.6 * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = float4(c, 1, 0.6); o.more = 0;
-                    o.light = Light(0.5, view, o.sky);
+                    o.light = Light(p.y - _FallFoot.y, view, o.sky);
                     return o;
                 }
             }
@@ -203,7 +212,7 @@ Shader "WildCamping/Fall"
                     float distant = smoothstep(90, 260, far);
                     // Whole at the lip, below it wider, blown a little to one side, and lost in its own spray.
                     float blown = abs(x - 0.2 * t * t) / (lerp(0.9, 3, saturate(t * 0.4)) * (0.55 + 0.9 * surge)), whole = 0.96 * smoothstep(1.1, 0.3, blown) * lerp(0.12, 1, smoothstep(0, 0.55, (i.p.y - _FallFoot.y) / _FallFoot.w));
-                    a = lerp(a, saturate(a * 2) * (1 - pow(1 - whole, 0.35)), distant); // some three lie over each other
+                    a = lerp(a, saturate(a * 1.3) * (1 - pow(1 - whole, 0.35)), distant); // some three lie over each other
                     light = light * (1 + distant) * lerp(1, pow(SkyShare(), 1.15), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.2 * distant;
                 }
                 else if (_Kind < 1.5 || _Kind > 2.5)
@@ -236,8 +245,8 @@ Shader "WildCamping/Fall"
                 {
                     // Dozens of faint layers lose the rock behind them step by step: the picture has too few shades for each. A few firmer specks, chosen by chance, add up to the same
                     // and blend less often; history makes one veil of them.
-                    const float least = 0.06;
-                    if (a < least && a < least * RainHash((uint)i.at.x * 1973u + (uint)i.at.y * 9277u + _FrameCount * 26699u + (uint)(i.more.x * 7919)).x) discard;
+                    const float least = 0.035;
+                    if (a < least && a < least * frac(InterleavedGradientNoise(i.at.xy, _FrameCount % 64) + i.more.x * 7.13)) discard; // spread evenly: by plain chance history left it grainy
                     a = max(a, least);
                 }
                 if (a < 0.004) discard;

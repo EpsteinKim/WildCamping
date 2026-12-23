@@ -10,7 +10,7 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 
 # --- pictures
 # Made better elsewhere since: Tools/make_wood.py, make_tent.py, make_gear.py. What this script still makes of them is not written.
-ELSEWHERE = {'log', 'split', 'rings', 'hatchet', 'tarp', 'bag', 'seat', 'split_0', 'split_1', 'split_2'}
+ELSEWHERE = {'log', 'split', 'rings', 'hatchet', 'tarp', 'bag', 'seat', 'split_0', 'split_1', 'split_2', 'coals', 'ash'}
 def pixels(path):
     i = bpy.data.images.load(path); a = np.empty(len(i.pixels), np.float32); i.pixels.foreach_get(a)
     return i.size[:], a.reshape(-1, 4)

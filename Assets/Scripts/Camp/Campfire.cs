@@ -8,11 +8,13 @@ public class Campfire : MonoBehaviour
     public GameObject[] logShapes;
     public Renderer flame;
     public Renderer[] bed, kindling;
+    public GameObject rakedShape;
     public ParticleSystem sparks, smoke;
     public Light glow;
     /// Thrown on the near side of a fish held in the fire (Camper), from the flames and the coals round it.
     public Light cook;
     public Texture3D grain;
+    public Texture2D charred;
 
     /// For sound. Crackle gives 0..1 every time the level moves.
     public event Action Ignited, LogLanded, WentOut;
@@ -29,7 +31,7 @@ public class Campfire : MonoBehaviour
     const int Laid = 4;
     const float Candela = 750;
     static readonly int BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
-        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth");
+        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth");
 
     class Wood
     {
@@ -91,6 +93,7 @@ public class Campfire : MonoBehaviour
         twig = kindling[0].transform.localScale;
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
+        Shader.SetGlobalTexture(CharId, charred);
         for (int i = 0; i < Laid; i++) Lay(null);
         Tick(0);
     }
@@ -318,21 +321,10 @@ public class Campfire : MonoBehaviour
         if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
         if (!raked)
         {
-            if (bed.Length == 0) return;
-            var from = bed.Length == 1 ? bed[0].transform : bed[0].transform.parent;
-            raked = Instantiate(from.gameObject, from.parent);
+            // A flat bed two or three coals deep and 36 cm across (Tools/make_coals.py), in its own ash.
+            raked = Instantiate(rakedShape, transform);
             raked.name = "raked coals";
-            // A flat bed two or three coals deep and 36 cm across, on scorched ground with grey ash round it.
-            var size = raked.GetComponentInChildren<Renderer>().bounds.size;
-            float wide = 0.36f / Mathf.Max(size.x, size.z, 1e-3f);
-            raked.transform.localScale = Vector3.Scale(raked.transform.localScale, new Vector3(wide, wide * 0.3f, wide));
             rakedLooks = raked.GetComponentsInChildren<Renderer>();
-            if (transform.Find("ash") is { } ash)
-            {
-                var under = Instantiate(ash.gameObject, raked.transform);
-                under.transform.localScale = new Vector3(1 / wide, 1 / (wide * 0.3f), 1 / wide) * 0.55f;
-                under.transform.localPosition = Vector3.down * 0.004f / (wide * 0.3f);
-            }
         }
         if (!raked.activeSelf) raked.SetActive(true);
         raked.transform.position = new Vector3(p.x, transform.position.y + 0.002f, p.z);

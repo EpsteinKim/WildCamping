@@ -135,12 +135,7 @@ public static class CampBuilder
         fire.grain = Noise();
         fire.logShapes = new[] { Model("split_0"), Model("split_1"), Model("split_2") };
 
-        var bed = ((GameObject)PrefabUtility.InstantiatePrefab(Model("coals"))).transform;
-        bed.SetParent(root);
-        bed.SetPositionAndRotation(hearth, Tilt(hearth, 0, 1));
-        bed.localScale = new Vector3(1.05f, 1, 1.05f);
-        fire.bed = bed.GetComponentsInChildren<Renderer>();
-        Object.DestroyImmediate(bed.GetComponent<Collider>());
+        Coals(fire);
 
         var twigs = new List<Renderer>();
         for (int i = 0; i < 6; i++)
@@ -332,6 +327,21 @@ public static class CampBuilder
 
     // --- assets
 
+    /// The coals in the middle of the hearth, and those to be raked out of it.
+    internal static void Coals(Campfire fire)
+    {
+        var hearth = fire.transform.position;
+        if (fire.bed is { Length: > 0 } old) Object.DestroyImmediate((old[0].transform.parent == fire.transform ? old[0].transform : old[0].transform.parent).gameObject);
+        var bed = ((GameObject)PrefabUtility.InstantiatePrefab(Model("coals"))).transform;
+        bed.SetParent(fire.transform);
+        bed.SetPositionAndRotation(hearth, Tilt(hearth, 0, 1));
+        bed.localScale = new Vector3(1.05f, 1, 1.05f);
+        fire.bed = bed.GetComponentsInChildren<Renderer>();
+        Object.DestroyImmediate(bed.GetComponent<Collider>());
+        fire.rakedShape = Model("coals_raked", false);
+        fire.charred = Picture("char.png", false, false);
+    }
+
     /// Makes every prefab and material again when it is next asked for.
     internal static void Afresh() => skins.Clear();
 
@@ -377,7 +387,7 @@ public static class CampBuilder
         return name switch
         {
             "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
-            "ember" => Skin(name, null, new Color(0.03f, 0.028f, 0.026f), 0.15f, heat: "_CHARRED"),
+            "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust

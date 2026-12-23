@@ -3,6 +3,9 @@
 #ifdef _CHARRED
 // x: burnt 0..1, y: glow 0..1, z: own offset into the noise, w: 1 for the loose coals
 float4 _Burn;
+// The checks of charred wood, 20 cm of it (Tools/make_wood.py): x crack, y where ash stays, zw slope across and along. Set by Campfire.cs.
+TEXTURE2D(_Char);
+SAMPLER(sampler_Char);
 #endif
 #ifdef _ROASTED
 // Per flank: x wet, y cooked through, z browned. Low and High: corners of the mesh.
@@ -66,26 +69,33 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
 #if defined(_CHARRED) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)
     float3 q = p + _Burn.z;
-    float broad = Grain(q * 1.3), fine = Grain(q * 6.1) * 0.6 + Grain(q * 13) * 0.4;
-    float black = smoothstep(0, 0.22, _Burn.x * 2.6 - broad * 0.9 - fine * 0.25);
-    // Char splits into small blocks; the fire shows in the gaps.
-    float3 cell = q * float3(34, 15, 34) + (Grain(q * 3.7) - 0.5) * 5;
-    float3 gap = abs(frac(cell) - 0.5) * 2;
-    float crack = smoothstep(0.72, 1, max(gap.x * 0.96, max(gap.y, gap.z * 0.96)) + fine * 0.22 - 0.1);
-    float ash = smoothstep(0.35, 0.85, _Burn.x + fine * 0.5 - 0.25) * saturate(dot(side, up) * 0.6 + 0.55) * (0.35 + 0.65 * fine);
-    float3 coal = lerp(float3(0.014, 0.012, 0.011), float3(0.33, 0.31, 0.29), ash * 0.75 * (1 - crack));
-    surfaceData.baseColor = lerp(surfaceData.baseColor, coal, black);
-    surfaceData.perceptualSmoothness = lerp(lerp(surfaceData.perceptualSmoothness, 0.16, black), 0.04, _Burn.w); // loose coals are dull, never foil
-    surfaceData.metallic *= 1 - _Burn.w;
-    surfaceData.ambientOcclusion *= 1 - 0.5 * crack * black;
-    float breath = 0.55 + 0.9 * Grain(q * 1.1 + float3(0, -_FireTime * 0.07, _FireTime * 0.05));
-    float below = saturate(0.75 - dot(side, up) * 0.45);
-    float heat = black * _Burn.y * breath * below * (crack * 1.1 + 0.42 * smoothstep(0.35, 0.8, fine));
-    // Small lumps glow as a whole, deepest between their neighbours, under a skin of ash.
-    // Loose coals: dull faces under a skin of white ash, red only deep in, between them and on their undersides.
-    heat = lerp(heat, _Burn.y * breath * (0.03 + 0.7 * smoothstep(0.55, 1.15, fine * 0.8 + 0.3 - dot(side, up) * 0.8) + 0.5 * crack), _Burn.w);
-    surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(surfaceData.baseColor, float3(0.30, 0.29, 0.27), saturate(dot(side, up) * 0.8) * smoothstep(0.55, 0.8, fine) * (1 - crack)) * 0.85, _Burn.w); // charcoal-dark, grey ash on the upper edges
-    builtinData.emissiveColor += Glow(heat * 0.8) * Shown(5000 * heat) * 1.6 / GetCurrentExposureMultiplier();
+    float fine = Grain(q * 6.1) * 0.6 + Grain(q * 13) * 0.4, facing = dot(side, up);
+    float breath = 0.55 + 0.9 * Grain(q * 1.1 + float3(0, -_FireTime * 0.07, _FireTime * 0.05)), heat;
+    if (_Burn.w > 0.5)
+    {
+        // The coals carry their own checks, ash and hollows (Tools/make_coals.py); blue says where they glow: between them, in the checks, underneath.
+        heat = _Burn.y * breath * SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.texCoord0.xy).b;
+        surfaceData.baseColor *= 1 - 0.5 * saturate(heat * 2); // no ash lies where it is red hot
+    }
+    else
+    {
+        // Wood scorches brown, then chars black from its edges on, and the char splits into blocks along the grain (z). Laid on from the side the face looks to.
+        float3 to = abs(side), u = to.x > to.y && to.x > to.z ? float3(0, 1, 0) : float3(1, 0, 0), v = to.z > max(to.x, to.y) ? float3(0, 1, 0) : float3(0, 0, 1);
+        float2x3 lay = float2x3(u, v);
+        float4 split = SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, mul(lay, q) * 5, mul(lay, ddx(p)) * 5, mul(lay, ddy(p)) * 5);
+        float gone = _Burn.x * 2.6 - Grain(q * 1.3) * 0.9 - fine * 0.25;
+        float black = smoothstep(0, 0.22, gone), scorched = smoothstep(-0.22, 0.06, gone) * step(0.001, _Burn.x);
+        float ash = smoothstep(0.45, 0.95, split.y + _Burn.x * 0.55 - 0.3) * saturate(facing * 0.5 + 0.6);
+        surfaceData.baseColor *= lerp(1, float3(0.42, 0.27, 0.17), scorched);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.31, 0.295, 0.28), ash * 0.8) * (1 - 0.7 * split.x), black);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.3, 0.05, ash), black);
+        surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
+        float2 lean = (split.zw * 2 - 1) * black;
+        surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
+        // Red in the checks, here and there and never as an even net, and, where it is hottest, through the thin ash of the blocks; most of it underneath, next to the coals.
+        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (split.x * 1.3 * smoothstep(0.42, 0.72, Grain(q * 2.3 + 0.4) + 0.12 - facing * 0.18) + 0.16 * smoothstep(0.5, 0.85, fine) * (1 - ash));
+    }
+    builtinData.emissiveColor += Glow(heat * 0.72) * Shown(5000 * heat) * 0.95 / GetCurrentExposureMultiplier(); // brighter, and it burns out to pink by night
 #endif
 
 #if defined(_BROTH) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)

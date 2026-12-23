@@ -12,6 +12,7 @@ using Object = UnityEngine.Object;
 
 /// Pictures of the camp and the boat as they are now, without building the world: Tools/unity.sh CampLook.Shoot "CAMP LOOKED". The scene is not saved.
 /// Logs/look/views.txt, five lines a run at most: <picture> <hour> <lens> <thing in the scene> <eye x y z from it> <look at x y z from it>. An hour of 24 or more is lit by the lantern.
+/// A picture named burn<seconds>... has the fire lit and fed with three logs so long before; with "rake" in its name, coals are raked out to where it looks.
 /// Logs/look/remake.txt: models of Assets/Art/Camp whose prefabs are made anew first.
 public static class CampLook
 {
@@ -31,7 +32,10 @@ public static class CampLook
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;
+        CampBuilder.Coals(fire);
+        fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
+        float burnt = -1;
         Object.FindAnyObjectByType<Pot>().Begin();
         typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Object.FindAnyObjectByType<Boat>(), null);
         var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -59,6 +63,17 @@ public static class CampLook
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             cam.fieldOfView = N(2);
             day.Show(N(1));
+            if (w[0].StartsWith("burn"))
+            {
+                if (burnt < 0) { fire.Light(); for (int i = 0; i < 3; i++) if (Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform is var log && !fire.Feed(log)) Object.DestroyImmediate(log.gameObject); burnt = 0; }
+                var puffs = Object.FindObjectsByType<ParticleSystem>();
+                for (float until = float.Parse(new string(w[0].Skip(4).TakeWhile(char.IsDigit).ToArray())); burnt < until; burnt += 1 / 30f)
+                {
+                    fire.Tick(1 / 30f);
+                    if (w[0].Contains("rake")) fire.Rake(to, 0, 1 / 30f);
+                    if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
+                }
+            }
             var lantern = GameObject.Find("Lantern light");
             lantern.GetComponent<Light>().enabled = N(1) >= 24;
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24);

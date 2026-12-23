@@ -18,7 +18,7 @@ def bark():
     # The scan was taken of an old red pine: less orange, greyer where rain runs, a little green low in the cracks.
     g = c.mean(-1, keepdims=True); c = g + (c - g) * .55; c = mix(c, g * np.array((.96, .92, .84)) * 1.15, np.clip(.35 + .3 * noise(rng, shape, 60, 25), 0, .8)); h = source('pine_bark', 'Displacement')[..., 0]
     low = ease(.5, .25, (h - h.min()) / np.ptp(h)); c = mix(c, np.array((.055, .06, .03)), low * np.clip(.25 + .3 * noise(rng, shape, 50, 50), 0, .5)); c *= (.55 + .45 * a)
-    save('log_d.jpg', srgb(c * 1.12)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3)))
+    save('log_d.jpg', srgb(c * 1.12)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
 
 def sawn():
     """Four ends of 1024: growth rings, heart, checks from drying, the marks of the saw, and the bark's own ring at the rim."""
@@ -58,6 +58,13 @@ def sawn():
         b = (slice(k // 2 * N, k // 2 * N + N), slice(k % 2 * N, k % 2 * N + N)); sheet[0][b] = srgb(c); sheet[1][b] = bumps(h, (MM, MM)); sheet[2][b] = np.stack([1 - .85 * blur(deep, 1.5, 1.5) - .25 * isbark, np.clip(.2 - .1 * grey - .03 * late - .1 * deep + (.4 * wet if k == 2 else 0), .03, 1), r], -1)
     save('rings_d.jpg', sheet[0]); save('rings_n.jpg', sheet[1]); save('rings_m.png', mask(np.clip(sheet[2][..., 0], 0, 1), sheet[2][..., 1]))
 
+def charred():
+    """What Heat.hlsl lays over burning wood, 20 cm: red the checks between the blocks, green where ash stays, blue and alpha the slope across and along the wood."""
+    N = 1024; mm = 200 / N; rng = np.random.default_rng(23); n = lambda *r: noise(rng, (N, N), *r)
+    _, big, own = cells(rng, N, 14, 9, 200); _, small, _ = cells(rng, N, 30, 24, 200); wide = .55 + .5 * np.clip(n(60, 60), -.8, 2); crack = np.exp(-(big / wide) ** 2); fine = np.exp(-(small / .28) ** 2) * ease(-.2, .8, n(70, 70))
+    h = 1.5 * (1 - np.exp(-big / 1.6)) - 1.1 * crack - .4 * fine + .5 * (own - .5) * (1 - crack) + .10 * n(26, 1.2) + .05 * n(1.5, 1.5)
+    ash = np.clip(.42 + .30 * n(90, 60) + .12 * n(14, 9) + .10 * n(9, 1.6) + .30 * np.exp(-((big - 1.1) / .8) ** 2) + .5 * (own - .5), 0, 1) * (1 - crack); s = bumps(h, (mm, mm)); save('char.png', np.stack([np.clip(crack + .55 * fine, 0, 1), ash, s[..., 0], s[..., 1]], -1))
+
 def torn():
     """Where the wedge has run through: fibres along the wood, the year's rings as stripes, steps where a layer tore off, and one knot."""
     N = 2048; mm = SPLIT * 1000 / N; rng = np.random.default_rng(17); n = lambda *r: noise(rng, (N, N), *r); y, x = np.mgrid[0:N, 0:N] / N
@@ -73,7 +80,7 @@ def torn():
     g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.15, .97, .74)), np.clip(.45 + .14 * along(n(120, 30), 1), 0, .9)); c = mix(c, c * .5, np.clip(.16 * n(40, 22) + .1 * n(9, 5) + .04, 0, .5)); gap = ease(1.9, 2.7, along(n(120, 1.1), 1)); c = mix(c, np.array((.05, .03, .018)), gap * .8); h -= 1.2 * gap
     for kx, ky, kr in knot:
         dx, dy = (x - kx + .5) % 1 - .5, (y - ky + .5) % 1 - .5; e = np.hypot(dx, dy * .62) / kr * (1 + .06 * n(14, 14)); w = ease(1.05, .92, e); rr = .5 + .5 * np.sin(e * 24); kc = mix(np.broadcast_to(np.array((.24, .115, .045)), (N, N, 3)), np.array((.12, .05, .02)), rr); c = mix(c, kc, w); c = mix(c, np.array((.03, .018, .01)), np.exp(-((e - 1) / .07) ** 2) * .85); h = h * (1 - w) + w * (1.6 - e * 1.2 + .12 * rr)
-    save('split_d.jpg', srgb(c)); save('split_n.jpg', bumps(h * .8, (mm, mm))); save('split_m.png', mask(np.clip(1 - .35 * lip - .6 * gap, 0, 1), np.clip(.17 + .04 * fibre - .08 * lip + .1 * late, .04, .5)))
+    save('split_d.jpg', srgb(c)); save('split_n.jpg', bumps(h * .8, (mm, mm))); save('split_m.png', mask(np.clip(1 - .35 * lip - .6 * gap, 0, 1), np.clip(.17 + .04 * fibre - .08 * lip + .1 * late, .04, .5), np.clip((h - np.percentile(h, 1)) / (np.percentile(h, 99) - np.percentile(h, 1)), 0, 1)))
     return h
 
 def scarred():
@@ -89,7 +96,7 @@ def poles():
     d, n, a, r = (source('rough_wood', k)[..., :3] for k in ('Diffuse', 'nor_gl', 'AO', 'Rough')); rng = np.random.default_rng(5); c = linear(d); m = c.mean((0, 1)); g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.12, .97, .78)), .5); c = mix(c, np.array((.085, .055, .035)), ease(.6, 1.5, noise(rng, c.shape[:2], 130, 40)) * .7)
     save('pole_d.jpg', srgb(c * 1.05)); save('pole_n.jpg', n); save('pole_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .6, .04, .4)))
 
-if 'pictures' in args: bark(); sawn(); scarred(); poles(); print('WOOD PICTURES', flush=True)
+if 'pictures' in args: bark(); charred(); sawn(); scarred(); poles(); print('WOOD PICTURES', flush=True)
 H = torn()
 
 # ---------------------------------------------------------------- shapes

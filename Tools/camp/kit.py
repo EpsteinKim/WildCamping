@@ -36,7 +36,14 @@ def bumps(h, mm):
 def over(n, m):
     """One normal picture laid on another."""
     a, b = n[..., :3] * 2 - 1, m[..., :3] * 2 - 1; c = np.stack([a[..., 0] + b[..., 0], a[..., 1] + b[..., 1], a[..., 2] * b[..., 2]], -1); return c / np.linalg.norm(c, axis=-1, keepdims=True) * .5 + .5
-def mask(occlusion, smooth): z = np.zeros_like(smooth); return np.stack([z, np.broadcast_to(occlusion, smooth.shape), z, smooth], -1)
+def mask(occlusion, smooth, high=0): z = np.zeros_like(smooth); return np.stack([z, np.broadcast_to(occlusion, smooth.shape), z + high, smooth], -1)
+def cells(rng, N, nx, ny, size, jitter=.8):
+    """A repeating mosaic, `size` across: distance to the nearest seed, distance to the seam beside it, a number 0..1 for each piece."""
+    at = rng.random((ny, nx, 2)) * jitter + (1 - jitter) / 2; own = rng.random((ny, nx)); y, x = (np.mgrid[0:N, 0:N] + .5) / N; x, y = x * nx, y * ny; i, j = np.floor(x).astype(int), np.floor(y).astype(int); one = np.full((N, N), 9e9); two = one.copy(); who = np.zeros((N, N))
+    for dj in range(-2, 3):
+        for di in range(-2, 3):
+            s = at[(j + dj) % ny, (i + di) % nx]; d = np.hypot((i + di + s[..., 0] - x) / nx, (j + dj + s[..., 1] - y) / ny) * size; near = d < one; two = np.where(near, one, np.minimum(two, d)); who = np.where(near, own[(j + dj) % ny, (i + di) % nx], who); one = np.where(near, d, one)
+    return one, (two - one) / 2, who
 def seamless(a, wide):
     """A cut-out that repeats: near an edge it fades into itself taken from the other half, along a ragged line."""
     rng = np.random.default_rng(1); h, w = a.shape[:2]; tear = noise(rng, (h, w), 9, 9) * .16
@@ -79,7 +86,7 @@ def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
 def thinned(o, name, n, keep=None):
     """`keep`: weights 0..1 per vertex, 1 for what must not be thinned."""
     c = copy(o, name); m = c.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n / tris(c)); m.delimit = {'SEAM', 'MATERIAL', 'UV'}
-    only(c); bpy.ops.object.modifier_apply(modifier='d'); return c
+    only(c); bpy.ops.object.modifier_apply(modifier='d'); b = bmesh.new(); b.from_mesh(c.data); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(c.data); b.free(); return c
 def tube(path, radii, sides, mat, end=None, tile=.3, round_=1, rough=0, seed=0, caps=True, flat=(1, 1), start=0):
     """A swept bar. radii: a number or one per point. The picture goes round `round_` times and once every `tile` metres along."""
     P = np.array([tuple(p) for p in path], float); n = len(P); R = np.broadcast_to(np.asarray(radii, float), (n,)); V, F, U, I = [], [], [], []
@@ -113,7 +120,9 @@ def branch(points, r0, r1, seed, sides=14, knots=4, mat='pole', end='split', rou
 shown = []
 def export(name, lods):
     """The models from near to far, already made."""
-    for i, o in enumerate(lods): o.name = o.data.name = f'{name}_LOD{i}'
+    for i, o in enumerate(lods):
+        o.name = o.data.name = f'{name}_LOD{i}'
+        for p in o.data.polygons: p.use_smooth = o.data.materials[p.material_index].name.split('.')[0] != 'rings'   # the saw leaves a plane: no light bends round its rim
     b = np.array([v.co[:] for v in lods[0].data.vertices]); print('CAMP', name, [tris(o) for o in lods], b.min(0).round(3), b.max(0).round(3), [m.name for m in lods[0].data.materials], flush=True)
     only(*lods); bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
     for o in lods[1:]: o.hide_render = True

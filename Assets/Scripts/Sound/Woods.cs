@@ -9,16 +9,7 @@ public class Woods
 
     readonly List<Vector3>[] cells = new List<Vector3>[Side * Side];
 
-    static Woods last;
-    static Terrain of;
-    /// Counted once for everyone who asks.
-    public static Woods On(Terrain ground)
-    {
-        if (last == null || of != ground) (last, of) = (new Woods(ground), ground);
-        return last;
-    }
-
-    Woods(Terrain ground)
+    public Woods(Terrain ground)
     {
         for (int i = 0; i < cells.Length; i++) cells[i] = new List<Vector3>();
         var data = ground.terrainData;

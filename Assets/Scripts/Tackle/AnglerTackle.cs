@@ -353,7 +353,7 @@ public partial class Angler
         if (rods != null && rods.Length == 3 && rods.All(r => r))
         {
             models = rods.Select(r => { var m = Instantiate(r, rod); m.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity); m.gameObject.SetActive(false); return m; }).ToArray();
-            foreach (var m in models) Bounce.On(m); // lit as the hand that holds them
+            Bounce.On(models[2].spool); // as the old fly reel
         }
         if (Nymph) LookNymph(); else Tie(Pattern); // a journey taken up tied it above, before there was a fly to look at
         Dress();

@@ -293,7 +293,7 @@ public static partial class SoundCheck
             }
 
             // --- the hours round the first day's rain, in a wood, and a night there
-            var woods = Woods.On(ground);
+            var woods = new Woods(ground);
             var wood = home; float dense = 0;
             for (float x = -1900; x < 1900; x += 60) for (float z = -1900; z < 1900; z += 60) { var p = new Vector3(x, 0, z); float y = High(p), d = woods.Density(p); if (y is > 2 and < 200 && d > dense && Ambience.Shore(p, out _) > 150) (dense, wood) = (d, p); }
             // By the clock of the wood: the rain reaches it later or earlier than the camp.

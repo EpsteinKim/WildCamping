@@ -91,9 +91,14 @@ public static class CampBuilder
             for (int j = -4; j <= 4; j++)
                 foreach (var hit in Physics.RaycastAll(bag.position + bag.rotation * new Vector3(i * 0.4f, 0, j * 0.25f) + Vector3.up * 0.5f, Vector3.down, 1.5f).OrderBy(h => h.distance))
                     if (!hit.collider.transform.IsChildOf(bag)) { on.Add(Quaternion.Inverse(bag.rotation) * (hit.point - bag.position)); break; }
-        if (on.Count < 27) throw new System.Exception("no ground under a bed at " + bag.position);
-        // The points lie on a grid about the middle, so each slope of the best plane comes out by itself.
-        float across = on.Sum(p => p.x * p.y) / on.Sum(p => p.x * p.x), along = on.Sum(p => p.z * p.y) / on.Sum(p => p.z * p.z);
+        if (on.Count < 27) Debug.LogWarning($"ground under only {on.Count} of 27 points of a bed at {bag.position}");
+        if (on.Count == 0) return;
+        // The best plane through what was found; level when that is too little to tell a slope.
+        float across = 0, along = 0;
+        var mid = on.Aggregate((p, q) => p + q) / on.Count;
+        float xx = on.Sum(p => (p.x - mid.x) * (p.x - mid.x)), zz = on.Sum(p => (p.z - mid.z) * (p.z - mid.z)), xz = on.Sum(p => (p.x - mid.x) * (p.z - mid.z));
+        float xy = on.Sum(p => (p.x - mid.x) * p.y), zy = on.Sum(p => (p.z - mid.z) * p.y), whole = xx * zz - xz * xz;
+        if (on.Count >= 9 && whole > 0.01f) (across, along) = ((xy * zz - zy * xz) / whole, (zy * xx - xy * xz) / whole);
         float high = on.Max(p => p.y - across * p.x - along * p.z);
         bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.02f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
     }

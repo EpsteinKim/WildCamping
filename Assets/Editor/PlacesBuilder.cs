@@ -745,6 +745,8 @@ public static class PlacesBuilder
             // Trodden to bare earth, narrow, as a mesh: the ground's paint has cells of 2 m. Up the mountain only the first metres are, then it is worn here and there, for feet spread where the ground is easy.
             var way = Enumerable.Range(0, line.Count).Select(i => { var p = Vector2.zero; int k = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j]; return p / k; }).ToList();
             way.Reverse();
+            // Behind a hump of the bank the path is lost from sight, so one more cairn stands on top.
+            if (name == "falls") cairns.Add(way.OrderBy(p => (p - new Vector2(932, -182)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
             if (name != "boat") Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {
@@ -810,7 +812,7 @@ public static class PlacesBuilder
         foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")))
         {
             var mesh = path.sharedMesh;
-            mesh.vertices = mesh.vertices.Select(v => On(new Vector2(v.x, v.z), path.name == "path" ? 0.03f : 0.12f)).ToArray();
+            mesh.vertices = mesh.vertices.Select(v => On(new Vector2(v.x, v.z), path.name == "path" ? 0.05f : 0.12f)).ToArray();
             mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Gravel(v); return new Color(c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f), g, 0, 0); }).ToArray();
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -844,7 +846,8 @@ public static class PlacesBuilder
                 {
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
                     float half = 0.2f + 0.3f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
-                    float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 2.5f); // begins and ends in the grass, not with a cut
+                    half = Mathf.Max(half, Mathf.Lerp(0.6f, 0.2f, i / 25f)); // widest where it leaves the fire: there one has to see it
+                    float here = Mathf.Clamp01(Mathf.Min(i + 1.5f, way.Count - 1 - i) / 2.5f); // begins and ends in the grass, not with a cut
                     float gap = i is > 20 and < 200 ? Mathf.Clamp01(3.5f - Mathf.Abs((i - Cairn) % CairnsApart - (CairnsApart - 4))) : 0; // six metres or so before every cairn but the first
                     for (int a = 0; a < across; a++)
                     {
@@ -862,7 +865,7 @@ public static class PlacesBuilder
                 return s.Save($"path_{name.Replace(' ', '_')}_{parts}_{every}");
             }
             // From afar the ground is drawn coarser than it is; there the strip lies higher so as not to drown in it.
-            StreamBuilder.Levels(part, (0.35f, new[] { StreamBuilder.Put(part, "path", Strip(1, 0.03f, true), dirt, false) }), (0.03f, new[] { StreamBuilder.Put(part, "far path", Strip(3, 0.12f, false), dirt, false) }));
+            StreamBuilder.Levels(part, (0.35f, new[] { StreamBuilder.Put(part, "path", Strip(1, 0.05f, true), dirt, false) }), (0.03f, new[] { StreamBuilder.Put(part, "far path", Strip(3, 0.12f, false), dirt, false) }));
             parts++;
             if (to == way.Count - 1) break;
         }

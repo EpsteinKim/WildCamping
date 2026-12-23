@@ -21,8 +21,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 n = normalize(input.tangentToWorld[2]);
     // In a meadow bare dark earth, and at the rim grass lying flat and dead.
-    float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(0.95, 0.76, 0.46);
-    float3 soil = lerp(straw, surfaceData.baseColor * 0.5, smoothstep(0.35, 0.62, trod + (earth - 0.25) * 0.6));
+    float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(1.15, 0.9, 0.5);
+    float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);

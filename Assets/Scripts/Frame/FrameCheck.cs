@@ -130,6 +130,22 @@ public static class FrameCheck
             Application.Quit();
         }
 
+        /// Put against the face of a stone, the eye is drawn further back, and stands where it was put once the picture is done.
+        IEnumerator AtAStone()
+        {
+            var from = Eye.position;
+            var stone = FindObjectsByType<MeshCollider>().Where(c => c.name.StartsWith("rock") && !c.convex).OrderBy(c => (c.bounds.center - from).sqrMagnitude).First();
+            var way = (stone.bounds.center - from).normalized;
+            if (!stone.Raycast(new Ray(from, way), out var hit, 500)) { Log("WRONG no face on " + stone.name); yield break; }
+            Vector3 rest = Eye.localPosition, put = hit.point - way * 0.05f, drawn = default;
+            void Note(ScriptableRenderContext context, Camera cam) { if (cam == Camera.main) drawn = cam.transform.position; }
+            RenderPipelineManager.beginCameraRendering += Note;
+            Eye.position = put; yield return null; yield return null;
+            RenderPipelineManager.beginCameraRendering -= Note;
+            Expect((drawn - put).magnitude is > 0.02f and < 0.5f && (Eye.position - put).magnitude < 0.001f, $"at a stone the eye is drawn {(drawn - put).magnitude:0.000} m back and returns to {(Eye.position - put).magnitude:0.0000} m from its place");
+            Eye.localPosition = rest;
+        }
+
         IEnumerator First()
         {
             yield return Wait(6);
@@ -139,6 +155,7 @@ public static class FrameCheck
             ExpectPlaying("after a new journey");
             yield return Shot("02-play");
             var home = Player.transform.position;
+            yield return AtAStone();
 
             yield return Press(Key.Escape);
             yield return Wait(0.8f);

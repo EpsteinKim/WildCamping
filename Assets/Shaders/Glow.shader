@@ -66,13 +66,16 @@ Shader "Hidden/WildCamping/Glow"
             HLSLPROGRAM
             #pragma vertex BoxVert
             #pragma fragment EdgeFrag
-            float4 _GlowBox; // of all the shapes in the picture, from -1 to 1, y upwards
+            #define ACROSS 32 // as in GlowPass
+            #define DOWN 18
+            float _GlowCells[ACROSS * DOWN]; // where the picture has shapes, y upwards
             Varyings BoxVert(uint id : SV_VertexID)
             {
                 static const float2 Corners[6] = { float2(0, 0), float2(1, 0), float2(1, 1), float2(0, 0), float2(1, 1), float2(0, 1) };
                 Varyings o;
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                float2 p = clamp(lerp(_GlowBox.xy, _GlowBox.zw, Corners[id]), -1, 1);
+                uint cell = (uint)_GlowCells[id / 6];
+                float2 p = (float2(cell % ACROSS, cell / ACROSS) + Corners[id % 6]) / float2(ACROSS, DOWN) * 2 - 1;
                 o.positionCS = float4(p.x, p.y * _ProjectionParams.x, UNITY_RAW_FAR_CLIP_VALUE, 1);
                 return o;
             }

@@ -1,20 +1,18 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Short words on screen for every feature: news goes first for a moment, then what a key would do. A first-time explanation has a line of its own,
-/// kept long enough to be read; news that comes meanwhile shows above it instead of wiping it. Draws only while there is something to read, because an idle OnGUI still costs each frame.
+/// Short words on screen for every feature, never two at once: news goes first for a moment, then what a key would do. A first-time explanation is kept long enough to be read;
+/// what comes meanwhile covers it and does not wipe it. Draws only while there is something to read, because an idle OnGUI still costs each frame.
 public class Hint : MonoBehaviour
 {
     static Hint self;
-    string note = "", offer = "", lesson = "";
-    float noteAge = 99, offerAge = 99, shown, lessonAge = 99, lessonLife;
-    GUIStyle style;
-    readonly GUIContent measured = new();
+    string note = "", offer = "", lesson = "", offered = "";
+    float noteAge = 99, offerAge = 99, offerFor, lessonAge = 99, lessonLife, covered, news, key, taught; // the last three: how much is seen of each
 
-    const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving, how far apart two come that answer nothing the player did
-    static float busyUntil, free; // free: a clock that stands still while the hands are full, so that no fight uses up the wait
+    const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5, Known = 6; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving, how far apart two come that answer nothing the player did, how long an offer goes before an explanation
+    static float now, busyUntil, free; // free: a clock that stands still while the hands are full, so that no fight uses up the wait
     /// The hands are full (a bite, a fight, a fish being lifted): call every frame it holds. Explanations that wait (Once) wait for it to end.
-    public static void Hold() => busyUntil = Time.unscaledTime + 0.25f;
+    public static void Hold() => busyUntil = now + 0.25f;
 
     static readonly Queue<(string key, string text, float since)> waiting = new();
     static List<string> told = new(); // the first-time words this journey has had, by key
@@ -27,7 +25,7 @@ public class Hint : MonoBehaviour
     /// Something happened: shown for a few seconds.
     public static void Say(string text) { Shown?.Invoke(text); Self.note = text; Self.noteAge = 0; Self.enabled = true; }
 
-    /// Explains something now, on its own line, for as long as it takes to read: a few seconds and a little more for every word.
+    /// Explains something now, for as long as it takes to read: a few seconds and a little more for every word.
     public static void Explain(string text) { Shown?.Invoke(text); Self.lesson = text; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
@@ -37,7 +35,7 @@ public class Hint : MonoBehaviour
     {
         if (!self || !self.Reading || !self.lesson.StartsWith(start)) return;
         if (key != null && self.lessonAge < Early) told.Remove(key);
-        self.lessonAge = Mathf.Max(self.lessonAge, self.lessonLife - 0.5f);
+        self.lessonAge = self.lessonLife;
     }
 
     /// What a key would do right now: call every frame it applies.
@@ -73,52 +71,77 @@ public class Hint : MonoBehaviour
 
     void Awake() => useGUILayout = false; // nothing here is laid out: half the calls and none of their garbage
 
-    void Update()
+    void Update() { if (Time.timeScale != 0) Tick(Time.unscaledDeltaTime); }
+
+    /// One line at a time: news for a moment, then what a key does, once it has come up or changed; then the explanation, whose time stands still while it is covered.
+    bool Offers => offerAge < 0.3f;
+    bool News => noteAge < (Offers || Reading ? Early : Stays);
+    bool Key => Offers && (offerFor < Known || !Reading);
+    bool Lesson => Reading && !News && !Key;
+
+    /// Also called by the checks, which have no frames.
+    public void Tick(float dt)
     {
-        if (Time.timeScale == 0) return;
-        noteAge += Time.unscaledDeltaTime;
-        offerAge += Time.unscaledDeltaTime;
-        lessonAge += Time.unscaledDeltaTime;
-        bool busy = Time.unscaledTime < busyUntil;
-        if (!busy) free += Time.unscaledDeltaTime;
+        now += dt;
+        bool busy = now < busyUntil;
+        noteAge += dt;
+        offerAge += dt;
+        offerFor = !Offers || offer != offered ? 0 : offerFor + dt;
+        offered = offer;
+        // The first moment always counts: words covered from the start would seem to begin again and again.
+        if (Lesson || lessonAge < 0.1f || !Reading) (lessonAge, covered) = (lessonAge + dt, 0);
+        else if ((covered += dt) > Waits) lessonAge = lessonLife;
+        if (!busy) free += dt;
         while (waiting.TryPeek(out var old) && free - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
-        bool offers = offerAge < 0.3f;
-        // An offer takes the line over once the news has been read; the rest of the news is not repeated.
-        if (offers && noteAge is > Early and < Stays - 1) noteAge = Stays - 1;
-        shown = Mathf.MoveTowards(shown, offers && noteAge > Stays - 0.5f ? 1 : 0, Time.unscaledDeltaTime * 4);
-        // Explanations have a line of their own: one waits only for the one before it and a moment after news, not for a key's words,
-        // which may stand there as long as the angler does (beside the rod laid in its rest).
+        // Read already, it is not repeated when the offer or the explanation goes.
+        if ((Offers || Reading) && noteAge is > Early and < Stays) noteAge = Stays;
+        Ease(ref news, News && noteAge < Stays - 0.5f);
+        Ease(ref key, Key);
+        Ease(ref taught, Lesson && lessonAge < lessonLife - 0.5f);
+        void Ease(ref float shown, bool on) => shown = Mathf.MoveTowards(shown, on && Mathf.Max(news, key, taught) is var most && (most == 0 || most == shown) ? 1 : 0, dt * 5);
         // Waiting ones answer nothing just done: they keep apart from the news and from the explanation before, and wait while the hands are full.
         if (noteAge > Apart && lessonAge > lessonLife + Apart && !busy && waiting.TryDequeue(out var next)) Explain(next.text);
-        if (noteAge > Stays && !offers && !Reading && shown == 0 && waiting.Count == 0) enabled = false;
+        if (noteAge > Stays && !Offers && !Reading && news + key + taught == 0 && waiting.Count == 0) enabled = false;
     }
 
     void OnGUI()
     {
         if (Event.current.type != EventType.Repaint || Time.timeScale == 0) return;
-        style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = Resources.Load<Font>("GowunBatang") };
-        style.fontSize = Screen.height / 38;
-        float news = Reading ? 0.77f : 0.84f; // above the explanation while one is read
-        Line(Controls.Words(lesson), Mathf.Clamp01((lessonLife - lessonAge) * 2) * Mathf.Clamp01(lessonAge * 4), 0.84f);
-        Line(Controls.Words(offer), shown, news);
-        Line(Controls.Words(note), Mathf.Clamp01((Stays - noteAge) * 2) * (1 - shown), news);
+        Ink.Begin(Screen.width, Screen.height);
+        Draw(Screen.width, Screen.height);
+        Ink.End();
     }
 
-    void Line(string text, float alpha, float height)
+    /// The middle of the line, as a share of the height.
+    public const float Line = 0.87f;
+
+    /// Between Ink.Begin and Ink.End.
+    public void Draw(float wide, float high)
     {
-        if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
-        measured.text = text;
-        Ink.Begin(Screen.width, Screen.height);
-        Ink.Back(new Vector2(Screen.width / 2f, Screen.height * (height + 0.03f)), Mathf.Min(style.CalcSize(measured).x, Screen.width * 0.98f), style.fontSize * 1.6f, alpha * 0.55f);
-        Ink.End();
-        var at = new Rect(0, Screen.height * height, Screen.width, Screen.height * 0.06f);
-        // Dark on every side, so the thin strokes hold on sunlit pebbles too.
-        float edge = Screen.height / 720f;
-        GUI.color = new Color(0.03f, 0.025f, 0.02f, alpha * 0.4f);
-        for (int x = -1; x <= 1; x++)
-            for (int y = -1; y <= 1; y++)
-                GUI.Label(new Rect(at.x + x * edge, at.y + (y + 0.5f) * edge, at.width, at.height), text, style);
-        GUI.color = new Color(1, 0.98f, 0.94f, alpha);
-        GUI.Label(at, text, style);
+        Say_(note, news);
+        Say_(offer, key);
+        Say_(lesson, taught);
+        void Say_(string text, float alpha)
+        {
+            if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
+            text = Controls.Words(text);
+            float size = high / 38;
+            int cut = Ink.Wide(text, size) > wide * 0.94f ? Middle(text) : 0;
+            if (cut > 0) { Row(text[..cut], -0.75f); Row(text[(cut + 1)..], 0.75f); } else Row(text, 0);
+            void Row(string words, float down)
+            {
+                var at = new Vector2(wide / 2, high * Line + down * size);
+                Ink.Back(at, Ink.Wide(words, size), size * 1.6f, alpha * 0.55f);
+                Ink.Text(words, at, size, new Color(1, 0.98f, 0.94f, alpha), 0.5f);
+            }
+        }
+    }
+
+    /// The space nearest to the middle, where words too wide for the screen are parted.
+    static int Middle(string text)
+    {
+        int best = 0;
+        for (int i = 1; i < text.Length - 1; i++) if (text[i] == ' ' && Mathf.Abs(i - text.Length / 2) < Mathf.Abs(best - text.Length / 2)) best = i;
+        return best;
     }
 }

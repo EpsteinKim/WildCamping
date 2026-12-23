@@ -8,7 +8,7 @@ import numpy as np
 SHEETS = {
     'spruce': (4.0, {'bough0': (0, .75, .5, .25), 'bough1': (.5, .75, .5, .25), 'bough2': (0, .5, .5, .25), 'curtain0': (.5, .5, .5, .25),
                      'curtain1': (0, .25, .5, .25), 'dead0': (.5, .25, .5, .25), 'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'dead1': (.75, 0, .25, .25)}),
-    'leafy': (2.4, {f'alder{k}': (k % 3 / 3, k // 3 / 2, 1 / 3, .5) for k in range(6)}),
+    'leafy': (2.4, {**{f'alder{k}': (k / 3, .5, 1 / 3, .5) for k in range(3)}, **{f'tip{k}': (k % 6 / 6, k // 6 / 4, 1 / 6, .25) for k in range(12)}}),  # whole sprays for the farther levels, tips for the nearest
 }
 
 import bpy
@@ -146,7 +146,7 @@ for name, (l, b, w, h) in tiles.items():
         needles((x + .01, mid), 0, w * .92, .02, 1.05)
         for t in np.arange(.06, .8, .055):
             for s in (1, -1): sprig((x + w * t, mid), s * U(.75, 1.05), h * .40 * (1 - t) * U(.7, 1.1) + .07, U(-.02, .02), .95)
-    elif name.startswith('alder'): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .066, .74, .036, .9)
+    elif name.startswith(('alder', 'tip')): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .066, .74, .036, .9)
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
 PICS = {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}

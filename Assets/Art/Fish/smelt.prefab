@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.54
   kind: smelt
+  belly: {x: 0.044852257, y: -0.064075366, z: 0.06707531}
+  tail: {x: 0.019613057, y: -0.031178229, z: 0.034854773}
 --- !u!1001 &373201585229758647
 PrefabInstance:
   m_ObjectHideFlags: 0

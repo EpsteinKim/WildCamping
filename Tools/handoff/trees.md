@@ -36,5 +36,16 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 - `StreamBuilder.Alders` plants them; `TreeCheck.Eyes` looks at them by number ("name hour alder 60 40": from 40 m at the 60th). The sky's light on their leaves is no longer raised in `Wind.hlsl` but lowered from behind (`Forest.Thin`): they glowed at dusk and by night.
 - No free scan of an alder, willow or birch was found (Poly Haven, ambientCG).
 - `Tools/check_asset.py ... near` does not pass: far levels under 5 px/cm and the leaves' round normals are meant; 188 edges in LOD0's branches where decimation folds faces are not mended and cannot be seen.
-- Verdict of another agent after five rounds (photographs beside renders): 190 m passes, 6 m and 40 m fail. Oddest: clumps of leaves lit each for itself, black ones among bright ones; leaves lie on their cards in one direction, feathery outlines; bark black at noon and shining after sunset. Next to try: LOD0 with three times as many sprays of half the size (it has 11k triangles, the firs it replaces had 55k), then the bark's colour and smoothness. The stems need no other source.
-- Not looked at after the change of the leaves' normals (`Wind.hlsl`) and anisotropy 4: firs, grass and reeds at night and by the fire. No frame times measured.
+- LOD0 has 1680 sprays of half the size since 9540cb31. Overdraw from 6 m, cards on a covered pixel: 5.4 / 7.1 / 5.4 before, 7.0 / 8.6 / 7.1 now (95 %: 18 / 25 / 18); leaves really there 2.3 / 2.9 / 2.4; the crown covers some 22 % of the screen.
+- Verdict of another agent after seven rounds (photographs beside renders): 190 m passed earlier, 40 m passes barely at noon and fails in the evening, 6 m fails: leaves like round paper, no veins and no difference between their sides; bark nearly black at noon. Not to be turned further without a scan of a broadleaf tree.
+
+## Firs from a model (2026-12-23)
+- Trunk with its foot, dead branches, and place, length and bend of the living branches come from Poly Haven fir_tree_01 and fir_sapling_medium; where the model has no branch a script puts one (model's own: 122 of 239, 52 of 188, 72 of 138). Needles are the old cards. `make_wood.py fir_a,fir_b,fir_c`, then `make_fir_cards.py`.
+- Triangles LOD0 / 1 / 2 / shadow: fir_a 8066 3287 951 487, fir_b 8079 3115 764 399, fir_c 5332 2095 588 311; before 7628 3262 960 488, 5388 2582 688 376, 5256 2054 602 340.
+- `Assets/Art/Trees/needles.asset` is the light profile of needles, without mirror; `Forest.ListNeedles` puts it on the scene's volume. A profile missing there makes needles purple.
+- Verdict: 40 m and more passes. 5 m fails: sprays are flat plates seen close; bark streaked lengthwise where a real one has small scales; every tall fir has the same boot-shaped foot, cut off sharply by bare ground. Next: needles as short modelled twigs within some 8 m, a second trunk, litter around the foot (GroundCover). The ribs under the lowest boughs were thinned after that verdict.
+- `check_asset.py near` does not pass: fir_a 3.8 px/cm at LOD0, some folded edges in the thinned trunk.
+
+## Night (2026-12-23)
+- Firs, grass and reeds looked at under the full moon, firs, an alder and grass by the fire (no reeds stand near it), after the change of normals: nothing glows or turns black. Pictures: Logs/trees/16, 17, 20, 21.
+- Two faults of `TreeCheck.Eyes`, not of the game: a night picture right after a day one has white lamps on the ridges (take the night first), and reeds seen from far leave their cards in the next picture, black or pale.

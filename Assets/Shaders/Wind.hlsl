@@ -100,5 +100,13 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
+#elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_ALPHATEST_ON)
+// Bark: half of the light on the shaded side of a trunk comes back from the ground and the leaves around it, which the sky's light knows nothing of. Without it trunks were charcoal at noon.
+void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+{
+    GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+    builtinData.bakeDiffuseLighting *= 2;
+}
+#define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif
 #endif

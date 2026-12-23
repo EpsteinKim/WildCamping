@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.85
   kind: eel
+  belly: {x: 0.019628296, y: -0.02387665, z: 0.02306323}
+  tail: {x: 0.011535659, y: -0.017885782, z: 0.020816725}
 --- !u!1001 &5003137631825430631
 PrefabInstance:
   m_ObjectHideFlags: 0

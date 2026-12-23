@@ -66,6 +66,7 @@ public static class HandsCheck
         angler.bot = true;
         Object.FindAnyObjectByType<Wildlife>().Begin();
         angler.rods = RodBuilder.Ways.Select(w => UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray(); // however old the saved scene is
+        angler.fishes = fishes ??= BodyBuilder.Fishes(); // likewise, with their girths
         Call(angler, "Start");
         if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
@@ -83,6 +84,7 @@ public static class HandsCheck
     }
 
     static bool made;
+    static Fish[] fishes;
 
     static void Take(Tackle way)
     {
@@ -382,6 +384,24 @@ public static class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void MoveFly() => Move(Tackle.Fly);
+
+    /// Every 0.1 s from the throw to the first turns of the handle.
+    static void Throw()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+            Run(() =>
+            {
+                Take(way);
+                Step(1.5f);
+                angler.Hold = true; Step(1.3f);
+                angler.Hold = false;
+                for (int i = 0; i < 30; i++) { angler.Reel = i >= 23; Step(0.1f); Seen(Eyes); }
+                angler.Reel = false;
+                Sheet("throw-" + way.ToString().ToLower());
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
 
     static void Move(Tackle way)
     {
@@ -779,6 +799,17 @@ public static class HandsCheck
         for (int i = 0; i < 11; i++) { Step(0.1f); Seen(); }
         Sheet(size + "kept");
     }
+
+    /// Fish of all sizes as they lie in the hands: from the eye, the belly and the tail close, and the belly from the other side.
+    static void Catch() => Run(() =>
+    {
+        foreach (var (kind, kg) in new[] { ("피라미", 0.03f), ("붕어", 0.3f), ("붕어", 0.7f), ("무지개송어", 0.7f), ("잉어", 2.8f) })
+        {
+            Land(kind, kg); Step(3.5f);
+            Seen(); Near(angler.Cradle, null, 24); Near(angler.InArms ? angler.Stem.position : angler.Mouth, null, 24); Near(angler.Cradle, new Vector3(-0.1f, 0.1f, 0.42f), 32);
+        }
+        Sheet("catch");
+    });
 
     static void Small() => Run(() => Landing("무지개송어", 0.7f));
     static void Eel() => Run(() => Landing(Species.Eel, 0.6f));

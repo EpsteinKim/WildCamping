@@ -59,7 +59,6 @@ public partial class Angler : MonoBehaviour
     /// Down at the water, letting a fish go: the left hand lies under the middle of it and opens from 0 to 1.
     public bool Kneeling => letting >= 0;
     public Vector3 Cradle { get; private set; }
-    public float Girth => fish.Length * 0.085f;
     public float Opened { get; private set; }
     /// Too heavy to hang from the fingers: it lies across both arms, the right hand round the stem of the tail, and the rod leans in the crook of that arm.
     public const float Heavy = 1.5f;
@@ -88,7 +87,9 @@ public partial class Angler : MonoBehaviour
     float keeping, risen;
     Vector3 keptOff; // from its place in the hands, when it was kept
     const float Hookless = Down + 0.35f, KeepSeconds = 0.8f;
-    public float StemThick => fish.Length * 0.03f;
+    /// The caught fish at the belly and at the root of its tail, metres: half its width, its lowest and its highest point from the line it is measured on.
+    public Vector3 BellySize => fish.belly * fish.Length;
+    public Vector3 TailSize => fish.tail * fish.Length;
 
     /// For sound: a cast left the rod, with 0..1 of full power.
     public event System.Action<float> Threw;

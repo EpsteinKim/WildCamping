@@ -29,15 +29,41 @@ public static class Grips
         Made(new(-0.0873f, 0.0745f, -0.0639f), new(0.8774f, 0.0229f, 0.4792f), new(0f, 0.9989f, -0.0478f), new(0.719f, -0.563f, 0.407f), 0f, 4f, 1.7f, 0.9f, -6.5f, 12.6f, 28f, 6.4f, 4.9f, 23.3f, 12.6f, 15.8f, 23.3f, 16.5f, 23f, 21.9f, 13.7f, 18.8f, 18.8f, 7.6f)
     };
 
-    public static void Fist(HandPose to, int side, float radius)
+    /// The open hand under a fish, by half its width at the belly: +z along it on the index finger's side, its lowest point at the origin, the back of the hand at +y.
+    static readonly float[] widths = { 0.0075f, 0.013f, 0.017f, 0.022f, 0.042f, 0.062f };
+    static readonly HandPose[] palms =
+    {
+        Made(new(-0.0445f, 0.0493f, -0.047f), new(0.8913f, -0.4509f, 0.0477f), new(0.451f, 0.871f, -0.1946f), new(0.671f, -0.623f, 0.403f), 0f, 2.9f, -1.8f, 1.1f, 2.4f, -9.6f, 19.1f, 31.6f, 66.2f, 84f, 44.8f, 72.9f, 93.5f, 51f, 77.9f, 83.4f, 44.9f, 81.2f, 76.2f, 40.3f),
+        Made(new(-0.0723f, 0.0307f, -0.0256f), new(0.9906f, -0.1297f, 0.0431f), new(0.1351f, 0.977f, -0.1649f), new(0.739f, -0.477f, 0.477f), 0f, 0.1f, 0.7f, 0.5f, -1.5f, 7.4f, 21.9f, -16.5f, 68.3f, 30.3f, 20.7f, 64.6f, 44.6f, 28.2f, 70.3f, 31.1f, 18.7f, 63.1f, 25.1f, 13.7f),
+        Made(new(-0.0719f, 0.025f, -0.0249f), new(0.9841f, -0.0787f, 0.1592f), new(0.1176f, 0.9604f, -0.2525f), new(0.639f, -0.553f, 0.535f), 0f, 0.4f, 4.3f, 0f, -2.7f, 8.9f, 24.3f, -17.9f, 61.6f, 23.7f, 10.8f, 67.5f, 20.1f, 16.6f, 72.8f, 13.2f, 10.7f, 67.3f, 14.6f, 7.3f),
+        Made(new(-0.076f, 0.0239f, -0.0386f), new(0.9938f, -0.0181f, 0.1101f), new(0.0353f, 0.9871f, -0.1563f), new(0.42f, -0.853f, 0.311f), 0f, 3.9f, 5.6f, -0.3f, -3.9f, -15.6f, 13.3f, -13.9f, 58.9f, 24.2f, 14.6f, 64.4f, 19.2f, 11.9f, 68.5f, 13.2f, 8.1f, 60.2f, 17.6f, 8.3f),
+        Made(new(-0.065f, 0.0337f, -0.021f), new(0.9901f, -0.0923f, 0.1061f), new(0.1251f, 0.9226f, -0.3649f), new(0.185f, -0.98f, 0.069f), 0f, 4.9f, 5.7f, -1.3f, -7.2f, -3.4f, 0.6f, -6.2f, 56.6f, 7.8f, 4.3f, 58.7f, 8.5f, 6.8f, 58f, 9.9f, 6.3f, 43f, 21.3f, 9.9f),
+        Made(new(-0.0774f, 0.0044f, 0.018f), new(0.9055f, 0.3936f, 0.1588f), new(-0.3477f, 0.9025f, -0.254f), new(0.52f, -0.853f, 0.052f), 0f, 2.4f, 4.6f, -0.7f, -4.4f, -44.5f, 33.5f, 15.7f, 66.5f, 1.4f, 3.4f, 70.2f, 0.9f, 4.8f, 72.9f, 0f, -1.1f, 67.2f, 0.3f, 0.8f)
+    };
+
+    /// The fist over the root of a tail, by half its height: +z towards the head, the fish's middle at the origin and its back 35 degrees round from +y, where the back of the hand looks.
+    static readonly float[] heights = { 0.02f, 0.033f, 0.046f };
+    static readonly HandPose[] tails =
+    {
+        Made(new(-0.0678f, 0.0226f, -0.0303f), new(0.9533f, 0.1121f, 0.2806f), new(-0.0071f, 0.9367f, -0.3501f), new(0.501f, -0.705f, 0.501f), 31.4f, 2.8f, -2.7f, 0.5f, 1.9f, -2.7f, 27.8f, 35.5f, 57.5f, 86.6f, 44.7f, 75.1f, 87.3f, 43.3f, 90.6f, 75.5f, 39.2f, 90.3f, 73.3f, 37.3f),
+        Made(new(-0.0698f, 0.0299f, -0.0772f), new(0.8897f, 0.1819f, 0.4188f), new(-0.0946f, 0.9708f, -0.2207f), new(0.605f, -0.713f, 0.356f), 29.8f, -4.7f, -5.4f, -5.6f, 0.1f, 12.9f, 21.6f, 34.4f, 28.3f, 84.6f, 43.8f, 46.2f, 81f, 42.1f, 63.4f, 72.1f, 34.8f, 79.9f, 54.1f, 27.9f),
+        Made(new(-0.0592f, 0.0526f, 0.0039f), new(0.9302f, 0.093f, 0.355f), new(-0.0492f, 0.9902f, -0.1307f), new(0.056f, -0.912f, 0.406f), -14.4f, -2.1f, -2.1f, -1f, 2.7f, 39f, -0.8f, -18.7f, 41.4f, 71.7f, 37.2f, 59.4f, 60.9f, 25.3f, 75.3f, 43.1f, 19.8f, 83.2f, 29f, 14f)
+    };
+
+    public static void Fist(HandPose to, int side, float radius) => Between(to, side, radii, fists, radius, true);
+    public static void Palm(HandPose to, int side, float wide) => Between(to, side, widths, palms, wide);
+    public static void Tail(HandPose to, int side, float high) => Between(to, side, heights, tails, high, true);
+
+    /// `grows`: beyond the largest the hand goes out with the thing.
+    static void Between(HandPose to, int side, float[] sizes, HandPose[] made, float size, bool grows = false)
     {
         int k = 0;
-        while (k < radii.Length - 2 && radius > radii[k + 1]) k++;
-        HandPose a = fists[k], b = fists[k + 1];
-        float t = Mathf.InverseLerp(radii[k], radii[k + 1], radius);
+        while (k < sizes.Length - 2 && size > sizes[k + 1]) k++;
+        HandPose a = made[k], b = made[k + 1];
+        float t = Mathf.InverseLerp(sizes[k], sizes[k + 1], size);
         to.Set(a, side);
         to.Fingers(a, b, t);
-        var wrist = Vector3.Lerp(a.Wrist, b.Wrist, t) + Vector3.up * Mathf.Max(0, radius - radii[^1]);
+        var wrist = Vector3.Lerp(a.Wrist, b.Wrist, t) + Vector3.up * (grows ? Mathf.Max(0, size - sizes[^1]) : 0);
         to.Wrist = new Vector3(wrist.x * side, wrist.y, wrist.z);
         to.Rotation = Quaternion.Slerp(to.Rotation, HandPose.Own(b.Rotation, side), t);
     }

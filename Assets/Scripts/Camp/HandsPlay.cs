@@ -108,7 +108,7 @@ public static partial class CampLifePlay
             if (how == Grasp.None) return;
             var fish = body.GetComponent<Fish>();
             var tail = body.position - body.forward * fish.Length;
-            float left = Finger(0, body.position, tail) - angler.Girth, right = Finger(1, body.position, tail) - angler.Girth;
+            float left = Finger(0, body.position, tail) - angler.BellySize.x, right = Finger(1, body.position, tail) - angler.TailSize.x;
             var rod = angler.Rod;
             float onRod = Finger(1, rod.position - rod.forward * 0.3f, rod.position + rod.forward * 0.6f);
             if (how == Grasp.Kept)

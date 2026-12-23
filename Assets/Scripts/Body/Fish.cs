@@ -9,6 +9,8 @@ public class Fish : MonoBehaviour
     public float lengthAtKg = 0.44f;
     /// The model's name (BodyBuilder sets it), for the way this kind swims; an older prefab is known by its name.
     public string kind;
+    /// Half its width, its lowest and highest point without the fins, in its own lengths: at the belly and at the root of the tail. BodyBuilder measures them.
+    public Vector3 belly = new(0.05f, -0.1f, 0.09f), tail = new(0.024f, -0.037f, 0.045f);
 
     /// How a kind swims: how many body waves run down it (in radians from gills to tail), how far the head and the tail swing (degrees a bone),
     /// how the swing grows along it, how fast it beats against a trout, and how much it glides between beats.

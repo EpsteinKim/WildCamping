@@ -140,14 +140,17 @@ public static class RodBuilder
             MirrorBuilder.AfterWater(x);
             return x;
         }
-        // Each rod's own thread and bands, as whipped: bottle green and gold, black and copper, chestnut and silver.
-        var (thread, trim) = way switch { "float" => (new Color(0.05f, 0.13f, 0.09f), new Color(0.86f, 0.62f, 0.28f)), "lure" => (new Color(0.07f, 0.07f, 0.075f), new Color(0.75f, 0.36f, 0.2f)), _ => (new Color(0.3f, 0.12f, 0.05f), new Color(0.8f, 0.8f, 0.78f)) };
+        // Each rod's own thread and bands, as whipped: bottle green and gold, black and copper, chestnut and silver. A shade lighter than the
+        // blank, as filmed, so that a wrap marks every guide down to the tip over dark water and stones.
+        var (thread, trim) = way switch { "float" => (new Color(0.1f, 0.24f, 0.17f), new Color(0.86f, 0.62f, 0.28f)), "lure" => (new Color(0.17f, 0.17f, 0.18f), new Color(0.75f, 0.36f, 0.2f)), _ => (new Color(0.5f, 0.24f, 0.1f), new Color(0.8f, 0.8f, 0.78f)) };
         var blank = way switch { "float" => new Color(0.75f, 0.85f, 0.82f), "lure" => Color.white, _ => new Color(1, 0.6f, 0.32f) };
         return new()
         {
             ["reel"] = Lit("reel_" + way, Color.white, 1, 1, 0, $"reel_{way}_d", $"reel_{way}_n", $"reel_{way}_m"), ["cork"] = Lit("cork", new Color(0.92f, 0.92f, 0.93f), 0, 1, 0, "cork_d", "cork_n", "cork_m"),
-            ["blank"] = Lit("blank_" + way, blank, 0, 0.62f, 1, "carbon_d", "carbon_n"), ["thread"] = Lit("thread_" + way, thread, 0, 0.55f, 1, "thread_d", "thread_n", null, 0.5f), ["trim"] = Lit("trim_" + way, trim, 1, 0.8f, 1),
-            ["frame"] = Lit("frame", new Color(0.33f, 0.33f, 0.34f), 1, 0.8f), ["insert"] = Lit("insert", new Color(0.18f, 0.18f, 0.2f), 0, 0.94f),
+            // Under clear lacquer: the dark tube keeps one thin line of sky along its whole length, which is what shows it to its tip (at 0.62 it was lost over dark stones).
+            ["blank"] = Lit("blank_" + way, blank, 0, 0.82f, 1, "carbon_d", "carbon_n"), ["thread"] = Lit("thread_" + way, thread, 0, 0.55f, 1, "thread_d", "thread_n", null, 0.5f), ["trim"] = Lit("trim_" + way, trim, 1, 0.8f, 1),
+            // Polished stainless: the guides glint.
+            ["frame"] = Lit("frame", new Color(0.56f, 0.56f, 0.58f), 1, 0.9f), ["insert"] = Lit("insert", new Color(0.18f, 0.18f, 0.2f), 0, 0.94f),
         };
     }
 

@@ -1081,10 +1081,12 @@ public partial class Angler
         // A mend is reckoned in one step; it is seen to roll over through the air. At 1, the frame of the mend, the points are still the old ones.
         if (rolling is > 0 and < 1)
             for (int i = 0; i < cast.Count; i++) drawn[i] += rolled[i] * Mathf.SmoothStep(0, 1, rolling) + Vector3.up * (0.25f * rolled[i].magnitude * Mathf.Sin(rolling * Mathf.PI));
+        // The piece next to the tip is rounded against the tip too: a stiff fly line hangs from the ring in a bow and lies down in a curve, where
+        // through its own point it fell in a V onto the water.
         for (int pass = 0; pass < 4; pass++)
         {
             var before = drawn[0];
-            for (int i = 1; i < cast.Count - 1; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + drawn[i + 1]) * 0.25f; before = here; }
+            for (int i = 1; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }
         }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;

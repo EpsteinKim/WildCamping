@@ -102,6 +102,7 @@ public static class GrillCheck
         pot.steaks = new[] { CampBuilder.Model("steak", false), CampBuilder.Model("steak_b", false), CampBuilder.Model("steak_c", false) }; // the new cuts, made here as the world builder would
         pot.bits[(int)global::Food.Fish] = pot.steaks[0];
         (pot.chunks, pot.cookedChunks, pot.whiteChunks, pot.cookedWhiteChunks) = CampLifeBuilder.Chunks(); // pieces of the fish itself
+        FoodBuilder.Add(player.GetComponent<HotStone>() ? player.GetComponent<HotStone>() : new GameObject("for the pieces").AddComponent<HotStone>(), pot); // the mushroom pieces, as the world builder would
         if (!pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder
         if (!pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
         var all = Object.FindObjectsByType<ParticleSystem>();

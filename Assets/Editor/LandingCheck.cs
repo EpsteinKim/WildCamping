@@ -308,6 +308,8 @@ public static class LandingCheck
         Open(33.5);
         var camper = player.GetComponent<Camper>();
         Shader.SetGlobalTexture("_Grain", camper.fire.grain);
+        Shader.SetGlobalTexture("_Crisp", camper.fire.crisp ? camper.fire.crisp : CampBuilder.Crisp()); // fried skin (Tools/make_crisp_skin.py)
+        Shader.SetGlobalTexture("_Char", camper.fire.charred);
         if (camper.roasts.Length < CampBuilder.Roasts().Length) { camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler); } // the scene is older than CampBuilder
         angler.Rod.gameObject.SetActive(false);
         foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
@@ -361,6 +363,8 @@ public static class LandingCheck
         var stone = player.GetComponent<HotStone>();
         var camper = player.GetComponent<Camper>();
         Shader.SetGlobalTexture("_Grain", camper.fire.grain);
+        Shader.SetGlobalTexture("_Crisp", camper.fire.crisp ? camper.fire.crisp : CampBuilder.Crisp()); // fried skin (Tools/make_crisp_skin.py)
+        Shader.SetGlobalTexture("_Char", camper.fire.charred);
         if (camper.roasts.Length < CampBuilder.Roasts().Length) { camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler); } // the scene is older than CampBuilder
         stone.Begin(camper);
         stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);

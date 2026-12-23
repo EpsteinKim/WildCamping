@@ -195,6 +195,7 @@ public static class CampLifeCheck
     public static void TeaLow() { at = 18.6; Tea(); }
     public static void CookingNoon() { at = 12; Cooking(); }
     public static void CookingLow() { at = 18.6; Cooking(); }
+    public static void FireDusk() { at = 19.6; Fire(); } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)
     static double at = -1;
 
     internal static void Open()

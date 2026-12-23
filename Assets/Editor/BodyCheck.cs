@@ -194,7 +194,7 @@ public static class BodyCheck
             stiff.Add(copy);
         }
         foreach (var s in soft) s.forceRenderingOff = true;
-        for (int i = 0; i < frames; i++) cam.Render();
+        for (int i = 0; i < frames; i++) { MirrorBuilder.Fresh(); cam.Render(); }
         foreach (var copy in stiff) Object.DestroyImmediate(copy);
         foreach (var s in soft) s.forceRenderingOff = false;
     }

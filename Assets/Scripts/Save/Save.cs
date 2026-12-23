@@ -29,6 +29,9 @@ public static class Save
     public static bool Open { get; private set; }
     public static bool Exists => File.Exists(Slot) || File.Exists(Slot + ".bak");
 
+    /// Something of the journey taken up could not be read: an older copy, or a part of it begun anew, stands in its place.
+    public static bool Harmed { get; private set; }
+
     static string folder;
     static string Slot => Path.Combine(Folder, "save.json");
 
@@ -39,6 +42,7 @@ public static class Save
     static readonly Dictionary<string, (Func<string> give, Action<string, bool> take)> owners = new();
     static readonly Dictionary<string, string> fresh = new();
     static Dictionary<string, (string data, int land)> kept = new();
+    static DateTime known; // when the file was last written, as far as this copy of the game knows
 
     /// `moved`: what becomes of the places in it when it was written on the first land.
     public static void Part<T>(string name, Func<T> give, Action<T> take, Func<T, T> moved = null)
@@ -55,8 +59,10 @@ public static class Save
     /// Takes up the saved journey. False when there is none that can be read; nothing has changed then.
     public static bool Continue()
     {
+        Harmed = false;
         var book = Read(Slot) ?? Read(Slot + ".bak");
         if (book == null) return false;
+        known = File.GetLastWriteTimeUtc(Slot);
         kept = new();
         foreach (var part in book.parts) if (!string.IsNullOrEmpty(part.name)) kept[part.name] = (part.data, part.land);
         Open = true;
@@ -67,13 +73,21 @@ public static class Save
     /// Begins anew. The old save is put aside as save-previous.json, not deleted.
     public static void Restart()
     {
-        string old = File.Exists(Slot) ? Slot : Slot + ".bak";
-        if (File.Exists(old))
+        // The one before, when the last cannot be read: that is the journey worth keeping.
+        string old = File.Exists(Slot) && (Read(Slot) != null || !File.Exists(Slot + ".bak")) ? Slot : Slot + ".bak", previous = Path.Combine(Folder, "save-previous.json");
+        try
         {
-            File.Copy(old, Path.Combine(Folder, "save-previous.json"), true);
-            File.Delete(Slot);
-            File.Delete(Slot + ".bak");
+            if (File.Exists(old))
+            {
+                File.Delete(previous);
+                File.Move(old, previous); // a copy would need room on a full disk
+                File.Delete(Slot);
+                File.Delete(Slot + ".bak");
+            }
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); } // the journey begins all the same
+        known = default;
+        Harmed = false;
         kept = new();
         Open = true;
         foreach (var name in owners.Keys.ToArray()) Hand(name);
@@ -90,7 +104,11 @@ public static class Save
             catch (Exception e) { Debug.LogException(e); } // its last known state stays in the file
         // Parts nobody asked for yet are written back as they were read.
         var book = new Book { version = Version, parts = kept.Select(p => new Entry { name = p.Key, data = p.Value.data, land = p.Value.land }).ToList() };
-        return WriteSafely(Slot, JsonUtility.ToJson(book, true));
+        // Written by another copy of the game, played while this one stood open: that journey is put aside, or two writes from here would wipe it out.
+        if (File.Exists(Slot) && File.GetLastWriteTimeUtc(Slot) != known) SetAside(Slot, "other");
+        bool written = WriteSafely(Slot, JsonUtility.ToJson(book, true));
+        if (written) known = File.GetLastWriteTimeUtc(Slot);
+        return written;
     }
 
     /// The old file stays whole until the new one is completely on disk, and then remains as .bak.
@@ -131,7 +149,7 @@ public static class Save
         try
         {
             var book = JsonUtility.FromJson<Book>(File.ReadAllText(path));
-            if (book?.version > 0) return book;
+            if (book?.version is > 0 and <= Version) return book; // one of a newer game is not understood here: written back, it would be lost to that game too
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { Debug.LogWarning($"{path}: {e.Message}"); }
         SetAside(path);
@@ -139,9 +157,10 @@ public static class Save
     }
 
     /// A file that could not be understood is kept, so that it can still be rescued after the next write.
-    static void SetAside(string path)
+    static void SetAside(string path, string why = "damaged")
     {
-        try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"save-damaged-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
+        Harmed |= why == "damaged";
+        try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"save-{why}-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); }
     }
 }

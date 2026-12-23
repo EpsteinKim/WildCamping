@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Groundbait (밑밥): handfuls of bait thrown on the water. Each sinks over a quarter of an hour into a cloud that draws fish to it for some
+/// Groundbait (밑밥): handfuls of bait thrown on the water. Each sinks within some minutes into a cloud that draws fish to it for some
 /// hours of the game's clock (a few real minutes), and drifts with the wind or the current. It changes only how soon fish come there, by the
 /// route of Grounds, Appetite and Pressure: Factor is 1 wherever none lies, and at most Most. A little and often works; too much feeds them
 /// full and they come slower than to clean water. Not saved: what lies in the water is gone when the journey is taken up again.
@@ -10,7 +10,7 @@ public static class Chum
 {
     /// The most it speeds fish up, many handfuls or not.
     public const float Most = 1.45f;
-    const float Sinks = 0.25f, Lasts = 1.5f, Gone = 4, Reach = 4, Fills = 2, FillReach = 6, Full = 3; // game hours, metres, handfuls
+    const float Sinks = 0.11f, Lasts = 1.5f, Gone = 4, Reach = 4, Fills = 2, FillReach = 6, Full = 3; // game hours, metres, handfuls
 
     struct Patch { public Vector2 at; public double from; public float amount; }
     static readonly List<Patch> patches = new();

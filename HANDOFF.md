@@ -1,13 +1,19 @@
-# 인계 (2026-12-23 12시 반)
+# 인계 (2026-12-23 오후)
 
 2026-12-21에 사용자가 "사용량 50퍼까지 줄게 다시 진행해"라고 해서 다시 시작했다. 다음 세션은 이 글, PLAN.md, Tools/AGENT_RULES.md 순서로 읽는다.
 
 ## 지금 멈춘 자리 (2026-12-23 12시 반. 가장 먼저 읽는다)
 일은 이어지는 중이니 `git log`로 이 글 뒤의 것도 본다. 이번 주 사용량은 `Tools/usage.sh`(100%까지 써도 됨, 12-28 13:00 초기화). 선택 창을 띄우거나 답을 기다리며 멈추지 않는다(사용자, 2026-12-22).
 
+**★ 최우선 (2026-12-23 낮, 사용자가 10분 해 보고 한 말)**
+- 낚싯대의 휨과 물리, 손, 불친절함, 갈 곳을 모름, 뚫린 돌, 밤의 굽기, 안 보이는 날벌레, 큰 맵, 빠른 낮밤. 원문과 담당표는 `Tools/handoff/feedback-1223.md`, 실제 영상에서 읽은 대와 손의 움직임은 `Tools/handoff/reference-rods.md`.
+- 담당: shore(낚싯대 셋), method(휨/줄/캐스팅), hands(손과 팔), notebook(안내), fish(굽기/날벌레), review(뚫린 돌), map(맵 줄이기, 작업 폴더 agent-a61bcec8dfa2391e2). 하루는 이미 90분.
+- **push는 빌드 시험을 통과한 뒤에만**(사용자). 그 전의 일은 이 맥의 `integrate`에만 있다. origin/integrate는 19c55851, main은 23279ee9.
+- 판단은 시험 통과가 아니라 플레이어의 눈으로. 앞의 시험은 모두 통과했지만 해 보니 위의 것이 문제였다.
+
 **어디에 무엇이 있나**
 - `main`과 `Builds/Play`는 **23279ee9**(옛 것은 Builds/old/Play-f731c4ec.app, Play-619ae96a.app). 모두 push됨.
-- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 PUSHED를 본다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 23279ee9, `Builds/Before.app`은 b003e37c.
+- 합치기는 `.claude/worktrees/agent-acd6f78e00af3e3b8`에서 `Tools/merge.sh <sha>`(COMPILES와 MERGED를 본다. 올리지 않는다). 빌드는 `.claude/worktrees/agent-a8283e8bbbf937f20`(build-1222)에서. 그 폴더의 `Builds/WildCamping.app`은 23279ee9, `Builds/Before.app`은 b003e37c.
 - 그 작업 폴더들에는 세계 짓기로 바뀐 .meta, Assets/Art, Assets/World, Lake.unity가 커밋되지 않은 채 많다. 그대로 두고 커밋은 파일 이름으로 고른다.
 - 다시 시작하면 `Tools/hide.sh`를 뒤에서 켠다.
 - 빌드한 게임이 ~/Desktop의 파일을 열면 맥이 허용 창을 띄우고, 그 창이 닫힐 때까지 게임도 유니티도 모두 멈춘다(2026-12-22 18:57~19:49). 창은 사용자만 답한다. 시험 폴더와 벤치는 `Tools/outside.sh`로 ~/Library/Caches/WildCampingRuns에 두고 Logs에는 바로가기만 남긴다.
@@ -50,8 +56,8 @@
 **재어서 닫은 것**: 방법 사이의 균형(HoursProbe.Landed: 날벌레를 모르면 마른 파리는 가장 나은 다른 방법의 0.9배, 알면 1.2배. 바꾸지 않음). 줄 고치기를 권하는 말은 효과가 없어 걷음(4ee14c1f). 야영지 둘레에서 6 m 던지기의 86%는 한낮에 빈 물(DeadWater).
 
 **다음 빌드** (build-1222 폴더에서. 옛 앱은 먼저 `Builds/old/`로 mv, 지금 것은 Before.app으로)
-`export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 origin/integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh; Tools/check_species.sh; Tools/check_tackle.sh pool`, 배는 WildCamping.app을 `cp -Rc`로 Builds/Boat.app에 두고 `Tools/check_boat.sh -s launch fish home`, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views deep,shore`(비는 `-hour 36.68`).
-통과하면: Play가 실행 중이 아닌지 `pgrep -f "Builds/Play/WildCamping.app"`, 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:main`, 이 글 고치기.
+`export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh; Tools/check_species.sh; Tools/check_tackle.sh pool`, 배는 WildCamping.app을 `cp -Rc`로 Builds/Boat.app에 두고 `Tools/check_boat.sh -s launch fish home`, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views deep,shore`(비는 `-hour 36.68`).
+통과하면: Play가 실행 중이 아닌지 `Tools/playing.sh`(실행 중이면 성공. pgrep -f는 담당들의 명령까지 세니 쓰지 않는다), 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:integrate <sha>:main`, 이 글 고치기.
 
 **다음 빌드에서 볼 것**: aboard(자고, 배 타고, 주머니 편 채 W), chum(첫 설명), lure와 fly(돌아설 때의 말과 소용돌이), 밑밥에 모이는 피라미 떼.
 

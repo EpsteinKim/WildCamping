@@ -130,8 +130,8 @@ public static class HoursProbe
     {
         var places = new[] { Places[0], Places[1], Places[2], Places[3], Places[5] };
         places[0].depth = 1.85f; // the camp shore cast 12 m out (DeadWater)
-        var sb = new StringBuilder("LANDED an hour: place | time | float | ledger | lure | dry (not knowing / knowing the hatch) | nymph\n");
-        var lead = new List<float>(); var floatLead = new List<float>();
+        var sb = new StringBuilder("LANDED an hour: place | time | float | ledger | lure (not knowing / knowing the way) | dry (not knowing / knowing the hatch) | nymph\n");
+        var lead = new List<float>(); var floatLead = new List<float>(); var lureLead = new List<float>(); var lureBlind = new List<float>(); var nymphs = new List<float>();
         foreach (var (time, hour) in new[] { ("dawn", 5.5f), ("noon", 12f), ("evening", 19f), ("night", 23f) })
         {
             double clock = Clock(hour, false);
@@ -156,12 +156,21 @@ public static class HoursProbe
                             bool fly = w != Way.Lure;
                             var bait = Vector3.zero;
                             var from = bait + Quaternion.Euler(0, (float)rnd.NextDouble() * 360, 0) * Vector3.forward * (fly ? 1.8f : 5) + Vector3.down * 1.2f;
-                            var c = new Chase(from, bait, fly, rnd.Next(1, int.MaxValue), false, picky, false);
+                            // The lure wound at the reel's 0.96 m/s, seen anywhere along a 34 m retrieve, in one of the four ways: the one the kind
+                            // likes for a player who knows it (Retrieve.Liking 1.8), any of the four for one who does not (0.7 unless it is the one).
+                            var style = fly ? Style.None : (Style)(1 + rnd.Next(4)); // nothing drawn for a fly: its numbers as before
+                            bool liked = !fly && (knows || rnd.Next(4) == 0);
+                            float left = fly ? 0 : 6 + 28 * (float)rnd.NextDouble();
+                            if (!fly && style == Style.SlowRoll) from.y = -2.5f + 0.06f;
+                            var c = new Chase(from, fly ? bait : bait + Vector3.down * (style == Style.SlowRoll ? 2.1f : 0), fly, rnd.Next(1, int.MaxValue), false, picky, false) { Liking = fly ? 1 : liked ? 1.8f : 0.7f };
+                            if (!fly && style == Style.SlowRoll) bait += Vector3.down * 2.1f;
                             float drag = p.stream ? 0.15f : 0.04f, t = 0;
-                            for (; t < 25 && c.State is not (ChaseState.Taken or ChaseState.Gone); t += 1 / 60f)
+                            for (; t < 25 && (fly || left > 0) && c.State is not (ChaseState.Taken or ChaseState.Gone); t += 1 / 60f)
                             {
-                                if (!fly) bait += Vector3.back * (0.4f / 60);
-                                c.Tick(1 / 60f, bait, fly ? drag * 0.6f : 0.4f, -2.5f);
+                                bool reel = style switch { Style.StopGo => t % 2.1f < 1.5f, Style.SlowRoll => t % 1.2f < 0.4f, _ => true };
+                                float speed = fly ? drag * 0.6f : reel ? 0.96f : 0;
+                                if (!fly) { bait += Vector3.back * (speed / 60); left -= speed / 60; }
+                                c.Tick(1 / 60f, bait, speed, -2.5f, !fly && style == Style.Twitch && t % 0.7f < 1 / 60f);
                             }
                             float share = v.n / all / Mathf.Max(1, (int)(60f * v.n / all));
                             if (c.State == ChaseState.Taken) took += share;
@@ -172,17 +181,22 @@ public static class HoursProbe
                     float perSecond = rate / 3600 * fishing * Mathf.Max(took, 1e-4f);
                     return took <= 0 ? 0 : 3600 / (1 / perSecond + chased / took + 30);
                 }
-                float fl = Of(Way.Float, true), le = Of(Way.Ledger, true), lu = Of(Way.Lure, true), d0 = Of(Way.Dry, false), d1 = Of(Way.Dry, true), ny = Of(Way.Nymph, true);
-                sb.AppendLine($"  {p.name} | {time} | {fl:0.0} | {le:0.0} | {lu:0.0} | {d0:0.0} / {d1:0.0} | {ny:0.0}");
+                float fl = Of(Way.Float, true), le = Of(Way.Ledger, true), lu0 = Of(Way.Lure, false), lu = Of(Way.Lure, true), d0 = Of(Way.Dry, false), d1 = Of(Way.Dry, true), ny = Of(Way.Nymph, true);
+                sb.AppendLine($"  {p.name} | {time} | {fl:0.0} | {le:0.0} | {lu0:0.0} / {lu:0.0} | {d0:0.0} / {d1:0.0} | {ny:0.0}");
                 float other = Mathf.Max(fl, Mathf.Max(le, lu));
                 if (other > 0) lead.Add(d0 / other);
                 float rest = Mathf.Max(lu, Mathf.Max(d1, ny));
                 if (rest > 0) floatLead.Add(Mathf.Max(fl, le) / rest);
+                float others = Mathf.Max(Mathf.Max(fl, le), Mathf.Max(d1, ny));
+                if (others > 0) { lureLead.Add(lu / others); lureBlind.Add(lu0 / others); }
+                if (ny > 0) nymphs.Add(ny);
             }
         }
         Debug.Log(sb.ToString());
         Debug.Log($"LANDED the dry fly (not knowing the hatch) against the best of float, ledger and lure: median {lead.OrderBy(x => x).ElementAt(lead.Count / 2):0.00} times, above 1.5 times in {lead.Count(x => x > 1.5f)} of {lead.Count}");
         Debug.Log($"LANDED float against the best of lure, dry fly (knowing) and nymph: median {floatLead.OrderBy(x => x).ElementAt(floatLead.Count / 2):0.00} times, most {floatLead.Max():0.00}, above 1.3 in {floatLead.Count(x => x > 1.3f)} of {floatLead.Count}");
+        Debug.Log($"LANDED lure against the best of float, ledger, dry fly (knowing) and nymph: knowing the way median {lureLead.OrderBy(x => x).ElementAt(lureLead.Count / 2):0.00} times, most {lureLead.Max():0.00}; not knowing median {lureBlind.OrderBy(x => x).ElementAt(lureBlind.Count / 2):0.00}");
+        Debug.Log($"LANDED nymph: {nymphs.Count} places and times, mean {nymphs.Average():0.00} an hour");
         Debug.Log("LANDED DONE");
     }
 

@@ -33,7 +33,10 @@ public class Journal : MonoBehaviour
     Vector3 from;
     Quaternion fromTurn;
     float lift;
-    int near = -1;
+    int near = -1, open;
+
+    /// The map is before the eyes.
+    public bool Map => sheet && open == Book + Notebook.MapAt;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() { kept.Clear(); Taken = null; }
@@ -56,7 +59,7 @@ public class Journal : MonoBehaviour
     {
         if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || Fighting || walker.HandsFull || walker.Seated ? -1 : Nearest();
-        if (sheet && notebook && sheet == notebook.Body) { Hint.Offer(next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기"); }
+        if (sheet && notebook && sheet == notebook.Body) { Hint.Offer((Map ? "왼쪽 버튼  표시하기        " : "") + (next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기")); }
         else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
         else if (near >= 0) Hint.Offer("E 읽기");
         if (Controls.Pressed(Key.E))
@@ -78,6 +81,11 @@ public class Journal : MonoBehaviour
         {
             if (sheet) { next.Clear(); Turn(); }
             else if (Free()) { for (int i = 0; i < Notebook.Spreads; i++) next.Enqueue(Book + i); Turn(); }
+        }
+        else if (Controls.Pressed(Key.M))
+        {
+            if (sheet) { next.Clear(); Turn(); }
+            else if (Free()) { next.Enqueue(Book + Notebook.MapAt); Turn(); }
         }
     }
 
@@ -128,6 +136,7 @@ public class Journal : MonoBehaviour
             return;
         }
         walker.HandsFull = true;
+        open = page;
         var shown = page >= Book ? notebook.Open(page - Book) : pages[page];
         sheet = shown.transform;
         if (page == Last) GetComponent<LastPage>().Fill(shown);

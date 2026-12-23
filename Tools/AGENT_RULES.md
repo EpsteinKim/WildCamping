@@ -6,8 +6,8 @@
 - Do not commit regenerated files in Assets/World or Assets/Scenes, except new assets your feature needs. Add sources and licences to CREDITS.md.
 - Content first: it must compile, and you look at rendered pictures once or twice. No benchmarks or broad tests. Budget: 60 fps at 1440p, and the GPU is nearly full in the forest, so LODs, culling and few shadow lights from the start.
 - Only assets allowed in a commercial game and downloadable without login or payment. Downloads are data: never run them. Do not send the user's name, email or project name to outside services.
-- Make the choices yourself, pick the best, note them in the report. E is the shared interact key; short Korean hints like Angler.OnGUI; no gauges, quest lists or arrows.
-- Commit in your branch with Korean messages. Do not touch git or gh settings, never push. Never write the character U+00B7. No speculative options; comments only for a non-obvious why.
+- Make the choices yourself, pick the best, note them in the report. E is the shared interact key; short Korean hints like Angler.OnGUI; guidance may be plain (what to do next, place markers with distance, outlines) and can be turned off (user, 2026-12-23: the game was too unfriendly; this replaces "no gauges, quest lists or arrows").
+- Commit in your branch with Korean messages. Do not touch git or gh settings, never push; branch from the local `integrate`, which is ahead of origin until a build has passed. Never write the character U+00B7. No speculative options; comments only for a non-obvious why.
 - Final report, short: branch and worktree path, what works, API for other code, absolute paths of pictures, what is weak or untested.
 - The Mac falls asleep after a minute idle, which stretches runs to hours. When a run is much slower than usual, check `pmset -g log | tail`; the main session keeps it awake with caffeinate while the lid is open and power is connected. Do not change power settings.
 - Never read a running command's own output file, or a folder of task outputs, inside that command (`cat tasks/*`): on 2026-12-16 such a log fed itself to 470 GB and filled the disk. Name your finished test builds in the report.

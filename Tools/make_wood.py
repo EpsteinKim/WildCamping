@@ -61,7 +61,7 @@ def sawn():
 def charred():
     """What Heat.hlsl lays over burning wood, 20 cm: red the checks between the blocks, green where ash stays, blue and alpha the slope across and along the wood."""
     N = 1024; mm = 200 / N; rng = np.random.default_rng(23); n = lambda *r: noise(rng, (N, N), *r)
-    _, big, own = cells(rng, N, 14, 9, 200); _, small, _ = cells(rng, N, 30, 24, 200); wide = .55 + .5 * np.clip(n(60, 60), -.8, 2); crack = np.exp(-(big / wide) ** 2); fine = np.exp(-(small / .28) ** 2) * ease(-.2, .8, n(70, 70))
+    _, big, own = cells(rng, N, 13, 13, 200, .5); _, small, _ = cells(rng, N, 28, 40, 200, .6); wide = .55 + .5 * np.clip(n(60, 60), -.8, 2); crack = np.exp(-(big / wide) ** 2); fine = np.exp(-(small / .28) ** 2) * ease(-.2, .8, n(70, 70))
     h = 1.5 * (1 - np.exp(-big / 1.6)) - 1.1 * crack - .4 * fine + .5 * (own - .5) * (1 - crack) + .10 * n(26, 1.2) + .05 * n(1.5, 1.5)
     ash = np.clip(.42 + .30 * n(90, 60) + .12 * n(14, 9) + .10 * n(9, 1.6) + .30 * np.exp(-((big - 1.1) / .8) ** 2) + .5 * (own - .5), 0, 1) * (1 - crack); s = bumps(h, (mm, mm)); save('char.png', np.stack([np.clip(crack + .55 * fine, 0, 1), ash, s[..., 0], s[..., 1]], -1))
 

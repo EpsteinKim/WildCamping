@@ -327,7 +327,9 @@ public class Campfire : MonoBehaviour
             rakedLooks = raked.GetComponentsInChildren<Renderer>();
         }
         if (!raked.activeSelf) raked.SetActive(true);
-        raked.transform.position = new Vector3(p.x, transform.position.y + 0.002f, p.z);
+        // On the ash of the hearth, which slopes down from its middle (Tools/make_coals.py, ground).
+        var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
+        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
         Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
         // A drop of fat on the coals flares up for a moment.
         if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)

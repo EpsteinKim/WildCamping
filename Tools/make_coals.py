@@ -28,7 +28,7 @@ class Lump:
 def ico(level): bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=level); o = bpy.context.object; v = np.array([q.co[:] for q in o.data.vertices]); f = [tuple(p.vertices) for p in o.data.polygons]; bpy.data.objects.remove(o); return v, f
 FINE, ROUGH = ico(5), ico(3); shapes = []
 for k in range(12):
-    l = Lump(k); o = mesh('rough', l.points(ROUGH[0], False), ROUGH[1], [(0, 0)] * (3 * len(ROUGH[1])), ['coal'], sharp=180); t = thinned(o, 'low', 60); v = np.array([q.co[:] for q in t.data.vertices]); f = [tuple(p.vertices) for p in t.data.polygons]; shapes.append((l.points(FINE[0], True), v, f)); [bpy.data.objects.remove(q) for q in (o, t)]
+    l = Lump(k); o = mesh('rough', l.points(ROUGH[0], False), ROUGH[1], [(0, 0)] * (3 * len(ROUGH[1])), ['coal'], sharp=180); low = [thinned(o, 'low', n) for n in (72, 26)]; shapes.append((l.points(FINE[0], True), *[(np.array([q.co[:] for q in t.data.vertices]), [tuple(p.vertices) for p in t.data.polygons]) for t in low])); [bpy.data.objects.remove(q) for q in (o, *low)]
 
 def piled(kind, count, wide, seed):
     """Dropped from the hand, so that they lie on each other as they fell."""
@@ -37,11 +37,11 @@ def piled(kind, count, wide, seed):
     scene.rigidbody_world.point_cache.frame_end = 200; scene.rigidbody_world.substeps_per_frame = 20; scene.frame_set(1)
     n = 40; xy = np.stack(np.meshgrid(np.linspace(-.4, .4, n), np.linspace(-.4, .4, n)), -1).reshape(-1, 2); base = mesh('base', np.c_[xy, ground(kind, xy[:, 0], xy[:, 1])] * BIG, [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)], [(0, 0)] * (4 * (n - 1) ** 2), ['coal']); only(base); bpy.ops.rigidbody.object_add(type='PASSIVE'); base.rigid_body.collision_shape = 'MESH'; base.rigid_body.friction = 1; bodies = []
     for k in range(count):
-        s = int(g.integers(12)); size = .017 + .019 * g.random() ** 1.6 if k % 5 else .012; r, a = wide * math.sqrt(g.random()) * (1 if k % 4 else 1.12), g.uniform(0, TAU); o = mesh('body', shapes[s][1] * size * BIG, shapes[s][2], [(0, 0)] * (3 * len(shapes[s][2])), ['coal']); o.location = Vector((r * math.cos(a), r * math.sin(a), .06 + .0016 * k)) * BIG; o.rotation_euler = g.uniform(0, TAU, 3); only(o); bpy.ops.rigidbody.object_add(); b = o.rigid_body; b.collision_shape = 'CONVEX_HULL'; b.friction = .95; b.linear_damping = .3; b.angular_damping = .6; b.use_margin = True; b.collision_margin = .004; bodies.append((s, size, k, o))
+        s = int(g.integers(12)); size = g.uniform(.027, .034) if k % 8 == 0 else g.uniform(.006, .011) if k % 3 == 0 else g.uniform(.014, .024); r, a = wide * math.sqrt(g.random()) * (1 if k % 4 else 1.12), g.uniform(0, TAU); o = mesh('body', shapes[s][1][0] * size * BIG, shapes[s][1][1], [(0, 0)] * (3 * len(shapes[s][1][1])), ['coal']); o.location = Vector((r * math.cos(a), r * math.sin(a), .06 + .0016 * k)) * BIG; o.rotation_euler = g.uniform(0, TAU, 3); only(o); bpy.ops.rigidbody.object_add(); b = o.rigid_body; b.collision_shape = 'CONVEX_HULL'; b.friction = .95; b.linear_damping = .3; b.angular_damping = .6; b.use_margin = True; b.collision_margin = .004; bodies.append((s, size, k, o))
     for f in range(1, 201): scene.frame_set(f)
     out_ = []
     for s, size, k, o in bodies:
-        m = o.matrix_world.copy(); at = m.translation / BIG; m.translation = at - Vector((0, 0, .10 * size))   # each settles a little into the ash
+        m = o.matrix_world.copy(); at = m.translation / BIG; m.translation = at - Vector((0, 0, .18 * size))   # each settles a little into the ash
         if math.hypot(at.x, at.y) < wide * 1.35 and at.z > -.01: out_.append((s, size, k, m))
     for o in [b[3] for b in bodies] + [base]: bpy.data.objects.remove(o)
     bpy.ops.rigidbody.world_remove(); bpy.data.orphans_purge(); return out_
@@ -50,7 +50,7 @@ def built(kind, lie, shift):
     """The light model without what nobody can see, and the fine one, `shift` to the side."""
     V, F, H, HF, home, who = [], [], [], [], [], []
     for s, size, k, m in lie:
-        R = np.array(m.to_3x3()); T = np.array(m.translation); b = len(V); V += list(shapes[s][1] * size @ R.T + T); F += [tuple(i + b for i in f) for f in shapes[s][2]]; h = shapes[s][0]; HF.append(np.array(FINE[1]) + sum(map(len, H))); H.append(h * size @ R.T + T); home.append(h * size + np.array((k * .37 % 5, k * .61 % 5, k * .83 % 5))); who.append(np.full(len(h), (k * .6180339) % 1))
+        R = np.array(m.to_3x3()); T = np.array(m.translation); b = len(V); few = shapes[s][1 if size > .012 else 2]; V += list(few[0] * size @ R.T + T); F += [tuple(i + b for i in f) for f in few[1]]; h = shapes[s][0]; HF.append(np.array(FINE[1]) + sum(map(len, H))); H.append(h * size @ R.T + T); home.append(h * size + np.array((k * .37 % 5, k * .61 % 5, k * .83 % 5))); who.append(np.full(len(h), (k * .6180339) % 1))
     from mathutils.bvhtree import BVHTree
     V = np.array(V); tree = BVHTree.FromPolygons([Vector(v) for v in V], F); g = np.random.default_rng(3); ways = g.normal(0, 1, (90, 3)); ways[:, 2] = np.abs(ways[:, 2]) + .12; ways /= np.linalg.norm(ways, axis=1)[:, None]; keep = []
     for f in F:
@@ -63,12 +63,12 @@ def built(kind, lie, shift):
     def bed(rings, spokes, wide):
         v = [(0, 0)] + [(wide * (i / rings) ** .8 * math.cos(a), wide * (i / rings) ** .8 * math.sin(a)) for i in range(1, rings + 1) for a in np.arange(spokes) * TAU / spokes]; v = np.array(v); f = [(0, 1 + k, 1 + (k + 1) % spokes) for k in range(spokes)]; at = lambda i, k: 1 + (i - 1) * spokes + k % spokes; f += [q for i in range(1, rings) for k in range(spokes) for q in ((at(i, k), at(i + 1, k), at(i + 1, k + 1)), (at(i, k), at(i + 1, k + 1), at(i, k + 1)))]; return np.c_[v, ground(kind, v[:, 0], v[:, 1])], f
     wide = .205 if kind == 'coals_raked' else .295; v, f = bed(8, 30, wide); dust = mesh('dust', v, f, [(0, 0)] * (3 * len(f)), ['coal'], sharp=180); low = join(kind, [low, dust]); v, f = bed(90, 300, wide)
-    v[:, 2] += [.0016 * perlin.noise(Vector((x * 70, y * 70, 1))) + .0011 * perlin.noise(Vector((x * 190, y * 190, 2))) + .0025 * max(0, perlin.noise(Vector((x * 120, y * 120, 6))) - .35) for x, y, _ in v]; HF.append(np.array(f) + sum(map(len, H))); H.append(v); home.append(v + 7); who.append(np.full(len(v), -1.))
+    v[:, 2] += [.0016 * perlin.noise(Vector((x * 70, y * 70, 1))) + .0011 * perlin.noise(Vector((x * 190, y * 190, 2))) + .0025 * max(0, perlin.noise(Vector((x * 120, y * 120, 6))) - .35) for x, y, _ in v]; HF.append(np.array(f) + sum(map(len, H))); H.append(v); home.append(v + (9 if kind == 'coals_raked' else 7)); who.append(np.full(len(v), -1.))
     H, HF = np.concatenate(H), np.concatenate(HF); m = bpy.data.meshes.new('high'); m.vertices.add(len(H)); m.vertices.foreach_set('co', H.ravel().astype(np.float32)); m.loops.add(len(HF) * 3); m.loops.foreach_set('vertex_index', HF.ravel().astype(np.int32)); m.polygons.add(len(HF)); m.polygons.foreach_set('loop_start', np.arange(len(HF), dtype=np.int32) * 3); m.update(calc_edges=True); m.polygons.foreach_set('use_smooth', [True] * len(HF)); m.attributes.new('home', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.concatenate(home).ravel().astype(np.float32)); m.attributes.new('who', 'FLOAT', 'POINT').data.foreach_set('value', np.concatenate(who).astype(np.float32)); high = bpy.data.objects.new('high', m); scene.collection.objects.link(high)
     for o in (low, high): move(o, Matrix.Translation((shift, 0, 0)))
     print('PILE', kind, len(lie), 'kept', len(keep), 'fine', len(HF), flush=True); return low, high
 
-parts = [built(k, piled(k, n, w, s), x) for k, n, w, s, x in (('coals_raked', 170, .150, 4, 0), ('coals', 230, .200, 7, 1))]
+parts = [built(k, piled(k, n, w, s), x) for k, n, w, s, x in (('coals_raked', 210, .138, 4, 0), ('coals', 270, .190, 7, 1))]
 sizes = [len(p[0].data.polygons) for p in parts]; low = join('low', [p[0] for p in parts]); high = join('high', [p[1] for p in parts])
 only(low); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=.0012); bpy.ops.object.mode_set(mode='OBJECT')
 N = 2048
@@ -91,10 +91,10 @@ w1, w2 = cloud(H, .012), cloud(H, .009, 1); gap = lambda x, pitch, wide: np.exp(
 checks = np.maximum(gap(a + .0022 * w1, .0105, .0006), .8 * np.maximum(gap(b + .0020 * w2, .0088, .0005), gap(c + .002 * w1, .0094, .0005))) * ease(-.7, .5, cloud(H, .02, 2)) * lump   # shrunk into blocks
 fibre = cloud(H, (.012, .0011, .0011), 3); grit = cloud(H, .0014, 1); pits = ease(1.3, 1.9, cloud(H, .0028, 2)) * lump
 sharp = np.clip((edge - .5) * 9, -1, 1); film = .36 + .26 * up + .35 * np.clip(-sharp, 0, 1) - .60 * np.clip(sharp, 0, 1) + .12 * cloud(H, .022, 1) + .09 * cloud(H, .0022) + .07 * fibre + 1.25 * (own - .45); ash = (.12 + .88 * ease(-.15, .95, film)) * lump + (1 - lump)
-bone = np.array((.27, .258, .243)); char = np.array((.0135, .0125, .0125)); dust = bone * (.74 + .08 * grit + .10 * cloud(H, .03, 2))[..., None]; dust = dust * (1 - .42 * ease(.12, .26, np.hypot(a - 7, b - 7)))[..., None]; dust = mix(dust, char * 2.4, ease(1.5, 2.1, cloud(H, .0035, 3)) * .8)   # crumbs of char in the ash
+bone = np.array((.27, .258, .243)); char = np.array((.0135, .0125, .0125)); dust = bone * (.74 + .08 * grit + .10 * cloud(H, .03, 2))[..., None]; from_mid = np.where(a > 8, np.hypot(a - 9, b - 9) / .19, np.hypot(a - 7, b - 7) / .27) + .10 * cloud(H, .035) + .05 * cloud(H, .011, 1); dust = mix(dust, np.where((a > 8)[..., None], (.050, .046, .042), bone * .5), ease(.5, .95, from_mid)); dust = mix(dust, char * 2.4, ease(1.5, 2.1, cloud(H, .0035, 3)) * .8)   # crumbs of char in the ash
 col = mix(char * (1 + .25 * fibre)[..., None].clip(.5, 2), bone * (.80 + .10 * grit + .10 * fibre + .22 * (cloud(H, .02) * .5))[..., None].clip(.3, 1.3), ash * (.9 - .35 * pits)); col = mix(col, char * .7, np.clip(checks * .85 + pits * .5, 0, 1)); col = np.where((lump > .5)[..., None], col, dust)
 height = (-.75 * checks + .10 * fibre * (1 - .6 * ash) - .35 * pits + .05 * grit) * lump + (1 - lump) * (.12 * grit + .10 * cloud(H, .003, 2)); save('coal_d.jpg', srgb(col)); save('coal_n.jpg', over(made['NORMAL'], bumps(height, mm)))
-shade = ease(.62, .10, ao); fire = np.clip(shade * (1.05 - .45 * up) + checks * ease(.95, .45, ao) * .55 + .35 * ease(.1, -.7, up), 0, 1) * (.72 + .28 * np.clip(.5 + .5 * cloud(H, .05, 3), 0, 1)) * (1 - .5 * ash * ease(.3, .7, ao)); fire = np.where(lump > .5, fire ** 1.35, .42 * ease(.45, .04, ao) * (.5 + .5 * np.clip(.5 + .6 * cloud(H, .02, 1), 0, 1)))
+shade = .62 * ease(.70, .12, ao) + .38 * ease(1, .3, blur(ao, 3, 3)); fire = np.clip(shade * (1.05 - .45 * up) + checks * ease(.95, .45, ao) * .55 + .35 * ease(.1, -.7, up), 0, 1) * (.72 + .28 * np.clip(.5 + .5 * cloud(H, .05, 3), 0, 1)) * (1 - .5 * ash * ease(.3, .7, ao)); fire = np.where(lump > .5, fire ** 1.35, .42 * ease(.45, .04, ao) * (.5 + .5 * np.clip(.5 + .6 * cloud(H, .02, 1), 0, 1)))
 k = mask(np.clip(ao * (1 - .5 * checks), 0, 1), np.clip(.07 + .22 * (1 - ash) * lump * (.6 + .4 * np.clip(fibre, -1, 1)), .03, .4)); k[..., 2] = fire; save('coal_m.png', k); print('COAL PICTURES', flush=True)
 
 # ---------------------------------------------------------------- into the game

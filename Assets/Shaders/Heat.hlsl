@@ -92,10 +92,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
         float2 lean = (split.zw * 2 - 1) * black;
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
-        // Red in the checks, here and there and never as an even net, and, where it is hottest, through the thin ash of the blocks; most of it underneath, next to the coals.
-        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (split.x * 1.3 * smoothstep(0.42, 0.72, Grain(q * 2.3 + 0.4) + 0.12 - facing * 0.18) + 0.16 * smoothstep(0.5, 0.85, fine) * (1 - ash));
+        // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
+        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (0.45 + split.x * 0.7) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
-    builtinData.emissiveColor += Glow(heat * 0.72) * Shown(5000 * heat) * 0.95 / GetCurrentExposureMultiplier(); // brighter, and it burns out to pink by night
+    builtinData.emissiveColor += Glow(0.58 * (1 - exp(-1.5 * heat))) * min(Shown(5000 * heat), 3.6) * 1.6 / GetCurrentExposureMultiplier(); // never hotter than orange, and held back by night, or it burns out to white
 #endif
 
 #if defined(_BROTH) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)

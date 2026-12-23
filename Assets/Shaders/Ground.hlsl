@@ -94,10 +94,15 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (w[1] > 0.01)
     {
         looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.2, min(soilLevel, 1), bent, dx, dy);
-        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.3, 0.31, 0.29), float3(0.58, 0.53, 0.48), near.g);
+        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.42, 0.42, 0.39), float3(0.74, 0.68, 0.62), near.g);
         // Moss creeps over the needles, first where they lie low. Its cushions are GroundCover's.
-        float moss = smoothstep(0.49, 0.63, near.b * 0.7 + wide.g * 0.3 + (0.5 - looks[1].mask.b) * 0.5) * 0.85;
-        looks[1].colour = lerp(looks[1].colour, float3(0.032, 0.043, 0.01) * (0.3 + 1.4 * looks[1].mask.b), moss);
+        // Near by it breaks into cushions, dark between them.
+        looks[1].colour *= 0.45 + 1.1 * looks[1].mask.b;
+        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 6.3, dx.xz / 6.3, dy.xz / 6.3);
+        float swell = tuft.r * 0.6 + tuft.b * 0.4, close = saturate((60 - away) / 40);
+        float moss = smoothstep(0.57, 0.63, near.b * 0.7 + wide.g * 0.3 + (0.5 - looks[1].mask.b) * 0.3 + (swell - 0.5) * 0.7 * close) * 0.92;
+        looks[1].colour = lerp(looks[1].colour, lerp(float3(0.036, 0.052, 0.012), float3(0.062, 0.066, 0.017), tuft.g) * (0.35 + 0.8 * looks[1].mask.b) * lerp(1, smoothstep(0.3, 0.65, swell) * 1.3 + 0.25, close), moss);
+        looks[1].slope += float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 2.5 * moss * close;
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }

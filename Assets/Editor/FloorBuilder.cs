@@ -8,13 +8,12 @@ using UnityEngine.Rendering.HighDefinition;
 /// The floor of the wood: needles painted under every fir, and what GroundCover lays on them, made by Tools/make_floor.py. MeadowBuilder calls it once the trees stand.
 public static class FloorBuilder
 {
-    const string Art = "Assets/Art/Cover/";
     const int Grass = 0, Litter = 1;
 
     public static void Add(Terrain ground, GroundCover cover)
     {
         Paint(ground.terrainData);
-        var floor = Skin("floor", Art + "floor");
+        var floor = Forest.Soft("floor");
         floor.shader = Shader.Find("HDRP/Lit");
         floor.SetFloat("_MaterialID", 1); // it lies on the ground: no light comes through
         floor.SetFloat("_Smoothness", 0);
@@ -22,26 +21,10 @@ public static class FloorBuilder
         HDMaterial.ValidateMaterial(floor);
         floor.shader = Shader.Find("WildCamping/Foliage");
         floor.EnableKeyword("_SOFT_PLANT");
-        var needles = Skin("seedling", "Assets/Art/Trees/spruce");
-        cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "moss_0", "moss_1", "branch_0", "branch_1" }.Select(n => Plant(n, floor)))
-            .Append(Plant("seedling_0", needles)).ToArray();
+        var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
+        cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "moss_0", "moss_1", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
+            .Append(Forest.Plant("seedling_0", new[] { needles })).ToArray();
         EditorUtility.SetDirty(cover);
-    }
-
-    // shortcut: Forest.Soft and Forest.Plant once more for one material; use those when Forest.cs is free to change
-    static Material Skin(string name, string picture)
-    {
-        var m = Forest.Surface(name, picture + "_d.png", picture + "_n.jpg", true, "");
-        m.EnableKeyword("_SOFT_PLANT");
-        return m;
-    }
-
-    static GroundCover.Plant Plant(string name, Material skin)
-    {
-        var plant = new GroundCover.Plant { lods = new Mesh[3] };
-        foreach (var f in AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx").GetComponentsInChildren<MeshFilter>()) plant.lods[f.name[^1] - '0'] = f.sharedMesh;
-        for (int i = 0; i < 3; i++) plant.surfaces.Add(new GroundCover.Surfaces { lod = i, list = new[] { skin } });
-        return plant;
     }
 
     /// Lays the floor in the built scene, saves it, and counts what GroundCover then draws round a place in the wood. Take the pictures in a run of their own: far trees lose their crowns in a scene opened twice.

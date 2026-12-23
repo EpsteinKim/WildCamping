@@ -153,14 +153,15 @@ public static class Forest
         return m;
     }
 
-    static Material Soft(string name)
+    public static Material Soft(string name, string picture = null)
     {
-        var m = Surface(name, name + "_d.png", name + "_n.jpg", true, CoverArt);
+        picture ??= CoverArt + name;
+        var m = Surface(name, picture + "_d.png", picture + "_n.jpg", true, "");
         m.EnableKeyword("_SOFT_PLANT");
         return m;
     }
 
-    static GroundCover.Plant Plant(string name, Material[] surfaces)
+    public static GroundCover.Plant Plant(string name, Material[] surfaces)
     {
         var plant = new GroundCover.Plant { lods = new Mesh[3] };
         foreach (var f in AssetDatabase.LoadAssetAtPath<GameObject>(CoverArt + name + ".fbx").GetComponentsInChildren<MeshFilter>())

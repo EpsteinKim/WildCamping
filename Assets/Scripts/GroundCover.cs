@@ -196,7 +196,10 @@ public class GroundCover : MonoBehaviour
                 float dark = Dark(wx - 5000, wz - 5000);
                 if (dark > 0.05f)
                 {
-                    if (kind is >= 0 and < Flowers && wild.NextDouble() < dark * (kind < 3 ? 0.75f : 0.3f)) kind = -1;
+                    // Ferns and young firs stand together where the wood lets light in, and nearly none between.
+                    float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 7.7f + 50, wz / 7.7f) - 0.5f) * 5);
+                    if (kind is >= 0 and < Flowers && wild.NextDouble() < (kind < 3 ? 0.75f * dark : 1 - 0.9f * light)) kind = -1;
+                    else if (kind < 0 && wild.NextDouble() < 0.4f * light) (kind, size) = (pick < 0.5f ? 3 : 4, 0.5f + 0.7f * roll);
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float cushions = Mathf.Clamp01((Mathf.PerlinNoise(wx / 4.3f, wz / 4.3f) - 0.42f) * 4);
                     bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2));
@@ -204,7 +207,7 @@ public class GroundCover : MonoBehaviour
                     else if (what < 0.38f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what < 0.38f * dark + 0.42f * cushions) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, new Vector3(1, 0.7f + which, 1) * (0.4f + 1.1f * big * big));
                     else if (what > 1 - 0.1f * dark) Lay(Floor + 6 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
-                    else if (what > 0.84f && dark < 0.7f) Lay(Floor + 8, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
+                    else if (what > 1 - 0.1f * dark - 0.3f * light) Lay(Floor + 8, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.
                 var half = Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2);

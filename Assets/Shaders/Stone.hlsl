@@ -81,7 +81,7 @@ Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 // Only the relief of a scan, on the two planes that face the surface most. Returns its slope, and its height in w.
 float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n)
 {
-    float3 a = abs(n), w = max(0, a - min(a.x, min(a.y, a.z)) - 0.1);
+    float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1); // never nothing at all: a face that looks along none of the axes was divided by it and stood black, like a hole
     w /= w.x + w.y + w.z;
     float4 k = 0;
     for (int axis = 0; axis < 3; axis++)

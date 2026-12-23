@@ -9,7 +9,7 @@ SAMPLER(sampler_RockN);
 // boulder_grain.jpg on the two planes that face the surface most: its slope, and how bright it is beside its middle in w.
 float4 Speck(float tile, float3 p, float3 dx, float3 dy, float3 n)
 {
-    float3 a = abs(n), w = max(0, a - min(a.x, min(a.y, a.z)) - 0.1);
+    float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1); // never nothing at all: a face that looks along none of the axes was divided by it and stood black, like a hole
     w /= w.x + w.y + w.z;
     float4 k = 0;
     for (int axis = 0; axis < 3; axis++)

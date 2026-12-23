@@ -70,7 +70,7 @@ public static class TreeCheck
             if (w[2] == "fire")
             {
                 var fire = Object.FindAnyObjectByType<Campfire>();
-                if (!fire.Sim.Lit) { fire.Begin(); fire.Light(); for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f); }
+                if (!fire.Sim.Lit) { Object.FindAnyObjectByType<Day>().Show(n[0]); fire.Begin(); fire.Light(); for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f); } // it hands the sun to the cliff: lit before the hour was set, the cliff burnt white by night
                 var from = fire.transform.position - Quaternion.Euler(0, n[1], 0) * Vector3.forward * n[2] + Vector3.up * 1.65f;
                 cam.transform.SetPositionAndRotation(from, Quaternion.Euler(8, n[1], 0));
             }

@@ -50,7 +50,7 @@ public static class GrillCheck
         {
             for (float t = 0; t < seconds; t += 1 / 30f)
             {
-                if (pot.Hung) fire.Show(pot.transform.position, pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f)); // as Kettle does while the cook looks in
+                if (pot.Hung) fire.Show(pot.transform.position, pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f), true); // as Kettle does while the cook looks in
                 fire.Tick(1 / 30f); pot.Tick(1 / 30f); foreach (var ps in all) ps.Simulate(1 / 30f, true, false);
                 if ((fed += 1 / 30f) > 90) { fed = 0; fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
             }
@@ -67,6 +67,7 @@ public static class GrillCheck
             cam.transform.position = pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f);
             cam.transform.LookAt(pot.transform.position + Vector3.up * 0.05f);
             cam.fieldOfView = 34;
+            pot.Tick(0.01f); // it sets the broth's look only for an eye near it
             cam.targetTexture = rt;
             BodyCheck.Render(cam, 24);
             RenderTexture.active = rt;

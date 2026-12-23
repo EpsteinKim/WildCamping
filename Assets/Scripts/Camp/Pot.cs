@@ -30,10 +30,12 @@ public class Pot : MonoBehaviour
     [Serializable] struct State { public StewSim sim; public bool hung; public int notch; public Vector3 at; public Quaternion turn; public bool white; }
 
     readonly List<(Transform body, float angle, float far, Food food)> afloat = new();
+    readonly List<float> shownCooked = new(); // per piece of fish, the doneness its look was last set for
+    MaterialPropertyBlock done;
     MaterialPropertyBlock block;
     Transform camp, eye;
     Pose stood, from;
-    Vector4 shownBroth, shownBoil;
+    Vector4 shownBroth = -Vector4.one, shownBoil; // never set yet: clear water (all 0) must be sent too, or the broth stays the material's white
     float moving = 1, spin, turned, steaming, sound, bailTurn = 104, height, shownLevel = -1;
     int notch = 3, shownPieces = -1;
     Collider solid;
@@ -167,6 +169,7 @@ public class Pot : MonoBehaviour
             }
         }
         if (Sim.pieces.Count != shownPieces) Refill();
+        else if (near) Cook();
         else if (near && afloat.Count > 0 && (Sim.Boil > 0.05f || spin > 0)) Float();
 
         float rise = wet ? Mathf.SmoothStep(0, 1, (Sim.temperature - 48) / 50) * (0.35f + 0.65f * Sim.Boil) : 0;
@@ -186,6 +189,7 @@ public class Pot : MonoBehaviour
         shownPieces = Sim.pieces.Count;
         foreach (var f in afloat) Discard(f.body.gameObject);
         afloat.Clear();
+        shownCooked.Clear();
         int n = 0;
         foreach (var p in Sim.pieces)
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
@@ -209,6 +213,28 @@ public class Pot : MonoBehaviour
         var pale = new MaterialPropertyBlock();
         pale.SetTexture("_BaseColorMap", whiteSteak); // a colour over the trout's picture would tint its skin rim teal too
         foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
+    }
+
+    /// The flesh of fish turns opaque and pale as it cooks; set only in steps, not each frame.
+    void Cook()
+    {
+        int n = 0;
+        foreach (var p in Sim.pieces)
+            for (int i = 0; i < Count[(int)p.food]; i++, n++)
+            {
+                if (p.food != Food.Fish || n >= afloat.Count) continue;
+                while (shownCooked.Count <= n) shownCooked.Add(-1);
+                float k = Mathf.Round(Mathf.Clamp01(p.cooked) * 10) / 10;
+                if (k == shownCooked[n]) continue;
+                shownCooked[n] = k;
+                done ??= new MaterialPropertyBlock();
+                foreach (var r in afloat[n].body.GetComponentsInChildren<Renderer>())
+                {
+                    r.GetPropertyBlock(done);
+                    done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.08f, 1.2f, 1.3f), k)); // orange-pink raw, pale and opaque done
+                    r.SetPropertyBlock(done);
+                }
+            }
     }
 
     void Float()

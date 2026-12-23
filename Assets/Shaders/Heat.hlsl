@@ -146,6 +146,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = lerp(deep, deep * 0.6 + float3(0.3, 0.26, 0.2), froth * 0.4); // a rim of foam, not a grey skin over it all
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor; // LitSurface has already lit the white material with the sky
     surfaceData.perceptualSmoothness = lerp(0.95, 0.7, froth);
+    surfaceData.ambientOcclusion *= 0.3; // deep in a pot little sky reaches the water: it mirrors the dark wall, not a white sky
     surfaceData.metallic = 0;
     float e = 0.03, w = 0.15 + _Boil.x * 1.3;
     float2 wave = float2(Grain(float3((q + float2(e, 0)) * 1.7, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 1.7, _FireTime * 0.3))) - Grain(float3(q * 1.7, _FireTime * 0.3));

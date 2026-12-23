@@ -309,9 +309,11 @@ public class Campfire : MonoBehaviour
     Vector3 showAt;
 
     /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
-    public void Show(Vector3 thing, Vector3 eye)
+    public void Show(Vector3 thing, Vector3 eye, bool mirror = false)
     {
-        showAt = thing + (eye - thing).normalized * 0.45f + Vector3.down * 0.1f;
+        var toward = (eye - thing).normalized;
+        // Over water (the pot) the light stands aside and high, or the surface would mirror it straight into the eye as a white disc.
+        showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : thing + toward * 0.45f + Vector3.down * 0.1f;
         showUntil = clock + 0.2f;
     }
 

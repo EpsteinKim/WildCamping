@@ -54,11 +54,15 @@ public class Pouch : Chore
         onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
     }
 
-    void Start() => Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
+    void Start()
     {
-        things.Clear();
-        foreach (int f in list) if (f >= 0 && f < shapes.Length && shapes[f] && things.Count < Most) things.Add((Food)f);
-    });
+        Chum.Register();
+        Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
+        {
+            things.Clear();
+            foreach (int f in list) if (f >= 0 && f < shapes.Length && shapes[f] && things.Count < Most) things.Add((Food)f);
+        });
+    }
 
     public void Put(Food food) { if (!Full) things.Add(food); }
 
@@ -86,7 +90,7 @@ public class Pouch : Chore
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
-        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
 
@@ -149,7 +153,14 @@ public class Pouch : Chore
             held.Hold(dt, new Vector3(-0.35f, -0.75f, 0.2f), Quaternion.identity, 1);
             if ((closing -= dt) <= 0) cloth.gameObject.SetActive(false);
         }
+        Toss(dt);
+        Fly(dt);
+        Drift(dt);
         if (!open) return;
+        // A bait thrown by the handful (밑밥) where one looks on the water: F, a face button on a pad (it lays a rod down only with the cloth shut).
+        // A second F while the hand is out is let go by.
+        if (tossing < 0 && !OnFly && All > 0 && Baiting.Is(things[chosen]) && Controls.Pressed(UnityEngine.InputSystem.Key.F) && ChumAt() is { } to)
+            (tossing, tossed, tossTo, tossFrom, pinchFrom, tossOf) = (0, things[chosen], to, eye.position, lying[chosen].position, lying[chosen]);
         // Tilted a little towards the eyes, so that nothing hides behind the first row.
         held.Hold(dt, new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
         if (All > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : All - 1)) % All;
@@ -158,6 +169,148 @@ public class Pouch : Chore
             var at = Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
             if ((lying[i].localPosition - at).sqrMagnitude > 1e-9f) lying[i].localPosition = Vector3.Lerp(lying[i].localPosition, at, 1 - Mathf.Exp(-12 * dt));
         }
+    }
+
+    Rings rings;
+    float dimple;
+
+    /// Where a handful would land: on the water where one looks, 4 to 14 m out, water at least 0.3 m deep there; null when that is no water, or F is another's.
+    /// The reach is from the height above the water ahead, which at the tarn or the brook is not the lake's 0.
+    Vector3? ChumAt()
+    {
+        var level = Flat(eye.forward);
+        // Not on the rock (F there holds a piton) nor with a fish on (F there is the net).
+        if (level.sqrMagnitude < 1e-4f || !walker.enabled || angler && angler.Engaged) return null;
+        float down = Mathf.Max(0.05f, -eye.forward.y), top = float.NaN;
+        foreach (float ahead in new[] { 8f, 5f, 12f, 4f, 14f })
+            if (!float.IsNaN(top = Deep(eye.position + level.normalized * ahead))) break;
+        if (float.IsNaN(top)) return null;
+        var at = eye.position + level.normalized * Mathf.Clamp((eye.position.y - top) / down * level.magnitude, 4, 14);
+        float water = Deep(at);
+        if (float.IsNaN(water)) return null;
+        at.y = water;
+        return at;
+    }
+
+    /// The top of water at least 0.3 m deep here, NaN for none.
+    float Deep(Vector3 p)
+    {
+        float water = Water(p);
+        return float.IsNaN(water) || camper.ground.SampleHeight(p) + camper.ground.transform.position.y > water - 0.3f ? float.NaN : water;
+    }
+
+    static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+    static float Water(Vector3 p) => Brook.Level(p) is var b && !float.IsNaN(b) ? b : Wildlife.Kind(p) != 0 ? Wildlife.Still(p) : float.NaN;
+
+    // The throw: the free hand pinches a little from the cloth, draws back and flicks it out; the bits fly and draw rings where they come down.
+    const float Pinched = 0.15f, Drawn = 0.3f, Leaves = 0.38f, Tossed = 0.55f;
+    float tossing = -1;
+    Food tossed;
+    Vector3 tossTo, tossFrom, pinchFrom;
+    Transform pinch, tossOf, carried;
+    HandHold onPinch;
+    readonly List<(Transform bit, Vector3 speed, float level, float part)> flying = new();
+
+    void Toss(float dt)
+    {
+        if (tossing < 0) return;
+        // Folded, fallen or carried off before it left the fingers: nothing has left the pouch.
+        if (tossing < Leaves && (!open || (eye.position - tossFrom).sqrMagnitude > 1)) { tossing = -1; Carry(false); if (open) Lay(); return; }
+        if (!pinch)
+        {
+            pinch = new GameObject("Pinch of bait").transform;
+            onPinch = HandHold.Pinch(pinch, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
+        }
+        float before = tossing;
+        tossing += dt;
+        static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
+        Vector3 back = eye.TransformPoint(0.12f, -0.16f, 0.3f), out_ = eye.TransformPoint(0.13f, -0.08f, 0.58f);
+        float flick = Ease(Drawn, Leaves + 0.04f, tossing);
+        pinch.SetPositionAndRotation(Vector3.Lerp(Vector3.Lerp(pinchFrom, back, Ease(Pinched, Drawn, tossing)), out_, flick), eye.rotation * Quaternion.Euler(50 * flick, 0, 0)); // the fingers go out flat after the bits, not up
+        onPinch.Closed = Ease(0, Pinched, tossing) * (1 - Ease(Leaves, Tossed, tossing));
+        camper.Held[1] = onPinch;
+        // Taken off the cloth into the fingers, till it leaves them.
+        if (before < Pinched && tossing >= Pinched) Carry(true);
+        if (before < Leaves && tossing >= Leaves) { Carry(false); if (Spend(tossed)) Let(pinch.position); }
+        if (tossing >= Tossed) tossing = -1;
+    }
+
+    void Carry(bool on)
+    {
+        if (carried) { Pot.Discard(carried.gameObject); carried = null; }
+        if (tossOf) tossOf.gameObject.SetActive(!on);
+        if (!on) return;
+        carried = Instantiate(shapes[(int)tossed], pinch).transform;
+        carried.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(0, 40, 0));
+        carried.localScale = Vector3.one * 0.85f;
+    }
+
+    /// Out of the fingers: two to five bits on their way to where one looked, a little apart.
+    void Let(Vector3 from)
+    {
+        int n = UnityEngine.Random.Range(2, 6);
+        for (int i = 0; i < n; i++)
+        {
+            var to = tossTo + Quaternion.Euler(0, UnityEngine.Random.Range(0, 360f), 0) * Vector3.forward * UnityEngine.Random.Range(0.3f, 1.3f);
+            float time = 0.45f + 0.04f * Flat(to - from).magnitude; // a flat, quick arc
+            var bit = Instantiate(shapes[(int)tossed]).transform;
+            bit.localScale = Vector3.one * 0.5f;
+            bit.SetPositionAndRotation(from, UnityEngine.Random.rotation);
+            flying.Add((bit, (to - from) / time - 0.5f * time * Physics.gravity, tossTo.y, 1f / n)); // the bits share one handful
+        }
+    }
+
+    void Fly(float dt)
+    {
+        for (int i = flying.Count - 1; i >= 0; i--)
+        {
+            var (bit, speed, level, part) = flying[i];
+            speed += Physics.gravity * dt;
+            bit.position += speed * dt;
+            flying[i] = (bit, speed, level, part);
+            if (bit.position.y > level) continue;
+            var at = new Vector3(bit.position.x, level, bit.position.z);
+            Pot.Discard(bit.gameObject);
+            flying.RemoveAt(i);
+            Landed(at, part);
+        }
+    }
+
+    void Landed(Vector3 at, float part)
+    {
+        Chum.Throw(at, Save.Clock(), part);
+        rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
+        rings?.Drop(at, 0.5f, 0.6f);
+        rings?.Spray(at, 1, 0.2f);
+        Wildlife.Say(WildSound.FishDimple, at, 0.4f);
+        Hint.Once("chum", "물에 뿌린 미끼는 한동안 그 자리로 물고기를 부른다. 조금씩 자주, 너무 많이 뿌리면 배가 불러 오히려 오지 않는다");
+    }
+
+    /// The clouds go with the wind or the stream; where one is strong the small fish dimple at the top over it.
+    void Drift(float dt)
+    {
+        if (Chum.Count == 0) return;
+        double clock = Save.Clock();
+        var wind = Shader.GetGlobalVector("_Wind");
+        Chum.Drift(dt, clock, p =>
+        {
+            var at = new Vector3(p.x, 0, p.y);
+            if (!float.IsNaN(Brook.Level(at))) { var d = Brook.Drift(new Vector3(p.x, Brook.Level(at), p.y)); return new Vector2(d.x, d.z); }
+            var w = new Vector2(wind.x, wind.y);
+            return w.sqrMagnitude > 1e-6f ? w.normalized * (0.01f * wind.z) : Vector2.zero; // the cloud under the top goes slower than the top (some 3 % of the wind): 1 %
+        });
+        if ((dimple -= dt) > 0) return;
+        dimple = UnityEngine.Random.Range(0.6f, 1.6f);
+        rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
+        var near = eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
+        float cloud = Chum.Cloud(near, clock);
+        if (rings == null || UnityEngine.Random.value > cloud) return;
+        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
+        float water = Water(spot);
+        if (float.IsNaN(water)) return;
+        spot.y = water;
+        rings.Drop(spot, 0.4f, 0.35f);
+        Wildlife.Say(WildSound.FishDimple, spot, 0.35f);
     }
 
     void Fold()

@@ -180,7 +180,7 @@ public class Bather : Chore
     void Take()
     {
         boots.gameObject.SetActive(true);
-        if (!TryGetComponent<Angler>(out var angler) || !angler.Rod) return;
+        if (!TryGetComponent<Angler>(out var angler) || !angler.Rod || angler.Laid) return; // the one on its rest by the water stays there
         rod = Instantiate(angler.Rod.gameObject).transform;
         rod.gameObject.SetActive(true);
         Bounce.On(rod);

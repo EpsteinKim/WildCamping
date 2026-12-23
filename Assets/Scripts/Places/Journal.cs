@@ -86,12 +86,13 @@ public class Journal : MonoBehaviour
     bool Free()
     {
         bool free = !walker.HandsFull && !Fighting && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
-        if (!free) Hint.Say("지금은 손이 비어 있지 않습니다");
+        if (!free && !walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
         return free;
     }
 
     int Nearest()
     {
+        if (TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return -1; // a lantern or a pot would hang in the air where it was; E puts it down first
         for (int i = 0; i < Last; i++)
         {
             if (kept.Contains(i)) continue;

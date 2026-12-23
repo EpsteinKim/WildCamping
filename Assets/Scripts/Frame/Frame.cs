@@ -43,7 +43,7 @@ public class Frame : MonoBehaviour
     float hush, age, sized;
     Vector2Int size;
     int fades;
-    bool silent, scripted;
+    bool silent, scripted, padded; // padded: the pad was in the hands in the last frame
 
     void Awake()
     {
@@ -162,6 +162,8 @@ public class Frame : MonoBehaviour
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         Measure(dt);
         Quieten(dt);
+        bool lost = padded && Controls.Pad == null;
+        padded = Controls.PadLast;
         if (phase == Phase.Title)
         {
             age += dt;
@@ -173,6 +175,8 @@ public class Frame : MonoBehaviour
             // Only once everything that closed the menu is let go, so that the same press does not also cast a line.
             bool held = Controls.LeftHeld || Controls.RightHeld || Controls.Held(Key.Enter) || Controls.Held(Key.Space) || Controls.Held(Key.Escape);
             if (Cursor.lockState != CursorLockMode.Locked && !held) Cursor.lockState = CursorLockMode.Locked;
+            // The pad has gone, flat or unplugged: the game waits, or a fish on the line would be lost while it is looked for.
+            if (lost && falls.Darkness == 0) { if (photos && photos.Busy) photos.PutAway(); Pause(); return; }
             if (!Controls.Pressed(Key.Escape) || falls.Darkness > 0) return;
             if (photos && photos.Busy) photos.PutAway();
             else Pause();
@@ -253,9 +257,9 @@ public class Frame : MonoBehaviour
         if (!Hint.First("sight")) yield break;
         var from = player.transform.position;
         bool Stands() => (player.transform.position - from).sqrMagnitude < 1.5f * 1.5f;
-        walker.HandsFull = true;
+        walker.HandsFull = walker.Gazing = true;
         for (float t = 0; t < 16 && Stands(); t += Time.deltaTime) yield return null;
-        walker.HandsFull = false;
+        walker.HandsFull = walker.Gazing = false;
         if (Stands()) Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
     }
 

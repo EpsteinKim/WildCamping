@@ -47,8 +47,8 @@ public class Midges : Creature
             if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30)
             {
                 Draw(c);
-                // Seen from the bank with any rod, once a cloud: the notebook writes the hatch down (Met). Not before the first fish is kept: the journey begins in a hatch, and the float is learned first.
-                if (!told[c] && shown[c] > 0.6f && Hint.Told("notebook") && Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
+                // Seen from the bank with any rod, once a cloud, and again when the words found no moment to be read: the notebook writes the hatch down (Met). Not before the first fish is kept: the journey begins in a hatch, and the float is learned first.
+                if ((!told[c] || !Hint.Told("hatch")) && shown[c] > 0.6f && Hint.Told("notebook") && Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
                 {
                     told[c] = true;
                     Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 플라이 낚싯대(야영지 받침)에서 휠로 파리를 고르세요");

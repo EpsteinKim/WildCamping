@@ -19,6 +19,8 @@ public class Walker : MonoBehaviour
     public bool Seated { get => seated; set { if (value) Level(); seated = value; } }
     /// Camera, prints or rock in the hands: the other tools stay away until it is false again.
     [System.NonSerialized] public bool HandsFull;
+    /// HandsFull for the first sight of the lake only: they are empty, and nothing is said of them.
+    [System.NonSerialized] public bool Gazing;
     public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -85, 85); }
 
     void Awake()

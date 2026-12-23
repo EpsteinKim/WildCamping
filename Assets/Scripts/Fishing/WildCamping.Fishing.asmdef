@@ -1,4 +1,4 @@
 {
     "name": "WildCamping.Fishing",
-    "references": ["WildCamping.Weather"]
+    "references": ["WildCamping.Weather", "WildCamping.Save"]
 }

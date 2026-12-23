@@ -18,6 +18,8 @@ public partial class Angler : MonoBehaviour
 
     /// Set by the automatic play test, which then works Hold and Reel itself.
     [System.NonSerialized] public bool bot, Hold, Reel;
+    /// The hands do something else while the rod lies on its rest (Camper): the buttons and F are not the rod's.
+    [System.NonSerialized] public bool Elsewhere;
     /// For play tests: no other kind bites, where and when this one does.
     [System.NonSerialized] public string only;
     public FishingSim Sim { get; private set; }
@@ -382,9 +384,16 @@ public partial class Angler : MonoBehaviour
             Hold = Controls.LeftHeld && Cursor.lockState == CursorLockMode.Locked;
             Reel = Controls.RightHeld && Cursor.lockState == CursorLockMode.Locked;
         }
+        if (Elsewhere) Hold = Reel = false;
         risen = Mathf.Min(1, risen + dt / 0.4f);
         bool pressed = Hold && !held, released = !Hold && held, letGo = Reel && !wound;
-        (held, wound) = (Hold, Reel);
+        (held, wound) = (Hold || Elsewhere, Reel || Elsewhere); // what is still down when they come back was not meant for it
+        if (Far)
+        {
+            if (pressed || letGo) Hint.Say("낚싯대는 받침에 놓여 있습니다. 곁으로 가서 드세요");
+            pressed = letGo = Hold = false;
+        }
+        if (laid && !letGo) Reel = false; // nor does a button held since then take it up
         if (Kneeling) pressed = released = false;
         Laying(dt, pressed);
         if (Sim.Fish == FishState.Landed && !Kneeling)
@@ -496,7 +505,7 @@ public partial class Angler : MonoBehaviour
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits.
         else if (!deep && splashed && Sim.Fish == FishState.None && over == 0 && !Reel && (wait -= dt) < 0 && Kinds() is not (0 or Waters.Stream)) { Say(Shallow); wait = 120; }
-        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition)) * (1 + 0.8f * Grounds.In(Sim.FloatPosition)) * (Sim.Ledger ? Ledgering : 1)) < 0) Send(); // the edge of a lantern's light at night, today's feeding ground: how soon, never how a fish bites
+        else if (deep && Sim.Fish == FishState.None && over == 0 && (wait -= dt * Hunger(Sim.FloatPosition) * (Bait == None ? 1 : 1.7f * Washed) * (1 + 1.2f * Lamplight.Edge(Sim.FloatPosition)) * (1 + 0.8f * Grounds.In(Sim.FloatPosition)) * (Sim.Ledger ? Ledgering : 1) * Chum.Factor(Sim.FloatPosition, Save.Clock())) < 0) Send(); // the edge of a lantern's light at night, today's feeding ground: how soon, never how a fish bites
         Show(dt);
         if (keeping > 0) Keep(dt);
         Fit(dt);

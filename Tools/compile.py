@@ -11,7 +11,7 @@ def owner(f):
     return 'Assembly-CSharp-Editor' if '/Editor/' in f else 'Assembly-CSharp'
 src={}
 for f in glob.glob('Assets/**/*.cs',recursive=True): src.setdefault(owner(f),[]).append(f)
-names=['WildCamping.Weather']+[n for n in sorted(src) if n.startswith('WildCamping') and n not in('WildCamping.Weather','WildCamping.Tests')]+['Assembly-CSharp','Assembly-CSharp-Editor','WildCamping.Tests']
+names=['WildCamping.Weather','WildCamping.Save']+[n for n in sorted(src) if n.startswith('WildCamping') and n not in('WildCamping.Weather','WildCamping.Save','WildCamping.Tests')]+['Assembly-CSharp','Assembly-CSharp-Editor','WildCamping.Tests']
 bad=0
 for n in names:
     r=f'{D}/{n}.rsp'
@@ -19,7 +19,7 @@ for n in names:
     t=[l for l in open(r).read().split('\n') if not re.match(r'^"?Assets/.*\.cs"?$',l) and not l.startswith(('-out','/out','-refout','/refout','-analyzer','/analyzer','-additionalfile','/additionalfile'))]
     t=[re.sub(re.escape(D)+r'/((?:WildCamping\.\w+|Assembly-CSharp)(?:\.ref)?\.dll)',lambda m: f'{O}/{m.group(1).replace(".ref","")}' if os.path.exists(f'{O}/{m.group(1).replace(".ref","")}') else m.group(0),l) for l in t]
     t+= [f'-out:{O}/{n}.dll','-nowarn:0169,0649,0618,0414']+[f'"{f}"' for f in src[n]]
-    if n=='WildCamping.Fishing': t.append(f'-r:{O}/WildCamping.Weather.dll')
+    if n=='WildCamping.Fishing': t+=[f'-r:{O}/WildCamping.Weather.dll',f'-r:{O}/WildCamping.Save.dll']
     open(f'{O}/{n}.rsp','w').write('\n'.join(t))
     p=subprocess.run([U+'dotnet',U+'sdk/8.0.318/Roslyn/bincore/csc.dll','-nologo','-noconfig',f'@{O}/{n}.rsp'],capture_output=True,text=True)
     if p.returncode and 'error' not in p.stdout: print(n, p.stdout[-300:], p.stderr[-300:]); bad+=1

@@ -27,6 +27,8 @@ public static class InputPlay
         (runner.folder, runner.stage) = (args[at + 1], args[at + 2]);
         // The three launches of the saving play go on with one save; every other play begins anew.
         Save.Folder = Path.Combine(runner.folder, runner.stage is "tying" or "threading" or "kept" ? "save" : "save-" + runner.stage);
+        // first-30, first-120: the settings of this run's own folder, not the player's.
+        if (runner.Rate > 0) { Directory.CreateDirectory(Save.Folder); File.WriteAllText(Path.Combine(Save.Folder, "settings.json"), $"{{\"frameLimit\":{runner.Rate}}}"); }
         if (runner.stage == "tarn") runner.SaveAtTarn(); // before the title looks whether there is a save
     }
 
@@ -34,6 +36,8 @@ public static class InputPlay
     {
         const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
         public string folder, stage;
+        /// Frames a second asked for by the stage's name, 0 for the game's own.
+        public int Rate => stage.EndsWith("-30") ? 30 : stage.EndsWith("-120") ? 120 : 0;
         readonly StringWriter report = new();
         Keyboard keys;
         Mouse mouse;
@@ -172,7 +176,7 @@ public static class InputPlay
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
             Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
             yield return Wait(4);
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" => First(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" or "first-30" or "first-120" => First(), "hatch" => Hatch(), "spate" => Spated(), "shallow" => Thin(), "mend" => Mended(), "unplug" => Unplug(), "chum" or "chum-pad" => Groundbait(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -428,18 +432,10 @@ public static class InputPlay
             }
             StartCoroutine(Watch());
 
-            // To the shore: the nearest flat edge of the lake with deep water a cast out.
-            var start = player.transform.position;
-            Vector3 stand = default, look = default;
-            for (float d = 0; d < 400 && stand == default; d += 0.5f)
-                for (int a = 0; a < 36 && stand == default; a++)
-                {
-                    var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
-                    var p = start + way * d;
-                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 8) < -1 && Ground(p + way * 12) < -1) (stand, look) = (p, way);
-                }
-            Expect(stand != default, $"a shore {Vector3.Distance(start, stand):0} m from the start");
+            var (stand, look) = Shore(-20, -1);
             if (stand == default) { watching = false; yield break; }
+            int frames = Time.frameCount;
+            float since = Time.realtimeSinceStartup;
             yield return Go(stand, stand + look * 10 + Vector3.down * 0.3f);
             Expect(angler.isActiveAndEnabled && angler.Way == Tackle.Float, $"the float rod in the hand: {angler.Way}");
             yield return Wait(5); // standing a moment with the rod: the words on casting come now
@@ -495,7 +491,242 @@ public static class InputPlay
             yield return Wait(10);
             yield return Shot("2-second-cast");
             watching = false;
+            float ran = (Time.frameCount - frames) / (Time.realtimeSinceStartup - since);
+            if (Rate == 0) Log($"{ran:0} frames a second"); else Expect(Application.targetFrameRate == Rate && ran < Rate * 1.1f, $"{ran:0} frames a second, asked for {Rate}");
             yield return null;
+        }
+
+        /// The nearest flat edge of the lake with ground `low` to `high` under it 4 to 12 m out (the lake is at 0), and the way out over it.
+        (Vector3 stand, Vector3 look) Shore(float low, float high)
+        {
+            var start = player.transform.position;
+            for (float d = 0; d < 400; d += 0.5f)
+                for (int a = 0; a < 36; a++)
+                {
+                    var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                    var p = start + way * d;
+                    bool Lies(float m) => Ground(p + way * m) > low && Ground(p + way * m) < high;
+                    if (Ground(p) is > -0.12f and < 0.05f && (high < -0.9f || Lies(4) && Lies(6)) && Lies(8) && Lies(12)) { Log($"ok    a shore {d:0} m from the start"); return (p, way); }
+                }
+            Log("WRONG no such shore");
+            return default;
+        }
+
+        // --- words nobody had seen in a built game
+
+        /// The words on the screen now, and how long the news has stood there.
+        (string lesson, string note, float age) Words()
+        {
+            var h = FindAnyObjectByType<Hint>(FindObjectsInactive.Include);
+            object Get(string field) => typeof(Hint).GetField(field, Hidden).GetValue(h);
+            return h ? ((float)Get("lessonAge") < (float)Get("lessonLife") ? (string)Get("lesson") : "", (string)Get("note"), (float)Get("noteAge")) : ("", "", 99);
+        }
+
+        /// Seconds until an explanation that begins so is on the screen, `each` done in every frame meanwhile; -1 when it does not come.
+        float came;
+        IEnumerator Await(string start, float longest, Action each)
+        {
+            came = -1;
+            string was = "";
+            for (float begun = Time.realtimeSinceStartup; came < 0 && Time.realtimeSinceStartup - begun < longest;)
+            {
+                each();
+                string now = Words().lesson;
+                if (now != was) Log($"  lesson \"{was = now}\"");
+                if (now.StartsWith(start)) came = Time.realtimeSinceStartup - begun;
+                yield return null;
+            }
+        }
+
+        /// An evening's hatch at the lake, looking slowly round: before the first fish is kept no word of it, though a cloud is in sight; after it the word.
+        IEnumerator Hatch()
+        {
+            double evening = Enumerable.Range(1, 60).Select(d => d * 24 + 18.5).First(c => Hatches.Now(c, Weather.At(c).Rain) != Insect.None && Weather.At(c + 0.7).Rain < 0.05f);
+            FindAnyObjectByType<Day>().Show(evening);
+            var (stand, look) = Shore(-20, -1);
+            if (stand == default) yield break;
+            yield return Go(stand, stand + look * 10);
+            var midges = FindAnyObjectByType<Wildlife>().Get<Midges>();
+            var eye = Camera.main;
+            float seen = 0, turned = 0;
+            void Round()
+            {
+                float by = 30 * Time.deltaTime;
+                player.transform.Rotate(0, by * (Mathf.Repeat(turned += by, 240) < 120 ? 1 : -1), 0); // to and fro over the water
+                var middle = (Vector3[])typeof(Midges).GetField("middle", Hidden).GetValue(midges);
+                var shown = (float[])typeof(Midges).GetField("shown", Hidden).GetValue(midges);
+                for (int c = 0; c < 2; c++) { var at = eye.WorldToViewportPoint(middle[c]); if (shown[c] > 0.6f && at.z > 0 && at.x is > 0 and < 1 && at.y is > 0 and < 1) { seen += Time.deltaTime; break; } }
+            }
+            player.transform.Rotate(0, -60, 0);
+            yield return Await("물 위에 날벌레가", 20, Round);
+            Expect(came < 0 && !Hint.Told("hatch"), $"no word before the first fish is kept, a cloud in sight for {seen:0.0} s");
+            Hint.Done("notebook"); // as when the first fish is kept
+            seen = 0;
+            yield return Await("물 위에 날벌레가", 60, Round);
+            Expect(came >= 0, $"after it: told {came:0.0} s later, a cloud in sight for {seen:0.0} s");
+            yield return Wait(0.6f);
+            yield return Shot("1-told");
+        }
+
+        /// A dry hour while the brook is up, the float cast in the lake: told once what that means at the brook.
+        IEnumerator Spated()
+        {
+            double after = Enumerable.Range(1, 200).SelectMany(d => Enumerable.Range(9, 9).Select(h => d * 24.0 + h)).First(c => Spate.At(c) > 0.45f && Weather.At(c - 0.3).Rain < 0.02f && Weather.At(c + 0.3).Rain < 0.02f);
+            FindAnyObjectByType<Day>().Show(after);
+            var (stand, look) = Shore(-20, -1);
+            if (stand == default) yield break;
+            yield return Go(stand, stand + look * 10 + Vector3.down * 0.3f);
+            Log($"day {(int)(after / 24)}, {Day.Hour:0.0} h, rain {Weather.Now.Rain:0.00}, the brook {Stream.Muddy:0.00} up");
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(3);
+            Expect((bool)Of("splashed") && (bool)Of("deep"), $"the float out on deep water: \"{angler.Note}\"");
+            yield return Await("비로 개울이 불고", 45, () => typeof(Angler).GetField("wait", Hidden).SetValue(angler, 60f)); // no bite, which would hold the words back
+            Expect(came >= 0, $"told of the brook {came:0.0} s after");
+            yield return Wait(0.6f);
+            yield return Shot("1-told");
+        }
+
+        /// The pad gone while it was in the hands: the game waits. Gone while the keyboard was in use: it goes on.
+        IEnumerator Unplug()
+        {
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return Wait(0.5f);
+            Set(PadInput.RightTrigger, true); yield return Wait(0.5f); Set(PadInput.RightTrigger, false);
+            Expect(Controls.PadLast && Time.timeScale == 1, "playing with the pad");
+            InputSystem.RemoveDevice(pad);
+            pad = null; // the keys below are the keyboard's
+            yield return Wait(0.5f);
+            Expect(Time.timeScale == 0, "the pad gone: the game waits");
+            yield return Shot("1-waits");
+            yield return Press(Key.Enter);
+            yield return Wait(1);
+            Expect(Time.timeScale == 1, "Enter goes on");
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return Wait(0.5f);
+            Set(PadInput.RightTrigger, true); yield return Wait(0.3f); Set(PadInput.RightTrigger, false);
+            var idle = pad;
+            pad = null;
+            yield return Press(Key.LeftShift);
+            InputSystem.RemoveDevice(idle);
+            yield return Wait(0.5f);
+            Expect(!Controls.PadLast && Time.timeScale == 1, "gone while the keyboard was in use: the game goes on");
+        }
+
+        /// The float flicked into water too thin for any fish at noon: told at once, and again after a minute of waiting.
+        IEnumerator Thin()
+        {
+            FindAnyObjectByType<Day>().Show(Enumerable.Range(1, 60).Select(d => d * 24 + 12.0).First(c => Weather.At(c).Rain < 0.02f));
+            var (stand, look) = Shore(-0.8f, -0.2f);
+            if (stand == default) yield break;
+            yield return Go(stand, stand + look * 10 + Vector3.down * 0.3f);
+            yield return Click();
+            for (float begun = Time.realtimeSinceStartup; !(bool)Of("splashed") && Time.realtimeSinceStartup - begun < 6;) yield return null;
+            float down = Time.time;
+            yield return null;
+            Expect((bool)Of("splashed") && !(bool)Of("deep") && Words().note.StartsWith("너무 얕습니다"), $"the float in thin water: \"{Words().note}\", {-Ground(angler.Sim.FloatPosition):0.00} m deep");
+            Expect(Words().age < 1, "told at the splash");
+            yield return Wait(7);
+            Expect(Words().age > 6, "the word is gone meanwhile");
+            Time.timeScale = 4;
+            for (float begun = Time.realtimeSinceStartup; Words().age > 1 && Time.realtimeSinceStartup - begun < 30;) yield return null;
+            Time.timeScale = 1;
+            Expect(Words().age <= 1 && Words().note.StartsWith("너무 얕습니다") && Time.time - down is > 55 and < 70, $"told again {Time.time - down:0} s after the splash: \"{Words().note}\"");
+            yield return Wait(0.3f);
+            yield return Shot("1-again");
+        }
+
+        /// The fly line across the brook, and the wheel turned as soon as the line can be laid over (FlyLine.Plan, which the refusals come from): how it rolls over.
+        IEnumerator Mended()
+        {
+            FindAnyObjectByType<Day>().Show(24 + 11);
+            // Accepted there in the editor (TackleCheck.MendStands, MendRoll).
+            var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f);
+            var to = stand + way * 11; to.y = Brook.Level(to) + 0.6f;
+            yield return Go(stand, to);
+            Expect(angler.Change(Tackle.Fly), $"the fly rod in the hand, at {player.transform.position}");
+            yield return Wait(1.6f);
+            var cast = (FlyLine)Of("cast");
+            var plan = typeof(FlyLine).GetMethod("Plan", Hidden);
+            int mends = 0;
+            angler.Did += (what, _) => { if (what == TackleSound.Mend) mends++; };
+            for (int tries = 1; tries <= 6 && mends == 0; tries++)
+            {
+                angler.TakeUp(Tackle.Fly, true); // the line wound in
+                Look(to);
+                yield return Wait(1);
+                for (int stroke = 0; stroke < 4; stroke++)
+                {
+                    Set(MouseButton.Left, stroke % 2 == 0);
+                    float begun = Time.time;
+                    while (Time.time - begun < 0.45f || Time.time - begun < 1.7f && cast.Straight < 0.8f) yield return null;
+                }
+                bool can = false;
+                for (float begun = Time.time; !can && Time.time - begun < 10;)
+                {
+                    typeof(Angler).GetField("patience", Hidden).SetValue(angler, 99f);
+                    if (cast.Wet && !cast.Casting) can = (bool)plan.Invoke(cast, new object[] { -(Vector3)typeof(Angler).GetProperty("LineCurrent", Hidden).GetValue(angler), 1.5f, 0, 0 });
+                    yield return null;
+                }
+                Log($"cast {tries}: line {cast.Length:0.0} m, on the water {cast.Wet}, {(can ? "can be laid over" : $"cannot: {cast.MendRefused}")}");
+                if (!can) continue;
+                float rolled = 0;
+                IEnumerator Time_() { for (float t = 0; t < 2; t += Time.deltaTime) { if ((float)Of("rolling") > 0) rolled += Time.deltaTime; yield return null; } }
+                StartCoroutine(Time_());
+                StartCoroutine(Notch(1));
+                yield return Strip("1-over", 12, 0.05f);
+                yield return Wait(1.5f);
+                Log($"  the wheel: {mends} mends, \"{angler.Note}\"");
+                if (mends > 0) Expect(rolled is > 0.25f and < 0.6f, $"it rolls over in {rolled:0.00} s");
+            }
+            Expect(mends > 0, "a mend was accepted");
+        }
+
+        // --- groundbait: a handful from the pouch thrown on the water where one looks
+
+        /// At the camp shore with three worms in the pouch: Tab, the wheel to a worm, F (a face button on a pad) throws a handful where one
+        /// looks; rings where it lands; cast the float onto it; some seconds later fish come sooner there (Chum.Factor above 1) and nowhere else.
+        IEnumerator Groundbait()
+        {
+            FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 10);
+            var start = player.transform.position;
+            Vector3 stand = default, look = default;
+            for (float d = 0; d < 400 && stand == default; d += 0.5f)
+                for (int a = 0; a < 36 && stand == default; a++)
+                {
+                    var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                    var p = start + way * d;
+                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 8) < -1 && Ground(p + way * 12) < -1) (stand, look) = (p, way);
+                }
+            Expect(stand != default, "a shore with deep water ahead");
+            if (stand == default) yield break;
+            var water = stand + look * 9;
+            water.y = 0;
+            yield return Go(stand, water);
+            for (int i = 0; i < 3; i++) pouch.Put(Food.Worm);
+            int worms = pouch.Count(Food.Worm);
+            yield return Press(Key.Tab);
+            Expect(pouch.Open, "Tab opens the pouch");
+            var things = (List<Food>)typeof(Pouch).GetField("things", Hidden).GetValue(pouch);
+            for (int i = 0; i < 12 && things[(int)typeof(Pouch).GetField("chosen", Hidden).GetValue(pouch)] != Food.Worm; i++) yield return Notch(1);
+            Look(water);
+            yield return Wait(0.3f);
+            yield return Press(Key.F);
+            yield return Press(Key.F); // while the hand is still out: let go by
+            Expect(Chum.Count == 0, "nothing in the water before the bits come down");
+            yield return Wait(1.6f);
+            Expect(Chum.Count is >= 2 and <= 5 && pouch.Count(Food.Worm) == worms - 1, $"F throws one handful: {Chum.Count} bits in the water, worms {worms} to {pouch.Count(Food.Worm)}");
+            yield return Shot("1-thrown");
+            yield return Press(Key.Tab);
+            Expect(!pouch.Open, "Tab folds it");
+            // The float cast onto it: held a second, let go.
+            Look(water + Vector3.up * 2);
+            yield return Wait(1);
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(15);
+            float there = Chum.Factor(angler.Sim.FloatPosition, Save.Clock()), away = Chum.Factor(stand + Quaternion.Euler(0, 90, 0) * look * 40, Save.Clock());
+            Expect(there > 1.05f && away == 1, $"fish come sooner over it: {there:0.00} at the float {Vector3.Distance(angler.Sim.FloatPosition, water):0.0} m from where it landed, {away:0.00} forty metres aside");
+            Expect(Hint.Told("chum"), "told once what it does");
+            yield return Shot("2-cloud");
         }
 
         // --- the landing net: offered, never required

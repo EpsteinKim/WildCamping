@@ -40,6 +40,8 @@ public partial class Angler
     Quaternion layTurn;
     /// The rod is on the rest and the hands are free.
     public bool Laid => layBlend > 0.5f;
+    /// It lies too many steps off for the hand to reach it: the buttons are not the rod's until one is back beside it.
+    bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
     /// How far it is on its way down to the rest, 0 to 1.
     public float Lowered => layBlend;
     bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
@@ -48,18 +50,20 @@ public partial class Angler
     /// F (a face button on a pad) lays the waiting ledger rod down; the strike, reeling, F beside it or coming back to it takes it up again.
     void Laying(float dt, bool pressed)
     {
+        if (!pouch) pouch = GetComponent<Pouch>();
         if (!laid && CanLay)
         {
             Hint.Offer("F  낚싯대 내려놓기");
-            if (Controls.Pressed(Key.F)) Lay();
+            if (Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)
         {
             float from = Flat(transform.position - layButt).magnitude;
             wander = Mathf.Max(wander, from);
-            if (from < 1.5f) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
-            bool back = wander > 1.6f && from < 0.8f;
-            if (pressed || Reel || back || Rower.Under || from < 1.5f && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
+            bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
+            if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }
@@ -91,10 +95,10 @@ public partial class Angler
     public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
     /// A fish is on the hook or has the bait in its mouth: with the rod put away for something else the fight would stand still.
     public bool Fighting => Sim?.Fish is FishState.Taking or FishState.Hooked || chase?.State == ChaseState.Taken;
-    /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile.
-    public bool Engaged => Fighting || Holding || Kneeling;
+    /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile. Not while the rod lies on its rest: a fish at its bait leaves the hands empty.
+    public bool Engaged => Fighting && !laid || Holding || Kneeling;
     /// The rod can be put away for another.
-    public bool Idle => isActiveAndEnabled && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
+    public bool Idle => isActiveAndEnabled && !Elsewhere && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
 
     Transform onHook;
     Threaded threaded;
@@ -975,7 +979,7 @@ public partial class Angler
         if (Nymph) looking *= Nymphing;
         else if (Hatching != Insect.None && Hatches.Matches(Dressed, Hatching)) looking *= 1.8f; // the fly they are looking for
         looking *= SeenFly;
-        if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0) Come(at);
+        if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at)) * Chum.Factor(at, Save.Clock())) < 0) Come(at);
     }
 
     void ShowFly(float dt)
@@ -1111,7 +1115,7 @@ public partial class Angler
         double hour = Save.Clock() % 24;
         float depth = waterAt - at.y, good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
         if (jigging) good *= 2; // worked where the deep fish are, all the time it is in the water
-        if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
+        if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at)) * Chum.Factor(at, Save.Clock())) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
     }
 
     void ShowLure(float dt)

@@ -49,7 +49,7 @@ public class PhotoCamera : MonoBehaviour
     {
         if (!walker.enabled || walker.HandsFull && !Busy) return false;
         if (TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return false;
-        return !TryGetComponent<Angler>(out var angler) || angler.Sim == null || angler.Sim.Fish == FishState.None && !angler.Kneeling;
+        return !TryGetComponent<Angler>(out var angler) || angler.Sim == null || !angler.Engaged && (angler.Sim.Fish == FishState.None || angler.Laid);
     }
 
     void Update()
@@ -67,14 +67,14 @@ public class PhotoCamera : MonoBehaviour
         {
             if (up) PutAway();
             else if (Free()) { PutAway(); Raise(); }
-            else Hint.Say("지금은 손이 비어 있지 않습니다");
+            else if (!walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
         }
         else if (Controls.Pressed(Key.P))
         {
             if (prints.InHand) PutAway();
             else if (Photos.All.Count == 0) Hint.Say("아직 찍은 사진이 없습니다. C로 사진기를 꺼냅니다");
             else if (Free()) { PutAway(); prints.Take(); walker.HandsFull = true; }
-            else Hint.Say("지금은 손이 비어 있지 않습니다");
+            else if (!walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
         }
         if (up) Work();
     }

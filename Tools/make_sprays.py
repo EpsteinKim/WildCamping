@@ -7,7 +7,8 @@ import numpy as np
 # tile name: left, bottom, width, height, all as parts of the sheet; and how many metres the sheet is wide
 SHEETS = {
     'spruce': (4.0, {'bough0': (0, .75, .5, .25), 'bough1': (.5, .75, .5, .25), 'bough2': (0, .5, .5, .25), 'curtain0': (.5, .5, .5, .25),
-                     'curtain1': (0, .25, .5, .25), 'dead0': (.5, .25, .5, .25), 'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'dead1': (.75, 0, .25, .25)}),
+                     'curtain1': (0, .25, .5, .25), 'young0': (.5, .25, .1875, .125), 'young1': (.5, .375, .1875, .125), 'young2': (.6875, .25, .125, .125), 'young3': (.8125, .25, .1875, .125), 'leader': (.6875, .375, .3125, .03125),
+                     'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'dead1': (.75, 0, .25, .25)}),
     'leafy': (2.4, {**{f'alder{k}': (k / 3, .5, 1 / 3, .5) for k in range(3)}, **{f'tip{k}': (k % 6 / 6, k // 6 / 4, 1 / 6, .25) for k in range(12)}}),  # whole sprays for the farther levels, tips for the nearest
 }
 
@@ -120,6 +121,23 @@ def dead(x, y, long, wide):
         lay('grey').wood(pts, r, r * .3)
     go((x + .01, y), U(-.05, .05), long, .010, 2)
 
+def young(x, y, w, h, seed):
+    """A branch of a tree some knee high, twice as large as life: single shoots, each clothed in needles, in pairs along the first. `h` of one shoot's width: the leader."""
+    global rng
+    kept, rng = rng, np.random.default_rng(seed); long, thin = w * .94, h < .2; t = .14
+    def shoot(p, way, l, tone, wide, z):
+        p = np.array(p, float); n = max(1, round(l / .25)); pts = [(*p, z + .004)]
+        for i in range(n):
+            lay('twig').card(p, way, l / n * (1.1 if i == n - 1 else 1.5), wide * U(.92, 1.15), pick(NEEDLES), (2048, 2048), z + U(-.004, .006), U(-.3, .3), tone=tone * U(.75, 1.15) * (1.3 if i == n - 1 else 1))
+            way += U(-.05, .05) * (.2 if thin else 1); p = p + np.array([math.cos(way), math.sin(way)]) * l / n; pts.append((*p, z + .004))
+        lay('stalk').wood(pts, *((.010, .0012) if thin else (.0036, .0016)))  # seen from above its bark shows between the needles
+    shoot((x + .01, y + h / 2), 0, long, .95, .10 if thin else .112, .02)
+    while not thin and t < .86:
+        for s in (1, -1):
+            a = U(.70, .92); l = min(h * .46 / math.sin(a), long * (1 - t) * .95) * U(.72, 1) * min(1, .55 + 2 * t); q = (x + long * t, y + h / 2); shoot(q, s * a, l, .85, .105, U(-.02, .01))
+        t += .2 * w ** -.4 * U(.8, 1.1)
+    rng = kept
+
 # ---------------------------------------------------------------- leaves
 def leafy(x, y, long, wide, leaves, name, size, leaf_long, ratio, gap, hang):
     """A twig from the bottom upwards with side twigs, leaves standing off in turn on both sides."""
@@ -138,7 +156,9 @@ for name, (l, b, w, h) in tiles.items():
     x, y, w, h = l * metres, b * metres, w * metres, h * metres; mid = y + h / 2
     if name.startswith('bough'): bough(x, mid, w * .94, h * .44, (.06, .02, .30)[int(name[-1])])
     elif name.startswith('curtain'): curtain(x + .02, y + h - .07, w * .95, h * .82, (.05, .3)[int(name[-1])])
-    elif name == 'dead0': dead(x, mid, w * .9, 1)
+    elif name.startswith('young') or name == 'leader':
+        if name == 'young0': dead(x, mid, 1.8, 1); lays.pop('grey')  # drawn for nothing: the sprays after it keep the chance they were made with
+        young(x, y, w, h, 40 + len(name) + ord(name[-1]))
     elif name == 'dead1': dead(x, mid, w * .85, 1.15)
     elif name.startswith('spray'): bough(x, mid, w * .92, h * .40, .05, .08)
     elif name == 'top':
@@ -150,14 +170,14 @@ for name, (l, b, w, h) in tiles.items():
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
 PICS = {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}
-GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1)}
+GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1), 'stalk': (1.8, 1.15, .78)}
 mats = {}
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new
     end, mix, clear, tone = N('ShaderNodeOutputMaterial'), N('ShaderNodeMixShader'), N('ShaderNodeBsdfTransparent'), N('ShaderNodeVertexColor'); tone.layer_name = 'tone'
     grade = N('ShaderNodeVectorMath'); grade.operation = 'MULTIPLY'; shade = N('ShaderNodeVectorMath'); shade.operation = 'MULTIPLY'; L(tone.outputs[0], shade.inputs[1]); grade.inputs[1].default_value = GRADE[name]
     L(grade.outputs[0], shade.inputs[0]); normal = N('ShaderNodeNewGeometry').outputs['Normal']
-    if name in ('wood', 'grey'): grade.inputs[0].default_value = (.115, .085, .062); mix.inputs[0].default_value = 1
+    if name in ('wood', 'grey', 'stalk'): grade.inputs[0].default_value = (.115, .085, .062); mix.inputs[0].default_value = 1
     else:
         p = PICS[name]; pic = N('ShaderNodeTexImage'); pic.image = bpy.data.images.load(p[0] if len(p) > 1 else p[0] + 'Color.jpg'); L(pic.outputs[0], grade.inputs[0])
         if len(p) > 1: L(pic.outputs[1], mix.inputs[0])

@@ -932,7 +932,7 @@ public partial class Angler : MonoBehaviour
     float followRest; // degrees: where the rod is to stop after the throw, for the arm
     /// How far the rod is behind the view in a quick turn, degrees.
     public float Trailing => Mathf.DeltaAngle(eye.eulerAngles.y, heldYaw);
-    float heldYaw = float.NaN, heldYawSpeed; // where the rod points round, degrees, and how fast it turns after the view
+    float heldYaw = float.NaN, heldYawSpeed, heldFight; // where the rod points round, degrees, and how fast it turns after the view
 
     /// The rod's heading after the view's: critically damped (settled in some 0.3 s), never turning faster than the tip's 7 m/s allows nor
     /// more than 75 degrees behind (at 50 a quick quarter turn dragged it round at 15 m/s). A slow turn it follows with no lag one would see. Not in a fly cast, whose loop is laid by the rod.
@@ -942,8 +942,9 @@ public partial class Angler : MonoBehaviour
         if (float.IsNaN(heldYaw) || Flying || dt <= 0) { (heldYaw, heldYawSpeed) = (want, 0); return; }
         // With a fish on, the rod is the player's hold on it: where the view turns, the pull, the hint which way to lean and the rod seen must
         // agree at once. Then it lags only a little, three times as quick and at most 20 degrees.
-        bool fighting = Sim != null && Sim.Fish == FishState.Hooked;
-        float w = fighting ? 30 : 16, quick = fighting ? 3 : 1, furthest = fighting ? 20 : 75; // 1/s, -, degrees
+        // Closed over 0.2 s as a fish is hooked: at once, a strike made while the rod still trailed jumped it round in one frame.
+        heldFight = Mathf.MoveTowards(heldFight, Sim != null && Sim.Fish == FishState.Hooked ? 1 : 0, dt / 0.2f);
+        float w = Mathf.Lerp(16, 30, heldFight), quick = Mathf.Lerp(1, 3, heldFight), furthest = Mathf.Lerp(75, 20, heldFight); // 1/s, -, degrees
         float behind = Mathf.DeltaAngle(heldYaw, want), most = quick * 7 / Mathf.Max(1, RodLength) * Mathf.Rad2Deg;
         // Gathered no quicker than 250 degrees a second each second: the tip's 16 m/s^2 then swings a hanging float out, not up over the tip
         // (at once, a quick quarter turn whipped it round at 15 m/s).

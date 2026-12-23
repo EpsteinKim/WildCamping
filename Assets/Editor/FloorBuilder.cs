@@ -24,8 +24,11 @@ public static class FloorBuilder
         floor.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.74f));
         Lie(floor);
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
+        needles.SetColor("_BaseColor", new Color(0.62f, 0.66f, 0.62f)); // young firs in the shade are no brighter than the boughs above
+        var shrub = Forest.Soft("shrub", "Assets/Art/Camp/bilberry");
+        shrub.SetColor("_BaseColor", new Color(0.6f, 0.47f, 0.34f));
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
-            .Append(Forest.Plant("seedling_0", new[] { needles })).ToArray();
+            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("tuft_0", new[] { floor })).Append(Forest.Plant("shrub_0", new[] { shrub })).ToArray();
         EditorUtility.SetDirty(cover);
     }
 

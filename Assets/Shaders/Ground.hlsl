@@ -118,7 +118,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float3 green = lerp(float3(0.015, 0.024, 0.006), lerp(float3(0.047, 0.062, 0.013), float3(0.08, 0.071, 0.02), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
             looks[1].colour *= 1 - 0.5 * saturate(1 + edge / 0.04) * (1 - moss);
             looks[1].colour = lerp(looks[1].colour, green * lerp(0.34, 1.2, smoothstep(0.25, 0.85, high)) * lerp(0.65, 1.05, deep), moss);
-            looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 2.2 + float3(large.a - 0.5, 0, large.b - 0.5) * 3.6 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);
+            looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 1.4 + float3(large.a - 0.5, 0, large.b - 0.5) * 4.4 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);
             looks[1].mask = lerp(looks[1].mask, float3(0, 0.6 + 0.4 * high, 0.5 + 0.5 * high), moss);
         }
         // From afar, litter in the open is half overgrown.

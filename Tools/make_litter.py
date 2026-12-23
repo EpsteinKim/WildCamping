@@ -32,7 +32,8 @@ def picture(L, size, heaps):
     for o in [o for o in bpy.data.objects if o.type != 'CAMERA']: bpy.data.objects.remove(o)
     mats = []
     for heap, skin in heaps: wrap(heap, L); heap.make(skin[0].name, skin[0]); mats.append(skin); m = skin[0].node_tree; g, x, z, e = m.nodes.new('ShaderNodeNewGeometry'), m.nodes.new('ShaderNodeSeparateXYZ'), m.nodes.new('ShaderNodeMath'), m.nodes.new('ShaderNodeEmission'); z.operation = 'MULTIPLY_ADD'; z.inputs[1].default_value = z.inputs[2].default_value = 1; m.links.new(g.outputs['Position'], x.inputs[0]); m.links.new(x.outputs[2], z.inputs[0]); m.links.new(z.outputs[0], e.inputs[0]); skin[2]['height'] = e
-    camera(size, L); got = {k: shot(k, mats)[..., :3] for k in ('bare', 'lit', 'facing', 'height')}; light = got['lit'].mean(-1); n = got['facing'] * 2 - 1; n[..., 2] = np.maximum(n[..., 2], .25); return got['bare'], light / light.mean(), n / np.linalg.norm(n, axis=-1, keepdims=True), got['height'][..., 0] - 1
+    camera(size, L); got = {k: shot(k, mats)[..., :3] for k in ('bare', 'lit', 'facing', 'height')}; light = got['lit'].mean(-1); n = got['facing'] * 2 - 1; n[..., 2] = np.maximum(n[..., 2], .6);  # steeper, and single pixels turn from sun and sky and are black
+    return got['bare'], light / light.mean(), n / np.linalg.norm(n, axis=-1, keepdims=True), got['height'][..., 0] - 1
 coded = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
 def save(name, a):
     h, w = a.shape[:2]; a = np.dstack([a, np.ones((h, w))]) if a.shape[2] == 3 else a; j = bpy.data.images.new(name, w, h, alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); j.file_format = 'PNG' if name.endswith('png') else 'JPEG'; j.filepath_raw = f'{out}/{name}'; j.save() if name.endswith('png') else j.save(quality=93)
@@ -42,14 +43,14 @@ share = lambda a, lo, hi: (a - np.percentile(a, lo)) / np.ptp(np.percentile(a, (
 # ---------------------------------------------------------------- needles
 L = 2.2; drift, thin, low = wave(L, 3, 9, 1.1), wave(L, 4, 14, .7), wave(L, 5, 40, .6); lift = lambda x, y: .012 * drift(x, y) + .003 * thin(x, y); cones = Heap()
 bed(soil, L, 260, lambda x, y: lift(x, y) + .0012 * low(x, y), lambda x, y: np.clip(1 + .28 * drift(x, y) + .15 * thin(x, y), .4, 1.7)); on = anywhere(L, lambda x, y: .55 + .4 * thin(x, y))
-strew(60000, on, z=(.001, .010)); sprays(38, anywhere(L), (.5, 1.2)); bits(34, anywhere(L), (.10, .34)); bark(60, anywhere(L)); [cone(cones, V(*anywhere(L)(), .014), (U(0, 6.3), U(-.12, .12), U(0, 6.3)), U(.085, .125), U(.45, 1.15)) for _ in range(9)]; carpet(1500, anywhere(L, lambda x, y: (.8 * thin(x, y) + .5 * low(x, y) - 1.5) * 2), lambda *p: .002)
+strew(60000, on, z=(.001, .010)); sprays(70, anywhere(L), (.5, 1.2)); bits(80, anywhere(L), (.10, .34)); bark(110, anywhere(L)); [cone(cones, V(*anywhere(L)(), .014), (U(0, 6.3), U(-.12, .12), U(0, 6.3)), U(.085, .125), U(.45, 1.15)) for _ in range(14)]; carpet(1500, anywhere(L, lambda x, y: (.8 * thin(x, y) + .5 * low(x, y) - 1.5) * 2), lambda *p: .002)
 for h in (needle, spray, wood, flake, cones, moss): raise_(h, 0, lift)
 skin = lambda name, *a, **k: material(name, *a, **k); green = lambda: skin('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(1, 1.02, .8))
 bare, light, n, high = picture(L, 2048, [(soil, skin('soil', f'{src}/forrest_ground_03/forest_d.jpg')), (needle, skin('needle', None, colour=(.105, .060, .031))), (spray, skin('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.5, .82, .44), grey=True)), (wood, skin('wood', P('dry_branches_medium_01', 'diff_2k.jpg'))), (flake, skin('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.95, .8, .72))),
     (cones, skin('cone', None, colour=(.105, .064, .036))), (moss, green())])
 old = np.empty(len(scan.pixels), np.float32); scan.pixels.foreach_get(old); old = old.reshape(-1, 4)[:, :3]; old = np.where(old <= .04045, old / 12.92, ((old + .055) / 1.055) ** 2.4).mean(0)
 colour = bare * np.clip(light, .2, 1.5)[..., None]; tone = colour @ LUM; colour *= np.clip(tone / soft(tone), .3, 3)[..., None] ** .7; # single things keep their place against the rest a few steps off, where the small pictures even them out
-colour *= old * V(.90, 1, 1.06) / colour.mean((0, 1)); save('forest_d.jpg', coded(colour)); n[..., :2] *= .8; n /= np.linalg.norm(n, axis=-1, keepdims=True); save('forest_n.jpg', n * .5 + .5)
+colour *= old * V(.80, .95, 1.02) / colour.mean((0, 1)); save('forest_d.jpg', coded(colour)); n[..., :2] *= .8; n /= np.linalg.norm(n, axis=-1, keepdims=True); save('forest_n.jpg', n * .5 + .5)
 save('forest_m.jpg', np.dstack([np.full(light.shape, .11), np.clip(.35 + .6 * light, 0, 1), np.clip(.14 + .62 * share(high, 4, 96), 0, 1)])); tone = colour @ LUM; print('LITTER colour', colour.mean((0, 1)).round(3), 'tone 5/50/95', np.percentile(tone, (5, 50, 95)).round(3), 'height m', np.percentile(high, (1, 50, 99)).round(3))
 
 # ---------------------------------------------------------------- moss

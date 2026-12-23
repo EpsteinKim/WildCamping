@@ -57,7 +57,7 @@
 
 **다음 빌드** (build-1222 폴더에서. 옛 앱은 먼저 `Builds/old/`로 mv, 지금 것은 Before.app으로)
 `export UNITY_FIRST=1; git fetch; git switch -f -C build-1222 integrate; ./shoot.sh -b && Tools/unity.sh TestRun.All 'TESTS PASSED' && Tools/unity.sh Builder.Mac 'PLAYER BUILT'`, 그다음 `export APP=$PWD/Builds/WildCamping.app; Tools/check_input.sh; Tools/check_species.sh; Tools/check_tackle.sh pool`, 배는 WildCamping.app을 `cp -Rc`로 Builds/Boat.app에 두고 `Tools/check_boat.sh -s launch fish home`, 프레임은 `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views deep,shore`(비는 `-hour 36.68`).
-통과하면: Play가 실행 중이 아닌지 `pgrep -f "Builds/Play/WildCamping.app"`, 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:integrate <sha>:main`, 이 글 고치기.
+통과하면: Play가 실행 중이 아닌지 `Tools/playing.sh`(실행 중이면 성공. pgrep -f는 담당들의 명령까지 세니 쓰지 않는다), 옛 Play를 원래 폴더의 `Builds/old/`로 mv, `cp -Rc`로 넣고 `codesign --verify`, `git push origin <sha>:integrate <sha>:main`, 이 글 고치기.
 
 **다음 빌드에서 볼 것**: aboard(자고, 배 타고, 주머니 편 채 W), chum(첫 설명), lure와 fly(돌아설 때의 말과 소용돌이), 밑밥에 모이는 피라미 떼.
 

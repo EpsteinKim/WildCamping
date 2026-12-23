@@ -23,4 +23,4 @@ Nothing is pushed until a build with it has passed its tests (user, 2026-12-23):
 
 Their second message: "낮과밤 너무 빠르고": the day gets longer (main does this).
 
-One Unity runs at a time for seven agents: write first, check with Tools/compile.py, put many pictures into one run. Blender runs in background mode at any time, one at a time per agent. No Unity while `pgrep -f "Builds/Play/WildCamping.app"` finds the user's game. Commit small and often; report in Korean with the sha read from git and absolute paths of pictures.
+One Unity runs at a time for seven agents: write first, check with Tools/compile.py, put many pictures into one run. Blender runs in background mode at any time, one at a time per agent. Tools/unity.sh itself waits while the user plays (Tools/playing.sh); never use pgrep -f for that, it finds the agents' own shells. Commit small and often; report in Korean with the sha read from git and absolute paths of pictures.

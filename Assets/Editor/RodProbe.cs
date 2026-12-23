@@ -78,6 +78,48 @@ public static partial class TackleCheck
         angler.Hold = false;
     });
 
+    /// What the player sees of the float cast from the release to the settled float, every 0.15 s, 16 cells at half the screen's size, the eye
+    /// still: can the float in flight, the line and the landing be found? One picture a run. TackleCheck.RodFlightNoonNear and the rest.
+    public static void RodFlightNoonNear() => Flight("noon-near", 12, 0.25f);
+    public static void RodFlightNoonFar() => Flight("noon-far", 12, 1.3f);
+    public static void RodFlightDuskNear() => Flight("dusk-near", 19.6, 0.25f);
+    public static void RodFlightDuskFar() => Flight("dusk-far", 19.6, 1.3f);
+    static void Flight(string name, double hour, float hold) => Run("rods-flight", hour, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < hold - 0.15f; t += 1 / 60f) Step();
+        const int w = 960, h = 540;
+        int cells = hold > 1 ? 24 : 16, rows = cells / 4; // the long cast is 2.6 s in the air
+        var sheet = new Texture2D(w * 4, h * rows, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var bobber = Of<Transform>(angler, "bobber");
+        // The walker turns the eye in play; here its pitch is put on the eye after each step, so the eye's following the float shows.
+        var walker = player.GetComponent<Walker>();
+        walker.Pitch = Mathf.DeltaAngle(0, cam.transform.localEulerAngles.x);
+        for (int k = 0; k < cells; k++)
+        {
+            if (k > 0) for (float t = 0; t < 0.15f - 1e-4f; t += 1 / 60f) { if (k == 1) angler.Hold = false; Step(); cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
+            cam.targetTexture = small;
+            cam.fieldOfView = 65;
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (rows - 1 - k / 4) * h);
+            var f = bobber.position;
+            var sp = cam.WorldToViewportPoint(f);
+            float d = Vector3.Distance(cam.transform.position, f);
+            float px = 0.05f * bobber.localScale.x / (2 * d * Mathf.Tan(32.5f * Mathf.Deg2Rad)) * 1440;
+            Debug.Log($"RODS flight {name} cell {k + 1}: float {d:0.0} m away, {f.y - angler.Sim.FloatPosition.y + angler.Sim.FloatPosition.y - shore.y:0.0} m over the shore, at ({sp.x:0.00}, {sp.y:0.00}) of the view{(sp.z < 0 ? " behind" : "")}, {px:0.0} px wide at 1440p, the eye at {walker.Pitch:0.0} deg, drawn {f.y - Of<float>(angler, "waterAt"):0.00} m over the water (the sim {angler.Sim.FloatPosition.y - Of<float>(angler, "waterAt"):0.00}), splashed {Of<bool>(angler, "splashed")}");
+            cam.targetTexture = null;
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/flight-{name}.jpg", sheet.EncodeToJPG(90));
+        cam.targetTexture = rt;
+    });
+
     /// The 3.7 m float rod from the eye and the side, every 0.3 s: at rest, the cast (held 0.8 s), the float out, the strike, a 1 kg trout on.
     public static void RodFloat() => Run("rods-float", 12, () =>
     {

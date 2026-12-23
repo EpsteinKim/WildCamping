@@ -93,6 +93,13 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     return input;
 }
 
+#include "Assets/Shaders/SkyShare.hlsl"
+void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
+{
+    float3 was = max(surfaceData.baseColor, 0.002);
+    surfaceData.baseColor = ByNight(was);
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
+}
 #ifdef _MATERIAL_FEATURE_TRANSMISSION
 // HDRP lets whatever light passes through mirror fully at a grazing angle, however rough it is: leaves and grass between the eye and the sun turned white. So no leaf is lit as if seen edge-on.
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
@@ -106,6 +113,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
 #endif
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
+    GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
 #elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_ALPHATEST_ON)
@@ -123,6 +131,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the bare bark with the sky
     }
+    else GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif

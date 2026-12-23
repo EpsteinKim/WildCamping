@@ -736,10 +736,10 @@ public static class StreamBuilder
         }
 
         // And along the foot of the ledge, under its rim, clear of the falling water and of the way up at either end.
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 30; i++)
         {
-            float right = Mathf.Lerp(2.7f, 7.6f, (float)bits.NextDouble()) * (i % 2 * 2 - 1);
-            Stone(Brook.Place(right, Brook.WallAt(right) + 1.9f + 1.1f * (float)bits.NextDouble()), 0.5f + 0.7f * (float)bits.NextDouble(), Brook.Floor, 0.2f, 0.1f + 0.5f * (float)bits.NextDouble());
+            float right = Mathf.Lerp(2.7f, 9, (float)bits.NextDouble()) * (i % 2 * 2 - 1);
+            Stone(Brook.Place(right, Brook.WallAt(right) + 1.7f + 1.3f * (float)bits.NextDouble()), 0.5f + 0.7f * (float)bits.NextDouble(), Brook.Floor, 0.2f, Mathf.Lerp(0.2f, 1.9f, (float)bits.NextDouble())); // some as high as the rim, which was one smooth roll
         }
 
         // Pieces of 30 metres, each one mesh for each picture.
@@ -847,6 +847,7 @@ public static class StreamBuilder
     static void Wall()
     {
         var part = new GameObject("Fall's rock").transform;
+        tops.Clear();
         part.SetParent(root, false);
         Shape Face(int columns, int rows)
         {
@@ -873,6 +874,9 @@ public static class StreamBuilder
                     var face = (line[c + 1].at - line[c].at).normalized;
                     Vector2 turned = new(-face.y, face.x); // out of the rock, in the plane of the column
                     float out_ = Relief(right, at) * rough;
+                    // Above a man's height the scanned rock stands before this, which then only closes what is behind it.
+                    float behind = c is >= 6 and <= 12 ? Ease(1.8f, 3.2f, at.y - Brook.Ledge(right)) : 0;
+                    out_ = Mathf.Lerp(out_, out_ * 0.3f - 0.6f, behind);
                     point += new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
                     point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
                     // The ledge and its rim are broken rock too, though never too rough to walk.
@@ -885,7 +889,7 @@ public static class StreamBuilder
             s.Weave(0, columns, rows);
             return s;
         }
-        Shape near = Face(320, 190), far = Face(88, 50);
+        Shape near = Face(200, 110), far = Face(88, 50);
         var looks = new List<Renderer>();
         foreach (var (shape, name) in new[] { (near, "fall_rock"), (far, "fall_rock_far") })
         {
@@ -895,7 +899,7 @@ public static class StreamBuilder
             var points = mesh.vertices;
             var colours = new Color[points.Length];
             // How far each point stands out from those around it: clefts hold dirt and shade, edges are worn bright.
-            int rows = shape == near ? 190 : 50, span = shape == near ? 3 : 1;
+            int rows = shape == near ? 110 : 50, span = shape == near ? 2 : 1;
             float Out(int i)
             {
                 int c = i / rows, r = i % rows;
@@ -906,12 +910,7 @@ public static class StreamBuilder
             }
             for (int i = 0; i < points.Length; i++)
             {
-                var local = Brook.Local(new Vector2(points[i].x, points[i].z));
-                float up = points[i].y - Brook.Floor, side = Mathf.Abs(local.x + (Noise(up / 4, 3) - 0.5f) * 3);
-                // Spray keeps the foot and the hollow dripping; higher up only a band beside the water.
-                float wet = Mathf.Max(Ease(Mathf.Lerp(17, 6, Mathf.Clamp01(up / 26)), Mathf.Lerp(9, 2.5f, Mathf.Clamp01(up / 26)), side), Ease(2.5f, 0.6f, up));
-                float moss = Ease(26, 14, Mathf.Abs(local.x)) * (0.65f + 0.35f * Ease(2, 7, side)) * Mathf.Lerp(1, 0.75f, up / 34);
-                colours[i] = new Color(0, Mathf.Clamp01(0.5f + Out(i) * 2.2f + (Noise(points[i].x / 1.3f + points[i].y, points[i].z / 1.3f) - 0.5f) * 0.25f), wet, moss);
+                colours[i] = Damp(points[i], normals[i], Mathf.Clamp01(0.5f + Out(i) * 2.2f + (Noise(points[i].x / 1.3f + points[i].y, points[i].z / 1.3f) - 0.5f) * 0.25f));
             }
             mesh.colors = colours;
             mesh.RecalculateTangents();
@@ -919,7 +918,102 @@ public static class StreamBuilder
             if (looks.Count == 0) r.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh;
             looks.Add(r);
         }
-        Levels(part, (0.16f, new[] { looks[0] }), (0.004f, new[] { looks[1] }));
+        var scans = new[] { 0, 1 }.Select(far => Put(part, "scanned rock " + far, Scans(far), wallSkin, true)).ToArray();
+        Levels(part, (0.16f, new[] { looks[0], scans[0] }), (0.004f, new[] { looks[1], scans[1] }));
+    }
+
+    /// What WetWall.hlsl wants to know of a point of the wall. `edge`: 0 in a corner, 1 where it stands out.
+    static Color Damp(Vector3 p, Vector3 normal, float edge)
+    {
+        var local = Brook.Local(new Vector2(p.x, p.z));
+        float up = p.y - Brook.Floor, side = Mathf.Abs(local.x + (Noise(up / 4, 3) - 0.5f) * 3);
+        // Spray keeps the foot and the hollow dripping; higher up only a band beside the water.
+        float wet = Mathf.Max(Ease(Mathf.Lerp(17, 6, Mathf.Clamp01(up / 26)), Mathf.Lerp(9, 2.5f, Mathf.Clamp01(up / 26)), side), Ease(2.5f, 0.6f, up));
+        // Moss lies on what looks up and in the corners; sheer rock stays bare.
+        float moss = Ease(26, 14, Mathf.Abs(local.x)) * (0.65f + 0.35f * Ease(2, 7, side)) * Mathf.Lerp(1, 0.75f, up / 34) * Mathf.Lerp(0.35f, 1, Mathf.Max(Ease(0.1f, 0.6f, normal.y), Ease(0.45f, 0.2f, edge)));
+        return new Color(0, edge, wet, moss);
+    }
+
+    /// Faces of the north wall's scans (Assets/Art/Climb/Wall), bent to the hollow: each point keeps how far it stands out of its face, folds and overhangs with it.
+    /// They run into each other and sink into the rock behind at their rims, so no seam has to fit.
+    static Mesh Scans(int far)
+    {
+        // Metres along the wall for a place on it, for the wall bends towards one at both ends.
+        float Along(float right) { float x = right / 21; return 10.5f * (x * Mathf.Sqrt(1 + x * x) + Mathf.Log(x + Mathf.Sqrt(1 + x * x))); }
+        float Right(float along) { float a = -40, b = 40; for (int i = 0; i < 24; i++) { float m = (a + b) / 2; if (Along(m) < along) a = m; else b = m; } return (a + b) / 2; }
+        var shares = new[] { (-0.2f, -3.2f), (0.07f, -3.2f), (0.17f, -2.6f), (0.3f, -1.1f), (0.44f, 0.1f), (0.6f, 0.8f), (0.82f, 1.2f), (1.3f, 2.9f) }; // as in Profile
+        Vector3 Base(float along, float y, out float share)
+        {
+            float right = Right(along), a = Brook.Hollow(right), low = Brook.Ledge(right), over = 0;
+            share = (y - low) / (Brook.Lip - low);
+            for (int i = 1; i < shares.Length; i++) if (share <= shares[i].Item1 || i == shares.Length - 1) { over = Mathf.Lerp(shares[i - 1].Item2, shares[i].Item2, Mathf.InverseLerp(shares[i - 1].Item1, shares[i].Item1, share)); break; }
+            var p = Brook.Place(right, Brook.WallAt(right) + over * a);
+            return new Vector3(p.x, y, p.y);
+        }
+        var s = new Shape();
+        foreach (var (name, along, foot, mirrored, fine) in new[]
+        {
+            ("p07", 0f, -1f, false, true), ("p02", -15.5f, -1.5f, false, true), ("p08", 15.5f, -0.5f, false, true), ("p05", -31, -2, true, false), ("p09", 31, -1, true, false),
+            ("p09", -7.5f, 15.5f, false, false), ("p05", 8, 16, false, false), ("p08", -23, 14, true, false), ("p02", 23.5f, 14.5f, true, false),
+        })
+        {
+            var pitch = WallBuilder.Find(name);
+            var part = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Climb/Wall/{name}.fbx").GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith("_LOD" + (far == 1 ? 3 : fine ? 1 : 2)));
+            var turn = part.transform.localToWorldMatrix;
+            var points = part.sharedMesh.vertices.Select(v => turn.MultiplyPoint3x4(v)).ToArray();
+            var marks = part.sharedMesh.colors32;
+            float half = Mathf.Min(-points.Min(v => v.x), points.Max(v => v.x)) - 0.2f, high = pitch.high - 0.8f;
+            // The scan is cut where its pictures meet: one point a place, or its light would show those cuts.
+            var known = new Dictionary<Vector3Int, int>();
+            var index = new int[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                var v = points[i];
+                var key = Vector3Int.RoundToInt(v * 500);
+                if (known.TryGetValue(key, out index[i])) continue;
+                float out_ = Mathf.Clamp(v.z + v.y * pitch.Slope, -1.5f, 1.4f), x = along + (mirrored ? -v.x : v.x), y = Brook.Floor + 2 + foot + v.y;
+                float rim = Mathf.Min(half - Mathf.Abs(v.x), Mathf.Min(v.y + 0.3f, high - v.y));
+                out_ = Mathf.Lerp(-1.3f, out_, Ease(0, 1.6f, rim));
+                var at = Base(x, y, out float share);
+                Vector3 right = Base(x + 0.4f, y, out _) - Base(x - 0.4f, y, out _), up = Base(x, y + 0.4f, out _) - Base(x, y - 0.4f, out _), face = Vector3.Cross(up, right).normalized;
+                if (Vector2.Dot(new Vector2(face.x, face.z), Brook.Face) < 0) face = -face;
+                // Clear of whoever walks along the ledge, of the water, and under the grass on top.
+                float side = Mathf.Abs(Brook.Local(new Vector2(at.x, at.z)).x), clear = Ease(1.8f, 3.2f, y - Brook.Ledge(side));
+                out_ = Mathf.Lerp(-1.3f, out_, clear * Ease(1, 0.93f, share));
+                if (side < 4 && share > 0.5f) out_ = Mathf.Min(out_, 0.1f);
+                var line = Tops(Brook.Local(new Vector2(at.x, at.z)).x);
+                if (at.y > line - 0.6f) { at.y = line - 0.6f; out_ = -1.3f; }
+                known[key] = index[i] = s.points.Count;
+                s.points.Add(at + face * out_);
+                s.uvs.Add(new Vector2(x, y) / 5);
+                s.colours.Add(new Color(out_, marks.Length > 0 ? marks[i].g / 255f : 0.5f, 0, 0));
+            }
+            var t = part.sharedMesh.triangles;
+            float outward = 0; // the bend may have turned the face inside out
+            var look = new Vector3(Brook.Face.x, 0, Brook.Face.y);
+            for (int i = 0; i < t.Length; i += 3) outward += Vector3.Dot(look, Vector3.Cross(s.points[index[t[i + 1]]] - s.points[index[t[i]]], s.points[index[t[i + 2]]] - s.points[index[t[i]]]));
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                int a = index[t[i]], b = index[t[i + 1]], c = index[t[i + 2]];
+                if (a == b || b == c || c == a || s.colours[a].r < -1.2f && s.colours[b].r < -1.2f && s.colours[c].r < -1.2f) continue; // buried
+                s.faces.Add(a); s.faces.Add(outward < 0 ? c : b); s.faces.Add(outward < 0 ? b : c);
+            }
+        }
+        var mesh = s.Save("fall_scans" + (far == 1 ? "_far" : ""));
+        var normals = mesh.normals;
+        mesh.colors = s.points.Select((p, i) => Damp(p, normals[i], s.colours[i].g)).ToArray();
+        mesh.Optimize();
+        Debug.Log($"STREAM scanned rock at the fall: {s.faces.Count / 3} triangles{(far == 1 ? " far" : "")}");
+        return mesh;
+    }
+
+    static readonly Dictionary<int, float> tops = new();
+    /// How high the solid ground over the wall is, by whole metres to the right.
+    static float Tops(float right)
+    {
+        float At(int r) { if (!tops.TryGetValue(r, out float y)) tops[r] = y = Profile(r)[6].at.y; return y; }
+        int i = Mathf.FloorToInt(right);
+        return Mathf.Lerp(At(i), At(i + 1), right - i);
     }
 
     static Color32[] scan;

@@ -126,8 +126,9 @@ def seedling(seed, high):
             got[0].sheet(at, line(2), line(2), uv, up); got[1].sheet(at, line(1), line(2), uv, up)
             if i % 5 < 3: got[2].sheet(at, line(1), line(1), uv, up)
         h += high * .15 * (1 - .45 * t)
-    for g, n in zip(got, (3, 2, 1)):
-        for i in range(n): a = i * math.pi / n; d = V(math.cos(a), math.sin(a), 0); g.sheet(lambda u, v, d=d: stem(high * (.35 + .72 * u)) + d * high * .34 * (v - .5), line(1), line(1), lambda u, v: (.5 + .25 * u, .25 * v), lambda u, v: (0, 0, 1))
+    # Boughs lying level vanish from the side: from afar two boughs stood on end, crossed, are the tree. Near by they are only the leader.
+    for g, n, low, wide in zip(got, (2, 2, 2), (.62, .02, .02), (.2, .62, .72)):
+        for i in range(n): a = i * math.pi / n; d = V(math.cos(a), math.sin(a), 0); g.sheet(lambda u, v, d=d: stem(high * (low + (1.05 - low) * u)) + d * high * wide * (v - .5), line(1), line(1), lambda u, v, i=i: (.25 * i + .25 * u, .25 * v), lambda u, v: (0, 0, 1))
     return got
 def tuft():
     """A cushion of moss that stands a few centimetres above the ground, shoots all round its edge. They lean in and end below its top: seen from behind they are black."""

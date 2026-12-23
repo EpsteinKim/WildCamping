@@ -141,6 +141,51 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// How the flame moves, from where one sits: twenty pictures 0.05 s apart, three frames each as in play, ten at full burn and ten when only coals are left; then the same fire still at noon.
+    public static void Flame()
+    {
+        Open("flame", 24, m => m < 0.05f);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var hearth = fire.transform.position;
+        var from = On(hearth + Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized * 1.6f) + Vector3.up;
+        foreach (var part in player.GetComponentsInChildren<Renderer>()) part.enabled = false;
+        // The middle of the player's own picture, point for point.
+        const int wide = 480, high = 640;
+        var rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, Settings.Now.fieldOfView, 0.05f);
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(hearth + Vector3.up * 0.42f - from));
+        void Strip(string name)
+        {
+            BodyCheck.Render(cam, 10);
+            var strip = new Texture2D(wide * 5, high * 2, TextureFormat.RGB24, false);
+            for (int k = 0; k < 10; k++)
+            {
+                for (int i = 0; i < 3; i++) { fire.Tick(1 / 60f); MirrorBuilder.Fresh(); cam.Render(); }
+                RenderTexture.active = rt;
+                strip.ReadPixels(new Rect((Wide - wide) / 2, (High - high) / 2, wide, high), k % 5 * wide, k < 5 ? high : 0);
+                RenderTexture.active = null;
+            }
+            File.WriteAllBytes($"{folder}/flame-{name}.png", strip.EncodeToPNG());
+            Debug.Log($"NIGHT flame {name}: drawn {HDCamera.GetOrCreate(cam).actualWidth} points wide for {Wide}");
+            Object.DestroyImmediate(strip);
+        }
+        Strip("1-burning");
+        double clock = When(12, _ => true, false);
+        Save.Clock = () => clock;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        Strip("2-noon");
+        clock = When(24, m => m < 0.05f, false);
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        for (int i = 0; i < 20000 && fire.Sim.Flame > 0.15f; i++) fire.Tick(0.1f);
+        Strip("3-coals");
+        Debug.Log($"NIGHT flame at the end {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}");
+        cam.targetTexture = null;
+        rt.Release();
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static float Seen()
     {
         float ev = float.NaN;
@@ -263,6 +308,24 @@ public static class NightCheck
 
     static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
 
+    /// In the wood with the rod in the hands: closed cloud, new moon, dusk.
+    public static void Wood()
+    {
+        Open("wood", 21.5f, _ => true, true);
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var (name, hour, cloud) in new[] { ("cloud", 21.5f, true), ("new", 24f, false), ("dusk", 19.5f, false) })
+        {
+            moment = "wood-" + name;
+            double clock = When(hour, m => cloud || m < 0.05f, cloud);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            Stand(On(new Vector3(1110, 0, 130)), 45, 14);
+            player.GetComponent<Bounce>().Refresh();
+            Shot("hands");
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static void Hour(string name, float hour, System.Func<float, bool> moon, bool cloud = false)
     {
         Open(name, hour, moon, cloud);
@@ -340,6 +403,7 @@ public static class NightCheck
         CampBuilder.camp = GameObject.Find("Camp").transform;
         (CampBuilder.land, CampBuilder.hearth) = (ground, CampBuilder.camp.position);
         CampBuilder.Coals(fire); // however old the saved scene is, as CampLook does
+        CampBuilder.Soot();
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         fire.Light();
@@ -422,6 +486,7 @@ public static class NightCheck
         MirrorBuilder.Take(cam);
         var plants = ShallowsCheck.Plant(shallows, cam.transform.position);
         for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); }
+        player.GetComponent<Bounce>().Refresh(); // the sky's light of this hour is there only after a picture
         BodyCheck.Render(cam, 14);
         RenderTexture.active = rt;
         var picture = new Texture2D(Wide, High, TextureFormat.RGB24, false);

@@ -11,6 +11,11 @@ public class Pot : MonoBehaviour
     public ParticleSystem steam;
     /// What each Food looks like in the pot, and how many of it.
     public GameObject[] bits;
+    public GameObject[] steaks; // three cuts of a trout, so that no two pieces look the same (Tools/make_steak.py)
+    /// Pieces cut from our own fish (Tools/make_chunks.py), raw and cooked shapes in the same order; the white ones for white-fleshed fish.
+    public GameObject[] chunks, cookedChunks, whiteChunks, cookedWhiteChunks;
+    GameObject[] Raw => White && whiteChunks is { Length: > 0 } ? whiteChunks : chunks;
+    GameObject[] Cooked => White && cookedWhiteChunks is { Length: > 0 } ? cookedWhiteChunks : cookedChunks;
     public static readonly int[] Count = { 3, 1, 1, 0, 3 };
 
     /// For sound: how hard it boils, 0 to 1, every time that changes.
@@ -74,6 +79,8 @@ public class Pot : MonoBehaviour
     void Update() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
 
     float HookHeight => Pole - (0.06f + 0.1f * notch);
+    /// Over the top of the wood: Top is where the logs lie, and a log leaning across the others (Campfire's Stack) stands higher at one end.
+    const float Clear = 0.2f;
 
     public void Take()
     {
@@ -101,7 +108,7 @@ public class Pot : MonoBehaviour
     public bool Shift(int way)
     {
         int to = Mathf.Clamp(notch - way, 0, Notches - 1);
-        if (to == notch || way < 0 && Pole - (0.06f + 0.1f * to) - Drop < fire.Top + 0.02f) return false;
+        if (to == notch || way < 0 && Pole - (0.06f + 0.1f * to) - Drop < fire.Top + Clear) return false;
         notch = to;
         return true;
     }
@@ -127,7 +134,7 @@ public class Pot : MonoBehaviour
     public void Tick(float dt)
     {
         // Wood piled higher pushes the pot up.
-        while (Hung && notch > 0 && HookHeight - Drop < fire.Top + 0.02f) notch--;
+        while (Hung && notch > 0 && HookHeight - Drop < fire.Top + Clear) notch--;
         if (height != HookHeight)
         {
             height = Mathf.MoveTowards(height, HookHeight, dt * 0.3f);
@@ -198,15 +205,17 @@ public class Pot : MonoBehaviour
         foreach (var f in afloat) Discard(f.body.gameObject);
         afloat.Clear();
         shownCooked.Clear();
-        int n = 0;
+        int n = 0, cut = 0;
         foreach (var p in Sim.pieces)
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
-                var body = Instantiate(bits[(int)p.food], transform).transform;
+                var body = Instantiate(p.food == Food.Fish && Raw is { Length: > 0 } raw ? raw[i % raw.Length] : p.food == Food.Fish && steaks is { Length: > 0 } ? steaks[i % steaks.Length] : bits[(int)p.food], transform).transform;
                 if (p.food == Food.Mushroom) body.localScale = Vector3.Scale(body.localScale, new Vector3(1, 0.55f, 1)); // sliced thin
                 Tint(body, p.food);
                 bool spread = Count[(int)p.food] == 1; // made as one scattered handful
-                afloat.Add((body, n * 2.4f, spread ? 0 : 0.028f + 0.045f * Mathf.Repeat(n * 0.618f, 1), p.food));
+                // Pieces of the fish itself lie round the pot a third of a turn apart, so that none cuts another.
+                if (p.food == Food.Fish && Raw is { Length: > 0 }) afloat.Add((body, cut++ * 2.094f + 0.4f, 0.055f, p.food));
+                else afloat.Add((body, n * 2.4f, spread ? 0 : 0.028f + 0.045f * Mathf.Repeat(n * 0.618f, 1), p.food));
             }
         Float();
     }
@@ -217,7 +226,7 @@ public class Pot : MonoBehaviour
     /// A white-fleshed fish shows its own cut face, not the trout's.
     public void Tint(Transform bit, Food food)
     {
-        if (food != Food.Fish || !White || !whiteSteak) return;
+        if (food != Food.Fish || !White || !whiteSteak || Raw is { Length: > 0 }) return; // a piece of the fish itself has its own face (Cook)
         var pale = new MaterialPropertyBlock();
         pale.SetTexture("_BaseColorMap", whiteSteak); // a colour over the trout's picture would tint its skin rim teal too
         foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
@@ -232,8 +241,8 @@ public class Pot : MonoBehaviour
         float done = 0;
         foreach (var p in Sim.pieces) done += Mathf.Clamp01(p.cooked);
         done /= Sim.pieces.Count;
-        var cloudy = new Color(0.72f, 0.68f, 0.6f, 0.65f);
-        var golden = Color.Lerp(sim, new Color(0.66f, 0.48f, 0.2f, 0.95f), 0.5f);
+        var cloudy = new Color(0.52f, 0.47f, 0.37f, 0.55f); // a little lighter and less deep than water, not grey
+        var golden = Color.Lerp(sim, new Color(0.55f, 0.33f, 0.1f, 0.92f), 0.6f); // amber, not mustard
         golden.a = Mathf.Max(sim.a, 0.9f);
         return done < 0.33f ? Color.Lerp(new Color(cloudy.r, cloudy.g, cloudy.b, 0), cloudy, done / 0.33f) : Color.Lerp(cloudy, golden, Mathf.SmoothStep(0, 1, (done - 0.33f) / 0.67f));
     }
@@ -251,6 +260,36 @@ public class Pot : MonoBehaviour
                 if (k == shownCooked[n]) continue;
                 shownCooked[n] = k;
                 done ??= new MaterialPropertyBlock();
+                if (Raw is { Length: > 0 } raw)
+                {
+                    // A piece of the fish itself: cooked, its skin draws back from the cuts (the second shape), goes duller and paler, and the cut faces
+                    // turn opaque and pale.
+                    bool cooked = k >= 0.6f;
+                    var shape = (cooked ? Cooked : raw)[i % raw.Length];
+                    var from = shape.GetComponentsInChildren<MeshFilter>();
+                    var to = afloat[n].body.GetComponentsInChildren<MeshFilter>();
+                    for (int j = 0; j < to.Length && j < from.Length; j++) if (to[j].sharedMesh != from[j].sharedMesh) to[j].sharedMesh = from[j].sharedMesh;
+                    foreach (var r in afloat[n].body.GetComponentsInChildren<Renderer>())
+                    {
+                        var mats = r.sharedMaterials;
+                        for (int m = 0; m < mats.Length; m++)
+                        {
+                            done.Clear();
+                            if (mats[m] && mats[m].name.Contains("steak"))
+                            {
+                                var face = cooked ? (White ? cookedWhiteSteak : cookedSteak) : White ? whiteSteak : null;
+                                if (face) done.SetTexture("_BaseColorMap", face);
+                            }
+                            else
+                            {
+                                done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.06f, 1.04f, 1.0f), k));
+                                done.SetFloat("_SmoothnessRemapMax", Mathf.Lerp(0.85f, 0.3f, k));
+                            }
+                            r.SetPropertyBlock(done, m);
+                        }
+                    }
+                    continue;
+                }
                 foreach (var r in afloat[n].body.GetComponentsInChildren<Renderer>())
                 {
                     r.GetPropertyBlock(done);
@@ -271,6 +310,14 @@ public class Pot : MonoBehaviour
             float a = angle + turned, sway = Sim.Boil * 0.006f;
             var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.009f : food == Food.Mushroom ? 0.004f : 0), Mathf.Sin(a) * far);
             var tilt = Quaternion.Euler(Mathf.Sin(now * 3.1f + angle) * 14 * Sim.Boil, 0, Mathf.Sin(now * 3.7f + angle * 2) * 14 * Sim.Boil);
+            if (food == Food.Fish && Raw is { Length: > 0 })
+            {
+                // On its side, its length pointing to the middle, two thirds under (it is 3.3 cm across), a little askew.
+                var radial = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                body.localPosition = new Vector3(at.x, Level + sway * Mathf.Sin(now * 5 + angle * 3) - 0.0055f, at.z);
+                body.localRotation = tilt * Quaternion.LookRotation(radial) * Quaternion.Euler(6 * Mathf.Sin(angle * 1.7f), 0, 90 + 12 * Mathf.Cos(angle * 2.3f));
+                continue;
+            }
             body.localPosition = at;
             // A steak lies a little askew, sunk by two thirds, its top edge out of the broth: never flat in the surface, where the two fight.
             var askew = food == Food.Fish ? Quaternion.Euler(10 + 6 * Mathf.Sin(angle * 1.7f), 0, 8 * Mathf.Cos(angle * 2.3f)) : Quaternion.identity;

@@ -8,6 +8,25 @@ using UnityEngine.Rendering.HighDefinition;
 /// Call it after CampBuilder, WildlifeBuilder and SoundBuilder.
 public static class CampLifeBuilder
 {
+    /// Pieces of our own fish for the stew (Tools/make_chunks.py): their skin is the fish's own material, their cut faces the steak picture.
+    internal static (GameObject[], GameObject[], GameObject[], GameObject[]) Chunks()
+    {
+        GameObject One(string name, string fish)
+        {
+            var prefab = CampBuilder.Model(name, false);
+            var skin = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Fish/{fish}.mat");
+            if (!skin) return prefab;
+            var open = PrefabUtility.LoadPrefabContents(AssetDatabase.GetAssetPath(prefab));
+            foreach (var r in open.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m && m.name.Contains("steak") ? m : skin).ToArray(); // the import may order them either way
+            PrefabUtility.SaveAsPrefabAsset(open, AssetDatabase.GetAssetPath(prefab));
+            PrefabUtility.UnloadPrefabContents(open);
+            return prefab;
+        }
+        return (new[] { One("chunk_trout_mid", "trout"), One("chunk_trout_tail", "trout") },
+            new[] { One("chunk_trout_mid_cooked", "trout"), One("chunk_trout_tail_cooked", "trout") },
+            new[] { One("chunk_crucian_mid", "crucian") }, new[] { One("chunk_crucian_mid_cooked", "crucian") });
+    }
+
     public static void Add(GameObject player, Terrain ground)
     {
         var camp = CampBuilder.camp = GameObject.Find("Camp").transform;
@@ -52,6 +71,8 @@ public static class CampLifeBuilder
         pot.steam = CampBuilder.Particles("Pot steam", pot.transform, 2.4f, 0.55f, 0.09f, 0.42f, 0.06f);
         pot.steam.transform.localPosition = Vector3.up * 0.13f;
         pot.bits = new[] { Bare("slice"), Bare("berries_loose"), Bare("garlic_loose"), null, Bare("steak") };
+        pot.steaks = new[] { Bare("steak"), Bare("steak_b"), Bare("steak_c") };
+        (pot.chunks, pot.cookedChunks, pot.whiteChunks, pot.cookedWhiteChunks) = Chunks();
         pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
         pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg");
         pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");

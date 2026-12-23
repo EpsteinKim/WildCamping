@@ -24,17 +24,22 @@ public class CampSounds : MonoBehaviour
 
     void OnEnable()
     {
-        fire.Ignited += Ignited; fire.LogLanded += LogLanded; fire.WentOut += WentOut; fire.Crackle += Crackle;
+        fire.Ignited += Ignited; fire.Dripped += Dripped; fire.LogLanded += LogLanded; fire.WentOut += WentOut; fire.Crackle += Crackle;
         camper.TookLog += TookLog; camper.Turned += Turned; camper.Sizzle += Sizzle; camper.Bit += Bit; camper.Sat += Sat;
+        if (camper.TryGetComponent(out Matches matches)) matches.Struck += Struck;
     }
 
     void OnDisable()
     {
-        fire.Ignited -= Ignited; fire.LogLanded -= LogLanded; fire.WentOut -= WentOut; fire.Crackle -= Crackle;
+        fire.Ignited -= Ignited; fire.Dripped -= Dripped; fire.LogLanded -= LogLanded; fire.WentOut -= WentOut; fire.Crackle -= Crackle;
         camper.TookLog -= TookLog; camper.Turned -= Turned; camper.Sizzle -= Sizzle; camper.Bit -= Bit; camper.Sat -= Sat;
+        if (camper.TryGetComponent(out Matches matches)) matches.Struck -= Struck;
     }
 
-    void Ignited() => Voices.Play(ignite, Hearth, 0.6f, 1.5f);
+    float struck = -9;
+    void Struck() { struck = Time.time; Voices.Play(ignite, Hearth, 0.6f, 1.5f); } // the sound begins with the match
+    void Ignited() { if (Time.time - struck > 4) Voices.Play(ignite, Hearth, 0.6f, 1.5f); }
+    void Dripped(Vector3 at) => Voices.Play(pops, at, 0.22f, 1.2f, 1.7f, 0.2f); // fat spitting on the coals: a small high pop
     void LogLanded() => Voices.Play(logs, Hearth, 0.7f, 2, 1, 0.08f);
     void WentOut() => Voices.Play(goneOut, Hearth, 0.5f, 1.5f);
     void Crackle(float level) => burn = level;

@@ -30,6 +30,7 @@ float Flesh(float3 p)
 #ifdef _BROTH
 // Broth: colour, and how far it hides the bottom. Boil: x 0 still to 1 rolling, y oil, z how far it was stirred round.
 float4 _Broth, _Boil;
+float4 _Hearth; // the fire's light (Campfire): xyz where, w candela
 
 // Bubbles that swell and burst, one to a cell. xy: slope of the skin, z: cover.
 float3 Bubbles(float2 p, float size, float share, float pace)
@@ -64,8 +65,12 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
         float gone = smoothstep(0.1, 0.9, _Burn.x), far = max(length(p.xy), 1e-4);
         float left = 0.056 + 0.034 * (Grain(float3(_Burn.z, 0.3, p.z * 1.6 + _Burn.z)) - 0.5) + 0.012 * (Grain(p * 5 + _Burn.z) - 0.5);
         float within = far / pow(1 + pow(far / left, 4), 0.25);
-        input.positionOS.xy = p.xy * lerp(1, within / far, gone);
+        // The ends burn first: thin, uneven tips instead of the saw's flat cut. Every third log or so is eaten through in the middle and sags there.
+        float along = abs(p.z) / 0.2, ragged = Grain(p * 7 + _Burn.z) - 0.5, tip = smoothstep(0.62, 1.02, along + ragged * 0.3);
+        float through = step(0.5, frac(_Burn.z * 0.5)) * smoothstep(0.45, 0.85, _Burn.x), off = (p.z - 0.03) / 0.035, waist = exp(-off * off);
+        input.positionOS.xy = p.xy * lerp(1, within / far, gone) * (1 - 0.62 * gone * tip) * (1 - 0.8 * through * waist * (0.8 + ragged));
         input.positionOS.z = p.z * (1 - 0.07 * gone * saturate(far / 0.06));
+        input.positionOS.xyz -= TransformWorldToObjectDir(float3(0, 1, 0)) * (0.05 * through * saturate(1 - along));
     #ifdef ATTRIBUTES_NEED_NORMAL
         input.normalOS = normalize(lerp(input.normalOS, float3(p.xy / far, input.normalOS.z * 0.5), 0.6 * gone * smoothstep(0.6, 1.2, far / left) * step(abs(input.normalOS.z), 0.8)));
     #endif
@@ -89,6 +94,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 
 #if defined(_CHARRED) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)
+    float3 was = max(surfaceData.baseColor, 0.02);
     float3 q = p + _Burn.z;
     float fine = Grain(q * 6.1) * 0.6 + Grain(q * 13) * 0.4, facing = dot(side, up);
     float breath = 0.55 + 0.9 * Grain(q * 1.1 + float3(0, -_FireTime * 0.07, _FireTime * 0.05)), heat;
@@ -106,20 +112,29 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Wood scorches brown, then chars black from its edges on, and the char splits into blocks along the grain (z). Laid on from the side the face looks to.
         float3 to = abs(side), u = to.x > to.y && to.x > to.z ? float3(0, 1, 0) : float3(1, 0, 0), v = to.z > max(to.x, to.y) ? float3(0, 1, 0) : float3(0, 0, 1);
         float2x3 lay = float2x3(u, v);
-        float4 split = SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, mul(lay, q) * 5, mul(lay, ddx(p)) * 5, mul(lay, ddy(p)) * 5);
-        split.x *= to.z > max(to.x, to.y) ? 0.35 : 1; // a sawn end stays whole, with the cracks of its own picture
-        float broad = Grain(q * 1.3), gone = _Burn.x * 2.6 - broad * 0.9 - fine * 0.25;
+        bool end = to.z > max(to.x, to.y);
+        // Long narrow pieces along the grain in one place, small square ones where it burnt hottest: the same picture drawn out or drawn together.
+        float broad = Grain(q * 1.3), hottest = end ? 1 : smoothstep(0.46, 0.58, Grain(q * 0.9 + 3.7) + (fine - 0.5) * 0.15);
+        float2 at = mul(lay, q), dx = mul(lay, ddx(p)), dy = mul(lay, ddy(p)), narrow = float2(8.5, 1.7), square = float2(10, 5.2);
+        float4 split = lerp(SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, at * narrow, dx * narrow, dy * narrow), SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, at * square, dx * square, dy * square), hottest);
+        // A few deep cracks run far along it, across all the pieces.
+        float deep = end ? 0 : smoothstep(0.022, 0.006, abs(Grain(float3(at.x * 3.2, at.y * 0.45, _Burn.z)) - 0.5));
+        split.x = max(split.x, deep);
+        float gone = _Burn.x * 2.6 - broad * 0.9 - fine * 0.25;
         float black = smoothstep(0, 0.22, gone), scorched = smoothstep(-0.22, 0.06, gone) * step(0.001, _Burn.x);
-        float ash = smoothstep(0.45, 1.05, split.y * 0.7 + _Burn.x * 0.5 - 0.45 + broad * 0.55) * saturate(facing * 0.5 + 0.6);
+        // Pale ash lies on what looks up and round the burnt tips, in flakes; the flanks stay black.
+        float lies = smoothstep(-0.1, 0.75, facing) + 0.5 * smoothstep(0.13, 0.19, abs(p.z));
+        float ash = smoothstep(0.62, 0.92, split.y * 0.55 + broad * 0.45 + fine * 0.35 + (_Burn.x - 0.75) * 0.5) * saturate(lies) * (1 - split.x);
         surfaceData.baseColor *= lerp(1, float3(0.42, 0.27, 0.17), scorched);
-        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.27, 0.26, 0.25), ash * 0.7) * (1 - 0.7 * split.x), black);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.36, 0.35, 0.335), ash) * (1 - 0.7 * split.x), black);
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.3, 0.05, ash), black);
         surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
-        float2 lean = (split.zw * 2 - 1) * black * (to.z > max(to.x, to.y) ? 0.35 : 1);
+        float2 lean = (split.zw * 2 - 1) * black * (1 - 0.6 * ash);
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
-        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (0.5 + split.x * 0.35) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
+        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.12 + 0.9 * split.x : 0.5 + split.x * 0.35) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the raw wood with the sky: charred logs were brick red by day
     // Deep red at the edge of the heat, yellow in the middle of it, and no blue at all: night takes colour away, and red with a little blue turned pink.
     float hot = 1 - exp(-1.6 * heat * heat);
     builtinData.emissiveColor += float3(1, 0.03 + 0.42 * hot * hot, 0) * hot * min(Shown(9000 * hot), 3.6) * 2.2 / GetCurrentExposureMultiplier();
@@ -130,25 +145,87 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float far = length(at), s, c;
     sincos(_Boil.z, s, c);
     float2 q = mul(float2x2(c, -s, s, c), at);
-    float roll = Grain(float3(q * 0.9, _FireTime * 0.09)), small = Grain(float3(q * 3.1, _FireTime * 0.13));
+    // No noise finer than a third of the pot (the grain's finest cells are 1/32 of a unit; the pot is 2 across): a broth is smooth.
+    float roll = Grain(float3(q * 0.15, _FireTime * 0.03)), small = Grain(float3(q * 0.3 + 3.1, _FireTime * 0.05));
+    // A cup or a bowl (the disc's radius: 0.1 m the pot, 0.03 a cup) is calm: no rolling shades, only a hand's tremor. Its blobs looked like jam.
+    float cupSize = saturate((0.07 - length(TransformObjectToWorldDir(float3(1, 0, 0), false))) / 0.03);
+    roll = lerp(roll, 0.5, cupSize);
     // Simmering starts in a ring along the wall; a rolling boil breaks everywhere.
-    float share = saturate(_Boil.x * 1.25 - 0.5 * (1 - smoothstep(0.35, 0.95, far)) * (1 - _Boil.x) - 0.06);
+    // Bubbles only near the wall while it simmers; everywhere only when it really boils.
+    float share = saturate(_Boil.x * 1.4 - 0.2) * lerp(smoothstep(0.6, 0.95, far), 1, saturate(_Boil.x * 1.6 - 0.6));
     float3 big = Bubbles(q, 0.34, share * 0.75, 1.5), fine = Bubbles(q + 5.3, 0.11, share, 2.3);
     float3 skin = big.z > 0 ? big : fine;
     float froth = smoothstep(0.62, 0.95, far * 0.75 + small * 0.45) * smoothstep(0.12, 0.7, _Boil.x) * _Broth.a;
     // Clear water shows the brass below it, darker with depth.
-    float3 deep = lerp(float3(0.34, 0.19, 0.09) * (0.55 + 0.35 * roll), _Broth.rgb * (0.8 + 0.4 * roll), _Broth.a);
-    float eyes = smoothstep(0.60, 0.66, Grain(float3(q * 5.2, 3.7 + _FireTime * 0.02))) * _Boil.y * (1 - skin.z);
-    deep = lerp(deep, deep * float3(1.5, 1.25, 0.7), eyes * 0.6);
-    deep = lerp(deep, deep * 0.6 + 0.16, skin.z * 0.35);
-    surfaceData.baseColor = lerp(deep, deep * 0.45 + float3(0.42, 0.38, 0.31), froth * 0.6);
+    // Clear water: the dark pot floor seen through it, barely moving; broth: its own colour, nearly even (no mud of cloud shadows).
+    float peak = max(max(_Broth.r, _Broth.g), _Broth.b), sat = 1 - min(min(_Broth.r, _Broth.g), _Broth.b) / max(peak, 0.01);
+#ifdef _SURFACE_TYPE_TRANSPARENT
+    // What the veil gives back: white daylight on a golden broth's own colour read beige; squared, a strongly coloured one stays amber.
+    float3 veil = lerp(_Broth.rgb, _Broth.rgb * _Broth.rgb * 1.6, 0.5 * smoothstep(0.35, 0.7, sat)) * lerp(1, 0.35, smoothstep(0.3, 0.55, sat)); // at half: at full it was pumpkin soup; a done, clear broth gives back half as much: it is seen into, not a cream
+#else
+    float3 veil = _Broth.rgb;
+#endif
+    float3 deep = lerp(float3(0.10, 0.075, 0.05) * (0.88 + 0.14 * roll), veil * (0.94 + 0.12 * roll), _Broth.a);
+#ifndef _SURFACE_TYPE_TRANSPARENT
+    // A liquid, not paint: darker towards the middle, where one looks deepest into it, lighter where it thins at the wall.
+    deep *= lerp(0.6, 1.05, smoothstep(0.2, 1.0, far));
+#endif
+    // Small golden eyes of fat on a fish broth, gathering where it is still.
+    // Eyes of fat: seen by their glint and thin rim, hardly by colour.
+    float3 fat = Bubbles(q + 9.3, 0.14, 0.22 * saturate(_Boil.y * 1.5) * (1 - 0.6 * saturate(_Boil.x * 2)), 0.04) * (1 - skin.z); // a quiet done broth shows its eyes of fat
+    float eyes = fat.z;
+    deep = lerp(deep, deep * float3(1.08, 1.05, 0.95), eyes * 0.5);
+    // A bubble is a clear film: its thin rim catches the light, its middle is the broth itself. Not a pebble shaded by its dome.
+    deep *= 1 + skin.z * (0.3 * smoothstep(0.8, 1.4, length(skin.xy)) - 0.05);
+    surfaceData.baseColor = lerp(deep, deep * 0.6 + float3(0.3, 0.26, 0.2), froth * 0.4); // a rim of foam, not a grey skin over it all
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor; // LitSurface has already lit the white material with the sky
-    surfaceData.perceptualSmoothness = lerp(0.95, 0.7, froth);
+    surfaceData.perceptualSmoothness = max(lerp(0.95, 0.7, froth), eyes); // a sharp mirror, the fat sharpest
+    surfaceData.ambientOcclusion *= 0.55; // deep in a pot little sky reaches the water: it mirrors the dark wall, not a white sky
     surfaceData.metallic = 0;
-    float e = 0.03, w = 0.15 + _Boil.x * 1.3;
-    float2 wave = float2(Grain(float3((q + float2(e, 0)) * 1.7, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 1.7, _FireTime * 0.3))) - Grain(float3(q * 1.7, _FireTime * 0.3));
-    float2 slope = mul(transpose(float2x2(c, -s, s, c)), skin.z > 0 ? skin.xy : -wave * w);
-    surfaceData.normalWS = normalize(TransformObjectToWorldDir(float3(1, 0, 0)) * slope.x + TransformObjectToWorldDir(float3(0, 1, 0)) + TransformObjectToWorldDir(float3(0, 0, 1)) * slope.y);
+    float e = 0.15, w = (0.3 + _Boil.x * 2) * lerp(1, 0.2, cupSize);
+    float2 wave = float2(Grain(float3((q + float2(e, 0)) * 0.3, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 0.3, _FireTime * 0.3))) - Grain(float3(q * 0.3, _FireTime * 0.3));
+    // A rolling boil heaves in the middle: a dome wells up there, wandering and pulsing, and the broth runs off it to the wall.
+    float2 well = q - 0.25 * float2(sin(_FireTime * 0.7), cos(_FireTime * 0.9));
+    float heave = smoothstep(0.45, 0.85, _Boil.x) * exp(-dot(well, well) / 0.3) * (0.7 + 0.3 * sin(_FireTime * 5.3));
+    float2 slope = mul(transpose(float2x2(c, -s, s, c)), (skin.z > 0 ? skin.xy * 0.12 : -wave * w + fat.xy * 0.25) + well * heave * 1.4); // a fat eye's rim bends the mirror
+    float3 steep = normalize(TransformObjectToWorldDir(float3(1, 0, 0)) * slope.x + TransformObjectToWorldDir(float3(0, 1, 0)) + TransformObjectToWorldDir(float3(0, 0, 1)) * slope.y);
+    // The lights see a flatter surface: a broth scatters light from inside, it is never black on the side of a wave away from the fire
+    // (a rolling boil showed black streaks like oil). The steep one bends what is seen through it.
+    // The eyes of fat keep their whole curve for the lights: thin round rims that shine.
+    float2 fatSlope = mul(transpose(float2x2(c, -s, s, c)), fat.xy * 0.25);
+    surfaceData.normalWS = normalize(lerp(TransformObjectToWorldDir(float3(0, 1, 0)), steep, 0.3) + (TransformObjectToWorldDir(float3(1, 0, 0)) * fatSlope.x + TransformObjectToWorldDir(float3(0, 0, 1)) * fatSlope.y) * 0.7);
+#ifdef _SURFACE_TYPE_TRANSPARENT
+    // Seen into, as the stream is (StreamWater.hlsl): floor, wall and the pieces under the line, bent a little by the waves, dimmed by what
+    // the broth swallows and veiled by what it scatters. What stands in front of the water is never looked up in it.
+    float own = posInput.linearDepth, ray = length(posInput.positionWS) / max(own, 0.01);
+    float through = max(0, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - own);
+    float2 tilt = mul((float3x3)UNITY_MATRIX_V, steep - normalize(TransformObjectToWorldDir(float3(0, 1, 0)))).xy;
+    tilt *= min(1, 0.12 / max(length(tilt), 1e-4)) * lerp(1, 0.3, cupSize); // a rolling boil bent it on to the dark undersides of the pieces, in black patches
+    float2 bent = posInput.positionNDC + tilt * through * 0.25 / max(own, 0.1);
+    float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
+    if (there < 0.003 || there > through * 2 + 0.02) bent = posInput.positionNDC; // nor what lies beyond a cup's thin wall
+    float path = through * ray; // the veil by the depth straight below; only the picture is bent
+    // Swallowed by its own colour: clear water almost nothing; a tea of berries bright red where thin, deep red in the middle; a broth amber with depth.
+    float3 swallow = float3(1.2, 0.6, 0.6) + _Broth.a * (40 * max(0, -log(_Broth.rgb / max(peak, 0.01) + 0.02)) + 10 * -log(max(peak, 0.05))) * (1 - 0.6 * smoothstep(0.4, 0.7, peak)); // a pale broth swallows less than a dark tea: pale straw only where it is deep
+    // Veiled by what floats in it: fish and its fat (a pale colour) cloud it, one sees 2 to 3 cm in; teas of berries, mushroom or garlic stay clear;
+    // golden, done broth is clearer than the cloudy one, so its amber comes from the depth.
+    float cloud = 60 * smoothstep(0, 0.9, _Broth.a) * smoothstep(0.25, 0.5, peak) * lerp(1, 0.05, smoothstep(0.3, 0.55, sat)); // done, a clear fish broth: the copper wall going down and the pieces sinking into it; the cloudy one stays as it was
+    float cover = saturate(max(1 - exp(-path * cloud), froth * 0.8 + skin.z * 0.3)); // foam and bubble skins stand on it
+    // Where it meets the wall and the pieces: a broth draws a thin dark line, clear water a bright one (below).
+    float rim = (1 - smoothstep(0.0008, 0.0025, path)) * smoothstep(0.2, 0.5, _Broth.a);
+    builtinData.emissiveColor += SampleCameraColor(bent, 0) * exp(-1.6 * path * (swallow + cloud)) * (1 - cover) * (1 - 0.6 * rim) / GetCurrentExposureMultiplier(); // what lies in it was lit through it too, from above: down and up again (by firelight a brown film lay over the whole floor)
+    // (A mirror of the pot's wall, followed to it in the pot's space, was tried: from the cook's eye the water mirrors the sky over the rim, and
+    // the wall only in a thin band by the far side, where it drew bright cracks. The sky comes from HDRP's own reflection.)
+    // Just inside it clear water curls up the wall and catches the fire's light: a thin bright line by night, lost in the day's light.
+    float curl = smoothstep(0.001, 0.0025, path) * (1 - smoothstep(0.003, 0.006, path)) * (1 - smoothstep(0.3, 0.7, _Broth.a)) * smoothstep(0.86, 0.95, far); // at the wall only: round every piece it drew chalk outlines
+    float3 toFire = GetAbsolutePositionWS(posInput.positionWS) - _Hearth.xyz;
+    float3 fireLit = float3(1, 0.5, 0.2) * _Hearth.w / (dot(toFire, toFire) + 0.25) * 0.08 * GetCurrentExposureMultiplier();
+    fireLit /= 1 + fireLit.r / 0.8;
+    builtinData.emissiveColor += fireLit * curl * (0.6 + 0.4 * Grain(float3(q * 0.4, _FireTime * 0.1))) / GetCurrentExposureMultiplier();
+    surfaceData.baseColor *= cover;
+    builtinData.bakeDiffuseLighting *= cover;
+    builtinData.opacity = 1;
+#endif
 #endif
 
 #if defined(_ROASTED) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)
@@ -189,10 +266,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     #endif
     float3 at = (p - _Low.xyz) / (_High.xyz - _Low.xyz);
     float high = at.y * 2 - 1, mottle = Grain(p * _Low.w * 5), speck = Grain(p * _Low.w * 17);
-    float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, side.x + (mottle - 0.5) * 0.3));
+    // Which flank by place across the fish (x), not by the normal: a new mesh may face its normals either way (a whole fish's burnt side once showed
+    // the other side's colours). A cut piece lies on the stone, so there the normal says it.
+    float sx = lerp((at.x * 2 - 1) * 4, side.x, step(_Spine.x, -0.5));
+    float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, sx + (mottle - 0.5) * 0.3));
     // A whole fish: the flank turned to the coals browns first, and its colour creeps round the lower edge on to the flank that is seen,
     // the higher the further it has gone, so a glance tells how the side below is doing.
-    float3 under = side.x > 0 ? _Left.xyz : _Right.xyz;
+    float3 under = sx > 0 ? _Left.xyz : _Right.xyz;
     float3 midW = TransformObjectToWorld((_Low.xyz + _High.xyz) * 0.5);
     float3 tallW = TransformObjectToWorldDir(float3(0, (_High.y - _Low.y) * 0.5, 0), false);
     float rise = dot(posInput.positionWS - midW, tallW) / max(dot(tallW, tallW), 1e-10); // -1 at the belly, 1 at the back
@@ -213,28 +293,46 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 1.2 * mottle) * cutPiece;
     thin *= lerp(1, saturate(mottle * 1.6), cutPiece);
     // A whole fish browns evenly, as wood does, darker along the back, the belly, the fins and the tail.
-    float brown = flank.z * lerp(0.85 + 0.3 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * lerp(0.7, 0.5, cutPiece);
+    float brown = flank.z * lerp(0.85 + 0.3 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * lerp(1.5, 0.5, cutPiece); // the thin parts, fins and tail and belly edge, go first
     brown *= lerp(1, 0.72 + 0.6 * Grain(p * _Low.w * 2.2 + 3), cutPiece);
     // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
     float whole = 1 - cutPiece;
-    done = lerp(done, skin * float3(0.48, 0.46, 0.44) + float3(0.08, 0.075, 0.065), whole); // matt, pale and opaque; the spots and the scales still show
+    // Cooked, a whole fish loses its colours: the pink stripe and the spots fade into a matt, pale, opaque skin, only their shadow left.
+    done = lerp(done, lerp(skin * float3(0.48, 0.46, 0.44) + float3(0.08, 0.075, 0.065), dot(skin, 0.333) * 0.4 + float3(0.15, 0.14, 0.12), 0.8), whole);
     // Raw, a whole fish is wet bright silver, a little blue.
-    float3 colour = lerp(lerp(skin, skin * float3(1.6, 1.75, 1.95) + float3(0.05, 0.06, 0.08), whole), done, saturate(flank.y * 1.5));
+    float3 colour = lerp(lerp(skin, skin * float3(1.15, 1.22, 1.32) + float3(0.02, 0.025, 0.035), whole), done, saturate(flank.y * 1.5));
     // Gold first, then deep brown where it is thin or has lain longest, then black.
-    colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), colour * float3(0.88, 0.46, 0.18) + float3(0.21, 0.075, 0.008), whole), smoothstep(0.1, 0.7, brown) * 0.8); // gold shows on the dark back too
-    colour = lerp(colour, lerp(float3(0.33, 0.15, 0.04), colour * float3(0.55, 0.32, 0.14), whole), smoothstep(lerp(0.6, 0.85, whole), lerp(1.25, 1.45, whole), brown + (speck - 0.5) * 0.25) * 0.85);
-    colour = lerp(colour, float3(0.11, 0.04, 0.012), smoothstep(lerp(1.1, 1.3, whole), lerp(1.6, 1.6, whole), brown + (speck - 0.5) * 0.45) * 0.9);
+    // A whole fish goes golden brown, not salmon: the gold laid over the skin's own light and dark, so spots and scales still show.
+    float lum = dot(skin, 0.333);
+    // Done by the cooking alone (the game says done at cooked 0.75, browned or not): a dry pale tan, darker along the back.
+    colour = lerp(colour, lerp(float3(0.52, 0.40, 0.26), float3(0.34, 0.25, 0.15), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole * 0.85 * smoothstep(0.6, 0.85, flank.y));
+    // Golden only by the browning: clearly browner than done.
+    colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), lerp(float3(0.30, 0.13, 0.02), float3(0.13, 0.045, 0.012), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole), smoothstep(lerp(0.1, 0.25, whole), lerp(0.7, 0.8, whole), brown) * lerp(0.8, 0.92, whole));
+    // The game says a side is done at cooked 0.75, browned or not: by then it must look done, golden, so the gold comes with the cooking too.
+    // The flank line and the tail stay darker, so that it is never one even tan.
+    float flankLine = whole * (1 - smoothstep(0.015, 0.05, abs(high - 0.08))) * smoothstep(0.3, 0.8, max(brown, flank.y - 0.5));
+    colour *= 1 - 0.25 * flankLine - 0.3 * whole * smoothstep(0.75, 0.95, at.z) * smoothstep(0.4, 0.9, max(brown, flank.y - 0.4));
+    colour = lerp(colour, lerp(float3(0.33, 0.15, 0.04), float3(0.20, 0.11, 0.04) * (0.7 + 0.6 * lum), whole), smoothstep(lerp(0.6, 0.75, whole), lerp(1.25, 1.3, whole), brown + (speck - 0.5) * 0.25) * 0.85);
+    // Done through, the skin splits across the flank here and there and the pale flesh shows in the tears.
+    float tear = whole * smoothstep(0.75, 0.95, flank.y) * (1 - smoothstep(1.2, 1.5, brown)) * saturate(1 - abs(high) * 1.5)
+        * smoothstep(0.88, 0.95, 1 - abs(frac(at.z * 9 + Grain(p * _Low.w * 3) * 0.8) - 0.5) * 2) * smoothstep(0.55, 0.7, Grain(p * _Low.w * 2 + 7));
+    colour = lerp(colour, float3(0.80, 0.74, 0.62) * (0.8 + 0.4 * mottle), tear * 0.9);
+    colour = lerp(colour, lerp(float3(0.11, 0.04, 0.012), float3(0.09, 0.05, 0.025), whole), smoothstep(lerp(1.1, 1.3, whole), lerp(1.6, 1.6, whole), brown + (speck - 0.5) * 0.45) * 0.9); // a dark brown, never rust
+    // The skin's own picture shows through the roast: its lightness against a blurred one (a high mip of the same map) keeps eye, gill cover,
+    // mouth, spots and scales drawn in the gold and the brown, for any species, by its maps alone.
+    float own = dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb, 0.333) / max(0.02, dot(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 6).rgb, 0.333));
+    colour *= lerp(1, clamp(pow(own, 1.3), 0.5, 1.5), whole * smoothstep(0.2, 0.6, max(brown, flank.y - 0.4)));
+    // Blisters: small dark raised spots in the browning skin.
+    float blister = whole * smoothstep(0.78, 0.86, Grain(p * _Low.w * 9 + 2)) * smoothstep(0.5, 0.9, brown);
+    colour *= 1 - 0.45 * blister;
     // A mushroom browns by darkening what it is, so that its gills and skin still show: chestnut, then nearly black.
     float3 fried = lerp(skin, done, saturate(flank.y * 1.5)) * lerp(1, float3(0.58, 0.44, 0.32), smoothstep(0.1, 0.9, brown));
     fried *= lerp(1, 0.35, smoothstep(0.9, 1.6, brown + (speck - 0.5) * 0.4));
     colour = lerp(colour, fried, shroom);
     // Golden skin keeps patches of silver low on the flank, and the back goes darkest.
     float keep = whole * smoothstep(0.55, 0.8, mottle) * saturate(-high * 1.5 + 0.3) * (1 - smoothstep(0.9, 1.4, brown)) * smoothstep(0.3, 0.7, brown);
-    colour = lerp(colour, skin * float3(1.1, 1.1, 1.15) * 0.8 + float3(0.06, 0.05, 0.03), keep * 0.7);
-    colour *= lerp(1, 0.55, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown));
-    // Where the browned skin has split along the flank the pale flesh shows.
-    float split = whole * smoothstep(0.55, 0.9, brown) * (1 - smoothstep(1.5, 1.8, brown)) * smoothstep(0.9, 0.97, 1 - abs(frac(at.z * 4.5 + Grain(p * _Low.w * 3.1) * 1.4) - 0.5) * 2) * smoothstep(0.3, 0.6, Grain(p * _Low.w * 1.7 + 7));
-    colour = lerp(colour, float3(0.72, 0.64, 0.50), split * 0.85);
+    colour = lerp(colour, skin * float3(1.1, 1.1, 1.15) * 0.8 + float3(0.06, 0.05, 0.03), keep * 0.1);
+    colour *= lerp(1, 0.8, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown)); // honey low on the flank, chestnut along the back
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
     // and the heat lays a golden, then brown crust over that, not a flat colour.
     float fishCut = cutPiece * (1 - shroom);
@@ -242,33 +340,59 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     flesh = lerp(flesh, flesh * float3(0.92, 0.62, 0.30) + float3(0.05, 0.02, 0), smoothstep(0.1, 0.8, brown) * 0.85);
     flesh = lerp(flesh, flesh * float3(0.42, 0.24, 0.10), smoothstep(0.75, 1.35, brown + (speck - 0.5) * 0.25) * 0.85);
     // Its skin side (the lower half of the picture) cooks as a whole fish does: the scales and spots stay, it goes tan, then gold and brown over them.
-    float3 crisp = lerp(skin, skin * float3(0.60, 0.50, 0.38) + 0.03, saturate(flank.y * 1.5));
-    crisp = lerp(crisp, crisp * float3(0.85, 0.55, 0.28) + float3(0.04, 0.02, 0), smoothstep(0.1, 0.7, brown) * 0.85);
-    crisp = lerp(crisp, crisp * float3(0.55, 0.32, 0.14), smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
+    float3 crisp = lerp(skin, skin * float3(0.58, 0.42, 0.24) + 0.03, saturate(flank.y * 1.5));
+    // Golden, then a deep brown, carrying the skin's own light and dark (spots, scales) but not its pink: multiplied, a trout's skin went wine red.
+    float crispLum = lerp(0.3 + 1.1 * dot(crisp, 0.333), 0.65 + 0.45 * dot(crisp, 0.333), _Spine.z); // the skin's own marks stay as dark stripes and spots in the gold (photograph of a pan-fried fillet); a white fish's big scales half as strong, or they read as basket weave
+    crisp = lerp(crisp, float3(0.48, 0.28, 0.10) * crispLum, smoothstep(0.1, 0.7, brown) * 0.85); // golden brown as a pan-fried skin (photo), not sand
+    crisp = lerp(crisp, float3(0.30, 0.17, 0.06) * crispLum, smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
     float skinSide = step(0.5, input.texCoord0.y);
     colour = lerp(colour, lerp(flesh, crisp, skinSide), fishCut);
     // Burnt: a whole fish chars black first at the belly, fins and tail, in patches that join, cracked, with brown left between them.
-    float black = lerp(smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1), smoothstep(0.45, 0.65, saturate((brown - 1.4) * 0.6) + thin * 0.25 + (Grain(p * _Low.w * 2.5 + 11) - 0.5) * 0.9), whole); // in patches, brown left between them
+    // From the fins and the edge nearest the coals inwards, with soft borders: char, not rust.
+    float black = lerp(smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1), smoothstep(0.35, 0.75, saturate((brown - 1.2) * 0.9) + thin * 0.3 + (1 - saturate(fromLow)) * 0.25 * smoothstep(1.1, 1.5, brown) + (Grain(p * _Low.w * 2.5 + 11) - 0.5) * 0.7 * smoothstep(0.9, 1.4, brown)), whole);
+    // Fins go crisp and black at the edge once the skin is golden.
+    black = max(black, whole * smoothstep(0.55, 0.95, thin) * smoothstep(0.6, 1.0, brown) * 0.9);
     float cracked = whole * smoothstep(0.8, 0.95, 1 - abs(frac(at.z * 16 + at.y * 5 + Grain(p * _Low.w * 5) * 2.2) - 0.5) * 2) * smoothstep(0.4, 0.9, black);
     black *= 1 - 0.7 * cracked;
     // and a few flakes of grey ash.
     float ash = whole * smoothstep(0.95, 0.98, speck) * smoothstep(1.6, 2.0, brown);
+    // A burnt fillet: dark brown between the char, not bright specks like embers (by the side's own browning: the patchy one left patches bright);
+    // a dry pale bloom of ash on its high spots, and its cut edges, where it is thick, a shade lighter than the black on top: on the dark stone by
+    // night it would vanish otherwise.
+    float burnt = fishCut * smoothstep(1.1, 1.5, flank.z);
+    colour *= lerp(1, 0.3, burnt);
+    // a few large soft grey spots of ash at the raised rim only (its picture's alpha is 0 at the rim), not sesame all over; the rest reads black and dry
+    ash = max(ash, burnt * smoothstep(0.8, 0.95, Grain(p * _Low.w * 2.5 + 4)) * (1 - smoothstep(0.08, 0.35, builtinData.opacity)) * smoothstep(1.5, 1.9, flank.z) * 0.45);
+    black = max(black, burnt * 0.8);
+    black *= 1 - 0.45 * burnt * (1 - abs(surfaceData.normalWS.y));
     surfaceData.baseColor = lerp(colour, lerp(float3(0.012, 0.010, 0.009), float3(0.26, 0.25, 0.24), ash), black);
-    float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.85 + 0.15 * mottle, whole); // the wet shine of fat
-    surfaceData.perceptualSmoothness = lerp(lerp(0.4, 0.82, saturate(flank.x * 1.3 - 0.3)), lerp(0.72, 0.82, whole), oil) * (1 - 0.8 * black);
+    float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.25 + 0.75 * smoothstep(0.6, 0.85, Grain(p * _Low.w * 4 + 5)), whole); // fat shines in a few places
+    // Fat shines in highlights, not as a mirror of the sky (that washes golden out to beige); char is dull.
+    surfaceData.perceptualSmoothness = lerp(lerp(lerp(0.4, 0.25, whole), lerp(0.82, 0.86, whole), saturate(flank.x * 1.3 - 0.3)), lerp(0.72, 0.45, whole), oil * (1 - smoothstep(1.4, 1.9, brown) * whole)) * (1 - lerp(0.8, 0.95, whole) * black);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.55, 0.86, smoothstep(0.35, 0.75, mottle)) * (1 - 0.7 * black), shroom * saturate(flank.y * 2));
     // Raw flesh is wet and glassy, cooked flesh dull, the crust a little greasy.
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(0.8, lerp(0.45, 0.6, skinSide), smoothstep(0.1, 0.9, flank.y)), 0.62, smoothstep(0.2, 0.9, brown)) * (1 - 0.8 * black), fishCut);
+    // Raw flesh is wet, not plastic: less of a mirror, broken by its lines of fat (the light ones in its picture) and by the grain.
+    float rawWet = (0.64 + 0.08 * (Grain(p * _Low.w * 6 + 2) - 0.5)) * (1 - 0.25 * smoothstep(0.62, 0.8, dot(skin, 0.333)));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(lerp(rawWet, 0.8, skinSide), lerp(0.45, 0.6, skinSide), smoothstep(0.1, 0.9, flank.y)), 0.62, smoothstep(0.2, 0.9, brown)) * (1 - 0.8 * black), fishCut);
+    // Cooked skin is dull: the sky it mirrors greys it over by day. A few sharp glints of fat instead of a broad sheen.
+    float cookedSkin = whole * smoothstep(0.3, 0.8, flank.y);
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.18, cookedSkin * (1 - black));
+    float glint = whole * smoothstep(0.82, 0.9, Grain(p * _Low.w * 6 + 9)) * smoothstep(0.3, 0.9, brown) * (1 - black);
+    surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.88 * glint);
+    surfaceData.ambientOcclusion *= 1 - 0.3 * cookedSkin; // less sky in the dull skin
     surfaceData.metallic *= 1 - saturate(flank.y * 2);
     // Raw, a whole fish is bright silver by firelight: lit as a surface more than as a mirror of the dark round it.
-    surfaceData.metallic = lerp(surfaceData.metallic, min(surfaceData.metallic, 0.15), whole);
+    surfaceData.metallic = lerp(surfaceData.metallic, min(surfaceData.metallic, 0.2), whole);
 
     // Blisters as it browns.
-    float e = 0.02, rough = 0.5 * saturate(brown) * (1 + 0.8 * skinSide * fishCut) * (1 + whole * black * 1.2); // crisp skin blisters more than flesh, and char most
+    float e = 0.02, rough = 0.5 * saturate(brown) * (1 + 0.8 * skinSide * fishCut) * lerp(1, 0.35 + black * 1.5, whole); // a whole fish keeps its own scales in the normal; only char blisters hard // crisp skin blisters more than flesh, and char most
     float3 s = p * _Low.w * 9;
     float3 slope = float3(Grain(s + float3(e, 0, 0)), Grain(s + float3(0, e, 0)), Grain(s + float3(0, 0, e))) - Grain(s);
     surfaceData.normalWS = normalize(surfaceData.normalWS - TransformObjectToWorldDir(slope, false) * rough * 1.3 / max(length(TransformObjectToWorldDir(float3(0, 0, 1), false)), 1e-4));
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS, 0.5 * fishCut * skinSide * _Spine.z * saturate(flank.y))); // a white fish's cooked scales lie flatter
+    // LitSurface lit the skin's own colour with the sky before it was cooked here: by day that light showed a raw trout under any roast.
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / max(skin, 0.02);
     // A little cool light of the night sky on its upper side, so that by the fire raw silver stays cooler than golden brown.
-    builtinData.bakeDiffuseLighting += whole * surfaceData.baseColor * float3(0.45, 0.58, 1.0) * 0.06 * saturate(surfaceData.normalWS.y * 0.6 + 0.4) / GetCurrentExposureMultiplier();
+    builtinData.bakeDiffuseLighting += whole * surfaceData.baseColor * float3(0.45, 0.58, 1.0) * 0.1 * saturate(surfaceData.normalWS.y * 0.6 + 0.4) / GetCurrentExposureMultiplier();
 #endif
 }

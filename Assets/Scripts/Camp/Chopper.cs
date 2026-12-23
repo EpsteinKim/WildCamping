@@ -26,13 +26,16 @@ public class Chopper : Chore
     CharacterController body;
     Transform log;
     readonly List<Rigidbody> halves = new();
-    readonly List<(Transform body, Vector3 from, Quaternion turn, Transform slot)> flying = new();
+    readonly List<(Transform body, Pose from, Quaternion turn, Transform slot, int side, HandHold hold)> flying = new(); // turn: before the chest
     Vector3 top, aim;
     HandHold onHatchet;
     float t, raise, power, cracked, fetched;
+    HandHold[] onRound; // both hands set a round on the block
+    float crouch, ahead, set; // set: the round on its way, 0 to 1
     float miss, bent, grasp; // grasp: the hand on its way to the handle, 0 to 1, and off it again
 
-    public override bool Busy => act is Act.Ready or Act.Strike or Act.Bite;
+    bool Cutting => act is Act.Ready or Act.Strike or Act.Bite;
+    public override bool Busy => Cutting || act == Act.Stack;
     public override bool Wants(CampSpot spot) => Busy;
 
     public override void Begin(Camper owner)
@@ -51,7 +54,7 @@ public class Chopper : Chore
         int Standing(Transform of) { int n = 0; foreach (Transform t in of) if (t.gameObject.activeSelf) n++; return n; }
         void Leave(Transform of, int n) { for (int i = 0; i < of.childCount; i++) of.GetChild(i).gameObject.SetActive(i < n); }
         // With what is off the piles for the moment: the log in the hand, the halves by the block or on their way, the round on the block.
-        Save.Part("firewood", () => new Vector2Int(Standing(woodpile) + (GetComponent<Camper>().HasLog ? 1 : 0) + halves.Count + flying.Count, Standing(rounds) + (Busy ? 1 : 0)), n => { Leave(woodpile, n.x); Leave(rounds, n.y); });
+        Save.Part("firewood", () => new Vector2Int(Standing(woodpile) + (GetComponent<Camper>().HasLog ? 1 : 0) + halves.Count + flying.Count, Standing(rounds) + (Cutting ? 1 : 0)), n => { Leave(woodpile, n.x); Leave(rounds, n.y); });
     }
 
     Transform Next(Transform of, bool standing)
@@ -74,15 +77,15 @@ public class Chopper : Chore
     {
         if (act == Act.Ready) { if (raise <= 0) Quit(); return; }
         if (Busy || !Is(spot, CampSpot.Kind.Block)) return;
-        if (act == Act.Fallen) { Stack(); return; }
+        if (act == Act.Fallen) { Stack(true); return; }
         var from = act == Act.None ? Next(rounds, true) : null;
         if (!from) return;
         from.gameObject.SetActive(false);
         log = Instantiate(round, top + Vector3.up * Tall / 2, Quaternion.Euler(90, transform.eulerAngles.y, 0)).transform;
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
-        (act, t, raise, cracked, fetched) = (Act.Ready, 0, 0, 0, 0);
+        (act, t, raise, cracked, fetched, set) = (Act.Ready, 0, 0, 0, 0, 0);
+        onRound = new[] { new HandHold(log, Vector3.zero, Vector3.back, Vector3.left, Wide), new HandHold(log, Vector3.zero, Vector3.back, Vector3.right, Wide) };
         foreach (var c in hatchet.GetComponentsInChildren<Collider>()) c.enabled = false;
-        Set?.Invoke();
     }
 
     /// Back into the block with the hatchet, and the log back to the others.
@@ -115,10 +118,21 @@ public class Chopper : Chore
     {
         t += dt;
         Fly(dt);
-        grasp = Mathf.Clamp01(grasp + (Busy ? dt : -dt) / 0.5f);
+        if (Cutting && set < 1)
+        {
+            // Lifted from beside the feet, over the edge of the block and down.
+            set = Mathf.Min(1, set + dt / 0.75f);
+            float k = Mathf.SmoothStep(0, 1, set);
+            log.position = Vector3.Lerp(eye.position + Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(0, -0.95f, 0.36f), top + Vector3.up * Tall / 2, k) + Vector3.up * (0.6f * k * (1 - k));
+            (camper.Held[0], camper.Held[1]) = (onRound[0], onRound[1]);
+            Approach(dt);
+            if (set == 1) Set?.Invoke();
+            return;
+        }
+        grasp = Mathf.Clamp01(grasp + (Cutting ? dt : -dt) / 0.5f);
         onHatchet.Closed = grasp;
         if (grasp > 0) camper.Held[1] ??= onHatchet;
-        if (!Busy) { if (act == Act.Fallen && (transform.position - top).sqrMagnitude > 400) Stack(); return; }
+        if (!Cutting) { if (act == Act.Fallen && (transform.position - top).sqrMagnitude > 400) Stack(false); return; }
         if (act == Act.Ready)
         {
             if (press.leave && raise <= 0 && (transform.position - top).sqrMagnitude > 9) { Quit(); return; }
@@ -132,14 +146,14 @@ public class Chopper : Chore
             if (grasp >= 1) fetched = Mathf.Min(1, fetched + dt / 0.5f);
             Approach(dt);
             Swing(Mathf.SmoothStep(0, 1, raise), 0);
-            Bend(-raise * 5, dt);
+            Bend(0, dt); // no lift of the view here: it took the aim 15 cm beyond the log
             return;
         }
         if (act == Act.Strike)
         {
             float long_ = Mathf.Lerp(0.3f, 0.17f, power), k = Mathf.Clamp01(t / long_);
             Swing(power, k * k);
-            Bend(Mathf.Lerp(-5, 5, k), dt);
+            Bend(5 * k, dt);
             if (k < 1) return;
             Hit();
             return;
@@ -181,7 +195,7 @@ public class Chopper : Chore
         Split?.Invoke();
     }
 
-    /// Ready before the chest, lifted over the head by `lift`, or with its edge in the wood where one looks by `down`.
+    /// Ready before the chest, lifted beside the head by `lift`, or with its edge in the wood where one looks by `down`.
     void Swing(float lift, float down, float shake = 0)
     {
         float yaw = transform.eulerAngles.y;
@@ -190,11 +204,15 @@ public class Chopper : Chore
         // In the standing hatchet the handle leans one way; turn that towards the player.
         var struck = Quaternion.Euler(0, yaw + 180 - handle, 0) * rest.rotation;
         float size = hatchet.lossyScale.x;
-        var contact = miss > Wide + 0.02f ? new Vector3(aim.x, top.y, aim.z) : new Vector3(aim.x, LogTop.y, aim.z);
+        // Struck too far, the handle lands on the log and the edge hangs behind it; to the side or short, the edge is in the block.
+        var off = Quaternion.Inverse(level) * (aim - LogTop);
+        bool past = miss > Wide + 0.02f && !(off.z > 0 && Mathf.Abs(off.x) < Wide + 0.02f);
+        var contact = new Vector3(aim.x, past ? top.y : LogTop.y, aim.z);
         var hold = struck * (Butt * size);
         var hit = contact + Vector3.down * 0.03f - struck * (edge * size) + hold;
         var view = Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, yaw, 0);
-        var hand = eye.position + view * Vector3.Lerp(new Vector3(0.2f, -0.3f, 0.44f), new Vector3(0.13f, 0.1f, 0.2f), lift);
+        // Lifted beside the ear, at the edge of the view: before the face the sleeve hid the log that is aimed at.
+        var hand = eye.position + view * Vector3.Lerp(new Vector3(0.2f, -0.3f, 0.44f), new Vector3(0.28f, 0.04f, 0.23f), lift);
         hand = Vector3.Lerp(hand, hit, down) + (level * Vector3.forward + Vector3.up) * (0.5f * down * (1 - down));
         var turn = Quaternion.AngleAxis(Mathf.Lerp(Mathf.Lerp(-78, -150, lift), 0, down) + shake, right) * struck;
         float taken = act == Act.Ready ? Mathf.SmoothStep(0, 1, fetched) : 1;
@@ -210,34 +228,64 @@ public class Chopper : Chore
 
     // --- to the pile
 
-    void Stack()
+    const float Grabs = 0.55f, Rises = 1.15f, Lands = 0.55f;
+
+    /// One half in each hand, from where they fell to the pile. `byHand` false: nobody is near, and they simply lie there.
+    void Stack(bool byHand)
     {
-        foreach (var body in halves)
+        var level = Quaternion.Euler(0, transform.eulerAngles.y, 0);
+        halves.Sort((a, b) => Vector3.Dot(a.position - b.position, level * Vector3.right) < 0 ? -1 : 1);
+        float low = 0, far = 0;
+        for (int n = 0; n < halves.Count; n++)
         {
+            var body = halves[n];
             body.isKinematic = true;
             Transform slot = null;
             for (int i = 0; i < woodpile.childCount && !slot; i++) if (!woodpile.GetChild(i).gameObject.activeSelf && !flying.Exists(f => f.slot == woodpile.GetChild(i))) slot = woodpile.GetChild(i);
-            if (slot) flying.Add((body.transform, body.position, body.rotation, slot)); else Pot.Discard(body.gameObject); // the pile is full
+            if (!slot || !byHand)
+            {
+                if (slot) slot.gameObject.SetActive(true); // else the pile is full
+                Pot.Discard(body.gameObject);
+                continue;
+            }
+            int side = n == 0 ? -1 : 1;
+            // From above, thumbs inward, wherever each came to lie.
+            Vector3 along = body.transform.forward, inward = level * new Vector3(-side, 0, -0.4f); // pointing ahead it would have the elbows cross
+            if (Vector3.Dot(along, inward) < 0) along = -along;
+            var middle = body.GetComponentInChildren<Renderer>().bounds.center;
+            Vector3 Own(Vector3 way) => body.transform.InverseTransformDirection(way);
+            var hold = new HandHold(body.transform, body.transform.InverseTransformPoint(middle), Own(along), Own(Vector3.ProjectOnPlane(Vector3.up, along).normalized), 0.05f);
+            flying.Add((body.transform, new Pose(body.position, body.rotation), Quaternion.FromToRotation(along, level * new Vector3(-side, 0.1f, 0.25f)) * body.rotation, slot, side, hold));
+            var to = Quaternion.Inverse(level) * (middle - transform.position);
+            (low, far) = (low + (Camper.Standing - to.y) / halves.Count, far + to.z / halves.Count);
         }
+        (crouch, ahead) = (Mathf.Clamp(low - 0.72f, 0.05f, 1), Mathf.Clamp(far - 0.4f, 0, 0.7f));
         halves.Clear();
-        (act, t) = (Act.Stack, 0);
+        (act, t) = (byHand ? Act.Stack : Act.None, 0);
     }
 
     void Fly(float dt)
     {
         if (act != Act.Stack) return;
+        eye.localPosition = Vector3.up * Camper.Standing + new Vector3(0, -crouch, ahead) * (Ease(0, Grabs, t) * (1 - Ease(Grabs + 0.05f, Rises, t)));
+        var level = Quaternion.Euler(0, transform.eulerAngles.y, 0);
         for (int i = flying.Count - 1; i >= 0; i--)
         {
-            var (body, from, turn, slot) = flying[i];
-            float k = Mathf.SmoothStep(0, 1, (t - i * 0.25f) / 0.7f);
-            body.SetPositionAndRotation(Vector3.Lerp(from, slot.position, k) + Vector3.up * (1.6f * k * (1 - k)), Quaternion.Slerp(turn, slot.rotation, k));
+            var (body, from, turn, slot, side, hold) = flying[i];
+            float thrown = Rises + i * 0.3f, up = Ease(Grabs, Rises, t), k = Ease(thrown, thrown + Lands, t);
+            var chest = eye.position + level * new Vector3(side * 0.19f, -0.4f, 0.45f);
+            body.SetPositionAndRotation(Vector3.Lerp(Vector3.Lerp(from.position, chest, up), slot.position, k) + Vector3.up * (0.6f * k * (1 - k)), Quaternion.Slerp(Quaternion.Slerp(from.rotation, turn, up), slot.rotation, k));
+            hold.Closed = Mathf.InverseLerp(0, Grabs, t);
+            if (t < thrown + 0.12f) camper.Held[side < 0 ? 0 : 1] = hold; // then it flies the last bit
             if (k < 1) continue;
             slot.gameObject.SetActive(true);
             Pot.Discard(body.gameObject);
             flying.RemoveAt(i);
             Stacked?.Invoke();
         }
-        if (flying.Count == 0) act = Act.None;
+        if (flying.Count > 0) return;
+        eye.localPosition = Vector3.up * Camper.Standing;
+        act = Act.None;
     }
 
     /// New rounds lie there when the player has been away for long.

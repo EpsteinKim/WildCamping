@@ -3,6 +3,7 @@
 
 // xy: direction on the ground, z: speed in m/s, w: metres to add to speed * time for the distance gusts have travelled. Set by Wind.cs.
 float4 _Wind;
+#include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
 
@@ -61,6 +62,8 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 away = here.xz - _Walker.xz;
     float apart = length(away), near = saturate(1 - apart / 0.7) * step(abs(root.y - _Walker.y), 1.5);
     push.xz += away / max(apart, 0.05) * near * near * 1.6;
+    push.xz += arm.xz / (length(arm.xz) + 0.05) * 0.35 * _Wetness; // heavy with rain the blades hang outwards
+    push *= _Thickness < 0.8; // needles, moss and fallen wood lie still
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
     here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;
@@ -92,22 +95,55 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     return input;
 }
 
+#include "Assets/Shaders/SkyShare.hlsl"
+void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
+{
+    float3 was = max(surfaceData.baseColor, 0.002);
+    surfaceData.baseColor = ByNight(was);
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
+}
 #ifdef _MATERIAL_FEATURE_TRANSMISSION
 // HDRP lets whatever light passes through mirror fully at a grazing angle, however rough it is: leaves and grass between the eye and the sun turned white. So no leaf is lit as if seen edge-on.
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+    if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
+    {
+    // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
+    float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
+    float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
+    tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
+    tone *= 1 - 0.25 * _Wetness; // rained on, grass goes darker as the ground does, and shines
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.55, _Wetness);
+    surfaceData.baseColor *= tone;
+    builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
+    }
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
-    // Within a crown of thin leaves the light of the sky passes from leaf to leaf, so its shade is green and not black. Needles and grass (thickness 0.6) stay as they are.
-    builtinData.bakeDiffuseLighting *= 1 + 14 * max(0, 0.6 - _Thickness);
+    GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
 #elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_ALPHATEST_ON)
-// Bark: half of the light on the shaded side of a trunk comes back from the ground and the leaves around it, which the sky's light knows nothing of. Without it trunks were charcoal at noon.
+// Bark. The sky's light is left as it is: a factor 2 was once set by pictures that lacked that light, and by moonlight trunks stood white.
 void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
-    builtinData.bakeDiffuseLighting *= 2;
+    // Moss climbs out of the litter, higher on some sides, first in the cracks. Far cards come here too, and the pixel does not know their keyword: only bark keeps the thickness of 1.
+    if (_Thickness > 0.9)
+    {
+        float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
+        // The scales stand out more towards the foot, where they are oldest and lift at the rim.
+        float old = saturate(1.1 - up.y / 1.8);
+        surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.4 * old));
+        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old);
+        surfaceData.baseColor *= gaps;
+        builtinData.bakeDiffuseLighting *= gaps;
+        float side = atan2(up.z, up.x), climbs = 0.3 + 0.16 * sin(side * 2 + up.y * 3) + 0.1 * sin(side * 5 + 2);
+        float moss = saturate((climbs - up.y) * 4) * saturate(1.3 - 6 * Luminance(surfaceData.baseColor));
+        float3 was = max(surfaceData.baseColor, 0.02);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
+        builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the bare bark with the sky
+    }
+    else GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif

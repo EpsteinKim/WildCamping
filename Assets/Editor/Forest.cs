@@ -14,7 +14,7 @@ public static class Forest
         "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/FoliageDiffusionProfile.asset");
 
     /// The light in needles: as Leaves, but without the four parts in a hundred that any leaf mirrors. Needles are darker than that shine, and a bough in the sun stood there as a grey rag.
-    static DiffusionProfileSettings Needles()
+    public static DiffusionProfileSettings Needles()
     {
         const string path = Art + "needles.asset";
         var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
@@ -84,7 +84,8 @@ public static class Forest
                 }
                 // Shorter towards the tree line and at the edge of a wood.
                 float size = Mathf.Lerp(0.55f, 1.25f, R() * 0.5f + Mathf.Clamp01((wood - 0.42f) * 3) * 0.5f) * Mathf.Lerp(0.5f, 1, treeLine);
-                Add(Kind(wood, rng.Next(100)), size * (0.9f + R() * 0.2f), size);
+                float free = Mathf.Lerp(1.3f, 1, (wood - 0.4f) / 0.08f); // a tree that stands alone grows broad
+                Add(Kind(wood, rng.Next(100)), size * free * (0.9f + R() * 0.2f), size);
 
                 void Add(int kind, float wide, float high) => trees.Add(new TreeInstance
                 {
@@ -113,6 +114,8 @@ public static class Forest
     {
         var blades = new[] { Soft("turf") };
         var fern = new[] { Soft("fern_02") };
+        fern[0].SetFloat("_Smoothness", 0); // any shine turned them mint in the sun
+        fern[0].SetColor("_BaseColor", new Color(0.84f, 0.8f, 0.84f)); // the scan is a fern in full light; those of the wood shone on its dark floor
         return new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }
 
@@ -124,11 +127,18 @@ public static class Forest
         // Broad leaves let light through on the cards too: at the hour the game begins the sun stands behind the brook, and the line of light trees is what leads there.
         near.shader = Shader.Find("HDRP/Lit");
         near.SetFloat("_MaterialID", 5);
-        near.SetFloat("_Thickness", 0.4f); // as the leaves themselves: Wind.hlsl and Sift.hlsl go by it
+        Thin(near);
         HDMaterial.ValidateMaterial(near);
         near.shader = Shader.Find("WildCamping/Foliage");
         near.EnableKeyword("_CARD");
         return (near, null); // none stands beyond the reach of single trees
+    }
+
+    /// Alder leaves, near and on the card: thinner than a bough of needles, but only the sun shines through a crown. With all of the sky's light from behind they glowed after sunset (LeafLight.hlsl).
+    static void Thin(Material m)
+    {
+        m.SetFloat("_Thickness", 0.4f);
+        m.SetFloat("_ATDistance", 0.15f);
     }
 
     /// Bark and leaves of a tree, as its model names them.
@@ -139,21 +149,29 @@ public static class Forest
         var m = Surface(name, picture + (leaf ? "_d.png" : "_d.jpg"), picture + "_n.jpg", leaf);
         // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
         if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
-        else m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
-        if (picture == "leafy") m.SetFloat("_Thickness", 0.4f); // thinner than a bough of needles
+        else
+        {
+            m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.3f); // young alder bark is smooth
+            m.SetColor("_BaseColor", name == "alder_bark" ? new Color(0.76f, 0.75f, 0.76f) : Color.white); // the scan is a pale bark: after sunset stems stood whitish
+        }
+        if (name == "spruce_bark") m.SetTextureScale("_BaseColorMap", new Vector2(2, 2.4f)); // 60 cm a picture, for scales of 1.5 to 2 cm; it goes round the trunk in whole turns
+        if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
         return m;
     }
 
-    static Material Soft(string name)
+    public static Material Soft(string name, string picture = null)
     {
-        var m = Surface(name, name + "_d.png", name + "_n.jpg", true, CoverArt);
+        picture ??= CoverArt + name;
+        var m = Surface(name, picture + "_d.png", picture + "_n.jpg", true, "");
+        m.SetFloat("_ATDistance", 0.4f); // little of the sky shines through from below (LeafLight.hlsl): by the moon ferns glowed on the dark floor
+        m.SetFloat("_Thickness", 0.7f); // how a pixel knows it from a bough (SkyShare.hlsl)
         m.EnableKeyword("_SOFT_PLANT");
         return m;
     }
 
-    static GroundCover.Plant Plant(string name, Material[] surfaces)
+    public static GroundCover.Plant Plant(string name, Material[] surfaces)
     {
         var plant = new GroundCover.Plant { lods = new Mesh[3] };
         foreach (var f in AssetDatabase.LoadAssetAtPath<GameObject>(CoverArt + name + ".fbx").GetComponentsInChildren<MeshFilter>())
@@ -167,9 +185,23 @@ public static class Forest
         return plant;
     }
 
+    /// A loose stone takes its grain from pictures the ground has loaded anyway.
+    public static void Boulder(Material m)
+    {
+        m.shader = Shader.Find("WildCamping/Boulder");
+        m.SetTexture("_GroundNoise", AssetDatabase.LoadAssetAtPath<Texture2D>(World + "Ground noise.asset"));
+        const string grain = CoverArt + "boulder_grain.jpg";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(grain);
+        (importer.sRGBTexture, importer.maxTextureSize, importer.anisoLevel, importer.textureCompression) = (false, 1024, 4, TextureImporterCompression.CompressedHQ);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        m.SetTexture("_RockN", AssetDatabase.LoadAssetAtPath<Texture2D>(grain));
+        foreach (var other in new[] { "_RockD", "_RockM", "_CliffD", "_CliffN", "_CliffM" }) m.SetTexture(other, null);
+    }
+
     static GameObject Rock(string name, string skin)
     {
         var stone = Surface(skin, skin + "_d.jpg", skin + "_n.jpg", false, CoverArt, "HDRP/Lit");
+        if (name.StartsWith("rock_")) Boulder(stone);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CoverArt + name + ".fbx"));
         var lods = new LOD[3];
         float[] until = { 0.35f, 0.1f, 0.012f };
@@ -316,7 +348,7 @@ public static class Forest
         if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.1f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer
+        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.025f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer; there are few of them, and side by side against dark firs their crossed cards look folded down the middle, so the 1200 triangles of the third model reach to the camp
         MeshRenderer shade = null;
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {

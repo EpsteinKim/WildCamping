@@ -17,6 +17,14 @@ public static class WaterLevel
         (frame, time) = (-1000, -1000);
         RenderPipelineManager.activeRenderPipelineCreated -= Rebuilt;
         RenderPipelineManager.activeRenderPipelineCreated += Rebuilt;
+        Tell();
+    }
+
+    /// Tells the stones where water stands higher than the lake (Boulder.hlsl).
+    public static void Tell()
+    {
+        Shader.SetGlobalVector("_StillPond", new Vector4(Sites.Pond.x, Sites.Pond.y, 34, Sites.PondLevel)); // as GroundBuilder.PondShore
+        Shader.SetGlobalVector("_StillTarn", new Vector4(Tarn.Centre.x, Tarn.Centre.y, Tarn.Reach + 4, Tarn.Level));
     }
 
     /// Height of the water at rest where somebody stands: a stream, the tarn, or else the lake.

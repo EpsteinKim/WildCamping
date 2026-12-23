@@ -162,6 +162,10 @@ public class FishingSim
     /// For `seconds` it rises at `speed` m/s, as fast as the rod tip sweeps up, whatever the water holds back.
     public void Jerk(float speed, float seconds) { if (Lure && Fish == FishState.None && !Stuck && !line.Broken) (jerk, jerking) = (speed, seconds); }
     float jerk, jerking;
+    /// A twitch of the rod with a lure out: for `seconds` it darts towards the rod at `speed` m/s, some 20 cm, and then swims or sinks on.
+    public void Dart(float speed, float seconds) { if (Lure && Fish == FishState.None && !Stuck && !line.Broken) (dart, darting) = (speed, seconds); }
+    float dart, darting;
+    Vector3 lastTip;
 
     public bool Cast(Vector3 velocity)
     {
@@ -176,6 +180,7 @@ public class FishingSim
     {
         origin += by;
         tip -= by;
+        lastTip -= by;
         foreach (var points in new[] { line.Points, line.Before }) for (int i = 0; i < points.Length; i++) points[i] -= by;
         (bob.At, bob.Before, hook.At, hook.Before, fish.At, fish.Before) = (bob.At - by, bob.Before - by, hook.At - by, hook.Before - by, fish.At - by, fish.Before - by);
     }
@@ -308,9 +313,21 @@ public class FishingSim
         else if (Lure) bob.Velocity.y += Mathf.Min(1.1f, (new Vector2(bob.Velocity.x, bob.Velocity.z) / 0.8f).sqrMagnitude) * (1 - lift / weight) * Gravity * under * h; // a spoon planes on the water it is drawn through
         var carried = Current * under; // the water holds it back, or takes it along
         bob.Velocity -= carried;
-        Resist(ref bob.Velocity, weight, hold * under, Mathf.Lerp(1.5e-4f, 0.07f, under), h);
+        // In the air: the float's own drag in flight; hanging at the tip, with the line and hook swung along, some eight times that (a 2 by 6 cm
+        // body, 0.5 m of line in the wind it makes), or swung by a quick turn it went round the tip at 8 m/s for seconds.
+        Resist(ref bob.Velocity, weight, hold * under, Mathf.Lerp(casting ? 1.5e-4f : 1.2e-3f, 0.07f, under), h);
+        // A rig swinging on a short line under the tip gives its swing to the blank, which bends and soaks it up: against the tip it dies in two
+        // or three swings, where it went on swinging and circling for seconds. Against the tip only, so walking does not hold it back.
+        var tipSpeed = (tip - lastTip) / h;
+        lastTip = tip;
+        if (!casting && !biting && under <= 0 && line.Length < 2 && Finite(tipSpeed) && tipSpeed.sqrMagnitude < 3600) bob.Velocity -= (bob.Velocity - tipSpeed) * (1 - Mathf.Exp(-1.4f * h));
         bob.Velocity += carried;
         if ((jerking -= h) > 0) bob.Velocity.y = Mathf.Max(bob.Velocity.y, jerk);
+        if ((darting -= h) > 0 && new Vector2(tip.x - bob.At.x, tip.z - bob.At.z) is var home && home.magnitude > 1)
+        {
+            var on = new Vector3(home.x, 0, home.y).normalized;
+            bob.Velocity += on * Mathf.Max(0, dart - Vector3.Dot(bob.Velocity, on));
+        }
         var free = bob.Velocity;
         if (!biting && !casting) line.Pull(tip, bob.At, ref bob.Velocity, weight, 0, h);
         if (Capped(biting)) bob.Velocity = Vector3.ClampMagnitude(bob.Velocity, Mathf.Max(free.magnitude, FloatTop));

@@ -77,9 +77,7 @@ public static class CampBuilder
         var cast = shade.GetComponent<MeshRenderer>();
         cast.sharedMaterials = from.sharedMaterials;
         cast.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-        var follow = shade.AddComponent<ClothShade>();
-        follow.day = Object.FindAnyObjectByType<Day>();
-        return follow;
+        return shade.AddComponent<ClothShade>();
     }
 
     /// Turns a bed to the ground under all of it and lifts it until nothing comes through its mat.
@@ -91,11 +89,16 @@ public static class CampBuilder
             for (int j = -4; j <= 4; j++)
                 foreach (var hit in Physics.RaycastAll(bag.position + bag.rotation * new Vector3(i * 0.4f, 0, j * 0.25f) + Vector3.up * 0.5f, Vector3.down, 1.5f).OrderBy(h => h.distance))
                     if (!hit.collider.transform.IsChildOf(bag)) { on.Add(Quaternion.Inverse(bag.rotation) * (hit.point - bag.position)); break; }
-        if (on.Count < 27) throw new System.Exception("no ground under a bed at " + bag.position);
-        // The points lie on a grid about the middle, so each slope of the best plane comes out by itself.
-        float across = on.Sum(p => p.x * p.y) / on.Sum(p => p.x * p.x), along = on.Sum(p => p.z * p.y) / on.Sum(p => p.z * p.z);
+        if (on.Count < 27) Debug.LogWarning($"ground under only {on.Count} of 27 points of a bed at {bag.position}");
+        if (on.Count == 0) return;
+        // The best plane through what was found; level when that is too little to tell a slope.
+        float across = 0, along = 0;
+        var mid = on.Aggregate((p, q) => p + q) / on.Count;
+        float xx = on.Sum(p => (p.x - mid.x) * (p.x - mid.x)), zz = on.Sum(p => (p.z - mid.z) * (p.z - mid.z)), xz = on.Sum(p => (p.x - mid.x) * (p.z - mid.z));
+        float xy = on.Sum(p => (p.x - mid.x) * p.y), zy = on.Sum(p => (p.z - mid.z) * p.y), whole = xx * zz - xz * xz;
+        if (on.Count >= 9 && whole > 0.01f) (across, along) = ((xy * zz - zy * xz) / whole, (zy * xx - xy * xz) / whole);
         float high = on.Max(p => p.y - across * p.x - along * p.z);
-        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.01f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
+        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.02f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
     }
 
     /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).
@@ -203,7 +206,7 @@ public static class CampBuilder
         glow.transform.SetParent(root, false);
         var more = glow.AddHDLight(LightType.Point);
         more.SetRange(16);
-        more.shapeRadius = 0.12f;
+        more.shapeRadius = 0.25f; // wide, so the logs right under it do not burn out white
         more.SetShadowResolutionOverride(true);
         more.SetShadowResolution(512);
         more.shadowNearPlane = 0.12f;
@@ -214,6 +217,113 @@ public static class CampBuilder
         fire.glow.enabled = false;
         fire.cook = CookLight(root);
         return fire;
+    }
+
+    /// Stones round a hearth in use: black with soot on the side to the fire, brown-grey with dust elsewhere, and no moss. Fresh granite there outshone the flame by night.
+    /// Told to the stones' own shader by the colours of their points, as StreamBuilder tells it what lies in the water: red how pale, green 0, blue how wet, no moss.
+    /// The ring becomes one thing of two materials (the stones stay for their colliders); beside it the block with the first page and the two stones in the ashes. Last, for StoneBuilder measures the ring.
+    internal static void Soot()
+    {
+        var fire = Object.FindAnyObjectByType<Campfire>().transform;
+        var coals = fire.position + Vector3.up * 0.2f;
+        if (fire.Find("Ring of stones") is { } old) Object.DestroyImmediate(old.gameObject);
+
+        // Pale lichen grows where the clouds' red is high (Boulder.hlsl). None lives where a fire burns, and by its light the crust on the block shone like a lamp. The ground's own clouds, a quarter as fine, with little red.
+        var clouds = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/World/Ground noise.asset");
+        var bare = new Texture2D(clouds.width / 4, clouds.height / 4, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+        bare.SetPixels32(clouds.GetPixels32(2).Select(c => new Color32((byte)(c.r * 0.45f), c.g, c.b, c.a)).ToArray());
+        bare.Apply();
+        AssetDatabase.CreateAsset(bare, World + "hearth_noise.asset");
+
+        Material Dusty(Material from)
+        {
+            string path = World + "hearth_" + from.name + ".mat";
+            var made = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!made) AssetDatabase.CreateAsset(made = new Material(from), path); else made.CopyPropertiesFromMaterial(from);
+            Forest.Boulder(made); // it alone reads the colours of the points
+            made.SetTexture("_GroundNoise", bare);
+            made.SetColor("_BaseColor", new Color(0.95f, 0.8f, 0.62f));
+            return made;
+        }
+        // Into the file that is there: made anew it would leave whatever already shows it without a mesh.
+        Mesh Kept(Mesh mesh, string name)
+        {
+            mesh.name = name;
+            var old = AssetDatabase.LoadAssetAtPath<Mesh>(World + name + ".asset");
+            if (old) EditorUtility.CopySerialized(mesh, old); else AssetDatabase.CreateAsset(mesh, World + name + ".asset");
+            return old ? old : mesh;
+        }
+        // Points and normals as they stand in the world.
+        Color[] Sooted(Mesh mesh, Matrix4x4 to)
+        {
+            var turn = to.inverse.transpose;
+            var normals = mesh.normals;
+            return mesh.vertices.Select((v, i) =>
+            {
+                Vector3 p = to.MultiplyPoint3x4(v), way = coals - p;
+                float away = new Vector2(way.x, way.z).magnitude, patchy = Mathf.PerlinNoise(p.x * 23 + p.y * 17, p.z * 23 - p.y * 11);
+                float licked = Mathf.SmoothStep(0, 1, Vector3.Dot(turn.MultiplyVector(normals[i]).normalized, way.normalized) * 1.3f + 0.35f + (patchy - 0.5f) * 0.7f) * Mathf.InverseLerp(0.85f, 0.45f, away);
+                return new Color(Mathf.Lerp(0.24f + 0.08f * patchy, 0.03f, licked), 0, Mathf.Lerp(0.06f, 0.2f, licked), 0); // a little wet too: it takes the pale lichen away, and soot baked on has some glaze
+            }).ToArray();
+        }
+
+        // The stones' middle look for near, their last for far: the finest has 8,000 triangles for a stone of 25 cm, and there are fifteen.
+        var ring = fire.Cast<Transform>().Where(t => System.Text.RegularExpressions.Regex.IsMatch(t.name, @"^rock_\d+_look")).ToArray();
+        var whole = new GameObject("Ring of stones").transform;
+        whole.SetParent(fire, false);
+        var lods = new List<LOD>();
+        foreach (var (look, until) in new[] { ("_LOD1", 0.12f), ("_LOD2", 0.01f) })
+        {
+            var skins = ring.SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Where(r => r.name.EndsWith(look)).GroupBy(r => r.sharedMaterial).ToArray();
+            var parts = skins.Select(g =>
+            {
+                var one = new Mesh();
+                one.CombineMeshes(g.Select(r => new CombineInstance { mesh = r.GetComponent<MeshFilter>().sharedMesh, transform = whole.worldToLocalMatrix * r.localToWorldMatrix }).ToArray(), true, true);
+                return new CombineInstance { mesh = one };
+            }).ToArray();
+            var mesh = new Mesh();
+            mesh.CombineMeshes(parts, false, false);
+            mesh.colors = Sooted(mesh, whole.localToWorldMatrix);
+            var go = new GameObject("ring" + look, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(whole, false);
+            go.GetComponent<MeshFilter>().sharedMesh = Kept(mesh, "hearth_ring" + look);
+            go.GetComponent<MeshRenderer>().sharedMaterials = skins.Select(g => Dusty(g.Key)).ToArray();
+            lods.Add(new LOD(until, new Renderer[] { go.GetComponent<MeshRenderer>() }));
+        }
+        whole.gameObject.AddComponent<LODGroup>().SetLODs(lods.ToArray());
+        foreach (var t in ring)
+        {
+            foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true)) r.enabled = false;
+            foreach (var g in t.GetComponentsInChildren<LODGroup>()) g.enabled = false;
+        }
+
+        int n = 0;
+        foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("rock_") && !r.transform.IsChildOf(fire)))
+        {
+            bool ashes = r.transform.parent && r.GetComponentsInParent<Transform>().Any(t => t.name == "Stone in the ashes"), block = r.bounds.size.x > 1.5f && r.sharedMaterial.name.Contains("rock_moss") && Vector3.Distance(r.bounds.center, fire.position) < 3.5f;
+            if (!ashes && !block || r.sharedMaterial.name.StartsWith("camp_hearth")) continue;
+            var filter = r.GetComponent<MeshFilter>();
+            var mesh = Object.Instantiate(filter.sharedMesh);
+            mesh.colors = Sooted(mesh, r.localToWorldMatrix);
+            filter.sharedMesh = Kept(mesh, $"hearth_stone_{(block ? "block" : r.bounds.center.x < fire.position.x - 0.33f ? "a" : "b")}{r.name[^5..]}");
+            r.sharedMaterial = Dusty(r.sharedMaterial);
+            n++;
+        }
+        // The slab for cooking has been used for years: greasy and dark in the middle, a little soot at the rim.
+        foreach (var r in fire.parent.Cast<Transform>().Where(t => t.name == "Flat stone").SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Where(r => !r.sharedMaterial.name.StartsWith("camp_hearth")))
+        {
+            var filter = r.GetComponent<MeshFilter>();
+            var mesh = Object.Instantiate(filter.sharedMesh);
+            mesh.colors = mesh.vertices.Select(v =>
+            {
+                float patchy = Mathf.PerlinNoise(v.x * 13 + 40, v.z * 13 + 40) * 0.6f + Mathf.PerlinNoise(v.x * 41 + 9, v.z * 41 + 9) * 0.4f;
+                float grease = v.y < -0.01f ? 0 : Mathf.SmoothStep(0, 1, 1.45f - new Vector2(v.x / HotStone.Wide, v.z / HotStone.Deep).magnitude * 2.6f + (patchy - 0.5f) * 1.1f);
+                return new Color(Mathf.Lerp(0.27f + 0.1f * patchy, 0.12f, grease), 0, Mathf.Lerp(0.06f, 0.16f, grease), 0);
+            }).ToArray();
+            filter.sharedMesh = Kept(mesh, "hearth_slab_" + r.name[^2..]);
+            r.sharedMaterial = Dusty(r.sharedMaterial);
+        }
+        Debug.Log($"SOOT on {ring.Length} stones of the ring, {lods.Count} looks, and {n} looks of stones beside it");
     }
 
     /// The light the flames and coals throw on the near side of a fish held in them: small, warm, without shadows, on only while it roasts (Camper).
@@ -354,7 +464,7 @@ public static class CampBuilder
     {
         hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(106, 0, 0);
         var edge = Edge(hatchet);
-        hatchet.position += block.TransformPoint(Vector3.up * 0.374f) + Vector3.down * 0.03f - edge; // the middle of the sawn face; the collider bridges its rim, 2 cm higher
+        hatchet.position += block.TransformPoint(Vector3.up * 0.374f) + Vector3.down * 0.018f - edge; // the middle of the sawn face; the collider bridges its rim, 2 cm higher
     }
 
     /// Lowest point of a placed model.
@@ -428,11 +538,12 @@ public static class CampBuilder
             "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
+            "matches" => Skin(name, name, white, 1),
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
             "bag" or "pillow" => Skin(name, "bag", white, 1, weave: new Vector2(43, 43)),
-            "mat" => Skin(name, null, new Color(0.07f, 0.1f, 0.12f), 0.3f),
+            "mat" => Skin(name, null, new Color(0.09f, 0.115f, 0.125f), 0.22f, weave: new Vector2(9, 9)), // closed foam: the grain of its skin
             "glass" => Glass(),
             "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
             "porcini" => Skin(name, name, white, 0.35f),
@@ -449,9 +560,12 @@ public static class CampBuilder
             "stalk" => Plant(name, null, null, new Color(0.2f, 0.34f, 0.09f)),
             "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
+            "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
             _ => Skin(name, name, white, 1),
         };
     }
+
+    internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 
     /// Sways in the wind and bends away from the feet, as the grass does.
     static Material Plant(string name, string picture, string normal, Color tint)
@@ -459,6 +573,7 @@ public static class CampBuilder
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Forest.Surface("camp_" + name, picture, normal, true, Art);
         m.SetColor("_BaseColor", tint);
+        m.SetFloat("_Thickness", 0.7f); // as Forest.Soft
         m.EnableKeyword("_SOFT_PLANT");
         return skins[name] = m;
     }
@@ -514,8 +629,28 @@ public static class CampBuilder
         {
             m.shader = Shader.Find("WildCamping/Heat");
             m.EnableKeyword(heat);
+            if (heat == "_BROTH") SeeThrough(m);
         }
         return skins[name] = m;
+    }
+
+    // A liquid one sees into: blended over the pot floor and the pieces under its line, its mirror kept whole, no screen-space reflection
+    // (that one painted ghosts of the pieces standing in front of the water).
+    internal static void SeeThrough(Material m)
+    {
+        var heat = m.shader;
+        var own = m.shaderKeywords.Where(k => k is "_CHARRED" or "_ROASTED" or "_BROTH").ToArray(); // Lit's validation clears keywords it does not know
+        m.shader = Shader.Find("HDRP/Lit");
+        m.SetFloat("_SurfaceType", 1);
+        m.SetFloat("_BlendMode", 0);
+        m.SetFloat("_EnableBlendModePreserveSpecularLighting", 1);
+        m.SetFloat("_ReceivesSSRTransparent", 0);
+        m.SetFloat("_TransparentSortPriority", -20); // before the steam, the smoke and the flames
+        HDMaterial.ValidateMaterial(m);
+        int queue = m.renderQueue;
+        m.shader = heat;
+        m.renderQueue = queue;
+        foreach (var k in own) m.EnableKeyword(k);
     }
 
     static Material Glass()

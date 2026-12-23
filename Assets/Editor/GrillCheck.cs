@@ -1,3 +1,4 @@
+using UnityEditor;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -14,8 +15,151 @@ public static class GrillCheck
     public static void Night() => Grill(21.5);
     public static void Noon() => Grill(12);
     public static void Dusk() => Grill(19.6);
+    /// The fire alone by night, eight pictures a tenth of a second apart: how the tongues move.
+    public static void FireStrip() => Grill(21.5, true);
+    /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
+    public static void StewNoon() => Stew(12);
+    public static void StewNight() => Stew(21.5);
 
-    static void Grill(double hour)
+    /// A cup of tea and a bowl of broth on the stones by the fire, at noon and in the low sun: plain hot water, berry tea, mushroom tea, the stew.
+    /// Tools/unity.sh GrillCheck.Cups "GRILL CUPS" -> Logs/grill/<n>/cups-*.jpg
+    public static void Cups()
+    {
+        int n = 1;
+        string folder;
+        while (Directory.Exists(folder = $"Logs/grill/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var day = Object.FindAnyObjectByType<Day>();
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var flask = player.GetComponent<Flask>(); var kettle = player.GetComponent<Kettle>();
+        var ground = Object.FindAnyObjectByType<Terrain>();
+        var cam = Camera.main;
+        foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore);
+        fire.Begin();
+        foreach (var mat in new[] { flask.tea.sharedMaterial, kettle.bowlBroth.sharedMaterial }) { mat.EnableKeyword("_BROTH"); CampBuilder.SeeThrough(mat); }
+        Vector3 On(Vector3 at) => new(at.x, ground.SampleHeight(at) + ground.transform.position.y, at.z);
+        var spot = On(fire.transform.position + new Vector3(1.2f, 0, -0.9f));
+        flask.cup.SetParent(null); flask.cup.gameObject.SetActive(true); flask.cup.SetPositionAndRotation(spot, Quaternion.identity);
+        kettle.bowl.SetParent(null); kettle.bowl.gameObject.SetActive(true); kettle.bowl.SetPositionAndRotation(On(spot + new Vector3(0.16f, 0, 0.02f)), Quaternion.identity);
+        flask.tea.gameObject.SetActive(true); kettle.bowlBroth.gameObject.SetActive(true);
+        flask.tea.transform.localPosition = Vector3.up * 0.046f; flask.tea.transform.localScale = Vector3.one * 0.0325f; // full, as Flask.Level
+        kettle.bowlBroth.transform.localPosition = Vector3.up * 0.044f; kettle.bowlBroth.transform.localScale = Vector3.one * (0.0645f * Mathf.Sqrt(0.04f / 0.056f) - 0.0004f); // full, as Kettle.Level
+        var block = new MaterialPropertyBlock();
+        Color Tea(params (global::Food food, float amount)[] what) { var sim = new StewSim(); sim.Fill(); foreach (var (f, k) in what) sim.flavour[(int)f] = k; return sim.Colour; }
+        var stew = new Color(0.46f, 0.34f, 0.21f, 0.95f); // the stew when done, as GRILL STEW logs it
+        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        foreach (var hour in new[] { 12.0, 18.6 })
+            foreach (var (name, tea) in new[] { ("plain", Color.clear), ("berries", Tea((global::Food.Berries, 1))), ("mushroom", Tea((global::Food.Mushroom, 1))) })
+            {
+                day.Show(24 + hour);
+                block.SetVector("_Broth", tea); block.SetVector("_Boil", Vector4.zero); flask.tea.SetPropertyBlock(block);
+                block.SetVector("_Broth", stew); block.SetVector("_Boil", new Vector4(0, 0.4f, 1)); kettle.bowlBroth.SetPropertyBlock(block);
+                for (int i = 0; i < 4; i++) fire.Tick(1 / 30f);
+                // From above as it stands, and towards the sun as one holds it to drink (the low sun behind it, as hands' picture had it).
+                var sun = RenderSettings.sun ? -RenderSettings.sun.transform.forward : Vector3.up;
+                var toward = Vector3.ProjectOnPlane(sun, Vector3.up).normalized;
+                foreach (var (view, from, at) in new[] { ("", spot + new Vector3(0.05f, 0.33f, -0.3f), spot + new Vector3(0.08f, 0.03f, 0)), ("-held", flask.cup.position - toward * 0.36f + Vector3.up * 0.26f, flask.cup.position + Vector3.up * 0.04f) })
+                {
+                    cam.transform.position = from;
+                    cam.transform.LookAt(at);
+                    cam.fieldOfView = view == "" ? 40 : 30;
+                    cam.targetTexture = rt;
+                    BodyCheck.Render(cam, 24);
+                    RenderTexture.active = rt;
+                    image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+                    File.WriteAllBytes($"{folder}/cups-{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}{view}.jpg", image.EncodeToJPG(90));
+                    RenderTexture.active = null; cam.targetTexture = null;
+                }
+                Debug.Log($"GRILL CUPS {hour} {name}: tea {tea}");
+            }
+        Debug.Log("GRILL CUPS SEEN " + Path.GetFullPath(folder));
+    }
+
+    static void Stew(double hour)
+    {
+        int n = 1;
+        string folder;
+        while (Directory.Exists(folder = $"Logs/grill/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        var day = Object.FindAnyObjectByType<Day>();
+        day.Show(24 + hour);
+        var cam = Camera.main;
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore);
+        Object.DestroyImmediate(player.GetComponent<Angler>());
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        fire.Begin();
+        var pot = Object.FindAnyObjectByType<Pot>();
+        pot.Begin();
+        { pot.broth.sharedMaterial.EnableKeyword("_BROTH"); CampBuilder.SeeThrough(pot.broth.sharedMaterial); pot.broth.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } // the scene is older
+        if (!pot.whiteSteak) pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
+        pot.steaks = new[] { CampBuilder.Model("steak", false), CampBuilder.Model("steak_b", false), CampBuilder.Model("steak_c", false) }; // the new cuts, made here as the world builder would
+        pot.bits[(int)global::Food.Fish] = pot.steaks[0];
+        (pot.chunks, pot.cookedChunks, pot.whiteChunks, pot.cookedWhiteChunks) = CampLifeBuilder.Chunks(); // pieces of the fish itself
+        FoodBuilder.Add(player.GetComponent<HotStone>() ? player.GetComponent<HotStone>() : new GameObject("for the pieces").AddComponent<HotStone>(), pot); // the mushroom pieces, as the world builder would
+        if (!pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder
+        if (!pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
+        var all = Object.FindObjectsByType<ParticleSystem>();
+        Vector3 hearth = fire.transform.position, coals = hearth + Vector3.up * 0.25f;
+        fire.Light();
+        void Feed(Transform log) { if (!fire.Feed(log)) Object.DestroyImmediate(log.gameObject); } // six are the most; one refused would hang in the air, through the pot
+        for (int i = 0; i < 3; i++) Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+        float fed = 0;
+        bool feeding = true;
+        void Play(float seconds)
+        {
+            for (float t = 0; t < seconds; t += 1 / 30f)
+            {
+                if (pot.Hung) fire.Show(pot.transform.position, pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f), true); // as Kettle does while the cook looks in
+                fire.Tick(1 / 30f); pot.Tick(1 / 30f); foreach (var ps in all) ps.Simulate(1 / 30f, true, false);
+                if (feeding && (fed += 1 / 30f) > 90) { fed = 0; Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
+            }
+        }
+        Play(20);
+        pot.Sim.Fill();
+        pot.Hang();
+        Play(1.5f);
+        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        void Shot(string name, bool side = false)
+        {
+            day.Show(24 + hour);
+            cam.transform.position = pot.transform.position + (side ? new Vector3(0.7f, 0.3f, -0.8f) : new Vector3(0.25f, 0.42f, -0.3f)); // side: the steam over it
+            cam.transform.LookAt(pot.transform.position + Vector3.up * (side ? 0.3f : 0.05f));
+            cam.fieldOfView = 34;
+            pot.Tick(0.01f); // it sets the broth's look only for an eye near it
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 24);
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+            File.WriteAllBytes($"{folder}/stew-{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
+            RenderTexture.active = null; cam.targetTexture = null;
+            var brothBlock = new MaterialPropertyBlock(); pot.broth.GetPropertyBlock(brothBlock);
+            Debug.Log($"GRILL BROTH {name}: {pot.broth.name} active {pot.broth.gameObject.activeInHierarchy} material {pot.broth.sharedMaterial.name} / {pot.broth.sharedMaterial.shader.name} keywords {string.Join(" ", pot.broth.sharedMaterial.shaderKeywords)} _Broth {brothBlock.GetVector("_Broth")} at {pot.broth.transform.position - pot.transform.position}");
+            Debug.Log($"GRILL HEIGHTS {name}: top of the wood {fire.Top:0.00}, light {fire.LightHeight:0.00}, pot bottom {fire.transform.InverseTransformPoint(pot.transform.position).y:0.00} over the hearth");
+            Debug.Log($"GRILL STEW {name}: {pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}, colour {pot.Sim.Colour}, {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.00")))}, steam {pot.steam.particleCount} at {pot.steam.emission.rateOverTime.constant:0.0}/s, {pot.steam.main.startColor.color.a:0.00} {pot.steam.transform.position - pot.transform.position} {all.Contains(pot.steam)} {pot.steam.GetComponent<ParticleSystemRenderer>().enabled} {pot.steam.GetComponent<ParticleSystemRenderer>().sharedMaterial?.shader.name} {pot.steam.gameObject.activeInHierarchy}");
+        }
+        Shot("1-filled");
+        pot.Sim.Add(global::Food.Fish, "무지개송어");
+        pot.Sim.Add(global::Food.Mushroom);
+        void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.25f) Play(0.25f); }
+        Until(() => pot.Sim.Boil > 0.08f, 600); Shot("2-simmering");
+        Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900);
+        feeding = false; // no log in the air before the picture
+        while (pot.Shift(-1)) { } // lowered into the flames for a rolling boil
+        Until(() => pot.Sim.Boil > 0.6f, 300); Shot("3-boiling"); Shot("3-boiling-side", true);
+        while (pot.Shift(1)) { } // done: raised off the flames, as a cook does, until it goes quiet
+        Until(() => pot.Sim.Boil < 0.05f, 120); Shot("4-done"); Shot("4-done-side", true);
+        Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+    }
+
+    static void Grill(double hour, bool strip = false)
     {
         int n = 1;
         string folder;
@@ -105,6 +249,9 @@ public static class GrillCheck
                         }
                     }
                     Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {wide:0.00} of the width, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
+                    var mesh = onStick.GetComponent<MeshFilter>().sharedMesh; var mr = onStick.GetComponent<MeshRenderer>();
+                    var blockNow = new MaterialPropertyBlock(); mr.GetPropertyBlock(blockNow);
+                    Debug.Log($"GRILL MESH {name}: {mesh.name} bounds {mesh.bounds.size} submeshes {mesh.subMeshCount}, material {mr.sharedMaterial.name} keywords {string.Join(" ", mr.sharedMaterial.shaderKeywords)}, _Right {blockNow.GetVector("_Right")} _Spine {blockNow.GetVector("_Spine")} _Low {blockNow.GetVector("_Low")} _High {blockNow.GetVector("_High")}");
                     bool leftSeen = Vector3.Dot(onStick.rotation * Vector3.left, eye.position - b.center) > 0, leftDown = (bool)typeof(Camper).GetField("downLeft", Own).GetValue(camper);
                     var tall = onStick.rotation * Vector3.up;
                     Debug.Log($"GRILL SIDES {name}: {(leftSeen ? "left" : "right")} seen, {(leftDown ? "left" : "right")} to the coals, back {(tall.y > 0 ? "up" : "down")} ({tall.y:0.00})");
@@ -123,18 +270,44 @@ public static class GrillCheck
             Look(stool.position + Vector3.up * 0.4f);
             Play(0.1f); Play(0.8f, true); Play(1.2f);
             Play(30);
-            Look(coals); Play(0.2f); Shot("0-fire"); // the fire alone, before anything grills over it
+            Look(coals); Play(0.2f);
+            if (strip)
+            {
+                var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+                var cell = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                for (int k = 0; k < 8; k++)
+                {
+                    Play(0.1f);
+                    cam.targetTexture = small;
+                    BodyCheck.Render(cam, 3);
+                    RenderTexture.active = small;
+                    cell.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                    sheet.SetPixels(960 * (k % 4), 540 * (1 - k / 4), 960, 540, cell.GetPixels());
+                }
+                RenderTexture.active = null; cam.targetTexture = null;
+                File.WriteAllBytes($"{folder}/2130-fire-strip.jpg", sheet.EncodeToJPG(88));
+                Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                return;
+            }
             camper.GiveFish(0.6f);
             Look(coals); Play(0.1f);
             Play(1.2f, true); Play(0.5f);
             var held = (Transform)typeof(Camper).GetField("fish", Own).GetValue(camper);
             Look(held.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); Play(1); // the cook watches the fish, where it is drawn
+            // Each picture waits for the state it shows, not for a time: the fire may burn hotter or cooler from one change to the next.
+            var downLeft = typeof(Camper).GetField("downLeft", Own);
+            CookingSim.Side Down() => (bool)downLeft.GetValue(camper) ? camper.Cooking.Left : camper.Cooking.Right;
+            void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.5f) Play(0.5f); }
+            void Turn() { Play(1.45f, false, true); Play(0.3f); }
             Shot("1-raw");
-            Play(34); Shot("2-one-side-half");
-            Play(1.45f, false, true); Play(26); Play(1.45f, false, true); Play(26); // the fish is looked at over the fire now: the heat as when looking at it
-            Shot("3-golden");
+            Until(() => Down().Cooked >= 0.45f, 150); Turn(); Shot("2-half"); // the seen flank at 0.6 of done
+            // The moment the game first says it is done (both sides cooked 0.75): what the eye sees then must look done.
+            Until(() => Down().Cooked >= 0.75f, 150); if (camper.Cooking.Is != Doneness.Right) { Turn(); Until(() => camper.Cooking.Is == Doneness.Right, 150); Turn(); }
+            Shot("3-said-done");
+            Until(() => Down().Brown >= 0.9f, 150); Turn(); Shot("4-golden"); // the seen flank browned to 0.9
             Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
-            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up
+            Until(() => camper.Cooking.Is == Doneness.Burnt, 150); Turn(); Shot("5-burnt"); // turned, so the burnt side is up
         }
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }

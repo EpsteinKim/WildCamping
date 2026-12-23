@@ -682,10 +682,32 @@ public static class PlacesBuilder
     };
 
     /// Dry ground beside the brook, on the camp's side.
-    static Vector2 Bank(in Brook.Node k, Vector2 camp)
+    static Vector2 Bank(in Brook.Node k, Vector2 camp, float dry = 6)
     {
         var side = new Vector2(-k.along.y, k.along.x);
-        return k.at + side * ((k.half + 6) * Mathf.Sign(Vector2.Dot(side, camp - k.at)));
+        return k.at + side * ((k.half + dry) * Mathf.Sign(Vector2.Dot(side, camp - k.at)));
+    }
+
+    /// Where one stands to fish, the water before one's feet, and the path that leads by: the shore below the tent (Guide.Bank finds the same), the first deep still pool of the brook, and the pool under the fall, beside where it runs out.
+    static (string name, Vector2 at, Vector2 water, string from)[] Stands(Vector2 camp)
+    {
+        // The same shore Guide.Bank marks, looked for in the same order and by the same rule: from there a cast of about a second lands where fish come. Here too with no tree before it, and along the middle of the ways that will do.
+        (Vector2 at, Vector2 over)? lake = null;
+        for (float r = 0; r < 160 && lake == null; r += 2)
+            for (int i = 0; i < 32 && lake == null; i++)
+            {
+                var p = camp + Way(i * 11.25f) * r;
+                if (Y(p.x, p.y) is < 0.03f or > 0.8f) continue; // dry feet; a step back from a wet place would bring the cast into water too shallow
+                bool Good(float turn) => Y(p.x + Way(turn).x * 4, p.y + Way(turn).y * 4) < -0.1f
+                    && new[] { -20, 0, 20 }.All(t => new[] { 23, 27, 31 }.All(far => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Y(p.x + Way(turn + t).x * far, p.y + Way(turn + t).y * far), hour = 12 })))
+                    && !trees.Any(t => Flat(At(t)) - p is var o && Vector2.Dot(o, Way(turn)) is > -2 and < 16 && Mathf.Abs(o.x * Way(turn).y - o.y * Way(turn).x) < 4);
+                var good = Enumerable.Range(0, 16).Select(k => k * 22.5f).Where(Good).ToArray();
+                if (good.Length > 0) lake = (p, Way(good[good.Length / 2]));
+            }
+        static Vector2 Way(float turn) => new(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad));
+        if (lake is not { } shore) throw new System.Exception("no shore to fish from near the tent");
+        var still = Brook.Down.Last(k => k.deep > 0.7f);
+        return new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), ("brook stand", Bank(still, camp, 1.1f), still.at, "falls"), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
     }
 
     /// Paths along the cheapest ways on foot, and a map of them in Logs/places-map.png.
@@ -716,6 +738,7 @@ public static class PlacesBuilder
         var laid = new HashSet<Vector2>();
         var cairns = new List<Vector2>();
         var dirt = Dirt();
+        var ways = new Dictionary<string, List<Vector2>>();
         foreach (var (name, at, colour, trodden) in goals)
         {
             var line = Trace(before, at, n);
@@ -745,8 +768,14 @@ public static class PlacesBuilder
             // Trodden to bare earth, narrow, as a mesh: the ground's paint has cells of 2 m. Up the mountain only the first metres are, then it is worn here and there, for feet spread where the ground is easy.
             var way = Enumerable.Range(0, line.Count).Select(i => { var p = Vector2.zero; int k = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j]; return p / k; }).ToList();
             way.Reverse();
-            // Behind a hump of the bank the path is lost from sight, so one more cairn stands on top.
-            if (name == "falls") cairns.Add(way.OrderBy(p => (p - new Vector2(932, -182)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
+            // The mean above draws the ends in: the first steps, from the fire's own gravel on, are put back.
+            // Not the fall's path, which begins at the brook.
+            if ((way[0] - camp).magnitude < 8) for (var first = way[0]; (way[0] - camp).magnitude > 1;) way.Insert(0, way[0] + (camp - first).normalized);
+            // Behind a hump of the bank, and of the gravel before the brook, the path is lost from sight, so one more cairn stands on top.
+            void Top(float x, float z) => cairns.Add(way.OrderBy(p => (p - new Vector2(x, z)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
+            if (name == "falls") Top(932, -182);
+            if (name == "brook") Top(950, -70);
+            ways[name] = way;
             if (name != "boat") Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {
@@ -760,13 +789,49 @@ public static class PlacesBuilder
                 Clear(p, trodden ? 3 : 1.7f);
             }
         }
+        // Trodden by those who fish, from the water to the path, widest where they stand; there a forked stick is left in the ground for the rod.
+        // Where the way up the brook bends most, some have cut the corner.
+        var bends = ways["falls"];
+        float Off(int i) { var (a, b) = (bends[i - 7], bends[i + 7]); return Mathf.Abs(Vector2.Dot(bends[i] - a, Vector2.Perpendicular((b - a).normalized))); }
+        bool Meadow(Vector2 p) { int res = paint.GetLength(0); return paint[(int)((p.y / Landscape.Size + 0.5f) * res), (int)((p.x / Landscape.Size + 0.5f) * res), 0] > 0.5f; } // over gravel nothing would be seen of it
+        int bend = Enumerable.Range(10, bends.Count - 20).Where(i => Off(i) < 3 && Meadow((bends[i - 7] + bends[i + 7]) / 2)).OrderByDescending(Off).First();
+        var chord = (from: bends[bend - 7], to: bends[bend + 7]);
+        int strides = Mathf.CeilToInt((chord.to - chord.from).magnitude);
+        Lay("cut", Enumerable.Range(0, strides + 1).Select(i => Vector2.Lerp(chord.from, chord.to, i / (float)strides)).ToList(), dirt, new(), bare, new());
+        log.Write($"| cut {bends[bend]} by {Off(bend):0.0} m ");
+        foreach (var (name, at, water, from) in Stands(camp))
+        {
+            var joins = ways[from].OrderBy(p => (p - at).sqrMagnitude).First();
+            if (name == "lake stand") joins = camp;
+            int steps = Mathf.CeilToInt((joins - at).magnitude);
+            var aside = new Vector2(at.y - joins.y, joins.x - at.x) * 0.06f;
+            var way = Enumerable.Range(0, steps + 1).Select(i => Vector2.Lerp(at, joins, i / (float)steps) + aside * Mathf.Sin(i * Mathf.PI / steps)).ToList();
+            Lay(name, way, dirt, laid, bare, new());
+            log.Write($"| {name} {at} towards {(water - at).normalized} ");
+            // Where it leaves the path a cairn stands: from thirty metres off the turning itself is not seen.
+            var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
+            if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
+            foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
+            Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
+            var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject, root);
+            rest.name = "Forked stick";
+            rest.transform.SetPositionAndRotation(On(stick, 0.6f), Quaternion.LookRotation(new Vector3(to.x, 0, to.y)));
+            rest.transform.localScale = new Vector3(1.6f, 0.75f, 1.6f); // its shaft is a metre long
+            rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
+        }
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
+        // Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
+        var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
+        int next = 0;
         foreach (var c in cairns)
         {
-            var cairn = Model("cairn", Stones);
-            cairn.transform.SetPositionAndRotation(On(c, -0.05f), Quaternion.Euler(0, R(0, 360), 0));
-            cairn.transform.localScale *= R(0.45f, 0.6f);
-            Lods(cairn, 0.4f, 0.1f, 0.004f);
+            var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
+            cairn.name = "cairn"; // Walker and others know it by this
+            cairn.transform.SetPositionAndRotation(On(c, -0.04f), Quaternion.Euler(0, R(0, 360), 0));
+            cairn.transform.localScale *= R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
+            Lods(cairn, 0.12f, 0.03f, 0.003f);
+            cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }
         log.Write($"| cairns {cairns.Count} ");
@@ -787,7 +852,7 @@ public static class PlacesBuilder
         foreach (var f in StreamBuilder.finish) f();
         StreamBuilder.finish.Clear();
         const string art = "Assets/Art/Ground/";
-        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d") })
+        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d"), ("_NeedleD", "forest_d"), ("_NeedleN", "forest_n"), ("_NeedleM", "forest_m") })
             m.SetTexture(slot, StreamBuilder.Picture(art + file + ".jpg"));
         m.EnableKeyword("_NORMALMAP");
         m.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
@@ -809,15 +874,121 @@ public static class PlacesBuilder
                 foreach (int l in new[] { Pebble, 2, 5 }) sum += now[(int)z + j, (int)x + i, l] * (j == 0 ? 1 - z % 1 : z % 1) * (i == 0 ? 1 - x % 1 : x % 1);
             return sum;
         }
+        var firs = data.treeInstances.Where(t => t.prototypeIndex < 3).Select(t => (at: Flat(At(t)), reach: GroundCover.Boughs[t.prototypeIndex] * t.widthScale)).ToArray();
         foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")))
         {
             var mesh = path.sharedMesh;
-            mesh.vertices = mesh.vertices.Select(v => On(new Vector2(v.x, v.z), path.name == "path" ? 0.05f : 0.12f)).ToArray();
-            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Gravel(v); return new Color(c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f), g, 0, 0); }).ToArray();
+            var over = firs.Where(f => mesh.bounds.SqrDistance(new Vector3(f.at.x, mesh.bounds.center.y, f.at.y)) < f.reach * f.reach).ToArray();
+            float Shade(Vector3 p) => over.Select(f => GroundCover.Shade((f.at - Flat(p)).magnitude, f.reach)).DefaultIfEmpty(0).Max();
+            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Gravel(v); return new Color(c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f), g, 0, Shade(v)); }).ToArray();
+            mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
             mesh.RecalculateNormals();
+            // Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.
+            var (at, tint) = (mesh.vertices, mesh.colors);
+            mesh.normals = mesh.normals.Select((n, i) => (n - (at[i / 7 * 7 + 6] - at[i / 7 * 7]).normalized * (Fall[i % 7] * (1 - tint[i].g) * (0.5f + 0.5f * tint[i].a))).normalized).ToArray();
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
+        Edge();
+        Roots(data.treeInstances.Where(t => t.prototypeIndex < 2).Select(t => Flat(At(t))).ToArray());
+    }
+
+    /// Across a path, from rim to rim: metres it rises, and the slope it is lit with.
+    static readonly float[] Rim = { -0.02f, 0.02f, 0.01f, -0.01f, 0.01f, 0.02f, -0.02f }, Fall = { 0.35f, 0.05f, -0.45f, 0, 0.45f, -0.05f, -0.35f };
+
+    /// Where a way passes close by the trunk of a fir the back of a root shows across it, in three places at most and 12 m apart. Both ends go down into the earth (Tools/make_roots.py).
+    static void Roots(Vector2[] trunks)
+    {
+        var shapes = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "roots.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray();
+        var skin = Skin("roots", "Places/roots_d.jpg", "Places/roots_n.jpg", 0.25f);
+        skin.SetColor("_BaseColor", new Color(0.96f, 1, 1.1f)); // the scan is reddish brown and lay in the moonlight like clay; much greyer, and by day it looked like concrete
+        var needles = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Cover/litter_1.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).First();
+        var floor = AssetDatabase.LoadAssetAtPath<Material>(World + "floor.mat");
+        var own = new System.Random(31);
+        var log = new StringWriter();
+        foreach (var way in Object.FindObjectsByType<MeshFilter>().Where(f => f.name == "path" && f.transform.parent.name.StartsWith("Path ")).GroupBy(f => f.transform.parent.name[5..f.transform.parent.name.LastIndexOf(' ')]).OrderBy(g => g.Key, System.StringComparer.Ordinal))
+        {
+            var rows = way.SelectMany(f => { var (v, c) = (f.sharedMesh.vertices, f.sharedMesh.colors); return Enumerable.Range(1, v.Length / 7 - 2).Select(r => (part: f.transform.parent, at: Flat(v[r * 7 + 3]), along: Flat(v[r * 7 + 10] - v[r * 7 - 4]).normalized, shade: c[r * 7 + 3].a, gravel: c[r * 7 + 3].g, half: Flat(v[r * 7 + 6] - v[r * 7]).magnitude / 2)); });
+            var put = new List<Vector2>();
+            foreach (var (row, trunk) in rows.Where(r => r.shade > 0.4f && r.gravel < 0.1f).Select(r => (r, trunk: trunks.OrderBy(t => (t - r.at).sqrMagnitude).First())).Where(r => (r.trunk - r.r.at).magnitude is > 1 and < 4.5f).OrderBy(r => (r.trunk - r.r.at).sqrMagnitude))
+            {
+                if (put.Count == 3) break;
+                if (put.Any(p => (p - row.at).sqrMagnitude < 144)) continue;
+                put.Add(row.at);
+                // From the trunk outwards, across the way rather than along it.
+                Vector2 off = (row.at - trunk).normalized, over = new(-row.along.y, row.along.x);
+                if (Vector2.Dot(off, over) < 0) over = -over;
+                off = (off + over).normalized;
+                var turn = Matrix4x4.TRS(new Vector3(row.at.x, 0, row.at.y), Quaternion.LookRotation(new Vector3(-off.y, 0, off.x)), new Vector3(1, 1, put.Count % 2 * 2 - 1) * (0.95f + 0.25f * (float)own.NextDouble()));
+                var part = new GameObject("Roots").transform;
+                part.SetParent(row.part, false);
+                Renderer Lay(string name, MeshFilter model, Matrix4x4 at, Material skin)
+                {
+                    var (shape, lay) = (model.sharedMesh, at * model.transform.localToWorldMatrix);
+                    var mesh = Object.Instantiate(shape);
+                    mesh.name = $"roots_{way.Key.Replace(' ', '_')}_{put.Count}_{name}";
+                    mesh.vertices = shape.vertices.Select(v => lay.MultiplyPoint3x4(v)).Select(v => On(Flat(v), v.y + 0.05f * Mathf.InverseLerp(row.half + 0.1f, row.half - 0.15f, Mathf.Abs(Vector2.Dot(Flat(v) - row.at, over))))).ToArray(); // they follow every hump, and beside the path they lie as much lower as it does
+                    if (lay.determinant < 0) mesh.triangles = mesh.triangles.Reverse().ToArray();
+                    mesh.RecalculateNormals();
+                    mesh.normals = mesh.normals.Select(n => (n + Vector3.up).normalized).ToArray(); // no light comes back from the ground here: the side away from the sun was black
+                    mesh.RecalculateTangents(); mesh.RecalculateBounds();
+                    AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+                    return StreamBuilder.Put(part, "roots", mesh, skin, false);
+                }
+                // What is washed down the path lies heaped against its upper side.
+                Vector2 up = new(-off.y, off.x);
+                if (Y(row.at.x + up.x, row.at.y + up.y) < Y(row.at.x - up.x, row.at.y - up.y)) up = -up;
+                var drift = Matrix4x4.TRS(On(row.at + up * 0.17f, 0.008f) - Vector3.up * Y(row.at.x + up.x * 0.17f, row.at.y + up.y * 0.17f), Quaternion.LookRotation(new Vector3(up.x, 0, up.y)), new Vector3(1.25f, 2, 0.45f));
+                StreamBuilder.Levels(part, (0.2f, new[] { Lay("0", shapes[0], turn, skin), Lay("needles", needles, drift, floor) }), (0.04f, new[] { Lay("1", shapes[1], turn, skin) }));
+            }
+            if (put.Count > 0) log.Write($" {way.Key} {string.Join(" ", put.Select(p => p.ToString("0")))}");
+        }
+        Debug.Log("PLACES roots" + log);
+    }
+
+    /// Pale stones along both edges of the ways to the fishing places and the spring, as people lay them to find the way back by night: they catch the moon and the lantern. Close together over gravel, where the path itself is lost.
+    static void Edge()
+    {
+        var paths = Object.FindObjectsByType<MeshFilter>().Where(f => f.name == "path" && f.transform.parent.name.StartsWith("Path ")).OrderBy(f => f.transform.parent.name, System.StringComparer.Ordinal).ToArray();
+        string Way(MeshFilter f) => f.transform.parent.name[5..f.transform.parent.name.LastIndexOf(' ')];
+        var middles = paths.SelectMany(f => f.sharedMesh.vertices.Where((_, i) => i % 7 == 3).Select(v => (way: Way(f), at: Flat(v)))).ToArray();
+        var shapes = Enumerable.Range(0, 3).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>(Art + $"wayside_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
+        var skin = Skin("pale_stone", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        Forest.Boulder(skin); // lichen, moss, earth at the foot
+        var own = new System.Random(23);
+        float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
+        int sum = 0;
+        foreach (var path in paths.Where(f => Way(f) is "brook" or "falls" or "bay" or "spring" || Way(f).EndsWith("stand")))
+        {
+            var (points, colours) = (path.sharedMesh.vertices, path.sharedMesh.colors);
+            var put = new List<(int row, int kind, Matrix4x4 at)>();
+            for (int row = 2, wait = 0, side = 0; row < points.Length / 7 - 1; row++)
+            {
+                if (--wait > 0) continue;
+                (wait, side) = (Way(path).EndsWith("stand") ? 2 : colours[row * 7 + 3].g > 0.2f ? 1 : 3, 6 - side); // rows are 1 m apart at the stands, 2 m and more elsewhere
+                Vector3 rim = points[row * 7 + side], middle = points[row * 7 + 3];
+                var p = Flat(rim) + Flat(rim - middle).normalized * Any(-0.1f, 0.15f);
+                if (Y(p.x, p.y) < 0.35f || middles.Any(m => m.way != Way(path) && (m.at - p).sqrMagnitude < 1)) continue;
+                put.Add((row, own.Next(3), Matrix4x4.TRS(On(p, -0.065f), Quaternion.Euler(Any(-9, 9), Any(0, 360), Any(-9, 9)), Vector3.one * Any(0.8f, 1.25f))));
+            }
+            sum += put.Count;
+            // In pieces of some 30 m, or a whole path would be drawn as finely as its nearest stone.
+            foreach (var piece in put.GroupBy(s => s.row / 14))
+            {
+                var part = new GameObject("Pale stones").transform;
+                part.SetParent(path.transform.parent, false);
+                Renderer[] Look(int level)
+                {
+                    var mesh = new Mesh { name = $"{path.sharedMesh.name}_stones_{piece.Key}_{level}" };
+                    mesh.CombineMeshes(piece.Select(s => new CombineInstance { mesh = shapes[s.kind][level].sharedMesh, transform = s.at * shapes[s.kind][level].transform.localToWorldMatrix }).ToArray());
+                    mesh.colors = Enumerable.Repeat(new Color(0.55f, 0.25f, 0, 0.35f), mesh.vertexCount).ToArray(); // see Boulder.hlsl
+                    AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+                    return new[] { StreamBuilder.Put(part, "pale stones", mesh, skin, level == 0) };
+                }
+                StreamBuilder.Levels(part, (0.9f, Look(0)), (0.35f, Look(1)), (0.08f, Look(2)));
+            }
+        }
+        Debug.Log($"PLACES pale stones {sum}");
     }
 
     /// A trodden strip, 0.4 to 1 m wide and frayed beyond (Path.hlsl), along a way whose points lie a metre or so apart, in pieces of 40 m. Where another path lies already it adds none.
@@ -830,7 +1001,7 @@ public static class PlacesBuilder
         bool Free(Vector2 p) => !laid.Any(q => (q - p).sqrMagnitude < 1.5f * 1.5f);
         int start = way.FindIndex(p => Free(p));
         if (start < 0) return;
-        way = way.Skip(Mathf.Max(0, start - 2)).ToList();
+        way = way.Skip(Mathf.Max(0, start - 4)).ToList(); // a little over the other, or its faded end leaves grass between
         int parts = 0;
         for (int from = 0; from < way.Count - 1; from += piece)
         {
@@ -845,9 +1016,10 @@ public static class PlacesBuilder
                 for (int i = from; ; i = Mathf.Min(i + every, to))
                 {
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
-                    float half = 0.2f + 0.3f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
-                    half = Mathf.Max(half, Mathf.Lerp(0.6f, 0.2f, i / 25f)); // widest where it leaves the fire: there one has to see it
-                    float here = Mathf.Clamp01(Mathf.Min(i + 1.5f, way.Count - 1 - i) / 2.5f); // begins and ends in the grass, not with a cut
+                    float half = 0.08f + 0.6f * Mathf.PerlinNoise(p.x / 4.7f + 11, p.y / 4.7f + 47); // twice as wide in one place as in another
+                    // Widest where it leaves the fire: there one has to see it. And where people stand to fish.
+                    if (name == "cut") half = 0.15f; else half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
+                    float here = Mathf.Clamp01((name.EndsWith("stand") && name != "lake stand" ? i : Mathf.Min(i, way.Count - 1 - i)) / 3f); // begins and ends in the grass, not with a cut; but from where one fishes it runs into the path, or a green patch lay between
                     float gap = i is > 20 and < 200 ? Mathf.Clamp01(3.5f - Mathf.Abs((i - Cairn) % CairnsApart - (CairnsApart - 4))) : 0; // six metres or so before every cairn but the first
                     for (int a = 0; a < across; a++)
                     {
@@ -855,8 +1027,8 @@ public static class PlacesBuilder
                         var q = p + right * (off + 0.35f * (Mathf.PerlinNoise(p.x / 9 + 71, p.y / 9 + 13) - 0.5f));
                         s.points.Add(On(q, up));
                         s.uvs.Add(q / 1.8f);
-                        s.colours.Add(new Color(Mathf.Clamp01(0.5f - edge / 0.9f) * Mathf.Lerp(0.4f, 1, here), 0, gap, 0));
-                        if (wear && edge < 0.1f) bare.Add(Vector2Int.FloorToInt(q * 2));
+                        s.colours.Add(new Color(Mathf.Clamp01(0.5f - edge / 0.9f) * here, 0, gap, 0));
+                        if (wear && edge < 0.1f) for (int k = 0; k < 6; k++) bare.Add(Vector2Int.FloorToInt((q + (way[Mathf.Min(i + 1, to)] - p) * k / 6f) * 2)); // up to the next row, 3 m off at most
                     }
                     rows++;
                     if (i == to) break;

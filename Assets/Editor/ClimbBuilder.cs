@@ -18,9 +18,9 @@ public static class ClimbBuilder
     public static void Add(GameObject player, Terrain ground)
     {
         var (foot, uphill) = Site(player.transform.position, ground);
-        var cliff = Cliff(foot, uphill);
-        Dig(ground, foot, uphill);
-        Boulders(ground, foot, uphill, cliff.transform);
+        var cliff = Cliff(ground, foot, uphill);
+        Dig(ground, foot, uphill, cliff);
+        Boulders(ground, foot, uphill, cliff);
 
         player.AddComponent<Falls>();
         var climber = player.AddComponent<Climber>();
@@ -31,6 +31,18 @@ public static class ClimbBuilder
         body.sleeve = Plain("sleeve", new Color(0.13f, 0.2f, 0.22f), 0.12f);
         body.shoe = Plain("shoe", new Color(0.1f, 0.09f, 0.08f), 0.3f);
         Debug.Log($"CLIFF at {foot}, uphill {uphill}, {Vector3.Distance(foot, player.transform.position):0} m from the camp");
+    }
+
+    /// For a look at it (RockScan.Look): cliff, ground and blocks anew in the open world, on a copy of the ground.
+    internal static void Again(Terrain ground)
+    {
+        var old = GameObject.Find("Practice cliff").transform;
+        Vector3 foot = old.position + Vector3.up * 0.25f, uphill = -old.forward;
+        Object.DestroyImmediate(old.gameObject);
+        ground.GetComponent<TerrainCollider>().terrainData = ground.terrainData = Object.Instantiate(ground.terrainData);
+        var cliff = Cliff(ground, foot, uphill);
+        Dig(ground, foot, uphill, cliff);
+        Boulders(ground, foot, uphill, cliff);
     }
 
     /// A slope rising away from the camp, off to the side away from the lake.
@@ -50,7 +62,7 @@ public static class ClimbBuilder
         return (best, Vector3.right);
     }
 
-    static GameObject Cliff(Vector3 foot, Vector3 uphill)
+    static GameObject Cliff(Terrain ground, Vector3 foot, Vector3 uphill)
     {
         var cliff = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + "cliff.fbx"));
         cliff.name = "Practice cliff";
@@ -60,7 +72,7 @@ public static class ClimbBuilder
         float[] until = { 0.45f, 0.14f, 0.004f };
         foreach (var r in cliff.GetComponentsInChildren<MeshRenderer>())
         {
-            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => Rock(m.name.Split('.')[0]));
+            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => Rock(m.name.Split('.')[0], ground));
             int level = r.name[^1] - '0';
             lods[level] = new LOD(until[level], new Renderer[] { r });
             // Hands touch the same triangles that are seen up close.
@@ -73,9 +85,21 @@ public static class ClimbBuilder
         return cliff;
     }
 
-    /// Level ground at the foot, the slope hidden behind the rock, and a terrace on top that runs out into the hillside.
-    static void Dig(Terrain ground, Vector3 foot, Vector3 uphill)
+    /// How high the rock stands within `reach` of there.
+    static float RockTop(GameObject cliff, Vector3 at, float reach)
     {
+        var rock = cliff.GetComponentInChildren<MeshCollider>();
+        float top = float.MinValue;
+        for (float x = -reach; x <= reach; x += 0.5f)
+            for (float z = -reach; z <= reach; z += 0.5f)
+                if (rock.Raycast(new Ray(new Vector3(at.x + x, cliff.transform.position.y + 20, at.z + z), Vector3.down), out var hit, 40)) top = Mathf.Max(top, hit.point.y);
+        return top;
+    }
+
+    /// Level ground at the foot, the slope hidden behind the rock, and a terrace on top that runs out into the hillside.
+    static void Dig(Terrain ground, Vector3 foot, Vector3 uphill, GameObject cliff)
+    {
+        Physics.SyncTransforms();
         var data = ground.terrainData;
         var origin = ground.transform.position;
         var right = Vector3.Cross(Vector3.up, uphill);
@@ -93,6 +117,15 @@ public static class ClimbBuilder
                 // Lower and further back behind the two flanks, which are not as high as the middle.
                 if (side > 3.5f) { float back = into - 2.5f * Mathf.InverseLerp(3.5f, 6, side); ledge = Mathf.InverseLerp(2, 4, back) * 4.1f + Mathf.InverseLerp(4.2f, 7.2f, back) * (Top - 4.45f - 1.7f * Mathf.InverseLerp(3.5f, 6, side)); }
                 float shape = foot.y + (into < 2 ? Mathf.Max(0, -into - 5) * -0.12f : ledge);
+                // Behind the rim earth lies on the rock: the scan laid flat there was a bare dune with thin edges.
+                // In its hollows it comes a metre further forward, but never to the lip that is climbed.
+                float deep = into > 5 && into < 9 && side < 11 ? into + Mathf.InverseLerp(5, 6, into) * Mathf.Clamp01(RockTop(cliff, p + foot, 2) - RockTop(cliff, p + foot, 0)) : into;
+                float earth = Mathf.InverseLerp(4.6f, 6, deep) * Mathf.InverseLerp(11, 8, side);
+                if (earth > 0 && into < 14) shape = Mathf.Lerp(shape, Mathf.Max(shape, RockTop(cliff, p + foot, 1) + Mathf.Lerp(-0.5f, 0.25f, Mathf.InverseLerp(6, 9, deep))), earth);
+                // On the flanks it lies in heaps and hollows: a smooth slope met the rock in a line as if cut with a knife.
+                shape += 0.9f * (Mathf.PerlinNoise(p.x / 1.7f + 60, p.z / 1.7f + 60) - 0.5f) * Mathf.InverseLerp(2.6f, 4, side) * Mathf.InverseLerp(12, 9, side) * Mathf.InverseLerp(2, 4, into) * Mathf.InverseLerp(12, 9, into);
+                // Behind the climb's own top it creeps over the scan's cut edge in tongues, low enough to walk on.
+                shape += 0.6f * (Mathf.PerlinNoise(p.x / 1.3f + 80, p.z / 1.3f + 80) - 0.3f) * Mathf.InverseLerp(4, 2.6f, side) * Mathf.InverseLerp(5, 6.2f, into) * Mathf.InverseLerp(11, 8, into);
                 float keep = Mathf.Max(Mathf.SmoothStep(0, 1, (side - 11) / 12), into < 0 ? Mathf.SmoothStep(0, 1, (-into - 4) / 9) : Mathf.SmoothStep(0, 1, (into - 14) / 22));
                 h[j, i] = (Mathf.Lerp(shape, old, keep) - origin.y) / data.size.y;
             }
@@ -108,15 +141,18 @@ public static class ClimbBuilder
                 float u = (ax - wide / 2 + i + 0.5f) / res, v = (az - wide / 2 + j + 0.5f) / res;
                 var p = new Vector3(u * data.size.x, 0, v * data.size.z) + origin - foot;
                 float into = Vector3.Dot(p, uphill), side = Mathf.Abs(Vector3.Dot(p, right));
-                float steep = Mathf.InverseLerp(34, 44, data.GetSteepness(u, v));
+                // On top earth and moss reach the rock's rim: the step below it, which the rim hides, made a cell of bare stone there.
+                float topped = Mathf.InverseLerp(4.5f, 5.5f, into) * Mathf.InverseLerp(5, 3, side), steep = Mathf.InverseLerp(34, 44, data.GetSteepness(u, v)) * (1 - topped);
                 float trodden = Mathf.Clamp01(1 - new Vector2(side / 13, (into + 0.5f) / 4.5f).magnitude) * 1.5f, left = 1;
                 float rock = steep, earth = Mathf.Clamp01(trodden) * (1 - rock);
-                left -= rock + earth;
+                float crown = Mathf.InverseLerp(4.5f, 5.5f, into) * Mathf.InverseLerp(18, 13, into) * Mathf.InverseLerp(13, 9, side) * (1 - rock), turf = Mathf.InverseLerp(0.2f, 0.75f, Mathf.PerlinNoise(p.x / 6.3f + 40, p.z / 6.3f + 40)); // wide and below 0.7 (GroundCover), so that it thins out: a closed meadow ended there in a straight line
+                left -= rock + earth + crown;
                 for (int k = 0; k < paint.GetLength(2); k++) paint[j, i, k] *= left;
                 paint[j, i, 2] += rock * 0.5f;
                 paint[j, i, 5] += rock * 0.5f;
-                paint[j, i, 1] += earth * 0.65f;
-                paint[j, i, 3] += earth * 0.35f;
+                paint[j, i, 0] += crown * 0.69f * turf;
+                paint[j, i, 1] += earth * 0.65f + crown * (0.85f - 0.69f * turf);
+                paint[j, i, 3] += earth * 0.35f + crown * 0.15f;
             }
         data.SetAlphamaps(ax - wide / 2, az - wide / 2, paint);
 
@@ -129,28 +165,71 @@ public static class ClimbBuilder
         data.SetTreeInstances(stay, true);
     }
 
-    /// Fallen blocks hide the seams at both ends and at the foot, clear of the climb itself.
-    static void Boulders(Terrain ground, Vector3 foot, Vector3 uphill, Transform parent)
+    /// Fallen blocks hide the seams at both ends, at the foot and along the rim, clear of the climb itself.
+    static void Boulders(Terrain ground, Vector3 foot, Vector3 uphill, GameObject cliff)
     {
         var right = Vector3.Cross(Vector3.up, uphill);
         var rng = new System.Random(5);
         float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
-        foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.4f, -0.6f, 0.6f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (3.9f, 0.6f, 0.7f), (-12, 11, 1.3f), (11, 12, 1.5f), (-7, 10.5f, 1), (7.5f, 11, 0.9f) })
+        var bits = new System.Random(7);
+        var data = ground.terrainData;
+        var trees = new System.Collections.Generic.List<TreeInstance>(data.treeInstances);
+        foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.1f, 0.5f, 1.2f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (4.1f, 0.7f, 1.1f), (-4.5f, 5.2f, 1.6f), (4.1f, 5, 1.6f), (-7.6f, 6.2f, 1.2f), (7.2f, 6.4f, 1.1f) })
         {
             var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(13)}_look.prefab");
-            var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, parent);
+            var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, cliff.transform);
             var at = foot + right * side + uphill * into;
-            at.y = ground.SampleHeight(at) + ground.transform.position.y;
+            at.y = ground.SampleHeight(at) + ground.transform.position.y - 0.22f * size; // a third of it in the ground
+            if (into > 4) at.y = Mathf.Max(at.y, RockTop(cliff, at, 0) - 0.4f * size); // on the rim, over its thin edges
             stone.transform.SetPositionAndRotation(at, Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8)));
             stone.transform.localScale = Vector3.one * size;
+            if (into > 4) foreach (var r in stone.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Rock("block_" + r.sharedMaterial.name, ground, r.sharedMaterial); // lit as the rock they lie on: as loose boulders they shone white from it at dusk
+            // What broke off it lies round its foot, or it stood in the meadow with a clean cut edge.
+            for (int i = 0; i < 12; i++)
+            {
+                float way = 360 * (float)bits.NextDouble(), small = size * (0.05f + 0.17f * Mathf.Pow((float)bits.NextDouble(), 3));
+                var chip = at + Quaternion.Euler(0, way, 0) * Vector3.forward * size * (0.75f + 0.5f * (float)bits.NextDouble());
+                var p = chip - ground.transform.position;
+                trees.Add(new TreeInstance { position = new Vector3(p.x / data.size.x, 0, p.z / data.size.z), prototypeIndex = 5 + i % 13, rotation = way, widthScale = small, heightScale = small, color = Color.white, lightmapColor = Color.white });
+            }
         }
+        // Half sunk along the line where the earth of the shoulders meets the rock.
+        var own = new System.Random(11);
+        float O(float a, float b) => Mathf.Lerp(a, b, (float)own.NextDouble());
+        for (int i = 0; i < 22; i++)
+        {
+            var at = foot + right * ((i % 2 * 2 - 1) * Mathf.Lerp(3.1f, 9.5f, (i / 2 + O(0, 1)) / 11));
+            float into = 2.5f, small = O(0, 1), size = 0.35f + 0.6f * small * small;
+            float Earth(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+            while (into < 10 && Earth(at + uphill * into) < RockTop(cliff, at + uphill * into, 0)) into += 0.2f;
+            if (into is < 2.6f or >= 10) continue;
+            at += uphill * (into + O(-0.1f, 0.3f));
+            var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{own.Next(13)}_look.prefab");
+            var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, cliff.transform);
+            at.y = Earth(at) - 0.3f * size;
+            stone.transform.SetPositionAndRotation(at, Quaternion.Euler(O(-14, 14), O(0, 360), O(-14, 14)));
+            stone.transform.localScale = Vector3.one * size;
+            foreach (var r in stone.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Rock("block_" + r.sharedMaterial.name, ground, r.sharedMaterial);
+        }
+        for (int i = 0; i < 50; i++) // what weathers out of the earth on top, most of it along the rock
+        {
+            var p = foot + right * Mathf.Lerp(-8, 8, (float)bits.NextDouble()) + uphill * (i < 30 ? Mathf.Lerp(6.8f, 15, (float)bits.NextDouble()) : Mathf.Lerp(5.6f, 7.4f, (float)bits.NextDouble())) - ground.transform.position;
+            float small = 0.05f + 0.25f * Mathf.Pow((float)bits.NextDouble(), 3);
+            trees.Add(new TreeInstance { position = new Vector3(p.x / data.size.x, 0, p.z / data.size.z), prototypeIndex = 5 + i % 13, rotation = 360 * (float)bits.NextDouble(), widthScale = small, heightScale = small, color = Color.white, lightmapColor = Color.white });
+        }
+        data.SetTreeInstances(trees.ToArray(), true);
     }
 
-    static Material Rock(string name)
+    static Material Rock(string name, Terrain ground, Material scan = null)
     {
         var m = Plain(name, Color.white, 0.22f);
-        m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", false));
-        m.SetTexture("_NormalMap", Picture(name + "_n.jpg", true));
+        // The mountain's own stone, as WallBuilder.Rock: with the scans' brown it stood in the wood like brick.
+        m.shader = Shader.Find("WildCamping/Rock");
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var layer in new[] { "Rock", "Cliff" })
+            foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
+        m.SetTexture("_BaseColorMap", scan ? scan.GetTexture("_BaseColorMap") : Picture(name + "_d.jpg", false));
+        m.SetTexture("_NormalMap", scan ? scan.GetTexture("_NormalMap") : Picture(name + "_n.jpg", true));
         m.SetFloat("_DoubleSidedEnable", 1); // the scans are open shells
         HDMaterial.ValidateMaterial(m);
         return m;

@@ -228,9 +228,16 @@ public class ClimbSim
     {
         hold = default;
         if (!Physics.SphereCast(input.Eye, 0.02f, input.Look, out var hit, 2.4f, ~0, QueryTriggerInteraction.Ignore)) return false;
-        hold = Holds.Best(hit.point, Vector3.Dot(hit.normal, Out) > 0.3f ? hit.normal + Out : Out, use, use == HoldUse.Piton ? 0.1f : 0.14f);
-        // Two hands do not fit on one spot.
-        return hold.Found && !(limb < 2 && use == HoldUse.Hand && Limbs[1 - limb].On && Vector3.Distance(hold.Point, Limbs[1 - limb].At) < 0.11f);
+        var outward = Vector3.Dot(hit.normal, Out) > 0.3f ? hit.normal + Out : Out;
+        hold = Holds.Best(hit.point, outward, use, use == HoldUse.Piton ? 0.1f : 0.14f);
+        // Two hands do not fit on one spot. With their thumbs they need 16 cm to lie side by side: a little further out on its own side there may be room.
+        float Room(Hold h) => limb < 2 && use == HoldUse.Hand && Limbs[1 - limb].On ? Vector3.Distance(h.Point, Limbs[1 - limb].At) : 1;
+        if (hold.Found && Room(hold) < 0.16f)
+        {
+            var aside = Holds.Best(hit.point + Right * (Side(limb) * 0.08f), outward, use, 0.1f);
+            if (aside.Found && Room(aside) > Room(hold)) hold = aside;
+        }
+        return hold.Found && Room(hold) >= 0.11f;
     }
 
     /// The piton in the middle of the view, if a hand could get at it from here.

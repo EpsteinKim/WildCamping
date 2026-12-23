@@ -395,33 +395,140 @@ public static class RockScan
         Debug.Log($"ROCKS SCANNED {list.Count} finds in {Path.GetFullPath(folder)}");
     }
 
-    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, fifty at most.
+    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it (38: the first rain), "fire" lights the camp's. A name that ends in "strip" gives eight pictures, 0.1 s apart. How far the first eye stands from the fall decides for all whether its near or far water is drawn.
     public static void Look()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        UnityEditor.ShaderUtil.allowAsyncCompilation = false;
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        WaterLevel.Tell();
+        if (File.ReadLines("Logs/rocks/views.txt").First() == "stream") { StreamBuilder.Again(ground); Physics.SyncTransforms(); } // its rock and stones anew, unsaved
+        if (File.ReadLines("Logs/rocks/views.txt").First() == "cliff") { ClimbBuilder.Again(ground); Physics.SyncTransforms(); } // the practice cliff
+        var at = ground.transform.position;
+        Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Tell
+        Shader.SetGlobalTexture("_GroundPaint", ground.terrainData.alphamapTextures[0]);
+        Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var cam = Camera.main;
-        var target = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32);
-        var shot = new Texture2D(960, 540, TextureFormat.RGB24, false);
+        foreach (var r in cam.transform.root.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var shot = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         string folder = "Logs/rocks/views"; Directory.CreateDirectory(folder);
+        cam.targetTexture = target;
+        int frames = 24;
+        // The falling water, which the running game draws by itself.
+        var stream = Object.FindAnyObjectByType<Stream>();
+        void Tell(string what, params object[] with) => typeof(Stream).GetMethod(what, hidden).Invoke(stream, with);
+        Tell("Start");
+        Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
+        float time = 40;
+        bool drawn = false;
+        void Draw(int many)
+        {
+            for (int i = 0; i < many; i++, time += 1 / 60f)
+            {
+                Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
+                MirrorBuilder.Fresh();
+                cam.Render();
+            }
+        }
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        fire.Begin();
         foreach (var line in File.ReadAllLines("Logs/rocks/views.txt"))
         {
             var w = line.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
+            float N(string n) => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture);
+            if (w.Length == 2 && w[0] == "hour")
+            {
+                Object.FindAnyObjectByType<Day>().Show(N(w[1]));
+                frames = 24;
+                // What the running game tells the shaders of the sun (Campfire, Stream).
+                typeof(Campfire).GetField("sun", hidden).SetValue(fire, RenderSettings.sun);
+                typeof(Campfire).GetMethod("LightSmoke", hidden).Invoke(fire, new object[] { 0f });
+                Tell("Light", true);
+                Shader.SetGlobalFloat("_Wetness", Weather.Now.Rain > 0.05f ? 1 : 0); // as Rain, once it has rained a while
+                continue;
+            }
+            if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
             if (w.Length < 7) continue;
-            // "g1.65" is that far above the ground there.
-            float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + float.Parse(w[i][1..]) : float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture);
-            var eye = new Vector3(F(1), F(2), F(3));
-            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(F(4), F(5), F(6)) - eye));
+            float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + N(w[i][1..]) : N(w[i]);
+            Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));
+            if (w[0].StartsWith("fall")) (eye, to) = (Fall(eye), Fall(to));
+            if (w[0].StartsWith("brook")) (eye, to) = (Along(eye), Along(to));
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             Object.FindAnyObjectByType<Trees>().Spawn();
-            cam.targetTexture = target;
-            BodyCheck.Render(cam, 4);
-            RenderTexture.active = target;
-            shot.ReadPixels(new Rect(0, 0, 960, 540), 0, 0); shot.Apply();
-            File.WriteAllBytes($"{folder}/{w[0]}.jpg", shot.EncodeToJPG(88));
-            RenderTexture.active = null; cam.targetTexture = null;
+            for (int i = 0; i < 4; i++) grow.Invoke(cover, null);
+            // Once a run: outside play mode what is handed to Graphics stays for all pictures after it, and a call for each frame laid the fall over itself dozens of times, a white wall in smoke.
+            if (!drawn) Tell("Draw", Vector3.Distance(eye, Brook.Pool));
+            drawn = true;
+            Draw(frames);
+            frames = 7;
+            for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)
+            {
+                if (i > 0) Draw(6);
+                RenderTexture.active = target;
+                shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); shot.Apply();
+                File.WriteAllBytes($"{folder}/{w[0]}{(i > 0 ? i : "")}.jpg", shot.EncodeToJPG(90));
+                RenderTexture.active = null;
+            }
             Debug.Log("LOOKED " + w[0]);
         }
+        cam.targetTexture = null;
         Debug.Log("LOOKED ALL");
+    }
+
+    /// The way up to the ledge behind the water, through under it and down on the other side, from both ends: at a walk, and running with a jump whenever the feet are down.
+    public static void Ledge()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        var body = Object.FindAnyObjectByType<Walker>().GetComponent<CharacterController>();
+        var player = body.transform;
+        int wrong = 0;
+        foreach (float dt in new[] { 1 / 120f, 1 / 30f })
+            foreach (var (speed, jumps) in new[] { (2.4f, false), (2.4f, true), (6.2f, true) })
+                foreach (int side in new[] { 1, -1 })
+                {
+                    var from = Brook.Place(side * 18, 17);
+                    body.enabled = false; player.position = new Vector3(from.x, Ground(new Vector3(from.x, 0, from.y)) + 0.15f, from.y); body.enabled = true;
+                    Physics.SyncTransforms();
+                    float worst = 0, fall = 0, lowest = 99;
+                    string where = "";
+                    foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f), (-4, -1), (-8, 0.6f), (-11, 3.6f), (-14, 5.8f), (-17, 11) })
+                    {
+                        var to = Brook.Place(side * r, o);
+                        float left = 0;
+                        for (float t = 0; t < 12 && (left = (to - Flat(player.position)).magnitude) > 0.5f; t += dt)
+                        {
+                            var way = (to - Flat(player.position)).normalized * Mathf.Min(speed, left / dt);
+                            fall = body.isGrounded ? jumps ? 3.1f : -2 - speed : fall - 9.81f * dt; // as Walker
+                            body.Move(new Vector3(way.x, fall, way.y) * dt);
+                            // Under the ground, or lower than the pool's floor at the wall.
+                            lowest = Mathf.Min(lowest, player.position.y - Mathf.Min(Ground(player.position), Brook.Floor));
+                        }
+                        if (left > worst) (worst, where) = (left, $" at {side * r}, {o}, stands at {Brook.Local(Flat(player.position)):F1}, {player.position.y - Brook.Floor:0.0} m up");
+                    }
+                    bool bad = worst > 1 || lowest < -0.5f;
+                    if (bad) wrong++;
+                    Debug.Log($"LEDGE {(bad ? "WRONG" : "ok")} from {side}, {speed} m/s{(jumps ? " jumping" : "")}, {1 / dt:0} fps: worst {worst:0.0} m short{(bad ? where : "")}, lowest {lowest:0.0} m");
+                }
+        Debug.Log($"LEDGE DONE, wrong {wrong}");
+    }
+
+    /// Metres right of the fall's middle, over its pool, out from its wall.
+    static Vector3 Fall(Vector3 p) { var at = Brook.Place(p.x, p.z); return new Vector3(at.x, Brook.Floor + p.y, at.y); }
+
+    /// Metres right of the brook's middle, over its water, along it from the pool.
+    static Vector3 Along(Vector3 p)
+    {
+        int i = Mathf.Clamp(Mathf.RoundToInt(p.z / 0.5f), 0, Brook.Down.Length - 2);
+        Brook.Node k = Brook.Down[i], next = Brook.Down[i + 1];
+        var way = (next.at - k.at).normalized;
+        var at = k.at + new Vector2(way.y, -way.x) * p.x;
+        return new Vector3(at.x, Mathf.Max(k.level, Ground(new Vector3(at.x, 0, at.y))) + p.y, at.y);
     }
 
     static string Name(Component c)

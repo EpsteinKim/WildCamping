@@ -1,0 +1,171 @@
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+/// The floor of the wood: needles painted under every fir, and what GroundCover lays on them, made by Tools/make_floor.py. MeadowBuilder calls it once the trees stand.
+public static class FloorBuilder
+{
+    const int Grass = 0, Litter = 1;
+    const string Moss = "Assets/Art/Ground/moss.png";
+
+    public static void Add(Terrain ground, GroundCover cover)
+    {
+        Paint(ground.terrainData);
+        var bed = (TextureImporter)AssetImporter.GetAtPath(Moss);
+        (bed.sRGBTexture, bed.anisoLevel, bed.maxTextureSize, bed.textureCompression) = (false, 4, 1024, TextureImporterCompression.CompressedHQ); // four measures, no colour
+        if (EditorUtility.IsDirty(bed)) bed.SaveAndReimport();
+        ground.materialTemplate.SetTexture("_GroundMoss", AssetDatabase.LoadAssetAtPath<Texture2D>(Moss));
+        EditorUtility.SetDirty(ground.materialTemplate);
+        var floor = Forest.Soft("floor");
+        floor.shader = Shader.Find("HDRP/Lit");
+        floor.SetColor("_BaseColor", new Color(0.7f, 0.665f, 0.59f));
+        Lie(floor);
+        var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
+        needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
+        needles.SetColor("_BaseColor", new Color(0.5f, 0.53f, 0.46f)); // young firs in the shade are no brighter than the boughs above
+        var shrub = Forest.Soft("shrub", "Assets/Art/Trees/spruce");
+        shrub.SetFloat("_Smoothness", 0);
+        shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));
+        foreach (var m in new[] { needles, shrub }) NoBack(m);
+        // The meadow's thin grass, as dark as what else grows under firs: one colour for both, and single tufts shone teal on the wood's floor by night.
+        var tufts = Forest.Soft("turf_wood", "Assets/Art/Cover/turf");
+        tufts.SetColor("_BaseColor", new Color(0.52f, 0.51f, 0.45f));
+        NoBack(tufts);
+        foreach (var m in new[] { shrub, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
+        cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
+            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { shrub }))
+            .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns
+            .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) }).ToArray();
+        EditorUtility.SetDirty(cover);
+    }
+
+    /// Lit from above on either side: the backs of upright cards were black.
+    static void NoBack(Material m)
+    {
+        m.SetFloat("_DoubleSidedNormalMode", 2);
+        m.SetVector("_DoubleSidedConstants", new Vector4(1, 1, 1, 0));
+    }
+
+    static void Lie(Material m)
+    {
+        m.shader = Shader.Find("HDRP/Lit");
+        m.SetFloat("_MaterialID", 4); // it lies on the ground: no light comes through
+        m.SetColor("_SpecularColor", new Color(0.19f, 0.19f, 0.19f)); // 0.03, about what the ground has: with none it lay there as dark green discs, with more its rims mirrored the sky
+        m.SetFloat("_Thickness", 0.85f); // no wind moves it, and it is no bark (Wind.hlsl)
+        m.SetFloat("_Smoothness", 0);
+        HDMaterial.ValidateMaterial(m);
+        m.shader = Shader.Find("WildCamping/Foliage");
+        m.EnableKeyword("_SOFT_PLANT");
+    }
+
+    /// Lays the floor in the built scene, saves it, and counts what GroundCover then draws round a place in the wood. Take the pictures in a run of their own: far trees lose their crowns in a scene opened twice.
+    public static void Lay()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        if (cover.plants.Length <= GroundCover.Floor) // a world built without this floor
+        {
+            var reach = GroundCover.Boughs.ToArray();
+            for (int i = 0; i < 3; i++) GroundCover.Boughs[i] = 0;
+            Count("OLD");
+            reach.CopyTo(GroundCover.Boughs, 0);
+        }
+        Add(cover.ground, cover);
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        Count("NEW");
+        Debug.Log("FLOOR LAID");
+
+        void Count(string name)
+        {
+            var from = new Vector2(1110, 130);
+            var number = new int[cover.plants.Length, 3];
+            var fills = new float[cover.plants.Length, 3]; // square metres of card, as the eye sees them, over the square of the way to it: covered or not, the card costs that
+            for (int z = -8; z <= 8; z++)
+                for (int x = -8; x <= 8; x++)
+                {
+                    var patch = typeof(GroundCover).GetMethod("Grow", hidden).Invoke(cover, new object[] { new Vector2Int((int)from.x / 8 + x, (int)from.y / 8 + z) });
+                    if (patch == null) continue;
+                    var at = (Matrix4x4[][])patch.GetType().GetField("at").GetValue(patch);
+                    for (int k = 0; k < at.Length; k++)
+                        foreach (var m in at[k])
+                        {
+                            float away = Vector2.Distance(from, new Vector2(m.m03, m.m23));
+                            if (away >= GroundCover.Reach) continue;
+                            int level = away < 10 ? 0 : away < 20 ? 1 : 2;
+                            number[k, level]++;
+                            if (k != 2 && k != GroundCover.Floor + 7 && k != GroundCover.Floor + 11) continue;
+                            var mesh = cover.plants[k].lods[level];
+                            var corners = System.Array.ConvertAll(mesh.vertices, v => m.MultiplyVector(v));
+                            var faces = mesh.triangles;
+                            var eye = new Vector3(from.x - m.m03, 1.65f, from.y - m.m23).normalized;
+                            for (int i = 0; i < faces.Length; i += 3) fills[k, level] += Mathf.Abs(Vector3.Dot(Vector3.Cross(corners[faces[i + 1]] - corners[faces[i]], corners[faces[i + 2]] - corners[faces[i]]), eye)) / 2 / (away * away + 2.7f);
+                        }
+                }
+            Debug.Log($"FLOOR {name} CARDS, how much of the eye they fill, by level: " + string.Join(", ", new[] { 2, GroundCover.Floor + 7, GroundCover.Floor + 11 }.Where(k => k < cover.plants.Length).Select(k => $"{cover.plants[k].surfaces[0].list[0].name} {fills[k, 0]:0.0} {fills[k, 1]:0.0} {fills[k, 2]:0.0} = {fills[k, 0] + fills[k, 1] + fills[k, 2]:0.0}")));
+            long all = 0;
+            for (int k = 0; k < cover.plants.Length; k++)
+            {
+                var faces = cover.plants[k].lods.Select(m => (int)(m.triangles.Length / 3)).ToArray();
+                long sum = Enumerable.Range(0, 3).Sum(l => (long)number[k, l] * faces[l]);
+                all += sum;
+                Debug.Log($"FLOOR {name} {cover.plants[k].lods[0].name}: {number[k, 0]} {number[k, 1]} {number[k, 2]} of {string.Join("/", faces)} = {sum}");
+            }
+            Debug.Log($"FLOOR {name} TRIANGLES {all}");
+        }
+    }
+
+    /// Turf gives way to needles as far as the boughs of a fir reach. Paths, stones and rock keep their share.
+    static void Paint(TerrainData data)
+    {
+        var shade = Under(data, data.treeInstances);
+        Share(data, (j, i, litter, soil) => Mathf.Max(litter, shade[j, i] * soil));
+    }
+
+    /// Turf again where firs were felled after Paint and no other reaches: else brown discs lie in the open meadow with no tree to them.
+    public static void Regrow(TerrainData data, TreeInstance[] before)
+    {
+        float[,] was = Under(data, before), now = Under(data, data.treeInstances);
+        Share(data, (j, i, litter, soil) => was[j, i] > now[j, i] ? Mathf.Min(litter, now[j, i] * soil) : litter);
+    }
+
+    /// Divides anew what a cell has of turf and needles together.
+    static void Share(TerrainData data, System.Func<int, int, float, float, float> litter)
+    {
+        int res = data.alphamapResolution;
+        var paint = data.GetAlphamaps(0, 0, res, res);
+        Parallel.For(0, res, j =>
+        {
+            for (int i = 0; i < res; i++)
+            {
+                float soil = paint[j, i, Grass] + paint[j, i, Litter];
+                paint[j, i, Litter] = litter(j, i, paint[j, i, Litter], soil);
+                paint[j, i, Grass] = soil - paint[j, i, Litter];
+            }
+        });
+        data.SetAlphamaps(0, 0, paint);
+    }
+
+    /// How deep each cell of the paint lies under these firs.
+    static float[,] Under(TerrainData data, TreeInstance[] trees)
+    {
+        int res = data.alphamapResolution;
+        float cell = data.size.x / res;
+        var shade = new float[res, res];
+        foreach (var t in trees)
+        {
+            if (t.prototypeIndex >= 3) continue;
+            float reach = GroundCover.Boughs[t.prototypeIndex] * t.widthScale, x = t.position.x * res, z = t.position.z * res;
+            int far = Mathf.CeilToInt(reach / cell);
+            for (int j = Mathf.Max(0, (int)z - far); j <= Mathf.Min(res - 1, (int)z + far); j++)
+                for (int i = Mathf.Max(0, (int)x - far); i <= Mathf.Min(res - 1, (int)x + far); i++)
+                    shade[j, i] = Mathf.Max(shade[j, i], GroundCover.Shade(new Vector2(i + 0.5f - x, j + 0.5f - z).magnitude * cell, reach));
+        }
+        return shade;
+    }
+}

@@ -60,7 +60,8 @@ def look(o, density, tex):
     """The faults of one mesh and a line about it."""
     bad = []; me = o.data; world = o.matrix_world
     scale = world.to_scale()
-    if any(abs(s - 1) > .001 for s in scale) or world.determinant() < 0: bad.append('SCALE is ' + ' '.join(f'{s:.4g}' for s in scale) + (', mirrored' if world.determinant() < 0 else ''))
+    unit = .01 if abs(scale[0] - .01) < 1e-5 else 1  # Blender opens a file made in centimetres so
+    if any(abs(s / unit - 1) > .001 for s in scale) or world.determinant() < 0: bad.append('SCALE is ' + ' '.join(f'{s:.4g}' for s in scale) + (', mirrored' if world.determinant() < 0 else ''))
     bm = bmesh.new(); bm.from_mesh(me); bm.transform(world)
     if world.determinant() < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
     loose = sum(not v.link_faces for v in bm.verts)

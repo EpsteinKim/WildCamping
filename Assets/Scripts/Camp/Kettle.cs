@@ -38,8 +38,8 @@ public class Kettle : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
-        onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f);
-        onBowl = new HandHold(bowl, new Vector3(0, 0.036f, 0), Vector3.up, Vector3.left, 0.056f, 0.03f);
+        onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f) { Turns = 100 }; // the bail turns in the fist
+        onBowl = new HandHold(bowl, Vector3.zero, new Vector3(0.6f, 0, 0.8f)); // carried on the open palm: the wall opens too wide for a thumb round it
         onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.back, new Vector3(1, 0.2f, 0), 0.007f);
         Show(bowl, false); Show(spoon, false); Show(stream, false);
         Show(bowlBroth.transform, false);
@@ -80,9 +80,9 @@ public class Kettle : Chore
         var sim = pot.Sim;
         if (act == Act.Carry)
         {
-            if (Is(spot, CampSpot.Kind.Fire)) { pot.Hang(); act = Act.None; SetDown?.Invoke(); }
+            if (Is(spot, CampSpot.Kind.Fire)) { pot.Hang(); (act, placing) = (Act.None, 1.05f); SetDown?.Invoke(); }
             else if (sim.water < 0.95f && Lake()) Go(Act.Fill);
-            else if (Floor(out var at, out var up)) { pot.Stand(new Pose(at, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, transform.eulerAngles.y, 0))); act = Act.None; SetDown?.Invoke(); }
+            else if (Floor(out var at, out var up)) { pot.Stand(new Pose(at, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, transform.eulerAngles.y, 0))); (act, placing) = (Act.None, 0.8f); SetDown?.Invoke(); }
             return;
         }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return;
@@ -113,6 +113,11 @@ public class Kettle : Chore
         return new Grip(what, eye);
     }
 
+    float placing; // seconds left in which the hand goes with the pot to where it is hung or stood, and comes back
+
+    /// Before the thighs of one who looks down at it; higher, at the edge of the view, for one who looks ahead: always so, the raised sleeve filled half the view.
+    Vector3 Carried => Vector3.Lerp(new Vector3(0.05f, -0.45f, 0.5f), new Vector3(0.09f, -0.68f, 0.42f), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(5, 45, Mathf.DeltaAngle(0, eye.eulerAngles.x))));
+
     void Go(Act next) => (act, t, done) = (next, 0, false);
 
     public override void Tick(float dt, Press press)
@@ -120,13 +125,18 @@ public class Kettle : Chore
         t += dt;
         bool click = press.hold && !was;
         was = press.hold;
-        if (act is Act.Carry or Act.Fill or Act.Pour) camper.Held[1] = onPot;
-        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(pot.transform.position, eye.position); // what is in it shows by night
+        if (act is Act.Carry or Act.Fill or Act.Pour || placing > 0.55f) camper.Held[1] = onPot;
+        if (placing > 0)
+        {
+            placing = Mathf.Max(0, placing - dt);
+            if (pot.Hung) Lean(0.5f * Ease(0, 0.45f, placing) * (1 - Ease(0.65f, 1.05f, placing)));
+        }
+        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(pot.transform.position, eye.position, true); // what is in it shows by night
         switch (act)
         {
             case Act.None: Around(dt, press); break;
             case Act.Carry:
-                held.Hold(dt, new Vector3(0.02f, -0.43f, 0.47f), Quaternion.identity, 1);
+                held.Hold(dt, Carried, Quaternion.identity, 1);
                 if (click && held.There && pot.Sim.water > 0.02f) Go(Act.Pour);
                 break;
             case Act.Fill: Fill(dt); break;
@@ -190,7 +200,7 @@ public class Kettle : Chore
     {
         const float long_ = 1.9f;
         float down = Ease(0, 0.6f, t) * (1 - Ease(1.2f, long_, t)), tilt = Ease(0.35f, 0.7f, t) * (1 - Ease(0.95f, 1.3f, t));
-        var home = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.02f, -0.43f, 0.47f);
+        var home = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * Carried;
         var dip = new Vector3(shore.x, -0.07f, shore.z);
         pot.transform.SetPositionAndRotation(Vector3.Lerp(home, dip, down), Quaternion.Euler(0, eye.eulerAngles.y, 0) * Quaternion.Euler(62 * tilt, 0, 0));
         Bend(down, transform.position.y + Camper.Standing - 0.9f);
@@ -204,7 +214,7 @@ public class Kettle : Chore
     void Pour(float dt)
     {
         float tilt = Ease(0, 0.6f, t) * (1 - Ease(1.7f, 2.2f, t));
-        pot.transform.SetPositionAndRotation(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.02f, -0.38f, 0.52f + 0.1f * tilt), Quaternion.Euler(0, eye.eulerAngles.y, 0) * Quaternion.Euler(112 * tilt, 0, 0));
+        pot.transform.SetPositionAndRotation(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * (Carried + new Vector3(0, 0.05f, 0.05f + 0.1f * tilt)), Quaternion.Euler(0, eye.eulerAngles.y, 0) * Quaternion.Euler(112 * tilt, 0, 0));
         bool runs = t is > 0.55f and < 1.6f;
         Show(stream, runs);
         if (runs)
@@ -307,7 +317,8 @@ public class Kettle : Chore
         float full = left / (float)Spoonfuls;
         Show(bowlBroth.transform, full > 0);
         bowlBroth.transform.localPosition = Vector3.up * Mathf.Lerp(0.014f, 0.044f, full);
-        bowlBroth.transform.localScale = new Vector3(1, 1, 1) * Mathf.Lerp(0.03f, 0.05f, full);
+        float high = Mathf.Lerp(0.014f, 0.044f, full);
+        bowlBroth.transform.localScale = Vector3.one * (0.0645f * Mathf.Sqrt((high - 0.004f) / 0.056f) - 0.0004f); // to the wall of the turned bowl (Tools/make_birch_bowl.py, inner)
         block.SetVector(BrothId, broth);
         block.SetVector(BoilId, new Vector4(0, 0.4f, 1));
         bowlBroth.SetPropertyBlock(block);

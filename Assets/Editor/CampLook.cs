@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 /// Pictures of the camp and the boat as they are now, without building the world: Tools/unity.sh CampLook.Shoot "CAMP LOOKED". The scene is not saved.
 /// Logs/look/views.txt, five lines a run at most: <picture> <hour> <lens> <thing in the scene> <eye x y z from it> <look at x y z from it>. An hour of 24 or more is lit by the lantern.
-/// A picture named burn<seconds>... has the fire lit and fed with three logs so long before; with "rake" in its name, coals are raked out to where it looks.
+/// A picture named burn<seconds>... has the fire lit and fed with three logs so long before; with "bare" in its name the flames are left out; with "rake", coals are raked out to where it looks.
 /// Logs/look/remake.txt: models of Assets/Art/Camp whose prefabs are made anew first.
 public static class CampLook
 {
@@ -38,9 +38,16 @@ public static class CampLook
         float burnt = -1;
         Object.FindAnyObjectByType<Pot>().Begin();
         typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Object.FindAnyObjectByType<Boat>(), null);
+        var skins = BoatBuilder.Skins();
+        foreach (var file in new[] { "boat", "oar" }) foreach (var made in AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Boat/{file}.fbx").GetComponentsInChildren<MeshRenderer>())
+            foreach (var r in Object.FindAnyObjectByType<Boat>().GetComponentsInChildren<MeshRenderer>().Where(r => r.name == made.name && r.name.Contains("_LOD")))
+                r.sharedMaterials = made.sharedMaterials.Select(m => AssetDatabase.LoadAssetAtPath<Material>(skins(m.name))).ToArray();
         var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
+        // Blending with earlier frames goes wrong where no time passes: it left speckled ghosts of ribs and planks in the boat.
+        var plain = cam.GetComponent<HDAdditionalCameraData>();
+        (plain.antialiasing, plain.allowDynamicResolution) = (HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, false);
         cam.transform.SetParent(null);
         foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsInactive.Include)) if (water.geometryType == WaterGeometryType.Custom) Object.DestroyImmediate(water); // far ones, whose shape only a freshly built world has
         foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
@@ -74,6 +81,7 @@ public static class CampLook
                     if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
                 }
             }
+            if (w[0].Contains("bare")) foreach (var r in fire.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.shader.name.EndsWith("Flame")) r.enabled = false;
             // A scene from before these were built.
             if (GameObject.Find("camp_tarp") is { } tent) (tent.GetComponentInChildren<ClothShade>() is var shade && shade ? shade : CampBuilder.Shade(tent.transform)).Follow();
             if (w[3] == "camp_bag") CampBuilder.Lay(thing.transform);
@@ -86,7 +94,6 @@ public static class CampLook
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
                 cam.Render();
                 if (failed) throw new Exception("not drawn: " + w[0]);
-                if (i % 10 == 5) AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
             }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);

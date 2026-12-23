@@ -89,6 +89,16 @@ public static class GroundBuilder
         EditorUtility.SetDirty(layer);
     }
 
+    /// The cliff that lies on far rock (Tools/make_crag.py) and the stones fallen from it (Tools/make_scree.py): four measures each, no colour.
+    static Texture2D Measures(string name)
+    {
+        string path = Art + name + ".png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        (importer.sRGBTexture, importer.anisoLevel, importer.maxTextureSize, importer.textureCompression) = (false, 6, 2048, TextureImporterCompression.CompressedHQ);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static void Dress(Terrain terrain, string name, bool canopy, Texture2D noise)
     {
         var m = terrain.materialTemplate;
@@ -96,6 +106,8 @@ public static class GroundBuilder
         m.EnableKeyword("_MASKMAP");
         m.SetTexture("_GroundNoise", noise);
         m.SetTexture("_GroundShape", Openness(terrain.terrainData, name));
+        m.SetTexture("_GroundCrag", Measures("crag"));
+        m.SetTexture("_GroundScree", Measures("scree"));
         m.SetFloat("_Canopy", canopy ? 1 : 0);
         m.SetVector("_Pond", new Vector4(Sites.Pond.x, Sites.Pond.y, canopy ? 0 : PondShore, Sites.PondLevel));
         EditorUtility.SetDirty(m);
@@ -133,6 +145,7 @@ public static class GroundBuilder
         var h = data.GetHeights(0, 0, n, n);
         var smooth = Landscape.Blur(h, Mathf.RoundToInt(40 / cell));
         var paint = data.GetAlphamaps(0, 0, res, res);
+        var fallen = everything ? null : Fallen(h, cell);
         float wind = Wind.Heading * Mathf.Deg2Rad;
         float windX = Mathf.Cos(wind), windZ = Mathf.Sin(wind);
         float Up(int x, int z) => h[Mathf.Clamp(z, 0, n - 1), Mathf.Clamp(x, 0, n - 1)] * Landscape.Height + Landscape.Bottom;
@@ -165,6 +178,8 @@ public static class GroundBuilder
                     scree *= Soft(0.25f, 0.45f, slope) * Soft(1.05f, 0.85f, slope) * Mathf.Clamp01(0.5f + patch);
                 }
 
+                if (fallen != null) scree = Mathf.Max(scree, Soft(0.3f, 1.3f, fallen[z * n + x] + (patch - 0.5f) * 0.5f));
+
                 // Wind strips the side it meets and drops the snow behind ridges and in hollows; the sun eats the south side.
                 float hollow = smooth[z, x] * Landscape.Height + Landscape.Bottom - y;
                 float line = 590 + (patch - 0.5f) * 130 - Mathf.Clamp(hollow * 5, -110, 130) + down.y * -100 - (down.x * windX + down.y * windZ) * 45;
@@ -191,6 +206,47 @@ public static class GroundBuilder
             }
         });
         data.SetAlphamaps(0, 0, paint);
+        // No tree takes root where stones still come down.
+        if (fallen != null)
+            data.SetTreeInstances(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex > 2 || fallen[Mathf.RoundToInt(t.position.z * (n - 1)) * n + Mathf.RoundToInt(t.position.x * (n - 1))] < 0.7f), true);
+    }
+
+    /// How deep the stones lie, in metres, that have come down from steep rock. Each takes the steepest way over those before it and stays where nothing drops as steeply as they can lie:
+    /// so they come together in the gullies and spread in fans at their mouths.
+    static float[] Fallen(float[,] h, float cell)
+    {
+        const float Lies = 0.5f, Falls = 1.25f, Thick = 0.5f; // the rise on which they stay, the rise from which they fall, and what one adds to its cell
+        int n = h.GetLength(0), stones = 0, deep = 0;
+        var y = new float[n * n];
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) y[j * n + i] = h[j, i] * Landscape.Height + Landscape.Bottom;
+        var (lies, bare) = (new float[n * n], (float[])y.Clone());
+        uint dice = 1;
+        float Any() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (dice & 0xffffff) / 16777216f; }
+        var ways = new[] { -n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1 };
+        for (int k = 0; k < n * n; k++)
+        {
+            int at = (2 + (int)(Any() * (n - 4))) * n + 2 + (int)(Any() * (n - 4));
+            float gx = (bare[at + 1] - bare[at - 1]) / (2 * cell), gz = (bare[at + n] - bare[at - n]) / (2 * cell);
+            if (gx * gx + gz * gz < Falls * Falls || bare[at] < 20) continue;
+            stones++;
+            for (int step = 0; step < 900; step++)
+            {
+                float most = Lies; int next = 0;
+                foreach (int way in ways)
+                {
+                    float drop = (y[at] - y[at + way]) / (way is 1 or -1 || way == n || way == -n ? cell : cell * 1.414f) * (0.85f + 0.3f * Any());
+                    if (drop > most) (most, next) = (drop, way);
+                }
+                if (next == 0) { lies[at] += Thick; y[at] += Thick; break; }
+                at += next;
+                if (at % n < 2 || at % n > n - 3 || at / n < 2 || at / n > n - 3) break;
+            }
+        }
+        foreach (float d in lies) if (d > 0.5f) deep++;
+        float covered = deep * cell * cell / 10000;
+        Debug.Log($"GROUND fallen stones {stones}, {covered:0} ha");
+        if (covered is < 20 or > 250) Debug.LogError("GROUND the fans have run away or are gone");
+        return lies;
     }
 
     static Texture2D Openness(TerrainData data, string name)
@@ -216,6 +272,8 @@ public static class GroundBuilder
     /// Four unrelated cloudy patterns that repeat.
     static Texture2D Clouds()
     {
+        // Made anew it left every material that already held it without: all loose stones had lost their lichen, moss and weathering. To change the patterns, move the file away.
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(World + "Ground noise.asset") is { } kept) return kept;
         const int n = 512;
         var pixels = new Color32[n * n];
         static float Hash(int x, int y, int seed)

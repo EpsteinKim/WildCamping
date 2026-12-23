@@ -24,7 +24,7 @@ public class Rain : MonoBehaviour
     public const float Soil = 0, Stone = 1, Sheet = 2, Water = 3;
 
     static readonly int MapId = Shader.PropertyToID("_RainMap"), RainId = Shader.PropertyToID("_Rain"), WetId = Shader.PropertyToID("_Wetness"), MoveId = Shader.PropertyToID("_RainMove"), FallId = Shader.PropertyToID("_RainFall"),
-        EyeId = Shader.PropertyToID("_RainEye"), SpellId = Shader.PropertyToID("_Spell"), HeightsId = Shader.PropertyToID("_GroundHeights"), PlaceId = Shader.PropertyToID("_GroundPlace"), EavesId = Shader.PropertyToID("_Eaves"), ColourId = Shader.PropertyToID("_BaseColor");
+        EyeId = Shader.PropertyToID("_RainEye"), SpellId = Shader.PropertyToID("_Spell"), HeightsId = Shader.PropertyToID("_GroundHeights"), PlaceId = Shader.PropertyToID("_GroundPlace"), PaintId = Shader.PropertyToID("_GroundPaint"), EavesId = Shader.PropertyToID("_Eaves"), ColourId = Shader.PropertyToID("_BaseColor");
 
     Texture2D map;
     Vector4[] cells;
@@ -61,6 +61,15 @@ public class Rain : MonoBehaviour
         return false;
     }
 
+    /// Tells the shaders how the ground lies and what it is of (Land.hlsl, Among.hlsl). Day calls it too: pictures taken without playing need it.
+    public void Tell()
+    {
+        Shader.SetGlobalTexture(HeightsId, ground.terrainData.heightmapTexture);
+        Shader.SetGlobalTexture(PaintId, ground.terrainData.alphamapTextures[0]);
+        var at = ground.transform.position;
+        Shader.SetGlobalVector(PlaceId, new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
+    }
+
     void Awake()
     {
         eye = Camera.main.transform;
@@ -72,9 +81,7 @@ public class Rain : MonoBehaviour
         kinds = new MaterialPropertyBlock[4];
         for (int i = 0; i < kinds.Length; i++) { kinds[i] = new MaterialPropertyBlock(); kinds[i].SetFloat("_Kind", i); }
         Shader.SetGlobalTexture(MapId, map);
-        Shader.SetGlobalTexture(HeightsId, ground.terrainData.heightmapTexture);
-        var at = ground.transform.position;
-        Shader.SetGlobalVector(PlaceId, new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
+        Tell();
         Shader.SetGlobalVector(RainId, Vector4.zero);
         Shader.SetGlobalFloat(WetId, 0);
         puddles.enabled = false;

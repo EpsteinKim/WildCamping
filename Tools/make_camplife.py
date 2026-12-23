@@ -225,7 +225,7 @@ for j in range(3):
 for j, order in ((0, range(n - 1, -1, -1)), (3, range(n))): F.append(tuple(j * n + k for k in order)[::-1]); U += [(.5 + .455 * math.cos(k / n * math.tau), .5 + .455 * math.sin(k / n * math.tau)) for k in list(order)[::-1]]
 steak = mesh('steak', V, F, U, ['steak'], [0] * len(F)); b = bmesh.new(); b.from_mesh(steak.data); bmesh.ops.recalc_face_normals(b, faces=b.faces)
 for e in b.edges: e.smooth = e.calc_face_angle(0) < .7
-b.to_mesh(steak.data); b.free(); export('steak', steak, (200,))
+b.to_mesh(steak.data); b.free(); export('steak', steak, (200,))  # replaced since by Tools/make_steak.py (rounded, thinner): run it after this script
 
 # --- pot, lid, bowl, spoon
 def haven(asset, name, pick=lambda n: True, pictures=True):
@@ -249,7 +249,7 @@ export('pot', join('pot', [pot] + ears), (4200, 1000, 260))
 bail = [(math.cos(t) * (wide + .009), 0, math.sin(t) * .115) for t in np.linspace(0, math.pi, 27)]
 export('bail', tube(bail, [.0024] * 27, 8, 'steel', 'steel'), (900, 300, 100))  # its axle is the origin
 lid = haven('brass_pot_01', 'pot', lambda n: 'lid' in n, False); lid.data.transform(small); lo, hi = box(lid); lid.data.transform(Matrix.Translation((0, 0, -lo[2]))); export('lid', lid, (2000, 600, 160))
-bowl = haven('wooden_bowl_02', 'bowl'); lo, hi = box(bowl); bowl.data.transform(Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))); export('bowl', bowl, (4000, 900, 220))
+# The bowl is turned in Tools/make_birch_bowl.py (the burl wooden_bowl_02 read as papier-mache).
 spoon = haven('wooden_spoon', 'spoon'); lo, hi = box(spoon); P = np.array([v.co[:] for v in spoon.data.vertices]); print('SPOON', lo, hi, 'wide end', 'low' if np.ptp(P[P[:, 1] < lo[1] + .05][:, 0]) > np.ptp(P[P[:, 1] > hi[1] - .05][:, 0]) else 'high')
 spoon.data.transform(Matrix.Translation((-(lo[0] + hi[0]) / 2, -lo[1], -lo[2]))); export('spoon', spoon, (2600, 600, 160))
 export('cup', lathe([(0, 0), (.026, 0), (.029, .002), (.0345, .05), (.0355, .056), (.0362, .0565), (.0355, .0575), (.0335, .056), (.0325, .05), (.027, .004), (0, .003)], 40, 'steel'), (900, 400, 120))

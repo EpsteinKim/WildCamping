@@ -74,6 +74,8 @@
 // Inputs & outputs
 //--------------------------------------------------------------------------------------------------
 
+float4 _Rain; // see Rain.hlsl
+
 #ifdef DEBUG
     RW_TEXTURE2D(float4, _SsrDebugTexture);
 #endif
@@ -464,6 +466,15 @@ void ScreenSpaceReflectionsTracing(uint3 groupId          : SV_GroupID,
         t = min(dist.x, dist.y);
     }
 
+    // Ours: things close by are taken for 35 cm thick. HDRP's hundredth of the distance is 4 cm at a boat's side, and rays that went on behind it brought back the sky, in blue saw teeth under the hull.
+    // Not farther off, where twigs would mirror as curtains.
+    float away = LinearEyeDepth(deviceDepth, _ZBufferParams), thickness = min(0.1, 0.35 / away);
+    float thickScale = min(_SsrThicknessScale, rcp(1 + thickness));
+    float thickBias = min(_SsrThicknessBias, -_ProjectionParams.y / (_ProjectionParams.z - _ProjectionParams.y) * thickness * rcp(1 + thickness));
+    // And what is wide, close by, is a solid body 1.6 m deep: a ray that starts under a hull never comes out behind it. Wide: 12 cm to both sides and on along the ray there is still something before the ray.
+    float deep = 1.6 / away, deepScale = rcp(1 + deep), deepBias = -_ProjectionParams.y / (_ProjectionParams.z - _ProjectionParams.y) * deep * deepScale;
+    int2 wide = (int2)(0.06 / away * _ScreenSize.y * abs(UNITY_MATRIX_P._m11) * normalize(rayDir.xy));
+
     float3 rayPos;
 
     int  mipLevel  = 0;
@@ -497,7 +508,7 @@ void ScreenSpaceReflectionsTracing(uint3 groupId          : SV_GroupID,
         // b = ((f - n) * d - n * thickness) / ((f - n) * (1 + thickness))
         // b = d / (1 + thickness) - n / (f - n) * (thickness / (1 + thickness))
         // b = d * k_s + k_b
-        bounds.w = bounds.z * _SsrThicknessScale + _SsrThicknessBias;
+        bounds.w = bounds.z * thickScale + thickBias;
 
         float4 dist      = bounds * rcpRayDir.xyzz - (rayOrigin.xyzz * rcpRayDir.xyzz);
         float  distWall  = min(dist.x, dist.y);
@@ -532,6 +543,12 @@ void ScreenSpaceReflectionsTracing(uint3 groupId          : SV_GroupID,
     #endif
         hit       = (mipLevel == 0) && (hitFloor || insideFloor);
         belowMip0 = (mipLevel == 0) && belowFloor;
+        UNITY_BRANCH if (belowMip0 && away < 12 && (miss || !hit))
+        {
+            float3 there = float3(LOAD_TEXTURE2D_X(_CameraDepthTexture, mipCoord + wide).r, LOAD_TEXTURE2D_X(_CameraDepthTexture, mipCoord + int2(-wide.y, wide.x)).r, LOAD_TEXTURE2D_X(_CameraDepthTexture, mipCoord + int2(wide.y, -wide.x)).r);
+            float4 all_ = float4(there, bounds.z);
+            if (all(all_ > rayPos.z && all_ * deepScale + deepBias <= rayPos.z)) { hit = true; miss = false; rayPos.z = bounds.z; break; }
+        }
 
         // 'distFloor' can be smaller than the current distance 't'.
         // We can also safely ignore 'distBase'.
@@ -621,6 +638,7 @@ void ScreenSpaceReflectionsReprojection(uint3 dispatchThreadId : SV_DispatchThre
     }
     float  opacity  = EdgeOfScreenFade(prevFrameNDC, _SsrEdgeFadeRcpLength)
                     * PerceptualRoughnessFade(perceptualRoughness, _SsrRoughnessFadeRcpLength, _SsrRoughnessFadeEndTimesRcpLength);
+    opacity *= exp(-_Rain.x / 400 * LinearEyeDepth(LOAD_TEXTURE2D_X(_CameraDepthTexture, (uint2)(hitPositionNDC * _ScreenSize.xy)).r, _ZBufferParams));
 
 #ifdef SSR_APPROX
     // Note that the color pyramid uses it's own viewport scale, since it lives on the camera.

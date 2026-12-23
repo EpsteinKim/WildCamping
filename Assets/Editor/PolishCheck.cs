@@ -49,6 +49,8 @@ public static class PolishCheck
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
+        // Asked for once a run, as the nearest of its pictures sees it: no frame ends here, and asked for again it is painted over itself until water and mist are a wall (ShoreCheck).
+        Call(fall, "Draw", lines.Skip(1).Min(l => { var t = l.Split(' ', System.StringSplitOptions.RemoveEmptyEntries); float N(int i) => float.Parse(t[i], CultureInfo.InvariantCulture); return Vector3.Distance(new Vector3(N(2), Brook.Pool.y, N(3)), Brook.Pool); }));
         foreach (var line in lines.Skip(1))
         {
             var w = line.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
@@ -68,15 +70,15 @@ public static class PolishCheck
             Call(fall, "Light", true);
             // The game makes the light of the sky anew twice a second. Here no time passes, so it is asked for, and waited for.
             var pipeline = (HDRenderPipeline)RenderPipelineManager.currentPipeline;
+            HDCamera.GetOrCreate(cam).Reset(); // or the clouds of the picture before stay in small gaps between leaves: noon's were white points at night
+            MirrorBuilder.Take(cam); // or the lake mirrors bare sky at both edges of the picture
             for (int i = 0; i < 30; i++)
             {
                 if (i < 24) pipeline?.RequestSkyEnvironmentUpdate();
                 Call(cover, "LateUpdate");
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, 20 + i / 60f));
                 Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
-                Call(fall, "Draw", Vector3.Distance(at, Brook.Pool));
                 cam.Render();
-                AsyncGPUReadback.WaitAllRequests();
             }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);

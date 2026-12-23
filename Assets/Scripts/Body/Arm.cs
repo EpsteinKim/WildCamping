@@ -30,8 +30,13 @@ public class Arm : MonoBehaviour
     static readonly float[] full = { 80, 95, 65 };
     SkinnedMeshRenderer skin;
     readonly int[,] shapes = new int[5, 3];
+    // <finger>_0: that finger's part of the shape of a real closed hand (Tools/hands/close.py), whole when its first two joints together are bent this far;
+    // the thumb's when it lies along the thing as there. wrist_3: that hand's wrist, bent back by 43 degrees.
+    static readonly float[] shut = { 0, 142, 155, 147, 134 };
+    static readonly Vector3 lying = new Vector3(0.59f, -0.31f, 0.74f).normalized;
+    readonly int[] closing = { -1, -1, -1, -1, -1 };
 
-    readonly int[] wrists = { -1, -1 };
+    readonly int[] wrists = { -1, -1, -1 };
     // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
     readonly int[] folds = { -1, -1 };
     static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin"), relief = Shader.PropertyToID("_NormalScale");
@@ -65,8 +70,9 @@ public class Arm : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
         for (int k = 0; k < skin.sharedMesh.blendShapeCount; k++)
         {
-            for (int j = 0; j < 2; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"wrist_{j + 1}")) wrists[j] = k;
+            for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"wrist_{j + 1}")) wrists[j] = k;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"{fingers[f]}_{j + 1}")) shapes[f, j] = k;
+            for (int f = 0; f < 5; f++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith(fingers[f] + "_0")) closing[f] = k;
         }
         var back = Quaternion.Inverse(transform.rotation);
         (upperRest, foreRest, handRest) = (back * upper.rotation, back * fore.rotation, back * hand.rotation);
@@ -106,6 +112,7 @@ public class Arm : MonoBehaviour
         float bow = Mathf.Atan2(-ahead.y, Mathf.Max(ahead.z, 0.01f)) * Mathf.Rad2Deg, folded = Vector3.Angle(up, along);
         Shape(skin, wrists[0], bow / 80);
         Shape(skin, wrists[1], bow / -70);
+        Shape(skin, wrists[2], Mathf.Min(1, bow / -43));
         Shape(coat, folds[0], folded < 65 ? folded / 65 : 2 - folded / 65);
         Shape(coat, folds[1], folded / 65 - 1);
         for (int k = 0; k < 2; k++) palms[k].rotation = pose.Rotation * HandShape.Hollow(pose, side, 3 + k, out _) * palmRest[k];
@@ -114,6 +121,7 @@ public class Arm : MonoBehaviour
         {
             HandShape.Finger(pose, side, f, joints, turns);
             low = Mathf.Min(low, joints[3].y);
+            if (closing[f] >= 0) skin.SetBlendShapeWeight(closing[f], Shut(pose, f > 0 ? f : 1) * (f > 0 ? 100 : 100 * Mathf.Clamp01(1.4f - Vector3.Angle(pose.Thumb, lying) / 40)));
             for (int j = 0; j < 3; j++)
             {
                 bones[f, j].rotation = turns[j] * rest[f, j];
@@ -135,6 +143,7 @@ public class Arm : MonoBehaviour
         Dry();
     }
 
+    static float Shut(HandPose pose, int f) => Mathf.Pow(Mathf.Clamp01((pose.Bend[f, 0] + pose.Bend[f, 1]) / shut[f]), 3);
     static void Shape(SkinnedMeshRenderer on, int shape, float weight) { if (shape >= 0) on.SetBlendShapeWeight(shape, Mathf.Clamp(weight, 0, 1.1f) * 100); }
 
     /// Water on the skin: 1 straight out of the lake, less from a wet fish. It never makes a wet hand drier.
@@ -146,8 +155,8 @@ public class Arm : MonoBehaviour
         if (Mathf.Abs(wet - skinShown) > 0.01f)
         {
             skinShown = wet;
-            skinLook.SetFloat(albedo, wet);
-            skinLook.SetFloat(smooth, wet);
+            skinLook.SetFloat(albedo, wet * 0.5f); // in full it was orange wax in the sun
+            skinLook.SetFloat(smooth, wet * 0.55f);
             skinLook.SetFloat(normal, wet * wet); // the drops go before the film
         }
         if (Mathf.Abs(cuff - cuffShown) > 0.01f)

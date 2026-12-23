@@ -8,6 +8,75 @@ using UnityEngine.Rendering.HighDefinition;
 /// Call it after CampBuilder, WildlifeBuilder and SoundBuilder.
 public static class CampLifeBuilder
 {
+    /// Pieces of our own fish for the stew (Tools/make_chunks.py): their skin is the fish's own material, their cut faces the steak picture.
+    internal static (GameObject[], GameObject[], GameObject[], GameObject[]) Chunks()
+    {
+        GameObject One(string name, string fish)
+        {
+            var prefab = CampBuilder.Model(name, false);
+            var skin = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Fish/{fish}.mat");
+            if (!skin) return prefab;
+            var open = PrefabUtility.LoadPrefabContents(AssetDatabase.GetAssetPath(prefab));
+            foreach (var r in open.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m && m.name.Contains("steak") ? m : skin).ToArray(); // the import may order them either way
+            PrefabUtility.SaveAsPrefabAsset(open, AssetDatabase.GetAssetPath(prefab));
+            PrefabUtility.UnloadPrefabContents(open);
+            return prefab;
+        }
+        return (new[] { One("chunk_trout_mid", "trout"), One("chunk_trout_tail", "trout") },
+            new[] { One("chunk_trout_mid_cooked", "trout"), One("chunk_trout_tail_cooked", "trout") },
+            new[] { One("chunk_crucian_mid", "crucian") }, new[] { One("chunk_crucian_mid_cooked", "crucian") });
+    }
+
+    /// The box of matches and one match with its flame, out of sight until the fire is lit.
+    internal static void Matchbox(GameObject player, Transform camp)
+    {
+        Transform One(string name)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(camp, false);
+            var model = ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform;
+            model.SetParent(root, false);
+            model.localRotation = Quaternion.Euler(0, 180, 0); // Blender's +y comes in as -z
+            root.gameObject.SetActive(false);
+            return root;
+        }
+        var matches = player.AddComponent<Matches>();
+        (matches.box, matches.match) = (One("matchbox"), One("match"));
+        foreach (var r in matches.match.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off; // 2 mm
+
+        const string path = "Assets/World/camp_matchflame.mat";
+        var look = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!look) AssetDatabase.CreateAsset(look = new Material(Shader.Find("HDRP/Unlit")), path);
+        look.SetColor("_UnlitColor", Color.black);
+        look.SetTexture("_EmissiveColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/matchflame_d.png"));
+        look.SetFloat("_UseEmissiveIntensity", 0);
+        look.SetColor("_EmissiveColor", new Color(1, 0.92f, 0.85f) * 4);
+        look.SetFloat("_EmissiveExposureWeight", 0); // the same to an eye used to the sun and to the night, or it is a white ball in the dark
+        look.SetFloat("_SurfaceType", 1);
+        look.SetFloat("_BlendMode", 1);
+        look.SetFloat("_DoubleSidedEnable", 1);
+        look.SetFloat("_EnableFogOnTransparent", 0);
+        HDMaterial.ValidateMaterial(look);
+        var sheet = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/World/camp_matchflame.asset");
+        if (!sheet)
+        {
+            sheet = new Mesh { vertices = new Vector3[] { new(-0.5f, 0), new(0.5f, 0), new(-0.5f, 1), new(0.5f, 1) }, uv = new Vector2[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) }, triangles = new[] { 0, 2, 1, 1, 2, 3 } };
+            sheet.RecalculateBounds();
+            AssetDatabase.CreateAsset(sheet, "Assets/World/camp_matchflame.asset");
+        }
+        var flame = new GameObject("Match flame", typeof(MeshFilter), typeof(MeshRenderer));
+        flame.transform.SetParent(matches.match, false);
+        flame.GetComponent<MeshFilter>().sharedMesh = sheet;
+        var shown = flame.GetComponent<MeshRenderer>();
+        (shown.sharedMaterial, shown.shadowCastingMode) = (look, ShadowCastingMode.Off);
+        matches.flame = flame.transform;
+        matches.glow = CampBuilder.CookLight(flame.transform);
+        matches.glow.name = "Match light";
+        matches.glow.transform.localPosition = new Vector3(0, 0.6f, 0);
+        matches.glow.enabled = true;
+        flame.SetActive(false);
+    }
+
     public static void Add(GameObject player, Terrain ground)
     {
         var camp = CampBuilder.camp = GameObject.Find("Camp").transform;
@@ -49,10 +118,15 @@ public static class CampLifeBuilder
         pot.bail = Of(pot.transform, Bare("bail"), new Vector3(0, 0.128f, 0));
         pot.broth = Of(pot.transform, Bare("broth")).GetComponentInChildren<Renderer>();
         pot.broth.transform.localScale = Vector3.one * 0.1015f;
+        pot.broth.shadowCastingMode = ShadowCastingMode.Off; // a liquid lets the light through to the floor
         pot.steam = CampBuilder.Particles("Pot steam", pot.transform, 2.4f, 0.55f, 0.09f, 0.42f, 0.06f);
         pot.steam.transform.localPosition = Vector3.up * 0.13f;
         pot.bits = new[] { Bare("slice"), Bare("berries_loose"), Bare("garlic_loose"), null, Bare("steak") };
+        pot.steaks = new[] { Bare("steak"), Bare("steak_b"), Bare("steak_c") };
+        (pot.chunks, pot.cookedChunks, pot.whiteChunks, pot.cookedWhiteChunks) = Chunks();
         pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
+        pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg");
+        pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
         CampBuilder.Prop("lid", 1.22f, 78, 0);
 
         var water = CampBuilder.Asset("stream", "HDRP/Lit");
@@ -94,6 +168,8 @@ public static class CampLifeBuilder
         flask.steam = CampBuilder.Particles("Cup steam", camp, 1.5f, 0.3f, 0.025f, 0.13f, 0.015f);
         flask.flask.gameObject.SetActive(false);
         flask.cup.gameObject.SetActive(false);
+
+        Matchbox(player, camp);
 
         pouch.cloth = Of(camp, Bare("cloth"));
         pouch.cloth.gameObject.SetActive(false);

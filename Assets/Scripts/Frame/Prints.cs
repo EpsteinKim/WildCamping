@@ -17,7 +17,9 @@ public class Prints : MonoBehaviour
     class Sheet { public Transform body; public Renderer face; public Texture2D photo; public float tilt; }
 
     Sheet top, under;
-    Transform hand;
+    Transform hand, grasp; // grasp: where the right hand is, which draws the top one aside
+    HandHold[] holds;
+    Camper camper;
     int at;
     int way; // +1: the top one is on its way out; -1: one is coming back in
     float slide, lift;
@@ -38,6 +40,17 @@ public class Prints : MonoBehaviour
             return s;
         }
         (top, under) = (Make(-1.2f), Make(2.1f));
+        Transform Turned(string name, Transform on)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(on, false);
+            t.SetLocalPositionAndRotation(new Vector3(0, 0, 0.009f), Quaternion.LookRotation(Vector3.down, Vector3.back)); // as HandHold.Leaf wants a sheet to lie, at the edges, which are bowed back
+            return t;
+        }
+        grasp = new GameObject("Grasp").transform;
+        grasp.SetParent(hand, false);
+        holds = new[] { HandHold.Leaf(Turned("Left", hand), -1, Wide / 2, Tall / 2), HandHold.Leaf(Turned("Right", grasp), 1, Wide / 2, Tall / 2) };
+        camper = GetComponent<Camper>();
     }
 
     static Renderer Part(Transform parent, Mesh mesh, Material look)
@@ -81,6 +94,7 @@ public class Prints : MonoBehaviour
         if (!hand) Build();
         hand.gameObject.SetActive(true);
         InHand = true;
+        if (camper) (camper.Reading[0], camper.Reading[1]) = (holds[0], holds[1]);
         (at, way, slide, lift) = (Photos.All.Count - 1, 0, 0, 0);
         Put(top, at);
         Put(under, at - 1);
@@ -91,6 +105,7 @@ public class Prints : MonoBehaviour
     {
         if (!InHand) return;
         InHand = false;
+        if (camper) camper.Reading[0] = camper.Reading[1] = null;
         hand.gameObject.SetActive(false);
         Put(top, -1);
         Put(under, -1);
@@ -148,6 +163,9 @@ public class Prints : MonoBehaviour
         float s = Mathf.SmoothStep(0, 1, slide);
         top.body.SetLocalPositionAndRotation(Aside * s, Quaternion.Euler(0, -14 * s, top.tilt - 22 * s));
         under.body.SetLocalPositionAndRotation(new Vector3(0.0015f, 0.001f, 0.002f), Quaternion.Euler(0, 0, under.tilt));
+        // Quick enough to stay on the one it draws aside, and to go out for the one it brings back.
+        float off = Vector3.Distance(grasp.localPosition, top.body.localPosition), part = off < 0.001f ? 1 : Mathf.Clamp01(2.2f * Time.deltaTime / off);
+        grasp.SetLocalPositionAndRotation(Vector3.Lerp(grasp.localPosition, top.body.localPosition, part), Quaternion.Slerp(grasp.localRotation, top.body.localRotation, part));
         Hint.Offer(Photos.When(Photos.All[at].hours));
     }
 }

@@ -53,6 +53,7 @@ public class Campfire : MonoBehaviour
     Material burning;
     readonly Dictionary<Renderer, Vector4> painted = new();
     Light sun;
+    Cubemap spread;
     Vector3 twig;
     int placed;
     float clock, crackle, cover, glance;
@@ -91,6 +92,10 @@ public class Campfire : MonoBehaviour
         sun = RenderSettings.sun;
         if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         twig = kindling[0].transform.localScale;
+        // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
+        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
+        // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
+        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.19f, 1.6f, 0.45f); glow.transform.rotation = Quaternion.identity; }
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
@@ -157,47 +162,54 @@ public class Campfire : MonoBehaviour
         }
     }
 
-    /// Logs lie crosswise in pairs, each on the edges of the pair below as it is by now: where one of the two is thinner or gone, the log above leans.
+    /// Logs lie crosswise in pairs; from the second pair on one goes straight over and the other slantwise across it, so that it leans.
     void Stack()
     {
-        Wood a = null, b = null, first = null, second = null;
-        int level = -1;
-        foreach (var w in woods)
-        {
-            if (w.place / 2 != level)
-            {
-                level = w.place / 2;
-                if (first != null) (a, b) = (first, second);
-                first = second = null;
-            }
-            Lie(w, a, b);
-            if (first == null) first = w; else second = w;
-        }
+        for (int i = 0; i < woods.Count; i++) Lie(i);
     }
 
-    static void Lie(Wood w, Wood a, Wood b)
+    void Lie(int index)
     {
-        float side = w.place % 2 == 0 ? -1 : 1;
-        var across = Quaternion.Euler(0, w.place / 2 % 2 * 90 + 25 + Mathf.Sin(w.seed * 7) * 11, 0);
-        var at = across * new Vector3(side * (0.095f + 0.02f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
-        w.along = across * Vector3.forward;
+        var w = woods[index];
+        int level = w.place / 2;
+        float side = w.place % 2 == 0 ? -1 : 1, slant = level > 0 && side > 0 ? (level % 2 == 0 ? -38 : 38) : 0;
+        var pair = Quaternion.Euler(0, level % 2 * 90 + 25 + Mathf.Sin((w.place / 2 * 2 + 1) * 7) * 8, 0);
+        var at = pair * new Vector3(side * ((level == 0 ? 0.095f : side < 0 ? 0.06f : 0.035f) + 0.015f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
+        w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
         w.slope = 0;
-        if (a != null)
+        if (level > 0)
         {
-            var (near, over) = Crossing(a, at, w.along);
-            // With a single log below, the other end has come down to the ashes.
-            var (far, under) = b != null ? Crossing(b, at, w.along) : (-0.19f * Mathf.Sign(near), Bed);
-            w.slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f);
-            height = over - w.slope * near;
+            // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
+            for (int i = -1; i < index; i++)
+                for (int j = -1; j < index; j++)
+                    if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
+                    {
+                        float slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f), middle = Mathf.Max(over - slope * near, under - slope * far);
+                        if (middle > height) (height, w.slope) = (middle, slope);
+                    }
         }
         w.crown = height + (w.high - w.low) * Left(w);
         w.at = at + Vector3.up * (height - w.low * Left(w));
         w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
     }
 
-    /// Where along a log it crosses one below it, and how high that one is there.
-    static (float, float) Crossing(Wood below, Vector3 at, Vector3 along) => (Vector3.Dot(below.at - at, along), below.crown + below.slope * Vector3.Dot(at - below.at, below.along));
+    static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt);
+
+    /// Where along a log, on the side `way` of its middle, it crosses log i below it, and how high that one is there; i -1 is the ash under its end.
+    bool Under(int i, int way, Wood w, Vector3 at, out float along, out float height)
+    {
+        (along, height) = (way * Half(w), Bed);
+        if (i < 0) return true;
+        var b = woods[i];
+        float turned = w.along.x * b.along.z - w.along.z * b.along.x;
+        if (Mathf.Abs(turned) < 0.2f) return false; // side by side
+        var to = b.at - at;
+        along = (to.x * b.along.z - to.z * b.along.x) / turned;
+        float on = (to.x * w.along.z - to.z * w.along.x) / turned;
+        height = b.crown + b.slope * on;
+        return along * way >= 0 && Mathf.Abs(along) < Half(w) && Mathf.Abs(on) < Half(b);
+    }
 
     public void Tick(float dt)
     {
@@ -232,7 +244,7 @@ public class Campfire : MonoBehaviour
             }
             float left = Left(w) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
             w.body.localScale = new Vector3(left, left, Mathf.Lerp(1, 0.7f, w.log.Burnt));
-            Top = Mathf.Max(Top, w.crown);
+            Top = Mathf.Max(Top, w.crown + Mathf.Abs(w.slope) * 0.12f); // as high as a leaning log comes under a pot, 24 cm wide
             Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
         }
         Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);
@@ -259,7 +271,14 @@ public class Campfire : MonoBehaviour
         bool grilling = clock < grillUntil;
         glow.colorTemperature = grilling ? 1850 : Mathf.Lerp(1900, 2200, flames); // embers and flame; while grilling the coals give the light
         Lit = candela;
-        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
+        var pot = Shader.GetGlobalVector(HungPotId);
+        // In the flames, but under the bottom of a pot hung over them (its mouth would be lit from within), never lower than just over the coals;
+        // back up smoothly when the pot is taken away.
+        float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker;
+        if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
+        lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
+        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -282,8 +301,17 @@ public class Campfire : MonoBehaviour
         {
             bool showing = clock < showUntil && candela > 2;
             if (cook.enabled != showing) cook.enabled = showing;
-            cook.intensity = candela * 0.3f; // against flames the eye is set for, or the food stays a dark shape before them
+            cook.intensity = candela * (showMirror ? 0.2f : showWarm); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
+            // Over water it lights without mirroring (no specular), and a little whiter than the fire, so that by night clear, cloudy and golden
+            // broth and raw and pale steaks are told apart; the flame stays the brightest thing.
+            if (showing && (showMirror != shownMirror || showKelvin != cook.colorTemperature) && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data))
+            {
+                shownMirror = showMirror;
+                data.shapeRadius = showMirror ? 0.05f : 0.15f;
+                data.affectSpecular = !showMirror;
+                cook.colorTemperature = showKelvin;
+            }
         }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
@@ -303,23 +331,37 @@ public class Campfire : MonoBehaviour
     }
 
     float showUntil, grillUntil;
+    static readonly int HungPotId = Shader.PropertyToID("_HungPot");
+    float lightHeight = -1;
+    public float LightHeight => lightHeight; // for the checks
 
     /// Something roasts before the fire this frame (Camper): the flames are drawn low then, and the light comes from the coals.
     public void Grill() => grillUntil = clock + 0.2f;
     Vector3 showAt;
 
     /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
-    public void Show(Vector3 thing, Vector3 eye)
+    /// `kelvin` and `share` (of the fire's light) for a thing whose colour must read by night, as the hot stone's golden fillets.
+    public void Show(Vector3 thing, Vector3 eye, bool mirror = false, float kelvin = 1900, float share = 0.3f)
     {
-        showAt = thing + (eye - thing).normalized * 0.45f + Vector3.down * 0.1f;
+        showKelvin = mirror ? 2800 : kelvin;
+        showWarm = share;
+        var toward = (eye - thing).normalized;
+        // Over water (the pot) the light stands aside and high, or the surface would mirror it straight into the eye as a white disc.
+        showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : thing + toward * 0.45f + Vector3.down * 0.1f;
         showUntil = clock + 0.2f;
+        showMirror = mirror;
     }
+    bool showMirror, shownMirror;
+    float showKelvin = 1900, showWarm = 0.3f;
 
     GameObject raked;
     Renderer[] rakedLooks;
 
     /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
     /// None (null) takes them back into the fire.
+    /// A drop of fat fell on the raked coals and flared (CampSounds spits).
+    public event Action<Vector3> Dripped;
+
     public void Rake(Vector3? at, float fat, float dt)
     {
         if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
@@ -333,7 +375,7 @@ public class Campfire : MonoBehaviour
         if (!raked.activeSelf) raked.SetActive(true);
         // On the ash of the hearth, which slopes down from its middle (Tools/make_coals.py, ground).
         var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
-        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
+        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) + 0.012f * Mathf.Exp(-away.sqrMagnitude / (0.15f * 0.15f)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
         Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
         // A drop of fat on the coals flares up for a moment.
         if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)
@@ -341,6 +383,7 @@ public class Campfire : MonoBehaviour
             var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
             if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
             sparks.Emit(new ParticleSystem.EmitParams { position = spot, velocity = Vector3.up * 0.5f, startSize = 0.0015f, startLifetime = 0.35f, applyShapeToPosition = false }, 2);
+            Dripped?.Invoke(raked.transform.position); // and it spits
         }
     }
 
@@ -366,7 +409,12 @@ public class Campfire : MonoBehaviour
     void LightSmoke(float candela)
     {
         Shader.SetGlobalVector(HearthId, (Vector4)glow.transform.position + new Vector4(0, 0, 0, candela));
-        if (!sun) return;
+        if (sun) TellSun(sun);
+    }
+
+    /// For smoke, spray, rock and stones. Day calls it too: in pictures taken without playing no fire is tended.
+    public static void TellSun(Light sun)
+    {
         // shortcut: a rough air-mass fade stands in for HDRP's atmosphere and nothing shades the smoke; sample the real sun in the shader if that shows.
         var way = -sun.transform.forward;
         float thick = 1 / (Mathf.Max(way.y, 0) + 0.06f), up = Mathf.Clamp01(way.y * 12 + 0.2f);

@@ -50,10 +50,11 @@ public partial class Angler
     /// F (a face button on a pad) lays the waiting ledger rod down; the strike, reeling, F beside it or coming back to it takes it up again.
     void Laying(float dt, bool pressed)
     {
+        if (!pouch) pouch = GetComponent<Pouch>();
         if (!laid && CanLay)
         {
             Hint.Offer("F  낚싯대 내려놓기");
-            if (Controls.Pressed(Key.F)) Lay();
+            if (Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)
         {
@@ -977,7 +978,7 @@ public partial class Angler
         if (Nymph) looking *= Nymphing;
         else if (Hatching != Insect.None && Hatches.Matches(Dressed, Hatching)) looking *= 1.8f; // the fly they are looking for
         looking *= SeenFly;
-        if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0) Come(at);
+        if ((patience -= dt * looking * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at)) * Chum.Factor(at, Save.Clock())) < 0) Come(at);
     }
 
     void ShowFly(float dt)
@@ -1113,7 +1114,7 @@ public partial class Angler
         double hour = Save.Clock() % 24;
         float depth = waterAt - at.y, good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
         if (jigging) good *= 2; // worked where the deep fish are, all the time it is in the water
-        if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at))) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
+        if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at)) * Chum.Factor(at, Save.Clock())) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
     }
 
     void ShowLure(float dt)

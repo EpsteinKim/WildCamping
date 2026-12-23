@@ -11,6 +11,16 @@ using UnityEngine;
 public static class HoursProbe
 {
     enum Way { Float, Ledger, Lure, Dry, Nymph }
+    static float chum = 1;
+
+    /// Groundbait: Landed again with the float and the lead fished in the best a cloud gives (Chum.Most), against the rest.
+    public static void Chummed()
+    {
+        chum = Chum.Most;
+        Debug.Log("LANDED with groundbait at its best, float and lead times " + Chum.Most);
+        Landed();
+        chum = 1;
+    }
 
     struct Place { public string name; public Waters waters; public float depth, weeds, timber; public bool stream; }
 
@@ -91,6 +101,7 @@ public static class HoursProbe
                 else if (Hatches.Now(clock, rain) != Insect.None) looking *= 1.8f; // the matching fly tied on
                 pace = looking * hunger / 4; break;
         }
+        if (w is Way.Float or Way.Ledger) pace *= chum; // groundbait on the float's water (Chum.Factor)
         float arrivals = 0;
         const int Hours = 40;
         for (int run = 0; run < Hours; run++)
@@ -120,7 +131,7 @@ public static class HoursProbe
         var places = new[] { Places[0], Places[1], Places[2], Places[3], Places[5] };
         places[0].depth = 1.85f; // the camp shore cast 12 m out (DeadWater)
         var sb = new StringBuilder("LANDED an hour: place | time | float | ledger | lure | dry (not knowing / knowing the hatch) | nymph\n");
-        var lead = new List<float>();
+        var lead = new List<float>(); var floatLead = new List<float>();
         foreach (var (time, hour) in new[] { ("dawn", 5.5f), ("noon", 12f), ("evening", 19f), ("night", 23f) })
         {
             double clock = Clock(hour, false);
@@ -165,10 +176,13 @@ public static class HoursProbe
                 sb.AppendLine($"  {p.name} | {time} | {fl:0.0} | {le:0.0} | {lu:0.0} | {d0:0.0} / {d1:0.0} | {ny:0.0}");
                 float other = Mathf.Max(fl, Mathf.Max(le, lu));
                 if (other > 0) lead.Add(d0 / other);
+                float rest = Mathf.Max(lu, Mathf.Max(d1, ny));
+                if (rest > 0) floatLead.Add(Mathf.Max(fl, le) / rest);
             }
         }
         Debug.Log(sb.ToString());
         Debug.Log($"LANDED the dry fly (not knowing the hatch) against the best of float, ledger and lure: median {lead.OrderBy(x => x).ElementAt(lead.Count / 2):0.00} times, above 1.5 times in {lead.Count(x => x > 1.5f)} of {lead.Count}");
+        Debug.Log($"LANDED float against the best of lure, dry fly (knowing) and nymph: median {floatLead.OrderBy(x => x).ElementAt(floatLead.Count / 2):0.00} times, most {floatLead.Max():0.00}, above 1.3 in {floatLead.Count(x => x > 1.3f)} of {floatLead.Count}");
         Debug.Log("LANDED DONE");
     }
 

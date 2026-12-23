@@ -1090,6 +1090,79 @@ public static class TackleCheck
         }
     });
 
+    /// Groundbait at the camp shore, at noon and at dusk: the handful landing (a scatter of rings and drops), then minutes later the small fish
+    /// dimpling over the cloud. Pictures at the eye: chum-noon.jpg and chum-dusk.jpg, four frames each.
+    public static void Groundbait() { Groundbait(12.5); }
+    public static void GroundbaitDusk() { Groundbait(19.3); }
+    static void Groundbait(double hour) => Run(hour < 15 ? "chum-noon" : "chum-dusk", hour, () =>
+    {
+        double clock = hour;
+        Save.Clock = () => clock;
+        Chum.Clear();
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-9, -1.5f, 0));
+        cam.transform.localPosition = Vector3.up * 1.6f;
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var pouch = player.GetComponent<Pouch>();
+        for (int i = 0; i < 3; i++) pouch.Put(Food.Worm);
+        var spray = life.GetComponentInChildren<ParticleSystem>();
+        void Tick(float dt, Chore.Press press = default) { camper.Held[0] = camper.Held[1] = null; life.Tick(dt); spray.Simulate(dt, true, false, false); clock += dt / 100; pouch.Tick(dt, press); hands.Draw(dt); }
+        for (int i = 0; i < 30; i++) Tick(1 / 60f); // Wildlife learns where the feet are: it draws no ring further than 30 m from them
+        Tick(1 / 60f, new Chore.Press { pouch = true });
+        for (int i = 0; i < 50; i++) Tick(1 / 60f); // the cloth comes up
+        var at = (Vector3?)typeof(Pouch).GetMethod("ChumAt", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pouch, null);
+        Debug.Log($"CHUM lands at {at - shore}, cloud now {Chum.Cloud(at ?? shore, clock):0.00}");
+        if (at == null) return;
+        // As F does (Pouch.Tick), the first thing on the cloth a worm.
+        var lying = (System.Collections.Generic.List<Transform>)typeof(Pouch).GetField("lying", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(pouch);
+        typeof(Pouch).GetField("chosen", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pouch, 0);
+        void Set(string field, object value) => typeof(Pouch).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pouch, value);
+        Set("tossing", 0f); Set("tossed", Food.Worm); Set("tossTo", at.Value); Set("tossFrom", cam.transform.position); Set("pinchFrom", lying[0].position); Set("tossOf", lying[0]);
+        int worms = pouch.Count(Food.Worm);
+        string when = hour < 15 ? "noon" : "dusk";
+        // Three frames of the throw: the pinch taken, drawn back, flicked out with the bits on their way.
+        foreach (var (until, name) in new[] { (0.14f, "1-pinch"), (0.3f, "2-back"), (0.46f, "3-flick") })
+        {
+            while ((float)typeof(Pouch).GetField("tossing", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(pouch) is var t && t >= 0 && t < until) Tick(1 / 60f);
+            Shot($"throw-{when}-{name}", 65, () => { }, 0);
+        }
+        Debug.Log($"CHUM worms {worms} to {pouch.Count(Food.Worm)} once thrown, {Chum.Count} landed so far");
+        var flying = (System.Collections.IList)typeof(Pouch).GetField("flying", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(pouch);
+        int frames = 0;
+        for (; frames < 180 && flying.Count > 0; frames++) Tick(1 / 60f);
+        Debug.Log($"CHUM all bits down {frames / 60f:0.00} s after the flick, {Chum.Count} of them");
+        for (int i = 0; i < 15; i++) Tick(1 / 60f); // the rings opening out
+        Shot("chum-" + when, 45, () => life.Tick(0), 4); // held still, as Rises: moving, edit mode smears the rings
+        // Some minutes on (a quarter of a game hour and more): the cloud sunk, the small fish at the top over it.
+        for (int i = 0; i < 60 * 30; i++) Tick(1 / 60f);
+        Debug.Log($"CHUM after {(clock - hour) * 60:0} game minutes: factor at the spot {Chum.Factor(at.Value, clock):0.00}, cloud {Chum.Cloud(at.Value, clock):0.00}, drifted");
+        // Wait until a dimple has just come, then hold still for the picture.
+        int shown = life.Get<Rings>().Shown;
+        for (int i = 0; i < 60 * 20 && life.Get<Rings>().Shown <= shown; i++) Tick(1 / 60f);
+        for (int i = 0; i < 25; i++) Tick(1 / 60f);
+        Shot("dimples-" + (hour < 15 ? "noon" : "dusk"), 45, () => life.Tick(0), 4);
+    });
+
+    /// At the tarn, far above the lake's 0: looking down at water 5 m out throws the handful 5 m out, not at the longest reach.
+    public static void GroundbaitTarn() => Run("chum-tarn", 12, () =>
+    {
+        var tarn = new Vector3(Tarn.Way[^1].x, Tarn.Level, Tarn.Way[^1].y);
+        var to = new Vector3(Tarn.Centre.x, Tarn.Level, Tarn.Centre.y) - tarn;
+        to.y = 0;
+        for (int i = 0; i < 300 && Tarn.Out(new Vector2(tarn.x, tarn.z)) > 0; i++) tarn += to.normalized * 0.5f;
+        var pouch = player.GetComponent<Pouch>();
+        var chumAt = typeof(Pouch).GetMethod("ChumAt", BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (float want in new[] { 5f, 9f })
+        {
+            Stand(tarn - to.normalized * 1, tarn + to.normalized * (want - 1));
+            var from = cam.transform.position;
+            var at = (Vector3?)chumAt.Invoke(pouch, null);
+            float reach = at is { } a ? new Vector2(a.x - from.x, a.z - from.z).magnitude : -1;
+            Debug.Log($"CHUM TARN eye {from.y - Tarn.Level:0.00} m above the tarn ({from.y:0.0} m), looking at water {want} m out: lands {reach:0.00} m out at {at?.y:0.00} (tarn {Tarn.Level:0.00})");
+        }
+    });
+
     /// The fly drifting across the brook: the belly the current draws downstream, a mend at the fourth frame, the line lying upstream after it. Seen from above the bank.
     public static void Mend() => Run("mend", 12, () =>
     {

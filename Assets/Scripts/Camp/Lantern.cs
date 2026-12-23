@@ -19,7 +19,7 @@ public class Lantern : Chore
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
     public static readonly Vector3 Aboard = new(0, 0.21f, -1.5f);
 
-    /// Whoever leaves the camp towards evening leaves the lantern burning low, to find the way back by. It gathers no fish (Lamplight) and goes out at sunrise.
+    /// Whoever leaves the camp in the afternoon or later leaves the lantern burning low, to find the way back by. It gathers no fish (Lamplight) and goes out at sunrise.
     public bool Low { get; private set; }
     const float Turned = 0.15f; // the share of its light that is left
     bool near, refused; // the player was at it; and put it out by hand this night, which holds
@@ -126,7 +126,7 @@ public class Lantern : Chore
 
     void Leave()
     {
-        bool evening = Day.IsNight || Day.Hour > 16.5f;
+        bool evening = Day.IsNight || Day.Hour > 14; // an afternoon at the water often lasts into the night
         if (!evening)
         {
             refused = false;

@@ -373,8 +373,12 @@ public class FishingSounds : MonoBehaviour
     }
 
     /// An eel on the line bores for the bottom: slow heavy head-shakes felt in the rod, as hard as the line is loaded.
+    bool nodded;
+
     void Boring(float dt, bool fight)
     {
+        // Any other fish that holds: a quiet creak of the blank at the top of each nod, for one without a pad (Angler.Nod, the same curve).
+        if (fight && !Eel) { bool up = angler.Nod > 0.45f; if (up && !nodded) Felt(thumps, Mathf.Lerp(0.08f, 0.22f, Mathf.Clamp01(sim.Tension / 8)), Random.Range(1.15f, 1.35f)); nodded = up; return; }
         if (!fight || !Eel || (bored -= dt) > 0) return;
         bored = Random.Range(0.9f, 1.8f);
         Felt(thumps, Mathf.Lerp(0.25f, 0.7f, Mathf.Clamp01(sim.Tension / 8)), Random.Range(0.85f, 1));

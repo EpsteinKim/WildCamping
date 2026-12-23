@@ -489,7 +489,8 @@ public partial class Angler : MonoBehaviour
         // A fish that holds and bores shakes its head against the line: slow, heavy nods through the tip, about one a second, none two alike.
         // In a run it swims and pulls evenly, the drag gives, and the tip only stays down. Drawn on the rod, the fight's pull is the sim's.
         holding = Mathf.MoveTowards(holding, Sim.Fish == FishState.Hooked && running < 0.08f && Sim.Tension > 2 ? 1 : 0, dt / 0.6f);
-        if (holding > 0 && !Flying) newtons *= 1 + 0.22f * holding * (Mathf.PerlinNoise(clock * 1.1f, 7.3f) * 2 - 1 + 0.5f * Mathf.Sin(clock * 6.3f) * Mathf.PerlinNoise(clock * 0.4f, 3.1f));
+        Nod = holding * Mathf.Clamp(Mathf.PerlinNoise(clock * 1.1f, 7.3f) * 2 - 1 + 0.5f * Mathf.Sin(clock * 6.3f) * Mathf.PerlinNoise(clock * 0.4f, 3.1f), -1, 1);
+        if (holding > 0 && !Flying) newtons *= 1 + 0.22f * Nod;
         // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
         float knock = Sim.Ledger && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
         newtons += 3 * knock;
@@ -1281,6 +1282,10 @@ public partial class Angler : MonoBehaviour
         eyeLifted = next;
     }
     float holding; // 0 to 1, how much the hooked fish holds and nods rather than runs
+    /// -1 to 1: the holding fish's head against the line just now, nothing while it runs. The one curve the rod's tip, the pad and the creak follow.
+    public float Nod { get; private set; }
+    /// Metres a second of line the fish takes off the reel, the drag giving.
+    public float Giving => Sim != null && Sim.Fish == FishState.Hooked ? running : 0;
     float landing; // seconds the float is still coming up from its landing
     float eyeLifted; // degrees the eye is lifted after the flying float
 

@@ -191,4 +191,12 @@ public class PadTests
         for (int f = 0; f < 40; f++) steps += w.Step(f % 4 == 0 ? 1 : 0, f / 120f);
         Assert.That(steps, Is.EqualTo(10), "a mouse rolled quickly");
     }
+
+    [Test]
+    public void TheHoldingFishNodsAndTheDragHums()
+    {
+        Assert.That(Buzz.Fight(0.6f, 0, 2, 0.5f, false, 1, 1).x, Is.GreaterThan(Buzz.Fight(0.6f, 0, 2, 0.5f, false, 1, -1).x * 1.8f), "the slow pull goes with the rod's nods");
+        Assert.That(Buzz.Drag(0).y, Is.EqualTo(0), "no line going, no buzz");
+        Assert.That(Buzz.Drag(0.5f).y, Is.InRange(0.1f, 0.2f), "light");
+    }
 }

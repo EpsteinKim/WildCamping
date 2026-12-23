@@ -41,17 +41,21 @@ public static class Buzz
 
     /// A fish on the line. `load` is the tension over the breaking load; the kind is in its weight and how it fights:
     /// a heavy fish pulls slowly on the low motor, a small one buzzes finely, one that keeps to the ground shakes its head hard and short.
-    public static Vector2 Fight(float load, float time, float kg, float wriggle, bool hugs, float pace)
+    /// `nod`, from Angler.Nod, when there is one: the slow pull goes with the nods the rod's tip shows instead of a beat of its own.
+    public static Vector2 Fight(float load, float time, float kg, float wriggle, bool hugs, float pace, float nod = float.NaN)
     {
         load = Mathf.Clamp01(load);
         float heavy = Mathf.Clamp01(kg / 4), size = Mathf.Lerp(0.3f, 1, Mathf.Clamp01(kg / 0.6f));
-        float low = load * (0.15f + 0.7f * heavy) * (0.75f + 0.25f * Mathf.Sin(time * Mathf.PI * 2 * 0.4f * pace));
+        float low = load * (0.15f + 0.7f * heavy) * (float.IsNaN(nod) ? 0.75f + 0.25f * Mathf.Sin(time * Mathf.PI * 2 * 0.4f * pace) : 0.7f + 0.45f * nod);
         float rate = Mathf.Lerp(16, 5, Mathf.Clamp01(kg / 2));
         float beat = Mathf.Repeat(time * rate, 1) < 0.35f ? 1 : 0.25f;
         float bursts = hugs ? Mathf.Repeat(time * 0.8f, 1) < 0.4f ? 1 : 0.15f : 1;
         float high = wriggle * (hugs ? 1.5f : 1) * size * (1 - 0.7f * heavy) * (0.3f + 0.7f * load) * beat * bursts;
         return new Vector2(Mathf.Clamp01(low), Mathf.Clamp01(high));
     }
+
+    /// The drag giving line, `speed` in m/s: a light, even buzz on the fine motor, as the spool's clicks run together.
+    public static Vector2 Drag(float speed) => new(0, 0.16f * Mathf.Clamp01(speed / 0.3f));
 
     /// The line shudders when it is about to go.
     public static Vector2 Warning(float load, float time)

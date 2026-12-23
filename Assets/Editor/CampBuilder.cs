@@ -165,7 +165,7 @@ public static class CampBuilder
         fire.flame.shadowCastingMode = ShadowCastingMode.Off;
 
         fire.smoke = Particles("Smoke", root, 7.5f, 1.15f, 0.2f, 2.9f, 0.1f);
-        fire.sparks = Particles("Sparks", root, 1.6f, 1.9f, 0.007f, 0.004f, 0.14f, true);
+        fire.sparks = Particles("Sparks", root, 0.5f, 1.9f, 0.002f, 0.0012f, 0.14f, true); // points under 2 mm, gone within half a second (Campfire.Points)
 
         var glow = new GameObject("Firelight");
         glow.transform.SetParent(root, false);
@@ -243,7 +243,7 @@ public static class CampBuilder
         look.sharedMaterial.SetFloat("_Spark", spark ? 1 : 0);
         look.shadowCastingMode = ShadowCastingMode.Off;
         look.maxParticleSize = 3;
-        if (spark) { look.renderMode = ParticleSystemRenderMode.Stretch; look.velocityScale = 0.018f; look.lengthScale = 1; }
+        if (spark) { look.renderMode = ParticleSystemRenderMode.Stretch; look.velocityScale = 0.006f; look.lengthScale = 1; }
         return ps;
     }
 

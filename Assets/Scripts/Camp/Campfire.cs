@@ -85,6 +85,7 @@ public class Campfire : MonoBehaviour
         sun = RenderSettings.sun;
         if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         twig = kindling[0].transform.localScale;
+        Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         for (int i = 0; i < Laid; i++) Lay(null);
         Tick(0);
@@ -235,6 +236,18 @@ public class Campfire : MonoBehaviour
         if (Mathf.Abs(level - crackle) > 0.01f || level == 0 && crackle > 0) Crackle?.Invoke(crackle = level);
     }
 
+    /// Sparks are points under 2 mm with a short streak only while fast, gone within half a second; as CampBuilder makes them, for older scenes too.
+    static void Points(ParticleSystem sparks)
+    {
+        if (!sparks) return;
+        var main = sparks.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.0015f, 0.002f);
+        var look = sparks.GetComponent<ParticleSystemRenderer>();
+        look.velocityScale = 0.006f;
+        look.lengthScale = 1;
+    }
+
     float showUntil;
     Vector3 showAt;
 
@@ -279,7 +292,7 @@ public class Campfire : MonoBehaviour
         {
             var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
             if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
-            sparks.Emit(new ParticleSystem.EmitParams { position = spot, applyShapeToPosition = false }, 3);
+            sparks.Emit(new ParticleSystem.EmitParams { position = spot, velocity = Vector3.up * 0.5f, startSize = 0.0015f, startLifetime = 0.35f, applyShapeToPosition = false }, 2);
         }
     }
 

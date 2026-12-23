@@ -25,6 +25,7 @@ public static class GrillCheck
             EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
             var player = GameObject.Find("Player");
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+            foreach (var water in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsInactive.Include)) if (water.geometryType == UnityEngine.Rendering.HighDefinition.WaterGeometryType.Custom) Object.DestroyImmediate(water); // far ones, whose shape only a freshly built world has
             Object.FindAnyObjectByType<Trees>().Spawn();
             Object.FindAnyObjectByType<Day>().Show(24 + hour);
             Physics.SyncTransforms();
@@ -37,6 +38,7 @@ public static class GrillCheck
             foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore); // the rods, the pouch and the rest want the angler; the roast is Camper's own
             typeof(Walker).GetField("eye", Own).SetValue(walker, eye);
             if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform); // the scene may be older than CampBuilder
+            if (!fire.charred) { CampBuilder.land = ground; CampBuilder.Coals(fire); }
             if (!GameObject.Find("Glow")) GuideBuilder.Add(player, ground); // and than the guide's outlines
             fire.Begin();
             Object.FindAnyObjectByType<Pot>().Begin();
@@ -111,9 +113,10 @@ public static class GrillCheck
                 Debug.Log($"GRILL {hour} {name}: " + (c != null ? $"L cooked {c.Left.Cooked:0.00} brown {c.Left.Brown:0.00} | R cooked {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} = {c.Is}; " : "") + $"told \"{Told()}\"");
             }
             // A fire going well, the stool beside it, sitting, a fish on the stick.
+            void Feed(Transform log) { if (!fire.Feed(log)) Object.DestroyImmediate(log.gameObject); } // six are the most; one refused would hang in the air
             Vector3 hearth = fire.transform.position, coals = hearth + Vector3.up * 0.25f;
             fire.Light();
-            for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+            for (int i = 0; i < 3; i++) Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
             var stool = GameObject.Find("camp_stool").transform;
             var at = stool.position + (stool.position - hearth).normalized * 0.3f; at.y = ground.SampleHeight(at) + ground.transform.position.y;
             player.transform.position = at;
@@ -130,11 +133,8 @@ public static class GrillCheck
             Play(34); Shot("2-one-side-half");
             Play(1.45f, false, true); Play(26); Play(1.45f, false, true); Play(26); // the fish is looked at over the fire now: the heat as when looking at it
             Shot("3-golden");
-            fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
-            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt");
-            foreach (var r in Object.FindObjectsByType<Renderer>())
-                if (r.enabled && r.gameObject.activeInHierarchy && Vector3.Distance(r.bounds.center, hearth) < 0.6f)
-                    Debug.Log($"GRILL NEAR {r.name} ({r.GetType().Name}) under {(r.transform.parent ? r.transform.parent.name : "-")}: {string.Join(",", r.sharedMaterials.Select(m => m ? m.name + "/" + m.shader.name : "none"))} at {r.bounds.center - hearth} size {r.bounds.size}"); // turned, so the burnt side is up
+            Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up
         }
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }

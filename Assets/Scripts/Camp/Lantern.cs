@@ -27,6 +27,7 @@ public class Lantern : Chore
     Cubemap standing, inHand;
     Grip grip;
     HandHold onHandle;
+    float reach; // the hand on its way to the handle, 0 to 1; only then it is lifted
     float held, top, swing, swingSpeed, roll, rollSpeed;
     Vector3 before, pace;
 
@@ -139,7 +140,7 @@ public class Lantern : Chore
         if (!Is(spot, CampSpot.Kind.Lantern)) return;
         (carried, boat) = (true, null);
         lantern.SetParent(ashore, true);
-        held = 0;
+        held = reach = 0;
         foreach (var c in lantern.GetComponentsInChildren<Collider>()) c.enabled = false;
         grip = new Grip(lantern, eye);
         (before, swing, roll, swingSpeed, rollSpeed) = (transform.position, 0, 0, 0, 0);
@@ -154,6 +155,8 @@ public class Lantern : Chore
         was = press.hold;
         if (!carried) return;
         held += dt;
+        reach = Mathf.Min(1, reach + dt / 0.6f);
+        onHandle.Closed = reach;
         camper.Held[0] = onHandle;
         if (click && grip.There) { Light(!flame.enabled); Lit?.Invoke(flame.enabled); held = 0; }
 
@@ -175,7 +178,7 @@ public class Lantern : Chore
             roll = Mathf.Clamp(roll + rollSpeed * h, -35, 35);
         }
         var hang = Quaternion.Euler(swing, 20, roll);
-        grip.Hold(dt, new Vector3(-0.3f, -0.23f, 0.38f) + hang * Vector3.down * top, hang, 0.8f);
+        if (reach >= 1) grip.Hold(dt, new Vector3(-0.3f, -0.23f, 0.38f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
     }
 }

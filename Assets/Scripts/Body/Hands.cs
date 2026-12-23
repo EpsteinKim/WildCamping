@@ -55,8 +55,8 @@ public class Hands : MonoBehaviour
                     raised = 1; // the thing itself comes up from below, and the hand with it
                     int side = i == 0 ? -1 : 1;
                     held.Place(side, holding);
-                    // A hand that reaches for something comes from beside the hip.
-                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.22f, -0.55f, 0.12f), holding.Wrist, Mathf.SmoothStep(0, 1, held.Closed / 0.55f));
+                    // A hand that reaches for something comes from beside the hip, as fast as people do (Tools/hands/mocap.py), and closes as it arrives.
+                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.22f, -0.55f, 0.12f), holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
                     Reach(holding, side);
                     arms[i].Pose(holding);
                 }

@@ -13,16 +13,38 @@ public static partial class HandsCheck
 
     static void Every()
     {
-        shown = 0;
         Directory.CreateDirectory(folder);
         AtCamp();
         AtLake();
+        Stone();
     }
 
-    /// `Worst`: the three that were mended last, step by step.
+    /// Fish on the slab by the fire, and fish that are kept.
+    static void Stone()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        CampLifeCheck.Burn();
+        var stone = player.GetComponent<HotStone>();
+        Look("돌판 들어 걸치기", () => { Stand(stone.slab.position + (stone.slab.position - Hearth).normalized * 0.7f, stone.slab.position); Play(0.2f); Play(2, use: true); });
+        Play(3);
+        void OnPiece() { int slot = stone.On.pieces[0].slot; CampLifeCheck.Look(stone.slab.TransformPoint((slot % 2 * 2 - 1) * 0.118f, 0, (slot / 2 - 1) * 0.1f)); Play(0.1f); }
+        Look("돌판에 생선 올리기", () => { camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f); Play(0.5f, use: true); });
+        Play(3); Play(30);
+        Look("돌판 생선 뒤집기", () => { OnPiece(); Play(0.45f, hold: true); });
+        Play(3); Play(60);
+        Look("돌판에서 집어 먹기", () => { OnPiece(); Play(0.7f, use: true); });
+        Run(() =>
+        {
+            void Keep(string kind, float kg, string name) { Land(kind, kg); Step(3); angler.Hold = true; Step(Dt); angler.Hold = false; Look(name, () => Step(0.2f)); Step(4); }
+            Keep("붕어", 0.3f, "작은 물고기 챙기기");
+            Keep("잉어", 2.8f, "큰 물고기 챙기기");
+        });
+    }
+
+    /// `Worst`: the three that were mended last, step by step. Not in one run with `Every`: 70 pictures are too much memory.
     static void Worst()
     {
-        shown = 0;
         Directory.CreateDirectory(folder);
         void Steps(string name, float each, int n, Action first) { for (int i = 0; i < n; i++) { int k = i; Look($"{name} {(k + 1) * each:0.0}초", () => { if (k == 0) first(); Play(each); }); } }
         Run(Papers);
@@ -178,15 +200,6 @@ public static partial class HandsCheck
         Look("꼬치 먹기", () => { Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20)); Play(0.8f); Play(1.15f, use: true); });
         Play(6);
 
-        var stone = player.GetComponent<HotStone>();
-        Look("돌판 들어 걸치기", () => { Stand(stone.slab.position + (stone.slab.position - Hearth).normalized * 0.7f, stone.slab.position); Play(0.2f); Play(2, use: true); });
-        Play(3);
-        Look("돌판에 생선 올리기", () => { camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f); Play(0.5f, use: true); });
-        Play(3); Play(30);
-        Look("돌판 생선 뒤집기", () => { CampLifeCheck.Look(stone.laid.position); Play(0.1f); Play(0.7f, hold: true); });
-        Play(3); Play(60);
-        Look("돌판에서 집어 먹기", () => { CampLifeCheck.Look(stone.laid.position); Play(0.1f); Play(2.5f, use: true); });
-
         Camp();
         pouch = player.GetComponent<Pouch>();
         foreach (var f in new[] { Food.Mushroom, Food.Garlic, Food.Mushroom }) pouch.Put(f);
@@ -210,6 +223,7 @@ public static partial class HandsCheck
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
         Look("국 젓기", () => Play(1.2f, hold: true));
         Play(1.2f);
+        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask));
         Look("보온병에 담기", () => Play(1.2f, thermos: true));
         Play(2);
         Look("국 뜨기", () => Play(1.3f, use: true));
@@ -219,7 +233,7 @@ public static partial class HandsCheck
         Play(1);
         for (int i = 0; i < 6; i++) { Play(0.1f, hold: true); Play(1.7f); }
         Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20));
-        Look("차 따르기", () => { player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask)); Play(0.1f); Play(1.6f, thermos: true); });
+        Look("차 따르기", () => { Play(0.1f); Play(1.6f, thermos: true); });
         Play(2.2f);
         Look("차 마시기", () => { Play(0.1f, hold: true); Play(0.7f); });
 
@@ -259,12 +273,6 @@ public static partial class HandsCheck
             Look("루어 바꿔 달기", () => Step(0.6f));
             Step(2);
             angler.TakeUp(Tackle.Float, true); Step(1);
-            Land("붕어", 0.3f); Step(3); angler.Hold = true; Step(Dt); angler.Hold = false;
-            Look("작은 물고기 챙기기", () => Step(0.45f));
-            Step(4);
-            Land("잉어", 2.8f); Step(3); angler.Hold = true; Step(Dt); angler.Hold = false;
-            Look("큰 물고기 챙기기", () => Step(0.45f));
-            Step(4);
             Set(angler, "<Ledger>k__BackingField", true); Call(angler, "NewRig");
             angler.Sim.Cast(new Vector3(-9, 7, 0));
             foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);

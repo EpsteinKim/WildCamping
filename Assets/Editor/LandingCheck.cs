@@ -354,6 +354,7 @@ public static class LandingCheck
         var stone = player.GetComponent<HotStone>();
         var camper = player.GetComponent<Camper>();
         Shader.SetGlobalTexture("_Grain", camper.fire.grain);
+        if (camper.roasts.Length < CampBuilder.Roasts().Length) { camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler); } // the scene is older than CampBuilder
         stone.Begin(camper);
         stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
         angler.Rod.gameObject.SetActive(false);

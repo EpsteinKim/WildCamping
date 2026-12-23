@@ -32,6 +32,54 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
+    /// A line "+ alder x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
+    public static void Eyes()
+    {
+        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder", "birch", "willow" })
+            if (File.GetLastWriteTime($"Assets/Art/Trees/{name}.fbx") > File.GetLastWriteTime($"Assets/World/{name}_look.prefab")) Forest.Tree(name);
+        UnityEditor.AssetDatabase.SaveAssets();
+        Open();
+        var data = ground.terrainData;
+        data.SetTreeInstances(data.treeInstances.Select(t => { if (t.prototypeIndex < 3) t.prototypeIndex = Forest.Kind(Forest.Wood(t.position.x * data.size.x, t.position.z * data.size.z), (int)(t.rotation * 1e4f) % 100); return t; }).ToArray(), false);
+        var lines = File.ReadAllLines("Logs/trees/eyes.txt").Where(l => l.Trim() != "").ToArray();
+        foreach (var w in lines.Where(l => l[0] == '+').Select(l => l.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries)))
+        {
+            float x = float.Parse(w[2], System.Globalization.CultureInfo.InvariantCulture), z = float.Parse(w[3], System.Globalization.CultureInfo.InvariantCulture);
+            var tree = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/{w[1]}_look.prefab"), new Vector3(x, ground.SampleHeight(new Vector3(x, 0, z)) + Landscape.Bottom, z), Quaternion.Euler(0, x * 57, 0));
+            tree.transform.localScale = Vector3.one * float.Parse(w[4], System.Globalization.CultureInfo.InvariantCulture);
+        }
+        cam.targetTexture = rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsSortMode.None)) if (water.geometryType == WaterGeometryType.Custom) water.gameObject.SetActive(false); // far ones, whose shape only a freshly built world has
+        cam.transform.SetParent(null);
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        Forest.Plants().CopyTo(cover.plants, 0);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
+        bool failed = false;
+        Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
+        foreach (var line in lines.Where(l => l[0] != '+').Take(5))
+        {
+            var w = line.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
+            var n = w.Skip(1).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            cam.transform.SetPositionAndRotation(new Vector3(n[1], Mathf.Max(0, ground.SampleHeight(new Vector3(n[1], 0, n[2])) + Landscape.Bottom) + n[3], n[2]), Quaternion.Euler(n[5], n[4], 0));
+            cam.fieldOfView = n[6];
+            Object.FindAnyObjectByType<Day>().Show(n[0]);
+            trees.Spawn();
+            for (int i = 0; i < 26; i++)
+            {
+                if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                grow.Invoke(cover, null);
+                cam.Render();
+                if (failed) throw new System.Exception("not drawn: " + w[0]);
+                if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+            }
+            Shot(w[0], 1);
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The three places at noon, in the evening and under a full moon. Two runs, because pictures pile up in memory.
     public static void Views() => Look(("brook", 12), ("brook", 17), ("brook", Moonlit), ("camp", 17));
     public static void MoreViews() => Look(("meadow", 12), ("meadow", 17), ("meadow", Moonlit), ("camp", 12), ("camp", Moonlit));

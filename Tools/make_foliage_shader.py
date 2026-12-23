@@ -1,4 +1,4 @@
-"""Writes Assets/Shaders/Foliage.shader: HDRP's own Lit shader with Wind.hlsl moving the vertices.
+"""Writes Assets/Shaders/Foliage.shader: HDRP's own Lit shader with Wind.hlsl moving the vertices and Sift.hlsl cutting out the leaves.
 Run again after an HDRP upgrade."""
 import glob, re
 src = open(glob.glob('Library/PackageCache/com.unity.render-pipelines.high-definition@*/Runtime/Material/Lit/Lit.shader')[0]).read()
@@ -6,7 +6,7 @@ src = src.replace('Shader "HDRP/Lit"', 'Shader "WildCamping/Foliage"', 1)
 first = src.index('SubShader'); second = src.index('SubShader\n', src.index('"FullScreenDebug"'))
 tail = src[src.index('FallBack', second):]
 body = src[first:second]
-body, n = re.subn(r'(#include "[^"]*/Lit/LitData\.hlsl")', r'\1\n            #include "Assets/Shaders/Wind.hlsl"', body)
+body, n = re.subn(r'(#include "[^"]*/Lit/LitData\.hlsl")', r'#include "Assets/Shaders/Sift.hlsl"\n            \1\n            #include "Assets/Shaders/Wind.hlsl"', body)
 head = src[:first].replace('#define HAVE_VERTEX_MODIFICATION', '#define HAVE_VERTEX_MODIFICATION\n    #define HAVE_MESH_MODIFICATION', 1)
 head = head.replace('#pragma shader_feature_local _DEPTHOFFSET_ON', '#pragma shader_feature_local_vertex _ _SOFT_PLANT _CARD\n    #pragma shader_feature_local_vertex _STILL\n    #pragma shader_feature_local _DEPTHOFFSET_ON', 1)
 assert '_SOFT_PLANT' in head and n >= 8 and 'HAVE_MESH_MODIFICATION' in head and 'WildCamping/Foliage' in head

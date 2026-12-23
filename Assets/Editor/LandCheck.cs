@@ -125,6 +125,15 @@ public static class LandCheck
         Debug.Log("LAND\n" + log + $"LAND CHECKED {(good ? "ok" : "WRONG")}");
     }
 
+    /// The older checks that walk or measure on the ground, in one run: Tools/unity.sh LandCheck.Others "OTHERS CHECKED". Read their words in the log.
+    public static void Others()
+    {
+        foreach (var (name, check) in new (string, System.Action)[] { ("wall", WallCheck.Walk), ("tarn", TarnCheck.Walk), ("buried", BuriedCheck.Saves), ("shallows", ShallowsCheck.Ask), ("spring", FixesCheck.Spring), ("ledge", FixesCheck.Ledge) })
+            try { Debug.Log("OTHER " + name); check(); }
+            catch (System.Exception e) { Debug.LogError($"OTHER {name} broke: {e}"); }
+        Debug.Log("OTHERS CHECKED");
+    }
+
     // At most five pictures in one run: memory is only freed between runs.
     public static void Above() => Shoot("above", "above-near", "brook-from-camp", "brook-path", "mouth");
     public static void Near() => Shoot("bay", "boat", "falls", "spring", "mountains");
@@ -158,7 +167,7 @@ public static class LandCheck
                 "bay" => (At(new Vector2(1013, 394), 1.65f), new Vector3(975, 2, 345), 65),
                 "boat" => (At(camp, 1.65f), GameObject.Find("Boat").transform.position, 65),
                 "falls" => (At(Brook.Place(9.5f, 26), 1.8f), At(Brook.Place(0, 4), 12), 70),
-                "spring" => (At(Basins.Place(-9, 9), 1.65f), At(Basins.Centre, 0.3f), 65),
+                "spring" => (At(Basins.Place(-9, -9), 2.4f), At(Basins.Centre, 0.3f), 65),
                 "mountains" => (At(camp, 1.65f), At(Sites.Summit, -300), 70),
                 "pass" => (At(Sites.BentTree + new Vector2(-1, -3), 1.65f), new Vector3(Land.Lake.x, 0, Land.Lake.y), 70),
                 "pond" => (At(Sites.Pond + new Vector2(-25, -5), 1.9f), At(Sites.Pond + new Vector2(12, 4), 5), 65),
@@ -169,7 +178,7 @@ public static class LandCheck
             };
             cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
             cam.fieldOfView = lens;
-            Object.FindAnyObjectByType<Day>().Show(10.5f);
+            Object.FindAnyObjectByType<Day>().Show(name == "falls" ? 16.8f : 10.5f); // the fall looks north-west
             Object.FindAnyObjectByType<Trees>().Spawn();
             for (int i = 0; i < 28; i++) { grow.Invoke(cover, null); cam.Render(); }
             RenderTexture.active = rt;

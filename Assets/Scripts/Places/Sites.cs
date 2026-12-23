@@ -23,6 +23,14 @@ public static class Sites
         Each(h, BentTree, 27, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (27 * 27f); return y + 6.5f * k * k; });
         Flatten(h, Pass, 4, 7);
         Flatten(h, Hut, 4.5f, 6);
+        // From the camp the lamp stands higher over the horizon than on the first land: the meadow's brow gives way before it, or it would be hidden.
+        float lamp = h[Index(Hut.y, h), Index(Hut.x, h)] * Landscape.Height + Landscape.Bottom + 2.3f;
+        Vector2 camp = new(1036, 52), way = (camp - Hut).normalized;
+        Each(h, Hut, 45, (dx, dz, y) =>
+        {
+            float along = dx * way.x + dz * way.y, aside = Mathf.Abs(dx * way.y - dz * way.x);
+            return along < 4 ? y : Mathf.Min(y, lamp - 0.8f - along * (lamp - 3.5f) / (camp - Hut).magnitude + Mathf.Max(0, aside - 2.5f) * 0.45f);
+        });
         Flatten(h, Foot, 3, 5);
 
         // A basin in the cleft behind the knoll: steep banks to the wall, a low sill to the south-west where it spills.

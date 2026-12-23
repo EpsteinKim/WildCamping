@@ -207,7 +207,7 @@ public static class HandsCheck
                         // Set down on the stones beside the angler, as for a night by the water.
                         var lantern = player.GetComponent<Lantern>();
                         lantern.Begin(camper);
-                        var at = cam.transform.position + player.transform.rotation * new Vector3(-0.9f, 0, 0.5f);
+                        var at = cam.transform.position + player.transform.rotation * new Vector3(-0.8f, 0, 1.5f);
                         at.y = Mathf.Max(Ground(at), 0);
                         Call(lantern, "Drop", new Pose(at, Quaternion.identity));
                         Call(lantern, "Light", true);

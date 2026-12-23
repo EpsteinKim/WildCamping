@@ -26,7 +26,7 @@ def box(p,c,h): q=np.abs(p-np.asarray(c))-np.asarray(h); return np.linalg.norm(n
 SOFT,PRESS=.0026,.0014  # how far flesh may give under the thing, and how far it does where it holds
 LIM=dict(m=(5,82),p=(0,108),d=(-5,72))
 class Grip:
-    """radius(z); solids: more signed distances; at: where on the bar; on: fingers that hold, weight each."""
+    """radius(z); solids: more signed distances; along: how much the thumb wants to lie along the bar, below 0 it closes round it against the fingers; at: where on the bar; on: fingers that hold, weight each."""
     def __init__(s,radius,at,solids=(),top=0,along=2.,span=(-9,9),slope=1.75,roll=(0,45),want=None,thumb=True,back=0): s.order=60; s.back=back; s.radius,s.at,s.solids,s.top,s.along,s.span,s.slope,s.roll,s.want,s.thumb=radius,at,solids,top,along,span,slope,roll,want or {},thumb
     def d(s,p):
         z=np.clip(p[:,2],*s.span); r=np.hypot(p[:,0],p[:,1])-s.radius(z); e=np.abs(p[:,2]-(s.span[0]+s.span[1])/2)-(s.span[1]-s.span[0])/2
@@ -50,7 +50,7 @@ class Grip:
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
             c+=w*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else (50,26,70)[j])*abs(k+PRESS*.7)
         if n=='thumb':
-            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=s.along*(1-al[2])+6*max(0,.3-al[2])+.45*abs(math.atan2(q3[0],q3[1])-s.top)
+            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(4*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+.12*(np.clip(-y[1]-1.0,0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2
         else:
             c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/9)**2

@@ -10,9 +10,9 @@ public class Hands : MonoBehaviour
     public Arm left, right;
 
     enum Job { Crank, Butt, Water, Strip, Unhook, Free, Fit, Neck, Net, Tail, Rest }
-    const float Idle = 5; // seconds until a left hand with nothing to do goes down out of the view
+    const float Idle = 1.2f; // seconds until a left hand with nothing to do goes down out of the view
 
-    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onTailLeft = new(), belly = new(), onNeck = new(), onNet = new(), now = new(), from = new(), holding = new();
+    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), onTail = new(), onTailLeft = new(), belly = new(), onNeck = new(), onNet = new(), now = new(), from = new(), holding = new(), fist = new();
     Arm[] arms;
     Angler angler;
     Climber climber;
@@ -75,7 +75,7 @@ public class Hands : MonoBehaviour
         var turned = rod.InverseTransformPoint(angler.Knob.position);
         idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || angler.Sim.Fish == FishState.Hooked ? 0 : idle + dt;
         knobAt = turned;
-        var want = angler.Lowered > 0 ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
+        var want = angler.Lowered > 0 || angler.Kneeling && angler.Opened >= 1 ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking > 0 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
         if (want != job && crossed >= 1) { from.Set(now); job = want; crossed = 0; }
 
         Place(onRod, rod, holding);
@@ -124,7 +124,7 @@ public class Hands : MonoBehaviour
             (made.Wrist, made.Rotation) = (on + give * target.Wrist, give * target.Rotation);
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * angler.LetRun;
         }
-        else if (job == Job.Butt) Place(target, rod, made);
+        else if (job == Job.Butt) { Place(target, rod, made); Turn(made, rod.position, rod.forward, -1); }
         else if (job == Job.Water) Under(made, -1);
         else if (job == Job.Tail) Tail(made, -1, 1);
         else if (job == Job.Neck) Neck(made);
@@ -134,6 +134,7 @@ public class Hands : MonoBehaviour
             var pole = angler.NetHold;
             made.Set(onNet);
             (made.Wrist, made.Rotation) = (pole.position + pole.rotation * onNet.Wrist, pole.rotation * onNet.Rotation);
+            Turn(made, pole.position, pole.forward, -1);
         }
         else if (job == Job.Fit)
         {
@@ -143,7 +144,7 @@ public class Hands : MonoBehaviour
         }
         else if (job is Job.Free or Job.Rest)
         {
-            made.Wrist = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.24f, -0.6f, 0.16f);
+            made.Wrist = eye.position + Quaternion.Slerp(Quaternion.Euler(0, eye.eulerAngles.y, 0), eye.rotation, 0.8f) * new Vector3(-0.24f, -0.6f, 0.16f); // below the view, also of one who looks down
             made.Rotation = Quaternion.Euler(0, eye.eulerAngles.y, 0) * Quaternion.Euler(35, 8, 70);
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) made.Bend[f, j] = HandShape.Loose(f, j, 0);
         }
@@ -183,10 +184,23 @@ public class Hands : MonoBehaviour
         var stem = angler.Stem;
         float open = Mathf.Sin(t * Mathf.PI) + angler.Opened;
         var tail = side > 0 ? onTail : onTailLeft;
-        to.Wrist = Vector3.Lerp(to.Wrist, stem.position + stem.rotation * tail.Wrist, t) + eye.rotation * new Vector3(0.05f * side, 0.03f, 0) * open;
-        to.Rotation = Quaternion.Slerp(to.Rotation, stem.rotation * tail.Rotation, t);
+        (fist.Wrist, fist.Rotation) = (stem.position + stem.rotation * tail.Wrist, stem.rotation * tail.Rotation);
+        Turn(fist, stem.position, stem.forward, side);
+        to.Wrist = Vector3.Lerp(to.Wrist, fist.Wrist, t) + eye.rotation * new Vector3(0.05f * side, 0.03f, 0) * open;
+        to.Rotation = Quaternion.Slerp(to.Rotation, fist.Rotation, t);
         to.Fingers(to, tail, t);
         Open(to, open);
+    }
+
+    /// A fist holds a bar just as well from another side: turned about it, up to 60 degrees, until the wrist lies towards where the elbow hangs.
+    void Turn(HandPose fist, Vector3 at, Vector3 along, int side)
+    {
+        var body = Shoulder(eye, side) + Vector3.down * bow;
+        var elbow = HandShape.Middle(body, fist.Wrist, HandShape.UpperArm, HandShape.Forearm, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.6f, -1, -0.1f));
+        Vector3 back = Vector3.ProjectOnPlane(fist.Rotation * Vector3.back, along), want = Vector3.ProjectOnPlane((elbow - fist.Wrist).normalized, along);
+        // Nearly along the bar neither says which way.
+        var turn = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(back, want, along), -60, 60) * Mathf.Clamp01(Mathf.Min(back.magnitude, want.magnitude) * 3), along);
+        (fist.Wrist, fist.Rotation) = (at + turn * (fist.Wrist - at), turn * fist.Rotation);
     }
 
     static void Mix(HandPose to, HandPose other, float t)

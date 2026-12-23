@@ -10,4 +10,4 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-
  knob=(Pinch(.0100,.0125,(-.25,-.55,.8),(-.2,-.8,-.6),1.,('index','middle'),(-62,-112)),(-.012,-.075,.095)),
  flyknob=(Pinch(.0048,.008,(-.25,-.55,.8),(-.2,-.8,-.6),1.,('index','middle'),(-70,-110)),(-.012,-.075,.095)))
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
-for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=.3,top=-2.2),None)
+for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=-1,top=-2.6),None)

@@ -221,7 +221,7 @@ public class Rings : Creature
 /// A dozen minnows over the stones of the shallows. They bolt from a shadow, a step or a splash.
 public class Shoal : Creature
 {
-    public class Fish { public Rig body; public Vector3 at, going; public float beat, seed, fright, yaw, bend; public Vector3 flee; }
+    public class Fish { public Rig body; public Vector3 at, going; public float beat, seed, fright, yaw, bend, size; public Vector3 flee; public Renderer[] looks; public bool flashing; }
     public readonly List<Fish> fish = new();
     Vector3 centre, home;
     float wait = 1, roam, scared;
@@ -268,6 +268,7 @@ public class Shoal : Creature
         if (Gathers && Lamp == null)
         {
             bool called = Time.time - gatherCalled < 2 && gatherHow > 0 && Flat(gatherAt, home) < 40 && Flat(gatherAt, w.Feet) < 40;
+            drawn = Mathf.MoveTowards(drawn, called ? 1 : 0, dt * 0.3f);
             if (called && wildHome == null) wildHome = home;
             var goal = called ? gatherAt : wildHome ?? home;
             if (!called && wildHome is Vector3 back && Flat(home, back) < 0.3f) wildHome = null;
@@ -290,11 +291,15 @@ public class Shoal : Creature
             var middle = fish[0].at;
             float hidden = sight.Hidden(w, middle, Wildlife.Still(middle), 0, dt);
             if (Lamp != null) hidden = Mathf.Min(hidden, 1 - w.LampLit(new Vector3(middle.x, Wildlife.Still(middle), middle.z))); // flashing silver in the lamplight
-            var now = Color.Lerp(colour, new Color(0.05f, 0.1f, 0.1f), hidden);
+            // Over groundbait they are drawn darker, so their backs stand out against the lit gravel: seen wins over exact there.
+            float dark = Mathf.Lerp(1, 0.45f, drawn);
+            var now = Color.Lerp(new Color(colour.r * dark, colour.g * dark, colour.b * dark, colour.a), new Color(0.05f, 0.1f, 0.1f), hidden);
             if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
         }
     }
 
+    float drawn; // 0..1, how far the shoal is over groundbait (Gather), for how it is drawn
+    static MaterialPropertyBlock silver;
     static Vector3 gatherAt;
     static float gatherHow, gatherCalled = -9;
     Vector3? wildHome;
@@ -328,7 +333,9 @@ public class Shoal : Creature
         home = centre = p;
         for (int i = 0; i < Many; i++)
         {
-            var f = new Fish { body = w.Make(w.minnow, Random.Range(1.4f, 2.1f)), seed = Random.value * 100, yaw = Random.value * 360 };
+            float size = Random.Range(1.4f, 2.1f);
+            var f = new Fish { body = w.Make(w.minnow, size), size = size, seed = Random.value * 100, yaw = Random.value * 360 };
+            f.looks = f.body.GetComponentsInChildren<Renderer>();
             f.at = p + new Vector3(Random.Range(-0.7f, 0.7f), 0, Random.Range(-0.7f, 0.7f)); f.at.y = w.GroundAt(f.at) * 0.6f;
             f.going = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.1f;
             root = f.body["root"]; mid = f.body["mid"]; rear = f.body["rear"]; fin = f.body["fin"];
@@ -374,6 +381,8 @@ public class Shoal : Creature
             grip = 2.2f;
         }
         float floor = w.GroundAt(f.at), depth = Mathf.Min(Depth(floor, 0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
+        // Over groundbait they come up to the cloud as it drifts, just under the top, where their backs are seen and they dimple it.
+        if (drawn > 0) depth = Mathf.Lerp(depth, Mathf.Max(floor + 0.08f, -0.14f - 0.1f * (0.5f + 0.5f * Wave(f.seed + 3, time * 0.4f))), drawn);
         if (floor > -0.16f) wish += Level(home - f.at).normalized * 1.5f; // never onto the beach
         wish.y = (depth - f.at.y) * 2;
         f.going = Vector3.Lerp(f.going, wish, 1 - Mathf.Exp(-grip * dt));
@@ -384,6 +393,15 @@ public class Shoal : Creature
         f.beat += dt * (2.2f + speed * 9) * Mathf.PI * 2;
         float amp = Mathf.Lerp(2.5f, 15, Mathf.Clamp01(speed / 1.2f));
         var r = f.body;
+        // Over groundbait: a third larger, and a flash of silver flank as each turns at the bait.
+        if (drawn > 0) r.transform.localScale = Vector3.one * f.size * (1 + 0.33f * drawn);
+        bool flash = drawn > 0.3f && Mathf.Abs(f.bend) > 9;
+        if (flash != f.flashing)
+        {
+            f.flashing = flash;
+            if (flash) { silver ??= new MaterialPropertyBlock(); silver.SetColor("_BaseColor", new Color(0.92f, 0.94f, 0.97f)); }
+            foreach (var look in f.looks) look.SetPropertyBlock(flash ? silver : null);
+        }
         r.transform.SetPositionAndRotation(f.at, Quaternion.Euler(Mathf.Clamp(-f.going.y / Mathf.Max(speed, 0.15f) * 40, -25, 25), f.yaw, 3 * Wave(f.seed + 2, time * 0.5f)));
         Quaternion Side(float lag, float k) => Quaternion.Euler(0, amp * k * Mathf.Sin(f.beat - lag) - f.bend * k, 0);
         r.Set(root, Side(0, -0.35f)); r.Set(mid, Side(0.9f, 0.7f)); r.Set(rear, Side(1.8f, 1.1f)); r.Set(fin, Side(2.8f, 1.5f));

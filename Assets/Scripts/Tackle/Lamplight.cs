@@ -22,6 +22,9 @@ public static class Lamplight
         }
     }
 
+    /// The lantern while it burns, wherever it is.
+    public static Lantern Lit { get { if (!lantern) lantern = Object.FindAnyObjectByType<Lantern>(); return lantern && lantern.flame && lantern.flame.enabled ? lantern : null; } }
+
     /// The lake's own ground: Terrain.activeTerrain is the distant mountains, under water everywhere here.
     public static Terrain Land => lantern.GetComponent<Camper>().ground;
 

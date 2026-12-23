@@ -74,6 +74,49 @@ public static partial class TackleCheck
         angler.Hold = false;
     });
 
+    /// The 3.7 m float rod from the eye and the side, every 0.3 s: at rest, the cast (held 0.8 s), the float out, the strike, a 1 kg trout on.
+    public static void RodFloat() => Run("rods-float", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        var (sideAt, lookAt) = SideOf(0.6f);
+        float t = 0;
+        Pair("float-rod", 0.3f, () =>
+        {
+            t += 1 / 60f;
+            angler.Hold = t is > 0.6f and < 1.4f || t is > 2.7f and < 2.75f; // the cast, then the strike
+            if (Mathf.Abs(t - 3.0f) < 0.5f / 60) Hooked("무지개송어", 1, shore + new Vector3(-14, -1, 1));
+            angler.Reel = t > 3.0f && angler.Sim.Tension < 7;
+            Step();
+        }, sideAt, lookAt);
+        angler.Hold = angler.Reel = false;
+    });
+
+    /// A rod with a 0.5 kg and a 2 kg trout on, 14 m out, reeled whenever the line is under 7 N, every 0.25 s, from the eye and the side:
+    /// four pictures, one run. TackleCheck.RodFishFloat, RodFishLure, RodFishFly.
+    public static void RodFishFloat() => Fish(Tackle.Float);
+    public static void RodFishLure() => Fish(Tackle.Lure);
+    public static void RodFishFly() => Fish(Tackle.Fly);
+    static void Fish(Tackle way) => Run("rods-fish", 12, () =>
+    {
+        var shore = Shore();
+        foreach (float kg in new[] { 0.5f, 2f })
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 150; i++) Step();
+            Hooked("무지개송어", kg, shore + new Vector3(-14, -1, 1));
+            for (int i = 0; i < 60; i++) { angler.Reel = angler.Sim.Tension < 7; Step(); } // into the fight pose
+            var (sideAt, lookAt) = SideOf(1.5f);
+            float most = 0;
+            Pair($"{way.ToString().ToLower()}-{kg}kg", 0.25f, () => { angler.Reel = angler.Sim.Tension < 7; Step(); most = Mathf.Max(most, angler.Sim.Tension); }, sideAt, lookAt);
+            angler.Reel = false;
+            Debug.Log($"RODS {way} {kg} kg: {angler.Sim.Fish}, the line up to {most:0.0} N");
+        }
+    });
+
     /// A fight: a 1 kg rainbow hooked 14 m out, reeled whenever the line is under 7 N, every 0.25 s.
     public static void RodFight() => Fight(Tackle.Lure);
     public static void RodFightFloat() => Fight(Tackle.Float);

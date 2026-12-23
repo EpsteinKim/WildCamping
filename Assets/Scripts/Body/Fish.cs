@@ -359,7 +359,8 @@ public class Fish : MonoBehaviour
         flap = Mathf.Max(0, flap - dt / 1.7f);
         if ((nextFlap -= dt) < 0) { (flap, flapSide) = (1, -flapSide); nextFlap = Random.Range(4f, 7.5f); }
         Kick = Mathf.Sin(Mathf.PI * flap) * Mathf.Lerp(0.4f, 1, Life);
-        transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, lie, 1 - Mathf.Exp(-5 * dt)));
+        // Swept into the net's bag it is folded into the bag's lie at once, or for its first moments there its body, still pointing the way it swam, stood out through the mesh.
+        transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, lie, 1 - Mathf.Exp(-(curl > 0 && hung < 0.4f ? 15 : 5) * dt)));
         (lastAt, moved) = (at, true);
         for (int k = 0; k < Bones; k++)
         {

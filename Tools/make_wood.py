@@ -6,6 +6,8 @@ import ast, bpy, math, os, sys
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_loose import Parts, split
 args = sys.argv[sys.argv.index('--') + 1:]
 out = os.path.abspath(args[0]); here = os.path.dirname(os.path.abspath(__file__))
 SHEETS = next(eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and n.targets[0].id == 'SHEETS')
@@ -67,6 +69,17 @@ class Mesh:
         o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); return o
     @property
     def faces(self): return sum(len(f) - 2 for f in self.f)
+
+def gather_in(m, name):
+    """Moves every part that hangs in the air to the nearest one that does not: wood to wood, leaves to either."""
+    from mathutils.bvhtree import BVHTree
+    for turn in range(8):
+        v, weld, parts, wood = split(np.array(m.v), [list(f) for f in m.f], [k == 0 for k in m.m]); all_ = Parts(v, parts, wood); held = all_.held(); loose = [k for k in range(len(parts)) if k not in held]
+        if not loose: break
+        trees = {w: BVHTree.FromPolygons([Vector(p) for p in v], [f for k in held if wood[k] or not w for f in parts[k]]) for w in (True, False)}; shift = np.zeros_like(v); far = 0
+        for k in loose:
+            to, p = min(((trees[wood[k]].find_nearest(p), p) for p in all_.points[k]), key=lambda x: x[0][3]); d = np.array(to[0] - p); far = max(far, np.linalg.norm(d)); shift[list({i for f in parts[k] for i in f})] = d
+        m.v = [p + shift[w] for p, w in zip(m.v, weld)]; print('GATHERED', name, 'turn', turn, 'parts', len(loose), 'furthest %.2f' % far)
 
 LEVELS = 4  # three to look at, and the one that casts the shadow
 
@@ -236,9 +249,18 @@ def alder(seed, name, tall, broad, spray):
         girth = min(.8, float(np.median(round_))); pieces.append((np.ptp(c, 0).max() * girth, piece))  # the bark goes round once, so its pattern is as long as the branch is thick
         for l in loops: u = l[layer].uv; l[layer].uv = ((u.x - .89) / .04, u.y * run / max(.15, girth))
     pieces.sort(key=lambda x: -x[0]); print('ALDER', name, 'branches', len(pieces))
-    order = {v: k for k, (_, piece) in enumerate(pieces) for v in piece}
+    order = {v: k for k, (_, piece) in enumerate(pieces) for v in piece}; bm.verts.index_update()
+    whole = Parts(np.array([v.co[:] for v in bm.verts]), [[[v.index for v in f.verts] for f in {f for v in piece for f in v.link_faces}] for _, piece in pieces], [True] * len(pieces)); holder = whole.held(); print('ALDER', name, 'stems', sum(h is None for h in holder.values()), 'held', len(holder))
+    def grown(keep):
+        """The thickest branches, each with all that carries it."""
+        some = set()
+        for k in range(len(pieces)):
+            chain = []
+            while k in holder and k not in some and k not in chain: chain.append(k); k = holder[k]
+            if len(some) + len(chain) <= keep: some.update(chain)
+        return some
     for level, (keep, faces) in enumerate(((420, 6500), (110, 2200), (16, 560), (9, 260))):
-        c = bm.copy(); c.verts.ensure_lookup_table(); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v, keep) >= keep]; bmesh.ops.delete(c, geom=short, context='VERTS'); bmesh.ops.recalc_face_normals(c, faces=c.faces); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
+        c = bm.copy(); c.verts.ensure_lookup_table(); some = grown(keep); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v) not in some]; bmesh.ops.delete(c, geom=short, context='VERTS'); bmesh.ops.recalc_face_normals(c, faces=c.faces); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
         o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in me.polygons))); d.use_collapse_triangulate = True
         done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); uv = done.uv_layers.active.data; m = lods[level]
         for p in done.polygons:
@@ -246,6 +268,9 @@ def alder(seed, name, tall, broad, spray):
             for l in p.loop_indices: v = done.vertices[done.loops[l].vertex_index]; m.v.append(V(*v.co)); m.n.append(V(*v.normal)); m.uv.append(tuple(uv[l].uv))
             m.f.append(tuple(range(b_, len(m.v)))); m.m.append(0)
         bpy.data.objects.remove(o)
+        at_ = np.array(m.v)
+        for k in some:  # thinning cuts stems off above the ground
+            if holder[k] is None: p = min((V(*v.co) for v in pieces[k][1]), key=lambda p: p[2]); i = np.linalg.norm(at_ - p, axis=1).argmin(); same = np.linalg.norm(at_ - at_[i], axis=1) < 1e-4; [m.v.__setitem__(int(j), p) for j in np.flatnonzero(same)]
     bm.free(); crown = lambda q: (q - mid) * V(1, 1, .7)
     for level, (count, grow, rows) in enumerate(((1680, .6, 1), (380, 1.2, 1), (165, 1.7, 1), (95, 2.1, 1))):
         cards = []; close = level < 2  # where every layer of leaves is paid for by the pixel
@@ -269,7 +294,7 @@ TREES = {
 wanted = list(TREES) if args[1] == 'all' else args[1].split(',')
 made = {}
 for name in wanted:
-    lods, skins = TREES[name](); obs = [m.make(f'{name}_LOD{i}' if i < 3 else f'{name}_shadow', skins) for i, m in enumerate(lods)]
+    lods, skins = TREES[name](); [gather_in(m, f'{name} {i}') for i, m in enumerate(lods[:3])]; obs = [m.make(f'{name}_LOD{i}' if i < 3 else f'{name}_shadow', skins) for i, m in enumerate(lods)]
     h = max(max(v[2] for v in lods[0].v) * 1.02, 4.08 * max(max(abs(v[0]), abs(v[1])) for v in lods[0].v)); w = h / 2  # the picture is twice as high as wide
     vs, fs, uv = [], [], []
     for a in (0, math.pi / 3, 2 * math.pi / 3):

@@ -146,7 +146,11 @@ public static class Forest
         var m = Surface(name, picture + (leaf ? "_d.png" : "_d.jpg"), picture + "_n.jpg", leaf);
         // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
         if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
-        else m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
+        else
+        {
+            m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
+            m.SetColor("_BaseColor", name == "alder_bark" ? new Color(0.76f, 0.75f, 0.76f) : Color.white); // the scan is a pale bark: after sunset stems stood whitish
+        }
         if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
@@ -157,6 +161,7 @@ public static class Forest
     {
         picture ??= CoverArt + name;
         var m = Surface(name, picture + "_d.png", picture + "_n.jpg", true, "");
+        m.SetFloat("_ATDistance", 0.4f); // little of the sky shines through from below (LeafLight.hlsl): by the moon ferns glowed on the dark floor
         m.EnableKeyword("_SOFT_PLANT");
         return m;
     }

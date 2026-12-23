@@ -35,6 +35,7 @@ public static class StreamBuilder
         stones.Clear();
         root = new GameObject("Stream").transform;
         Dig();
+        PlacesBuilder.Settle(ground);
         Clear(new Vector2(player.transform.position.x, player.transform.position.z));
         Paint();
         Skins();
@@ -164,8 +165,8 @@ public static class StreamBuilder
             m.SetColor("_BaseColor", tint);
             return m;
         }
-        var needles = Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.25f, 1.45f, 0.62f));
-        var cards = "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.05f, 1.25f, 0.5f)));
+        var needles = Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.25f, 1.25f, 0.66f));
+        var cards = "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.1f, 1.12f, 0.52f)));
         var own = new System.Random(41);
         float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
         var grown = new List<Vector2>();
@@ -184,7 +185,7 @@ public static class StreamBuilder
                 if (FromWater(p) < 1.5f || Enumerable.Range(0, 49).Any(c => path.Contains(Vector2Int.FloorToInt(p * 2) + new Vector2Int(c % 7 - 3, c / 7 - 3))) || grown.Exists(g => (g - p).sqrMagnitude < 5)) continue;
                 grown.Add(p);
                 char kind = "abc"[own.Next(3)];
-                float size = Any(0.34f, 0.62f), wide = size * Any(1.15f, 1.45f);
+                float size = up < 130 ? Any(0.45f, 0.8f) : Any(0.34f, 0.62f), wide = size * Any(1.15f, 1.45f);
                 var tree = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/fir_{kind}_look.prefab"), root);
                 tree.name = "Larch";
                 tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, Any(0, 360), 0));
@@ -569,7 +570,9 @@ public static class StreamBuilder
                 s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.55f, 1.05f, chute) * Mathf.Lerp(0.6f, 1, mid);
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
-                float riffle = Ease(0.36f, 0.24f, k.deep) * Ease(0.55f, 1.1f, k.pace) * Ease(0.4f - 0.15f * k.fan, 0.75f - 0.2f * k.fan, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * (0.5f + 0.4f * k.fan);
+                float riffle = Ease(0.36f, 0.24f, k.deep) * Ease(0.55f, 1.1f, k.pace) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.5f;
+                // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
+                riffle = Mathf.Max(riffle, k.fan * calm * Mathf.Sqrt(mid) * 1.1f * Ease(0.25f, 0.46f, Noise(off * 0.7f + 11, k.s * 0.33f) * 0.7f + Noise(off * 2.1f, k.s * 1.3f + 5) * 0.3f));
                 s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f, riffle)), 0, ends));
             }
         }

@@ -330,7 +330,7 @@ public static class Brook
         return run == Down && Vector2.Dot(at - run[0].at, run[0].along) < 0 ? Mathf.Min(bank, natural) : bank;
     }
 
-    /// The stream has built a low cone from the wood's edge to the lake, highest along its own bed: from the camp one looks over its flank at the water.
+    /// The stream has built a low cone from the wood's edge to the lake, highest along its own bed: from the camp one looks over its flank at the water. Beside it the ground stays above what the lake keeps wet and dark.
     static float Cone(Vector2 at, float y)
     {
         var from = at - FanTop;
@@ -338,7 +338,7 @@ public static class Brook
         if (ahead < -20 || y < 0.3f) return y;
         float wide = aside > 0 ? 28 + 0.6f * run : 12 + 0.2f * run, part = Ease(wide + 26, wide, Mathf.Abs(aside)) * Ease(-20, 0, ahead);
         float cone = 3.05f - 0.0345f * run - 0.012f * Mathf.Max(0, Mathf.Abs(aside) - 6) + (Rough(at, 9) - 0.5f) * 0.16f;
-        return Mathf.Min(y, Mathf.Lerp(y, Mathf.Max(0.3f, cone), part));
+        return Mathf.Min(y, Mathf.Lerp(y, Mathf.Max(Mathf.Lerp(0.35f, 0.8f, Ease(8, 30, Mathf.Abs(aside))), cone), part));
     }
 
     /// How far down the fan a place lies: 0 at its top and above, 1 at the lake. The bare gravel spreads with it.

@@ -747,7 +747,7 @@ public static class PlacesBuilder
             // Trodden to bare earth, narrow, as a mesh: the ground's paint has cells of 2 m. Up the mountain only the first metres are, then it is worn here and there, for feet spread where the ground is easy.
             var way = Enumerable.Range(0, line.Count).Select(i => { var p = Vector2.zero; int k = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j]; return p / k; }).ToList();
             way.Reverse();
-            Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
+            if (name != "boat") Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {
                 if (!worn.Add(line[i])) continue;
@@ -779,6 +779,20 @@ public static class PlacesBuilder
         return log.ToString();
     }
 
+    /// The stream's builder digs its bed once more after the paths were laid: they come to lie on the ground as it is then.
+    internal static void Settle(Terrain terrain)
+    {
+        ground = terrain;
+        foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")))
+        {
+            var mesh = path.sharedMesh;
+            mesh.vertices = mesh.vertices.Select(v => On(new Vector2(v.x, v.z), path.name == "path" ? 0.03f : 0.12f)).ToArray();
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+        }
+    }
+
     /// A strip of trodden earth, 0.8 to 1.2 m wide with frayed edges, along a way whose points lie a metre or so apart, in pieces of 40 m. Where another path lies already it adds none.
     static void Lay(string name, List<Vector2> way, Material dirt, HashSet<Vector2> laid, HashSet<Vector2Int> bare, List<Vector2> cairns)
     {
@@ -803,13 +817,15 @@ public static class PlacesBuilder
                 {
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
                     float half = 0.4f + 0.2f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
+                    float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 5f); // begins and ends in the grass, not with a cut
+                    half *= Mathf.Lerp(0.6f, 1, here);
                     for (int a = 0; a < across; a++)
                     {
                         float off = (a / (across - 1f) * 2 - 1) * (half + 0.45f), edge = Mathf.Abs(off) - half;
                         var q = p + right * (off + 0.35f * (Mathf.PerlinNoise(p.x / 9 + 71, p.y / 9 + 13) - 0.5f));
                         s.points.Add(On(q, up));
                         s.uvs.Add(q / 1.8f);
-                        s.colours.Add(new Color(Mathf.Lerp(0.42f, 0.56f, Mathf.PerlinNoise(q.x / 2 + 5, q.y / 2 + 9)), a is 0 or across - 1 ? 1 : Mathf.Clamp01(0.45f + edge / 0.8f) * 0.9f, 0, 0));
+                        s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.46f, Mathf.PerlinNoise(q.x / 2 + 5, q.y / 2 + 9)), a is 0 or across - 1 ? 1 : Mathf.Lerp(1, Mathf.Clamp01(0.45f + edge / 0.8f) * 0.9f, here), 0, 0));
                         if (wear && edge < 0.1f) bare.Add(Vector2Int.FloorToInt(q * 2));
                     }
                     rows++;

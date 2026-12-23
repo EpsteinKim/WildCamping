@@ -228,10 +228,17 @@ export('boat', [hull, lod(hull, 'boat_LOD1', 3500), lod(hull, 'boat_LOD2', 600),
 
 # ---------------------------------------------------------------- the oar: origin where it lies in the rowlock, blade to +z and upright
 o = Solid()
-o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'oar_wood', 20, plank=(.615, .675))   # a strip of the scan without knots
+o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.30, 1.38)], [.013, .0165, .0165, .022, .0235, .0235, .021, .0185, .0165], 'oar_wood', 20, plank=(.615, .675))   # a strip of the scan without knots
 o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 20)
-half = lambda z: np.interp(z, (1.36, 1.48, 1.68, 1.96, 2), (.018, .052, .066, .064, .052))
-o.loft([[np.array([x, y * half(z), z]) for x, y in ((.0055, -.92), (.0085, 0), (.0055, .92), (0, 1), (-.0055, .92), (-.0085, 0), (-.0055, -.92), (0, -1))] for z in np.linspace(1.36, 2, 12)], 'boat_paint')
+half = lambda z: np.interp(z, (1.33, 1.38, 1.5, 1.68, 1.94, 1.98, 2), (.019, .022, .050, .066, .065, .058, .044)); ridge = lambda z: np.interp(z, (1.33, 1.38, 1.55, 1.8, 2), (.0195, .018, .0135, .0085, .006))   # the shaft flattens into the ridge of the blade
+rings = []
+for z in (1.33, 1.36, 1.4, 1.45, 1.5, 1.56, 1.63, 1.7, 1.78, 1.86, 1.94, 1.98, 2):
+    flat = float(ease(1.35, 1.56, z)); ring = []
+    for q in np.arange(16) * TAU / 16:
+        c, n = math.cos(q), math.sin(q); edge = .004 + (ridge(z) - .004) * math.exp(-(n * half(z) / .017) ** 2)   # a ridge down the middle, thin towards the edges
+        ring.append(np.array([ridge(z) * c * (1 - flat) + math.copysign(edge * abs(c) ** .45, c) * flat, half(z) * n, z]))
+    rings.append(ring)
+o.loft(rings, 'boat_paint')
 oar = o.done('oar_LOD0'); layer = oar.data.uv_layers.new(name='UV2'); layer.data.foreach_set('uv', [0.0] * (2 * len(oar.data.loops))); oar.data.uv_layers['UVMap'].active = True; export('oar', [oar, lod(oar, 'oar_LOD1', 160)])
 if 'look' in args:
     kit.clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; [bpy.data.materials.remove(m) for m in list(bpy.data.materials)]; folder = args[args.index('look') + 1]; kit.sky((.8, 0, .9), 4.2)

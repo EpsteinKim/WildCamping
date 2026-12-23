@@ -42,7 +42,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Drench(wet, streak, surfaceData);
     // From the camp it is one with the mountain: as bright, and with the shape of its great pieces, not a smooth dark sign cut out of it.
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // by night as Ground.hlsl does with the mountain, or the wall stood pale in the dark
-    surfaceData.baseColor = lerp(surfaceData.baseColor, ByNight(surfaceData.baseColor) * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * 1.4, far) * moonlit;
+    surfaceData.baseColor = lerp(surfaceData.baseColor, ByNight(surfaceData.baseColor) * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * lerp(1.4, 2, ByDay()), far) * moonlit;
     surfaceData.normalWS = normalize(surfaceData.normalWS + 0.6 * far * n);
     // What stands or hangs over mirrors the valley and dark water, not the sky HDRP takes it for.
     surfaceData.perceptualSmoothness *= lerp(1, 0.35, smoothstep(0.1, -0.35, n.y));

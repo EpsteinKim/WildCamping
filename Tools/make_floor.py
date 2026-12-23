@@ -4,6 +4,7 @@ One picture for all but the seedlings and the shrubs (floor_d.png, floor_n.jpg),
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from floor_parts import *
+from mathutils.kdtree import KDTree
 SIZE, METRES = 2048, 2.0
 TILES = {'ring': (0, 1.5, 2, .5), 'cone': (.05, .8, .22, .64), 'shoots': (.34, .78, 1.1, .27), 'cushion': (.36, 1.1, .38, .38), 'long': (1.5, .5, .5, 1), 'litter0': (0, 0, .75, .75), 'litter1': (.75, 0, .75, .75), 'bark': (1.5, 0, .5, .5)}  # left, bottom, width, height in metres
 # ---------------------------------------------------------------- the picture
@@ -79,23 +80,28 @@ def roots(p, count, along, across):
         p.sheet(at, line(across), line(along), lambda s, t: ((x + w * (.08 + .16 * i + .14 * s)) / METRES, (y + h * (.04 + .9 * t)) / METRES))
 def foot():
     """A low heap against a trunk of 1 m across at the ground, closed over its middle: trunks lean, and a ring stood off them. GroundCover scales it."""
-    got = []; way = [(1.25, -.05), (.95, .02), (.68, .08), (.42, .15), (.12, .19)]
+    got = []; way = [(1.25, .0), (.95, .035), (.68, .08), (.42, .15), (.12, .19)]
     for around, rows in ((20, (0, 1, 2, 3, 4)), (12, (0, 2, 4)), (8, (0, 3))):
         def at(s, t): r, z = [np.interp(t * 4, range(5), [q[k] for q in way]) for k in (0, 1)]; a = -s * math.tau; r = r * (1 + .10 * math.sin(3 * a + 1) * (1 - t) + .05 * math.sin(7 * a)); return V(math.cos(a) * r, math.sin(a) * r, z)
         p = Piece(); u = tile('ring'); p.sheet(at, line(around), [q / 4 for q in rows], lambda s, t: (s * 1.0, u(0, .06 + t * .90)[1]), up=lambda s, t: (math.cos(s * math.tau) * (.3 + .9 * t), -math.sin(s * math.tau) * (.3 + .9 * t), 1.1 - .6 * t)); got.append(p)
     roots(got[0], 5, 7, 4); roots(got[1], 5, 4, 2); return got
+def lain(co):
+    """A branch let down onto the ground all along, a third of it sunk: the scan arched over it. Where one twig crosses another they are pressed together."""
+    near = KDTree(len(co)); [near.insert((c[0], c[1], 0), i) for i, c in enumerate(co)]; near.balance(); got = co.copy()
+    for i, c in enumerate(co): z = co[[k for _, k, _ in near.find_range((c[0], c[1], 0), .022)], 2]; half = max(.002, np.ptp(z) / 2); thick = min(half, .024); got[i, 2] = (c[2] - (z.min() + z.max()) / 2) / half * thick + thick / 3
+    return got
 def branch(ks, wants):
     """The scanned branches lying down, thinned; their bark is a tile of the picture."""
     got = []; x, y, w, h = TILES['bark']
     for want in wants:
         p = Piece()
         for k, (at, turn) in ks:
-            v, uv = BRANCHES[k]; keys, idx = np.unique(np.round(np.hstack([v, uv]), 5), axis=0, return_inverse=True); f = idx.reshape(-1, 3)
+            v, uv = BRANCHES[k]; spots, back = np.unique(np.round(v, 5), axis=0, return_inverse=True); v = lain(spots)[back.ravel()]; keys, idx = np.unique(np.round(np.hstack([v, uv]), 5), axis=0, return_inverse=True); f = idx.reshape(-1, 3)
             me = bpy.data.meshes.new('b'); me.from_pydata(keys[:, :3].tolist(), [], f.tolist()); me.uv_layers.new(name='u').data.foreach_set('uv', keys[f.ravel(), 3:].astype(np.float32).ravel()); o = bpy.data.objects.new('b', me); scene.collection.objects.link(o)
-            d = o.modifiers.new('d', 'DECIMATE'); d.ratio = want / len(ks) / len(f); d.use_collapse_triangulate = True; done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m = Euler((0, 0, turn)).to_matrix(); u = done.uv_layers[0].data; low = min(q.co[2] for q in done.vertices)
+            d = o.modifiers.new('d', 'DECIMATE'); d.ratio = want / len(ks) / len(f); d.use_collapse_triangulate = True; done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m = Euler((0, 0, turn)).to_matrix(); u = done.uv_layers[0].data
             for g in done.polygons:
                 b = len(p.v)
-                for l in g.loop_indices: i = done.loops[l].vertex_index; q = done.vertices[i]; p.v.append(np.array(m @ (q.co - Vector((0, 0, low + .05)))) + V(*at, 0)); p.n.append(np.array(m @ q.normal)); p.uv.append(((x + w * (u[l].uv[0] % 1)) / METRES, (y + h * (u[l].uv[1] % 1)) / METRES))
+                for l in g.loop_indices: i = done.loops[l].vertex_index; q = done.vertices[i]; p.v.append(np.array(m @ q.co) + V(*at, 0)); p.n.append(np.array(m @ q.normal)); p.uv.append(((x + w * (u[l].uv[0] % 1)) / METRES, (y + h * (u[l].uv[1] % 1)) / METRES))
                 p.f.append(tuple(range(b, len(p.v))))
             bpy.data.objects.remove(o)
         got.append(p)

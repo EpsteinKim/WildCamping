@@ -1,9 +1,13 @@
 # What the hand holds, each in its own space: z along the bar on the index finger's side.
 from grip import *
-spin=Grip(lambda z:np.where(z<.085,.0125,.012),.155,[lambda p:np.minimum(box(p,(0,-.045,.155),(.005,.034,.008)),box(p,(0,-.0145,.155),(.0065,.0025,.012)))-.0006],slope=1.3)
-fly=Grip(lambda z:np.interp(z,(.05,.09,.15,.2,.222),(.0128,.0135,.0127,.0105,.0105)),.14,span=(.052,.222))
+spin=Grip(lambda z:np.where(z<.085,.0125,.012),.155,[lambda p:np.minimum(box(p,(0,-.045,.155),(.005,.034,.008)),box(p,(0,-.0145,.155),(.0065,.0025,.012)))-.0006],slope=1.2,roll=(0,12))
+# from a hold that has the stem in its place: a blind search leaves it behind the ring finger
+SPIN=dict(at=[1.16,.072,-.005,.02,20,.03],index=[-.4,3.6,82.7,53.4],middle=[-.48,5.2,91.8,43.7],ring=[-.19,73.2,95,55],little=[.26,82,79,36.5],thumb=[.11,-.63,-15,-5.9,-9.2])
+fly=Grip(lambda z:np.interp(z,(.05,.09,.15,.2,.222),(.0128,.0135,.0127,.0105,.0105)),.14,span=(.052,.222),roll=(0,10))
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
-JOBS=dict(spin=(spin,None),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-60,-35),along=.6),None),net=(bar(.0165,slope=1.2,roll=(-35,-10),along=.8),None),
+JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-60,-35),along=.6),None),net=(bar(.0165,slope=1.2,roll=(-35,-10),along=.8),None),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  knob=(Pinch(.0100,.0125,(-.25,-.55,.8),(-.2,-.8,-.6),1.,('index','middle'),(-62,-112)),(-.012,-.075,.095)),
  flyknob=(Pinch(.0048,.008,(-.25,-.55,.8),(-.2,-.8,-.6),1.,('index','middle'),(-70,-110)),(-.012,-.075,.095)))
+FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
+for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=.3,top=-2.2),None)

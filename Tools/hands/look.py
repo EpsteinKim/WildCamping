@@ -10,7 +10,7 @@ def skinmat():
 E_=axis((0,1,0),-5)@axis((1,0,0),-32); AT=np.array((.18,-.27,.40))
 def toRod(v): return E_.T@(np.asarray(v,float)-AT)
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
-ALONG=np.array((.18,.22,-1.))  # where the elbow lies from the wrist, in the rod's space: beside the butt and a little above it
+ALONG=np.array((.06,.34,-1.))  # where the elbow lies from the wrist, in the rod's space: beside the butt and a little above it
 def handmesh(X,g,mt,cloth=None,along=ALONG,shapes=()):
     """The posed hand with its sleeve, in the rod's space. The forearm runs along the butt; the shoulder follows from it."""
     X={k:np.array(v) for k,v in X.items() if k!='cost'}; T,W=g.place(X['at']); P=pose(X); el=W+unit(along)*.27; sh=el+unit(toRod((.21,-.36,-.10))-el)*.3; fwd=unit(W-el); up=T[:,1]; FR=look(fwd,up); h=fwd@T

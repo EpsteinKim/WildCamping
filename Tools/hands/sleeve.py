@@ -2,7 +2,7 @@ import bpy,sys,os,math,time,numpy as np
 S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); import view; from rig import *
 FORE,UPPER=.27,.3; CUFF=.040; TOP=FORE+UPPER; SIDES,RINGS=44,int(os.environ.get('RINGS','104')); PUSH=float(os.environ.get('PUSH','.055')); T0=time.time()
 sc=view.scene(900,24)
-def radius(y): return np.interp(y,(0,.045,.06,.09,.14,.22,.27,.34,.57),(.034,.0345,.037,.043,.048,.0525,.054,.057,.064))
+def radius(y): return np.interp(y,(0,.045,.06,.09,.14,.22,.27,.34,.57),(.0285,.029,.0335,.0415,.047,.052,.054,.057,.064))
 L=TOP-CUFF+PUSH; ys=CUFF+np.linspace(0,1,RINGS)*L; a=np.arange(SIDES)/SIDES*2*math.pi; rng=np.random.default_rng(4)
 def shape(s): r=radius(CUFF+s*(TOP-CUFF)/L*1.0)*1.04; return r
 v=np.array([(math.cos(t)*shape(y-CUFF)*1.05,y,math.sin(t)*shape(y-CUFF)*.95) for y in ys for t in a]); v+=rng.normal(size=v.shape)*.0012*np.array((1,0,1))

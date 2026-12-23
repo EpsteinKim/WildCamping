@@ -98,7 +98,7 @@ public static class BodyBuilder
         return prefab;
     }
 
-    static Arm ArmPrefab(string name, int side)
+    internal static Arm ArmPrefab(string name, int side)
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(HandArt + name + ".fbx");
         (importer.materialImportMode, importer.importAnimation, importer.animationType) = (ModelImporterMaterialImportMode.None, false, ModelImporterAnimationType.Generic);
@@ -119,7 +119,8 @@ public static class BodyBuilder
         coat.SetTexture("_BaseColorMap", Picture(HandArt + "cloth_d.jpg", false, true));
         coat.SetTexture("_NormalMap", Picture(HandArt + "cloth_n.jpg", true));
         coat.SetColor("_BaseColor", new Color(0.3f, 0.42f, 0.42f));
-        coat.SetFloat("_Smoothness", 0.22f);
+        coat.SetFloat("_Smoothness", 0.18f);
+        coat.SetFloat("_NormalScale", 1.6f);
         coat.SetFloat("_DoubleSidedEnable", 1);
         Done(coat);
 

@@ -31,8 +31,8 @@ def arm(side):
     # hem: two pressed edges, a doubled strip between them
     f=[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(N-1) for j in range(n)]; U=[]
     for i in range(N-1):
-        y0,y1=V[i,:,1].mean()*9,V[i+1,:,1].mean()*9
-        for j in range(n): U+=[(j/n*3,y0),(j/n*3,y1),((j+1)/n*3,y1),((j+1)/n*3,y0)]
+        y0,y1=V[i,:,1].mean()*15,V[i+1,:,1].mean()*15
+        for j in range(n): U+=[(j/n*5,y0),(j/n*5,y1),((j+1)/n*5,y1),((j+1)/n*5,y0)]
     U=np.array(U).reshape(-1,4,2); coat=made('sleeve',V.reshape(-1,3)*m,flip(f),(U[:,::-1] if side<0 else U)); only(coat); q=coat.modifiers.new('s','SUBSURF'); q.levels=1; q.uv_smooth='NONE'; bpy.ops.object.modifier_apply(modifier='s'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); weigh(coat,np.stack([t,1-t],1),['upper','fore'])
     for o in (skin,coat): o.parent=a; o.modifiers.new('rig','ARMATURE').object=a

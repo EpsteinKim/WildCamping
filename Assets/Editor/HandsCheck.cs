@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -164,6 +164,42 @@ public static class HandsCheck
     }
 
     static readonly Vector3 Left = new(-0.35f, 0.08f, -0.05f), Above = new(0.02f, 0.34f, -0.12f), Right = new(0.35f, 0.08f, -0.05f), Front = new(-0.12f, 0.03f, 0.36f);
+
+    /// Each rod of RodBuilder in the hands, before the eye at rest and close: at eleven, at seven in the evening, and by the lantern at night. The arms are made anew first.
+    static void Held()
+    {
+        foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })
+        {
+            (Wide, High) = (1280, 720);
+            Run(() =>
+            {
+                (hands.left, hands.right) = (BodyBuilder.ArmPrefab("arm_L", -1), BodyBuilder.ArmPrefab("arm_R", 1));
+                foreach (var a in Of<Arm[]>(hands, "arms")) Object.DestroyImmediate(a.gameObject);
+                hands.Setup();
+                if (way != Tackle.Float) angler.TakeUp(way, true);
+                Step(1);
+                foreach (var r in angler.Rod.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                var rod = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{name}.prefab"), angler.Rod);
+                rod.transform.SetLocalPositionAndRotation(default, Quaternion.identity);
+                rod.Lay(z => new Vector3(0, 0, z));
+                Set(angler, way == Tackle.Fly ? "flyKnob" : "knob", rod.knob);
+                Step(0.5f);
+                foreach (float hour in new[] { 11f, 19f, 23.5f })
+                {
+                    Object.FindAnyObjectByType<Day>().Show(hour);
+                    if (hour > 20)
+                    {
+                        var lantern = GameObject.Find("Lantern light").GetComponent<Light>();
+                        lantern.enabled = true;
+                        lantern.transform.position = cam.transform.TransformPoint(-0.7f, -0.6f, 0.9f);
+                    }
+                    Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
+                }
+                Sheet("held_" + name);
+            });
+        }
+        (Wide, High) = (800, 600);
+    }
 
     /// The float rod: at rest, a turn of the reel, a cast. Each time the view, then close.
     static void Rod() => Run(() =>

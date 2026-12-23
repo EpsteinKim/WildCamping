@@ -78,7 +78,12 @@ public partial class Guide : MonoBehaviour
     /// Words on screen that speak of a place put a mark there: bright for a while, and it stays among the known ones.
     void Listen(string words)
     {
-        if (Goals.Named(words) is not { } name) return;
+        if (Goals.Named(words) is { } name) Hear(name);
+    }
+
+    /// Told of a place: marked for a while, and known from now on.
+    public void Hear(string name)
+    {
         (called, calledAge) = (name, 0);
         if (name != Goals.Reeds && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
     }
@@ -120,6 +125,7 @@ public partial class Guide : MonoBehaviour
         "야영지" => camp,
         Goals.Fire => camper.fire.transform.position,
         Goals.Pile => camper.woodpile.position,
+        Goals.Block => Thing(CampSpot.Kind.Block)?.transform.position,
         Goals.Bed => Thing(CampSpot.Kind.Bed)?.transform.position,
         Goals.Rest => Thing(CampSpot.Kind.Rod)?.transform.parent.position,
         Goals.Boat => Thing(CampSpot.Kind.Boat)?.transform.position,
@@ -205,7 +211,7 @@ public partial class Guide : MonoBehaviour
         }
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, afloat = angler.Sim is { LineLength: > 3 }, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
@@ -249,7 +255,7 @@ public partial class Guide : MonoBehaviour
     }
 
     /// Things that stand in the camp have no place among the far marks: the camp has.
-    static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Bed or Goals.Rest;
+    static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Block or Goals.Bed or Goals.Rest;
 
     // --- every frame
 
@@ -284,10 +290,10 @@ public partial class Guide : MonoBehaviour
         if (Level > 0 && !Quiet && !journal.Map)
         {
             if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
-            if ((played += dt) > 25 && !Busy) Hint.Once("look round", "V를 누르고 있으면 둘레에서 쓸 수 있는 것과 갈 곳이 보입니다");
+            if ((played += dt) > 25 && !Busy) Hint.While("look round", "V를 누르고 있으면 둘레에서 쓸 수 있는 것과 갈 곳이 보입니다");
             float away = played > 60 && !Busy && goalAt is { } to ? Flat(to - transform.position).magnitude : 0;
-            if (away > 100) Hint.Once("run", "먼 곳은 Shift를 누르고 달려가세요");
-            if (away > 150 && Hint.Told("run")) Hint.Once("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 왼쪽 버튼으로 가고 싶은 곳을 표시할 수 있습니다");
+            if (away > 100) Hint.While("run", "먼 곳은 Shift를 누르고 달려가세요");
+            if (away > 150 && Hint.Told("run")) Hint.While("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 길 곁의 돌탑을 따라가도 됩니다");
         }
         Pencil();
     }

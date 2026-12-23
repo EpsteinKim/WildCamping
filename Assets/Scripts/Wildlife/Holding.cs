@@ -424,7 +424,7 @@ public class Holding : Creature
                         var top = lie + f.take;
                         if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(new Vector3(top.x, g.level, top.z), 0.45f, 0.25f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나, 플라이 낚싯대에 휠로 고른 님프를 흘려 보세요");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽에서 미끼를 흘려 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
@@ -528,7 +528,7 @@ public class Holding : Creature
         w.Get<Rings>().Drop(tail, Random.Range(0.3f, 0.5f), 0.3f);
         if (Random.value < 0.35f) FishWater.Say(FishWater.Mark.Dip, tail, f.kg, 0.3f); // now and then the tail slaps the surface softly; heard only from close by
         if (f.tailUp > 0) Glow.Note("꼬리 내민 고기", tail, 0.5f, 4);
-        if (f.tailUp > 0 && Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
+        if (f.tailUp > 0 && Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "물 밖으로 들락거리는 꼬리는 바닥을 뒤지는 붕어나 잉어다. 그 앞에 미끼를 살며시 놓아 보세요");
         return true;
     }
 

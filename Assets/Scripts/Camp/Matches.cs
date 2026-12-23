@@ -33,7 +33,7 @@ public class Matches : Chore
     Quaternion spin;
 
     public override bool Busy => t >= 0;
-    public override string Offer(CampSpot spot) => ""; // Camper says it, for it knows of the logs
+    public override string Offer(CampSpot spot) => Busy && !lit && !broken ? "E  그만두기" : ""; // what lights it Camper says, for it knows of the logs
     public override void Use(CampSpot spot) => broken |= !lit;
 
     public override void Begin(Camper owner)

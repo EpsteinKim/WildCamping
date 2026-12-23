@@ -340,7 +340,7 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 대 끝이 톡톡 떨다가 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "왼쪽 버튼으로 챕니다: 찌가 쑥 잠기거나 솟아 누울 때"); TeachSpate(); TeachPressure(f); }
+                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 낚싯대 끝이 톡톡 떨 때는 기다리고, 쑥 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "찌가 톡톡 흔들릴 때는 기다리고, 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다(대를 휙 들기)"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요");
                 else { Say(Shallow); wait = 60; }
@@ -363,12 +363,12 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Spooked: Say(scared ?? Missed(true)); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;
-            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 오른쪽 버튼으로 세게 감아 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
-            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 감아 줄을 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.Snagged: Teach("snagged", "쏘가리가 바위틈에 박혔다. 다음에는 걸자마자 오른쪽 버튼으로 세게 감으세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 얼른 감으세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Parted(); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             // Not in the second the float moves, when the eyes must be on it: after the strike or the miss, when the hands are free (Hint.Hold).
             case FishingEvent.Take when Who.nature.lifts && !Sim.Ledger: Hint.Once("lift", "찌가 솟아 누운 것이 붕어의 입질이었다"); break; // the float hint speaks of sinking
-            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 서두르지 말고 왼쪽 버튼으로 챕니다"); break;
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 그때 왼쪽 버튼으로 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }
@@ -582,7 +582,7 @@ public partial class Angler : MonoBehaviour
                 // Nothing was pressed: say what frightened it, not that the strike came too soon.
                 scared = stepped ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다";
                 if (coming) Sim.Strike();
-                if (wary && splashed) Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+                if (wary && splashed) Hint.Once("wary", "발소리와 그림자에 놀라 달아납니다. 천천히 다가가 가만히 서서 기다리세요");
                 scared = null;
             }
         }

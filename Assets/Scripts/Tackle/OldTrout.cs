@@ -123,7 +123,7 @@ public class OldTrout : MonoBehaviour
     {
         away = Save.Clock() + Wise.Learnt;
         hooked = Save.Clock();
-        Hint.Once("old " + kind + " on", $"{place}의 큰 {kind}다. 버티세요");
+        if (Hint.First("old " + kind + " on")) Hint.Say($"{place}의 큰 {kind}다! 달아나면 손을 떼고, 멈추면 감으세요"); // now: from the queue it came when the fight was over
     }
 
     void Heard(TackleSound what, Vector3 at)

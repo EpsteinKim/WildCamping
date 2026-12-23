@@ -71,6 +71,9 @@ public class Hint : MonoBehaviour
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
     public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, free)); Self.enabled = true; } }
 
+    /// The same for what holds every frame: once told it costs nothing, where Once tells the notebook each time.
+    public static void While(string key, string text) { if (!Told(key)) Once(key, text); }
+
     /// What an explanation would teach has been done already: it is not given any more, nor shown late from the queue, and goes from the screen.
     public static void Done(string key)
     {

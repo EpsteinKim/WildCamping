@@ -55,6 +55,15 @@ public class Chopper : Chore
         void Leave(Transform of, int n) { for (int i = 0; i < of.childCount; i++) of.GetChild(i).gameObject.SetActive(i < n); }
         // With what is off the piles for the moment: the log in the hand, the halves by the block or on their way, the round on the block.
         Save.Part("firewood", () => new Vector2Int(Standing(woodpile) + (GetComponent<Camper>().HasLog ? 1 : 0) + halves.Count + flying.Count, Standing(rounds) + (Cutting ? 1 : 0)), n => { Leave(woodpile, n.x); Leave(rounds, n.y); });
+        if (TryGetComponent<Sleeper>(out var sleeper)) sleeper.Woke += Fetch;
+    }
+
+    /// With the last round split there would never be a fire again: after a sleep some more lie there.
+    void Fetch()
+    {
+        if (Next(rounds, true)) return;
+        foreach (Transform r in rounds) r.gameObject.SetActive(true);
+        Hint.Say("일어나 숲에서 통나무를 몇 개 날라 왔다. 도끼로 쪼개면 장작이 된다");
     }
 
     Transform Next(Transform of, bool standing)
@@ -66,11 +75,11 @@ public class Chopper : Chore
 
     public override string Offer(CampSpot spot)
     {
-        if (act == Act.Ready) return raise > 0 ? "" : "왼쪽 버튼을 눌러 들고, 통나무를 보며 놓습니다   E  그만두기";
+        if (act == Act.Ready) return raise > 0 ? "통나무 한가운데를 보며 놓으세요" : "왼쪽 버튼을 누르고 있으면 도끼를 들고, 놓으면 내리칩니다   E  그만두기";
         if (Busy || !Is(spot, CampSpot.Kind.Block) || camper.Seated) return "";
         if (act == Act.Fallen) return "E  장작 쌓기";
         if (act == Act.Stack) return "";
-        return Next(rounds, true) ? "E  통나무 쪼개기" : "쪼갤 통나무가 없습니다";
+        return Next(rounds, true) ? "E  통나무 쪼개기" : "통나무가 다 떨어졌습니다. 침낭에서 자고 나면 숲에서 더 날라 옵니다";
     }
 
     public override void Use(CampSpot spot)
@@ -168,10 +177,10 @@ public class Chopper : Chore
     void Hit()
     {
         (act, t) = (Act.Bite, 0);
-        if (miss > Wide + 0.02f) { Missed?.Invoke(); return; }
+        if (miss > Wide + 0.02f) { Hint.Say("빗맞았다. 통나무 한가운데를 보고 놓으세요"); Missed?.Invoke(); return; }
         float blow = Mathf.Pow(power, 1.4f) * (1 - 0.65f * Mathf.InverseLerp(0.025f, Wide, miss));
         cracked += blow;
-        if (blow < 0.72f && cracked < 1.1f) { Stuck?.Invoke(blow); return; }
+        if (blow < 0.72f && cracked < 1.1f) { Hint.Say(power < 0.8f ? "도끼날이 박혔다. 끝까지 들어 올렸다가 놓으세요" : "도끼날이 박혔다. 한가운데를 보고 한 번 더 치세요"); Stuck?.Invoke(blow); return; }
         // Apart along the way it was struck.
         var across = Quaternion.Euler(0, transform.eulerAngles.y, 0) * Vector3.right;
         Pot.Discard(log.gameObject);

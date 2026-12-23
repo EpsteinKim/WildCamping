@@ -701,7 +701,7 @@ public partial class Angler : MonoBehaviour
         at += new Vector3(0.05f, 0.09f, -0.02f) * sunk; // out of the water while the other hand is in it
         at += new Vector3(0.12f, -0.75f, -0.2f) * Away + new Vector3(0.04f, -0.42f, -0.08f) * (1 - Mathf.SmoothStep(0, 1, risen));
         rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle + Drift(3) * 1.6f + shake * 1.5f, -5 + Drift(4) * 1.6f, 0));
-        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried), InArms ? 0 : Unhooking);
+        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
@@ -800,7 +800,7 @@ public partial class Angler : MonoBehaviour
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
         bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
-        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : 0.5f));
+        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : grasps ? 0.5f : 0.7f));
         if (Flying) { ShowFly(dt); return; }
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);

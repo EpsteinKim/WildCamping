@@ -13,8 +13,8 @@ def ground(kind, x, y):
     r = np.hypot(x, y) + .022 * np.sin(3 * np.arctan2(y, x) + 1) + .012 * np.sin(5 * np.arctan2(y, x))
     if kind == 'ash': return .034 * (1 - (np.hypot(x, y) / .5) ** 2) - .03 * (np.hypot(x, y) > .49) + .004 * np.array([perlin.noise(Vector((a * 9, b * 9, 2))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
     if kind == 'coals': return ground('ash', x, y) + .012 * np.clip(1 - (r / .215) ** 2, -2, 1)   # a drift on the floor of the hearth
-    top, wide = .010, .180
-    return top * np.clip(1 - (r / wide) ** 2, -1.2, 1) + .0022 * np.array([perlin.noise(Vector((a * 28, b * 28, 3))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
+    top, wide = .010, .140
+    return top * np.clip(1 - (r / wide) ** 2, -4, 1) + .0022 * np.array([perlin.noise(Vector((a * 28, b * 28, 3))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
 
 class Lump:
     """A block of charred wood, its grain along x, about one across."""
@@ -41,7 +41,7 @@ def piled(kind, count, wide, seed):
     for f in range(1, 201): scene.frame_set(f)
     out_ = []
     for s, size, k, o in bodies:
-        m = o.matrix_world.copy(); at = m.translation / BIG; m.translation = at - Vector((0, 0, .18 * size))   # each settles a little into the ash
+        m = o.matrix_world.copy(); at = m.translation / BIG; m.translation = at - Vector((0, 0, size * (.42 if at.z < ground(kind, at.x, at.y).item() + size * .75 else .16)))   # each settles a little into the ash
         if math.hypot(at.x, at.y) < wide * 1.35 and at.z > -.01: out_.append((s, size, k, m))
     for o in [b[3] for b in bodies] + [base]: bpy.data.objects.remove(o)
     bpy.ops.rigidbody.world_remove(); bpy.data.orphans_purge(); return out_
@@ -68,7 +68,7 @@ def built(kind, lie, shift):
     for o in (low, high): move(o, Matrix.Translation((shift, 0, 0)))
     print('PILE', kind, len(lie), 'kept', len(keep), 'fine', len(HF), flush=True); return low, high
 
-parts = [built(k, piled(k, n, w, s), x) for k, n, w, s, x in (('coals_raked', 210, .138, 4, 0), ('coals', 270, .190, 7, 1))]
+parts = [built(k, piled(k, n, w, s), x) for k, n, w, s, x in (('coals_raked', 230, .118, 4, 0), ('coals', 290, .165, 7, 1))]
 sizes = [len(p[0].data.polygons) for p in parts]; low = join('low', [p[0] for p in parts]); high = join('high', [p[1] for p in parts])
 only(low); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=.0012); bpy.ops.object.mode_set(mode='OBJECT')
 N = 2048
@@ -77,7 +77,7 @@ def told(kind, attribute=None):
     m = material('tell' + (attribute or kind)); m.use_nodes = True; t = m.node_tree; e = t.nodes.new('ShaderNodeEmission'); n = t.nodes.new('ShaderNodeAttribute' if attribute else 'ShaderNodeNewGeometry')
     if attribute: n.attribute_name = attribute
     t.links.new(n.outputs[kind], e.inputs[0]); t.links.new(e.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0]); high.data.materials.clear(); high.data.materials.append(m); return bake(low, high, 'coal', N, .003, ('EMIT',), 4)['EMIT']
-made = bake(low, high, 'coal', N, .003, ('NORMAL', 'AO'), 40); up = told('Normal')[..., 2]; edge = told('Pointiness')[..., 0]; H = told('Vector', 'home'); who = told('Fac', 'who')[..., 0]; bpy.data.objects.remove(high)
+made = bake(low, high, 'coal', N, .003, ('NORMAL', 'AO'), 40); up = told('Normal')[..., 2]; edge = told('Pointiness')[..., 0]; H = told('Vector', 'home'); at = told('Position'); who = told('Fac', 'who')[..., 0]; bpy.data.objects.remove(high)
 
 # ---------------------------------------------------------------- pictures
 rng = np.random.default_rng(6); GRID = [rng.standard_normal((32, 32, 32)) for _ in range(4)]
@@ -94,7 +94,9 @@ sharp = np.clip((edge - .5) * 9, -1, 1); film = .36 + .26 * up + .35 * np.clip(-
 bone = np.array((.27, .258, .243)); char = np.array((.0135, .0125, .0125)); dust = bone * (.74 + .08 * grit + .10 * cloud(H, .03, 2))[..., None]; from_mid = np.where(a > 8, np.hypot(a - 9, b - 9) / .19, np.hypot(a - 7, b - 7) / .27) + .10 * cloud(H, .035) + .05 * cloud(H, .011, 1); dust = mix(dust, np.where((a > 8)[..., None], (.050, .046, .042), bone * .5), ease(.5, .95, from_mid)); dust = mix(dust, char * 2.4, ease(1.5, 2.1, cloud(H, .0035, 3)) * .8)   # crumbs of char in the ash
 col = mix(char * (1 + .25 * fibre)[..., None].clip(.5, 2), bone * (.80 + .10 * grit + .10 * fibre + .22 * (cloud(H, .02) * .5))[..., None].clip(.3, 1.3), ash * (.9 - .35 * pits)); col = mix(col, char * .7, np.clip(checks * .85 + pits * .5, 0, 1)); col = np.where((lump > .5)[..., None], col, dust)
 height = (-.75 * checks + .10 * fibre * (1 - .6 * ash) - .35 * pits + .05 * grit) * lump + (1 - lump) * (.12 * grit + .10 * cloud(H, .003, 2)); save('coal_d.jpg', srgb(col)); save('coal_n.jpg', over(made['NORMAL'], bumps(height, mm)))
-shade = .62 * ease(.70, .12, ao) + .38 * ease(1, .3, blur(ao, 3, 3)); fire = np.clip(shade * (1.05 - .45 * up) + checks * ease(.95, .45, ao) * .55 + .35 * ease(.1, -.7, up), 0, 1) * (.72 + .28 * np.clip(.5 + .5 * cloud(H, .05, 3), 0, 1)) * (1 - .5 * ash * ease(.3, .7, ao)); fire = np.where(lump > .5, fire ** 1.35, .42 * ease(.45, .04, ao) * (.5 + .5 * np.clip(.5 + .6 * cloud(H, .02, 1), 0, 1)))
+shade = .62 * ease(.70, .12, ao) + .38 * ease(1, .3, blur(ao, 3, 3)); fire = np.clip(shade * (1.05 - .45 * up) + checks * ease(.95, .45, ao) * .55 + .35 * ease(.1, -.7, up), 0, 1) * (.72 + .28 * np.clip(.5 + .5 * cloud(H, .05, 3), 0, 1)) * (1 - .5 * ash * ease(.3, .7, ao)); side_ = at[..., 0] > .5; mid = np.hypot(at[..., 0] - side_, at[..., 1]) / np.where(side_, .20, .145); pocket = ease(-.45, .75, 1.0 - 1.5 * mid + .75 * cloud(at + 3, .045)); hot = ease(.62, .9, own) * pocket
+# Heat gathers in pockets deep in the pile; a few lumps are red through and the outer ones are dead.
+fire = np.where(lump > .5, np.clip(fire ** 1.2 * (.06 + 1.15 * pocket) + hot * (.25 + .35 * np.clip(.5 + .5 * cloud(H, .012, 2), 0, 1)) * (1 - .6 * ease(.3, .9, up)), 0, 1), (.05 + .95 * pocket) * .7 * ease(.5, .04, ao) * (.5 + .5 * np.clip(.5 + .6 * cloud(H, .02, 1), 0, 1)))
 k = mask(np.clip(ao * (1 - .5 * checks), 0, 1), np.clip(.07 + .22 * (1 - ash) * lump * (.6 + .4 * np.clip(fibre, -1, 1)), .03, .4)); k[..., 2] = fire; save('coal_m.png', k); print('COAL PICTURES', flush=True)
 
 # ---------------------------------------------------------------- into the game

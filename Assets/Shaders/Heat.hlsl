@@ -83,19 +83,22 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 to = abs(side), u = to.x > to.y && to.x > to.z ? float3(0, 1, 0) : float3(1, 0, 0), v = to.z > max(to.x, to.y) ? float3(0, 1, 0) : float3(0, 0, 1);
         float2x3 lay = float2x3(u, v);
         float4 split = SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, mul(lay, q) * 5, mul(lay, ddx(p)) * 5, mul(lay, ddy(p)) * 5);
-        float gone = _Burn.x * 2.6 - Grain(q * 1.3) * 0.9 - fine * 0.25;
+        split.x *= to.z > max(to.x, to.y) ? 0.35 : 1; // a sawn end stays whole, with the cracks of its own picture
+        float broad = Grain(q * 1.3), gone = _Burn.x * 2.6 - broad * 0.9 - fine * 0.25;
         float black = smoothstep(0, 0.22, gone), scorched = smoothstep(-0.22, 0.06, gone) * step(0.001, _Burn.x);
-        float ash = smoothstep(0.45, 0.95, split.y + _Burn.x * 0.55 - 0.3) * saturate(facing * 0.5 + 0.6);
+        float ash = smoothstep(0.45, 1.05, split.y * 0.7 + _Burn.x * 0.5 - 0.45 + broad * 0.55) * saturate(facing * 0.5 + 0.6);
         surfaceData.baseColor *= lerp(1, float3(0.42, 0.27, 0.17), scorched);
-        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.31, 0.295, 0.28), ash * 0.8) * (1 - 0.7 * split.x), black);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.014, 0.0125, 0.012), float3(0.27, 0.26, 0.25), ash * 0.7) * (1 - 0.7 * split.x), black);
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.3, 0.05, ash), black);
         surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
-        float2 lean = (split.zw * 2 - 1) * black;
+        float2 lean = (split.zw * 2 - 1) * black * (to.z > max(to.x, to.y) ? 0.35 : 1);
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
-        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (0.45 + split.x * 0.7) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
+        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (0.5 + split.x * 0.35) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
-    builtinData.emissiveColor += Glow(0.58 * (1 - exp(-1.5 * heat))) * min(Shown(5000 * heat), 3.6) * 1.6 / GetCurrentExposureMultiplier(); // never hotter than orange, and held back by night, or it burns out to white
+    // Deep red at the edge of the heat, yellow in the middle of it, and no blue at all: night takes colour away, and red with a little blue turned pink.
+    float hot = 1 - exp(-1.6 * heat * heat);
+    builtinData.emissiveColor += float3(1, 0.03 + 0.42 * hot * hot, 0) * hot * min(Shown(9000 * hot), 3.6) * 2.2 / GetCurrentExposureMultiplier();
 #endif
 
 #if defined(_BROTH) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)

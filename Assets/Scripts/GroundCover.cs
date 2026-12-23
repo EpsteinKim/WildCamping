@@ -17,11 +17,21 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
-    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two cushions of moss, two fallen branches, a seedling.
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two mounds of moss, two fallen branches, a seedling.
     public const int Floor = 10;
     /// Metres from the trunk to where needles fall, for each of the three firs, and the trunk's radius at the ground.
     public static readonly float[] Boughs = { 7.5f, 7, 4.5f };
     static readonly float[] Trunk = { 0.28f, 0.36f, 0.12f };
+    Texture2D clouds;
+    /// How far inside a carpet of moss a place lies, below 0 beside it: as Ground.hlsl paints it, but for the ragged edge.
+    float Moss(Vector3 p)
+    {
+        if (!clouds) return -1;
+        var q = new Vector2(p.x, p.z) + (20 - Mathf.Abs(p.y - 20)) * new Vector2(0.6f, -0.8f);
+        Color At(float x, float y) => clouds.GetPixelBilinear(x, y);
+        Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
+        return near.b * 0.7f + wide.g * 0.3f - 0.61f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
+    }
     public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
     const float Cell = 8, Spacing = 1.15f;
@@ -45,6 +55,8 @@ public class GroundCover : MonoBehaviour
     void Start()
     {
         eye = Camera.main;
+        clouds = ground.materialTemplate.GetTexture("_GroundNoise") as Texture2D;
+        if (clouds && !clouds.isReadable) clouds = null;
         walker = eye.transform.root;
         batch = new Matrix4x4[plants.Length * 3][];
         count = new int[batch.Length];
@@ -199,13 +211,13 @@ public class GroundCover : MonoBehaviour
                     // Ferns and young firs stand together where the wood lets light in, and nearly none between.
                     float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 7.7f + 50, wz / 7.7f) - 0.5f) * 5);
                     if (kind is >= 0 and < Flowers && wild.NextDouble() < (kind < 3 ? 0.75f * dark : 1 - 0.9f * light)) kind = -1;
-                    else if (kind < 0 && wild.NextDouble() < 0.4f * light) (kind, size) = (pick < 0.5f ? 3 : 4, 0.5f + 0.7f * roll);
+                    else if (kind < 0 && wild.NextDouble() < 0.4f * light) (kind, size) = (pick < 0.5f ? 3 : 4, 0.35f + 0.95f * roll * roll);
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
-                    float cushions = Mathf.Clamp01((Mathf.PerlinNoise(wx / 4.3f, wz / 4.3f) - 0.42f) * 4);
+                    float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
                     bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2));
                     if (!open || paint[b, a, 0] + paint[b, a, 1] < 0.6f) { }
-                    else if (what < 0.38f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
-                    else if (what < 0.38f * dark + 0.42f * cushions) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, new Vector3(1, 0.7f + which, 1) * (0.4f + 1.1f * big * big));
+                    else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
+                    else if (kind < 3 && moss > 0.03f && what < 0.75f) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, new Vector3(1, 0.6f + 0.9f * which, 1) * (0.25f + 0.55f * big * big) * Mathf.Clamp01(0.5f + moss * 5));
                     else if (what > 1 - 0.1f * dark) Lay(Floor + 6 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
                     else if (what > 1 - 0.1f * dark - 0.3f * light) Lay(Floor + 8, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                 }

@@ -7,7 +7,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 - grass: forrest_ground_01 / forest: forrest_ground_03 / rock: rock_boulder_dry / cliff: lichen_rock / pebble: ganges_river_pebbles / snow: snow_02
 - `_m.jpg`(매끈함, 가림, 높이)는 같은 재질의 arm, disp 그림으로 Tools/make_ground_masks.py가 만들었다.
 
-나무(전나무 세 그루, 오리나무 세 그루): 바늘잎과 줄기와 가지 모양은 Poly Haven fir_tree_01과 fir_sapling_medium, 오리나무의 줄기와 가지는 Poly Haven searsia_lucida, 잎은 ambientCG LeafSet024, 껍질은 ambientCG Bark004(오리나무)와 Poly Haven pine_bark(전나무), 모두 CC0. 숲 바닥(이끼, 솔잎 더미, 떨어진 가지, 어린 전나무, Tools/make_floor.py)은 Poly Haven moss_01, dry_branches_medium_01, bark_debris_01과 위의 바늘잎, CC0. 바닥에 깔린 이끼(Assets/Art/Ground/moss.png, Tools/make_moss.py)는 ambientCG Moss002, CC0. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
+나무(전나무 세 그루, 오리나무 세 그루): 바늘잎과 줄기와 가지 모양은 Poly Haven fir_tree_01과 fir_sapling_medium, 오리나무의 줄기와 가지는 Poly Haven searsia_lucida, 잎은 ambientCG LeafSet024, 껍질은 ambientCG Bark004(오리나무)와 Poly Haven pine_bark(전나무), 모두 CC0. 숲 바닥(이끼, 솔잎 더미, 떨어진 가지, 어린 전나무, Tools/make_floor.py)은 Poly Haven moss_01, dry_branches_medium_01, bark_debris_01과 위의 바늘잎, CC0. 바닥에 깔린 이끼(Assets/Art/Ground/moss.png, moss_d.jpg, moss_n.jpg, Tools/make_moss.py)는 ambientCG Moss002, CC0. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
 
 풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다.
 길가의 돌탑(waymark_0~3): 위의 rock_moss_set_02 스캔 돌을 납작하게 눌러 쌓고, 무늬는 바닥 재질의 rock(rock_boulder_dry)을 네 가지 빛깔로 쓴다. 모두 CC0. Tools/make_cairns.py로 만들었다.

@@ -21,16 +21,60 @@ public static class FloorBuilder
         EditorUtility.SetDirty(ground.materialTemplate);
         var floor = Forest.Soft("floor");
         floor.shader = Shader.Find("HDRP/Lit");
-        floor.SetFloat("_MaterialID", 1); // it lies on the ground: no light comes through
-        floor.SetFloat("_Smoothness", 0);
         floor.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.74f));
-        HDMaterial.ValidateMaterial(floor);
-        floor.shader = Shader.Find("WildCamping/Foliage");
-        floor.EnableKeyword("_SOFT_PLANT");
+        Lie(floor);
+        var moss = Forest.Surface("moss", "moss_d.jpg", "moss_n.jpg", false, "Assets/Art/Ground/"); // the ground's own moss
+        Lie(moss);
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
-        cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "moss_0", "moss_1", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
+        cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2" }.Select(n => Forest.Plant(n, new[] { floor })))
+            .Append(Mound(0, moss)).Append(Mound(1, moss)).Concat(new[] { "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
             .Append(Forest.Plant("seedling_0", new[] { needles })).ToArray();
         EditorUtility.SetDirty(cover);
+    }
+
+    static void Lie(Material m)
+    {
+        m.shader = Shader.Find("HDRP/Lit");
+        m.SetFloat("_MaterialID", 4); // it lies on the ground: no light comes through
+        m.SetColor("_SpecularColor", new Color(0.19f, 0.19f, 0.19f)); // 0.03, about what the ground has: with none it lay there as dark green discs, with more its rims mirrored the sky
+        m.SetFloat("_Thickness", 0.85f); // no wind moves it, and it is no bark (Wind.hlsl)
+        m.SetFloat("_Smoothness", 0);
+        HDMaterial.ValidateMaterial(m);
+        m.shader = Shader.Find("WildCamping/Foliage");
+        m.EnableKeyword("_SOFT_PLANT");
+    }
+
+    /// A mound of moss, a metre wide and a hand high before it is scaled, whose rim lies under the ground: nothing to cut out, and no edge to see.
+    static GroundCover.Plant Mound(int seed, Material skin)
+    {
+        var plant = new GroundCover.Plant { lods = new Mesh[3] };
+        for (int lod = 0; lod < 3; lod++)
+        {
+            int rings = 5 - 2 * lod + lod / 2, spokes = 14 - 4 * lod;
+            var at = new Vector3[rings * spokes + 1];
+            var faces = new System.Collections.Generic.List<int>();
+            for (int k = 0; k < at.Length; k++)
+            {
+                float r = k == 0 ? 0 : ((k - 1) / spokes + 1f) / rings, a = (k - 1) % spokes * 2 * Mathf.PI / spokes;
+                float wide = 0.5f * (1 + 0.2f * Mathf.Sin(2 * a + seed * 2) + 0.12f * Mathf.Sin(3 * a + 1 + seed));
+                var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * wide;
+                at[k] = new Vector3(p.x, 0.17f * Mathf.Pow(1 - r * r, 1.3f) * (0.55f + 0.9f * Mathf.PerlinNoise(p.x * 5 + 9 + seed * 7, p.y * 5 + 9)) - 0.03f * r, p.y);
+                if (k == 0) continue;
+                int next = k % spokes == 0 ? k - spokes + 1 : k + 1;
+                if (k <= spokes) faces.AddRange(new[] { 0, next, k });
+                else faces.AddRange(new[] { k - spokes, next - spokes, next, k - spokes, next, k });
+            }
+            string path = $"Assets/World/mound_{seed}_{lod}.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!mesh) AssetDatabase.CreateAsset(mesh = new Mesh(), path);
+            mesh.Clear();
+            (mesh.name, mesh.vertices, mesh.triangles, mesh.uv) = ($"mound_{seed}_LOD{lod}", at, faces.ToArray(), at.Select(p => new Vector2(p.x, p.z) / 1.6f).ToArray());
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            plant.lods[lod] = mesh;
+            plant.surfaces.Add(new GroundCover.Surfaces { lod = lod, list = new[] { skin } });
+        }
+        return plant;
     }
 
     /// Lays the floor in the built scene, saves it, and counts what GroundCover then draws round a place in the wood. Take the pictures in a run of their own: far trees lose their crowns in a scene opened twice.

@@ -1,4 +1,4 @@
-"""Blender: what lies on the floor of a fir wood, for GroundCover: litter and moss that climb the foot of a trunk, cushions of moss, litter with twigs and flakes of bark, fallen branches, seedlings.
+"""Blender: what lies on the floor of a fir wood, for GroundCover: litter and moss that climb the foot of a trunk, litter with twigs and flakes of bark, fallen branches, seedlings.
 Tools/blender.sh --factory-startup -b -P Tools/make_floor.py -- <folder with the Poly Haven models> Assets/Art/Cover [picture.jpg]
 One picture for all but the seedlings (floor_d.png, floor_n.jpg), looked at from above: moss_01, dry_branches_medium_01 and bark_debris_01 laid by thousands on the litter of Assets/Art/Ground. Seedlings wear the boughs of Assets/Art/Trees/spruce_d.png."""
 import bpy, math, os, sys
@@ -197,7 +197,7 @@ def seedling(seed, high):
         for i in range(n): a = i * math.pi / n; d = V(math.cos(a), math.sin(a), 0); g.sheet(lambda u, v, d=d: stem(high * (.35 + .72 * u)) + d * high * .34 * (v - .5), line(1), line(1), lambda u, v: (.5 + .25 * u, .25 * v), lambda u, v: (0, 0, 1))
     return got
 UP = V(0, 0, 1)
-PIECES = {'foot_0': (foot(), 'floor'), 'moss_0': (flat('moss0', .10, (6, 3, 2), rim=-.03), 'floor'), 'moss_1': (flat('moss1', .07, (6, 3, 2), rim=-.03), 'floor'), 'litter_0': (flat('litter0', .02, (4, 2, 1), .008), 'floor'), 'litter_1': (flat('litter1', .02, (4, 2, 1), .008), 'floor'), 'litter_2': (flat('long', .02, (4, 2, 1), .008), 'floor'),
+PIECES = {'foot_0': (foot(), 'floor'), 'litter_0': (flat('litter0', .02, (4, 2, 1), .008), 'floor'), 'litter_1': (flat('litter1', .02, (4, 2, 1), .008), 'floor'), 'litter_2': (flat('long', .02, (4, 2, 1), .008), 'floor'),
           'branch_0': (branch([(0, ((0, 0), .3))], (360, 150, 60)), 'floor'), 'branch_1': (branch([(1, ((0, 0), 0)), (2, ((.25, .1), 1.1))], (420, 180, 70)), 'floor'), 'seedling_0': (seedling(3, .8), 'seedling')}
 show = {}
 for name, (lods, skin) in PIECES.items():

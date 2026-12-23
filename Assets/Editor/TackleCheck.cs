@@ -48,7 +48,7 @@ public static class TackleCheck
         if (primitives) angler.tackle = null;
         Call(angler, "Start");
         hands.Setup();
-        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern or Chopper)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
         camper.Begin();
         life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
@@ -2140,12 +2140,44 @@ public static class TackleCheck
         player.GetComponent<Walker>().HandsFull = false;
         Go(5);
 
-        // Picked up from far off by a press.
+        // From far off the buttons are not the rod's, also with a fish at the bait; each press is answered once.
         var home = player.transform.position;
-        for (int i = 1; i <= 600; i++) { player.transform.position = home + new Vector3(0.1f * i, 0, 0); Physics.SyncTransforms(); Go(1); }
+        void Walk(float to) { for (float x = player.transform.position.x - home.x, by = 0.1f * Mathf.Sign(to - x); Mathf.Abs(to - x) > 0.05f; x += by) { player.transform.position = home + new Vector3(x + by, 0, 0); Physics.SyncTransforms(); Go(1); } }
+        Walk(60);
         Must(angler.Laid, "60 m away it still lies there");
-        angler.Hold = true; Go(2); angler.Hold = false;
-        for (int s = 0; s < 6; s++) { Go(60); Debug.Log($"  {s + 1} s after a press 60 m away: laid {angler.Laid}, line {angler.Sim.LineLength:0.0} m, lead {(angler.Sim.FloatPosition - angler.Rod.position).magnitude:0} m off, broken {angler.Sim.LineBroken}, tension {angler.Sim.Tension:0.0}, \"{Note()}\""); }
+        Walk(10);
+        var sim = angler.Sim;
+        const string Lies = "받침에 놓여";
+        foreach (bool reel in new[] { false, true })
+            for (int press = 1; press <= 2; press++)
+            {
+                Go(5); Hint.Say("");
+                if (reel) angler.Reel = true; else angler.Hold = true;
+                Go(1);
+                bool told = Note().Contains(Lies);
+                Hint.Say("");
+                for (int i = 0; i < 20; i++) { if (reel) angler.Reel = true; else angler.Hold = true; Go(1); }
+                Must(angler.Laid && told && !Note().Contains(Lies), $"10 m off, {(reel ? "right" : "left")} press {press}: lies there {angler.Laid}, said {told}, and again while held {Note().Contains(Lies)}");
+                angler.Hold = angler.Reel = false;
+            }
+        void Bite() { sim.SendFish(sim.HookPosition + new Vector3(1.5f, 0.3f, 0.5f), 1.2f, 6, Nature.Plain); for (int i = 0; i < 1500 && sim.Fish != FishState.Taking; i++) Go(1); }
+        Bite();
+        Must(sim.Fish == FishState.Taking, $"a fish takes the bait of the laid rod ({sim.Fish})");
+        Hint.Say(""); angler.Hold = true; Go(1);
+        Must(angler.Laid && sim.Fish == FishState.Taking && Note().Contains(Lies), $"10 m off the press does not strike it: laid {angler.Laid}, {sim.Fish}, \"{Note()}\"");
+        // Held down all the way back: that press was not meant for it.
+        for (int i = 0; i < 1500 && sim.Fish != FishState.None; i++) { angler.Hold = false; Go(1); }
+        foreach (bool reel in new[] { false, true })
+        {
+            Walk(10);
+            for (float x = 10; x > 3; x -= 0.1f) { player.transform.position = home + new Vector3(x, 0, 0); if (reel) angler.Reel = true; else angler.Hold = true; Go(1); }
+            Must(angler.Laid, $"back to 3 m with the {(reel ? "right" : "left")} button held since 10 m: it lies there {angler.Laid}");
+            angler.Hold = angler.Reel = false; Go(5);
+            if (!angler.Laid) { Call(angler, "Lay"); Go(60); }
+        }
+        Bite();
+        angler.Hold = true; Go(1); angler.Hold = false; Go(30);
+        Must(!angler.Laid && sim.Fish == FishState.Hooked, $"3 m off a fresh press takes it up and strikes: laid {angler.Laid}, {sim.Fish}");
 
         // A fish with the fly in its mouth: no camera.
         player.transform.position = home; Go(5);
@@ -2169,6 +2201,60 @@ public static class TackleCheck
         Save.Write();
         Save.Continue();
         Must(camper.FishInBag == 2 && camper.NextFish.kind == "무지개송어", $"saved with a fish on the stick, taken up: {camper.FishInBag} fish in the bag, first {(camper.FishInBag > 0 ? camper.NextFish.kind : "none")}");
+
+        // Leaving with a log in the hand, or a round on the block.
+        var chopper = player.GetComponent<Chopper>();
+        Call(chopper, "Start");
+        int Lying(Transform of) => of.Cast<Transform>().Count(t => t.gameObject.activeSelf);
+        var (logs, rounds) = (Lying(camper.woodpile), Lying(chopper.rounds));
+        object Pile() => typeof(Camper).GetMethod("Pile", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(camper, null);
+        Set(camper, "<Cooking>k__BackingField", null);
+        typeof(Camper).GetMethod("TakeLog", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(camper, new[] { Pile() });
+        Save.Write(); Save.Continue();
+        Must(Lying(camper.woodpile) == logs, $"saved with a log in the hand: {Lying(camper.woodpile)} of {logs} on the pile");
+        Object.DestroyImmediate(Of<Transform>(camper, "log").gameObject);
+        chopper.Use(Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Block));
+        Save.Write(); Save.Continue();
+        Must(chopper.Busy && Lying(chopper.rounds) == rounds, $"saved with a round on the block: {Lying(chopper.rounds)} of {rounds} beside it");
+        // Split, the halves on the ground, then on their way to a pile with room for them.
+        for (int i = 0; i < 4; i++) ((Transform)Pile()).gameObject.SetActive(false);
+        logs = Lying(camper.woodpile); rounds = Lying(chopper.rounds);
+        Set(chopper, "power", 1f); Set(chopper, "miss", 0f); Call(chopper, "Hit");
+        Must(!chopper.Busy, "split");
+        Save.Write(); Save.Continue();
+        Must(Lying(camper.woodpile) == logs + 2, $"saved with the halves on the ground: {Lying(camper.woodpile)} on the pile, {logs} before the split");
+
+        // The insects' word crowded out of the queue comes again while the cloud is still there.
+        var midges = life.Get<Midges>();
+        Save.Clock = () => 42.5;
+        Hint.First("notebook");
+        void Swarm() { Of<Vector3[]>(midges, "middle")[0] = cam.transform.position + cam.transform.forward * 5; Of<float[]>(midges, "shown")[0] = 1; midges.Tick(dt); }
+        Swarm();
+        Must(Hint.Told("hatch"), $"a cloud of a hatch is told of ({Hatches.Now(42.5, Weather.Now.Rain)}, raining {Wildlife.Raining})");
+        var free = typeof(Hint).GetField("free", BindingFlags.Static | BindingFlags.NonPublic);
+        free.SetValue(null, (float)free.GetValue(null) + 16);
+        Hint.Say("");
+        Call(said, "Update");
+        Must(!Hint.Told("hatch"), "nobody could read it for 15 s: dropped");
+        Swarm();
+        Must(Hint.Told("hatch"), "and offered again with the same cloud there");
+
+        // The first sight of the lake, with nothing in the hands: N does not claim there is something.
+        var bare = new GameObject("Frame"); bare.SetActive(false);
+        var frame = bare.AddComponent<Frame>();
+        var walker = player.GetComponent<Walker>();
+        frame.player = player; Set(frame, "walker", walker);
+        Hint.Say("");
+        var sight = (System.Collections.IEnumerator)typeof(Frame).GetMethod("FirstSight", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(frame, null);
+        sight.MoveNext();
+        Must(walker.HandsFull, "the first sight has begun");
+        bool Opens() => (bool)typeof(Journal).GetMethod("Free", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(journal, null);
+        Must(!Opens() && Note() == "", $"N at the first sight: \"{Note()}\"");
+        player.transform.position += Vector3.right * 3;
+        sight.MoveNext();
+        walker.HandsFull = true;
+        Must(!Opens() && Note() != "", $"N later with something in the hands: \"{Note()}\"");
+        walker.HandsFull = false;
         Debug.Log(wrong == 0 ? "PATHS OK" : $"PATHS WRONG {wrong}");
     });
 

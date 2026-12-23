@@ -62,17 +62,19 @@ public static partial class TackleCheck
     }
 
     // One kind of strip a run, two sheets each: the edit mode's memory is only freed between runs.
-    public static void RodCast() => Run("rods-cast", 12, () =>
+    public static void RodCast() => Cast(Tackle.Float);
+    public static void RodCastLure() => Cast(Tackle.Lure);
+    static void Cast(Tackle way) => Run("rods-cast", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
         // The float: held back, let go, the follow through and the float landing. Every 0.15 s.
-        angler.TakeUp(Tackle.Float, true);
+        angler.TakeUp(way, true);
         for (int i = 0; i < 150; i++) Step();
         var (sideAt, lookAt) = SideOf();
         int frame = 0;
         angler.Hold = true;
-        Pair("float-cast", 0.15f, () => { if (++frame == 57) angler.Hold = false; Step(); }, sideAt, lookAt); // drawn 0.95 s, then 0.8 s of the throw
+        Pair($"{way.ToString().ToLower()}-cast", 0.15f, () => { if (++frame == 57) angler.Hold = false; Step(); }, sideAt, lookAt); // drawn 0.95 s, then 0.8 s of the throw
         angler.Hold = false;
     });
 
@@ -176,12 +178,14 @@ public static partial class TackleCheck
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);
     public static void RodFloatCasts() => Measure(true, false, false);
+    public static void RodLureCasts() { lureCasts = true; Measure(true, false, false); }
+    static bool lureCasts;
 
     static void Measure(bool floats, bool flies, bool fights) => Run("rodmeasures", 12, () =>
     {
         var shore = Shore();
         // The float cast: four holds, three ways out, how far from the feet it lands.
-        angler.TakeUp(Tackle.Float, true);
+        var thrown = lureCasts ? Tackle.Lure : Tackle.Float;
         foreach (float hold in floats ? new[] { 0.1f, 0.4f, 0.8f, 1.3f } : new float[0])
         {
             float sum = 0; int n = 0;
@@ -190,7 +194,7 @@ public static partial class TackleCheck
                 UnityEngine.Random.InitState(5);
                 var way = Quaternion.Euler(0, turn, 0) * Vector3.left;
                 Stand(shore + new Vector3(1.5f, 0, 0), shore + way * 12 + Vector3.up * 1.5f);
-                angler.TakeUp(Tackle.Float, true);
+                angler.TakeUp(thrown, true);
                 for (int i = 0; i < 120; i++) Step();
                 angler.Hold = true;
                 for (float t = 0; t < hold; t += 1 / 60f) Step();
@@ -199,7 +203,7 @@ public static partial class TackleCheck
                 var p = angler.Sim.FloatPosition - player.transform.position;
                 sum += new Vector2(p.x, p.z).magnitude; n++;
             }
-            Debug.Log($"RODS float cast held {hold:0.0} s: lands {sum / n:0.00} m out");
+            Debug.Log($"RODS {thrown} cast held {hold:0.0} s: lands {sum / n:0.00} m out");
         }
         // The fly cast as Newcomer makes it, at the camp shore three ways out: how much line, how far the fly.
         foreach (float turn in flies ? new[] { -20f, 0, 20 } : new float[0])
@@ -390,11 +394,13 @@ public static partial class TackleCheck
     /// The float rod with its 15 g rig drawn back for 0.8 s and thrown: each 0.05 s how far the upper third lags behind the butt's line (degrees),
     /// the whole bend, and how fast the butt turns; after the throw when the tip is within 8 degrees of straight for good. Numbers only.
     /// Tools/unity.sh TackleCheck.RodDraw "RODS MEASURED"
-    public static void RodDraw() => Run("roddraw", 12, () =>
+    public static void RodDraw() => Draw(Tackle.Float);
+    public static void RodDrawLure() => Draw(Tackle.Lure);
+    static void Draw(Tackle way) => Run("roddraw", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
-        angler.TakeUp(Tackle.Float, true);
+        angler.TakeUp(way, true);
         for (int i = 0; i < 150; i++) Step();
         var beam = Of<RodBeam>(angler, "beam");
         int n = RodBeam.Nodes;
@@ -414,7 +420,7 @@ public static partial class TackleCheck
             if (released >= 0) { if (whole > 8) straightAt = -1; else if (straightAt < 0) straightAt = t - released; }
             if (Mathf.Repeat(t, 0.05f) < 1 / 60f) rows.Append($"\n  {t:0.00} s{(angler.Hold ? " back" : "")}: upper third {third:0} deg, tip against the butt {whole:0} deg, the butt turning {turn:0} deg/s, tip {Vector3.Dot(beam.Tip - angler.Rod.position, Vector3.up):0.00} m up, line {angler.Sim.Tension:0.00} N, line out {angler.Sim.LineLength:0.0} m");
         }
-        Debug.Log($"RODS draw: drawn back 0.8 s, the upper third lagged at most {most:0} deg (the tip against the butt {mostAll:0}), the line pulling up to {pullMost:0.00} N; after the throw straight within 8 deg for good after {straightAt:0.00} s" + rows);
+        Debug.Log($"RODS draw {way}: drawn back 0.8 s, the upper third lagged at most {most:0} deg (the tip against the butt {mostAll:0}), the line pulling up to {pullMost:0.00} N; after the throw straight within 8 deg for good after {straightAt:0.00} s" + rows);
         Debug.Log("RODS MEASURED");
     });
 }

@@ -423,7 +423,7 @@ public partial class Angler : MonoBehaviour
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
-        if (flickFor > 0) { float part = Mathf.Min(dt, flickFor); swingSpeed += flick * part / 0.2f; flickFor -= part; }
+        if (flickFor > 0) { float part = Mathf.Min(dt, flickFor); swingSpeed += flick * part / flickOver; flickFor -= part; }
         // The arm: draws the rod back while loading, whips it forward on release, and settles.
         float rest = load > 0 ? -70 * Mathf.SmoothStep(0, 1, load / FullLoad) : Sim.Fish == FishState.Hooked ? -6 : -34 * sunk;
         for (float left = dt; left > 0; left -= 0.004f)
@@ -441,7 +441,8 @@ public partial class Angler : MonoBehaviour
             thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)));
             // A soft sweep forward, under half a second (reference-rods.md), given over 0.2 s: thrown at once, the butt went from rest to 450 degrees a
             // second in a frame and the blank bent over by 80 and hung so after the stop.
-            (flick, flickFor) = (Way == Tackle.Float ? 520 : 900) * Mathf.Max(power, 0.2f) is var push ? (push, 0.2f) : default;
+            // The spinning rod's flick is short and hard: it loads the stiffer blank deeper and it snaps back straight sooner.
+            (flick, flickFor, flickOver) = (Way == Tackle.Float ? 520 : 900) * Mathf.Max(power, 0.2f) is var push ? (push, Way == Tackle.Lure ? 0.07f : 0.2f, Way == Tackle.Lure ? 0.07f : 0.2f) : default;
             if (power > 0) castArm.Throw();
             if (thrown) { Threw?.Invoke(power); Hint.Done("cast"); } // a cast made needs no telling how
         }
@@ -467,6 +468,9 @@ public partial class Angler : MonoBehaviour
         bool flown = beamFlown; // carried through the fly cast already, step by step with the line (FlyTick)
         beamFlown = false;
         if (!flown) beam.Hold(rod.position, rod.rotation);
+        // Through the first tenth of the forward throw it is still at the tip, loading the blank, before the line runs out after it.
+        bool atTip = Sim.Fish == FishState.None && Way != Tackle.Fly && (!thrown || follow > FollowThrough - 0.1f && !splashed);
+        beam.Carried = atTip ? Way == Tackle.Lure ? (Wooden ? 0.008f : 0.014f) : Ledger ? 0.03f : 0.015f : 0;
         var toward = Flying ? cast.Points[cast.Count - 1] - tip : Sim.Line.Length > 1 ? Sim.Line[1] - Sim.Line[0] : Vector3.zero;
         float newtons = Flying ? cast.Tension : Sim.Line.Length > 1 ? Mathf.Min(Sim.Tension, 25) : 0;
         // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
@@ -481,7 +485,10 @@ public partial class Angler : MonoBehaviour
         // Only a line held at its far end (a fish, the float or lead lying out) is a spring the tip pulls against within the frame: a rig hanging
         // from the tip or flying moves with it, and held as fixed its stiffness (130 N per metre on half a metre of line) drew the blank over
         // by 45 degrees as the rod was drawn back for a cast.
-        else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // a 15 g rig swung pulls some 0.4 N; the stiff half metre of line jerked to 4
+        // A rig hanging at the tip before the cast goes with the tip, as mass on it (RodBeam.Carried): its weight and its pull as the rod is swung
+        // come from that, not from the stiff half metre of line, which jerked to 4 N and drew the blank over by 45 degrees.
+        else if (Sim.Fish == FishState.None && beam.Carried > 0) beam.Line(0, toward);
+        else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else beam.Line(newtons, Sim.Line[1], FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength));
         // Knocks given by the rest of the code (a bump, a take, the blade beating) as a speed at the tip.
@@ -770,7 +777,7 @@ public partial class Angler : MonoBehaviour
 
     RodBeam beam;
     bool beamFlown;
-    float flick, flickFor; // the forward throw's push, still to give
+    float flick, flickFor, flickOver; // the forward throw's push, still to give, over how long
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
     float lowered2;  // 0 to 1: the rod down and level while a fish runs

@@ -259,7 +259,9 @@ public class Campfire : MonoBehaviour
         bool grilling = clock < grillUntil;
         glow.colorTemperature = grilling ? 1850 : Mathf.Lerp(1900, 2200, flames); // embers and flame; while grilling the coals give the light
         Lit = candela;
-        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
+        var pot = Shader.GetGlobalVector(HungPotId);
+        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Mathf.Min(grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker, pot.w > 0 ? transform.InverseTransformPoint(pot).y - 0.12f : 99), breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -282,7 +284,7 @@ public class Campfire : MonoBehaviour
         {
             bool showing = clock < showUntil && candela > 2;
             if (cook.enabled != showing) cook.enabled = showing;
-            cook.intensity = candela * 0.3f; // against flames the eye is set for, or the food stays a dark shape before them
+            cook.intensity = candela * (showMirror ? 0.06f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
             // Small over water, so that it mirrors as a glint and not as a white disc filling the pot.
             if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data)) { shownMirror = showMirror; data.shapeRadius = showMirror ? 0.015f : 0.15f; }
@@ -305,6 +307,7 @@ public class Campfire : MonoBehaviour
     }
 
     float showUntil, grillUntil;
+    static readonly int HungPotId = Shader.PropertyToID("_HungPot");
 
     /// Something roasts before the fire this frame (Camper): the flames are drawn low then, and the light comes from the coals.
     public void Grill() => grillUntil = clock + 0.2f;

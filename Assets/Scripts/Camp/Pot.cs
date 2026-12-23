@@ -35,7 +35,9 @@ public class Pot : MonoBehaviour
     MaterialPropertyBlock block;
     Transform camp, eye;
     Pose stood, from;
-    Vector4 shownBroth = -Vector4.one, shownBoil; // never set yet: clear water (all 0) must be sent too, or the broth stays the material's white
+    Vector4 shownBroth = -Vector4.one, shownBoil;
+    Vector4 shownHung = -Vector4.one;
+    static readonly int HungPotId = Shader.PropertyToID("_HungPot"); // never set yet: clear water (all 0) must be sent too, or the broth stays the material's white
     float moving = 1, spin, turned, steaming, sound, bailTurn = 104, height, shownLevel = -1;
     int notch = 3, shownPieces = -1;
     Collider solid;
@@ -138,6 +140,9 @@ public class Pot : MonoBehaviour
 
         Pass(dt);
         Show(dt);
+        // Where the smoke must go round it (Smoke.shader); set only when it moves.
+        var hungAt = Hung ? new Vector4(transform.position.x, transform.position.y + 0.06f, transform.position.z, 0.13f) : Vector4.zero;
+        if ((hungAt - shownHung).sqrMagnitude > 1e-4f) Shader.SetGlobalVector(HungPotId, shownHung = hungAt);
     }
 
     /// Time going by for what is in it, seen or not.

@@ -75,6 +75,14 @@ public static partial class HandsCheck
         camper.GiveFish(0.4f); Play(0.2f);
         Steps("꼬치 굽기", 0.6f, 3, () => Play(0.001f, use: true));
         Look("꼬치 돌리기", () => Play(0.7f, hold: true));
+        Play(8);
+        var toFire = Hearth - cam.transform.position;
+        for (int i = 1; i < 7; i++)
+        {
+            int k = i;
+            Look($"불에서 돌아서기 {k * 0.2f:0.0}초", () => { CampLifeCheck.Look(cam.transform.position + Quaternion.Euler(0, Mathf.Min(k, 5) * 28, 0) * new Vector3(toFire.x, -0.3f * k / 5, toFire.z)); Play(0.2f); });
+        }
+        Steps("꼬치 먹기", 0.5f, 4, () => Play(0.001f, use: true));
         Camp();
         CampLifeCheck.Burn();
         var stone = player.GetComponent<HotStone>();

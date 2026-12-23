@@ -137,6 +137,7 @@ public class Frame : MonoBehaviour
             p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
             // Nothing underfoot any more: one would fall to death at every waking, for ever when it is the camp.
             if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, 0.5f + ClimbSim.StumbleDrop, ~0, QueryTriggerInteraction.Ignore)) p.y = ground.SampleHeight(p) + ground.transform.position.y;
+            if (p.y < WaterLevel.Still(p) - 1.5f) return safe.position; // the bed of the lake, deeper than one can wade
             return Walker.Free(p); // or a boulder lies there now
         }
         body.enabled = false; // it would undo the move, and stand in the way of Free

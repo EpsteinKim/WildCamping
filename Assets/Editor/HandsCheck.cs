@@ -66,7 +66,9 @@ public static class HandsCheck
         angler.bot = true;
         Object.FindAnyObjectByType<Wildlife>().Begin();
         Call(angler, "Start");
+        if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
+        Dress();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
         foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
         camper.Begin();
@@ -78,6 +80,27 @@ public static class HandsCheck
         Physics.SyncTransforms();
         Step(1.5f);
         look();
+    }
+
+    static bool made;
+
+    /// The arms and rods of the art folders, however old the saved scene is. Until Angler lays the new rods itself they are put into its hands here, straight.
+    static void Dress()
+    {
+        foreach (var old in angler.Rod.GetComponentsInChildren<RodModel>()) Object.DestroyImmediate(old.gameObject);
+        foreach (var r in angler.Rod.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+        var rod = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{angler.Way.ToString().ToLower()}.prefab"), angler.Rod);
+        rod.transform.SetLocalPositionAndRotation(default, Quaternion.identity);
+        rod.Lay(z => new Vector3(0, 0, z));
+        if (angler.Way == Tackle.Fly) { Set(angler, "flySpool", rod.crank); Set(angler, "flyKnob", rod.knob); }
+        else { Set(angler, "crank", rod.crank); Set(angler, "rotor", rod.rotor); Set(angler, "knob", rod.knob); }
+    }
+
+    static void Take(Tackle way)
+    {
+        if (way == Tackle.Float) return;
+        angler.TakeUp(way, true);
+        Dress();
     }
 
     static void Step(float seconds)
@@ -165,7 +188,7 @@ public static class HandsCheck
 
     static readonly Vector3 Left = new(-0.35f, 0.08f, -0.05f), Above = new(0.02f, 0.34f, -0.12f), Right = new(0.35f, 0.08f, -0.05f), Front = new(-0.12f, 0.03f, 0.36f);
 
-    /// Each rod of RodBuilder in the hands, before the eye at rest and close: at eleven, at seven in the evening, and by the lantern at night. The arms are made anew first.
+    /// Each rod of RodBuilder in the hands, before the eye at rest and close: at eleven, at seven in the evening, and by the lantern at night.
     static void Held()
     {
         foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })
@@ -173,17 +196,8 @@ public static class HandsCheck
             (Wide, High) = (1280, 720);
             Run(() =>
             {
-                (hands.left, hands.right) = (BodyBuilder.ArmPrefab("arm_L", -1), BodyBuilder.ArmPrefab("arm_R", 1));
-                foreach (var a in Of<Arm[]>(hands, "arms")) Object.DestroyImmediate(a.gameObject);
-                hands.Setup();
-                if (way != Tackle.Float) angler.TakeUp(way, true);
-                Step(1);
-                foreach (var r in angler.Rod.GetComponentsInChildren<Renderer>()) r.enabled = false;
-                var rod = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{name}.prefab"), angler.Rod);
-                rod.transform.SetLocalPositionAndRotation(default, Quaternion.identity);
-                rod.Lay(z => new Vector3(0, 0, z));
-                Set(angler, way == Tackle.Fly ? "flyKnob" : "knob", rod.knob);
-                Step(0.5f);
+                Take(way);
+                Step(1.5f);
                 foreach (float hour in new[] { 11f, 19f, 23.5f })
                 {
                     Object.FindAnyObjectByType<Day>().Show(hour);
@@ -224,7 +238,7 @@ public static class HandsCheck
 
     static void Fly() => Run(() =>
     {
-        angler.TakeUp(Tackle.Fly, true);
+        Take(Tackle.Fly);
         Step(1.5f);
         Seen(); Near(Wrist(1), Left); Near(Wrist(0), Left); Near(Wrist(0));
         for (int stroke = 0; stroke < 3; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.12f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } Step(0.6f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } }
@@ -253,7 +267,7 @@ public static class HandsCheck
                 Look();
             }
         }
-        if (way != Tackle.Float) angler.TakeUp(way, true);
+        Take(way);
         Step(1.5f);
         Look();
         if (way == Tackle.Fly)
@@ -475,7 +489,7 @@ public static class HandsCheck
         Watch("rod", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
         angler.Tie(true);
         Watch("lure", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
-        angler.TakeUp(Tackle.Fly, true);
+        Take(Tackle.Fly);
         Step(1.5f);
         Set(angler, "fitting", 0.55f); angler.Tie(2);
         Watch("fly-box", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);

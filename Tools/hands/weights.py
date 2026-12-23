@@ -1,5 +1,5 @@
 import os,sys
-import bpy,sys,numpy as np,math
+import bpy,os,sys,numpy as np,math
 S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); import rig; from rig import *
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 bpy.ops.wm.open_mainfile(filepath=S+'/out/s1.blend'); hand,fine,a=(bpy.data.objects[k] for k in ('skin','fine','arm'))

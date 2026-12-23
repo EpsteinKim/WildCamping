@@ -42,13 +42,14 @@ public class Pot : MonoBehaviour
     void Start()
     {
         Begin();
+        var first = stood;
         Save.Part("pot", () => new State { sim = Sim, hung = Hung, notch = notch, at = stood.position, turn = stood.rotation, white = White }, s =>
         {
             Sim = s.sim ?? new();
             White = s.white;
             notch = Mathf.Clamp(s.notch, 0, Notches - 1);
             shownPieces = -1;
-            stood = new Pose(s.at, s.turn);
+            stood = Camper.Within(s.at) ? new Pose(s.at, s.turn) : first;
             if (s.hung) Hang(); else Stand(stood);
             moving = 1;
             Place();

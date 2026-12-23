@@ -77,9 +77,7 @@ public static class CampBuilder
         var cast = shade.GetComponent<MeshRenderer>();
         cast.sharedMaterials = from.sharedMaterials;
         cast.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-        var follow = shade.AddComponent<ClothShade>();
-        follow.day = Object.FindAnyObjectByType<Day>();
-        return follow;
+        return shade.AddComponent<ClothShade>();
     }
 
     /// Turns a bed to the ground under all of it and lifts it until nothing comes through its mat.

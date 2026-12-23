@@ -29,7 +29,8 @@ public class FlyLine
     public float Straight => Vector3.Distance(origin + tip, Points[0]) / Length;
     /// The back cast has unrolled: the line lies out straight behind. The moment to come forward. (Straight alone was high already as the
     /// back cast began, the line still lying out in front.)
-    public bool Ripe => Casting && Back && Straight > 0.8f && Vector3.Dot(at[0] - tip, heading) > 0.5f * Length;
+    /// With the fly hanging at the tip when the back cast began there is no heading (Turn): then behind is away from where the caster looks.
+    public bool Ripe => Casting && Back && Straight > 0.8f && Vector3.Dot(at[0] - tip, heading != Vector3.zero ? heading : -new Vector3(Aim.x, 0, Aim.z).normalized) > 0.5f * Length;
     public bool Wet => Points[0].y < Water[0] + 0.03f;
     /// The caster: no line passes through this upright post.
     public Vector3 Body { get; set; }

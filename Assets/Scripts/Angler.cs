@@ -447,6 +447,9 @@ public partial class Angler : MonoBehaviour
         // stood in the view like a pole. Up again at once as a cast begins.
         bool resting = Way == Tackle.Fly && Flying && cast != null && !cast.Casting && cast.Wet;
         lowered = Mathf.MoveTowards(lowered, resting ? 1 : 0, dt / (resting ? 0.8f : 0.15f));
+        // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
+        // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
+        lowered2 = Mathf.MoveTowards(lowered2, Mathf.Clamp01(running / 0.6f), dt / (running > 0.3f ? 0.6f : 1.5f));
         var straight = PoseRod(swing);
         // The blank is a beam the hand carries by the grip and the line pulls through the guides (RodBeam): it loads on a swing, bends deep with a fish, springs back.
         var beam = Beam();
@@ -716,7 +719,7 @@ public partial class Angler : MonoBehaviour
         // With a fish on the rod goes up and out to the side, as anglers hold it to let the blank work: the line then leaves it at an angle and
         // its bend is seen across the view, not end on along the line.
         // It goes over from the right to the left and back, some five seconds a side, and lies low and level while the fish runs (reference-rods.md).
-        float up = Mathf.SmoothStep(0, 1, fightHold), side = Mathf.Sin(clock * Mathf.PI / 5) * up, low = Mathf.Clamp01(running / 0.6f) * up;
+        float up = Mathf.SmoothStep(0, 1, fightHold), side = Mathf.Sin(clock * Mathf.PI / 5) * up, low = Mathf.SmoothStep(0, 1, lowered2) * up;
         at += new Vector3(0.06f * side, 0.07f * (up - low), 0);
         rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle - 18 * up + 30 * low + 14 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side + Drift(4) * 1.6f, -12 * side));
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
@@ -748,6 +751,7 @@ public partial class Angler : MonoBehaviour
     bool beamFlown;
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
+    float lowered2;  // 0 to 1: the rod down and level while a fish runs
     Tackle beamFor;
     float beamLength;
 

@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -162,6 +162,10 @@ public static class HandsCheck
     static readonly Vector3 Left = new(-0.35f, 0.08f, -0.05f), Above = new(0.02f, 0.34f, -0.12f), Right = new(0.35f, 0.08f, -0.05f), Front = new(-0.12f, 0.03f, 0.36f);
 
     /// Each rod of RodBuilder in the hands, before the eye at rest and close: at eleven, at seven in the evening, and by the lantern at night.
+    /// The other checks that judge the hands, for one run of Unity: Places Climb.
+    static void Places() => LandingCheck.HandsPlaces();
+    static void Climb() => ClimbBuilder.Check();
+
     static void Held()
     {
         foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })
@@ -186,7 +190,9 @@ public static class HandsCheck
                         Call(lantern, "Light", true);
                     }
                     cam.targetTexture = rt;
-                    BodyCheck.Render(cam, 60); // the sky's light and the eye follow the hour
+                    // The sky's light comes back from the graphics card some frames later, and the eye follows it.
+                    for (int i = 0; i < 6; i++) { BodyCheck.Render(cam, 10); AsyncGPUReadback.WaitAllRequests(); }
+                    if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
                     Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
                 }
                 Sheet("held_" + name);

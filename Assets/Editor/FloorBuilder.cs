@@ -24,7 +24,10 @@ public static class FloorBuilder
         floor.SetColor("_BaseColor", new Color(0.7f, 0.665f, 0.59f));
         Lie(floor);
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
-        needles.SetColor("_BaseColor", new Color(0.62f, 0.66f, 0.62f)); // young firs in the shade are no brighter than the boughs above
+        needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
+        needles.SetFloat("_DoubleSidedNormalMode", 2); // lit from above on either side: the backs of upright cards were black bars
+        needles.SetVector("_DoubleSidedConstants", new Vector4(1, 1, 1, 0));
+        needles.SetColor("_BaseColor", new Color(0.5f, 0.53f, 0.46f)); // young firs in the shade are no brighter than the boughs above
         var shrub = Forest.Soft("shrub", "Assets/Art/Camp/bilberry");
         shrub.SetFloat("_Smoothness", 0);
         shrub.SetColor("_BaseColor", new Color(0.5f, 0.42f, 0.31f));

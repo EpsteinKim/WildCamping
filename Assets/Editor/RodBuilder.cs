@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object = UnityEngine.Object;
+
+/// Puts the rods of Tools/make_rods.py together as prefabs: Assets/Art/Rods/rod_float, rod_lure and rod_fly, each with a RodModel.
+public static class RodBuilder
+{
+    const string Art = "Assets/Art/Rods/";
+    public static readonly string[] Ways = { "float", "lure", "fly" };
+
+    [Serializable] class Part { public string name, parent; public Vector3 at; public bool mesh; }
+    [Serializable] class Plan { public float length, free; public Part[] parts; public Vector3[] guides; public float[] radii; }
+
+    /// Float, lure, fly.
+    public static RodModel[] Make()
+    {
+        var rods = Ways.Select(Make).ToArray();
+        AssetDatabase.SaveAssets();
+        Debug.Log("RODS MADE");
+        return rods;
+    }
+    public static void Only() => Make();
+
+    static RodModel Make(string way)
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath($"{Art}rod_{way}.fbx");
+        (importer.importAnimation, importer.bakeAxisConversion, importer.isReadable, importer.materialImportMode, importer.importNormals, importer.importTangents)
+            = (false, false, true, ModelImporterMaterialImportMode.ImportViaMaterialDescription, ModelImporterNormals.Import, ModelImporterTangents.CalculateMikk);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}rod_{way}.fbx").transform;
+        var plan = JsonUtility.FromJson<Plan>(File.ReadAllText($"{Art}rod_{way}.json"));
+        var looks = Looks(way);
+        var root = new GameObject("rod_" + way);
+        var rod = root.AddComponent<RodModel>();
+        (rod.length, rod.free, rod.radii) = (plan.length, plan.free, plan.radii);
+
+        rod.places = Enumerable.Range(0, RodModel.Bones).Select(i => RodModel.Place(i, plan.free, plan.length)).ToArray();
+        Transform New(string name, Transform parent, Vector3 at) { var t = new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = at; return t; }
+        rod.bones = rod.places.Select((z, i) => New($"bone_{i:00}", root.transform, new Vector3(0, 0, z))).ToArray();
+        rod.fat = rod.bones.Select(b => New("fat", b, default)).ToArray();
+        rod.rings = plan.guides;
+        rod.guides = plan.guides.Select((g, i) => New($"guide_{i:00}", root.transform, g)).ToArray();
+
+        var made = new Dictionary<string, Transform> { [""] = root.transform };
+        var near = new List<Renderer>(); var far = new List<Renderer>();
+        Material[] Dressed(Renderer r) => r.sharedMaterials.Select(m => looks[m.name]).ToArray();
+        foreach (var p in plan.parts.OrderBy(p => Depth(p)))
+        {
+            var t = made[p.name] = New(p.name, made[p.parent], p.at);
+            if (!p.mesh) continue;
+            var from = model.Find(p.name);
+            var mesh = from.GetComponent<MeshFilter>().sharedMesh;
+            if (p.name is "blank" or "guides")
+            {
+                var skin = t.gameObject.AddComponent<SkinnedMeshRenderer>();
+                skin.sharedMesh = Skinned(mesh, plan, $"{Art}rod_{way}_{p.name}.asset", rod.places);
+                (skin.bones, skin.rootBone, skin.sharedMaterials) = (p.name == "blank" ? rod.fat : rod.bones, root.transform, Dressed(from.GetComponent<Renderer>()));
+                skin.localBounds = new Bounds(new Vector3(0, 0, plan.length / 2), Vector3.one * plan.length * 1.6f);
+                (skin.quality, skin.updateWhenOffscreen) = (SkinQuality.Bone4, false);
+                if (p.name == "guides") skin.shadowCastingMode = ShadowCastingMode.Off; // wires of half a millimetre
+                continue;
+            }
+            Renderer Draw(Transform on, Transform source)
+            {
+                on.gameObject.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+                var r = on.gameObject.AddComponent<MeshRenderer>();
+                r.sharedMaterials = Dressed(source.GetComponent<Renderer>());
+                return r;
+            }
+            near.Add(Draw(t, from));
+            var less = Draw(New(p.name + "_far", t, default), model.Find(p.name + "_far"));
+            less.shadowCastingMode = ShadowCastingMode.Off;
+            far.Add(less);
+        }
+        int Depth(Part p) => p.parent == "" ? 0 : 1 + Depth(plan.parts.First(q => q.name == p.parent));
+        Transform At(string name) => made.GetValueOrDefault(name);
+        (rod.hold, rod.foot, rod.crank, rod.knob, rod.rotor, rod.bail, rod.spool, rod.roller, rod.keeper) = (At("hold"), At("foot"), At("crank"), At("knob"), At("rotor"), At("bail"), At("spool") ?? At("crank"), At("roller"), At("keeper"));
+
+        // A rod in its rest some steps away needs neither screws nor knurls.
+        var lod = root.AddComponent<LODGroup>();
+        lod.SetLODs(new[] { new LOD(0.16f, near.ToArray()), new LOD(0.004f, far.ToArray()) });
+        lod.RecalculateBounds();
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Art}rod_{way}.prefab").GetComponent<RodModel>();
+        Debug.Log($"ROD {way}: {near.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length) / 3} triangles near, {far.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length) / 3} far, blank and guides {root.GetComponentsInChildren<SkinnedMeshRenderer>().Sum(s => s.sharedMesh.triangles.Length) / 3}");
+        Object.DestroyImmediate(root);
+        return prefab;
+    }
+
+    /// The straight mesh hung on the bones. Its second uv is the z each vertex is carried by: a guide goes as one piece.
+    static Mesh Skinned(Mesh from, Plan plan, string path, float[] places)
+    {
+        var mesh = Object.Instantiate(from);
+        var by = new List<Vector2>();
+        from.GetUVs(1, by);
+        mesh.boneWeights = by.Select(u =>
+        {
+            var (i, w) = RodModel.Carried(u.x, plan.free, plan.length);
+            return new BoneWeight { boneIndex0 = i, boneIndex1 = i + 1, boneIndex2 = i + 2, boneIndex3 = i + 3, weight0 = w.x, weight1 = w.y, weight2 = w.z, weight3 = w.w };
+        }).ToArray();
+        mesh.bindposes = places.Select(z => Matrix4x4.Translate(new Vector3(0, 0, -z))).ToArray();
+        mesh.uv2 = null;
+        var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (!old) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
+        EditorUtility.CopySerialized(mesh, old);
+        Object.DestroyImmediate(mesh);
+        return old;
+    }
+
+    static Dictionary<string, Material> Looks(string way)
+    {
+        Material Lit(string name, Color colour, float metal, float smooth, float coat = 0, string d = null, string n = null, string m = null, float bump = 1)
+        {
+            string path = $"{Art}{name}.mat";
+            var x = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!x) AssetDatabase.CreateAsset(x = new Material(Shader.Find("HDRP/Lit")), path);
+            x.SetColor("_BaseColor", colour);
+            x.SetFloat("_Metallic", metal); x.SetFloat("_Smoothness", smooth); x.SetFloat("_CoatMask", coat);
+            if (d != null) x.SetTexture("_BaseColorMap", Picture(d, false, true));
+            if (n != null) { x.SetTexture("_NormalMap", Picture(n, true, false)); x.SetFloat("_NormalScale", bump); }
+            if (m != null) { x.SetTexture("_MaskMap", Picture(m, false, false)); x.SetFloat("_MetallicRemapMax", 1); x.SetFloat("_SmoothnessRemapMax", 1); x.SetFloat("_AORemapMin", 0.15f); }
+            MirrorBuilder.AfterWater(x);
+            return x;
+        }
+        // Each rod's own thread and bands, as whipped: bottle green and gold, black and copper, chestnut and silver.
+        var (thread, trim) = way switch { "float" => (new Color(0.05f, 0.13f, 0.09f), new Color(0.86f, 0.62f, 0.28f)), "lure" => (new Color(0.07f, 0.07f, 0.075f), new Color(0.75f, 0.36f, 0.2f)), _ => (new Color(0.3f, 0.12f, 0.05f), new Color(0.8f, 0.8f, 0.78f)) };
+        var blank = way switch { "float" => new Color(0.75f, 0.85f, 0.82f), "lure" => Color.white, _ => new Color(1, 0.6f, 0.32f) };
+        return new()
+        {
+            ["reel"] = Lit("reel_" + way, Color.white, 1, 1, 0, $"reel_{way}_d", $"reel_{way}_n", $"reel_{way}_m"), ["cork"] = Lit("cork", new Color(0.8f, 0.8f, 0.82f), 0, 1, 0, "cork_d", "cork_n", "cork_m"),
+            ["blank"] = Lit("blank_" + way, blank, 0, 0.62f, 1, "carbon_d", "carbon_n"), ["thread"] = Lit("thread_" + way, thread, 0, 0.55f, 1, "thread_d", "thread_n", null, 0.5f), ["trim"] = Lit("trim_" + way, trim, 1, 0.8f, 1),
+            ["frame"] = Lit("frame", new Color(0.33f, 0.33f, 0.34f), 1, 0.8f), ["insert"] = Lit("insert", new Color(0.18f, 0.18f, 0.2f), 0, 0.94f),
+        };
+    }
+
+    static Texture2D Picture(string name, bool normal, bool colour)
+    {
+        string path = $"{Art}{name}.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        (importer.textureType, importer.sRGBTexture, importer.maxTextureSize, importer.anisoLevel, importer.alphaIsTransparency, importer.textureCompression)
+            = (normal ? TextureImporterType.NormalMap : TextureImporterType.Default, colour, 2048, 8, false, TextureImporterCompression.CompressedHQ);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+}

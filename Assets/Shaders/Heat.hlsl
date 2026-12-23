@@ -234,6 +234,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= 1 - 0.25 * flankLine - 0.3 * whole * smoothstep(0.75, 0.95, at.z) * smoothstep(0.4, 0.9, max(brown, flank.y - 0.4));
     colour = lerp(colour, lerp(float3(0.33, 0.15, 0.04), float3(0.20, 0.11, 0.04) * (0.7 + 0.6 * lum), whole), smoothstep(lerp(0.6, 0.85, whole), lerp(1.25, 1.45, whole), brown + (speck - 0.5) * 0.25) * 0.85);
     colour = lerp(colour, lerp(float3(0.11, 0.04, 0.012), float3(0.09, 0.05, 0.025), whole), smoothstep(lerp(1.1, 1.3, whole), lerp(1.6, 1.6, whole), brown + (speck - 0.5) * 0.45) * 0.9); // a dark brown, never rust
+    // The skin's own picture shows through the roast: its lightness against a blurred one (a high mip of the same map) keeps eye, gill cover,
+    // mouth, spots and scales drawn in the gold and the brown, for any species, by its maps alone.
+    float own = dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb, 0.333) / max(0.02, dot(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 6).rgb, 0.333));
+    colour *= lerp(1, clamp(pow(own, 1.3), 0.5, 1.5), whole * smoothstep(0.2, 0.6, max(brown, flank.y - 0.4)));
     // Blisters: small dark raised spots in the browning skin.
     float blister = whole * smoothstep(0.78, 0.86, Grain(p * _Low.w * 9 + 2)) * smoothstep(0.5, 0.9, brown);
     colour *= 1 - 0.45 * blister;
@@ -247,7 +251,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, 0.8, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown)); // honey low on the flank, chestnut along the back
     // Where the browned skin has split along the flank the pale flesh shows.
     float split = whole * smoothstep(0.55, 0.9, brown) * (1 - smoothstep(1.5, 1.8, brown)) * smoothstep(0.9, 0.97, 1 - abs(frac(at.z * 4.5 + Grain(p * _Low.w * 3.1) * 1.4) - 0.5) * 2) * smoothstep(0.3, 0.6, Grain(p * _Low.w * 1.7 + 7));
-    colour = lerp(colour, float3(0.62, 0.52, 0.40), split * 0.3);
+    colour = lerp(colour, float3(0.62, 0.52, 0.40), split * 0.3 * (1 - whole)); // on a whole fish they looked like scratches in paint
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
     // and the heat lays a golden, then brown crust over that, not a flat colour.
     float fishCut = cutPiece * (1 - shroom);
@@ -287,7 +291,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.metallic = lerp(surfaceData.metallic, min(surfaceData.metallic, 0.35), whole);
 
     // Blisters as it browns.
-    float e = 0.02, rough = 0.5 * saturate(brown) * (1 + 0.8 * skinSide * fishCut) * (1 + whole * black * 1.2); // crisp skin blisters more than flesh, and char most
+    float e = 0.02, rough = 0.5 * saturate(brown) * (1 + 0.8 * skinSide * fishCut) * lerp(1, 0.35 + black * 1.5, whole); // a whole fish keeps its own scales in the normal; only char blisters hard // crisp skin blisters more than flesh, and char most
     float3 s = p * _Low.w * 9;
     float3 slope = float3(Grain(s + float3(e, 0, 0)), Grain(s + float3(0, e, 0)), Grain(s + float3(0, 0, e))) - Grain(s);
     surfaceData.normalWS = normalize(surfaceData.normalWS - TransformObjectToWorldDir(slope, false) * rough * 1.3 / max(length(TransformObjectToWorldDir(float3(0, 0, 1), false)), 1e-4));

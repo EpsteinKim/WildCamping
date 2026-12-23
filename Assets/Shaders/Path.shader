@@ -8,6 +8,9 @@ Shader "WildCamping/Path"
         [NoScaleOffset] _PebbleN("PebbleN", 2D) = "gray" {}
         [NoScaleOffset] _PebbleM("PebbleM", 2D) = "gray" {}
         [NoScaleOffset] _GrassD("GrassD", 2D) = "gray" {}
+        [NoScaleOffset] _NeedleD("NeedleD", 2D) = "gray" {}
+        [NoScaleOffset] _NeedleN("NeedleN", 2D) = "gray" {}
+        [NoScaleOffset] _NeedleM("NeedleM", 2D) = "gray" {}
         // Following set of parameters represent the parameters node inside the MaterialGraph.
         // They are use to fill a SurfaceData. With a MaterialGraph this should not exist.
 

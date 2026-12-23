@@ -116,6 +116,7 @@ public static class BodyBuilder
         (importer.materialImportMode, importer.importAnimation, importer.animationType) = (ModelImporterMaterialImportMode.None, false, ModelImporterAnimationType.Generic);
         (importer.avatarSetup, importer.skinWeights, importer.maxBonesPerVertex) = (ModelImporterAvatarSetup.NoAvatar, ModelImporterSkinWeights.Custom, 4);
         (importer.importBlendShapes, importer.importBlendShapeNormals) = (true, ModelImporterNormals.Calculate);
+        importer.normalSmoothingAngle = 180; // skin has no hard edges
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
 
         var skin = Lit(HandArt + "skin.mat");

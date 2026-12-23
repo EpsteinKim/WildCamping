@@ -4,7 +4,7 @@ import glob, re
 src = open(glob.glob('Library/PackageCache/com.unity.render-pipelines.high-definition@*/Runtime/Material/Lit/Lit.shader')[0]).read()
 first = src.index('SubShader'); second = src.index('SubShader\n', src.index('"FullScreenDebug"'))
 tail = src[src.index('FallBack', second):]
-for name, maps in (('Rock', ('GroundShape', 'RockD', 'RockN', 'RockM', 'CliffD', 'CliffN', 'CliffM')), ('Path', ('PebbleD', 'PebbleN', 'PebbleM', 'GrassD'))):
+for name, maps in (('Rock', ('GroundShape', 'RockD', 'RockN', 'RockM', 'CliffD', 'CliffN', 'CliffM')), ('Path', ('PebbleD', 'PebbleN', 'PebbleM', 'GrassD', 'NeedleD', 'NeedleN', 'NeedleM'))):
     body, n = re.subn(r'(#include "[^"]*/Lit/LitData\.hlsl")', rf'#define GetSurfaceAndBuiltinData LitSurface\n            \1\n            #undef GetSurfaceAndBuiltinData\n            #include "Assets/Shaders/{name}.hlsl"', src[first:second])
     head = src[:first].replace('Shader "HDRP/Lit"', f'Shader "WildCamping/{name}"', 1).replace('    Properties\n    {', '    Properties\n    {\n        [NoScaleOffset] _GroundNoise("Noise", 2D) = "gray" {}'
         + ''.join(f'\n        [NoScaleOffset] _{t}("{t}", 2D) = "gray" {{}}' for t in maps), 1)

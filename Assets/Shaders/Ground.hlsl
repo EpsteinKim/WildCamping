@@ -91,7 +91,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // Worn to the earth in places, and straw-coloured round them.
         float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + (looks[0].mask.b - 0.5) * 0.12);
         looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.45);
-        looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.88) * _DiffuseRemapScale0.rgb * lerp(float3(1.12, 1.04, 0.84), float3(0.72, 0.92, 0.66), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
+        looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.88) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
+        looks[0].colour *= lerp(float3(0.72, 0.74, 0.66), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
@@ -222,12 +223,14 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float far = smoothstep(80, 300, away);
     surface.albedo = lerp(surface.albedo, ByNight(surface.albedo), max(saturate(w[1]), far));
     surface.albedo *= lerp(1, float3(0.78, 1, 1.16), far * (1 - SkyShare())); // after sunset the blue sky alone lights a wall; HDRP's twilight is brown
+    float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // rock under a full moon stood as bright as its sky, on photographs two stops under it. Taken from what the moon itself lights: the sky's part gets it back below
+    surface.albedo *= moonlit;
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
     groundDull = 0.85 * saturate(w[1]) * (1 - wet); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
-    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), far); // under the firs, where needles lie
+    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), far) / moonlit; // under the firs, where needles lie
 #endif
 }
 #endif

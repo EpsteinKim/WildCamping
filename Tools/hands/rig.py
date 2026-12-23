@@ -1,4 +1,4 @@
-import os,sys
+import os,sys,json
 # The game's own arithmetic (Arm.cs, HandShape.Finger) in numpy, in game axes: x right, y back of the hand, z fingers.
 import numpy as np, math
 F=('thumb','index','middle','ring','little')
@@ -70,3 +70,12 @@ def straight(): return {n:(np.array(AIM[n],float),[0,0,0]) for n in F[1:]}|{'thu
 FORE,UPPER=.27,.3
 def middle(a,c,hint):
     l=c-a; d=np.clip(np.linalg.norm(l),1e-3,FORE+UPPER-1e-3); l=unit(l); k=(UPPER**2-FORE**2+d*d)/(2*d); h=hint-l*(hint@l); return a+l*k+unit(h)*math.sqrt(max(0,UPPER**2-k*k))
+
+def stiff(o):
+    """The closed hand's shapes keep each nail and its bed as they are: moved as one piece, the skin beside it no longer slides over the nail. Nails from an earlier `bakes`."""
+    f=os.environ['HANDS_WORK']+'/out/nail.json'
+    if not os.path.exists(f): print('NO nail.json: run bakes, then close again'); return
+    for n,(c,u) in json.load(open(f)).items():
+        r=back(o['v'])-np.array(c); d=np.linalg.norm(r,axis=1); m=d<.0085; s=o[f'S_{n}_0']; a=o['v'][m]; b=a+s[m]; ca,cb=a.mean(0),b.mean(0)
+        U,_,V=np.linalg.svd((a-ca).T@(b-cb)); Q=V.T@np.diag((1,1,np.sign(np.linalg.det(V.T@U.T))))@U.T
+        t=np.clip((.0150-d)/.0065,0,1); w=t*t*(3-2*t)*np.clip((r@np.array(u)+.007)/.004,0,1); o[f'S_{n}_0']=s+w[:,None]*((o['v']-ca)@Q.T+cb-o['v']-s)

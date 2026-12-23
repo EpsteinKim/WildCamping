@@ -17,7 +17,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Of the valley's grey stone: with all of the mountain's red it looked purple under the sky.
     surfaceData.baseColor = lerp(Grey(surfaceData.baseColor) * float3(1.03, 1, 0.95), surfaceData.baseColor, 0.25) * 1.25;
     // Pale crust and dark bed, each as large as a hand, made it flicker like snow on earth.
-    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, 0.55);
+    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, 0.42);
     surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 1, 0.5);
     // Water runs down in streaks, and moss keeps beside them.
     float3 n = normalize(input.tangentToWorld[2]);
@@ -25,7 +25,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float away = distance(p, _WorldSpaceCameraPos), fine = saturate((30 - away) / 15);
     float4 g = float4(0, 0, 0, 1);
     UNITY_BRANCH if (fine > 0) g = lerp(g, Speck(_Speck, 0.9, p, ddx(posInput.positionWS), ddy(posInput.positionWS), n), fine);
-    float moss = Overgrow(input.color.a * 0.8, streak + (g.w - 1) * 0.8, patch, surfaceData), wet = input.color.b * (1 - 0.7 * moss); // moss drinks the film up and does not shine
+    // Cushions lie on what looks up and in the corners; sheer rock stays bare.
+    float seat = max(smoothstep(0.12, 0.6, n.y * 0.5 + surfaceData.normalWS.y * 0.5 + (g.w - 1) * 0.15), smoothstep(0.4, 0.15, input.color.g) * 0.7);
+    // It is no carpet: worn off edges and in patches as wide as a stride, thick and yellow here, thin and brown there.
+    float gap = Cloud(p.xz / 3.1 + p.y / 4.7).g, age = Cloud(p.zx / 7.3 + p.y / 9).r;
+    float bare = smoothstep(0.55, 0.95, input.color.g + (gap - 0.5) * 0.7 + (g.w - 1) * 0.3) + smoothstep(0.44, 0.76, gap + (g.w - 1) * 0.5) * 0.9;
+    float moss = Overgrow(input.color.a * lerp(0.15, 0.85, seat) * (1 - 0.8 * saturate(bare)), streak + (g.w - 1) * 1.7, patch, surfaceData), rain = Wet(p) * saturate(0.95 + 0.8 * n.y), wet = max(input.color.b, rain * 0.75) * (1 - 0.7 * moss); // moss drinks the film up and does not shine
+    surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * lerp(float3(0.8, 0.66, 0.6), float3(1.35, 1.2, 0.9), age), moss);
     // It stands in cushions with dark gaps, not as a coat of paint.
     float3 slope = g.xyz * (0.5 + 2 * moss);
     surfaceData.normalWS = normalize(surfaceData.normalWS - (slope - surfaceData.normalWS * dot(surfaceData.normalWS, slope)));
@@ -33,9 +39,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Under a film of water the pale grains of the stone go dark with the rest.
     surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * 0.3 + float3(0.05, 0.046, 0.042), wet * 0.65);
     Drench(wet, streak, surfaceData);
+    // What stands or hangs over mirrors the valley and dark water, not the sky HDRP takes it for.
+    surfaceData.perceptualSmoothness *= lerp(1, 0.35, smoothstep(0.1, -0.35, n.y));
+    surfaceData.specularOcclusion = lerp(0.06, 0.4, smoothstep(0.1, 0.9, n.y)); // more of it drew every edge white, like frost
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // What the fall, the mist and the sunlit side opposite throw back, which the light of the open sky does not know.
     // The valley floor before it lies in the sun even while the wall has none.
+    // What hangs over sees only dark water and the ledge below it.
+    builtinData.bakeDiffuseLighting *= lerp(0.45, 1, smoothstep(-0.7, 0.05, surfaceData.normalWS.y)) * lerp(1, 0.6, Wet(p));
     builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.13 + 0.13 * _FallShade.y);
 #endif
 }

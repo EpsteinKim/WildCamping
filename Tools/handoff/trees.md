@@ -33,7 +33,7 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 
 ## Alders at the brook (2026-12-23)
 - `alder_a`, `alder_b`, `alder_c` (about 11, 9, 7 m, several stems from one root): `Forest.Tree("alder_a")` gives `Assets/World/alder_a_look.prefab`, with a collider `alder_a.prefab`. Made by `Tools/make_barks.py`, `make_sprays.py leafy`, `make_wood.py alder_a,alder_b,alder_c`, `make_fir_cards.py`; the source bush is Poly Haven searsia_lucida (~/Library/Caches/WildCampingWork/forest-art/src).
-- `StreamBuilder.Larches` still plants firs with pale needles; `TreeCheck.Eyes` swaps alders in for its pictures ("name hour larch 60 40": from 40 m at the 60th). When Larches plants alders itself, that loop goes.
+- `StreamBuilder.Alders` plants them; `TreeCheck.Eyes` looks at them by number ("name hour alder 60 40": from 40 m at the 60th). The sky's light on their leaves is no longer raised in `Wind.hlsl` but lowered from behind (`Forest.Thin`): they glowed at dusk and by night.
 - No free scan of an alder, willow or birch was found (Poly Haven, ambientCG).
 - `Tools/check_asset.py ... near` does not pass: far levels under 5 px/cm and the leaves' round normals are meant; 188 edges in LOD0's branches where decimation folds faces are not mended and cannot be seen.
 - Verdict of another agent after five rounds (photographs beside renders): 190 m passes, 6 m and 40 m fail. Oddest: clumps of leaves lit each for itself, black ones among bright ones; leaves lie on their cards in one direction, feathery outlines; bark black at noon and shining after sunset. Next to try: LOD0 with three times as many sprays of half the size (it has 11k triangles, the firs it replaces had 55k), then the bark's colour and smoothness. The stems need no other source.

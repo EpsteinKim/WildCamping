@@ -14,16 +14,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     DrySurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);
+    float away = distance(p, _WorldSpaceCameraPos), fine = saturate((30 - away) / 15), far = smoothstep(80, 300, away); // as Ground.hlsl
     // White water in front of it throws light back into the hollow.
     // Of the valley's grey stone: with all of the mountain's red it looked purple under the sky.
-    surfaceData.baseColor = lerp(Grey(surfaceData.baseColor) * float3(1.03, 1, 0.95), surfaceData.baseColor, 0.25) * 1.25;
+    surfaceData.baseColor = lerp(Grey(surfaceData.baseColor) * float3(1.03, 1, 0.95), surfaceData.baseColor, lerp(0.25, 0.8, far)) * 1.25;
     // Pale crust and dark bed, each as large as a hand, made it flicker like snow on earth.
-    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, 0.42);
+    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, lerp(0.42, 1, far)); // from afar these are the cracks and ledges of the mountain (Crag)
     surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 1, 0.5);
     // Water runs down in streaks, and moss keeps beside them.
     float3 n = normalize(input.tangentToWorld[2]);
     float streak = lerp(Cloud(float2((p.x + p.z * 0.8) / 23, p.y / 190)).r, Cloud(p.xz / 9).r, smoothstep(0.4, 0.75, n.y)), patch = Cloud(p.xz / 31 + p.y / 27).g * 0.55 + Cloud(float2(p.x + p.z * 0.8, p.y) / 5.3).r * 0.45;
-    float away = distance(p, _WorldSpaceCameraPos), fine = saturate((30 - away) / 15), far = smoothstep(80, 300, away); // as Ground.hlsl
     float4 g = float4(0, 0, 0, 1);
     UNITY_BRANCH if (fine > 0) g = lerp(g, Speck(_Speck, 0.9, p, ddx(posInput.positionWS), ddy(posInput.positionWS), n), fine);
     // Cushions lie on what looks up and in the corners; sheer rock stays bare.
@@ -43,7 +43,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // From the camp it is one with the mountain: as bright, and with the shape of its great pieces, not a smooth dark sign cut out of it.
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // by night as Ground.hlsl does with the mountain, or the wall stood pale in the dark
     surfaceData.baseColor = lerp(surfaceData.baseColor, ByNight(surfaceData.baseColor) * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * 1.4, far) * moonlit;
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.6 * far));
+    surfaceData.normalWS = normalize(surfaceData.normalWS + 0.6 * far * n);
     // What stands or hangs over mirrors the valley and dark water, not the sky HDRP takes it for.
     surfaceData.perceptualSmoothness *= lerp(1, 0.35, smoothstep(0.1, -0.35, n.y));
     surfaceData.specularOcclusion = lerp(0.06, 0.4, smoothstep(0.1, 0.9, n.y)); // more of it drew every edge white, like frost

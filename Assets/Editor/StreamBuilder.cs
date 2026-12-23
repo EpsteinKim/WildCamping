@@ -304,7 +304,7 @@ public static class StreamBuilder
         waterSkin.SetTexture("_StreamNoise", Ripples());
         // HDRP's mark for pixels that history must not smooth away (ExcludeFromTUAndAA, as in Fall.shader): otherwise foam leaves a row of its earlier places behind it.
         foreach (string mark in new[] { "_StencilRef", "_StencilWriteMask" }) waterSkin.SetFloat(mark, (int)waterSkin.GetFloat(mark) | 2);
-        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) wallSkin.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) wallSkin.SetTexture(map, ground.materialTemplate.GetTexture(map));
         wallSkin.SetTexture("_Speck", AssetDatabase.LoadAssetAtPath<Texture2D>(Cover + "boulder_grain.jpg")); // imported by Forest.Boulder
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) wallSkin.SetTexture($"_{layer}{map}", Picture($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));

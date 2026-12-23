@@ -1,5 +1,5 @@
 """Blender: game fish from photogrammetry scans (sources in CREDITS.md). Head towards -Y, back +Z, one metre long.
-blender --factory-startup -b -P Tools/make_fish.py -- <folder with the .glb scans> Assets/Art/Fish [trout minnow char catfish masu lenok mandarin carp crucian smelt taimen eel]"""
+Tools/blender.sh --factory-startup -b -P Tools/make_fish.py -- <folder with the .glb scans> Assets/Art/Fish [trout minnow char catfish masu lenok mandarin carp crucian smelt taimen eel]"""
 import bpy, sys, os, math
 import numpy as np
 
@@ -21,9 +21,9 @@ IRIS = {'trout': (.0158, .42, None), 'minnow': (.0208, .56, None), 'char': (.020
 THIN = {'eel': (.006, .1, .3)}
 # Fins without colour, which the scan's backdrop made black.
 CLEAR = {'smelt': ((.62, .62, .54), .8)}
-CALM = {'eel': (.0035, .0009), 'smelt': (.003, .0016)}
+CALM = {'crucian': (.0045, .003), 'eel': (.0035, .0009), 'smelt': (.003, .0016)}
 # How high the light and dark of the scan stand out as relief, in body lengths.
-RELIEF = {'carp': .0011, 'crucian': .0011, 'minnow': .0007, 'mandarin': .0004, 'catfish': 0, 'eel': 0, 'smelt': .0003}
+RELIEF = {'carp': .0006, 'crucian': .0006, 'minnow': .0007, 'mandarin': .0004, 'catfish': 0, 'eel': 0, 'smelt': .0003}
 scene = bpy.context.scene
 
 def coords(o):
@@ -61,7 +61,8 @@ def load(scan):
     bpy.ops.mesh.separate(type='LOOSE'); bpy.ops.object.mode_set(mode='OBJECT')  # the colour chart and crumbs
     parts = sorted((x for x in bpy.data.objects if x.type == 'MESH'), key=lambda x: -len(x.data.vertices))
     for x in parts[1:]: bpy.data.objects.remove(x)
-    o = parts[0]
+    o = parts[0]; n = len(o.data.polygons)
+    if n > 700000: only(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = 700000 / n; bpy.ops.object.modifier_apply(modifier='d')  # memory: two and a half million triangles took 9 GB further on
     p = coords(o); p = p - p.mean(0); _, _, axes = np.linalg.svd(p[::11], full_matrices=False)
     q = p @ axes.T  # length, height, width
     a, b = q[:, 0].min(), q[:, 0].max(); L = b - a
@@ -266,7 +267,8 @@ def sheet(q, skin, seed, px=.0006, step=.0085, fray=.0011):
     half = np.where(rim, 0, np.clip(.0004 + d * .045, 0, .0024)); base = level(V[:, 0], V[:, 1]); n = len(V)
     # What the cubic makes of the rim beyond the points it was fitted to stays within their range.
     base = np.clip(base, A[:, 2].min(), A[:, 2].max()); P = np.r_[np.c_[V, base + half], np.c_[V, base - half]] @ ax + c; low = np.where(rim, np.arange(n), np.arange(n) + n)
-    return P, [tuple(f) for f in F] + [tuple(int(low[i]) for i in f[::-1]) for f in F]
+    F = [tuple(f) for f in F] + [tuple(int(low[i]) for i in f[::-1]) for f in F]; own, back = np.unique(np.array(F), return_inverse=True)  # the rim is shared: its second points belong to no face
+    return P[own], [tuple(int(i) for i in f) for f in back.reshape(-1, 3)]
 
 def eyeball(tree, side, y, z, r, rings=7, round_=28):
     """The living eye: a low dome set into the skin. Its picture has a place of its own, (0,0)-(1,1) here, the snout at the left."""
@@ -468,10 +470,35 @@ def paint_catfish(c, p, used, shape):
     b = c * mix(np.ones_like(c), np.array((.90, .92, .70), np.float32), dark); b = mix(b, b * np.array((1.55, 1.50, 1.02), np.float32) + np.array((.035, .035, .0), np.float32), t * .55)
     return b * (1 - .28 * ramp(-cloud, .1, .9) * dark)[..., None], np.zeros(y.shape, np.float32)
 
+def scales(p, used, shape, along, rows, high, dark):
+    """Rows of overlapping scales, each a bright plate standing a little its own way, dark in the pocket behind the one before: the scans of dried fish keep only
+    pale rims of them. Returns their share of the skin, a factor for its colour, one for its silver, and the normal in the space of the picture."""
+    cs, lo, hi, _ = shape; y = p[..., 1]; tall = np.interp(y, cs, hi - lo); up = np.clip((p[..., 2] - np.interp(y, cs, lo)) / tall, 0, 1)
+    a = np.linspace(0, np.pi, 200); wide = np.ptp(p[..., 0][used]) / (hi - lo).max(); arc = np.cumsum(np.hypot(np.sin(a), wide * np.cos(a))); t = np.interp(up, (1 - np.cos(a)) / 2, (arc - arc[0]) / (arc[-1] - arc[0])) * rows
+    ys = np.linspace(.2, .92, 300); run = np.cumsum(1 / np.interp(ys, cs, hi - lo) ** .45); s = np.interp(y, ys, run / (np.interp(.88, ys, run) - np.interp(.26, ys, run))) * along
+    best = None; past = np.full(y.shape, 9.)
+    for r in (np.floor(t), np.floor(t) + 1):
+        d = t - r; shift = .5 * (r % 2); edge = .5 - .5 * d * d; c = np.ceil(s - edge - shift) + shift; x = c + edge - s; past = np.minimum(past, 1 - x)
+        now = (c, r, d, x); best = now if best is None else tuple(np.where(c < best[0], n, b) for n, b in zip(now, best))
+    c, r, d, x = best; side = p[..., 0] > 0
+    chance = lambda k: np.modf(np.abs(np.sin(c * 127.1 + r * 311.7 + side * 74.7 + k * 53.3) * 43758.5))[0]
+    h = high * ((1 - x) * 1.0 - .55 * d * d + (chance(1) - .5) * .5 * (1 - x) + (chance(2) - .5) * .7 * d)
+    px = lambda f, ax: np.gradient(f, axis=ax); flat = np.array((0, 0, 1), np.float32); n = np.zeros(p.shape, np.float32); n[..., 2] = 1
+    for ax, k in ((1, 0), (0, 1)):
+        step = np.linalg.norm(np.stack([px(p[..., i], ax) for i in range(3)], -1), axis=-1); ok = (step > 1e-6) & (step < .004); n[..., k] = np.where(ok, -px(h, ax) / np.maximum(step, 2e-4), 0)
+    n[..., :2] = np.clip(n[..., :2], -.7, .7); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    pocket = np.exp(-(past / .2) ** 2); rim = np.exp(-(x / .07) ** 2); pore = np.exp(-(d / .09) ** 2) * (r == rows // 2) * ramp(x, .1, .2) * (1 - ramp(x, .55, .7))
+    share = ramp(y, .262 - .05 * ramp(up, .7, .95) + .02 * (1 - ramp(up, .05, .25)), .285 - .05 * ramp(up, .7, .95) + .02 * (1 - ramp(up, .05, .25))) * (1 - ramp(y, .87, .9)) * used
+    return share, 1 + .16 * (chance(3) - .5) + .10 * rim - dark * pocket - .4 * pore, 1 - .7 * pocket, n
+
 PAINT = {'catfish': paint_catfish, 'trout': paint_trout, 'lenok': paint_lenok, 'taimen': paint_taimen, 'mandarin': paint_mandarin}
 # Light and colour of the photographs against life: lamps burnt out bellies, and a fish out of water turns yellow.
-TINT = {'carp': (.74, .78, .66), 'crucian': (.84, .85, .76), 'smelt': (.86, .88, .86), 'masu': (.90, .90, .86)}
-SILVER = {'trout': .5, 'minnow': .55, 'char': .15, 'catfish': 0, 'masu': .42, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .3, 'smelt': .62, 'taimen': .4, 'eel': 0}
+TINT = {'carp': (.95, .94, .84), 'crucian': (.88, .92, .86), 'smelt': (.86, .88, .86), 'masu': (.90, .90, .86)}
+FADED = {'carp': .6, 'crucian': .5}  # share of its colour a living one keeps of the scan's: dead ones brown
+# How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
+TONE = {'carp': ((.86, .78, .58, .27), .50), 'crucian': ((.86, .80, .66, .30), .56)}
+SCALES = {'crucian': (30, 14, .0011, .48), 'carp': (37, 14, .0010, .66)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it
+SILVER = {'trout': .5, 'minnow': .55, 'char': .15, 'catfish': 0, 'masu': .42, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .62, 'smelt': .62, 'taimen': .4, 'eel': 0}
 
 def rig(lods, name, p, whiskers={}):
     """Skull, jaw and a chain of BONES bones back to the tail."""
@@ -540,6 +567,21 @@ for name in args[2:] or FISH:
     spots = np.zeros(used.shape, np.float32)
     if name in PAINT: c, spots = PAINT[name](c, at, used, shape)
     if name == 'crucian': c = c * (1 - .5 * ramp(at[..., 1], .66, .83) * (1 - ramp(at[..., 1], .8, .86)))[..., None]  # the photographs stop short of the tail
+    plates = None
+    if name in SCALES:
+        plates = scales(at, used, shape, *SCALES[name]); body = (used & ~sheets)[..., None].astype(np.float32); g = blur(c, body, 6)
+        up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); lying = (name == 'crucian') * ramp((g[..., 0] - g[..., 2]) / np.maximum(g.mean(-1), .02), .42, .6) * (1 - ramp(at[..., 1], .42, .47)) * (1 - ramp(up, .34, .42))  # the breast fin pressed to the side
+        share = (plates[0] * ~sheets * (1 - lying))[..., None]
+        smooth = blur(c, body, 9); c = c + (smooth * np.clip(c / np.maximum(smooth, .01), .5, 1.6) ** .3 - c) * share
+        n = blur(normal, body, 5) * 2 - 1; n = np.stack([n[..., 0] + plates[3][..., 0], n[..., 1] + plates[3][..., 1], n[..., 2]], -1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), .1); normal = normal + (n * .5 + .5 - normal) * share
+    if name in SCALES: c = np.where(sheets[..., None], .35 * c + .65 * blur(c, sheets[..., None].astype(np.float32), 2), c)  # the specks of dry slime on the fins
+    if name in TONE:
+        up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); g = c.mean(-1); wide = np.ones_like(g)
+        for part, want in ((used & ~sheets, np.interp(up, (.05, .35, .7, .98), TONE[name][0])), (used & sheets, TONE[name][1])):
+            wide = np.where(part, np.clip(want / np.maximum(blur(g[..., None], part[..., None].astype(np.float32), 45)[..., 0], .03), .5, 4.5), wide)
+        c = np.clip(c * wide[..., None], 0, .93)
+    if plates: c = np.clip(c * (1 + (plates[1][..., None] - 1) * share), 0, .95)
+    if name in FADED: grey = c.mean(-1, keepdims=True); c = grey + (c - grey) * FADED[name]
     if name in TINT: c = np.minimum(c, .95) * np.array(TINT[name], np.float32)
     wet = np.zeros(used.shape, np.float32)
     if name == 'catfish':  # the lamp burnt out the belly, and the fins are torn red where it was held
@@ -547,6 +589,7 @@ for name in args[2:] or FISH:
         flat = np.array((.5, .5, 1), np.float32); normal = flat + (blur(normal, np.ones_like(normal), 2) - flat) * (.45 + .4 * (1 - ramp(at[..., 1], .16, .22)))[..., None]  # no scales: what the scan has there is noise
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
     grey = c.mean(-1); silver = body * ramp(grey, .22, .6) * (1 - spots) * SILVER[name]
+    if plates: silver = silver * (1 + (plates[2] - 1) * share[..., 0])
     low.data.materials.clear()
     for n in (name, name + '_fins'): low.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))  # light shines through the fins
     low.data.polygons.foreach_set('material_index', kinds)
@@ -554,7 +597,7 @@ for name in args[2:] or FISH:
     c = look(c, wet, normal, name, size); silver *= 1 - wet
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) + (.12 if name == 'catfish' else 0)], -1))
-    a = rig(lod, name, p, whiskers); bpy.data.objects.remove(high)
+    a = rig(lod, name, p, whiskers); bpy.data.objects.remove(high); bpy.data.orphans_purge()
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)

@@ -1,0 +1,55 @@
+using NUnit.Framework;
+
+public class GoalTests
+{
+    static string Next(Goals.Now s) => Goals.Next(s).key;
+
+    [Test]
+    public void ANewcomerIsLedFromTheFirstCastToTheFireAndTheBrook()
+    {
+        var s = new Goals.Now { ground = "섬 둘레" };
+        Assert.That(Next(s), Is.EqualTo("cast"));
+        s.cast = true;
+        Assert.That(Next(s), Is.EqualTo("first"));
+        (s.fish, s.kinds, s.bag) = (1, 1, true);
+        Assert.That(Next(s), Is.EqualTo("log"));
+        s.log = true;
+        Assert.That(Next(s), Is.EqualTo("fire"));
+        s.lit = true;
+        Assert.That(Next(s), Is.EqualTo("cook"));
+        (s.ate, s.bag) = (true, false);
+        Assert.That(Next(s), Is.EqualTo("bait"));
+        s.bait = true;
+        Assert.That(Next(s), Is.EqualTo("rod"));
+        s.rod = true;
+        Assert.That(Next(s), Is.EqualTo("stream"));
+        s.stream = 1;
+        Assert.That(Next(s), Is.EqualTo("boat"));
+        s.boat = true;
+        Assert.That(Goals.Next(s).words, Does.Contain("1 / 14").And.Contain("섬 둘레"));
+        s.kinds = Goals.Kinds;
+        Assert.That(Next(s), Is.EqualTo("ground"), "there is always a next thing");
+    }
+
+    [Test]
+    public void TheNightGoesBeforeWhatIsStillNewAndIsOnlyAskedForOnce()
+    {
+        var s = new Goals.Now { fish = 1, night = true };
+        Assert.That(Next(s), Is.EqualTo("dark"));
+        s.dark = 1;
+        Assert.That(Next(s), Is.EqualTo("sleep"));
+        s.slept = true;
+        Assert.That(Next(s), Is.EqualTo("bait"));
+        Assert.That(Goals.Done("dark", s) && Goals.Done("sleep", s) && !Goals.Done("bait", s) && !Goals.Done(null, s));
+    }
+
+    [Test]
+    public void WordsThatNameAPlaceLeadThere()
+    {
+        Assert.That(Goals.Named("비로 개울이 불고 흐려졌다"), Is.EqualTo("개울"));
+        Assert.That(Goals.Named("다른 낚싯대는 야영지의 낚싯대 받침에 있습니다"), Is.EqualTo("낚싯대 받침"));
+        Assert.That(Goals.Named("섬에서 큰 곤들매기가 천천히 솟았다"), Is.EqualTo("섬"));
+        Assert.That(Goals.Named("줄이 끊어졌다"), Is.Null);
+        Assert.That(Goals.Named("어섬푸레한 물"), Is.Null);
+    }
+}

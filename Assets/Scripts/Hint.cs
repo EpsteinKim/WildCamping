@@ -20,11 +20,14 @@ public class Hint : MonoBehaviour
 
     static Hint Self => self ? self : self = new GameObject("Hint").AddComponent<Hint>();
 
+    /// Every note and explanation as it comes up: the guide marks the places they name.
+    public static event System.Action<string> Shown;
+
     /// Something happened: shown for a few seconds.
-    public static void Say(string text) { Self.note = text; Self.noteAge = 0; Self.enabled = true; }
+    public static void Say(string text) { Shown?.Invoke(text); Self.note = text; Self.noteAge = 0; Self.enabled = true; }
 
     /// Explains something now, on its own line, for as long as it takes to read: a few seconds and a little more for every word.
-    public static void Explain(string text) { Self.lesson = text; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
+    public static void Explain(string text) { Shown?.Invoke(text); Self.lesson = text; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
 
@@ -52,7 +55,7 @@ public class Hint : MonoBehaviour
     public static bool Told(string key) => told.Contains(key);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() => Met = null;
+    static void Forget() => Met = Shown = null;
 
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
     public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, free)); Self.enabled = true; } }
@@ -100,7 +103,10 @@ public class Hint : MonoBehaviour
 
     void Line(string text, float alpha, float height)
     {
-        if (alpha <= 0) return;
+        if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
+        Ink.Begin(Screen.width, Screen.height);
+        Ink.Back(new Vector2(Screen.width / 2f, Screen.height * (height + 0.03f)), Mathf.Min(style.CalcSize(new GUIContent(text)).x, Screen.width * 0.98f), style.fontSize * 1.6f, alpha * 0.55f);
+        Ink.End();
         var at = new Rect(0, Screen.height * height, Screen.width, Screen.height * 0.06f);
         // Dark on every side, so the thin strokes hold on sunlit pebbles too.
         float edge = Screen.height / 720f;

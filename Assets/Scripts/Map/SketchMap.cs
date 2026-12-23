@@ -20,6 +20,17 @@ public class SketchMap : MonoBehaviour
     // The spread: metres to a dot, and the corner of the land it begins at, so that the fold runs through the empty middle of the lake.
     const float Scale = 2.1f, West = -300 - LastPage.Wide * Scale, South = -990, Margin = 46;
     const int W = LastPage.Wide * 2, H = LastPage.High;
+    /// The page in dots, a place on it (y upwards), and back to the land.
+    public static readonly Vector2 Size = new(W, H);
+    public static Vector2 Dot(Vector3 at) => Dot(at.x, at.z);
+    public static Vector3 Land(Vector2 dot) => new(West + dot.x * Scale, 0, South + dot.y * Scale);
+
+    static SketchMap self;
+    /// Where a place with this name is, or null.
+    public static Vector3? Where(string name) => landmarks.FindIndex(l => l.name == name) is var i and >= 0 ? landmarks[i].at : null;
+    /// The places that have been seen or visited.
+    public static IEnumerable<string> Known => self ? self.Chart.Places.Select(p => p.name) : Enumerable.Empty<string>();
+
     const float Around = 130, First = 220, Look = 4, Beat = 0.5f; // metres of land seen around the way and at the start, seconds of looking, seconds between two glances
 
     readonly Dictionary<string, float> looked = new();
@@ -58,6 +69,7 @@ public class SketchMap : MonoBehaviour
 
     public void Begin()
     {
+        self = this;
         data = ground.terrainData;
         eye = GetComponentInChildren<Camera>().transform;
         var (names, marks, seen) = (new[] { "야영지", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽", "정상" }, new[] { Marks.Tent, Marks.Drowned, Marks.BentTree, Marks.Pond, Marks.Hut, Marks.Wall, Marks.Cairn }, new[] { 0, 900, 1500, 0, 2500, 0, 4000f });
@@ -133,7 +145,7 @@ public class SketchMap : MonoBehaviour
     /// The hand shakes: the same amount at the same spot, so that lines still meet.
     static Vector2 Shake(Vector2 p, float by, float seed) => p + new Vector2(Mathf.PerlinNoise(p.x / 23 + seed, p.y / 23 + 40) - 0.5f, Mathf.PerlinNoise(p.x / 23 + 90, p.y / 23 + seed) - 0.5f) * by;
 
-    static bool Inside(Vector2 p) => p.x > Margin && p.x < W - Margin && p.y > Margin && p.y < H - Margin;
+    public static bool Inside(Vector2 p) => p.x > Margin && p.x < W - Margin && p.y > Margin && p.y < H - Margin;
 
     void Draw(int cell)
     {
@@ -232,6 +244,7 @@ public class SketchMap : MonoBehaviour
             y += NameSize * 0.95f;
             if (note != "") foreach (var row in note.Split('\n')) { paper.Write(root, at.x, y, whole, row, NoteSize); y += NoteSize; }
         }
+        if (TryGetComponent<Guide>(out var guide)) Guide.Mark(root, paper, guide.OnMap());
     }
 
     const int NameSize = 62, NoteSize = 44;

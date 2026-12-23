@@ -277,7 +277,7 @@ public class GroundCover : MonoBehaviour
                             float x = wx - 5000 + (W() - 0.5f) * Spacing, z = wz - 5000 + (W() - 0.5f) * Spacing;
                             var foot = Vector2Int.FloorToInt(new Vector2(x, z) * 2);
                             bool beside = bare.Contains(foot + Vector2Int.right) || bare.Contains(foot + Vector2Int.left) || bare.Contains(foot + Vector2Int.up) || bare.Contains(foot + Vector2Int.down);
-                            if (beside && !bare.Contains(foot) && W() < 2 * dark - 0.5f) Lay(Floor + 2, (x - origin.x) / data.size.x, (z - origin.z) / data.size.z, 360 * W(), new Vector3(1, 2.5f, 1) * (0.7f + 0.6f * W()));
+                            if (beside && !bare.Contains(foot) && W() < 2 * dark - 0.5f) Lay(Floor + 2, (x - origin.x) / data.size.x, (z - origin.z) / data.size.z, 360 * W(), new Vector3(1, 1.3f, 1) * (0.7f + 0.6f * W()));
                         }
                     }
                     else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));

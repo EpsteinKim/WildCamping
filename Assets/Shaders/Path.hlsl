@@ -53,13 +53,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n - (slope - n * dot(n, slope)) * 1.2, gravel));
     surfaceData.normalWS = normalize(surfaceData.normalWS - (needles.slope - n * dot(n, needles.slope)) * fir);
     surfaceData.perceptualSmoothness = lerp(0.12, lerp(stones.mask.r * 0.7, 0.12, fill), gravel);
-    surfaceData.ambientOcclusion = lerp(1 - 0.35 * day * input.color.a, lerp(stones.mask.g, grit.mask.g, fill), gravel); // the floor beside it lies in the hollows of its needles
+    surfaceData.ambientOcclusion = lerp(1 - 0.35 * day * input.color.a * (1 - middle), lerp(stones.mask.g, grit.mask.g, fill), gravel); // its rims lie in the hollows of their needles like the floor; trodden earth has none, which shows the way in the shade
     // The lake's waves wet it as they do the stones beside it, see Ground.hlsl.
     float damp = Cloud(q / 210).b - 0.5, high = stones.mask.b * (1 - fill);
     float wet = max(smoothstep(0.68, 0.46, p.y + damp * 0.35 + high * 0.1), 0.6 * smoothstep(1.15, 0.5, p.y + damp * 0.6 + high * 0.3));
     surfaceData.baseColor *= lerp(1, 0.38, wet);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
     Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    surfaceData.specularOcclusion *= 1 - 0.85 * day * (1 - gravel) * (1 - max(wet, Wet(p))); // dry earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a); // as the floor beside it
 #endif

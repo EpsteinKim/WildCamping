@@ -43,7 +43,7 @@ public class Frame : MonoBehaviour
     float hush, age, sized;
     Vector2Int size;
     int fades;
-    bool silent, scripted;
+    bool silent, scripted, padded; // padded: the pad was in the hands in the last frame
 
     void Awake()
     {
@@ -162,6 +162,8 @@ public class Frame : MonoBehaviour
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         Measure(dt);
         Quieten(dt);
+        bool lost = padded && Controls.Pad == null;
+        padded = Controls.PadLast;
         if (phase == Phase.Title)
         {
             age += dt;
@@ -173,6 +175,8 @@ public class Frame : MonoBehaviour
             // Only once everything that closed the menu is let go, so that the same press does not also cast a line.
             bool held = Controls.LeftHeld || Controls.RightHeld || Controls.Held(Key.Enter) || Controls.Held(Key.Space) || Controls.Held(Key.Escape);
             if (Cursor.lockState != CursorLockMode.Locked && !held) Cursor.lockState = CursorLockMode.Locked;
+            // The pad has gone, flat or unplugged: the game waits, or a fish on the line would be lost while it is looked for.
+            if (lost && falls.Darkness == 0) { if (photos && photos.Busy) photos.PutAway(); Pause(); return; }
             if (!Controls.Pressed(Key.Escape) || falls.Darkness > 0) return;
             if (photos && photos.Busy) photos.PutAway();
             else Pause();

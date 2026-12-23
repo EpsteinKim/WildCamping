@@ -148,6 +148,7 @@ public class OldTrout : MonoBehaviour
         if (far > 45 || (wait -= Time.deltaTime) > 0) return;
         wait = Random.Range(35f, 80f);
         life?.Get<Risers>()?.Show(Lie, Species.Of(kind), kg);
+        Glow.Note("큰 " + kind, Lie, 0.8f, 10); // the guide (V) names it where it rose
         Wildlife.Say(WildSound.Splash, Lie, 0.4f); // under the roll, the heavier water of a big body: heard from the camp at dusk
         Appetite.Rose(Lie, Time.time);
         if (far >= 35) return;

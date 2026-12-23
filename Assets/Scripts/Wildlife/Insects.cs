@@ -99,7 +99,7 @@ public class Midges : Creature
             var p = middle[c] + drift + new Vector3(Wave(s.x, t * 0.7f) * 0.55f + Wave(s.z, t * 2.3f) * 0.14f, bounce * 0.7f + Wave(s.y, t * 0.5f) * 0.85f, Wave(s.z + 5, t * 0.7f) * 0.55f + Wave(s.y + 5, t * 2.1f) * 0.14f);
             // Never thinner than a pixel or they flicker.
             // On a mayfly evening they are larger and few, and climb and drop more slowly: what a fish rises to, and the fly to match.
-            float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 2.2f);
+            float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 3f);
             var before = at[c][i].objectToWorld;
             at[c][i].objectToWorld = Matrix4x4.TRS(p, Quaternion.Euler(20, s.x * 40 + t * 90 * Wave(s.y, t), 0), Vector3.one * size);
             at[c][i].prevObjectToWorld = i < had ? before : at[c][i].objectToWorld;
@@ -116,7 +116,7 @@ public class Midges : Creature
         float behind = Mathf.Pow(Mathf.Max(0, Vector3.Dot(look, w.Sunward)), 6) * Weather.Now.Sun;
         looks[c].SetColor("_BaseColor", Body);
         looks[c].SetFloat("_Smoothness", 0.1f);
-        looks[c].SetColor("_EmissiveColor", Backlit * behind);
+        looks[c].SetColor("_EmissiveColor", Backlit * (behind * 3)); // against the low sun a cloud shimmers brighter than the haze round it
         Graphics.RenderMeshInstanced(new RenderParams(w.midge) { matProps = looks[c], worldBounds = new Bounds(middle[c], Vector3.one * 4), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object }, speck, 0, at[c], n);
     }
 }

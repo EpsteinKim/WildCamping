@@ -284,13 +284,13 @@ public class Pouch : Chore
         rings?.Drop(at, 0.5f, 0.6f);
         rings?.Spray(at, 1, 0.2f);
         Wildlife.Say(WildSound.FishDimple, at, 0.4f);
-        Hint.Once("chum", "물에 뿌린 미끼는 한동안 그 자리로 물고기를 부른다. 조금씩 자주, 너무 많이 뿌리면 배가 불러 오히려 오지 않는다");
     }
 
     /// The clouds go with the wind or the stream; where one is strong the small fish dimple at the top over it.
     void Drift(float dt)
     {
         if (Chum.Count == 0) return;
+        if (!Hint.Told("chum")) Hint.Once("chum", "물에 뿌린 미끼는 한동안 그 자리로 물고기를 부른다. 조금씩 자주, 너무 많이 뿌리면 배가 불러 오히려 오지 않는다"); // again while it lies there, when the words found no moment to be read
         double clock = Save.Clock();
         var wind = Shader.GetGlobalVector("_Wind");
         Chum.Drift(dt, clock, p =>

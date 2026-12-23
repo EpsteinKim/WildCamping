@@ -236,7 +236,7 @@ public class Campfire : MonoBehaviour
             Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
         }
         Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);
-        Paint(kindling, 1 - Sim.Kindling, Sim.Lit ? Sim.Kindling : 0, 2);
+        Paint(kindling, 1 - Sim.Kindling, Sim.Lit ? Sim.Kindling : 0, 2, -1);
         foreach (var k in kindling) k.transform.localScale = twig * Mathf.Clamp01(Sim.Kindling * 5);
 
         var wind = Shader.GetGlobalVector(WindId);

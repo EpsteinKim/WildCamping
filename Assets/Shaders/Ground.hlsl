@@ -14,6 +14,7 @@ TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies
 TEXTURE2D(_GroundMoss);
 float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
+float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
 
 float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
 
@@ -137,6 +138,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
         // River pebbles at the lake, broken grey rock higher up.
         float scree = saturate((p.y - 6) / 20);
+        // Round the plunge pool lie the brook's own pebbles (WetBed.hlsl): in the shade the grey rock beside them was black.
+        if (_FallFoot.w > 1) scree *= smoothstep(20, 36, distance(p.xz, _FallFoot.xz));
         float grey = Grey(looks[3].colour);
         looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
     }

@@ -151,7 +151,7 @@ public static partial class CampLifePlay
 
             // Fire, water, soup.
             yield return Go(hearth + new Vector3(-0.8f, 0, -0.9f), hearth + Vector3.up * 0.2f);
-            yield return Press(Key.E);
+            yield return Press(Key.E); yield return Wait(4.4f); // the match
             Expect(fire.Sim.Lit, "lit");
             var stood = pot.transform.position;
             yield return Go(stood + new Vector3(0.4f, 0, 1), stood + Vector3.up * 0.07f);

@@ -17,6 +17,7 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - The hands on a catch are solved too (holds.py `fish*` and `tail*`: the fish is a body of its true width and height, not a round bar). Six bellies (half width 7.5 to 62 mm) and three tails (half height 20 to 46 mm); the game goes between them by girth (Grips.Palm, Grips.Tail). Each fish prefab carries its own girth (Fish.belly, Fish.tail, in lengths), measured by BodyBuilder.Girths when the prefab is made: a new fish model needs its prefab made again and no new search. The belly's height is that of our species at that width; a much flatter or rounder fish will not fit as well.
 - Holds on a catch are traced from an angler's own-eye photographs (method: ART.md). Tools/hands/trace.py fits hand and camera to marked points of a photograph (photographs, marks and fits: ~/Library/Caches/WildCampingWork/hands/trace; the fits also in Tools/hands/held.json); held.py settles them on each size and writes `Lying` (one hand), `Under`, `Tail`, `FlyKnob` and `Line` into Grips.cs: `Tools/make_hands.sh held`, two minutes, plain Python. Hands.Under blends them in while the fish is in the air; down in the water, where it may head any way, the older table `forks` holds it. Where the hand lies along the fish: Angler.Belly. A fish from the line rolls into the hold with the hand (Angler.Swung, FishGrip); let go, it turns back out of it on the way down (LetGo, `lainFrom`).
 - A fish under 19 cm fades into another hold: on its side on the open palm, fingers side by side (`onPalm`, Angler.Armful). The hand under a belly sets Fish.Cupped, which folds the belly fins (bones `pelvic_l`, `pelvic_r`) 22 degrees up; masu, mandarin and lenok have no such bones.
+- The tail hand closes 5 cm ahead of where the scales end (`Fish.scales`, `Ahead`, at most 8 % of the length), so that no finger comes out through the tail fin; `loin` is the girth 10 % further ahead, between them it is interpolated. All measured per fish by BodyBuilder.Girths, with each world build or alone (`Girths` in what.txt). held.py `tail` rolls the traced hand half way round towards a hanging elbow: in the photograph the forearm comes from above, and the wrist was bent by 40 degrees and more. Left in the solutions: 16 to 27.
 - A new fish: look at its `belly` and `tail` in the prefab first (low below 0, high above); the masu's had been measured on its fins, because Unity numbers materials by the first face (BodyBuilder.Flesh).
 - Fist 18 (oar, hatchet) is solved closer than the others (`along` below -1 in holds.py): the thumb under the index finger, the fingers in one row. Seen from the thumb's side, as the oars are, the thumb still looks long. 30 to 60 have not been solved so.
 - A fist on a bar (net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn).
@@ -40,6 +41,12 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - `Handover` in what.txt: trout 2.4 kg in the net, crucian 0.5, carp 5, every 0.1 s, with `HANDOVER` lines (when it is held, how far the hand is off).
 - Editor pictures of the arms only through `BodyCheck.Render`: outside play mode a skinned mesh keeps the shape of its first picture, and the hand stands beside what it holds.
 
+## Lighting the fire (Camp/Matches.cs, 2026-12-24)
+- E at a cold fire with wood: down on a knee, a match struck on the box (1.1 s), under the wood (2 s), the fire takes (2.9 s), shaken out and thrown in. A second E or a step begun after the key breaks it off; nothing burns then. In rain the left hand is held round the flame (strip-match-rain, strip-match-broken).
+- `match` and `matchbox` are parents whose z runs to the head; the models in them are turned by 180 degrees. After the stroke the picture is shifted by 18 mm to the burnt match. Made by Tools/make_matches.py, put on the player by CampLifeBuilder.Matchbox.
+- The flame's brightness goes with the sun: as bright by night as by day it was a white ball. A property block takes `SetColor` for sRGB and raises 900 to millions: `SetVector`.
+- `Match` in what.txt: strips every 0.1 s and large pictures at 15 and 22 h (Logs/camplife/strip-match-*.jpg, match-*.jpg). `Fire`: a log taken and carried, now in both hands. `Chop`: the hatchet, lifted beside the ear; the view no longer lifts with it, that took the aim 15 cm beyond the log. `Lamp`: the lantern, now held out until its cap is seen and the flame just is not.
+
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
 - The cast is cut short on the way back: a real hand goes behind the ear, and the player would not see how far the rod is drawn.
@@ -51,7 +58,7 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 Movement: `MoveFloat MoveFly` in what.txt, a picture every 0.05 s, eight in a row (cast, strike, winding, run, letting go); `CampLifeCheck.Strips` "LIFE DONE" the same for lantern, pouch, stick and tea (Logs/camplife/strip-*.jpg), also chop and pick.
 `Scenes`: each size of fish held, unhooked, in the water, let go, on its way to the bag. `Chores`: lure, worm, fly, oars, pinch of bait, stick, hatchet; one cell each from the eye.
 `Likeness`: the poses of the reference photographs at noon, overcast and dusk. `Rig`: open, fist, thumb to little finger, bar, wrist at 90 degrees, forearm turned, elbow bent. `Reel`: three rods at rest and at four angles of the crank, with `KNOB` lines (gaps in mm).
-Stick over the fire: held knuckles up, the elbow 20 cm below the hand; with the back of the hand to the right the sleeve covered the corner. Lantern: hand at (-0.3, -0.23, 0.38), low and near the body.
+Stick over the fire: held knuckles up, the elbow 20 cm below the hand; with the back of the hand to the right the sleeve covered the corner. 
 `ClimbBuilder.Check` works on a copy of the ground since 2026-12-23. Before, every run dug the saved Ground.asset again, the cliff moved to another place and the upper climb failed; a worktree where it ran often needs a fresh Ground.asset.
 From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh LandingCheck.BoatStrips "LANDING SEEN"` (Logs/landing/NN).
 The Net sheet has `net-lift-<kg>`: from the bag to the hands every 0.08 s; `NETLIFT` lines give fish and hands in the eye's space and the longest way the fish goes in one frame.
@@ -105,7 +112,8 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 
 ## Weak
 
-- Fins go through fingers: belly fins of masu, mandarin and lenok (fish-art makes bones), the carp's tail fin over the last three fingers of the right hand (no bones asked yet).
+- Fins go through fingers: belly fins of masu, mandarin and lenok (fish-art makes bones).
+- The right wrist on a trout held in both hands still rises in an arch; on a carp none of the four fingers under the tail is seen.
 - **The hand has not passed the judge** (nine rounds, the last on stills and strips; marks and what was named: ART.md). Agreed with `main`: no further search for poses.
 - The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.

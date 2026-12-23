@@ -152,3 +152,13 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - The pale stones along the paths (vertex green 0.25, PlacesBuilder.Edge) keep all their light on purpose.
 - Bright or blue squares in the water at both edges of a picture: the tool, not the game. There Mirror fills in the mountains; a still needs `MirrorBuilder.Take(cam)`. TreeCheck.Eyes calls it now, PolishCheck does not.
 - `NightCheck.Row`: the boat afloat at noon under oars, a stroke in five pictures looking down along the side. No sky under the rail, no stripes.
+
+## Rain, second round (2026-12-24)
+- Under closed cloud by day the eye opens no less than for 11 EV (`exposure.limitMax`, Day.cs): the sky over the lake is nearly white and the gravel is seen, as in photographs. Fog in rain is 0.6 of the clear view (was 0.45), or the mountains go with it. Veil.shader lightens sky and lake towards the horizon by up to 0.4: that only makes the sky even, without it it grew darker downwards.
+- Far things in the rainy lake come from Mirror's picture, which has the haze; what the screen mirrors has none, so ScreenSpaceReflections.compute fades it over 400 m of rain (Tools/make_water_shader.py; at 60 m the pool under the fall lost its dark wall and stood white). Day.cs no longer narrows the screen's share in rain.
+- Mirror's picture is taken from under the shore: boulders close by were cut by its near plane and hung as dark sickles in the lake. Near plane 16 m (was 8). To see what it sees: water off, camera at minus its height, near plane as there.
+- Wet grass: a quarter darker, smoothness 0.55, blades hang outwards (one line in the vertex part of Wind.hlsl).
+- Falling drops give half the light; splashes and roof drops as before.
+- The green patch on the path at (919.5, -167) was ground between the brook's path and the strip from the brook stand, which faded out before it met the path. Strips from the stands now run into it (PlacesBuilder.Lay). Needs a built world.
+- TreeCheck.Eyes draws curtain and drops in the first rainy picture of a run only: what is about rain goes first.
+- A night picture right after a day picture in one run of TreeCheck.Eyes shows glowing white dots at the tree tops: left over from the day. Night first, or alone.

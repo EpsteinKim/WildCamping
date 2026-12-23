@@ -481,7 +481,7 @@ public class Camper : MonoBehaviour
     }
 
     /// How far from the middle of the fire the coals are raked for roasting: to the near edge, inside the ring (whose stones stand at 0.5 m).
-    public const float RakedFromMiddle = 0.24f;
+    public const float RakedFromMiddle = 0.33f;
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
     public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)

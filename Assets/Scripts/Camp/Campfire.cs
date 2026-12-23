@@ -203,7 +203,7 @@ public class Campfire : MonoBehaviour
         float candela = Candela * (flames * flicker + coals * 0.12f);
         glow.enabled = candela > 2;
         glow.intensity = candela;
-        glow.colorTemperature = Mathf.Lerp(1600, 2350, flames);
+        glow.colorTemperature = Mathf.Lerp(1900, 2200, flames); // embers and flame
         Lit = candela;
         glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Top + 0.22f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 

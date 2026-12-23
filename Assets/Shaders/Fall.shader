@@ -45,7 +45,7 @@ Shader "WildCamping/Fall"
 
             Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.p = 0; o.uv = 0; o.more = 0; o.light = o.sky = 0; return o; }
 
-            static const float Pull = 4.6; // half of what speeds it up, air held off
+            static const float Pull = 4.6; // half of what speeds it up, air held off; less for thin veils (more.w, see StreamBuilder.Sheets)
 
             // Light scattered by white water at a height above the pool: the sun from any side, strongest through it, and the sky that the hollow lets in.
             float3 Light(float high, float3 v, out float3 sky)
@@ -75,7 +75,9 @@ Shader "WildCamping/Fall"
                 {
                     // What went over the lip together stays together, so a rope that swings there falls as a wave.
                     float t = uv.y, left = time - t, seed = more.x;
-                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9) * 0.12 + sin(left * 5.3 + seed * 23) * 0.05) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t * (1.3 - more.y);
+                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9) * 0.18 + sin(left * 5.3 + seed * 23) * 0.08) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t * (1.5 - more.y);
+                    // It comes in surges: a rope swells and thins as it falls, and the whole has no straight side.
+                    uv.w *= 1 + 0.5 * saturate(t) * sin(left * 3.1 + seed * 41) * sin(left * 1.3 + seed * 13);
                     // Ropes are round: they turn to whoever looks.
                     if (uv.w > 0) { p += normalize(cross(float3(0, 1, 0), p - eye)) * uv.z * uv.w; uv.x += uv.z * uv.w; }
                     more.z = 1.5 * exp2(clamp(floor(log2(distance(eye, _FallFoot.xyz + float3(0, 4, 0)) / 14)), 0, 5)); // metres across the picture: from afar only the great clumps are seen
@@ -109,12 +111,13 @@ Shader "WildCamping/Fall"
                     float life = lerp(5, 9, a.x), turn = time / life + a.y, t = frac(turn);
                     float2 e = RainHash(id * 13 + (uint)turn * 7919);
                     float round_ = e.x * 6.2832;
-                    bool high = id % 5 == 4; // shreds that come off on the way down
-                    float out_ = high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
+                    bool high = id % 5 == 4, burst = id % 5 < 2; // shreds that come off on the way down; what bursts out of the pool where it lands
+                    if (burst) { life = lerp(0.9, 1.7, a.x); turn = time / life + a.y; t = frac(turn); e = RainHash(id * 13 + (uint)turn * 7919); round_ = e.x * 6.2832; }
+                    float out_ = burst ? 0.2 + 1.1 * b.y + 2.6 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
                     float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * cos(round_) * out_;
-                    p.y += high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
+                    p.y += burst ? 0.3 + (2.2 + 2.4 * e.y) * t - 1.4 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
                     p.xz += _FallWind.xy * life * t * (high ? 0.5 : 0.25 + 0.5 * t);
-                    float size = (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
+                    float size = burst ? 0.6 + 1.9 * t : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
                     float3 to = p - eye;
                     float far = length(to);
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view)), up = cross(view, across);
@@ -123,8 +126,8 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (high ? 0.13 : 0.28) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
-                    o.more = float4(a.y * 7, size, 0, 0);
+                    o.p = p; o.uv = float4(c, 2, (burst ? 0.5 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
+                    o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
                     return o;
@@ -152,7 +155,7 @@ Shader "WildCamping/Fall"
             // The falling water's own picture. Its scale along the fall doubles as the speed does, and a finer one takes over from a coarser one.
             float4 Torn(float x, float left, float speed, float seed, float tile)
             {
-                float level = log2(speed / (tile * 2)), low = floor(level), w = smoothstep(0.3, 0.7, level - low), many = exp2(low);
+                float level = log2(speed / (tile * 1.2)), low = floor(level), w = smoothstep(0.3, 0.7, level - low), many = exp2(low);
                 float2 one = float2(x / tile + seed + low * 0.37, left * many + seed * 5), two = float2(x / tile + seed + low * 0.37 + 0.37, left * many * 2 + seed * 5);
                 float2 dx = float2(ddx(x) / tile, ddx(left) * many), dy = float2(ddy(x) / tile, ddy(left) * many);
                 float4 c = lerp(SAMPLE_TEXTURE2D_GRAD(_FallWater, sampler_FallWater, one, dx, dy), SAMPLE_TEXTURE2D_GRAD(_FallWater, sampler_FallWater, two, dx, dy), w);
@@ -171,9 +174,9 @@ Shader "WildCamping/Fall"
                     float left = fmod(_Brook.y, 64) - t; // when this water went over the lip; the picture repeats within 64 seconds at every scale
                     float torn = smoothstep(0.25, 1.1, t), rim = 1 - abs(i.uv.z);
                     float surge = Noise(float2(x * 0.7 + seed, left * 0.21875 + seed)).z; // strings of it, never the same amount for long
-                    float4 c = Torn(x, left, 1.2 * Pull * t + 0.5, seed, i.more.z); // drawn out along the fall: at its true speed it hung in short flakes
+                    float4 c = Torn(x, left, 1.2 * i.more.w * t + 0.5, seed, i.more.z); // drawn out along the fall: at its true speed it hung in short flakes
                     // How much of the place is water: all of it at the lip, less and less below, and nothing at the edge.
-                    float cover = lerp(0.97, thick * lerp(0.95, 0.72, saturate(t - 1.2)) * (0.45 + 1.1 * surge), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
+                    float cover = lerp(0.97, thick * lerp(0.95, 0.72, saturate(t - 1.2)) * (0.25 + 1.5 * surge), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
                     float afar = saturate((far - 7) / 25); // there the gaps between the clumps are closed by what is too fine to see, or the fall looks like falling flakes
                     cover *= 1 + 0.25 * afar;
                     cover = saturate(cover * smoothstep(0, lerp(0.12, 0.75, torn), rim + (surge - 0.5) * 0.3 * torn * saturate(rim * 4)));
@@ -193,7 +196,8 @@ Shader "WildCamping/Fall"
                     float glass = 1 - smoothstep(0.08, 0.6, t + 0.35 * (c.z - 0.5));
                     a *= lerp(1, 0.55, glass);
                     light *= lerp(1, 0.4, glass);
-                    a *= smoothstep(_FallFoot.y - 0.1, _FallFoot.y + 0.5, i.p.y);
+                    float high = i.p.y - _FallFoot.y;
+                    a *= smoothstep(-0.1, 0.5, high) * lerp(0.45, 1, smoothstep(0, 3, high)); // its foot is lost in what it throws up
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
                     float distant = smoothstep(120, 400, far);
                     // Whole at the lip, below it wider, blown a little to one side, and lost in its own spray.
@@ -217,7 +221,7 @@ Shader "WildCamping/Fall"
                     a = ball * ball * (0.25 + 1.5 * puff * puff) * i.uv.w; // never quite gone between the swirls, or it has holes with edges
                     float behind = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) - i.at.w;
                     // The pool is not in that depth: without the second part the mist would end on it in a line.
-                    a *= saturate(behind / (i.more.y * 0.6)) * smoothstep(0, 1.4, i.p.y - _FallFoot.y) * saturate((i.at.w - 0.3) / 2);
+                    a *= saturate(behind / (i.more.y * 0.6)) * smoothstep(0, i.more.z, i.p.y - _FallFoot.y) * saturate((i.at.w - 0.3) / 2);
                     // The bow stands in the mist around the point opposite the sun.
                     float off = acos(clamp(dot(v, -_FallWay.xyz), -1, 1)) * 57.2958;
                     UNITY_BRANCH if (off > 36 && off < 56 && _FallSun.g > 1)

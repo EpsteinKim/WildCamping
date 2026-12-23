@@ -157,7 +157,7 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.
 - 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 돌 옮기는 소리는 위의 발소리를 다시 썼다.
 
-개울과 폭포: 물줄기, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
+개울과 폭포: 떨어지는 물의 무늬(Assets/Art/Stream/fall.png)는 Vassil의 사진 Diosaz 16072015 10 (https://commons.wikimedia.org/wiki/File:Diosaz_16072015_10.jpg), CC0에서 Tools/make_fall_texture.py로 떴다. 물줄기의 모양, 물보라, 물결과 거품 무늬, 폭포 둘레의 바위 모양은 직접 만들었다(StreamBuilder). 돌, 자갈, 고사리, 바위 질감은 위의 Poly Haven 것을 다시 썼다. 물과 젖은 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
 
 온천: 장화는 Poly Haven rubber_boots, CC0. 돌이 된 숟가락은 위의 wooden_spoon을 다시 썼다. 다리, 가지, 실, 찌는 직접 만들었다(Tools/make_spring.py). 물, 김, 광물 껍질, 웅덩이 모양은 직접 만들었다(SpringBuilder). 물과 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
 

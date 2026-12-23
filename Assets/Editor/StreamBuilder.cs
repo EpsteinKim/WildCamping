@@ -79,6 +79,8 @@ public static class StreamBuilder
         Reach("Lower", Brook.Down);
         Reach("Upper", Brook.Up);
         Pool();
+        var stream = root.GetComponent<Stream>();
+        (stream.sheets, stream.farSheets) = (Sheets("sheets", 12, 90), Sheets("sheets_far", 3, 24));
     }
 
     static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>(Audio + name + ".wav");
@@ -1065,12 +1067,12 @@ public static class StreamBuilder
     /// Uv0: metres across, seconds since the lip, place between its edges, half the width of a band; uv1: what tells it from the others, how much water it is.
     static Mesh Sheets(string name, int across, int rows)
     {
-        const float pull = 4.6f;
         var s = new Shape();
         var more = new List<Vector4>(); var uvs = new List<Vector4>();
         int index = 0;
-        void Fall(float side, float back, float wide, float grow, float speed, float lean, float thick, float first, float last, bool band)
+        void Fall(float side, float back, float wide, float grow, float speed, float lean, float thick, float first, float last, bool band, float pull = 4.6f)
         {
+            if (last < 0) last = Mathf.Sqrt((Brook.Lip + 0.1f - Brook.Floor + 0.4f) / pull);
             int from = s.points.Count, n = band ? 2 : across;
             float brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f;
             for (int j = 0; j < rows; j++)
@@ -1083,20 +1085,21 @@ public static class StreamBuilder
                     s.colours.Add(Color.white);
                     s.uvs.Add(default);
                     uvs.Add(new Vector4(band ? 0 : side + k * spread, t, k, band ? spread : 0));
-                    more.Add(new Vector4(index * 0.37f + 0.1f, thick, 0, 0));
+                    more.Add(new Vector4(index * 0.37f + 0.1f, thick, 0, pull));
                 }
             s.Weave(from, rows, n);
             index++;
         }
-        float end = Mathf.Sqrt((Brook.Lip + 0.1f - Brook.Floor + 0.4f) / pull);
         Fall(0, 0.12f, 2, 0.08f, 0.9f, 0, 1, 0, 1.4f, false);
         Fall(0.3f, -0.02f, 1.7f, 0.1f, 1.1f, 0.01f, 1, 0, 1.4f, false);
-        Fall(0, 0.2f, 1.5f, 0.35f, 0.8f, 0, 0.34f, 0.3f, end, true);
-        foreach (var (side, back, wide, speed, thick) in new[]
+        Fall(0, 0.2f, 1.5f, 0.35f, 0.8f, 0, 0.34f, 0.3f, -1, true);
+        // One great strand, a lesser one on either side with rock between, and at both edges a thin veil that the air holds back until it is only drops.
+        foreach (var (side, back, wide, speed, thick, pull) in new[]
         {
-            (-1.75f, 0.1f, 0.3f, 0.75f, 0.5f), (-1.2f, 0.25f, 0.45f, 0.85f, 0.75f), (-0.75f, -0.1f, 0.5f, 1.15f, 0.8f), (-0.2f, 0.2f, 0.55f, 0.8f, 1), (0.1f, -0.15f, 0.5f, 1.25f, 0.9f),
-            (0.6f, 0.15f, 0.5f, 0.95f, 0.95f), (0.95f, -0.1f, 0.4f, 1.15f, 0.7f), (1.4f, 0.2f, 0.4f, 0.8f, 0.7f), (1.95f, 0, 0.26f, 0.65f, 0.45f),
-        }) Fall(side, back, wide, 0.32f, speed, side * 0.05f, thick, 0.3f, end, true);
+            (-0.55f, 0, 0.45f, 1.05f, 0.8f, 4.6f), (-0.15f, 0.2f, 0.6f, 0.8f, 1, 4.6f), (0.2f, -0.15f, 0.55f, 1.2f, 0.95f, 4.6f), (0.6f, 0.1f, 0.4f, 0.95f, 0.75f, 4.5f),
+            (-1.5f, 0.1f, 0.36f, 0.8f, 0.9f, 4.3f), (-1.75f, 0.2f, 0.3f, 0.7f, 0.6f, 4.1f), (1.55f, 0, 0.32f, 0.9f, 0.85f, 4.2f),
+            (-1.95f, 0.15f, 0.7f, 0.6f, 0.3f, 3.3f), (1.9f, 0.1f, 0.75f, 0.6f, 0.32f, 3.1f),
+        }) Fall(side, back, wide, 0.32f, speed, side * 0.05f, thick, 0.3f, -1, true, pull);
         var mesh = s.Save(name);
         mesh.SetUVs(0, uvs);
         mesh.SetUVs(1, more);

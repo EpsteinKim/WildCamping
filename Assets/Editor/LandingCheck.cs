@@ -137,8 +137,8 @@ public static class LandingCheck
     public static void CloseUp3() => CloseUp(11);
 
     /// The kinds named in Logs/landing/art.txt (up to three, one a line: name kg), each from the player's own eye and close up, in the late morning; ArtEvening the same in the evening.
-    public static void Art() => ArtAt(35);
-    public static void ArtEvening() => ArtAt(43);
+    public static void Art() => ArtAt(36);
+    public static void ArtEvening() => ArtAt(41.7);
     static void ArtAt(double hour)
     {
         Open(hour);

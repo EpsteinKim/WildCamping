@@ -83,7 +83,10 @@ public static class BodyBuilder
         skins[0].SetFloat("_IridescenceMask", pearl);
         skins[0].SetFloat("_IridescenceThickness", 0.42f);
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins
-        skins[1].SetFloat("_Thickness", 0.35f);
+        skins[1].SetFloat("_Thickness", 0.2f);
+        skins[1].SetFloat("_CoatMask", 0.1f);
+        skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
+        skins[1].SetFloat("_DoubleSidedNormalMode", 1);
         HDMaterial.SetDiffusionProfile(skins[1], Forest.Leaves);
         foreach (var skin in skins) Done(skin);
 
@@ -101,6 +104,7 @@ public static class BodyBuilder
         var made = root.AddComponent<Fish>();
         (made.lengthAtKg, made.kind) = (lengthAtKg, name);
         (made.belly, made.tail) = Girths(made, lods[0]);
+        if (System.IO.File.Exists(FishArt + name + "_dress_d.jpg")) made.dress = Picture(FishArt + name + "_dress_d.jpg", false, true);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
         Object.DestroyImmediate(root);
         return prefab;

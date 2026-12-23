@@ -1263,8 +1263,8 @@ public partial class Angler : MonoBehaviour
             var at = fish.transform.position + way * (speed * dt);
             float floor = SeenBed(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
             at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
+            fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : 0;
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || Big || weak ? 0 : Mathf.Clamp01(1 - since / 0.5f), dt);
-            if (weak) fish.transform.Rotate(0, 0, 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3), Space.Self);
             Opened = Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : 0.2f));
         }
         else if (fish.gameObject.activeSelf && swimsOff != fish)

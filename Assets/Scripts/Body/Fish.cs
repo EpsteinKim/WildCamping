@@ -234,7 +234,7 @@ public class Fish : MonoBehaviour
         if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
         // A fish leans into a quick turn, as a bird banks: its back towards the inside, more the faster it turns.
         bank = Mathf.Lerp(bank, Mathf.Clamp(-turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt)); // turning right (turn above 0) leans the back right: z below 0
-        applied = spinning + rolled + bank;
+        applied = spinning + rolled + bank + Leans;
         transform.rotation = facing * Quaternion.Euler(0, 0, applied);
         transform.position = at;
         float yaw = transform.eulerAngles.y;
@@ -264,6 +264,9 @@ public class Fish : MonoBehaviour
         hanging = false;
     }
 
+    /// Degrees it lies over just now, set by the angler as he lets it go. Turned from outside instead, the roll was taken for its way of facing and added up.
+    public float Leans { get; set; }
+
     /// 0 fresh to 1 spent: set by the angler from the hooked fish's stamina, for its looks only (slower beats, lying on its side). Fades when let go.
     public float Tired { get; set; }
 
@@ -274,7 +277,7 @@ public class Fish : MonoBehaviour
     public bool Leaving => leaveLeft > 0;
     public void Leave(Vector3 way, float speed, float seconds)
     {
-        way.y = 0;
+        (way.y, Leans) = (0, 0);
         (leaveWay, leaveSpeed, leaveLeft, leaveFor) = (way.sqrMagnitude > 1e-4f ? way.normalized : transform.forward, Mathf.Max(0.5f, speed), seconds, seconds);
     }
     /// One step of going; false once it is gone (and hidden).

@@ -35,4 +35,13 @@ Reel under the rod, its foot BETWEEN the fingers (two before, two behind), thumb
 - One model with a spinning-rod handle is used as a fly rod as well.
 - The hand is a ball beside the handle; no thumb on top, reel foot not between the fingers.
 
-Not found yet: a good first-person view of the hands. Assumed there: rod from lower right, forearm visible to about half its length.
+## First person, fly rod: youtube jhRT61Ulz78 (camera on the head or chest, wide lens), 97 to 103 s, 180 to 190 s, 224 to 234 s
+- Fishing (97, 101, 224, 228, 232 s): the hand is SMALL and at the right edge, low; only the hand and a little cuff show, rarely the forearm. Hand width about a tenth of the picture (wide lens; at our narrower view it is larger). The rod leaves it up and to the left and is foreshortened: it looks as if only some 60 to 80 cm long.
+- Grip: thumb laid along the top of the cork pointing to the tip, all four fingers closed round it, knuckles seen from above, the palm hides the cork's middle; 4 to 6 cm of cork show in front of the thumb. The blank in front of it is thin as a pencil lead beside the thumb.
+- The fly reel hangs below and behind the hand (98, 100, 102, 226 s); when the forearm turns, its open spool with the bright line faces the eye.
+- Line: bright yellow, ALWAYS slack or in a soft curve somewhere: from the stripping guide down to the other hand or the water, never a straight stick between tip and hand unless pulled tight.
+- Casting (98 to 100 s): the hand lifts to eye height at the right edge and out of the picture on the back cast; the line sweeps across the whole picture. When both arms are up a sleeve fills a third of the picture (181 to 185 s); cloth is wrinkled and matt.
+- Hauling or stripping (102, 188, 190 s): the left hand holds the line between thumb and forefinger, other fingers loosely curled, comes in from the left edge, pulls down and away; it is absent when it has nothing to do.
+- Skin: pale with pink knuckles and shadow between the fingers, matt; no orange, no gloss.
+
+Not found: first person with a float rod and a spinning reel.

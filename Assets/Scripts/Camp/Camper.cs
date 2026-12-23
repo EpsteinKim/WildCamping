@@ -51,6 +51,7 @@ public class Camper : MonoBehaviour
     public readonly HandHold[] Held = new HandHold[2];
     public CookingSim Cooking { get; private set; }
     public bool Seated => seat;
+    public bool HasLog => log;
     public bool HandsFree => !log && Cooking == null && !Busy;
 
     public const float Standing = 1.65f;

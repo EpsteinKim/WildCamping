@@ -63,6 +63,7 @@ public partial class Angler
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
     }
@@ -94,8 +95,8 @@ public partial class Angler
     public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
     /// A fish is on the hook or has the bait in its mouth: with the rod put away for something else the fight would stand still.
     public bool Fighting => Sim?.Fish is FishState.Taking or FishState.Hooked || chase?.State == ChaseState.Taken;
-    /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile.
-    public bool Engaged => Fighting || Holding || Kneeling;
+    /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile. Not while the rod lies on its rest: a fish at its bait leaves the hands empty.
+    public bool Engaged => Fighting && !laid || Holding || Kneeling;
     /// The rod can be put away for another.
     public bool Idle => isActiveAndEnabled && !Elsewhere && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
 

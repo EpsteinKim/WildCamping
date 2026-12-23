@@ -384,12 +384,16 @@ public partial class Angler : MonoBehaviour
             Hold = Controls.LeftHeld && Cursor.lockState == CursorLockMode.Locked;
             Reel = Controls.RightHeld && Cursor.lockState == CursorLockMode.Locked;
         }
-        bool away = Elsewhere || Far;
-        if (Far && !Elsewhere && (Hold && !held || Reel && !wound)) Hint.Say("낚싯대는 받침에 놓여 있습니다. 곁으로 가서 드세요");
-        if (away) Hold = Reel = false;
+        if (Elsewhere) Hold = Reel = false;
         risen = Mathf.Min(1, risen + dt / 0.4f);
         bool pressed = Hold && !held, released = !Hold && held, letGo = Reel && !wound;
-        (held, wound) = (Hold || away, Reel || away); // what is still down when they come back was not meant for it
+        (held, wound) = (Hold || Elsewhere, Reel || Elsewhere); // what is still down when they come back was not meant for it
+        if (Far)
+        {
+            if (pressed || letGo) Hint.Say("낚싯대는 받침에 놓여 있습니다. 곁으로 가서 드세요");
+            pressed = letGo = Hold = false;
+        }
+        if (laid && !letGo) Reel = false; // nor does a button held since then take it up
         if (Kneeling) pressed = released = false;
         Laying(dt, pressed);
         if (Sim.Fish == FishState.Landed && !Kneeling)

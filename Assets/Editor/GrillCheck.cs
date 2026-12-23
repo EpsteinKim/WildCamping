@@ -40,7 +40,7 @@ public static class GrillCheck
         fire.Begin();
         var pot = Object.FindAnyObjectByType<Pot>();
         pot.Begin();
-        if (pot.broth.sharedMaterial.renderQueue < 3000 || !pot.broth.sharedMaterial.IsKeywordEnabled("_BROTH")) { pot.broth.sharedMaterial.EnableKeyword("_BROTH"); CampBuilder.SeeThrough(pot.broth.sharedMaterial); pot.broth.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } // the scene is older
+        { pot.broth.sharedMaterial.EnableKeyword("_BROTH"); CampBuilder.SeeThrough(pot.broth.sharedMaterial); pot.broth.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } // the scene is older
         if (!pot.whiteSteak) pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
         pot.steaks = new[] { CampBuilder.Model("steak", false), CampBuilder.Model("steak_b", false), CampBuilder.Model("steak_c", false) }; // the new cuts, made here as the world builder would
         pot.bits[(int)global::Food.Fish] = pot.steaks[0];

@@ -155,19 +155,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Clear water shows the brass below it, darker with depth.
     // Clear water: the dark pot floor seen through it, barely moving; broth: its own colour, nearly even (no mud of cloud shadows).
     float3 deep = lerp(float3(0.10, 0.075, 0.05) * (0.88 + 0.14 * roll), _Broth.rgb * (0.94 + 0.12 * roll), _Broth.a);
-#ifdef _SURFACE_TYPE_TRANSPARENT
-    // Seen into: the floor and the pieces under the line fade with the broth before them. Clear water shows the floor 10 cm down,
-    // a cloudy or golden broth what lies 2 to 3 cm in, and it thins to nothing where it meets the wall.
-    float behind = LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth;
-    float path = max(behind, 0) / max(dot(-V, GetViewForwardDir()), 0.2);
-    builtinData.opacity = 1 - exp(-path * lerp(7, 40, smoothstep(0, 0.5, _Broth.a)));
-    // Golden broth goes amber with depth: what it lets through loses its blue first.
-    deep *= lerp(1, float3(0.95, 0.75, 0.45), saturate(path * 15) * smoothstep(0.6, 0.9, _Broth.a));
-    // Where it meets the wall the surface curls up and catches the light: a thin bright waterline, the one thing that shows clear water by night.
-    float meniscus = 1 - smoothstep(0.001, 0.006, path);
-    deep = lerp(deep, max(deep * 1.6, 0.22), meniscus);
-    builtinData.opacity = max(builtinData.opacity, meniscus * 0.6);
-#else
+#ifndef _SURFACE_TYPE_TRANSPARENT
     // A liquid, not paint: darker towards the middle, where one looks deepest into it, lighter where it thins at the wall.
     deep *= lerp(0.6, 1.05, smoothstep(0.2, 1.0, far));
 #endif
@@ -179,9 +167,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // A bubble is a clear film: its thin rim catches the light, its middle is the broth itself. Not a pebble shaded by its dome.
     deep *= 1 + skin.z * (0.3 * smoothstep(0.8, 1.4, length(skin.xy)) - 0.05);
     surfaceData.baseColor = lerp(deep, deep * 0.6 + float3(0.3, 0.26, 0.2), froth * 0.4); // a rim of foam, not a grey skin over it all
-#ifdef _SURFACE_TYPE_TRANSPARENT
-    builtinData.opacity = max(builtinData.opacity, froth * 0.8 + skin.z * 0.3); // foam and bubble skins stand on the water
-#endif
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor; // LitSurface has already lit the white material with the sky
     surfaceData.perceptualSmoothness = max(lerp(0.95, 0.7, froth), eyes); // a sharp mirror, the fat sharpest
     surfaceData.ambientOcclusion *= 0.55; // deep in a pot little sky reaches the water: it mirrors the dark wall, not a white sky
@@ -190,6 +175,25 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float2 wave = float2(Grain(float3((q + float2(e, 0)) * 0.3, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 0.3, _FireTime * 0.3))) - Grain(float3(q * 0.3, _FireTime * 0.3));
     float2 slope = mul(transpose(float2x2(c, -s, s, c)), skin.z > 0 ? skin.xy * 0.12 : -wave * w + fat.xy * 0.25); // a fat eye's rim bends the mirror
     surfaceData.normalWS = normalize(TransformObjectToWorldDir(float3(1, 0, 0)) * slope.x + TransformObjectToWorldDir(float3(0, 1, 0)) + TransformObjectToWorldDir(float3(0, 0, 1)) * slope.y);
+#ifdef _SURFACE_TYPE_TRANSPARENT
+    // Seen into, as the stream is (StreamWater.hlsl): floor, wall and the pieces under the line, bent a little by the waves, dimmed by what
+    // the broth swallows and veiled by what it scatters. What stands in front of the water is never looked up in it.
+    float own = posInput.linearDepth, ray = length(posInput.positionWS) / max(own, 0.01);
+    float through = max(0, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - own);
+    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, surfaceData.normalWS - normalize(TransformObjectToWorldDir(float3(0, 1, 0)))).xy * through * 0.25 / max(own, 0.1);
+    float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
+    if (there < 0.003) { bent = posInput.positionNDC; there = through; }
+    float path = there * ray;
+    // Clear water swallows almost nothing; a broth swallows blue first, so it goes amber with depth. Cloudy: one sees 3 to 4 cm in, golden 2 to 3.
+    float3 swallow = float3(1.2, 0.6, 0.6) + 30 * _Broth.a * (1 - _Broth.rgb);
+    float cloud = 60 * smoothstep(0, 0.9, _Broth.a);
+    float cover = saturate(max(1 - exp(-path * cloud), froth * 0.8 + skin.z * 0.3)); // foam and bubble skins stand on it
+    float rim = 1 - smoothstep(0.001, 0.004, path); // the thin dark line where it meets the wall and the pieces
+    builtinData.emissiveColor += SampleCameraColor(bent, 0) * exp(-path * (swallow + cloud)) * (1 - cover) * (1 - 0.6 * rim) / GetCurrentExposureMultiplier();
+    surfaceData.baseColor *= cover;
+    builtinData.bakeDiffuseLighting *= cover;
+    builtinData.opacity = 1;
+#endif
 #endif
 
 #if defined(_ROASTED) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)

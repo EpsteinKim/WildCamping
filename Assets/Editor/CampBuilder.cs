@@ -613,6 +613,7 @@ public static class CampBuilder
         m.SetFloat("_BlendMode", 0);
         m.SetFloat("_EnableBlendModePreserveSpecularLighting", 1);
         m.SetFloat("_ReceivesSSRTransparent", 0);
+        m.SetFloat("_TransparentSortPriority", -20); // before the steam, the smoke and the flames
         HDMaterial.ValidateMaterial(m);
         int queue = m.renderQueue;
         m.shader = heat;

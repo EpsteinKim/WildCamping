@@ -75,6 +75,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
     float rough = lerp(0.06, 0.85, smoothstep(0.15, 0.8, quick)) + 0.5 * broken; // a glide is nearly smooth, a riffle ruffled
 #endif
+#ifndef WARM
+    if (pool) rough = max(rough, 0.6 * smoothstep(9.5, 3, input.texCoord0.y)); // what lands there keeps half the pool in a chop, and breaks up the fall's picture in it
+#endif
     float calm = 1 / (1 + away * 0.018);
     float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * 1.1;
     slope *= rough * calm;
@@ -168,14 +171,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float2 combed = pool ? 1 : float2(2.2, 0.7); // the current draws it out into streaks, that tear and end
 #endif
         float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
-        float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
+        float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.26, saturate(white));
+        float3 beads = 0.5;
 #ifndef WARM
-        if (!pool) from = lerp(0.98, 0.18, saturate(white)); // a chute is white all the time and streaks run through it: with less it came and went as a whole
+        if (!pool) from = lerp(0.98, lerp(0.2, 0.34, saturate((away - 8) / 12)), saturate(white)); // more rents further off, where a chute in the sun was one white cloth; a chute is white all the time and streaks run through it: with less it came and went as a whole
         if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.45 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
+        // At one's feet it is lumps and beads the size of a fingertip that glint one by one: without them it slid down like a cloth, as in a long exposure.
+        float near = saturate((26 - away) / 16);
+        UNITY_BRANCH if (near > 0) beads = lerp(0.5, Carried(torn.yx + 9.7, way.yx * pulled.yx, 3.6, time, 0.35).yxz, near);
+        foamy += (beads.z - 0.5) * (pool ? 0.6 : 1.1);
 #endif
-        foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
+        foam = smoothstep(from, from + (pool ? 0.4 : lerp(0.42, 0.28, saturate((26 - away) / 16))), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.75), foamy); // lumps and hollows in it, not a white cloth
-        float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm;
+        float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm + (beads.xy - 0.5) * 2;
         lumps = normalize(n - aside * heap.x - along * heap.y);
     }
     float air = 0.16 * broken; // bubbles under the surface
@@ -197,7 +205,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.85, 0.76, thick), max(foam, rim));
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, 0.64, thick), max(foam, rim));
 #ifdef WARM
     float upper = 0;
 #else

@@ -122,6 +122,10 @@ public static class ClimbBuilder
                 float deep = into > 5 && into < 9 && side < 11 ? into + Mathf.InverseLerp(5, 6, into) * Mathf.Clamp01(RockTop(cliff, p + foot, 2) - RockTop(cliff, p + foot, 0)) : into;
                 float earth = Mathf.InverseLerp(4.6f, 6, deep) * Mathf.InverseLerp(11, 8, side);
                 if (earth > 0 && into < 14) shape = Mathf.Lerp(shape, Mathf.Max(shape, RockTop(cliff, p + foot, 1) + Mathf.Lerp(-0.5f, 0.25f, Mathf.InverseLerp(6, 9, deep))), earth);
+                // On the flanks it lies in heaps and hollows: a smooth slope met the rock in a line as if cut with a knife.
+                shape += 0.9f * (Mathf.PerlinNoise(p.x / 1.7f + 60, p.z / 1.7f + 60) - 0.5f) * Mathf.InverseLerp(2.6f, 4, side) * Mathf.InverseLerp(12, 9, side) * Mathf.InverseLerp(2, 4, into) * Mathf.InverseLerp(12, 9, into);
+                // Behind the climb's own top it creeps over the scan's cut edge in tongues, low enough to walk on.
+                shape += 0.6f * (Mathf.PerlinNoise(p.x / 1.3f + 80, p.z / 1.3f + 80) - 0.3f) * Mathf.InverseLerp(4, 2.6f, side) * Mathf.InverseLerp(5, 6.2f, into) * Mathf.InverseLerp(11, 8, into);
                 float keep = Mathf.Max(Mathf.SmoothStep(0, 1, (side - 11) / 12), into < 0 ? Mathf.SmoothStep(0, 1, (-into - 4) / 9) : Mathf.SmoothStep(0, 1, (into - 14) / 22));
                 h[j, i] = (Mathf.Lerp(shape, old, keep) - origin.y) / data.size.y;
             }
@@ -189,9 +193,27 @@ public static class ClimbBuilder
                 trees.Add(new TreeInstance { position = new Vector3(p.x / data.size.x, 0, p.z / data.size.z), prototypeIndex = 5 + i % 13, rotation = way, widthScale = small, heightScale = small, color = Color.white, lightmapColor = Color.white });
             }
         }
-        for (int i = 0; i < 30; i++) // what weathers out of the earth on top
+        // Half sunk along the line where the earth of the shoulders meets the rock.
+        var own = new System.Random(11);
+        float O(float a, float b) => Mathf.Lerp(a, b, (float)own.NextDouble());
+        for (int i = 0; i < 22; i++)
         {
-            var p = foot + right * Mathf.Lerp(-8, 8, (float)bits.NextDouble()) + uphill * Mathf.Lerp(6.8f, 15, (float)bits.NextDouble()) - ground.transform.position;
+            var at = foot + right * ((i % 2 * 2 - 1) * Mathf.Lerp(3.1f, 9.5f, (i / 2 + O(0, 1)) / 11));
+            float into = 2.5f, small = O(0, 1), size = 0.35f + 0.6f * small * small;
+            float Earth(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+            while (into < 10 && Earth(at + uphill * into) < RockTop(cliff, at + uphill * into, 0)) into += 0.2f;
+            if (into is < 2.6f or >= 10) continue;
+            at += uphill * (into + O(-0.1f, 0.3f));
+            var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{own.Next(13)}_look.prefab");
+            var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, cliff.transform);
+            at.y = Earth(at) - 0.3f * size;
+            stone.transform.SetPositionAndRotation(at, Quaternion.Euler(O(-14, 14), O(0, 360), O(-14, 14)));
+            stone.transform.localScale = Vector3.one * size;
+            foreach (var r in stone.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Rock("block_" + r.sharedMaterial.name, ground, r.sharedMaterial);
+        }
+        for (int i = 0; i < 50; i++) // what weathers out of the earth on top, most of it along the rock
+        {
+            var p = foot + right * Mathf.Lerp(-8, 8, (float)bits.NextDouble()) + uphill * (i < 30 ? Mathf.Lerp(6.8f, 15, (float)bits.NextDouble()) : Mathf.Lerp(5.6f, 7.4f, (float)bits.NextDouble())) - ground.transform.position;
             float small = 0.05f + 0.25f * Mathf.Pow((float)bits.NextDouble(), 3);
             trees.Add(new TreeInstance { position = new Vector3(p.x / data.size.x, 0, p.z / data.size.z), prototypeIndex = 5 + i % 13, rotation = 360 * (float)bits.NextDouble(), widthScale = small, heightScale = small, color = Color.white, lightmapColor = Color.white });
         }

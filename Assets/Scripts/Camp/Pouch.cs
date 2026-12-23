@@ -300,6 +300,8 @@ public class Pouch : Chore
             var w = new Vector2(wind.x, wind.y);
             return w.sqrMagnitude > 1e-6f ? w.normalized * (0.01f * wind.z) : Vector2.zero; // the cloud under the top goes slower than the top (some 3 % of the wind): 1 %
         });
+        // The small fish of the shore come to the strongest cloud near the walker and mill about over it (Shoal.Gather, looks only).
+        if (Chum.Strongest(eye.position, 40, clock, out var cloudAt, out float strongest) && strongest > 0.3f) Shoal.Gather(cloudAt, Mathf.InverseLerp(0.3f, 1.5f, strongest));
         if ((dimple -= dt) > 0) return;
         dimple = UnityEngine.Random.Range(0.6f, 1.6f);
         rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();

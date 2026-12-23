@@ -115,3 +115,9 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - `Bounce`: what is held gets `Day.SkyInWood` of the sky's light by `Woods.Density`, after `hands`' own change of its hue at dusk (merged by `hands`, b108a3e0); `Woods.On(ground)` is counted once for all. The new rods are given to Bounce too. Camp things are not dimmed.
 - `NightCheck.Wood`: hands in the wood. Shot now refreshes Bounce after the first pictures: before, hands in every still carried the light of the hour before.
 - Flame by noon: colour and strength turn from 9 to 12.5 EV; measured by NightCheck.Flame (now with a dusk strip): noon 13.6, dusk at 19 h 8.2, night 3.1. Overcast noon not looked at. The black pictures of CampLook: light a rounding below 0, now held at 0 in every step; the saturate stays.
+
+## Mountains by night (2026-12-24)
+- Far slopes missed SkyShare and ByNight, as leaves once did: only ground under needles had them. Ground.hlsl now gives both to everything from 80 m (nothing) to 300 m (all), with a little less red. 1 by day, so nothing changes before the sun is low; within 80 m nothing changes at any hour.
+- Rock against the sky behind it, before / now: wall in the wood at 19:30 +0.3 / -2.0 stops, shore under a full moon 0 / -1.3, new moon -0.1 / -1.4. Night photographs of Half Dome: about -2.3 to -2.9 (one -5.1 in shade). A snowy face in full moonlight stays above the sky (+2.3 / +1.2), as snow does.
+- Seen with `TreeCheck.Eyes` (Logs/trees/eyes.txt): stem-dusk 19.5 974.5 -263.2 1.65 191 -6 65, wood-moon 215 1110 130 1.65 45 -2 65, shore 215 and 576 1022 52 1.65 -90 -2 65.
+- Left: loose boulders in the wood (Boulder shader, `review`) still take the whole raised sky and stand white between the trees at dusk and by the moon.

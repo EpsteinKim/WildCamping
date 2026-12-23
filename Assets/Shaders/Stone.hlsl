@@ -81,7 +81,7 @@ Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 // Only the relief of a scan, on the two planes that face the surface most. Returns its slope, and its height in w.
 float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n)
 {
-    float3 a = abs(n), w = max(0, a - min(a.x, min(a.y, a.z)) - 0.1);
+    float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1); // never nothing at all: a face that looks along none of the axes was divided by it and stood black, like a hole
     w /= w.x + w.y + w.z;
     float4 k = 0;
     for (int axis = 0; axis < 3; axis++)
@@ -91,6 +91,25 @@ float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, 
             float2 uv = Across(p, axis) / tile, ux = Across(dx, axis) / tile, uy = Across(dy, axis) / tile;
             k.xyz += w[axis] * Back(UnpackDerivativeNormalRGorAG(SAMPLE_TEXTURE2D_GRAD(normal, STONE_SAMPLER, uv, ux, uy), 1), axis);
             k.w += w[axis] * SAMPLE_TEXTURE2D_GRAD(mask, STONE_SAMPLER, uv, ux, uy).b;
+        }
+    }
+    return k;
+}
+
+// boulder_grain.jpg on the two planes that face the surface most: its slope, and how bright it is beside its middle in w.
+float4 Speck(Texture2D map, float tile, float3 p, float3 dx, float3 dy, float3 n)
+{
+    float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1); // never nothing at all: a face that looks along none of the axes was divided by it and stood black, like a hole
+    w /= w.x + w.y + w.z;
+    float4 k = 0;
+    for (int axis = 0; axis < 3; axis++)
+    {
+        UNITY_BRANCH if (w[axis] > 0.02)
+        {
+            float3 g = SAMPLE_TEXTURE2D_GRAD(map, STONE_SAMPLER, Across(p, axis) / tile + axis * 0.37, Across(dx, axis) / tile, Across(dy, axis) / tile).rgb;
+            float2 slope = g.xy * 2 - 1;
+            k.xyz += w[axis] * Back(-slope / sqrt(max(0.05, 1 - dot(slope, slope))), axis);
+            k.w += w[axis] * g.b * 2;
         }
     }
     return k;

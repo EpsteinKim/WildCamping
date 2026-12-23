@@ -9,12 +9,12 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 나무(전나무 세 그루, 오리나무 세 그루): 바늘잎과 줄기와 가지 모양은 Poly Haven fir_tree_01과 fir_sapling_medium, 오리나무의 줄기와 가지는 Poly Haven searsia_lucida, 잎은 ambientCG LeafSet024, 껍질은 ambientCG Bark004(오리나무)와 Poly Haven pine_bark(전나무), 모두 CC0. 숲 바닥(이끼, 솔잎 더미, 떨어진 가지, 어린 전나무, Tools/make_floor.py)은 Poly Haven moss_01, dry_branches_medium_01, bark_debris_01과 위의 바늘잎, CC0. 바닥에 깔린 솔잎과 이끼 그림(Assets/Art/Ground/forest_d.jpg, forest_n.jpg, forest_m.jpg, moss.png, Tools/make_litter.py)은 Poly Haven forrest_ground_03 위에 같은 재료를 뿌려 구웠다, CC0. 솔방울은 직접 만들었다. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
 
-풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다.
+풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다. 바위의 빛깔(Tools/make_rock_skin.py)은 같은 스캔을 마른 화강암 밝기로 고친 것이고, 바위의 알갱이(boulder_grain)는 Poly Haven rock_08, CC0에서 만들었다.
 길가의 돌탑(waymark_0~3): 위의 rock_moss_set_02 스캔 돌을 납작하게 눌러 쌓고, 무늬는 바닥 재질의 rock(rock_boulder_dry)을 네 가지 빛깔로 쓴다. 모두 CC0. Tools/make_cairns.py로 만들었다.
 
 야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭은 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
 
-절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다.
+절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다.
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 

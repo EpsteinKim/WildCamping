@@ -1075,14 +1075,9 @@ public partial class Angler
         float far = Vector3.Distance(eye.position, cast.Fly);
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
         var lens = eye.GetComponent<Camera>();
-        float pixel = 2 * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / lens.pixelHeight; // a pixel's width a metre off
-        for (int i = 0; i < widths.Length; i++)
-        {
-            float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off.
-            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * pixel * (t < 0.8f ? 2.2f : 1.5f)) / Mathf.Max(0.2f, line.widthMultiplier));
-        }
-        line.widthCurve = new AnimationCurve(widths);
+        float pixel = Pixel(lens); // a pixel's width a metre off
+        // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off. Set in Widen,
+        // along the line's length (Angler.cs).
 
         var rest = cast.Wet ? Quaternion.Euler(0, eye.eulerAngles.y + 200, 0) : Quaternion.LookRotation((cast.Points[1] - cast.Fly).normalized + Vector3.up * 0.001f);
         bool taken = chase?.State == ChaseState.Taken;
@@ -1106,17 +1101,29 @@ public partial class Angler
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
-    readonly Keyframe[] widths = new Keyframe[16];
+
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
     /// the grip was guessed in the rod's own space, the line kinked in the air beside the finger on the new seats.
     Vector3 Forefinger()
     {
-        if (!fingerBone && TryGetComponent<Hands>(out var both) && both.right)
-            fingerBone = both.right.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_2");
-        return fingerBone && fingerBone.gameObject.activeInHierarchy ? fingerBone.position + rod.up * -0.006f : rod.TransformPoint(0, -0.021f, 0.188f);
+        if (!fingerBone && RightArm() is { } arm) fingerBone = arm.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_2");
+        // Between the finger and the cork's underside, 13.5 mm below the blank's axis, under the finger's middle joint (hands, 6d92357f).
+        return rod.TransformPoint(0, -0.0135f, fingerBone && fingerBone.gameObject.activeInHierarchy ? rod.InverseTransformPoint(fingerBone.position).z : 0.178f);
     }
-    Transform fingerBone;
+    Transform fingerBone, fingerEnd;
+
+    /// The right arm as Hands made it in the scene: Hands.right is its prefab, whose bones lie at the world's origin.
+    static Arm RightArm() => FindObjectsByType<Arm>(FindObjectsSortMode.None).FirstOrDefault(a => a.side == 1);
+
+    /// The rod hand's forefinger tip (its last bone), where it hooks the line for a cast; null without hands.
+    Vector3? Fingertip()
+    {
+        if (!fingerEnd && RightArm() is { } arm) fingerEnd = arm.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_3");
+        Forefinger(); // finds the middle bone
+        // The last bone carries on as far again as the one before it, roughly: its pad, where the line lies.
+        return fingerEnd && fingerBone && fingerEnd.gameObject.activeInHierarchy ? fingerEnd.position + (fingerEnd.position - fingerBone.position) * 0.7f : null;
+    }
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     float crooked = 1, spooled;

@@ -18,7 +18,7 @@ public static class ClimbBuilder
     public static void Add(GameObject player, Terrain ground)
     {
         var (foot, uphill) = Site(player.transform.position, ground);
-        var cliff = Cliff(foot, uphill);
+        var cliff = Cliff(ground, foot, uphill);
         Dig(ground, foot, uphill);
         Boulders(ground, foot, uphill, cliff.transform);
 
@@ -50,7 +50,7 @@ public static class ClimbBuilder
         return (best, Vector3.right);
     }
 
-    static GameObject Cliff(Vector3 foot, Vector3 uphill)
+    static GameObject Cliff(Terrain ground, Vector3 foot, Vector3 uphill)
     {
         var cliff = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + "cliff.fbx"));
         cliff.name = "Practice cliff";
@@ -60,7 +60,7 @@ public static class ClimbBuilder
         float[] until = { 0.45f, 0.14f, 0.004f };
         foreach (var r in cliff.GetComponentsInChildren<MeshRenderer>())
         {
-            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => Rock(m.name.Split('.')[0]));
+            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => Rock(m.name.Split('.')[0], ground));
             int level = r.name[^1] - '0';
             lods[level] = new LOD(until[level], new Renderer[] { r });
             // Hands touch the same triangles that are seen up close.
@@ -135,20 +135,25 @@ public static class ClimbBuilder
         var right = Vector3.Cross(Vector3.up, uphill);
         var rng = new System.Random(5);
         float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
-        foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.4f, -0.6f, 0.6f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (3.9f, 0.6f, 0.7f), (-12, 11, 1.3f), (11, 12, 1.5f), (-7, 10.5f, 1), (7.5f, 11, 0.9f) })
+        foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.1f, 0.5f, 1.2f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (4.1f, 0.7f, 1.1f), (-12, 11, 1.3f), (11, 12, 1.5f), (-7, 10.5f, 1), (7.5f, 11, 0.9f) })
         {
             var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(13)}_look.prefab");
             var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, parent);
             var at = foot + right * side + uphill * into;
-            at.y = ground.SampleHeight(at) + ground.transform.position.y;
+            at.y = ground.SampleHeight(at) + ground.transform.position.y - 0.22f * size; // a third of it in the ground
             stone.transform.SetPositionAndRotation(at, Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8)));
             stone.transform.localScale = Vector3.one * size;
         }
     }
 
-    static Material Rock(string name)
+    static Material Rock(string name, Terrain ground)
     {
         var m = Plain(name, Color.white, 0.22f);
+        // The mountain's own stone, as WallBuilder.Rock: with the scans' brown it stood in the wood like brick.
+        m.shader = Shader.Find("WildCamping/Rock");
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var layer in new[] { "Rock", "Cliff" })
+            foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
         m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", false));
         m.SetTexture("_NormalMap", Picture(name + "_n.jpg", true));
         m.SetFloat("_DoubleSidedEnable", 1); // the scans are open shells

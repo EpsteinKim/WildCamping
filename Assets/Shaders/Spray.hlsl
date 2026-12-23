@@ -15,7 +15,7 @@ float Overgrow(float moss, float streak, float patch, inout SurfaceData s)
     // It begins in the dark joints of the stone and keeps its light and shade.
     float grey = dot(s.baseColor, 0.333), keep = clamp(0.45 + 3.5 * grey, 0.5, 1.5);
     float grown = smoothstep(0.35, 0.6, saturate(0.16 - grey) * 1.2 * moss + moss * (0.5 + 0.6 * patch + 0.5 * streak) * smoothstep(-0.35, 0.5, s.normalWS.y + 0.25 * moss));
-    s.baseColor = lerp(s.baseColor, lerp(float3(0.028, 0.042, 0.01), float3(0.075, 0.1, 0.022), patch) * keep, grown * 0.9);
+    s.baseColor = lerp(s.baseColor, lerp(float3(0.036, 0.043, 0.01), float3(0.092, 0.1, 0.022), patch) * keep, grown * 0.9);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.25, grown);
     return grown;
 }

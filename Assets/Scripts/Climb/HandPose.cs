@@ -8,6 +8,7 @@ public class HandPose
     public Quaternion Rotation = Quaternion.identity;
     public Vector3 Thumb = new(0.44f, -0.3f, 0.85f); // where the thumb points before it bends; x is away from the fingers
     public readonly float[,] Bend = new float[5, 3]; // degrees towards the palm, thumb first, knuckle to tip
+    public readonly float[] Splay = new float[5]; // degrees sideways at the knuckle, positive towards the little finger; the thumb has Thumb instead
 }
 
 /// The measures of a hand and how it closes around rock. A model with other proportions only has to change the numbers.
@@ -28,7 +29,7 @@ public static class HandShape
     /// World position and direction of the bones of one finger. `joints` gets four points: root, two joints, tip.
     public static void Finger(HandPose hand, int side, int finger, Vector3[] joints, Quaternion[] turns)
     {
-        Vector3 root = roots[finger], aim = finger == 0 ? new Vector3(-hand.Thumb.x, hand.Thumb.y, hand.Thumb.z) : aims[finger];
+        Vector3 root = roots[finger], aim = finger == 0 ? new Vector3(-hand.Thumb.x, hand.Thumb.y, hand.Thumb.z) : Quaternion.Euler(0, hand.Splay[finger], 0) * aims[finger];
         if (side < 0) { root.x = -root.x; aim.x = -aim.x; }
         var turn = hand.Rotation * Frame(finger, side, aim);
         joints[0] = hand.Wrist + hand.Rotation * root;

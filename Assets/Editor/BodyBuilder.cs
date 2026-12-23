@@ -103,13 +103,16 @@ public static class BodyBuilder
         var importer = (ModelImporter)AssetImporter.GetAtPath(HandArt + name + ".fbx");
         (importer.materialImportMode, importer.importAnimation, importer.animationType) = (ModelImporterMaterialImportMode.None, false, ModelImporterAnimationType.Generic);
         (importer.avatarSetup, importer.skinWeights, importer.maxBonesPerVertex) = (ModelImporterAvatarSetup.NoAvatar, ModelImporterSkinWeights.Custom, 4);
+        (importer.importBlendShapes, importer.importBlendShapeNormals) = (true, ModelImporterNormals.Calculate);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
 
         var skin = Lit(HandArt + "skin.mat");
         skin.SetTexture("_BaseColorMap", Picture(HandArt + "skin_d.jpg", false, true));
         skin.SetTexture("_NormalMap", Picture(HandArt + "skin_n.jpg", true));
         skin.SetTexture("_MaskMap", Picture(HandArt + "skin_m.png", false));
-        skin.SetFloat("_MaterialID", 0); // light goes a little way into skin
+        skin.SetTexture("_ThicknessMap", Picture(HandArt + "skin_t.jpg", false));
+        skin.SetFloat("_MaterialID", 0); // light goes a little way into skin, and through the edges of fingers held against the sun
+        skin.SetFloat("_TransmissionEnable", 1);
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
         var coat = Lit(HandArt + "sleeve.mat");

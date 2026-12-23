@@ -1,6 +1,6 @@
 """Blender: a body for the practice cliff. make_cliff.py leaves six open sheets of scanned rock with their edges in the air: from the side one saw past them and through the gap behind.
 Tools/blender.sh --factory-startup -b -P Tools/make_cliff_back.py -- <cliff.fbx as make_cliff.py wrote it> Assets/Art/Climb/cliff.fbx
-The open edges of every sheet that stands are drawn back into the hill (+y) as broken rock. Vertex colours as Rock.hlsl reads them: red how sharp the scan is there, green 0 in corners, 1 on edges."""
+The open edges of every sheet that stands are drawn back into the hill (+y) as broken rock. Vertex colours as Rock.hlsl reads them: red how sharp the scan is there, green 0 in corners, 1 on edges; blue 1: the valley's grey stone."""
 import bpy, bmesh, sys, os, math
 import numpy as np
 from mathutils import Vector, noise
@@ -39,7 +39,8 @@ for loop in loops:
             t = (r / ROWS) ** 1.3; p = v.co.copy()
             if r:
                 low = 7.9 if abs(mid) > 3 else 9.6 # what the ground on top of it covers (ClimbBuilder.Dig)
-                p = Vector((p.x + (p.x - mid) * .22 * t, p.y + (FAR - p.y) * t, p.z + (min(p.z, low) - p.z) * min(1, t * 1.6)))
+                p = Vector((p.x + (p.x - mid) * (.22 * t if abs(mid) > 3 or p.z > 5 else 1.1 * min(1, t * 5)), # the pillar broadens at once, or one saw the slope behind between it and the flanks
+                             p.y + (FAR - p.y) * t, p.z + (min(p.z, low) - p.z) * min(1, t * 1.6)))
                 p += rough(p, t)
             row[v, r] = back.verts.new(p)
         return row[v, r]
@@ -70,9 +71,9 @@ def colour(o, sharp):
     m = co
     for _ in range(6): m = mean(m)
     out_ = ((co - m) * no).sum(1); out_ = mean(mean(out_)); out_ /= np.std(out_) * 4
-    c = np.ones((n, 4), np.float32); c[:, 0] = sharp; c[:, 1] = np.clip(.62 + out_, 0, 1); c[:, 2:] = 0
+    c = np.ones((n, 4), np.float32); c[:, 0] = sharp; c[:, 1] = np.clip(.62 + out_, 0, 1); c[:, 2] = 1; c[:, 3] = 0
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
-bm.to_mesh(cliff.data); colour(cliff, .5); colour(body, 0)
+bm.to_mesh(cliff.data); colour(cliff, .5); colour(body, .02)
 bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); cliff.select_set(True); bpy.context.view_layer.objects.active = cliff; bpy.ops.object.join()
 cliff.name = cliff.data.name = 'cliff_LOD0'
 

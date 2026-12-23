@@ -293,7 +293,7 @@ public static class ShallowsBuilder
     {
         var fall = Fall(at);
         var side = new Vector2(fall.y, -fall.x);
-        Stone(root, at + fall * 1.9f, 0.3f, 2.8f, fall, 14).name = "rock leaning out"; // StoneBed leaves it up there
+        Stone(root, at + fall * 1.9f, 0.12f, 2.8f, fall, 14).name = "rock leaning out"; // StoneBed leaves it up there
         Foot(Stone(root, at - side * 2.3f + fall * 1.1f, -0.75f, 2.2f, fall, 5));
         Foot(Stone(root, at + side * 2.4f + fall * 1.5f, -0.7f, 1.9f, fall, 8));
         // The room under it opens on the lake only: without a block at the back one saw light through under it from the shore.

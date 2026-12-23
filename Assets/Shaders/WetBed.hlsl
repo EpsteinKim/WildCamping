@@ -23,7 +23,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float2 lie = p.xz + p.y * float2(0.6, -0.5);
     float cushions = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie * 0.29).z * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 1.7).z * 0.4;
     float wet = saturate(input.color.b * 2), under = saturate(input.color.b * 2 - 1);
-    Overgrow(input.color.a * (under > 0 ? 0 : 1) * smoothstep(0.36, 0.54, cushions), 0.5, saturate(grey * 3), surfaceData);
+    Overgrow(input.color.a * (under > 0 ? 0 : 1) * smoothstep(0.42, 0.58, cushions) * saturate(1.5 - grey * 2.6), 0.4, // in the gaps and on the dark ones; a coat over all of them looked dyed
+        saturate(grey * 3), surfaceData);
     Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.

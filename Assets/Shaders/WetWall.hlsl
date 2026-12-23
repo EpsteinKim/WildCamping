@@ -16,10 +16,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // White water in front of it throws light back into the hollow.
     // Of the valley's grey stone: with all of the mountain's red it looked purple under the sky.
     surfaceData.baseColor = lerp(Grey(surfaceData.baseColor) * float3(1.03, 1, 0.95), surfaceData.baseColor, 0.25) * 1.25;
+    // Pale crust and dark bed, each as large as a hand, made it flicker like snow on earth.
+    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, 0.8);
     surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 1, 0.5);
     // Water runs down in streaks, and moss keeps beside them.
-    float streak = Cloud(float2((p.x + p.z * 0.8) / 23, p.y / 190)).r, patch = Cloud(p.xz / 31 + p.y / 27).g * 0.55 + Cloud(float2(p.x + p.z * 0.8, p.y) / 5.3).r * 0.45;
     float3 n = normalize(input.tangentToWorld[2]);
+    float streak = lerp(Cloud(float2((p.x + p.z * 0.8) / 23, p.y / 190)).r, Cloud(p.xz / 9).r, smoothstep(0.4, 0.75, n.y)), patch = Cloud(p.xz / 31 + p.y / 27).g * 0.55 + Cloud(float2(p.x + p.z * 0.8, p.y) / 5.3).r * 0.45;
     float away = distance(p, _WorldSpaceCameraPos), fine = saturate((30 - away) / 15);
     float4 g = float4(0, 0, 0, 1);
     UNITY_BRANCH if (fine > 0) g = lerp(g, Speck(_Speck, 0.9, p, ddx(posInput.positionWS), ddy(posInput.positionWS), n), fine);

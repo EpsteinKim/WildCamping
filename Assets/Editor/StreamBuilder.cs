@@ -813,7 +813,7 @@ public static class StreamBuilder
             return Brook.Hollow(Mathf.Lerp(right, at, 0.7f) + (Hash(block + share * 31) - 0.5f) * 4.5f);
         }
         // The ledge is the top of a bed that broke off in blocks: its rim runs in and out, and no two blocks lie level.
-        float Broken(float wide, float seed) { float b = right / wide + 0.3f * Noise(right / 2, seed), i = Mathf.Floor(b); return Mathf.Lerp(Hash(i + seed), Hash(i + 1 + seed), Ease(0.8f, 1, b - i)); }
+        float Broken(float wide, float seed) { float b = right / wide + 0.3f * Noise(right / 2, seed), i = Mathf.Floor(b); return Mathf.Lerp(Hash(i + seed), Hash(i + 1 + seed), Ease(0.55f, 1, b - i)); }
         float worn = -0.16f * Broken(1.7f, 40);
         float back = Hollow(0);
         // Where the hollow ends the beds of rock break off one by one.
@@ -825,7 +825,7 @@ public static class StreamBuilder
         float front = wall + Mathf.Lerp(2.4f, 0.9f, a) + (Broken(2.3f, 17) - 0.5f) * 0.9f;
         line.Add((new(Mathf.Lerp(wall - 2 * a, front, 0.5f), ledge + worn * 0.6f), 0.1f));
         line.Add((new(front, ledge - 0.1f - 0.14f * Broken(1.1f, 71)), 0.2f));
-        line.Add((new(front + 0.5f, Mathf.Min(ledge - 0.6f, f + 0.3f)), 0.5f));
+        line.Add((new(front + 0.25f, Mathf.Min(ledge - 0.6f, f + 0.3f)), 0.8f));
         line.Add((new(front + 1.1f, f - 1.2f), 0.4f));
         return Under();
 
@@ -842,7 +842,7 @@ public static class StreamBuilder
             var s = new Shape();
             for (int i = 0; i < columns; i++)
             {
-                float right = Mathf.Lerp(-39, 39, i / (columns - 1f));
+                float across = i / (columns - 1f) * 2 - 1, right = 39 * across * (0.55f + 0.45f * across * across); // closest where one stands before it
                 var line = Profile(right);
                 var gone = new float[line.Count];
                 for (int k = 1; k < line.Count; k++) gone[k] = gone[k - 1] + (line[k].at - line[k - 1].at).magnitude;
@@ -864,6 +864,8 @@ public static class StreamBuilder
                     float out_ = Relief(right, at) * rough;
                     point += new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
                     point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
+                    // The ledge and its rim are broken rock too, though never too rough to walk.
+                    if (c >= 14) point.y += ((Noise(right / 0.8f + 5, at.x / 0.8f) - 0.5f) * 0.2f + (Noise(right / 2.3f, at.x / 1.1f + 60) - 0.5f) * 0.24f) * Ease(0, 0.6f, line[^1].at.x - at.x);
                     s.points.Add(point);
                     s.uvs.Add(new Vector2(right, way) / 5);
                     s.colours.Add(default);
@@ -872,7 +874,7 @@ public static class StreamBuilder
             s.Weave(0, columns, rows);
             return s;
         }
-        Shape near = Face(252, 150), far = Face(88, 50);
+        Shape near = Face(320, 190), far = Face(88, 50);
         var looks = new List<Renderer>();
         foreach (var (shape, name) in new[] { (near, "fall_rock"), (far, "fall_rock_far") })
         {
@@ -881,6 +883,16 @@ public static class StreamBuilder
             var normals = mesh.normals;
             var points = mesh.vertices;
             var colours = new Color[points.Length];
+            // How far each point stands out from those around it: clefts hold dirt and shade, edges are worn bright.
+            int rows = shape == near ? 190 : 50, span = shape == near ? 3 : 1;
+            float Out(int i)
+            {
+                int c = i / rows, r = i % rows;
+                var sum = Vector3.zero;
+                foreach (var (dc, dr) in new[] { (-span, 0), (span, 0), (0, -span), (0, span), (-span, -span), (span, span), (-span, span), (span, -span) })
+                    sum += points[Mathf.Clamp(c + dc, 0, points.Length / rows - 1) * rows + Mathf.Clamp(r + dr, 0, rows - 1)];
+                return Vector3.Dot(points[i] - sum / 8, normals[i]);
+            }
             for (int i = 0; i < points.Length; i++)
             {
                 var local = Brook.Local(new Vector2(points[i].x, points[i].z));
@@ -888,7 +900,7 @@ public static class StreamBuilder
                 // Spray keeps the foot and the hollow dripping; higher up only a band beside the water.
                 float wet = Mathf.Max(Ease(Mathf.Lerp(17, 6, Mathf.Clamp01(up / 26)), Mathf.Lerp(9, 2.5f, Mathf.Clamp01(up / 26)), side), Ease(2.5f, 0.6f, up));
                 float moss = Ease(26, 14, Mathf.Abs(local.x)) * (0.65f + 0.35f * Ease(2, 7, side)) * Mathf.Lerp(1, 0.75f, up / 34);
-                colours[i] = new Color(0, Mathf.Lerp(0.35f, 0.7f, Noise(points[i].x / 1.3f + points[i].y, points[i].z / 1.3f)), wet, moss);
+                colours[i] = new Color(0, Mathf.Clamp01(0.5f + Out(i) * 2.2f + (Noise(points[i].x / 1.3f + points[i].y, points[i].z / 1.3f) - 0.5f) * 0.25f), wet, moss);
             }
             mesh.colors = colours;
             mesh.RecalculateTangents();
@@ -899,7 +911,27 @@ public static class StreamBuilder
         Levels(part, (0.16f, new[] { looks[0] }), (0.004f, new[] { looks[1] }));
     }
 
-    /// How far the rock stands out: beds of different hardness, cut by joints into blocks, and the hollows between.
+    static Color32[] scan;
+    static int scanWide;
+
+    /// What three scanned faces of the north wall stand out by, in metres (Tools/make_fall_relief.py: 0.1 m a pixel).
+    static float Scanned(float right, float up)
+    {
+        if (scan == null)
+        {
+            var picture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            picture.LoadImage(System.IO.File.ReadAllBytes("Assets/Art/Climb/fall_relief.png"));
+            (scan, scanWide) = (picture.GetPixels32(), picture.width);
+            Object.DestroyImmediate(picture);
+        }
+        int high = scan.Length / scanWide;
+        float x = Mathf.Repeat(right / 0.1f + 20, scanWide), y = Mathf.PingPong(up / 0.1f + 7, high - 1.001f);
+        int i = (int)x % scanWide, j = (int)y;
+        float At(int a, int b) => scan[Mathf.Min(b, high - 1) * scanWide + a % scanWide].r / 255f;
+        return (Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), x % 1), Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), x % 1), y % 1) - 0.5f) * 4;
+    }
+
+    /// How far the rock stands out: the scans, and under them beds of different hardness, cut by joints into blocks, and the hollows between.
     static float Relief(float right, Vector2 at)
     {
         float y = at.y + right * 0.06f + (Noise(right / 9, at.y / 9) - 0.5f) * 1.6f, sum = (Noise(right / 6.5f + 11, y / 8) - 0.5f) * 2.4f;
@@ -915,7 +947,10 @@ public static class StreamBuilder
             }
             return Mathf.Lerp(Out(i), Out(i + 1), Ease(0.82f, 1, f));
         }
-        return sum + (Bed(2.3f, 1) - 0.5f) * 1.5f + (Bed(0.8f, 2) - 0.5f) * 0.55f + (Noise(right / 0.7f, y / 0.5f) - 0.5f) * 0.3f;
+        // Along some of the beds the soft rock has gone and left a dark cleft.
+        float cleft = y / 2.3f, depth = Mathf.Repeat(Mathf.Sin(Mathf.Floor(cleft + 0.5f) * 78.2f) * 43758.5453f, 1), near = Mathf.Abs(Mathf.Repeat(cleft + 0.5f, 1) - 0.5f) * 2.3f;
+        sum -= Ease(0.55f, 0.1f, near) * Ease(0.35f, 0.8f, depth) * 0.9f * Ease(0.35f, 0.6f, Noise(right / 5, depth * 40));
+        return sum + (Bed(2.3f, 1) - 0.5f) * 0.8f + Scanned(right, at.y) * 1.5f;
     }
 
     // ---------------------------------------------------------------- the fall

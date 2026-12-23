@@ -19,7 +19,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float away = distance(p, _WorldSpaceCameraPos), scan = Grey(colour);
     bool stream = input.color.g < 0.5;
     // Seen near, the scan has some 2 px a centimetre: its blots are held back and the grain below carries the stone.
-    colour = lerp(0.2 * float3(1.04, 1, 0.93), colour, 0.6) * 0.62;
+    colour = lerp(0.2 * float3(1.08, 1, 0.9), colour, 0.6) * 0.62;
 
     // In metres of the stone's own space, so that the grain stays on one that is carried.
     float4x4 to = GetWorldToObjectMatrix();

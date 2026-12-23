@@ -3,8 +3,8 @@ using System.Reflection;
 using UnityEngine;
 
 /// The rods as RodBeam bends them, in edit mode with the game's Angler.
-/// Tools/unity.sh TackleCheck.RodStrips "TACKLE SEEN": strips of 12 frames, from the eye and from the side, of a float cast, a fight with a
-/// 1 kg rainbow trout on the lure rod and the float rod, and a fly cast. Tools/unity.sh TackleCheck.RodMeasures "RODS MEASURED": what must not
+/// Tools/unity.sh TackleCheck.RodCast (RodFight, RodFightFloat, RodFly) "TACKLE SEEN": strips of 12 frames, from the eye and from the side, of a
+/// float cast, a fight with a 1 kg rainbow trout on the lure rod and the float rod, and a fly cast. Tools/unity.sh TackleCheck.RodMeasures "RODS MEASURED": what must not
 /// change with the rod: how far the float goes for each hold, how far the fly goes, and how fights end (landed, line broken, hook thrown).
 public static partial class TackleCheck
 {
@@ -36,7 +36,7 @@ public static partial class TackleCheck
             {
                 c.targetTexture = small;
                 if (c == cam) c.fieldOfView = 60;
-                BodyCheck.Render(c, 3);
+                BodyCheck.Render(c, 2); // 24 renders a sheet: memory is freed only between runs (AGENT_RULES)
                 RenderTexture.active = small;
                 sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
                 c.targetTexture = null;
@@ -59,7 +59,8 @@ public static partial class TackleCheck
         return (mid + right * 3.2f - ahead * back + Vector3.up * 0.2f, mid + ahead * 1.2f);
     }
 
-    public static void RodStrips() => Run("rods", 12, () =>
+    // One kind of strip a run, two sheets each: the edit mode's memory is only freed between runs.
+    public static void RodCast() => Run("rods-cast", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
@@ -71,22 +72,32 @@ public static partial class TackleCheck
         angler.Hold = true;
         Pair("float-cast", 0.1f, () => { if (++frame == 48) angler.Hold = false; Step(); }, sideAt, lookAt);
         angler.Hold = false;
-        for (int i = 0; i < 240; i++) Step();
-        // A fight: a 1 kg rainbow hooked 14 m out, reeled whenever the line is under 7 N, every 0.25 s; the lure rod, then the float rod.
-        foreach (var way in new[] { Tackle.Lure, Tackle.Float })
-        {
-            angler.TakeUp(way, true);
-            for (int i = 0; i < 150; i++) Step();
-            Hooked("무지개송어", 1, shore + new Vector3(-14, -1, 1));
-            (sideAt, lookAt) = SideOf(1.5f);
-            Pair($"fight-{(way == Tackle.Lure ? "lure" : "float")}", 0.25f, () => { angler.Reel = angler.Sim.Tension < 7; Step(); }, sideAt, lookAt);
-            angler.Reel = false;
-            Debug.Log($"RODS fight {way}: after 3 s {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0} N, line {angler.Sim.LineLength:0.0} m");
-        }
-        // The fly: back, forward, back, forward, each stroke held till the line is out straight, and the line landing. Every 0.15 s.
+    });
+
+    /// A fight: a 1 kg rainbow hooked 14 m out, reeled whenever the line is under 7 N, every 0.25 s.
+    public static void RodFight() => Fight(Tackle.Lure);
+    public static void RodFightFloat() => Fight(Tackle.Float);
+    static void Fight(Tackle way) => Run("rods-fight", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(way, true);
+        for (int i = 0; i < 150; i++) Step();
+        Hooked("무지개송어", 1, shore + new Vector3(-14, -1, 1));
+        var (sideAt, lookAt) = SideOf(1.5f);
+        Pair($"fight-{(way == Tackle.Lure ? "lure" : "float")}", 0.25f, () => { angler.Reel = angler.Sim.Tension < 7; Step(); }, sideAt, lookAt);
+        angler.Reel = false;
+        Debug.Log($"RODS fight {way}: after 3 s {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0} N, line {angler.Sim.LineLength:0.0} m");
+    });
+
+    /// The fly: back, forward, back, forward, each stroke held till the line is out straight, and the line landing. Every 0.15 s.
+    public static void RodFly() => Run("rods-fly", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
         angler.TakeUp(Tackle.Fly, true);
         for (int i = 0; i < 150; i++) Step();
-        (sideAt, lookAt) = SideOf(0.2f);
+        var (sideAt, lookAt) = SideOf(0.2f);
         var line = Of<FlyLine>(angler, "cast");
         int stroke = 0; float held = 0;
         angler.Hold = true;

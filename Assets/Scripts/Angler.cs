@@ -13,6 +13,7 @@ public partial class Angler : MonoBehaviour
     public Material cordSkin; // the landing net's cord, kept a pixel wide far off (TackleBuilder.Cord)
     public Fish[] fishes; // one for each of Species.Models
     public GameObject handle;
+    public RodModel[] rods; // float, lure, fly (RodBuilder); without them the blank is drawn as a tube, as in the tests
     public GameObject tackle; // spoon, minnow, fly, float and fly reel from Tools/make_tackle.py; without it they are made of primitives, as in the tests
     public Terrain ground;
     public WaterSurface water, pond;
@@ -48,7 +49,7 @@ public partial class Angler : MonoBehaviour
     public bool Loading => load > 0;
     public float Lifted => lift;
     /// What the left hand turns, with the reel's axle as its parent.
-    public Transform Knob => Way == Tackle.Fly ? flyKnob : knob;
+    public Transform Knob => Made ? Made.knob : Way == Tackle.Fly ? flyKnob : knob;
     /// 0 to 1: the fly reel's handle spins round backwards with the line that a fish takes, and the hand is off it.
     public float LetRun { get; private set; }
     public Vector3 Mouth => fish.transform.position;
@@ -558,16 +559,16 @@ public partial class Angler : MonoBehaviour
         if (Way == Tackle.Fly)
         {
             spooled = Mathf.MoveTowards(spooled, Flying ? 0 : 1, dt / 0.4f);
-            if (fighting) flySpool.Rotate(rod.right, (winding * 0.7f * dt - (turned ? 0 : Mathf.Max(0, paid))) / 0.42f * 360, Space.World);
+            if (fighting) (Made ? Made.spool : flySpool).Rotate(rod.right, (winding * 0.7f * dt - (turned ? 0 : Mathf.Max(0, paid))) / 0.42f * 360, Space.World);
             return;
         }
         // Rotate, not RotateAround: that writes the position too, and its rounding error far from the origin carried the parts off the rod.
         if (winding > 0.001f)
         {
-            crank.Rotate(rod.right, winding * 360 * dt, Space.World);
-            rotor.Rotate(rod.forward, winding * 5 * 360 * dt, Space.World);
+            (Made ? Made.crank : crank).Rotate(rod.right, winding * 360 * dt, Space.World);
+            (Made ? Made.rotor : rotor).Rotate(rod.forward, winding * 5 * 360 * dt, Space.World);
         }
-        if (paid > 0 && fighting) spool.Rotate(rod.forward, -paid / 0.11f * 360, Space.World);
+        if (paid > 0 && fighting) (Made ? Made.spool : spool).Rotate(rod.forward, -paid / 0.11f * 360, Space.World);
     }
 
     void Send()
@@ -746,8 +747,9 @@ public partial class Angler : MonoBehaviour
     {
         if (beam != null && beamFor == Way && beamLength == RodLength) return beam;
         var taper = Way == Tackle.Fly ? RodBeam.Taper.Fly(RodLength) : Way == Tackle.Lure ? RodBeam.Taper.Lure(RodLength) : RodBeam.Taper.Float(RodLength);
+        if (Made) taper.free = Made.free;
         var rings = Way == Tackle.Fly ? FlyRings : SpinRings;
-        beam = new RodBeam(taper, rings.Where(g => g.t < 1).Select(g => g.t * RodLength).ToArray());
+        beam = new RodBeam(taper, Made ? Made.rings.Take(Made.rings.Length - 1).Select(r => r.z).ToArray() : rings.Where(g => g.t < 1).Select(g => g.t * RodLength).ToArray());
         (beamFor, beamLength) = (Way, RodLength);
         beam.Reset(rod.position, rod.rotation);
         return beam;
@@ -759,6 +761,7 @@ public partial class Angler : MonoBehaviour
         var beam = Beam();
         Vector3 grip = rod.position;
         Quaternion holds = rod.rotation;
+        if (Made) return Made.Lay(z => beam.Local(z, grip, holds), eye.GetComponent<Camera>()); // its bones laid along the beam
         Vector3 Centre(float t) => beam.Local(t * RodLength, grip, holds);
         Vector3 Ahead(float t) { var d = Centre(Mathf.Min(1, t + 0.01f)) - Centre(Mathf.Max(0, t - 0.01f)); return d.sqrMagnitude > 1e-10f ? d.normalized : Vector3.forward; }
         // Near the breaking load the blank shivers, as the reel's warning sounds.

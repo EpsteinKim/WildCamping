@@ -134,7 +134,10 @@ public partial class Angler
     /// What the fish are offered; see Species.
     public Offer Offered => Way == Tackle.Fly ? Offer.Fly : Way == Tackle.Lure ? Offer.Lure : Bait switch { Food.Worm => Offer.Worm, Food.Caddis => Offer.Caddis, Food.Hopper => Offer.Hopper, Food.Scrap => Offer.SmallFish, _ => Offer.Plain };
 
-    float RodLength => Way == Tackle.Fly ? 2.75f : Way == Tackle.Lure ? 2.2f : 2.6f;
+    float RodLength => Made ? Made.length : Way == Tackle.Fly ? 2.75f : Way == Tackle.Lure ? 2.2f : 2.6f;
+    /// The rod of Tools/make_rods.py for the way fished, or null where none was given (the tests): then the old tube is drawn.
+    RodModel Made => models != null ? models[Way == Tackle.Float ? 0 : Way == Tackle.Lure ? 1 : 2] : null;
+    RodModel[] models;
     /// The fly line is out and nothing hangs on it yet.
     bool Flying => Way == Tackle.Fly && Sim.Fish == FishState.None && over == 0 && !Kneeling;
     bool Following => chase != null || parting > 0;
@@ -335,6 +338,11 @@ public partial class Angler
         loose.positionCount = 26;
         loose.widthMultiplier = 0.002f;
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
+        if (rods != null && rods.Length == 3 && rods.All(r => r))
+        {
+            models = rods.Select(r => { var m = Instantiate(r, rod); m.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity); m.gameObject.SetActive(false); return m; }).ToArray();
+            Bounce.On(models[2].spool); // as the old fly reel
+        }
         if (Nymph) LookNymph(); else Tie(Pattern); // a journey taken up tied it above, before there was a fly to look at
         Dress();
     }
@@ -382,6 +390,15 @@ public partial class Angler
             rigHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         }
         blankLook.sharedMaterial = Way == Tackle.Fly ? flyBlank : Way == Tackle.Lure ? lureBlank : rodSkin;
+        if (models != null)
+        {
+            // The rods of make_rods.py: only the one fished, and none of the old tube, grips, reels and guides.
+            for (int i = 0; i < models.Length; i++) models[i].gameObject.SetActive(models[i] == Made);
+            blankLook.enabled = false;
+            foreach (var r in spinning.Concat(corks ?? new Renderer[0])) r.enabled = false;
+            foreach (var t in new[] { flyReel, flyGrip, spinGuides, flyGuides }) if (t) t.gameObject.SetActive(false);
+            beam = null; // its length and guides are the new rod's
+        }
         line.sharedMaterial = Way == Tackle.Fly ? flyLine : lineSkin;
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);

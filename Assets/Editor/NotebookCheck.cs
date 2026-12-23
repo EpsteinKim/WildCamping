@@ -80,7 +80,6 @@ public static class NotebookCheck
         while (Directory.Exists(folder = $"Logs/notebook/{n:00}")) n++;
         Directory.CreateDirectory(folder);
         var draw = typeof(Notebook).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic);
-        var runtime = System.Type.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility, UnityEngine.UIElementsModule");
         // The first leaf again in the evening before rain and in the morning after it; then on the first evening, with nothing in it but the first fish.
         var early = Angler.Catches.Where(c => c.hours < 24).ToList();
         early.Add(new Catch { kind = "무지개송어", kg = 0.42f, hours = 18.5, where = "동쪽 물가" });
@@ -94,24 +93,99 @@ public static class NotebookCheck
             // Last, the outlines of a young journey, with the kinds only glimpsed so far.
             if (shot == Notebook.Spreads + 6) { at = 0; now = 19 * day + 21.5; Crowded(); }
             else if (shot > Notebook.Spreads + 2) { at = shot - Notebook.Spreads; foreach (var k in Notebook.Kinds) Diary.Saw("glimpse " + k, 18.6); }
-            var spread = LastPage.Blank(LastPage.Wide * 2);
             int page = at;
-            var print = paper.Print(spread, root => { if (page == Notebook.MapAt) Everywhere(book.gameObject).Fill(root, paper); else draw.Invoke(book, new object[] { root, page }); });
-            // Outside play mode nothing updates the panel: do it between the steps of the printing.
-            for (int step = 0; step < 6 && Step(print); step++)
-            {
-                runtime.GetMethod("UpdatePanels", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
-                foreach (var m in runtime.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
-                    if (m.Name == "RepaintPanels" && m.GetParameters().Length == 1) m.Invoke(null, new object[] { false });
-                runtime.GetMethod("RenderOffscreenPanels", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
-            }
-            RenderTexture.active = spread;
-            var image = new Texture2D(spread.width, spread.height, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, spread.width, spread.height), 0, 0);
-            File.WriteAllBytes($"{folder}/spread-{shot + 1}.jpg", image.EncodeToJPG(88));
-            RenderTexture.active = null;
+            Picture(paper, root => { if (page == Notebook.MapAt) Everywhere(book.gameObject).Fill(root, paper); else draw.Invoke(book, new object[] { root, page }); }, $"{folder}/spread-{shot + 1}.jpg");
         }
         Debug.Log("NOTEBOOK SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// A spread drawn as the game draws it, and written to a file.
+    static void Picture(LastPage paper, System.Action<UnityEngine.UIElements.VisualElement> fill, string file)
+    {
+        var runtime = System.Type.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility, UnityEngine.UIElementsModule");
+        var spread = LastPage.Blank(LastPage.Wide * 2);
+        var print = paper.Print(spread, fill);
+        // Outside play mode nothing updates the panel: do it between the steps of the printing.
+        for (int step = 0; step < 6 && Step(print); step++)
+        {
+            runtime.GetMethod("UpdatePanels", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
+            foreach (var m in runtime.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                if (m.Name == "RepaintPanels" && m.GetParameters().Length == 1) m.Invoke(null, new object[] { false });
+            runtime.GetMethod("RenderOffscreenPanels", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
+        }
+        RenderTexture.active = spread;
+        var image = new Texture2D(spread.width, spread.height, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, spread.width, spread.height), 0, 0);
+        File.WriteAllBytes(file, image.EncodeToJPG(88));
+        RenderTexture.active = null;
+    }
+
+    /// A long journey: day 60 with 120 and then 1500 catches of every kind at every water, and as many sights as are kept. The words of the map lie clear of each other and on the page,
+    /// how long each spread takes, and how big and how slow the save is. Pictures as for Pages. Logs LONG OK or LONG WRONG.
+    public static void Long()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var book = Object.FindAnyObjectByType<Notebook>();
+        var paper = book.GetComponent<LastPage>();
+        PlacesBuilder.Drawings(book);
+        int wrong = 0;
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"{(so ? "ok   " : "WRONG")} {what}"); }
+        double now = 59 * 24 + 21;
+        Save.Clock = () => now;
+        int n = 1; string folder;
+        while (Directory.Exists(folder = $"Logs/notebook/long-{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        Save.Folder = Path.GetFullPath(folder) + "/save";
+        OldTrout.All.Clear();
+        OldTrout.All.AddRange(Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include));
+        foreach (var o in OldTrout.All) { OldTrout.Seen.Add(o.kind); typeof(OldTrout).GetField("clues", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(o, 7); }
+        foreach (var k in Notebook.Kinds) Flavour.Ate(k);
+        Save.Part("caught", () => Angler.Catches.ToList(), list => { Angler.Catches.Clear(); Angler.Catches.AddRange(list); });
+        Save.Part("diary", () => Diary.Seen, Diary.Restore);
+        Save.Restart();
+        var draw = typeof(Notebook).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic);
+        var waters = new[] { "동쪽 물가", "쓰러진 전나무 끝", "잠긴 나무", "먼 물가", "호수 한가운데", "섬", "개울", "폭포 밑", "폭포 턱 밑", "산정 호수", "거울 못" };
+        var ways = new[] { "bait:5", "bait:6", "bait:7", "bait:8", "ledger:6", "fly:1", "nymph", "tied:0.5:1.3", "lure" };
+        var map = Everywhere(book.gameObject);
+        var clock = new System.Diagnostics.Stopwatch();
+        foreach (int many in new[] { 120, 1500 })
+        {
+            Angler.Catches.Clear();
+            Diary.Restore(null);
+            var dice = new System.Random(5);
+            for (int i = 0; i < many; i++)
+            {
+                double hours = 24 + (now - 24) * i / many;
+                var kind = Species.Of(Notebook.Kinds[dice.Next(Notebook.Kinds.Length)]);
+                Angler.Catches.Add(new Catch { kind = kind.name, kg = Mathf.Lerp(kind.haunts[0].small, kind.haunts[0].large, (float)dice.NextDouble()), hours = hours, where = waters[dice.Next(waters.Length)], released = dice.Next(2) == 0, weak = dice.Next(6) == 0, by = ways[dice.Next(ways.Length)] });
+            }
+            for (int d = 0; d < 60; d++)
+                foreach (var (what, h) in new[] { ("cast", 5.0), ("old 무지개송어", 5.5), ("spate", 7.0), ("ground Mouth", 8.0), ("ground Downwind", 8.1), ("glimpse " + Species.Taimen, 8.2), ("hatch", 18.0), ("omen rain", 20.1) }) Diary.Saw(what, d * 24 + h);
+            // The map's words.
+            clock.Restart();
+            var words = map.Compose();
+            Debug.Log($"LONG {many} catches, {Diary.Seen.Count} sights: the map in {clock.ElapsedMilliseconds} ms");
+            var all = words.Select(w => (w.name, w.at)).ToList();
+            foreach (var row in (System.Collections.IEnumerable)typeof(SketchMap).GetMethod("Beside", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null)) { var (text, at, _) = ((string, Rect, int))row; all.Add((text, at)); }
+            for (int i = 0; i < all.Count; i++)
+            {
+                var a = all[i].at;
+                if (a.yMin < 0 || a.yMax > LastPage.High || a.xMin < 0 || a.xMax > LastPage.Wide * 2) Must(false, $"\"{all[i].Item1}\" runs off the page: {a}");
+                for (int j = 0; j < i; j++) if (all[j].at.Overlaps(a) && Mathf.Min(a.xMax, all[j].at.xMax) - Mathf.Max(a.xMin, all[j].at.xMin) > 6 && Mathf.Min(a.yMax, all[j].at.yMax) - Mathf.Max(a.yMin, all[j].at.yMin) > 6) Must(false, $"\"{all[i].Item1}\" lies over \"{all[j].Item1}\": {a} and {all[j].at}");
+            }
+            Must(words.Count >= 9, $"{words.Count} places on the map, {all.Count - words.Count} rows beside it");
+            for (int at = 0; at < Notebook.Spreads; at++)
+            {
+                clock.Restart();
+                long filled = 0;
+                Picture(paper, root => { clock.Restart(); if (at == Notebook.MapAt) map.Fill(root, paper); else draw.Invoke(book, new object[] { root, at }); filled = clock.ElapsedMilliseconds; }, $"{folder}/{many}-{at + 1}.jpg");
+                Must(filled < 150, $"spread {at + 1} is filled in {filled} ms"); // the map's first is part of what a page's turn may cost
+            }
+            clock.Restart(); bool wrote = Save.Write(); long writes = clock.ElapsedMilliseconds;
+            clock.Restart(); bool read = Save.Continue(); long reads = clock.ElapsedMilliseconds;
+            Must(wrote && read && Angler.Catches.Count == many && reads < 200 && writes < 200, $"{new FileInfo(Save.Folder + "/save.json").Length / 1024} kB, written in {writes} ms, read in {reads} ms, {Angler.Catches.Count} catches");
+        }
+        Debug.Log((wrong == 0 ? "LONG OK " : $"LONG WRONG {wrong} ") + Path.GetFullPath(folder));
     }
 
     /// The fullest leaf there can be: twenty days on which everything happened, both old fish lost, on the evening with the most signs.

@@ -24,6 +24,9 @@ public static partial class TackleCheck
     static void Call(object on, string what, params object[] with) => on.GetType().GetMethod(what, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(on, with);
     static T Of<T>(object on, string field) => (T)on.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(on);
 
+    /// Everything of the camp stays, the boat, the bed and the pot too; set it before Run.
+    static bool whole;
+
     static void Run(string name, double hour, Action look)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -48,7 +51,14 @@ public static partial class TackleCheck
         if (primitives) angler.tackle = null;
         Call(angler, "Start");
         hands.Setup();
-        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern or Chopper)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
+        if (whole)
+        {
+            Call(Object.FindAnyObjectByType<Boat>(), "Awake");
+            Object.FindAnyObjectByType<Pot>().Begin();
+            Object.FindAnyObjectByType<Campfire>().Begin();
+            Object.DestroyImmediate(player.GetComponent<Keepsake>()); // shows what only play mode has made
+        }
+        else foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern or Chopper)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
         camper.Begin();
         life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
@@ -2520,6 +2530,303 @@ public static partial class TackleCheck
         typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
         Debug.Log(wrong == 0 ? "NETS OK" : $"NETS WRONG {wrong}");
     });
+
+    /// Lying down in the bag, boarding and rowing, a handful of groundbait, and dying, each with the rod laid, the float out, fish kept and things in the hands: what is lost, what is said, where one is. Logs CROSSES OK or CROSSES WRONG.
+    public static void Crosses() { whole = true; Run("crosses", 17.7, () =>
+    {
+        int wrong = 0;
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"{(so ? "ok   " : "WRONG")} {what}"); }
+        const BindingFlags Own = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
+        void Set(object on, string field, object to) => on.GetType().GetField(field, Own).SetValue(on, to);
+        object Get(object on, string field) => on.GetType().GetField(field, Own).GetValue(on);
+        const float dt = 1 / 60f;
+        var day = Object.FindAnyObjectByType<Day>();
+        var walker = player.GetComponent<Walker>();
+        var body = player.GetComponent<CharacterController>();
+        var falls = player.GetComponent<Falls>();
+        var pouch = player.GetComponent<Pouch>();
+        var rower = player.GetComponent<Rower>();
+        var sleeper = player.GetComponent<Sleeper>();
+        var lantern = player.GetComponent<global::Lantern>();
+        var boat = Object.FindAnyObjectByType<Boat>();
+        cam.transform.localPosition = Vector3.up * 1.6f;
+        Call(walker, "Awake");
+        Call(player.GetComponent<Rods>(), "Awake");
+        falls.Setup();
+        var home = player.transform.position;
+        Hint said = null;
+        string Note() => (said ? said : said = Object.FindAnyObjectByType<Hint>()) ? Of<string>(said, "note") : "";
+        string words = "";
+        double clock = 17.7;
+        Save.Clock = () => clock;
+        Wildlife.Hour = () => (float)(clock % 24);
+        foreach (var c in player.GetComponents<Chore>()) if (c is global::Baiting or global::Tying or Anchoring) Call(c, "Awake");
+
+        // The boat's and the rower's own frame, in the order of their execution; only the axes of the keys are given.
+        float ahead = 0;
+        void Row()
+        {
+            string act = Get(rower, "act").ToString();
+            if (act == "None") { if (boat.Crewed) Call(rower, "TakeSeat"); return; }
+            float t = (float)Get(rower, "t") + dt;
+            Set(rower, "t", t);
+            walker.Seated = true;
+            boat.Stowed = Mathf.MoveTowards(boat.Stowed, (bool)Get(rower, "oarsIn") ? 1 : 0, dt / 1.5f);
+            switch (act)
+            {
+                case "Walk": Call(rower, "Haul", dt); if (t > 1) { Set(rower, "t", 0f); Set(rower, "act", System.Enum.Parse(Get(rower, "act").GetType(), "Push")); } break;
+                case "Row": Call(rower, "Steer", dt); if (boat.Stowed == 0) boat.Sim.Row(ahead, ahead); Call(rower, "Sit", dt); break;
+                case "Idle": Call(rower, "Wait", dt); Call(rower, "Sit", dt); break;
+                case "Leave": Call(rower, "Step", dt); break;
+                default: Call(rower, act, dt); break;
+            }
+        }
+        // The day's own Update, whose Time.deltaTime stands still here.
+        void Pass()
+        {
+            const string left = "skipLeft";
+            float to = (float)typeof(Day).GetField(left, Own).GetValue(null);
+            if (to <= 0) return;
+            typeof(Day).GetField(left, Own).SetValue(null, to -= dt);
+            double from = (double)typeof(Day).GetField("skipFrom", Own).GetValue(null), till = (double)typeof(Day).GetField("skipTo", Own).GetValue(null);
+            clock = from + (till - from) * Mathf.SmoothStep(1, 0, to / (float)typeof(Day).GetField("skipSeconds", Own).GetValue(null));
+            day.Show(clock);
+        }
+        void Go(float seconds, bool use = false, bool leave = false, bool tab = false, float push = 0)
+        {
+            for (int i = 0; i < Mathf.Max(1, Mathf.RoundToInt(seconds * 60)); i++)
+            {
+                Pass();
+                boat.Tick(dt); Row(); falls.Tick(dt);
+                if (walker.enabled) cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+                bool on = angler.enabled;
+                camper.Tick(dt, use && i == 0, false, i == 0 ? push : 0, leave, tab && i == 0);
+                if (on != angler.enabled) Call(angler, on ? "OnDisable" : "OnEnable");
+                if (angler.enabled) angler.Tick(dt);
+                hands.Draw(dt);
+                if (Note() != "") { words += Note() + " / "; Hint.Say(""); }
+            }
+        }
+        string Said() { string all = words; words = ""; return all; }
+        void At(Vector3 to, Vector3 look)
+        {
+            to.y = Mathf.Max(Ground(to), 0);
+            body.enabled = false;
+            player.transform.position = to;
+            cam.transform.localPosition = Vector3.up * 1.65f;
+            var d = look - cam.transform.position;
+            player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
+            walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+            cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+            body.enabled = true;
+            Physics.SyncTransforms();
+            Set(falls, "apex", to.y);
+        }
+        CampSpot Looked() => (CampSpot)typeof(Camper).GetMethod("Looked", Own).Invoke(camper, null);
+        string Act(object on) => Get(on, "act").ToString();
+
+        // The frame of the game, playing, so that resting writes.
+        var stage = new GameObject("Frame"); stage.SetActive(false);
+        var frame = stage.AddComponent<Frame>();
+        frame.player = player;
+        foreach (var (f, v) in new (string, object)[] { ("walker", walker), ("falls", falls), ("safe", new Pose(home, Quaternion.identity)) }) Set(frame, f, v);
+        Set(frame, "phase", System.Enum.Parse(Get(frame, "phase").GetType(), "Play"));
+        typeof(Frame).GetField("self", Own).SetValue(null, frame);
+        Save.Folder = Path.GetFullPath(folder) + "/save";
+        camper.roasts = new Camper.OnStick[1];
+        Call(camper, "Start"); Call(pouch, "Start"); Call(lantern, "Start"); Call(boat, "Start");
+        Save.Part("player", () => (Vector3)falls.Camp, _ => { });
+        Save.Restart();
+
+        var lake = Shore();
+        void Throw(bool ledger)
+        {
+            At(lake, lake + new Vector3(-9, 0.5f, 0));
+            typeof(Angler).GetProperty("Ledger").SetValue(angler, ledger);
+            Go(0.5f);
+            Call(angler, "NewRig"); Go(1);
+            angler.Hold = true; Go(0.5f); angler.Hold = false; Go(8);
+            if (ledger) { Call(angler, "Lay"); Go(1); }
+        }
+        void Bed()
+        {
+            var bag = sleeper.bag.position;
+            var way = (camper.fire.transform.position - bag).normalized;
+            At(bag + way * 1.5f, bag + way * 0.4f + Vector3.up * 0.1f);
+            Go(0.1f);
+        }
+        void Clean(string when) => Must(!walker.Seated && body.enabled && Mathf.Abs(cam.transform.localPosition.y - 1.65f) < 0.06f && camper.HandsFree && angler.enabled, $"{when}: stands, seated {walker.Seated}, body {body.enabled}, eye {cam.transform.localPosition.y:0.00}, hands free {camper.HandsFree}, rod {angler.enabled}");
+
+        // --- the bag
+        camper.GiveFish(1.2f, "무지개송어"); camper.GiveFish(0.4f, "붕어");
+        Call(lantern, "Light", true);
+        foreach (bool ledger in new[] { true, false })
+        {
+            string with = ledger ? "the rod laid" : "the float out";
+            Throw(ledger);
+            var sim = angler.Sim;
+            Must(ledger ? angler.Laid : (bool)Get(angler, "thrown"), $"{with}: line {sim.LineLength:0.0} m, {sim.Fish}");
+            Said();
+            Bed();
+            Must(Looked() && Looked().kind == CampSpot.Kind.Bed, $"looks at the bed: {Looked()}");
+            Go(2.8f, use: true);
+            Must(Act(sleeper) == "Lie", $"lies: {Act(sleeper)}, eye {cam.transform.position - sleeper.bag.position}, \"{Said()}\"");
+            double lay = clock;
+            Go(11, use: true);
+            Must(Act(sleeper) == "Lie" && clock - lay > 1.4, $"slept from {lay:0.0} to {clock:0.0}: {Act(sleeper)}, \"{Said()}\"");
+            Must(!ledger || angler.Laid && angler.Sim == sim, $"the laid rod is still there: {angler.Laid}, {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m");
+            Must(camper.FishInBag == 2 && lantern.flame.enabled && !lantern.Busy, $"fish {camper.FishInBag}, lantern {lantern.flame.enabled}");
+            Go(3, leave: true);
+            Go(1);
+            Clean($"up with {with}");
+            string more = Said();
+            Must((more == "" || ledger && more.StartsWith("늦었다")) && File.Exists(Save.Folder + "/save.json"), $"nothing more is said: \"{more}\"; {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, laid {angler.Laid}");
+        }
+
+        // --- the boat
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, false);
+        foreach (string with in new[] { "the float out", "the rod laid", "a lantern in the hand" })
+        {
+            if (with == "a lantern in the hand") { Call(angler, "NewRig"); Go(1); } else Throw(with == "the rod laid");
+            boat.Lay(boat.home); Said();
+            if (with == "a lantern in the hand")
+            {
+                var lamp = lantern.lantern.position;
+                At(lamp + new Vector3(0.9f, 0, 0.6f), lamp + Vector3.up * 0.15f); Go(0.1f); Go(1.2f, use: true);
+                Must(lantern.Busy, "the lantern in the hand");
+            }
+            var by = boat.transform.position; 
+            var land = boat.Sim.Uphill(boat.Sim.At); if (land == Vector3.zero) land = -boat.transform.forward;
+            At(by + land.normalized * 2, by + Vector3.up * 0.2f);
+            Go(0.2f);
+            Must(Looked() && Looked().kind == CampSpot.Kind.Boat, $"at the boat with {with}: looks at {Looked()}, {(by - player.transform.position).magnitude:0.0} m");
+            Go(0.1f, use: true);
+            if (with == "a lantern in the hand")
+                {
+                    Go(1); string why = Said(); bool kept = lantern.Busy;
+                    if (kept) { walker.Pitch = 60; player.transform.Rotate(0, 180, 0); Go(0.2f); Go(1, use: true); }
+                    var stood = lantern.lantern.position;
+                    Must(Act(rower) == "None" && !lantern.Busy && stood.y - Ground(stood) < 0.25f && (!kept || why != ""), $"E looking at the boat does not leave the lantern in it, to hang over the water once it is gone: kept in the hand {kept}, \"{why}\", then turned round and down {!lantern.Busy}, {stood.y - Ground(stood):0.00} m over the ground");
+                    break;
+                }
+            for (int i = 0; i < 60 * 15 && Act(rower) != "Row"; i++) Go(dt);
+            Must(Act(rower) == "Row" && boat.Crewed, $"aboard after pushing off: {Act(rower)}, \"{Said()}\"");
+            ahead = 1; Go(14); ahead = 0;
+            Must((boat.transform.position - by).magnitude > 6, $"rowed {(boat.transform.position - by).magnitude:0.0} m");
+            Go(3);
+            Go(3, use: true);
+            Must(Act(rower) == "Idle" && angler.enabled && camper.HandsFree, $"oars in: {Act(rower)}, rod in hand {angler.enabled}, laid {angler.Laid}, line {angler.Sim.LineLength:0.0} m, {angler.Sim.Fish}, \"{Said()}\"");
+            Must(!angler.Laid && angler.Sim.LineLength < 1.3f && camper.FishInBag == 2, $"the line is in: {angler.Sim.LineLength:0.0} m, fish {camper.FishInBag}");
+
+            if (with == "the float out")
+            {
+                // The keys of the oars while the hands are at the pouch.
+                pouch.Put(Food.Worm); pouch.Put(Food.Caddis); pouch.Put(Food.Hopper);
+                Go(1, tab: true);
+                bool takes = (bool)typeof(Rower).GetProperty("CanRow", Own).GetValue(rower);
+                Must(pouch.Open && !takes, $"the pouch open in the boat: W would take the oars {takes}");
+                Go(1, tab: true);
+                Must((bool)typeof(Rower).GetProperty("CanRow", Own).GetValue(rower), "and with it folded W takes them");
+                // Written on the water, and taken up again.
+                Save.Write(); var there = boat.transform.position; Save.Continue(); Go(1);
+                Must(Act(rower) == "Idle" && boat.Crewed && (boat.transform.position - there).magnitude < 2 && camper.FishInBag == 2, $"taken up again in the boat: {Act(rower)}, {(boat.transform.position - there).magnitude:0.0} m off");
+            }
+            // Sitting at the edge, what stands ashore within reach.
+            boat.Crewed = true; boat.Lay(new Pose(by - land.normalized * 0.3f, Quaternion.LookRotation(Vector3.Cross(land, Vector3.up)))); boat.Sim.Held = false; Go(0.5f); // side on to the shore
+            var lit = lantern.lantern.position;
+            var edge = boat.transform.position; for (int i = 0; i < 60 && (Ground(edge) < 0.06f || Vector3.Distance(edge, cam.transform.position) < 2.35f); i++) { edge += land.normalized * 0.05f; edge.y = Ground(edge); }
+            edge.y = Ground(edge); lantern.lantern.position = edge; Physics.SyncTransforms();
+            var see = edge + Vector3.up * 0.26f - cam.transform.position;
+            player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(see.x, see.z) * Mathf.Rad2Deg, 0); walker.Pitch = -Mathf.Atan2(see.y, new Vector2(see.x, see.z).magnitude) * Mathf.Rad2Deg;
+            Go(0.1f);
+            var reached = Looked();
+            Go(1, use: true);
+            Must(Act(rower) == "Idle" && !lantern.Busy, $"from the boat, {see.magnitude:0.0} m from the lantern ashore, looking at {(reached ? reached.kind.ToString() : "nothing")}: taken up {lantern.Busy}, {Act(rower)}");
+            if (lantern.Busy) { Go(1, use: true); Debug.Log($"  and E again puts it down: {!lantern.Busy}, {lantern.lantern.position.y - Ground(lantern.lantern.position):0.00} m over the ground"); if (lantern.Busy) Call(lantern, "Drop", new Pose(lit, Quaternion.identity)); }
+            lantern.lantern.position = lit; if (boat.Sim.Anchor != null) player.GetComponent<Anchoring>().Lift(""); Said();
+            // Ashore again.
+            Set(rower, "ashore", true);
+            boat.Crewed = true; boat.Lay(new Pose(by - land.normalized * -0.2f, boat.home.rotation)); boat.Sim.Held = false; Call(rower, "TakeOars"); Go(2);
+            Set(rower, "ashore", true);
+            Go(8, use: true);
+            Must(Act(rower) == "None" && !boat.Crewed, $"out: {Act(rower)}, \"{Said()}\"");
+            Clean($"ashore after {with}");
+        }
+
+        // --- a handful of bait
+        var things = (System.Collections.Generic.List<Food>)Get(pouch, "things");
+        var lying = (System.Collections.Generic.List<Transform>)Get(pouch, "lying");
+        var flying = (System.Collections.IList)Get(pouch, "flying");
+        void Fill(params Food[] with) { if (pouch.Open) Go(1, tab: true); things.Clear(); things.AddRange(with); Set(pouch, "chosen", 0); At(lake, lake + new Vector3(-9, -0.5f, 0)); Call(angler, "NewRig"); Chum.Clear(); Go(1, tab: true); Said(); }
+        bool Toss()
+        {
+            if ((Vector3?)typeof(Pouch).GetMethod("ChumAt", Own).Invoke(pouch, null) is not { } to) return false;
+            int at = (int)Get(pouch, "chosen");
+            foreach (var (f, v) in new (string, object)[] { ("tossing", 0f), ("tossed", things[at]), ("tossTo", to), ("tossFrom", cam.transform.position), ("pinchFrom", lying[at].position), ("tossOf", lying[at]) }) Set(pouch, f, v);
+            return true;
+        }
+        Food Chosen() => things[(int)Get(pouch, "chosen")];
+        Fill(Food.Worm, Food.Caddis, Food.Hopper);
+        bool threw = Toss(); Go(0.1f); Go(0.05f, push: 1);
+        var picked = Chosen(); Go(1.6f);
+        Must(threw && things.Count == 2 && Chosen() == picked && flying.Count == 0 && Chum.Count > 1, $"the wheel turned while the hand is out: picked {picked}, afterwards {Chosen()}, {things.Count} left, {Chum.Count} bits in the water");
+        Fill(Food.Worm);
+        threw = Toss(); Go(1.6f);
+        Must(threw && things.Count == 0 && pouch.Open && flying.Count == 0, $"the last bait thrown: {things.Count} left, open {pouch.Open}, offers \"{pouch.Offer(null)}\"");
+        Go(0.1f, use: true); Go(0.1f, push: 1); Go(1, tab: true);
+        Must(!pouch.Busy && camper.HandsFree, "and the empty cloth is folded");
+        Fill(Food.Worm, Food.Worm);
+        threw = Toss(); Go(0.2f); Go(0.6f, tab: true);
+        Must(threw && things.Count == 2 && Chum.Count == 0 && camper.HandsFree && !(Transform)Get(pouch, "carried"), $"folded before it left: {things.Count} left, {Chum.Count} in the water");
+        Fill(Food.Worm, Food.Worm);
+        threw = Toss(); Go(0.4f); Go(0.42f, tab: true);
+        int up = flying.Count;
+        walker.HandsFull = true; Go(2);
+        int hang = flying.Count;
+        walker.HandsFull = false; Go(2);
+        Must(up == 0 || hang == 0, $"the camera raised after a throw: {up} bits in the air, {hang} still there two seconds later");
+        Fill(Food.Worm, Food.Worm);
+        threw = Toss(); Go(0.45f);
+        Save.Write(); Save.Continue(); Go(2);
+        Debug.Log($"  written with bits in the air: {things.Count} of 1 left, {Chum.Count} in the water");
+        if (pouch.Open) Go(1, tab: true);
+
+        // --- dying with each thing in the hands
+        foreach (string with in new[] { "nothing", "the rod laid", "the float out", "the lantern", "a log", "a handful half thrown", "the pouch open" })
+        {
+            things.Clear(); things.Add(Food.Worm); things.Add(Food.Worm);
+            Call(angler, "NewRig");
+            At(lake, lake + new Vector3(-9, -0.5f, 0)); Go(0.5f);
+            if (with is "the rod laid" or "the float out") Throw(with == "the rod laid");
+            if (with == "the lantern") { var lamp = lantern.lantern.position; At(lamp + new Vector3(0.9f, 0, 0.6f), lamp + Vector3.up * 0.15f); Go(0.1f); Go(1.2f, use: true); }
+            if (with == "a log") { var wood = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Wood); var at = wood.GetComponentInChildren<Collider>().bounds.center; At(at + new Vector3(1.2f, 0, 0), at); Go(0.1f); Go(1, use: true); }
+            if (with is "a handful half thrown" or "the pouch open") Go(1, tab: true);
+            if (with == "a handful half thrown") { Toss(); Go(0.2f); }
+            bool lamped = lantern.Busy, logged = camper.HasLog;
+            Said();
+            int fish = camper.FishInBag, had = things.Count;
+            falls.Camp = home; falls.Die();
+            Go(6);
+            string told = Said();
+            Must(walker.enabled && body.enabled && falls.Darkness == 0 && (player.transform.position - home).magnitude < 0.3f && camper.FishInBag == fish && lantern.Busy == lamped && camper.HasLog == logged,
+                $"dead with {with}: at the camp {(player.transform.position - home).magnitude:0.00}, fish {camper.FishInBag} of {fish}, baits {things.Count} of {had}, lantern {lantern.Busy} (was {lamped}), log {camper.HasLog} (was {logged}), pouch {pouch.Open}, laid {angler.Laid}, line {angler.Sim.LineLength:0.0} m, \"{told}\"");
+            if (lantern.Busy) { walker.Pitch = 50; Go(0.2f); Go(1, use: true); Must(!lantern.Busy, $"the lantern can be put down there: {lantern.lantern.position - player.transform.position}"); }
+            if (camper.HasLog) Go(0.5f, use: true);
+            if (pouch.Open) Go(1, tab: true);
+            Go(1);
+            Must(camper.HandsFree && angler.enabled, $"then the hands are free: {camper.HandsFree}, rod {angler.enabled}");
+        }
+
+        // What of the camp lies within reach of one who sits in the boat.
+        foreach (var spot in Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None))
+            foreach (var c in spot.GetComponentsInChildren<Collider>())
+            {
+                var b = c.bounds.center; float near = 99;
+                for (int i = 0; i < 72; i++) for (float r = 0; r < 6; r += 0.5f) { var p = b + Quaternion.Euler(0, i * 5, 0) * Vector3.forward * r; if (Ground(p) < -0.25f) near = Mathf.Min(near, r); }
+                if (near < 2.6f && spot.kind != CampSpot.Kind.Boat) Debug.Log($"  within reach of the boat: {spot.kind} {spot.name} at {b}, {near:0.0} m from water a boat floats on");
+            }
+        Debug.Log(wrong == 0 ? "CROSSES OK" : $"CROSSES WRONG {wrong}");
+    }); }
 
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>

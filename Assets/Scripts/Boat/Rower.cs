@@ -79,6 +79,9 @@ public class Rower : Chore
     /// Or a lure caught somewhere: it may be rowed round, the rod laid across the thwart.
     bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish == FishState.None && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling && !angler.Fighting;
 
+    /// W takes the oars again: not with the pouch open or a bait between the fingers.
+    bool CanRow => Loose && !walker.HandsFull && camper.HandsFree;
+
     void TakeOars() { oarsIn = false; resting = 0; Go(Act.Row); Hint.Once("row", "W S  노 젓기      A D  돌기"); }
 
     void Go(Act next) => (act, t) = (next, 0);
@@ -224,7 +227,7 @@ public class Rower : Chore
     void Wait(float dt)
     {
         offered -= dt;
-        if (Loose && !walker.HandsFull && Axis(Key.W, Key.S) != 0) TakeOars();
+        if (CanRow && Axis(Key.W, Key.S) != 0) TakeOars();
         // A fish on the line draws the boat after it.
         var sim = angler ? angler.Sim : null;
         boat.Sim.Pull = Vector3.zero;

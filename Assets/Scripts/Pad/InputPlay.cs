@@ -176,7 +176,7 @@ public static class InputPlay
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
             Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
             yield return Wait(4);
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" or "first-30" or "first-120" => First(), "hatch" => Hatch(), "spate" => Spated(), "shallow" => Thin(), "mend" => Mended(), "unplug" => Unplug(), "chum" or "chum-pad" => Groundbait(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" or "first-30" or "first-120" => First(), "hatch" => Hatch(), "spate" => Spated(), "shallow" => Thin(), "mend" => Mended(), "unplug" => Unplug(), "aboard" => Aboard(), "chum" or "chum-pad" => Groundbait(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -727,6 +727,69 @@ public static class InputPlay
             Expect(there > 1.05f && away == 1, $"fish come sooner over it: {there:0.00} (the float lies {Vector3.Distance(angler.Sim.FloatPosition, water):0.0} m from it), {away:0.00} forty metres aside");
             Expect(Hint.Told("chum"), "told once what it does");
             yield return Shot("2-cloud");
+        }
+
+        // --- asleep and aboard, the rod left on its rest
+
+        /// The rod laid at the shore, a night in the bag, then the boat: pushed off, rowed, the oars in, a handful of bait from the pouch with W pressed meanwhile, and W again with it folded.
+        IEnumerator Aboard()
+        {
+            FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 17.7);
+            var boat = FindAnyObjectByType<Boat>();
+            var rower = player.GetComponent<Rower>();
+            var body = player.GetComponent<CharacterController>();
+            var by = boat.transform.position;
+            var land = boat.Sim.Uphill(boat.Sim.At); land.y = 0;
+            if (land == Vector3.zero) land = -boat.transform.forward;
+            land.Normalize();
+            IEnumerator Hold(Key k, float seconds) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return Wait(seconds); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(0.2f); }
+
+            // The ledger rod on its rest, beside the boat.
+            var stand = by + Vector3.Cross(Vector3.up, land) * 7;
+            for (int i = 0; i < 80 && Ground(stand) < 0.05f; i++) stand += land * 0.1f;
+            yield return Go(stand, stand - land * 20 + Vector3.up * 1.5f);
+            yield return Notch(-1);
+            Set(MouseButton.Left, true); yield return Wait(0.6f); Set(MouseButton.Left, false);
+            yield return Wait(5);
+            yield return Press(Key.F);
+            yield return Wait(1);
+            Expect(angler.Laid, $"the rod lies on its rest: line {angler.Sim.LineLength:0.0} m, \"{angler.Note}\"");
+
+            var bag = player.GetComponent<Sleeper>().bag.position;
+            var way = (FindAnyObjectByType<Campfire>().transform.position - bag).normalized;
+            yield return Go(bag + way * 1.5f, bag + way * 0.4f + Vector3.up * 0.1f);
+            yield return Press(Key.E); yield return Wait(3);
+            double lay = Save.Clock();
+            yield return Press(Key.E); yield return Wait(11);
+            Expect(Save.Clock() - lay > 1.4 && walker.Seated && angler.Laid, $"slept {Save.Clock() - lay:0.0} hours in the bag, the rod still on its rest {angler.Laid}");
+            yield return Hold(Key.W, 0.3f); yield return Wait(3.5f);
+            Expect(!walker.Seated && body.enabled, "up again");
+
+            yield return Go(by + land * 2, by + Vector3.up * 0.2f);
+            yield return Press(Key.E);
+            for (float begun = Time.time; !rower.Aboard && Time.time - begun < 20;) yield return null;
+            Expect(rower.Aboard, "E pushes the boat off and gets in");
+            yield return Hold(Key.W, 10);
+            Expect((boat.transform.position - by).magnitude > 5, $"rowed {(boat.transform.position - by).magnitude:0.0} m");
+            yield return Wait(4);
+            yield return Press(Key.E); yield return Wait(3);
+            Expect(rower.Aboard && !rower.Busy && angler.enabled && !angler.Laid && angler.Sim.LineLength < 1.3f, $"the oars in, the rod in the hand: busy {rower.Busy}, laid {angler.Laid}, line {angler.Sim.LineLength:0.0} m");
+            yield return Shot("1-oars-in");
+
+            for (int i = 0; i < 2; i++) pouch.Put(Food.Worm);
+            yield return Press(Key.Tab); yield return Wait(0.8f);
+            yield return Hold(Key.W, 0.5f);
+            Expect(pouch.Open && !rower.Busy, $"W with the pouch open does not take the oars: open {pouch.Open}, oars {rower.Busy}");
+            var things = (List<Food>)typeof(Pouch).GetField("things", Hidden).GetValue(pouch);
+            for (int i = 0; i < 12 && things[(int)typeof(Pouch).GetField("chosen", Hidden).GetValue(pouch)] != Food.Worm; i++) yield return Notch(1);
+            var ahead = player.transform.forward; ahead.y = 0;
+            Look(Camera.main.transform.position + ahead.normalized * 8 + Vector3.down);
+            yield return Press(Key.F); yield return Wait(1.6f);
+            Expect(Chum.Count >= 2, $"a handful thrown from the boat: {Chum.Count} bits in the water");
+            yield return Shot("2-thrown");
+            yield return Press(Key.Tab); yield return Wait(0.8f);
+            yield return Hold(Key.W, 0.5f);
+            Expect(rower.Busy, "and with it folded W takes them");
         }
 
         // --- the landing net: offered, never required

@@ -105,7 +105,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // What lies under it, bent by the ripples.
     float own = posInput.linearDepth, under = LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams);
     float through = max(0, under - own);
-    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - n).xy * float2(1, 1) * 0.35 * saturate(through * 2) / max(own, 1.2);
+#ifdef WARM
+    const float bend = 0.35;
+#else
+    float bend = lerp(0.28, 0.18, quick); // more of it drew the stones of the bed out into brush strokes
+#endif
+    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - n).xy * bend * saturate(through * 2) / max(own, 1.2);
 #ifdef WARM
     bent = min(bent, 1 - _ScreenSize.zw); // beyond the last pixel there is no depth, and the water would look bottomless
 #endif
@@ -156,7 +161,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Rafts of it, and the bubbles they are made of. Even in the whitest water there are rents where the dark shows.
         float4 rafts = Carried(torn, way * pulled, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
-        foam = smoothstep(from, from + 0.16, foamy) * saturate(white * 4);
+        foam = smoothstep(from, from + (pool ? 0.4 : 0.16), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + 0.42, foamy);
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm;
         lumps = normalize(n - aside * heap.x - along * heap.y);
@@ -171,7 +176,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
     float edge = smoothstep(0, 0.035, deep) * input.color.a, rim = 0;
 #else
-    float edge = smoothstep(0, 0.012, deep) * input.color.a, rim = 0.3 * smoothstep(0.016, 0.007, deep) * smoothstep(0.42, 0.66, small.z) * calm; // the water's skin climbs the stones and shines there, a finger wide and never all round
+    // It runs in between the pebbles and leaves their tops dry: the height picture of the gravel, laid on the map as StreamBuilder lays it. Cut by the triangles alone it ended like a sheet of film.
+    float skin = through * ray * max(V.y, 0.05);
+    UNITY_BRANCH if (skin < 0.05) skin -= 0.07 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, (p.xz - V.xz * through * ray) / 2.6).b - 0.25);
+    float edge = smoothstep(0, 0.006, skin) * input.color.a, rim = 0.25 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.

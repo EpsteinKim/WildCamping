@@ -297,6 +297,7 @@ public static class StreamBuilder
         waterSkin.SetFloat("_ReceivesSSRTransparent", 1);
         waterSkin.SetFloat("_TransparentDepthPrepassEnable", 1);
         waterSkin.SetFloat("_Smoothness", 0.95f);
+        waterSkin.SetTexture("_HeightMap", Picture("Assets/Art/Ground/pebble_m.jpg")); // the water's edge runs round the pebbles of the bed (StreamWater.hlsl)
         wallSkin = Make("wall", "WildCamping/WetWall");
         foreach (var f in finish) f();
         finish.Clear();
@@ -570,7 +571,7 @@ public static class StreamBuilder
                 float t = a / (across - 1f) * 2 - 1, off = t * (k.half + 0.5f), mid = 1 - t * t;
                 var p = k.at + Across(k) * off;
                 var here = Ragged(run, row, off);
-                float broken = Mathf.Max(white * 0.75f, Mathf.Clamp01(here.drop * 1.5f - 0.1f));
+                float broken = Mathf.Max(white * 0.95f, Mathf.Clamp01(here.drop * 1.5f - 0.1f));
                 // Most of the water finds one or two ways over a step; between them it runs thin over the stone.
                 float chute = Ease(0.3f, 0.62f, Noise(off * 0.95f + 31, k.s * 0.13f));
                 // Quick water stands in humps, falling water in ribs and lumps, and stones part it.
@@ -590,7 +591,13 @@ public static class StreamBuilder
                 s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
-                float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.55f, 1.05f, chute) * Mathf.Lerp(0.6f, 1, mid);
+                float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.85f, 1.3f, chute) * Mathf.Lerp(0.6f, 1, mid);
+                // Down the face above the fall it wanders in its bed, here a thread and there a veil: from the camp it was a ribbon cut with scissors.
+                if (!lower)
+                {
+                    float side = (off / k.half - (Noise(k.s / 11, 3) - 0.5f) * 1.1f) / Mathf.Lerp(0.3f, 0.95f, Noise(k.s / 7, 9));
+                    own *= Mathf.Clamp01(1.3f - side * side) * Mathf.Lerp(0.6f, 1.1f, Noise(k.s / 4.5f, 21));
+                }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
                 float riffle = Ease(0.36f, 0.24f, k.deep) * Ease(0.55f, 1.1f, k.pace) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.32f;
                 // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
@@ -627,7 +634,7 @@ public static class StreamBuilder
                         if (wet < 0.05f) y = Mathf.Max(y, Y(p) + 0.05f); // the dry ground would hide the soaked stones at the edge
                         s.points.Add(new Vector3(p.x, y, p.y));
                         s.uvs.Add(p / 2.6f);
-                        s.colours.Add(new Color(0.45f, r == rings - 1 ? 1 : Ease(0.84f, 1, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 0.12f), Damp(wet, 0.45f), wet > 0 ? 0.45f * Ease(0.5f, 0.25f, Brook.PoolPace(from)) * Ease(0.4f, 1.4f, wet) : Ease(-0.02f, -0.3f, wet) * 0.8f));
+                        s.colours.Add(new Color(0.45f, r == rings - 1 ? 1 : Ease(0.84f, 1, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 0.12f), Damp(wet, 0.25f), wet > 0 ? 0.45f * Ease(0.5f, 0.25f, Brook.PoolPace(from)) * Ease(0.4f, 1.4f, wet) : Ease(-0.02f, -0.3f, wet) * 0.8f));
                         continue;
                     }
                     var away = (p - Brook.Place(0, Brook.Landing)).normalized;

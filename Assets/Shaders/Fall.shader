@@ -170,8 +170,8 @@ Shader "WildCamping/Fall"
                     float x = i.uv.x, t = i.uv.y, seed = i.more.x, thick = i.more.y, rope = step(0.001, i.uv.w);
                     float left = fmod(_Brook.y, 64) - t; // when this water went over the lip; the picture repeats within 64 seconds at every scale
                     float torn = smoothstep(0.25, 1.1, t), rim = 1 - abs(i.uv.z);
-                    float surge = Noise(float2(x * 0.16 + seed, left * 0.21875 + seed)).z; // never the same amount for long
-                    float4 c = Torn(x, left, 2 * Pull * t + 0.8, seed, i.more.z);
+                    float surge = Noise(float2(x * 0.7 + seed, left * 0.21875 + seed)).z; // strings of it, never the same amount for long
+                    float4 c = Torn(x, left, 1.2 * Pull * t + 0.5, seed, i.more.z); // drawn out along the fall: at its true speed it hung in short flakes
                     // How much of the place is water: all of it at the lip, less and less below, and nothing at the edge.
                     float cover = lerp(0.97, thick * lerp(0.95, 0.72, saturate(t - 1.2)) * (0.45 + 1.1 * surge), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
                     float afar = saturate((far - 7) / 25); // there the gaps between the clumps are closed by what is too fine to see, or the fall looks like falling flakes
@@ -181,7 +181,7 @@ Shader "WildCamping/Fall"
                     a = smoothstep(0, lerp(0.1, 0.34 + 0.3 * afar, torn), over);
                     float drops = saturate(0.2 + 0.7 * torn) * thick * smoothstep(0, 0.35, rim);
                     a = max(a, smoothstep(1 - drops, 1.2 - drops, c.w) * 0.75 * torn);
-                    a = max(a, (0.22 + 0.5 * afar) * torn * thick * smoothstep(0, 0.9, rim) * (0.4 + surge)); // what is too fine to see singly
+                    a = max(a, (0.3 + 0.45 * afar) * torn * thick * smoothstep(0, 0.9, rim) * (0.4 + surge)); // what is too fine to see singly
                     a *= rope > 0 ? smoothstep(0.35, 0.95, t) : 1 - smoothstep(0.7, 1.35, t);
                     // Light comes from one side on every rope and clump, through the thin ones, and little of it into the gaps.
                     float2 slope = c.xy - 0.5;
@@ -196,8 +196,10 @@ Shader "WildCamping/Fall"
                     a *= smoothstep(_FallFoot.y - 0.1, _FallFoot.y + 0.5, i.p.y);
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
                     float distant = smoothstep(120, 400, far);
-                    a = saturate(a * (1 + distant));
-                    light = light * (1 + distant) * lerp(1, pow(SkyShare(), 0.9), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.12 * distant;
+                    // Whole at the lip, below it wider, blown a little to one side, and lost in its own spray.
+                    float blown = abs(x - 0.2 * t * t) / (lerp(0.9, 3, saturate(t * 0.4)) * (0.55 + 0.9 * surge)), whole = 0.96 * smoothstep(1.1, 0.3, blown) * lerp(0.12, 1, smoothstep(0, 0.55, (i.p.y - _FallFoot.y) / _FallFoot.w));
+                    a = lerp(a, saturate(a * 2) * (1 - pow(1 - whole, 0.35)), distant); // some three lie over each other
+                    light = light * (1 + distant) * lerp(1, pow(SkyShare(), 1.15), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.12 * distant;
                 }
                 else if (_Kind < 1.5 || _Kind > 2.5)
                 {

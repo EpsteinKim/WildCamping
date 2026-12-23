@@ -746,7 +746,8 @@ public static class PlacesBuilder
             var way = Enumerable.Range(0, line.Count).Select(i => { var p = Vector2.zero; int k = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j]; return p / k; }).ToList();
             way.Reverse();
             // The mean above draws the ends in: the first steps, from the fire's own gravel on, are put back.
-            for (var first = way[0]; (way[0] - camp).magnitude > 1;) way.Insert(0, way[0] + (camp - first).normalized);
+            // Not the fall's path, which begins at the brook.
+            if ((way[0] - camp).magnitude < 8) for (var first = way[0]; (way[0] - camp).magnitude > 1;) way.Insert(0, way[0] + (camp - first).normalized);
             // Behind a hump of the bank, and of the gravel before the brook, the path is lost from sight, so one more cairn stands on top.
             void Top(float x, float z) => cairns.Add(way.OrderBy(p => (p - new Vector2(x, z)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
             if (name == "falls") Top(932, -182);

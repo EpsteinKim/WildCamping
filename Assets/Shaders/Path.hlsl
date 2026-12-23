@@ -19,7 +19,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     stones.colour = lerp(stones.colour, Grey(stones.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
 
     float earth = Grey(surfaceData.baseColor), gravel = smoothstep(0.3, 0.7, input.color.g + (stones.mask.b - 0.5) * 0.4);
-    float trod = input.color.r + (Cloud(p.xz / 5.3).r - 0.5) * 0.7, tall = lerp(saturate(earth * 2.2), stones.mask.b, gravel);
+    float trod = input.color.r + (Cloud(p.xz / 5.3).r - 0.5) * 0.7 * saturate(input.color.r * 4), tall = lerp(saturate(earth * 2.2), stones.mask.b, gravel);
     clip(trod * 1.5 - 0.35 - tall * 0.5); // towards the rim only the gaps between stones and tufts are left of it
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 n = normalize(input.tangentToWorld[2]);

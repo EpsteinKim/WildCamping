@@ -42,7 +42,7 @@ public class Lantern : Chore
     {
         base.Begin(owner);
         ashore = lantern.parent;
-        (standing, inHand) = (Spread(false), Spread(true));
+        (standing, inHand) = (Spread(), Spread(carried: true));
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
@@ -85,10 +85,11 @@ public class Lantern : Chore
 
     /// The share of the beam that goes each way: little down, so that the ground is as bright three metres off as at the foot, all of it out to the sides, and none up into the hand and the face.
     /// In the hand none goes back either, where the arm is close to it and the body stands.
-    static Cubemap Spread(bool carried)
+    /// The campfire shares it: `level` is the slope downwards (sine) from which the share falls, as its power `fall` (3: the ground evenly lit, less: brighter towards the foot); its light goes up too, and falls the same way from the slope `up`.
+    internal static Cubemap Spread(float level = 0.2466f, float fall = 3, float up = 0, bool carried = false)
     {
         const int n = 64;
-        var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Lantern spread", wrapMode = TextureWrapMode.Clamp };
+        var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Light spread", wrapMode = TextureWrapMode.Clamp };
         var side = new Color[n * n];
         for (int f = 0; f < 6; f++)
         {
@@ -96,8 +97,8 @@ public class Lantern : Chore
                 for (int i = 0; i < n; i++)
                 {
                     float u = (i + 0.5f) * 2 / n - 1, v = (j + 0.5f) * 2 / n - 1;
-                    float up = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
-                    float share = up < 0 ? Mathf.Min(1, 0.015f / Mathf.Pow(-up, 3)) : 1 - Ease(0, 0.37f, up);
+                    float rise = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
+                    float share = rise < 0 ? Mathf.Min(1, Mathf.Pow(level / -rise, fall)) : up > 0 ? Mathf.Min(1, Mathf.Pow(up / Mathf.Max(rise, 0.01f), fall)) : 1 - Ease(0, 0.37f, rise);
                     if (carried) share *= 1 - Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v));
                     side[j * n + i] = new Color(share, share, share);
                 }

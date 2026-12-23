@@ -13,6 +13,12 @@ First-person calm fishing game, Unity 6 HDRP, macOS. Read in this order: HANDOFF
 - Never type `rm` or `find -delete`: move old things to Builds/old or Logs/old, or write to a new folder.
 - Windows open hidden in the background; Unity only through Tools/unity.sh, Blender only in background mode via Tools/make_*.py.
 - Until the user says otherwise (2026-12-23): time goes into new code, better assets and realism, not into testing. Unity runs are for making a thing and seeing it; compile.py and a short test of your own new logic are enough. No TestRun.All, no repeated checks, no measuring series, no test tools for their own sake. The merged build and its tests wait for the user's word. Check usage with Tools/usage.sh before new work.
+- Realism must fit the frame (user, 2026-12-23): average 60 fps at 1440p on this Mac (M5 Pro), and the GPU is nearly full in the forest. Think of the cost while making, not afterwards:
+  - LODs and culling from the start; far things merged; what repeats is instanced and shares material and mesh.
+  - Few materials per thing, packed masks, textures no larger than the px/cm asked for, compressed, with mipmaps.
+  - Little overdraw: few layered cards, small transparent areas (fire, mist, water, foliage). Few lights with shadows; small things cast none far off.
+  - Detail goes into normal maps and near LODs, not into triangles nobody sees. No per-frame property blocks, no allocation per frame (Tools/AGENT_RULES.md).
+  - A remade thing costs no more than the old one at the same place, or the report says how much more and where it was saved. Each report names triangles, materials, texture memory and shadow casters, old and new. Frame times are measured in the merged build.
 - The game must stay playable with keyboard and mouse and with a gamepad; new controls get both, and pad hints.
 - Assets: only free for commercial use without login; record them in CREDITS.md (and credits.txt for CC BY).
 - Personal repo: commit and push as EpsteinKim (see ../CLAUDE.md).

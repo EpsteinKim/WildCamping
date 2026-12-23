@@ -216,9 +216,11 @@ public static partial class TackleCheck
             {
                 angler.Hold = stroke % 2 == 0; float t = 0;
                 var path = new System.Collections.Generic.List<Vector3>();
+                float ripe = -1;
                 for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
                 {
                     Step();
+                    if (ripe < 0 && line.Ripe) { ripe = t; Debug.Log($"RODS fly {turn} stroke {stroke}: the pull behind (Ripe) after {t:0.00} s"); }
                     if (t < 0.36f) path.Add(Of<Vector3>(angler, "tip"));
                     if (t + 1 / 60f >= 0.36f && t < 0.36f && turn == 0)
                     {
@@ -339,6 +341,42 @@ public static partial class TackleCheck
                     if (r.enabled && r.gameObject.activeInHierarchy && r.bounds.IntersectRay(ray, out float d) && d < 60 && r.bounds.size.magnitude < 60)
                         Debug.Log($"RODS in view at {x} {y}: {r.name} ({r.GetType().Name}) under {r.transform.parent?.name}, {d:0.0} m, bounds {r.bounds.center} {r.bounds.size}, {r.sharedMaterial?.name}");
             }
+        Debug.Log("RODS MEASURED");
+    });
+
+    /// A 2 kg trout on the float rod and the lure rod, played as Tools/fights plays right: let go 0.7 s into a run, wound 0.7 s after it.
+    /// How long the rod lies low for a run, and every moment the blank bends against the line (tip curled away from it), with the pull then
+    /// and a tenth of a second before. No pictures. Tools/unity.sh TackleCheck.RodRun "RODS MEASURED"
+    public static void RodRun() => Run("rodrun", 12, () =>
+    {
+        var shore = Shore();
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 150; i++) Step();
+            Hooked("무지개송어", 2, shore + new Vector3(-14, -1, 1));
+            float hard = 0, soft = 9, t = 0, lowFor = 0, against = 0;
+            var pulls = new float[8]; int n = 0; var said = new System.Text.StringBuilder();
+            for (; t < 90 && angler.Sim.Fish == FishState.Hooked; t += 1 / 60f)
+            {
+                (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f);
+                angler.Reel = hard < 0.7f && soft > 0.7f;
+                angler.Tick(1 / 60f);
+                pulls[n++ % pulls.Length] = angler.Sim.Tension;
+                if (Mathf.Clamp01(Of<float>(angler, "running") / 0.6f) > 0.5f) lowFor += 1 / 60f;
+                var line = angler.Sim.Line;
+                var toward = (line[1] - line[0]).normalized;
+                float bent = Vector3.Dot(Of<Vector3>(angler, "bend"), toward);
+                if (bent < -0.05f)
+                {
+                    against += 1 / 60f;
+                    if (said.Length < 1500) said.Append($"\n  {t:0.00} s: tip {-bent:0.00} m against the line, pull {angler.Sim.Tension:0.0} N, a tenth before {pulls[(n - 6 + 8 * pulls.Length) % pulls.Length]:0.0} N, reeling {angler.Reel}");
+                }
+            }
+            angler.Reel = false;
+            Debug.Log($"RODS run {way} 2 kg: {angler.Sim.Fish} after {t:0} s, low for {lowFor:0.0} s ({lowFor / Mathf.Max(1, t):0%}), bent against the line {against:0.00} s" + said);
+        }
         Debug.Log("RODS MEASURED");
     });
 }

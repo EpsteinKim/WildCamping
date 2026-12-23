@@ -304,7 +304,7 @@ public class Camper : MonoBehaviour
     }
 
     /// Whether something saved as standing there can be come to again: a save is a file anyone can edit, and the land may have changed since.
-    public static bool Within(Vector3 at) => new Boat.Berth { at = at }.Sound && at.y < 3000 && at.y > Terrain.activeTerrain.SampleHeight(at) + Terrain.activeTerrain.transform.position.y - 0.3f;
+    public bool Within(Vector3 at) => new Boat.Berth { at = at }.Sound && at.y < 3000 && at.y > ground.SampleHeight(at) + ground.transform.position.y - 0.3f;
 
     /// The look on the stick or the stone of a kind; the first stands for any kind without one of its own.
     public static OnStick RoastFor(OnStick[] roasts, string kind) => roasts.FirstOrDefault(r => r.kind == kind) is { shape: { } } own ? own : roasts[0];

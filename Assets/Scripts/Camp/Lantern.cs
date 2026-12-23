@@ -38,7 +38,7 @@ public class Lantern : Chore
         Save.Part("lantern", Keep, s =>
         {
             // Set down on the gravel in the plunge pool, which is gone since 2026-12-22, it would hang over deep water out of reach: back to the first camp.
-            if (!Camper.Within(s.at) || Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
+            if (!camper.Within(s.at) || Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
             if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
             Light(s.lit);
         });

@@ -49,7 +49,7 @@ public class Pot : MonoBehaviour
             White = s.white;
             notch = Mathf.Clamp(s.notch, 0, Notches - 1);
             shownPieces = -1;
-            stood = Camper.Within(s.at) ? new Pose(s.at, s.turn) : first;
+            stood = eye.GetComponentInParent<Camper>().Within(s.at) ? new Pose(s.at, s.turn) : first;
             if (s.hung) Hang(); else Stand(stood);
             moving = 1;
             Place();

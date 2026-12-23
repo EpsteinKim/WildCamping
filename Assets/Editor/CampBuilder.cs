@@ -190,7 +190,7 @@ public static class CampBuilder
         var go = new GameObject("Cook's light");
         go.transform.SetParent(root, false);
         var data = go.AddHDLight(LightType.Point);
-        data.SetRange(1.4f);
+        data.SetRange(1.6f);
         data.shapeRadius = 0.15f;
         var light = go.GetComponent<Light>();
         (light.shadows, light.useColorTemperature, light.colorTemperature, light.lightUnit, light.enabled) = (LightShadows.None, true, 1900, LightUnit.Candela, false);

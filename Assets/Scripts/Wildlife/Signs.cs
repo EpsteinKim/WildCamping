@@ -178,6 +178,7 @@ public class Signs : Creature
         {
             Later(0, gulp, 1.5f, 0.7f); Later(0.35f, gulp + Random.insideUnitSphere.normalized * 0.2f, 0.9f, 0.4f);
             FishWater.Say(FishWater.Mark.Slurp, gulp, 2.5f, 0.8f, true, 1.6f, "catfish"); // a heavy gulp at the top, low, carrying in the still night; not the burst a rise of this loudness would give
+            Glow.Note("메기", gulp, 0.8f, 8); // heard rather than seen: the guide (V) shows where
             if (Flat(gulp, w.Feet) < 20) Hint.Once("catfish gulp", "밤 얕은 곳에서 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
         }
     }

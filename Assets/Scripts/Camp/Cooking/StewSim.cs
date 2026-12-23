@@ -33,6 +33,19 @@ public class StewSim
     /// Nothing solid in it that would not go through the neck of a flask.
     public bool Tea => !Has(Food.Fish) && !Has(Food.Mushroom);
     /// Something in it has been cooking for a while.
+    /// What the pot is doing, plainly, for the one at it: never a guess when to eat it.
+    public string Line()
+    {
+        if (water < 0.05f) return "냄비가 비었습니다";
+        if (pieces.Count == 0) return Plain ? temperature < 90 ? "물이 데워지는 중" : "끓습니다" : temperature < 90 ? "데워지는 중" : "끓습니다";
+        float least = float.MaxValue, most = 0;
+        foreach (var p in pieces) (least, most) = (Mathf.Min(least, p.cooked), Mathf.Max(most, p.cooked));
+        if (most > 2.2f) return "너무 오래 끓어 풀어졌습니다";
+        if (least < 0.3f) return temperature < 90 ? "덜 익음, 데워지는 중" : "덜 익음";
+        if (least < 1) return "거의 익음";
+        return "알맞게 익음, 그릇에 뜨세요";
+    }
+
     public bool Edible => water > 0.02f && pieces.TrueForAll(p => p.cooked > 0.3f) && !Plain;
 
     /// Tops it up with cold water.

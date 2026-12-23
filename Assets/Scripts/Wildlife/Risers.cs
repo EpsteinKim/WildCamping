@@ -54,6 +54,7 @@ public class Risers : Creature
             after = -o.from / o.speed;
             o.body.gameObject.SetActive(true);
         }
+        Glow.Note("물고기", p, 0.5f, 8); // where it rose, for the guide (V)
         if (how is Rise.Sip or Rise.Roll && Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("rises", "조용한 고리는 날벌레를 먹는 물고기, 튀는 물보라는 작은 물고기를 쫓는 물고기입니다");
         return after;
     }

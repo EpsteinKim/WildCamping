@@ -68,8 +68,9 @@ public class Kettle : Chore
         if (act == Act.Eat) return "왼쪽 버튼  떠먹기";
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return "";
         string more = (sim.water > 0.05f && sim.temperature > 40 ? "   왼쪽 버튼  젓기" : "") + (pot.Hung ? "   휠  높이기, 낮추기" : "");
-        if (Fishable) return "E  생선 넣기" + more;
-        return (sim.Edible ? "E  그릇에 뜨기" : "E  냄비 들기") + more;
+        string state = pot.Hung ? sim.Line() + "   " : ""; // on the fire: what it is doing, before what the keys do
+        if (Fishable) return state + "E  생선 넣기" + more;
+        return state + (sim.Edible ? "E  그릇에 뜨기" : "E  냄비 들기") + more;
     }
 
     bool Fishable => camper.FishInBag > 0 && pot.Sim.pieces.Count < StewSim.Most && pot.Sim.water > 0.3f && !pot.Sim.Has(Food.Fish);

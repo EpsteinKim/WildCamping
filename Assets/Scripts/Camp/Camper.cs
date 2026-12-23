@@ -346,6 +346,9 @@ public class Camper : MonoBehaviour
             float clearance = 0.13f + length * 0.5f;
             if (past.y is > -0.1f and < 0.3f && new Vector2(past.x, past.z).magnitude < clearance) aim += new Vector3(past.x, 0, past.z).normalized * (clearance - new Vector2(past.x, past.z).magnitude);
         }
+        // Drawn at the near edge of the flames, a little up, where the cook can see it; it cooks as where it is held (heatAt), so the times stay.
+        var heatAt = aim;
+        aim += Vector3.ProjectOnPlane(eye.position - aim, Vector3.up).normalized * 0.35f + Vector3.up * 0.06f; // eating starts from here too, without a jump
         var eaten = Vector4.zero;
         float fist = along - FistFromEnd; // from the middle of the fish to the hand
         if (meal >= 0)
@@ -392,7 +395,7 @@ public class Camper : MonoBehaviour
 
         var middle = aim;
         // Flanks face the fish's own -x and +x.
-        Vector3 left = fish.rotation * Vector3.left, from = middle - fire.Coals;
+        Vector3 left = fish.rotation * Vector3.left, from = heatAt - fire.Coals;
         downLeft = Vector3.Dot(left, from) < 0; // the flank that faces the coals
         float half = box.extents.x * size;
         bool cooking = meal < 0;
@@ -412,8 +415,8 @@ public class Camper : MonoBehaviour
         if (fire.cook)
         {
             fire.cook.enabled = cooking && fire.Lit > 2;
-            fire.cook.intensity = fire.Lit * 0.06f;
-            fire.cook.transform.position = middle + (eye.position - middle).normalized * 0.3f + Vector3.down * 0.12f;
+            fire.cook.intensity = fire.Lit * 0.3f; // against flames the eye is set for, or the fish stays a dark shape before them
+            fire.cook.transform.position = middle + (eye.position - middle).normalized * 0.45f + Vector3.down * 0.1f;
         }
 
         steam.transform.position = middle + Vector3.up * half;

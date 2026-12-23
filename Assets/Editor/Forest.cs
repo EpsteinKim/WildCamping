@@ -84,7 +84,8 @@ public static class Forest
                 }
                 // Shorter towards the tree line and at the edge of a wood.
                 float size = Mathf.Lerp(0.55f, 1.25f, R() * 0.5f + Mathf.Clamp01((wood - 0.42f) * 3) * 0.5f) * Mathf.Lerp(0.5f, 1, treeLine);
-                Add(Kind(wood, rng.Next(100)), size * (0.9f + R() * 0.2f), size);
+                float free = Mathf.Lerp(1.3f, 1, (wood - 0.4f) / 0.08f); // a tree that stands alone grows broad
+                Add(Kind(wood, rng.Next(100)), size * free * (0.9f + R() * 0.2f), size);
 
                 void Add(int kind, float wide, float high) => trees.Add(new TreeInstance
                 {

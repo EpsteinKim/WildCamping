@@ -20,7 +20,7 @@ public static class Goals
 
     static readonly (string key, string where, Func<Now, bool> fits, Func<Now, bool> done, Func<Now, string> words, Func<Now, string> keys)[] all =
     {
-        ("fight", "", s => s.fight, _ => false, _ => "물고기 끌어오기", _ => "오른쪽 버튼을 누르고 계속 감기"),
+        ("fight", "", s => s.fight, _ => false, _ => "물고기 끌어오기", _ => "오른쪽 버튼  감기   세게 달아날 때는 손 떼기"),
         ("held", "", s => s.held, _ => false, _ => "잡은 물고기를 챙기거나 놓아주기", _ => "챙긴 물고기는 모닥불에서 구워 먹습니다"),
         ("cast", Bank, _ => true, s => s.cast || s.fish > 0, _ => "물가에 서서 찌를 던지기", _ => "왼쪽 버튼을 1초쯤 눌렀다 놓기"),
         ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼"),

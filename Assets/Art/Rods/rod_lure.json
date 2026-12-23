@@ -176,6 +176,16 @@
    "mesh": false
   },
   {
+   "name": "wound",
+   "parent": "rotor",
+   "at": {
+    "x": 0.0201,
+    "y": 0.007,
+    "z": 0.022
+   },
+   "mesh": false
+  },
+  {
    "name": "foot",
    "parent": "",
    "at": {
@@ -232,16 +242,6 @@
     "x": 0,
     "y": -0.0032573662938081656,
     "z": 0.9500000000000001
-   },
-   "mesh": false
-  },
-  {
-   "name": "wound",
-   "parent": "rotor",
-   "at": {
-    "x": 0.0201,
-    "y": 0.007,
-    "z": 0.022
    },
    "mesh": false
   }

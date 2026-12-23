@@ -171,9 +171,9 @@ def pictures():
     k = (.35 + .65 * round_) * each * (1 + .06 * noise(rng, (L, W), 1, 5)); save('thread_d', srgb(np.stack([k] * 3, -1) * .8), True); save('thread_n', bumps(.02 * round_, (30 / W, 6 / L), .6), False)
 
 # ---------------------------------------------------------------- paints of the reel and the seat, baked to one set of pictures a rod
-PAINT = {  # `paint` and `black` are lacquer: they keep a shape in the shade, where bare dark metal goes black. `turned` shows the rings of the lathe
-    'paint': ((.070, .072, .077), 0, .56, .5), 'turned': ((.20, .205, .22), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
-    'black': ((.052, .052, .055), 0, .60, .5), 'satin': ((.10, .103, .11), 1, .55, .35), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
+PAINT = {  # `paint`, `black` and `satin` are lacquer, not metal: at dusk Day and Bounce lift only the diffuse light, so a dark metal, which has none, was a black lump in a hand one saw well. `turned` shows the rings of the lathe
+    'paint': ((.096, .101, .112), 0, .68, .6), 'turned': ((.20, .205, .22), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
+    'black': ((.064, .065, .070), 0, .67, .6), 'satin': ((.082, .085, .093), 0, .65, .45), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
     'gold': ((.60, .43, .19), 1, .76, .25), 'bronze': ((.20, .125, .07), 1, .64, .4), 'rubber': ((.017, .017, .018), 0, .34, 0), 'eva': ((.022, .022, .024), 0, .2, 0), 'wood': ((.13, .055, .022), 0, .80, 0),
     'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.05, .085, .035), 0, .34, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
 def paints(kind):
@@ -210,7 +210,7 @@ def paints(kind):
         smudge = math_('SUBTRACT', grain(90, 5), .5); emit = new('ShaderNodeEmission'); l.new(emit.outputs[0], o.inputs[0])
         if kind == 'colour':
             mix = new('ShaderNodeMix', data_type='RGBA'); a, b = mix.inputs[6], mix.inputs[7]
-            a.default_value = (*colour, 1); b.default_value = ((.33, .33, .34, 1) if metal or name in ('paint', 'black') else (*colour, 1))
+            a.default_value = (*colour, 1); b.default_value = ((.33, .33, .34, 1) if metal or name in ('paint', 'black', 'satin') else (*colour, 1))
             if name == 'wood':
                 # Burr walnut: a warped, streaky figure.
                 g = grain(160, 8, (1, .22, 1)); ramp = new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements; e[0].position, e[1].position = .36, .66; e[0].color, e[1].color = (.028, .011, .005, 1), (.23, .098, .034, 1); l.new(g, ramp.inputs[0]); l.new(ramp.outputs[0], a)
@@ -218,7 +218,6 @@ def paints(kind):
             l.new(worn, mix.inputs[0]); l.new(mix.outputs[2], emit.inputs[0])
         else:
             s = math_('MULTIPLY_ADD', smudge, .16, shine); s = math_('SUBTRACT', s, math_('MULTIPLY', worn, .12), clamp=True); c = new('ShaderNodeCombineColor'); c.inputs[0].default_value = metal; l.new(s, c.inputs[2])
-            if name in ('paint', 'black'): l.new(worn, c.inputs[0])
             l.new(c.outputs[0], emit.inputs[0])
 def whole(parts):
     """A copy of the parts, each in its place, as one."""
@@ -241,7 +240,7 @@ def bake(way, fine, parts):
     colour = take('colour', 'EMIT', n); mask = take('mask', 'EMIT', n); normal = take('normal', 'NORMAL', n); shade = take('mask', 'AO', 16 if quick else 64, False)[..., 0]  # the light one's own: taken across, every edge of the fine one shows as a dark line
     bpy.data.objects.remove(all_); bpy.data.objects.remove(fine)
     # Dust and skin lie in the corners: a little of the occlusion goes into the colour and takes the shine off.
-    grime = np.clip((.75 - shade) / .75, 0, 1); colour = colour * (1 - .45 * grime[..., None]); mask[..., 2] *= 1 - .25 * grime
+    grime = np.clip((.75 - shade) / .75, 0, 1); colour = colour * (1 - .3 * grime[..., None]); mask[..., 2] *= 1 - .25 * grime
     save(f'reel_{way}_d', srgb(colour), True); save(f'reel_{way}_n', normal, False); save(f'reel_{way}_m', np.stack([mask[..., 0], shade, 0 * shade, mask[..., 2]], -1), False)
 
 # ---------------------------------------------------------------- the reel seat and the grips
@@ -258,7 +257,7 @@ def seat(fixed, thread, z0=84, z1=222, r=11.6, foot=(122, 190)):
     p = [lathe('tube', [(z0, 9), (z0, r - .5), (z0 + .6, r)] + [(z0 + 8 + 2 * k, r) for k in range(3)] + [(z1 - .6, r), (z1, r - .5), (z1, 9)], fixed, 64)]
     for z in () if LIGHT else np.arange(196, 217, 1.4): p.append(torus('thread', (0, 0, z), r - .05, .42, fixed, 6, 56))
     p.append(hood('hood', foot[0] - 17, foot[0] + 8, 1, thread)); p.append(hood('hood', foot[1] - 7, foot[1] + 9, -1, thread))
-    p.append(torus('trim', (0, 0, foot[0] - 17.6), r + .35, .55, 'steel', 8, 56)); p.append(torus('trim', (0, 0, foot[1] + 9.5), r + .35, .5, 'steel', 8, 56))
+    p.append(torus('trim', (0, 0, foot[0] - 17.6), r + .35, .55, 'steel', 8, 48)); p.append(torus('trim', (0, 0, foot[1] + 9.5), r + .35, .5, 'steel', 8, 48))
     p.append(lathe('ring', [(200, r - .2), (200, r + 1.5), (200.7, r + 2.2), (209.3, r + 2.2), (210, r + 1.5), (210, r - .2)], thread, 120, loop=True, wave=lambda q, l: .35 * math.cos(q * 40) if 200.5 < l < 209.5 else 0, sharp=30))
     return p
 def cork(name, prof, sides=56):
@@ -450,12 +449,12 @@ def rigid(way):
     if way == 'float':
         corks = [cork('rear', [(-203, 12.6), (-196, 13.6), (-180, 13.4), (-120, 12.5), (-20, 12.3), (40, 12.7), (70, 12.8), (82, 12.4)]), cork('fore', [(224, 12), (232, 12.6), (250, 12.4), (290, 10.9), (318, 9.2), (328, 8.0)])]
         stiff = seat('black', 'gun') + [lathe('butt', [(-215, 0), (-214.6, 7), (-212.5, 11.4), (-209, 13.6), (-205, 14.1), (-203, 13.9), (-202.6, 12)], 'rubber', 48), lathe('check', [(327.6, 5), (327.6, 8.3), (328.6, 8.6), (331, 7.6), (334, 6), (334.4, 5)], 'gun', 48)]
-        stiff += [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 56, loop=True) for a in (81.8, 221.6)]
+        stiff += [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 48, loop=True) for a in (81.8, 221.6)]
         made, parents, spots = spinner('paint', 'satin', 'paint', 'gun', 'gold', 'mono', 'wood', 'black'); start, free = 320, .36
     elif way == 'lure':
         corks = [cork('rear', [(-103, 12.0), (-98, 13.6), (-84, 14.3), (-66, 13.6), (-54, 10.6), (-49, 8.0)]), cork('mid', [(18, 8.0), (24, 9.8), (38, 12.0), (58, 12.8), (74, 12.7), (82, 12.3)]), cork('fore', [(224, 12), (230, 12.4), (242, 11.4), (254, 9.0), (260, 7.4)])]
         stiff = seat('satin', 'black') + [lathe('butt', [(-112, 0), (-111.7, 7), (-110, 11), (-107, 13), (-103.6, 13.2), (-103, 12)], 'rubber', 48), lathe('check', [(259.6, 4.6), (259.6, 7.7), (260.6, 8), (263, 6.8), (266, 5.4), (266.4, 4.6)], 'steel', 48)]
-        stiff += [lathe('check', [(a, 5), (a, 8.2), (a + .8, 8.5), (a + 3.2, 7.3), (a + 5, 5.6), (a + 5.2, 5)] if d > 0 else [(a, 5), (a, 8.2), (a - .8, 8.5), (a - 3.2, 7.3), (a - 5, 5.6), (a - 5.2, 5)], 'steel', 48) for a, d in ((-49.4, 1), (18.4, -1))] + [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 56, loop=True) for a in (81.8, 221.6)]
+        stiff += [lathe('check', [(a, 5), (a, 8.2), (a + .8, 8.5), (a + 3.2, 7.3), (a + 5, 5.6), (a + 5.2, 5)] if d > 0 else [(a, 5), (a, 8.2), (a - .8, 8.5), (a - 3.2, 7.3), (a - 5, 5.6), (a - 5.2, 5)], 'steel', 48) for a, d in ((-49.4, 1), (18.4, -1))] + [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 48, loop=True) for a in (81.8, 221.6)]
         made, parents, spots = spinner('black', 'gun', 'black', 'bronze', 'silver', 'braid', 'eva', 'satin'); start, free = -60, .285
     else:
         corks = [cork('grip', [(52, 12.2), (56, 13.2), (72, 13.5), (96, 13.1), (124, 12.5), (152, 12.7), (172, 12.3), (190, 10.9), (206, 9.4), (217, 7.6), (222, 6.0)])]

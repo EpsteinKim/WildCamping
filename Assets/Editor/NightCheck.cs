@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -53,6 +54,70 @@ public static class NightCheck
             if (name.EndsWith("dark")) { player.transform.rotation = Quaternion.Euler(0, -115, 0); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Shot("moon"); AtShore(); }
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// One rod in the hands at noon, overcast, dusk and by the fire, as the player sees it, and its handle and reel from the left at noon: five pictures a run.
+    /// InHand makes the prefabs anew, so it goes first. Logs/night/NN/rods-*.
+    public static void InHand() => InHand(Tackle.Float);
+    public static void InHandLure() => InHand(Tackle.Lure);
+    public static void InHandFly() => InHand(Tackle.Fly);
+
+    static void InHand(Tackle way)
+    {
+        if (way == Tackle.Float) RodBuilder.Make();
+        Open("rods", 12.5f, _ => true, false);
+        AtShore();
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var (light, hour, cloud) in new[] { ("1noon", 12.5f, false), ("2cloud", 13.5f, true), ("3dusk", 19.4f, false), ("4fire", 23f, false) })
+        {
+            double clock = When(hour, m => hour < 20 || m is > 0.3f and < 0.6f, cloud);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            Object.FindAnyObjectByType<Campfire>().Tick(0.1f); // its smoke takes the light of this hour
+            if (hour > 20)
+            {
+                var hearth = Object.FindAnyObjectByType<Campfire>().transform.position;
+                var from = On(hearth + (home - hearth).normalized * 1.9f);
+                Stand(from, Quaternion.LookRotation(new Vector3(hearth.x - from.x, 0, hearth.z - from.z)).eulerAngles.y + 25, 12);
+            }
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 120; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+            string name = $"rods-{way}-{light}";
+            Look(null, default, Settings.Now.fieldOfView, 2560, 1440, 12, name + "-eye");
+            if (light != "1noon") continue;
+            var held = player.GetComponentsInChildren<RodModel>().First(r => r.gameObject.activeInHierarchy).transform;
+            var at = player.GetComponentsInChildren<RodModel>().First(r => r.gameObject.activeInHierarchy).foot.position + held.TransformVector(new Vector3(0, -0.03f, 0.06f));
+            Look(at + held.TransformVector(new Vector3(-0.42f, 0.08f, -0.1f)), at, 36, 2560, 1440, 8, name + "-close");
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static void Look(Vector3? from, Vector3 to, float lens, int wide, int high, int frames, string name)
+    {
+        var rt = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, lens, 0.03f);
+        var t = cam.transform;
+        var (p, r) = (t.position, t.rotation);
+        if (from == null) { angler.Tick(Dt); hands.Draw(Dt); } // the blank is drawn no thinner than this picture's points
+        var own = t.Cast<Transform>().ToArray();
+        foreach (var child in own) child.SetParent(null, true);
+        if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to - from.Value));
+        if (from == null)
+        {
+            MirrorBuilder.Take(cam);
+            for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+        }
+        for (int i = 0; i < frames; i += 2) { BodyCheck.Render(cam, 2); AsyncGPUReadback.WaitAllRequests(); player.GetComponent<Bounce>().Refresh(); }
+        RenderTexture.active = rt;
+        var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
+        picture.ReadPixels(new Rect(0, 0, wide, high), 0, 0);
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/{name}.png", picture.EncodeToPNG());
+        cam.targetTexture = null;
+        Object.DestroyImmediate(picture);
+        rt.Release();
+        t.SetPositionAndRotation(p, r);
+        foreach (var child in own) child.SetParent(t, true);
     }
 
     static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
@@ -117,6 +182,7 @@ public static class NightCheck
         double clock = When(hour, moon, cloud);
         Save.Clock = () => clock;
         Wildlife.Hour = () => (float)(clock % 24);
+        if (name == "rods") angler.rods = RodBuilder.Ways.Select(w => AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray(); // however old the saved scene is
         Object.FindAnyObjectByType<Trees>().Spawn();
         shallows.Sow();
         angler.bot = true;

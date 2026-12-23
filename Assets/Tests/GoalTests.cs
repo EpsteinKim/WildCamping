@@ -59,6 +59,8 @@ public class GoalTests
         Assert.That(Goals.Named("다른 낚싯대는 야영지의 낚싯대 받침에 있습니다"), Is.EqualTo("낚싯대 받침"));
         Assert.That(Goals.Named("섬에서 큰 곤들매기가 천천히 솟았다"), Is.EqualTo("섬"));
         Assert.That(Goals.Named("오늘은 물고기들이 바람이 밀어붙이는 야영지 남쪽 물굽이에 모여 먹는다"), Is.EqualTo(Goals.Ground));
+        Assert.That(Goals.Named("남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요"), Is.EqualTo(Goals.Ground));
+        Assert.That(Goals.Named("이 물가 얕은 곳에서 허기진 듯 먹는다. 갈대 가까이 찌를 던져 보세요"), Is.EqualTo(Goals.Reeds));
         Assert.That(Goals.Named("줄이 끊어졌다"), Is.Null);
         Assert.That(Goals.Named("어섬푸레한 물"), Is.Null);
     }

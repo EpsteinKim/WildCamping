@@ -51,13 +51,14 @@ class Grip:
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
             c+=w*(.25 if j<2 and n!='thumb' and getattr(s,'tips',False) else 1)*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((90,60,95) if s.firm else (45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
         if n=='thumb':
-            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(4*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
+            m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(-4*s.along*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
+            if s.along<-1: c+=250*max(0,q3[2]-.035)+(np.clip(25-y[5],0,90)/15)**2  # under the index finger, not out along the bar
             if getattr(s,'up',0): c+=90*abs(q3[1]+s.up)+(150*max(0,q3[2]-.038) if s.tips else 3*max(0,.55+al[1]))
             if s.along>1: c+=.5*((b[2]-(24 if s.firm else 16))/8)**2+.2*((b[1]-(18 if s.firm else 8))/10)**2  # pressed on, the end joint bends
         else:
             if s.over: k=1 if s.radius(np.zeros(1))[0]<.007 else .3; c+=k*(.6*((b[0]-88)/5)**2+.4*((b[1]-(111 if k==1 else 102))/6)**2+.25*((b[2]-(68 if k==1 else 50))/9)**2+.6*(y[0]*30/5)**2)  # a fist people make: right angles at the knuckles, the nails out of sight
-            c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/9)**2
+            c+=.10*((b[2]-.55*b[1])/14)**2+.10*(y[0]*30/(3 if s.along<-1 else 9))**2
             for v,(l,h) in zip(b,LIM.values()): c+=(np.clip(l-v,0,99)**2+np.clip(v-h,0,99)**2)*.02
             m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:10]].mean(0); a=(math.degrees(math.atan2(q3[1],q3[0]))-s.back)%360; c+=(np.clip(s.wrap-a,0,180)/25)**2*.12*s.want.get(n,1)
         return (c,p,J) if full else (c,J)
@@ -72,7 +73,7 @@ class Grip:
             if n=='thumb' and not s.thumb: continue
             k,J[n]=s.part(n,X[n],TW); c+=k
         for a,b in zip(F[1:],F[2:]): c+=s.pair(a,J[a],b,J[b])+s.order*np.clip(.013-(J[a][1:,2]-J[b][1:,2]),0,1).sum()  # and none crosses its neighbour
-        c+=sum(np.clip(X[b][1]-X[a][1]-16,0,90)**2*.012 for a,b in zip(F[1:],F[2:]))*(not s.solids)  # knuckles stand in a row, none stays behind by much, but where a reel's stem parts them
+        c+=sum(np.clip(X[b][1]-X[a][1]-16,0,90)**2*.012+(max(0,X[a][1]-X[b][1]-8)**2*.012+max(0,X[b][1]-X[a][1]-7)**2*.06 if s.along<-1 else 0) for a,b in zip(F[1:],F[2:]))*(not s.solids)  # knuckles stand in a row, none stays behind by much, but where a reel's stem parts them
         if s.over:  # the thumb lies across the fingers' middle bones
             T,W=TW; q=s.pads['thumb']@T.T+W
             for a,w,r in (('index',250,.0088),('middle',400,.0088)):

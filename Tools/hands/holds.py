@@ -13,7 +13,8 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-
  flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110)),(-.022,-.068,.08),KNOB))
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
-for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=-1,top=-2.6,over=r<=10),None,CLOSED if r<=10 else dict(START,at=[.45,.065,0,0,90,.2],thumb=[.35,-.6,0,20,15,0]))
+# 18: an oar, the hatchet, a stick: the thumb closes round it under the fingers and none of them stands off its neighbour (along below -1).
+for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.1 if r==18 else .45,roll=(90,90),back=90,along=-6 if r==18 else -1,top=-2.6,wrap=215 if r==18 else 150,over=r<=10),None,CLOSED if r<=10 else dict(CLOSED,at=[.1,.06,0,0,90,.2],index=[0,65,90,45],middle=[0,65,90,45],ring=[0,65,88,45],little=[0,65,85,42],thumb=[.7,-.7,10,30,35,45]) if r==18 else dict(START,at=[.45,.065,0,0,90,.2],thumb=[.35,-.6,0,20,15,0]))
 # A fish on the open hand, by half its width in mm: its belly on the palm, the index finger's side towards +z, the fingers up the far flank and the thumb along the near one.
 # Half as high as the kinds of that size are: minnow, small trout, crucian, carp, big carp. The game goes between them (Grips.Palm).
 PALMS=((7.5,14,-.35),(13,28,-.3),(17,37,-.25),(22,48,-.2),(42,75,-.2),(62,108,-.2))

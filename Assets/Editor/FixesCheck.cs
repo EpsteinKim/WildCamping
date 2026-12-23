@@ -115,7 +115,7 @@ public static class FixesCheck
         Physics.SyncTransforms();
         var cam = Camera.main;
         cam.targetTexture = new RenderTexture(1600, 900, 24);
-        Vector3 from = new(75, 520, 1560), to = new(70, 500, 1650);
+        Vector3 from = WallBuilder.North(75, 520, 1560), to = WallBuilder.North(70, 500, 1650);
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
         cam.fieldOfView = 70;
         var log = new StringWriter();
@@ -294,7 +294,7 @@ public static class FixesCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         var log = new StringWriter();
-        var mid = new Vector2(-352.6f, 1836.8f);
+        var mid = new Vector2(-352.6f, 1836.8f) + Land.North;
         for (int z = 6; z >= -6; z--)
         {
             var row = new System.Text.StringBuilder($"z{z,3}: ");

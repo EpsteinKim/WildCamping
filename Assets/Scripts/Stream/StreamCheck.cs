@@ -69,7 +69,7 @@ public static class StreamCheck
             var up1 = Bank(120, 1, 3, 22); var up2 = Bank(262, -1, 2, 20); var close = Bank(150, 1, 0.5f, 3.5f); var steep = Bank(48, -1, 4, 25); var riffle = Bank(146, 1, 0.3f, 1.5f); var step = Bank(139, 1, 1.5f, 2.5f); var mouth = Node(Brook.Down[^1].s - 30);
             (Vector3 at, Vector3 to) delta = (On(mouth.at + new Vector2(5, 3)), new Vector3(Brook.Down[^1].at.x, 0, Brook.Down[^1].at.y));
             var pass = On(Sites.BentTree + new Vector2(-1, -3));
-            var across = On(new Vector2(-900, 420));
+            var across = On(new Vector2(-60, 281));
             var shots = new (string name, double hour, Vector3 at, Vector3 to, float lens)[]
             {
                 ("01-shore-evening", evening, shore, fall, 65), ("02-shore-evening-near", evening, shore, fall, 14), ("03-shore-noon-near", noon, shore, fall, 14), ("04-pass-noon", noon, pass, fall, 40),
@@ -83,8 +83,8 @@ public static class StreamCheck
                 ("25-near-fall", noon, High(-4.2f, 0.9f, 0) + Vector3.up * (Brook.Ledge(-4.2f) - Brook.Floor + 1.6f), High(0, 4.6f, 5.5f), 65), ("26-near-fall-evening", evening, High(4.4f, 1.1f, 0) + Vector3.up * (Brook.Ledge(4.4f) - Brook.Floor + 1.6f), High(0, 4.8f, 2.5f), 65),
                 ("27-riffle", noon, riffle.Item1, riffle.Item2, 55), ("28-step", noon, step.Item1, step.Item2, 55), ("29-step-evening", evening, step.Item1, step.Item2, 55), ("30-rim", evening, pool, High(1, -3, 36), 32), ("31-right-rock", evening, pool, High(13, 3, 5), 60), ("32-rim-above", noon, High(-16, 4, 46), High(1, -14, 38), 65), ("33-hollow-right", dawn, High(3, 19, 2.3f), High(15, 3, 6), 65), ("34-hollow-left", dawn, High(-3, 19, 2.3f), High(-11, 2, 6), 65),
                 // The other fishing places at the hours people fish.
-                ("40-bay-dawn", dawn, new Vector3(985, 1.3f, 330), new Vector3(1000, 12, 240), 65), ("41-island-dusk", 18.6, On(new Vector2(622, -112)), new Vector3(560, 4, -30), 65), ("42-pond-dawn", dawn, On(new Vector2(486, 1458)), new Vector3(512, 380, 1472), 65),
-                ("43-shore-dusk", 18.9, shore, shore + new Vector3(-40, -2, 8), 65), ("44-shore-night", night, shore, shore + new Vector3(-40, -2, -12), 65), ("45-meadow-evening", evening, On(new Vector2(793, -585)), On(new Vector2(796, -600), 0), 65),
+                ("40-bay-dawn", dawn, new Vector3(985, 1.3f, 330), new Vector3(1000, 12, 240), 65), ("41-island-dusk", 18.6, On(new Vector2(622, -112)), new Vector3(560, 4, -30), 65), ("42-pond-dawn", dawn, On(Sites.Pond + new Vector2(-19, -16)), new Vector3(Sites.Pond.x + 7, 380, Sites.Pond.y - 2), 65),
+                ("43-shore-dusk", 18.9, shore, shore + new Vector3(-40, -2, 8), 65), ("44-shore-night", night, shore, shore + new Vector3(-40, -2, -12), 65), ("45-meadow-evening", evening, On(new Vector2(793, -585) + Land.Stream), On(new Vector2(796, -600) + Land.Stream, 0), 65),
             };
             var moves = new[] { "11", "16", "22", "25", "26", "27", "28" };
             var cam = GetComponent<Camera>();

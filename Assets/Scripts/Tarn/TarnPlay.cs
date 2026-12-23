@@ -47,7 +47,7 @@ public static class TarnPlay
             yield return null;
             player.GetComponent<Angler>().enabled = false;
 
-            Vector2 camp = new(-327, 1786), summit = Sites.Summit;
+            Vector2 camp = new Vector2(-327, 1786) + Land.North, summit = Sites.Summit;
             var eye = On(camp, 1.65f);
             // Where the snowmelt comes in, as FixesCheck.Water takes it in the editor: four metres out over the water, looking up the runnel.
             var mouth = FindAnyObjectByType<Rill>() is { } rill ? rill.transform.position : eye;
@@ -58,8 +58,8 @@ public static class TarnPlay
                 ("30-inlet", 13, mouth + into * 4 + Vector3.up * 1.5f, runnel + Vector3.down * 1.2f, 60), ("31-inlet-nowater", 13, mouth + into * 4 + Vector3.up * 1.5f, runnel + Vector3.down * 1.2f, 60),
                 ("01-summit", 17.2, On(summit + new Vector2(-4.2f, 1), 1.65f), Over(0, 0, 0), 60), ("02-camp-evening", 18.6, eye, Over(-12, 8, -1), 70), ("03-camp-noon", 12.5, eye, Over(-12, 8, -1), 70),
                 ("04-dawn", 5.9, On(Tarn.Centre + new Vector2(-30, -22), 1.65f), Over(20, 14, 4), 70), ("05-shore", 15.5, On(Tarn.Centre + new Vector2(26, -20), 1.65f), Over(8, -6, -1.5f), 65),
-                ("06-valley", 18.2, On(Tarn.Centre + new Vector2(-6, 36), 5), new Vector3(-250, 300, 600), 70), ("07-above", 11, Over(95, -75, 70), Over(0, 0, 0), 60), ("08-path", 16, On(new Vector2(-236, 1814), 1.65f), Over(10, 0, 0), 70),
-                ("09-path-down", 16, On(new Vector2(-139, 1812), 1.65f), On(new Vector2(-160, 1767), 0), 70), ("10-note", 14, On(camp + new Vector2(0.3f, 0.2f), 1.65f), GameObject.Find("Tarn note").transform.position, 40), ("11-below", 16, On(new Vector2(-340, 1500), 1.65f), Over(0, -25, 0), 50),
+                ("06-valley", 18.2, On(Tarn.Centre + new Vector2(-6, 36), 5), new Vector3(Land.North.x - 250, 300, Land.North.y + 600), 70), ("07-above", 11, Over(95, -75, 70), Over(0, 0, 0), 60), ("08-path", 16, On(new Vector2(-236, 1814) + Land.North, 1.65f), Over(10, 0, 0), 70),
+                ("09-path-down", 16, On(new Vector2(-139, 1812) + Land.North, 1.65f), On(new Vector2(-160, 1767) + Land.North, 0), 70), ("10-note", 14, On(camp + new Vector2(0.3f, 0.2f), 1.65f), GameObject.Find("Tarn note").transform.position, 40), ("11-below", 16, On(new Vector2(-340, 1500) + Land.North, 1.65f), Over(0, -25, 0), 50),
                 ("12-night", 23, eye, Over(-12, 8, 3), 70), ("13-rain", 24 + 15.2, eye, Over(-12, 8, -1), 70), ("14-camp-place", 17.5, On(Tarn.Centre + new Vector2(20, -20), 1.8f), On(camp, 0.5f), 65), ("15-headwall", 14, On(Tarn.Centre + new Vector2(6, -27), 1.65f), Over(0, 40, 22), 75),
                 ("16-west", 17.5, Over(-110, -60, 40), Over(0, 0, 5), 60),
             })
@@ -106,7 +106,7 @@ public static class TarnPlay
         IEnumerator Walk()
         {
             // From beside the cairn over the last stretch of the climb, where the path leaves it, to the camp and the water.
-            var line = new Vector2[] { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-117, 1835.5f), new(-110, 1840), new(-103, 1843.9f) }.Concat(Tarn.Curve()).ToArray();
+            var line = new Vector2[] { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-117, 1835.5f), new(-110, 1840), new(-103, 1843.9f) }.Select(p => p + Land.North).Concat(Tarn.Curve()).ToArray();
             Put(On(line[0], 0.2f));
             foreach (bool back in new[] { false, true })
             {

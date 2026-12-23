@@ -269,13 +269,13 @@ public static class DayBuilder
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
         var shore = cam.transform.position;
-        var hill = new Vector3(1300, 0, 900);
+        var hill = new Vector3(1290, 0, 500);
         hill.y = ground.SampleHeight(hill) + Landscape.Bottom + 40;
         foreach (var (name, hour, high) in pictures)
         {
             day.Show(hour);
             Debug.Log($"DAY {name} night {Day.IsNight} wind {Wind.Force:0.00} sun {day.sun.isActiveAndEnabled} {day.sun.shadows} moon {day.moon.isActiveAndEnabled} {day.moon.shadows}");
-            if (high) cam.transform.SetPositionAndRotation(hill, Quaternion.LookRotation(new Vector3(-100, -60, -50) - hill));
+            if (high) cam.transform.SetPositionAndRotation(hill, Quaternion.LookRotation(new Vector3(Land.Lake.x, -60, Land.Lake.y) - hill));
             else cam.transform.SetPositionAndRotation(shore, Quaternion.Euler(-12, -105, 0));
             trees.Spawn();
             for (int i = 0; i < 30; i++)

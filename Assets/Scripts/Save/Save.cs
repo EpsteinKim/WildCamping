@@ -11,6 +11,8 @@ using UnityEngine;
 public static class Save
 {
     public const int Version = 1;
+    /// The land that places in a part belong to: 0 the first one, 1 the small one since 2026-12-23. It is kept with each part, for a part nobody asks for is written back as it was read.
+    public const int Land = 1;
 
     /// In-game hours since the first midnight, for noting when something happened. The day clock replaces this.
     public static Func<double> Clock = () => 17.7;
@@ -31,16 +33,21 @@ public static class Save
     static string Slot => Path.Combine(Folder, "save.json");
 
     [Serializable] class Box<T> { public T value; }
-    [Serializable] class Entry { public string name, data; }
+    [Serializable] class Entry { public string name, data; public int land; }
     [Serializable] class Book { public int version; public List<Entry> parts = new(); }
 
-    static readonly Dictionary<string, (Func<string> give, Action<string> take)> owners = new();
+    static readonly Dictionary<string, (Func<string> give, Action<string, bool> take)> owners = new();
     static readonly Dictionary<string, string> fresh = new();
-    static Dictionary<string, string> kept = new();
+    static Dictionary<string, (string data, int land)> kept = new();
 
-    public static void Part<T>(string name, Func<T> give, Action<T> take)
+    /// `moved`: what becomes of the places in it when it was written on the first land.
+    public static void Part<T>(string name, Func<T> give, Action<T> take, Func<T, T> moved = null)
     {
-        owners[name] = (() => JsonUtility.ToJson(new Box<T> { value = give() }), data => take(JsonUtility.FromJson<Box<T>>(data).value));
+        owners[name] = (() => JsonUtility.ToJson(new Box<T> { value = give() }), (data, first) =>
+        {
+            var value = JsonUtility.FromJson<Box<T>>(data).value;
+            take(first && moved != null ? moved(value) : value);
+        });
         if (!fresh.ContainsKey(name)) fresh[name] = owners[name].give();
         if (Open) Hand(name);
     }
@@ -51,7 +58,7 @@ public static class Save
         var book = Read(Slot) ?? Read(Slot + ".bak");
         if (book == null) return false;
         kept = new();
-        foreach (var part in book.parts) if (!string.IsNullOrEmpty(part.name)) kept[part.name] = part.data;
+        foreach (var part in book.parts) if (!string.IsNullOrEmpty(part.name)) kept[part.name] = (part.data, part.land);
         Open = true;
         foreach (var name in owners.Keys.ToArray()) Hand(name);
         return true;
@@ -79,10 +86,10 @@ public static class Save
     {
         if (!Open) return false;
         foreach (var (name, owner) in owners)
-            try { kept[name] = owner.give(); }
+            try { kept[name] = (owner.give(), Land); }
             catch (Exception e) { Debug.LogException(e); } // its last known state stays in the file
         // Parts nobody asked for yet are written back as they were read.
-        var book = new Book { version = Version, parts = kept.Select(p => new Entry { name = p.Key, data = p.Value }).ToList() };
+        var book = new Book { version = Version, parts = kept.Select(p => new Entry { name = p.Key, data = p.Value.data, land = p.Value.land }).ToList() };
         return WriteSafely(Slot, JsonUtility.ToJson(book, true));
     }
 
@@ -112,10 +119,10 @@ public static class Save
 
     static void Hand(string name)
     {
-        if (kept.TryGetValue(name, out var data))
-            try { owners[name].take(data); return; }
+        if (kept.TryGetValue(name, out var part))
+            try { owners[name].take(part.data, part.land < Land); return; }
             catch (Exception e) { Debug.LogException(e); SetAside(Slot); }
-        owners[name].take(fresh[name]);
+        owners[name].take(fresh[name], false);
     }
 
     static Book Read(string path)

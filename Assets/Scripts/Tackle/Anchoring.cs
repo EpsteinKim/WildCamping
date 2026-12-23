@@ -22,7 +22,17 @@ public class Anchoring : Chore
         if (!Boat) return;
         (Boat.Sim.Anchor, Boat.Sim.Rope) = (h.down ? h.at : null, h.rope);
         Show(h.down);
+    }, h =>
+    {
+        if (!h.down || !Boat) return h;
+        var at = Land.At(h.at, out bool same);
+        if (same) return new Held { down = true, rope = h.rope, at = at };
+        at.y = Boat.Sim.Ground(at);
+        return at.y > -0.8f ? new Held() : new Held { down = true, rope = Mathf.Max(h.rope, Rope(-at.y)), at = at };
     });
+
+    /// Rope for half as much again as the depth and a little more.
+    static float Rope(float depth) => depth * 1.5f + 2;
 
     /// There is one boat; it keeps its anchor whether anybody sits in it or not.
     Boat Boat => boat ? boat : boat = FindAnyObjectByType<Boat>();
@@ -36,13 +46,13 @@ public class Anchoring : Chore
         if (Boat.Sim.Anchor == null) Drop(); else Lift("닻을 올렸다");
     }
 
-    /// Lets the stone down under the bow, with rope for half as much again as the depth and a little more.
+    /// Lets the stone down under the bow.
     public void Drop()
     {
         var sim = Boat.Sim;
         var bow = sim.Bow;
         float bed = Boat.ground.SampleHeight(bow) + Boat.ground.transform.position.y, depth = Mathf.Max(0.3f, bow.y - bed);
-        (sim.Anchor, sim.Rope) = (new Vector3(bow.x, bed, bow.z), depth * 1.5f + 2);
+        (sim.Anchor, sim.Rope) = (new Vector3(bow.x, bed, bow.z), Rope(depth));
         Show(true);
         FindAnyObjectByType<Wildlife>()?.Get<Rings>()?.Drop(new Vector3(bow.x, 0, bow.z), 1.2f, 0.7f);
         BoatSounds.Anchor(true, bow, depth);

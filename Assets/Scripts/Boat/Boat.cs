@@ -68,6 +68,11 @@ public class Boat : MonoBehaviour
             if (!b.Sound) b = Home; // a file anyone can edit
             Crewed = b.crewed;
             Lay(new Pose(b.at, Quaternion.Euler(0, b.yaw, 0)));
+        }, b =>
+        {
+            if (!b.Sound) return b;
+            var (at, yaw) = (Land.At(b.at, out bool same), b.yaw);
+            return same || Sim.Ground(at) < -0.8f ? new Berth { at = at, yaw = yaw, crewed = b.crewed } : Home; // it would lie on dry land
         });
     }
 

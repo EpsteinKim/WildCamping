@@ -53,9 +53,12 @@ public static class BuriedCheck
         }
         void Same(string what, Vector3 p) { var to = Continue(p); Must(to == p, $"{what} {p}: stays, moved {(to - p).magnitude:0.000} m"); }
 
-        var inside = new Vector3(994.75f, 0, 105.58f); inside.y = Ground(inside) + 0.05f;
+        // The nearest boulder to the camp that is large enough to be inside of.
+        var home = player.transform.position;
+        Vector3 Feet(Collider c) { var p = c.bounds.center; p.y = Ground(p) + 0.05f; return p; }
+        var inside = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => !c.convex && c.name.StartsWith("rock")).Select(Feet).OrderBy(p => (p - home).sqrMagnitude).First(Walker.Buried);
         var out_ = Continue(inside); string how = Stand(out bool well);
-        Must(!Walker.Buried(out_) && out_ != inside && well, $"inside rock_4 {inside}: to {out_}, {how}");
+        Must(!Walker.Buried(out_) && out_ != inside && well, $"inside a rock at {inside}: to {out_}, {how}");
         // Every hollow solid that can be entered at all, a few places in each.
         int asked = 0, still = 0, bad = 0, onTop = 0;
         foreach (var c in Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => !c.convex && c.bounds.size.x < 30 && (c.name.StartsWith("rock") || c.name is "snag" or "cairn")))

@@ -15,7 +15,7 @@ public static class Brook
     }
 
     /// The rock wall's foot in the middle of the fall, and which way it looks.
-    public static readonly Vector2 Foot = new(1018, -811), Face = new(Mathf.Sin(335 * Mathf.Deg2Rad), Mathf.Cos(335 * Mathf.Deg2Rad)), Right = new(Face.y, -Face.x);
+    public static readonly Vector2 Foot = new Vector2(1018, -811) + Land.Stream, Face = new(Mathf.Sin(335 * Mathf.Deg2Rad), Mathf.Cos(335 * Mathf.Deg2Rad)), Right = new(Face.y, -Face.x);
     public const float Floor = 50, Lip = 84, LipOut = 2.2f, Landing = 4.8f;
     public const float PoolWide = 10.5f, PoolLong = 8.6f, PoolOut = 9.6f, PoolDeep = 2.7f;
     const float Water = 0.8f, Step = 0.5f; // cubic metres a second; metres between nodes
@@ -31,9 +31,12 @@ public static class Brook
     static Vector3[] Table(params float[] n)
     {
         var t = new Vector3[n.Length / 3];
-        for (int i = 0; i < t.Length; i++) t[i] = new Vector3(n[i * 3], n[i * 3 + 2], n[i * 3 + 1]);
+        for (int i = 0; i < t.Length; i++) t[i] = new Vector3(n[i * 3] + Land.Stream.x, n[i * 3 + 2], n[i * 3 + 1] + Land.Stream.y);
         return t;
     }
+
+    /// Whether a place on the map can belong to the stream at all.
+    static bool Near(Vector2 at) => (at -= Land.Stream) is { x: > 700 and < 1070, y: > -890 and < -450 };
 
     /// Below the pool, and above the fall.
     public static readonly Node[] Down = Run(Course, 11), Up = Run(Above(), 5);
@@ -51,6 +54,8 @@ public static class Brook
     }
 
     static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
+    /// The same small shapes as on the first land.
+    static float Rough(Vector2 at, float wide) => Noise((at.x - Land.Stream.x) / wide, (at.y - Land.Stream.y) / wide);
     static float Noise(float x, float y) => Mathf.PerlinNoise(x + 731.3f, y + 417.9f);
 
     static Node[] Run(Vector3[] course, int seed)
@@ -192,7 +197,7 @@ public static class Brook
     public static Vector3 Drift(Vector3 p)
     {
         var at = new Vector2(p.x, p.z);
-        if (at.x < 700 || at.x > 1070 || at.y < -890 || at.y > -450 || !Wet(p, out _)) return Vector3.zero;
+        if (!Near(at) || !Wet(p, out _)) return Vector3.zero;
         if (InPool(p))
         {
             var off = at - Place(0, Landing);
@@ -233,7 +238,7 @@ public static class Brook
     /// The gravelly bed across one place of the stream, `off` metres from its middle.
     public static float Cross(in Node k, float off, Vector2 at)
     {
-        float t = off / k.half, bars = (Noise(at.x / 1.7f, at.y / 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
+        float t = off / k.half, bars = (Rough(at, 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
         return (t < 1 ? k.level - k.deep * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * 0.24f) + bars * Mathf.Min(1, k.deep * 4);
     }
 
@@ -276,7 +281,7 @@ public static class Brook
             for (int x = 0; x < h.GetLength(1); x++)
             {
                 var at = corner + new Vector2(x, z) * cell;
-                if (at.x < 690 || at.x > 1080 || at.y < -900 || at.y > -440) continue;
+                if (Mathf.Abs(at.x - Land.Stream.x - 885) > 195 || Mathf.Abs(at.y - Land.Stream.y + 670) > 230) continue;
                 float y = h[z, x] * Landscape.Height + Landscape.Bottom, was = y;
                 var local = Local(at);
                 if (local.magnitude < reach) y = Hollowed(local, y);
@@ -306,7 +311,7 @@ public static class Brook
         if (!here) return natural;
         Closest(run, at, out var k, out float off);
         if (off > 13 || Vector2.Dot(at - run[^1].at, run[^1].along) > 0) return natural;
-        float bank = Cross(k, off, at), far = 5 + 4 * Noise(at.x / 11, at.y / 11);
+        float bank = Cross(k, off, at), far = 5 + 4 * Rough(at, 11);
         // Under the model of the bed, so that it never shows through.
         if (off < k.half + 0.5f) bank -= 0.3f;
         if (natural < 0.2f) far = 1.6f; // no banks out in the lake
@@ -319,12 +324,12 @@ public static class Brook
     static float Fan(Vector2 at, float y)
     {
         var from = at - Mouth;
-        float away = from.magnitude, reach = 15 + 5 * Noise(at.x / 6, at.y / 6);
+        float away = from.magnitude, reach = 15 + 5 * Rough(at, 6);
         if (away > reach || y > 0.3f) return y;
         // The water keeps its way open through it.
         float ahead = Vector2.Dot(from, Down[^1].along), aside = Mathf.Abs(from.x * Down[^1].along.y - from.y * Down[^1].along.x);
         float way = ahead > -3 ? 0.42f * Ease(5.5f, 2, aside) : 0;
-        float gravel = 0.12f - way - away * 0.045f - away * away * 0.0035f + (Noise(at.x / 2.6f, at.y / 2.6f) - 0.5f) * 0.28f;
+        float gravel = 0.12f - way - away * 0.045f - away * away * 0.0035f + (Rough(at, 2.6f) - 0.5f) * 0.28f;
         return Mathf.Max(y, gravel);
     }
 
@@ -343,7 +348,7 @@ public static class Brook
         current = default;
         if (Basins.Level(p) is var warm && !float.IsNaN(warm)) { surface = warm; return true; } // the hot spring up the mountain, still water
         var at = new Vector2(p.x, p.z);
-        if (at.x < 700 || at.x > 1070 || at.y < -890 || at.y > -450) return false;
+        if (!Near(at)) return false;
         var local = Local(at);
         if (InPool(p))
         {

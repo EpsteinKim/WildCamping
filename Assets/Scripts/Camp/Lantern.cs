@@ -41,7 +41,7 @@ public class Lantern : Chore
             if (Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
             if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
             Light(s.lit);
-        });
+        }, s => { s.at = Land.At(s.at, camper.ground); return s; });
     }
 
     State Keep()

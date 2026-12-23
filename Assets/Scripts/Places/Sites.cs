@@ -4,15 +4,11 @@ using UnityEngine;
 /// Where the places to find lie on the map, and the small changes the ground needs to hold them.
 public static class Sites
 {
-    public static readonly Vector2 Bay = new(985, 362), Pass = new(985, 1092), BentTree = new(1000, 1058), Pond = new(505, 1474),
-        Hut = new(180, 1254), Foot = new(40, 1478), Summit = new(-112, 1808);
+    public static readonly Vector2 Bay = new(985, 362), Pass = new(1019, 776), BentTree = new(1034, 742), Pond = new(945, 1034),
+        Hut = new(620, 814), Foot = new(480, 1038), Summit = new(328, 1368);
     public const float PondLevel = 380, PondLong = 24, PondWide = 11, PondReach = 95;
     /// Where the pond runs over, and which way: down the open south-west slope, in sight of the hut's meadow.
     public static readonly Vector2 Sill = Pond + new Vector2(-20.5f, -5.7f), SpillWay = new Vector2(-44, -26).normalized;
-
-    /// The ways between the places, and the last part of the way to the hot spring: the mountain keeps its shape along them.
-    public static readonly Vector2[] OldWay = { Pass, BentTree }, HutWay = { Foot, Hut, Pond },
-        SpringWay = { new(936, -688), new(876, -844), new(832, -928), new(776, -988), new(732, -1068), new(716, -1180), new(712, -1232), new(760, -1272), new(824, -1256), new(956, -1212), new(1020, -1166) };
 
     /// Call on the main map's heights after erosion and before its terrain is made.
     public static void Shape(float[,] h)
@@ -83,23 +79,7 @@ public static class Sites
         Each(h, Summit, 235, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (235 * 235f); return y + 90 * k * k; });
         Flatten(h, Summit, 3.5f, 5);
         Brook.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1));
-        // Steep, broken steps on the way up to the hot spring.
-        Tread(h, new(857, -884), new(843, -910)); Tread(h, new(818, -948), new(803, -970)); Tread(h, new(854, -1253), new(898, -1249)); Tread(h, new(898, -1249), new(920, -1230));
         Basins.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1));
-    }
-
-    /// Evens out a steep, broken step of a slope along a line, so that feet find one way up it.
-    static void Tread(float[,] h, Vector2 from, Vector2 to)
-    {
-        float At(Vector2 p) => h[Index(p.y, h), Index(p.x, h)] * Landscape.Height + Landscape.Bottom;
-        float low = At(from), high = At(to);
-        var middle = (from + to) / 2;
-        Each(h, middle, (to - from).magnitude / 2 + 7, (dx, dz, y) =>
-        {
-            var p = middle + new Vector2(dx, dz);
-            float t = Mathf.Clamp01(Vector2.Dot(p - from, to - from) / (to - from).sqrMagnitude);
-            return Mathf.Lerp(Mathf.Lerp(low, high, t), y, Mathf.SmoothStep(0, 1, ((p - Vector2.Lerp(from, to, t)).magnitude - 2) / 5));
-        });
     }
 
     static int Index(float world, float[,] h) => Mathf.Clamp(Mathf.RoundToInt((world + Landscape.Size / 2) / (Landscape.Size / (h.GetLength(0) - 1))), 0, h.GetLength(0) - 1);

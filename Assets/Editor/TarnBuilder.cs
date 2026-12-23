@@ -14,7 +14,7 @@ public static class TarnBuilder
     const float L = Tarn.Level;
 
     const float From = 1178.8f, Half = 1.7f, CampUp = 1.3f;
-    public static readonly Vector2 Camp = new(-327, 1786);
+    public static readonly Vector2 Camp = new Vector2(-327, 1786) + Land.North;
     static readonly Vector2 ToCamp = (Camp - Tarn.Centre).normalized;
 
     static Terrain ground;
@@ -23,7 +23,7 @@ public static class TarnBuilder
     static float Y(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;
     static Vector3 On(Vector2 p, float up = 0) => new(p.x, Y(p.x, p.y) + up, p.y);
     static float Soft(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
-    static float Noise(Vector2 p, float wide, float seed) => Mathf.PerlinNoise(p.x / wide + seed + 100, p.y / wide + seed + 100);
+    static float Noise(Vector2 p, float wide, float seed) => Mathf.PerlinNoise((p.x - Land.North.x) / wide + seed + 100, (p.y - Land.North.y) / wide + seed + 100);
 
     /// The path with its heights.
     public static Vector3[] Steps()
@@ -69,7 +69,8 @@ public static class TarnBuilder
 
     // ---------------------------------------------------------------- the ground
 
-    const int X0 = -480, Z0 = 1618, W = 388, D = W; // metres and samples; square, for Landscape.Blur
+    const int W = 388, D = W; // metres and samples; square, for Landscape.Blur
+    static readonly int X0 = -480 + (int)Land.North.x, Z0 = 1618 + (int)Land.North.y;
 
     /// The middle of the snow gully, `up` metres north of the tarn's middle.
     internal static Vector2 Gully(float up) => Tarn.Centre + new Vector2(9 + 0.22f * up - 2.5f * Mathf.Sin(up / 9), up);
@@ -270,7 +271,7 @@ public static class TarnBuilder
                 float grass = Take((Noise(p, 7, 61) * 0.6f + Noise(p, 2.6f, 71) * 0.4f - 0.4f) / 0.3f * Soft(34, 22, steep) * (1 - way) * 0.6f * hollow * Soft(16, 9, out_));
                 // What is not too steep lies under stone that the frost has broken.
                 float broken = 0.92f * Soft(38 + round, 30 + round, here);
-                float strata = Soft(0.2f, 0.8f, Mathf.PerlinNoise(p.x / 37 + 60, y / 14 + p.y / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f); // beds, not stripes down the wall
+                float strata = Soft(0.2f, 0.8f, Mathf.PerlinNoise((p.x - Land.North.x) / 37 + 60, y / 14 + (p.y - Land.North.y) / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f); // beds, not stripes down the wall
                 (now[Snow], now[Pebble], now[Grass]) = (snow + old, gravel + left * broken, grass);
                 now[Litter] = 0;
                 (now[Rock], now[Cliff]) = ((bare + left * (1 - broken)) * (1 - strata), (bare + left * (1 - broken)) * strata);

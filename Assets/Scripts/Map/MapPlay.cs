@@ -73,9 +73,9 @@ public static partial class CampLifePlay
             yield return Along(camp, camp + new Vector2(60, 150), Sites.Bay);
             yield return Book("map-2-first-day");
             FindAnyObjectByType<Day>().Show(38);
-            yield return Along(Sites.Bay, new Vector2(1010, 800), Sites.Pass, Sites.Pond, Sites.Hut, Sites.Foot, Sites.Summit);
+            yield return Along(Sites.Bay, new Vector2(950, 560), Sites.Pass, Sites.Pond, Sites.Hut, Sites.Foot, Sites.Summit);
             FindAnyObjectByType<Day>().Show(57);
-            yield return Along(Sites.Summit, Sites.Hut, camp, Brook.Mouth, new Vector2(Brook.Pool.x + Brook.Face.x * 12, Brook.Pool.z + Brook.Face.y * 12), Brook.Mouth, Island.Centre, new Vector2(-900, 0), new Vector2(-300, -500), camp);
+            yield return Along(Sites.Summit, Sites.Hut, camp, Brook.Mouth, new Vector2(Brook.Pool.x + Brook.Face.x * 12, Brook.Pool.z + Brook.Face.y * 12), Brook.Mouth, Island.Centre, new Vector2(-60, 110), new Vector2(180, -230), camp);
             yield return Book("map-3-everywhere");
             foreach (var name in new[] { "야영지", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽", "정상", "폭포", "섬" }) Expect(map.Chart.Visited(name), "been to " + name);
             yield return Wait(1.5f); // it is saved where one last stood on firm ground

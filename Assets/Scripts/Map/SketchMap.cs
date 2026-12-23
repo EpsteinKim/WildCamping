@@ -17,8 +17,8 @@ public class SketchMap : MonoBehaviour
 
     static readonly List<Landmark> landmarks = new();
 
-    // The spread: metres to a dot, and the corner of the land it begins at, so that the fold runs through the empty middle of the lake.
-    const float Scale = 2.1f, West = -300 - LastPage.Wide * Scale, South = -990, Margin = 46;
+    // The spread: metres to a dot, and the corner of the land it begins at, so that the fold runs through the empty middle of the lake, between the summit and the foot of the wall.
+    const float Scale = 1.5f, West = 400 - LastPage.Wide * Scale, South = -620, Margin = 46;
     const int W = LastPage.Wide * 2, H = LastPage.High;
     const float Around = 130, First = 220, Look = 4, Beat = 0.5f; // metres of land seen around the way and at the start, seconds of looking, seconds between two glances
 
@@ -53,7 +53,7 @@ public class SketchMap : MonoBehaviour
             undrawn.Clear();
             Array.Clear(land.Sheet, 0, land.Sheet.Length);
             foreach (int cell in Chart.Land) undrawn.Enqueue(cell);
-        });
+        }, k => Chart.Moved(k, p => { var to = global::Land.At(new Vector3(p.x, 0, p.y), out _); return new Vector2(to.x, to.z); }));
     }
 
     public void Begin()

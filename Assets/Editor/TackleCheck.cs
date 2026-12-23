@@ -186,7 +186,7 @@ public static partial class TackleCheck
         Stand(rest.position - rest.forward * 1.5f, rest.position + Vector3.up * 0.8f);
         Shot("rest", 30);
 
-        foreach (var (food, from) in new[] { (Food.Caddis, new Vector3(node.at.x + 4, 0, node.at.y)), (Food.Worm, new Vector3(762, 0, -487)) })
+        foreach (var (food, from) in new[] { (Food.Caddis, new Vector3(node.at.x + 4, 0, node.at.y)), (Food.Worm, new Vector3(762 + Land.Stream.x, 0, -487 + Land.Stream.y)) })
         {
             player.transform.position = from;
             forage.Follow(99);
@@ -1953,7 +1953,7 @@ public static partial class TackleCheck
         var inside = BindingFlags.Instance | BindingFlags.NonPublic;
         var line = Of<FlyLine>(angler, "cast"); var drawn = Of<Vector3[]>(angler, "drawn"); var was = new Vector3[drawn.Length];
         // Accepted there by MendStands.
-        var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f);
+        var stand = new Vector3(1017.99f + Land.Stream.x, 0, -801.52f + Land.Stream.y); var way = new Vector3(-0.326f, 0, -0.945f);
         int wrong = 0, mended = 0;
         for (int seed = 7; seed < 27; seed++)
         {
@@ -2003,7 +2003,7 @@ public static partial class TackleCheck
         var inside = BindingFlags.Instance | BindingFlags.NonPublic;
         void Set(string field, object to) => typeof(Angler).GetField(field, inside).SetValue(angler, to);
         var lake = Shore(); var over = new Vector3(-10, 0.6f, 0);
-        var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f); // on the brook, accepted by MendStands
+        var stand = new Vector3(1017.99f + Land.Stream.x, 0, -801.52f + Land.Stream.y); var way = new Vector3(-0.326f, 0, -0.945f); // on the brook, accepted by MendStands
         const float Turn = 60, Walk = 1.6f;
         foreach (int rate in new[] { 30, 60, 120 })
         {

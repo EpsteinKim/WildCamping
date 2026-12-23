@@ -67,6 +67,23 @@ public class Chart
 
     public Kept Keep() => new() { land = Convert.ToBase64String(land), places = Places.ToList(), way = Way.ToList() };
 
+    /// What was known of the first land, on the one it has become: `to` says where a point went.
+    public static Kept Moved(Kept k, Func<Vector2, Vector2> to)
+    {
+        Chart from = new(), now = new();
+        from.Restore(k);
+        foreach (int cell in from.Land)
+            for (int i = 0; i < 16; i++) // sixteen points of a square, so that none is left out between two
+            {
+                var p = to(new Vector2((cell % Side + (i % 4 + 0.5f) / 4) * Cell - Half, (cell / Side + (i / 4 + 0.5f) / 4) * Cell - Half));
+                int at = Mathf.Clamp(Mathf.FloorToInt((p.y + Half) / Cell), 0, Side - 1) * Side + Mathf.Clamp(Mathf.FloorToInt((p.x + Half) / Cell), 0, Side - 1);
+                now.land[at >> 3] |= (byte)(1 << (at & 7));
+            }
+        now.Places.AddRange(from.Places);
+        now.Way.AddRange(from.Way.Select(s => { var p = to(new Vector2(s.x, s.z)); return new Step { x = p.x, z = p.y, hours = s.hours }; }));
+        return now.Keep();
+    }
+
     public void Restore(Kept k)
     {
         Array.Clear(land, 0, land.Length);

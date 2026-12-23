@@ -240,7 +240,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     float rain = Wet(p) * (1 - under);
-    Soak(rain, facing.y, 1 - cover, surface.albedo, surface.smoothness, lerp(0.82, 0.42, saturate(w[0] + w[1] + rock)));
+    float soaks = saturate(w[0] + w[1] + rock); // pebbles are dense: they grow darker by a sixth, earth and moss by half
+    Soak(rain, facing.y, (1 - cover) * lerp(0.35, 1, soaks), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
     float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, rain * saturate(w[0])); // wet turf mirrors no more than wet needles
     surface.metallic = 0;
     // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.

@@ -1530,7 +1530,7 @@ public static class HoldingCheck
         minnows.Settle(from);
         // Pouch ticks only in play; here its own Drift is played each frame: the Gather and the dimples over the cloud.
         var pouch = player.GetComponent<Pouch>();
-        pouch.GetType().GetMethod("Awake", flags)?.Invoke(pouch, null);
+        typeof(Chore).GetField("eye", flags).SetValue(pouch, cam.transform); // as Chore.Begin gives it
         var drift = typeof(Pouch).GetMethod("Drift", flags);
         Step(3);
         Debug.Log($"HOLDING groundbait: spot {Vector3.Distance(cam.transform.position, spot):0.0} m from the eye, {life.Depth(spot):0.0} m deep; shoal {minnows.fish.Count} fish, {Flat(minnows.Centre - spot):0.0} m off");

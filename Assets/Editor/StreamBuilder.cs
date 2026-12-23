@@ -449,6 +449,9 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- bed and water
 
+    /// 1 where thin quick water runs over stones, 0 in a glide or a pool.
+    static float Riffle(in Brook.Node k) => Ease(0.36f, 0.24f, k.deep) * Ease(0.55f, 1.1f, k.pace);
+
     /// Splits a run into pieces that are drawn or left out on their own.
     static void Reach(string name, Brook.Node[] run)
     {
@@ -463,7 +466,7 @@ public static class StreamBuilder
             var bed = Bed(run, from, to, 1, 23).Save(key + "_bed");
             var near = Put(part, "rock bed", bed, bedSkin, false);
             near.gameObject.AddComponent<MeshCollider>().sharedMesh = bed;
-            var water = Put(part, "water", Water(run, from, to, 0.5f, 19).Save(key + "_water"), waterSkin, false);
+            var water = Put(part, "water", Water(run, from, to, 0.5f, 31).Save(key + "_water"), waterSkin, false);
             var midWater = Put(part, "mid water", Water(run, from, to, 1, 11).Save(key + "_water_mid"), waterSkin, false);
             var farBed = Put(part, "far bed", Bed(run, from, to, 4, 9).Save(key + "_bed_far"), bedSkin, false);
             var farWater = Put(part, "far water", Water(run, from, to, run[to].fan > 0.5f ? 1.5f : 3, run[to].fan > 0.5f ? 7 : 4).Save(key + "_water_far"), waterSkin, false);
@@ -551,12 +554,16 @@ public static class StreamBuilder
     static Shape Water(Brook.Node[] run, int from, int to, float every, int across)
     {
         var s = new Shape();
-        int rows = Mathf.CeilToInt((to - from) / every) + 1;
+        // Closer together in a riffle, or its small stones would part no water.
+        var lines = new List<float>();
+        for (float at = from; at < to; at += every * (every < 1 && Riffle(run[(int)at]) > 0.1f ? 0.5f : 1)) lines.Add(at);
+        lines.Add(to);
+        int rows = lines.Count;
         bool lower = run == Brook.Down;
         var near = stones.FindAll(stone => { for (int i = from; i <= to; i += 4) if ((run[i].at - stone.at).sqrMagnitude < 64) return true; return false; });
         for (int j = 0; j < rows; j++)
         {
-            float row = Mathf.Min(from + j * every, to);
+            float row = lines[j];
             int i = Mathf.Min((int)row, run.Length - 1);
             var k = Between(run, row);
             // Broken where it falls, and for a few metres after.
@@ -582,11 +589,13 @@ public static class StreamBuilder
                 {
                     var away = p - at;
                     float after = Vector2.Dot(away, k.along), aside = Mathf.Abs(away.x * k.along.y - away.y * k.along.x);
-                    if (after < -size * 2 || after > size * 5 || aside > size * 2.5f) continue;
+                    if (after < -size * 2 || after > size * 6 || aside > size * 2.5f) continue;
                     // It piles up in front, leaves a hollow behind, and a seam of foam trails from either side.
                     hump += quick * 0.09f * (Ease(size * 2, size, away.magnitude) * (after < 0 ? 1 : 0) - 0.8f * Ease(size * 0.9f, size * 0.2f, aside) * Ease(size * 3, size, after) * Ease(0, size * 0.6f, after));
                     float seam = (aside - size * 0.8f - Mathf.Max(0, after) * 0.14f) / (0.12f + 0.12f * size + Mathf.Max(0, after) * 0.06f);
                     around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * (size > 0.5f ? Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) : quick)); // a large block parts even slow water
+                    // Behind the slick in its lee the two halves fall together again: a broken white tail.
+                    around = Mathf.Max(around, quick * 1.25f * Ease(size * 0.7f + after * 0.12f, size * 0.2f, aside + (Noise(off * 4, k.s * 2.2f) - 0.5f) * size) * Ease(size * 0.6f, size * 1.5f, after) * Ease(size * 6, size * 2, after) * Mathf.Lerp(0.5f, 1, Noise(off * 5 + 3, k.s * 3.1f)));
                 }
                 s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
@@ -599,7 +608,7 @@ public static class StreamBuilder
                     own *= Mathf.Clamp01(1.3f - side * side) * Mathf.Lerp(0.6f, 1.1f, Noise(k.s / 4.5f, 21));
                 }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
-                float riffle = Ease(0.36f, 0.24f, k.deep) * Ease(0.55f, 1.1f, k.pace) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.32f;
+                float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.2f;
                 // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
                 riffle = Mathf.Max(riffle, k.fan * calm * Mathf.Sqrt(mid) * 1.1f * Ease(0.25f, 0.46f, Noise(off * 0.7f + 11, k.s * 0.33f) * 0.7f + Noise(off * 2.1f, k.s * 1.3f + 5) * 0.3f));
                 s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f, riffle)), 0.45f * Seam(p, k.level), ends));
@@ -757,6 +766,25 @@ public static class StreamBuilder
         // Three blocks of the wall's own stand where the water comes down and part it (Tools/make_fall_wall.py).
         foreach (var (right, out_, size) in new[] { (1.5f, 4.9f, 0.9f), (-1.1f, 5.4f, 0.8f), (-2.6f, 4.3f, 0.9f) }) stones.Add((Brook.Place(right, out_), size));
 
+        // Loose bars lie across every riffle: that is what its water breaks on. A fourth of the stones only just stays under. With numbers of their own, or everything else would come to lie elsewhere.
+        var before = rng;
+        rng = new System.Random(41);
+        int riffles = put.Count;
+        for (int i = 20; i < Brook.Down.Length - 14; i += rng.Next(3, 6))
+        {
+            var k = Brook.Down[i];
+            if (Riffle(k) < 0.3f || k.fan > 0.5f) continue;
+            float lean = R(-0.5f, 0.5f);
+            for (float off = -k.half * R(0.7f, 1); off < k.half; off += R(0.4f, 0.95f))
+            {
+                float small = R(0, 1);
+                if (rng.NextDouble() < 0.3) continue;
+                Stone(k.at + Across(k) * off + k.along * (off * lean + R(-0.3f, 0.3f)), 0.15f + 0.3f * small * small, k.level, 0.3f, rng.NextDouble() < 0.25 ? 0 : 0.03f + 0.17f * small);
+            }
+        }
+        rng = before;
+        Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= 0.37f)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][s.at.lossyScale.x < 0.37f ? 2 : 1].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
+
         // Pieces of 30 metres, each one mesh for each picture.
         int n = 0;
         foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 30), Mathf.FloorToInt(s.spot.y / 30))))
@@ -788,7 +816,8 @@ public static class StreamBuilder
                             s.points.Add(p);
                             s.normals.Add(normal);
                             float above = p.y - water;
-                            s.colours.Add(new Color(tone, 0, Damp(-above, 0.26f), above > 0 ? Ease(0.12f, 0.3f, above) * Mathf.Clamp01(normal.y + 0.35f) : 0));
+                            // Lighter where it is wet: Drench takes more than half of it, and what stood in the riffles was black as tar.
+                            s.colours.Add(new Color(tone * Mathf.Lerp(1, 1.7f, Damp(-above, 0.26f) * 2), 0, Damp(-above, 0.26f), above > 0 ? Ease(0.12f, 0.3f, above) * Mathf.Clamp01(normal.y + 0.35f) : 0));
                         }
                         s.uvs.AddRange(mesh.uv);
                         bool mirrored = m.determinant < 0;

@@ -17,7 +17,8 @@ What worked:
 - **Flesh as blend shapes driven by the bend:** the finger's sides swell 2.4 mm, the knuckle's head stands out 3 mm. Without them a fist is four tubes with gaps, whatever the angles.
 - **Shade of the closed hand baked, and taken back as it opens.** The open palm else has black finger sides.
 - **Folds into the normal map:** the sleeve went from 37,312 to 4,928 triangles and looks the same from the eye.
-- **Photograph and render in one sheet, in the same poses, judged by an agent that sees nothing else.** It named the open fist four rounds running; in our own eyes it had looked closed.
+- **Photograph and render in one sheet, in the same poses, judged by an agent that sees nothing else.** It named the open fist five rounds running; in our own eyes it had looked closed.
+- **Not passed (2026-12-23, five rounds).** Marks of the last round: rod from the side 4.5, from the eye 5.5, open back 7, open palm 6.5, fist 5 and 3 of 10. From one round to the next no column moved by more than 1.5, and both rod columns ended below round 3 (6 and 7): turning angles, costs and skin no longer helps. The open scan is good; what fails is every closed hand, because one open scan is bent by bones. Next: scans of a closed hand (fist, hand round a bar) as the target for corrective shapes, on the same mesh and rig.
 
 What did not:
 - Light through the skin: HDRP does not shadow it for the sun, fingertips glowed behind rock. Left out.

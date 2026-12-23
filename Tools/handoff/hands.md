@@ -81,10 +81,12 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - While tying, change shade and size while the thread is going round.
 
 ## Weak
+
+- **The hand did not pass the judge after five rounds** (marks and what to do next: ART.md). Side view of the rod grip: the palm stands off the cork, ring and little fingertip hang under it. Fist from the front: ringed fingers, a hollow beside the index finger, the thumb hangs below. Overcast light: skin pale and flat. The pictures are in ~/Library/Caches/WildCampingWork/hands/handover (sheet-round5.jpg).
 - The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
 - Net to hands at 1 to 1.5 kg: for about 0.15 s the fish is before the eyes with no hand on it, 5.8 cm in a frame at most (2.4 kg: 3.3). `method` changed two lines of Netting.Raise for it (8f7b15a, tried here before): the left hand meets it sooner, the pace is the same. The tail goes through the side of the bag on the way out.
-- Wrists reach 50 to 56 degrees for a moment at the throw and as the strike begins.
+- Wrists reach 55 to 62 degrees for a moment (float cast 55; one picture of the fly strips 62).
 - No LODs on the arms: they are always near the eye.
 - Hands by the fire at night have not been looked at closely. The walk with the rod (arm gives with the steps, Footsteps.Stride, Angler.PoseRod) is seen in pictures only (`Walk`, which also shows the wet hand).
 - Wrists at bait, tying and a lure change have not been measured with the new hand.

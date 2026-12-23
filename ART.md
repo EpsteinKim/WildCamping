@@ -31,3 +31,24 @@ What did not:
 - Dark things (needles) need a light profile whose index of refraction is 1: the usual four parts in a hundred of mirrored light are brighter than their green, and boughs in the sun stood grey.
 - Thin a scan first and bend it afterwards; decimation tears folded faces. The skirt of ground around a scanned trunk goes into the earth.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
+
+## Fish (2026-12-24)
+What makes a caught fish look real, from the photographs:
+1. Its fins are one thin sheet that lets light through; straight fine rays fork on their way out. Out of the water the breast and belly fins lie folded back along the body.
+2. The mouth is shut, one thin line.
+3. The belly is pale and the back dark; a flank mirrors, but only where it is pale.
+4. The eye is a wet dome with a black pupil and a ring of metal colour. The scans' eyes are dead and clouded.
+5. Scales show at the lateral line and fade out towards the belly. Trout, char and smelt have hardly any to see.
+
+What worked (Tools/make_fish.py, one table row a species):
+- **Body from the scan, fins made new.** Scanned fins are thick, torn and black at the edge. Only their outline is kept, and a clean sheet is stretched between its root, front and hind edge.
+- **Shut the mouth on the dense mesh:** turn the lower jaw up, remesh the whole head as voxels, iron the join, paint the line. Afterwards look whether the jaw bone still holds points: ironing too far forward swallowed the smelt's lower jaw, and the picture looked right.
+- **Iron, remesh, iron again** where a fin was cut off. Smoothing alone draws its stub into a needle with all the points in the tip.
+- **Hide slivers and eyes from the packing of the picture.** One sliver took a third of it; the catfish went from 11 to 27 px/cm without a larger picture.
+- **Fin colour from a table, not from the scan,** then lightness set against photographs taken in shade. Limits meant for the back must leave the fins out: the smelt's dorsal stood black.
+- **Spots warped by ten waves and more.** With two or three the mandarin's marks ran down its side like drips.
+- A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. It fails where the build differs: the mandarin still lacks the spines of its first dorsal fin.
+
+What did not:
+- Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
+- 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.

@@ -96,12 +96,12 @@ Shader "WildCamping/Fall"
                     float side = (e.x + e.y - 1) * 2.1 * (0.75 + 0.35 * flow), spread = (f.x - 0.5) * 0.75 * t;
                     float3 p = _FallFoot.xyz + float3(0, _FallFoot.w - Pull * t * t, 0) + _FallRight.xyz * (side + spread) + _FallFace.xyz * (2.2 + (_FallFace.w - 2.2) * t / whole + (f.y - 0.45) * 0.6 * t);
                     float3 to = p - eye, fall = float3(0, 1, 0), across = normalize(cross(fall, to));
-                    float size = lerp(0.01, 0.055, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * t / 110; // as far as it falls while one looks
+                    float size = lerp(0.008, 0.034, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * t / 110; // as far as it falls while one looks
                     float far = length(to);
                     float wide = max(size, far * 0.0011);
                     p += across * (c.x - 0.5) * 2 * wide + fall * (c.y - 0.3) * tall;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 1, 0.6 * size / wide * smoothstep(0.35, 0.9, t) * saturate(far - 1)); o.more = float4(a, 0, 0);
+                    o.p = p; o.uv = float4(c, 1, 0.45 * size / wide * smoothstep(0.35, 0.9, t) * saturate(far - 1)); o.more = float4(a, 0, 0);
                     o.light = Light(p.y - _FallFoot.y, to / far, o.sky);
                     return o;
                 }
@@ -117,7 +117,7 @@ Shader "WildCamping/Fall"
                     float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * cos(round_) * out_;
                     p.y += burst ? 0.3 + (2.2 + 2.4 * e.y) * t - 1.4 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
                     p.xz += _FallWind.xy * life * t * (high ? 0.5 : 0.25 + 0.5 * t);
-                    float size = burst ? 0.6 + 1.9 * t : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
+                    float size = burst ? 0.9 + 2.3 * t : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
                     float3 to = p - eye;
                     float far = length(to);
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view)), up = cross(view, across);
@@ -126,7 +126,7 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (burst ? 0.5 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
+                    o.p = p; o.uv = float4(c, 2, (burst ? 0.42 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5));
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
@@ -155,9 +155,10 @@ Shader "WildCamping/Fall"
             // The falling water's own picture. Its scale along the fall doubles as the speed does, and a finer one takes over from a coarser one.
             float4 Torn(float x, float left, float speed, float seed, float tile)
             {
-                float level = log2(speed / (tile * 1.2)), low = floor(level), w = smoothstep(0.3, 0.7, level - low), many = exp2(low);
+                float level = log2(speed / (tile * 1.8)), low = floor(level), w = smoothstep(0.3, 0.7, level - low), many = exp2(low);
                 float2 one = float2(x / tile + seed + low * 0.37, left * many + seed * 5), two = float2(x / tile + seed + low * 0.37 + 0.37, left * many * 2 + seed * 5);
                 float2 dx = float2(ddx(x) / tile, ddx(left) * many), dy = float2(ddy(x) / tile, ddy(left) * many);
+                dy.y = sign(dy.y + 1e-9) * max(abs(dy.y), many / 250); // it falls on while one looks: frozen sharp, its clumps were flakes of torn paper
                 float4 c = lerp(SAMPLE_TEXTURE2D_GRAD(_FallWater, sampler_FallWater, one, dx, dy), SAMPLE_TEXTURE2D_GRAD(_FallWater, sampler_FallWater, two, dx, dy), w);
                 c.z = saturate(0.5 + (c.z - 0.5) * (1 + 1.6 * w * (1 - w))); // two pictures over each other are flatter than one
                 return c;
@@ -181,7 +182,7 @@ Shader "WildCamping/Fall"
                     cover *= 1 + 0.25 * afar;
                     cover = saturate(cover * smoothstep(0, lerp(0.12, 0.75, torn), rim + (surge - 0.5) * 0.3 * torn * saturate(rim * 4)));
                     float over = c.z - 1 + cover, deep = saturate(over / max(cover, 0.05));
-                    a = smoothstep(0, lerp(0.1, 0.34 + 0.3 * afar, torn), over);
+                    a = smoothstep(0, lerp(0.1, 0.55 + 0.2 * afar, torn), over);
                     float drops = saturate(0.2 + 0.7 * torn) * thick * smoothstep(0, 0.35, rim);
                     a = max(a, smoothstep(1 - drops, 1.2 - drops, c.w) * 0.75 * torn);
                     a = max(a, (0.3 + 0.45 * afar) * torn * thick * smoothstep(0, 0.9, rim) * (0.4 + surge)); // what is too fine to see singly
@@ -199,11 +200,11 @@ Shader "WildCamping/Fall"
                     float high = i.p.y - _FallFoot.y;
                     a *= smoothstep(-0.1, 0.5, high) * lerp(0.45, 1, smoothstep(0, 3, high)); // its foot is lost in what it throws up
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
-                    float distant = smoothstep(120, 400, far);
+                    float distant = smoothstep(90, 260, far);
                     // Whole at the lip, below it wider, blown a little to one side, and lost in its own spray.
                     float blown = abs(x - 0.2 * t * t) / (lerp(0.9, 3, saturate(t * 0.4)) * (0.55 + 0.9 * surge)), whole = 0.96 * smoothstep(1.1, 0.3, blown) * lerp(0.12, 1, smoothstep(0, 0.55, (i.p.y - _FallFoot.y) / _FallFoot.w));
                     a = lerp(a, saturate(a * 2) * (1 - pow(1 - whole, 0.35)), distant); // some three lie over each other
-                    light = light * (1 + distant) * lerp(1, pow(SkyShare(), 1.15), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.12 * distant;
+                    light = light * (1 + distant) * lerp(1, pow(SkyShare(), 1.15), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.2 * distant;
                 }
                 else if (_Kind < 1.5 || _Kind > 2.5)
                 {

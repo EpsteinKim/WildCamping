@@ -66,7 +66,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
         float within = far / pow(1 + pow(far / left, 4), 0.25);
         // The ends burn first: thin, uneven tips instead of the saw's flat cut. Every third log or so is eaten through in the middle and sags there.
         float along = abs(p.z) / 0.2, ragged = Grain(p * 7 + _Burn.z) - 0.5, tip = smoothstep(0.62, 1.02, along + ragged * 0.3);
-        float through = step(0.5, frac(_Burn.z * 0.5)) * smoothstep(0.45, 0.85, _Burn.x), waist = exp(-pow((p.z - 0.03) / 0.035, 2));
+        float through = step(0.5, frac(_Burn.z * 0.5)) * smoothstep(0.45, 0.85, _Burn.x), off = (p.z - 0.03) / 0.035, waist = exp(-off * off);
         input.positionOS.xy = p.xy * lerp(1, within / far, gone) * (1 - 0.62 * gone * tip) * (1 - 0.8 * through * waist * (0.8 + ragged));
         input.positionOS.z = p.z * (1 - 0.07 * gone * saturate(far / 0.06));
         input.positionOS.xyz -= TransformWorldToObjectDir(float3(0, 1, 0)) * (0.05 * through * saturate(1 - along));

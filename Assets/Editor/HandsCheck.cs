@@ -212,7 +212,19 @@ public static class HandsCheck
         angler.Hold = false; Step(2 * Dt); Look();
         Step(4);
         if (way == Tackle.Lure) { angler.Reel = true; Step(1.5f); Look(); Hour(19.4f); Look(); Hour(8); Look(); Hour(12); angler.Reel = false; }
-        if (way == Tackle.Fly) { angler.Reel = true; foreach (float wait in new[] { 1.2f, 0.25f, 0.25f }) { Step(wait); Look(); } angler.Reel = false; }
+        if (way == Tackle.Fly) 
+        {
+            // As the player looks down at both hands, and the line hand close by.
+            angler.Reel = true;
+            foreach (float wait in new[] { 0.3f, 0.2f, 0.25f, 0.2f })
+            {
+                Step(wait); Near((angler.LineHand + angler.Rod.position) / 2, null, 60); Near(angler.LineHand, null, 24);
+                var arm = ((Arm[])hands.GetType().GetField("arms", Own).GetValue(hands))[0];
+                float bent = Vector3.Angle(Of<Transform>(hands, "eye").rotation * Of<HandPose>(hands, "now").Rotation * Vector3.forward, Of<Transform>(arm, "hand").position - Of<Transform>(arm, "fore").position);
+                Debug.Log($"STRIP {Of<float>(angler, "strip"):0.00} open {angler.LineOpen:0.00} wrist bent {bent:0} hand {Of<Transform>(hands, "eye").InverseTransformPoint(angler.LineHand):0.00}");
+            }
+            angler.Reel = false;
+        }
         Hooked(2.8f, 9);
         Set(angler, "swingSpeed", 420f); Step(1.5f); angler.Reel = true; Step(1); Look(); angler.Reel = false;
         Sheet("seat-" + way.ToString().ToLower());

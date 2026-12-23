@@ -13,7 +13,7 @@ public static class Grips
     /// Between the pads: +z sticks out, the thumb lies on the +y side. A hook or line; the knob of a spinning reel; that of a fly reel.
     public static readonly HandPose
         Pinch = Made(new(-0.0568f, 0.1032f, -0.0273f), new(-0.0518f, -0.9471f, -0.3169f), new(-0.4808f, 0.3017f, -0.8233f), new(0.153f, -0.639f, 0.754f), 0f, 4.1f, 1.1f, -0.4f, -1.3f, -2.1f, 4.2f, 16.8f, 65.8f, 36.2f, 22.5f, 47.9f, 64.3f, 32.4f, 51.5f, 60.1f, 30.7f, 51.1f, 51.8f, 23.9f),
-        Knob = Made(new(-0.0415f, -0.0093f, -0.1071f), new(0.7751f, -0.1318f, 0.6179f), new(0.6199f, 0.3481f, -0.7033f), new(0.426f, -0.265f, 0.865f), 0f, -1.6f, 0f, 0f, 0.2f, -8.8f, 18.2f, 16.6f, 57.4f, 87.6f, 43.6f, 61.6f, 87.1f, 43.6f, 68.4f, 84.1f, 42.1f, 73.2f, 79.5f, 39.7f),
+        Knob = Made(new(-0.0249f, 0.0635f, -0.094f), new(0.3227f, -0.9127f, 0.2507f), new(0.2306f, -0.1811f, -0.956f), new(0.35f, -0.292f, 0.89f), 0f, 7.2f, 0.1f, -1.5f, 0.3f, 15.4f, 29.8f, 6.4f, 37.2f, 67.5f, 34.5f, 40.1f, 73.2f, 36.7f, 56.4f, 82.3f, 41.9f, 69.7f, 81.3f, 40.6f),
         FlyKnob = Made(new(0.0436f, 0.0271f, -0.0963f), new(0.0259f, -0.7951f, 0.6059f), new(0.7253f, -0.4022f, -0.5588f), new(0.349f, -0.294f, 0.89f), 0f, 1.6f, 2.5f, 0.3f, -0.9f, 22.6f, 28.4f, 31.4f, 54.2f, 59.6f, 23.6f, 56.5f, 68.5f, 32.6f, 54f, 62.8f, 32.2f, 52.9f, 53.3f, 25.1f);
 
     /// Round a bar along z, the back of the hand at +y. The pole of the net with the thumb along it; whole fists for bars of the radii below.

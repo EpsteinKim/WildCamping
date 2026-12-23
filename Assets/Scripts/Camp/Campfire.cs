@@ -95,7 +95,7 @@ public class Campfire : MonoBehaviour
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
         if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
-        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.25f, 1.7f, 0.45f); glow.transform.rotation = Quaternion.identity; }
+        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.19f, 1.6f, 0.45f); glow.transform.rotation = Quaternion.identity; }
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);

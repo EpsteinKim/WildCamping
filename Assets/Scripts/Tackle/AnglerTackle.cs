@@ -1059,11 +1059,13 @@ public partial class Angler
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
-        float high = eye.GetComponent<Camera>().pixelHeight;
+        var lens = eye.GetComponent<Camera>();
+        float pixel = 2 * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / lens.pixelHeight; // a pixel's width a metre off
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * (t < 0.8f ? 2.5f : 1.3f) / high));
+            // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off.
+            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * pixel * (t < 0.8f ? 2.2f : 1.5f)) / Mathf.Max(0.2f, line.widthMultiplier));
         }
         line.widthCurve = new AnimationCurve(widths);
 

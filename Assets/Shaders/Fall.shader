@@ -29,6 +29,7 @@ Shader "WildCamping/Fall"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/AtmosphericScattering/AtmosphericScattering.hlsl"
             #include "Assets/Shaders/Rain.hlsl"
             #include "Assets/Shaders/Fire.hlsl"
+            #include "Assets/Shaders/SkyShare.hlsl"
 
             TEXTURE2D(_StreamNoise); SAMPLER(sampler_StreamNoise);
             TEXTURE2D(_FallWater); SAMPLER(sampler_FallWater); // made by Tools/make_fall_texture.py. xy: slope, z: share of the picture that holds less water, w: drops
@@ -50,7 +51,7 @@ Shader "WildCamping/Fall"
             float3 Light(float high, float3 v, out float3 sky)
             {
                 float k = saturate(high / _FallFoot.w), sun = k > 0.5 ? lerp(_FallShade.y, _FallShade.x, k * 2 - 1) : lerp(_FallShade.z, _FallShade.y, k * 2);
-                sky = (EvaluateAmbientProbe(float3(0, 1, 0)) * lerp(0.42, 0.7, k) + EvaluateAmbientProbe(_FallFace.xyz) * 0.3) * GetCurrentExposureMultiplier();
+                sky = (EvaluateAmbientProbe(float3(0, 1, 0)) * lerp(0.42, 0.7, k) + EvaluateAmbientProbe(_FallFace.xyz) * 0.3) * GetCurrentExposureMultiplier() / SkyShare(); // raised by night with all that stands around it
                 float ahead = dot(v, _FallWay.xyz);
                 return _FallSun.rgb * sun * (0.5 + 0.35 * pow(saturate(ahead * 0.5 + 0.5), 4)) * GetCurrentExposureMultiplier();
             }
@@ -193,6 +194,10 @@ Shader "WildCamping/Fall"
                     a *= lerp(1, 0.55, glass);
                     light *= lerp(1, 0.4, glass);
                     a *= smoothstep(_FallFoot.y - 0.1, _FallFoot.y + 0.5, i.p.y);
+                    // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
+                    float distant = smoothstep(120, 400, far);
+                    a = saturate(a * (1 + distant));
+                    light = light * (1 + distant) * lerp(1, pow(SkyShare(), 0.9), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.12 * distant;
                 }
                 else if (_Kind < 1.5 || _Kind > 2.5)
                 {

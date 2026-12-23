@@ -120,9 +120,26 @@ public static class LandCheck
         }
         See("the brook's mouth", On(Brook.Mouth, 1)); See("the bay", On(Sites.Bay, 6)); See("the falls' lip", new Vector3(Brook.Foot.x + Brook.Face.x * 3, Brook.Lip - 4, Brook.Foot.y + Brook.Face.y * 3)); See("the hut's lamp", GameObject.Find("Hut").transform.position + Vector3.up * 2.5f);
         See("the spring's steam", new Vector3(Basins.Centre.x, Basins.Main.Level + 40, Basins.Centre.y)); See("the bent tree", On(Sites.BentTree, 6)); See("the summit", On(Sites.Summit, 1));
+        Must(Shown(eye) > 0.6f, $"the brook's water shows from the camp over {Shown(eye) * 100:0} % of its fan");
 
         File.WriteAllText("Logs/land/check.txt", log.ToString());
         Debug.Log("LAND\n" + log + $"LAND CHECKED {(good ? "ok" : "WRONG")}");
+    }
+
+    /// How much of the brook's water on its fan is to be seen from a place over the bare ground: a bank 6 cm too high hides all of it. Trees and stones do not count.
+    static float Shown(Vector3 eye)
+    {
+        int seen = 0, all = 0;
+        foreach (var k in Brook.Down)
+        {
+            if (k.fan < 1) continue;
+            all++;
+            var at = new Vector3(k.at.x, k.level + 0.03f, k.at.y);
+            bool free = true;
+            for (float m = k.half; m < (eye - at).magnitude - 5 && free; m++) { var p = Vector3.MoveTowards(at, eye, m); free = Y(Flat(p)) < p.y; }
+            if (free) seen++;
+        }
+        return seen / (float)all;
     }
 
     /// The ground against that of a world built on the first land, put in Assets/Compare/OldGround.asset for this only.

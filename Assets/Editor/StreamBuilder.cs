@@ -155,18 +155,30 @@ public static class StreamBuilder
         Debug.Log($"STREAM firs {i}");
     }
 
+    internal static (Material needles, Dictionary<char, Material> cards) LarchSkins()
+    {
+        static Material Light(string name, string colour, string normal, Color tint)
+        {
+            var m = Forest.Surface(name, colour, normal, true);
+            m.SetColor("_BaseColor", tint);
+            if (normal != null) return m;
+            // Unlike the firs' the cards let light through as the near needles do: at the hour the game begins the sun stands behind them, and light leaves glow then.
+            m.shader = Shader.Find("HDRP/Lit");
+            m.SetFloat("_MaterialID", 5);
+            HDMaterial.ValidateMaterial(m);
+            m.shader = Shader.Find("WildCamping/Foliage");
+            m.EnableKeyword("_CARD");
+            return m;
+        }
+        return (Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.25f, 1.25f, 0.66f)),
+            "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.1f, 1.12f, 0.52f))));
+    }
+
     /// Larches follow the water up from the lake, light green before the dark wood: from the camp they are the mark of the brook. On the fan they stand behind it, further up on both sides.
     /// shortcut: the firs' models with light needles; when alders are there, only `look` and the two materials change.
     static void Larches()
     {
-        Material Light(string name, string colour, string normal, Color tint)
-        {
-            var m = Forest.Surface(name, colour, normal, true);
-            m.SetColor("_BaseColor", tint);
-            return m;
-        }
-        var needles = Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.25f, 1.25f, 0.66f));
-        var cards = "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.1f, 1.12f, 0.52f)));
+        var (needles, cards) = LarchSkins();
         var own = new System.Random(41);
         float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
         var grown = new List<Vector2>();

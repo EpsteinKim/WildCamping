@@ -732,7 +732,7 @@ public static class PlacesBuilder
                 int side = 0, from = Brook.Down.Length - 32, to = from;
                 float least = float.MaxValue;
                 for (int i = from; i > 0; i -= 2) { float d = line.Min(p => (p - Brook.Down[i].at).sqrMagnitude); if (d < least) (to, least) = (i, d); }
-                var bank = new List<Vector2>();
+                var bank = Trace(before, goals.First(g => g.name == "brook").at, n).Take(7).Reverse().ToList(); // runs on from the brook's path without a gap
                 for (int i = from; i >= to; i -= 2)
                 {
                     var k = Brook.Down[i];
@@ -817,7 +817,7 @@ public static class PlacesBuilder
                 {
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
                     float half = 0.4f + 0.2f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
-                    float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 5f); // begins and ends in the grass, not with a cut
+                    float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 2.5f); // begins and ends in the grass, not with a cut
                     half *= Mathf.Lerp(0.6f, 1, here);
                     for (int a = 0; a < across; a++)
                     {

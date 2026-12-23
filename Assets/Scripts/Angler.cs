@@ -657,7 +657,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = new Vector3(InArms ? 0.01f : -0.1f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), (InArms ? 0.42f : 0.36f) + 0.18f * fish.Length);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(-0.95f, 0.06f, 0.3f), new Vector3(0, 1, 0.2f));
+        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(-0.95f, 0.06f, 0.3f), Vector3.Slerp(new(0, 1, 0.2f), new(0, 0.3f, 1), Mathf.InverseLerp(0.19f, 0.15f, fish.Length))); // a very small one lies on its side on the open palm
         return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
     }
 
@@ -681,6 +681,7 @@ public partial class Angler : MonoBehaviour
         if (winding > 0.001f)
         {
             (Made ? Made.crank : crank).Rotate(rod.right, winding * 360 * dt, Space.World);
+            Knob.Rotate(rod.right, -winding * 360 * dt, Space.World); // it runs free on its pin and stays still between the fingers
             (Made ? Made.rotor : rotor).Rotate(rod.forward, winding * 5 * 360 * dt, Space.World);
         }
         if (paid > 0 && fighting) (Made ? Made.spool : spool).Rotate(rod.forward, -paid / 0.11f * 360, Space.World);

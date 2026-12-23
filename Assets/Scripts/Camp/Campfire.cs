@@ -320,6 +320,9 @@ public class Campfire : MonoBehaviour
 
     /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
     /// None (null) takes them back into the fire.
+    /// A drop of fat fell on the raked coals and flared (CampSounds spits).
+    public event Action<Vector3> Dripped;
+
     public void Rake(Vector3? at, float fat, float dt)
     {
         if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
@@ -341,6 +344,7 @@ public class Campfire : MonoBehaviour
             var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
             if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
             sparks.Emit(new ParticleSystem.EmitParams { position = spot, velocity = Vector3.up * 0.5f, startSize = 0.0015f, startLifetime = 0.35f, applyShapeToPosition = false }, 2);
+            Dripped?.Invoke(raked.transform.position); // and it spits
         }
     }
 

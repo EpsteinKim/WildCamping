@@ -213,8 +213,9 @@ public class Pot : MonoBehaviour
         foreach (var p in Sim.pieces)
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
-                var body = Instantiate(p.food == Food.Fish && Raw is { Length: > 0 } raw ? raw[i % raw.Length] : p.food == Food.Fish && steaks is { Length: > 0 } ? steaks[i % steaks.Length] : bits[(int)p.food], transform).transform;
-                if (p.food == Food.Mushroom) body.localScale = Vector3.Scale(body.localScale, new Vector3(1, 0.55f, 1)); // sliced thin
+                var body = Instantiate(p.food == Food.Fish && Raw is { Length: > 0 } raw ? raw[i % raw.Length] : p.food == Food.Fish && steaks is { Length: > 0 } ? steaks[i % steaks.Length]
+                    : p.food == Food.Mushroom && mushrooms is { Length: > 0 } ? mushrooms[n % mushrooms.Length] : bits[(int)p.food], transform).transform;
+                if (p.food == Food.Mushroom && mushrooms is not { Length: > 0 }) body.localScale = Vector3.Scale(body.localScale, new Vector3(1, 0.55f, 1)); // sliced thin
                 Tint(body, p.food);
                 bool spread = Count[(int)p.food] == 1; // made as one scattered handful
                 // Pieces of the fish itself lie round the pot a third of a turn apart, so that none cuts another.
@@ -226,6 +227,8 @@ public class Pot : MonoBehaviour
 
     /// The cut face of a white-fleshed fish, see Tools/make_steak.py.
     public Texture whiteSteak, cookedSteak, cookedWhiteSteak; // Tools/make_steak.py
+    /// Pieces of mushroom, each other: a slice with its stem, half a cap, a piece of stem, a thin crooked slice (FoodBuilder).
+    public GameObject[] mushrooms;
 
     /// A white-fleshed fish shows its own cut face, not the trout's.
     public void Tint(Transform bit, Food food)
@@ -258,12 +261,21 @@ public class Pot : MonoBehaviour
         foreach (var p in Sim.pieces)
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
-                if (p.food != Food.Fish || n >= afloat.Count) continue;
+                if (p.food is not (Food.Fish or Food.Mushroom) || n >= afloat.Count) continue;
                 while (shownCooked.Count <= n) shownCooked.Add(-1);
                 float k = Mathf.Round(Mathf.Clamp01(p.cooked) * 10) / 10;
                 if (k == shownCooked[n]) continue;
                 shownCooked[n] = k;
                 done ??= new MaterialPropertyBlock();
+                if (p.food == Food.Mushroom)
+                {
+                    // A mushroom boils limp, darker and wet through (the material is its raw look).
+                    done.Clear();
+                    done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.72f, 0.65f, 0.58f), k));
+                    done.SetFloat("_Smoothness", Mathf.Lerp(0.45f, 0.8f, k));
+                    foreach (var r in afloat[n].body.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(done);
+                    continue;
+                }
                 if (Raw is { Length: > 0 } raw)
                 {
                     // A piece of the fish itself: cooked, its skin draws back from the cuts (the second shape), goes duller and paler, and the cut faces
@@ -286,8 +298,11 @@ public class Pot : MonoBehaviour
                             }
                             else
                             {
-                                done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.8f, 0.78f, 0.74f), k));
+                                // Cooked, the skin loses its silver: greyer, dull, no metal left in it.
+                                done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.74f, 0.72f, 0.68f), k));
                                 done.SetFloat("_SmoothnessRemapMax", Mathf.Lerp(0.85f, 0.3f, k));
+                                done.SetFloat("_MetallicRemapMax", Mathf.Lerp(1, 0.05f, k));
+                                done.SetFloat("_Metallic", Mathf.Lerp(mats[m].GetFloat("_Metallic"), 0, k));
                             }
                             r.SetPropertyBlock(done, m);
                         }

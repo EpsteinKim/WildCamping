@@ -322,15 +322,20 @@ public static partial class HandsCheck
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
         Look("국 젓기", () => Play(1.2f, hold: true));
         Play(1.2f);
-        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask));
-        Look("보온병에 담기", () => Play(1.2f, thermos: true));
-        Play(2);
         Look("국 뜨기", () => Play(1.3f, use: true));
         Play(1.5f);
         CampLifeCheck.Look(Hearth + new Vector3(2, 0.4f, 1));
         Look("국 떠먹기", () => { Play(0.5f); Play(0.1f, hold: true); Play(0.65f); });
         Play(1);
         for (int i = 0; i < 6; i++) { Play(0.1f, hold: true); Play(1.7f); }
+        // Soup does not go into the flask: berry tea for it.
+        var tea = pot.Sim;
+        tea.pieces.Clear(); Array.Clear(tea.flavour, 0, tea.flavour.Length);
+        tea.Fill(); tea.Add(Food.Berries); tea.temperature = 95;
+        CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.1f); Play(0.5f);
+        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask));
+        Look("보온병에 담기", () => Play(1.2f, thermos: true));
+        Play(2);
         Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20));
         Look("차 따르기", () => { Play(0.1f); Play(1.6f, thermos: true); });
         Play(2.2f);
@@ -369,7 +374,7 @@ public static partial class HandsCheck
             Look("낚싯대 바꿔 들기", () => Step(1.1f));
             Step(1.5f);
             angler.Tie(true);
-            Look("루어 바꿔 달기", () => Step(0.6f));
+            Look("루어 바꿔 달기", () => Step(0.85f)); // at 0.6 the hand is below the picture with it
             Step(2);
             angler.TakeUp(Tackle.Float, true); Step(1);
             Set(angler, "<Ledger>k__BackingField", true); Call(angler, "NewRig");

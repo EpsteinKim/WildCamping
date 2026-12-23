@@ -379,12 +379,12 @@ public static class TarnBuilder
         var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
         go.transform.SetPositionAndRotation(On(at, -sink * size), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.6f) * Quaternion.Euler(0, R(0, 360), 0));
         go.transform.localScale = Vector3.one * size;
-        // Up here they are of the mountain's grey, a little darker than in the forest. The scan is grey itself: a bluer tint, from when it was brown, made them blue as cobalt.
+        // The forest's stones are brown with lichen and moss. Up here they are of the mountain's grey.
         foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Grey(r.sharedMaterial);
         return go;
     }
 
-    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.7f, 0.68f, 0.64f));
+    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.88f, 0.92f, 0.96f)); // Boulder.hlsl has taken most of the brown already: bluer, they lay there like slabs of ice
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)

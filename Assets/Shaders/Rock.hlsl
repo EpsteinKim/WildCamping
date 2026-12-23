@@ -31,6 +31,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     k.colour /= 1 + max(0, Grey(k.colour) - 0.2) * 3;
     // The practice cliff is of the same stone as the boulders at its foot (blue; make_cliff_back.py).
     k.colour = lerp(k.colour, Grey(k.colour) * float3(1.2, 1.14, 1.05), 0.95 * input.color.b * step(0.01, input.color.r));
+    // The practice cliff's own scan is soft and blotched seen from near: the relief of the stone gives it its edges back.
+    float practice = input.color.b * step(0.01, input.color.r) * saturate((16 - away) / 8);
+    UNITY_BRANCH if (practice > 0)
+    {
+        float4 g = Grain(_CliffN, _CliffM, 1.3, p, sx, sy, lie);
+        k.slope += g.xyz * practice;
+        k.colour = lerp(k.colour, 0.2 * float3(1.08, 1, 0.9), 0.35 * practice) * (1 + (g.w - 0.5) * 0.7 * practice);
+    }
     // Within arm's reach the grain of the stone itself.
     float grain = saturate((2.6 - away) / 1.6);
     UNITY_BRANCH if (grain > 0)

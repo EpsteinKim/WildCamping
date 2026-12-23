@@ -2258,6 +2258,180 @@ public static class TackleCheck
         Debug.Log(wrong == 0 ? "PATHS OK" : $"PATHS WRONG {wrong}");
     });
 
+    /// The landing net met by everything else that can come over it: rain and a spate, death, the boat, the save, the bed, the days one after the other; and a bite at the
+    /// laid rod while one is about the camp. After each the net is gone and the next fish is netted and kept as the first. Logs NETS OK or NETS WRONG.
+    public static void Nets() => Run("nets", 17.7, () =>
+    {
+        int wrong = 0;
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"{(so ? "ok   " : "WRONG")} {what}"); }
+        const BindingFlags Own = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
+        void Set(object on, string field, object to) => on.GetType().GetField(field, Own).SetValue(on, to);
+        const float dt = 1 / 60f;
+        double clock = 17.7;
+        Save.Clock = () => clock;
+        var day = Object.FindAnyObjectByType<Day>();
+        var walker = player.GetComponent<Walker>();
+        var tired = typeof(FishingSim).GetProperty("Stamina");
+        Call(player.GetComponent<Rods>(), "Awake");
+        cam.transform.localPosition = Vector3.up * 1.6f;
+        Hint said = null;
+        string Note() => (said ? said : said = Object.FindAnyObjectByType<Hint>()) ? Of<string>(said, "note") : "";
+        bool Go(int frames, bool use = false) { bool was = angler.enabled; for (int i = 0; i < frames; i++) { bool on = angler.enabled; camper.Tick(dt, use && i == 0, false, 0, false); if (on != angler.enabled) Call(angler, on ? "OnDisable" : "OnEnable"); if (angler.enabled) angler.Tick(dt); hands.Draw(dt); } return was; }
+        bool Down() => Of<bool>(angler, "netDown"); bool In() => Of<bool>(angler, "netted");
+        bool Seen() => Of<Transform>(angler, "net").gameObject.activeSelf;
+        bool Reaches() => typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) != null;
+        // On the lake's edge, or `at` and looking along `way`.
+        Vector3 place = default; Quaternion turn = default;
+        void Back() { player.transform.SetPositionAndRotation(place, turn); cam.transform.localPosition = Vector3.up * 1.6f; cam.transform.localRotation = Quaternion.Euler(20, 0, 0); walker.Seated = false; Physics.SyncTransforms(); }
+        void To(Vector3 at, Vector3 way) { place = at; place.y = Ground(place); turn = Quaternion.LookRotation(way); Back(); }
+        // A fish on, tired, the net sunk; `until`: 0 the net in the water, 1 just landed in it, 2 lifting, 3 in the hands.
+        bool Bring(int until, float kg = 1.8f)
+        {
+            angler.Hold = angler.Reel = false;
+            if (angler.Way != Tackle.Float) angler.TakeUp(Tackle.Float, true);
+            Go(90);
+            Call(angler, "NewRig"); Go(30); Call(angler, "Be", Species.Of("무지개송어"), kg);
+            foreach (var yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            var far = player.transform.position + player.transform.forward * 3.2f; far.y = Of<float>(angler, "waterAt") - 0.25f;
+            if (!angler.Sim.Hook(far, kg, 10 + 8 * kg, Species.Of("무지개송어").nature)) { Debug.Log("  not hooked"); return false; }
+            for (int i = 0; i < 40; i++) { tired.SetValue(angler.Sim, 0.2f); Go(1); }
+            Set(angler, "netDown", true);
+            for (int i = 0; i < 70; i++) { tired.SetValue(angler.Sim, 0.05f); Go(1); }
+            if (!Down() || !Seen()) { Debug.Log($"  the net is not in the water: {angler.NetWhy}, {angler.Sim.Fish}"); return false; }
+            if (until == 0) return angler.Fighting;
+            for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { angler.Reel = angler.Sim.Tension < 7; tired.SetValue(angler.Sim, 0.05f); Go(1); }
+            angler.Reel = false;
+            if (until == 2) Go(25);
+            if (until == 3) Go(180);
+            return angler.Holding && In() == (until < 3);
+        }
+        void Clean(string after) => Must(!Down() && !In() && !Seen() && Of<float>(angler, "netBlend") == 0 && angler.Stoop == 0 && !angler.Sim.NetOnly && angler.Sim.Fish == FishState.None && !walker.Seated,
+            $"after {after}: down {Down()}, in it {In()}, seen {Seen()}, stoop {angler.Stoop:0.00}, {angler.Sim.Fish}, seated {walker.Seated}");
+        void Whole(string when)
+        {
+            int bag = camper.FishInBag, noted = Angler.Catches.Count;
+            bool held = Bring(3);
+            angler.Hold = true; Go(1); angler.Hold = false; Go(150);
+            Must(held && camper.FishInBag == bag + 1 && Angler.Catches.Count == noted + 1 && !Angler.Catches[^1].released, $"{when}: netted {held}, bag {bag} to {camper.FishInBag}, noted {noted} to {Angler.Catches.Count}");
+            Clean(when);
+        }
+        void At(double hour, float rain) { clock = hour; day.Show(hour); if (rain >= 0) { var sky = Weather.Now; (sky.Rain, sky.Wet) = (rain, rain); Weather.Now = sky; } }
+
+        Save.Folder = Path.GetFullPath(folder) + "/save";
+        camper.roasts = new Camper.OnStick[1];
+        Call(camper, "Start");
+        Save.Restart();
+
+        var lake = Shore();
+        for (int i = 0; i < 20; i++) { To(lake, Vector3.left); Go(1); if (Reaches()) break; lake.x -= 0.2f; }
+        Whole("the first evening");
+
+        // Rain, and the brook in spate.
+        At(24 + 15, 1); Whole($"in the rain of the second day ({Weather.Now.Rain})");
+        At(225, -1);
+        bool found = false;
+        foreach (var n in Brook.Down.Where(n => n.half > 1.5f && n.deep > 0.5f).OrderByDescending(n => n.deep))
+        {
+            foreach (int bank in new[] { 1, -1 })
+            {
+                var side = new Vector3(-n.along.y, 0, n.along.x) * bank;
+                var stand = new Vector3(n.at.x, 0, n.at.y);
+                for (int k = 0; k < 60 && Ground(stand) < n.level - 0.05f; k++) stand += side * 0.1f;
+                To(stand, -side); Call(angler, "NewRig"); Go(2);
+                if (found = Reaches()) break;
+            }
+            if (found) break;
+        }
+        Must(found, $"a bank of the brook where the net reaches, spate {(global::Spate.At(clock)):0.00}");
+        if (found) Whole("in the brook in spate");
+
+        // Days, one after another at the same place.
+        To(lake, Vector3.left);
+        for (int d = 2; d < 5; d++) { At(24 * d + 7, -1); Whole($"day {d + 1}, rain {Weather.Now.Rain:0.0}"); }
+
+        // Death at each moment of it.
+        var falls = player.GetComponent<Falls>();
+        falls.Setup();
+        foreach (int until in new[] { 0, 1, 2, 3, 4 })
+        {
+            string name = new[] { "the net in the water", "just in the net", "lifting it", "the fish in the hands", "putting it in the bag" }[until];
+            Back();
+            bool held = Bring(Mathf.Min(until, 3));
+            if (until == 4) { angler.Hold = true; Go(1); angler.Hold = false; Go(10); }
+            int bag = camper.FishInBag;
+            var camp = lake + new Vector3(25, 0, 5); camp.y = Ground(camp);
+            falls.Camp = camp;
+            Hint.Say("");
+            string words = "";
+            falls.Die();
+            for (int i = 0; i < 60 * 8; i++) { falls.Tick(dt); Go(1); if (Note() != "") { words += Note() + " / "; Hint.Say(""); } }
+            Must(held && camper.FishInBag == bag && (cam.transform.localPosition - Vector3.up * 1.6f).magnitude < 0.02f && walker.enabled, $"dead with {name}: awake, bag {bag} to {camper.FishInBag}, eye {cam.transform.localPosition}, walks {walker.enabled}, \"{words}\"");
+            Clean("death with " + name);
+        }
+        Back(); Whole("after all the deaths");
+
+        // Written at each moment of it and taken up again.
+        foreach (int until in new[] { 0, 1, 3 })
+        {
+            Back();
+            bool held = Bring(until);
+            int bag = camper.FishInBag, noted = Angler.Catches.Count;
+            Save.Write(); Save.Continue();
+            Must(held && camper.FishInBag == bag && Angler.Catches.Count == noted && (until == 0 || Angler.Catches[^1].released), $"saved {(until == 0 ? "with the net in the water" : until == 1 ? "just in the net" : "in the hands")}: bag {camper.FishInBag} of {bag}, noted {Angler.Catches.Count} of {noted}, the last let go {Angler.Catches[^1].released}");
+            Call(angler, "NewRig"); Go(120);
+        }
+
+        // The net from the boat.
+        void Look(CampSpot spot)
+        {
+            var box = spot.GetComponentInChildren<Collider>().bounds;
+            var from = box.center + new Vector3(1.2f, 0, 0); from.y = Ground(from);
+            player.transform.position = from; cam.transform.localPosition = Vector3.up * 1.6f; cam.transform.LookAt(box.center); Physics.SyncTransforms();
+        }
+        CampSpot Looked() => (CampSpot)typeof(Camper).GetMethod("Looked", Own).Invoke(camper, null);
+        var boat = Object.FindAnyObjectByType<Boat>();
+        Call(boat, "Awake");
+        Back(); bool sunk = Bring(0);
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
+        Go(90);
+        Must(sunk && !Down() && !Seen() && angler.Sim.Fish is FishState.Hooked or FishState.Landed && !In() && !angler.Sim.NetOnly, $"in the boat the net is put away and the fish stays on: {angler.Sim.Fish}, seen {Seen()}");
+        for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { angler.Reel = angler.Sim.Tension < 7; tired.SetValue(angler.Sim, 0.05f); Go(1); }
+        angler.Reel = false; Go(120);
+        Must(angler.Holding && !In(), $"and comes out at the tip as before: {angler.Sim.Fish}");
+        angler.Hold = true; Go(1); angler.Hold = false; Go(150);
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
+        Clean("the boat");
+        Back(); Whole("ashore again");
+
+        // A fish at the laid rod while one is about the camp with empty hands.
+        Back();
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
+        Call(angler, "NewRig"); Go(60);
+        cam.transform.localRotation = Quaternion.Euler(-3, 0, 0);
+        angler.Hold = true; Go(30); angler.Hold = false; Go(600);
+        Call(angler, "Lay"); Go(60);
+        var sim = angler.Sim;
+        sim.SendFish(sim.HookPosition + new Vector3(1.5f, 0.3f, 0.5f), 1.2f, 6, Nature.Plain);
+        for (int i = 0; i < 1500 && sim.Fish != FishState.Taking; i++) Go(1);
+        var wood = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Wood);
+        Look(wood);
+        Must(angler.Laid && sim.Fish == FishState.Taking && Looked() == wood, $"at the woodpile, a fish at the laid rod: laid {angler.Laid}, {sim.Fish}, looks at {Looked()}");
+        var journal = player.GetComponent<Journal>();
+        Call(journal, "Start");
+        var photo = player.GetComponent<PhotoCamera>();
+        Set(photo, "walker", walker); Set(photo, "prints", player.GetComponent<Prints>());
+        Hint.Say("");
+        bool opens = (bool)typeof(Journal).GetMethod("Free", Own).Invoke(journal, null);
+        Must(opens && Note() == "", $"the notebook opens then, the hands being empty: {opens} \"{Note()}\"");
+        Go(1, true);
+        Must(camper.HasLog, $"and E takes a log up: {camper.HasLog}, {sim.Fish}");
+        Must(angler.Laid && angler.Rod.gameObject.activeInHierarchy, "the rod still lies there");
+        for (int i = 0; i < 3000 && sim.Fish != FishState.None; i++) Go(1);
+        At(24 * 6 + 5, -1); Go(600);
+        Must(angler.Laid && angler.Sim == sim && !sim.LineBroken, $"a night slept through, it lies there still: {sim.Fish}, line {sim.LineLength:0.0} m");
+        Debug.Log(wrong == 0 ? "NETS OK" : $"NETS WRONG {wrong}");
+    });
+
     /// No fish that is on goes without a word: Q and the oars while one has the fly in its mouth, and a deadly fall with one hooked. Logs UNSAID OK or UNSAID WRONG.
     public static void Unsaid() => Run("unsaid", 11, () =>
     {

@@ -35,9 +35,9 @@ public static class StreamBuilder
         stones.Clear();
         root = new GameObject("Stream").transform;
         Dig();
-        PlacesBuilder.Settle(ground);
         Clear(new Vector2(player.transform.position.x, player.transform.position.z));
         Paint();
+        PlacesBuilder.Settle(ground);
         Skins();
         Wall();
         Firs();
@@ -118,7 +118,10 @@ public static class StreamBuilder
         var way = new Vector2(foot.x - eye.x, foot.z - eye.z);
         float far = way.magnitude;
         way /= far;
-        data.SetTreeInstances(Array.FindAll(data.treeInstances, t =>
+        var before = data.treeInstances;
+        int Firs() => data.treeInstances.Count(t => t.prototypeIndex < 3);
+        int firs = Firs();
+        data.SetTreeInstances(Array.FindAll(before, t =>
         {
             var p = At(t);
             bool fir = t.prototypeIndex < 3;
@@ -136,6 +139,7 @@ public static class StreamBuilder
             float top = t.position.y * data.size.y + ground.transform.position.y + 17 * t.heightScale;
             return top < Mathf.Lerp(eye.y, foot.y, along / far);
         }), true);
+        Debug.Log($"STREAM cleared {firs - Firs()} firs of {firs}, {before.Length - data.treeInstances.Length} trees and rocks");
     }
 
     /// Young firs hold on along the edge beside the fall. They are no trees of the terrain's: those stand on its ground, which lies deep below this rock.
@@ -161,6 +165,7 @@ public static class StreamBuilder
         {
             var m = Forest.Surface(name, colour, normal, true);
             m.SetColor("_BaseColor", tint);
+            m.SetFloat("_ATDistance", 0.15f); // LeafLight.hlsl: they glow with the sun, not with the evening sky
             if (normal != null) return m;
             // Unlike the firs' the cards let light through as the near needles do: at the hour the game begins the sun stands behind them, and light leaves glow then.
             m.shader = Shader.Find("HDRP/Lit");
@@ -170,8 +175,8 @@ public static class StreamBuilder
             m.EnableKeyword("_CARD");
             return m;
         }
-        return (Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.25f, 1.25f, 0.66f)),
-            "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.1f, 1.12f, 0.52f))));
+        return (Light("larch_twig", "twig_d.png", "twig_n.jpg", new Color(1.15f, 1.12f, 0.62f)),
+            "abc".ToDictionary(c => c, c => Light($"larch_{c}_card", $"fir_{c}_card.png", null, new Color(1.0f, 1.0f, 0.5f))));
     }
 
     /// Larches follow the water up from the lake, light green before the dark wood: from the camp they are the mark of the brook. On the fan they stand behind it, further up on both sides.
@@ -701,12 +706,14 @@ public static class StreamBuilder
             i += own.Next(20, 34);
         }
         // Over the fan it breaks on stones all the way: that white is what one sees of it from the camp.
+        int bare = put.Count;
         for (int i = 0; i < Brook.Down.Length - 14; i++)
         {
             var k = Brook.Down[i];
             if (k.fan < 0.5f || own.NextDouble() > 0.3) continue;
             Stone(k.at + Across(k) * (k.half * (-0.9f + 1.8f * (float)own.NextDouble())), 0.25f + 0.3f * (float)own.NextDouble(), k.level, 0.25f, 0.08f + 0.2f * (float)own.NextDouble());
         }
+        Debug.Log($"STREAM stones on the fan {put.Count - bare}");
         // Half sunk along the line where gravel and grass meet.
         for (int i = 12; i < Brook.Down.Length - 20; i++)
         {

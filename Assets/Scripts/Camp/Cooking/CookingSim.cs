@@ -33,6 +33,17 @@ public class CookingSim
     public Doneness Is => Left.Is == Doneness.Burnt || Right.Is == Doneness.Burnt ? Doneness.Burnt
         : Left.Is == Doneness.Raw || Right.Is == Doneness.Raw ? Doneness.Raw : Doneness.Right;
 
+    /// What the cook needs, plainly, for the flank that faces the coals: never a guess when to turn it or take it off.
+    public string Line(bool leftDown)
+    {
+        var (down, up) = leftDown ? (Left, Right) : (Right, Left);
+        if (Is == Doneness.Right) return "다 익었습니다. 불에서 비켜 E  먹기";
+        if (down.Is == Doneness.Burnt) return "아래쪽: 탔습니다. 뒤집거나 불에서 떼세요";
+        if (down.Brown > 1.25f) return "아래쪽: 타기 직전, 뒤집으세요";
+        if (down.Is == Doneness.Right) return up.Is == Doneness.Raw ? "아래쪽: 알맞게 익음, 뒤집으세요" : "아래쪽: 알맞게 익음";
+        return down.Cooked > 0.5f ? "아래쪽: 거의 익음" : "아래쪽: 덜 익음";
+    }
+
     /// Heat is what FireSim.HeatAt gives for each flank.
     public void Tick(float dt, float heatLeft, float heatRight)
     {

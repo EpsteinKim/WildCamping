@@ -40,6 +40,7 @@ public class Feel : MonoBehaviour
         {
             case TackleSound.Bump: Rumble.Kick(angler.SoftTake ? Kick.Soft : Kick.Bump); break; // a nudge, the spoon on the bed, or a soft take
             case TackleSound.Take: if (angler.Jigging) Rumble.Kick(Kick.Tick); else Rumble.Kick(Kick.Knock, Mathf.Lerp(0.6f, 1, angler.Kilograms)); break;
+            case TackleSound.Strip: if (angler.FlyCast.Casting && angler.FlyCast.Back) Rumble.Kick(Kick.Taut, 0.5f); break; // the line straight out behind: time to come forward, felt while rod and line are out of sight
         }
     }
 
@@ -117,7 +118,7 @@ public class Feel : MonoBehaviour
             stuck = sim.Stuck;
         }
         float load = sim.BreakingLoad > 0 ? sim.Tension / sim.BreakingLoad : 0, t = Time.time;
-        var felt = Buzz.Warning(load, t);
+        var felt = Buzz.Warning(Mathf.Max(load, 0.8f + 0.2f * sim.Worn), t); // from the first twist of the line on, growing
         if (sim.Fish == FishState.Hooked && angler.Who is { } who)
             felt = Buzz.Mix(Buzz.Mix(felt, Buzz.Fight(load, t, angler.Kilograms, who.nature.wriggle, who.nature.hugs, who.nature.pace)), Buzz.Cut(angler.Cutting));
         else if (stuck) felt = Buzz.Mix(felt, new Vector2(0.5f * load, 0));

@@ -46,7 +46,8 @@ class FishingLine
         Break();
     }
 
-    public void Break() { Broken = true; Tension = 0; }
+    /// It keeps the length it was stretched to and falls limp: drawn together in one step the rope was flung back through the angler's eye.
+    public void Break() { Length *= 1 + Strain; Broken = true; Tension = 0; }
 
     public void Settle(Vector3 tip, Vector3 end, float water, float h)
     {

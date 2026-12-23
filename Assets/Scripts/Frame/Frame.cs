@@ -371,6 +371,7 @@ public class Frame : MonoBehaviour
             new() { name = "이어하기", choose = Resume },
             new() { name = "새로 시작", choose = () => Ask(() => StartCoroutine(Anew()), () => PauseWords(note)) },
             new() { name = "설정", choose = () => Adjust(() => PauseWords(note)) },
+            new() { name = "조작 안내", choose = () => Keys(() => PauseWords(note)) }, // where the first words say it is
             new() { name = "나가기", choose = () => { if (note != null || Save.Write()) Application.Quit(); else PauseWords("적어 두지 못했습니다. 한 번 더 고르면 그대로 나갑니다"); } },
         }, Resume, "title", note);
     }

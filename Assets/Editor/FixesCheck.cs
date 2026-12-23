@@ -339,15 +339,18 @@ public static class FixesCheck
             var middle = (Vector3[])typeof(global::Midges).GetField("middle", flags).GetValue(midges);
             var shown = (float[])typeof(global::Midges).GetField("shown", flags).GetValue(midges);
             for (int i = 0; i < 600; i++) life.Tick(1 / 60f); // the clouds find their places and thicken
-            for (int c = 0; c < 2; c++) shown[c] = 1; // by day too, to see how they look then
+            for (int c = 0; c < shown.Length; c++) shown[c] = 1; // by day too, to see how they look then
             var eye = cam.transform.position;
-            var at = (middle[0] - eye).sqrMagnitude < (middle[1] - eye).sqrMagnitude ? middle[0] : middle[1];
-            foreach (var (name, back, lens) in new[] { ("near", 0f, 60f), ("15m", 1f, 60f), ("15m-zoom", 1f, 8f) })
+            var at = middle.OrderBy(m => (m - eye).sqrMagnitude).First();
+            Debug.Log($"MIDGES {hour} clouds at {string.Join(", ", middle.Select(m => $"{Vector3.Distance(m, eye):0.0} m"))}");
+            // "game": as the player stands and looks out over the water at the usual lens, level: what a newcomer sees in the first two seconds.
+            foreach (var (name, back, lens) in new[] { ("game", -1f, 60f), ("near", 0f, 60f), ("15m", 1f, 60f), ("15m-zoom", 1f, 8f) })
             {
                 cam.fieldOfView = lens;
                 var from = back > 0 ? at + Vector3.Scale(eye - at, new Vector3(1, 0, 1)).normalized * 15 + Vector3.up * 1.6f : eye;
-                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at + Vector3.up * 0.3f - from));
-                for (int i = 0; i < 300; i++) { life.Tick(1 / 60f); for (int c = 0; c < 2; c++) shown[c] = 1; }
+                var aim = back < 0 ? from + Vector3.Scale(at - from, new Vector3(1, 0, 1)).normalized * 10 + Vector3.down * 0.8f : at + Vector3.up * 0.3f;
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim - from));
+                for (int i = 0; i < 300; i++) { life.Tick(1 / 60f); for (int c = 0; c < shown.Length; c++) shown[c] = 1; }
                 cam.targetTexture = rt;
                 BodyCheck.Render(cam, 22);
                 RenderTexture.active = rt;

@@ -1,13 +1,23 @@
 # Hands while fishing
 
-Branch `worktree-agent-a07abb83ffbe677b3`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand), HandHold.cs (grips), Angler.cs and Tackle/AnglerTackle.cs (what the hands are told). No line for WorldBuilder is needed.
+Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shoulder and elbow), HandHold.cs (holds of camp things), Grips.cs (solved holds, written by a tool), Climb/HandPose.cs (measures of the hand), Arm.cs (model). Angler.cs and Tackle/AnglerTackle.cs tell the hands what to do; `method` owns them.
+
+## The new hand (2026-12-23)
+- Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve cloth bakes skin grips code export` makes all of it; HANDS_WORK, HANDS_BODY and HANDS_SCAN are explained in the script. `look` draws it on the rods of make_rods.py.
+- Sleeve: Tools/hands/sleeve.py lays the cloth in soft slanted swells, the hem without any; `cloth` bakes its pictures (sleeve_d/n/m: 1.2 mm twill, seams, wear). It lies 3.5 mm outside the skin, or the forearm shows through at the cuff.
+- A bent joint has a shape of its own (14 blend shapes, Arm.cs sets them). The hand's measures are in HandShape: change them only with the model.
+- Holds are solved, not set by hand: `GRIPS=spin,fly STEPS=12000 Tools/make_hands.sh grips` searches until the skin touches, `code` writes Grips.cs. What is held is in Tools/hands/holds.py. Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii, thumb round the bar against the fingers (`along=-1` in holds.py).
+- The elbow goes first (Hands.Reach): the forearm lies along the butt, 19 degrees over it, the shoulder gives up to 12 cm, the elbow swings after with weight. Wrist by calculation: 26 degrees on the spinning rods, 13 on the fly rod (43 to 62 before).
+- A fist on a bar (tail, net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn): net and tail 12 to 24 degrees, 55 to 60 before.
+- A left hand on a spinning rod that has done nothing for 1.2 s goes down out of view (Job.Rest). On the fly rod it stays: the line is drawn to LineHand.
+- HandsCheck puts the arms of the art folder and the new rods into the scene by itself (Dress). `Held` in what.txt: each rod at 11, 19 and by the lantern; it asks for the light of the sky and waits, or evening and night keep the light of noon. `Places` and `Climb` there run LandingCheck.HandsPlaces and the climbing check; Climb in a run of its own, together they pass 12 GB.
 
 ## Pictures
 From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh LandingCheck.BoatStrips "LANDING SEEN"` (Logs/landing/NN).
 The Net sheet has `net-lift-<kg>`: from the bag to the hands every 0.08 s; `NETLIFT` lines give fish and hands in the eye's space and the longest way the fish goes in one frame.
 `Rock` in what.txt: the net from 0, 0.3, 0.5 and 0.75 m over the water; `ROCK` lines say WRONG when the drawn hoop is off the place where it catches or the hand off the pole. Both banks of the brook: `Tools/unity.sh LandingCheck.BrookStrips "LANDING SEEN"`.
 The camp's chores: `CampLifeCheck.Prepare`, then `CampLifeCheck.Handwork` "HANDWORK SEEN" (Logs/camplife).
-`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
+`Tools/unity.sh HandsCheck.Some "HANDS DONE"` makes one sheet per action, in time order, in a new Logs/hands/NN. Logs/hands/what.txt names the sheets (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held); without it all. About two minutes for all. The saved scene must be as new as the code: `HandsCheck.Whole` builds the world first.
 The Fight sheets show the wait, the cast, the strike, reeling in and a run for one rod; their `REEL` lines in the log compare the turns of the handle with the line that came in.
 The log has `WRIST n left a right b`: degrees between forearm and hand in that picture. A wrist goes to about 70; more is a broken-looking hand.
 
@@ -45,7 +55,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 ## Look for in the built game
 - Settings during baiting: field of view and head movement changed in the menu, then back to the game.
 - A long run on the fly reel, and reeling against a fish that takes line: the handle slows under strain and stops when the button is let go.
-- Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.32 s), the crank at full speed, the strip.
+- Every picture was made in the editor at fixed moments. Not seen in motion: the blends between jobs (0.2 s and more, by distance), the crank at full speed, the strip.
 - Change a lure and cast at once: the hand must let go and the cast start as fast as before.
 - Keep a fish and cast at once: the right hand must be on the rod (it is in the strip kept-then-cast).
 - Letting go from the boat: the lean over the rail in motion, and the fish swimming off from the hull.
@@ -58,7 +68,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
 - Net to hands at 1 to 1.5 kg: for about 0.15 s the fish is before the eyes with no hand on it, 5.8 cm in a frame at most (2.4 kg: 3.3). `method` changed two lines of Netting.Raise for it (8f7b15a, tried here before): the left hand meets it sooner, the pace is the same. The tail goes through the side of the bag on the way out.
 - In the player's view the reel and the left hand lie at the lower edge of the picture; on the fly rod during a fight the hand is just below it. Raising them would move the rod's tip, and with it the fishing.
-- Wrists: 43 to 62 while reeling, about 55 at bait and tying, up to 69 in a lure change, 125 in the first instant of baiting while the hand is still below the view.
+- Wrists at bait, tying and a lure change have not been measured with the new hand.
 - Two-handed cast: the sleeves touch a little.
 - No unit test measures the grips; the WRIST lines are the check.
 

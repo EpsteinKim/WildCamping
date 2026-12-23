@@ -98,25 +98,29 @@ public static class BodyBuilder
         return prefab;
     }
 
-    static Arm ArmPrefab(string name, int side)
+    internal static Arm ArmPrefab(string name, int side)
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(HandArt + name + ".fbx");
         (importer.materialImportMode, importer.importAnimation, importer.animationType) = (ModelImporterMaterialImportMode.None, false, ModelImporterAnimationType.Generic);
         (importer.avatarSetup, importer.skinWeights, importer.maxBonesPerVertex) = (ModelImporterAvatarSetup.NoAvatar, ModelImporterSkinWeights.Custom, 4);
+        (importer.importBlendShapes, importer.importBlendShapeNormals) = (true, ModelImporterNormals.Calculate);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
 
         var skin = Lit(HandArt + "skin.mat");
         skin.SetTexture("_BaseColorMap", Picture(HandArt + "skin_d.jpg", false, true));
         skin.SetTexture("_NormalMap", Picture(HandArt + "skin_n.jpg", true));
         skin.SetTexture("_MaskMap", Picture(HandArt + "skin_m.png", false));
-        skin.SetFloat("_MaterialID", 0); // light goes a little way into skin
+        skin.SetTexture("_ThicknessMap", Picture(HandArt + "skin_t.jpg", false));
+        skin.SetFloat("_MaterialID", 0); // light goes a little way into skin, and through the edges of fingers held against the sun
+        skin.SetFloat("_TransmissionEnable", 1);
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
         var coat = Lit(HandArt + "sleeve.mat");
-        coat.SetTexture("_BaseColorMap", Picture(HandArt + "cloth_d.jpg", false, true));
-        coat.SetTexture("_NormalMap", Picture(HandArt + "cloth_n.jpg", true));
-        coat.SetColor("_BaseColor", new Color(0.3f, 0.42f, 0.42f));
-        coat.SetFloat("_Smoothness", 0.22f);
+        coat.SetTexture("_BaseColorMap", Picture(HandArt + "sleeve_d.jpg", false, true));
+        coat.SetTexture("_NormalMap", Picture(HandArt + "sleeve_n.jpg", true));
+        coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
+        coat.SetColor("_BaseColor", Color.white);
+        coat.SetFloat("_NormalScale", 1);
         coat.SetFloat("_DoubleSidedEnable", 1);
         Done(coat);
 

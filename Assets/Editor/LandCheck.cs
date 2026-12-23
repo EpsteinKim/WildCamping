@@ -125,6 +125,36 @@ public static class LandCheck
         Debug.Log("LAND\n" + log + $"LAND CHECKED {(good ? "ok" : "WRONG")}");
     }
 
+    /// The ground against that of a world built on the first land, put in Assets/Compare/OldGround.asset for this only.
+    public static void Compare()
+    {
+        Open();
+        var log = new StringWriter();
+        var old = UnityEditor.AssetDatabase.LoadAssetAtPath<TerrainData>("Assets/Compare/OldGround.asset");
+        var data = ground.terrainData;
+        int n = data.heightmapResolution, half = n / 2;
+        log.WriteLine($"{old.heightmapResolution} {old.size} {n} {data.size}");
+        var was = old.GetHeights(0, 0, n, n); var now = data.GetHeights(0, 0, n, n);
+        void See(string name, Vector2 move, float lift, int x0, int x1, int z0, int z1)
+        {
+            float most = 0, sum = 0; int count = 0, off = 0; Vector2 at = default, low = Vector2.one * 9999, top = -low;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float d = (now[z + half + (int)move.y, x + half + (int)move.x] - was[z + half, x + half]) * Landscape.Height - lift;
+                    count++; sum += Mathf.Abs(d);
+                    if (Mathf.Abs(d) > 0.1f) { off++; low = Vector2.Min(low, new Vector2(x, z)); top = Vector2.Max(top, new Vector2(x, z)); }
+                    if (Mathf.Abs(d) > Mathf.Abs(most)) (most, at) = (d, new Vector2(x, z));
+                }
+            log.WriteLine($"{name}: most {most:0.00} m at {at} of the first land, mean {sum / count:0.000}, {off} of {count} off by 0.1 m, within {low} to {top}");
+        }
+        See("wall", Land.North, 0, -100, 200, 1560, 1700); See("wall's north", Land.North, 0, -200, 100, 1800, 1960); See("summit", Land.North, 0, -140, -80, 1780, 1850); See("tarn", Land.North, 0, -480, -240, 1700, 1930); See("foot", Land.North, 0, 0, 80, 1440, 1520);
+        See("hut", Land.North, 0, 150, 210, 1225, 1285); See("pond", Land.North, 0, 440, 560, 1430, 1520); See("pass", Land.Gap, 0, 960, 1010, 1040, 1120); See("brook", Land.Stream, 0, 740, 980, -740, -490); See("falls", Land.Stream, 0, 980, 1060, -850, -760); See("spring", Land.Warm, Land.WarmLift, 1002, 1038, -1184, -1148);
+        See("shore", Vector2.zero, 0, 960, 1090, -40, 400);
+        File.WriteAllText("Logs/land/compare.txt", log.ToString());
+        Debug.Log("LAND COMPARED\n" + log);
+    }
+
     /// The older checks that walk or measure on the ground, in one run: Tools/unity.sh LandCheck.Others "OTHERS CHECKED". Read their words in the log.
     public static void Others()
     {

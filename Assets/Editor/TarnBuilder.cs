@@ -125,7 +125,7 @@ public static class TarnBuilder
         slabs.AddRange(TarnRock.Gully(Gully, Natural, steps));
         var loose = new float[D, W];
         var near = new float[D, W];
-        var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: (Vector3)a, b: (Vector3)b))).Where(s => s.a.x < -80 && s.a.z > 1800).ToArray();
+        var climb = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: (Vector3)a, b: (Vector3)b))).Where(s => s.a.x < Land.North.x - 80 && s.a.z > Land.North.y + 1800).ToArray();
         static float Off(Vector2 p, Vector2 a, Vector2 b, out float t)
         {
             var along = b - a;
@@ -383,7 +383,7 @@ public static class TarnBuilder
 
     static void Stones(Transform root, Vector3[] steps, List<TarnRock.Slab> slabs)
     {
-        var ledges = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < -60).ToArray();
+        var ledges = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < Land.North.x - 60).ToArray();
         bool Ledge(Vector2 p, float room) => ledges.Any(s => (p - Vector2.Lerp(s.a, s.b, Mathf.Clamp01(Vector2.Dot(p - s.a, s.b - s.a) / Mathf.Max(0.01f, (s.b - s.a).sqrMagnitude)))).magnitude < 2 + room);
         bool Open(Vector2 p, float room) => (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
         bool Beach(Vector2 p) => Vector2.Dot((p - Tarn.Centre).normalized, ToCamp) > 0.86f;

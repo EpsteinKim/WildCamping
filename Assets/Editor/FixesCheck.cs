@@ -94,7 +94,7 @@ public static class FixesCheck
             for (float z = -11; z <= 11; z += 0.37f)
             {
                 var p = Basins.Centre + new Vector2(x, z);
-                if (!Physics.Raycast(new Vector3(p.x, 420, p.y), Vector3.down, out var hit, 60, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) || !hit.collider.name.StartsWith("rock warm")) continue;
+                if (!Physics.Raycast(new Vector3(p.x, Basins.Main.Level + 30, p.y), Vector3.down, out var hit, 60, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) || !hit.collider.name.StartsWith("rock warm")) continue;
                 float terrain = ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
                 off.Add(Mathf.Abs(Basins.Seen(p, terrain) - hit.point.y));
                 worstTerrain = Mathf.Max(worstTerrain, hit.point.y - terrain);

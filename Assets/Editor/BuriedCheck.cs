@@ -102,10 +102,10 @@ public static class BuriedCheck
         foreach (var bag in Object.FindAnyObjectByType<Bivouacs>().bags) Same("in a bag", bag.position);
         // On the wall: where the hips hang before it, and every ledge with room to stand.
         int hidden_ = 0, hung = 0, ledges = 0, moved = 0;
-        for (float x = -130; x <= 130; x += 5)
+        for (float x = Land.North.x - 130; x <= Land.North.x + 130; x += 5)
             for (float y = 320; y < 1200; y += 5)
             {
-                if (!Physics.Raycast(new Vector3(x, y, 1300), Vector3.forward, out var face, 700) || face.normal.y > 0.7f) continue;
+                if (!Physics.Raycast(new Vector3(x, y, 1300 + Land.North.y), Vector3.forward, out var face, 700) || face.normal.y > 0.7f) continue;
                 hung++;
                 var p = face.point + face.normal * 0.45f - Vector3.up;
                 bool legs = Physics.Linecast(p + Vector3.up + face.normal * 2, p + Vector3.up * 0.35f, out var stone); // behind the face of a stone further down: nobody hangs like that

@@ -82,11 +82,14 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- the ground
 
+    /// The corner of the 390 x 460 metres the stream lies in.
+    static readonly float West = 690 + Land.Stream.x, South = -900 + Land.Stream.y;
+
     static void Dig()
     {
         var data = ground.terrainData;
         float cell = data.size.x / (data.heightmapResolution - 1), half = Landscape.Size / 2;
-        int x0 = Mathf.RoundToInt((690 + half) / cell), x1 = Mathf.RoundToInt((1080 + half) / cell), z0 = Mathf.RoundToInt((-900 + half) / cell), z1 = Mathf.RoundToInt((-440 + half) / cell);
+        int x0 = Mathf.RoundToInt((West + half) / cell), x1 = Mathf.RoundToInt((West + 390 + half) / cell), z0 = Mathf.RoundToInt((South + half) / cell), z1 = Mathf.RoundToInt((South + 460 + half) / cell);
         var h = data.GetHeights(x0, z0, x1 - x0, z1 - z0);
         Brook.Shape(h, new Vector2(x0 * cell - half, z0 * cell - half), cell);
         data.SetHeights(x0, z0, h);
@@ -117,7 +120,7 @@ public static class StreamBuilder
         {
             var p = At(t);
             bool fir = t.prototypeIndex < 3;
-            if (p.x is > 680 and < 1100 && p.y is > -910 and < -430)
+            if (p.x > West - 10 && p.x < West + 410 && p.y > South - 10 && p.y < South + 470)
             {
                 if (FromWater(p) < (fir ? 2.6f : 1.4f)) return false;
                 var local = Brook.Local(p);
@@ -154,7 +157,7 @@ public static class StreamBuilder
         var data = ground.terrainData;
         int res = data.alphamapResolution, layers = data.alphamapLayers;
         float cell = Landscape.Size / res, half = Landscape.Size / 2;
-        int x0 = (int)((690 + half) / cell), z0 = (int)((-900 + half) / cell), wide = (int)(390 / cell), deep = (int)(460 / cell);
+        int x0 = (int)((West + half) / cell), z0 = (int)((South + half) / cell), wide = (int)(390 / cell), deep = (int)(460 / cell);
         var paint = data.GetAlphamaps(x0, z0, wide, deep);
         for (int z = 0; z < deep; z++) // the terrain answers on this thread only
         {

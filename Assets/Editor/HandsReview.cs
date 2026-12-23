@@ -397,6 +397,24 @@ public static partial class HandsCheck
             Call(tying, "End", false); Chore(tying, 0.5f);
             Settings.Steady = 1;
         });
+        Loads(false);
+    }
+
+    /// `Heavy`: a dry branch taken up, the boat pushed off, the anchor let down and hauled in, the stone laid on the cairn, step by step.
+    static void Heavy()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        var find = CampLifeCheck.Nearest(Food.Twigs);
+        Stand(find + new Vector3(-0.9f, 0, -0.9f), find);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Play(0.1f);
+        for (int i = 0; i < 7; i++) { int k = i; Look($"마른 가지 줍기 {(k + 1) * 0.35f:0.00}초", () => Play(0.35f, use: k == 0)); }
+        Loads(true);
+    }
+
+    static void Loads(bool steps)
+    {
         Run(() =>
         {
             Away();
@@ -409,12 +427,13 @@ public static partial class HandsCheck
             foreach (string part in new[] { "body", "ground" }) if (typeof(Rower).GetField(part, Own) is { } f && f.GetValue(rower) == null) f.SetValue(rower, player.GetComponent(f.FieldType));
             var act = typeof(Rower).GetNestedType("Act", Own);
             float t = 0;
-            void Row(float seconds) { for (float s = 0; s < seconds; s += Dt) { Set(rower, "t", t += Dt); boat.Tick(Dt); Call(rower, Of<object>(rower, "act").ToString() switch { "Walk" => "Haul", "Push" => "Push", _ => "Climb" }, Dt); Chore(rower, Dt); } }
+            void Row(float seconds) { for (float s = 0; s < seconds; s += Dt) { Set(rower, "t", t += Dt); boat.Tick(Dt); Call(rower, Of<object>(rower, "act").ToString() switch { "Walk" => "Haul", "Push" => "Push", _ => "Climb" }, Dt); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Chore(rower, Dt); } }
             Look("배 밀기", () =>
             {
                 player.transform.position = boat.home.position + (player.transform.position - boat.home.position).normalized * 2; Call(rower, "Approach"); Row(1);
                 Set(rower, "act", Enum.Parse(act, "Push")); t = 0; Row(0.8f);
             });
+            if (steps) for (int i = 0; i < 2; i++) Look("배 밀기 (이어서)", () => Row(0.8f));
             Look("배에 오르기", () => { Call(rower, "Board"); t = 0; Row(1); });
         });
         Run(() =>
@@ -425,12 +444,32 @@ public static partial class HandsCheck
             Set(anchor, "rower", rower);
             for (int i = 0; i < 60; i++) { boat.Tick(Dt); Call(rower, "Sit", Dt); hands.Draw(Dt); }
             cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
-            Look("닻 내리기 (0.2초 뒤)", () => { anchor.Drop(); for (int i = 0; i < 12; i++) { boat.Tick(Dt); anchor.Tick(Dt, default); hands.Draw(Dt); } });
+            anchor.Begin(camper);
+            void Hold(float seconds) { for (float s = 0; s < seconds - 1e-4f; s += Dt) { boat.Tick(Dt); Call(rower, "Sit", Dt); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Chore(anchor, Dt); } }
+            player.GetComponent<Walker>().Pitch = 20;
+            if (!steps) { Look("닻 내리기", () => { anchor.Use(null); Hold(1); }); }
+            else
+            {
+                for (int i = 0; i < 8; i++) { int k = i; Look($"닻 내리기 {(k + 1) * 0.25f:0.00}초", () => { if (k == 0) anchor.Use(null); Hold(0.25f); }); }
+                Hold(6);
+                for (int i = 0; i < 12; i++) { int k = i; Look($"닻 올리기 {(k + 1) * 0.3f:0.0}초", () => { if (k == 0) anchor.Use(null); Hold(0.3f); }); }
+            }
             typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
         });
+        Cairn(steps);
+    }
+
+    /// `Peak`: only the stone on the summit.
+    static void Peak() { Directory.CreateDirectory(folder); Cairn(true); }
+
+    static void Cairn(bool steps) =>
         Run(() =>
         {
             Away();
+            // As the builder puts it now; the saved world may still have it elsewhere.
+            Object.DestroyImmediate(Object.FindAnyObjectByType<SummitStone>());
+            WallBuilder.ground = GameObject.Find("Ground").GetComponent<Terrain>();
+            typeof(WallBuilder).GetMethod("Summit", Own).Invoke(null, new object[] { GameObject.Find("Ground").transform, player });
             var stone = Object.FindAnyObjectByType<SummitStone>();
             var side = Holds.Flat(stone.place.position - new Vector3(Sites.Summit.x, stone.place.position.y, Sites.Summit.y), Vector3.right);
             var at = stone.place.position + side * 0.75f; at.y = Ground(at) + 0.05f;
@@ -439,7 +478,7 @@ public static partial class HandsCheck
             cam.transform.localRotation = Quaternion.Euler(28, 0, 0);
             Call(player.GetComponent<Walker>(), "Awake"); Call(stone, "Start");
             stone.Begin();
-            Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
+            if (steps) for (int i = 0; i < 8; i++) Look($"정상에 돌 얹기 {(i + 1) * 0.4f:0.0}초", () => { for (int k = 0; k < 12; k++) stone.Lay(1 / 30f); });
+            else Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
         });
-    }
 }

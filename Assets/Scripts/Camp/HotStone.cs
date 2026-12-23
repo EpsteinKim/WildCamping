@@ -448,7 +448,7 @@ public class HotStone : Chore
         if (Mathf.Abs(wet - shownWet) < 0.01f) return;
         shownWet = wet;
         block.Clear();
-        block.SetColor(Colour, Color.Lerp(new Color(0.8f, 0.78f, 0.75f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
+        block.SetColor(Colour, Color.Lerp(new Color(0.88f, 0.76f, 0.63f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
         block.SetFloat(Smooth, Mathf.Lerp(0.22f, 0.74f, wet));
         foreach (var r in looks) r.SetPropertyBlock(block);
     }

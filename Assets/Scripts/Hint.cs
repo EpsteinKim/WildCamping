@@ -6,13 +6,25 @@ using UnityEngine;
 public class Hint : MonoBehaviour
 {
     static Hint self;
-    string note = "", offer = "", lesson = "", offered = "";
+    string note = "", offer = "", lesson = "", offered = "", waited; // waited: the key of the explanation on screen, when it came from the queue
     float noteAge = 99, offerAge = 99, offerFor, lessonAge = 99, lessonLife, covered, news, key, taught; // the last three: how much is seen of each
 
     const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5, Known = 6; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving, how far apart two come that answer nothing the player did, how long an offer goes before an explanation
     static float now, busyUntil, free; // free: a clock that stands still while the hands are full, so that no fight uses up the wait
-    /// The hands are full (a bite, a fight, a fish being lifted): call every frame it holds. Explanations that wait (Once) wait for it to end.
-    public static void Hold() => busyUntil = now + 0.25f;
+    /// The hands are full (a bite, a fight, a fish being lifted): call every frame it holds. Explanations that wait (Once) wait for it to end, and one of them on screen goes: it speaks of something else.
+    public static void Hold()
+    {
+        if (now >= busyUntil && self && self.waited != null) Over();
+        busyUntil = now + 0.25f;
+    }
+
+    /// What is being explained belongs to a moment that has passed: it fades out now. From the queue and gone before it could be read, it is kept for the next time.
+    public static void Over()
+    {
+        if (!self || !self.Reading) return;
+        if (self.waited != null && self.lessonAge < Early) told.Remove(self.waited);
+        self.lessonAge = self.lessonLife;
+    }
 
     static readonly Queue<(string key, string text, float since)> waiting = new();
     static List<string> told = new(); // the first-time words this journey has had, by key
@@ -26,7 +38,7 @@ public class Hint : MonoBehaviour
     public static void Say(string text) { Shown?.Invoke(text); Self.note = text; Self.noteAge = 0; Self.enabled = true; }
 
     /// Explains something now, for as long as it takes to read: a few seconds and a little more for every word.
-    public static void Explain(string text) { Shown?.Invoke(text); Self.lesson = text; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
+    public static void Explain(string text) { Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
 
@@ -59,9 +71,10 @@ public class Hint : MonoBehaviour
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
     public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, free)); Self.enabled = true; } }
 
-    /// What an explanation would teach has been done already: it is not given any more, nor shown late from the queue.
+    /// What an explanation would teach has been done already: it is not given any more, nor shown late from the queue, and goes from the screen.
     public static void Done(string key)
     {
+        if (self && self.waited == key) { Over(); self.waited = null; }
         First(key);
         int n = waiting.Count;
         for (int i = 0; i < n; i++) { var w = waiting.Dequeue(); if (w.key != key) waiting.Enqueue(w); }
@@ -100,7 +113,7 @@ public class Hint : MonoBehaviour
         Ease(ref taught, Lesson && lessonAge < lessonLife - 0.5f);
         void Ease(ref float shown, bool on) => shown = Mathf.MoveTowards(shown, on && Mathf.Max(news, key, taught) is var most && (most == 0 || most == shown) ? 1 : 0, dt * 5);
         // Waiting ones answer nothing just done: they keep apart from the news and from the explanation before, and wait while the hands are full.
-        if (noteAge > Apart && lessonAge > lessonLife + Apart && !busy && waiting.TryDequeue(out var next)) Explain(next.text);
+        if (noteAge > Apart && lessonAge > lessonLife + Apart && !busy && waiting.TryDequeue(out var next)) { Explain(next.text); waited = next.key; }
         if (noteAge > Stays && !Offers && !Reading && news + key + taught == 0 && waiting.Count == 0) enabled = false;
     }
 
@@ -124,15 +137,15 @@ public class Hint : MonoBehaviour
         void Say_(string text, float alpha)
         {
             if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
-            text = Controls.Words(text);
+            text = Controls.Signs(text);
             float size = high / 38;
-            int cut = Ink.Wide(text, size) > wide * 0.94f ? Middle(text) : 0;
+            int cut = Ink.LineWide(text, size) > wide * 0.94f ? Middle(text) : 0;
             if (cut > 0) { Row(text[..cut], -0.75f); Row(text[(cut + 1)..], 0.75f); } else Row(text, 0);
             void Row(string words, float down)
             {
                 var at = new Vector2(wide / 2, high * Line + down * size);
-                Ink.Back(at, Ink.Wide(words, size), size * 1.6f, alpha * 0.55f);
-                Ink.Text(words, at, size, new Color(1, 0.98f, 0.94f, alpha), 0.5f);
+                Ink.Back(at, Ink.LineWide(words, size), size * 1.6f, alpha * Ink.Behind);
+                Ink.Line(words, at, size, new Color(1, 0.98f, 0.94f, alpha), 0.5f);
             }
         }
     }
@@ -141,7 +154,8 @@ public class Hint : MonoBehaviour
     static int Middle(string text)
     {
         int best = 0;
-        for (int i = 1; i < text.Length - 1; i++) if (text[i] == ' ' && Mathf.Abs(i - text.Length / 2) < Mathf.Abs(best - text.Length / 2)) best = i;
+        bool key = false; // never within the name of one
+        for (int i = 1; i < text.Length - 1; i++) if ((key = text[i] == PadMap.Cap || key && text[i] != PadMap.Uncap) is false && text[i] == ' ' && Mathf.Abs(i - text.Length / 2) < Mathf.Abs(best - text.Length / 2)) best = i;
         return best;
     }
 }

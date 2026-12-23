@@ -71,8 +71,12 @@ public static class MirrorBuilder
         probe.enabled = false; // Mirror switches it on, or the first frames would draw it unasked
     }
 
+    /// The sky that lights and is mirrored is drawn anew every half second of play, and in a picture without playing no time passes: after Day.Show the water went on
+    /// mirroring the sky of the first hour, noon's at dusk, and the eye closed against it until hands and sleeves were black. Asked for before every cam.Render() it follows the hour, for the first camera of that picture only.
+    internal static void Fresh() => (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+
     /// What Mirror does when the game runs, for a picture taken without playing. Without it water mirrors the bare sky wherever the screen does not help:
-    /// under rain clouds brown, with a bright rim where the two meet. For one hour a run: after a change of hour all faces but the first keep the old sky.
+    /// under rain clouds brown, with a bright rim where the two meet.
     internal static void Take(Camera cam)
     {
         var eye = cam.transform.position;
@@ -85,17 +89,22 @@ public static class MirrorBuilder
             mirror.transform.position = eye + Vector3.down * 2 * high;
             var box = probe.influenceVolume;
             box.boxSize = new Vector3(box.boxSize.x, 2 * (high + Mirror.Above), box.boxSize.z);
-            probe.settingsRaw.timeSlicing = false;
             probe.enabled = true;
             probe.PrepareCulling();
             ReflectionProbe.UpdateCachedState(); // or culling still knows the box as it was saved
-            for (int i = 0; i < 10; i++)
+            var left = typeof(HDProbe).GetMethod("HasRemainingRenderSteps", own);
+            for (int i = 0, rounds = 0; i < 20; i++)
             {
-                (UnityEngine.Rendering.RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
-                if (i == 5) probe.RequestRenderNextUpdate();
-                // All this is one frame to HDRP, and it draws a probe only once in a frame.
+                if (i >= 1 && !(bool)left.Invoke(probe, null))
+                {
+                    if (++rounds > 2) break; // twice, as Mirror does after a leap: the first is lit by the sky of the hour before
+                    probe.RequestRenderNextUpdate();
+                }
+                Fresh(); // a face a picture, as in the game: it comes before the eye's own camera and gets the new sky
+                // All this is one frame to HDRP, and it draws a face only once in a frame.
                 typeof(HDProbe).GetField("m_LastStepFrameCount", own).SetValue(probe, -1);
                 cam.Render();
+                AsyncGPUReadback.WaitAllRequests(); // a face whose sky light has not come back from the GPU is drawn again and again
             }
         }
     }

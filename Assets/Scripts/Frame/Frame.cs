@@ -94,7 +94,7 @@ public class Frame : MonoBehaviour
         yield return null; // until every part has started
         if (camper) camper.Sat += down => { if (down) RestHere(); };
         if (scripted) yield break;
-        Save.Part("player", Give, Take);
+        Save.Part("player", Give, Take, s => { (s.at, s.camp) = (Land.At(s.at, ground), Land.At(s.camp, ground)); return s; });
         Hint.Register();
         if (anew)
         {

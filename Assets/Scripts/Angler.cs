@@ -222,7 +222,7 @@ public partial class Angler : MonoBehaviour
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
-        Save.Part("catches", () => Catch.Saved(Catches, Holding && !Kneeling).ToList(), list => Catches = Catch.Loaded(list ?? new(), Pressure.All).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; }), true); // older names, as the map now has them; after "pressure" (MakeTackle), which Loaded reads
+        Save.Part("catches", () => Catch.Saved(Catches, Holding && !Kneeling).ToList(), list => Catches = Catch.Loaded(list ?? new(), Pressure.All).ConvertAll(c => { c.where = c.where switch { "폭포 아래" => "폭포 밑", "잠긴 나무 만" => "잠긴 나무", _ => c.where }; return c; }), copy: true); // older names, as the map now has them; after "pressure" (MakeTackle), which Loaded reads
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
@@ -323,7 +323,7 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
-                (taken, hookedAt) = (Where(), Sim.FishPosition); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 눌러 감고, 세게 달아날 때는 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
+                (taken, hookedAt) = (Where(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 눌러 감고, 세게 달아날 때는 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 Netted();
                 CaughtKg = kg;
@@ -433,7 +433,10 @@ public partial class Angler : MonoBehaviour
             float power = load > 0.12f ? load / FullLoad : 0; // a click only flicks it out, for pools too small for a cast
             var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)));
+            // The long float rod (3.7 m) lets go a metre further out and higher than the old 2.6 m one: thrown as hard, the float went 1 to 1.5 m
+            // further; the throw is eased so each hold lands where it did (4.8, 16.6, 24.8, 29.7 m for 0.1, 0.4, 0.8, 1.3 s).
+            float longer = Way == Tackle.Float ? Mathf.Clamp((RodLength - 2.6f) / 1.1f, 0, 1) : 0;
+            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1) * Mathf.Lerp(1, power > 0 ? 0.945f + 0.02f * power : 0.6f, longer))); // a flick falls from higher still
             swingSpeed += 900 * Mathf.Max(power, 0.2f);
             if (thrown) { Threw?.Invoke(power); Hint.Done("cast"); } // a cast made needs no telling how
         }
@@ -701,7 +704,8 @@ public partial class Angler : MonoBehaviour
         float back = Mathf.Clamp01(-angle / 70), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
         var at = new Vector3(0.18f, -0.27f, 0.4f) + new Vector3(0.02f, 0.02f, -0.02f) * back + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         // The fly caster's hand goes 30 to 40 cm with the stroke, up beside the ear and back, and forward again (reference-rods.md).
-        if (Way == Tackle.Fly && cast != null) at += new Vector3(0, 0.2f, -0.26f) * cast.Reach;
+        // Elbow out and the hand beside and behind the eye: a caster looking ahead does not see hand or reel on the back cast.
+        if (Way == Tackle.Fly && cast != null) at += new Vector3(0.15f, 0.2f, -0.3f) * cast.Reach;
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
         var lean = Flying ? Vector3.zero : Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f);
         float Drift(float seed) => Mathf.PerlinNoise(clock * 0.45f, seed) - 0.5f;

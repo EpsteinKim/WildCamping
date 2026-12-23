@@ -57,7 +57,11 @@ public partial class Guide : MonoBehaviour
         Hint.Shown += Listen;
         if (TryGetComponent<Sleeper>(out var sleeper)) sleeper.FellAsleep += () => kept.slept = true;
         camper.Ate += _ => kept.ate = true;
-        Save.Part("guide", () => kept, k => { kept = k ?? new(); goal = default; });
+        Save.Part("guide", () => kept, k => { kept = k ?? new(); goal = default; }, k =>
+        {
+            if (k is { marked: true }) { var at = Land.At(new Vector3(k.x, 0, k.z), out _); (k.x, k.z) = (at.x, at.z); }
+            return k;
+        });
     }
 
     public void Begin()
@@ -483,21 +487,21 @@ public partial class Guide : MonoBehaviour
     {
         float text = high / 40;
         // What to do next, in the corner; what has just been done is struck off there first.
-        float quiet = Mathf.Lerp(0.55f, 1, calm), was = Mathf.Clamp01((ReadOut - tickAge) * 2), y = high * 0.055f, x = high * 0.045f;
+        float quiet = Mathf.Lerp(Angler.Catches.Count < Learnt ? 0.95f : 0.55f, 1, calm), was = Mathf.Clamp01((ReadOut - tickAge) * 2), y = high * 0.055f, x = high * 0.045f;
         string words = was > 0 ? ticked : goal.words;
         float fresh = was > 0 ? was : Mathf.Clamp01((tickAge - ReadOut) * 2);
         if (words != null)
         {
             float w = Ink.Wide(words, text);
-            Ink.Back(new Vector2(x + (w + text) / 2, y), w + text * 1.4f, text * 1.7f, 0.62f * quiet * fresh);
+            Ink.Back(new Vector2(x + (w + text) / 2, y), w + text * 1.4f, text * 1.7f, Ink.Behind * quiet * fresh);
             Ink.Mark(was > 0 ? Ink.Icon.Tick : Ink.Icon.Diamond, new Vector2(x + text * 0.2f, y), text * (was > 0 ? 0.8f : 0.62f), Fade(Ink.Warm, quiet * fresh));
             Ink.Text(words, new Vector2(x + text, y), text, Fade(Ink.White, quiet * fresh * (was > 0 ? 0.75f : 1)));
-            // And with which key, smaller.
-            if (was <= 0 && Controls.Words(goal.keys) is { Length: > 0 } keys)
+            // And with which key, a little smaller.
+            if (was <= 0 && Controls.Signs(goal.keys) is { Length: > 0 } keys)
             {
-                float small = text * 0.78f, under = y + text * 1.6f;
-                Ink.Back(new Vector2(x + text + Ink.Wide(keys, small) / 2, under), Ink.Wide(keys, small), small * 1.7f, 0.55f * quiet * fresh);
-                Ink.Text(keys, new Vector2(x + text, under), small, Fade(Ink.Warm, quiet * fresh * 0.95f));
+                float small = text * 0.86f, under = y + text * 1.75f, w2 = Ink.LineWide(keys, small);
+                Ink.Back(new Vector2(x + text + w2 / 2, under), w2, small * 1.7f, Ink.Behind * quiet * fresh);
+                Ink.Line(keys, new Vector2(x + text, under), small, Fade(Ink.Warm, quiet * fresh));
             }
         }
         if (Level > 1) Strip(wide, high, calm);

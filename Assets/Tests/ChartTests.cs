@@ -70,4 +70,24 @@ public class ChartTests
         again.Restore(default); // a save from before there was a map
         Assert.That(again.Empty);
     }
+
+    [Test]
+    public void AMapOfTheFirstLandGoesWithIt()
+    {
+        var chart = new Chart();
+        chart.See(500, 500, 200, new List<int>());
+        chart.Note("폭포", true, "3일째 아침, 맑음");
+        for (int i = 0; i < 5; i++) chart.Walk(500 + i * 20, 500, 10 + i);
+        int known = chart.Land.Count();
+        var now = new Chart();
+        now.Restore(Chart.Moved(chart.Keep(), p => p / 2 + new Vector2(300, 0))); // half as large, around (550, 250)
+        Assert.That(now.Land.Count(), Is.InRange(known / 4, known / 2), "a quarter of the ground and its rim");
+        Assert.That(now.Knows(Cell(550, 250)) && now.Knows(Cell(630, 250)) && now.Knows(Cell(550, 170)), "no holes");
+        Assert.That(now.Knows(Cell(300, 250)), Is.False);
+        Assert.That(now.Visited("폭포") && now.Places[0].words == "3일째 아침, 맑음");
+        Assert.That(now.Way.Count, Is.EqualTo(chart.Way.Count));
+        Assert.That((now.Way[0].x, now.Way[0].z, now.Way[0].hours), Is.EqualTo((550f, 250f, 10d)));
+
+        static int Cell(float x, float z) => Mathf.FloorToInt((z + Chart.Half) / Chart.Cell) * Chart.Side + Mathf.FloorToInt((x + Chart.Half) / Chart.Cell);
+    }
 }

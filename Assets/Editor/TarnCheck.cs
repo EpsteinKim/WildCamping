@@ -12,7 +12,8 @@ public static class TarnCheck
     {
         var data = AssetDatabase.LoadAssetAtPath<TerrainData>("Assets/World/Ground.asset");
         Directory.CreateDirectory("Logs/tarn");
-        const int x0 = -1100, z0 = 1300, w = 1500, d = 748;
+        const int w = 1500, d = 748;
+        int x0 = -1100 + (int)Land.North.x, z0 = 1300 + (int)Land.North.y;
         float Y(float x, float z) => data.GetInterpolatedHeight(x / Landscape.Size + 0.5f, z / Landscape.Size + 0.5f) + Landscape.Bottom;
         var image = new Texture2D(w, d);
         var raw = new StringWriter();
@@ -47,6 +48,7 @@ public static class TarnCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         Vector3 On(float x, float z, float up = 1.65f) => new(x, ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y + up, z);
+        Vector3 First(float x, float z, float up = 1.65f) => On(x + Land.North.x, z + Land.North.y, up);
         Vector3 Over(float x, float z, float up) => new(Tarn.Centre.x + x, Tarn.Level + up, Tarn.Centre.y + z);
         Object.FindAnyObjectByType<Trees>().Spawn();
         Object.FindAnyObjectByType<Tarn>().water.enabled = true; // it does that itself when the game runs
@@ -85,16 +87,16 @@ public static class TarnCheck
             {
                 "summit" => (Beside(), Over(0, 0, 0), 60f),
                 "above" => (Over(95, -75, 70), Over(0, 0, 0), 60),
-                "path" => (On(-236, 1814), Over(10, 0, 0), 70),
+                "path" => (First(-236, 1814), Over(10, 0, 0), 70),
                 _ when name.StartsWith("rod") => (Water(), Over(-30, 18, 12), 65),
                 _ when name.StartsWith("wall") => (Water(), Over(6, 34, 24), 65),
                 "outlet" => (Water(), Over(-60, -30, 4), 65),
                 "fish" => (On(camp.x, camp.y), On(camp.x, camp.y + 1), 34),
-                "turn" => (On(-168, 1796), On(-161, 1845, 0.5f), 70),
-                "start" => (On(-102.6f, 1843.6f), On(-112, 1848, 0.3f), 75),
-                "leaving" => (On(-114.5f, 1836.8f), On(-107, 1845.5f, 0.3f), 75),
+                "turn" => (First(-168, 1796), First(-161, 1845, 0.5f), 70),
+                "start" => (First(-102.6f, 1843.6f), First(-112, 1848, 0.3f), 75),
+                "leaving" => (First(-114.5f, 1836.8f), First(-107, 1845.5f, 0.3f), 75),
                 "valley" => (Over(34, 14, 2.2f), Over(-30, -40, -3), 75),
-                "below" => (On(-340, 1500), Over(0, -25, 0), 50),
+                "below" => (First(-340, 1500), Over(0, -25, 0), 50),
                 "west" => (Over(-110, -60, 40), Over(20, 0, 5), 60),
                 "camp" => (On(camp.x, camp.y), Over(-12, 8, -1), 70),
                 "shore" => (On(Tarn.Centre.x + 28, Tarn.Centre.y - 20), Over(8, -6, -1.5f), 65),
@@ -126,7 +128,7 @@ public static class TarnCheck
         var player = GameObject.Find("Player").transform;
         var body = player.GetComponent<CharacterController>();
         var crags = Object.FindAnyObjectByType<Crags>();
-        var line = new List<Vector2> { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-116.4f, 1835.7f) };
+        var line = new List<Vector2> { new(-112, 1811), new(-109.7f, 1817.7f), new(-112, 1822), new(-115.1f, 1828.5f), new(-117.1f, 1833.6f), new(-116.4f, 1835.7f) }.ConvertAll(p => p + Land.North);
         line.AddRange(Tarn.Curve());
         foreach (bool back in new[] { false, true })
         {
@@ -172,8 +174,8 @@ public static class TarnCheck
         TarnBuilder.Again();
         Walk();
         var land = GameObject.Find("Ground").GetComponent<Terrain>();
-        for (int z = 1826; z >= 1772; z -= 2)
-            Debug.Log($"TARN MAP {z} " + string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, 22), i => $"{land.SampleHeight(new Vector3(-336 + i * 2, 0, z)) + Landscape.Bottom - Tarn.Level,4:0}")));
+        for (int z = 1826 + (int)Land.North.y; z >= 1772 + (int)Land.North.y; z -= 2)
+            Debug.Log($"TARN MAP {z} " + string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, 22), i => $"{land.SampleHeight(new Vector3(Land.North.x - 336 + i * 2, 0, z)) + Landscape.Bottom - Tarn.Level,4:0}")));
         Shoot(File.ReadAllText("Logs/tarn/shots.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries));
         Debug.Log("TARN ROUND DONE");
     }

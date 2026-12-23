@@ -298,7 +298,7 @@ public static class TreeCheck
         var reach = volume.profile.Add<HDShadowSettings>();
         reach.maxShadowDistance.Override(900);
         reach.cascadeShadowSplitCount.Override(Settings.Cascades);
-        var at = new Vector3(-1564, 0, -39);
+        var at = new Vector3(-406, 0, 88);
         cam.transform.SetPositionAndRotation(new Vector3(at.x, ground.SampleHeight(at) + Landscape.Bottom + 1.65f, at.z), Quaternion.Euler(4, 90, 0));
         trees.Spawn();
         var firs = trees.GetComponentsInChildren<LODGroup>().Where(g => g.lodCount == 4).ToArray();

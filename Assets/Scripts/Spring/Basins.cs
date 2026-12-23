@@ -13,13 +13,13 @@ public static class Basins
     }
 
     /// Down the slope, towards the lake, and across it.
-    public static readonly Vector2 Centre = new(1020, -1166), Down = new(-0.62f, 0.7846f), Across = new(0.7846f, 0.62f);
-    const float Slope = 0.5f, Middle = 389.5f; // of the shoulder before the spring built on it
+    public static readonly Vector2 Centre = new Vector2(1020, -1166) + Land.Warm, Down = new(-0.62f, 0.7846f), Across = new(0.7846f, 0.62f);
+    const float Slope = 0.5f, Middle = 389.5f + Land.WarmLift; // of the shoulder before the spring built on it
 
     public static Vector2 Place(float across, float down) => Centre + Across * across + Down * down;
 
     /// The one that bathers sit in, the spring above it, and the last one below.
-    public static readonly Pool Main = new(Centre, 389.9f, 3.3f, 2.35f, 0.86f, 0.4f), Source = new(Place(1.9f, -4.7f), 391.2f, 1.7f, 1.25f, 0.6f, 2.1f), Last = new(Place(-1.5f, 4.9f), 388.05f, 2.1f, 1.55f, 0.45f, 4.3f);
+    public static readonly Pool Main = new(Centre, 389.9f + Land.WarmLift, 3.3f, 2.35f, 0.86f, 0.4f), Source = new(Place(1.9f, -4.7f), 391.2f + Land.WarmLift, 1.7f, 1.25f, 0.6f, 2.1f), Last = new(Place(-1.5f, 4.9f), 388.05f + Land.WarmLift, 2.1f, 1.55f, 0.45f, 4.3f);
     public static readonly Pool[] All = { Last, Main, Source };
     /// Where water leaves the last one, down among the stones.
     static readonly Vector2 Gone = Place(-3.6f, 14);
@@ -30,6 +30,8 @@ public static class Basins
     public static float Facing => Mathf.Atan2(Down.x, Down.y) * Mathf.Rad2Deg;
 
     public static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
+    /// The same small shapes as on the first land.
+    static float Rough(Vector2 p, float wide, float along = 0) => Noise((p.x - Land.Warm.x) / wide + along, (p.y - Land.Warm.y) / wide);
     public static float Noise(float x, float y) => Mathf.PerlinNoise(x + 531.7f, y + 1377.9f);
 
     /// Metres from the water's edge, negative in the water.
@@ -94,7 +96,7 @@ public static class Basins
     public static float Ground(Vector2 p, float natural)
     {
         float away = (p - Centre).magnitude, plane = Middle + Vector2.Dot(p - Centre, Down) * -Slope;
-        plane += (Noise(p.x / 3.1f, p.y / 3.1f) - 0.5f) * 0.9f + (Noise(p.x / 1.1f, p.y / 1.1f) - 0.5f) * 0.22f;
+        plane += (Rough(p, 3.1f) - 0.5f) * 0.9f + (Rough(p, 1.1f) - 0.5f) * 0.22f;
         // The lie of the land is kept further up and to the sides; down the slope one has to see over it.
         float y = Mathf.Lerp(plane, natural, Ease(8, 19, away));
         float run = Runs(p, out int which, out _);
@@ -102,14 +104,14 @@ public static class Basins
         foreach (var k in All)
         {
             // Mineral rims that the water has built up itself, sagging outwards in steps.
-            float out_ = Out(k, p), rim = 0.22f + 0.3f * Noise(p.x / 0.9f + k.Seed, p.y / 0.9f), wall = k.Level - 0.03f + (0.08f + 0.07f * Noise(p.x / 0.5f, p.y / 0.5f)) * Ease(0, 0.28f, out_) - 0.085f * Lip(k, p) - Mathf.Max(0, out_ - rim) * (out_ < 1.6f ? 1.5f : 1.1f);
+            float out_ = Out(k, p), rim = 0.22f + 0.3f * Rough(p, 0.9f, k.Seed), wall = k.Level - 0.03f + (0.08f + 0.07f * Rough(p, 0.5f)) * Ease(0, 0.28f, out_) - 0.085f * Lip(k, p) - Mathf.Max(0, out_ - rim) * (out_ < 1.6f ? 1.5f : 1.1f);
             if (out_ > 0) y = Mathf.Max(y, wall);
         }
         // Steps on the apron below the rims.
         float apron = Apron(p);
         if (apron > 0)
         {
-            float tall = 0.26f, s = (y + (Noise(p.x / 1.4f + 60, p.y / 1.4f) - 0.5f) * 0.3f) / tall, f = s - Mathf.Floor(s);
+            float tall = 0.26f, s = (y + (Rough(p, 1.4f, 60) - 0.5f) * 0.3f) / tall, f = s - Mathf.Floor(s);
             y += (Ease(0.45f, 1, f) - f) * tall * 0.8f * apron;
         }
         foreach (var k in All)
@@ -138,9 +140,9 @@ public static class Basins
         if (k.Level == Main.Level)
         {
             // The stone to sit on.
-            deep = Mathf.Lerp(0.43f, full * Ease(0, -1.25f, out_), Ease(0.3f, 0.75f, (p - Seat).magnitude / (1 + 0.3f * Noise(p.x * 2, p.y * 2))));
+            deep = Mathf.Lerp(0.43f, full * Ease(0, -1.25f, out_), Ease(0.3f, 0.75f, (p - Seat).magnitude / (1 + 0.3f * Rough(p, 0.5f))));
         }
-        return deep + (Noise(p.x / 0.45f, p.y / 0.45f) - 0.5f) * 0.09f * Ease(0, -0.4f, out_);
+        return deep + (Rough(p, 0.45f) - 0.5f) * 0.09f * Ease(0, -0.4f, out_);
     }
 
     /// 0 to 1: below the rims, where the water has run at one time or another and left its stone.
@@ -150,7 +152,7 @@ public static class Basins
         foreach (var k in All)
         {
             float out_ = Out(k, p), lie = Vector2.Dot((p - k.At).normalized, Down);
-            if (out_ > 0) below = Mathf.Max(below, Ease(-0.35f, 0.5f, lie) * Ease(k.Level == Last.Level ? 5.5f : 3, 0.3f, out_ + 1.6f * Noise(p.x / 1.7f, p.y / 1.7f)));
+            if (out_ > 0) below = Mathf.Max(below, Ease(-0.35f, 0.5f, lie) * Ease(k.Level == Last.Level ? 5.5f : 3, 0.3f, out_ + 1.6f * Rough(p, 1.7f)));
         }
         return below;
     }
@@ -180,7 +182,7 @@ public static class Basins
         if (away > Rock) return natural;
         float y = Mathf.Lerp(Basins.Ground(p, natural), natural, Ease(7.5f, 10.5f, away)), off = Out(p);
         // Broken surface, smoother where mineral lies on it and in the water.
-        y += ((Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.2f + (Noise(p.x / 0.21f, p.y / 0.21f) - 0.5f) * 0.07f) * Mathf.Lerp(0.25f, 1, Ease(0.4f, 2, off)) * Ease(0, 0.5f, Mathf.Abs(off) + 0.15f);
+        y += ((Rough(p, 0.55f) - 0.5f) * 0.2f + (Rough(p, 0.21f) - 0.5f) * 0.07f) * Mathf.Lerp(0.25f, 1, Ease(0.4f, 2, off)) * Ease(0, 0.5f, Mathf.Abs(off) + 0.15f);
         return y - 0.25f * Ease(11.4f, Rock, away);
     }
 

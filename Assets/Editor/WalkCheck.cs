@@ -4,6 +4,8 @@ using System.Linq;
 using System.Reflection;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// The first ten minutes as a newcomer has them, played over the saved lake by the game's own Angler, Camper, Guide and Hint without play mode: a picture, the words and the seconds of every step, in Logs/walk/NN/.
@@ -111,6 +113,8 @@ public static class WalkCheck
         cam.targetTexture = rt;
         guide.Outline(all);
         guide.glow.enabled = Glow.Tick(1);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
+        MirrorBuilder.Take(cam);
         BodyCheck.Render(cam, 10);
         RenderTexture.active = rt;
         Ink.Begin(W, H);
@@ -120,12 +124,55 @@ public static class WalkCheck
         var image = new Texture2D(W, H, TextureFormat.RGB24, false);
         image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
+        Contrast(name, "key", image, H * 0.09f, H * 0.055f + H / 40f * 1.75f, H / 40f, H / 40f);
+        Contrast(name, "line", image, W / 2 - H * 0.2f, H * Hint.Line, H * 0.4f, H / 38f);
         Object.DestroyImmediate(image);
         RenderTexture.active = null;
         cam.targetTexture = null;
         rt.Release();
         Glow.Clear();
         Said(name);
+    }
+
+    /// The words (the lightest fiftieth) against what lies behind them (the middle, and the lighter quarter) in a band of the picture.
+    static void Contrast(string name, string what, Texture2D image, float x, float y, float wide, float high)
+    {
+        if (what == "key") wide = H * 0.3f;
+        var light = image.GetPixels((int)x, (int)(H - y - high / 2), (int)wide, (int)high).Select(c => c.linear).Select(c => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b).OrderBy(v => v).ToArray();
+        float At(float share) => light[(int)(share * (light.Length - 1))] + 0.05f;
+        Debug.Log($"WALK contrast {name} {what}: {At(0.98f) / At(0.5f):0.0} to 1, against the lighter parts {At(0.98f) / At(0.7f):0.0}");
+    }
+
+    /// The words where they are hardest to read: how to cast, with the mouse and with a pad; in a run before the low sun, on gravel at noon, at dusk, by night.
+    public static void Read()
+    {
+        Begin(Day.Start);
+        Shore();
+        Shot("50-cast");
+        var pad = typeof(Controls).GetField("padLast", BindingFlags.NonPublic | BindingFlags.Static);
+        pad.SetValue(null, true);
+        Shot("51-cast-pad");
+        pad.SetValue(null, false);
+        Cast();
+        Play(3);
+        angler.Meet(Species.Of("무지개송어"), 2.2f, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Press(); }
+        Play(1);
+        angler.Reel = true;
+        Until(() => angler.Sim.Worn > 0.6f || angler.Sim.Fish != FishState.Hooked, 60); Shot("52-sings");
+        angler.Reel = false;
+        void At(string name, float hour, float down)
+        {
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            walker.Pitch = down;
+            Hint.Explain("걸렸다! 오른쪽 버튼을 눌러 감고, 세게 달아날 때는 손을 떼세요");
+            Play(1);
+            Shot(name);
+        }
+        At("53-noon", 12.5f, 25);
+        At("55-dusk", 19.4f, 0);
+        At("56-night", 22.5f, 10);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
     static void Said(string name)

@@ -51,22 +51,38 @@ public partial class Guide
                 if (stroke.Count > 0) { float far = (p - stroke[^1]).magnitude; if (far > left) p = Vector2.Lerp(stroke[^1], p, left / far); left -= far; }
                 stroke.Add(p);
             }
+            // With the rod pointed at the fish the line runs along it: then the stroke stands off to the left, over the water, for the rod leans up from the right.
+            if (stroke.Count > 1 && OnScreen(angler.Rod.position, wide, high) is { } butt)
+            {
+                Vector2 way = stroke[^1] - stroke[0], along = butt - stroke[0], off = new Vector2(-along.y, along.x).normalized;
+                off *= (off.x > 0 ? -1 : 1) * high / 45 * Mathf.InverseLerp(16, 7, Vector2.Angle(way, along));
+                for (int i = 0; i < stroke.Count; i++) stroke[i] += off;
+            }
             bool loose = limp > 0.15f; // not in every small jerk
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);
+            // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
+            if ((sung ? "손을 떼세요" : warned ? "감으세요" : null) is { } act && stroke.Count > 0)
+            {
+                float tall = high / 32, w = Ink.Wide(act, tall);
+                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall, tall * 5, high * 0.7f));
+                Ink.Back(by - new Vector2(w / 2, 0), w, tall * 1.6f, Ink.Behind * sign);
+                Ink.Text(act, by, tall, Fade(Ink.White, sign), 1);
+                taken.Add(new Rect(by.x - w, by.y - tall, w, tall * 2));
+            }
         }
         if (Level < 2 || Angler.Catches.Count >= Learnt || angler.Way != Tackle.Float || !angler.isActiveAndEnabled || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
         bool now = sim.Fish == FishState.Taking;
         if (OnScreen(sim.Ledger ? sim.Line[0] : sim.FloatPosition, wide, high) is not { } at) return;
-        float size = high / (now ? 10 : 12), text = high / 42;
+        float size = high / (now ? 10 : 12), text = high / 36;
         // Thin and wide: it is the float that one has to learn to look at.
         stroke.Clear();
         for (int i = 0; i <= 32; i++) stroke.Add(at + size / 2 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
         Ink.Stroke(stroke, high / (now ? 330 : 500), Fade(now ? Ink.Warm : Ink.White, now ? 1 : 0.6f));
-        string words = now ? Controls.Words("지금! 왼쪽 버튼") : "아직 기다리기";
+        string words = now ? Controls.Signs("지금! 왼쪽 버튼") : "아직 기다리기";
         var over = at + new Vector2(0, -size / 2 - text);
-        Ink.Back(over, Ink.Wide(words, text), text * 1.6f, 0.5f);
-        Ink.Text(words, over, text, now ? Ink.Warm : Ink.White, 0.5f);
+        Ink.Back(over, Ink.LineWide(words, text), text * 1.6f, Ink.Behind);
+        Ink.Line(words, over, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
     static readonly Color Alarm = new(1, 0.32f, 0.2f);

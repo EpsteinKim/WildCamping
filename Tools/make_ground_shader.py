@@ -27,6 +27,7 @@ src = src.replace('    Properties\n    {', '''    Properties
         [NoScaleOffset] _GroundMoss("Moss", 2D) = "gray" {}
         [NoScaleOffset] _GroundShape("Openness", 2D) = "white" {}
         [NoScaleOffset] _GroundCrag("Cliff from afar", 2D) = "gray" {}
+        [NoScaleOffset] _GroundScree("Broken stones", 2D) = "gray" {}
         _Canopy("Trees painted on", Float) = 0
         _Pond("Pond: x, z, reach, level", Vector) = (0, 0, 0, 0)
         _Tarn("Tarn: x, z, reach, level", Vector) = (0, 0, 0, 0)''', 1)

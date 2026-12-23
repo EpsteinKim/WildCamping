@@ -3,6 +3,7 @@
 
 // xy: direction on the ground, z: speed in m/s, w: metres to add to speed * time for the distance gusts have travelled. Set by Wind.cs.
 float4 _Wind;
+#include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
 
@@ -61,6 +62,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 away = here.xz - _Walker.xz;
     float apart = length(away), near = saturate(1 - apart / 0.7) * step(abs(root.y - _Walker.y), 1.5);
     push.xz += away / max(apart, 0.05) * near * near * 1.6;
+    push.xz += arm.xz / (length(arm.xz) + 0.05) * 0.35 * _Wetness; // heavy with rain the blades hang outwards
     push *= _Thickness < 0.8; // needles, moss and fallen wood lie still
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
@@ -94,7 +96,6 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 }
 
 #include "Assets/Shaders/SkyShare.hlsl"
-#include "Assets/Shaders/Rain.hlsl"
 void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
     float3 was = max(surfaceData.baseColor, 0.002);
@@ -112,7 +113,8 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
-    tone *= 1 - 0.3 * _Wetness; // rained on, grass goes darker as the ground does
+    tone *= 1 - 0.25 * _Wetness; // rained on, grass goes darker as the ground does, and shines
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.55, _Wetness);
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
     }

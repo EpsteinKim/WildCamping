@@ -471,7 +471,7 @@ public static class StreamBuilder
             var water = Put(part, "water", Water(run, from, to, 0.5f, 31).Save(key + "_water"), waterSkin, false);
             var midWater = Put(part, "mid water", Water(run, from, to, 1, 11).Save(key + "_water_mid"), waterSkin, false);
             var farBed = Put(part, "far bed", Bed(run, from, to, 4, 9).Save(key + "_bed_far"), bedSkin, false);
-            var farWater = Put(part, "far water", Water(run, from, to, run[to].fan > 0.5f ? 1.5f : 3, run[to].fan > 0.5f ? 7 : 4).Save(key + "_water_far"), waterSkin, false);
+            var farWater = Put(part, "far water", Water(run, from, to, run[to].fan > 0.5f ? 1.5f : run == Brook.Up ? 2 : 3, run[to].fan > 0.5f ? 7 : run == Brook.Up ? 9 : 4).Save(key + "_water_far"), waterSkin, false);
             // White water on a steep slope is seen from the lake, a quiet reach only from its banks.
             float steep = (run[from].level - run[to].level) / (run[to].s - run[from].s);
             Levels(part, (0.8f, new[] { near, water }), (0.28f, new[] { near, midWater }), (steep > 0.2f || run[to].fan > 0.5f ? 0.012f : 0.06f, new[] { farBed, farWater }));
@@ -606,14 +606,14 @@ public static class StreamBuilder
                 // Down the face above the fall it wanders in its bed, here a thread and there a veil: from the camp it was a ribbon cut with scissors.
                 if (!lower)
                 {
-                    float lip = Ease(12, 2, run[^1].s - k.s), side = (off / k.half - (Noise(k.s / 11, 3) - 0.5f) * 1.1f * (1 - lip)) / Mathf.Lerp(Mathf.Lerp(0.3f, 0.95f, Noise(k.s / 7, 9)), 1, lip); // at the lip it is where the fall is
-                    own *= Mathf.Clamp01(1.3f - side * side) * Mathf.Lerp(0.6f, 1.1f, Noise(k.s / 4.5f, 21));
+                    float lip = Ease(12, 2, run[^1].s - k.s), side = (off / k.half - (Noise(k.s / 11, 3) - 0.5f) * 1.1f * (1 - lip)) / Mathf.Lerp(Mathf.Lerp(0.2f, 0.62f, Noise(k.s / 7, 9)), 1, lip); // at the lip it is where the fall is
+                    own *= Mathf.Clamp01(1.3f - side * side) * Mathf.Lerp(0.6f, 1.1f, Noise(k.s / 4.5f, 21)) * Mathf.Max(lip, Ease(0.33f, 0.5f, Noise(k.s / 5.5f, 40))); // here and there it is lost behind rock
                 }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
                 float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.2f;
                 // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
                 riffle = Mathf.Max(riffle, k.fan * calm * Mathf.Sqrt(mid) * 1.1f * Ease(0.25f, 0.46f, Noise(off * 0.7f + 11, k.s * 0.33f) * 0.7f + Noise(off * 2.1f, k.s * 1.3f + 5) * 0.3f));
-                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f, riffle)), 0.45f * Seam(p, k.level), ends));
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f * Ease(0.38f, 0.62f, mid), riffle)), 0.45f * Seam(p, k.level), ends));
             }
         }
         s.Weave(0, rows, across);
@@ -656,7 +656,7 @@ public static class StreamBuilder
                     s.normals.Add(Vector3.up);
                     s.tangents.Add(new Vector4(away.x, 0, away.y, 1));
                     s.uvs.Add(new Vector2(a * 24f / around, from));
-                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(6.2f, 3.4f, from), 0.75f * Ease(9.5f, 3.5f, from));
+                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(7.6f, 3.6f, from), 0.75f * Ease(9.5f, 3.5f, from));
                     // Towards the outflow it draws together and the sheet of the stream takes over.
                     s.colours.Add(new Color(speed / 5, white, 1, 1));
                 }
@@ -767,6 +767,7 @@ public static class StreamBuilder
 
         // Three blocks of the wall's own stand where the water comes down and part it (Tools/make_fall_wall.py).
         foreach (var (right, out_, size) in new[] { (1.5f, 4.9f, 0.9f), (-1.1f, 5.4f, 0.8f), (-2.6f, 4.3f, 0.9f) }) stones.Add((Brook.Place(right, out_), size));
+        foreach (var (_, right, front, top, wide, _) in Perched) if (top > 30) stones.Add((Brook.Place(right, front - wide / 2), wide / 2));
 
         // Loose bars lie across every riffle: that is what its water breaks on. A fourth of the stones only just stays under. With numbers of their own, or everything else would come to lie elsewhere.
         var before = rng;
@@ -984,6 +985,13 @@ public static class StreamBuilder
         return new Color(0, edge, wet, moss);
     }
 
+    /// Stones that part the water at the lip, and those it strikes on the step a good third of the way down. Kind of rock, metres right of the fall, how far out its front stands, its top over the pool, width, turn.
+    static readonly (int kind, float right, float front, float top, float wide, float turned)[] Perched =
+    {
+        (6, -1.35f, 2.3f, 34.4f, 1.3f, 40), (2, 0.85f, 2.35f, 34.3f, 1.1f, 130), (9, 2.75f, 2.2f, 34.5f, 1.7f, 250),
+        (12, -0.9f, 3.5f, 20.7f, 3.6f, 20), (4, -2.6f, 3, 20.4f, 2.2f, 200),
+    };
+
     /// Nine faces of rock as large as houses and the blocks below them (Tools/make_fall_wall.py), in the place they were made for: x right of the fall, y over the pool, z out from the wall.
     static Mesh Scans(int level)
     {
@@ -1007,9 +1015,30 @@ public static class StreamBuilder
         float outward = 0;
         for (int i = 0; i < t.Length; i += 3) outward += Vector3.Dot(new Vector3(Brook.Face.x, 0, Brook.Face.y), Vector3.Cross(s.points[t[i + 1]] - s.points[t[i]], s.points[t[i + 2]] - s.points[t[i]]));
         s.faces.AddRange(outward < 0 ? t.Reverse() : t);
+        var edges = marks.Select(m => m.g).ToList();
+        foreach (var (kind, right, front, top, wide, turned) in Perched)
+        {
+            var rock = AssetDatabase.LoadAssetAtPath<GameObject>(Cover + $"rock_{kind}.fbx").GetComponentsInChildren<MeshFilter>().First(f => f.name[^1] == (level == 0 ? '1' : '2'));
+            // Laid along the wall: x right, y up, z out.
+            var m = Matrix4x4.Rotate(Quaternion.Euler(6, turned, -5)) * Matrix4x4.TRS(Vector3.zero, rock.transform.rotation, rock.transform.lossyScale);
+            var points = rock.sharedMesh.vertices.Select(v => m.MultiplyPoint3x4(v)).ToArray();
+            float size = wide / (points.Max(v => v.x) - points.Min(v => v.x)), ahead = points.Max(v => v.z) * size, high = points.Max(v => v.y) * size, middle = (points.Max(v => v.x) + points.Min(v => v.x)) / 2 * size;
+            int first = s.points.Count;
+            foreach (var v in points)
+            {
+                var p = Brook.Place(right + v.x * size - middle, front + v.z * size - ahead);
+                s.points.Add(new Vector3(p.x, Brook.Floor + top + v.y * size - high, p.y));
+                s.uvs.Add(new Vector2(right + v.x * size, top + v.y * size) / 5);
+                s.colours.Add(default);
+                edges.Add(0.6f);
+            }
+            var f = rock.sharedMesh.triangles;
+            bool mirrored = m.determinant * Vector3.Dot(Vector3.Cross(new Vector3(Brook.Right.x, 0, Brook.Right.y), Vector3.up), new Vector3(Brook.Face.x, 0, Brook.Face.y)) < 0;
+            for (int i = 0; i < f.Length; i += 3) { s.faces.Add(first + f[i]); s.faces.Add(first + f[i + (mirrored ? 2 : 1)]); s.faces.Add(first + f[i + (mirrored ? 1 : 2)]); }
+        }
         var mesh = s.Save("fall_scans_" + level);
         var normals = mesh.normals;
-        mesh.colors = s.points.Select((p, i) => Damp(p, normals[i], marks[i].g)).ToArray();
+        mesh.colors = s.points.Select((p, i) => Damp(p, normals[i], edges[i])).ToArray();
         mesh.Optimize();
         var box = mesh.bounds;
         Debug.Log($"STREAM scanned rock at the fall, level {level}: {t.Length / 3} triangles, {box.size}, middle {Brook.Local(new Vector2(box.center.x, box.center.z))}");
@@ -1070,36 +1099,44 @@ public static class StreamBuilder
         var s = new Shape();
         var more = new List<Vector4>(); var uvs = new List<Vector4>();
         int index = 0;
-        void Fall(float side, float back, float wide, float grow, float speed, float lean, float thick, float first, float last, bool band, float pull = 4.6f)
+        // `kick`: it strikes the slab and jumps so many metres out from there, `aside` to the right; 0: it falls past.
+        void Fall(float side, float back, float wide, float grow, float speed, float lean, float thick, float first, float last, bool band, float pull = 4.6f, float kick = 0, float aside = 0)
         {
-            if (last < 0) last = Mathf.Sqrt((Brook.Lip + 0.1f - Brook.Floor + 0.4f) / pull);
+            const float after = 0.5f; // what is left of its fall, m/s
+            float all = Brook.Lip + 0.1f - Brook.Floor + 0.4f, hit = kick > 0 ? Mathf.Sqrt(Stream.Strike / pull) : 99;
+            if (last < 0) last = kick > 0 ? hit + (Mathf.Sqrt(after * after + 4 * pull * (all - Stream.Strike)) - after) / (2 * pull) : Mathf.Sqrt(all / pull);
             int from = s.points.Count, n = band ? 2 : across;
             float brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f;
-            for (int j = 0; j < rows; j++)
+            var times = Enumerable.Range(0, rows).Select(j => Mathf.Lerp(first, last, Mathf.Pow(j / (rows - 1f), band ? 1 : 0.8f))).ToArray();
+            if (hit < last) times[System.Array.FindIndex(times, t => t >= hit)] = hit; // the bend is sharp
+            foreach (float t in times)
                 for (int i = 0; i < n; i++)
                 {
-                    float k = i / (n - 1f) * 2 - 1, t = Mathf.Lerp(first, last, Mathf.Pow(j / (rows - 1f), band ? 1 : 0.8f)), spread = wide * (1 + grow * t);
-                    var p = Brook.Place(side + lean * t * t + (band ? 0 : k * spread), Brook.LipOut - 0.35f + speed * t - back * (band ? Mathf.Min(1, t) : 1) + (band ? 0 : (1 - k * k) * 0.22f * (0.6f + t)));
-                    s.points.Add(new Vector3(p.x, brim - pull * t * t, p.y));
+                    float k = i / (n - 1f) * 2 - 1, spread = wide * (1 + grow * t), low = Mathf.Min(t, hit), on = t - low, flown = 1 - Mathf.Exp(-2.5f * on);
+                    var p = Brook.Place(side + lean * low * low + aside * flown + (band ? 0 : k * spread), Brook.LipOut - 0.35f + speed * low + kick * flown - back * (band ? Mathf.Min(1, low) : 1) + (band ? 0 : (1 - k * k) * 0.22f * (0.6f + t)));
+                    s.points.Add(new Vector3(p.x, brim - pull * low * low - after * on - pull * on * on, p.y));
                     s.normals.Add(Vector3.up);
                     s.colours.Add(Color.white);
                     s.uvs.Add(default);
                     uvs.Add(new Vector4(band ? 0 : side + k * spread, t, k, band ? spread : 0));
-                    more.Add(new Vector4(index * 0.37f + 0.1f, thick, 0, pull));
+                    // The shader takes its speed for twice the last number times t.
+                    more.Add(new Vector4(index * 0.37f + 0.1f, thick, 0, on > 0 ? (after / 2 + pull * on) / t : pull));
                 }
             s.Weave(from, rows, n);
             index++;
         }
-        Fall(0, 0.12f, 2, 0.08f, 0.9f, 0, 1, 0, 1.4f, false);
-        Fall(0.3f, -0.02f, 1.7f, 0.1f, 1.1f, 0.01f, 1, 0, 1.4f, false);
-        Fall(0, 0.2f, 1.5f, 0.35f, 0.8f, 0, 0.34f, 0.3f, -1, true);
-        // One great strand, a lesser one on either side with rock between, and at both edges a thin veil that the air holds back until it is only drops.
-        foreach (var (side, back, wide, speed, thick, pull) in new[]
+        // Two stones part it at the lip (Perched): most goes over between them, a third on one side, a trickle on the other.
+        Fall(-0.25f, 0.12f, 0.75f, 0.08f, 0.55f, -0.04f, 1, 0, 1.4f, false);
+        Fall(1.55f, 0, 0.42f, 0.1f, 0.95f, 0.01f, 1, 0, 1.4f, false);
+        Fall(-1.95f, 0.1f, 0.25f, 0.1f, 0.5f, 0.1f, 0.8f, 0, 1.4f, false);
+        // The great strand strikes the slab, runs apart on it and leaves it as two with dark rock between and a thin one at the end; the other falls past.
+        foreach (var (side, back, wide, speed, thick, pull, kick, aside) in new[]
         {
-            (-0.55f, 0, 0.45f, 1.05f, 0.8f, 4.6f), (-0.15f, 0.2f, 0.6f, 0.8f, 1, 4.6f), (0.2f, -0.15f, 0.55f, 1.2f, 0.95f, 4.6f), (0.6f, 0.1f, 0.4f, 0.95f, 0.75f, 4.5f),
-            (-1.5f, 0.1f, 0.36f, 0.8f, 0.9f, 4.3f), (-1.75f, 0.2f, 0.3f, 0.7f, 0.6f, 4.1f), (1.55f, 0, 0.32f, 0.9f, 0.85f, 4.2f),
-            (-1.95f, 0.15f, 0.7f, 0.6f, 0.3f, 3.3f), (1.9f, 0.1f, 0.75f, 0.6f, 0.32f, 3.1f),
-        }) Fall(side, back, wide, 0.32f, speed, side * 0.05f, thick, 0.3f, -1, true, pull);
+            (-0.05f, 0, 0.42f, 0.55f, 1, 4.6f, 1.6f, 0.45f), (-0.3f, 0.12f, 0.42f, 0.5f, 0.95f, 4.6f, 1.9f, 0.3f), (0.1f, -0.1f, 0.3f, 0.6f, 0.7f, 4.5f, 1.3f, 0.75f),
+            (-0.5f, 0, 0.36f, 0.55f, 0.9f, 4.6f, 1.7f, -1.1f), (-0.65f, 0.15f, 0.28f, 0.5f, 0.7f, 4.5f, 1.3f, -1.25f),
+            (-1.95f, 0.1f, 0.24f, 0.5f, 0.6f, 4.3f, 1.1f, -1), (-0.4f, 0.1f, 0.5f, 0.5f, 0.45f, 4.2f, 1.5f, -0.75f),
+            (1.6f, 0, 0.36f, 0.95f, 0.85f, 4.3f, 0, 0), (1.5f, 0.2f, 0.28f, 0.75f, 0.6f, 4.1f, 0, 0),
+        }) Fall(side, back, wide, 0.2f, speed, side > 1 ? 0.06f : side < -1 ? 0.1f : -0.04f, thick, 0.3f, -1, true, pull, kick, aside);
         var mesh = s.Save(name);
         mesh.SetUVs(0, uvs);
         mesh.SetUVs(1, more);

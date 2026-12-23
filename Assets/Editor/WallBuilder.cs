@@ -478,8 +478,27 @@ public static class WallBuilder
             foreach (var r in block.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = TarnBuilder.Of(r.sharedMaterial, "wall_", new Color(0.8f, 0.73f, 0.62f)); // of the wall's own brown
             put.Add((at, size));
         }
+        // What broke off in one piece rolled furthest: the largest lie along the lower rim of the fan one walks up.
+        int walls = put.Count, res = data.alphamapWidth;
+        const int wide = 260;
+        int left = Mathf.RoundToInt((Sites.Foot.x - wide / 2 - ground.transform.position.x) / data.size.x * res), low = Mathf.RoundToInt((Sites.Foot.y - 150 - ground.transform.position.z) / data.size.z * res), many = Mathf.RoundToInt(wide / data.size.x * res);
+        var paint = data.GetAlphamaps(left, low, many, many);
+        float Gravel(Vector3 at) => paint[Mathf.Clamp(Mathf.RoundToInt((at.z - ground.transform.position.z) / data.size.z * res) - low, 0, many - 1), Mathf.Clamp(Mathf.RoundToInt((at.x - ground.transform.position.x) / data.size.x * res) - left, 0, many - 1), 3];
+        for (int i = 0; i < 9000 && put.Count < walls + 60; i++)
+        {
+            var at = On(new Vector3(Sites.Foot.x + R(-wide / 2 + 12, wide / 2 - 12), 0, Sites.Foot.y + R(-138, 0)));
+            var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.z - ground.transform.position.z) / data.size.z);
+            float size = 0.4f + Mathf.Pow(R(0, 1), 2.5f) * 1.7f;
+            if (up.y > 0.99f || Gravel(at) < 0.4f || Gravel(at + 9 * new Vector3(up.x, 0, up.z).normalized) > 0.3f && R(0, 1) > 0.04f) continue;
+            if (put.Any(b => Vector3.Distance(b.at, at) < (b.size + size) * 0.6f)) continue;
+            var block = Stone(root, at, size).transform;
+            block.position = at - 0.25f * size * up;
+            foreach (var r in block.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = TarnBuilder.Of(r.sharedMaterial, "wall_", new Color(0.8f, 0.73f, 0.62f));
+            put.Add((at, size));
+        }
+        if (put.Count < walls + 30) Debug.LogError($"WALL only {put.Count - walls} blocks at the foot of the fan");
         long Count(int level) => root.GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("rock_")).TakeLast(put.Count).Sum(g => (long)g.GetLODs()[level].renderers.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3));
-        Debug.Log($"WALL blocks {put.Count}, triangles {Count(0)} {Count(1)} {Count(2)}");
+        Debug.Log($"WALL blocks {walls} and {put.Count - walls}, triangles {Count(0)} {Count(1)} {Count(2)}");
     }
 
     /// Whoever was here before set up a few stones where the way leaves the foot of the wall and where each pitch begins.

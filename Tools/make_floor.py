@@ -6,7 +6,7 @@ here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from floor_parts import *
 from mathutils.kdtree import KDTree
 SIZE, METRES = 2048, 2.0
-SPRAYS = next(eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and n.targets[0].id == 'SHEETS')['spruce'][1]
+SPRAYS = next(eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'SHEETS')['spruce'][1]
 TILES = {'ring': (0, 1.5, 2, .5), 'cone': (.05, .8, .22, .64), 'long': (1.5, .5, .5, 1), 'litter0': (0, 0, .75, .75), 'litter1': (.75, 0, .75, .75), 'bark': (1.5, 0, .5, .5)}  # left, bottom, width, height in metres
 # ---------------------------------------------------------------- the picture
 def place(name, edge):
@@ -125,14 +125,15 @@ def seedling(seed, high):
             a = i * math.pi / 2; d = V(math.cos(a), math.sin(a), 0); x, y, w, h = tile[f'young{i}']; p.sheet(lambda u, v, d=d: stem(high * v) + d * high * (.62 - .42 * v) * (u - .5), line(1), line(1), lambda u, v, x=x, y=y, w=w, h=h: (x + w * v, y + h * u), lambda u, v, d=d: tuple(d * (u - .5) + UP * .8))
     return got
 def shrub(seed):
-    """Low leafy growth, a hand to two high: sprigs of the scanned bilberry."""
-    k = np.random.default_rng(seed); got = []; sprigs = ((.05, .41, .505, .95, False), (.012, .26, .02, .45, True)) # left, right, bottom, top in bilberry_d.png; the second hangs there
-    stand = [(k.uniform(0, 6.3), .26 * math.sqrt(k.uniform(0, 1)), k.uniform(0, 6.3), k.uniform(.15, .8), k.uniform(.10, .19), i % 2) for i in range(16)]
-    for count, grow in ((16, 1), (9, 1.2), (4, 1.45)):
-        p = Piece()
-        for a, r, turn, lean, high, kind in stand[:count]:
-            l, r_, b, t_, hangs = sprigs[kind]; high *= grow; out = V(math.cos(turn), math.sin(turn), 0); side = V(-math.sin(turn), math.cos(turn), 0); foot = V(math.cos(a) * r, math.sin(a) * r, -.015); wide = high * (r_ - l) / (t_ - b)
-            p.sheet(lambda s, t: foot + side * wide * (s - .5) + (out * math.sin(lean) + UP * math.cos(lean)) * high * t, line(1), line(1), lambda s, t: (l + (r_ - l) * s, t_ - (t_ - b) * t if hangs else b + (t_ - b) * t), lambda s, t: tuple(out * .3 + UP))
+    """Low leafy growth, a hand to two high: two strips of bilberry thicket (bush0, bush1 of make_sprays.py), each bent in the middle. Strips of neighbours cross and close the patch."""
+    k = np.random.default_rng(seed); got = []; stand = [(k.uniform(0, 6.3), .07, k.uniform(.12, .5), 'bush0'), (k.uniform(0, 6.3), .07, k.uniform(.12, .5), 'bush1')]
+    for count, grow in ((2, 1), (1, 1.3), (1, 1.32)):
+        p = Piece(); fold = .55 if grow < 1.32 else 0
+        for a, r, lean, tile in stand[:count]:
+            x, y, w, h = SPRAYS[tile]; out = V(math.cos(a), math.sin(a), 0); side = V(-out[1], out[0], 0); b = len(p.v)
+            for s, t in ((.14, 0), (.5, 0), (.86, 0), (1, .45), (.76, 1), (.5, 1), (.24, 1), (0, .45)) if fold else ((.04, 0), (.96, 0), (.82, 1), (.18, 1)):
+                p.v.append(out * (r + fold * .33 * abs(s - .5)) + side * .33 * grow * (s - .5) + (out * math.sin(lean) + UP * math.cos(lean)) * .155 * grow * t - UP * .005); p.uv.append((x + w * s, y + h * t)); p.n.append(out * .3 + side * (s - .5) * .5 + UP)
+            p.f += [(b, b + 1, b + 5, b + 6, b + 7), (b + 1, b + 2, b + 3, b + 4, b + 5)] if fold else [(b, b + 1, b + 2, b + 3)]
         got.append(p)
     return got
 UP = V(0, 0, 1)

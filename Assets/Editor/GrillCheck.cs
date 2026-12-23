@@ -45,7 +45,7 @@ public static class GrillCheck
         kettle.bowl.SetParent(null); kettle.bowl.gameObject.SetActive(true); kettle.bowl.SetPositionAndRotation(On(spot + new Vector3(0.16f, 0, 0.02f)), Quaternion.identity);
         flask.tea.gameObject.SetActive(true); kettle.bowlBroth.gameObject.SetActive(true);
         flask.tea.transform.localPosition = Vector3.up * 0.046f; flask.tea.transform.localScale = Vector3.one * 0.0325f; // full, as Flask.Level
-        kettle.bowlBroth.transform.localPosition = Vector3.up * 0.044f; kettle.bowlBroth.transform.localScale = Vector3.one * 0.05f; // full, as Kettle.Level
+        kettle.bowlBroth.transform.localPosition = Vector3.up * 0.044f; kettle.bowlBroth.transform.localScale = Vector3.one * (0.0645f * Mathf.Sqrt(0.04f / 0.056f) - 0.0004f); // full, as Kettle.Level
         var block = new MaterialPropertyBlock();
         Color Tea(params (global::Food food, float amount)[] what) { var sim = new StewSim(); sim.Fill(); foreach (var (f, k) in what) sim.flavour[(int)f] = k; return sim.Colour; }
         var stew = new Color(0.46f, 0.34f, 0.21f, 0.95f); // the stew when done, as GRILL STEW logs it
@@ -102,6 +102,7 @@ public static class GrillCheck
         pot.steaks = new[] { CampBuilder.Model("steak", false), CampBuilder.Model("steak_b", false), CampBuilder.Model("steak_c", false) }; // the new cuts, made here as the world builder would
         pot.bits[(int)global::Food.Fish] = pot.steaks[0];
         (pot.chunks, pot.cookedChunks, pot.whiteChunks, pot.cookedWhiteChunks) = CampLifeBuilder.Chunks(); // pieces of the fish itself
+        FoodBuilder.Add(player.GetComponent<HotStone>() ? player.GetComponent<HotStone>() : new GameObject("for the pieces").AddComponent<HotStone>(), pot); // the mushroom pieces, as the world builder would
         if (!pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder
         if (!pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
         var all = Object.FindObjectsByType<ParticleSystem>();

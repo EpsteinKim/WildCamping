@@ -71,6 +71,7 @@ public static class PolishCheck
             // The game makes the light of the sky anew twice a second. Here no time passes, so it is asked for, and waited for.
             var pipeline = (HDRenderPipeline)RenderPipelineManager.currentPipeline;
             HDCamera.GetOrCreate(cam).Reset(); // or the clouds of the picture before stay in small gaps between leaves: noon's were white points at night
+            MirrorBuilder.Take(cam); // or the lake mirrors bare sky at both edges of the picture
             for (int i = 0; i < 30; i++)
             {
                 if (i < 24) pipeline?.RequestSkyEnvironmentUpdate();

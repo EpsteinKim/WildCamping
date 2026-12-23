@@ -14,6 +14,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 숲길을 가로지르는 뿌리(roots): Poly Haven single_root(드러난 소나무 뿌리의 스캔), CC0. 높이를 고르고 둘레의 흙을 땅속으로 내려 Tools/make_roots.py로 만들었다.
 먼 산의 바위 면(Ground/crag.png): Poly Haven marble_cliff_02, CC0. 높이와 기울기와 밝기만 뽑아 Tools/make_crag.py로 만들었다.
+너덜의 깨진 돌(Ground/scree.png): Poly Haven gray_rocks, CC0. 돌 사이의 낙엽과 풀을 지우고 밝기와 높이와 기울기만 뽑아 Tools/make_scree.py로 만들었다.
 
 야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭은 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
 - "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals. (Camp/char.png, coal_*.jpg/png)
@@ -153,8 +154,9 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 야영지에서 하는 일(채집, 냄비, 차, 장작): Tools/make_camplife.py로 줄이고 거리별 모델을 더했다.
 - "Boletus Edulis" by armand_81, https://sketchfab.com/3d-models/5b44bf5273414a8193df3033c9cddb5e, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced. (그물버섯 한 쌍, 반드시 표시)
 - "Boletus edulis mushroom" by JevinJones, https://sketchfab.com/3d-models/d4ce6c6ce6e5449485936f9efb46a97c, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, recoloured. (그물버섯 하나, 반드시 표시)
-- "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush. (빌베리 덤불, 반드시 표시)
-- 그릇, 숟가락, 놋쇠 냄비: wooden_bowl_02, wooden_spoon, brass_pot_01, Poly Haven, CC0.
+- "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush; its sprigs laid into pictures of undergrowth. (빌베리 덤불, 반드시 표시)
+- 숟가락, 놋쇠 냄비: wooden_spoon, brass_pot_01, Poly Haven, CC0.
+- 그릇(돌려 깎은 사발, Tools/make_birch_bowl.py): 나뭇결 그림 white_maple_veneer, Jenelle van Heerden, Poly Haven, CC0.
 - 열매, 산마늘, 생선 토막, 버섯 조각, 컵, 천, 냄비 걸이, 통나무는 직접 만들었다.
 - 돌판과 생선 살(StoneBuilder)은 직접 만들었다. 돌 무늬는 위의 Poly Haven rock_boulder_dry, 돌 옮기는 소리는 위의 발소리를 다시 썼다.
 

@@ -84,7 +84,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Small lumps glow as a whole, deepest between their neighbours, under a skin of ash.
     // Loose coals: dull faces under a skin of white ash, red only deep in, between them and on their undersides.
     heat = lerp(heat, _Burn.y * breath * (0.03 + 0.7 * smoothstep(0.55, 1.15, fine * 0.8 + 0.3 - dot(side, up) * 0.8) + 0.5 * crack), _Burn.w);
-    surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(surfaceData.baseColor, float3(0.52, 0.5, 0.47), saturate(dot(side, up) * 0.8 + 0.2) * smoothstep(0.3, 0.7, fine) * (1 - crack)), _Burn.w);
+    surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(surfaceData.baseColor, float3(0.30, 0.29, 0.27), saturate(dot(side, up) * 0.8) * smoothstep(0.55, 0.8, fine) * (1 - crack)) * 0.85, _Burn.w); // charcoal-dark, grey ash on the upper edges
     builtinData.emissiveColor += Glow(heat * 0.8) * Shown(5000 * heat) * 1.6 / GetCurrentExposureMultiplier();
 #endif
 
@@ -211,7 +211,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float cracked = whole * smoothstep(0.8, 0.95, 1 - abs(frac(at.z * 16 + at.y * 5 + Grain(p * _Low.w * 5) * 2.2) - 0.5) * 2) * smoothstep(0.4, 0.9, black);
     black *= 1 - 0.7 * cracked;
     // and a few flakes of grey ash.
-    float ash = whole * smoothstep(0.88, 0.94, speck) * smoothstep(1.6, 2.0, brown);
+    float ash = whole * smoothstep(0.95, 0.98, speck) * smoothstep(1.6, 2.0, brown);
     surfaceData.baseColor = lerp(colour, lerp(float3(0.012, 0.010, 0.009), float3(0.26, 0.25, 0.24), ash), black);
     float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.85 + 0.15 * mottle, whole); // the wet shine of fat
     surfaceData.perceptualSmoothness = lerp(lerp(0.4, 0.82, saturate(flank.x * 1.3 - 0.3)), 0.72, oil) * (1 - 0.8 * black);

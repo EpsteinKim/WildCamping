@@ -75,6 +75,8 @@ public class Pot : MonoBehaviour
     void Update() => Tick(Mathf.Min(Time.deltaTime, 0.1f));
 
     float HookHeight => Pole - (0.06f + 0.1f * notch);
+    /// Over the top of the wood: Top is where the logs lie, and a log leaning across the others (Campfire's Stack) stands higher at one end.
+    const float Clear = 0.2f;
 
     public void Take()
     {
@@ -102,7 +104,7 @@ public class Pot : MonoBehaviour
     public bool Shift(int way)
     {
         int to = Mathf.Clamp(notch - way, 0, Notches - 1);
-        if (to == notch || way < 0 && Pole - (0.06f + 0.1f * to) - Drop < fire.Top + 0.02f) return false;
+        if (to == notch || way < 0 && Pole - (0.06f + 0.1f * to) - Drop < fire.Top + Clear) return false;
         notch = to;
         return true;
     }
@@ -128,7 +130,7 @@ public class Pot : MonoBehaviour
     public void Tick(float dt)
     {
         // Wood piled higher pushes the pot up.
-        while (Hung && notch > 0 && HookHeight - Drop < fire.Top + 0.02f) notch--;
+        while (Hung && notch > 0 && HookHeight - Drop < fire.Top + Clear) notch--;
         if (height != HookHeight)
         {
             height = Mathf.MoveTowards(height, HookHeight, dt * 0.3f);

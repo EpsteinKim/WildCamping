@@ -171,52 +171,6 @@ public static class GuideCheck
 
     /// What it costs at 2560 x 1440: thinking and words on the processor, and the pictures with the outlines against those without. Tools/unity.sh GuideCheck.Cost "GUIDE COST"
     static byte[] pixels;
-    static byte[] pixels;
-    /// What the words in a fight should say: the float fish of the game's own FishingSim fought in five ways a newcomer may, 60 of each kind. Tools/unity.sh GuideCheck.Fights "FIGHTS FOUGHT"
-    public static void Fights()
-    {
-        var tip = new Vector3(0, 2.5f, 0);
-        // How long it is wound given how long it has pulled hard and how long it has not.
-        foreach (var (name, winds) in new (string, System.Func<float, float, float, bool>)[]
-        {
-            ("holds the button all the time", (_, _, _) => true),
-            ("lets go at once over 7 N", (pull, _, _) => pull < 7),
-            ("lets go 0.4 s after a hard pull, winds again 1 s after it", (_, hard, soft) => hard < 0.4f && soft > 1),
-            ("the same, but winds again only after 3 s", (_, hard, soft) => hard < 0.4f && soft > 3),
-            ("never winds", (_, _, _) => false),
-        })
-        {
-            int landed = 0, threw = 0, broke = 0, snagged = 0, all = 0;
-            float took = 0, most = 0;
-            foreach (var s in Species.All)
-                foreach (var h in s.haunts.Where(h => !h.ledger && h.large > 0 && (h.waters & Waters.Lake) != 0).Take(1))
-                    for (int seed = 1; seed <= 60; seed++)
-                    {
-                        float kg = Mathf.Lerp(h.small, h.large, Mathf.Pow(0.5f, h.rare)), t = 0, hard = 0, soft = 99;
-                        var sim = new FishingSim(tip, 0, seed) { Bottom = 3 };
-                        string end = "";
-                        sim.Happened += e => { if (e is FishingEvent.Landed or FishingEvent.ThrewHook or FishingEvent.LineBroke or FishingEvent.Snagged) end = e.ToString(); };
-                        sim.Cast(new Vector3(2, 8, 13));
-                        for (int i = 0; i < 540; i++) sim.Tick(1 / 60f, tip, 0, 0);
-                        if (!sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), kg, s.might + (h.pull > 0 ? h.pull : s.pull) * kg, s.nature)) continue;
-                        for (int i = 0; i < 3600 && sim.Fish != FishState.Taking; i++) sim.Tick(1 / 60f, tip, 0, 0);
-                        for (int i = 0; i < 24; i++) sim.Tick(1 / 60f, tip, 0, 0);
-                        sim.Strike();
-                        if (sim.Fish != FishState.Hooked) continue;
-                        all++;
-                        for (; t < 180 && end == ""; t += 1 / 60f)
-                        {
-                            (hard, soft) = sim.Tension > 7 ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f);
-                            most = Mathf.Max(most, sim.Tension);
-                            sim.Tick(1 / 60f, tip, 0, winds(sim.Tension, hard, soft) ? Angler.Winding : 0);
-                        }
-                        if (end == "Landed") { landed++; took += t; } else if (end == "ThrewHook") threw++; else if (end == "LineBroke") broke++; else if (end == "Snagged") snagged++;
-                    }
-            Debug.Log($"FIGHTS {name}: of {all} landed {landed}, in {took / Mathf.Max(1, landed):0} s, hook out {threw}, broken {broke}, wedged {snagged}, not over in 180 s {all - landed - threw - broke - snagged}; hardest pull {most:0.0} N of 20");
-        }
-        Debug.Log("FIGHTS FOUGHT");
-    }
-
     public static void Cost()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");

@@ -132,14 +132,14 @@ public class Chopper : Chore
             if (grasp >= 1) fetched = Mathf.Min(1, fetched + dt / 0.5f);
             Approach(dt);
             Swing(Mathf.SmoothStep(0, 1, raise), 0);
-            Bend(-raise * 5, dt);
+            Bend(0, dt); // no lift of the view here: it took the aim 15 cm beyond the log
             return;
         }
         if (act == Act.Strike)
         {
             float long_ = Mathf.Lerp(0.3f, 0.17f, power), k = Mathf.Clamp01(t / long_);
             Swing(power, k * k);
-            Bend(Mathf.Lerp(-5, 5, k), dt);
+            Bend(5 * k, dt);
             if (k < 1) return;
             Hit();
             return;
@@ -181,7 +181,7 @@ public class Chopper : Chore
         Split?.Invoke();
     }
 
-    /// Ready before the chest, lifted over the head by `lift`, or with its edge in the wood where one looks by `down`.
+    /// Ready before the chest, lifted beside the head by `lift`, or with its edge in the wood where one looks by `down`.
     void Swing(float lift, float down, float shake = 0)
     {
         float yaw = transform.eulerAngles.y;
@@ -190,11 +190,15 @@ public class Chopper : Chore
         // In the standing hatchet the handle leans one way; turn that towards the player.
         var struck = Quaternion.Euler(0, yaw + 180 - handle, 0) * rest.rotation;
         float size = hatchet.lossyScale.x;
-        var contact = miss > Wide + 0.02f ? new Vector3(aim.x, top.y, aim.z) : new Vector3(aim.x, LogTop.y, aim.z);
+        // Struck too far, the handle lands on the log and the edge hangs behind it; to the side or short, the edge is in the block.
+        var off = Quaternion.Inverse(level) * (aim - LogTop);
+        bool past = miss > Wide + 0.02f && !(off.z > 0 && Mathf.Abs(off.x) < Wide + 0.02f);
+        var contact = new Vector3(aim.x, past ? top.y : LogTop.y, aim.z);
         var hold = struck * (Butt * size);
         var hit = contact + Vector3.down * 0.03f - struck * (edge * size) + hold;
         var view = Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, yaw, 0);
-        var hand = eye.position + view * Vector3.Lerp(new Vector3(0.2f, -0.3f, 0.44f), new Vector3(0.13f, 0.1f, 0.2f), lift);
+        // Lifted beside the ear, at the edge of the view: before the face the sleeve hid the log that is aimed at.
+        var hand = eye.position + view * Vector3.Lerp(new Vector3(0.2f, -0.3f, 0.44f), new Vector3(0.28f, 0.04f, 0.23f), lift);
         hand = Vector3.Lerp(hand, hit, down) + (level * Vector3.forward + Vector3.up) * (0.5f * down * (1 - down));
         var turn = Quaternion.AngleAxis(Mathf.Lerp(Mathf.Lerp(-78, -150, lift), 0, down) + shake, right) * struck;
         float taken = act == Act.Ready ? Mathf.SmoothStep(0, 1, fetched) : 1;

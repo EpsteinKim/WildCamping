@@ -538,6 +538,7 @@ public static class CampBuilder
             "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
+            "matches" => Skin(name, name, white, 1),
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
@@ -559,9 +560,12 @@ public static class CampBuilder
             "stalk" => Plant(name, null, null, new Color(0.2f, 0.34f, 0.09f)),
             "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
+            "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
             _ => Skin(name, name, white, 1),
         };
     }
+
+    internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 
     /// Sways in the wind and bends away from the feet, as the grass does.
     static Material Plant(string name, string picture, string normal, Color tint)

@@ -44,7 +44,7 @@ public static class Grips
 
     /// How anglers hold a fish, taken joint by joint from photographs (Tools/hands/trace.py, held.py), by half the height of its body where the hand is: +z to its head, +y its back,
     /// the middle of the body at the origin. Across the fingers of one hand, their tips up its near side, which is -x; under the belly, the near side at +x; round the root of the tail, near side -x.
-    static readonly float[] lyingHigh = { 0.0121f, 0.02f, 0.028f, 0.034f }, undersHigh = { 0.034f, 0.04f, 0.051f, 0.0685f, 0.085f }, tailsHigh = { 0.017f, 0.024f, 0.032f, 0.046f };
+    static readonly float[] lyingHigh = { 0.0121f, 0.02f, 0.028f, 0.034f }, undersHigh = { 0.034f, 0.04f, 0.051f, 0.0685f, 0.085f }, tailsHigh = { 0.017f, 0.022f, 0.027f, 0.034f, 0.046f };
     static readonly HandPose[] lying =
     {
         Made(new(0.0629f, 0.0326f, -0.0655f), new(-0.2148f, -0.8363f, 0.5045f), new(0.7249f, -0.4826f, -0.4915f), new(0.263f, -0.773f, 0.577f), 41.8f, -12.6f, -14.1f, 4.1f, 14.2f, 21f, -7.6f, -24.2f, 74.4f, 6.8f, 3.2f, 64.1f, 52.7f, 29f, 72.2f, 56.6f, 32.9f, 87.9f, 44.1f, 28.9f),
@@ -62,10 +62,11 @@ public static class Grips
     };
     static readonly HandPose[] tails =
     {
-        Made(new(-0.0305f, 0.0654f, -0.0625f), new(0.7784f, -0.4377f, 0.4501f), new(0.6091f, 0.7f, -0.3728f), new(0.279f, -0.678f, 0.68f), 55.5f, 13.4f, 6.4f, 0.8f, -2f, 6.3f, -12f, -25.1f, 62.4f, 17f, 11.4f, 60.5f, 68.4f, 42.7f, 66.7f, 78.8f, 44.3f, 68.9f, 76.4f, 41.4f),
-        Made(new(-0.031f, 0.0657f, -0.0836f), new(0.7847f, -0.4557f, 0.4201f), new(0.6071f, 0.7016f, -0.3731f), new(0.289f, -0.694f, 0.659f), 55f, 11.7f, 6.3f, -0.3f, 1f, 5f, -12f, -25.1f, 62.6f, 18.6f, 11.3f, 60.2f, 65.5f, 41f, 64f, 73.1f, 42.3f, 60.2f, 68.7f, 41.9f),
-        Made(new(-0.026f, 0.0768f, -0.0886f), new(0.7575f, -0.4647f, 0.4584f), new(0.6124f, 0.7492f, -0.2526f), new(0.275f, -0.694f, 0.665f), 53f, 12.3f, 8.6f, -0.4f, -2.2f, 6.1f, -12.2f, -25f, 59.6f, 9.8f, 6.3f, 60f, 40.3f, 26.8f, 61.3f, 43.5f, 26.5f, 59.8f, 42f, 18.6f),
-        Made(new(-0.0489f, 0.1143f, -0.0405f), new(0.8338f, -0.5237f, 0.1746f), new(0.5367f, 0.8431f, -0.0345f), new(0.285f, -0.686f, 0.669f), 58f, 10.4f, 7.5f, 1.8f, -3.4f, 5.9f, -12.1f, -25.1f, 43.1f, 12.4f, 7.3f, 49.7f, 14f, 9.5f, 48.3f, 13f, 8.1f, 42.4f, 15.1f, 9.5f)
+        Made(new(-0.0295f, 0.0419f, -0.0802f), new(0.7526f, -0.1516f, 0.6407f), new(0.5052f, 0.757f, -0.4145f), new(0.267f, -0.621f, 0.737f), 54.6f, 14.5f, 5.2f, 3.3f, -0.8f, 7.6f, -11.8f, -25.1f, 60.1f, 13.9f, 9.8f, 62.7f, 69.2f, 43.1f, 78.7f, 78.2f, 43.5f, 84f, 73.3f, 41.2f),
+        Made(new(-0.028f, 0.0426f, -0.0989f), new(0.7639f, -0.2043f, 0.6122f), new(0.5409f, 0.72f, -0.4347f), new(0.276f, -0.645f, 0.713f), 53.4f, 14.4f, 5.5f, 2.2f, -0.6f, 6.3f, -12.1f, -25.1f, 62.1f, 14.4f, 10.2f, 63.7f, 67.5f, 42.4f, 77.3f, 74.1f, 41.9f, 79.6f, 65.8f, 35.9f),
+        Made(new(-0.0279f, 0.043f, -0.1267f), new(0.699f, -0.1528f, 0.6987f), new(0.5397f, 0.7536f, -0.3753f), new(0.241f, -0.587f, 0.773f), 60.6f, 15.5f, 7.1f, 0.1f, -6.5f, 9.9f, -9.9f, -25f, 54.1f, 11.2f, 8.9f, 56f, 60.1f, 39.1f, 68.7f, 65f, 37.6f, 66.2f, 67.7f, 34.6f),
+        Made(new(-0.0196f, 0.0673f, -0.0767f), new(0.637f, -0.3112f, 0.7053f), new(0.4619f, 0.8865f, -0.0262f), new(0.274f, -0.617f, 0.738f), 52.3f, 14.3f, 5.8f, -5.6f, 0.6f, 6.5f, -11.2f, -25f, 49.7f, 18.5f, 10.1f, 59.2f, 43.1f, 27.7f, 68.8f, 44f, 25.1f, 78.7f, 51.2f, 27.9f),
+        Made(new(-0.0682f, 0.0799f, -0.0451f), new(0.8265f, 0.0692f, 0.5586f), new(0.1318f, 0.941f, -0.3117f), new(0.238f, -0.633f, 0.737f), 58.1f, 13.4f, 9.2f, 1.3f, -6.2f, 10.5f, -12.5f, -25.2f, 41.8f, 10.5f, 7f, 51.4f, 17.6f, 11.6f, 54.8f, 18.7f, 11.4f, 55.6f, 20.7f, 11.9f)
     };
 
     public static void Fist(HandPose to, int side, float radius) => Between(to, side, radii, fists, radius, 1);

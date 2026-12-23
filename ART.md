@@ -37,6 +37,8 @@ What worked:
   4. Then `settle` it on each size of the thing: joints may move about 5 degrees, the hand 4 to 15 mm, to press the pads on; say in words where a finger must end (thumb on the near flank, fingertips beyond), or it slips round the other side.
   5. Look at it from four sides on bare shapes (seconds in plain Python), only then in the game.
 - **A pose is one thing, the way into it another.** The first strip of 0.1 s showed the arm thrown across the view as a fish came off the line: the new hold followed the fish's spin. The hand takes the fish as it will lie, and the fish rolls into the grip.
+- **Ninth and last round (2026-12-24, stills and strips): not passed.** Of 10 for shape / skin / hold / wrist: fly reel 7 6 7 6, minnow on the palm 7 6 5 7, spinning reels 6 6 5 5, trout across one hand 6 6 5 5, fly line 6 6 4 5, both hands 4 to 5 5 1 to 4 3; motion 3 to 4. What decided it is not a pose: fins that go through fingers and leave tips afloat (the carp's tail over the right hand, the masu's belly fin). Next: the right wrist over the tail is humped where the photograph shows it nearly straight; pads that do not whiten; nails with too white a rim; thumb and forefinger too close to the line's edge. Only written down: poses are not searched further.
+- **Give the solver the body where the hand really is.** It had the fish thinning towards the head as it does further forward, and in the game the thumb sank into the thicker flank there. The thumb's tip also needs a limit along the fish, or it ends on the gills.
 
 What did not:
 - Light through the skin: HDRP does not shadow it for the sun, fingertips glowed behind rock. Left out.
@@ -75,6 +77,7 @@ What did not:
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
 - Scans of cliffs are open sheets. Draw their open edges back into the hill (Tools/make_cliff_back.py): boundary loops, a dozen rows, noise that is nothing at the edge itself. No picture from the front shows the fault; look from the side and from above.
+- **The top of a cliff is ground, not a scan laid flat.** Behind the rim the terrain is lifted over the rock (ClimbBuilder.Dig casts rays down on it): earth, grass and stones that run into the hill, for no triangle. What lies under it is cut from the mesh. A thin plate seen from the top is a sheet's own edge: find which one with a ray, bend it down and back, and leave the climbed 2.5 m either side alone.
 - The scanned stones reflected 5 to 7 %, dry granite 25 to 35 %: that is why they were black lumps. Measure the median of the colour picture before touching any light (Tools/make_rock_skin.py).
 - One 1024 picture with slope in red and green and brightness in blue (boulder_grain.jpg) at 1.5 m and 0.37 m gives every stone a grain for one read a plane. A height map of broad clouds does not: it looks like a blurred texture.
 - What tells where a stone lies (soil at the foot, wet band, film under water, moss in the shade, lichen above) comes from its place in the world, not from the picture, so thirteen stones do for the valley.

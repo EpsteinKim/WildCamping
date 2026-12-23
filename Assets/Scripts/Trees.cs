@@ -141,7 +141,10 @@ public class Trees : MonoBehaviour
             {
                 var t = trees[patch.trees[patch.made]];
                 Place(t, out var at, out var turn, out var scale);
-                Instantiate(looks[t.prototypeIndex], at, turn, patch.near.transform).transform.localScale = scale;
+                var made = Instantiate(looks[t.prototypeIndex], at, turn, patch.near.transform);
+                made.transform.localScale = scale;
+                // A stone no larger than a loaf casts a shadow only while one stands at it.
+                if (t.widthScale < 0.3f && made.TryGetComponent<LODGroup>(out var group)) foreach (var r in group.GetLODs()[^1].renderers) r.shadowCastingMode = ShadowCastingMode.Off;
             }
             if (patch.made < patch.trees.Count) continue;
             patch.near.SetActive(true);

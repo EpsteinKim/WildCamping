@@ -155,6 +155,7 @@ public static class HandsCheck
     static void Places() => LandingCheck.HandsPlaces();
     static void Climb() => ClimbBuilder.Check();
     static void Handwork() => CampLifeCheck.Handwork();
+    static void Girths() => BodyBuilder.Girths();
     static void Strips() => CampLifeCheck.Strips();
     static void Wood() => NightCheck.Wood();
 

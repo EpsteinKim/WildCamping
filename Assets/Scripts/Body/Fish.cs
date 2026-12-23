@@ -11,6 +11,9 @@ public class Fish : MonoBehaviour
     public string kind;
     /// Half its width, its lowest and highest point without the fins, in its own lengths: at the belly and at the root of the tail. BodyBuilder measures them.
     public Vector3 belly = new(0.05f, -0.1f, 0.09f), tail = new(0.024f, -0.037f, 0.045f);
+    /// The same a tenth of its length ahead of the root of the tail, and how far behind it the scales reach before the fin begins.
+    public Vector3 loin = new(0.032f, -0.06f, 0.062f);
+    public float scales = 0.05f;
 
     /// The dress few of this kind wear, a courting male's; null where all look alike. The same fish always wears the same (Weigh).
     public Texture dress;
@@ -437,8 +440,22 @@ public class Fish : MonoBehaviour
     /// How hard it kicks in the hands just now, 0 to 1.
     public float Kick { get; private set; }
 
-    /// The thin part before the tail fin, and the way from there to the head.
-    public Pose Stem => new(spine[7].position, Quaternion.LookRotation(spine[5].position - spine[7].position, transform.up));
+    /// How far ahead of the root of the tail a hand closes, in its own lengths: so that its little finger still lies on scales. A hand is as broad on a small fish.
+    float Ahead => Mathf.Clamp(0.05f / Length - scales, 0, 0.08f);
+
+    /// The thin part before the tail fin where a hand closes, and the way from there to the head.
+    public Pose Stem
+    {
+        get
+        {
+            Vector3 at = spine[7].position, next = spine[6].position;
+            float far = Ahead * Length, step = Vector3.Distance(at, next);
+            at = far < step ? Vector3.Lerp(at, next, far / step) : Vector3.MoveTowards(next, spine[5].position, far - step);
+            return new(at, Quaternion.LookRotation(spine[5].position - spine[7].position, transform.up));
+        }
+    }
+    /// Half its width there, its lowest and highest point, metres.
+    public Vector3 StemSize => Vector3.Lerp(tail, loin, Ahead * 10) * Length;
 
     /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
     /// and up is the fish's back. As Stem is for the tail. For the eel above all.

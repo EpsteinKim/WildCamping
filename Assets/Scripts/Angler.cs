@@ -95,7 +95,7 @@ public partial class Angler : MonoBehaviour
     const float Hookless = Down + 0.35f, KeepSeconds = 0.8f;
     /// The caught fish at the belly and at the root of its tail, metres: half its width, its lowest and its highest point from the line it is measured on.
     public Vector3 BellySize => fish.belly * fish.Length;
-    public Vector3 TailSize => fish.tail * fish.Length;
+    public Vector3 TailSize => fish.StemSize;
 
     /// For sound: a cast left the rod, with 0..1 of full power.
     public event System.Action<float> Threw;

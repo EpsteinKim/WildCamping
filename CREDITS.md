@@ -11,13 +11,13 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다.
 
-야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, hatchet, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭은 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다.
+야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭은 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
 
 절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다.
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 
-배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 오두막과 같은 Poly Haven wood_planks_grey, old_planks_02, CC0. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
+배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 페인트와 나뭇결은 Poly Haven green_rough_planks, rough_wood, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
 낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다.
 
@@ -121,12 +121,13 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 - "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/minnow)
 - "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/char)
 - 메기: "CC0 ナマズ ♂ Amur Catfish, Silurus asotus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a, CC0, 표시 의무 없음. 같은 방법으로 줄이고, 벌어진 입을 거의 닫고, 수염을 새로 만들어 뼈대를 넣었다. (Fish/catfish)
-- 새 물고기 일곱 종도 모두 ffish.asia / floraZia.com의 CC0 스캔이라 표시 의무가 없다. 같은 방법으로 줄이고 뼈대를 넣었다.
+- 새 물고기 여덟 종도 모두 ffish.asia / floraZia.com의 CC0 스캔이라 표시 의무가 없다. 같은 방법으로 줄이고 뼈대를 넣었다.
   - 산천어: "CC0 ヤマメ・サクラマス ♂ Yamame Masu Salmon" https://sketchfab.com/3d-models/f1400a8f2c894a5281d2684389e557b1 (Fish/masu)
   - 열목어: "CC0 ヤマメ・サクラマス ♂ Yamame Masu Salmon" https://sketchfab.com/3d-models/4f108304ccc444d29c8e658652d97244, 열목어의 색과 점으로 새로 칠함 (Fish/lenok)
   - 쏘가리: "CC0 オヤニラミ ♂ Japanese Aucha Perch" https://sketchfab.com/3d-models/448a3538ffc74687ac0c5daf946fcfca, 같은 과의 꺽저기를 길게 늘이고 새로 칠함 (Fish/mandarin)
   - 잉어: "CC0 コイ Carp, Cyprinus carpio" https://sketchfab.com/3d-models/744c5a1c3a4d4a73aeed6c19fa94c4a0 (Fish/carp)
   - 붕어: "CC0 ギンブナ Crucian Carp, C. auratus langsdorfii" https://sketchfab.com/3d-models/ccd3144068d34cd9b15f3c38d2fb790b (Fish/crucian)
+  - 뱀장어: "CC0 ニホンウナギ Japanese Eel, Anguilla japonica" https://sketchfab.com/3d-models/4e32ce898e4b4fad96860c45d9ac04af (Fish/eel)
   - 빙어: "CC0 ワカサギ Wakasagi Smelt, H. nipponensis" https://sketchfab.com/3d-models/1e5430e9353a4f38915c18c9eebdb40b (Fish/smelt)
   - 자치: 무지개송어와 같은 ビワマス 스캔(위, 지금은 CC0로 공개됨)을 길게 늘이고 새로 칠함 (Fish/taimen)
 

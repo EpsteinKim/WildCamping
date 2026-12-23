@@ -1,4 +1,4 @@
-"""Writes Assets/Shaders/Foliage.shader: HDRP's own Lit shader with Wind.hlsl moving the vertices and Sift.hlsl cutting out the leaves, LeafLight.hlsl dimming the sky behind them.
+"""Writes Assets/Shaders/Foliage.shader: HDRP's own Lit shader with Wind.hlsl moving the vertices, Sift.hlsl cutting out the leaves and LeafLight.hlsl dimming the sky behind them.
 Run again after an HDRP upgrade."""
 import glob, re
 src = open(glob.glob('Library/PackageCache/com.unity.render-pipelines.high-definition@*/Runtime/Material/Lit/Lit.shader')[0]).read()

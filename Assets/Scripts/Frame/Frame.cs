@@ -135,6 +135,8 @@ public class Frame : MonoBehaviour
             float edge = Landscape.Size / 2 - 30;
             p = new Vector3(Mathf.Clamp(p.x, -edge, edge), p.y, Mathf.Clamp(p.z, -edge, edge));
             p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
+            // Nothing underfoot any more: one would fall to death at every waking, for ever when it is the camp.
+            if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, 0.5f + ClimbSim.StumbleDrop, ~0, QueryTriggerInteraction.Ignore)) p.y = ground.SampleHeight(p) + ground.transform.position.y;
             return Walker.Free(p); // or a boulder lies there now
         }
         body.enabled = false; // it would undo the move, and stand in the way of Free

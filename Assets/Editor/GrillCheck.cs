@@ -49,7 +49,8 @@ public static class GrillCheck
         var all = Object.FindObjectsByType<ParticleSystem>();
         Vector3 hearth = fire.transform.position, coals = hearth + Vector3.up * 0.25f;
         fire.Light();
-        for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+        void Feed(Transform log) { if (!fire.Feed(log)) Object.DestroyImmediate(log.gameObject); } // six are the most; one refused would hang in the air, through the pot
+        for (int i = 0; i < 3; i++) Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
         float fed = 0;
         bool feeding = true;
         void Play(float seconds)
@@ -58,7 +59,7 @@ public static class GrillCheck
             {
                 if (pot.Hung) fire.Show(pot.transform.position, pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f), true); // as Kettle does while the cook looks in
                 fire.Tick(1 / 30f); pot.Tick(1 / 30f); foreach (var ps in all) ps.Simulate(1 / 30f, true, false);
-                if (feeding && (fed += 1 / 30f) > 90) { fed = 0; fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
+                if (feeding && (fed += 1 / 30f) > 90) { fed = 0; Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
             }
         }
         Play(20);

@@ -24,7 +24,7 @@ public static class CampLifeCheck
     static RenderTexture rt;
     static Texture2D image;
     static ParticleSystem[] all;
-    static Vector3 Hearth => fire.transform.position;
+    internal static Vector3 Hearth => fire.transform.position;
 
     public static void Prepare()
     {
@@ -150,7 +150,7 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
-    static void Open()
+    internal static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
             try { m.Invoke(Activator.CreateInstance(m.DeclaringType), null); Debug.Log("LIFE ok " + m.Name); } catch (Exception e) { Debug.Log("LIFE FAIL " + m.Name + " " + e.InnerException?.Message.Replace('\n', ' ')); }
@@ -182,7 +182,7 @@ public static class CampLifeCheck
 
     static string offer = "";
 
-    static void Play(float seconds, bool use = false, bool hold = false, float push = 0, bool leave = false, bool tab = false, bool thermos = false)
+    internal static void Play(float seconds, bool use = false, bool hold = false, float push = 0, bool leave = false, bool tab = false, bool thermos = false)
     {
         const float dt = 1 / 30f;
         for (float t = 0; t < seconds; t += dt)
@@ -205,7 +205,7 @@ public static class CampLifeCheck
         if (hint) Object.DestroyImmediate(hint.gameObject);
     }
 
-    static void Look(Vector3 at)
+    internal static void Look(Vector3 at)
     {
         var d = at - eye.position;
         player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
@@ -214,7 +214,7 @@ public static class CampLifeCheck
         Physics.SyncTransforms();
     }
 
-    static void Stand(Vector3 p, Vector3 at)
+    internal static void Stand(Vector3 p, Vector3 at)
     {
         p.y = ground.SampleHeight(p) + ground.transform.position.y;
         player.transform.position = p;
@@ -237,7 +237,7 @@ public static class CampLifeCheck
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
     }
 
-    static void Burn()
+    internal static void Burn()
     {
         fire.Light();
         Play(60);

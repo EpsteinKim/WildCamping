@@ -65,8 +65,8 @@ public partial class Angler : MonoBehaviour
     public bool Big => kg >= Heavy && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
     /// Held in both hands: a trout of a pound as well as the heavy ones. A smaller fish lies in the left hand alone, an eel hangs from the fist.
     public bool InArms => Big || kg >= 0.5f && !Eel && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
-    /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills.
-    float Belly => Big ? -0.33f : InArms ? -0.45f : -0.4f;
+    /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
+    float Belly => Big ? -0.33f : InArms ? -0.45f : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
     /// 0: the right hand has the rod, 1: the tail of a fish held in both.
     public float Carried { get; private set; }
     public Pose Stem { get; private set; }
@@ -78,8 +78,8 @@ public partial class Angler : MonoBehaviour
     /// How far the hook has been drawn from the mouth, 0 to 1, and which way the fish looks.
     public float Drawing => Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 0.1f, Hookless + 0.12f, letting)) : 0;
     public Transform Caught => fish.transform;
-    /// The way the hook leaves the mouth. An eel lies with its head away from the angler: there it comes out to the right, where the hand is.
-    public Vector3 Out => Eel ? (fish.transform.right * 0.85f + fish.transform.forward * 0.5f).normalized : fish.transform.forward;
+    /// The way the hook leaves the mouth: to the side of the hand that draws it, and a little up.
+    public Vector3 Out => Eel ? (fish.transform.right * 0.85f + fish.transform.forward * 0.5f).normalized : (Vector3.ProjectOnPlane(eye.right * (InArms && !Changed ? -1 : 1) + Vector3.up * 0.5f, fish.transform.forward).normalized * 0.85f + fish.transform.forward * 0.5f).normalized;
     /// Which way its head lies in the hands, or will as soon as it is down.
     public Vector3 Heading => Kneeling ? going : fish.transform.forward;
     /// A fish that is kept goes down to the bag in the hands: seconds left of that.
@@ -559,13 +559,13 @@ public partial class Angler : MonoBehaviour
     }
 
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
-    /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, the mouth towards the hand that takes the hook out.
+    /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, the head out past the forefinger.
     (Vector3 at, Quaternion lie) Armful()
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = new Vector3(InArms ? 0.01f : -0.1f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), (InArms ? 0.42f : 0.36f) + 0.18f * fish.Length);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(0.9f, 0.06f, 0.42f), new Vector3(0, 1, 0.2f));
+        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(-0.95f, 0.06f, 0.3f), new Vector3(0, 1, 0.2f));
         return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
     }
 
@@ -1014,8 +1014,8 @@ public partial class Angler : MonoBehaviour
         nape = Eel ? fish.Neck.position - Mouth : Vector3.zero;
         var ahead = Vector3.ProjectOnPlane(bank - transform.position, Vector3.up);
         // The fish lies across the view with its head towards open water; a big one as it lay in the arms, the tail to the right hand.
-        // An eel's head is ahead, so that its body comes back on the other side than the arm that holds it.
-        going = Quaternion.Euler(0, Eel ? -14 : InArms ? -62 : 62, 0) * ahead.normalized;
+        // An eel's head is ahead, so that its body comes back on the other side than the arm that holds it. A small fish's too, or the hand at the hook would hide all of it.
+        going = Quaternion.Euler(0, Eel ? -14 : InArms ? -62 : -30, 0) * ahead.normalized;
         // In running water it is held facing upstream, so the current goes through its gills.
         var flow = Vector3.ProjectOnPlane(Brook.Drift(bank), Vector3.up);
         if (flow.magnitude > 0.05f) going = -flow.normalized;

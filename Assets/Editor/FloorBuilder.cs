@@ -21,14 +21,16 @@ public static class FloorBuilder
         EditorUtility.SetDirty(ground.materialTemplate);
         var floor = Forest.Soft("floor");
         floor.shader = Shader.Find("HDRP/Lit");
-        floor.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.74f));
+        floor.SetColor("_BaseColor", new Color(0.7f, 0.665f, 0.59f));
         Lie(floor);
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
         needles.SetColor("_BaseColor", new Color(0.62f, 0.66f, 0.62f)); // young firs in the shade are no brighter than the boughs above
         var shrub = Forest.Soft("shrub", "Assets/Art/Camp/bilberry");
-        shrub.SetColor("_BaseColor", new Color(0.6f, 0.47f, 0.34f));
+        shrub.SetFloat("_Smoothness", 0);
+        shrub.SetColor("_BaseColor", new Color(0.5f, 0.42f, 0.31f));
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
-            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("tuft_0", new[] { floor })).Append(Forest.Plant("shrub_0", new[] { shrub })).ToArray();
+            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { shrub }))
+            .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))).ToArray(); // the picture of the two scanned ferns
         EditorUtility.SetDirty(cover);
     }
 

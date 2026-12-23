@@ -105,7 +105,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].slope += float3(drift.r - drift.a, 0, drift.b - drift.g) * 0.8 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.4; // humps of litter, or it lies like a sheet
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
         // Moss creeps over them. GroundCover.Moss is the same sum: its heaps of needles lie beside the carpets.
-        float grown = near.b * 0.7 + wide.g * 0.3 - 0.76;
+        float grown = near.b * 0.7 + wide.g * 0.3 - 0.79;
         UNITY_BRANCH if (grown > -0.6)
         {
             // Carpets a stride wide that swell in the middle and end where their last cushions do, a finger above the needles.
@@ -113,7 +113,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q / 1.2, dx.xz / 1.2, dy.xz / 1.2);
             float4 large = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q.yx / 5.3 + 0.37, dx.zx / 5.3, dy.zx / 5.3);
             float high = bed.g * 0.35 + large.g * 0.65;
-            float strewn = smoothstep(0.61, 0.75, looks[1].mask.b) * saturate(drift.r * 3 - 0.6); // the topmost needles lie on the moss
+            float strewn = smoothstep(0.52, 0.7, looks[1].mask.b) * saturate(drift.r * 3 - 0.5); // the topmost needles lie on the moss
             float edge = grown + (tuft.r * 0.6 + tuft.b * 0.4 - 0.5) * 0.9 + (drift.b - 0.5) * 0.3 + (high - 0.72) * 0.14 + (0.5 - looks[1].mask.b) * 0.1, moss = smoothstep(0, 0.02, edge) * (1 - 0.8 * strewn), deep = smoothstep(0, 0.16, edge);
             float3 green = lerp(float3(0.014, 0.021, 0.004), lerp(float3(0.037, 0.047, 0.007), float3(0.056, 0.053, 0.009), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
             looks[1].colour *= 1 - 0.5 * saturate(1 + edge / 0.04) * (1 - moss);

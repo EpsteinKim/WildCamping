@@ -6,6 +6,10 @@ public class HandHold
     public Transform on;
     /// 0: the open hand on its way, 1: closed round the thing.
     public float Closed = 1;
+    /// Degrees a fist may be turned about the bar, towards where the elbow hangs.
+    public float Turns;
+    public Vector3 Middle => on.TransformPoint(at);
+    public Vector3 Along => on.rotation * index;
     readonly Vector3 at, index, back;
     readonly float radius, half;
     readonly bool palm, pinch, over;

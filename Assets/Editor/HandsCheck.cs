@@ -207,7 +207,7 @@ public static class HandsCheck
         void Look() { Seen(Eyes); Near(angler.Rod.TransformPoint(new Vector3(0, 0, 0.155f)), null, 22); }
         Step(1.5f);
         Hour(12);
-        if (way == Tackle.Float) { Look(); Hour(19.4f); Look(); Hour(12); }
+        if (way != Tackle.Lure) { Look(); Hour(19.4f); Look(); Hour(12); }
         angler.Hold = true; Step(1.3f); Look();
         angler.Hold = false; Step(2 * Dt); Look();
         Step(4);

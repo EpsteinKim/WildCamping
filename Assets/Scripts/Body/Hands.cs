@@ -56,6 +56,7 @@ public class Hands : MonoBehaviour
                     raised = 1; // the thing itself comes up from below, and the hand with it
                     int side = i == 0 ? -1 : 1;
                     held.Place(side, holding);
+                    if (held.Turns > 0) Turn(holding, held.Middle, held.Along, side, held.Turns);
                     // A hand that reaches for something comes from beside the hip, as fast as people do (Tools/hands/mocap.py), and closes as it arrives.
                     if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.22f, -0.55f, 0.12f), holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
                     Reach(holding, side);
@@ -272,7 +273,7 @@ public class Hands : MonoBehaviour
     void Under(HandPose to, int side)
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        var head = Vector3.ProjectOnPlane(angler.Heading, Vector3.up).normalized;
+        Vector3 snout = Vector3.ProjectOnPlane(angler.Heading, Vector3.up).normalized, head = snout;
         float open = angler.Opened;
         var size = angler.BellySize;
         // The fingers go on as the forearm comes, from the hip ahead: across the body, so that the tail stays clear of the sleeve.
@@ -280,7 +281,9 @@ public class Hands : MonoBehaviour
         if (Vector3.Dot(Vector3.Cross(head, Vector3.down) * -side, fingers) < 0) head = -head;
         var up = Vector3.ProjectOnPlane(Vector3.RotateTowards(Vector3.up, angler.Caught.up, 0.35f, 0), head).normalized; // with the fish, but never on its side
         Grips.Palm(to, side, size.x);
-        Round(to, to, 1, angler.Cradle + up * size.y, head, -up);
+        // Behind the head: under a short fish the thumb would lie over its mouth. The belly is a little higher there.
+        float aft = 0.35f * Mathf.Clamp(0.3f - angler.Caught.localScale.z, 0, 0.08f);
+        Round(to, to, 1, angler.Cradle + up * (size.y + 0.25f * aft) - snout * aft, head, -up);
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);

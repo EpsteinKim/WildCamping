@@ -22,6 +22,9 @@ public static class Lamplight
         }
     }
 
+    /// The lake's own ground: Terrain.activeTerrain is the distant mountains, under water everywhere here.
+    public static Terrain Land => lantern.GetComponent<Camper>().ground;
+
     static bool Night => Save.Clock() % 24 is > 20.5 or < 4.8;
 
     /// Water within a step of it, as the player sees the edge; the lit water to fish is found out along that way (Lies.LampWater).
@@ -29,8 +32,7 @@ public static class Lamplight
     {
         float level = Wildlife.Still(p);
         if (Mathf.Abs(p.y - level) > 1.5f) return false;
-        var ground = Terrain.activeTerrain;
-        if (!ground) return false;
+        var ground = Land;
         if (!Lies.LampWater(q => level - (ground.SampleHeight(q) + ground.transform.position.y), p, out var toward, out var spot)) return false;
         (Toward, Water) = (toward, new Vector3(spot.x, level, spot.z));
         return true;

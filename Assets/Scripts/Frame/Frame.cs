@@ -135,6 +135,9 @@ public class Frame : MonoBehaviour
             float edge = Landscape.Size / 2 - 30;
             p = new Vector3(Mathf.Clamp(p.x, -edge, edge), p.y, Mathf.Clamp(p.z, -edge, edge));
             p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
+            // Nothing underfoot any more: one would fall to death at every waking, for ever when it is the camp.
+            if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, 0.5f + ClimbSim.StumbleDrop, ~0, QueryTriggerInteraction.Ignore)) p.y = ground.SampleHeight(p) + ground.transform.position.y;
+            if (p.y < WaterLevel.Still(p) - 1.5f) return safe.position; // the bed of the lake, deeper than one can wade
             return Walker.Free(p); // or a boulder lies there now
         }
         body.enabled = false; // it would undo the move, and stand in the way of Free
@@ -252,6 +255,7 @@ public class Frame : MonoBehaviour
         StartCoroutine(FirstSight());
         yield return new WaitForSecondsRealtime(0.5f);
         phase = Phase.Play;
+        if (Save.Harmed) Hint.Explain("적어 둔 것 가운데 읽지 못한 것이 있어, 읽히는 데서부터 이어 갑니다. 원본은 따로 남겨 두었습니다");
         yield return Fade(0, 2.2f);
         if (page == null) Hide(); // it may have been paused meanwhile
     }
@@ -347,16 +351,16 @@ public class Frame : MonoBehaviour
 
     static bool Begin() { Save.Restart(); return true; }
 
-    void PauseWords()
+    void PauseWords(string note = null)
     {
         silent = true;
         page = new Page(words, "쉬어 가기", new()
         {
             new() { name = "이어하기", choose = Resume },
-            new() { name = "새로 시작", choose = () => Ask(() => StartCoroutine(Anew()), PauseWords) },
-            new() { name = "설정", choose = () => Adjust(PauseWords) },
-            new() { name = "나가기", choose = Application.Quit },
-        }, Resume, "title");
+            new() { name = "새로 시작", choose = () => Ask(() => StartCoroutine(Anew()), () => PauseWords(note)) },
+            new() { name = "설정", choose = () => Adjust(() => PauseWords(note)) },
+            new() { name = "나가기", choose = () => { if (note != null || Save.Write()) Application.Quit(); else PauseWords("적어 두지 못했습니다. 한 번 더 고르면 그대로 나갑니다"); } },
+        }, Resume, "title", note);
     }
 
     void Ask(Action yes, Action no) => page = new Page(words, "새로 시작", new()

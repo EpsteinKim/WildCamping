@@ -20,6 +20,7 @@ public class Anchoring : Chore
     void Start() => Save.Part("anchor", () => Boat && Boat.Sim.Anchor is { } at ? new Held { down = true, rope = Boat.Sim.Rope, at = at } : new Held(), h =>
     {
         if (!Boat) return;
+        h.down &= new Boat.Berth { at = h.at, yaw = h.rope }.Sound; // a file anyone can edit: an anchor nowhere would take the boat and its rower along
         (Boat.Sim.Anchor, Boat.Sim.Rope) = (h.down ? h.at : null, h.rope);
         Show(h.down);
     });

@@ -9,6 +9,7 @@
 
 #define STONE_SAMPLER sampler_Splat0
 #include "Assets/Shaders/Stone.hlsl"
+#include "Assets/Shaders/SkyShare.hlsl"
 TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
 TEXTURE2D(_GroundMoss);
 float _Canopy;
@@ -100,24 +101,24 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 9.7, dx.xz / 9.7, dy.xz / 9.7);
         float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
         float dry = saturate((drift.g * 0.55 + tuft.a * 0.45 - 0.5) * 2.6 + 0.5);
-        looks[1].colour *= (0.5 + 1.1 * looks[1].mask.b) * lerp(float3(0.66, 0.62, 0.6), float3(1.2, 1.08, 0.9), dry);
+        looks[1].colour *= (0.5 + 1.1 * looks[1].mask.b) * lerp(float3(0.5, 0.48, 0.47), float3(0.92, 0.84, 0.71), dry);
         looks[1].slope += float3(drift.r - drift.a, 0, drift.b - drift.g) * 0.7;
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
-        // Moss creeps over them. GroundCover.Moss is the same sum: its cushions stand on the carpets, its heaps of needles beside them.
+        // Moss creeps over them. GroundCover.Moss is the same sum: its heaps of needles lie beside the carpets.
         float grown = near.b * 0.7 + wide.g * 0.3 - 0.61;
         UNITY_BRANCH if (grown > -0.25)
         {
             // Carpets a stride wide that swell in the middle and end where their last cushions do, a finger above the needles.
-            // Two sizes of cushion, so that neither shows its repeat. Tools/make_moss.py: tone, height, slope.
-            float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q / 1.6, dx.xz / 1.6, dy.xz / 1.6);
+            // Two sizes of cushion, so that neither shows its repeat. Tools/make_litter.py: tone, height, slope.
+            float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q / 1.2, dx.xz / 1.2, dy.xz / 1.2);
             float4 large = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q.yx / 5.3 + 0.37, dx.zx / 5.3, dy.zx / 5.3);
             float high = bed.g * 0.35 + large.g * 0.65;
             float strewn = smoothstep(0.61, 0.75, looks[1].mask.b) * saturate(drift.r * 3 - 0.9); // the topmost needles lie on the moss
             float edge = grown + (tuft.r * 0.6 + tuft.b * 0.4 - 0.5) * 0.9 + (drift.b - 0.5) * 0.3 + (high - 0.72) * 0.14 + (0.5 - looks[1].mask.b) * 0.1, moss = smoothstep(0, 0.02, edge) * (1 - 0.8 * strewn), deep = smoothstep(0, 0.16, edge);
             float3 green = lerp(float3(0.015, 0.024, 0.006), lerp(float3(0.047, 0.062, 0.013), float3(0.08, 0.071, 0.02), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
             looks[1].colour *= 1 - 0.5 * saturate(1 + edge / 0.04) * (1 - moss);
-            looks[1].colour = lerp(looks[1].colour, green * lerp(0.56, 1.1, smoothstep(0.25, 0.9, high)) * lerp(0.65, 1.05, deep), moss);
-            looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 2.2 + float3(large.a - 0.5, 0, large.b - 0.5) * 3.6 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);
+            looks[1].colour = lerp(looks[1].colour, green * lerp(0.34, 1.2, smoothstep(0.25, 0.85, high)) * lerp(0.65, 1.05, deep), moss);
+            looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 1.4 + float3(large.a - 0.5, 0, large.b - 0.5) * 4.4 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);
             looks[1].mask = lerp(looks[1].mask, float3(0, 0.6 + 0.4 * high, 0.5 + 0.5 * high), moss);
         }
         // From afar, litter in the open is half overgrown.
@@ -219,7 +220,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
-    surface.ao = k.mask.g * lerp(0.45, 1, open);
+    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])); // under the firs, where needles lie
 #endif
 }
 #endif

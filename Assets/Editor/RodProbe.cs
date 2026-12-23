@@ -620,6 +620,11 @@ public static partial class TackleCheck
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
         angler.TakeUp(Tackle.Lure, true);
         for (int i = 0; i < 150; i++) Step();
+        // As NightCheck steps it: no picture set. The line's widths must still be those of a 1440 picture.
+        var was = cam.targetTexture; cam.targetTexture = null; Step();
+        var thread = Of<LineRenderer>(angler, "line");
+        Debug.Log($"RODS bail: stepped with no picture, the camera {cam.pixelHeight} px high, the line {thread.startWidth * 1000:0.00} mm at the tip, a pixel a metre off {Angler.Pixel(cam) * 1000:0.000} mm");
+        cam.targetTexture = was;
         int clicks = 0;
         angler.Did += (what, at) => { if (what == TackleSound.Bail) clicks++; };
         const int w = 960, h = 540;
@@ -644,7 +649,11 @@ public static partial class TackleCheck
                 sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (1 - row) * h);
                 c.targetTexture = null;
             }
-            log.Append($"\n  {when}: bail {Of<float>(angler, "bailShown"):0.00}, clicks {clicks}");
+            var tipAt = typeof(Angler).GetMethod("Fingertip", Inside).Invoke(angler, null);
+            var hand = player.GetComponent<Hands>();
+            var fe = Of<Transform>(angler, "fingerEnd"); var fb = Of<Transform>(angler, "fingerBone");
+            log.Append($"\n  end {(fe ? fe.name + " " + fe.gameObject.activeInHierarchy : "null")} bone {(fb ? fb.name + " " + fb.gameObject.activeInHierarchy : "null")}");
+            log.Append($"\n  {when}: bail {Of<float>(angler, "bailShown"):0.00}, clicks {clicks}, fingertip {tipAt}, right arm {(hand && hand.right ? hand.right.name : "none")}, bones named index: {(hand && hand.right ? string.Join(",", hand.right.GetComponentsInChildren<Transform>(true).Where(t => t.name.Contains("index")).Select(t => t.name)) : "")}, load {Of<float>(angler, "load"):0.00}");
         }
         angler.Hold = true;
         for (float t = 0; t < 0.4f; t += 1 / 60f) Step();
@@ -665,6 +674,81 @@ public static partial class TackleCheck
         Object.DestroyImmediate(near.gameObject);
         cam.targetTexture = rt;
         Debug.Log($"RODS bail:{log}");
+    });
+
+    /// The float's line from the eye by night: 12:00, 19:24, 21:30, each as the game has it, without the line's own light, and with the blending
+    /// of earlier frames on. Columns those three, rows the hours. Crops round the float are what to look at.
+    public static void RodNightLine() => Run("rods-nightline", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.25f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 180; i++) Step();
+        const int w = 1280, h = 720;
+        var sheet = new Texture2D(w * 3, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var skin = angler.lineSkin; // Start made it the angler's own copy
+        var day = Object.FindAnyObjectByType<Day>();
+        double[] hours = { 12, 19.4, 21.5 };
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 3; col++)
+            {
+                day.Show(hours[row]);
+                cam.targetTexture = small; cam.fieldOfView = 65;
+                Step();
+                if (col == 1) skin.SetColor("_EmissiveColor", Color.black);
+                skin.SetFloat("_ExcludeFromTUAndAA", col == 2 ? 0 : 1);
+                UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(skin);
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (2 - row) * h);
+                cam.targetTexture = null;
+                var line = Of<LineRenderer>(angler, "line");
+                Debug.Log($"RODS night line {hours[row]} col {col}: widths {line.startWidth * 1000:0.00} to {line.endWidth * 1000:0.00} mm, emissive {skin.GetColor("_EmissiveColor")}, float {Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition):0.0} m");
+            }
+        skin.SetFloat("_ExcludeFromTUAndAA", 1);
+        UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(skin);
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/night-line.jpg", sheet.EncodeToJPG(90));
+        cam.targetTexture = rt;
+    });
+
+    /// A small crucian brought to the hand on the float rod, and the lure rod: the line from its mouth to the float by the eye. Two pictures in a
+    /// row, the widths at the line's keys logged.
+    public static void RodLineHeld() => Run("rods-lineheld", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 1280, h = 720;
+        var sheet = new Texture2D(w * 2, h, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var ways = new[] { Tackle.Float, Tackle.Lure };
+        for (int col = 0; col < 2; col++)
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(ways[col], true);
+            for (int i = 0; i < 150; i++) Step();
+            Hooked("붕어", 0.2f, shore + new Vector3(-5, -0.5f, 0.5f));
+            for (int i = 0; i < 3600 && angler.Sim.Fish == FishState.Hooked; i++) { angler.Reel = true; Step(); }
+            angler.Reel = false;
+            for (int i = 0; i < 150; i++) Step();
+            cam.targetTexture = small; cam.fieldOfView = 65;
+            Step();
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), col * w, 0);
+            cam.targetTexture = null;
+            var line = Of<LineRenderer>(angler, "line");
+            var keys = string.Join(" ", line.widthCurve.keys.Select(k => $"{k.time:0.00}:{k.value * 1000:0.0}"));
+            Debug.Log($"RODS line held {ways[col]}: {angler.Sim.Fish}, {line.positionCount} points, widths (share of length: mm) {keys}");
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/line-held.jpg", sheet.EncodeToJPG(90));
+        cam.targetTexture = rt;
     });
 
     public static void RodMeasures() => Measure(true, true, true);

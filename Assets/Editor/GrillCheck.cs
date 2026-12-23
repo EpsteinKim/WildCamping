@@ -1,3 +1,4 @@
+using UnityEditor;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -16,6 +17,80 @@ public static class GrillCheck
     public static void Dusk() => Grill(19.6);
     /// The fire alone by night, eight pictures a tenth of a second apart: how the tongues move.
     public static void FireStrip() => Grill(21.5, true);
+    /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
+    public static void StewNoon() => Stew(12);
+    public static void StewNight() => Stew(21.5);
+
+    static void Stew(double hour)
+    {
+        int n = 1;
+        string folder;
+        while (Directory.Exists(folder = $"Logs/grill/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        var day = Object.FindAnyObjectByType<Day>();
+        day.Show(24 + hour);
+        var cam = Camera.main;
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore);
+        Object.DestroyImmediate(player.GetComponent<Angler>());
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        fire.Begin();
+        var pot = Object.FindAnyObjectByType<Pot>();
+        pot.Begin();
+        if (!pot.whiteSteak) pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
+        if (!pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder
+        if (!pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
+        var all = Object.FindObjectsByType<ParticleSystem>();
+        Vector3 hearth = fire.transform.position, coals = hearth + Vector3.up * 0.25f;
+        fire.Light();
+        for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+        float fed = 0;
+        void Play(float seconds)
+        {
+            for (float t = 0; t < seconds; t += 1 / 30f)
+            {
+                if (pot.Hung) fire.Show(pot.transform.position, pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f), true); // as Kettle does while the cook looks in
+                fire.Tick(1 / 30f); pot.Tick(1 / 30f); foreach (var ps in all) ps.Simulate(1 / 30f, true, false);
+                if ((fed += 1 / 30f) > 90) { fed = 0; fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
+            }
+        }
+        Play(20);
+        pot.Sim.Fill();
+        pot.Hang();
+        Play(1.5f);
+        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        void Shot(string name)
+        {
+            day.Show(24 + hour);
+            cam.transform.position = pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f);
+            cam.transform.LookAt(pot.transform.position + Vector3.up * 0.05f);
+            cam.fieldOfView = 34;
+            pot.Tick(0.01f); // it sets the broth's look only for an eye near it
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 24);
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+            File.WriteAllBytes($"{folder}/stew-{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
+            RenderTexture.active = null; cam.targetTexture = null;
+            var brothBlock = new MaterialPropertyBlock(); pot.broth.GetPropertyBlock(brothBlock);
+            Debug.Log($"GRILL BROTH {name}: {pot.broth.name} active {pot.broth.gameObject.activeInHierarchy} material {pot.broth.sharedMaterial.name} / {pot.broth.sharedMaterial.shader.name} keywords {string.Join(" ", pot.broth.sharedMaterial.shaderKeywords)} _Broth {brothBlock.GetVector("_Broth")} at {pot.broth.transform.position - pot.transform.position}");
+            Debug.Log($"GRILL HEIGHTS {name}: top of the wood {fire.Top:0.00}, light {fire.LightHeight:0.00}, pot bottom {fire.transform.InverseTransformPoint(pot.transform.position).y:0.00} over the hearth");
+            Debug.Log($"GRILL STEW {name}: {pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}, colour {pot.Sim.Colour}, {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.00")))}");
+        }
+        Shot("1-filled");
+        pot.Sim.Add(global::Food.Fish, "무지개송어");
+        pot.Sim.Add(global::Food.Mushroom);
+        void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.25f) Play(0.25f); }
+        Until(() => pot.Sim.Boil > 0.08f, 600); Shot("2-simmering");
+        Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900); Shot("3-done");
+        while (pot.Shift(-1)) { } // lowered into the flames for a rolling boil
+        Until(() => pot.Sim.Boil > 0.6f, 300); Shot("4-boiling");
+        Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+    }
 
     static void Grill(double hour, bool strip = false)
     {

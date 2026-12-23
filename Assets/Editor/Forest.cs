@@ -181,9 +181,23 @@ public static class Forest
         return plant;
     }
 
+    /// A loose stone takes its grain from pictures the ground has loaded anyway.
+    public static void Boulder(Material m)
+    {
+        m.shader = Shader.Find("WildCamping/Boulder");
+        m.SetTexture("_GroundNoise", AssetDatabase.LoadAssetAtPath<Texture2D>(World + "Ground noise.asset"));
+        const string grain = CoverArt + "boulder_grain.jpg";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(grain);
+        (importer.sRGBTexture, importer.maxTextureSize, importer.anisoLevel, importer.textureCompression) = (false, 1024, 4, TextureImporterCompression.CompressedHQ);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        m.SetTexture("_RockN", AssetDatabase.LoadAssetAtPath<Texture2D>(grain));
+        foreach (var other in new[] { "_RockD", "_RockM", "_CliffD", "_CliffN", "_CliffM" }) m.SetTexture(other, null);
+    }
+
     static GameObject Rock(string name, string skin)
     {
         var stone = Surface(skin, skin + "_d.jpg", skin + "_n.jpg", false, CoverArt, "HDRP/Lit");
+        if (name.StartsWith("rock_")) Boulder(stone);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CoverArt + name + ".fbx"));
         var lods = new LOD[3];
         float[] until = { 0.35f, 0.1f, 0.012f };

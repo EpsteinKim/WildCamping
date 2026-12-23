@@ -48,7 +48,7 @@ public class Matches : Chore
         onMatch = HandHold.Pinch(fingers, new Vector3(0, 0, 0.012f), Vector3.forward, Quaternion.Inverse(MatchTurn) * HandHold.ThumbSide(1));
         // Under the wood it goes on ahead of the fingers: held across them, the elbow had to go under the ground.
         onAhead = HandHold.Pinch(fingers, new Vector3(0, 0, 0.012f), Quaternion.Euler(0, 37, 0) * Vector3.forward, Vector3.up, Grips.Line);
-        round = new HandHold(box, Vector3.zero, Vector3.forward);
+        round = new HandHold(box, Vector3.zero, new Vector3(0.3f, 0.92f, 0.1f), new Vector3(-0.93f, 0.33f, 0.1f), 0.042f); // as round a glass that the flame stands in
     }
 
     public void Light()
@@ -118,9 +118,9 @@ public class Matches : Chore
             if (before < Thrown) (thrown, spin) = (match.position, match.rotation);
             match.SetPositionAndRotation(Vector3.Lerp(thrown, camper.fire.transform.position + Vector3.up * 0.12f, flight) + Vector3.up * (0.5f * flight * (1 - flight)), spin * Quaternion.Euler(300 * flight, 0, 0));
         }
-        // In rain the left hand comes back without the box and is held round the flame.
+        // In rain the left hand comes back without the box and is held round the flame from the side: its back to the eye, the fingers beyond the flame.
         float cup = camper.fire.Sim.Rain > 0.05f ? Ease(Takes + 0.5f, There + 0.1f, t) * (1 - Ease(Lights + 0.1f, Out, t)) * (1 - hip) : 0;
-        if (cup > 0) box.SetPositionAndRotation(Vector3.Lerp(place + view * left, tip + view * new Vector3(-0.06f, -0.045f, 0) + Vector3.up * 0.06f, cup), view * Quaternion.LookRotation(new Vector3(0.12f, 0, 1), new Vector3(1, 0.1f, -0.25f)));
+        if (cup > 0) box.SetPositionAndRotation(Vector3.Lerp(place + view * left, tip + Quaternion.Euler(0, view.eulerAngles.y, 0) * new Vector3(-0.018f, 0.004f, -0.008f), cup), Quaternion.Euler(0, view.eulerAngles.y, 0)); // level: along the view the sleeve hid the hand
         bool boxed = t > 0.35f && off < 1 && hip < 1 && cup <= 0, held = t > 0.35f && gone < 1 && hip < 1;
         if (box.gameObject.activeSelf != boxed) box.gameObject.SetActive(boxed);
         bool seen = t > 0.35f && flight < 1 && hip < 1;

@@ -60,8 +60,10 @@ if 'bag' in args:
     c = np.where(on[..., None], linear(np.array((166, 156, 134)) / 255), linear(np.array((112, 74, 52)) / 255)) * np.ones((N, N, 1)); line = np.zeros((N, N)); 
     for r in rows:
         d = (j - .03 - r * .0110); t = np.exp(-(d / .0016) ** 2) * (~on); line = np.maximum(line, t * (np.abs((i / .0075) % 1 - .5) * 2 < .62))
-    ao = np.where(band_, 1, np.clip(made['AO'][..., 0], 0, 1)); c = mix(c, c * 1.32, np.clip((ao - .75) * 1.6 + .12 * m(60, 60), 0, .7)); c = c * (1 + .05 * m(1.2, 1.2) + .05 * m(12, 12))[..., None]; c = mix(c, c * np.array((.62, .56, .5)), np.clip(.24 * m(110, 110) + .10 * m(25, 25) + .25 * ease(.22, 0, y) * ~on, 0, .6)); c = mix(c, linear(np.array((188, 140, 98)) / 255), line * .6)
-    c = np.where(band_[..., None], np.array((.028, .024, .021)) * (1 + .1 * m(2, 2))[..., None], c); wr = -.55 * np.abs(m(9, 9)) - .3 * np.abs(m(4, 4)); near = np.exp(-(np.abs(((j - .03) / LONG * 13 + .5) % 1 - .5) / .16) ** 2) * ~on; height = wr * .55 + near * m(26, 3.4) * .55 - 1.1 * line
+    ao = np.where(band_, 1, np.clip(made['AO'][..., 0], 0, 1)); c = mix(c, c * 1.32, np.clip((ao - .75) * 1.6 + .12 * m(60, 60), 0, .7)); c = c * (1 + .04 * m(1.2, 1.2) + .02 * m(12, 12))[..., None]; c = mix(c, c * np.array((.62, .56, .5)), np.clip(.12 * m(110, 110) + .04 * m(25, 25) + .25 * ease(.22, 0, y) * ~on, 0, .6)); c = mix(c, linear(np.array((188, 140, 98)) / 255), line * .6)
+    c = np.where(band_[..., None], np.array((.028, .024, .021)) * (1 + .1 * m(2, 2))[..., None], c); wr = -.55 * np.abs(m(9, 9)) - .3 * np.abs(m(4, 4)); near = np.exp(-(np.abs(((j - .03) / LONG * 13 + .5) % 1 - .5) / .16) ** 2) * ~on; height = wr * .4 + near * m(26, 3.4) * .55 - 1.1 * line
+    # Thin cloth sewn down over down: crisp little creases run out from the seams across every tube.
+    height -= (.35 + 1.0 * near) * ~on * (1.5 * np.abs(m(24, 5)) ** .7 + .7 * np.abs(m(11, 2.4)) ** .7)
     save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.clip(.2 + .03 * m(20, 20) - .06 * on, .05, .35)); k[..., 2] = 1; save('bag_m.png', k)
     # A mat of closed foam, worn round at its corners, curling a little at the foot.
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=24, size=2); mat = bpy.context.object; mat.data.materials.append(material('mat')); move(mat, Matrix.Diagonal((.34, 1.02, 1, 1))); apply(mat, 'SOLIDIFY', thickness=.014, offset=-1); apply(mat, 'BEVEL', width=.004, segments=2, limit_method='ANGLE')

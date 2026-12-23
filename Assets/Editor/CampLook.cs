@@ -86,7 +86,7 @@ public static class CampLook
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
                 cam.Render();
                 if (failed) throw new Exception("not drawn: " + w[0]);
-                if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+                if (i % 10 == 5) AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
             }
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);

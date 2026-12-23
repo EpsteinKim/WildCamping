@@ -35,10 +35,16 @@ def canvas():
     for at in np.arange(-1.4, 1.41, .4): fold += np.exp(-np.abs(x - at - .004 * m(70, 5)) / .005) * rng.uniform(.4, 1) * rng.choice((-1, 1)) * np.clip(.6 + .4 * m(60, 60), 0, 1.4)
     for at in np.arange(-1.0, 1.01, .5): fold += np.exp(-np.abs(y - at - .004 * m(5, 70)) / .005) * rng.uniform(.4, 1) * rng.choice((-1, 1)) * np.clip(.6 + .4 * m(60, 60), 0, 1.4)
     crumple = sum(w * np.abs(m(r, r)) for r, w in ((46, 2.6), (21, 1.2), (10, .4))); pucker = near * m(16, 5) * .9
-    height = h + 1.1 * fold - 1.0 * crumple + pucker + .1 * m(1, 1)
+    # The ropes pull at the hem: sharp creases fan out from every eyelet up into the cloth, longest straight away from the stake.
+    pull = np.zeros((N, N))
+    for e in (-1, 1):
+        for s in (-HALF + .02, *SEAMS, HALF - .02):
+            u, v = (ACROSS / 2 - .02) - e * x, y - s; d = np.hypot(u, v); a = np.arctan2(v, u); mid_ = -np.sign(s) * .5 * (abs(s) > 1)
+            for t in np.linspace(-1.0, 1.0, 7): t = mid_ + t + rng.normal(0, .07); long = .48 * math.cos((t - mid_) * 1.1) * rng.uniform(.6, 1.2); pull += rng.uniform(3.5, 6.5) * np.exp(-((a - t - .05 * np.sin(d * 14 + s)) * np.maximum(d, .02) / (.004 + .022 * d)) ** 2) * np.exp(-d / long) * ease(.015, .035, d) * (u > 0)
+    height = h + pull + 1.1 * fold - 1.0 * crumple + pucker + .1 * m(1, 1)
     # Olive drab, bleached along the ridge and on the sunny side, dark and stained at the foot.
     base = linear(np.array((104, 98, 70)) / 255); pale = linear(np.array((143, 134, 104)) / 255); sun = np.clip(.62 - .55 * down + .18 * (x > 0) + .12 * m(150, 150) + .05 * m(30, 30), 0, 1); c = mix(np.broadcast_to(base, (N, N, 3)), pale, sun)
-    c = c * (1 + .014 * m(.8, 30) + .014 * m(30, .8) + .035 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .2 + stitch * .1, 0, .4)); 
+    c = c * (1 + .014 * m(.8, 30) + .014 * m(30, .8) + .035 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .2 + pull * .05 + stitch * .1, 0, .4)); 
     # Rain runs down it and leaves tide marks; mud splashes up from the ground; mildew where it stayed damp.
     runs = noise(rng, (N, N), 5, 170); c = mix(c, c * .72, np.clip(runs * .28 - .1, 0, .5) * ease(.1, .6, down)); tide = m(75, 75) + .12 * m(9, 9); c = mix(c, c * np.array((.72, .64, .5)), (np.exp(-((tide - .9) / .09) ** 2) * .16 * np.clip(.5 + .5 * m(30, 30), 0, 1) + ease(.9, 1.3, tide) * .12))
     low = ease(.80, 1.02, down + .035 * m(26, 26) + .02 * m(7, 7)); mud = linear(np.array((92, 78, 58)) / 255); c = mix(c, mud, low * .62); spots = ease(2.1, 3.0, m(1.1, 1.1) + .5 * m(12, 12) + 1.2 * ease(.72, 1, down)); c = mix(c, mud * .8, spots * .5 * ease(.62, .8, down)); mould = ease(2.1, 2.7, m(1.5, 1.5)) * ease(.4, 1.4, m(60, 60) + .5 * down); c = mix(c, np.array((.02, .022, .016)), mould * .55)

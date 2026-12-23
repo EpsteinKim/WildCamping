@@ -424,8 +424,8 @@ public static class TarnRock
             for (int i = 0; i < n - per; i += per)
             {
                 int x = (px + half + i) / per, z = (pz + half + j) / per;
-                float old = picture.GetPixel(x, z).r, rim = Mathf.Min(Mathf.Min(i, j), Mathf.Min(n - i, n - j)); // the blur knows nothing beyond the rim
-                picture.SetPixel(x, z, Color.white * Mathf.Lerp(old, Mathf.Clamp01(1 - shade[j, i]), Soft(20, 90, rim)));
+                var old = picture.GetPixel(x, z); float rim = Mathf.Min(Mathf.Min(i, j), Mathf.Min(n - i, n - j)); // the blur knows nothing beyond the rim
+                picture.SetPixel(x, z, new Color(Mathf.Lerp(old.r, Mathf.Clamp01(1 - shade[j, i]), Soft(20, 90, rim)), old.g, 0));
             }
         picture.Apply();
         EditorUtility.SetDirty(picture);

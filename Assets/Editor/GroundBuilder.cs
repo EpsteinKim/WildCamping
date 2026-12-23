@@ -215,11 +215,14 @@ public static class GroundBuilder
     /// so they come together in the gullies and spread in fans at their mouths.
     static float[] Fallen(float[,] h, float cell)
     {
+        // What came down in one go from one place is of one stone, lighter or darker than the last: it lies in tongues that run down the fans.
+        const int Goes = 14;
         const float Lies = 0.5f, Falls = 1.25f, Thick = 0.5f; // the rise on which they stay, the rise from which they fall, and what one adds to its cell
         int n = h.GetLength(0), stones = 0, deep = 0;
         var y = new float[n * n];
         for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) y[j * n + i] = h[j, i] * Landscape.Height + Landscape.Bottom;
         var (lies, bare) = (new float[n * n], (float[])y.Clone());
+        runs = new float[n * n]; System.Array.Fill(runs, 0.5f);
         uint dice = 1;
         float Any() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (dice & 0xffffff) / 16777216f; }
         var ways = new[] { -n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1 };
@@ -229,6 +232,8 @@ public static class GroundBuilder
             float gx = (bare[at + 1] - bare[at - 1]) / (2 * cell), gz = (bare[at + n] - bare[at - n]) / (2 * cell);
             if (gx * gx + gz * gz < Falls * Falls || bare[at] < 20) continue;
             stones++;
+            float tone = Mathf.PerlinNoise(at % n * cell / 45 + k / (n * n / Goes) * 31.7f, at / n * cell / 45 + 0.5f);
+            tone = Mathf.Clamp01(0.5f + (tone - 0.5f) * 2.6f);
             for (int step = 0; step < 900; step++)
             {
                 float most = Lies; int next = 0;
@@ -238,7 +243,7 @@ public static class GroundBuilder
                     if (drop > most) (most, next) = (drop, way);
                 }
                 if (next == 0) { lies[at] += Thick; y[at] += Thick; break; }
-                at += next;
+                at += next; runs[at] += (tone - runs[at]) * 0.4f;
                 if (at % n < 2 || at % n > n - 3 || at / n < 2 || at / n > n - 3) break;
             }
         }
@@ -249,13 +254,15 @@ public static class GroundBuilder
         return lies;
     }
 
+    static float[] runs; // from Fallen, one for each height sample
+
     static Texture2D Openness(TerrainData data, string name)
     {
         const int n = 2048;
         int from = data.heightmapResolution;
         float cell = data.size.x / (from - 1);
         var h = data.GetHeights(0, 0, from, from);
-        var bytes = new byte[n * n];
+        var bytes = new byte[2 * n * n];
         float[] reach = { 12, 40, 140 }, weight = { 0.5f, 0.9f, 1.1f };
         var shade = new float[n * n];
         for (int k = 0; k < reach.Length; k++)
@@ -265,8 +272,9 @@ public static class GroundBuilder
             float scale = weight[k] * Landscape.Height / (radius * cell);
             Parallel.For(0, n, z => { for (int x = 0; x < n; x++) shade[z * n + x] += Mathf.Max(0, mean[z, x] - h[z, x]) * scale; });
         }
-        for (int i = 0; i < shade.Length; i++) bytes[i] = (byte)(255 * Mathf.Clamp01(1 - shade[i]));
-        return Save(name + " shape", n, TextureFormat.R8, TextureWrapMode.Clamp, t => t.SetPixelData(bytes, 0));
+        for (int i = 0; i < shade.Length; i++) (bytes[2 * i], bytes[2 * i + 1]) = ((byte)(255 * Mathf.Clamp01(1 - shade[i])), runs == null ? (byte)128 : (byte)(255 * runs[i / n * from + i % n]));
+        runs = null; // the mountains far off have none
+        return Save(name + " shape", n, TextureFormat.RG16, TextureWrapMode.Clamp, t => t.SetPixelData(bytes, 0));
     }
 
     /// Four unrelated cloudy patterns that repeat.

@@ -234,6 +234,16 @@
     "z": 1.04
    },
    "mesh": false
+  },
+  {
+   "name": "wound",
+   "parent": "rotor",
+   "at": {
+    "x": 0.0201,
+    "y": 0.007,
+    "z": 0.022
+   },
+   "mesh": false
   }
  ],
  "guides": [

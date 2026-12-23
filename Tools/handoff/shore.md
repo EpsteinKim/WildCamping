@@ -58,6 +58,8 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 - Pictures: `Tools/unity.sh RodCheck.Eye "RODS SEEN"`, `.Close`, `.Rings`. The bend in them is the check's own, not the game's.
 - Not joined to the game yet: Angler needs `public RodModel[] rods` (method), WorldBuilder a call that fills it (main). Until then the old rod shows.
 - `left` is the other hand's place, `tail` the butt's end (behind z 0), `fork` the underside of the blank where a rest takes it. To lay a rod: turn = LookRotation(fork place - butt place), then move it so that `tail` lies on the butt place (RodCheck.Laid). With z 0 on the ground, as Angler.LayDown does it for the old rod, the grip and the reel go into the earth.
+- The line: `Thread(points)` after Lay gives its way from the winding (`wound`) over the `roller` and through every ring to the tip, `guides.Length + 2` points. On the spinning reels `wound` goes round with the rotor. Seen from close by: `RodCheck.Ends`.
+- Near, the shadow comes from the far model (`_shadow_far`, ShadowsOnly), 2 to 4 thousand triangles. In editor pictures switch off every SkinnedMeshRenderer whose name ends in `_far`.
 - One picture of cork serves all grips by the place along the rod: hands have soiled it round z 0.14, -0.12, 0.05 and 0.24.
 - More pictures: `RodCheck.Evening` (19 h), `.Night` (lantern at the feet), `.Rest` (laid on the bank, near and far model).
 - Weak: frame time not measured (28 to 40 thousand triangles a rod near, 3 to 5 thousand far). At 19 h against the light the rod in the hand is nearly a silhouette. Not seen: with hands on it, moving; the left hand holding it at the landing.

@@ -26,6 +26,9 @@ public class PadTests
         Assert.That(PadMap.Signs("모닥불을 보고 E로 장작", null), Is.EqualTo("모닥불을 보고 \u0001E\u0002로 장작"));
         Assert.That(PadMap.Signs("왼쪽 버튼을 1초", null), Is.EqualTo("\u0003L왼쪽 버튼을 1초"));
         Assert.That(PadMap.Signs("왼쪽 버튼을 1초", PadFamily.Xbox), Is.EqualTo("\u0001RT\u0002를 1초"));
+        Assert.That(PadMap.Signs("왼쪽 버튼: 누르고", null), Is.EqualTo("\u0003L왼쪽 버튼  누르고"));
+        Assert.That(PadMap.Signs("왼쪽 버튼: 누르고", PadFamily.Xbox), Is.EqualTo("\u0001RT\u0002  누르고"));
+        Assert.That(PadMap.Signs("왼쪽 버튼으로 챕니다: 찌가", null), Is.EqualTo("\u0003L왼쪽 버튼으로 챕니다: 찌가"));
         Assert.That(PadMap.Signs("W S  노 젓기", null), Is.EqualTo("\u0001W\u0002 \u0001S\u0002  노 젓기"));
         Assert.That(PadMap.Words("E  바위 잡기", PadFamily.Xbox), Is.EqualTo("A  바위 잡기"));
         Assert.That(PadMap.Words("E  바위 잡기", PadFamily.PlayStation), Is.EqualTo("×  바위 잡기"));

@@ -51,6 +51,13 @@ public partial class Guide
                 if (stroke.Count > 0) { float far = (p - stroke[^1]).magnitude; if (far > left) p = Vector2.Lerp(stroke[^1], p, left / far); left -= far; }
                 stroke.Add(p);
             }
+            // With the rod pointed at the fish the line runs along it: then the stroke stands off to the left, over the water, for the rod leans up from the right.
+            if (stroke.Count > 1 && OnScreen(angler.Rod.position, wide, high) is { } butt)
+            {
+                Vector2 way = stroke[^1] - stroke[0], along = butt - stroke[0], off = new Vector2(-along.y, along.x).normalized;
+                off *= (off.x > 0 ? -1 : 1) * high / 45 * Mathf.InverseLerp(16, 7, Vector2.Angle(way, along));
+                for (int i = 0; i < stroke.Count; i++) stroke[i] += off;
+            }
             bool loose = limp > 0.15f; // not in every small jerk
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);

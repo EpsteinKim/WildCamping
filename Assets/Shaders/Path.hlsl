@@ -15,6 +15,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 bent = Seat(p, q), sx = ddx(posInput.positionWS), sy = ddy(posInput.positionWS), dx = sx + ddx(bent - p), dy = sy + ddy(bent - p);
     Look stones = Flat(_PebbleD, _PebbleN, _PebbleM, 3, min(max(0, 0.5 * log2(max(away, 1) / 14)), 1), bent, dx, dy); // as in Ground.hlsl
 
+    float scree = saturate((p.y - 6) / 20);
+    stones.colour = lerp(stones.colour, Grey(stones.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
+
     float earth = Grey(surfaceData.baseColor), gravel = smoothstep(0.3, 0.7, input.color.g + (stones.mask.b - 0.5) * 0.4);
     float trod = input.color.r + (Cloud(p.xz / 5.3).r - 0.5) * 0.7, tall = lerp(saturate(earth * 2.2), stones.mask.b, gravel);
     clip(trod * 1.5 - 0.35 - tall * 0.5); // towards the rim only the gaps between stones and tufts are left of it
@@ -26,6 +29,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
+    grit.colour = lerp(grit.colour, Grey(grit.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
     float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, surfaceData.baseColor, 0.35) * lerp(0.7, 0.4, saturate(trod)), fill);
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
     surfaceData.baseColor = lerp(soil, worn, gravel);

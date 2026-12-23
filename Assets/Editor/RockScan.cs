@@ -395,33 +395,63 @@ public static class RockScan
         Debug.Log($"ROCKS SCANNED {list.Count} finds in {Path.GetFullPath(folder)}");
     }
 
-    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, fifty at most.
+    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it.
     public static void Look()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        UnityEditor.ShaderUtil.allowAsyncCompilation = false;
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        WaterLevel.Tell();
+        var at = ground.transform.position;
+        Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Awake
+        Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var cam = Camera.main;
-        var target = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32);
-        var shot = new Texture2D(960, 540, TextureFormat.RGB24, false);
+        foreach (var r in cam.transform.root.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var shot = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         string folder = "Logs/rocks/views"; Directory.CreateDirectory(folder);
+        cam.targetTexture = target;
+        int frames = 24;
         foreach (var line in File.ReadAllLines("Logs/rocks/views.txt"))
         {
             var w = line.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
+            float N(string n) => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture);
+            if (w.Length == 2 && w[0] == "hour") { Object.FindAnyObjectByType<Day>().Show(N(w[1])); frames = 24; continue; }
             if (w.Length < 7) continue;
-            // "g1.65" is that far above the ground there.
-            float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + float.Parse(w[i][1..]) : float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture);
-            var eye = new Vector3(F(1), F(2), F(3));
-            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(F(4), F(5), F(6)) - eye));
+            float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + N(w[i][1..]) : N(w[i]);
+            Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));
+            if (w[0].StartsWith("fall")) (eye, to) = (Fall(eye), Fall(to));
+            if (w[0].StartsWith("brook")) (eye, to) = (Along(eye), Along(to));
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             Object.FindAnyObjectByType<Trees>().Spawn();
-            cam.targetTexture = target;
-            BodyCheck.Render(cam, 4);
+            for (int i = 0; i < 4; i++) grow.Invoke(cover, null);
+            BodyCheck.Render(cam, frames);
+            frames = 7;
             RenderTexture.active = target;
-            shot.ReadPixels(new Rect(0, 0, 960, 540), 0, 0); shot.Apply();
-            File.WriteAllBytes($"{folder}/{w[0]}.jpg", shot.EncodeToJPG(88));
-            RenderTexture.active = null; cam.targetTexture = null;
+            shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); shot.Apply();
+            File.WriteAllBytes($"{folder}/{w[0]}.jpg", shot.EncodeToJPG(90));
+            RenderTexture.active = null;
             Debug.Log("LOOKED " + w[0]);
         }
+        cam.targetTexture = null;
         Debug.Log("LOOKED ALL");
+    }
+
+    /// Metres right of the fall's middle, over its pool, out from its wall.
+    static Vector3 Fall(Vector3 p) { var at = Brook.Place(p.x, p.z); return new Vector3(at.x, Brook.Floor + p.y, at.y); }
+
+    /// Metres right of the brook's middle, over its water, along it from the pool.
+    static Vector3 Along(Vector3 p)
+    {
+        int i = Mathf.Clamp(Mathf.RoundToInt(p.z / 0.5f), 0, Brook.Down.Length - 2);
+        Brook.Node k = Brook.Down[i], next = Brook.Down[i + 1];
+        var way = (next.at - k.at).normalized;
+        var at = k.at + new Vector2(way.y, -way.x) * p.x;
+        return new Vector3(at.x, Mathf.Max(k.level, Ground(new Vector3(at.x, 0, at.y))) + p.y, at.y);
     }
 
     static string Name(Component c)

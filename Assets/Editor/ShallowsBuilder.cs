@@ -293,11 +293,12 @@ public static class ShallowsBuilder
     {
         var fall = Fall(at);
         var side = new Vector2(fall.y, -fall.x);
-        Stone(root, at + fall * 1.9f, 0.75f, 2.8f, fall, 17).name = "rock leaning out"; // StoneBed leaves it up there
+        Stone(root, at + fall * 1.9f, 0.3f, 2.8f, fall, 14).name = "rock leaning out"; // StoneBed leaves it up there
         Foot(Stone(root, at - side * 2.3f + fall * 1.1f, -0.75f, 2.2f, fall, 5));
         Foot(Stone(root, at + side * 2.4f + fall * 1.5f, -0.7f, 1.9f, fall, 8));
         // The room under it opens on the lake only: without a block at the back one saw light through under it from the shore.
-        Foot(Stone(root, at - fall * 0.2f, -0.1f, 1.7f, fall, 5));
+        // As broad as the block itself, or that stood on it like a mushroom on its stalk.
+        Foot(Stone(root, at - fall * 0.4f, -0.05f, 2.5f, fall, 5));
         var data = ground.terrainData;
         var trees = data.treeInstances.ToList();
         for (int i = 0; i < 9; i++)

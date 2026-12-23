@@ -650,15 +650,18 @@ public static class StreamBuilder
         var skins = new[] { StoneSkin("stones_1", Cover + "rock_moss_set_01"), StoneSkin("stones_2", Cover + "rock_moss_set_02") };
         foreach (var f in finish) f();
         finish.Clear();
+        foreach (var skin in skins) Forest.Boulder(skin);
 
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot)>();
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that.
-        void Stone(Vector2 p, float size, float level, float sunk = 0.3f, float above = 0)
+        void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0)
         {
             // On the shoulder above the fall a block would stand against the sky like a cone.
             if (Brook.Local(p).y < 2 && Brook.Local(p).y > -34) (size, sunk) = (Mathf.Min(size, 0.4f), 0.6f);
             bool bank = FromWater(p) > 0.9f;
             if (bank || !Brook.Bed(p, out float y)) y = Y(p);
+            // On a slope it lies in the ground on its lower side too.
+            if (bank) for (int i = 0; i < 4; i++) y = Mathf.Min(y, Y(p + 0.4f * size * (Vector2)(Quaternion.Euler(0, 0, i * 90) * Vector2.right)));
             int kind = rng.Next(13);
             float flat = R(0.75f, 1.1f);
             var turn = Quaternion.Euler(R(-14, 14), R(0, 360), R(-14, 14));

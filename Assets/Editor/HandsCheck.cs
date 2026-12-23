@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -66,7 +66,9 @@ public static class HandsCheck
         angler.bot = true;
         Object.FindAnyObjectByType<Wildlife>().Begin();
         Call(angler, "Start");
+        if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
+        Dress();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
         foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
         camper.Begin();
@@ -78,6 +80,27 @@ public static class HandsCheck
         Physics.SyncTransforms();
         Step(1.5f);
         look();
+    }
+
+    static bool made;
+
+    /// The arms and rods of the art folders, however old the saved scene is. Until Angler lays the new rods itself they are put into its hands here, straight.
+    static void Dress()
+    {
+        foreach (var old in angler.Rod.GetComponentsInChildren<RodModel>()) Object.DestroyImmediate(old.gameObject);
+        foreach (var r in angler.Rod.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+        var rod = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{angler.Way.ToString().ToLower()}.prefab"), angler.Rod);
+        rod.transform.SetLocalPositionAndRotation(default, Quaternion.identity);
+        rod.Lay(z => new Vector3(0, 0, z));
+        if (angler.Way == Tackle.Fly) { Set(angler, "flySpool", rod.crank); Set(angler, "flyKnob", rod.knob); }
+        else { Set(angler, "crank", rod.crank); Set(angler, "rotor", rod.rotor); Set(angler, "knob", rod.knob); }
+    }
+
+    static void Take(Tackle way)
+    {
+        if (way == Tackle.Float) return;
+        angler.TakeUp(way, true);
+        Dress();
     }
 
     static void Step(float seconds)
@@ -138,6 +161,53 @@ public static class HandsCheck
 
     static readonly Vector3 Left = new(-0.35f, 0.08f, -0.05f), Above = new(0.02f, 0.34f, -0.12f), Right = new(0.35f, 0.08f, -0.05f), Front = new(-0.12f, 0.03f, 0.36f);
 
+    /// Each rod of RodBuilder in the hands, before the eye at rest and close: at eleven, at seven in the evening, and by the lantern at night.
+    /// The other checks that judge the hands, for one run of Unity: Places Climb.
+    static void Places() => LandingCheck.HandsPlaces();
+    static void Climb() => ClimbBuilder.Check();
+
+    static void Held()
+    {
+        foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })
+        {
+            (Wide, High) = (1280, 720);
+            Run(() =>
+            {
+                Take(way);
+                Step(1.5f);
+                if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+                foreach (float hour in new[] { 11f, 19f, 23.5f })
+                {
+                    Object.FindAnyObjectByType<Day>().Show(hour);
+                    if (hour > 20)
+                    {
+                        // Set down on the stones beside the angler, as for a night by the water.
+                        var lantern = player.GetComponent<Lantern>();
+                        lantern.Begin(camper);
+                        var at = cam.transform.position + player.transform.rotation * new Vector3(-0.8f, 0, 1.5f);
+                        at.y = Mathf.Max(Ground(at), 0);
+                        Call(lantern, "Drop", new Pose(at, Quaternion.identity));
+                        Call(lantern, "Light", true);
+                    }
+                    cam.targetTexture = rt;
+                    // No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
+                    HDCamera.GetOrCreate(cam).Reset();
+                    for (int i = 0; i < 30; i++)
+                    {
+                        if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                        BodyCheck.Render(cam, 1);
+                        AsyncGPUReadback.WaitAllRequests();
+                        player.GetComponent<Bounce>().Refresh();
+                    }
+                    if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
+                    Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
+                }
+                Sheet("held_" + name);
+            });
+        }
+        (Wide, High) = (800, 600);
+    }
+
     /// The float rod: at rest, a turn of the reel, a cast. Each time the view, then close.
     static void Rod() => Run(() =>
     {
@@ -161,7 +231,7 @@ public static class HandsCheck
 
     static void Fly() => Run(() =>
     {
-        angler.TakeUp(Tackle.Fly, true);
+        Take(Tackle.Fly);
         Step(1.5f);
         Seen(); Near(Wrist(1), Left); Near(Wrist(0), Left); Near(Wrist(0));
         for (int stroke = 0; stroke < 3; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.12f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } Step(0.6f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } }
@@ -190,7 +260,7 @@ public static class HandsCheck
                 Look();
             }
         }
-        if (way != Tackle.Float) angler.TakeUp(way, true);
+        Take(way);
         Step(1.5f);
         Look();
         if (way == Tackle.Fly)
@@ -413,7 +483,7 @@ public static class HandsCheck
         Watch("rod", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
         angler.Tie(true);
         Watch("lure", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
-        angler.TakeUp(Tackle.Fly, true);
+        Take(Tackle.Fly);
         Step(1.5f);
         Set(angler, "fitting", 0.55f); angler.Tie(2);
         Watch("fly-box", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);

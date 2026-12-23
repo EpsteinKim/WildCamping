@@ -131,8 +131,9 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
   - 자치: 무지개송어와 같은 ビワマス 스캔(위, 지금은 CC0로 공개됨)을 길게 늘이고 새로 칠함 (Fish/taimen)
 
 ## 손
-- "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: rigged, mirrored, relief and shine made from the photo. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
-- 소매 천: Poly Haven terlenka, CC0. 소매, 릴, 손잡이는 Tools/make_hands.py가 만든다.
+- 손과 팔뚝의 모양: Blender Studio "Human Base Meshes" 1.4.1, CC0, https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip (GEO-body_male_realistic). 뼈, 굽힌 마디의 모양, 색은 Tools/make_hands.sh가 만든다.
+- "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: only its creases, veins and nails, laid on the hand above. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
+- 소매 천: Poly Haven terlenka, CC0. 소매의 주름은 Tools/make_hands.sh가 천을 흔들어 만든다. 옛 릴과 손잡이는 Tools/make_hands.py.
 
 수첩의 지도: 게임의 지형에서 그때그때 그린다(SketchMap). 장소 그림도 직접 만들었다.
 

@@ -1,0 +1,82 @@
+import bpy,sys,os,math,json,time,numpy as np
+S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); from rig import *
+SIZE=int(os.environ.get('SIZE','4096')); T0=time.time()
+def log(*a): print('T4',round(time.time()-T0,1),*a,flush=True)
+D=np.load(S+f'/out/bakes{SIZE}.npz'); pos,on,tn,scn,thick,hit=(D[k] for k in ('pos','on','tn','scn','thick','hit')); nail={k:(np.array(a),np.array(b)) for k,(a,b) in json.load(open(S+'/out/nail.json')).items()}
+def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def box1(a,r):
+    r=max(1,int(r))
+    for ax in (0,1):
+        c=np.cumsum(np.pad(a,[(r+1,r) if k==ax else (0,0) for k in range(a.ndim)],'edge'),ax,dtype=np.float64); n=a.shape[ax]; a=((np.take(c,range(2*r+1,2*r+1+n),ax)-np.take(c,range(0,n),ax))/(2*r+1)).astype(np.float32)
+    return a
+def blur(a,r): return box1(box1(a,r*.7),r*.7)
+H=hit.astype(np.float32)
+def mblur(a,r,w=None):
+    w=H if w is None else w; d=blur(w,r)+1e-4; return blur(a*(w[...,None] if a.ndim==3 else w),r)/(d[...,None] if a.ndim==3 else d)
+gy,gx=np.gradient(pos,axis=(0,1)); ppm=1/np.median(np.linalg.norm(gx,axis=-1)[hit&(np.linalg.norm(gx,axis=-1)<.001)]); log('texel',1000/ppm,'mm'); mm=ppm/1000
+R=Rig(S+'/out/rig.npz'); J={n:[back(R.J[f,k]) for k in range(4)] for f,n in enumerate(F)}
+rng=np.random.default_rng(5)
+def noise(period,seed):  # smooth in 3D, so no seam shows; period in metres
+    r=np.random.default_rng(seed).random((32,32,32),np.float32); p=pos/period; i=np.floor(p).astype(np.int32); f=p-i; f=f*f*(3-2*f); o=np.zeros(pos.shape[:2],np.float32)
+    for a in (0,1):
+        for b in (0,1):
+            for c in (0,1): o+=r[(i[...,0]+a)&31,(i[...,1]+b)&31,(i[...,2]+c)&31]*(f[...,0] if a else 1-f[...,0])*(f[...,1] if b else 1-f[...,1])*(f[...,2] if c else 1-f[...,2])
+    return o*2-1
+def cells(size,seed):  # distance to the nearest and the next grain, in 3D
+    p=pos/size; i=np.floor(p).astype(np.int32); r=np.random.default_rng(seed).random((16,16,16,3),np.float32); d1=np.full(pos.shape[:2],9,np.float32); d2=d1.copy()
+    for a in (-1,0,1):
+        for b in (-1,0,1):
+            for c in (-1,0,1):
+                q=i+np.array((a,b,c)); d=np.linalg.norm(q+r[q[...,0]&15,q[...,1]&15,q[...,2]&15]-p,axis=-1); m=d<d1; d2=np.where(m,d1,np.minimum(d2,d)); d1=np.where(m,d,d1)
+    return d1,d2
+# ---- where on the hand
+dorsal=ramp(on[...,2]+.25*on[...,0]*0,-.25,.35); 
+seam=mblur(np.where(dorsal>.5,1,0).astype(np.float32),2*mm)
+def spot(p,r): return np.exp(-np.sum((pos-p)**2,-1)/(r*r))
+nailm=np.zeros(pos.shape[:2],np.float32); moon=nailm.copy(); free=nailm.copy(); fold=nailm.copy()
+SZ=dict(thumb=(.0068,.0072),index=(.0052,.0060),middle=(.0055,.0063),ring=(.0052,.0060),little=(.0042,.0050))
+for n in F:
+    c,u=nail[n]; al=unit(J[n][3]-J[n][2]); al=unit(al-u*(al@u)); s=np.cross(al,u); w,l=SZ[n]; q=pos-(c-al*.0008); x,y,z=q@s/w,q@al/l,q@u
+    d=(np.abs(x)**3.2+np.abs(y)**3.2)**(1/3.2); near=(np.abs(z)<.006)&(on@u>.05); k=(1-ramp(d,.93,1.02))*near; nailm=np.maximum(nailm,k); free=np.maximum(free,k*ramp(y,.70,.86)); moon=np.maximum(moon,k*(1-ramp(y+.25*x*x,-.72,-.52))); fold=np.maximum(fold,np.exp(-((d-1.06)/.07)**2)*near*(y<.6))
+log('masks')
+kn=sum(spot(J[n][1]+np.array((0,0,1))*.006,.0085) for n in F)+.8*sum(spot(J[n][2]+np.array((0,0,1))*.005,.0065) for n in F)+1.0*sum(spot(J[n][0]+np.array((0,0,1))*.012,.011) for n in F[1:])
+tips=sum(spot(J[n][3],.012) for n in F); pads=spot(np.array((.035,-.045,-.03)),.026)+.8*spot(np.array((-.03,-.04,-.03)),.026)+.7*sum(spot(J[n][0]+np.array((0,-.006,-.018)),.011) for n in F[1:])
+# ---- the photograph without its light: only what differs from the skin a centimetre around it
+ok=H*(scn.mean(-1)>.03); ls=np.log(np.clip(scn,.02,1)); g=ls.mean(-1); lo_=mblur(ls,6*mm,ok); rat=ls-lo_; e=np.abs(g-mblur(g,.7*mm,ok)); tear=np.clip(mblur((e>.16).astype(np.float32),2.6*mm)*9,0,1); bad=.9*spot(np.array((.034,-.012,-.018)),.024)+.6*spot(np.array((.045,-.035,-.03)),.016)*(1-seam); wristy=ramp(pos[...,1],-.012,.004); keep=ok*(1-tear)*(1-.6*wristy)*(1-np.clip(bad,0,1)); log('photo',tear.mean())
+rat=np.clip(rat,-.36,.24)*keep[...,None]; grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
+# ---- colour, linear-ish mixing in sRGB values
+def C(*c): return np.array(c,np.float32)/255
+def mix(a,b,t): return a+(b-a)*t[...,None]
+back_,palm_,pink,vein=C(203,163,141),C(214,167,150),C(206,134,122),C(168,146,136)
+col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip(.42*kn*seam+.36*tips+.30*pads*(1-seam),0,.62)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
+# veins, low contrast, wandering over the back of the hand
+def path(ps): 
+    ps=np.array(ps); d=np.full(pos.shape[:2],9,np.float32); xy=pos[...,:2]+.0016*np.stack([noise(.012,11),noise(.012,12)],-1)
+    for a,b in zip(ps[:-1],ps[1:]): t=np.clip((xy-a)@(b-a)/((b-a)@(b-a)),0,1); d=np.minimum(d,np.linalg.norm(xy-a-t[...,None]*(b-a),axis=-1))
+    return d
+V=[[(-.033,-.083),(-.028,-.062),(-.017,-.042),(-.013,-.012),(-.012,.05)],[(-.011,-.082),(-.013,-.060),(-.017,-.042)],[(.011,-.080),(.009,-.055),(.017,-.032),(.021,.0),(.02,.05)],[(-.011,-.066),(.009,-.052)],[(.034,-.052),(.022,-.026)]]
+vd=np.min([path(v) for v in V],0); vm=np.exp(-(vd/.0017)**2)*seam*ramp(on[...,2],.25,.7); col=mix(col,vein,.30*vm)
+col=col*np.exp(rat*np.array((.70,.80,.82)))*(1+.0*grey)[...,None]
+d1,d2=cells(.00085,7); log('cells'); line=1-ramp(d2-d1,.02,.22); 
+fr=(rng.random(1)*0)[0]; freck=np.clip(noise(.0022,21)*.6+noise(.006,22)*.6-.62,0,1)*seam; col*= (1-.35*freck)[...,None]*np.array((1,1,1))
+nc=mix(np.broadcast_to(C(222,172,160),pos.shape),C(228,196,184),moon*.8); nc=mix(nc,C(226,212,196),free); nc=nc*(1+.015*noise(.004,31))[...,None]
+col=mix(col,C(190,122,108),.35*fold); col=mix(col,nc,nailm)
+# ---- relief in metres
+h=(.00016*np.clip(grey,-.4,.2)+.00022*fineg)*(1-nailm)*(1-.0*seam); h+=-.000022*line*(.35+.65*seam)*(1-nailm)+.000010*noise(.0007,41)*(1-nailm); h+=.00022*vm*(1-nailm); h+=-.00006*fold+.00010*nailm*0
+h=np.where(hit,h,0); dx=(np.roll(h,-1,1)-np.roll(h,1,1))*.5*ppm; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*.5*ppm; lim=1.0; s=np.sqrt(dx*dx+dy*dy)+1e-9; k_=np.minimum(1,lim/s); dx*=k_; dy*=k_
+b=tn/np.maximum(np.linalg.norm(tn,axis=-1,keepdims=True),1e-6); b=np.where(b[...,2:]>.2,b,np.array((0,0,1.))); nrm=np.stack([b[...,0]/b[...,2]-dx,b[...,1]/b[...,2]-dy,np.ones_like(h)],-1); nrm/=np.linalg.norm(nrm,axis=-1,keepdims=True)
+smooth=.40+.05*noise(.0035,51)+.03*noise(.0011,52)-.05*seam-.10*np.clip(-grey*3,0,1)+.03*tips-.05*line*seam; smooth=smooth*(1-nailm)+(.62-.12*free)*nailm
+ao=np.clip(1+1.2*np.clip(grey,-.4,0),.5,1)*(1-.25*fold)
+# margins: spread what is known over the empty ground, so that no mip bleeds black
+def fill(a,base):
+    f=a*H[...,None] if a.ndim==3 else a*H; w=H.copy(); o=a.copy()
+    for r in (4,24,160): d=blur(w,r); q=blur(f,r)/(np.maximum(d,1e-4)[...,None] if a.ndim==3 else np.maximum(d,1e-4)); m=(~hit)&(d>1e-3)&(o_[...] if False else True); o=np.where((m&(~done(r)))[...,None] if a.ndim==3 else m&(~done(r)),q,o)
+    return o
+_d={}
+def done(r):
+    if r not in _d: _d[r]={4:np.zeros_like(hit),24:blur(H,4)>1e-3,160:blur(H,24)>1e-3}[r]
+    return _d[r]
+col=fill(np.clip(col,0,1),None); smooth=fill(np.clip(smooth,0,1),None); nrm=np.where(hit[...,None],nrm,np.array((0,0,1.)))
+def save(name,a,kind='JPEG',srgb=False):
+    j=bpy.data.images.new(name,SIZE,SIZE,alpha=kind=='PNG'); j.colorspace_settings.name='sRGB' if srgb else 'Non-Color'; o=np.ones((SIZE,SIZE,4),np.float32); o[...,:a.shape[2]]=np.clip(a,0,1); j.pixels.foreach_set(o.ravel()); j.file_format=kind; j.filepath_raw=f'{S}/tex/{name}.'+('png' if kind=='PNG' else 'jpg'); j.save(quality=94) if kind=='JPEG' else j.save()
+save('skin_d',col,srgb=True); save('skin_n',nrm*.5+.5); save('skin_m',np.stack([np.zeros_like(h),ao,np.ones_like(h),smooth],-1),'PNG'); t=fill(thick,None); save('skin_t',np.repeat(t[...,None],3,-1)); log('done',col[hit].mean(0))

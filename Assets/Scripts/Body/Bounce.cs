@@ -56,7 +56,7 @@ public class Bounce : MonoBehaviour
     {
         block ??= new MaterialPropertyBlock();
         if (!ground) ground = GetComponent<Camper>().ground;
-        var light = Paler(RenderSettings.ambientProbe) + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
+        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
         // In sixteenths, so that walking through a wood gives few new blocks.
         float share = Mathf.Lerp(1, Day.SkyInWood, Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
@@ -64,7 +64,8 @@ public class Bounce : MonoBehaviour
         fresh = false;
         (given, shared) = (light, share);
         held.RemoveAll(r => !r);
-        foreach (var r in held) Give(r, light * share);
+        var dusk = Paler(light) * share;
+        foreach (var r in held) Give(r, dusk);
         foreach (var r in props) if (r) Give(r, light);
     }
 
@@ -76,12 +77,19 @@ public class Bounce : MonoBehaviour
         r.lightProbeUsage = LightProbeUsage.CustomProvided;
     }
 
-    /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its blue turned skin purple.
-    /// What is held gives up part of that blue, the more the higher the raise. Red and green stay: grey light in place of them made skin green beside the violet stones.
+    /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its violet turned skin purple.
+    /// What is held keeps the brightness and trades most of that hue, the more the higher the raise, for `White`: what looks white in the picture of a dusk. Plain grey light looks green there.
+    static readonly Vector3 White = new(1.25f, 0.97f, 0.75f);
     static SphericalHarmonicsL2 Paler(SphericalHarmonicsL2 sky)
     {
-        float pale = 0.6f * Mathf.InverseLerp(2.2f, 4, Day.Raise);
-        for (int i = 0; i < 9; i++) sky[2, i] = Mathf.Lerp(sky[2, i], (sky[0, i] + sky[1, i]) / 2, pale);
+        // Deep night is no violet dusk any more: warm light there made the hand orange.
+        float night = Mathf.InverseLerp(4.5f, 9, Day.Raise), pale = Mathf.InverseLerp(2.2f, 4, Day.Raise) * Mathf.Lerp(0.9f, 0.45f, night);
+        var white = Vector3.Lerp(White, Vector3.one, night);
+        for (int i = 0; i < 9; i++)
+        {
+            float grey = 0.2126f * sky[0, i] + 0.7152f * sky[1, i] + 0.0722f * sky[2, i];
+            for (int c = 0; c < 3; c++) sky[c, i] = Mathf.Lerp(sky[c, i], grey * white[c], pale);
+        }
         return sky;
     }
 

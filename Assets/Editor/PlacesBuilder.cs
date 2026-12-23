@@ -900,7 +900,7 @@ public static class PlacesBuilder
     {
         var shapes = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "roots.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray();
         var skin = Skin("roots", "Places/roots_d.jpg", "Places/roots_n.jpg", 0.25f);
-        skin.SetColor("_BaseColor", new Color(0.9f, 1, 1.25f)); // the scan is reddish brown: trodden roots are grey, and by moonlight it lay there like clay
+        skin.SetColor("_BaseColor", new Color(0.96f, 1, 1.1f)); // the scan is reddish brown and lay in the moonlight like clay; much greyer, and by day it looked like concrete
         var needles = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Cover/litter_1.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).First();
         var floor = AssetDatabase.LoadAssetAtPath<Material>(World + "floor.mat");
         var own = new System.Random(31);

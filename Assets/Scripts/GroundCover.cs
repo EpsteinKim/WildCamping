@@ -242,12 +242,13 @@ public class GroundCover : MonoBehaviour
                     else if (kind < 3 && moss > -0.03f && what < 0.6f) Lay(Floor + 7, u, v, turn, new Vector3(0.7f + 1.5f * big, 0.45f + 0.75f * which, 0.6f + 0.8f * which));
                     else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
                     else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
-                    // Bilberry and thin grass stand in groups, most where the boughs end and light comes in, with bare needles between.
-                    if (open && Mathf.PerlinNoise(wx / 4.3f + 90, wz / 4.3f) + 0.6f * dark * (1 - dark) > 0.65f)
-                        for (int n = 0; n < 4; n++)
+                    // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
+                    float thick = open ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.52f) * 6) : 0;
+                    if (thick > 0)
+                        for (int n = 0; n < 1 + 5 * thick; n++)
                         {
                             float W() => (float)wild.NextDouble();
-                            Lay(W() < 0.88f ? Floor + 8 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.6f + 0.8f * W()));
+                            Lay(W() < 0.94f ? Floor + 8 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.55f + 0.5f * thick + 0.5f * W()));
                         }
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.

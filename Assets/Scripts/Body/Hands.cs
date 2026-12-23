@@ -286,7 +286,7 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
     }
 
-    const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;
+    const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f, Bends = 37;
     /// As far from the shoulder as a fist can hold something: the wrist lies up to 9 cm behind it.
     public const float Grasp = Arms + Lean - 0.095f;
 
@@ -351,6 +351,12 @@ public class Hands : MonoBehaviour
         pose.Shoulder = shoulder;
         pose.Elbow = reached ? easy : HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, easy - shoulder);
         if (angler.Kneeling) pose.Elbow = HandShape.Above(angler.SeenBed(pose.Elbow) + 0.09f, shoulder, pose.Wrist, pose.Elbow); // low over a bank of stones: not in them
+        // However the arm had to come, no wrist bends further than this: the elbow gives, and the shoulder, which nobody sees, goes with it.
+        Vector3 straight = pose.Rotation * Vector3.back, lower = pose.Elbow - pose.Wrist;
+        if (Vector3.Angle(straight, lower) <= Bends) return;
+        var upper = (pose.Shoulder - pose.Elbow).normalized * HandShape.UpperArm;
+        pose.Elbow = pose.Wrist + Vector3.RotateTowards(straight, lower.normalized, Bends * Mathf.Deg2Rad, 0) * HandShape.Forearm;
+        pose.Shoulder = pose.Elbow + upper;
     }
 
     static void Place(HandPose pose, Transform on, HandPose to)

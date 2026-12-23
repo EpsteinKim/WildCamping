@@ -154,6 +154,8 @@ public static class HandsCheck
     /// The other checks that judge the hands, for one run of Unity: Places Climb.
     static void Places() => LandingCheck.HandsPlaces();
     static void Climb() => ClimbBuilder.Check();
+    static void Handwork() => CampLifeCheck.Handwork();
+    static void Strips() => CampLifeCheck.Strips();
 
     /// The light of an hour on scene and hands, with the exposure set by it.
     static void Hour(float hour)
@@ -195,7 +197,7 @@ public static class HandsCheck
         angler.Hold = true; Step(1.3f); Look();
         angler.Hold = false; Step(2 * Dt); Look();
         Step(4);
-        if (way == Tackle.Lure) { angler.Reel = true; Step(1.5f); Look(); Hour(19.4f); Look(); Hour(12); angler.Reel = false; }
+        if (way == Tackle.Lure) { angler.Reel = true; Step(1.5f); Look(); Hour(19.4f); Look(); Hour(8); Look(); Hour(12); angler.Reel = false; }
         Hooked(2.8f, 9);
         Set(angler, "swingSpeed", 420f); Step(1.5f); angler.Reel = true; Step(1); Look(); angler.Reel = false;
         Sheet("seat-" + way.ToString().ToLower());

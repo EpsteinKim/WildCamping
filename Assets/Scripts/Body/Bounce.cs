@@ -66,16 +66,12 @@ public class Bounce : MonoBehaviour
         }
     }
 
-    /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its blue turned skin purple. An eye in the dusk sees less colour, not more:
-    /// what is held keeps the brightness and gives up most of the hue, the more the higher the raise.
+    /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its blue turned skin purple.
+    /// What is held gives up part of that blue, the more the higher the raise. Red and green stay: grey light in place of them made skin green beside the violet stones.
     static SphericalHarmonicsL2 Paler(SphericalHarmonicsL2 sky)
     {
-        float pale = 0.9f * Mathf.InverseLerp(2.2f, 4, Day.Raise);
-        for (int i = 0; pale > 0 && i < 9; i++)
-        {
-            float grey = 0.2126f * sky[0, i] + 0.7152f * sky[1, i] + 0.0722f * sky[2, i];
-            for (int c = 0; c < 3; c++) sky[c, i] = Mathf.Lerp(sky[c, i], grey, pale);
-        }
+        float pale = 0.6f * Mathf.InverseLerp(2.2f, 4, Day.Raise);
+        for (int i = 0; i < 9; i++) sky[2, i] = Mathf.Lerp(sky[2, i], (sky[0, i] + sky[1, i]) / 2, pale);
         return sky;
     }
 

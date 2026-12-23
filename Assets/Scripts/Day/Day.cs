@@ -148,6 +148,7 @@ public class Day : MonoBehaviour
         sunMore.affectSpecular = weather.Sun > 0.02f;
         moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;
         Shader.SetGlobalFloat(NetId, weather.Sun * Ease(8, 30, height));
+        Campfire.TellSun(sun);
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;
         sky.updatePeriod.value = Skipping ? 0 : skyPeriod;
@@ -216,6 +217,7 @@ public class Day : MonoBehaviour
     {
         wind = FindAnyObjectByType<Wind>();
         angler = FindAnyObjectByType<Angler>();
+        if (FindAnyObjectByType<Rain>() is { } rain) rain.Tell();
         var profile = wind.GetComponent<Volume>().profile;
         profile.TryGet(out sky);
         profile.TryGet(out clouds);

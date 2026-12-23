@@ -210,9 +210,13 @@ Shader "WildCamping/Fall"
                     a *= smoothstep(-0.1, 0.5, high) * lerp(0.45, 1, smoothstep(0, 3, high)); // its foot is lost in what it throws up
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
                     float distant = smoothstep(90, 260, far);
-                    // Whole at the lip, below it wider, blown a little to one side, and lost in its own spray.
-                    float blown = abs(x - 0.2 * t * t) / (lerp(0.9, 3, saturate(t * 0.4)) * (0.55 + 0.9 * surge)), whole = 0.96 * smoothstep(1.1, 0.3, blown) * lerp(0.12, 1, smoothstep(0, 0.55, (i.p.y - _FallFoot.y) / _FallFoot.w));
-                    a = lerp(a, saturate(a * 1.3) * (1 - pow(1 - whole, 0.35)), distant); // some three lie over each other
+                    // One outline over all strands: a thread at the lip, broken and thrown aside by the step, then wider, thinner, ragged where the wind takes it, and lost in its own spray.
+                    float down = 1 - (i.p.y - _FallFoot.y) / _FallFoot.w, below = max(0, down - _FallRight.w / _FallFoot.w), on = saturate(below * 20);
+                    float off = dot(i.p - _FallFoot.xyz, _FallRight.xyz) + 0.2 + 0.7 * on + 1.4 * below; // it drifts to the right of who looks
+                    float torn_ = Noise(float2(0.37, left * 0.21875)).z + 0.5 * Noise(float2(0.71, left * 0.65625)).z - 0.75; // clumps on their way down, the same in all strands
+                    off /= (0.85 + 0.35 * on + 2.4 * below) * (1 + (off < 0 ? 1.6 : 0.5) * torn_ * (0.4 + on));
+                    float whole = smoothstep(1.15, 0.35, abs(off)) * lerp(0.95, 0.5, on) * lerp(1, 0.12, smoothstep(0.45, 1, down)) * (1 + 0.9 * torn_ * on);
+                    a = lerp(a, (0.3 + 0.7 * saturate(a * 1.6)) * smoothstep(0, 0.6, rim) * (1 - pow(1 - saturate(whole), 0.35)), distant); // some three lie over each other
                     light = light * (1 + distant) * lerp(1, pow(SkyShare(), 1.15), distant) + _FallSun.rgb * GetCurrentExposureMultiplier() * 0.2 * distant;
                 }
                 else if (_Kind < 1.5 || _Kind > 2.5)

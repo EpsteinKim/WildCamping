@@ -156,6 +156,7 @@ public static class HandsCheck
     static void Climb() => ClimbBuilder.Check();
     static void Handwork() => CampLifeCheck.Handwork();
     static void Strips() => CampLifeCheck.Strips();
+    static void Wood() => NightCheck.Wood();
 
     /// The light of an hour on scene and hands, with the exposure set by it.
     static void Hour(float hour)

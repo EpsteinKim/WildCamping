@@ -61,6 +61,8 @@ public class Day : MonoBehaviour
         return Mathf.Clamp01(Mathf.InverseLerp(Mathf.Log(7), Mathf.Log(120), Mathf.Log(Mathf.Max(lux, 1e-3f))));
     }
     IndirectLightingController bounce;
+    /// The share of the raised light of the sky that is left under trees, as trunks and leaves have it (SkyShare.hlsl, LeafLight.hlsl); 1 by day.
+    public static float SkyInWood { get; private set; } = 1;
     ShadowsMidtonesHighlights deep;
     CloudLayer veil;
     ScreenSpaceReflection mirror;
@@ -161,6 +163,7 @@ public class Day : MonoBehaviour
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
         bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + (8 + 7 * weather.Cloud) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark);
+        SkyInWood = Mathf.Pow(Mathf.Clamp(2.2f / Raise, 0.24f, 1), 0.9f);
         // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
         float warm = Warmth();
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;

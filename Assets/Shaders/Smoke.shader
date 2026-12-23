@@ -64,7 +64,7 @@ Shader "WildCamping/Smoke"
                 float3 fire = float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
                 // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
                 fire *= GetCurrentExposureMultiplier();
-                fire /= 1 + fire.r / 0.18; // lit from below it is a faint orange haze, never pale panels between the logs
+                fire /= 1 + fire.r / 0.35; // lit from below: an orange haze (steam over a pot shows by it at night); low among the logs it is faded out above
                 return float4(i.colour.rgb * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }
             ENDHLSL

@@ -70,7 +70,7 @@ public class Ambience : MonoBehaviour
     void Start()
     {
         ear = Camera.main.transform;
-        woods = new Woods(ground);
+        woods = Woods.On(ground);
         open = Voices.Source("Open wind", transform, windOpen, 0);
         high = Voices.Source("High wind", transform, windHigh, 0);
         calm = Voices.Source("Lapping", transform, lakeCalm, 7);

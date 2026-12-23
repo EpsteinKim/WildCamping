@@ -16,7 +16,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the dry colour with the sky
-    // _Thickness 0 marks the pale stones by the ways (PlacesBuilder; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
-    if (_Thickness < 0.5) builtinData.bakeDiffuseLighting *= sqrt(SkyShare());
+    // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
+    if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= sqrt(SkyShare());
 #endif
 }

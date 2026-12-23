@@ -903,15 +903,18 @@ public partial class Angler : MonoBehaviour
     {
         float want = eye.eulerAngles.y;
         if (float.IsNaN(heldYaw) || Flying || dt <= 0) { (heldYaw, heldYawSpeed) = (want, 0); return; }
-        const float w = 16; // 1/s
-        float behind = Mathf.DeltaAngle(heldYaw, want), most = 7 / Mathf.Max(1, RodLength) * Mathf.Rad2Deg;
+        // With a fish on, the rod is the player's hold on it: where the view turns, the pull, the hint which way to lean and the rod seen must
+        // agree at once. Then it lags only a little, three times as quick and at most 20 degrees.
+        bool fighting = Sim != null && Sim.Fish == FishState.Hooked;
+        float w = fighting ? 30 : 16, quick = fighting ? 3 : 1, furthest = fighting ? 20 : 75; // 1/s, -, degrees
+        float behind = Mathf.DeltaAngle(heldYaw, want), most = quick * 7 / Mathf.Max(1, RodLength) * Mathf.Rad2Deg;
         // Gathered no quicker than 250 degrees a second each second: the tip's 16 m/s^2 then swings a hanging float out, not up over the tip
         // (at once, a quick quarter turn whipped it round at 15 m/s).
-        float spring = Mathf.Clamp((behind * w * w - 2 * w * heldYawSpeed) * dt, -250 * dt, 250 * dt);
+        float spring = Mathf.Clamp((behind * w * w - 2 * w * heldYawSpeed) * dt, -250 * quick * dt, 250 * quick * dt);
         heldYawSpeed = Mathf.Clamp(heldYawSpeed + spring, -most, most);
         heldYaw += heldYawSpeed * dt;
         behind = Mathf.DeltaAngle(heldYaw, want);
-        if (Mathf.Abs(behind) > 75) heldYaw = want - Mathf.Sign(behind) * 75;
+        if (Mathf.Abs(behind) > furthest) heldYaw = want - Mathf.Sign(behind) * furthest;
     }
     float struckAt = -1; // clock of the last strike (not a twitch): the low pose gives way to it
     Tackle beamFor;

@@ -902,12 +902,19 @@ public static partial class TackleCheck
         angler.TakeUp(Tackle.Fly, true);
         for (int i = 0; i < 150; i++) Step();
         var line = Of<FlyLine>(angler, "cast");
-        const int w = 1280, h = 720;
+        const int w = 2560, h = 1440;
         var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = small; cam.fieldOfView = 65;
         for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
         angler.Hold = false;
-        for (int i = 0; i < 240; i++) Step();
+        var log = new System.Text.StringBuilder();
+        var flyAt = line.Fly;
+        for (int i = 0; i < 240; i++)
+        {
+            Step();
+            if (i == 239) cam.transform.rotation = Quaternion.LookRotation(line.Fly + Vector3.up * 1.2f - cam.transform.position); // looking out at the fly, as one fishing does
+            if (i % 30 == 29) log.Append($"\n  {(i + 1) / 60f:0.0} s: tip {Of<Vector3>(angler, "tip").y - Of<float>(angler, "waterAt"):0.00} m over the water, line {line.Length:0.00} m for {Vector3.Distance(Of<Vector3>(angler, "tip"), line.Fly):0.00} m to the fly, pulls {angler.Strips}, the fly moved {Vector3.Distance(flyAt, line.Fly):0.00} m");
+        }
         BodyCheck.Render(cam, 8);
         var sheet = new Texture2D(w, h, TextureFormat.RGB24, false);
         RenderTexture.active = small;
@@ -915,7 +922,7 @@ public static partial class TackleCheck
         RenderTexture.active = null;
         System.IO.File.WriteAllBytes($"{folder}/fly-water-{name}.jpg", sheet.EncodeToJPG(92));
         cam.targetTexture = rt;
-        Debug.Log($"RODS fly water {name}: line {line.Length:0.0} m, wet {line.Wet}, fly {Vector3.Distance(cam.transform.position, line.Fly):0.0} m off");
+        Debug.Log($"RODS fly water {name}: line {line.Length:0.0} m, wet {line.Wet}, fly {Vector3.Distance(cam.transform.position, line.Fly):0.0} m off{log}");
     });
 
     public static void RodMeasures() => Measure(true, true, true);

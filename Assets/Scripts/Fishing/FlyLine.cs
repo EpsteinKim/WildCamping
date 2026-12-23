@@ -123,6 +123,8 @@ public class FlyLine
     /// Where the casting hand is, 0 forward at rest to 1 up beside the ear and back. It goes early in the stroke and the rod turns late, so the
     /// tip runs nearly level instead of round an arc (the straight line path of the cast).
     public float Reach { get; private set; }
+    /// Seconds since the stroke began.
+    public float Since => since;
     const float BackStroke = 0.35f, ForwardStroke = 0.35f, Lowering = 0.6f;
 
     void Stroke(float rest)

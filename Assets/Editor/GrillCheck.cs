@@ -109,7 +109,7 @@ public static class GrillCheck
                     Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {wide:0.00} of the width, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
                     var mesh = onStick.GetComponent<MeshFilter>().sharedMesh; var mr = onStick.GetComponent<MeshRenderer>();
                     var blockNow = new MaterialPropertyBlock(); mr.GetPropertyBlock(blockNow);
-                    Debug.Log($"GRILL MESH {name}: {mesh.name} bounds {mesh.bounds.size} submeshes {mesh.subMeshCount}, material {mr.sharedMaterial.name} keywords {string.Join(" ", mr.sharedMaterial.shaderKeywords)}, _Right {blockNow.GetVector("_Right")}");
+                    Debug.Log($"GRILL MESH {name}: {mesh.name} bounds {mesh.bounds.size} submeshes {mesh.subMeshCount}, material {mr.sharedMaterial.name} keywords {string.Join(" ", mr.sharedMaterial.shaderKeywords)}, _Right {blockNow.GetVector("_Right")} _Spine {blockNow.GetVector("_Spine")} _Low {blockNow.GetVector("_Low")} _High {blockNow.GetVector("_High")}");
                     bool leftSeen = Vector3.Dot(onStick.rotation * Vector3.left, eye.position - b.center) > 0, leftDown = (bool)typeof(Camper).GetField("downLeft", Own).GetValue(camper);
                     var tall = onStick.rotation * Vector3.up;
                     Debug.Log($"GRILL SIDES {name}: {(leftSeen ? "left" : "right")} seen, {(leftDown ? "left" : "right")} to the coals, back {(tall.y > 0 ? "up" : "down")} ({tall.y:0.00})");
@@ -148,18 +148,24 @@ public static class GrillCheck
                 Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
                 return;
             }
-            Shot("0-fire"); // the fire alone, before anything grills over it
             camper.GiveFish(0.6f);
             Look(coals); Play(0.1f);
             Play(1.2f, true); Play(0.5f);
             var held = (Transform)typeof(Camper).GetField("fish", Own).GetValue(camper);
             Look(held.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); Play(1); // the cook watches the fish, where it is drawn
+            // Each picture waits for the state it shows, not for a time: the fire may burn hotter or cooler from one change to the next.
+            var downLeft = typeof(Camper).GetField("downLeft", Own);
+            CookingSim.Side Down() => (bool)downLeft.GetValue(camper) ? camper.Cooking.Left : camper.Cooking.Right;
+            void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.5f) Play(0.5f); }
+            void Turn() { Play(1.45f, false, true); Play(0.3f); }
             Shot("1-raw");
-            Play(34); Shot("2-one-side-half");
-            Play(1.45f, false, true); Play(26); Play(1.45f, false, true); Play(26); // the fish is looked at over the fire now: the heat as when looking at it
-            Shot("3-golden");
+            Until(() => Down().Cooked >= 0.45f, 150); Turn(); Shot("2-half"); // the seen flank at 0.6 of done
+            // The moment the game first says it is done (both sides cooked 0.75): what the eye sees then must look done.
+            Until(() => Down().Cooked >= 0.75f, 150); if (camper.Cooking.Is != Doneness.Right) { Turn(); Until(() => camper.Cooking.Is == Doneness.Right, 150); Turn(); }
+            Shot("3-said-done");
+            Until(() => Down().Brown >= 0.9f, 150); Turn(); Shot("4-golden"); // the seen flank browned to 0.9
             Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
-            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up
+            Until(() => camper.Cooking.Is == Doneness.Burnt, 150); Turn(); Shot("5-burnt"); // turned, so the burnt side is up
         }
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }

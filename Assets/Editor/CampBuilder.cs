@@ -95,7 +95,7 @@ public static class CampBuilder
         // The points lie on a grid about the middle, so each slope of the best plane comes out by itself.
         float across = on.Sum(p => p.x * p.y) / on.Sum(p => p.x * p.x), along = on.Sum(p => p.z * p.y) / on.Sum(p => p.z * p.z);
         float high = on.Max(p => p.y - across * p.x - along * p.z);
-        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.01f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
+        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.02f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
     }
 
     /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).

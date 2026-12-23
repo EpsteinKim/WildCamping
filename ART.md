@@ -29,3 +29,16 @@ What did not:
 - Leaves (2026-12-23): HDRP gives whatever lets light through a full mirror at grazing angles, however rough. Leaves and grass against the sun turned white, and darkening their colour only hid it. `Wind.hlsl` turns the normal towards the eye instead (`GetLeafAndBuiltinData`).
 - Trees: branches of a modelled bush, stretched, with sprays of scanned leaves where its leaf clusters were, look grown; branches from a script did not. Keep the thickest branches per level, let the bark's picture go round once.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
+
+## Camp and boat (2026-12-23)
+- **A thing must show what it is for.** The sleeping bag was called a lounger until its upper layer lay folded back with a checked lining; no better cloth had changed that.
+- **Joints before surfaces.** The boat's loose thwarts, nails beside the ribs and stubs that held nothing were named again and again. Cut the end of a board to the slope it meets, bolt it, and put dirt where the two touch: without the dirt a board that does touch still seems to hover.
+- **Narrow a picture, do not squeeze it.** A plank that tapers shows less of its picture. One plank's picture stretched over the whole transom looked like leather.
+- **Ledges under 1 to 2 cm leak sunlight** past the shadow as a white line. Bevel them, as boat builders do.
+- **Bare iron is metal with a colour of about .3 linear.** The scan's .06 was a black lump.
+- **Bake with every other object hidden:** two meshes in the same place darken each other in blotches.
+- **Thin cloth in grazing sun shows black blotches of its own shadow.** ClothShade casts the tent's shadow from a copy 15 cm along the light.
+- **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
+- **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
+- **Still pictures in the editor (CampLook):** wait for the sky's readback (AsyncGPUReadback.WaitAllRequests), or shade is black; turn TAA and dynamic resolution off, or speckled ghosts of other frames stay. The old Lake scene wears old materials: dress what you photograph. When something looks wrong, first render once with those off.
+- **Not passed (five rounds or more each, or stopped):** burning logs and coals (too even in size and char; no free scan found), sleeping bag (four rounds: no zip, angular rim), boat (last left: planks gather in pleats at the bow, laps outside hardly show, wear too even). Passed: firewood, tent, seat log, block.

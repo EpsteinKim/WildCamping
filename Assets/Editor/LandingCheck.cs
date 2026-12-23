@@ -29,6 +29,7 @@ public static class LandingCheck
         player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         foreach (var old in new Component[] { player.GetComponent<Baiting>(), player.GetComponent<Rods>(), player.GetComponent<Hands>() }) if (old) Object.DestroyImmediate(old);
+        System.Array.Resize(ref player.GetComponent<Camper>().roasts, 0); // the saved ones may hold materials that are no more
         BodyBuilder.Add(player, ground);
         TackleBuilder.Add(player, ground);
         Object.FindAnyObjectByType<Trees>().Spawn();
@@ -134,6 +135,28 @@ public static class LandingCheck
     public static void CloseUp1() => CloseUp(5);
     public static void CloseUp2() => CloseUp(10);
     public static void CloseUp3() => CloseUp(11);
+
+    /// The kinds named in Logs/landing/art.txt (up to three, one a line: name kg), each from the player's own eye and close up, in the late morning; ArtEvening the same in the evening.
+    public static void Art() => ArtAt(35);
+    public static void ArtEvening() => ArtAt(43);
+    static void ArtAt(double hour)
+    {
+        Open(hour);
+        foreach (var line in File.ReadAllLines("Logs/landing/art.txt").Where(l => l.Trim() != ""))
+        {
+            var (kind, kg) = (line.Split(' ')[0], float.Parse(line.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture));
+            Land(kind, kg, 3);
+            string model = Species.Of(kind).model;
+            Shot(model + "-1-eye", 14);
+            var middle = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, -0.3f);
+            var (at, look) = (cam.transform.position, cam.transform.rotation);
+            cam.transform.position = Vector3.Lerp(at, middle, 0.45f);
+            cam.transform.LookAt(middle);
+            Shot(model + "-2-close", 12, 40);
+            cam.transform.SetPositionAndRotation(at, look);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
 
     static void CloseUp(int from)
     {

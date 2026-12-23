@@ -443,6 +443,7 @@ public static class RockScan
                 var way = -RenderSettings.sun.transform.forward;
                 float Lit(int i) => way.y > 0 && Physics.Raycast(foot + face * (Brook.Landing + 1.5f) + Vector3.up * (high * (1 - i * 0.5f) + (i == 2 ? 1.5f : -1)), way, 400) ? 0 : 1;
                 Shader.SetGlobalVector("_FallWay", way);
+                Shader.SetGlobalFloat("_Wetness", Weather.Now.Rain > 0.05f ? 1 : 0); // as Rain, once it has rained a while
                 Shader.SetGlobalVector("_FallShade", new Vector4(Lit(0), Lit(1), Lit(2)));
                 continue;
             }

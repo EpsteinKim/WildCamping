@@ -289,6 +289,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float flat = 1 - abs(normalize(tallW).y);
     float reach = min(saturate(under.z) * 0.5 + saturate(under.y) * 0.25, 0.42) + (mottle - 0.5) * 0.06;
     wrap = max(wrap, flat * step(-0.5, _Spine.x) * smoothstep(0.98 - reach, 1.02 - reach, abs(rise)));
+    // A cut piece on the stone: watched from above, its flesh turns opaque from below, a pale band creeping in from the rim (its picture's alpha
+    // is 0 there) as far as the side underneath has cooked; real cooks read it so, and the side below is otherwise hidden.
+    float creep = min(saturate(under.y) * 0.45 + saturate(under.z) * 0.15, 0.55);
+    wrap = max(wrap, (1 - step(-0.5, _Spine.x)) * (1 - smoothstep(creep - 0.04, creep + 0.12, builtinData.opacity + (mottle - 0.5) * 0.05)) * step(0.02, creep));
     flank.yz = max(flank.yz, under.yz * wrap * float2(1, 1.3)); // a little browner than it is, so the band is seen at a glance
 
     float3 skin = surfaceData.baseColor;

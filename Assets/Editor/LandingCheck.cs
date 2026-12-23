@@ -371,7 +371,7 @@ public static class LandingCheck
         angler.Rod.gameObject.SetActive(false);
         foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
         var call = typeof(HotStone);
-        foreach (var (name, first, second, turn) in new[] { ("1-raw", 0, 0, true), ("2-skin-side-after-30s", 30, 0, true), ("3-done-skin-side", 60, 55, true), ("4-burnt", 190, 60, true), ("5-done-flesh-side", 60, 55, false) })
+        foreach (var (name, first, second, turn) in new[] { ("1-raw", 0, 0, true), ("1b-flesh-up-skin-down-30s", 30, 0, false), ("2-skin-side-after-30s", 30, 0, true), ("3-done-skin-side", 60, 55, true), ("4-burnt", 190, 60, true), ("5-done-flesh-side", 60, 55, false) })
         {
             var made = new System.Collections.Generic.List<GameObject>();
             foreach (var (kind, slot) in new[] { ("쏘가리", 0), ("무지개송어", 1) })

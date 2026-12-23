@@ -106,7 +106,7 @@ public static class GuideCheck
         foreach (var (hour, when) in new[] { (11f, "day"), (22.5f, "night") })
         {
             Object.FindAnyObjectByType<Day>()?.Show(hour);
-            Stand(player.transform.position, guide.Where(Goals.Bank) ?? fire);
+            Stand(home, guide.Where(Goals.Bank) ?? fire);
             Shot($"{when}-1-lake", false);
             Stand(rest + (fire - rest).normalized * 2.4f, rest + Vector3.up * 0.7f);
             Shot($"{when}-2-rods", false);

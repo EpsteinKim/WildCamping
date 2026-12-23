@@ -226,11 +226,7 @@ public static class CampLifeCheck
         cam.fieldOfView = lens;
         var feet = player.transform.position;
         Shader.SetGlobalVector("_Walker", new Vector4(feet.x, feet.y, feet.z, 55)); // GroundCover does this in the game
-        for (int i = 0; i < frames; i++)
-        {
-            if (i % 10 == 0) ((UnityEngine.Rendering.HighDefinition.HDRenderPipeline)UnityEngine.Rendering.RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
-            cam.Render();
-        }
+        BodyCheck.Render(cam, frames);
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));

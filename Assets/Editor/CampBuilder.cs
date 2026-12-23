@@ -77,9 +77,7 @@ public static class CampBuilder
         var cast = shade.GetComponent<MeshRenderer>();
         cast.sharedMaterials = from.sharedMaterials;
         cast.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-        var follow = shade.AddComponent<ClothShade>();
-        follow.day = Object.FindAnyObjectByType<Day>();
-        return follow;
+        return shade.AddComponent<ClothShade>();
     }
 
     /// Turns a bed to the ground under all of it and lifts it until nothing comes through its mat.
@@ -230,12 +228,20 @@ public static class CampBuilder
         var coals = fire.position + Vector3.up * 0.2f;
         if (fire.Find("Ring of stones") is { } old) Object.DestroyImmediate(old.gameObject);
 
+        // Pale lichen grows where the clouds' red is high (Boulder.hlsl). None lives where a fire burns, and by its light the crust on the block shone like a lamp. The ground's own clouds, a quarter as fine, with little red.
+        var clouds = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/World/Ground noise.asset");
+        var bare = new Texture2D(clouds.width / 4, clouds.height / 4, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+        bare.SetPixels32(clouds.GetPixels32(2).Select(c => new Color32((byte)(c.r * 0.45f), c.g, c.b, c.a)).ToArray());
+        bare.Apply();
+        AssetDatabase.CreateAsset(bare, World + "hearth_noise.asset");
+
         Material Dusty(Material from)
         {
             string path = World + "hearth_" + from.name + ".mat";
             var made = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (!made) AssetDatabase.CreateAsset(made = new Material(from), path); else made.CopyPropertiesFromMaterial(from);
             Forest.Boulder(made); // it alone reads the colours of the points
+            made.SetTexture("_GroundNoise", bare);
             made.SetColor("_BaseColor", new Color(0.95f, 0.8f, 0.62f));
             return made;
         }
@@ -542,6 +548,7 @@ public static class CampBuilder
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Forest.Surface("camp_" + name, picture, normal, true, Art);
         m.SetColor("_BaseColor", tint);
+        m.SetFloat("_Thickness", 0.7f); // as Forest.Soft
         m.EnableKeyword("_SOFT_PLANT");
         return skins[name] = m;
     }

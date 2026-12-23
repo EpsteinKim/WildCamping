@@ -5,21 +5,23 @@ using UnityEngine.Rendering;
 /// Two dancing clouds of midges over the shore, when the sun is low enough to light them from behind, and low over the water when rain is coming.
 public class Midges : Creature
 {
-    const int Each = 70;
-    readonly Vector3[] middle = new Vector3[2];
+    const int Each = 240, Clouds = 3;
+    readonly Vector3[] middle = new Vector3[Clouds];
+    /// Clouds over the water in a hatch, seen now: the fish rise under them (Lake).
+    public static readonly List<Vector3> Over = new();
     /// The place in the last frame too, or the upscaler takes the specks for noise and wipes them out.
     struct Speck { public Matrix4x4 objectToWorld, prevObjectToWorld; }
-    readonly Speck[][] at = { new Speck[Each], new Speck[Each] };
+    readonly Speck[][] at = { new Speck[Each], new Speck[Each], new Speck[Each] };
     readonly Vector3[] seeds = new Vector3[Each];
-    readonly float[] shown = new float[2];
+    readonly float[] shown = new float[Clouds];
     // The frame each cloud was last drawn in, its place then, and how many specks: motion vectors only from one frame to the next.
-    readonly int[] drawnFrame = { -9, -9 }, drawnCount = new int[2];
-    readonly Vector3[] drawnMiddle = new Vector3[2];
-    readonly int[] queued = { -1, -1 };
+    readonly int[] drawnFrame = { -9, -9, -9 }, drawnCount = new int[Clouds];
+    readonly Vector3[] drawnMiddle = new Vector3[Clouds];
+    readonly int[] queued = { -1, -1, -1 };
     static int renders;
     static bool counting;
     Mesh speck;
-    readonly MaterialPropertyBlock[] looks = { new(), new() };
+    readonly MaterialPropertyBlock[] looks = { new(), new(), new() };
     // A midge is a small dark thing; only with the sun behind it do its wings light up, and then they glow amber.
     static readonly Color Body = new(0.06f, 0.055f, 0.05f), Backlit = new(0.95f, 0.72f, 0.42f);
 
@@ -29,20 +31,28 @@ public class Midges : Creature
         // Two raised wings and a body: a lit V a few millimetres wide.
         speck = new Mesh { name = "Midge", vertices = new[] { new Vector3(0, 0, -0.5f), new Vector3(0, 0, 0.5f), new Vector3(0.8f, 0.6f, -0.2f), new Vector3(-0.8f, 0.6f, -0.2f), new Vector3(0, -0.5f, 0) }, triangles = new[] { 0, 1, 2, 1, 0, 3, 0, 4, 1 } };
         speck.RecalculateNormals();
-        for (int i = 0; i < 2; i++) middle[i] = Vector3.down * 999;
+        for (int i = 0; i < Clouds; i++) middle[i] = Vector3.down * 999;
     }
 
-    readonly float[] look = new float[2];
-    readonly bool[] told = new bool[2];
+    readonly float[] look = new float[Clouds];
+    readonly bool[] told = new bool[Clouds];
+    readonly float[] ringUntil = new float[Clouds];
 
     public override void Tick(float dt)
     {
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20), Appetite.Before(Save.Clock()));
-        for (int c = 0; c < 2; c++)
+        bool hatch = Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
+        Over.Clear();
+        for (int c = 0; c < Clouds; c++)
         {
             float away = Flat(middle[c], w.Feet);
+            if (hatch && shown[c] > 0.5f) Over.Add(middle[c]);
             if (away > 22 && hour > 0 && (look[c] -= dt) < 0) { look[c] = 0.5f; middle[c] = Find(c) ?? middle[c]; } // twice a second: away from water in a hatch none is found
             shown[c] = Mathf.MoveTowards(shown[c], away < 22 ? hour : 0, dt * 0.5f);
+            // Named for the guide (V shows it with its name), and ringed for a while after the hint has spoken of it.
+            var heart = middle[c] + Vector3.up * 0.6f;
+            if (shown[c] > 0.3f) Glow.Note("날벌레 떼", heart, 0.9f, 0.5f);
+            if (w.Now < ringUntil[c] && shown[c] > 0.3f) Glow.At(heart, 1.1f, Glow.Warm, 0.3f);
             // They are never drawn smaller than a pixel or two, so from far off the cloud would run together into one white patch.
             if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30)
             {
@@ -51,6 +61,7 @@ public class Midges : Creature
                 if ((!told[c] || !Hint.Told("hatch")) && shown[c] > 0.6f && Hint.Told("notebook") && Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
                 {
                     told[c] = true;
+                    ringUntil[c] = w.Now + 8; // what the words speak of shows itself for a while
                     Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 플라이 낚싯대(야영지 받침)에서 휠로 파리를 고르세요");
                 }
             }
@@ -61,15 +72,18 @@ public class Midges : Creature
     {
         for (int i = 0; i < 16; i++)
         {
-            var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(4f, 15f);
+            // Near the angler, where they are seen at once: one dancing a few steps off, the others further along the water.
+            var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * (c == 0 && i < 10 ? Random.Range(3f, 7f) : Random.Range(5f, 13f + i * 0.2f));
+            bool apart = true;
+            for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
             float low = Appetite.Before(Save.Clock()), still = Wildlife.Still(p), g = w.GroundAt(p) - still;
             // In a hatch they come off the water itself: over it, low, where the fish rise to them.
             if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
             {
-                if (g < -0.5f && Wildlife.Kind(p) != 0 && Flat(p, middle[1 - c]) > 5) { (shown[c], told[c]) = (0, false); return new Vector3(p.x, still + 0.9f, p.z); }
+                if (g < -0.5f && Wildlife.Kind(p) != 0 && apart) { (shown[c], told[c]) = (0, false); return new Vector3(p.x, still + 0.9f, p.z); }
                 continue;
             }
-            if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && Flat(p, middle[1 - c]) > 5) { shown[c] = 0; return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z); }
+            if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && apart) { shown[c] = 0; return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z); }
         }
         return null;
     }
@@ -89,10 +103,11 @@ public class Midges : Creature
             var s = seeds[i];
             // Each rises in a quick climb and drops back, all facing the wind.
             float bounce = Mathf.Abs(Mathf.Sin(t * (1.6f + s.x * 0.012f) + s.y));
-            var p = middle[c] + drift + new Vector3(Wave(s.x, t * 0.7f) * 0.7f + Wave(s.z, t * 2.3f) * 0.14f, bounce * 0.55f + Wave(s.y, t * 0.5f) * 0.6f, Wave(s.z + 5, t * 0.7f) * 0.7f + Wave(s.y + 5, t * 2.1f) * 0.14f);
+            // A dancing column: narrow, a man's height tall, each speck climbing quickly and dropping back.
+            var p = middle[c] + drift + new Vector3(Wave(s.x, t * 0.7f) * 0.6f + Wave(s.z, t * 2.3f) * 0.14f, bounce * 0.8f + Wave(s.y, t * 0.5f) * 1.0f, Wave(s.z + 5, t * 0.7f) * 0.6f + Wave(s.y + 5, t * 2.1f) * 0.14f);
             // Never thinner than a pixel or they flicker.
             // On a mayfly evening they are larger and few, and climb and drop more slowly: what a fish rises to, and the fly to match.
-            float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 2.2f);
+            float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 4.5f);
             var before = at[c][i].objectToWorld;
             at[c][i].objectToWorld = Matrix4x4.TRS(p, Quaternion.Euler(20, s.x * 40 + t * 90 * Wave(s.y, t), 0), Vector3.one * size);
             at[c][i].prevObjectToWorld = i < had ? before : at[c][i].objectToWorld;
@@ -106,10 +121,10 @@ public class Midges : Creature
             queued[c] = renders;
         }
         var look = (middle[c] - w.eye.transform.position).normalized;
-        float behind = Mathf.Pow(Mathf.Max(0, Vector3.Dot(look, w.Sunward)), 6) * Weather.Now.Sun;
+        float behind = Mathf.Pow(Mathf.Max(0, Vector3.Dot(look, w.Sunward)), 3) * Weather.Now.Sun;
         looks[c].SetColor("_BaseColor", Body);
         looks[c].SetFloat("_Smoothness", 0.1f);
-        looks[c].SetColor("_EmissiveColor", Backlit * behind);
+        looks[c].SetColor("_EmissiveColor", Backlit * (0.15f + behind * 5)); // their wings catch some light from any side, and against the low sun a cloud shimmers brighter than the haze round it
         Graphics.RenderMeshInstanced(new RenderParams(w.midge) { matProps = looks[c], worldBounds = new Bounds(middle[c], Vector3.one * 4), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object }, speck, 0, at[c], n);
     }
 }

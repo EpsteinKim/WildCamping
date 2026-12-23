@@ -134,7 +134,10 @@ public class HotStone : Chore
         if (!Laid) return "E  돌판을 불가에 걸치기";
         var piece = Under(at);
         string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
-        return use != "" && turn != "" ? use + "   " + turn : use + turn;
+        // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
+        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? "다 익었습니다" : piece.Sim.Line(piece.turned) : "";
+        string keys = use != "" && turn != "" ? use + "   " + turn : use + turn;
+        return state != "" && keys != "" ? state + "   " + keys : state + keys;
     }
 
     public override void Use(CampSpot spot)
@@ -213,6 +216,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position); // what lies on it shows by night
         switch (act)
         {
             case Act.Lay: Lay(dt); break;

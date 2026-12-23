@@ -114,7 +114,7 @@ for s in (-1, 1):
         u0, u1 = i / STRAKES - (.035 if i else 0), (i + 1) / STRAKES; rings = []  # the lap closes the seam
         for z in zs:
             # Each plank laps over the one below: its lower edge stands out by a plank's thickness.
-            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .15 * (i > 0) - SKIN) for k in (3, 2, 1, 0)]
+            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .85 * (i > 0) - SKIN) for k in (3, 2, 1, 0)]
             for p in outer + inner: p[0] = max(p[0], .004)
             rings.append([p * side for p in outer + inner])
         b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5])
@@ -126,7 +126,7 @@ for s in (-1, 1):
         rings.append([(p + w * x + np.array([0, y, 0])) * side for x, y in ((-.03, -.02), (.028, -.024), (.032, .008), (.024, .016), (-.026, .016), (-.03, .01))])
     b.loft(rings, 'boat_wood')
     for z in np.arange(-1.6, 1.5, .29):  # ribs
-        us = np.linspace(.02, .97, 9); rings = []
+        us = np.linspace(.02, .97, 16); rings = []
         for u in us:
             p, q = skin(z, u, -SKIN), skin(z, u, -SKIN - .018); rings.append([np.array([c[0], c[1], z + w]) * side for c, w in ((p, -.013), (p, .013), (q, .011), (q, -.011))])
         b.loft(rings, 'boat_wood')
@@ -134,10 +134,8 @@ for s in (-1, 1):
     for z in np.arange(-1.6, 1.5, .29):
         for i in range(1, STRAKES):
             u = i / STRAKES - .014
-            for off, high in ((SKIN + .0005, .0032), (-SKIN - .0005, -.0022)):
-                if off < 0: z_ = z + .024
-                else: z_ = z
-                c, n = skin(z_, u, off), skin(z_, u, off + high) - skin(z_, u, off); n = n / np.linalg.norm(n); t = np.array([0, 0, 1.]); w = np.cross(n, t); ring = lambda r, h: [(c + (t * math.cos(q) + w * math.sin(q)) * r + n * h) * side for q in np.arange(6) * TAU / 6]; b.loft([ring(.0068, 0), ring(.0045, abs(high))], 'boat_iron')
+            for off, high in ((SKIN + .0005, .0032), (-SKIN - .0178, -.0022)):   # through the rib
+                c, n = skin(z, u, off), skin(z, u, off + high) - skin(z, u, off); n = n / np.linalg.norm(n); t = np.array([0, 0, 1.]); w = np.cross(n, t); ring = lambda r, h: [(c + (t * math.cos(q) + w * math.sin(q)) * r + n * h) * side for q in np.arange(6) * TAU / 6]; b.loft([ring(.0068, 0), ring(.0045, abs(high))], 'boat_iron')
     # Where the oar lies: a block on the rail and an iron rowlock in it.
     x, y = beam(.4) + .004, sheer(.4) + .022; b.board((x * s, y + .012, .28), (x * s, y + .012, .52), (.062, 0, 0), (0, .03, 0), 'boat_wood')
     b.tube([(x * s, y + .02, .4), (x * s, y + .045, .4)], .009, 'boat_iron', 8)
@@ -153,8 +151,9 @@ for i in range(-2, 3):
     fits = [z for z in np.linspace(-1.75, 1.2, 60) if inside(z, FLOOR - .018) > abs(i) * .115 + .062]; b.board((i * .115, FLOOR - .009, fits[0]), (i * .115, FLOOR - .009, fits[-1]), (.105, 0, 0), (0, .018, 0), 'planks_grey')
 for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):  # thwarts
     for k in range(n):
-        zz = z + (k - (n - 1) / 2) * .135; w = min(inside(zz + e, y - .028) for e in (-.064, .064)) - .003; b.board((-w, y - .014, zz), (w, y - .014, zz), (0, 0, .128), (0, .028, 0), 'planks_warm')
-    for s in (-1, 1): w0, w1 = (inside(z + e, y - .07) - .026 for e in (-.2, .2)); b.board((w0 * s, y - .045, z - .2), (w1 * s, y - .045, z + .2), (.024, 0, 0), (0, .034, 0), 'boat_wood')
+        zz = z + (k - (n - 1) / 2) * .135; ring = [np.array([0, y - .014 + .028 * j, zz + .128 * i]) for i, j in CHAMFER(.128, .028)]; b.loft([[q * (0, 1, 1) + np.array([(inside(q[2], q[1]) + .005) * e, 0, 0]) + rng.normal(0, .0012, 3) * (abs(e) < 1) for q in ring] for e in (-1, -.5, 0, .5, 1)], 'planks_warm')   # cut to the slope of the planking
+for s in (-1, 1):   # the risers they rest on run along the ribs
+    b.loft([[np.array([(inside(z, h + .034 * j) - .018 - .020 * (.5 - i)) * s, h + .034 * j, z]) for i, j in CHAMFER(.02, .034)] for z in np.linspace(-1.78, 1.3, 16) for h in [np.interp(z, (.2, 1.0), (.152, .172)) - .017]], 'boat_wood')
 b.tube([(0, FLOOR, -.15), (0, .155, -.15)], .022, 'boat_wood', 8)  # post under the middle thwart
 coil = [(.02 + (.15 - .0005 * i) * math.cos(i * .42), FLOOR + .012 + .0011 * i, .72 + (.15 - .0005 * i) * math.sin(i * .42) * .8) for i in range(62)]
 b.tube(coil + [(.1, .05, .95), (.03, .2, 1.28), (.02, .36, 1.6), (0, sheer(1.85) - .01, 1.86)], .0085, 'rope', 8)
@@ -189,6 +188,7 @@ def years(x, y, z, nx, ny, ao):
     top = ny > .75; feet = top & (y < 0); dark -= .16 * ease(-.5, 1.5, .5 * near + far) * feet; dark += .14 * ease(.2, 1.4, fine + near) * feet          # boots
     seat = top & (y > .12) & (np.abs(x) < .42) & (np.abs(z) < 1.6); dark += .20 * np.exp(-(x / .22) ** 2) * seat * np.clip(.8 + .3 * near, 0, 1); wet += .20 * np.exp(-(x / .2) ** 2) * seat   # polished by sitting
     rail = (y > .30) & (np.abs(z - .4) < .4); dark += .30 * np.exp(-((z - .4) / .12) ** 2) * rail * np.clip(.6 + .5 * fine, 0, 1); runs = cloud(x * 0 + 1, y * .12, z, .03); dark -= .16 * ease(.6, 1.6, runs) * (np.abs(ny) < .8)   # the oars; streaks of rain
+    wide = np.interp(z, zs, [beam(q) for q in zs]); ledge = (ny > .55) & (y > -.01) & (y < .29) & (np.abs(y - .185) > .025) & (np.abs(x) > .6 * wide) & (np.abs(x) < wide - .002); dark -= (.62 + .12 * near) * ledge   # dirt lies on the laps
     return dark, wet
 second(hull, 'boat_worn', years)
 

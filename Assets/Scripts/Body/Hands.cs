@@ -246,11 +246,10 @@ public class Hands : MonoBehaviour
         var fingers = level * new Vector3(-0.4f * side, 0, 0.92f);
         if (Vector3.Dot(Vector3.Cross(head, Vector3.down) * -side, fingers) < 0) head = -head;
         float along = Vector3.Dot(head, fingers), slant = Mathf.Clamp(along / Mathf.Sqrt(Mathf.Max(0.1f, 1 - along * along)), -0.9f, 0.9f);
-        Under(to, side, angler.Cradle + Vector3.down * (angler.Girth - thick), head, Vector3.down, thick, slant, 0.08f);
+        Under(to, side, angler.Cradle + Vector3.down * (angler.Girth - thick), head, Vector3.down, thick, slant, 0.08f, 2 * (angler.Girth - thick));
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
-        to.Thumb = Vector3.Lerp(new Vector3(0.8f, -0.75f, 0.6f), new Vector3(0.75f, -0.35f, 0.75f), open);
-        (to.Bend[0, 0], to.Bend[0, 1], to.Bend[0, 2]) = (4, 16, 12);
-        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] *= Mathf.Lerp(f == 0 ? 1 : 0.92f, 0.2f, open);
+        to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.75f, -0.35f, 0.75f), open);
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] *= Mathf.Lerp(1, 0.2f, open);
     }
 
     const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;
@@ -351,12 +350,15 @@ public class Hands : MonoBehaviour
     /// How far the skin of the palm lies below the wrist's middle, so far towards the fingers.
     static float Palm(float reach) => reach < 0.075f ? Mathf.Lerp(0.031f, 0.0235f, (reach - 0.06f) / 0.015f) : Mathf.Lerp(0.0235f, 0.0185f, (reach - 0.075f) / 0.015f);
 
-    /// The open hand under a thick thing; the fingers close until they touch. `slope` is how far it runs down the palm, `reach` how far beyond the wrist it lies.
-    static void Under(HandPose pose, int side, Vector3 point, Vector3 index, Vector3 back, float radius, float slope, float reach)
+    /// The open hand under a thick thing, `tall` higher than it is wide; the fingers close and the thumb leans over until they touch. `slope` is how far it runs down the palm, `reach` how far beyond the wrist it lies.
+    static void Under(HandPose pose, int side, Vector3 point, Vector3 index, Vector3 back, float radius, float slope, float reach, float tall)
     {
         var across = new Vector3(-side, 0.05f, slope).normalized;
         pose.Rotation = Quaternion.LookRotation(index, back) * Quaternion.Inverse(Quaternion.LookRotation(across, Vector3.up));
         pose.Wrist = point - pose.Rotation * new Vector3(0, -Palm(reach) - radius, reach);
-        for (int f = 1; f < 5; f++) { pose.Splay[f] = 0; HandShape.Wrap(pose, side, f, new HandShape.Bar { At = point, Along = index.normalized, Radius = radius, Half = 1 }); }
+        var fish = new HandShape.Bar { At = point, Along = index.normalized, Tall = -back * tall, Radius = radius, Half = 1 };
+        for (int f = 1; f < 5; f++) { pose.Splay[f] = 0; HandShape.Wrap(pose, side, f, fish); }
+        (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (4, 12, 8);
+        HandShape.Lean(pose, side, new Vector3(0.8f, -0.7f, -0.2f), new Vector3(0.6f, -0.5f, 1), fish);
     }
 }

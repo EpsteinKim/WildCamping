@@ -36,7 +36,7 @@ public static class HandShape
 {
     public const float PalmThick = 0.027f, Knuckles = 0.088f, UpperArm = 0.3f, Forearm = 0.27f;
 
-    public struct Bar { public Vector3 At, Along; public float Radius, Half; } // Half: half its length
+    public struct Bar { public Vector3 At, Along, Tall; public float Radius, Half; } // Half: half its length. Tall: how far it goes on upwards, as a fish does from its belly
 
     // Thumb, index, middle, ring, little finger of a right hand; the left is its mirror image.
     static readonly Vector3[] roots = { new(-0.0225f, -0.0125f, 0.0265f), new(-0.0159f, -0.0066f, 0.0881f), new(0, 0, 0.0872f), new(0.0218f, 0.0003f, 0.0892f), new(0.0431f, -0.0066f, 0.0841f) };
@@ -77,6 +77,7 @@ public static class HandShape
                 for (float t = 0.15f; t < 1.01f; t += 0.17f)
                 {
                     var off = Vector3.Lerp(joints[j], joints[j + 1], t) - b.At;
+                    off -= b.Tall * Mathf.Clamp01(Vector3.Dot(off, b.Tall) / Mathf.Max(1e-8f, b.Tall.sqrMagnitude));
                     if ((off - b.Along * Mathf.Clamp(Vector3.Dot(off, b.Along), -b.Half, b.Half)).magnitude < b.Radius + r * 0.93f) return true; // skin gives a little
                 }
             return false;
@@ -211,6 +212,19 @@ public static class HandShape
             return true;
         }
         return false;
+    }
+
+    /// Swings the thumb from one direction towards another until it lies on the bar. Its bends stay.
+    public static void Lean(HandPose hand, int side, Vector3 from, Vector3 to, Bar bar)
+    {
+        float t = 0;
+        for (float next = 0; next <= 1; next += 0.04f)
+        {
+            hand.Thumb = Vector3.Slerp(from, to, next);
+            if (Touches(hand, side, 0, 1, bar)) break;
+            t = next;
+        }
+        hand.Thumb = Vector3.Slerp(from, to, t);
     }
 
     /// False if the finger starts inside the rock however far it is opened.

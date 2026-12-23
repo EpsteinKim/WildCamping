@@ -220,7 +220,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
     surface.metallic = 0;
-    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, pow(SkyShare(), 0.35), saturate(w[1])); // under the firs, where needles lie
+    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])); // under the firs, where needles lie
 #endif
 }
 #endif

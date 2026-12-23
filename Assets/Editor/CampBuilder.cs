@@ -489,6 +489,7 @@ public static class CampBuilder
         Object.DestroyImmediate(bed.GetComponent<Collider>());
         fire.rakedShape = Model("coals_raked", false);
         fire.charred = Picture("char.png", false, false);
+        fire.crisp = Picture("crisp_skin.png", false, false);
     }
 
     /// Makes every prefab and material again when it is next asked for.
@@ -663,6 +664,9 @@ public static class CampBuilder
         HDMaterial.ValidateMaterial(m);
         return skins["glass"] = m;
     }
+
+    /// The fried skin pattern for scenes older than its builder (GrillCheck, LandingCheck).
+    internal static Texture2D Crisp() => Picture("crisp_skin.png", false, false);
 
     static Texture2D Picture(string file, bool normal, bool colour)
     {

@@ -57,7 +57,7 @@ Shader "WildCamping/Smoke"
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)
                 // Steam and breath (white, a touch blue: Pot, Flask, Warmth) take the torn look anywhere, not only over the pot: a cup's steam drifted off as balls.
-                float steamy = max(overPot, saturate((i.colour.b - i.colour.r) * 40) * step(0.85, i.colour.r));
+                float steamy = max(overPot, saturate((i.colour.b - i.colour.r) * 40) * step(0.7, i.colour.r)); // vertex colours come linear: 0.92 is 0.83
                 UNITY_BRANCH if (steamy > 0)
                 {
                     float3 w = (p - float3(0, _FireTime * 0.3, 0)) * float3(2.6, 0.9, 2.6);

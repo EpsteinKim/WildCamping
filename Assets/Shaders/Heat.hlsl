@@ -160,7 +160,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // a cloudy or golden broth what lies 2 to 3 cm in, and it thins to nothing where it meets the wall.
     float behind = LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth;
     float path = max(behind, 0) / max(dot(-V, GetViewForwardDir()), 0.2);
-    builtinData.opacity = 1 - exp(-path * lerp(14, 40, smoothstep(0, 0.5, _Broth.a)));
+    builtinData.opacity = 1 - exp(-path * lerp(7, 40, smoothstep(0, 0.5, _Broth.a)));
     // Golden broth goes amber with depth: what it lets through loses its blue first.
     deep *= lerp(1, float3(0.95, 0.75, 0.45), saturate(path * 15) * smoothstep(0.6, 0.9, _Broth.a));
     // Where it meets the wall the surface curls up and catches the light: a thin bright waterline, the one thing that shows clear water by night.

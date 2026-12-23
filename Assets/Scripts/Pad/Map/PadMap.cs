@@ -109,6 +109,21 @@ public static class PadMap
         return p.Success ? name + Particle(name, p.Value) : name;
     });
 
+    /// Round the name of a key or a pad's button that is to be drawn as one; and before the words for a part of the mouse, with L, R, W (wheel), B (both buttons) or M after it.
+    public const char Cap = '\u0001', Uncap = '\u0002', Mouse = '\u0003';
+
+    /// The same words with those marks in them, for Ink.Line. Without a family the keyboard's and the mouse's.
+    public static string Signs(string text, PadFamily? f) => string.IsNullOrEmpty(text) ? text : Pattern.Replace(text, m =>
+    {
+        var p = m.Groups["p"];
+        string from = p.Success ? m.Value[..^p.Length] : m.Value, name = "";
+        if (f is { } pad) return Slot.Replace(Lookup[from], s => Cap + (name = Name(System.Enum.Parse<PadInput>(s.Groups[1].Value), pad)) + Uncap) + (p.Success ? Particle(name == "" ? Lookup[from] : name, p.Value) : "");
+        if (Latin.IsMatch(from)) return Latin.Replace(from, k => Cap + k.Value + Uncap) + p.Value;
+        bool left = from.Contains("왼쪽"), right = from.Contains("오른쪽");
+        return $"{Mouse}{(left && right ? 'B' : left ? 'L' : right ? 'R' : from[0] == '휠' ? 'W' : 'M')}{from}{p.Value}";
+    });
+    static readonly Regex Latin = new("[A-Za-z]+");
+
     /// How a name read aloud ends: 0 on a vowel, 1 on ㄹ, 2 on another consonant. Latin letters and digits as Koreans spell them (R 알, M 엠, 1 일, 3 삼), the PlayStation shapes by their names (× 엑스, ○ 동그라미).
     public static int Ending(string name)
     {

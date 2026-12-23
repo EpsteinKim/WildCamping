@@ -124,15 +124,15 @@ public class Hint : MonoBehaviour
         void Say_(string text, float alpha)
         {
             if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
-            text = Controls.Words(text);
+            text = Controls.Signs(text);
             float size = high / 38;
-            int cut = Ink.Wide(text, size) > wide * 0.94f ? Middle(text) : 0;
+            int cut = Ink.LineWide(text, size) > wide * 0.94f ? Middle(text) : 0;
             if (cut > 0) { Row(text[..cut], -0.75f); Row(text[(cut + 1)..], 0.75f); } else Row(text, 0);
             void Row(string words, float down)
             {
                 var at = new Vector2(wide / 2, high * Line + down * size);
-                Ink.Back(at, Ink.Wide(words, size), size * 1.6f, alpha * 0.55f);
-                Ink.Text(words, at, size, new Color(1, 0.98f, 0.94f, alpha), 0.5f);
+                Ink.Back(at, Ink.LineWide(words, size), size * 1.6f, alpha * Ink.Behind);
+                Ink.Line(words, at, size, new Color(1, 0.98f, 0.94f, alpha), 0.5f);
             }
         }
     }
@@ -141,7 +141,8 @@ public class Hint : MonoBehaviour
     static int Middle(string text)
     {
         int best = 0;
-        for (int i = 1; i < text.Length - 1; i++) if (text[i] == ' ' && Mathf.Abs(i - text.Length / 2) < Mathf.Abs(best - text.Length / 2)) best = i;
+        bool key = false; // never within the name of one
+        for (int i = 1; i < text.Length - 1; i++) if ((key = text[i] == PadMap.Cap || key && text[i] != PadMap.Uncap) is false && text[i] == ' ' && Mathf.Abs(i - text.Length / 2) < Mathf.Abs(best - text.Length / 2)) best = i;
         return best;
     }
 }

@@ -120,12 +120,54 @@ public static class WalkCheck
         var image = new Texture2D(W, H, TextureFormat.RGB24, false);
         image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
+        Contrast(name, "key", image, H * 0.09f, H * 0.055f + H / 40f * 1.75f, H / 40f, H / 40f);
+        Contrast(name, "line", image, W / 2 - H * 0.2f, H * Hint.Line, H * 0.4f, H / 38f);
         Object.DestroyImmediate(image);
         RenderTexture.active = null;
         cam.targetTexture = null;
         rt.Release();
         Glow.Clear();
         Said(name);
+    }
+
+    /// The words (the lightest fiftieth) against what lies behind them (the middle, and the lighter quarter) in a band of the picture.
+    static void Contrast(string name, string what, Texture2D image, float x, float y, float wide, float high)
+    {
+        if (what == "key") wide = H * 0.3f;
+        var light = image.GetPixels((int)x, (int)(H - y - high / 2), (int)wide, (int)high).Select(c => c.linear).Select(c => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b).OrderBy(v => v).ToArray();
+        float At(float share) => light[(int)(share * (light.Length - 1))] + 0.05f;
+        Debug.Log($"WALK contrast {name} {what}: {At(0.98f) / At(0.5f):0.0} to 1, against the lighter parts {At(0.98f) / At(0.7f):0.0}");
+    }
+
+    /// The words where they are hardest to read: in a run before the low sun, on gravel at noon with the mouse and with a pad, at dusk, by night.
+    public static void Read()
+    {
+        Begin(Day.Start);
+        Shore();
+        Cast();
+        Play(3);
+        angler.Meet(Species.Of("무지개송어"), 2.2f, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Shot("51-now"); Press(); }
+        Play(1);
+        angler.Reel = true;
+        Until(() => angler.Sim.Worn > 0.6f || angler.Sim.Fish != FishState.Hooked, 60); Shot("52-sings");
+        angler.Reel = false;
+        void At(string name, float hour, float down)
+        {
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            walker.Pitch = down;
+            Hint.Explain("왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리");
+            Play(1);
+            Shot(name);
+        }
+        At("53-noon", 12.5f, 25);
+        var pad = typeof(Controls).GetField("padLast", BindingFlags.NonPublic | BindingFlags.Static);
+        pad.SetValue(null, true);
+        At("54-noon-pad", 12.5f, 25);
+        pad.SetValue(null, false);
+        At("55-dusk", 19.4f, 0);
+        At("56-night", 22.5f, 10);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
     static void Said(string name)

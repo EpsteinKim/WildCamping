@@ -5,17 +5,20 @@ using UnityEngine;
 /// Words and small marks on the screen, in pixels from the upper left, for OnGUI's repaint and for pictures of the editor checks alike: Begin, then draw, then End.
 public static class Ink
 {
-    public enum Icon { Back, Diamond, Arrow, Tick, Ring, Cross, Dash }
+    public enum Icon { Back, Diamond, Arrow, Tick, Ring, Cross, Dash, Cap, Mouse, MouseL, MouseR, MouseW, MouseB }
 
     /// Set by the Guide, whose reference keeps the shader in the build. Without it words stand alone.
     public static Shader Paint;
     public static readonly Color White = new(1, 0.98f, 0.94f), Warm = new(1, 0.8f, 0.42f);
     static readonly Color Dark = new(0.004f, 0.003f, 0.002f); // so dark that it stays so where the screen takes it for light and not for paint: 0.03 came out grey, and was lost on stones at dusk
 
+    /// How dark it is behind words that must be read (Back): 4.5 to 1 and more even before the sun.
+    public const float Behind = 0.72f;
+
     class Words { public readonly List<UIVertex> corners = new(); public float wide; }
 
     static readonly Dictionary<(string, int), Words> known = new();
-    static readonly Texture2D[] icons = new Texture2D[7];
+    static readonly Texture2D[] icons = new Texture2D[13];
     static readonly TextGenerator gen = new();
     static Font font;
     static Material paint;
@@ -80,24 +83,89 @@ public static class Ink
         }
     }
 
+    /// A piece of a line: words, a key's name, or the picture of a mouse; and the room before it.
+    struct Run { public string words; public Icon icon; public float gap; }
+    static readonly Dictionary<string, Run[]> lines = new();
+
+    static Run[] Runs(string signs)
+    {
+        if (lines.TryGetValue(signs, out var known)) return known;
+        if (lines.Count > 300) lines.Clear();
+        var all = new List<Run>();
+        float gap = 0;
+        // Room on both sides of a sign, and for every space of the text.
+        void Add(string words, Icon icon) { all.Add(new Run { words = words, icon = icon, gap = gap }); gap = icon >= Icon.Mouse ? 0.32f : 0.18f; }
+        for (int i = 0; i < signs.Length;)
+        {
+            if (signs[i] == PadMap.Cap) { int end = signs.IndexOf(PadMap.Uncap, i); Add(signs[(i + 1)..end], Icon.Cap); i = end + 1; continue; }
+            if (signs[i] == PadMap.Mouse) { Add(null, signs[i + 1] switch { 'L' => Icon.MouseL, 'R' => Icon.MouseR, 'W' => Icon.MouseW, 'B' => Icon.MouseB, _ => Icon.Mouse }); i += 2; continue; }
+            int to = signs.IndexOfAny(Signs, i);
+            if (to < 0) to = signs.Length;
+            string piece = signs[i..to], words = piece.Trim(' ');
+            i = to;
+            gap += 0.27f * (piece.Length - piece.TrimStart(' ').Length);
+            if (words == "") continue;
+            Add(words, Icon.Back);
+            gap = 0.12f + 0.27f * (piece.Length - piece.TrimEnd(' ').Length);
+        }
+        return lines[signs] = all.ToArray();
+    }
+    static readonly char[] Signs = { PadMap.Cap, PadMap.Mouse };
+
+    static float Wide(in Run r, float size) => r.icon switch { Icon.Back => Wide(r.words, size), Icon.Cap => Mathf.Max(size * 1.25f, Wide(r.words, size * 0.86f) + size * 0.6f), _ => size };
+
+    /// How wide words from Controls.Signs come out.
+    public static float LineWide(string signs, float size)
+    {
+        float wide = 0;
+        foreach (var r in Runs(signs)) wide += (wide > 0 ? r.gap * size : 0) + Wide(r, size);
+        return wide;
+    }
+
+    /// Words from Controls.Signs: as Text, with the keys drawn as keys and the mouse as a mouse whose button is lit.
+    public static void Line(string signs, Vector2 at, float size, Color colour, float side = 0)
+    {
+        if (colour.a <= 0.01f || string.IsNullOrEmpty(signs)) return;
+        float x = at.x - LineWide(signs, size) * side, start = x;
+        foreach (var r in Runs(signs))
+        {
+            if (x > start) x += r.gap * size;
+            float w = Wide(r, size);
+            if (r.icon == Icon.Back) Text(r.words, new Vector2(x, at.y), size, colour);
+            else if (r.icon == Icon.Cap)
+            {
+                if (Ready(Icon.Cap)) Stretch(x, w, at.y, size * 1.25f, colour);
+                Text(r.words, new Vector2(x + w / 2, at.y), size * 0.86f, new Color(Dark.r, Dark.g, Dark.b, colour.a), 0.5f);
+            }
+            else Mark(r.icon, new Vector2(x + w / 2, at.y), size * 1.35f, colour);
+            x += w;
+        }
+    }
+
+    /// A round-ended picture drawn long: its halves at the ends, its middle between them.
+    static void Stretch(float x, float wide, float y, float tall, Color colour)
+    {
+        GL.Begin(GL.QUADS);
+        GL.Color(colour);
+        Piece(x, x + tall / 2, 0, 0.5f);
+        Piece(x + tall / 2, x + wide - tall / 2, 0.5f, 0.5f);
+        Piece(x + wide - tall / 2, x + wide, 0.5f, 1);
+        GL.End();
+        void Piece(float from, float to, float u0, float u1)
+        {
+            GL.TexCoord2(u0, 0); GL.Vertex3(from, y - tall / 2, 0);
+            GL.TexCoord2(u1, 0); GL.Vertex3(to, y - tall / 2, 0);
+            GL.TexCoord2(u1, 1); GL.Vertex3(to, y + tall / 2, 0);
+            GL.TexCoord2(u0, 1); GL.Vertex3(from, y + tall / 2, 0);
+        }
+    }
+
     /// Soft dark behind a line of words `wide` and `high` whose middle is there.
     public static void Back(Vector2 middle, float wide, float high, float alpha)
     {
         if (alpha <= 0.01f || !Ready(Icon.Back)) return;
-        float cap = high * 0.9f, x = middle.x - wide / 2, y = middle.y - high * 0.9f, tall = high * 1.8f;
-        GL.Begin(GL.QUADS);
-        GL.Color(new Color(Dark.r, Dark.g, Dark.b, Mathf.Min(1, alpha * 1.25f)));
-        Part(x - cap, x, 0, 0.5f);
-        Part(x, x + wide, 0.5f, 0.5f);
-        Part(x + wide, x + wide + cap, 0.5f, 1);
-        GL.End();
-        void Part(float from, float to, float u0, float u1)
-        {
-            GL.TexCoord2(u0, 0); GL.Vertex3(from, y, 0);
-            GL.TexCoord2(u1, 0); GL.Vertex3(to, y, 0);
-            GL.TexCoord2(u1, 1); GL.Vertex3(to, y + tall, 0);
-            GL.TexCoord2(u0, 1); GL.Vertex3(from, y + tall, 0);
-        }
+        float tall = high * 1.8f;
+        Stretch(middle.x - wide / 2 - tall / 2, wide + tall, middle.y, tall, new Color(Dark.r, Dark.g, Dark.b, Mathf.Min(1, alpha * 1.25f)));
     }
 
     /// `turn` in degrees, clockwise.
@@ -186,6 +254,8 @@ public static class Ink
                     Icon.Ring => Mathf.Abs(p.magnitude - 0.74f) - 0.12f,
                     Icon.Cross => Mathf.Min(Line(p, new(-0.6f, -0.6f), new(0.6f, 0.6f)), Line(p, new(-0.6f, 0.6f), new(0.6f, -0.6f))) - 0.14f,
                     Icon.Dash => Line(p, new(0, -0.6f), new(0, 0.6f)) - 0.16f,
+                    Icon.Cap => Box(p, new(0.98f, 0.98f), 0.36f),
+                    >= Icon.Mouse => Rat(p, icon is Icon.MouseL or Icon.MouseB, icon is Icon.MouseR or Icon.MouseB, icon == Icon.MouseW),
                     _ => 0,
                 };
                 float a = icon == Icon.Back ? Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.3f, 1, p.magnitude)) : Mathf.Clamp01(0.5f - far * n / 2);
@@ -194,6 +264,21 @@ public static class Ink
         look.SetPixels32(dots);
         look.Apply();
         return look;
+    }
+
+    static float Box(Vector2 p, Vector2 half, float round)
+    {
+        var out_ = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - half + new Vector2(round, round);
+        return Vector2.Max(out_, Vector2.zero).magnitude + Mathf.Min(0, Mathf.Max(out_.x, out_.y)) - round;
+    }
+
+    /// A mouse from above: its rim, the seam under the buttons, the wheel, and what is pressed filled in.
+    static float Rat(Vector2 p, bool left, bool right, bool wheel)
+    {
+        float body = Box(p, new(0.62f, 0.94f), 0.58f), wheelAt = Line(p, new(0, 0.42f), new(0, 0.62f)) - (wheel ? 0.17f : 0.07f);
+        float far = Mathf.Min(Mathf.Abs(body + 0.06f) - 0.06f, Mathf.Max(body, Mathf.Abs(p.y - 0.12f) - 0.05f), wheelAt);
+        float lit = Mathf.Max(body + 0.1f, 0.12f - p.y, 0.09f - Mathf.Abs(p.x));
+        return p.x < 0 && left || p.x >= 0 && right ? Mathf.Min(far, lit) : far;
     }
 
     static float Line(Vector2 p, Vector2 a, Vector2 b) => (p - a - (b - a) * Mathf.Clamp01(Vector2.Dot(p - a, b - a) / (b - a).sqrMagnitude)).magnitude;

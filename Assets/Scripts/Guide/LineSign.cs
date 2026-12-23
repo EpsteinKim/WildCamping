@@ -54,19 +54,28 @@ public partial class Guide
             bool loose = limp > 0.15f; // not in every small jerk
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);
+            // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
+            if ((sung ? "손을 떼세요" : warned ? "감으세요" : null) is { } act && stroke.Count > 0)
+            {
+                float tall = high / 32, w = Ink.Wide(act, tall);
+                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall, tall * 5, high * 0.7f));
+                Ink.Back(by - new Vector2(w / 2, 0), w, tall * 1.6f, Ink.Behind * sign);
+                Ink.Text(act, by, tall, Fade(Ink.White, sign), 1);
+                taken.Add(new Rect(by.x - w, by.y - tall, w, tall * 2));
+            }
         }
         if (Level < 2 || Angler.Catches.Count >= Learnt || angler.Way != Tackle.Float || !angler.isActiveAndEnabled || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
         bool now = sim.Fish == FishState.Taking;
         if (OnScreen(sim.Ledger ? sim.Line[0] : sim.FloatPosition, wide, high) is not { } at) return;
-        float size = high / (now ? 10 : 12), text = high / 42;
+        float size = high / (now ? 10 : 12), text = high / 36;
         // Thin and wide: it is the float that one has to learn to look at.
         stroke.Clear();
         for (int i = 0; i <= 32; i++) stroke.Add(at + size / 2 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
         Ink.Stroke(stroke, high / (now ? 330 : 500), Fade(now ? Ink.Warm : Ink.White, now ? 1 : 0.6f));
-        string words = now ? Controls.Words("지금! 왼쪽 버튼") : "아직 기다리기";
+        string words = now ? Controls.Signs("지금! 왼쪽 버튼") : "아직 기다리기";
         var over = at + new Vector2(0, -size / 2 - text);
-        Ink.Back(over, Ink.Wide(words, text), text * 1.6f, 0.5f);
-        Ink.Text(words, over, text, now ? Ink.Warm : Ink.White, 0.5f);
+        Ink.Back(over, Ink.LineWide(words, text), text * 1.6f, Ink.Behind);
+        Ink.Line(words, over, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
     static readonly Color Alarm = new(1, 0.32f, 0.2f);

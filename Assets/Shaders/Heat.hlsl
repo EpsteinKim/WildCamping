@@ -154,23 +154,41 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float froth = smoothstep(0.62, 0.95, far * 0.75 + small * 0.45) * smoothstep(0.12, 0.7, _Boil.x) * _Broth.a;
     // Clear water shows the brass below it, darker with depth.
     // Clear water: the dark pot floor seen through it, barely moving; broth: its own colour, nearly even (no mud of cloud shadows).
-    float3 deep = lerp(float3(0.16, 0.1, 0.055) * (0.88 + 0.14 * roll), _Broth.rgb * (0.94 + 0.12 * roll), _Broth.a);
+    float3 deep = lerp(float3(0.10, 0.075, 0.05) * (0.88 + 0.14 * roll), _Broth.rgb * (0.94 + 0.12 * roll), _Broth.a);
+#ifdef _SURFACE_TYPE_TRANSPARENT
+    // Seen into: the floor and the pieces under the line fade with the broth before them. Clear water shows the floor 10 cm down,
+    // a cloudy or golden broth what lies 2 to 3 cm in, and it thins to nothing where it meets the wall.
+    float behind = LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth;
+    float path = max(behind, 0) / max(dot(-V, GetViewForwardDir()), 0.2);
+    builtinData.opacity = 1 - exp(-path * lerp(14, 40, smoothstep(0, 0.5, _Broth.a)));
+    // Golden broth goes amber with depth: what it lets through loses its blue first.
+    deep *= lerp(1, float3(0.95, 0.75, 0.45), saturate(path * 15) * smoothstep(0.6, 0.9, _Broth.a));
+    // Where it meets the wall the surface curls up and catches the light: a thin bright waterline, the one thing that shows clear water by night.
+    float meniscus = 1 - smoothstep(0.001, 0.006, path);
+    deep = lerp(deep, max(deep * 1.6, 0.22), meniscus);
+    builtinData.opacity = max(builtinData.opacity, meniscus * 0.6);
+#else
     // A liquid, not paint: darker towards the middle, where one looks deepest into it, lighter where it thins at the wall.
     deep *= lerp(0.6, 1.05, smoothstep(0.2, 1.0, far));
+#endif
     // Small golden eyes of fat on a fish broth, gathering where it is still.
     // Eyes of fat: seen by their glint and thin rim, hardly by colour.
     float3 fat = Bubbles(q + 9.3, 0.14, 0.14 * saturate(_Boil.y * 1.5), 0.04) * (1 - skin.z);
     float eyes = fat.z;
     deep = lerp(deep, deep * float3(1.08, 1.05, 0.95), eyes * 0.5);
-    deep = lerp(deep, deep * 0.7 + 0.1, skin.z * 0.2);
+    // A bubble is a clear film: its thin rim catches the light, its middle is the broth itself. Not a pebble shaded by its dome.
+    deep *= 1 + skin.z * (0.3 * smoothstep(0.8, 1.4, length(skin.xy)) - 0.05);
     surfaceData.baseColor = lerp(deep, deep * 0.6 + float3(0.3, 0.26, 0.2), froth * 0.4); // a rim of foam, not a grey skin over it all
+#ifdef _SURFACE_TYPE_TRANSPARENT
+    builtinData.opacity = max(builtinData.opacity, froth * 0.8 + skin.z * 0.3); // foam and bubble skins stand on the water
+#endif
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor; // LitSurface has already lit the white material with the sky
     surfaceData.perceptualSmoothness = max(lerp(0.95, 0.7, froth), eyes); // a sharp mirror, the fat sharpest
     surfaceData.ambientOcclusion *= 0.55; // deep in a pot little sky reaches the water: it mirrors the dark wall, not a white sky
     surfaceData.metallic = 0;
     float e = 0.15, w = 0.3 + _Boil.x * 2;
     float2 wave = float2(Grain(float3((q + float2(e, 0)) * 0.3, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 0.3, _FireTime * 0.3))) - Grain(float3(q * 0.3, _FireTime * 0.3));
-    float2 slope = mul(transpose(float2x2(c, -s, s, c)), skin.z > 0 ? skin.xy : -wave * w + fat.xy * 0.25); // a fat eye's rim bends the mirror
+    float2 slope = mul(transpose(float2x2(c, -s, s, c)), skin.z > 0 ? skin.xy * 0.12 : -wave * w + fat.xy * 0.25); // a fat eye's rim bends the mirror
     surfaceData.normalWS = normalize(TransformObjectToWorldDir(float3(1, 0, 0)) * slope.x + TransformObjectToWorldDir(float3(0, 1, 0)) + TransformObjectToWorldDir(float3(0, 0, 1)) * slope.y);
 #endif
 

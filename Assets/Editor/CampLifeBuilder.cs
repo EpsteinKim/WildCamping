@@ -68,6 +68,7 @@ public static class CampLifeBuilder
         pot.bail = Of(pot.transform, Bare("bail"), new Vector3(0, 0.128f, 0));
         pot.broth = Of(pot.transform, Bare("broth")).GetComponentInChildren<Renderer>();
         pot.broth.transform.localScale = Vector3.one * 0.1015f;
+        pot.broth.shadowCastingMode = ShadowCastingMode.Off; // a liquid lets the light through to the floor
         pot.steam = CampBuilder.Particles("Pot steam", pot.transform, 2.4f, 0.55f, 0.09f, 0.42f, 0.06f);
         pot.steam.transform.localPosition = Vector3.up * 0.13f;
         pot.bits = new[] { Bare("slice"), Bare("berries_loose"), Bare("garlic_loose"), null, Bare("steak") };

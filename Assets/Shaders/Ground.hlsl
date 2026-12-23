@@ -24,7 +24,7 @@ float _LightNet; // how strongly the sun draws its net on the beds, set by Day.c
 // (Edges of cells were a football net: all closed, all of one width.) HDRP's own caustics come out as one even brightness here.
 float Net(float2 at, float deep, float away)
 {
-    float t = _TimeParameters.x, bent = 0.25 * deep, soft = 0.003 + deep * (0.008 + 0.024 * deep) + away * 0.0012;
+    float t = _TimeParameters.x, bent = 0.25 * deep, soft = 0.003 + deep * (0.006 + 0.018 * deep) + away * 0.0012;
     // Smoother here than there, and rougher with the wind.
     float rough = lerp(0.6, 1.15, saturate(_Wind.z / 4)) * (0.85 + 0.2 * sin(at.x * 1.1 + 1.3 * sin(at.y * 0.9)) + 0.2 * sin(at.y * 1.4 + 1.1 * sin(at.x * 0.7) + t * 0.2));
     // Bends in the crests, or they run by the ruler.

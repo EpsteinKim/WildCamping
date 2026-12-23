@@ -476,8 +476,11 @@ public static class NightCheck
         Set(rower, "act", System.Enum.Parse(typeof(Rower).GetNestedType("Act", Own), "Row"));
         Set(rower, "yawWas", boat.Sim.Yaw);
         boat.Stowed = 0;
+        foreach (var w in Object.FindObjectsByType<WaterSurface>()) w.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
         // Wildlife stands still here, so its rings and drops are moved on by hand.
-        var rings = Object.FindAnyObjectByType<Wildlife>().Get<Rings>();
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        Set(boat, "life", life); // its Start does this
+        var rings = life.Get<Rings>();
         Set(rings, "wait", float.MaxValue); // no rises
         var drops = (ParticleSystem)rings.GetType().GetField("spray", Own).GetValue(rings);
         float dipped = -1, lifted = -1;

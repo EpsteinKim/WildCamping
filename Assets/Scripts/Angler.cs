@@ -252,7 +252,7 @@ public partial class Angler : MonoBehaviour
         if (!inHand) fish.gameObject.SetActive(false);
         Carried = keeping = fitted = 0;
         fitting = -1;
-        (netDown, netted, netBlend, bagged) = (false, false, 0, null); // or a net just lifted would stay hanging where it was, and its fish come back from there
+        (netDown, netted, netBlend) = (false, false, 0); // or a net just lifted would stay hanging where it was, and its fish come back from there
         if (net) net.gameObject.SetActive(false);
         foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
         Dress();
@@ -343,7 +343,7 @@ public partial class Angler : MonoBehaviour
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
                 (taken, hookedAt) = (Where(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 눌러 감고, 세게 달아날 때는 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
-                Netted();
+                Brought();
                 CaughtKg = kg;
                 air = 0;
                 string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
@@ -423,8 +423,8 @@ public partial class Angler : MonoBehaviour
             Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && (letGo || spared && pressed)) Kneel();
             if (spared) pressed = false;
-            // Kept while it still lies in the net, it waits until it is lifted out over the rim: taken at once it went through the mesh.
-            if (netted && (toKeep |= pressed)) pressed = lift >= Clear;
+            // Kept before the hands have it, it waits for them: taken at once it came by itself, out of the net through the mesh.
+            if (toKeep |= pressed) pressed = lift >= Clear;
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
@@ -959,8 +959,8 @@ public partial class Angler : MonoBehaviour
         Glow();
         var f = Sim.FloatPosition;
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
-        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift > 0.6f); // a cast at once finds the hand on the rod
-        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : grasps ? 0.5f : 0.7f));
+        bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift >= Taken && (TailFirst || InHand)); // a cast at once finds the hand on the rod
+        Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : grasps && !(TailFirst && !InHand) ? 0.5f : 0.7f));
         if (Flying) { inner.enabled = false; ShowFly(dt); return; } // the spinning reel's line is not on the fly rod
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
@@ -1016,7 +1016,7 @@ public partial class Angler : MonoBehaviour
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
         bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
-        if (alive && (!fish.gameObject.activeSelf || swimsOff == fish)) { swimsOff = null; fish.Weigh(kg); lift = 0; } // the one swimming off is wanted again
+        if (alive && (!fish.gameObject.activeSelf || swimsOff == fish)) { swimsOff = null; fish.Weigh(kg); (lift, InHand) = (0, false); } // the one swimming off is wanted again
         if (swimsOff != fish) fish.gameObject.SetActive(alive || Following || Keeping);
         if (!alive) return;
         if (!landed)
@@ -1038,31 +1038,7 @@ public partial class Angler : MonoBehaviour
             var box = fish.Looks.bounds;
             life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
         }
-        // In the net it lies in the bag, bent by it, until the net is out of the water and held up; only then it goes to the hands.
-        // The net is raised as the fish would be (Raise), and from Taken the hands take the fish out of the bag.
-        if (netted && netUp < Taken) { var (inBag, lying) = InBag(); float slide = Mathf.SmoothStep(0, 1, netUp / 0.3f); inBag += slid * (1 - slide) + Vector3.up * (0.25f * Mathf.Sin(slide * Mathf.PI)); fish.Carry(inBag, lying, dt, 7); (lift, bagged) = (netUp, Eel ? fish.Neck.position : inBag); ToMouth(n, 1); return; } // line and float stay with the fish in the bag
-        // Lifted over on the line until it hangs in front of the angler; out of the net, from the bag over the rest of the way.
-        lift = Mathf.Min(1, lift + dt / (Big ? 1.9f : 1.1f));
-        float t = Mathf.SmoothStep(0, 1, bagged != null ? Mathf.InverseLerp(Taken, 1, lift) : lift);
-        if (Big || bagged != null && !Eel) // out of the net straight into both hands, never onto the line
-        {
-            var (at, lie) = Armful();
-            // Out of the bag it is lifted up over the rim first, not drawn through the mesh; the bow lasts the whole way, or it would stop dead where it ends.
-            fish.Carry(Vector3.Lerp(bagged ?? Sim.FishPosition, at, t) + Vector3.up * (bagged != null ? 0.4f * Mathf.Sin(t * Mathf.PI) : 0), lie, dt);
-            (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
-            ToMouth(n, bagged != null ? 1 : t);
-            return;
-        }
-        var mouth = Vector3.Lerp(bagged ?? Sim.FishPosition, eye.TransformPoint(Hung), t) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(t * Mathf.PI)); // in the boat over the rail
-        float taken = Eel ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, lift));
-        if (taken > 0) // from the line into the hands
-        {
-            var (at, lie) = Armful();
-            fish.Carry(Vector3.Lerp(mouth, at, taken), lie, dt);
-            (Cradle, Stem) = (fish.transform.TransformPoint(0, 0, Belly), fish.Stem);
-        }
-        else fish.Hang(mouth, eye.position, dt, Who.nature.wriggle, Eel);
-        ToMouth(n, bagged != null ? 1 : t);
+        ToHands(dt, n);
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
@@ -1357,7 +1333,12 @@ public partial class Angler : MonoBehaviour
             var to = eye.InverseTransformPoint(Sim.FloatPosition);
             if (to.z > 1) want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg - Lens.fieldOfView * 0.5f * 0.65f, 0, 18 * Settings.HeadMovement); // the settings' head movement: off for one who gets sick of it
         }
-        float next = Mathf.MoveTowards(eyeLifted, want, (want > eyeLifted ? 45 : 12) * dt);
+        else if (Sim.Fish == FishState.Landed && lift is > 0.2f and < 1) // and down to the fish that is taken out of the net or the water
+        {
+            var to = eye.InverseTransformPoint(Stem.position);
+            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, -22 * Settings.HeadMovement, 0);
+        }
+        float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }

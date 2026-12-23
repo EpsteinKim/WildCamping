@@ -155,8 +155,8 @@ public class Arm : MonoBehaviour
         if (Mathf.Abs(wet - skinShown) > 0.01f)
         {
             skinShown = wet;
-            skinLook.SetFloat(albedo, wet);
-            skinLook.SetFloat(smooth, wet);
+            skinLook.SetFloat(albedo, wet * 0.5f); // in full it was orange wax in the sun
+            skinLook.SetFloat(smooth, wet * 0.55f);
             skinLook.SetFloat(normal, wet * wet); // the drops go before the film
         }
         if (Mathf.Abs(cuff - cuffShown) > 0.01f)

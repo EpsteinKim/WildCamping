@@ -23,7 +23,7 @@ public class Dipper : Chore
     {
         base.Begin(owner);
         (stood, turned) = (cup.position, cup.rotation);
-        hand = new HandHold(cup, new Vector3(0, 0.03f, 0), Vector3.up, Vector3.left, 0.034f, 0.03f);
+        hand = new HandHold(cup, new Vector3(0, -0.012f, 0), Vector3.up, Vector3.left, 0.037f, 0.03f); // as Flask holds it
         water.gameObject.SetActive(false);
     }
 

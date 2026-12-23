@@ -170,7 +170,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
 #ifndef WARM
-        if (!pool) from = lerp(0.98, 0.18, saturate(white)); // a chute is white all the time and streaks run through it: with less it came and went as a whole
+        if (!pool) from = lerp(0.98, lerp(0.2, 0.34, saturate((away - 8) / 12)), saturate(white)); // more rents further off, where a chute in the sun was one white cloth; a chute is white all the time and streaks run through it: with less it came and went as a whole
         if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.45 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
 #endif
         foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool

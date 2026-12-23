@@ -182,7 +182,7 @@ def alder(seed, name, tall, broad, spray):
     pieces.sort(key=lambda x: -x[0]); print('ALDER', name, 'branches', len(pieces))
     order = {v: k for k, (_, piece) in enumerate(pieces) for v in piece}
     for level, (keep, faces) in enumerate(((420, 6500), (110, 2200), (16, 560), (9, 260))):
-        c = bm.copy(); c.verts.ensure_lookup_table(); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v, keep) >= keep]; bmesh.ops.delete(c, geom=short, context='VERTS'); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
+        c = bm.copy(); c.verts.ensure_lookup_table(); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v, keep) >= keep]; bmesh.ops.delete(c, geom=short, context='VERTS'); bmesh.ops.recalc_face_normals(c, faces=c.faces); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
         o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in me.polygons))); d.use_collapse_triangulate = True
         done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); uv = done.uv_layers.active.data; m = lods[level]
         for p in done.polygons:

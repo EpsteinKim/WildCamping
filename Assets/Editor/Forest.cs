@@ -108,8 +108,9 @@ public static class Forest
         string picture = leaf ? name[..^5] : name;
         var m = Surface(name, picture + (leaf ? "_d.png" : "_d.jpg"), picture + "_n.jpg", leaf);
         // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
-        if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.70f, 0.66f, 0.80f) : new Color(0.86f, 0.84f, 0.95f));
+        if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
         else m.SetFloat("_NormalScale", 1.6f);
+        if (picture == "leafy") m.SetFloat("_Thickness", 0.4f); // thinner than a bough of needles
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
         return m;
     }

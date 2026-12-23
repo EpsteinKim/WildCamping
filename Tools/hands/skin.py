@@ -106,6 +106,8 @@ col=fill(np.clip(col,0,1),None); smooth=fill(np.clip(smooth,0,1),None); ao=np.wh
 def save(name,a,kind='JPEG',srgb=False):
     N=SIZE; a=np.clip(a,0,1)  # 54 px/cm at 2048
     j=bpy.data.images.new(name,N,N,alpha=kind=='PNG'); j.colorspace_settings.name='sRGB' if srgb else 'Non-Color'; o=np.ones((N,N,4),np.float32); o[...,:a.shape[2]]=a; j.pixels.foreach_set(o.ravel()); j.file_format=kind; j.filepath_raw=f'{S}/tex/{name}.'+('png' if kind=='PNG' else 'jpg'); j.save(quality=94) if kind=='JPEG' else j.save()
+# Skin takes more blue than green and less red than the scan says: under the blue sky of dusk the old balance came out pink and purple.
+L_=np.where(col<.04045,col/12.92,((col+.055)/1.055)**2.4); g_=np.maximum(L_[...,1],1e-4); L_=np.stack([g_*(L_[...,0]/g_)**.76,g_,g_*(L_[...,2]/g_)**1.12],-1)*1.06; col=np.where(L_<.0031308,L_*12.92,1.055*np.maximum(L_,1e-6)**(1/2.4)-.055)
 save('skin_d',col,srgb=True); save('skin_n',nrm*.5+.5); save('skin_m',np.stack([np.zeros_like(h),ao,1-.35*np.clip(noise(.02,68),0,1)*(1-nailm),smooth],-1),'PNG'); log('done',col[hit].mean(0))
 
 # ---- water on it: a film and small drops, 4 cm a tile, for HDRP's detail map (red: darker, green and alpha: slope, blue: smoother). Hands.cs turns it up and lets it dry.

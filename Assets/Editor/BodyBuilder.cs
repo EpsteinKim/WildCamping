@@ -130,7 +130,7 @@ public static class BodyBuilder
         coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
         Water(coat, "sleeve_w.png", 1);
         coat.SetColor("_BaseColor", Color.white);
-        coat.SetFloat("_NormalScale", 1);
+        coat.SetFloat("_NormalScale", 0.5f); // at 1 the gathers behind the cuff looked like crumpled foil
         coat.SetFloat("_DoubleSidedEnable", 1);
         Done(coat);
 

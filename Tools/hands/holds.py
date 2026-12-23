@@ -1,12 +1,26 @@
 # What the hand holds, each in its own space: z along the bar on the index finger's side.
 from grip import *
-spin=Grip(lambda z:np.where(z<.085,.0125,.012),.155,[lambda p:np.minimum(box(p,(0,-.045,.155),(.005,.034,.008)),box(p,(0,-.0145,.155),(.0065,.0025,.012)))-.0006],slope=1.2,roll=(0,12))
-# from a hold that has the stem in its place: a blind search leaves it behind the ring finger, or lets the fingertips stand off the rod
-SPIN=dict(at=[1.103,.0845,-.005,.0087,13.2,0],index=[-.1,3.9,81.9,52.3],middle=[-.2,5.8,90.6,45.2],ring=[.25,83.1,77.5,39.3],little=[-.02,82.9,69.7,34.2],thumb=[.27,-.2,0,5,14])
-fly=Grip(lambda z:np.interp(z,(.05,.09,.15,.2,.222),(.0128,.0135,.0127,.0105,.0105)),.14,span=(.052,.222),roll=(0,25),wrap=195,firm=True,along=1.1)
+class Seat(Grip):
+    """The reel seat of make_rods.py: tube, hoods, ring and cork, and below them the reel's foot with the pockets that hold it."""
+    Z,R=np.array(((.02,95),(.045,125),(.075,128),(.083,128),(.086,116),(.104,116),(.107,135),(.129,135),(.132,116),(.181,116),(.184,135),(.197,135),(.2,138),(.21,138),(.212,116),(.221,116),(.224,128),(.24,118),(.26,85))).T
+    def __init__(s,at,**k): Grip.__init__(s,lambda z:np.interp(z,Seat.Z,Seat.R/1e4),at,span=(-.02,.27),solids=[s.stem],**k)
+    def d(s,p):
+        z=p[:,2]; r=np.hypot(p[:,0],p[:,1]); low=np.clip(-p[:,1]/np.maximum(r,1e-6),0,1); inside=(z>.124)&(z<.189)
+        foot=np.where(inside,.0118+.0042*np.sin(math.pi*np.clip((z-.122)/.068,0,1))**.55-.0042*.35*np.clip(np.abs(p[:,0])/.008,0,1)**4,0)*(np.abs(p[:,0])<.0082)*(p[:,1]<0)
+        hood=.0135+low**2.2*np.where(z<.15,.0012+.0027*np.clip((z-.105)/.025,0,1),.0012+.0027*np.clip((.199-z)/.016,0,1)); hood=np.where((np.abs(z-.1175)<.0125)|(np.abs(z-.191)<.008),hood,0)
+        return r-np.maximum(np.maximum(s.radius(np.clip(z,*s.span)),foot),hood)
+    @staticmethod
+    def stem(p):  # the reel's leg, thicker where it leaves the foot, and the gearbox; the flesh between two fingers gives a little more there
+        c=np.interp(-p[:,1],(.013,.022,.036,.05,.062,.074),(.1552,.1543,.152,.147,.1425,.14)); g=np.clip(1-(-p[:,1]-.0145)/.006,0,1); q=np.hypot(np.maximum(np.abs(p[:,0])-.0012,0)/(.0036+.0022*g),(p[:,2]-c)/(.0082+.0025*g))
+        leg=np.where((p[:,1]<-.012)&(p[:,1]>-.075),(q-1)*np.minimum(.0036+.0022*g+np.abs(p[:,2]-c)*.55,.0082),.02); return .0013+np.minimum(leg,box(p,(0,-.085,.138),(.014,.019,.025)))
+# The fist closed on the reel seat, the stem between middle and ring finger; the start has it there, a blind search leaves it behind the ring finger.
+spin=Seat(.155,slope=.95,roll=(3,20),want=dict(middle=1.8),firm=True,along=.8,close=165,wrap=95)
+SPIN=dict(at=[.95,.068,0,.014,10,0],index=[-.35,50,80,42],middle=[-.45,50,92,50],ring=[.45,77,78,34],little=[.4,78,68,34],thumb=[.27,-.2,0,8,16])
+fly=Grip(lambda z:np.interp(z,(.05,.06,.075,.1,.128,.15,.165,.18,.195,.21,.222),(.0128,.0134,.0135,.0131,.0125,.0127,.0126,.0119,.0106,.009,.007)),.128,span=(.052,.222),slope=.95,roll=(8,25),wrap=95,firm=True,along=1.1,close=150)
+FLY=dict(SPIN,at=[.95,.068,0,0,10,0],index=[-.1,55,80,42],middle=[0,62,84,40],ring=[0,68,78,38],little=[.05,72,68,34])
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
-JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-60,-35),along=.6),None),net=(bar(.0165,slope=1.2,roll=(-35,-10),along=.8),None),
+JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=1.1,roll=(-60,-35),along=.6),None),net=(bar(.0165,slope=1.2,roll=(-35,-10),along=.8),None),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # a reel's handle turns across the forearm: it sticks out of the palm's side, the thumb behind it and the fingers in front, and the wrist stays straight
  knob=(Pinch(.0100,.0125,(-.25,-.87,.42),(-.12,-.42,-.9),1.,('index','middle'),(-62,-112)),(-.02,-.06,.075)),

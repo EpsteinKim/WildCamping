@@ -165,7 +165,7 @@ public static class HandsCheck
                 Take(way);
                 Step(1.5f);
                 if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
-                foreach (float hour in new[] { 11f, 19f, 23.5f })
+                foreach (float hour in new[] { 11f, 19.4f, 23.5f })
                 {
                     Object.FindAnyObjectByType<Day>().Show(hour);
                     if (hour > 20)
@@ -189,7 +189,8 @@ public static class HandsCheck
                         player.GetComponent<Bounce>().Refresh();
                     }
                     if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
-                    Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
+                    var grip = angler.Rod.TransformPoint(new Vector3(0, 0, way == Tackle.Fly ? 0.13f : 0.155f));
+                    Seen(Eyes); Near(grip, null, 20); Near(grip, Left); Near(grip, Right);
                 }
                 Sheet("held_" + name);
             });

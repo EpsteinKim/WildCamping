@@ -74,6 +74,26 @@ public static partial class TackleCheck
         angler.Hold = false;
     });
 
+    /// The 3.7 m float rod from the eye and the side, every 0.3 s: at rest, the cast (held 0.8 s), the float out, the strike, a 1 kg trout on.
+    public static void RodFloat() => Run("rods-float", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        var (sideAt, lookAt) = SideOf(0.6f);
+        float t = 0;
+        Pair("float-rod", 0.3f, () =>
+        {
+            t += 1 / 60f;
+            angler.Hold = t is > 0.6f and < 1.4f || t is > 2.7f and < 2.75f; // the cast, then the strike
+            if (Mathf.Abs(t - 3.0f) < 0.5f / 60) Hooked("무지개송어", 1, shore + new Vector3(-14, -1, 1));
+            angler.Reel = t > 3.0f && angler.Sim.Tension < 7;
+            Step();
+        }, sideAt, lookAt);
+        angler.Hold = angler.Reel = false;
+    });
+
     /// A fight: a 1 kg rainbow hooked 14 m out, reeled whenever the line is under 7 N, every 0.25 s.
     public static void RodFight() => Fight(Tackle.Lure);
     public static void RodFightFloat() => Fight(Tackle.Float);

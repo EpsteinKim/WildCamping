@@ -1,7 +1,7 @@
 #include "Assets/Shaders/Fire.hlsl"
 
 #ifdef _CHARRED
-// x: burnt 0..1, y: glow 0..1, z: own offset into the noise, w: 1 for the loose coals
+// x: burnt 0..1, y: glow 0..1, z: own offset into the noise, w: 1 for the loose coals, -1 for twigs
 float4 _Burn;
 // The checks of charred wood, 20 cm of it (Tools/make_wood.py): x crack, y where ash stays, zw slope across and along. Set by Campfire.cs.
 TEXTURE2D(_Char);
@@ -52,6 +52,26 @@ float3 Bubbles(float2 p, float size, float share, float pace)
     return sum;
 }
 #endif
+
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+#ifdef _CHARRED
+    if (abs(_Burn.w) < 0.5)
+    {
+        // Fire eats the corners of a split log first: the wedge grows round, uneven along its length (z), and a little shorter at the rims of its ends.
+        float3 p = input.positionOS;
+        float gone = smoothstep(0.1, 0.9, _Burn.x), far = max(length(p.xy), 1e-4);
+        float left = 0.056 + 0.034 * (Grain(float3(_Burn.z, 0.3, p.z * 1.6 + _Burn.z)) - 0.5) + 0.012 * (Grain(p * 5 + _Burn.z) - 0.5);
+        float within = far / pow(1 + pow(far / left, 4), 0.25);
+        input.positionOS.xy = p.xy * lerp(1, within / far, gone);
+        input.positionOS.z = p.z * (1 - 0.07 * gone * saturate(far / 0.06));
+    #ifdef ATTRIBUTES_NEED_NORMAL
+        input.normalOS = normalize(lerp(input.normalOS, float3(p.xy / far, input.normalOS.z * 0.5), 0.6 * gone * smoothstep(0.6, 1.2, far / left) * step(abs(input.normalOS.z), 0.8)));
+    #endif
+    }
+#endif
+    return input;
+}
 
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {

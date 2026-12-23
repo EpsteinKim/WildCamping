@@ -53,8 +53,43 @@ public static class Controls
         _ => null,
     };
 
-    public static bool Held(Key k) => Keyboard.current is { } keys && keys[k].isPressed || Button(PadMap.For(k)) is { isPressed: true };
-    public static bool Pressed(Key k) => Keyboard.current is { } keys && keys[k].wasPressedThisFrame || Button(PadMap.For(k)) is { wasPressedThisFrame: true };
+    // Two buttons of the pad do two things each: the right stick pressed is J and held is V, Select is N and held is M; Select while the stick is held is H.
+    const float Long = 0.3f;
+    static readonly float[] since = new float[2];
+    static readonly bool[] tapped = new bool[2], lasts = new bool[2], began = new bool[2];
+    static bool both;
+    static int longFrame = -1;
+
+    static void Longs()
+    {
+        if (longFrame == Time.frameCount) return;
+        longFrame = Time.frameCount;
+        var (stick, select) = (Button(PadInput.RightStickPress), Button(PadInput.Select));
+        for (int i = 0; i < 2; i++)
+        {
+            var b = i == 0 ? stick : select;
+            if (b == null) { tapped[i] = lasts[i] = began[i] = false; continue; }
+            if (b.wasPressedThisFrame) since[i] = Time.unscaledTime;
+            bool was = lasts[i];
+            lasts[i] = b.isPressed && Time.unscaledTime - since[i] > Long;
+            began[i] = lasts[i] && !was;
+            tapped[i] = b.wasReleasedThisFrame && !was;
+        }
+        both = select is { wasPressedThisFrame: true } && stick is { isPressed: true };
+        if (both) since[1] = float.MaxValue; // neither N nor M comes of it
+        if (select is { wasReleasedThisFrame: true } && since[1] == float.MaxValue) tapped[1] = false;
+    }
+
+    static bool PadPressed(Key k)
+    {
+        Longs();
+        return k switch { Key.J => tapped[0], Key.N => tapped[1], Key.M => began[1], Key.V => began[0], Key.H => both, _ => Button(PadMap.For(k)) is { wasPressedThisFrame: true } };
+    }
+
+    static bool PadHeld(Key k) { Longs(); return k == Key.V ? lasts[0] : Button(PadMap.For(k)) is { isPressed: true }; }
+
+    public static bool Held(Key k) => Keyboard.current is { } keys && keys[k].isPressed || PadHeld(k);
+    public static bool Pressed(Key k) => Keyboard.current is { } keys && keys[k].wasPressedThisFrame || PadPressed(k);
 
     public static bool LeftHeld => Mouse.current is { leftButton: { isPressed: true } } || Button(PadMap.LeftButton) is { isPressed: true };
     public static bool RightHeld => Mouse.current is { rightButton: { isPressed: true } } || Button(PadMap.RightButton) is { isPressed: true };
@@ -99,7 +134,13 @@ public static class Controls
     public static bool Running { get { Update(); return Keyboard.current is { leftShiftKey: { isPressed: true } } || sprint; } }
 
     /// Mouse movement and the right stick since the last frame, in degrees before sensitivity: x to the right, y up. The same answer all through one frame.
-    public static Vector2 Look(float mouse, float stick)
+    public static Vector2 Look(float mouse, float stick) => penFrame >= Time.frameCount - 1 ? Vector2.zero : Turned(mouse, stick);
+
+    static int penFrame = -9;
+    /// The same movement for a pencil on the map. The view stands still while somebody asks for it.
+    public static Vector2 Pen(float mouse, float stick) { penFrame = Time.frameCount; return Turned(mouse, stick); }
+
+    static Vector2 Turned(float mouse, float stick)
     {
         if (lookFrame == Time.frameCount) return look;
         lookFrame = Time.frameCount;

@@ -267,7 +267,7 @@ public class Frame : MonoBehaviour
         var from = player.transform.position;
         bool Stands() => (player.transform.position - from).sqrMagnitude < 1.5f * 1.5f;
         walker.HandsFull = walker.Gazing = true;
-        for (float t = 0; t < 16 && Stands(); t += Time.deltaTime) yield return null;
+        for (float t = 0; t < 6 && Stands(); t += Time.deltaTime) yield return null;
         walker.HandsFull = walker.Gazing = false;
         if (Stands()) Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
     }
@@ -395,6 +395,7 @@ public class Frame : MonoBehaviour
             Slide("음악", () => v.music, x => v.music = x, 0, 1, Percent),
             Slide("자연의 소리", () => v.ambience, x => v.ambience = x, 0, 1, Percent),
             Slide("효과음", () => v.effects, x => v.effects = x, 0, 1, Percent),
+            Choice("안내 (할 일, 갈 곳, 외곽선)", d => v.guide = (v.guide + d + 3) % 3, () => new[] { "끄기", "조금", "자세히" }[v.guide], true),
             Choice("화질", d => v.quality = (v.quality + d + 3) % 3, () => new[] { "가볍게", "보통", "곱게" }[v.quality], true),
             Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 3) % 3], () => v.frameLimit.ToString()),
             Choice("화면", _ => Settings.FullScreen = full = !full, () => full ? "전체 화면" : "창"),
@@ -440,6 +441,7 @@ public class Frame : MonoBehaviour
             Key("사진기", "C"),
             Key("찍기 / 초점 / 당겨 보기", "왼쪽 / 오른쪽 버튼 / 휠"),
             Key("찍은 사진 / 일지 / 수첩과 지도 보기", "P / J / N"),
+            Key("지도 / 둘러보며 쓸 것 찾기 / 안내 숨기기", "M / V 누르고 있기 / H"),
             Key("멈춤", "Esc"),
             new() { name = "돌아가기", choose = back, gap = true },
         }, back, "wide keys");

@@ -42,6 +42,9 @@ public class Notebook : MonoBehaviour
         return book;
     }
 
+    /// Where a point of the open spread is, x and y from 0 to 1 from the lower left.
+    public Vector3 On(Vector2 at) => book.transform.TransformPoint((0.5f - at.x) * 2 * Page, 0.012f * Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Abs(at.x * 2 - 1), 0.45f)), (0.5f - at.y) * Tall);
+
     static Renderer Part(string name, Mesh mesh, Material skin, Transform parent)
     {
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));

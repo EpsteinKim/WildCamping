@@ -41,6 +41,7 @@ public class PadTests
         Assert.That(PadMap.Words("오른쪽 버튼으로 늘어진 줄을 감고, 왼쪽 버튼으로 툭 들었다 떨어뜨리세요", PadFamily.PlayStation), Is.EqualTo("L2로 늘어진 줄을 감고, R2로 툭 들었다 떨어뜨리세요"));
         Assert.That(PadMap.Words("E  바위 잡기   왼쪽 버튼  던지기   Space  뛰기", PadFamily.Nintendo), Is.EqualTo("B  바위 잡기   ZR  던지기   A  뛰기"), "Nintendo labels by position");
         Assert.That(PadMap.Words("T로 담고, 휠  고르기", PadFamily.Nintendo), Is.EqualTo("십자↓로 담고, L R  고르기"));
+        Assert.That(PadMap.Words("M / V 누르고 있기 / H", PadFamily.PlayStation), Is.EqualTo("CREATE 꾹 / R3 꾹 / R3 꾹 + CREATE"));
         Assert.That(PadMap.Words("물이 20°C, 1.5kg, RT", PadFamily.Xbox), Is.EqualTo("물이 20°C, 1.5kg, RT"), "only keys change");
     }
 

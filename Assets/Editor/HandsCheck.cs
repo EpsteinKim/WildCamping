@@ -178,7 +178,12 @@ public static class HandsCheck
             Call(lantern, "Light", true);
         }
         cam.targetTexture = rt;
-        // No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
+        Settle(cam, player);
+    }
+
+    /// No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
+    internal static void Settle(Camera cam, GameObject player)
+    {
         HDCamera.GetOrCreate(cam).Reset();
         for (int i = 0; i < 30; i++)
         {
@@ -1022,6 +1027,41 @@ public static class HandsCheck
         Columns = 4;
     });
 
+    static (Boat, Rower) AtTheOars()
+    {
+        var boat = Object.FindAnyObjectByType<Boat>();
+        Call(boat, "Awake");
+        boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
+        var rower = player.AddComponent<Rower>();
+        rower.boat = boat;
+        rower.Begin(camper);
+        Set(rower, "act", Enum.Parse(typeof(Rower).GetNestedType("Act", Own), "Row"));
+        player.transform.rotation = Quaternion.Euler(0, -90, 0);
+        Set(rower, "yawWas", boat.Sim.Yaw);
+        boat.Stowed = 0;
+        return (boat, rower);
+    }
+
+    static void Pull(Boat boat, Rower rower, float seconds, float down)
+    {
+        for (float s = 0; s < seconds; s += Dt) { boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = Quaternion.Euler(down, 0, 0); Call(rower, "Sit", Dt); Chore(rower, Dt); }
+    }
+
+    /// Two strokes, a picture every 0.12 s, then both hands close by.
+    static void Oars() => Run(() =>
+    {
+        (Wide, High, Columns) = (800, 450, 5);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Away();
+        var (boat, rower) = AtTheOars();
+        Pull(boat, rower, 1.5f, 14);
+        for (int i = 0; i < 25; i++) { Pull(boat, rower, 0.12f, 14); Seen(65); if (i % 8 == 7) { Near(Wrist(0), null, 26); Near(Wrist(1), null, 26); } }
+        Sheet("oars");
+        (Wide, High, Columns) = (800, 600, 4);
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
+    });
+
     /// The other close work, one or two moments each: lure, worm, fly, oars, a pinch of bait thrown in, the stick over the fire, the hatchet.
     static void Chores()
     {
@@ -1038,20 +1078,10 @@ public static class HandsCheck
             tying.Begin();
             foreach (float wait in new[] { 1.25f, 1 }) { Chore(tying, wait); Near(GameObject.Find("Fly in the vice").transform.position, null, 26); }
             Call(tying, "End", false);
-            var boat = Object.FindAnyObjectByType<Boat>();
-            Call(boat, "Awake");
-            boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
-            typeof(Rower).GetProperty("Under", Own).SetValue(null, boat);
-            var rower = player.AddComponent<Rower>();
-            rower.boat = boat;
-            rower.Begin(camper);
-            Set(rower, "act", Enum.Parse(typeof(Rower).GetNestedType("Act", Own), "Row"));
-            player.transform.rotation = Quaternion.Euler(0, -90, 0);
-            Set(rower, "yawWas", boat.Sim.Yaw);
-            boat.Stowed = 0;
+            var (boat, rower) = AtTheOars();
             foreach (float wait in new[] { 1.5f, 0.6f })
             {
-                for (float s = 0; s < wait; s += Dt) { boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Call(rower, "Sit", Dt); Chore(rower, Dt); }
+                Pull(boat, rower, wait, 24);
                 Seen(); Near(Wrist(0), null, 26); Near(Wrist(1), null, 26);
             }
             typeof(Rower).GetProperty("Under", Own).SetValue(null, null);

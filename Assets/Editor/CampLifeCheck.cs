@@ -102,22 +102,30 @@ public static class CampLifeCheck
             void Begin()
             {
                 Open();
-                Object.FindAnyObjectByType<Day>().Show(hour);
                 fire.Feed(Object.Instantiate(fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
                 player.GetComponent<Pouch>().Put(Food.Twigs);
                 Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+                Hour(hour);
                 Play(1.5f);
             }
             Begin(); every = 0.1f; Film(4.8f, use: true); every = 1 / 15f; Sheet($"match-{hour}");
             Begin(); float lens = Settings.Now.fieldOfView;
             Play(0.95f, use: true); Shot($"match-{hour}-before", 20, lens); Play(0.32f); Shot($"match-{hour}-struck", 20, lens); Play(0.33f); Shot($"match-{hour}-over", 20, lens); Play(1); Shot($"match-{hour}-under", 20, lens); Play(3); Shot($"match-{hour}-caught", 20, lens);
             if (hour > 15) continue;
-            // In rain, and broken off by a second press.
+            // In rain; broken off by a second press, and by walking off.
             var dry = Weather.Now;
             Begin(); Weather.Now.Rain = 0.5f; every = 0.1f; Film(3.6f, use: true); Sheet("match-rain");
-            Begin(); Weather.Now = dry; Film(1.6f, use: true); Film(0.8f, use: true); every = 1 / 15f; Sheet("match-broken");
+            Begin(); Weather.Now = dry; Film(1.6f, use: true); Film(0.8f, use: true); Film(1.6f, use: true); Play(0.1f, leave: true); Film(0.8f); every = 1 / 15f; Sheet("match-broken");
         }
         Debug.Log("LIFE DONE");
+    }
+
+    /// The light of an hour on scene and hands, and the eye used to it.
+    static void Hour(float hour)
+    {
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile.TryGet(out UnityEngine.Rendering.HighDefinition.Exposure exposure)) exposure.adaptationMode.Override(UnityEngine.Rendering.HighDefinition.AdaptationMode.Fixed);
+        HandsCheck.Settle(cam, player);
     }
 
     internal static void Chopped()
@@ -435,7 +443,8 @@ public static class CampLifeCheck
         Stand(stand + new Vector3(-0.9f, 0, -0.6f), stand + Vector3.up * 0.15f);
         Play(0.1f); Play(0.55f, use: true); Shot("lamp-taken", 20); Play(1.2f);
         Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.5f); Play(0.6f); Shot("lamp-carried", 20, Settings.Now.fieldOfView);
-        Object.FindAnyObjectByType<Day>().Show(22); Play(0.3f); Shot("lamp-night", 20, Settings.Now.fieldOfView);
+        Hour(22); Play(0.3f); Shot("lamp-night", 20, Settings.Now.fieldOfView);
+        var lit = Bounce.Lamp; Bounce.Lamp = Color.black; player.GetComponent<Bounce>().Refresh(); Shot("lamp-night-before", 20, Settings.Now.fieldOfView); Bounce.Lamp = lit; player.GetComponent<Bounce>().Refresh();
         Look(eye.position + player.transform.forward * 2 - Vector3.up * 1.6f); Play(0.6f); Shot("lamp-down", 20, Settings.Now.fieldOfView);
     }
 

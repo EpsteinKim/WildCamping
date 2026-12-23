@@ -9,7 +9,7 @@ public static class Lamplight
     /// Level, from the lantern towards the water it stands by.
     public static Vector3 Toward { get; private set; }
 
-    /// The lantern's place, or null when it is carried, out, not by water or it is day.
+    /// The lantern's place, or null when it is carried, in the boat, out, not by water or it is day.
     public static Vector3? At
     {
         get
@@ -17,10 +17,13 @@ public static class Lamplight
             if (Time.time - checkedAt < 0.5f) return at;
             checkedAt = Time.time;
             if (!lantern) lantern = Object.FindAnyObjectByType<Lantern>();
-            at = lantern && lantern.flame && lantern.flame.enabled && !lantern.Busy && Night && ByWater(lantern.lantern.position) ? lantern.lantern.position : null;
+            at = lantern && lantern.flame && lantern.flame.enabled && !lantern.Busy && !lantern.lantern.GetComponentInParent<Boat>() && Night && ByWater(lantern.lantern.position) ? lantern.lantern.position : null;
             return at;
         }
     }
+
+    /// The lake's own ground: Terrain.activeTerrain is the distant mountains, under water everywhere here.
+    public static Terrain Land => lantern.GetComponent<Camper>().ground;
 
     static bool Night => Save.Clock() % 24 is > 20.5 or < 4.8;
 
@@ -29,8 +32,7 @@ public static class Lamplight
     {
         float level = Wildlife.Still(p);
         if (Mathf.Abs(p.y - level) > 1.5f) return false;
-        var ground = Terrain.activeTerrain;
-        if (!ground) return false;
+        var ground = Land;
         if (!Lies.LampWater(q => level - (ground.SampleHeight(q) + ground.transform.position.y), p, out var toward, out var spot)) return false;
         (Toward, Water) = (toward, new Vector3(spot.x, level, spot.z));
         return true;

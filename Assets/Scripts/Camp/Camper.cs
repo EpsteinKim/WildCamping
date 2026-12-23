@@ -202,7 +202,7 @@ public class Camper : MonoBehaviour
         if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
-            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 마른 잔가지가 없어 금방 꺼질지 모릅니다" : "장작이 없습니다. 장작더미에서 가져오세요",
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : "장작이 없습니다. 장작더미에서 가져오세요",
             CampSpot.Kind.Fire when bag.Count > 0 => "E  물고기 굽기",
             CampSpot.Kind.Wood => Pile() ? "E  장작 들기" : "",
             CampSpot.Kind.Seat => "E  앉기",
@@ -286,7 +286,7 @@ public class Camper : MonoBehaviour
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
-        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
+        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(-0.42f, 0.91f, 0), 0.0085f); // knuckles up: the elbow hangs below the hand, and the sleeve does not stand before the fire
         stick.localScale = new Vector3(1, 1, Stretch);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
@@ -302,6 +302,9 @@ public class Camper : MonoBehaviour
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
         (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
     }
+
+    /// Whether something saved as standing there can be come to again: a save is a file anyone can edit, and the land may have changed since.
+    public bool Within(Vector3 at) => new Boat.Berth { at = at }.Sound && at.y < 3000 && at.y > ground.SampleHeight(at) + ground.transform.position.y - 0.3f;
 
     /// The look on the stick or the stone of a kind; the first stands for any kind without one of its own.
     public static OnStick RoastFor(OnStick[] roasts, string kind) => roasts.FirstOrDefault(r => r.kind == kind) is { shape: { } } own ? own : roasts[0];

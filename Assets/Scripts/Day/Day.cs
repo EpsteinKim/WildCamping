@@ -8,7 +8,7 @@ using UnityEngine.Rendering.HighDefinition;
 public class Day : MonoBehaviour
 {
     /// Real minutes in one day, and the hour the game starts at.
-    public const float Minutes = 40, Start = 17.7f;
+    public const float Minutes = 90, Start = 17.7f;
 
     // With these the sun stands at Start exactly where the evening scene was built.
     const float Latitude = 42, SunTilt = 14.55f, MoonTilt = -8;
@@ -133,15 +133,17 @@ public class Day : MonoBehaviour
         Mist = mist;
         float dark = Ease(2, -10, height);
         exposure.limitMin.value = Mathf.Lerp(darkest, -5, dark);
-        exposure.compensation.value = Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -1, dark);
+        float twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
+        exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * weather.Cloud, -0.5f - 0.3f * weather.Cloud, dark);
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
         // Under a low sun nothing burns, and held it would leave them in the dark.
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
-        bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 4 * dark + 1.1f * Ease(28, 8, height) * (1 - dark);
+        bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 8 * dark + 1.1f * Ease(28, 8, height) * (1 - dark);
         colours.saturation.value = -30 * dark - 30 * weather.Cloud * (1 - dark); // eyes lose colour in the dark
 
-        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud); // rain light is cool
+        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud) // rain light is cool
+            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight); // HDRP's twilight, without the ozone that makes the real one blue, is brown
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);

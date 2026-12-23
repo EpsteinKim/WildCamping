@@ -84,10 +84,10 @@ public class Pouch : Chore
     public override string Offer(CampSpot spot)
     {
         if (!open) return "";
-        if (All == 0) return "비어 있습니다   Tab  접기";
+        if (All == 0) return "주머니가 비어 있습니다. 숲과 물가에서 E로 주운 것이 담깁니다   Tab  접기";
         if (OnFly) return Hatches.Name(FlyAt(chosen - things.Count)) + "   E  플라이 낚싯대에 달기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         string name = Name(things[chosen]);
-        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
+        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 물가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
@@ -301,20 +301,26 @@ public class Pouch : Chore
             return w.sqrMagnitude > 1e-6f ? w.normalized * (0.01f * wind.z) : Vector2.zero; // the cloud under the top goes slower than the top (some 3 % of the wind): 1 %
         });
         // The small fish of the shore come to the strongest cloud near the walker and mill about over it (Shoal.Gather, looks only).
-        if (Chum.Strongest(eye.position, 40, clock, out var cloudAt, out float strongest) && strongest > 0.3f) Shoal.Gather(cloudAt, Mathf.InverseLerp(0.3f, 1.5f, strongest));
+        bool found = Chum.Strongest(eye.position, 40, clock, out var cloudAt, out float strongest) && strongest > 0.3f;
+        if (found) Shoal.Gather(cloudAt, Mathf.InverseLerp(0.3f, 1.5f, strongest));
         if ((dimple -= dt) > 0) return;
-        dimple = UnityEngine.Random.Range(0.6f, 1.6f);
         rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
-        var near = eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
-        float cloud = Chum.Cloud(near, clock);
+        shoal ??= FindAnyObjectByType<Wildlife>()?.Get<Shoal>();
+        // Where the small fish have really come to the cloud the water says so: the dimples come thicker and a little stronger (Shoal.Here).
+        float come = shoal != null && found ? shoal.Here(cloudAt, 2) : 0;
+        dimple = UnityEngine.Random.Range(0.6f, 1.6f) / (1 + 2 * come);
+        var near = come > 0.2f && UnityEngine.Random.value < come ? cloudAt : eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
+        float cloud = Chum.Cloud(near, clock) * (1 + 1.5f * come);
         if (rings == null || UnityEngine.Random.value > cloud) return;
-        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
+        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f)) * (come > 0.2f ? 0.6f : 1);
         float water = Water(spot);
         if (float.IsNaN(water)) return;
         spot.y = water;
-        rings.Drop(spot, 0.4f, 0.35f);
+        rings.Drop(spot, 0.4f + 0.15f * come, 0.35f + 0.15f * come);
         Wildlife.Say(WildSound.FishDimple, spot, 0.35f);
     }
+
+    Shoal shoal;
 
     void Fold()
     {

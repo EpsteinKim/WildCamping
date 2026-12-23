@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// Draws the eye to things: a softly pulsing outline round a model, or a ring round a place that has none (a swarm, a rise on the water).
+///   Glow.Show(renderer, Glow.Warm, 0.3f);              // call it again as long as it should last; it fades in and out by itself
+///   Glow.At(position, 0.4f, Glow.Warm, 0.3f);
+/// The alpha of the colour is how strong it is. Drawn by GlowPass; does nothing when the player has switched the guide off.
+public static class Glow
+{
+    public static readonly Color Warm = new(1, 0.72f, 0.25f, 0.7f), Bright = new(1, 0.86f, 0.5f, 1), Water = new(0.45f, 0.85f, 1, 0.7f);
+
+    static bool Off => Settings.Now.guide == 0;
+
+    public class Shape
+    {
+        public Renderer look; // none: a ring
+        public Vector3 at;
+        public float radius, until, level;
+        public Color colour;
+        public int parts; // 0 for a ring
+        public Texture cut; // the picture a leaf is cut out of
+    }
+
+    /// Things that come and go by themselves and have no body to outline (a rise, a swarm): they are shown and named while the player looks round.
+    ///   Glow.Note("날벌레 떼", position, 0.8f, 0.5f);    // again as long as it is there; a rise once, with the seconds it stays worth casting to
+    public static void Note(string name, Vector3 at, float radius, float seconds)
+    {
+        for (int i = noted.Count - 1; i >= 0; i--) if (Time.time > noted[i].until || noted[i].name == name && (noted[i].at - at).sqrMagnitude < Same * Same) noted.RemoveAt(i);
+        noted.Add((name, at, radius, Time.time + seconds));
+    }
+    static readonly List<(string name, Vector3 at, float radius, float until)> noted = new();
+    internal static List<(string name, Vector3 at, float radius, float until)> Noted { get { noted.RemoveAll(n => Time.time > n.until); return noted; } }
+
+    public static readonly List<Shape> Shapes = new();
+    /// What is sunk in it never shows: a block or a tent peg ends at the ground.
+    public static Terrain Ground;
+    /// How strongly the parts behind something show, 0 to 1: only while the player looks round.
+    public static float Through;
+    static readonly Dictionary<Renderer, Shape> known = new();
+    static readonly Dictionary<Component, Renderer[]> wholes = new();
+    const float Fade = 0.25f, Same = 0.6f; // seconds; metres within which a ring is taken for the one before
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Forget() { Shapes.Clear(); known.Clear(); wholes.Clear(); noted.Clear(); }
+
+    public static void Show(Renderer look, Color colour, float seconds)
+    {
+        if (Off || !look) return;
+        if (!known.TryGetValue(look, out var s))
+        {
+            var skins = look.sharedMaterials;
+            var skin = skins.Length > 0 ? skins[0] : null;
+            known[look] = s = new Shape { look = look, parts = Mathf.Max(1, skins.Length), cut = skin && skin.IsKeywordEnabled("_ALPHATEST_ON") && skin.HasTexture("_BaseColorMap") ? skin.GetTexture("_BaseColorMap") : null };
+            Shapes.Add(s);
+        }
+        (s.colour, s.until) = (colour, Time.time + seconds);
+    }
+
+    /// Every model of a thing; of one with levels of detail the finest.
+    public static void Show(Component thing, Color colour, float seconds)
+    {
+        if (Off || !thing) return;
+        if (wholes.Count > 400) wholes.Clear(); // what grew along the way is gone again
+        if (!wholes.TryGetValue(thing, out var looks)) wholes[thing] = looks = Models(thing);
+        foreach (var r in looks) if (r && r.enabled && r.gameObject.activeInHierarchy) Show(r, colour, seconds);
+    }
+
+    /// As Show, but it never dims what is already shown brighter.
+    internal static void Hum(Component thing, Color colour, float seconds)
+    {
+        if (Off || !thing) return;
+        if (!wholes.TryGetValue(thing, out var looks)) wholes[thing] = looks = Models(thing);
+        foreach (var r in looks) if (r && r.enabled && r.gameObject.activeInHierarchy && !(known.TryGetValue(r, out var s) && s.colour.a > colour.a && Time.time < s.until)) Show(r, colour, seconds);
+    }
+
+    internal static Renderer[] Models(Component thing)
+    {
+        var all = new List<Renderer>();
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true))
+            if (r is MeshRenderer or SkinnedMeshRenderer && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly && r.sharedMaterial && r.sharedMaterial.renderQueue < 2900) all.Add(r); // no flames, no water
+        foreach (var group in thing.GetComponentsInChildren<LODGroup>(true))
+        {
+            var lods = group.GetLODs();
+            for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (System.Array.IndexOf(lods[0].renderers, r) < 0) all.Remove(r);
+        }
+        // The rings along a rod and the like: a draw each, and nothing to be seen of their edge.
+        float most = 0;
+        foreach (var r in all) most = Mathf.Max(most, r.bounds.size.magnitude);
+        all.RemoveAll(r => r.bounds.size.magnitude < most * 0.06f);
+        return all.ToArray();
+    }
+
+    public static void At(Vector3 at, float radius, Color colour, float seconds)
+    {
+        if (Off) return;
+        Shape s = null;
+        foreach (var o in Shapes) if (o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
+        if (s == null) Shapes.Add(s = new Shape());
+        (s.at, s.radius, s.colour, s.until) = (at, radius, colour, Time.time + seconds);
+    }
+
+    /// Nothing glows any more, at once: between the pictures of a check.
+    public static void Clear() { Shapes.Clear(); known.Clear(); }
+
+    /// Once a frame, before it is drawn. True while there is something to draw.
+    public static bool Tick(float dt)
+    {
+        for (int i = Shapes.Count - 1; i >= 0; i--)
+        {
+            var s = Shapes[i];
+            bool gone = s.parts > 0 && !s.look, on = !Off && Time.time < s.until;
+            s.level = Mathf.MoveTowards(s.level, on ? 1 : 0, dt / Fade);
+            if (!gone && (on || s.level > 0)) continue;
+            if (s.parts > 0) known.Remove(s.look);
+            Shapes.RemoveAt(i);
+        }
+        return Shapes.Count > 0;
+    }
+}

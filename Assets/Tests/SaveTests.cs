@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 public class SaveTests
 {
@@ -112,6 +113,9 @@ public class SaveTests
         Assert.That(Save.Continue());
         Assert.That(caught, Has.Count.EqualTo(1));
         Assert.That(Directory.GetFiles(folder, "save-damaged-*"), Is.Not.Empty);
+        Assert.That(Save.Harmed, "and the player is told");
+        Save.Write();
+        Assert.That(Save.Continue() && !Save.Harmed, "once");
 
         // And when the copy is gone as well, the game still starts.
         File.WriteAllText(Slot, rubbish);
@@ -124,6 +128,98 @@ public class SaveTests
         Forget();
         Assert.That(Save.Continue());
         Assert.That(caught[0].kg, Is.EqualTo(3));
+    }
+
+    /// The disk is full, or something stands in the way of the copy: the new journey begins all the same, and the old one is still there.
+    [Test]
+    public void ANewJourneyBeginsEvenWhenTheOldOneCannotBePutAside()
+    {
+        Play(1);
+        Directory.CreateDirectory(Path.Combine(folder, "save-previous.json", "in the way"));
+        LogAssert.ignoreFailingMessages = true;
+        Assert.DoesNotThrow(Save.Restart);
+        Assert.That(Save.Open && caught.Count == 0);
+        Assert.That(File.ReadAllText(Slot), Does.Contain("test-fish"));
+    }
+
+    [Test]
+    public void ANewJourneyPutsAsideTheCopyThatCanBeRead()
+    {
+        Play(1);
+        Save.Write();
+        File.WriteAllText(Slot, "{\"version\":1,\"par");
+        Save.Restart();
+        File.Copy(Path.Combine(folder, "save-previous.json"), Slot);
+        Forget();
+        Assert.That(Save.Continue());
+        Assert.That(caught, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void ASaveOfANewerGameIsNotWrittenOver()
+    {
+        Play(1);
+        string newer = File.ReadAllText(Slot).Replace("\"version\": 1", "\"version\": 2");
+        File.WriteAllText(Slot, newer);
+        Forget();
+        if (Save.Continue()) { Save.Write(); Save.Write(); }
+        Assert.That(Directory.GetFiles(folder), Has.Some.Matches<string>(f => File.ReadAllText(f) == newer));
+    }
+
+    /// An old copy of the game left open in the background, quit after the new one was played.
+    [Test]
+    public void AnotherCopyOfTheGameDoesNotLoseThisJourney()
+    {
+        Play(1);
+        string elsewhere = File.ReadAllText(Slot).Replace("29.5", "77.5");
+        File.WriteAllText(Slot, elsewhere);
+        File.SetLastWriteTimeUtc(Slot, DateTime.UtcNow.AddMinutes(1));
+        Save.Write();
+        Save.Write();
+        Assert.That(Directory.GetFiles(folder), Has.Some.Matches<string>(f => File.ReadAllText(f) == elsewhere));
+    }
+
+    /// The game's own saving, on another thread: what is written after it stands, and another copy's journey stays.
+    [Test]
+    public void WrittenAside()
+    {
+        Save.WriteAside();
+        Save.Restart();
+        Assert.That(Save.Exists, Is.False, "nothing is written before a journey is open");
+        caught.Add(new Fish { kg = 1 });
+        Save.WriteAside();
+        caught[0] = new Fish { kg = 2 }; // must not reach the file any more
+        Forget();
+        Assert.That(Save.Continue());
+        Assert.That(caught[0].kg, Is.EqualTo(1));
+
+        for (int i = 3; i < 23; i++)
+        {
+            caught[0] = new Fish { kg = i };
+            Save.WriteAside();
+            caught[0] = new Fish { kg = i + 0.5f };
+            Assert.That(Save.Write());
+            Assert.That(File.ReadAllText(Slot), Does.Contain($"{i}.5"), "the older state came last");
+        }
+
+        // A list handed over as a copy, whose JSON the other thread makes.
+        Save.Part("test-fish", () => new List<Fish>(caught), list => caught = list, true);
+        caught.Clear();
+        for (int i = 0; i < 20000; i++) caught.Add(new Fish { kg = 1 });
+        Save.WriteAside();
+        for (int i = 0; i < 20000; i++) caught[i] = new Fish { kg = 2 };
+        Assert.That(Save.Continue());
+        Assert.That(caught.Count == 20000 && caught.TrueForAll(f => f.kg == 1));
+        caught = new() { new Fish { kg = 22.5f } };
+        Assert.That(Save.Write());
+
+        string elsewhere = File.ReadAllText(Slot).Replace("22.5", "77.5");
+        File.WriteAllText(Slot, elsewhere);
+        File.SetLastWriteTimeUtc(Slot, DateTime.UtcNow.AddMinutes(1));
+        Save.WriteAside();
+        Save.Close();
+        Assert.That(Save.Continue());
+        Assert.That(File.ReadAllText(Slot), Is.EqualTo(elsewhere));
     }
 
     [Test]
@@ -140,6 +236,7 @@ public class SaveTests
         Save.Continue();
         Save.Part("test-elsewhere", () => seven, v => seven = v);
         Assert.That(seven, Is.EqualTo(7));
+        Assert.That(Save.Harmed, Is.False, "an older file is not a damaged one");
     }
 
     /// Quitting with a fish in the hands: in the file it was let go, in the running game nothing is decided yet.
@@ -156,6 +253,14 @@ public class SaveTests
         Assert.That(Free(Old(30), Half(1, 30, false)), Is.False, "from the days when a kept fish was one whole entry");
         var c = Old(30); c.released = true;
         Assert.That(Free(c, Half(1, 30)), "let go stays let go");
+    }
+
+    [Test]
+    public void ACatchTheNotebookCannotDrawIsLeftOut()
+    {
+        Catch Of(float kg, double hours) => new() { kind = Species.Old, kg = kg, hours = hours };
+        var all = Catch.Loaded(new() { Of(1, 30), Of(float.PositiveInfinity, 30), Of(float.NaN, 30), Of(1, double.NaN), Of(1, -1), Of(2, 0) }, new());
+        Assert.That(all.ConvertAll(c => c.kg), Is.EqualTo(new[] { 1f, 2f }));
     }
 
     [Test]

@@ -1,0 +1,47 @@
+# How real rods move (read off videos on YouTube, 2026-12-23)
+Watched frame by frame in the browser; no frame is kept here. "Read" is measured on the frames (about 5 degrees either way), "assumed" is not. Angles: 0 = level forward, 90 = straight up, above 90 = behind.
+
+## Fly rod, false casts from the side: youtube hxMSwFg1cn0 (rod and line dyed; slow motion), 13.6 to 22.6 s
+The video's cycle is 9.3 s. Assumed 4 times slowed (a real cycle with this much line is about 2.3 s); divide its times by 4.
+| video s | what is seen (read) |
+|---|---|
+| 13.6 to 14.4 | Waits behind. Butt at 146, rod nearly straight, line straight out behind it. |
+| 14.65 to 15.1 | Starts forward slowly; the bend grows from the tip down, line stays taut and level. |
+| 15.3 to 15.5 | Deepest: butt near 90 to 100, tip section lies level pointing BACK. Tangent turns about 90 degrees over the rod, the whole rod is an arc, no straight part above the cork. |
+| 15.7 to 15.9 | Butt whips on to about 45; rod straightens. Butt covers most of its angle in the last third of the stroke, then stops dead. |
+| 16.1 to 16.3 | Loop leaves the tip; the tip dips below straight once (slight reverse bend), then rests. Butt settles near 28. |
+| 16.3 to 17.6 | Rod still. Top leg passes over the bottom leg, narrow loop, unrolls forward. |
+| 17.8 to 18.8 | Line straight; the rod waits or drifts a little. |
+| 19.1 to 19.8 | Back stroke: slow start, bend grows; deepest at 19.8 with the butt at 90 and the tip pointing level FORWARD. Hand to tip is then about 3/4 of the straight length. |
+| 20.1 to 20.4 | Straightens and stops near 112. |
+| 20.6 to 21.3 | Drifts back to 146 while the loop unrolls behind. |
+So: stroke about 0.35 s, wait about 0.6 to 0.8 s (longer with more line). The tip travels almost level through the stroke. The hand moves 30 to 40 cm, up beside the ear and back, never far from the shoulder; the other hand holds the line near the waist. Same pattern in m3NCcoPxzUw (10 to 40 s).
+
+## Float rod with a fish on: youtube P7Fx8Bba_U0, 140 to 190 s
+- The bend begins right above the grip and is a smooth arc to the tip. At 148, 151 and 154 s the blank has already turned 30 to 50 degrees within the part next to the angler's head. No straight lower part.
+- The angler changes the side: rod to the right, upright, over to the left (145 to 160 s, some 5 s from side to side), low and level when the fish runs (160, 169 s).
+- The rod hand stays at the waist or belly, elbow near the body, butt along the forearm. The other hand rests by the reel, winds now and then, and goes out for balance or for the net.
+- Holding a lighter pull the curve is flatter but still over the whole blank (145, 166 s).
+
+## Float rod, trotting and casting: same video, 76 to 84 s and 288 to 300 s
+- Fishing: rod nearly level to 30 up, long handle under the forearm, small slow lifts to mend.
+- The cast is a soft sweep: draws back about 1 s, forward under 0.5 s, the arm ends stretched out towards the water and stays there while line runs out.
+
+## Holding a spinning rod: youtube -3NxRcE_-tA, 10 to 93 s
+Reel under the rod, its foot BETWEEN the fingers (two before, two behind), thumb along the top, forearm and handle nearly in one line. The other hand at the crank, or at the butt for the cast.
+
+## What our build does instead
+- With a fish on the lower three quarters stay a stick and only the last piece curls. Real: arc from the grip.
+- One model with a spinning-rod handle is used as a fly rod as well.
+- The hand is a ball beside the handle; no thumb on top, reel foot not between the fingers.
+
+## First person, fly rod: youtube jhRT61Ulz78 (camera on the head or chest, wide lens), 97 to 103 s, 180 to 190 s, 224 to 234 s
+- Fishing (97, 101, 224, 228, 232 s): the hand is SMALL and at the right edge, low; only the hand and a little cuff show, rarely the forearm. Hand width about a tenth of the picture (wide lens; at our narrower view it is larger). The rod leaves it up and to the left and is foreshortened: it looks as if only some 60 to 80 cm long.
+- Grip: thumb laid along the top of the cork pointing to the tip, all four fingers closed round it, knuckles seen from above, the palm hides the cork's middle; 4 to 6 cm of cork show in front of the thumb. The blank in front of it is thin as a pencil lead beside the thumb.
+- The fly reel hangs below and behind the hand (98, 100, 102, 226 s); when the forearm turns, its open spool with the bright line faces the eye.
+- Line: bright yellow, ALWAYS slack or in a soft curve somewhere: from the stripping guide down to the other hand or the water, never a straight stick between tip and hand unless pulled tight.
+- Casting (98 to 100 s): the hand lifts to eye height at the right edge and out of the picture on the back cast; the line sweeps across the whole picture. When both arms are up a sleeve fills a third of the picture (181 to 185 s); cloth is wrinkled and matt.
+- Hauling or stripping (102, 188, 190 s): the left hand holds the line between thumb and forefinger, other fingers loosely curled, comes in from the left edge, pulls down and away; it is absent when it has nothing to do.
+- Skin: pale with pink knuckles and shadow between the fingers, matt; no orange, no gloss.
+
+Not found: first person with a float rod and a spinning reel.

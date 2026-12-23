@@ -1,0 +1,602 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.UIElements;
+
+/// Shows the player what to do next, where it is and which things can be used: a line in the corner (Goals), a compass strip, marks over places, outlines (Glow) and marks on the hand-drawn map.
+/// V held shows and names everything useful around, H hides it all, M opens the map. How much: Settings.Now.guide. It draws back while a line is in the water.
+public class Guide : MonoBehaviour
+{
+    public Terrain ground;
+    public CustomPassVolume glow;
+    public Shader ink;
+
+    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; }
+    Kept kept = new();
+
+    class Spot { public string name; public Vector3 at; public bool goal, own; }
+    readonly List<Spot> spots = new();
+    readonly Stack<Spot> spare = new();
+
+    /// Metres: nearer than this a thing is outlined and needs no mark, usable things are outlined within, looking round reaches.
+    const float Near = 7, Hand = 6, Far = 40, Arm = 2.7f, ReadOut = 3, Lasts = 0.2f, Behind = 0.3f; // seconds a glow is asked for, twice as long as until it is asked again; how strongly hidden parts show while looking round
+
+    Transform eye;
+    Camera cam;
+    Walker walker;
+    Angler angler;
+    Camper camper;
+    Forage forage;
+    Journal journal;
+    Notebook notebook;
+    CampSpot[] things = Array.Empty<CampSpot>();
+    Vector3 camp;
+    Vector3? bank, goalAt;
+    (string whole, string brief) today;
+    readonly HashSet<string> kinds = new();
+    Goals.Goal goal;
+    string ticked, called;
+    float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
+    Vector2 pen;
+    bool mapped;
+    Vector3 drawnAt;
+    readonly RaycastHit[] hits = new RaycastHit[8];
+
+    int before = 2; // the level H brings back
+    static int Level => Settings.Now.guide;
+
+    void Awake() { Ink.Paint = ink; useGUILayout = false; } // nothing here is laid out: half the calls and none of their garbage
+    void OnDestroy() => Hint.Shown -= Listen;
+
+    void Start()
+    {
+        Begin();
+        Hint.Shown += Listen;
+        if (TryGetComponent<Sleeper>(out var sleeper)) sleeper.FellAsleep += () => kept.slept = true;
+        camper.Ate += _ => kept.ate = true;
+        Save.Part("guide", () => kept, k => { kept = k ?? new(); goal = default; });
+    }
+
+    public void Begin()
+    {
+        Ink.Paint = ink;
+        Glow.Ground = ground;
+        cam = GetComponentInChildren<Camera>();
+        eye = cam.transform;
+        (walker, angler, camper, forage, journal, notebook) = (GetComponent<Walker>(), GetComponent<Angler>(), GetComponent<Camper>(), GetComponent<Forage>(), GetComponent<Journal>(), GetComponent<Notebook>());
+        things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include);
+        camp = FindAnyObjectByType<Places>().spots.First(s => s.place == Place.Camp).at;
+    }
+
+    /// Words on screen that speak of a place put a mark there: bright for a while, and it stays among the known ones.
+    void Listen(string words)
+    {
+        if (Goals.Named(words) is not { } name) return;
+        (called, calledAge) = (name, 0);
+        if (name != Goals.Reeds && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
+    }
+
+    // --- places
+
+    float Height(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+    Vector3 On(Vector2 p) { var at = new Vector3(p.x, 0, p.y); at.y = Mathf.Max(Height(at), 0); return at; }
+    CampSpot Thing(CampSpot.Kind kind)
+    {
+        CampSpot best = null;
+        float near = float.MaxValue;
+        foreach (var t in things) if (t && t.kind == kind && (t.transform.position - transform.position).sqrMagnitude is var d && d < near) (near, best) = (d, t);
+        return best;
+    }
+
+    Vector3 Brookside()
+    {
+        Vector2 here = Flat(transform.position), best = Brook.Mouth;
+        foreach (var n in Brook.Down) if ((n.at - here).sqrMagnitude < (best - here).sqrMagnitude) best = n.at;
+        foreach (var n in Brook.Up) if ((n.at - here).sqrMagnitude < (best - here).sqrMagnitude) best = n.at;
+        return On(best);
+    }
+
+    /// Something to be turned over for bait.
+    Vector3? Lid()
+    {
+        Vector3? best = null;
+        foreach (var f in finds) if (f.lid && f.food >= 0 && (best is not { } b || (f.at - transform.position).sqrMagnitude < (b - transform.position).sqrMagnitude)) best = f.at;
+        return best;
+    }
+
+    static Vector3? Lair(string name) { foreach (var o in OldTrout.All) if (o && o.place == name) return o.transform.position; return null; }
+
+    /// Where a name leads now, or null.
+    public Vector3? Where(string name) => name switch
+    {
+        "야영지" => camp,
+        Goals.Fire => camper.fire.transform.position,
+        Goals.Pile => camper.woodpile.position,
+        Goals.Bed => Thing(CampSpot.Kind.Bed)?.transform.position,
+        Goals.Rest => Thing(CampSpot.Kind.Rod)?.transform.parent.position,
+        Goals.Boat => Thing(CampSpot.Kind.Boat)?.transform.position,
+        Goals.Stream => Brookside(),
+        Goals.Bank => bank,
+        Goals.Bait => Lid(),
+        Goals.Reeds => Reeds(),
+        Goals.Ground => On(Grounds.Where(Grounds.Now)),
+        _ => SketchMap.Where(name) ?? Lair(name),
+    };
+
+    static Vector2 Flat(Vector3 p) => new(p.x, p.z);
+
+    /// The bank nearest to the tent (to the player, when far from it) from where a cast of about a second lands among fish, by the same rule as the float asks: Species.Bites.
+    /// Loaded for 0.55, 0.8 and 1.1 s a float lies 18, 23 and 30 m out (GuideCheck). Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
+    Vector3? Bank()
+    {
+        var from = Flat(camp - transform.position).magnitude < 150 ? camp : transform.position;
+        for (float r = 0; r < 160; r += 2)
+            for (int i = 0; i < 32; i++)
+            {
+                var p = from + Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward * r;
+                float h = Height(p);
+                if (h < -0.15f || h > 0.8f) continue;
+                for (int k = 0; k < 16; k++) if (Fishable(p, Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward)) return new Vector3(p.x, Mathf.Max(h, 0), p.z);
+            }
+        return null;
+    }
+
+    bool Fishable(Vector3 p, Vector3 over)
+    {
+        if (Height(p + over * 4) > -0.1f) return false;
+        for (int turn = -20; turn <= 20; turn += 20) // nobody casts quite straight
+            for (float far = 23; far <= 31; far += 4)
+                if (!Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Height(p + Quaternion.Euler(0, turn, 0) * over * far), hour = Day.Hour, clock = Save.Clock() })) return false;
+        return Open(new Vector3(p.x, Mathf.Max(Height(p), 0) + 1.5f, p.z), over);
+    }
+
+    /// No rock or tree in the way of a cast, nor close at the side of it.
+    static bool Open(Vector3 from, Vector3 way)
+    {
+        for (int turn = -60; turn <= 60; turn += 30) if (Physics.Raycast(from, Quaternion.Euler(0, turn, 0) * way, Mathf.Abs(turn) > 30 ? 3 : 14)) return false;
+        return true;
+    }
+
+    Vector3? reeds;
+    Vector3 reedsFrom = Vector3.one * 1e6f;
+    /// The nearest thick reeds in water a crucian feeds in, looked for again after some steps.
+    Vector3? Reeds()
+    {
+        if ((transform.position - reedsFrom).sqrMagnitude < 20 * 20) return reeds;
+        reedsFrom = transform.position;
+        reeds = null;
+        for (float r = 4; r < 120; r += 4)
+            for (int i = 0; i < 24; i++)
+            {
+                var p = transform.position + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * r;
+                if (Height(p) is < -0.6f and > -1.7f && Shallows.At(p).weeds > 0.6f) return reeds = new Vector3(p.x, 0, p.z);
+            }
+        return null;
+    }
+
+    /// The last two words of a ground's name.
+    string Brief(string ground)
+    {
+        if (today.whole == ground) return today.brief;
+        var w = ground.Split(' ');
+        today = (ground, w.Length > 2 ? string.Join(' ', w[^2..]) : ground);
+        return today.brief;
+    }
+
+    Goals.Now Look()
+    {
+        var all = Angler.Catches;
+        var sim = camper.fire.Sim;
+        int stream = 0, dark = 0;
+        kinds.Clear();
+        foreach (var c in all)
+        {
+            kinds.Add(c.kind);
+            if (c.where is "개울" or "폭포 밑" or "폭포 아래") stream++;
+            if (c.hours % 24 is > 19.5 or < 5) dark++;
+        }
+        return new Goals.Now
+        {
+            cast = kept.cast |= angler.Sim is { LineLength: > 3 }, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, lit = sim.Lit,
+            ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
+            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f,
+            fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
+            ground = Brief(Grounds.Name(Grounds.Now)),
+        };
+    }
+
+    /// The goal and the list of places, a few times a second.
+    public void Think()
+    {
+        if (forage) forage.Gather(finds);
+        var now = Look();
+        var next = Goals.Next(now);
+        if (goal.key != null && next.key != goal.key && Goals.Done(goal.key, now)) (ticked, tickAge) = (goal.words, 0);
+        goal = next;
+        if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
+        goalAt = Where(goal.where);
+
+        foreach (var s in spots) spare.Push(s);
+        spots.Clear();
+        void New(string name, Vector3 at, bool goal, bool own)
+        {
+            foreach (var s in spots) if (s.name == name) return;
+            if (!spare.TryPop(out var spot)) spot = new Spot();
+            (spot.name, spot.at, spot.goal, spot.own) = (name, at, goal, own);
+            spots.Add(spot);
+        }
+        void Add(string name, string as_ = null, bool goal = false)
+        {
+            if (Where(name) is { } at) New(as_ ?? name, at, goal, false);
+        }
+        if (Level == 0) return;
+        Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
+        if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
+        if (called != null && calledAge < 25) Add(called);
+        if (Level < 2) return;
+        Add("야영지");
+        foreach (var name in kept.heard) if (!InCamp(name)) Add(name);
+        foreach (var place in SketchMap.Known) Add(place.name);
+        Add(Goals.Boat);
+    }
+
+    /// Things that stand in the camp have no place among the far marks: the camp has.
+    static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Bed or Goals.Rest;
+
+    // --- every frame
+
+    bool Quiet => Time.timeScale == 0 || !Save.Open || walker.Gazing || walker.HandsFull && !journal.Map;
+    /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.
+    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || angler.Sim is { LineLength: > 3 }) || camper.Cooking != null;
+
+    void Update()
+    {
+        if (Time.timeScale == 0 || !Save.Open) return;
+        float dt = Time.deltaTime;
+        if (Controls.Pressed(Key.H) && UnityEngine.Cursor.lockState == CursorLockMode.Locked)
+        {
+            (before, Settings.Now.guide) = Level == 0 ? (before, before) : (Level, 0);
+            Settings.Remember();
+            Hint.Say(Level == 0 ? "안내를 숨겼습니다.  H  다시 보기" : "안내를 다시 보여 줍니다");
+        }
+        (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
+        if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        if ((listed -= dt) < 0) { listed = 10; things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include); }
+        bool all = Level > 0 && !Quiet && !journal.Map && Controls.Held(Key.V);
+        calm = Mathf.MoveTowards(calm, Busy && !all ? 0 : 1, dt * 1.5f);
+        look = Mathf.MoveTowards(look, all ? 1 : 0, dt * 5);
+        Glow.Through = look * Behind;
+        if (Level > 0 && !Quiet && !journal.Map)
+        {
+            if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
+            if ((played += dt) > 25 && !Busy) Hint.Once("look round", "V를 누르고 있으면 둘레에서 쓸 수 있는 것과 갈 곳이 보입니다");
+            float away = played > 60 && !Busy && goalAt is { } to ? Flat(to - transform.position).magnitude : 0;
+            if (away > 100) Hint.Once("run", "먼 곳은 Shift를 누르고 달려가세요");
+            if (away > 150 && Hint.Told("run")) Hint.Once("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 왼쪽 버튼으로 가고 싶은 곳을 표시할 수 있습니다");
+        }
+        Pencil();
+    }
+
+    void LateUpdate() { if (glow) glow.enabled = Glow.Tick(Time.deltaTime); }
+
+    /// What can be used, near by; everything useful while looking round.
+    public void Outline(bool all)
+    {
+        if (all)
+        {
+            Useful(Far);
+            foreach (var u in useful) Light(u, Glow.Bright, false);
+            foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, Lasts);
+            return;
+        }
+        if (Busy) return;
+        Useful(Hand);
+        if (Under() is { } spot) Glow.Show(spot, Glow.Bright, Lasts);
+        else
+        {
+            int best = -1;
+            float most = 0.97f;
+            for (int i = 0; i < useful.Count && useful[i].far < 2.2f; i++) if (Ahead(useful[i]) is var a && a > most) (most, best) = (a, i);
+            if (best >= 0) Light(useful[best], Glow.Bright, false);
+        }
+        if (Level < 2) return;
+        int n6 = 0;
+        foreach (var u in useful)
+        {
+            if (Ahead(u) < 0.7f) continue;
+            if (n6++ > 5) break;
+            Light(u, new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, Glow.Warm.a * Mathf.InverseLerp(Hand, Hand - 2, u.far)), true);
+        }
+    }
+
+    float Ahead(in Use u) => Vector3.Dot((u.at - eye.position).normalized, eye.forward);
+
+    static void Light(in Use u, Color colour, bool hum)
+    {
+        if (u.parts == null) One(u.body);
+        else foreach (var b in u.parts) One(b);
+        void One(Component b) { if (hum) Glow.Hum(b, colour, Lasts); else Glow.Show(b, colour, Lasts); }
+    }
+
+    CampSpot Under()
+    {
+        int n = Physics.SphereCastNonAlloc(eye.position, 0.07f, eye.forward, hits, Arm, ~0, QueryTriggerInteraction.Ignore);
+        CampSpot best = null;
+        float near = float.MaxValue;
+        for (int i = 0; i < n; i++)
+            if (hits[i].distance < near && !hits[i].collider.transform.IsChildOf(transform)) (near, best) = (hits[i].distance, hits[i].collider.GetComponentInParent<CampSpot>());
+        return best;
+    }
+
+    struct Use { public Component body; public Transform[] parts; public string name; public Vector3 at; public float far; }
+    readonly List<Use> useful = new();
+    readonly List<Forage.Find> finds = new();
+
+    /// Fills `useful` with what lies within so many metres, the nearest first.
+    void Useful(float within)
+    {
+        useful.Clear();
+        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position);
+        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at);
+        void Add(Component body, Transform[] parts, string name, Vector3 at)
+        {
+            float far = (at - eye.position).magnitude;
+            if (far > within) return;
+            int i = useful.Count;
+            while (i > 0 && useful[i - 1].far > far) i--;
+            useful.Insert(i, new Use { body = body, parts = parts, name = name, at = at, far = far });
+        }
+    }
+
+    static string Name(CampSpot t) => t.kind switch
+    {
+        CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
+        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", _ => "",
+    };
+
+    static string Name(Food f) => f switch { Food.Caddis => "돌 밑 물벌레", Food.Worm => "나무 밑 지렁이", _ => Pouch.Name(f) };
+
+    // --- the map
+
+    /// With the map open the mouse and the right stick move a pencil over it; the left button puts a mark there or takes it away.
+    void Pencil()
+    {
+        if (!journal.Map) { mapped = false; return; }
+        if (!mapped) { mapped = true; pen = SketchMap.Dot(transform.position); drawnAt = transform.position; }
+        pen += Controls.Pen(Settings.Now.sensitivity, Settings.Now.padSensitivity) * 26;
+        pen = new Vector2(Mathf.Clamp(pen.x, 0, SketchMap.Size.x), Mathf.Clamp(pen.y, 0, SketchMap.Size.y));
+        bool put = Controls.LeftPressed;
+        if (put)
+        {
+            var land = SketchMap.At(pen);
+            kept.marked = !kept.marked || (SketchMap.Dot(new Vector3(kept.x, 0, kept.z)) - pen).magnitude > 40;
+            if (kept.marked) (kept.x, kept.z) = (land.x, land.z);
+            Think();
+        }
+        if (put || (transform.position - drawnAt).magnitude > 6) { drawnAt = transform.position; notebook.Open(Notebook.MapAt); }
+    }
+
+    public static readonly Color Red = new(0.72f, 0.13f, 0.08f);
+
+    /// Dots within which two things are one drawing on the map.
+    public const float Together = 40;
+    public Vector3? GoalAt => goalAt;
+
+    /// Red pencil on the page: the way to the goal, here, the goal, the boat, places heard of and one's own mark; then the key to these signs. `turn` in degrees, clockwise.
+    public IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> OnMap()
+    {
+        var here = SketchMap.Dot(transform.position);
+        bool close = false;
+        foreach (var s in spots)
+        {
+            var dot = SketchMap.Dot(s.at);
+            if (!s.goal || !SketchMap.Inside(dot)) continue;
+            // Straight there, as the pencil goes.
+            float far = (dot - here).magnitude, turn = 90 - Mathf.Atan2(dot.y - here.y, dot.x - here.x) * Mathf.Rad2Deg;
+            for (float at = 44; at < far - 40; at += 26) if (Vector2.Lerp(here, dot, at / far) is var p && SketchMap.Inside(p)) yield return (Ink.Icon.Dash, p, 20, null, turn);
+            yield return (Ink.Icon.Ring, dot, 64, s.name, 0);
+            close = far < 160; // its ring is enough of a word
+        }
+        // Places heard of and not yet drawn, and the boat when it was left somewhere.
+        foreach (var name in kept.heard) if (name != goal.where && name != Goals.Boat && !InCamp(name) && !SketchMap.Known.Exists(p => p.name == name) && Where(name) is { } at && SketchMap.Inside(SketchMap.Dot(at))) yield return (Ink.Icon.Diamond, SketchMap.Dot(at), 34, name, 0);
+        if (goal.where != Goals.Boat && Where(Goals.Boat) is { } boat && SketchMap.Dot(boat) is var moored && (moored - SketchMap.Dot(camp)).magnitude > Together && SketchMap.Inside(moored)) yield return (Ink.Icon.Diamond, moored, 34, Goals.Boat, 0);
+        if (kept.marked) yield return (Ink.Icon.Cross, SketchMap.Dot(new Vector3(kept.x, 0, kept.z)), 52, null, 0);
+        if (SketchMap.Inside(here)) yield return (Ink.Icon.Arrow, here, 48, close ? null : "여기", transform.eulerAngles.y);
+
+        var key = SketchMap.Key;
+        Vector2 Row(int i) => new(key.x + 34, key.yMax - 34 - i * 55);
+        yield return (Ink.Icon.Arrow, Row(0) + new Vector2(key.width - 90, 0), Small, "북", 0);
+        yield return (Ink.Icon.Arrow, Row(0), Small, "여기, 보는 쪽", 45);
+        yield return (Ink.Icon.Ring, Row(1), Small, "지금 할 일이 있는 곳", 0);
+        yield return (Ink.Icon.Diamond, Row(2), Small, "말로 들은 곳, 배", 0);
+        yield return (Ink.Icon.Cross, Row(3), Small, "내 표시", 0);
+        yield return (Ink.Icon.Tick, Row(4), Small, Controls.Words("왼쪽 버튼  표시하고 지우기"), 0);
+    }
+
+    /// The size of a sign in the key: its words are smaller too.
+    const float Small = 30;
+    public static int Letters(float size) => size == Small ? 42 : 52;
+
+    public static void Mark(VisualElement page, LastPage paper, IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> marks)
+    {
+        foreach (var (icon, dot, size, words, turn) in marks)
+        {
+            float y = SketchMap.Size.y - dot.y;
+            var box = LastPage.Box(page, dot.x - size / 2, y - size / 2, size, size);
+            box.style.backgroundImage = Ink.Picture(icon);
+            box.style.unityBackgroundImageTintColor = Red;
+            box.style.rotate = new Rotate(turn);
+            if (words == null) continue;
+            int n = page.childCount, letters = Letters(size);
+            paper.Write(page, dot.x + size * 0.6f + 6, y - letters * 0.65f, 700, words, letters);
+            for (; n < page.childCount; n++) page[n].Query<Label>().ForEach(l => l.style.color = Red);
+        }
+    }
+
+    // --- on the screen
+
+    void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || Level == 0 || Quiet) return;
+        Ink.Begin(Screen.width, Screen.height);
+        if (journal.Map) DrawPen(Screen.height);
+        else Draw(Screen.width, Screen.height);
+        Ink.End();
+    }
+
+    void DrawPen(float high)
+    {
+        var p = cam.WorldToScreenPoint(notebook.On(pen / SketchMap.Size));
+        Ink.Mark(Ink.Icon.Cross, new Vector2(p.x, high - p.y), high / 40, new Color(1, 0.45f, 0.3f));
+    }
+
+    /// For the pictures of the editor checks: as if it had been there for a while.
+    public void Settle(bool all) { calm = 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
+
+    /// Everything but the outlines, between Ink.Begin and Ink.End.
+    public void Draw(float wide, float high)
+    {
+        float text = high / 40;
+        // What to do next, in the corner; what has just been done is struck off there first.
+        float quiet = Mathf.Lerp(0.55f, 1, calm), was = Mathf.Clamp01((ReadOut - tickAge) * 2), y = high * 0.055f, x = high * 0.045f;
+        string words = was > 0 ? ticked : goal.words;
+        float fresh = was > 0 ? was : Mathf.Clamp01((tickAge - ReadOut) * 2);
+        if (words != null)
+        {
+            float w = Ink.Wide(words, text);
+            Ink.Back(new Vector2(x + (w + text) / 2, y), w + text * 1.4f, text * 1.7f, 0.62f * quiet * fresh);
+            Ink.Mark(was > 0 ? Ink.Icon.Tick : Ink.Icon.Diamond, new Vector2(x + text * 0.2f, y), text * (was > 0 ? 0.8f : 0.62f), Fade(Ink.Warm, quiet * fresh));
+            Ink.Text(words, new Vector2(x + text, y), text, Fade(Ink.White, quiet * fresh * (was > 0 ? 0.75f : 1)));
+            // And with which key, smaller.
+            if (was <= 0 && Controls.Words(goal.keys) is { Length: > 0 } keys)
+            {
+                float small = text * 0.78f, under = y + text * 1.6f;
+                Ink.Back(new Vector2(x + text + Ink.Wide(keys, small) / 2, under), Ink.Wide(keys, small), small * 1.7f, 0.55f * quiet * fresh);
+                Ink.Text(keys, new Vector2(x + text, under), small, Fade(Ink.Warm, quiet * fresh * 0.95f));
+            }
+        }
+        if (Level > 1) Strip(wide, high, calm);
+        taken.Clear();
+        foreach (var s in spots) Place_(s, wide, high);
+        if (look > 0) Names(wide, high);
+    }
+
+    static Color Fade(Color c, float a) => new(c.r, c.g, c.b, c.a * a);
+
+    static readonly string[] Winds = { "북", "동", "남", "서" };
+
+    /// The directions at the top, and where along them the places lie.
+    void Strip(float wide, float high, float alpha)
+    {
+        if (alpha <= 0) return;
+        float text = high / 54, y = high * 0.042f, half = high * 0.36f, facing = eye.eulerAngles.y;
+        var middle = new Vector2(wide / 2, y);
+        Ink.Back(middle, half * 2, text * 1.9f, 0.4f * alpha);
+        float X(float bearing) => wide / 2 + Mathf.DeltaAngle(facing, bearing) / 75 * half;
+        float Edge(float px) => alpha * Mathf.Clamp01((half - Mathf.Abs(px - wide / 2)) / (half * 0.15f));
+        for (int i = 0; i < 8; i++)
+            Ink.Text(i % 2 == 0 ? Winds[i / 2] : "|", new Vector2(X(i * 45), y), i % 2 == 0 ? text : text * 0.6f, Fade(Ink.White, Edge(X(i * 45)) * (i % 2 == 0 ? 1 : 0.5f)), 0.5f);
+        foreach (var s in spots)
+        {
+            var to = s.at - transform.position;
+            if (Flat(to).magnitude < (s.goal || s.own ? Near : 25)) continue;
+            float px = X(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            if (s.goal || s.own) px = Mathf.Clamp(px, wide / 2 - half, wide / 2 + half);
+            Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, new Vector2(px, y + text * 1.05f), text * (s.goal ? 0.62f : 0.45f), Fade(s.goal ? Ink.Warm : Ink.White, s.goal || s.own ? alpha : Edge(px) * 0.8f));
+        }
+    }
+
+    /// Whether words there would run into words that stand already; if not, the room is theirs.
+    bool Meets(float x, float y, float wide, float high)
+    {
+        var box = new Rect(x, y, wide, high);
+        foreach (var t in taken) if (t.Overlaps(box)) return true;
+        taken.Add(box);
+        return false;
+    }
+
+    /// A mark over a place, with its name and how far it is; the goal and one's own mark at the edge of the screen when they lie elsewhere.
+    void Place_(Spot s, float wide, float high)
+    {
+        float far = Flat(s.at - transform.position).magnitude;
+        bool now = s.name == called && calledAge < 12, first = s.goal || s.own || now;
+        // The camp and the boat are seen as soon as one is near them.
+        float alpha = (first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
+        if (alpha <= 0) return;
+        float text = high / 50, rim = high * 0.07f;
+        var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * Mathf.Lerp(1.6f, 4, far / 200));
+        float scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2), ahead = -v.z;
+        var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
+        bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
+        var colour = s.goal ? Ink.Warm : Ink.White;
+        string metres = Metres(far);
+        float gap = text * 0.6f, named = Ink.Wide(s.name, text), span = named + gap + Ink.Wide(metres, text);
+        if (!seen)
+        {
+            if (!first && look <= 0) return;
+            if (!first) alpha *= look;
+            // Round the edge towards it, left or right rather than up and down: the way to turn.
+            float turn = Mathf.Atan2(v.x, ahead) * Mathf.Rad2Deg;
+            bool right = turn > 0;
+            float level = Mathf.Clamp(high / 2 - v.y / Mathf.Max(Mathf.Abs(ahead), 8) * scale, high * 0.3f, high * 0.68f);
+            p = new Vector2(right ? wide - rim * 0.6f : rim * 0.6f, level);
+            float w = span, side = right ? -1 : 1;
+            // Two that lie the same way stand one under the other, the goal first.
+            while (Meets(right ? wide - w : 0, p.y - text * 0.8f, w, text * 1.6f)) p.y += text * 1.7f;
+            Ink.Back(p + new Vector2(side * (w / 2 + text * 1.1f), 0), w, text * 1.6f, 0.55f * alpha);
+            Ink.Mark(Ink.Icon.Arrow, p, text, Fade(colour, alpha), right ? 90 : -90);
+            Words(p.x + side * text * 1.1f - (right ? w : 0), p.y);
+            return;
+        }
+        // Out of the way of what is being looked at.
+        if (!s.goal) alpha *= Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(high * 0.04f, high * 0.12f, (p - new Vector2(wide, high) / 2).magnitude));
+        Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
+        var under = p + new Vector2(0, -text * 1.25f);
+        if (Meets(under.x - span / 2, under.y - text * 0.7f, span, text * 1.4f)) return;
+        Ink.Back(under, span, text * 1.5f, 0.5f * alpha);
+        Words(under.x - span / 2, under.y);
+        // The name and the number apart: a number is laid out once for all names, not anew with every step.
+        void Words(float left, float y)
+        {
+            Ink.Text(s.name, new Vector2(left, y), text, Fade(Ink.White, alpha));
+            Ink.Text(metres, new Vector2(left + named + gap, y), text, Fade(Ink.White, alpha * 0.85f));
+        }
+    }
+
+    static readonly Dictionary<int, string> metred = new();
+    /// How far, rounded the more the farther.
+    static string Metres(float far)
+    {
+        int step = far < 30 ? 1 : far < 100 ? 5 : far < 1000 ? 10 : 100, m = Mathf.RoundToInt(far / step) * step;
+        if (!metred.TryGetValue(m, out var words)) metred[m] = words = m < 1000 ? $"{m} m" : $"{m / 1000f:0.0} km";
+        return words;
+    }
+
+    readonly List<Rect> taken = new();
+    readonly List<(string name, Vector3 at)> told = new();
+
+    /// While looking round: the names of the things, nearest first, none over another.
+    void Names(float wide, float high)
+    {
+        float text = high / 54, scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
+        told.Clear();
+        foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at);
+        foreach (var u in useful) One(u.name, u.at);
+        void One(string name, Vector3 at)
+        {
+            if (name == "" || told.Count > 24) return;
+            foreach (var t in told) if (t.name == name && (t.at - at).sqrMagnitude < 16) return;
+            var v = cam.worldToCameraMatrix.MultiplyPoint(at + Vector3.up * 0.35f);
+            if (v.z > -0.3f) return;
+            var p = new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale - text);
+            float w = Ink.Wide(name, text);
+            if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || Meets(p.x - w / 2 - text * 0.4f, p.y - text * 0.7f, w + text * 0.8f, text * 1.4f)) return;
+            told.Add((name, at));
+            Ink.Back(p, w, text * 1.5f, 0.55f * look);
+            Ink.Text(name, p, text, Fade(Ink.White, look), 0.5f);
+        }
+    }
+}

@@ -177,7 +177,9 @@ public partial class Angler
     Vector3 fitLast;
 
     /// The left hand on the fly line, and how far its fingers are opened.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul);
+    /// It hangs low by the hip and comes up only to strip and to haul.
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
+    float atLine;
     /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
     float hauled = -1;
@@ -408,7 +410,7 @@ public partial class Angler
     {
         Ready();
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
-        if (thrown || Fighting) { Hint.Say("먼저 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
+        if (thrown || Fighting) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
         if (chase != null) Lose();
         (next, nextWooden, change) = (to, Wooden, 0);
         Did?.Invoke(TackleSound.Change, rod.position);
@@ -449,7 +451,7 @@ public partial class Angler
         if (Sim.Fish != FishState.None) return true;
         if (Way == Tackle.Lure)
         {
-            if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에서 새로 달 수 있습니다"); return false; }
+            if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에 걸린 루어를 보고 E로 새로 다세요"); return false; }
             if (Sim.Stuck) Shake();
             if (chase?.State == ChaseState.Taken) Strike();
             else if (jigging) Sim.Jerk(1.8f, 0.3f); // lifted some 55 cm, to flutter down again
@@ -555,10 +557,10 @@ public partial class Angler
         }
     }
 
-    bool followed, alongside; // the fish after the lure came up behind it; and close enough to look it over
+    bool followed; // the fish after the lure came up behind it
     void Begin(Vector3 from, Vector3 bait, bool bold)
     {
-        followed = alongside = false;
+        followed = false;
         wrongFly = Way == Tackle.Fly && !Nymph && !Hatches.Matches(Dressed, Hatching); // a nymph is fished below what hatches
         soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
@@ -633,7 +635,8 @@ public partial class Angler
     /// The nymph's place on the wheel: after the box's three dry flies, before those tied at camp.
     int Slot => Nymph ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
     /// How much sooner a nymph is found: by day in the stream, where the fish keep low, more than a dry fly; elsewhere less.
-    float Nymphing => InStream || Brook.InPool(cast.Fly) ? (Save.Clock() % 24 is > 8.5 and < 17 ? 1.7f : 1.1f) : 0.8f;
+    /// In the stream 0.8 of what it was before the fish could reach a nymph riding the bed (Chase.Beside), when nearly half as many again were taken of those that came (Newcomer, 2026-12-23).
+    float Nymphing => InStream || Brook.InPool(cast.Fly) ? (Save.Clock() % 24 is > 8.5 and < 17 ? 1.35f : 0.88f) : 0.8f;
     /// The look of the fly on the line, for the tying at camp to copy.
     public Transform FlyLook => fly;
     Transform[] flyLooks; // the box's dry fly, and the small and large ones tied at camp (Tools/make_tackle.py)
@@ -815,9 +818,7 @@ public partial class Angler
             return; // or the reasons below would blame the fly or the way it was worked
         }
         bool had = chase.State == ChaseState.Taken;
-        // Close behind the lure counts as a follow too: wound in steadily, faster than it closes, it trails a pace behind and gives up.
-        alongside |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging;
-        followed |= alongside || Way == Tackle.Lure && !jigging && chase.State == ChaseState.Coming && (chase.At - bait).sqrMagnitude < 1.2f * 1.2f;
+        followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging; // since it keeps up with a lure (Chase.Coming), one behind it is soon alongside
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
         if (had && soft) Teach("soft late", "늦었다. 약한 입질은 대 끝이 톡톡 떨릴 때 바로 채야 한다", "늦었다. 살짝 물었다 놓았다");
@@ -827,7 +828,7 @@ public partial class Angler
         // Looked over and left, the fly as it should be: a wary one, and another drift may bring it. On top it shows as a swirl under the fly.
         else if (Way == Tackle.Fly && chase.Refused)
         {
-            if (!Nymph && life) life.Get<Rings>().Drop(new Vector3(bait.x, waterAt, bait.z), 0.5f, 0.35f);
+            if (!Nymph) Swirl(new Vector3(bait.x, waterAt, bait.z), 1.3f);
             Teach("refused", Nymph ? "물고기가 님프를 보고 돌아섰다. 조심성 많은 물고기다. 같은 줄기로 몇 번 더 흘려 보세요" : "물 밑에서 소용돌이만 일었다. 물고기가 파리를 보고 돌아섰다. 조심성 많은 물고기다. 같은 줄기로 몇 번 더 흘려 보세요", Nymph ? "님프를 보고 돌아섰다" : "파리를 보고 돌아섰다");
         }
         else if (Nymph && chase.Dragged) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "님프가 끌려 물고기가 돌아섰다"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
@@ -835,9 +836,8 @@ public partial class Angler
         else if (followed)
         {
             // Near the top it turns away with a swirl behind the lure.
-            if (waterAt - bait.y < 1 && life) life.Get<Rings>().Drop(new Vector3(chase.At.x, waterAt, chase.At.z), 0.6f, 0.4f);
-            if (alongside) Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
-            else Teach("follow behind", "물고기가 루어 뒤를 따라오다 돌아섰다. 쉬지 않고 빨리 감으면 따라붙지 못한다. 멈췄다 감거나 천천히 감아 보세요", "뒤따라오다 돌아섰다");
+            if (waterAt - bait.y < 1) Swirl(new Vector3(chase.At.x, waterAt, chase.At.z), 2.6f);
+            Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
         }
         else if (Way == Tackle.Fly && chase.Dragged) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
         Lose();
@@ -879,7 +879,7 @@ public partial class Angler
         if (back && !cast.Back)
         {
             // From the water a back cast lifts some 7.5 m (FlyLine.Lifted) and hauls the rest; with 13 to 15 m out the stage saw it lay the line behind.
-            if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 조금 감아 들인 뒤 던지세요");
+            if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 오른쪽 버튼으로 조금 감아 들인 뒤 던지세요");
             Threw?.Invoke(0.35f); lies = false; hauled = 0;
         }
         if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
@@ -898,6 +898,7 @@ public partial class Angler
             strip += dt / (stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
             if (strip >= 1) strip = 0;
         }
+        atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;
 
         for (int i = 0; i < cast.Count; i++)
@@ -1100,7 +1101,7 @@ public partial class Angler
     {
         float depth = waterAt - GroundAt(at);
         var spot = Here(depth);
-        string why = spot.waters == 0 ? "따뜻한 물이다. 물고기는 살지 않는다" : depth < 0.3f ? "너무 얕습니다. 줄을 감아 더 깊은 곳으로 던지세요"
+        string why = spot.waters == 0 ? "따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요" : depth < 0.3f ? "너무 얕습니다. 줄을 감아 더 깊은 곳으로 던지세요"
             : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다" : null;
         if (why != null) Say(why);
         return why != null;
@@ -1171,6 +1172,13 @@ public partial class Angler
         lure.SetPositionAndRotation(at - lureTurn * Vector3.forward * 0.027f, lureTurn);
         lure.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, at) / 5, 1, 2.5f);
         if (!held && !Kneeling) ShowChase(dt);
+    }
+
+    /// A fish turning away under the top: the swirl of Risers, seen and heard.
+    void Swirl(Vector3 at, float reach)
+    {
+        if (life) life.Get<Rings>().Drop(at, reach, 0.45f);
+        FishWater.Say(FishWater.Mark.Swirl, at, kg, 0.5f, true, 1, comer?.model);
     }
 
     void ShowChase(float dt)

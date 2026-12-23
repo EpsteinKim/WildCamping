@@ -33,7 +33,10 @@ public class Journal : MonoBehaviour
     Vector3 from;
     Quaternion fromTurn;
     float lift;
-    int near = -1;
+    int near = -1, open;
+
+    /// The map is before the eyes.
+    public bool Map => sheet && open == Book + Notebook.MapAt;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() { kept.Clear(); Taken = null; }
@@ -56,7 +59,7 @@ public class Journal : MonoBehaviour
     {
         if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || Fighting || walker.HandsFull || walker.Seated ? -1 : Nearest();
-        if (sheet && notebook && sheet == notebook.Body) { Hint.Offer(next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기"); }
+        if (sheet && notebook && sheet == notebook.Body) { Hint.Offer((Map ? "왼쪽 버튼  표시하기        " : "") + (next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기")); }
         else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
         else if (near >= 0) Hint.Offer("E 읽기");
         if (Controls.Pressed(Key.E))
@@ -79,6 +82,11 @@ public class Journal : MonoBehaviour
             if (sheet) { next.Clear(); Turn(); }
             else if (Free()) { for (int i = 0; i < Notebook.Spreads; i++) next.Enqueue(Book + i); Turn(); }
         }
+        else if (Controls.Pressed(Key.M))
+        {
+            if (sheet) { next.Clear(); Turn(); }
+            else if (Free()) { next.Enqueue(Book + Notebook.MapAt); Turn(); }
+        }
     }
 
     bool Fighting => angler && angler.Engaged;
@@ -86,7 +94,7 @@ public class Journal : MonoBehaviour
     bool Free()
     {
         bool free = !walker.HandsFull && !Fighting && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
-        if (!free && !walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
+        if (!free && !walker.Gazing) Hint.Say(Fighting ? "걸린 물고기를 먼저 챙기거나 놓아주세요" : "먼저 손에 든 것을 E로 내려놓으세요");
         return free;
     }
 
@@ -128,6 +136,7 @@ public class Journal : MonoBehaviour
             return;
         }
         walker.HandsFull = true;
+        open = page;
         var shown = page >= Book ? notebook.Open(page - Book) : pages[page];
         sheet = shown.transform;
         if (page == Last) GetComponent<LastPage>().Fill(shown);

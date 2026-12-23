@@ -9,6 +9,10 @@ public class Chase
     const float Step = 1 / 120f;
     /// A strike within this time pulls the fly out of the open mouth.
     public const float Breath = 0.18f;
+    /// The most a fish after a lure swims while it comes up behind it, m/s.
+    public const float Chasing = 2.6f;
+    /// Seconds a fish follows alongside a lure, times how much it likes the way it is worked (Liking).
+    public const float Follows = 4.5f;
 
     public Vector3 At { get; private set; }
     public Vector3 Velocity { get; private set; }
@@ -26,7 +30,7 @@ public class Chase
     readonly System.Random random;
     readonly bool fly, jig;
     Vector3 bait, last;
-    float timer, still, dragged, mood, keen, picky, nip;
+    float timer, still, dragged, mood, keen, picky, nip, alongside;
     /// How much a fish following a lure warms to the way it is worked (Retrieve.Liking); 1 knows nothing of it.
     public float Liking { get; set; } = 1;
     double ahead;
@@ -88,13 +92,13 @@ public class Chase
         switch (State)
         {
             case ChaseState.Coming:
-                want = Beside(speed);
+                want = Beside(speed, floor);
                 most = fly ? 1.1f : 2.2f;
                 if ((want - At).magnitude < 0.15f) { State = ChaseState.Near; timer = fly ? Range(0.3f, 1.1f) : 1; }
                 if (timer < 0 || !fly && !jig && bait.y - floor < 0.18f) Leave();
                 break;
             case ChaseState.Near:
-                want = Beside(speed);
+                want = Beside(speed, floor);
                 most = fly ? 1.4f : 2.4f;
                 if (fly)
                 {
@@ -116,6 +120,8 @@ public class Chase
                 if (timer < 0 && mood > keen * 0.5f) { timer = Range(1.2f, 3); if (random.NextDouble() < 0.6) { Bumped?.Invoke(); nip = 0.25f; } mood += 0.1f; }
                 if (mood > keen) State = ChaseState.Rising;
                 if (still > 3.5f) Leave();
+                // It follows a lure worked the way it likes for long; one it does not care for it soon leaves, now that it can keep up with it.
+                if ((alongside += h) > Follows * Liking) Leave();
                 break;
             case ChaseState.Rising:
                 want = bait;
@@ -134,15 +140,19 @@ public class Chase
         }
         if (fly && State is ChaseState.Near or ChaseState.Rising && dragged > 0.4f) Leave();
         var gap = want - At;
-        var go = Vector3.ClampMagnitude(gap * 4, most) + (State == ChaseState.Coming ? Vector3.zero : new Vector3(speed.x, 0, speed.z));
+        // Coming to a fly it rises at its own pace; after a lure it swims with it as well, or a lure wound on faster than 0.6 m/s was never caught up
+        // (it hung v/4 behind for good). No faster than a trout can keep up a chase.
+        var go = Vector3.ClampMagnitude(gap * 4, most) + (State == ChaseState.Coming && fly ? Vector3.zero : new Vector3(speed.x, 0, speed.z));
+        if (!fly && State == ChaseState.Coming) go = Vector3.ClampMagnitude(go, Chasing);
         if (new Vector2(gap.x, gap.z).sqrMagnitude > 0.04f) last = new Vector3(gap.x, 0, gap.z).normalized;
         Velocity = Vector3.Lerp(Velocity, go, 1 - Mathf.Exp(-9 * h));
     }
 
     /// Under a fly; behind a lure, where it is out of the fish's blind spot.
-    Vector3 Beside(Vector3 speed)
+    Vector3 Beside(Vector3 speed, float floor)
     {
-        if (fly) return bait + Vector3.down * 0.35f;
+        // Under a nymph that rides the bed it lies on the bed beside it: it cannot get below it, and waited for that till it gave up.
+        if (fly) return new Vector3(bait.x, Mathf.Max(bait.y - 0.35f, floor + 0.06f), bait.z);
         var back = bait - At;
         if (speed.sqrMagnitude > 0.04f) back = speed;
         back.y = 0;

@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held MoveFloat MoveFly Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -66,7 +66,9 @@ public static class HandsCheck
         angler.bot = true;
         Object.FindAnyObjectByType<Wildlife>().Begin();
         Call(angler, "Start");
+        if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
+        Dress();
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
         foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
         camper.Begin();
@@ -78,6 +80,27 @@ public static class HandsCheck
         Physics.SyncTransforms();
         Step(1.5f);
         look();
+    }
+
+    static bool made;
+
+    /// The arms and rods of the art folders, however old the saved scene is. Until Angler lays the new rods itself they are put into its hands here, straight.
+    static void Dress()
+    {
+        foreach (var old in angler.Rod.GetComponentsInChildren<RodModel>()) Object.DestroyImmediate(old.gameObject);
+        foreach (var r in angler.Rod.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+        var rod = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{angler.Way.ToString().ToLower()}.prefab"), angler.Rod);
+        rod.transform.SetLocalPositionAndRotation(default, Quaternion.identity);
+        rod.Lay(z => new Vector3(0, 0, z));
+        if (angler.Way == Tackle.Fly) { Set(angler, "flySpool", rod.crank); Set(angler, "flyKnob", rod.knob); }
+        else { Set(angler, "crank", rod.crank); Set(angler, "rotor", rod.rotor); Set(angler, "knob", rod.knob); }
+    }
+
+    static void Take(Tackle way)
+    {
+        if (way == Tackle.Float) return;
+        angler.TakeUp(way, true);
+        Dress();
     }
 
     static void Step(float seconds)
@@ -100,33 +123,6 @@ public static class HandsCheck
     /// How wide the player sees now, bent over fine work or not.
     static float Eyes => Settings.Now.fieldOfView * Settings.Steady;
     /// As the player sees it.
-    /// 8 frames 0.05 s apart from the eye, a 22 degree lens on the net's bag: what the net holds in its first moments. Its own sheet.
-    static void NetClose(string name, Action<float> go)
-    {
-        var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
-        var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var (was, lens) = (cam.transform.rotation, cam.fieldOfView);
-        var fish = Of<Fish>(angler, "fish");
-        for (int i = 0; i < 8; i++)
-        {
-            if (i > 0) go(0.05f);
-            cam.transform.rotation = Quaternion.LookRotation(fish.transform.position - cam.transform.position);
-            (cam.targetTexture, cam.fieldOfView) = (small, 22);
-            BodyCheck.Render(cam, i == 0 ? 20 : 6);
-            RenderTexture.active = small;
-            var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
-            frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
-            sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
-            Object.DestroyImmediate(frame);
-        }
-        RenderTexture.active = null;
-        (cam.targetTexture, cam.fieldOfView) = (rt, lens);
-        cam.transform.rotation = was;
-        File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
-        Object.DestroyImmediate(sheet); small.Release();
-        Debug.Log($"NETCLOSE {name}: netted {Of<bool>(angler, "netted")}, net up {Of<float>(angler, "netUp"):0.00}");
-    }
-
     static void Seen(float lens = 60) => Shot(null, null, lens);
     /// The same eyes turned to a place, or a camera beside it: `from` is in the view's own axes.
     static void Near(Vector3 at, Vector3? from = null, float lens = 32) => Shot(from is { } f ? at + cam.transform.TransformDirection(f) : cam.transform.position, at, lens);
@@ -165,6 +161,53 @@ public static class HandsCheck
 
     static readonly Vector3 Left = new(-0.35f, 0.08f, -0.05f), Above = new(0.02f, 0.34f, -0.12f), Right = new(0.35f, 0.08f, -0.05f), Front = new(-0.12f, 0.03f, 0.36f);
 
+    /// Each rod of RodBuilder in the hands, before the eye at rest and close: at eleven, at seven in the evening, and by the lantern at night.
+    /// The other checks that judge the hands, for one run of Unity: Places Climb.
+    static void Places() => LandingCheck.HandsPlaces();
+    static void Climb() => ClimbBuilder.Check();
+
+    static void Held()
+    {
+        foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })
+        {
+            (Wide, High) = (1280, 720);
+            Run(() =>
+            {
+                Take(way);
+                Step(1.5f);
+                if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
+                foreach (float hour in new[] { 11f, 19f, 23.5f })
+                {
+                    Object.FindAnyObjectByType<Day>().Show(hour);
+                    if (hour > 20)
+                    {
+                        // Set down on the stones beside the angler, as for a night by the water.
+                        var lantern = player.GetComponent<Lantern>();
+                        lantern.Begin(camper);
+                        var at = cam.transform.position + player.transform.rotation * new Vector3(-0.8f, 0, 1.5f);
+                        at.y = Mathf.Max(Ground(at), 0);
+                        Call(lantern, "Drop", new Pose(at, Quaternion.identity));
+                        Call(lantern, "Light", true);
+                    }
+                    cam.targetTexture = rt;
+                    // No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
+                    HDCamera.GetOrCreate(cam).Reset();
+                    for (int i = 0; i < 30; i++)
+                    {
+                        if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                        BodyCheck.Render(cam, 1);
+                        AsyncGPUReadback.WaitAllRequests();
+                        player.GetComponent<Bounce>().Refresh();
+                    }
+                    if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
+                    Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
+                }
+                Sheet("held_" + name);
+            });
+        }
+        (Wide, High) = (800, 600);
+    }
+
     /// The float rod: at rest, a turn of the reel, a cast. Each time the view, then close.
     static void Rod() => Run(() =>
     {
@@ -188,7 +231,7 @@ public static class HandsCheck
 
     static void Fly() => Run(() =>
     {
-        angler.TakeUp(Tackle.Fly, true);
+        Take(Tackle.Fly);
         Step(1.5f);
         Seen(); Near(Wrist(1), Left); Near(Wrist(0), Left); Near(Wrist(0));
         for (int stroke = 0; stroke < 3; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.12f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } Step(0.6f); if (stroke > 0) { Seen(75); Near(Wrist(0), Left, 45); } }
@@ -197,6 +240,68 @@ public static class HandsCheck
         for (int i = 0; i < 5; i++) { Step(0.17f); Seen(); Near(Wrist(0), Left); }
         Sheet("fly");
     });
+
+    /// Movements as a player sees them, a picture every 0.05 s, eight in a row: the cast, the strike, winding, a run, and letting go.
+    static void MoveFloat() => Move(Tackle.Float);
+    static void MoveFly() => Move(Tackle.Fly);
+
+    static void Move(Tackle way)
+    {
+        (Wide, High, Columns) = (480, 300, 8);
+        string name = "move-" + way.ToString().ToLower() + "-";
+        void Film(string what, float seconds, float every = 0.05f)
+        {
+            Debug.Log($"FILM {way} {what}");
+            for (float t = 0; t < seconds - 1e-3f; t += every) { Step(every); Seen(Eyes); }
+        }
+        Run(() =>
+        {
+            Take(way);
+            Step(1.5f);
+            if (way == Tackle.Fly)
+            {
+                for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; if (stroke < 2) Step(0.72f); else Film("stroke " + stroke, 0.7f); }
+                Film("after", 0.8f);
+                Sheet(name + "cast");
+                Step(2);
+                angler.Reel = true; Film("strip", 1.2f); angler.Reel = false; Film("strip ends", 0.8f);
+                Sheet(name + "strip");
+            }
+            else
+            {
+                angler.Hold = true; Film("load", 1);
+                angler.Hold = false; Film("throw", 1);
+                Sheet(name + "cast");
+                Step(3);
+            }
+            Hooked(2.8f, 9);
+            Step(0.3f);
+            Set(angler, "swingSpeed", 420f); Film("strike", 0.6f);
+            angler.Reel = true; Film("wind", 1);
+            Sheet(name + "strike");
+            Set(angler.Sim, "running", true); Film("run against the handle", 0.6f);
+            angler.Reel = false; Film("run", 1);
+            Sheet(name + "run");
+            if (way == Tackle.Fly) return;
+            Land("무지개송어", 0.7f); Step(2.2f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            Film("down, hook out", 3.2f, 0.1f); Step(0.4f);
+            Film("goes", 1.6f);
+            Sheet(name + "letting-go");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// A carp on the line so far out, not running.
+    static void Hooked(float kg, float far)
+    {
+        Call(angler, "Be", Species.Of("잉어"), kg);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-far, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.5f;
+        if (!angler.Sim.Hook(at, kg, 26)) Debug.LogError("Exception: not hooked");
+        Set(angler.Sim, "running", false); Set(angler.Sim, "timer", 99f);
+    }
 
     static void FightFloat() => Run(() => Fight(Tackle.Float));
     static void FightLure() => Run(() => Fight(Tackle.Lure));
@@ -217,7 +322,7 @@ public static class HandsCheck
                 Look();
             }
         }
-        if (way != Tackle.Float) angler.TakeUp(way, true);
+        Take(way);
         Step(1.5f);
         Look();
         if (way == Tackle.Fly)
@@ -231,13 +336,8 @@ public static class HandsCheck
             angler.Hold = true; Step(0.9f); Look();
             angler.Hold = false; Step(0.08f); Look(); Step(0.15f); Look(); Step(4); Look();
         }
-        Call(angler, "Be", Species.Of("잉어"), 2.8f);
-        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
-        var at = player.transform.position + new Vector3(-9, 0, 0);
-        at.y = Of<float>(angler, "waterAt") - 0.5f;
-        if (!angler.Sim.Hook(at, 2.8f, 26)) Debug.LogError("Exception: not hooked");
+        Hooked(2.8f, 9);
         void Run(bool runs) { Set(angler.Sim, "running", runs); Set(angler.Sim, "timer", 99f); }
-        Run(false);
         Set(angler, "swingSpeed", 420f);
         Watch("strike", 3, 0.12f);
         Step(0.5f);
@@ -284,7 +384,6 @@ public static class HandsCheck
             foreach (float wait in new[] { 0.5f, 0.15f, 0.15f, 0.4f }) { Go(wait); Seen(); }
             angler.Reel = true;
             for (int i = 0; i < 60 * 25 && angler.Sim.Fish == FishState.Hooked; i++) { Go(Dt); if (i == 60) Seen(); }
-            NetClose($"net-close-{kg:0.0}", Go); // fish: its first 0.4 s in the bag, close, to see that the body is folded in and not through the mesh
             var hoop = Of<Transform>(angler, "net").position;
             Debug.Log($"NET {kg} kg: {angler.Sim.Fish}, fish from the hoop {angler.Sim.FishPosition - hoop}, tip from the hoop {angler.Sim.Line[0] - hoop}, line {angler.Sim.LineLength:0.00} m");
             if (angler.Sim.Fish == FishState.Hooked) // it hung beside the hoop, where a player would step or turn; the lift is what is looked at here
@@ -294,9 +393,12 @@ public static class HandsCheck
             }
             angler.Reel = false; Seen();
             Sheet($"net-{kg:0.0}");
+            // fish: its first 0.35 s in the bag, close, to see that the body is folded in and not through the mesh. Its own sheet; the lift's clock below starts after it.
+            for (int i = 0; i < 8; i++) { if (i > 0) Step(0.05f); Near(Of<Fish>(angler, "fish").transform.position, null, 22); }
+            Sheet($"net-close-{kg:0.0}");
             // The lift, and closely the moment the fish goes from the bag to the hands: how far fish and hands move in one frame, to find a jump.
             var body = Of<Fish>(angler, "fish").transform;
-            float gone = 0, most = 0, when = 0;
+            float gone = 0.35f, most = 0, when = 0;
             Vector3 last = body.position;
             void Lift(float seconds)
             {
@@ -310,7 +412,6 @@ public static class HandsCheck
                 Seen();
                 Debug.Log($"NETLIFT {kg} kg {gone:0.00} s: lift {angler.Lifted:0.00}, on net {angler.OnNet}, carried {angler.Carried:0.00}, fish {cam.transform.InverseTransformPoint(body.position)}, left {cam.transform.InverseTransformPoint(Wrist(0))}, right {cam.transform.InverseTransformPoint(Wrist(1))}");
             }
-            Lift(0.3f);
             Lift(kg < 1.5f ? 0.3f : 0.7f);
             for (int i = 0; i < 10; i++) Lift(0.08f);
             Lift(0.4f); Lift(0.6f);
@@ -439,7 +540,7 @@ public static class HandsCheck
         Watch("rod", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
         angler.Tie(true);
         Watch("lure", 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 0.95f, 1.1f, 1.4f);
-        angler.TakeUp(Tackle.Fly, true);
+        Take(Tackle.Fly);
         Step(1.5f);
         Set(angler, "fitting", 0.55f); angler.Tie(2);
         Watch("fly-box", 0.1f, 0.2f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.2f);

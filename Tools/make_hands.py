@@ -1,18 +1,11 @@
-"""Blender: first-person arms from a hand scan (sources in CREDITS.md), a jacket sleeve, and the reel and cork of the rod.
-Game axes in Blender: fingers -Y, back of the hand +Z, wrist at the origin, elbow and shoulder along +Y.
-blender --factory-startup -b -P Tools/make_hands.py -- <hand scan .glb> <folder with Diffuse.jpg and nor_gl.jpg of terlenka> Assets/Art/Hands"""
+"""Blender: the old reel and cork handle, and the cloth of the sleeve. The hands and sleeves are Tools/make_hands.sh; this goes when Angler holds the rods of make_rods.py.
+blender --factory-startup -b -P Tools/make_hands.py -- <folder with Diffuse.jpg and nor_gl.jpg of terlenka> Assets/Art/Hands"""
 import bpy, sys, os, math
 import numpy as np
 from mathutils import Vector, Matrix
 
-scan, cloth, out = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:][:3])
+cloth, out = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:][:2])
 scene = bpy.context.scene
-SCALE, FORE, UPPER = .19 / 661, .27, .3
-# Joints in a 1500 pixel picture of the palm, 1000 scan units wide: base, two joints, tip.
-WRIST = (672, 1055)
-JOINTS = {'thumb': ((880, 945), (1003, 795), (1086, 663), (1200, 556)), 'index': ((812, 622), (882, 365), (906, 238), (918, 104)), 'middle': ((667, 640), (680, 350), (684, 203), (687, 66)),
-          'ring': ((556, 660), (512, 420), (484, 279), (487, 147)), 'little': ((452, 700), (362, 525), (330, 448), (318, 340))}
-
 def coords(o):
     a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
 def only(*os):
@@ -41,53 +34,7 @@ def grid(rings, sides):
     """Faces of a tube whose rings have one more vertex than sides, for the texture seam."""
     n = sides + 1; return [(r * n + s, r * n + s + 1, (r + 1) * n + s + 1, (r + 1) * n + s) for r in range(rings - 1) for s in range(sides)]
 
-# ---- the scan, turned and scaled; joints at half depth under their pixels
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-bpy.ops.import_scene.gltf(filepath=scan); hand = next(o for o in bpy.data.objects if o.type == 'MESH')
-only(hand); bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM'); bpy.ops.object.transform_apply(); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o != hand]
-hand.data.transform(Matrix.Scale(1, 4)); p = coords(hand); middle = (p.min(0) + p.max(0)) / 2
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.01); bpy.ops.object.mode_set(mode='OBJECT')
-def under(px, back=.5):
-    x, z = middle[0] + (px[0] - 750) / 1.5, middle[2] - (px[1] - 750) / 1.5
-    a = hand.ray_cast(Vector((x, middle[1] - 900, z)), Vector((0, 1, 0))); b = hand.ray_cast(Vector((x, middle[1] + 900, z)), Vector((0, -1, 0)))
-    return np.array((x, a[1].y + (b[1].y - a[1].y) * back, z)), (b[1].y - a[1].y) / 2
-at = {}
-for n, pts in JOINTS.items():
-    for k, q in enumerate(pts):
-        inner = q if k < 3 else tuple(np.array(q) * .88 + np.array(pts[2]) * .12)  # a ray just inside the tip
-        c, r = under(inner, .55 if k < 3 else .5); tip = under(inner)[0]
-        if k == 3: c = tip + (tip - at[n, 2][0]) * .13
-        at[n, k] = (c, r)
-wrist = under(WRIST)[0]
-turn = np.array(((1, 0, 0), (0, 0, -1), (0, 1, 0)), float) * SCALE  # x stays, up becomes -y, the back becomes +z
-place = lambda q: turn @ (np.asarray(q) - wrist)
-v = (coords(hand) - wrist) @ turn.T; hand.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); hand.data.update(); hand.name = 'skin'
-joints = {k: Vector(place(c)) for k, (c, r) in at.items()}
-for n in JOINTS:
-    q = [joints[n, k] for k in range(4)]
-    print('JOINT', n, 'root', [round(x, 4) for x in (-q[0].x, q[0].z, -q[0].y)], 'lengths', [round((q[k + 1] - q[k]).length, 4) for k in range(3)], 'radius', [round(at[n, k][1] * SCALE, 4) for k in range(4)], 'aim', [round(x, 3) for x in (lambda d: (-d.x, d.z, -d.y))((q[1] - q[0]).normalized())])
-hand.data.polygons.foreach_set('use_smooth', [True] * len(hand.data.polygons))
-
-# ---- skin textures: the photo at twice its size, its own fine relief, pores, and shiny nails
-i = next(i for i in bpy.data.images if i.size[0]); i.scale(2048, 2048); c = read(i)[..., :3].copy(); size = 2048
-grey = c.mean(-1); used = blur((grey > .02).astype(np.float32), 8) > .5
-flat = np.clip(grey[used].mean() / np.maximum(blur(grey, 130), .05), .6, 1.7) ** .45; d = c * flat[..., None]
-d = np.clip(d * np.array((1.0, .99, .98)), 0, 1); sharp = blur(grey, 2); d = np.clip(d + (grey - sharp)[..., None] * .5, 0, 1); save('skin_d', d)
-where = bpy.data.images.new('where', size, size, float_buffer=True); where.colorspace_settings.name = 'Non-Color'
-m = material('skin'); m.use_nodes = True; t = m.node_tree; n = t.nodes.new('ShaderNodeTexImage'); n.image = where; t.nodes.active = n; g, e = t.nodes.new('ShaderNodeNewGeometry'), t.nodes.new('ShaderNodeEmission')
-t.links.new(g.outputs['Position'], e.inputs[0]); t.links.new(e.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
-hand.data.materials.clear(); hand.data.materials.append(m)
-scene.render.engine = 'CYCLES'; scene.cycles.samples = 1; only(hand); bpy.ops.object.bake(type='EMIT', margin=8); pos = read(where)[..., :3]
-nails = np.zeros((size, size), np.float32)
-for n in JOINTS:
-    a, b = np.array(joints[n, 2]), np.array(joints[n, 3]); along = (b - a) / np.linalg.norm(b - a); up = np.array((0, 0, 1.)) if n != 'thumb' else np.array((.75, 0, .65)); up -= along * (up @ along); up /= np.linalg.norm(up); side = np.cross(along, up)
-    L, r = np.linalg.norm(b - a), at[n, 3][1] * SCALE; q = pos - (a + along * L * .76); x, y, z = q @ side / (r * .62), q @ along / (L * .23), q @ up / r
-    nails = np.maximum(nails, (1 - ramp(np.maximum(np.abs(x), np.abs(y)) ** 2 * .6 + (x * x + y * y) * .4, .75, 1.05)) * (z > .15) * (np.abs(z) < 2))
-rng = np.random.default_rng(3); pores = blur(rng.random((size, size), np.float32), 1) - .5
-h = (grey - blur(grey, 3)) * 1.1 + (blur(grey, 3) - blur(grey, 12)) * 1.0 + pores * .035
-h = h * (1 - nails * .85); gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)), (np.roll(h, -1, 0) - np.roll(h, 1, 0)); k = np.stack([-gx * 5, -gy * 5, np.ones_like(h)], -1); k /= np.linalg.norm(k, axis=-1, keepdims=True); save('skin_n', k * .5 + .5)
-creases = np.clip((blur(grey, 10) - grey) * 6, 0, 1)
-save('skin_m', np.stack([np.zeros_like(h), 1 - creases * .5, np.zeros_like(h), np.clip(.40 + pores * .25 + (grey - blur(grey, 10)) * .6 + nails * .3, 0, 1)], -1), 'PNG')
 for a, b in (('Diffuse', 'cloth_d'), ('nor_gl', 'cloth_n')): save(b, read(bpy.data.images.load(f'{cloth}/{a}.jpg'))[..., :3])
 
 # Cork: pale brown grain with dark pits drawn out round the handle, and the joints between its rings.
@@ -96,67 +43,6 @@ fine, broad, pits = noise(1024, 2, 1), noise(1024, 14, 2), noise(1024, 3, 4) + .
 hole = ramp(pits, 1.75, 2.3); ring = np.exp(-(((np.arange(1024) * 8 / 1024) % 1 - .5) / .012) ** 2)[:, None] * np.ones((1, 1024), np.float32)
 tone = np.array((.60, .42, .255))[None, None] * (1 + .07 * fine + .07 * broad)[..., None]; save('cork_d', tone * (1 - .62 * hole)[..., None] * (1 - .3 * ring)[..., None])
 h = .012 * fine - .16 * hole - .05 * ring; k = np.stack([(np.roll(h, 1, 1) - np.roll(h, -1, 1)) * 6, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 6, np.ones_like(h)], -1); save('cork_n', k / np.linalg.norm(k, axis=-1, keepdims=True) * .5 + .5)
-
-# ---- sleeve: a tube from the shoulder to the cuff, with folds that gather above the cuff and at the elbow
-def sleeve():
-    rings, sides = 190, 80; L = FORE + UPPER; hem = .012; v, uv = [], []
-    ys = np.concatenate([np.linspace(L, hem, rings - 34), hem - .004 * np.sin(np.linspace(.2, math.pi / 2, 4)), np.linspace(hem - .002, hem + .05, 30)])
-    back = np.arange(rings) >= rings - 30
-    for k, y in enumerate(ys):
-        for s in range(sides + 1):
-            a = s / sides * 2 * math.pi; ca, sa = math.cos(a), math.sin(a); pa = np.array((ca, sa)) * 1.3
-            r = np.interp(y, (0, .03, .1, .2, .27, .34, .57), (.039, .041, .046, .053, .055, .057, .064))
-            wide, thick = 1.06, .92
-            # Folds run round the arm, broken up and slanted; deepest behind the cuff and on both sides of the elbow.
-            deep = .0042 * math.exp(-((y - .085) / .04) ** 2) + .0042 * math.exp(-((y - .27) / .06) ** 2) + .0011
-            some = lambda x: float(ramp(np.array(math.sin(x)), -.35, .75)); w = 1.25 * math.sin(y * 150 + 2.9 * math.sin(a + .6) + 1.1 * math.sin(2 * a + y * 33)) * some(a + y * 41 + .8 * math.sin(y * 90)) + .9 * math.sin(y * 118 - 3.3 * math.sin(a - 1.2) + y * y * 60) * some(a * 2 - y * 57 + 2.2) + .6 * math.sin(y * 70 + 2 * a) * some(a - y * 23 + 4) + .25 * math.sin(3 * a + y * 60)
-            w = 1 - abs(w) ** .8 * .9 if w < 0 else 1 + w * .25  # creases sharper than the bulges between them
-            calm = ramp(np.array(y), hem + .028, hem + .05)  # the sewn hem is stiff
-            r += deep * (w - .7) * float(calm)
-            if y < hem + .0285 and not back[k]: r += .0014 * float(ramp(np.array(y), hem + .0285, hem + .0255)); r -= .0011 * math.exp(-((y - hem - .022) / .0012) ** 2)  # a doubled hem and its seam
-            if back[k]: r -= .0035
-            v.append((ca * r * wide, y, sa * r * thick)); uv.append((s / sides * 3, y * 9))
-    o = mesh('sleeve', v, [f[::-1] for f in grid(rings, sides)], 'sleeve', uv); return o
-coat = sleeve()
-
-# ---- bones and weights
-def rig(side):
-    a = bpy.data.objects.new('arm', bpy.data.armatures.new('arm')); scene.collection.objects.link(a); only(a); bpy.ops.object.mode_set(mode='EDIT'); e = a.data.edit_bones
-    def bone(n, f, t, parent): b = e.new(n); b.head, b.tail, b.parent = f, t, parent; return b
-    up = bone('upper', (0, FORE + UPPER, 0), (0, FORE, 0), None); fore = bone('fore', (0, FORE, 0), (0, 0, 0), up); palm = bone('hand', (0, 0, 0), joints['middle', 0], fore)
-    for n in JOINTS:
-        last = palm
-        for k in range(3): last = bone(f'{n}_{k + 1}', joints[n, k], joints[n, k + 1], last)
-        bone(f'{n}_tip', joints[n, 3], joints[n, 3] * 1.05 - joints[n, 2] * .05, last).use_deform = False
-    bpy.ops.object.mode_set(mode='OBJECT'); return a
-arm = rig(1)
-v = coords(hand); near = np.abs(v[:, 0]) < .02; print('PALM', [(z, round(float(v[near & (np.abs(v[:, 1] + z) < .006), 2].min()), 4)) for z in (.03, .05, .07, .085)])
-only(hand, arm); bpy.context.view_layer.objects.active = arm; arm.data.bones['upper'].use_deform = False; bpy.ops.object.parent_set(type='ARMATURE_AUTO'); arm.data.bones['upper'].use_deform = True
-print('HEAT', len(hand.vertex_groups), sum(1 for x in hand.data.vertices if not x.groups))
-v = coords(hand); names = [g.name for g in hand.vertex_groups]; W = np.zeros((len(v), len(names)))
-for x in hand.data.vertices:
-    for g in x.groups: W[x.index, g.group] = g.weight
-# The wrist bends over a short stretch, and nothing past it belongs to the forearm.
-f, q = names.index('fore'), names.index('hand'); t = ramp(v[:, 1], -.012, .022); W[:, f] = 0; rest = W.sum(1, keepdims=True); W = W / np.maximum(rest, 1e-6); W[rest[:, 0] < 1e-6, q] = 1; W *= (1 - t)[:, None]; W[:, f] = t
-edges = np.empty(len(hand.data.edges) * 2, np.int32); hand.data.edges.foreach_get('vertices', edges); ea, eb = edges.reshape(-1, 2).T
-for _ in range(3):  # soften the steps between bones
-    s, c = W.copy(), np.ones(len(v)); np.add.at(s, ea, W[eb]); np.add.at(s, eb, W[ea]); np.add.at(c, ea, 1); np.add.at(c, eb, 1); W = .5 * W + .5 * s / c[:, None]
-keep = np.sort(W, 1)[:, -4][:, None]; W[W < np.maximum(keep, .01)] = 0; W /= W.sum(1, keepdims=True)
-for k, n in enumerate(names):
-    g = hand.vertex_groups[k]; g.remove(range(len(v)))
-    for i in np.flatnonzero(W[:, k]): g.add([int(i)], float(W[i, k]), 'REPLACE')
-y = coords(coat)[:, 1]; t = ramp(y, FORE - .055, FORE + .055); up, fo = coat.vertex_groups.new(name='upper'), coat.vertex_groups.new(name='fore')
-for i in range(len(y)): up.add([i], float(t[i]), 'REPLACE'); fo.add([i], float(1 - t[i]), 'REPLACE')
-coat.parent = arm; coat.modifiers.new('rig', 'ARMATURE').object = arm
-hand.data.materials.clear(); hand.data.materials.append(material('skin'))
-export('arm_R', [arm, hand, coat])
-if os.environ.get('KEEP'): bpy.ops.wm.save_as_mainfile(filepath=f"{os.environ['KEEP']}/arm.blend")
-# The left arm is the mirror image.
-for o in (hand, coat): o.data.transform(Matrix.Scale(-1, 4, (1, 0, 0))); o.data.flip_normals()
-only(arm); bpy.ops.object.mode_set(mode='EDIT')
-for b in arm.data.edit_bones: b.use_connect = False
-for b in arm.data.edit_bones: b.head, b.tail = Vector((-b.head.x, b.head.y, b.head.z)), Vector((-b.tail.x, b.tail.y, b.tail.z))
-bpy.ops.object.mode_set(mode='OBJECT'); export('arm_L', [arm, hand, coat])
 
 # ---- rod handle and reel, in the rod's own frame: tip towards -Y, reel below at -Z, metres
 def lathe(name, prof, mat, sides=32, axis='y', at=(0, 0, 0)):

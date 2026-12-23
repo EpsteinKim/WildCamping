@@ -13,13 +13,14 @@ public static class TestRun
     }
 
     public static void All() => Run(null);
+    public static void Saves() => Run("^SaveTests\\.");
     /// Only the rod's: Tools/unity.sh TestRun.Rods "TESTS PASSED", while the rest stand as they did.
-    public static void Rods() => Run(new[] { "RodBeamTests", "ChaseTests" });
+    public static void Rods() => Run("^(RodBeamTests|ChaseTests)\\.");
 
-    static void Run(string[] groups)
+    static void Run(string only)
     {
         var api = ScriptableObject.CreateInstance<TestRunnerApi>();
         api.RegisterCallbacks(new Told());
-        api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, assemblyNames = new[] { "WildCamping.Tests" }, groupNames = groups }) { runSynchronously = true });
+        api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, assemblyNames = new[] { "WildCamping.Tests" }, groupNames = only == null ? null : new[] { only } }) { runSynchronously = true });
     }
 }

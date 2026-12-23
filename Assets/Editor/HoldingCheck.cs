@@ -1497,8 +1497,9 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
-    /// The shore's small fish and groundbait: a shoal settled 8 m off a spot 5 m out from the bank, a handful thrown there, and the spot pictured
-    /// before and a minute later, the shoal's distance from it logged. Pouch's caller is played here each frame (Pouch ticks only in play).
+    /// The shore's small fish and groundbait at noon in a calm: a handful 5.5 m from the eye in water 0.5 to 1 m deep, a shoal settled 8 m off it,
+    /// and one strip over the next minute (8 frames 8.5 s apart), with Pouch's own Drift played each frame (it ticks only in play): the shoal coming
+    /// and the dimples over the cloud thickening once it is there. Tools/unity.sh HoldingCheck.Groundbait "HOLDING SEEN".
     public static void Groundbait()
     {
         Open();
@@ -1507,42 +1508,51 @@ public static class HoldingCheck
         string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-groundbait";
         Directory.CreateDirectory(folder);
         var cam = Camera.main;
-        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        void Shot(string name, Vector3 at, float lens)
-        {
-            cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
-            foreach (var r in Of<Transform>("bobber").GetComponentsInChildren<Renderer>()) r.enabled = false;
-            cam.targetTexture = rt; cam.fieldOfView = lens; BodyCheck.Render(cam, 22);
-            RenderTexture.active = rt; var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92)); Object.DestroyImmediate(image); RenderTexture.active = null; cam.targetTexture = null;
-        }
-        Set(10);
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        Set(12);
+        Shader.SetGlobalVector("_Wind", new Vector4(0.8f, 0.6f, 0.4f, 0));
+        var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+        (lake.largeWindSpeed, lake.ripplesWindSpeed) = (2f, 1f);
+        foreach (var sf in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) sf.decalRegionAnchor = cam.transform;
         Clear();
         Chum.Clear();
+        // A handful 5 to 6 m out from where one stands, in water 0.5 to 1 m deep.
         var camp = player.transform.position;
         var shore = new Vector3(camp.x, 0, camp.z);
         while (Ground(shore) > 0.05f) shore.x -= 0.2f;
-        var spot = shore + Vector3.left * 5; spot.y = 0;
-        for (int i = 0; i < 30 && life.Depth(spot) < 0.6f; i++) spot += Vector3.left * 0.5f; // where one would throw it: a little deeper
-        Stand(shore + Vector3.right * 1.2f, spot);
+        var spot = shore; spot.y = 0;
+        while (life.Depth(spot) < 0.5f && spot.x > shore.x - 30) spot.x -= 0.25f;
+        var stand = spot + Vector3.right * 5.5f;
+        Stand(stand, spot);
         var minnows = life.Get<Shoal>();
         var from = spot + Vector3.forward * 8;
         for (int i = 0; i < 30 && life.Depth(from) < 0.4f; i++) from += Vector3.left * 0.5f;
         minnows.Settle(from);
+        // Pouch ticks only in play; here its own Drift is played each frame: the Gather and the dimples over the cloud.
+        var pouch = player.GetComponent<Pouch>();
+        typeof(Chore).GetField("eye", flags).SetValue(pouch, cam.transform); // as Chore.Begin gives it
+        var drift = typeof(Pouch).GetMethod("Drift", flags);
         Step(3);
-        float Off() => new Vector2(minnows.Centre.x - spot.x, minnows.Centre.z - spot.z).magnitude;
-        Shot("1-before", spot, 35); Shot("1-before-close", spot, 10);
-        Debug.Log($"HOLDING groundbait before: shoal {minnows.fish.Count} fish, {Off():0.0} m from the spot");
+        Debug.Log($"HOLDING groundbait: spot {Vector3.Distance(cam.transform.position, spot):0.0} m from the eye, {life.Depth(spot):0.0} m deep; shoal {minnows.fish.Count} fish, {Flat(minnows.Centre - spot):0.0} m off");
         Chum.Throw(spot, Save.Clock(), 1);
-        for (float t = 0; t < 60; t += Dt)
+        var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        for (int k = 0; k < 8; k++)
         {
-            if (Chum.Strongest(cam.transform.position, 40, Save.Clock(), out var at, out float strongest) && strongest > 0.3f) Shoal.Gather(at, Mathf.InverseLerp(0.3f, 1.5f, strongest));
-            Step(Dt);
-            if (Mathf.Abs(t - Mathf.Round(t / 15) * 15) < Dt / 2) Debug.Log($"HOLDING groundbait {t:0} s: cloud {Chum.Cloud(spot, Save.Clock()):0.00}, shoal {Off():0.0} m from the spot");
+            for (float t = 0; t < (k == 0 ? 0 : 8.5f); t += Dt) { drift.Invoke(pouch, new object[] { Dt }); Step(Dt); }
+            foreach (var r in Of<Transform>("bobber").GetComponentsInChildren<Renderer>()) r.enabled = false;
+            cam.transform.rotation = Quaternion.LookRotation(spot - cam.transform.position);
+            (cam.targetTexture, cam.fieldOfView) = (small, 40);
+            BodyCheck.Render(cam, k == 0 ? 24 : 6);
+            RenderTexture.active = small;
+            var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+            sheet.SetPixels(960 * (k % 4), 540 * (1 - k / 4), 960, 540, frame.GetPixels());
+            Object.DestroyImmediate(frame);
+            Debug.Log($"HOLDING groundbait {k * 8.5f:0} s: cloud {Chum.Cloud(spot, Save.Clock()):0.00}, shoal {Flat(minnows.Centre - spot):0.0} m off, {minnows.Here(spot, 2) * 100:0}% within 2 m");
         }
-        Shot("2-a-minute-after", spot, 35); Shot("2-a-minute-after-close", spot, 10);
-        Debug.Log($"HOLDING groundbait spot {Vector3.Distance(cam.transform.position, spot):0.0} m from the eye, {life.Depth(spot):0.0} m deep");
-        Debug.Log($"HOLDING groundbait after a minute: shoal {Off():0.0} m from the spot");
+        RenderTexture.active = null; cam.targetTexture = null;
+        File.WriteAllBytes($"{folder}/groundbait-a-minute.jpg", sheet.EncodeToJPG(88));
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 

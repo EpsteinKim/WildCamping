@@ -67,14 +67,14 @@ public class PhotoCamera : MonoBehaviour
         {
             if (up) PutAway();
             else if (Free()) { PutAway(); Raise(); }
-            else if (!walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
+            else if (!walker.Gazing) Hint.Say("두 손이 비어야 합니다. 하던 일을 마치거나 든 것을 E로 내려놓으세요");
         }
         else if (Controls.Pressed(Key.P))
         {
             if (prints.InHand) PutAway();
             else if (Photos.All.Count == 0) Hint.Say("아직 찍은 사진이 없습니다. C로 사진기를 꺼냅니다");
             else if (Free()) { PutAway(); prints.Take(); walker.HandsFull = true; }
-            else if (!walker.Gazing) Hint.Say("지금은 손이 비어 있지 않습니다");
+            else if (!walker.Gazing) Hint.Say("두 손이 비어야 합니다. 하던 일을 마치거나 든 것을 E로 내려놓으세요");
         }
         if (up) Work();
     }

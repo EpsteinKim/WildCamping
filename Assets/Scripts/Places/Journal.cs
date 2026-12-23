@@ -29,11 +29,13 @@ public class Journal : MonoBehaviour
     Walker walker;
     Notebook notebook;
     Angler angler;
+    Camper camper;
     MaterialPropertyBlock block;
     Vector3 from;
     Quaternion fromTurn;
     float lift;
     int near = -1, open;
+    bool fetched; // from where it lay: the hands reach for it
 
     /// The map is before the eyes.
     public bool Map => sheet && open == Book + Notebook.MapAt;
@@ -47,6 +49,7 @@ public class Journal : MonoBehaviour
         walker = GetComponent<Walker>();
         notebook = GetComponent<Notebook>();
         angler = GetComponent<Angler>();
+        camper = GetComponent<Camper>();
         block = new MaterialPropertyBlock();
         Save.Part("journal", () => kept.ToList(), list =>
         {
@@ -100,7 +103,7 @@ public class Journal : MonoBehaviour
 
     int Nearest()
     {
-        if (TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return -1; // a lantern or a pot would hang in the air where it was; E puts it down first
+        if (camper && !camper.HandsFree) return -1; // a lantern or a pot would hang in the air where it was; E puts it down first
         for (int i = 0; i < Last; i++)
         {
             if (kept.Contains(i)) continue;
@@ -132,6 +135,7 @@ public class Journal : MonoBehaviour
         if (!next.TryDequeue(out int page))
         {
             walker.HandsFull = false;
+            if (camper) camper.Reading[0] = camper.Reading[1] = null;
             if (was && kept.Count > 0) Hint.Once("journal", "J  모은 일지 보기");
             return;
         }
@@ -141,13 +145,20 @@ public class Journal : MonoBehaviour
         sheet = shown.transform;
         if (page == Last) GetComponent<LastPage>().Fill(shown);
         // A page taken from the world rises from where it lay; a kept one comes up from the chest.
-        bool lay = page > Book || sheet.gameObject.activeSelf && !sheet.IsChildOf(eye); // a leaf of the notebook is turned where it is held
+        bool lay = page >= Book ? was && page > Book : sheet.gameObject.activeSelf && !sheet.IsChildOf(eye); // a leaf of the notebook is turned where it is held
         sheet.SetParent(eye, true);
         sheet.gameObject.SetActive(true);
         if (!lay) sheet.SetLocalPositionAndRotation(Held + new Vector3(0.03f, -0.26f, -0.02f), Quaternion.Euler(50, 0, 6) * Upright);
         from = sheet.localPosition;
         fromTurn = sheet.localRotation;
         lift = 0;
+        fetched = lay && page < Book;
+        if (camper)
+            for (int i = 0; i < 2; i++)
+            {
+                var size = shown.GetComponent<MeshFilter>().sharedMesh.bounds;
+                camper.Reading[i] = HandHold.Leaf(sheet, i * 2 - 1, size.extents.x, size.max.z);
+            }
         // Paper in the hand never falls fully dark, so it can be read at dusk.
         block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
         shown.SetPropertyBlock(block);
@@ -159,6 +170,7 @@ public class Journal : MonoBehaviour
     {
         if (!sheet) return;
         lift = Mathf.Min(1, lift + Time.deltaTime / Lift);
+        if (camper) foreach (var hold in camper.Reading) hold.Closed = fetched ? lift : 1;
         float k = Mathf.SmoothStep(0, 1, lift), t = Time.time;
         var sway = new Vector3(Mathf.Sin(t * 0.9f), Mathf.Sin(t * 1.4f + 1)) * 0.0012f;
         sheet.SetLocalPositionAndRotation(Vector3.Lerp(from, Held + sway, k),

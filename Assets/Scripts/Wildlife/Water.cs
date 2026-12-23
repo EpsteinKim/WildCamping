@@ -294,6 +294,15 @@ public class Shoal : Creature
     /// to gather for (Pouch, over groundbait). The nearest shoal within 40 m swims there at its own pace; none is ever put there. Looks only.
     public static void Gather(Vector3 at, float how) => (gatherAt, gatherHow, gatherCalled) = (at, Mathf.Clamp01(how), Time.time);
 
+    /// The share of this shoal's fish within `reach` metres of `at`, 0 to 1: how far they have really come to a place.
+    public float Here(Vector3 at, float reach = 1.5f)
+    {
+        if (fish.Count == 0) return 0;
+        int n = 0;
+        foreach (var f in fish) if (Flat(f.at, at) < reach) n++;
+        return n / (float)fish.Count;
+    }
+
     protected virtual int Many => 16;
     /// Comes to a lamp by the water at night.
     protected virtual bool Gathers => true;

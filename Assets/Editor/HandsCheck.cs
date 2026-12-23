@@ -100,33 +100,6 @@ public static class HandsCheck
     /// How wide the player sees now, bent over fine work or not.
     static float Eyes => Settings.Now.fieldOfView * Settings.Steady;
     /// As the player sees it.
-    /// 8 frames 0.05 s apart from the eye, a 22 degree lens on the net's bag: what the net holds in its first moments. Its own sheet.
-    static void NetClose(string name, Action<float> go)
-    {
-        var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
-        var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var (was, lens) = (cam.transform.rotation, cam.fieldOfView);
-        var fish = Of<Fish>(angler, "fish");
-        for (int i = 0; i < 8; i++)
-        {
-            if (i > 0) go(0.05f);
-            cam.transform.rotation = Quaternion.LookRotation(fish.transform.position - cam.transform.position);
-            (cam.targetTexture, cam.fieldOfView) = (small, 22);
-            BodyCheck.Render(cam, i == 0 ? 20 : 6);
-            RenderTexture.active = small;
-            var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
-            frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
-            sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
-            Object.DestroyImmediate(frame);
-        }
-        RenderTexture.active = null;
-        (cam.targetTexture, cam.fieldOfView) = (rt, lens);
-        cam.transform.rotation = was;
-        File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
-        Object.DestroyImmediate(sheet); small.Release();
-        Debug.Log($"NETCLOSE {name}: netted {Of<bool>(angler, "netted")}, net up {Of<float>(angler, "netUp"):0.00}");
-    }
-
     static void Seen(float lens = 60) => Shot(null, null, lens);
     /// The same eyes turned to a place, or a camera beside it: `from` is in the view's own axes.
     static void Near(Vector3 at, Vector3? from = null, float lens = 32) => Shot(from is { } f ? at + cam.transform.TransformDirection(f) : cam.transform.position, at, lens);
@@ -284,7 +257,6 @@ public static class HandsCheck
             foreach (float wait in new[] { 0.5f, 0.15f, 0.15f, 0.4f }) { Go(wait); Seen(); }
             angler.Reel = true;
             for (int i = 0; i < 60 * 25 && angler.Sim.Fish == FishState.Hooked; i++) { Go(Dt); if (i == 60) Seen(); }
-            NetClose($"net-close-{kg:0.0}", Go); // fish: its first 0.4 s in the bag, close, to see that the body is folded in and not through the mesh
             var hoop = Of<Transform>(angler, "net").position;
             Debug.Log($"NET {kg} kg: {angler.Sim.Fish}, fish from the hoop {angler.Sim.FishPosition - hoop}, tip from the hoop {angler.Sim.Line[0] - hoop}, line {angler.Sim.LineLength:0.00} m");
             if (angler.Sim.Fish == FishState.Hooked) // it hung beside the hoop, where a player would step or turn; the lift is what is looked at here
@@ -294,9 +266,12 @@ public static class HandsCheck
             }
             angler.Reel = false; Seen();
             Sheet($"net-{kg:0.0}");
+            // fish: its first 0.35 s in the bag, close, to see that the body is folded in and not through the mesh. Its own sheet; the lift's clock below starts after it.
+            for (int i = 0; i < 8; i++) { if (i > 0) Step(0.05f); Near(Of<Fish>(angler, "fish").transform.position, null, 22); }
+            Sheet($"net-close-{kg:0.0}");
             // The lift, and closely the moment the fish goes from the bag to the hands: how far fish and hands move in one frame, to find a jump.
             var body = Of<Fish>(angler, "fish").transform;
-            float gone = 0, most = 0, when = 0;
+            float gone = 0.35f, most = 0, when = 0;
             Vector3 last = body.position;
             void Lift(float seconds)
             {
@@ -310,7 +285,6 @@ public static class HandsCheck
                 Seen();
                 Debug.Log($"NETLIFT {kg} kg {gone:0.00} s: lift {angler.Lifted:0.00}, on net {angler.OnNet}, carried {angler.Carried:0.00}, fish {cam.transform.InverseTransformPoint(body.position)}, left {cam.transform.InverseTransformPoint(Wrist(0))}, right {cam.transform.InverseTransformPoint(Wrist(1))}");
             }
-            Lift(0.3f);
             Lift(kg < 1.5f ? 0.3f : 0.7f);
             for (int i = 0; i < 10; i++) Lift(0.08f);
             Lift(0.4f); Lift(0.6f);

@@ -114,16 +114,17 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly: line {line.Length:0.0} m, fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, wet {line.Wet}");
     });
 
-    public static void RodMeasures() => Measure(true);
-    /// Only the fly casts.
-    public static void RodFlyCasts() => Measure(false);
+    public static void RodMeasures() => Measure(true, true, true);
+    /// Only the fly casts, only the float casts.
+    public static void RodFlyCasts() => Measure(false, true, false);
+    public static void RodFloatCasts() => Measure(true, false, false);
 
-    static void Measure(bool all) => Run("rodmeasures", 12, () =>
+    static void Measure(bool floats, bool flies, bool fights) => Run("rodmeasures", 12, () =>
     {
         var shore = Shore();
         // The float cast: four holds, three ways out, how far from the feet it lands.
         angler.TakeUp(Tackle.Float, true);
-        foreach (float hold in all ? new[] { 0.1f, 0.4f, 0.8f, 1.3f } : new float[0])
+        foreach (float hold in floats ? new[] { 0.1f, 0.4f, 0.8f, 1.3f } : new float[0])
         {
             float sum = 0; int n = 0;
             foreach (float turn in new[] { -20f, 0, 20 })
@@ -143,7 +144,7 @@ public static partial class TackleCheck
             Debug.Log($"RODS float cast held {hold:0.0} s: lands {sum / n:0.00} m out");
         }
         // The fly cast as Newcomer makes it, at the camp shore three ways out: how much line, how far the fly.
-        foreach (float turn in new[] { -20f, 0, 20 })
+        foreach (float turn in flies ? new[] { -20f, 0, 20 } : new float[0])
         {
             UnityEngine.Random.InitState(5);
             var way = Quaternion.Euler(0, turn, 0) * Vector3.left;
@@ -172,7 +173,7 @@ public static partial class TackleCheck
             Debug.Log($"RODS fly cast {turn}: line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}, wet {line.Wet}, said \"{angler.Note}\"");
         }
         // Fights: each kind at its usual weight, 12 seeds, on the lure rod and the float rod, reeled whenever the line is under 7 N.
-        foreach (var way in all ? new[] { Tackle.Lure, Tackle.Float } : new Tackle[0])
+        foreach (var way in fights ? new[] { Tackle.Lure, Tackle.Float } : new Tackle[0])
             foreach (var (kind, kg) in new[] { ("피라미", 0.06f), ("무지개송어", 1f), ("무지개송어", 2.5f), ("잉어", 4f), (Species.Taimen, 9f) })
             {
                 if (Species.Of(kind) == null) continue;

@@ -98,7 +98,7 @@ Shader "WildCamping/Flame"
                 if (_Fire.x < 0.005) discard;
                 // Lower while something grills before it (Camper), so it stands behind the fish and not over it.
                 // While something grills before it the flames are down to a hand's breadth or two and the coals give the light (Camper).
-                float tall = (0.3 + 0.6 * _Fire.x) * (_Held.w > 0 ? 0.55 : 1), top = min(tall * 1.15, _Box.y);
+                float tall = (0.3 + 0.6 * _Fire.x) * (_Held.w > 0 ? 0.36 : 1), top = min(tall * 1.15, _Box.y);
                 float3 from, ray; float near, far;
                 if (!Enter(i, top, from, ray, near, far)) discard;
                 const int steps = 30;
@@ -116,11 +116,13 @@ Shader "WildCamping/Flame"
                         if (dot(off, ray) < 0 && length(off) < _Held.w * 1.3) s.x = 0; // nothing between the eye and the fish
                     }
                     float amount = s.x * stride * 45 * saturate(_Fire.x * 4); // narrow tongues, dense within
-                    light += clear * amount * Glow(s.y);
+                    // Deeper than the colour wanted (far less blue, less green than Glow): the tone curve pulls bright orange towards cream.
+                    float h = saturate(s.y);
+                    light += clear * amount * float3(1, 0.03 + 0.5 * h * h, 0.002 + 0.1 * h * h * h * h) * h;
                     clear *= exp(-amount * 0.35);
                 }
                 // Bright enough to light the night, not so bright that its heart burns out white: yellow and orange with its tongues still drawn.
-                return float4(light * Shown(26000) * 0.7, (1 - clear) * 0.04); // a flame is light, not a veil over what is behind it
+                return float4(light * Shown(26000) * 0.55, (1 - clear) * 0.04); // below the shoulder of the curve, so that only the root goes pale yellow // a flame is light, not a veil over what is behind it
             }
             ENDHLSL
         }

@@ -73,6 +73,7 @@ public static class GrillCheck
             var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
             void Shot(string name, int frames = 30)
             {
+                Object.FindAnyObjectByType<Day>().Show(24 + hour); // the colour of the night as the fire now has it
                 cam.targetTexture = rt;
                 BodyCheck.Render(cam, frames);
                 RenderTexture.active = rt;

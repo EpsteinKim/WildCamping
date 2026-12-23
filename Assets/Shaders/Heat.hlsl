@@ -107,7 +107,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Loose coals glow as lumps, deepest in their cracks and on their undersides, under a skin of ash.
     // While something roasts over them they carry the light, deep orange and breathing slowly.
     float slow = 0.75 + 0.5 * Grain(q * 0.8 + float3(0, _FireTime * 0.03, 0));
-    heat = lerp(heat, _Burn.y * lerp(breath, slow * 1.5, step(0.001, _Held.w)) * (0.04 + crack * 0.6 + below * 0.4 * (1 - ash) + rim * 0.08), _Burn.w);
+    heat = lerp(heat, _Burn.y * lerp(breath, slow * 2.2, step(0.001, _Held.w)) * (0.04 + crack * 0.6 + below * 0.4 * (1 - ash) + rim * 0.08), _Burn.w);
     builtinData.emissiveColor += Glow(heat * 0.8) * Shown(5000 * heat) * 1.6 / GetCurrentExposureMultiplier();
 #endif
 

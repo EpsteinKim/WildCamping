@@ -424,7 +424,7 @@ public class Camper : MonoBehaviour
         {
             var downSide = downLeft ? Cooking.Left : Cooking.Right;
             bool ready = Cooking.Is == Doneness.Right || downSide.Is == Doneness.Right && downSide.Brown <= 1.25f;
-            Glow.Show(fish.GetComponent<MeshRenderer>(), ready ? Glow.Bright : new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, 0.3f), 0.3f);
+            Glow.Show(fish.GetComponent<MeshRenderer>(), ready ? new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, 0.5f) : new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, 0.25f), 0.3f); // faint: the fins are too thin for the half-sized outline picture and break it into dots
         }
         // The flames round it light its near side too: the cook sees what he is roasting, by night as by day.
         if (cooking) fire.Show(middle, eye.position);

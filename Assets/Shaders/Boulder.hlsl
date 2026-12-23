@@ -17,7 +17,12 @@ float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its
 #define HAVE_MESH_MODIFICATION
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
 {
-    if (input.color.g > 0.5) input.color.rb = Among(GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS)).xz, 1);
+    if (input.color.g > 0.5)
+    {
+        // What is no larger than a fist lies on trodden paths (GroundCover.cs), which the paint does not know: feet keep it as pale as they are. Weathered like the meadow beside it, it was a black hole there by night.
+        float size = length(GetObjectToWorldMatrix()._m00_m10_m20);
+        input.color.rb = Among(GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS)).xz, 1) * smoothstep(0.15, 0.3, size);
+    }
     return input;
 }
 #endif

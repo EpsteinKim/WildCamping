@@ -52,14 +52,24 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - `Oars` in what.txt: two strokes every 0.12 s. Both hands keep one time; in the first stroke the boat rocks 3 degrees from being laid down, so one hand is higher.
 
 ## Everything the hands do (review of 2026-12-24)
-- `Every` and `Stone` in what.txt take one picture of each action from the player's eye (Assets/Editor/HandsReview.cs, names in names.txt beside them); `Worst` the last three that were mended, step by step. `Every` and `Worst` in one run took 13 GB and were stopped.
+- `AtCamp`, `AtLake` and `Stone` in what.txt take one picture of each action from the player's eye (Assets/Editor/HandsReview.cs, names in names.txt beside them): the measure, taken again at the end of a round. `Worst`: the last three that were mended, step by step. Each in a run of its own: all in one took 12 to 13 GB and were stopped.
 - Book, map, sheets, prints, island note: `HandHold.Leaf`, thumb on the page over the lower edge, fingers behind it. `Camper.Reading` holds them while `Walker.HandsFull`; whoever fills the hands sets it and clears it. The camera and the summit stone leave it empty.
 - A hand that lets go is not switched off: Hands.Draw lets it sink to the hip in 0.35 s, whatever it held. Camper brings the rod out 0.3 s after the last hold.
 - Things that are fetched rise with the hands from below (round of wood) or are taken where they lie (both halves, bending down), and are tossed the last bit to the pile.
 - The pot hangs low before the thighs of one who looks down (`Kettle.Carried`). Before, the arm was stretched out at the height of the chin and the sleeve was half the picture.
 - An elbow never goes below the ground while something is held (Hands.Reach): on the forest floor the sleeve was cut in two.
-- Still without a hand: anchor, wheel of the pot crane, food dropped into the pot, thermos taken from its place, berries eaten, sleeping bag, stepping into the boat, a log put back on the pile.
-- Next in line: twigs (one goes through the wrist), slab by the fire (sleeves before it, hands hardly seen), the hung float (sleeve before the hand), piton (the hand is a fist under the ring, no hammer; the rope ends in the air), stone on the summit (fingers over it, not round it).
+- Step by step in what.txt, each from the player's eye: `Swaps` (rod from the back, from the rest, laid on its rest), `Grill` (skewer, onto the slab, turned, eaten), `Gives` (fish and mushroom into the pot, berries eaten), `Heavy` (dry branch, boat pushed off, anchor down and up, stone on the summit; that one alone: `Peak`), `Burns` (sleeve in the wood in the sun). Two of these fit in one run.
+- `CampLifeCheck.Play` steps HotStone too since 2026-12-24. Before, nothing on the slab was painted there: raw and cooked fillets were black in these pictures only, never in the game.
+- `Look` in HandsReview renews Bounce after four frames. Before that the pictures had the sky's light of another hour, and sleeves in them were mint green.
+- Sleeve and skin are darkened in the material (BodyBuilder: 0.8 and 0.94), not in the pictures: the forest floor returns 0.056 of the light, real needle litter 0.10 to 0.15, the eye opens for it, and cloth of 0.12 was cream in a sun fleck. If the floor's picture is made lighter, look at `Burns` again. Under crowns `Bounce` takes a third of what sunlit slopes return.
+- Changing rods (AnglerTackle.PutAway, Hands.Exchange): the old rod stays in the hand until it stands on the rest or behind the shoulder; at the swap beam, tip and `lastEye` start anew, or the blank is a black loop for one frame. 1.7 s from the rest, 1.5 s from the back, laying down 1.4 s; tying a lure still 1.1 s.
+- By the fire: on foot one kneels before it while roasting (Camper.Crouch) and in front of the slab (HotStone.Kneel); the eyes go to the fish in the first second only (`Walker.Toward`), then the mouse has them. Turning on the slab the fingers roll the piece and the wrist stays: turned with it, the sleeve swung over the fire.
+- Camp/Handing.cs: the free hand pinches a small thing, leans over with the body and lets it fall, or takes it to the mouth. Kettle and Pouch use it; the effect comes when the thing is there. Mushrooms, garlic, twigs and fish each take 1.2 s. Stopped halfway (pouch closed), body and hand go back from where they are; before, the view stayed bent over the pot.
+- The anchor (Tackle/Anchoring.cs) lies on the boards and is the left hand's alone (`Job.Held` in Hands.cs, the only camp hold while the rod is out); the right one keeps the rod, also with a fish on. It goes down where it went in, 1.5 m from the bow. Oars wanted while it is down: `Haul(TakeOars)`. Stepping aboard a moored boat still takes it up at once, with no hand.
+- Pitons are driven with the back of the camp's hatchet (Climber.Knock, a copy of Chopper.hatchet). Setting one takes 3.0 s instead of 2.5, and 0.35 s until the hand is free (ClimbSim.Placed to Stowed); the arm that holds on tires that much longer. The carabiner hangs over the side of the eye and lies on the rock; the first end of the rope is tied to it (`Climber.Knot`, a mesh made on the spot).
+- WallBuilder.Summit took the first object named "cairn", and that was one beside a path: the stone for the summit lay there. It now takes the one nearest Sites.Summit; right only after a world build.
+- Still without a hand: wheel of the pot crane, thermos taken from its place, sleeping bag, stepping into the boat, a log put back on the pile.
+- Next in line: the hung float (sleeve before the hand).
 
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
@@ -135,6 +145,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - Wrists: held to 37 degrees since 268f7707 (`Bends`), 25 under load; before that 55 to 62 for a moment.
 - No LODs on the arms: they are always near the eye.
 - Hands by the fire at night have not been looked at closely. The walk with the rod (arm gives with the steps, Footsteps.Stride, Angler.PoseRod) is seen in pictures only (`Walk`, which also shows the wet hand).
+- Climbing: the index finger on a hold points straight up while the others curl (Logs/climb/upper-3-roped.jpg).
 - Wrists at bait, tying and a lure change have not been measured with the new hand.
 - Two-handed cast: the sleeves touch a little.
 - No unit test measures the grips; the WRIST lines are the check.

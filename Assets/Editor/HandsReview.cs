@@ -6,19 +6,11 @@ using System.Reflection;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-/// `Every` in Logs/hands/what.txt: each thing the hands do, one picture from the player's eye at its most telling moment, as NN.jpg with its name in names.txt.
+/// `AtCamp`, `AtLake` and `Stone` in Logs/hands/what.txt, each in a run of its own (one for all took 12 GB): each thing the hands do, one picture from the player's eye at its most telling moment, as NN.jpg with its name in names.txt.
 /// Left out: what has a sheet of its own (fish in the hand, reel, fly line, match, hatchet, lantern, oars) and the rock (ClimbBuilder.Check).
 public static partial class HandsCheck
 {
     static int shown;
-
-    static void Every()
-    {
-        Directory.CreateDirectory(folder);
-        AtCamp();
-        AtLake();
-        Stone();
-    }
 
     /// `Burns`: sleeve and hand in the wood in the sun, low and high.
     static void Burns()
@@ -143,7 +135,7 @@ public static partial class HandsCheck
         });
     }
 
-    /// `Worst`: the three that were mended last, step by step. Not in one run with `Every`: 70 pictures are too much memory.
+    /// `Worst`: the three that were mended last, step by step. In a run of its own.
     static void Worst()
     {
         Directory.CreateDirectory(folder);
@@ -246,6 +238,8 @@ public static partial class HandsCheck
         CampLifeCheck.Open();
         (cam, player) = (Camera.main, GameObject.Find("Player"));
         (hands, camper, ground) = (player.GetComponent<Hands>(), player.GetComponent<Camper>(), GameObject.Find("Ground").GetComponent<Terrain>());
+        Set(player.GetComponent<Bather>(), "life", null); // no wildlife wakes in the editor
+        FoodBuilder.Add(player.GetComponent<HotStone>(), player.GetComponent<Kettle>().pot); // the saved world may be older than the fillets
     }
 
     static void Play(float seconds, bool use = false, bool hold = false, bool tab = false, bool thermos = false, bool leave = false) => CampLifeCheck.Play(seconds, use, hold, 0, leave, tab, thermos);
@@ -322,7 +316,7 @@ public static partial class HandsCheck
         Play(2); Play(0.8f, use: true); Play(2);
         Look("냄비 불에 걸기 (0.1초 뒤)", () => { Stand(Hearth + new Vector3(-0.95f, 0, -1), Hearth + Vector3.up * 0.3f); Play(0.6f); Play(0.1f, use: true); });
         Look("냄비에 재료 넣기 (0.1초 뒤)", () => { CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.1f); Play(0.9f, tab: true); CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.08f); Play(0.1f, use: true); });
-        Play(0.5f, use: true); Play(0.8f, tab: true);
+        Play(1.3f); Play(0.8f, tab: true);
         if (!pot.Hung) { pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Mushroom); }
         Play(150);
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
@@ -372,7 +366,7 @@ public static partial class HandsCheck
         Run(() =>
         {
             angler.Change(Tackle.Lure);
-            Look("낚싯대 바꿔 들기", () => Step(0.6f));
+            Look("낚싯대 바꿔 들기", () => Step(1.1f));
             Step(1.5f);
             angler.Tie(true);
             Look("루어 바꿔 달기", () => Step(0.6f));

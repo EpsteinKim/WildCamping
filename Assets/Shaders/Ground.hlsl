@@ -229,9 +229,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.albedo *= moonlit;
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
-    Soak(Wet(p) * (1 - under), facing.y, 1 - cover, surface.albedo, surface.smoothness);
+    float rain = Wet(p) * (1 - under);
+    Soak(rain, facing.y, 1 - cover, surface.albedo, surface.smoothness, lerp(0.82, 0.42, saturate(w[0] + w[1] + rock)));
+    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, rain * saturate(w[0])); // wet turf mirrors no more than wet needles
     surface.metallic = 0;
-    groundDull = 0.85 * saturate(w[1]) * (1 - wet); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
+    groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
 #endif
 }

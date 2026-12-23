@@ -135,10 +135,11 @@ public class Campfire : MonoBehaviour
         body.SetParent(transform, true);
         // In the fire only looks count: the fire has its own collider.
         foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;
-        var wood = new Wood { log = log, body = body, looks = body.GetComponentsInChildren<Renderer>(), place = placed, seed = placed * 1.37f % 5 + 0.3f, air = held ? 0.55f : 0, from = body.localPosition, turned = body.localRotation };
+        var wood = new Wood { log = log, body = body, looks = body.GetComponentsInChildren<Renderer>(), seed = placed * 1.37f % 5 + 0.3f, air = held ? 0.55f : 0, from = body.localPosition, turned = body.localRotation };
         Measure(wood);
         woods.Add(wood);
         placed++;
+        Find(wood);
         if (held) return;
         Stack();
         (wood.body.localPosition, wood.body.localRotation) = (wood.at, wood.turn);
@@ -162,6 +163,23 @@ public class Campfire : MonoBehaviour
         }
     }
 
+    /// The free place where a log comes to lie lowest. Counted on and on, new ones went on top after the first had burnt away: a tower of 90 cm by the end of an evening.
+    void Find(Wood w)
+    {
+        float least = float.MaxValue;
+        int best = 0;
+        for (w.place = 0; w.place < FireSim.Most; w.place++)
+        {
+            if (woods.Exists(o => o != w && o.place == w.place)) continue;
+            Lie(woods.Count - 1);
+            if (High(w) < least - 0.01f) (least, best) = (High(w), w.place);
+        }
+        w.place = best;
+    }
+
+    /// As high as a leaning log comes under a pot, 24 cm wide.
+    static float High(Wood w) => w.crown + Mathf.Abs(w.slope) * 0.12f;
+
     /// Logs lie crosswise in pairs; from the second pair on one goes straight over and the other slantwise across it, so that it leans.
     void Stack()
     {
@@ -178,22 +196,25 @@ public class Campfire : MonoBehaviour
         w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
         w.slope = 0;
-        if (level > 0)
+        // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
+        for (int i = -1; i < index; i++)
         {
-            // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
-            for (int i = -1; i < index; i++)
-                for (int j = -1; j < index; j++)
-                    if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
-                    {
-                        float slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f), middle = Mathf.Max(over - slope * near, under - slope * far);
-                        if (middle > height) (height, w.slope) = (middle, slope);
-                    }
+            for (int j = -1; j < index; j++)
+                if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
+                {
+                    float slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f), middle = Mathf.Max(over - slope * near, under - slope * far);
+                    if (middle > height) (height, w.slope) = (middle, slope);
+                }
+            // One that runs along beside it, too near for both to lie on the ground.
+            if (i >= 0 && Beside(w, woods[i]) && Vector3.Cross(w.along, at - woods[i].at) is var off && Mathf.Abs(off.y) < (Wide(w) + Wide(woods[i])) * 0.4f && woods[i].crown > height) (height, w.slope) = (woods[i].crown, 0);
         }
-        w.crown = height + (w.high - w.low) * Left(w);
+        w.crown = height + Wide(w);
         w.at = at + Vector3.up * (height - w.low * Left(w));
         w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
     }
 
+    static bool Beside(Wood a, Wood b) => Mathf.Abs(a.along.x * b.along.z - a.along.z * b.along.x) < 0.2f;
+    static float Wide(Wood w) => (w.high - w.low) * Left(w);
     static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt);
 
     /// Where along a log, on the side `way` of its middle, it crosses log i below it, and how high that one is there; i -1 is the ash under its end.
@@ -202,8 +223,8 @@ public class Campfire : MonoBehaviour
         (along, height) = (way * Half(w), Bed);
         if (i < 0) return true;
         var b = woods[i];
+        if (Beside(w, b)) return false;
         float turned = w.along.x * b.along.z - w.along.z * b.along.x;
-        if (Mathf.Abs(turned) < 0.2f) return false; // side by side
         var to = b.at - at;
         along = (to.x * b.along.z - to.z * b.along.x) / turned;
         float on = (to.x * w.along.z - to.z * w.along.x) / turned;
@@ -244,7 +265,7 @@ public class Campfire : MonoBehaviour
             }
             float left = Left(w) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
             w.body.localScale = new Vector3(left, left, Mathf.Lerp(1, 0.7f, w.log.Burnt));
-            Top = Mathf.Max(Top, w.crown + Mathf.Abs(w.slope) * 0.12f); // as high as a leaning log comes under a pot, 24 cm wide
+            Top = Mathf.Max(Top, High(w));
             Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
         }
         Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);

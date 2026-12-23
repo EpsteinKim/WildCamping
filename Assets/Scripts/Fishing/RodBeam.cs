@@ -23,7 +23,7 @@ public class RodBeam
         /// The swing is a measured rod's, scaled to the length as a blank of the same make is (1/L^1.5 with its weight).
         /// First swings: a fly rod's is about 2.65 Hz and rods lie between 2 and 6 (US patent 6,092,324); a 3.7 m carbon match rod about 2.5, droops
         /// 10 to 15 cm at the tip held level; a 2.1 m spinning rod about 5.5.
-        public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 0.9f, 0.006f, 0.03f * length, 0.45f);
+        public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 0.9f, 0.006f, 0.03f * length, 0.7f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
         public static Taper Lure(float length) => new(length, 0.33f, 5.5f * Mathf.Pow(2.1f / length, 1.5f), 2.0f, 0.02f, 0.04f * length, 0.4f);
         public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.012f, 0.022f * length, 0.5f); // more than the others: at the stop the tip dips once and rests, it does not spring back up and lift the loop
     }

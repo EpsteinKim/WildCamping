@@ -77,7 +77,7 @@ public class FlyLine
         }
         for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + Vector3.down * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
         (haul, feed) = (0, 0);
-        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since) = (0, 0, 0, 0, 0, 0, 0, 9);
+        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since, strokeTo) = (0, 0, 0, 0, 0, 0, 0, 9, float.NaN);
         Back = Casting = false;
         Show(1);
     }
@@ -95,8 +95,7 @@ public class FlyLine
             since += Step;
             // Stopped high for the loop, then lowered after it.
             float rest = Back ? -72 : !Casting ? 0 : since < 0.75f ? -14 : 5;
-            swingSpeed += ((rest - Swing) * 230 - swingSpeed * 24) * Step;
-            Swing += swingSpeed * Step;
+            Stroke(rest);
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
             Advance(Step, pull);
@@ -106,6 +105,26 @@ public class FlyLine
         tip = rodTip(Swing, 1) - origin;
         Show(1 - (float)(ahead / Step));
     }
+
+    // The stroke: the hand speeds up all the way through it and stops short, as a caster's does (u^4 (5 - 4u): fastest three quarters through,
+    // stopped in the last quarter); the rod loads on the way and unloads into the line at the stop. Lowering after the forward stop is slow.
+    float strokeFrom, strokeTo = float.NaN, strokeAt, strokeFor;
+    const float BackStroke = 0.3f, ForwardStroke = 0.26f, Lowering = 0.6f;
+
+    void Stroke(float rest)
+    {
+        if (rest != strokeTo)
+        {
+            bool drive = Back ? rest == -72 : Casting && rest == -14;
+            (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
+            strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 60, 0.4f, 1.3f) : Lowering;
+            driving = drive;
+        }
+        strokeAt += Step;
+        float u = Mathf.Clamp01(strokeAt / strokeFor), f = driving ? u * u * u * u * (5 - 4 * u) : Mathf.SmoothStep(0, 1, u);
+        Swing = Mathf.Lerp(strokeFrom, strokeTo, f);
+    }
+    bool driving;
 
     public const float Lifted = 7.5f; const float Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
 

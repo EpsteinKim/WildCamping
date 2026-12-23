@@ -921,6 +921,8 @@ public partial class Angler
         if (rolling == 1) cast.Points.CopyTo(rolled, 0); // the mend is in the line, not yet in its points
         // The rod is carried through the stroke in the line's own small steps, and the line pulls on it in the same steps: the rod loads
         // as the stroke draws the line, and unloads into it at the stop (RodBeam). The eye's own move in the frame is shared out over them.
+        // FlyLine's pull reaches 12 N where the line is torn off the water; a 5-weight never pulls a rod much past 2.5 N in a cast.
+        const float FlyPull = 2.5f;
         var rodBeam = Beam();
         float done = 0;
         cast.Tick(dt, (angle, t) =>
@@ -930,7 +932,7 @@ public partial class Angler
             rodBeam.Hold(Vector3.Lerp(was.MultiplyPoint3x4(butt), now.MultiplyPoint3x4(butt), t), rod.rotation);
             if (t > done)
             {
-                rodBeam.Line(cast.Tension, cast.Points[cast.Count - 1] - rodBeam.Tip);
+                rodBeam.Line(Mathf.Min(cast.Tension, FlyPull), cast.Points[cast.Count - 1] - rodBeam.Tip);
                 rodBeam.Tick((t - done) * dt);
                 done = t;
             }

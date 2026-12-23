@@ -133,11 +133,25 @@ public static partial class TackleCheck
             angler.TakeUp(Tackle.Fly, true);
             for (int i = 0; i < 90; i++) Step();
             var line = Of<FlyLine>(angler, "cast");
-            for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+            var trace = new System.Text.StringBuilder();
+            int f = 0;
+            for (int stroke = 0; stroke < 4; stroke++)
+            {
+                angler.Hold = stroke % 2 == 0; float t = 0;
+                for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
+                {
+                    Step();
+                    if (turn != 0 || f++ % 3 != 0) continue;
+                    var eyeAt = cam.transform.InverseTransformPoint(Of<Vector3>(angler, "tip"));
+                    float low = 9; for (int i = 0; i < line.Count; i++) low = Mathf.Min(low, line.Points[i].y - line.Ground[i]);
+                    trace.Append($"\n  stroke {stroke} {t:0.00} s swing {line.Swing:0} straight {line.Straight:0.00} pull {line.Tension:0.0} tip from the eye {eyeAt} line {line.Length:0.0} m, lowest over the ground {low:0.00} m");
+                }
+            }
+            if (turn == 0) Debug.Log("RODS fly trace" + trace);
             angler.Hold = false;
             for (int i = 0; i < 300 && !line.Wet; i++) Step();
             var p = line.Fly - player.transform.position;
-            Debug.Log($"RODS fly cast {turn}: line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}, wet {line.Wet}");
+            Debug.Log($"RODS fly cast {turn}: line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}, wet {line.Wet}, said \"{angler.Note}\"");
         }
         // Fights: each kind at its usual weight, 12 seeds, on the lure rod and the float rod, reeled whenever the line is under 7 N.
         foreach (var way in new[] { Tackle.Lure, Tackle.Float })

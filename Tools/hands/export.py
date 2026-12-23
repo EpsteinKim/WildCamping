@@ -1,0 +1,41 @@
+
+import bpy,sys,os,math,numpy as np
+from mathutils import Vector,Matrix
+S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); from rig import *
+OUT=sys.argv[sys.argv.index('--')+1]
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc=bpy.context.scene; R=Rig(S+'/out/rig.npz'); uv=np.load(S+'/out/uv.npy').astype(np.float32)
+def only(*os): bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in os]; bpy.context.view_layer.objects.active=os[0]
+def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def made(name,v,f,uvs):
+    k=bpy.data.meshes.new(name); k.from_pydata([tuple(map(float,x)) for x in v],[],[tuple(map(int,p)) for p in f]); k.uv_layers.new(name='UVMap').data.foreach_set('uv',np.asarray(uvs,np.float32).ravel()); k.polygons.foreach_set('use_smooth',[True]*len(f)); k.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name)); o=bpy.data.objects.new(name,k); sc.collection.objects.link(o); return o
+def weigh(o,W,names):
+    for k,n in enumerate(names):
+        g=o.vertex_groups.new(name=n)
+        for i in np.flatnonzero(W[:,k]>0): g.add([int(i)],float(W[i,k]),'REPLACE')
+def arm(side):
+    m=np.array((side,1.,1.)); flip=lambda f:[tuple(p)[::-1] for p in f] if side<0 else [tuple(p) for p in f]
+    a=bpy.data.objects.new('arm',bpy.data.armatures.new('arm')); sc.collection.objects.link(a); only(a); bpy.ops.object.mode_set(mode='EDIT'); e=a.data.edit_bones
+    def bone(n,h,t,p): b=e.new(n); b.head,b.tail,b.parent=Vector(np.asarray(h,float)*m),Vector(np.asarray(t,float)*m),p; return b
+    J=back(R.J); up=bone('upper',(0,FORE+UPPER,0),(0,FORE,0),None); fo=bone('fore',(0,FORE,0),(0,0,0),up); pa=bone('hand',(0,0,0),J[2,0],fo)
+    for f,n in enumerate(F):
+        l=pa
+        for j in range(3): l=bone(f'{n}_{j+1}',J[f,j],J[f,j+1],l)
+        bone(f'{n}_tip',J[f,3],J[f,3]*1.05-J[f,2]*.05,l).use_deform=False
+    bpy.ops.object.mode_set(mode='OBJECT')
+    v=back(R.v)*m; u=uv.reshape(-1,4,2); skin=made('skin',v,flip(R.polys),(u[:,::-1] if side<0 else u)); weigh(skin,R.W,R.names)
+    skin.shape_key_add(name='Basis')
+    for k,d in R.shapes.items(): s=skin.shape_key_add(name=k); s.data.foreach_set('co',(back(R.v+d)*m).astype(np.float32).ravel()); s.value=0
+    d=np.load(S+'/out/sleeve.npz'); w=d['v'].astype(float); n,r=int(d['sides']),int(d['rings']); rows=w.reshape(r,n,3); ax=rows[:,:].mean(1,keepdims=True)
+    inn=[rows[0]+(ax[0]-rows[0])*np.array((1,0,1))*.03+np.array((0,-.0012,0))]+[rows[k]+(ax[k]-rows[k])*np.array((1,0,1))*.085 for k in (0,1,3,6)]; V=np.concatenate([np.stack(inn[::-1]),rows]); N=len(V)
+    # hem: two pressed edges, a doubled strip between them
+    f=[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(N-1) for j in range(n)]; U=[]
+    for i in range(N-1):
+        y0,y1=V[i,:,1].mean()*9,V[i+1,:,1].mean()*9
+        for j in range(n): U+=[(j/n*3,y0),(j/n*3,y1),((j+1)/n*3,y1),((j+1)/n*3,y0)]
+    U=np.array(U).reshape(-1,4,2); coat=made('sleeve',V.reshape(-1,3)*m,flip(f),(U[:,::-1] if side<0 else U)); only(coat); q=coat.modifiers.new('s','SUBSURF'); q.levels=1; q.uv_smooth='NONE'; bpy.ops.object.modifier_apply(modifier='s'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+    y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); weigh(coat,np.stack([t,1-t],1),['upper','fore'])
+    for o in (skin,coat): o.parent=a; o.modifiers.new('rig','ARMATURE').object=a
+    name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat); bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
+    for o in (skin,coat,a): bpy.data.objects.remove(o)
+arm(1); arm(-1)

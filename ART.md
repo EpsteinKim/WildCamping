@@ -24,3 +24,10 @@ What did not:
 - Light through the skin: HDRP does not shadow it for the sun, fingertips glowed behind rock. Left out.
 - Motion capture for the way back of a cast: true, but the hand leaves the view. Path and pace taken, the end cut short.
 - Unwrapping again without baking every picture again: nails on the wrong place.
+
+## Rods and reels (2026-12-23)
+- **Reel paint is lacquer (metal 0), not metal.** At dusk Day lifts only diffuse light; the first graphite with metal 1 was a black lump at 19 h. Rings and spool lip stay metal.
+- **The bail wire makes a spinning reel.** Turned to the side the angler sees, it gave the outline that no change of the body had given.
+- **Name the photograph's parts before modelling:** wedge-shaped gearbox, rotor as a bell, broad levers at the bail, three finishes. The first round, made without them, was called a blob.
+- **Not passed (five rounds):** float and lure narrowly failed, fly passed. Finish was turned in every round, the rotor arms stayed tubes: shape first.
+- **Look at the check before the asset:** dotted edges, bright water at dusk and white stones came from the check's pictures and cost two rounds.

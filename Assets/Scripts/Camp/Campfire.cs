@@ -301,10 +301,17 @@ public class Campfire : MonoBehaviour
         {
             bool showing = clock < showUntil && candela > 2;
             if (cook.enabled != showing) cook.enabled = showing;
-            cook.intensity = candela * (showMirror ? 0.06f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
+            cook.intensity = candela * (showMirror ? 0.2f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
-            // Small over water, so that it mirrors as a glint and not as a white disc filling the pot.
-            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data)) { shownMirror = showMirror; data.shapeRadius = showMirror ? 0.015f : 0.15f; }
+            // Over water it lights without mirroring (no specular), and a little whiter than the fire, so that by night clear, cloudy and golden
+            // broth and raw and pale steaks are told apart; the flame stays the brightest thing.
+            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data))
+            {
+                shownMirror = showMirror;
+                data.shapeRadius = showMirror ? 0.05f : 0.15f;
+                data.affectSpecular = !showMirror;
+                cook.colorTemperature = showMirror ? 2800 : 1900;
+            }
         }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);

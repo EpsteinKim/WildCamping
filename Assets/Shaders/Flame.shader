@@ -125,7 +125,7 @@ Shader "WildCamping/Flame"
                     light += skin * stride;
                 }
                 // As a photograph set for the surroundings shows it: red-orange where thin, yellow where several folds lie behind each other, never white.
-                float thick = 1 - exp(-light * 26);
+                float thick = saturate(1 - exp(-light * 26)); // a rounding below 0 is no number to pow, and one such pixel blackens the whole picture
                 if (thick < 0.004) discard; // and no mark for the upscaler
                 float3 colour = pow(thick, 0.8) * float3(1, 0.04 + 0.54 * pow(thick, 1.5), 0);
                 // Its brightness hardly follows the eye: always over what it lights, by night without burning out, by day pale.

@@ -715,9 +715,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         var laid = new HashSet<Vector2>();
         var cairns = new List<Vector2>();
-        var dirt = StreamBuilder.StoneSkin("path", "Assets/Art/Ground/path");
-        foreach (var f in StreamBuilder.finish) f();
-        StreamBuilder.finish.Clear();
+        var dirt = Dirt();
         foreach (var (name, at, colour, trodden) in goals)
         {
             var line = Trace(before, at, n);
@@ -769,6 +767,7 @@ public static class PlacesBuilder
             Lods(cairn, 0.4f, 0.1f, 0.004f);
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }
+        log.Write($"| cairns {cairns.Count} ");
         foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
         Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
         var image = new Texture2D(n, n);
@@ -779,21 +778,49 @@ public static class PlacesBuilder
         return log.ToString();
     }
 
-    /// The stream's builder digs its bed once more after the paths were laid: they come to lie on the ground as it is then.
+    /// The paths' material. The ground's own pebbles run on through it, see Path.hlsl.
+    static Material Dirt()
+    {
+        var m = StreamBuilder.Make("path", "WildCamping/Path");
+        foreach (var f in StreamBuilder.finish) f();
+        StreamBuilder.finish.Clear();
+        const string art = "Assets/Art/Ground/";
+        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d") })
+            m.SetTexture(slot, StreamBuilder.Picture(art + file + ".jpg"));
+        m.EnableKeyword("_NORMALMAP");
+        m.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
+        m.SetTexture("_GroundNoise", ground.materialTemplate.GetTexture("_GroundNoise"));
+        return m;
+    }
+
+    /// The stream's builder digs its bed once more and strews gravel after the paths were laid: they come to lie on the ground as it is then, and learn what it is made of.
+    /// Over gravel a path breaks off for a few metres now and then (blue), and only the next cairn leads on.
     internal static void Settle(Terrain terrain)
     {
         ground = terrain;
+        var data = ground.terrainData;
+        var now = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
+        float Gravel(Vector3 p)
+        {
+            float x = (p.x / Landscape.Size + 0.5f) * data.alphamapWidth - 0.5f, z = (p.z / Landscape.Size + 0.5f) * data.alphamapHeight - 0.5f, sum = 0;
+            for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++)
+                foreach (int l in new[] { Pebble, 2, 5 }) sum += now[(int)z + j, (int)x + i, l] * (j == 0 ? 1 - z % 1 : z % 1) * (i == 0 ? 1 - x % 1 : x % 1);
+            return sum;
+        }
         foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")))
         {
             var mesh = path.sharedMesh;
             mesh.vertices = mesh.vertices.Select(v => On(new Vector2(v.x, v.z), path.name == "path" ? 0.03f : 0.12f)).ToArray();
+            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Gravel(v); return new Color(c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f), g, 0, 0); }).ToArray();
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
     }
 
-    /// A strip of trodden earth, 0.8 to 1.2 m wide with frayed edges, along a way whose points lie a metre or so apart, in pieces of 40 m. Where another path lies already it adds none.
+    /// A trodden strip, 0.4 to 1 m wide and frayed beyond (Path.hlsl), along a way whose points lie a metre or so apart, in pieces of 40 m. Where another path lies already it adds none.
+    const int Cairn = 14, CairnsApart = 60;
+
     static void Lay(string name, List<Vector2> way, Material dirt, HashSet<Vector2> laid, HashSet<Vector2Int> bare, List<Vector2> cairns)
     {
         const int across = 7, piece = 40;
@@ -816,16 +843,16 @@ public static class PlacesBuilder
                 for (int i = from; ; i = Mathf.Min(i + every, to))
                 {
                     Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
-                    float half = 0.4f + 0.2f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
+                    float half = 0.2f + 0.3f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
                     float here = Mathf.Clamp01(Mathf.Min(i, way.Count - 1 - i) / 2.5f); // begins and ends in the grass, not with a cut
-                    half *= Mathf.Lerp(0.6f, 1, here);
+                    float gap = i is > 20 and < 200 ? Mathf.Clamp01(3.5f - Mathf.Abs((i - Cairn) % CairnsApart - (CairnsApart - 4))) : 0; // six metres or so before every cairn but the first
                     for (int a = 0; a < across; a++)
                     {
                         float off = (a / (across - 1f) * 2 - 1) * (half + 0.45f), edge = Mathf.Abs(off) - half;
                         var q = p + right * (off + 0.35f * (Mathf.PerlinNoise(p.x / 9 + 71, p.y / 9 + 13) - 0.5f));
                         s.points.Add(On(q, up));
                         s.uvs.Add(q / 1.8f);
-                        s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.46f, Mathf.PerlinNoise(q.x / 2 + 5, q.y / 2 + 9)), a is 0 or across - 1 ? 1 : Mathf.Lerp(1, Mathf.Clamp01(0.45f + edge / 0.8f) * 0.9f, here), 0, 0));
+                        s.colours.Add(new Color(Mathf.Clamp01(0.5f - edge / 0.9f) * Mathf.Lerp(0.4f, 1, here), 0, gap, 0));
                         if (wear && edge < 0.1f) bare.Add(Vector2Int.FloorToInt(q * 2));
                     }
                     rows++;
@@ -841,7 +868,7 @@ public static class PlacesBuilder
         }
         foreach (var p in way) laid.Add(p);
         // A cairn beside the way where it leaves the others, and one further on.
-        for (int i = 14; i < way.Count; i += 90)
+        for (int i = Cairn; i < way.Count; i += CairnsApart)
         {
             var along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[i - 1]).normalized;
             var c = way[i] + new Vector2(along.y, -along.x) * 1.5f;

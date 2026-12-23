@@ -109,7 +109,7 @@ public static class Forest
         var m = Surface(name, picture + (leaf ? "_d.png" : "_d.jpg"), picture + "_n.jpg", leaf);
         // Scans of leaves come out lime in the sun; Tools/make_fir_cards.py gives the far cards the same tint.
         if (leaf) m.SetColor("_BaseColor", picture == "leafy" ? new Color(0.87f, 0.84f, 0.90f) : new Color(0.86f, 0.84f, 0.95f));
-        else m.SetFloat("_NormalScale", 1.6f);
+        else m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
         if (picture == "leafy") m.SetFloat("_Thickness", 0.4f); // thinner than a bough of needles
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
         return m;
@@ -180,6 +180,12 @@ public static class Forest
             m.SetFloat("_MaterialID", normal == null ? 1 : 5); // near needles are translucent: the low sun glows through
             m.SetFloat("_Thickness", 0.6f);
             HDMaterial.SetDiffusionProfile(m, Leaves);
+        }
+        if (name.EndsWith("_bark"))
+        {
+            // Dry bark is dull. HDRP mirrors the sky at grazing angles however rough a thing is, and after sunset the trunks stood white.
+            m.SetFloat("_MaterialID", 4);
+            m.SetColor("_SpecularColor", Color.black);
         }
         // HDRP only derives keywords for its own shaders, so set up as Lit and then swap.
         // The card pictures are toned by Tools/make_fir_cards.py to look like the near trees.

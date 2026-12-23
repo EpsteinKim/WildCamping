@@ -301,20 +301,26 @@ public class Pouch : Chore
             return w.sqrMagnitude > 1e-6f ? w.normalized * (0.01f * wind.z) : Vector2.zero; // the cloud under the top goes slower than the top (some 3 % of the wind): 1 %
         });
         // The small fish of the shore come to the strongest cloud near the walker and mill about over it (Shoal.Gather, looks only).
-        if (Chum.Strongest(eye.position, 40, clock, out var cloudAt, out float strongest) && strongest > 0.3f) Shoal.Gather(cloudAt, Mathf.InverseLerp(0.3f, 1.5f, strongest));
+        bool found = Chum.Strongest(eye.position, 40, clock, out var cloudAt, out float strongest) && strongest > 0.3f;
+        if (found) Shoal.Gather(cloudAt, Mathf.InverseLerp(0.3f, 1.5f, strongest));
         if ((dimple -= dt) > 0) return;
-        dimple = UnityEngine.Random.Range(0.6f, 1.6f);
         rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
-        var near = eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
-        float cloud = Chum.Cloud(near, clock);
+        shoal ??= FindAnyObjectByType<Wildlife>()?.Get<Shoal>();
+        // Where the small fish have really come to the cloud the water says so: the dimples come thicker and a little stronger (Shoal.Here).
+        float come = shoal != null && found ? shoal.Here(cloudAt, 2) : 0;
+        dimple = UnityEngine.Random.Range(0.6f, 1.6f) / (1 + 2 * come);
+        var near = come > 0.2f && UnityEngine.Random.value < come ? cloudAt : eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
+        float cloud = Chum.Cloud(near, clock) * (1 + 1.5f * come);
         if (rings == null || UnityEngine.Random.value > cloud) return;
-        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
+        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f)) * (come > 0.2f ? 0.6f : 1);
         float water = Water(spot);
         if (float.IsNaN(water)) return;
         spot.y = water;
-        rings.Drop(spot, 0.4f, 0.35f);
+        rings.Drop(spot, 0.4f + 0.15f * come, 0.35f + 0.15f * come);
         Wildlife.Say(WildSound.FishDimple, spot, 0.35f);
     }
+
+    Shoal shoal;
 
     void Fold()
     {

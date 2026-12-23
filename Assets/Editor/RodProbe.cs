@@ -90,21 +90,24 @@ public static partial class TackleCheck
         Debug.Log($"RODS fight {way}: after 3 s {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0} N, line {angler.Sim.LineLength:0.0} m");
     });
 
-    /// The fly: back, forward, back, forward, each stroke held till the line is out straight, and the line landing. Every 0.15 s.
+    /// The fly, as filmed: back, wait, forward, wait (a stroke and its wait about 1.1 s, reference-rods.md), from a line already out on the water. Every 0.2 s.
     public static void RodFly() => Run("rods-fly", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
         angler.TakeUp(Tackle.Fly, true);
         for (int i = 0; i < 150; i++) Step();
-        var (sideAt, lookAt) = SideOf(0.2f);
         var line = Of<FlyLine>(angler, "cast");
-        int stroke = 0; float held = 0;
+        // First the line out: two false casts and a delivery, not drawn.
+        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+        angler.Hold = false;
+        for (int i = 0; i < 180; i++) Step();
+        var (sideAt, lookAt) = SideOf(0.2f);
+        float held = 0;
         angler.Hold = true;
-        Pair("fly-cast", 0.15f, () =>
+        Pair("fly-cast", 0.2f, () =>
         {
-            held += 1 / 60f;
-            if (stroke < 3 && held > 0.45f && (line.Straight > 0.8f || held > 1.7f)) { stroke++; held = 0; angler.Hold = stroke % 2 == 0; }
+            if ((held += 1 / 60f) > 1.1f) { held = 0; angler.Hold = !angler.Hold; }
             Step();
         }, sideAt, lookAt);
         angler.Hold = false;

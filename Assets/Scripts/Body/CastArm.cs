@@ -7,7 +7,10 @@ public class CastArm
 {
     // Right, up, ahead. Back: by how far the rod is drawn, in quarters. Over: the same on the way forward, in which the hand stays high.
     static readonly Vector3[] back = { default, new(0.07f, 0.04f, 0.02f), new(0.13f, 0.1f, 0), new(0.14f, 0.18f, -0.04f), new(0.1f, 0.25f, -0.1f) };
-    static readonly Vector3[] over = { new(0.06f, 0.33f, 0.04f), new(0.08f, 0.34f, 0.02f), new(0.09f, 0.32f, -0.03f), new(0.1f, 0.29f, -0.07f), new(0.1f, 0.25f, -0.1f) };
+    // Through to the end of the throw the hand comes forward and down to the shoulder's height, reaching after the lure, the elbow under it in
+    // front of the ribs: kept up at 0.33 (the capture's head height) the elbow stood over the hand and the sleeve lay across the corner of the
+    // view for half a second (Logs/tackle-edit/04-rods-throw).
+    static readonly Vector3[] over = { new(0.03f, 0.12f, 0.07f), new(0.06f, 0.17f, 0.04f), new(0.09f, 0.23f, -0.02f), new(0.1f, 0.26f, -0.07f), new(0.1f, 0.25f, -0.1f) };
     /// Seconds from the throw until the hand is down again.
     const float Settles = 1.1f, Blend = 0.07f;
     float since = 9;

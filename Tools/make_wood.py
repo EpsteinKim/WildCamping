@@ -135,7 +135,9 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)), q[:, 2] / 1.5], 1)
     swell = 1.45 * thick(1.6)
     def root(q):
-        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces."""
+        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces. Its broken stubs, thinned to flat shards, are pressed into knots."""
+        o = q - at(q[2]); far = np.hypot(o[0], o[1]); knot = 1.22 * thick(q[2])
+        if q[2] > 1.4 and far > knot: return at(q[2]) + o * (knot + .06 * min(.3, far - knot)) / far
         return q - UP * 2 * max(0, np.hypot(*(q - at(max(.3, q[2])))[:2]) - swell) if q[2] < 1.2 else q
     for m, want in zip(lods, (1800, 600, 130, 80)): fewer(m, points, faces, want, around, root)
     h = bare; turn = U(0, 6); count = 0; boughs = []
@@ -171,12 +173,24 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
                 if level < 2 or i % 3 == 0:
                     q = U(.45, .62); p = path(q); w = l * ratio(tile) * (.72 if level < 2 else 1.1); hang(m, s, c, p - side * w / 2, p + side * w / 2, p, deep * .9, fold, crown, dice[1], 2)
         if l > 1.3 and h < 5: lods[0].tube([path(q) - UP * .012 for q in (0, .10, .22, .36)], [.009 + .006 * l, .007 + .004 * l, .005 + .002 * l, .003], 4, .85)  # thicker or longer ones stood under the needles like an umbrella's ribs
-    # Dead wood under the crown, as it stands on the model.
-    if bare > 1:
-        for level, (some, want) in enumerate(((len(dry), 2400), (14, 420))):
-            c, f, n = [], [], 0
-            for p, g in dry[:some]: c.append(p); f += [[i + n for i in q] for q in g]; n += len(p)
-            fewer(lods[level], np.concatenate(c), f, want, lambda q: np.stack([q[:, 2] - q[0, 2], np.hypot(q[:, 0], q[:, 1])], 1) / .8)
+    # Dead wood under the crown, where it stands on the model: thinned, the model's own branches were flat straps without a twig.
+    def rod(m, pts, radii, sides):
+        k = len(m.uv); m.tube(pts, radii, sides, .85); u0 = U(0, 1)
+        for i in range(k, len(m.uv)): c = (i - k) % (sides + 1); m.uv[i] = (u0 + .2 * min(c, sides - c) / sides, m.uv[i][1])  # a strip of the bark, there and back: no seam
+    for nth, (c, _) in enumerate(dry if bare > 1 else ()):
+        far = np.hypot(*(c - np.array([at(z) for z in c[:, 2]])).T[:2]); foot, tip = c[far.argmin()], c[far.argmax()]; way = unit((tip - foot) * V(1, 1, 0)); side = V(-way[1], way[0], 0)
+        r = thick(foot[2]); l = max(.25, far.max() - r); foot = at(foot[2]) + way * r * .8; thin = .004 + .006 * min(l, 1.4); knots = (0, min(.3, (.2 * r + .06) / l), .42, .72, 1)  # the second knot: just outside the bark, where the swollen foot ends
+        bent = lambda q: c[np.abs(far - far.min() - q * np.ptp(far)).argsort()[:6]].mean(0)
+        line = [foot + (tip - foot) * q + (((bent(q) - foot - (tip - foot) * q) * .5 + side * U(-.02, .02) * l) if .4 < q < 1 else 0) for q in knots]
+        on = lambda q: V(*[np.interp(q, knots, [p[x] for p in line]) for x in range(3)])
+        twigs = [(U(.22, .92), (1, -1)[k % 2], U(.7, 1.1), U(.16, .34)) for k in range(4)]
+        for level in (0, 1) if nth < 14 else (0,):
+            if level == 0: rod(lods[0], line, [thin * 3.2, thin * 1.15, thin * .85, thin * .6, .0015], 4)
+            else: rod(lods[1], line[::2], [thin * 1.5, thin, .002], 3)
+            for q, hand, a, long in twigs[:(4, 2)[level]]:
+                w = l * long * (1.2 - .6 * q); p = on(q); end = p + (way * math.cos(a) + side * hand * math.sin(a)) * w - UP * w * .18
+                if level == 0: rod(lods[0], [p, (p + end) / 2 + UP * .04 * w, end], [.0032, .0022, .0009], 3)
+                else: rod(lods[1], [p, end], [.003, .001], 3)
     top = at(high - .75)
     for level, m in enumerate(lods):
         for k in range(2 if level < 2 else 1):

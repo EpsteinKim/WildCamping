@@ -33,7 +33,7 @@ public static class TreeCheck
     }
 
     /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
-    /// "name hour larch 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
+    /// "name hour larch 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
     public static void Eyes()
     {
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
@@ -72,8 +72,15 @@ public static class TreeCheck
         foreach (var shot in lines.Where(l => l[0] != '+').Take(5))
         {
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-            var n = w.Skip(1).Where(t => t != "larch").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            if (n.Length == 3)
+            var n = w.Skip(1).Where(t => t != "larch" && t != "fire").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            if (w[2] == "fire")
+            {
+                var fire = Object.FindAnyObjectByType<Campfire>();
+                if (!fire.Sim.Lit) { fire.Begin(); fire.Light(); for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f); }
+                var from = fire.transform.position - Quaternion.Euler(0, n[1], 0) * Vector3.forward * n[2] + Vector3.up * 1.65f;
+                cam.transform.SetPositionAndRotation(from, Quaternion.Euler(8, n[1], 0));
+            }
+            else if (n.Length == 3)
             {
                 var to = line[(int)n[1]].position;
                 var from = to + Vector3.ProjectOnPlane(new Vector3(1036, 0, 52) - to, Vector3.up).normalized * n[2];

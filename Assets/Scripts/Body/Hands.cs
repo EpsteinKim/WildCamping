@@ -210,7 +210,13 @@ public class Hands : MonoBehaviour
         to.Fingers(to, other, t);
     }
 
-    static void Open(HandPose to, float open) { for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] -= open * (j == 0 ? 12 : 22); }
+    /// Fingers open to reach or let go, but no further than a hand at ease: straight ones look stiff.
+    static void Open(HandPose to, float open)
+    {
+        for (int f = 0; f < 5; f++)
+            for (int j = 0; j < 3; j++)
+                to.Bend[f, j] = Mathf.Max(to.Bend[f, j] - open * (j == 0 ? 12 : 22), Mathf.Min(to.Bend[f, j], HandShape.Loose(f, j, 0.35f)));
+    }
 
     static readonly float[] onLineFinger = { 42, 50, 25 };
 

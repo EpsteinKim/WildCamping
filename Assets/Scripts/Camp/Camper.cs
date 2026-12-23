@@ -202,7 +202,7 @@ public class Camper : MonoBehaviour
         if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
-            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 마른 잔가지가 없어 금방 꺼질지 모릅니다" : "장작이 없습니다. 장작더미에서 가져오세요",
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : "장작이 없습니다. 장작더미에서 가져오세요",
             CampSpot.Kind.Fire when bag.Count > 0 => "E  물고기 굽기",
             CampSpot.Kind.Wood => Pile() ? "E  장작 들기" : "",
             CampSpot.Kind.Seat => "E  앉기",

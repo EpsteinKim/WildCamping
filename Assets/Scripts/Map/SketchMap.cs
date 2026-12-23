@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -17,24 +19,31 @@ public class SketchMap : MonoBehaviour
 
     static readonly List<Landmark> landmarks = new();
 
-    // The spread: metres to a dot, and the corner of the land it begins at, so that the fold runs through the empty middle of the lake.
-    const float Scale = 2.1f, West = -300 - LastPage.Wide * Scale, South = -990, Margin = 46;
+    /// Metres to a dot and the land at the lower left corner of the spread, worked out from the places themselves when the world is built (Survey); and all of the land in faint strokes, packed.
+    public float dot = 2.1f;
+    public Vector2 corner = new(-2450, -990);
+    public TextAsset faint;
+    static float Scale = 2.1f, West, South;
+    const float Margin = 46;
     const int W = LastPage.Wide * 2, H = LastPage.High;
     /// The page in dots, a place on it (y upwards), and back to the land.
     public static readonly Vector2 Size = new(W, H);
     public static Vector2 Dot(Vector3 at) => Dot(at.x, at.z);
-    public static Vector3 Land(Vector2 dot) => new(West + dot.x * Scale, 0, South + dot.y * Scale);
+    public static Vector3 At(Vector2 dot) => new(West + dot.x * Scale, 0, South + dot.y * Scale);
 
     static SketchMap self;
     /// Where a place with this name is, or null.
     public static Vector3? Where(string name) => landmarks.FindIndex(l => l.name == name) is var i and >= 0 ? landmarks[i].at : null;
     /// The places that have been seen or visited.
-    public static IEnumerable<string> Known => self ? self.Chart.Places.Select(p => p.name) : Enumerable.Empty<string>();
+    public static List<Chart.Noted> Known => self ? self.Chart.Places : None;
+    static readonly List<Chart.Noted> None = new();
+    /// Where on the page the key to its signs stands, x and y of the lower left corner; the emptiest corner, chosen by Compose.
+    public static Rect Key { get; private set; }
 
     const float Around = 130, First = 220, Look = 4, Beat = 0.5f; // metres of land seen around the way and at the start, seconds of looking, seconds between two glances
 
     readonly Dictionary<string, float> looked = new();
-    readonly Queue<int> undrawn = new(), coast = new(); // coast: squares where only the faint line of the water is still to be drawn
+    readonly Queue<int> undrawn = new();
     readonly List<int> fresh = new(), near = new();
     readonly Pencil land = new(W, H), page = new(W, H);
     Texture2D shown;
@@ -62,8 +71,7 @@ public class SketchMap : MonoBehaviour
             Chart.Restore(k);
             looked.Clear();
             undrawn.Clear();
-            Array.Clear(land.Sheet, 0, land.Sheet.Length);
-            Coast();
+            Bare();
             foreach (int cell in Chart.Land) undrawn.Enqueue(cell);
         });
     }
@@ -71,6 +79,7 @@ public class SketchMap : MonoBehaviour
     public void Begin()
     {
         self = this;
+        (Scale, West, South) = (dot, corner.x, corner.y);
         data = ground.terrainData;
         eye = GetComponentInChildren<Camera>().transform;
         var (names, marks, seen) = (new[] { "야영지", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽", "정상" }, new[] { Marks.Tent, Marks.Drowned, Marks.BentTree, Marks.Pond, Marks.Hut, Marks.Wall, Marks.Cairn }, new[] { 0, 900, 1500, 0, 2500, 0, 4000f });
@@ -81,32 +90,35 @@ public class SketchMap : MonoBehaviour
         }
         Place("폭포", new Vector3(Brook.Foot.x + Brook.Face.x * 3, Brook.Lip - 4, Brook.Foot.y + Brook.Face.y * 3), Marks.Falls, 45, 1600);
         Place("섬", On(Island.Centre) + Vector3.up * 4, Marks.Island, 28, 900);
-        Coast();
+        Bare();
     }
 
-    /// The lake and the brook are on the page from the start, faintly, as one knows them by hearsay: without them a goal far off would lie on white paper.
-    void Coast()
+    /// When the world is built: which land the pages show, and all of it as one knows a country by hearsay, for `faint`. Without that a goal far off would lie on white paper.
+    public byte[] Survey()
     {
-        coast.Clear();
-        for (int cell = 0; cell < Chart.Side * Chart.Side; cell++)
-            if (Inside(Dot((cell % Chart.Side + 0.5f) * Chart.Cell - Chart.Half, (cell / Chart.Side + 0.5f) * Chart.Cell - Chart.Half))) coast.Enqueue(cell);
+        faint = null;
+        Begin();
+        var places = landmarks.Select(l => new Vector2(l.at.x, l.at.z)).Append(Tarn.Centre).Append(Basins.Main.At).Append(Brook.Mouth).ToList(); // the tarn and the springs tell of themselves only in play
+        (dot, corner) = Spread.Of(places, LastPage.Wide, H);
+        Begin();
+        for (int cell = 0; cell < Chart.Side * Chart.Side; cell++) Draw(cell);
+        var all = (byte[])land.Sheet.Clone();
+        Array.Clear(land.Sheet, 0, land.Sheet.Length);
+        // The shore and the brook stand out from the woods and slopes: by them one finds one's way.
+        for (int cell = 0; cell < Chart.Side * Chart.Side; cell++) Draw(cell, true);
+        for (int i = 0; i < all.Length; i++) land.Sheet[i] = (byte)Mathf.Max(all[i] * 0.24f, land.Sheet[i] * 0.55f);
+        using var packed = new MemoryStream();
+        using (var deflate = new DeflateStream(packed, System.IO.Compression.CompressionLevel.Optimal, true)) deflate.Write(land.Sheet, 0, land.Sheet.Length);
+        return packed.ToArray();
     }
 
-    void DrawCoast(int cell)
+    /// The page before anything is known.
+    void Bare()
     {
-        float x = cell % Chart.Side * Chart.Cell - Chart.Half, z = cell / Chart.Side * Chart.Cell - Chart.Half;
-        float a = Height(x, z), b = Height(x + Chart.Cell, z), c = Height(x + Chart.Cell, z + Chart.Cell), d = Height(x, z + Chart.Cell);
-        Span<Vector2> cut = stackalloc Vector2[4];
-        int n = 0;
-        if (a < 0 != b < 0) cut[n++] = Dot(x + Chart.Cell * a / (a - b), z);
-        if (b < 0 != c < 0) cut[n++] = Dot(x + Chart.Cell, z + Chart.Cell * b / (b - c));
-        if (c < 0 != d < 0) cut[n++] = Dot(x + Chart.Cell * d / (d - c), z + Chart.Cell);
-        if (d < 0 != a < 0) cut[n++] = Dot(x, z + Chart.Cell * a / (a - d));
-        for (int i = 0; i + 1 < n; i += 2) land.Line(Shake(cut[i], 3, 7), Shake(cut[i + 1], 3, 7), 1.6f, 0.3f);
-        foreach (var run in new[] { Brook.Up, Brook.Down })
-            for (int i = 0; i + 10 < run.Length; i += 10)
-                if (run[i].at.x >= x && run[i].at.x < x + Chart.Cell && run[i].at.y >= z && run[i].at.y < z + Chart.Cell)
-                    land.Line(Shake(Dot(run[i].at.x, run[i].at.y), 3, 5), Shake(Dot(run[i + 10].at.x, run[i + 10].at.y), 3, 5), 1.6f, 0.3f);
+        Array.Clear(land.Sheet, 0, land.Sheet.Length);
+        if (!faint) return;
+        using var strokes = new DeflateStream(new MemoryStream(faint.bytes), CompressionMode.Decompress);
+        for (int at = 0, n; at < land.Sheet.Length && (n = strokes.Read(land.Sheet, at, land.Sheet.Length - at)) > 0;) at += n;
     }
 
     Vector3 On(Vector2 p) => new(p.x, Height(p.x, p.y), p.y);
@@ -119,7 +131,6 @@ public class SketchMap : MonoBehaviour
         // A few squares at a time, so that opening the book costs little.
         double until = Time.realtimeSinceStartupAsDouble + 0.0006;
         while (undrawn.Count > 0 && Time.realtimeSinceStartupAsDouble < until) Draw(undrawn.Dequeue());
-        while (coast.Count > 0 && Time.realtimeSinceStartupAsDouble < until) DrawCoast(coast.Dequeue());
     }
 
     void Learn(Vector3 at, float reach)
@@ -175,7 +186,7 @@ public class SketchMap : MonoBehaviour
 
     public static bool Inside(Vector2 p) => p.x > Margin && p.x < W - Margin && p.y > Margin && p.y < H - Margin;
 
-    void Draw(int cell)
+    void Draw(int cell, bool water = false)
     {
         const float part = Chart.Cell / 4;
         float x0 = cell % Chart.Side * Chart.Cell - Chart.Half, z0 = cell / Chart.Side * Chart.Cell - Chart.Half;
@@ -211,6 +222,22 @@ public class SketchMap : MonoBehaviour
             if (Mathf.PerlinNoise(x / 60 + 5, z / 60) > 0.5f) Edge(-13, 1.1f, 0.22f, 6, 3);
         }
 
+        if (!water) Country(cell, x0, z0, middle);
+
+        foreach (var run in new[] { Brook.Up, Brook.Down })
+            for (int i = 0; i + 10 < run.Length; i += 10)
+            {
+                var p = run[i].at;
+                if (p.x < x0 || p.x >= x0 + Chart.Cell || p.y < z0 || p.y >= z0 + Chart.Cell) continue;
+                Vector2 a = Dot(p.x, p.y), b = Dot(run[i + 10].at.x, run[i + 10].at.y), off = new Vector2(-(b - a).y, (b - a).x).normalized * 1.9f;
+                land.Line(Shake(a + off, 3, 5), Shake(b + off, 3, 5), 1.5f, 0.75f);
+                land.Line(Shake(a - off, 3, 5), Shake(b - off, 3, 5), 1.2f, 0.5f);
+            }
+    }
+
+    /// Slopes and woods.
+    void Country(int cell, float x0, float z0, Vector2 middle)
+    {
         var mid = new Vector3(x0 + Chart.Cell / 2, 0, z0 + Chart.Cell / 2);
         woods ??= FindAnyObjectByType<Wildlife>()?.Woods ?? new Thicket(ground);
         woods.Near(mid, Chart.Cell * 0.56f, near);
@@ -242,16 +269,6 @@ public class SketchMap : MonoBehaviour
             float s = 0.8f + 0.5f * Pencil.Roll(cell, 53);
             land.Draw("0,-1 0,14;-1,12 -4,8;1,12 4,8;-1,8 -5,3;1,8 5,3", foot, 0.6f, s);
         }
-
-        foreach (var run in new[] { Brook.Up, Brook.Down })
-            for (int i = 0; i + 10 < run.Length; i += 10)
-            {
-                var p = run[i].at;
-                if (p.x < x0 || p.x >= x0 + Chart.Cell || p.y < z0 || p.y >= z0 + Chart.Cell) continue;
-                Vector2 a = Dot(p.x, p.y), b = Dot(run[i + 10].at.x, run[i + 10].at.y), off = new Vector2(-(b - a).y, (b - a).x).normalized * 1.9f;
-                land.Line(Shake(a + off, 3, 5), Shake(b + off, 3, 5), 1.5f, 0.75f);
-                land.Line(Shake(a - off, 3, 5), Shake(b - off, 3, 5), 1.2f, 0.5f);
-            }
     }
 
     /// The whole map, filled in up to now, on a spread of the notebook.
@@ -296,7 +313,6 @@ public class SketchMap : MonoBehaviour
     public List<(string name, string note, Rect at)> Compose()
     {
         while (undrawn.Count > 0) Draw(undrawn.Dequeue());
-        while (coast.Count > 0) DrawCoast(coast.Dequeue());
         land.Sheet.CopyTo(page.Sheet, 0);
 
         float gone = 0;
@@ -326,10 +342,22 @@ public class SketchMap : MonoBehaviour
         // Beside each drawing its words, where nothing else is and the fold does not run through them. Three rounds, so that the first placed make room for the last.
         var labels = marks.Where(m => m.noted.visited).Select(m =>
         {
-            string note = m.noted.words ?? "", fish = Diary.At(m.noted.name, Angler.Catches);
+            string note = m.noted.words ?? "";
+            if (m.noted.name == "야영지") note = "낚싯대 받침" + (Moored(m.box.center) ? ", 배" : "") + (note == "" ? "" : "\n" + note);
+            string fish = Diary.At(m.noted.name, Angler.Catches);
             if (fish != null) note += (note == "" ? "" : "\n") + fish;
             return (m.noted.name, note, m.box);
         }).ToList();
+        // The key goes to the corner that is asked for least; the upper left has the heading.
+        float Asked(Rect r) => marks.Sum(m => m.box.Overlaps(new Rect(r.x - 160, r.y - 60, r.width + 320, r.height + 120)) ? 1 : 0) + (Away is { } goal && r.Contains(goal) ? 4 : 0);
+        Key = new[] { new Rect(W - KeyWide - 70, 70, KeyWide, KeyHigh), new Rect(70, 70, KeyWide, KeyHigh), new Rect(W - KeyWide - 70, H - KeyHigh - 70, KeyWide, KeyHigh) }.OrderBy(Asked).First();
+        page.Rub(Key, 0.15f);
+        // The red words of the guide keep their room as well.
+        var red = new List<Rect>();
+        if (TryGetComponent<Guide>(out var pencil))
+            foreach (var (_, at, size, said, _) in pencil.OnMap())
+                if (said != null && !Key.Contains(at)) red.Add(new Rect(at.x - size / 2, at.y - 30, size * 1.1f + 6 + Length(said) * Guide.Letters(size), 60));
+        foreach (var r in red) page.Rub(new Rect(r.x + r.height, r.y, r.width - r.height, r.height), 0.15f);
         var places = new Rect[labels.Count];
         var notes = new string[labels.Count];
         for (int round = 0; round < 3; round++)
@@ -350,6 +378,8 @@ public class SketchMap : MonoBehaviour
                     var at = new Rect(k % 16 < 8 ? c.x + 32 : c.x - 32 - wide, y, wide, high);
                     float bad = k * 0.01f + (k < 16 ? 0 : 4000);
                     for (int j = 0; j < places.Length; j++) if (j != i) bad += Shared(at, places[j]) * 20;
+                    bad += Shared(at, Key) * 20;
+                    foreach (var r in red) bad += Shared(at, r) * 20;
                     foreach (var m in marks) bad += Shared(at, m.box) * 20 + (m.box != box && Off(at, m.box.center) < Off(at, c) + 30 ? 3000 : 0); // nearer to another drawing it would name that one
                     for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
                     if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
@@ -371,6 +401,11 @@ public class SketchMap : MonoBehaviour
         shown.Apply(false);
         return words;
     }
+
+    public const float KeyWide = 520, KeyHigh = 290;
+    Vector2? Away => TryGetComponent<Guide>(out var guide) && guide.GoalAt is { } at ? Dot(at) : null;
+    /// The boat lies where the camp is drawn already.
+    bool Moored(Vector2 camp) => TryGetComponent<Guide>(out var guide) && guide.Where(Goals.Boat) is { } at && (Dot(at) - camp).magnitude < Guide.Together;
 
     static float Length(string text) => text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f);
     static float Off(Rect a, Vector2 p) => new Vector2(Mathf.Max(0, a.xMin - p.x, p.x - a.xMax), Mathf.Max(0, a.yMin - p.y, p.y - a.yMax)).magnitude;

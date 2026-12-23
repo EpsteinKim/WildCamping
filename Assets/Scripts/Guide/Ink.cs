@@ -5,7 +5,7 @@ using UnityEngine;
 /// Words and small marks on the screen, in pixels from the upper left, for OnGUI's repaint and for pictures of the editor checks alike: Begin, then draw, then End.
 public static class Ink
 {
-    public enum Icon { Back, Diamond, Arrow, Tick, Ring, Cross }
+    public enum Icon { Back, Diamond, Arrow, Tick, Ring, Cross, Dash }
 
     /// Set by the Guide, whose reference keeps the shader in the build. Without it words stand alone.
     public static Shader Paint;
@@ -15,7 +15,8 @@ public static class Ink
     class Words { public readonly List<UIVertex> corners = new(); public float wide; }
 
     static readonly Dictionary<(string, int), Words> known = new();
-    static readonly Texture2D[] icons = new Texture2D[6];
+    static readonly Texture2D[] icons = new Texture2D[7];
+    static readonly TextGenerator gen = new();
     static Font font;
     static Material paint;
     static float edge;
@@ -46,8 +47,7 @@ public static class Ink
     static Words Of(string text, int size)
     {
         if (known.TryGetValue((text, size), out var w)) return w;
-        if (known.Count > 200) known.Clear(); // distances change with every step
-        var gen = new TextGenerator();
+        if (known.Count > 600) known.Clear();
         gen.Populate(text, new TextGenerationSettings
         {
             font = Hand, fontSize = size, lineSpacing = 1, scaleFactor = 1, color = Color.white, textAnchor = TextAnchor.MiddleLeft, generationExtents = new Vector2(4000, 200), pivot = new Vector2(0, 0.5f),
@@ -149,6 +149,7 @@ public static class Ink
                     Icon.Tick => Mathf.Min(Line(p, new(-0.7f, 0), new(-0.2f, -0.55f)), Line(p, new(-0.2f, -0.55f), new(0.75f, 0.6f))) - 0.13f,
                     Icon.Ring => Mathf.Abs(p.magnitude - 0.74f) - 0.12f,
                     Icon.Cross => Mathf.Min(Line(p, new(-0.6f, -0.6f), new(0.6f, 0.6f)), Line(p, new(-0.6f, 0.6f), new(0.6f, -0.6f))) - 0.14f,
+                    Icon.Dash => Line(p, new(0, -0.6f), new(0, 0.6f)) - 0.16f,
                     _ => 0,
                 };
                 float a = icon == Icon.Back ? Mathf.SmoothStep(1, 0, p.magnitude) : Mathf.Clamp01(0.5f - far * n / 2);

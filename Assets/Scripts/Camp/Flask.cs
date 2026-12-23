@@ -131,8 +131,8 @@ public class Flask : Chore
     void Open(CampSpot spot)
     {
         if (CanFill(spot)) { Go(Act.Fill); flaskHeld = Raise(flask, new Vector3(0.3f, -0.8f, 0.3f)); return; }
-        if (!own.mine) { Hint.Say("보온병은 야영지에 있습니다"); return; }
-        if (own.cups == 0) { Hint.Say("보온병이 비었습니다. 끓인 물이나 차를 담아 오세요"); return; }
+        if (!own.mine) { Hint.Say("보온병은 야영지에 있습니다. 보온병을 보고 E로 챙기세요"); return; }
+        if (own.cups == 0) { Hint.Say("보온병이 비었습니다. 모닥불의 끓는 냄비 앞에서 T로 담으세요"); return; }
         Go(Act.Pour);
         flaskHeld = Raise(flask, new Vector3(0.3f, -0.8f, 0.3f));
         cupHeld = Raise(cup, new Vector3(-0.25f, -0.7f, 0.3f));

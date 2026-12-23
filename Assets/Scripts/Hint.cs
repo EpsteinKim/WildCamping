@@ -9,6 +9,7 @@ public class Hint : MonoBehaviour
     string note = "", offer = "", lesson = "";
     float noteAge = 99, offerAge = 99, shown, lessonAge = 99, lessonLife;
     GUIStyle style;
+    readonly GUIContent measured = new();
 
     const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving, how far apart two come that answer nothing the player did
     static float busyUntil, free; // free: a clock that stands still while the hands are full, so that no fight uses up the wait
@@ -70,6 +71,8 @@ public class Hint : MonoBehaviour
 
     public static void Register() => Save.Part("hints", () => told, list => { told = list ?? new(); waiting.Clear(); });
 
+    void Awake() => useGUILayout = false; // nothing here is laid out: half the calls and none of their garbage
+
     void Update()
     {
         if (Time.timeScale == 0) return;
@@ -104,8 +107,9 @@ public class Hint : MonoBehaviour
     void Line(string text, float alpha, float height)
     {
         if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
+        measured.text = text;
         Ink.Begin(Screen.width, Screen.height);
-        Ink.Back(new Vector2(Screen.width / 2f, Screen.height * (height + 0.03f)), Mathf.Min(style.CalcSize(new GUIContent(text)).x, Screen.width * 0.98f), style.fontSize * 1.6f, alpha * 0.55f);
+        Ink.Back(new Vector2(Screen.width / 2f, Screen.height * (height + 0.03f)), Mathf.Min(style.CalcSize(measured).x, Screen.width * 0.98f), style.fontSize * 1.6f, alpha * 0.55f);
         Ink.End();
         var at = new Rect(0, Screen.height * height, Screen.width, Screen.height * 0.06f);
         // Dark on every side, so the thin strokes hold on sunlit pebbles too.

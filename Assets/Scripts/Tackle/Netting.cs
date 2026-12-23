@@ -64,7 +64,7 @@ public partial class Angler
         if (netted)
         {
             float was = netUp;
-            netUp = Mathf.MoveTowards(netUp, 1, dt / (Big ? 1.9f : 1.1f));
+            netUp = Mathf.MoveTowards(netUp, 1, dt / (Big ? 1.9f : 1.1f) * (netHip > 0 ? 0.3f : 1)); // hardly up before the hand is back from the reel, or the net rises by itself
             if (was < 0.15f && netUp >= 0.15f) Did?.Invoke(TackleSound.Netted, net.position); // the weight of the fish comes out of the water
             if (life && netUp > 0.15f && netUp < Taken && Random.value < dt * 14) life.Get<Rings>().Drip(netBag.TransformPoint(Random.insideUnitCircle.x * 0.15f, -0.43f * netBag.localScale.y, Random.insideUnitCircle.y * 0.15f));
         }

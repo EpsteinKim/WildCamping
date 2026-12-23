@@ -164,7 +164,7 @@ public class Hands : MonoBehaviour
         // fingers open on the way and close last.
         var goal = eye.InverseTransformPoint(made.Wrist);
         float way = Vector3.Distance(from.Wrist, goal);
-        crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (angler.Sim.Fish == FishState.Hooked || angler.Casting || job == Job.Fit ? 0.6f : 1)));
+        crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (angler.Sim.Fish == FishState.Hooked || angler.Casting || job is Job.Fit or Job.Net ? 0.6f : 1)));
         float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
         if (job is Job.Free or Job.Rest) (late, open) = (t, 0); // sinks at ease, reaching for nothing
         bool toKnob = fromButt && job == Job.Crank;

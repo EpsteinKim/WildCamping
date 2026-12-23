@@ -186,6 +186,19 @@ public static class HandsCheck
     /// The hand with a spinning rod from the player's eye and close by. A row each: waiting at noon and at dusk, drawn back, the frame of the throw, winding a lure at noon and at dusk, a fish held.
     static void Seat() => Run(() => { SeatRows(Tackle.Float); });
     static void SeatLure() => Run(() => { Take(Tackle.Lure); SeatRows(Tackle.Lure); });
+    static void SeatFly() => Run(() => { Take(Tackle.Fly); SeatRows(Tackle.Fly); });
+    /// Four fish in the hands and the net from the winding to the lift, as the player sees them.
+    static void SeatFish() => Run(() =>
+    {
+        (Wide, High, Columns) = (1280, 720, 2);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        foreach (var (kind, kg) in new[] { ("붕어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) })
+        {
+            Land(kind, kg); Step(3); Seen(Eyes); Near(angler.Cradle, null, 34); Step(6);
+        }
+        Sheet("seat-fish");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
     static void SeatRows(Tackle way)
     {
         (Wide, High, Columns) = (1280, 720, 2);
@@ -199,6 +212,7 @@ public static class HandsCheck
         angler.Hold = false; Step(2 * Dt); Look();
         Step(4);
         if (way == Tackle.Lure) { angler.Reel = true; Step(1.5f); Look(); Hour(19.4f); Look(); Hour(8); Look(); Hour(12); angler.Reel = false; }
+        if (way == Tackle.Fly) { angler.Reel = true; foreach (float wait in new[] { 1.2f, 0.25f, 0.25f }) { Step(wait); Look(); } angler.Reel = false; }
         Hooked(2.8f, 9);
         Set(angler, "swingSpeed", 420f); Step(1.5f); angler.Reel = true; Step(1); Look(); angler.Reel = false;
         Sheet("seat-" + way.ToString().ToLower());

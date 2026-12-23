@@ -49,7 +49,7 @@ full={n:round(float(sum(P[n][1][:2])),1) for n in FN}; print('CLOSED AT',full)
 o=dict(np.load(S+'/out/rig0.npz')); o['v']=o['v']+base
 for a,n in enumerate(F): q=d*share[:,a,None]; q[np.linalg.norm(q,axis=1)<2e-5]=0; o[f'S_{n}_0']=q
 q=d*(.55*mid)[:,None]; q[np.linalg.norm(q,axis=1)<2e-5]=0; o['S_wrist_3']=q; print('WRIST bent back by',round(float(np.degrees(x[7])),1),'THUMB aim',P['thumb'][0].round(2).tolist(),P['thumb'][1:])
-np.savez(S+'/out/rig.npz',**o)
+stiff(o); np.savez(S+'/out/rig.npz',**o)
 import view,bpy
 sc=view.scene(700,24,.5); b=view.mat('b',(.5,.47,.45),.5); mid=back(np.array((.005,-.02,.05))); I=lambda q:(q-W0-x[3:6])@T/k
 for nm,q,f in (('old',I(p),P0),('new',I(p+u),P0),('scan',I(v),t)):

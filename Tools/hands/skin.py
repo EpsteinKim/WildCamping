@@ -3,6 +3,7 @@ S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); from ri
 SIZE=int(os.environ.get('SIZE','2048')); T0=time.time()
 def log(*a): print('T4',round(time.time()-T0,1),*a,flush=True)
 D=np.load(S+f'/out/bakes{SIZE}.npz'); pos,on,tn,scn,thick,hit=(D[k] for k in ('pos','on','tn','scn','thick','hit')); nail={k:(np.array(a),np.array(b)) for k,(a,b) in json.load(open(S+'/out/nail.json')).items()}
+hit=hit&(np.abs(np.linalg.norm(on,axis=-1)-1)<.04)  # at the edge of an island the bake's margin mixes in black: dark dots round the finger ends
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def box1(a,r):
     r=max(1,int(r))

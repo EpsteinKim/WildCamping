@@ -66,7 +66,7 @@ public class Camper : MonoBehaviour
     Flask flask;
     readonly RaycastHit[] hits = new RaycastHit[8];
     Transform eye, log, stick, fish, bones, stickEnd;
-    HandHold onLog, onStick;
+    HandHold onLog, underLog, onStick;
     Walker walker;
     Angler angler;
     CharacterController body;
@@ -229,7 +229,7 @@ public class Camper : MonoBehaviour
         else if (kind == CampSpot.Kind.Fire && !fire.Sim.Lit)
         {
             if (fire.Sim.Kindling < 0.5f && pouch && pouch.Spend(Food.Twigs)) fire.Sim.Lay();
-            fire.Light();
+            if (fire.Sim.Logs.Count > 0 && TryGetComponent(out Matches matches)) matches.Light(); else fire.Light();
         }
         else if (kind == CampSpot.Kind.Fire && bag.Count > 0) TakeStick(bag.Dequeue());
         else if (kind == CampSpot.Kind.Wood && Pile()) TakeLog(Pile());
@@ -255,7 +255,9 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
-        onLog = new HandHold(log, Vector3.zero, Vector3.back, Vector3.down, 0.07f);
+        // Taken from above by the right hand, near its end; the left one comes under the other.
+        onLog = new HandHold(log, new Vector3(0, 0, 0.1f), Vector3.back, new Vector3(0.55f, 0.83f, 0), 0.062f);
+        underLog = new HandHold(log, new Vector3(0, -0.058f, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
         (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
         TookLog?.Invoke();
     }
@@ -271,10 +273,11 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
-        Held[1] = onLog;
-        float t = Mathf.SmoothStep(0, 1, holdAge / 0.45f);
-        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.16f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.5f), t);
-        log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(8, 68, 20), t);
+        float t = Mathf.SmoothStep(0, 1, holdAge / 0.6f);
+        underLog.Closed = Mathf.InverseLerp(0.3f, 0.85f, holdAge);
+        (Held[0], Held[1]) = (holdAge > 0.3f ? underLog : null, onLog);
+        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.03f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.46f), t);
+        log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(6, 80, 12), t);
     }
 
     // --- roasting

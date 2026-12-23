@@ -13,6 +13,7 @@ public class HandHold
     readonly Vector3 at, index, back;
     readonly float radius, half;
     readonly bool palm, pinch, over;
+    bool across;
     HandPose pose;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
@@ -37,6 +38,9 @@ public class HandHold
     public static HandHold Pinch(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => new(on, at, ahead, thumb);
     HandHold(Transform on, Vector3 at, Vector3 ahead, Vector3 thumb) => (this.on, this.at, index, back, pinch) = (on, at, ahead, thumb, true);
 
+    /// A flat thing `high` half its height, lying along its own z across the fingers as a small fish does: their tips come up its near side, its upper edge stays free.
+    public static HandHold Across(Transform on, Vector3 at, float high) => new(on, at, Vector3.forward, Vector3.up, high) { across = true };
+
     /// The left hand holding a hook, lure or fly before the eyes, and the right one what it brings to it, in the view's own axes: the things point at each
     /// other, the fingers come up from below with the thumb underneath. Turned so by a search for the wrists' ease; the pads towards the eye would break them.
     public static Vector3 Ahead(int side) => new(-0.93f * side, -0.25f, 0.12f);
@@ -54,6 +58,12 @@ public class HandHold
     {
         if (pose != null) return pose;
         pose = new HandPose();
+        if (across)
+        {
+            Grips.Lying(pose, side, radius);
+            pose.Wrist += at;
+            return pose;
+        }
         if (pinch)
         {
             pose.Set(Grips.Pinch, side);

@@ -35,6 +35,9 @@ def fillet(kind, head_cut, tail_cut):
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in fins], context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     for f in bm.faces: f.material_index = 0
+    # Close where the fins sat, so that every cut leaves a closed shell and its faces all look out (open, some of a crucian's faced in: holes).
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    for f in bm.faces: f.material_index = 0
     ys = [v.co.y for v in bm.verts]; lo, hi = min(ys), max(ys); full = hi - lo
     near = lambda f: max((abs(v.co.x) for v in bm.verts if abs(v.co.y - (lo + f * full)) < 0.03 * full), default=0)
     head_low = near(0.12) > near(0.88)  # the tail end is the narrow one
@@ -71,6 +74,7 @@ def fillet(kind, head_cut, tail_cut):
                 u, v = l[uv].uv
                 l[uv].uv = (min(max((v - box[2]) / (box[3] - box[2]), 0), 1), 0.5 + 0.5 * min(max((u - box[0]) / (box[1] - box[0]), 0), 1))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    print('OPEN EDGES', kind, sum(1 for e in bm.edges if e.is_boundary))
     # Down to about 1,100 triangles, keeping the UV seams (the rim between skin and flesh is one).
     m = bpy.data.meshes.new('whole'); bm.to_mesh(m); bm.free()
     o = bpy.data.objects.new('whole', m); bpy.context.scene.collection.objects.link(o)

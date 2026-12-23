@@ -155,6 +155,11 @@ public static class HandsCheck
     static void Places() => LandingCheck.HandsPlaces();
     static void Climb() => ClimbBuilder.Check();
     static void Handwork() => CampLifeCheck.Handwork();
+    static void Chop() => CampLifeCheck.Chopped();
+    static void Lamp() => CampLifeCheck.Lamp();
+    static void Fire() => CampLifeCheck.Fire();
+    static void Match() => CampLifeCheck.Match();
+    static void Girths() => BodyBuilder.Girths();
     static void Strips() => CampLifeCheck.Strips();
     static void Wood() => NightCheck.Wood();
 
@@ -214,6 +219,8 @@ public static class HandsCheck
         if (way == Tackle.Lure) { angler.Reel = true; Step(1.5f); Look(); Hour(19.4f); Look(); Hour(8); Look(); Hour(12); angler.Reel = false; }
         if (way == Tackle.Fly) 
         {
+            // Resting, the rod down along the line: straight ahead, and as one who looks down a little.
+            Seen(Eyes); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Step(1); Seen(Eyes); Elbow(); cam.transform.localRotation = Quaternion.identity; Step(1);
             // As the player looks down at both hands, and the line hand close by.
             angler.Reel = true;
             foreach (float wait in new[] { 0.3f, 0.2f, 0.25f, 0.2f })
@@ -493,7 +500,7 @@ public static class HandsCheck
     static void MoveFly() => Move(Tackle.Fly);
 
     /// Every 0.1 s from the throw to the first turns of the handle.
-    static void Elbow() { var held = Of<HandPose>(hands, "holding"); Debug.Log($"ELBOW {held.Elbow.y - held.Wrist.y:0.00} m over the hand, {cam.transform.InverseTransformPoint(held.Elbow):0.00}"); }
+    static void Elbow() { var held = Of<HandPose>(hands, "holding"); Debug.Log($"ELBOW {held.Elbow.y - held.Wrist.y:0.00} m over the hand, {cam.transform.InverseTransformPoint(held.Elbow):0.00}, wrist {cam.transform.InverseTransformPoint(held.Wrist):0.00}, shoulder {cam.transform.InverseTransformPoint(held.Shoulder):0.00}, rod {-angler.Rod.eulerAngles.x:0} degrees, hand axis {(held.Rotation * Vector3.forward):0.00} back {(held.Rotation * Vector3.up):0.00}, wrist bent {Vector3.Angle(held.Rotation * Vector3.forward, held.Wrist - held.Elbow):0}"); }
     static void Throw()
     {
         (Wide, High, Columns) = (640, 400, 6);
@@ -805,7 +812,7 @@ public static class HandsCheck
             // Down to the water, off the hook and away: out of the same hold.
             angler.Reel = true; Step(Dt); angler.Reel = false;
             if (!angler.Kneeling) Debug.LogError($"Exception: {kind} was not let go");
-            for (float t = 0; t < 4.5f; t += 0.1f)
+            for (float t = 0; t < 6; t += 0.1f)
             {
                 for (int i = 0; i < 6; i++) { Step(Dt); cam.transform.localRotation = Quaternion.Euler(angler.Kneeling ? player.GetComponent<Walker>().Pitch : 24, 0, 0); }
                 Seen(Eyes);

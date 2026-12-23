@@ -366,14 +366,17 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Grey(Material stone)
+    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.66f, 0.75f, 0.96f));
+
+    /// The forest's stone in the colour of the rock of a place.
+    internal static Material Of(Material stone, string place, Color colour)
     {
-        if (stone.name.StartsWith("tarn_")) return stone;
-        string path = World + "tarn_" + stone.name + ".mat";
+        if (stone.name.StartsWith(place)) return stone;
+        string path = World + place + stone.name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) AssetDatabase.CreateAsset(m = new Material(stone), path);
         m.CopyPropertiesFromMaterial(stone);
-        m.SetColor("_BaseColor", new Color(0.66f, 0.75f, 0.96f));
+        m.SetColor("_BaseColor", colour);
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;

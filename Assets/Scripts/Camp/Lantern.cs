@@ -204,7 +204,8 @@ public class Lantern : Chore
             roll = Mathf.Clamp(roll + rollSpeed * h, -35, 35);
         }
         var hang = Quaternion.Euler(swing, 20, roll);
-        if (reach >= 1) grip.Hold(dt, new Vector3(-0.3f, -0.23f, 0.38f) + hang * Vector3.down * top, hang, 0.8f);
+        // Held out so far that its cap is seen and the flame just is not: it would dazzle.
+        if (reach >= 1) grip.Hold(dt, new Vector3(-0.32f, -0.2f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
     }
 }

@@ -45,3 +45,9 @@ Reel under the rod, its foot BETWEEN the fingers (two before, two behind), thumb
 - Skin: pale with pink knuckles and shadow between the fingers, matt; no orange, no gloss.
 
 Not found: first person with a float rod and a spinning reel.
+
+## First person, winding a spoon on a light spinning rod: youtube shorts TSUUmWgg2oA (head or chest camera, wide lens), 40 to 48 s
+- Winding (40, 44 s): the rod points forward and a little ACROSS the body, to the left of the line of sight (rod in the right hand), some 15 to 30 degrees; at 48 s, near the bank, further left and the tip down by the water. Assumed: other anglers hold it to the right; to one side is what counts.
+- Tip height: below the eye, about at or under the far shore in the picture; the blank near level, some 0 to 15 degrees up from the hand, lower than when the lure is cast or fished with a float.
+- The line leaves the tip in a slant down to the water, away from the angler; one sees it part from the rod.
+- The rod hand at the lower right, butt along the forearm; the reel under the rod at the lower right third, its spool and bail whole in view; the winding hand comes in from the lower left to the crank, wrist and fingers seen, the whole hand in the picture.

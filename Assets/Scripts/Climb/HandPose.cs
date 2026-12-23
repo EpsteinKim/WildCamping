@@ -76,6 +76,17 @@ public static class HandShape
         return Quaternion.Euler(turn, 0, side * -0.7f * turn);
     }
 
+    /// The way the elbow goes, in the body's axes and mirrored for the left arm, by where the wrist is from the shoulder: down beside a low hand, forward and out under a
+    /// raised one. Fitted to 3356 poses of people who fish, chop, drink and pick things up (CMU motion capture, Tools/hands/mocap.py), 17 degrees off on average.
+    public static Vector3 Pole(Vector3 wrist, int side)
+    {
+        wrist /= UpperArm + Forearm;
+        wrist.x *= side;
+        var pole = new Vector3(0.13f, -0.19f, 0.18f) + new Vector3(-0.44f, 0, -0.47f) * wrist.x + new Vector3(0.2f, -0.02f, 1.17f) * wrist.y + new Vector3(0.53f, -0.73f, -0.23f) * wrist.z;
+        pole.x *= side;
+        return pole;
+    }
+
     /// Fingers bend about the hand's x axis; the thumb's axis is turned so that it closes across the palm.
     public static Quaternion Frame(int finger, int side, Vector3 aim) => Quaternion.LookRotation(aim, finger == 0 ? new Vector3(side * -0.35f, 0.9f, 0) : Vector3.up);
 

@@ -160,13 +160,15 @@ public class Hands : MonoBehaviour
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 16 * angler.LineOpen;
             made.Wrist = angler.LineHand + eye.rotation * target.Wrist;
         }
-        // In the view's own space: turning the head must not drag the hand behind. The further the longer; the arm sets off first, the wrist turns after it, and the
+        // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
+        // done quicker with a fish on. The arm sets off first, the wrist turns after it, and the
         // fingers open on the way and close last.
         var goal = eye.InverseTransformPoint(made.Wrist);
-        crossed = Mathf.Min(1, crossed + dt / (0.2f + 0.5f * Vector3.Distance(from.Wrist, goal)));
-        float t = Mathf.SmoothStep(0, 1, crossed), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
+        float way = Vector3.Distance(from.Wrist, goal);
+        crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (angler.Sim.Fish == FishState.Hooked || angler.Casting ? 0.6f : 1)));
+        float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
         if (job is Job.Free or Job.Rest) (late, open) = (t, 0); // sinks at ease, reaching for nothing
-        now.Wrist = Vector3.Lerp(from.Wrist, goal, t) + new Vector3(-0.03f, -0.04f, 0) * Mathf.Sin(t * Mathf.PI);
+        now.Wrist = Vector3.Lerp(from.Wrist, goal, t) + new Vector3(-0.13f, -0.09f, 0) * way * Mathf.Sin(t * Mathf.PI);
         now.Rotation = Quaternion.Slerp(from.Rotation, Quaternion.Inverse(eye.rotation) * made.Rotation, late);
         now.Fingers(from, made, late);
         Open(now, open);
@@ -197,11 +199,17 @@ public class Hands : MonoBehaviour
         Open(to, open);
     }
 
+    Vector3 Pole(Vector3 shoulder, Vector3 wrist, int side)
+    {
+        var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        return ahead * HandShape.Pole(Quaternion.Inverse(ahead) * (wrist - shoulder), side);
+    }
+
     /// A fist holds a bar just as well from another side: turned about it, up to 60 degrees, until the wrist lies towards where the elbow hangs.
     void Turn(HandPose fist, Vector3 at, Vector3 along, int side)
     {
         var body = Shoulder(eye, side) + Vector3.down * bow;
-        var elbow = HandShape.Middle(body, fist.Wrist, HandShape.UpperArm, HandShape.Forearm, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(side * 0.6f, -1, -0.1f));
+        var elbow = HandShape.Middle(body, fist.Wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, fist.Wrist, side));
         Vector3 back = Vector3.ProjectOnPlane(fist.Rotation * Vector3.back, along), want = Vector3.ProjectOnPlane((elbow - fist.Wrist).normalized, along);
         // Nearly along the bar neither says which way.
         var turn = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(back, want, along), -60, 60) * Mathf.Clamp01(Mathf.Min(back.magnitude, want.magnitude) * 3), along);
@@ -305,8 +313,7 @@ public class Hands : MonoBehaviour
         pose.Wrist += low;
         // Breath, and a fish that pulls draws the shoulder after it.
         var body = Shoulder(eye, side) + low + Vector3.down * (bow + 0.003f * Mathf.Sin(Time.time * 1.5f)) + ahead * new Vector3(0, -0.01f, 0.045f) * strain;
-        var loose = ahead * new Vector3(side * 1.3f, -1, -0.1f);
-        var usual = (HandShape.Middle(body, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, loose) - pose.Wrist).normalized;
+        var usual = (HandShape.Middle(body, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, pose.Wrist, side)) - pose.Wrist).normalized;
         var easy = pose.Wrist + Vector3.RotateTowards(usual, along ?? pose.Rotation * Vector3.back, 1, 0) * HandShape.Forearm;
         // It has weight: it comes after the hand and swings a little past.
         int i = side < 0 ? 0 : 1;

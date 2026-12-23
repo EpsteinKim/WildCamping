@@ -199,19 +199,24 @@ public static class FoodBuilder
         foreach (var m in AssetDatabase.LoadAllAssetsAtPath(path)) if (m is Mesh mesh) cuts[mesh.name] = mesh;
         var whole = cuts[$"fillet_{kind}_100"];
         Vector3[] at = whole.vertices; Vector2[] uv = whole.uv;
-        // Which way is which: the longest side is the length, the shortest the thickness; the UV says skin from flesh, head from tail, back from belly.
+        // Which way is which, all by the flesh's UV (u runs from tail to head, its v from belly to back): a crucian's fillet is about as tall as it is long,
+        // and by its size alone it was turned on its side. The skin's UV says which side is the skin.
         var size = whole.bounds.size;
-        int len = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2, thin = size.x <= size.y && size.x <= size.z ? 0 : size.y <= size.z ? 1 : 2, tall = 3 - len - thin;
+        Vector3 mid = whole.bounds.center, alongU = Vector3.zero, alongV = Vector3.zero;
+        for (int i = 0; i < at.Length; i++)
+            if (uv[i].y < 0.5f) { var d = at[i] - mid; alongU += d * (uv[i].x - 0.5f); alongV += d * (uv[i].y - 0.25f); }
+        int Most(Vector3 v, int not) { int best = -1; for (int k = 0; k < 3; k++) if (k != not && (best < 0 || Mathf.Abs(v[k]) > Mathf.Abs(v[best]))) best = k; return best; }
+        int len = Most(alongU, -1), tall = Most(alongV, len), thin = 3 - len - tall;
         float skinSide = 0, headWay = 0, backWay = 0;
-        Vector3 mid = whole.bounds.center;
         for (int i = 0; i < at.Length; i++)
         {
             var d = at[i] - mid;
-            if (uv[i].y >= 0.5f) skinSide += d[thin]; else { skinSide -= d[thin]; headWay += d[len] * (uv[i].x - 0.5f); backWay += d[tall] * (uv[i].y - 0.25f); }
+            if (uv[i].y < 0.5f) { headWay += d[len] * (uv[i].x - 0.5f); backWay += d[tall] * (uv[i].y - 0.25f); }
+            // The flesh is the flat cut along one side: count its points on either face (the deep ends of a crucian, flesh too, outweighed it by the mean).
+            if (uv[i].y < 0.5f && Mathf.Abs(Mathf.Abs(d[thin]) - size[thin] / 2) < size[thin] * 0.03f) skinSide -= Mathf.Sign(d[thin]);
         }
         var turn = new Matrix4x4();
         turn[0, thin] = Mathf.Sign(skinSide); turn[1, tall] = Mathf.Sign(backWay); turn[2, len] = Mathf.Sign(headWay); turn[3, 3] = 1;
-        bool mirrored = turn.determinant < 0;
         // As much skin as the drawn fillet had (16.5 by 6.6 cm): a deep crucian's is shorter and taller.
         float scale = Mathf.Sqrt(FilletLong * 0.066f / (size[len] * size[tall]));
         var lo = turn.MultiplyVector(whole.bounds.min - mid) * scale; var hi = turn.MultiplyVector(whole.bounds.max - mid) * scale;
@@ -219,8 +224,16 @@ public static class FoodBuilder
         Mesh Made(Mesh cut)
         {
             var raw = new List<Vector3>(); var cooked = new List<Vector3>(); var uvs = new List<Vector2>(cut.uv); var tris = new List<int>(cut.triangles);
-            if (mirrored) for (int i = 0; i < tris.Count; i += 3) (tris[i + 1], tris[i + 2]) = (tris[i + 2], tris[i + 1]);
+            // Every face looking out, as on an egg (its normal along the gradient of x²/a² + y²/b² + z²/c²): turned by a mirror, or closed in Blender
+            // the wrong way round, faces looked in, and one saw the other side, or the stone, through holes in a crucian's flesh.
             var points = cut.vertices;
+            var reach = whole.bounds.extents;
+            for (int i = 0; i + 2 < tris.Count; i += 3)
+            {
+                Vector3 a = points[tris[i]], b = points[tris[i + 1]], c = points[tris[i + 2]], off = (a + b + c) / 3 - mid;
+                var outward = new Vector3(off.x / (reach.x * reach.x), off.y / (reach.y * reach.y), off.z / (reach.z * reach.z));
+                if ((Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0) != (turn.determinant < 0)) (tris[i + 1], tris[i + 2]) = (tris[i + 2], tris[i + 1]); // a mirroring turn turns them all in again
+            }
             for (int i = 0; i < points.Length; i++)
             {
                 var p = turn.MultiplyVector(points[i] - mid) * scale;

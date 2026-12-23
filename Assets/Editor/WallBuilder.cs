@@ -99,6 +99,7 @@ public static class WallBuilder
         crags.player = player.transform;
         crags.faces = Pitches.Select(p => Shell(p.name, root, p.foot, Quaternion.LookRotation(-p.into), 1)).Concat(Outcrops(root)).ToArray(); // the models look along their own +z
         Rubble(root);
+        Blocks(root);
         Waymarks(root);
         var beds = root.gameObject.AddComponent<Bivouacs>();
         beds.sleeper = player.GetComponent<Sleeper>();
@@ -457,6 +458,28 @@ public static class WallBuilder
                     Stone(root, at, size);
                 }
             }
+    }
+
+    /// Blocks along the broken edges of the beds on the lowest 75 m, where one stands before the wall and looks up: a slope that is only painted has too smooth an outline there.
+    static void Blocks(Transform root)
+    {
+        var data = ground.terrainData;
+        var put = new List<(Vector3 at, float size)>();
+        for (int i = 0; i < 6000 && put.Count < 110; i++)
+        {
+            var at = On(new Vector3(Sites.Foot.x + R(-65, 65), 0, Sites.Foot.y + R(9, 75)));
+            float size = 0.6f + Mathf.Pow(R(0, 1), 2.2f) * 2.8f, bed = Mathf.Repeat(at.y + at.x * 0.13f + 3 * Mathf.PerlinNoise(at.x / 17, at.z / 17), 9.5f);
+            if (bed > 1.8f && R(0, 1) > 0.05f || put.Any(b => Vector3.Distance(b.at, at) < (b.size + size) * 0.55f)) continue;
+            if (Vector2.Distance(new(at.x, at.z), Sites.Foot) < 17 + size || Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < 2.4f + size * 1.2f).Any())) continue;
+            if (Pitches.Any(p => Vector3.Distance(p.foot + Vector3.up * p.high / 2, at) < p.high / 2 + p.wide / 2 + size)) continue;
+            var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.z - ground.transform.position.z) / data.size.z);
+            var block = Stone(root, at, size).transform;
+            block.SetPositionAndRotation(at - 0.5f * size * up, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, R(0, 360), 0)); // it grows out of the slope: higher, the large ones hung over it
+            foreach (var r in block.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = TarnBuilder.Of(r.sharedMaterial, "wall_", new Color(0.8f, 0.73f, 0.62f)); // of the wall's own brown
+            put.Add((at, size));
+        }
+        long Count(int level) => root.GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("rock_")).TakeLast(put.Count).Sum(g => (long)g.GetLODs()[level].renderers.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3));
+        Debug.Log($"WALL blocks {put.Count}, triangles {Count(0)} {Count(1)} {Count(2)}");
     }
 
     /// Whoever was here before set up a few stones where the way leaves the foot of the wall and where each pitch begins.

@@ -11,13 +11,18 @@ float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
 // a brown film at the water, moss on the shaded side, lichen where it is dry.
-// Stones of the stream carry colours (StreamBuilder.Boulders): red how pale, green 0, blue up to a half how wet and from there how deep under water, alpha how much moss, and under water silt.
+// Stones of the stream carry colours (StreamBuilder.Boulders): red how pale, green 0 (0.25 on the pale stones beside the paths, PlacesBuilder.Edge), blue up to a half how wet and from there how deep under water, alpha how much moss, and under water silt.
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
 // All others carry white and learn here what grows beside them, once a point instead of once a pixel: red grass and needles, blue needles.
 #define HAVE_MESH_MODIFICATION
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
 {
-    if (input.color.g > 0.5) input.color.rb = Among(GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS)).xz, 1);
+    if (input.color.g > 0.5)
+    {
+        // What is no larger than a fist lies on trodden paths (GroundCover.cs), which the paint does not know: feet keep it as pale as they are. Weathered like the meadow beside it, it was a black hole there by night.
+        float size = length(GetObjectToWorldMatrix()._m00_m10_m20);
+        input.color.rb = Among(GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS)).xz, 1) * smoothstep(0.15, 0.3, size);
+    }
     return input;
 }
 #endif
@@ -67,7 +72,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     // One valley, one stone: a little paler or darker, warmer or cooler from place to place.
     colour *= lerp(0.82, 1.18, wide.r) * lerp(float3(0.96, 1, 1.05), float3(1.06, 1, 0.92), saturate(near.r * 2 - 0.5));
-    if (stream) colour *= input.color.r * 2;
+    if (stream) colour *= input.color.r * 2 * (input.color.g > 0.1 ? 2 - ByDay() : 1); // the pale ones show the way by night; as pale by day they lay there like paper
 
     float still = distance(p.xz, _StillPond.xy) < _StillPond.z ? _StillPond.w : distance(p.xz, _StillTarn.xy) < _StillTarn.z ? _StillTarn.w : 0, over = p.y - still;
     float wet = smoothstep(0.3, 0.1, over + (near.b - 0.5) * 0.25), under = smoothstep(0, 0.35, -over), stain = smoothstep(0.75, 0.3, over + (near.g - 0.5) * 0.5), dry = smoothstep(0.5, 1.2, over);

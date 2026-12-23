@@ -79,37 +79,55 @@ Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 }
 
 // From some 200 m on a scan two strides wide would have to be blown up a hundredfold, and the mountain looked like one boulder seen through fog. There lies a scan of a whole
-// cliff instead (crag.png, Tools/make_crag.py), always at the same size: blocks of 5 to 30 m, and once more four times as large, for buttresses. Its colour is only a shade, 1 on average.
+// cliff instead (crag.png, Tools/make_crag.py), always at the same size: blocks of 5 to 30 m, once more four times as large, for buttresses, and up to 420 m off four times as small, for the ledges one could stand on. Its colour is only a shade, 1 on average.
 // `broken` 0..1: smooth slabs lie between shattered stretches, or a whole range is wrinkled alike.
 TEXTURE2D(_GroundCrag);
-Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken)
+Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken, float away)
 {
     float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1);
     w /= w.x + w.y + w.z;
     Look k = (Look)0;
+    float fine = 1 - smoothstep(180, 420, away);
     for (int axis = 0; axis < 3; axis++)
     {
         UNITY_BRANCH if (w[axis] > 0.02)
         {
             float2 at = Across(p, axis), ax = Across(dx, axis), ay = Across(dy, axis);
             float4 small = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, at / 230, ax / 230, ay / 230), large = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, at / 970 + 0.37, ax / 970, ay / 970);
-            k.slope += w[axis] * Back((small.gb - 0.5) * lerp(2.5, 7, broken) + (large.gb - 0.5) * 6, axis);
-            k.colour += w[axis] * lerp(1, small.a * 2.4 * lerp(0.5, 1.3, small.r), lerp(0.45, 1, broken)) * large.a * 2.3 * lerp(0.6, 1.25, large.r);
+            float2 slope = (small.gb - 0.5) * 7 * lerp(0.08, 1, broken) + (large.gb - 0.5) * 6 * lerp(0.6, 1, broken);
+            float shade = lerp(1, small.a * 2.4 * lerp(0.5, 1.3, small.r), lerp(0.1, 1, broken)) * large.a * 2.3 * lerp(0.6, 1.25, large.r) * lerp(1.35, 1, saturate(broken * 3)); // sound rock is washed clean
+            UNITY_BRANCH if (fine > 0)
+            {
+                float4 ledge = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, at / 53 + 0.71, ax / 53, ay / 53);
+                slope += (ledge.gb - 0.5) * 5 * fine * lerp(0.15, 1, broken);
+                shade *= lerp(1, ledge.a * 2.4 * lerp(0.6, 1.2, ledge.r), fine * lerp(0.15, 1, broken));
+            }
+            k.slope += w[axis] * Back(slope, axis);
+            k.colour += w[axis] * shade;
             k.mask += w[axis] * float3(0.1, lerp(0.45, 1, small.r), small.r * 0.6 + large.r * 0.4);
         }
     }
     return k;
 }
 
-// The cliff's cracks and ledges under the near look of the rock from 25 m on; from 380 m on nothing else is left. `mean`: the near look's colour all over.
-Look Afar(Look k, Look crag, float3 mean, float away)
+// The cliff's cracks and ledges under the near look of the rock, from a few steps on (`from`), so that they stand where they stood when one comes nearer. From 150 m on nothing else is left.
+// `mean`: the near look's colour all over.
+Look Afar(Look k, Look crag, float3 mean, float away, float from)
 {
-    float under = smoothstep(25, 90, away);
+    float under = smoothstep(from, from * 4, away);
     k.colour *= lerp(1, crag.colour, under); k.slope += crag.slope * under; k.mask.g *= lerp(1, crag.mask.g, under);
     crag.colour *= mean;
-    return Mix(k, crag, smoothstep(120, 380, away));
+    return Mix(k, crag, smoothstep(30, 150, away));
 }
-float Broken(float4 wide, float4 near) { return smoothstep(0.35, 0.65, near.r * 0.6 + wide.g * 0.4); }
+// Buttresses of sound rock: x, z and how far they reach. Two in the wall over the camp, one in the crag behind the lake's far end. A range that is shattered alike all over has no size.
+static const float3 SoundRock[3] = { float3(930, -580, 95), float3(1300, -450, 85), float3(850, 800, 110) };
+// 1 where rock is shattered, 0 on those buttresses.
+float Broken(float3 p, float4 wide, float4 near)
+{
+    float sound = 0;
+    for (int i = 0; i < 3; i++) sound = max(sound, smoothstep(0.08, -0.08, distance(p.xz, SoundRock[i].xy) / SoundRock[i].z - 1 + (near.r - 0.5) * 0.9 + (near.b - 0.5) * 0.4));
+    return lerp(0.3, 1, smoothstep(0.35, 0.65, near.r * 0.6 + wide.g * 0.4)) * (1 - sound);
+}
 
 // Only the relief of a scan, on the two planes that face the surface most. Returns its slope, and its height in w.
 float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n)
@@ -181,5 +199,5 @@ void Grow(inout Look k, float rock, float3 facing, float3 n, float3 p, float4 ne
 // Which way to lay the pattern: by the smoothed normal `n`, unless the ground itself `lie`s quite another way, as at the edge of a ledge. There `n` would smear it.
 float3 Lay(float3 n, float3 lie) { return normalize(lerp(n, lie, smoothstep(0.02, 0.14, 1 - dot(n, lie)))); }
 
-float RockLevel(float away) { return clamp(0.5 * log2(max(away, 0.1) / 7), -1, 1.5); } // no larger than 32 m: beyond that Crag shows
+float RockLevel(float away) { return clamp(0.5 * log2(max(away, 0.1) / 7), -1, 0); } // never larger than it is: blown up it looked like smoke on the stone, and Crag shows what is larger
 #endif

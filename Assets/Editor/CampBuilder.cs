@@ -560,9 +560,12 @@ public static class CampBuilder
             "stalk" => Plant(name, null, null, new Color(0.2f, 0.34f, 0.09f)),
             "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
+            "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
             _ => Skin(name, name, white, 1),
         };
     }
+
+    internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 
     /// Sways in the wind and bends away from the feet, as the grass does.
     static Material Plant(string name, string picture, string normal, Color tint)

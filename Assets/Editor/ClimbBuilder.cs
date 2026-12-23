@@ -199,7 +199,7 @@ public static class ClimbBuilder
         var m = Plain(name, Color.white, 0.22f);
         // The mountain's own stone, as WallBuilder.Rock: with the scans' brown it stood in the wood like brick.
         m.shader = Shader.Find("WildCamping/Rock");
-        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
         m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", false));

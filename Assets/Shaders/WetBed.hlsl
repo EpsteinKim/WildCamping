@@ -18,7 +18,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);
     float grey = dot(surfaceData.baseColor, 0.333);
-    surfaceData.baseColor *= input.color.r * 2; // red: brighter and darker stones, 0.5 as scanned
+    surfaceData.baseColor *= input.color.r * 2 * lerp(1, 0.6, input.color.g); // red: brighter and darker stones, 0.5 as scanned; the last pale ones lay on the darker ground like chips of paper
     // Moss in cushions of every size, whatever the triangles are like.
     float2 lie = p.xz + p.y * float2(0.6, -0.5);
     float cushions = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie * 0.29).z * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 1.7).z * 0.4;
@@ -28,6 +28,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (moss > 0.01) moss *= smoothstep(0.07, -0.07, SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).b - 0.4 * moss);
     Overgrow(moss, 0.4, saturate(grey * 3), surfaceData);
     float rain = Wet(p);
+    surfaceData.baseColor *= lerp(1, 0.65, rain * (1 - wet) * saturate(grey * 2.5)); // the palest pebbles are the most porous: rained on they lay there like chalk
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness, 0.75);
     float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);

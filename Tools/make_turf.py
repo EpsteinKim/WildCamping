@@ -8,8 +8,8 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 WIDE, HIGH, ROWS, TUFTS = 1.2, .3, 4, 8  # metres of one strip; four strips above one another; tufts side by side in each
 
 # Albedo, linear: where the blade leaves the ground, its middle, its tip.
-GREENS = [((.075, .07, .03), (.060, .092, .018), (.105, .125, .032)), ((.08, .07, .032), (.078, .105, .022), (.15, .135, .05)), ((.06, .06, .028), (.042, .072, .018), (.075, .10, .026)), ((.09, .075, .035), (.095, .11, .028), (.21, .15, .065))]
-STRAW = ((.12, .085, .045), (.24, .175, .095), (.30, .235, .14))
+GREENS = [((.065, .065, .028), (.044, .090, .018), (.080, .125, .032)), ((.07, .065, .03), (.060, .104, .022), (.115, .135, .045)), ((.052, .056, .026), (.032, .070, .018), (.056, .098, .026)), ((.08, .072, .034), (.080, .108, .028), (.17, .145, .06))]
+STRAW = ((.12, .085, .045), (.24, .175, .095), (.30, .235, .14)); SEED = ((.27, .20, .11), (.36, .28, .165), (.43, .35, .215))  # ripe heads are the palest thing in a meadow
 
 def blade(rng, x, y, high, wide, way, bend, colour, steps):
     """One bent blade: points, faces of a ribbon whose flat side looks to -y, a colour per point."""
@@ -23,18 +23,19 @@ def blade(rng, x, y, high, wide, way, bend, colour, steps):
 
 def strip(rng, kind):
     v, f, c = [], [], []
-    count, low, top, straw, lie = ((620, .05, .17, .10, .7), (520, .10, .27, .20, .6), (230, .05, .19, .5, 1.1), (400, .08, .23, .2, .8))[kind]
+    count, low, top, straw, lie = ((640, .06, .17, .07, .7), (560, .10, .27, .12, .6), (230, .05, .19, .45, 1.1), (440, .08, .22, .14, .8))[kind]
     for _ in range(count):
         tuft = int(rng.integers(TUFTS)); off = float(np.clip(rng.normal(0, .3), -.8, .8)); x = (tuft + .5 + off * .42) * WIDE / TUFTS; y = rng.uniform(0, .12); clump = (.65 + .35 * math.sin(tuft * 2.4 + kind)) * (1 - .5 * off * off); high = rng.uniform(low, top) * clump; dead = rng.random() < straw
         p, g, k = blade(rng, x, y, high, rng.uniform(.0014, .0032), (0 if rng.normal(off, .35) > 0 else math.pi) + rng.uniform(-.8, .8), (rng.uniform(.1, lie) + abs(off) * .9) * (1.5 if dead else 1), STRAW if dead else GREENS[int(rng.integers(4))], 6)
         shade = 1 - .3 * y / .12; b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += [np.append(q[:3] * shade * (.7 + .3 * min(1, max(0, z[2]) / .05)), 1) for q, z in zip(k, p)]
     if kind in (1, 3):  # stalks with seeds, most of them last year's
-        for _ in range(16 if kind == 3 else 7):
+        for _ in range(26 if kind == 3 else 9):
             x = (rng.integers(TUFTS) + rng.uniform(.4, .6)) * WIDE / TUFTS; high = rng.uniform(.17, .275); lean = rng.uniform(-.35, .35); way = 0 if lean > 0 else math.pi; colour = STRAW if rng.random() < .7 else GREENS[3]
-            p, g, k = blade(rng, x, .0, high, .0016, way, abs(lean), colour, 6); b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
+            p, g, k = blade(rng, x, .0, high, .0019, way, abs(lean), colour, 6); b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
             top_ = (p[-1] + p[-2]) / 2; d = top_ - (p[-3] + p[-4]) / 2; d /= np.linalg.norm(d)
-            for j in range(16):
-                at = top_ - d * .055 * j / 16; p, g, k = blade(rng, at[0], at[1] - .001, rng.uniform(.006, .016), .0022, 0 if j % 2 else math.pi, .5, STRAW, 2)
+            long = rng.uniform(.05, .075)
+            for j in range(22):  # a loose spindle, widest below its middle
+                t = j / 22; at = top_ - d * long * t; p, g, k = blade(rng, at[0], at[1] - .001, rng.uniform(.008, .013) * (.5 + 1.1 * math.sin(math.pi * min(1, t * .8 + .1))), .0032, 0 if j % 2 else math.pi, .5, SEED, 2)
                 p = [q + np.array([0, 0, at[2] + .01]) for q in p]; b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
     return v, f, c
 
@@ -71,7 +72,7 @@ for o in strips: bpy.data.objects.remove(o)
 class Patch:
     def __init__(self): self.v, self.f, self.uv, self.n = [], [], [], []
     def card(self, rng, at, turn, wide, kind, grow, lean, crown):
-        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); u = int(rng.integers(TUFTS - n + 1)) / TUFTS; wide = n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
+        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); u = int(rng.integers(TUFTS - n + 1)) / TUFTS; wide = 1.2 * n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
         for z, push in ((-.012, 0), (tall, lean)):
             for q in (-.5, .5): self.v.append(np.array([*at, 0]) + side * wide * q * (grow if z > 0 else 1) + face * push + np.array([0, 0, z])); self.uv.append((u + (q + .5) * n / TUFTS, (kind + (.004 if z < 0 else .985)) / ROWS)); up = np.array([0, 0, 1]) + face * .35 * np.sign(lean) + side * q * .3; self.n.append(up / np.linalg.norm(up))
         self.f.append((b, b + 1, b + 3, b + 2))
@@ -82,11 +83,11 @@ class Patch:
         for p in m.polygons: p.use_smooth = True
         m.normals_split_custom_set_from_vertices([tuple(q) for q in self.n]); o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); return o
 
-SORTS = ((0, 0, 0, 3), (1, 1, 3, 0), (1, 3, 2, 3))
+SORTS = ((0, 0, 0, 2), (1, 3, 1, 3), (1, 3, 2, 3))
 shown = []
 for k, sort in enumerate(SORTS):
     lods = []
-    for level, (count, wide) in enumerate((((36, .15), (14, .15), (5, .3)) if k == 2 else ((240, .15), (75, .30), (20, .6)))):
+    for level, (count, wide) in enumerate((((30, .15), (12, .15), (5, .3)) if k == 2 else ((200, .15), (60, .30), (16, .6)))):
         rng = np.random.default_rng(k * 10 + 3); p = Patch(); spots = []
         while len(spots) < count:  # a patch lies even to its rim, or a meadow of them is a row of heaps; a tuft crowds in the middle
             q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)

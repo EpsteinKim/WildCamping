@@ -30,6 +30,7 @@ float Flesh(float3 p)
 #ifdef _BROTH
 // Broth: colour, and how far it hides the bottom. Boil: x 0 still to 1 rolling, y oil, z how far it was stirred round.
 float4 _Broth, _Boil;
+float4 _Hearth; // the fire's light (Campfire): xyz where, w candela
 
 // Bubbles that swell and burst, one to a cell. xy: slope of the skin, z: cover.
 float3 Bubbles(float2 p, float size, float share, float pace)
@@ -146,6 +147,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float2 q = mul(float2x2(c, -s, s, c), at);
     // No noise finer than a third of the pot (the grain's finest cells are 1/32 of a unit; the pot is 2 across): a broth is smooth.
     float roll = Grain(float3(q * 0.15, _FireTime * 0.03)), small = Grain(float3(q * 0.3 + 3.1, _FireTime * 0.05));
+    // A cup or a bowl (the disc's radius: 0.1 m the pot, 0.03 a cup) is calm: no rolling shades, only a hand's tremor. Its blobs looked like jam.
+    float cupSize = saturate((0.07 - length(TransformObjectToWorldDir(float3(1, 0, 0), false))) / 0.03);
+    roll = lerp(roll, 0.5, cupSize);
     // Simmering starts in a ring along the wall; a rolling boil breaks everywhere.
     // Bubbles only near the wall while it simmers; everywhere only when it really boils.
     float share = saturate(_Boil.x * 1.4 - 0.2) * lerp(smoothstep(0.6, 0.95, far), 1, saturate(_Boil.x * 1.6 - 0.6));
@@ -154,7 +158,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float froth = smoothstep(0.62, 0.95, far * 0.75 + small * 0.45) * smoothstep(0.12, 0.7, _Boil.x) * _Broth.a;
     // Clear water shows the brass below it, darker with depth.
     // Clear water: the dark pot floor seen through it, barely moving; broth: its own colour, nearly even (no mud of cloud shadows).
-    float3 deep = lerp(float3(0.10, 0.075, 0.05) * (0.88 + 0.14 * roll), _Broth.rgb * (0.94 + 0.12 * roll), _Broth.a);
+    float peak = max(max(_Broth.r, _Broth.g), _Broth.b), sat = 1 - min(min(_Broth.r, _Broth.g), _Broth.b) / max(peak, 0.01);
+#ifdef _SURFACE_TYPE_TRANSPARENT
+    // What the veil gives back: white daylight on a golden broth's own colour read beige; squared, a strongly coloured one stays amber.
+    float3 veil = lerp(_Broth.rgb, _Broth.rgb * _Broth.rgb * 1.6, smoothstep(0.35, 0.7, sat));
+#else
+    float3 veil = _Broth.rgb;
+#endif
+    float3 deep = lerp(float3(0.10, 0.075, 0.05) * (0.88 + 0.14 * roll), veil * (0.94 + 0.12 * roll), _Broth.a);
 #ifndef _SURFACE_TYPE_TRANSPARENT
     // A liquid, not paint: darker towards the middle, where one looks deepest into it, lighter where it thins at the wall.
     deep *= lerp(0.6, 1.05, smoothstep(0.2, 1.0, far));
@@ -171,7 +182,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = max(lerp(0.95, 0.7, froth), eyes); // a sharp mirror, the fat sharpest
     surfaceData.ambientOcclusion *= 0.55; // deep in a pot little sky reaches the water: it mirrors the dark wall, not a white sky
     surfaceData.metallic = 0;
-    float e = 0.15, w = 0.3 + _Boil.x * 2;
+    float e = 0.15, w = (0.3 + _Boil.x * 2) * lerp(1, 0.2, cupSize);
     float2 wave = float2(Grain(float3((q + float2(e, 0)) * 0.3, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 0.3, _FireTime * 0.3))) - Grain(float3(q * 0.3, _FireTime * 0.3));
     // A rolling boil heaves in the middle: a dome wells up there, wandering and pulsing, and the broth runs off it to the wall.
     float2 well = q - 0.25 * float2(sin(_FireTime * 0.7), cos(_FireTime * 0.9));
@@ -184,17 +195,25 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float own = posInput.linearDepth, ray = length(posInput.positionWS) / max(own, 0.01);
     float through = max(0, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - own);
     float2 tilt = mul((float3x3)UNITY_MATRIX_V, surfaceData.normalWS - normalize(TransformObjectToWorldDir(float3(0, 1, 0)))).xy;
-    tilt *= min(1, 0.12 / max(length(tilt), 1e-4)); // a rolling boil bent it on to the dark undersides of the pieces, in black patches
+    tilt *= min(1, 0.12 / max(length(tilt), 1e-4)) * lerp(1, 0.3, cupSize); // a rolling boil bent it on to the dark undersides of the pieces, in black patches
     float2 bent = posInput.positionNDC + tilt * through * 0.25 / max(own, 0.1);
     float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
-    if (there < 0.003) bent = posInput.positionNDC;
+    if (there < 0.003 || there > through * 2 + 0.02) bent = posInput.positionNDC; // nor what lies beyond a cup's thin wall
     float path = through * ray; // the veil by the depth straight below; only the picture is bent
-    // Clear water swallows almost nothing; a broth swallows blue first, so it goes amber with depth. Cloudy: one sees 3 to 4 cm in, golden 2 to 3.
-    float3 swallow = float3(1.2, 0.6, 0.6) + 30 * _Broth.a * (1 - _Broth.rgb);
-    float cloud = 60 * smoothstep(0, 0.9, _Broth.a);
+    // Swallowed by its own colour: clear water almost nothing; a tea of berries bright red where thin, deep red in the middle; a broth amber with depth.
+    float3 swallow = float3(1.2, 0.6, 0.6) + _Broth.a * (40 * max(0, -log(_Broth.rgb / max(peak, 0.01) + 0.02)) + 10 * -log(max(peak, 0.05)));
+    // Veiled by what floats in it: fish and its fat (a pale colour) cloud it, one sees 2 to 3 cm in; teas of berries, mushroom or garlic stay clear;
+    // golden, done broth is clearer than the cloudy one, so its amber comes from the depth.
+    float cloud = 60 * smoothstep(0, 0.9, _Broth.a) * smoothstep(0.25, 0.5, peak) * lerp(1, 0.5, smoothstep(0.4, 0.75, sat));
     float cover = saturate(max(1 - exp(-path * cloud), froth * 0.8 + skin.z * 0.3)); // foam and bubble skins stand on it
-    float rim = 1 - smoothstep(0.001, 0.004, path); // the thin dark line where it meets the wall and the pieces
+    float rim = 1 - smoothstep(0.0008, 0.0025, path); // the thin dark line where it meets the wall and the pieces
     builtinData.emissiveColor += SampleCameraColor(bent, 0) * exp(-path * (swallow + cloud)) * (1 - cover) * (1 - 0.6 * rim) / GetCurrentExposureMultiplier();
+    // Just inside it the surface curls up the wall and catches the fire's light: a thin bright line by night, lost in the day's light.
+    float curl = smoothstep(0.001, 0.0025, path) * (1 - smoothstep(0.003, 0.006, path));
+    float3 toFire = GetAbsolutePositionWS(posInput.positionWS) - _Hearth.xyz;
+    float3 fireLit = float3(1, 0.5, 0.2) * _Hearth.w / (dot(toFire, toFire) + 0.25) * 0.08 * GetCurrentExposureMultiplier();
+    fireLit /= 1 + fireLit.r / 0.8;
+    builtinData.emissiveColor += fireLit * curl * (0.6 + 0.4 * Grain(float3(q * 0.4, _FireTime * 0.1))) / GetCurrentExposureMultiplier();
     surfaceData.baseColor *= cover;
     builtinData.bakeDiffuseLighting *= cover;
     builtinData.opacity = 1;

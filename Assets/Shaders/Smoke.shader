@@ -54,7 +54,7 @@ Shader "WildCamping/Smoke"
                 float overPot = _HungPot.w > 0 ? smoothstep(_HungPot.w + 0.15, _HungPot.w + 0.05, length(pot.xz)) * smoothstep(0.03, 0.08, pot.y) : 0;
                 float3 q = p * lerp(0.55, 1.8, overPot) - float3(0, _FireTime * 0.22, 0);
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
-                float a = round * round * saturate((puff - lerp(0.42, 0.22, overPot) + round * 0.25) * 3) * i.colour.a;
+                float a = round * round * saturate((puff - lerp(0.42, 0.32, overPot) + round * lerp(0.25, 0.12, overPot)) * 3) * i.colour.a;
                 a *= saturate(behind * 2.5) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;

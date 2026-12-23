@@ -21,6 +21,57 @@ public static class GrillCheck
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
 
+    /// A cup of tea and a bowl of broth on the stones by the fire, at noon and in the low sun: plain hot water, berry tea, mushroom tea, the stew.
+    /// Tools/unity.sh GrillCheck.Cups "GRILL CUPS" -> Logs/grill/<n>/cups-*.jpg
+    public static void Cups()
+    {
+        int n = 1;
+        string folder;
+        while (Directory.Exists(folder = $"Logs/grill/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        var player = GameObject.Find("Player");
+        var day = Object.FindAnyObjectByType<Day>();
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var flask = player.GetComponent<Flask>(); var kettle = player.GetComponent<Kettle>();
+        var ground = Object.FindAnyObjectByType<Terrain>();
+        var cam = Camera.main;
+        foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore);
+        fire.Begin();
+        foreach (var mat in new[] { flask.tea.sharedMaterial, kettle.bowlBroth.sharedMaterial }) { mat.EnableKeyword("_BROTH"); CampBuilder.SeeThrough(mat); }
+        Vector3 On(Vector3 at) => new(at.x, ground.SampleHeight(at) + ground.transform.position.y, at.z);
+        var spot = On(fire.transform.position + new Vector3(1.2f, 0, -0.9f));
+        flask.cup.SetParent(null); flask.cup.gameObject.SetActive(true); flask.cup.SetPositionAndRotation(spot, Quaternion.identity);
+        kettle.bowl.SetParent(null); kettle.bowl.gameObject.SetActive(true); kettle.bowl.SetPositionAndRotation(On(spot + new Vector3(0.16f, 0, 0.02f)), Quaternion.identity);
+        flask.tea.gameObject.SetActive(true); kettle.bowlBroth.gameObject.SetActive(true);
+        flask.tea.transform.localPosition = Vector3.up * 0.046f; flask.tea.transform.localScale = Vector3.one * 0.0325f; // full, as Flask.Level
+        kettle.bowlBroth.transform.localPosition = Vector3.up * 0.044f; kettle.bowlBroth.transform.localScale = Vector3.one * 0.05f; // full, as Kettle.Level
+        var block = new MaterialPropertyBlock();
+        Color Tea(params (global::Food food, float amount)[] what) { var sim = new StewSim(); sim.Fill(); foreach (var (f, k) in what) sim.flavour[(int)f] = k; return sim.Colour; }
+        var stew = new Color(0.46f, 0.34f, 0.21f, 0.95f); // the stew when done, as GRILL STEW logs it
+        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        foreach (var hour in new[] { 12.0, 18.6 })
+            foreach (var (name, tea) in new[] { ("plain", Color.clear), ("berries", Tea((global::Food.Berries, 1))), ("mushroom", Tea((global::Food.Mushroom, 1))) })
+            {
+                day.Show(24 + hour);
+                block.SetVector("_Broth", tea); block.SetVector("_Boil", Vector4.zero); flask.tea.SetPropertyBlock(block);
+                block.SetVector("_Broth", stew); block.SetVector("_Boil", new Vector4(0, 0.4f, 1)); kettle.bowlBroth.SetPropertyBlock(block);
+                cam.transform.position = spot + new Vector3(0.05f, 0.33f, -0.3f);
+                cam.transform.LookAt(spot + new Vector3(0.08f, 0.03f, 0));
+                cam.fieldOfView = 40;
+                for (int i = 0; i < 4; i++) fire.Tick(1 / 30f);
+                cam.targetTexture = rt;
+                BodyCheck.Render(cam, 24);
+                RenderTexture.active = rt;
+                image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+                File.WriteAllBytes($"{folder}/cups-{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
+                RenderTexture.active = null; cam.targetTexture = null;
+                Debug.Log($"GRILL CUPS {hour} {name}: tea {tea}");
+            }
+        Debug.Log("GRILL CUPS SEEN " + Path.GetFullPath(folder));
+    }
+
     static void Stew(double hour)
     {
         int n = 1;

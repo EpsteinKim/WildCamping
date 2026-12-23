@@ -135,16 +135,6 @@ class Pinch(Grip):
             c+=.10*((b[2]-.5*b[1])/14)**2+.10*(y[0]*30/8)**2+.02*((b[0]-42)/20)**2
             for v,(l,h) in zip(b,LIM.values()): c+=(np.clip(l-v,0,99)**2+np.clip(v-h,0,99)**2)*.02
         return (c,p,J) if full else (c,J)
-class Crank(Pinch):
-    """The knob of a reel's handle as anglers wind (reference-rods.md): it lies along the thumb, between its pad and the side of the hooked index finger; the others are closed in a row behind."""
-    HOOK=dict(index=(52,86),middle=(60,86),ring=(68,84),little=(74,80))
-    def part(s,n,y,TW,full=False):
-        if n=='thumb': return Pinch.part(s,n,y,TW,full)
-        T,W=TW; o=parts[n]; b=y[1:4]; q,pts=finger(n,aimed(n,y[0]*30),b); p=q@T.T+W; J=pts@T.T+W; d=s.d(p); c=900*np.clip(-d-.0012,0,1).max(); h=s.HOOK[n]
-        c+=.10*(((b[0]-h[0])/9)**2+((b[1]-h[1])/9)**2)+.10*((b[2]-.5*b[1])/12)**2+.10*(y[0]*30/6)**2
-        if n=='index':
-            m=(o.side|o.pad)&(o.seg==1); i=np.argsort(d[m])[:14]; q3=p[m][i].mean(0); a=math.degrees(math.atan2(q3[1],q3[0])); c+=110*abs(d[m][i].mean()+.0004)+(np.clip(abs((a+90+180)%360-180)-20,0,180)/22)**2*.35+30*abs(q3[2])
-        return (c,p,J) if full else (c,J)
 SD['at6']=[.004,.004,.004,8,8,8]
 def psearch(g,at,n=9000,seeds=3,start=None):
     X=dict(at=list(at)+[0,0,0],index=[0,45,50,25],middle=[0,50,55,28],ring=[0,50,58,30],little=[0,56,58,30],thumb=[.05,-.6,5,12,12]); X.update(start or {}); keep=SD['at']; SD['at']=SD['at6']; r=best(g,n,seeds,X); SD['at']=keep; return r

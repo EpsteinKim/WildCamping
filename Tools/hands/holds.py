@@ -23,8 +23,8 @@ KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278]
 IDLE=((40,58),(66,82),(74,84))  # the two fingers off the knob fold into the palm; half open they stand up like a claw
 JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,slope=.8,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
- # a reel's handle turns across the forearm: the thumb lies along the knob towards the crank, the wrist stays straight
- knob=(Crank(.0100,.0125,(-.22,-.72,.66),(-.9,.1,-.1),1.),(-.040,-.040,.092),dict(index=[0,52,86,43],middle=[0,60,86,43],ring=[0,68,84,42],little=[0,74,80,40],thumb=[.3,-.4,0,5,5])),
+ # A reel's handle as people wind (with the side of the forefinger behind it, only a thumb was seen on it): the pad of the thumb against those of the first two fingers, the others curled below; the knob turns between them.
+ knob=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE),(-.022,-.062,.085),dict(KNOB,index=[0,34,58,26],middle=[0,42,58,28])),
  flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110),idle=IDLE),(-.022,-.068,.08),KNOB))
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them

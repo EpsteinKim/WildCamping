@@ -8,6 +8,8 @@ float FloorShare() { return pow(SkyShare(), 0.35 * saturate((16.1 - _IndirectDif
 #define ON_THE_FLOOR (abs(_Thickness - 0.7) < 0.02)
 // By little light the eye loses colour first: leaves and moss stood out deep green against grey trunks after sunset and by the moon.
 float3 ByNight(float3 colour) { return lerp(colour, dot(colour, float3(0.21, 0.72, 0.07)) * float3(0.98, 1, 0.98), 0.6 * (1 - SkyShare())) * lerp(0.85, 1, SkyShare()); }
+// 1 by day, 0 from dusk on.
+float ByDay() { return saturate(SkyShare() * 2.5 - 1.5); }
 // By day, the light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black.
-float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), saturate(SkyShare() * 2.5 - 1.5)); }
+float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), ByDay()); }
 #endif

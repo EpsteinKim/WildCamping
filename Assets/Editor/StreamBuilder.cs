@@ -468,7 +468,7 @@ public static class StreamBuilder
             var bed = Bed(run, from, to, 1, 23).Save(key + "_bed");
             var near = Put(part, "rock bed", bed, bedSkin, false);
             near.gameObject.AddComponent<MeshCollider>().sharedMesh = bed;
-            var water = Put(part, "water", Water(run, from, to, 0.5f, 31).Save(key + "_water"), waterSkin, false);
+            var water = Put(part, "water", Water(run, from, to, 0.5f, 41).Save(key + "_water"), waterSkin, false);
             var midWater = Put(part, "mid water", Water(run, from, to, 1, 11).Save(key + "_water_mid"), waterSkin, false);
             var farBed = Put(part, "far bed", Bed(run, from, to, 4, 9).Save(key + "_bed_far"), bedSkin, false);
             var farWater = Put(part, "far water", Water(run, from, to, run[to].fan > 0.5f ? 1.5f : run == Brook.Up ? 2 : 3, run[to].fan > 0.5f ? 7 : run == Brook.Up ? 9 : 4).Save(key + "_water_far"), waterSkin, false);
@@ -552,6 +552,27 @@ public static class StreamBuilder
         return s;
     }
 
+    /// What a stone does to quick water, from photographs of knee-deep riffles: a cushion in front, a ridge off either side that make a V, a slick hollow behind it,
+    /// then waves that stand still, their arms swept downstream. `crest`: 1 where the first of them breaks, for the foam.
+    static float Wake(Vector2 away, float size, Vector2 along, float pace, out float crest)
+    {
+        float r = size * 0.7f, after = Vector2.Dot(away, along), aside = Mathf.Abs(away.x * along.y - away.y * along.x);
+        crest = 0;
+        if (after < -r - 0.4f || after > r + 3 || aside > r + 1.6f) return 0;
+        float high = Mathf.Clamp01(pace * 0.8f - 0.25f) * Mathf.Clamp(0.045f + 0.3f * r, 0.045f, 0.13f), length = Mathf.Clamp(0.6f * pace * pace, 0.45f, 1.05f); // a wave that stands is as long as the water is quick
+        float back = Mathf.Max(0, after), arm = after < 0 ? away.magnitude - r * 1.1f : aside - r * 1.1f - back * 0.4f;
+        float y = 0.8f * Mathf.Exp(-arm * arm / 0.012f) * Mathf.Exp(-back / (3 * r + 0.5f)), behind = after - r - aside * 0.55f;
+        if (after > 0)
+        {
+            float wide = aside / (r + 0.12f + 0.4f * back), turn = Mathf.Cos((behind / length - 0.55f) * 2 * Mathf.PI), left = Mathf.Exp(-wide * wide) * Mathf.Exp(-Mathf.Max(0, behind) / (1.4f * length)) * Ease(-0.1f, 0.12f, behind);
+            float peak = Mathf.Pow(0.5f + 0.5f * turn, 1.7f); // narrow crests, wide troughs
+            y += (peak * 1.7f - 0.6f) * left;
+            crest = peak * peak * left * Ease(1.2f * length, 0.7f * length, behind) * 1.5f;
+        }
+        crest = Mathf.Max(crest, 0.55f * Mathf.Exp(-arm * arm / 0.006f) * Ease(r * 1.6f + 0.3f, 0, back)) * Mathf.Clamp01(pace * 1.1f - 0.5f);
+        return y * high;
+    }
+
     /// `every`: nodes between two rows.
     static Shape Water(Brook.Node[] run, int from, int to, float every, int across)
     {
@@ -574,6 +595,11 @@ public static class StreamBuilder
             float above = run[Mathf.Max(i - 1, 0)].level, below = run[Mathf.Min(i + 1, run.Length - 1)].level, gap = run[Mathf.Min(i + 1, run.Length - 1)].s - run[Mathf.Max(i - 1, 0)].s;
             var along = new Vector3(k.along.x, (below - above) / gap, k.along.y).normalized;
             float ends = lower ? Ease(run[^1].s, run[^1].s - 5, k.s) : 1;
+            // Over a sill it runs down clear, and only where it strikes the slower water below does it break, and stands in waves for a few metres. A whole cascade is white all the way.
+            float ramp = Mathf.Clamp01(k.drop * 1.35f - 0.12f), strike = Mathf.Clamp01((white - ramp) * 4), since = 0;
+            while (since < 6 && i - (int)since > 0 && run[i - (int)since].drop < 0.12f) since++;
+            since = (since + row - i) * 0.5f;
+            float cascade = lower ? Mathf.Max(k.fan, Ease(0.15f, 0.4f, (run[Mathf.Max(0, i - 12)].level - run[Mathf.Min(run.Length - 1, i + 12)].level) / 12)) : 1, stands = Mathf.Clamp(0.6f * k.pace * k.pace, 0.5f, 1.05f);
             float calm = Ease(0, 3, k.s) * Ease(0, 3, run[^1].s - k.s); // meets the pool, the lake and the lip evenly
             for (int a = 0; a < across; a++)
             {
@@ -586,23 +612,25 @@ public static class StreamBuilder
                 // Quick water stands in humps, falling water in ribs and lumps, and stones part it.
                 float hump = (Noise(off * 1.4f, k.s * 1.1f) - 0.5f) * 0.11f * Mathf.Clamp01(k.speed - 0.5f);
                 hump += broken * calm * ((chute - 0.55f) * 0.16f + (Noise(off * 3.3f + 5, k.s * 0.5f) - 0.5f) * 0.2f + (Noise(off * 2.6f, k.s * 2.4f + 17) - 0.5f) * 0.16f);
-                float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f);
+                float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f), waves = 0;
+                if (since < 3) waves = 0.09f * white * Mathf.Cos((since + (Noise(off * 0.9f, k.s * 0.1f + 70) - 0.5f) * 0.7f) / stands * 2 * Mathf.PI) * Mathf.Exp(-since / stands) * strike;
                 foreach (var (at, size) in near)
                 {
                     var away = p - at;
                     float after = Vector2.Dot(away, k.along), aside = Mathf.Abs(away.x * k.along.y - away.y * k.along.x);
-                    if (after < -size * 2 || after > size * 6 || aside > size * 2.5f) continue;
-                    // It piles up in front, leaves a hollow behind, and a seam of foam trails from either side.
-                    hump += quick * 0.09f * (Ease(size * 2, size, away.magnitude) * (after < 0 ? 1 : 0) - 0.8f * Ease(size * 0.9f, size * 0.2f, aside) * Ease(size * 3, size, after) * Ease(0, size * 0.6f, after));
+                    waves += Wake(away, size, k.along, k.pace, out float crest);
+                    around = Mathf.Max(around, crest * Mathf.Lerp(0.5f, 1.2f, Noise(off * 3.1f + 3, k.s * 2.3f)));
+                    if (size < 0.5f || after < -size * 2 || after > size * 6 || aside > size * 2.5f) continue;
+                    // A large block: a seam of foam trails from either side.
                     float seam = (aside - size * 0.8f - Mathf.Max(0, after) * 0.14f) / (0.12f + 0.12f * size + Mathf.Max(0, after) * 0.06f);
-                    around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * (size > 0.5f ? Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) : quick)); // a large block parts even slow water
-                    // Behind the slick in its lee the two halves fall together again: a broken white tail.
-                    around = Mathf.Max(around, quick * 1.25f * Ease(size * 0.7f + after * 0.12f, size * 0.2f, aside + (Noise(off * 4, k.s * 2.2f) - 0.5f) * size) * Ease(size * 0.6f, size * 1.5f, after) * Ease(size * 6, size * 2, after) * Mathf.Lerp(0.5f, 1, Noise(off * 5 + 3, k.s * 3.1f)));
+                    around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) * 0.75f); // it parts even slow water
                 }
+                if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
                 s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.85f, 1.3f, chute) * Mathf.Lerp(0.6f, 1, mid);
+                own *= Mathf.Lerp(Mathf.Lerp(0.3f, 1, strike) * Mathf.Exp(-since * 0.8f), 1, cascade);
                 // Down the face above the fall it wanders in its bed, here a thread and there a veil: from the camp it was a ribbon cut with scissors.
                 if (!lower)
                 {
@@ -610,10 +638,10 @@ public static class StreamBuilder
                     own *= Mathf.Clamp01(1.3f - side * side) * Mathf.Lerp(0.6f, 1.1f, Noise(k.s / 4.5f, 21)) * Mathf.Max(lip, Ease(0.33f, 0.5f, Noise(k.s / 5.5f, 40))); // here and there it is lost behind rock
                 }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
-                float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.2f;
+                float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.1f;
                 // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
                 riffle = Mathf.Max(riffle, k.fan * calm * Mathf.Sqrt(mid) * 1.1f * Ease(0.25f, 0.46f, Noise(off * 0.7f + 11, k.s * 0.33f) * 0.7f + Noise(off * 2.1f, k.s * 1.3f + 5) * 0.3f));
-                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f * Ease(0.38f, 0.62f, mid), riffle)), 0.45f * Seam(p, k.level), ends));
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * Ease(0.2f, 0.5f, mid), riffle)), 0.45f * Seam(p, k.level), ends));
             }
         }
         s.Weave(0, rows, across);

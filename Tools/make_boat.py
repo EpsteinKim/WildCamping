@@ -1,5 +1,5 @@
 """Blender: the rowing boat and its oar, all made here. Paint and wood come from scans (Tools/camp/fetch.py ph green_rough_planks rough_wood); wet, dirt and wear are laid over the whole boat on its second layout.
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/make_boat.py -- Assets/Art/Boat <folder of fetch.py> [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_boat.py -- Assets/Art/Boat <folder of fetch.py> [look <folder>]
 Measures are in Unity's axes: x right, y up from the waterline, z to the bow."""
 import bpy, bmesh, sys, os, math
 import numpy as np
@@ -24,7 +24,8 @@ def planks(name, asset, column, turned, stretch, colour, smooth):
     save(f'{name}_d.jpg', srgb(c)); save(f'{name}_n.jpg', n); save(f'{name}_m.png', mask(get('AO')[..., 0], np.clip(smooth(1 - rough), .03, .8))); 
 def paint(c, i, m):
     """Blue-green once, chalky now; where it has come off, grey wood and not white primer."""
-    bare = ease(.16, .34, c.min(-1)) ; grey = np.array((.30, .245, .175)) * (.55 + .7 * c.mean(-1))[..., None] * (1 + .12 * m(40, 1.5))[..., None]; lum = c.mean(-1, keepdims=True); p = (c * .72 + lum * .28) * np.array((1.12, 1.0, 1.02)) * np.array((.92, 1.06, .98, 1.1, .9))[i][..., None] * (1 + .07 * m(120, 30))[..., None]; return mix(p, grey, bare)
+    f = (np.arange(c.shape[1]) + .5) / c.shape[1] * 5 % 1; rim = np.minimum(f, 1 - f)[None] - .05 + .035 * m(60, 6); bare = np.maximum(ease(.16, .34, c.min(-1)), ease(.11, .03, rim) * ease(-.2, .9, m(14, 1.2)))   # it goes first along the edges
+    grey = np.array((.30, .245, .175)) * (.55 + .7 * c.mean(-1))[..., None] * (1 + .12 * m(40, 1.5))[..., None]; lum = c.mean(-1, keepdims=True); p = (c * .72 + lum * .28) * np.array((1.12, 1.0, 1.02)) * np.array((.92, 1.06, .98, 1.1, .9))[i][..., None] * (1 + .07 * m(120, 30))[..., None]; return mix(p, grey, bare)
 def timber(c, i, m): lum = c.mean(-1, keepdims=True); return (lum * .55 + c * .45) * np.array((1.32, 1.05, .78)) * 1.25 * np.array((1.0, 1.12, .88, 1.05, .94))[i][..., None] * (1 + .06 * m(90, 20))[..., None]
 edges = [97 / 636, 210 / 636, 342 / 636, 472 / 636, 602 / 636, 733 / 636]
 planks('boat_paint', 'green_rough_planks', lambda k: (1 - edges[k + 1] + .012, 1 - edges[k] - .012), True, 1.5, paint, lambda s: s * .75 + .05)
@@ -56,7 +57,7 @@ class Solid:
     def slot(s, name):
         if name not in s.mats: s.mats.append(name)
         return s.mats.index(name)
-    def loft(s, rings, mat, caps=True, plank=None, face=False):
+    def loft(s, rings, mat, caps=True, plank=None, face=False, taper=False):
         """Closed rings of equal size, joined one to the next. Grain runs from ring to ring."""
         n, c, base = len(rings), len(rings[0]), len(s.v); u0, u1 = plank or PLANK[rng.integers(5)]; v = rng.random(); m = s.slot(mat)
         for r in rings: s.v += [(-p[0], -p[2], p[1]) for p in r]
@@ -66,16 +67,17 @@ class Solid:
         for k in range(c): edge.append(edge[-1] + np.linalg.norm(np.subtract(rings[n // 2][(k + 1) % c], rings[n // 2][k])))
         wide = [u0 + (u1 - u0) * (1 - abs(2 * e / edge[-1] - 1)) for e in edge]
         if mat == 'rope': wide = [k / c for k in range(c + 1)]; along = [a * 2.2 / .066 for a in along]   # one turn of its strands to the picture
+        share = [min(1, sum(np.linalg.norm(np.subtract(r[(k + 1) % c], r[k])) for k in range(c)) / edge[-1]) if taper else 1 for r in rings]; at = lambda i, k: u0 + (wide[k] - u0) * share[i]   # a plank that narrows shows less of its picture, not a squeezed one
         for i in range(n - 1):
             for k in range(c):
                 j = (k + 1) % c; s.f.append([base + q for q in (i * c + k, i * c + j, (i + 1) * c + j, (i + 1) * c + k)]); s.m.append(m)
-                s.uv.append([(wide[k], v + along[i]), (wide[k + 1], v + along[i]), (wide[k + 1], v + along[i + 1]), (wide[k], v + along[i + 1])])
+                s.uv.append([(at(i, k), v + along[i]), (at(i, k + 1), v + along[i]), (at(i + 1, k + 1), v + along[i + 1]), (at(i + 1, k), v + along[i + 1])])
         if caps:
-            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(u0 + (u1 - u0) * (p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(wide[k], v + .02 * (k % 2)) for k in range(c)])
+            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([((p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(u0 + (u1 - u0) * (.5 + .1 * math.cos(k * TAU / c)), v + .007 * math.sin(k * TAU / c)) for k in range(c)])
     def board(s, a, b, across, thick, mat, rough=.002):
         a, b, w, t = (np.array(x, float) for x in (a, b, across, thick))
         s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in CHAMFER(np.linalg.norm(w), np.linalg.norm(t))] for e in (a, a + (b - a) * .25, (a + b) / 2, a + (b - a) * .75, b)], mat)
-    def tube(s, points, radii, mat, sides=10, flat=None):
+    def tube(s, points, radii, mat, sides=10, flat=None, plank=None):
         pts = [np.array(p, float) for p in points]; rings = []; side = None
         for i, p in enumerate(pts):
             d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d)
@@ -83,20 +85,22 @@ class Solid:
             side = side - d * side.dot(d); side /= np.linalg.norm(side); up = np.cross(side, d); r = radii[i] if hasattr(radii, '__len__') else radii
             rx, ry = r if hasattr(r, '__len__') else (r, r)
             rings.append([p + side * math.cos(q) * rx + up * math.sin(q) * ry for q in np.arange(sides) * 2 * math.pi / sides])
-        s.loft(rings, mat)
+        s.loft(rings, mat, plank=plank)
     def done(s, name, smooth=40):
         m = bpy.data.meshes.new(name); m.from_pydata([tuple(map(float, v)) for v in s.v], [], s.f)
         m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([c for f in s.uv for c in f], np.float32).ravel())
         for x in s.mats: m.materials.append(bpy.data.materials.get(x) or bpy.data.materials.new(x))
         m.polygons.foreach_set('material_index', s.m); m.update()
-        b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free()
+        b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces); bmesh.ops.dissolve_degenerate(b, dist=1e-5, edges=b.edges); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4], ngon_method='BEAUTY'); print('THIN', [(m.materials[f.material_index].name, [tuple(round(x, 4) for x in v.co) for v in f.verts]) for f in b.faces if f.calc_area() < 1e-7]); b.to_mesh(m); b.free()
         o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o)
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth)); return o
 
 def lod(o, name, faces):
     c = bpy.data.objects.new(name, o.data.copy()); bpy.context.scene.collection.objects.link(c); d = c.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / sum(len(p.vertices) - 2 for p in c.data.polygons))
-    bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.context.view_layer.objects.active = c; bpy.ops.object.modifier_apply(modifier='d'); return c
+    bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.context.view_layer.objects.active = c; bpy.ops.object.modifier_apply(modifier='d')
+    b = bmesh.new(); b.from_mesh(c.data); bmesh.ops.dissolve_degenerate(b, dist=1e-5, edges=b.edges); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(c.data); b.free()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40)); return c   # what is folded sharper now needs its edges again
 
 def export(name, obs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -111,20 +115,20 @@ for s in (-1, 1):
     for i in range(STRAKES):
         u0, u1 = i / STRAKES - (.035 if i else 0), (i + 1) / STRAKES; rings = []  # the lap closes the seam
         for z in zs:
-            # Each plank laps over the one below: its lower edge stands out by a plank's thickness.
-            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .15 * (i > 0) - SKIN) for k in (3, 2, 1, 0)]
+            # Each plank laps over the one below: its lower edge stands out by a plank's thickness, and the one below is bevelled there. A ledge of 1 cm lets sunlight leak past the shadow.
+            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .85 * (i > 0) - SKIN + .0085 * (k == 3 and i < STRAKES - 1)) for k in (3, 2, 1, 0)]
             for p in outer + inner: p[0] = max(p[0], .004)
             rings.append([p * side for p in outer + inner])
-        b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5])
+        b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5], taper=True)
     # Gunwale: a rail on either side of the top plank.
     rail = np.linspace(STERN - .02, BOW - .03, 26); path = [np.array([max(beam(z) + .008, .02), sheer(z) + .006, z]) for z in rail]
     rings = []
     for i, p in enumerate(path):
         d = path[min(i + 1, 25)] - path[max(i - 1, 0)]; d /= np.linalg.norm(d); w = np.array([d[2], 0, -d[0]]); w /= np.linalg.norm(w)
-        rings.append([(p + w * x + np.array([0, y, 0])) * side for x, y in ((-.03, -.02), (.028, -.024), (.032, .008), (.024, .016), (-.026, .016), (-.03, .01))])
+        rings.append([(p + w * x + np.array([0, y, 0])) * side for x, y in ((-.038, -.02), (.028, -.024), (.032, .008), (.024, .016), (-.034, .016), (-.038, .01))])
     b.loft(rings, 'boat_wood')
     for z in np.arange(-1.6, 1.5, .29):  # ribs
-        us = np.linspace(.02, .97, 9); rings = []
+        us = np.linspace(.02, 1, 16); rings = []
         for u in us:
             p, q = skin(z, u, -SKIN), skin(z, u, -SKIN - .018); rings.append([np.array([c[0], c[1], z + w]) * side for c, w in ((p, -.013), (p, .013), (q, .011), (q, -.011))])
         b.loft(rings, 'boat_wood')
@@ -132,10 +136,8 @@ for s in (-1, 1):
     for z in np.arange(-1.6, 1.5, .29):
         for i in range(1, STRAKES):
             u = i / STRAKES - .014
-            for off, high in ((SKIN + .0005, .0032), (-SKIN - .0005, -.0022)):
-                if off < 0: z_ = z + .024
-                else: z_ = z
-                c, n = skin(z_, u, off), skin(z_, u, off + high) - skin(z_, u, off); n = n / np.linalg.norm(n); t = np.array([0, 0, 1.]); w = np.cross(n, t); ring = lambda r, h: [(c + (t * math.cos(q) + w * math.sin(q)) * r + n * h) * side for q in np.arange(6) * TAU / 6]; b.loft([ring(.0068, 0), ring(.0045, abs(high))], 'boat_iron')
+            for off, high in ((SKIN + .0005, .0032), (-SKIN - .0178, -.0022)):   # through the rib
+                c, n = skin(z, u, off), skin(z, u, off + high) - skin(z, u, off); n = n / np.linalg.norm(n); t = np.array([0, 0, 1.]); w = np.cross(n, t); ring = lambda r, h: [(c + (t * math.cos(q) + w * math.sin(q)) * r + n * h) * side for q in np.arange(6) * TAU / 6]; b.loft([ring(.0068, 0), ring(.0045, abs(high))], 'boat_iron')
     # Where the oar lies: a block on the rail and an iron rowlock in it.
     x, y = beam(.4) + .004, sheer(.4) + .022; b.board((x * s, y + .012, .28), (x * s, y + .012, .52), (.062, 0, 0), (0, .03, 0), 'boat_wood')
     b.tube([(x * s, y + .02, .4), (x * s, y + .045, .4)], .009, 'boat_iron', 8)
@@ -151,11 +153,30 @@ for i in range(-2, 3):
     fits = [z for z in np.linspace(-1.75, 1.2, 60) if inside(z, FLOOR - .018) > abs(i) * .115 + .062]; b.board((i * .115, FLOOR - .009, fits[0]), (i * .115, FLOOR - .009, fits[-1]), (.105, 0, 0), (0, .018, 0), 'planks_grey')
 for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):  # thwarts
     for k in range(n):
-        zz = z + (k - (n - 1) / 2) * .135; w = min(inside(zz + e, y - .028) for e in (-.064, .064)) - .003; b.board((-w, y - .014, zz), (w, y - .014, zz), (0, 0, .128), (0, .028, 0), 'planks_warm')
-    for s in (-1, 1): w0, w1 = (inside(z + e, y - .07) - .026 for e in (-.2, .2)); b.board((w0 * s, y - .045, z - .2), (w1 * s, y - .045, z + .2), (.024, 0, 0), (0, .034, 0), 'boat_wood')
+        zz = z + (k - (n - 1) / 2) * .135; ring = [np.array([0, y - .014 + .028 * j, zz + .128 * i]) for i, j in CHAMFER(.128, .028)]; b.loft([[q * (0, 1, 1) + np.array([(inside(q[2], q[1]) + .0115) * e, 0, 0]) + rng.normal(0, .0012, 3) * (abs(e) < 1) for q in ring] for e in (-1, -.5, 0, .5, 1)], 'planks_warm', plank=PLANK[int(k * 2 + (z + 2) * 2) % 5])   # cut to the slope of the planking
+for s in (-1, 1):   # the risers they rest on run along the ribs
+    b.loft([[np.array([(inside(z, h + .034 * j) - .018 - .020 * (.5 - i)) * s, h + .034 * j, z]) for i, j in CHAMFER(.02, .034)] for z in np.linspace(-1.78, 1.3, 16) for h in [np.interp(z, (.2, 1.0), (.152, .172)) - .017]], 'boat_wood')
+for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):   # two nails in each end
+    for k in range(n):
+        for e in (-.034, .036):
+            zz = z + (k - (n - 1) / 2) * .135 + e
+            for s in (-1, 1): x = (inside(zz, y) - .036) * s; b.loft([[(x + math.cos(q) * r, y + h, zz + math.sin(q) * r) for q in np.arange(6) * TAU / 6] for r, h in ((.0058, -.001), (.004, .0022))], 'boat_iron')
+for z, y in ((-.15, .18), (1.1, .2)):   # a grown knee holds each end of a thwart to the side
+    for s in (-1, 1):
+        wall = lambda h: inside(z, h) - .014; foot, corner, arm = np.array([wall(y) - .17, y - .002]), np.array([wall(y), y - .002]), np.array([wall(y + .105), y + .105]); bend = corner + (-.03, .032); rings = []
+        for t in np.linspace(0, 1, 11):
+            o_ = foot + (corner - foot) * 2 * t if t < .5 else np.array([wall(corner[1] + (arm[1] - corner[1]) * (2 * t - 1)), corner[1] + (arm[1] - corner[1]) * (2 * t - 1)]); f0, a0 = foot + (.004, .013), arm + (-.013, -.003); q = f0 * (1 - t) ** 2 + bend * 2 * t * (1 - t) + a0 * t * t
+            rings.append([np.array([c[0] * s, c[1], z + w]) for c, w in ((o_, -.013), (o_, .013), (q, .011), (q, -.011))])
+        b.loft(rings, 'boat_wood')
 b.tube([(0, FLOOR, -.15), (0, .155, -.15)], .022, 'boat_wood', 8)  # post under the middle thwart
-coil = [(.02 + (.15 - .0005 * i) * math.cos(i * .42), FLOOR + .012 + .0011 * i, .72 + (.15 - .0005 * i) * math.sin(i * .42) * .8) for i in range(62)]
-b.tube(coil + [(.1, .05, .95), (.03, .2, 1.28), (.02, .36, 1.6), (0, sheer(1.85) - .01, 1.86)], .0085, 'rope', 8)
+wander = lambda i, q: .5 * math.sin(i * .137 + q) + .5 * math.sin(i * .071 + 2.3 * q)   # loops dropped by hand: none lies on the one below
+coil = [(.02 + .022 * wander(i, 1) + (.145 + .028 * wander(i, 4)) * math.cos(i * .42), FLOOR + .012 + .0008 * i + .004 * (1 + wander(i, 6)), .72 + .025 * wander(i, 2.5) + (.12 + .02 * wander(i, 5)) * math.sin(i * .42)) for i in range(62)]
+def slack(points, n):
+    P = np.array([points[0], *points, points[-1]], float); out_ = []
+    for i in range(1, len(P) - 2):
+        for t in np.arange(n) / n: a, b_, c, d = P[i - 1:i + 3]; out_.append(tuple(.5 * (2 * b_ + (c - a) * t + (2 * a - 5 * b_ + 4 * c - d) * t * t + (3 * b_ - a - 3 * c + d) * t ** 3)))
+    return out_ + [tuple(P[-1])]
+b.tube(coil[:-1] + slack([coil[-1], (.12, FLOOR + .02, .93), (.05, -.052, 1.1), (-.03, -.04, 1.28), (.0, .02, 1.48), (.012, .13, 1.66), (.005, .28, 1.8), (0, sheer(1.85) - .01, 1.86)], 4), .0085, 'rope', 8)
 b.tube([(.03 * math.cos(a), sheer(1.84) - .02 + .03 * math.sin(a), 1.87) for a in np.linspace(0, 6.1, 12)], .005, 'boat_iron', 6)
 hull = b.done('boat_LOD0')
 
@@ -183,10 +204,15 @@ def years(x, y, z, nx, ny, ao):
     out_ = nx * np.sign(x) > .12; far, near, fine = cloud(x, y, z, .35), cloud(x, y, z, .07), cloud(x, y, z, .018); inner = ~out_; n = .5 * far + .35 * near + .2 * fine
     dark = -.62 * (1 - ao) ** .8 + .07 * n; wet = -.05 * np.ones_like(x)
     low = ease(.015, -.075, y + .02 * far + .006 * near) * inner; dark -= .50 * low; wet += .62 * low * np.clip(.85 + .15 * near, 0, 1)                      # rain and spray stand in the bilge
-    line = np.exp(-((y - .012 + .006 * n) / .014) ** 2) * out_; under = ease(.02, -.03, y + .008 * n) * out_; dark -= .42 * line + .34 * under; wet += .18 * under   # scum at the waterline, weed below
+    line = np.exp(-((y - .012 + .006 * n) / .014) ** 2) * out_; under = ease(.02, -.03, y + .008 * n) * out_; dark -= .5 * line + .5 * under; wet += .18 * under   # scum at the waterline, weed below
     top = ny > .75; feet = top & (y < 0); dark -= .16 * ease(-.5, 1.5, .5 * near + far) * feet; dark += .14 * ease(.2, 1.4, fine + near) * feet          # boots
     seat = top & (y > .12) & (np.abs(x) < .42) & (np.abs(z) < 1.6); dark += .20 * np.exp(-(x / .22) ** 2) * seat * np.clip(.8 + .3 * near, 0, 1); wet += .20 * np.exp(-(x / .2) ** 2) * seat   # polished by sitting
     rail = (y > .30) & (np.abs(z - .4) < .4); dark += .30 * np.exp(-((z - .4) / .12) ** 2) * rail * np.clip(.6 + .5 * fine, 0, 1); runs = cloud(x * 0 + 1, y * .12, z, .03); dark -= .16 * ease(.6, 1.6, runs) * (np.abs(ny) < .8)   # the oars; streaks of rain
+    wide = np.interp(z, zs, [beam(q) for q in zs]); ledge = (ny > .55) & (y > -.01) & (y < .29) & (np.abs(y - .185) > .025) & (np.abs(x) > .6 * wide) & (np.abs(x) < wide - .002); dark -= (.62 + .12 * near) * ledge   # dirt lies on the laps
+    for i in range(1, STRAKES):   # shade and dirt under each lap
+        below = np.interp(z, zs, [skin(q, i / STRAKES - .035)[1] for q in zs]) - y; dark -= .42 * np.exp(-np.maximum(below, 0) / .007) * (below > -.001) * (ny < .5) * out_ * (z < 1.6)
+    for q, h, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):   # and where the ends of the thwarts meet the side
+        gap = np.hypot(np.maximum(np.abs(z - q) - .0675 * n, 0), np.maximum(np.abs(y - h + .014) - .014, 0)); rim = np.interp(z, zs, [inside(k, h) for k in zs]); dark -= .5 * np.exp(-gap / .022) * (np.abs(x) > rim - .02) * inner + .3 * ease(.045, 0, rim - np.abs(x)) * (gap < .002) * (np.abs(x) < rim)
     return dark, wet
 second(hull, 'boat_worn', years)
 
@@ -194,7 +220,7 @@ def shell(name, points, faces):
     m = bpy.data.meshes.new(name); m.from_pydata([(-p[0], -p[2], p[1]) for p in points], [], faces); m.uv_layers.new(name='UVMap'); o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o); return o
 zl = np.linspace(STERN + .01, BOW - .05, 18)
 solid = [(s * (beam(z) + .03), sheer(z) + .02, z) for z in zl[::3] for s in (-1, 1)] + [(s * beam(z) * .75, keel(z) + .1, z) for z in zl[:15:3] for s in (-1, 1)] + [(0, keel(z) - .03, z) for z in zl[:15:3]] + [(0, sheer(BOW), BOW + .03)]
-col = shell('boat_COL', solid, []); k = bmesh.new(); k.from_mesh(col.data); bmesh.ops.convex_hull(k, input=k.verts); k.to_mesh(col.data); k.free()
+col = shell('boat_COL', solid, []); k = bmesh.new(); k.from_mesh(col.data); bmesh.ops.convex_hull(k, input=k.verts); k.to_mesh(col.data); k.free(); [setattr(q, 'uv', (col.data.vertices[l.vertex_index].co.y + col.data.vertices[l.vertex_index].co.x * .3, col.data.vertices[l.vertex_index].co.z + col.data.vertices[l.vertex_index].co.x)) for l, q in zip(col.data.loops, col.data.uv_layers[0].data)]
 # The lid that keeps the lake out: it spans the hull just under the rails and is never seen itself.
 lid = shell('boat_LID', [(s * max(beam(z) - .002, .004), sheer(z) - .012, z) for z in zl for s in (-1, 1)], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(17)])
 if lid.data.polygons[0].normal.z < 0: lid.data.flip_normals()
@@ -202,10 +228,17 @@ export('boat', [hull, lod(hull, 'boat_LOD1', 3500), lod(hull, 'boat_LOD2', 600),
 
 # ---------------------------------------------------------------- the oar: origin where it lies in the rowlock, blade to +z and upright
 o = Solid()
-o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'boat_wood', 12)
-o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 12)
-half = lambda z: np.interp(z, (1.36, 1.48, 1.68, 1.96, 2), (.018, .052, .066, .064, .052))
-o.loft([[np.array([x, y * half(z), z]) for x, y in ((.0055, -.92), (.0085, 0), (.0055, .92), (0, 1), (-.0055, .92), (-.0085, 0), (-.0055, -.92), (0, -1))] for z in np.linspace(1.36, 2, 12)], 'boat_paint')
+o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.30, 1.38)], [.013, .0165, .0165, .022, .0235, .0235, .021, .0185, .0165], 'oar_wood', 20, plank=(.615, .675))   # a strip of the scan without knots
+o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 20)
+half = lambda z: np.interp(z, (1.33, 1.38, 1.5, 1.68, 1.94, 1.98, 2), (.019, .022, .050, .066, .065, .058, .044)); ridge = lambda z: np.interp(z, (1.33, 1.38, 1.55, 1.8, 2), (.0195, .018, .0135, .0085, .006))   # the shaft flattens into the ridge of the blade
+rings = []
+for z in (1.33, 1.36, 1.4, 1.45, 1.5, 1.56, 1.63, 1.7, 1.78, 1.86, 1.94, 1.98, 2):
+    flat = float(ease(1.35, 1.56, z)); ring = []
+    for q in np.arange(16) * TAU / 16:
+        c, n = math.cos(q), math.sin(q); edge = .004 + (ridge(z) - .004) * math.exp(-(n * half(z) / .017) ** 2)   # a ridge down the middle, thin towards the edges
+        ring.append(np.array([ridge(z) * c * (1 - flat) + math.copysign(edge * abs(c) ** .45, c) * flat, half(z) * n, z]))
+    rings.append(ring)
+o.loft(rings, 'boat_paint')
 oar = o.done('oar_LOD0'); layer = oar.data.uv_layers.new(name='UV2'); layer.data.foreach_set('uv', [0.0] * (2 * len(oar.data.loops))); oar.data.uv_layers['UVMap'].active = True; export('oar', [oar, lod(oar, 'oar_LOD1', 160)])
 if 'look' in args:
     kit.clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; [bpy.data.materials.remove(m) for m in list(bpy.data.materials)]; folder = args[args.index('look') + 1]; kit.sky((.8, 0, .9), 4.2)
@@ -216,7 +249,7 @@ if 'look' in args:
             if o.name.endswith('LOD0'): w = o.matrix_world.copy(); o.parent = None; o.matrix_world = kit.Matrix.Translation(at) @ w
     for m in bpy.data.materials:
         if m.name == 'rope': m.name = 'cord'
-    kit.dress({'planks_warm': ('boat_wood', (1.1, 1.05, 1), 1), 'planks_grey': ('boat_wood', (.8, .84, .88), 1), 'boat_wood': ('boat_wood', (.62, .5, .4), 1), 'boat_iron': (None, (.12, .07, .045), .4), 'leather': (None, (.05, .03, .02), .45), 'cord': (None, (.3, .24, .16), .1)})
+    kit.dress({'planks_warm': ('boat_wood', (1.1, 1.05, 1), 1), 'planks_grey': ('boat_wood', (.8, .84, .88), 1), 'boat_wood': ('boat_wood', (.62, .5, .4), 1), 'oar_wood': ('boat_wood', (1, .85, .66), 1), 'boat_iron': (None, (.12, .07, .045), .4), 'leather': (None, (.05, .03, .02), .45), 'cord': (None, (.3, .24, .16), .1)})
     for m in bpy.data.materials:   # the second layer as the game lays it on
         if m.name.split('.')[0] in ('boat_paint', 'boat_wood', 'planks_warm', 'planks_grey'):
             t = m.node_tree; b_ = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); uv = t.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UV2'; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(out + '/boat_worn.png', check_existing=True); i.image.colorspace_settings.name = 'Non-Color'; i.image.alpha_mode = 'CHANNEL_PACKED'; t.links.new(uv.outputs[0], i.inputs[0]); sep = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(i.outputs[0], sep.inputs[0])

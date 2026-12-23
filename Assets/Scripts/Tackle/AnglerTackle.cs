@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
-public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend, NetIn, NetOut, Netted, NetLaid }
+public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend, NetIn, NetOut, Netted, NetLaid, Bail }
 
 /// The two other rods. The fly line and the lure lead to a fish on the line; from there on the fight, the landing and the letting go are those of the float.
 public partial class Angler
@@ -1114,7 +1114,8 @@ public partial class Angler
     {
         if (!fingerBone && TryGetComponent<Hands>(out var both) && both.right)
             fingerBone = both.right.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_2");
-        return fingerBone && fingerBone.gameObject.activeInHierarchy ? fingerBone.position + rod.up * -0.006f : rod.TransformPoint(0, -0.021f, 0.188f);
+        // Between the finger and the cork's underside, 13.5 mm below the blank's axis, under the finger's middle joint (hands, 6d92357f).
+        return rod.TransformPoint(0, -0.0135f, fingerBone && fingerBone.gameObject.activeInHierarchy ? rod.InverseTransformPoint(fingerBone.position).z : 0.178f);
     }
     Transform fingerBone;
 

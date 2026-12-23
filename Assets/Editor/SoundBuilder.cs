@@ -75,6 +75,7 @@ public static class SoundBuilder
         (tackle.tings, tackle.jangle) = (Takes("Fishing/bell"), Clip("Fishing/jangle"));
         (tackle.thumps, tackle.slithers) = (Takes("Fishing/thump"), Takes("Fishing/slither"));
         (tackle.lineTicks, tackle.restCreaks, tackle.pawls) = (Takes("Fishing/linetick"), Takes("Fishing/restcreak"), Takes("Fishing/pawl"));
+        tackle.bails = Takes("Fishing/bail");
         (tackle.netIns, tackle.netPours, tackle.netPoles) = (Takes("Fishing/netin"), Takes("Fishing/netpour"), Takes("Fishing/netpole"));
         (tackle.strokes, tackle.tugs, tackle.strips, tackle.pickups, tackle.flyDowns) = (Takes("Fishing/stroke"), Takes("Fishing/tug"), Takes("Fishing/strip"), Takes("Fishing/pickup"), Takes("Fishing/flydown"));
         (tackle.spoons, tackle.minnows, tackle.knocks, tackle.gear, tackle.baits) = (Takes("Fishing/spoon"), Takes("Fishing/minnow"), Takes("Fishing/knock"), Takes("Fishing/gear"), Takes("Fishing/bait"));

@@ -18,6 +18,7 @@ src = src[:second] + src[src.index('Dependency "BaseMapShader"'):]  # no ray tra
 src = src.replace('    Properties\n    {', '''    Properties
     {
         [NoScaleOffset] _GroundNoise("Noise", 2D) = "gray" {}
+        [NoScaleOffset] _GroundMoss("Moss", 2D) = "gray" {}
         [NoScaleOffset] _GroundShape("Openness", 2D) = "white" {}
         _Canopy("Trees painted on", Float) = 0
         _Pond("Pond: x, z, reach, level", Vector) = (0, 0, 0, 0)

@@ -61,6 +61,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 away = here.xz - _Walker.xz;
     float apart = length(away), near = saturate(1 - apart / 0.7) * step(abs(root.y - _Walker.y), 1.5);
     push.xz += away / max(apart, 0.05) * near * near * 1.6;
+    push *= _Thickness < 0.8; // needles, moss and fallen wood lie still
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
     here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;

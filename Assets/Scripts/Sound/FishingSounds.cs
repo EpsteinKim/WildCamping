@@ -22,6 +22,7 @@ public class FishingSounds : MonoBehaviour
     public AudioClip[] thumps, slithers;
     // While waiting: the line flicking the blank in a gust, the rod creaking in its rest, a click of the reel as the line settles.
     public AudioClip[] lineTicks, restCreaks, pawls;
+    public AudioClip[] bails; // the spinning reel's bail snapping shut
     // The landing net: the hoop slipping into the water, water running out of the mesh, the pole on the stones.
     public AudioClip[] netIns, netPours, netPoles;
 
@@ -118,6 +119,7 @@ public class FishingSounds : MonoBehaviour
         switch (what)
         {
             case TackleSound.FlyDown: Voices.Play(flyDowns, at, 0.7f, 12, 1, 0.12f); break;
+            case TackleSound.Bail: if (bails != null && bails.Length > 0) Felt(bails, 0.55f, 1, 0.05f); break;
             case TackleSound.Rise:
                 float kg = angler.Kilograms;
                 FishWater.Say(kg < 0.15f ? FishWater.Mark.Pop : kg < 0.6f ? FishWater.Mark.Sip : FishWater.Mark.Roll, at, kg, 1, false, 2, angler.Model); // the one sound he waits for

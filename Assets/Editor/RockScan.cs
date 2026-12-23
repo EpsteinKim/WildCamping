@@ -144,6 +144,23 @@ public static class RockScan
         Physics.queriesHitBackfaces = false;
         Debug.Log($"ROCKS {eyes.Count} eyes of {all_} in {cells.Count} cells");
 
+        // On the walls the eyes hang half a metre off the rock, wherever there are holds: a place on every couple of square metres.
+        int hung = 0;
+        foreach (var (look, solid) in things.Where(t => t.look.bounds.size.magnitude is > 8 and < 200 && !Name(t.look).Contains("rock_") && !Name(t.look).Contains("fir") && !Name(t.look).Contains("bed")))
+        {
+            var mesh = solid.sharedMesh; var points = mesh.vertices; var normals = mesh.normals; var full = new HashSet<Vector3Int>(); int own = 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var way = look.transform.TransformDirection(normals[i]).normalized;
+                var at = look.transform.TransformPoint(points[i]) + way * 0.5f;
+                if (Mathf.Abs(way.y) > 0.7f || Ground(at) > at.y - 0.3f || !full.Add(Vector3Int.RoundToInt(at / 1.5f)) || Physics.CheckSphere(at, 0.3f, 1 << Seen | 1)) continue;
+                eyes.Add((new Vector3(at.x, 99, at.z), at)); own++;
+            }
+            hung += own;
+            Debug.Log($"ROCKS WALL {Name(look)} {look.bounds.center:F0} {own} eyes");
+        }
+        Debug.Log($"ROCKS {hung} eyes on walls");
+
         // --- what the eye meets
         var ways = new List<Vector3>();
         for (float up = -75; up <= 35; up += 5) for (float a = 0; a < 360; a += 5) ways.Add(Quaternion.Euler(-up, a, 0) * Vector3.forward);
@@ -194,6 +211,25 @@ public static class RockScan
                 else if (far < Step - 0.6f && stop.collider is not TerrainCollider && !Physics.CheckSphere(stop.point, 0.35f, 1 << Seen) && stop.collider.GetComponentInParent<LODGroup>() == null) Note("firm and unseen", stop.collider.name, stop.point, eye, 1);
             }
         }
+
+        // --- kneeling to give a fish back (Angler.Bank and Knees), the eyes go forward and down
+        int knelt = 0;
+        foreach (var (feet, eye) in eyes)
+        {
+            if (feet.y == 99 || eye.y - feet.y < 1) continue;
+            for (int a = 0; a < 16; a++)
+            {
+                var way = Quaternion.Euler(0, a * 22.5f, 0) * Vector3.forward;
+                float level = WaterLevel.Still(feet + way), far = 0.6f;
+                if (feet.y - level > 0.45f) continue;
+                while (far < 1.55f && level - Ground(feet + way * far) < 0.15f) far += 0.1f;
+                if (far >= 1.55f) continue;
+                knelt++;
+                var knees = feet + way * Mathf.Clamp(far - 0.36f, 0.2f, 1.1f) + Vector3.up * Mathf.Max(0.5f, level + 0.43f - feet.y);
+                if (Physics.SphereCast(eye, 0.12f, knees - eye, out var met, (knees - eye).magnitude, 1 << Seen)) Note("knelt into", met.collider.name, met.point, eye, (knees - eye).magnitude - met.distance);
+            }
+        }
+        Debug.Log($"ROCKS knelt {knelt} times");
 
         // --- the rower's head where the hull still goes: Boat.Stones asks for a box round the water, a stone that leans out is over it
         var boat = Object.FindAnyObjectByType<Boat>();

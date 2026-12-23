@@ -3,6 +3,7 @@
 #ifdef _CHARRED
 // x: burnt 0..1, y: glow 0..1, z: own offset into the noise, w: 1 for the loose coals
 float4 _Burn;
+float4 _Held; // a fish roasting before the fire (Camper, as in Flame.shader): the flames are low then and the coals carry the light
 #endif
 #ifdef _ROASTED
 // Per flank: x wet, y cooked through, z browned. Low and High: corners of the mesh.
@@ -70,7 +71,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // pattern is cells, and the only smooth noise left is the broad front of the char and the breathing of the glow, both far larger than a hand.
     float3 q = p + _Burn.z;
     float3 size = lerp(float3(0.017, 0.017, 0.028), float3(0.016, 0.016, 0.016), _Burn.w); // metres
-    float3 g = q / size + (float3(Grain(q * 23), Grain(q * 23 + 4.1), Grain(q * 23 + 8.3)) - 0.5) * 0.7; // walls bent a little, never round
+    size *= lerp(1, 0.75 + 0.7 * saturate(1 - abs(p.z) / 0.2), 1 - _Burn.w) * (0.8 + 0.45 * Grain(q * 2.3 + 17)); // larger in the middle of a log, uneven
+    float3 g = p / size + _Burn.z * 3.1 + (float3(Grain(q * 23), Grain(q * 23 + 4.1), Grain(q * 23 + 8.3)) - 0.5) * 0.7; // walls bent a little, never round
     g.xy += floor(g.z) * float2(0.37, 0.61); // each row shifted, so the cracks do not run on in straight lines
     g.z += floor(g.x) * 0.43 + floor(g.y) * 0.29;
     float3 id = floor(g);
@@ -80,7 +82,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float edge = min(wall.x, min(wall.y, wall.z));
     float broad = Grain(q * 1.3);
     float black = smoothstep(0, 0.3, _Burn.x * 2.6 - broad * 0.9 - h.y * 0.3);
-    black *= lerp(1, 0.3 + 0.7 * smoothstep(0.55, 1, _Burn.x), smoothstep(0.75, 0.95, abs(side.z)) * (1 - _Burn.w)); // the sawn ends stay bare wood longest
+    // The ends char too, darkest of all where the flame licks round them: a pale sawn end in the fire reads as a lit card.
+    black = max(black, smoothstep(0.75, 0.95, abs(side.z)) * (1 - _Burn.w) * saturate(_Burn.x * 4));
     float opens = lerp(0.0025, 0.004, h.x) * saturate(_Burn.x * 1.6) * black; // cracks open as it chars
     float crack = 1 - smoothstep(opens * 0.5, opens + 1e-5, edge);
     float rim = (1 - smoothstep(opens, opens * 2.6 + 1e-5, edge)) * (1 - crack);
@@ -89,6 +92,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float ash = smoothstep(0.45, 0.95, _Burn.x + h.z * 0.3 - 0.2) * saturate(rim * 0.25 + upper * upper * 0.3 * smoothstep(0.6, 0.95, h.y));
     float3 coal = lerp(float3(0.012, 0.011, 0.010) * (0.8 + 0.6 * h.x), float3(0.30, 0.29, 0.27), ash);
     coal = lerp(coal, float3(0.004, 0.003, 0.003), crack);
+    // Here and there a scale has fallen off and the wood under it glows.
+    float fallen = step(0.93, h.z) * smoothstep(0.6, 0.9, _Burn.x) * (1 - _Burn.w) * (1 - crack);
+    coal = lerp(coal, float3(0.05, 0.015, 0.005), fallen);
     surfaceData.baseColor = lerp(surfaceData.baseColor, coal, black);
     surfaceData.perceptualSmoothness = lerp(lerp(surfaceData.perceptualSmoothness, 0.14, black), 0.04, _Burn.w); // charcoal is dull, never foil
     surfaceData.metallic *= 1 - max(black, _Burn.w);
@@ -97,9 +103,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(h - 0.5, false) * 0.35 * black * (1 - crack));
     float breath = 0.55 + 0.9 * Grain(q * 1.1 + float3(0, -_FireTime * 0.07, _FireTime * 0.05));
     float below = saturate(0.2 - dot(side, up) * 0.8);
-    float heat = black * _Burn.y * breath * (crack * (0.6 + 0.4 * below) + rim * 0.1 * below + below * 0.16 * (1 - ash));
+    float heat = black * _Burn.y * breath * (crack * (0.6 + 0.4 * below) + rim * 0.1 * below + below * 0.16 * (1 - ash) + fallen * 0.55);
     // Loose coals glow as lumps, deepest in their cracks and on their undersides, under a skin of ash.
-    heat = lerp(heat, _Burn.y * breath * (0.04 + crack * 0.6 + below * 0.4 * (1 - ash) + rim * 0.08), _Burn.w);
+    // While something roasts over them they carry the light, deep orange and breathing slowly.
+    float slow = 0.75 + 0.5 * Grain(q * 0.8 + float3(0, _FireTime * 0.03, 0));
+    heat = lerp(heat, _Burn.y * lerp(breath, slow * 1.5, step(0.001, _Held.w)) * (0.04 + crack * 0.6 + below * 0.4 * (1 - ash) + rim * 0.08), _Burn.w);
     builtinData.emissiveColor += Glow(heat * 0.8) * Shown(5000 * heat) * 1.6 / GetCurrentExposureMultiplier();
 #endif
 

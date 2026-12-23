@@ -51,6 +51,9 @@ Shader "WildCamping/Smoke"
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
                 float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3) * i.colour.a;
                 a *= saturate(behind * 2.5) * saturate(i.at.w * 1.6 - 0.35);
+                // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
+                float3 low = p - _Hearth.xyz;
+                a *= lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2));
                 if (a < 0.002) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);
@@ -61,7 +64,7 @@ Shader "WildCamping/Smoke"
                 float3 fire = float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
                 // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
                 fire *= GetCurrentExposureMultiplier();
-                fire /= 1 + fire.r / 0.5;
+                fire /= 1 + fire.r / 0.18; // lit from below it is a faint orange haze, never pale panels between the logs
                 return float4(i.colour.rgb * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }
             ENDHLSL

@@ -119,6 +119,7 @@ public static class GrillCheck
             Look(stool.position + Vector3.up * 0.4f);
             Play(0.1f); Play(0.8f, true); Play(1.2f);
             Play(30);
+            Look(coals); Play(0.2f); Shot("0-fire"); // the fire alone, before anything grills over it
             camper.GiveFish(0.6f);
             Look(coals); Play(0.1f);
             Play(1.2f, true); Play(0.5f);
@@ -129,7 +130,10 @@ public static class GrillCheck
             Play(1.45f, false, true); Play(26); Play(1.45f, false, true); Play(26); // the fish is looked at over the fire now: the heat as when looking at it
             Shot("3-golden");
             fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
-            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up
+            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt");
+            foreach (var r in Object.FindObjectsByType<Renderer>())
+                if (r.enabled && r.gameObject.activeInHierarchy && Vector3.Distance(r.bounds.center, hearth) < 0.6f)
+                    Debug.Log($"GRILL NEAR {r.name} ({r.GetType().Name}) under {(r.transform.parent ? r.transform.parent.name : "-")}: {string.Join(",", r.sharedMaterials.Select(m => m ? m.name + "/" + m.shader.name : "none"))} at {r.bounds.center - hearth} size {r.bounds.size}"); // turned, so the burnt side is up
         }
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }

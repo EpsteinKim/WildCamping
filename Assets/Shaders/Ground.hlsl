@@ -14,6 +14,7 @@ TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies
 TEXTURE2D(_GroundMoss);
 float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
+float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
 
 float4 _Wind; // Wind.cs: direction, speed, lead
 float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
@@ -130,7 +131,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float gust = SAMPLE_TEXTURE2D_LOD(_GroundNoise, s_trilinear_repeat_sampler, (p.xz - _Wind.xy * (_Wind.z * _TimeParameters.x + _Wind.w)) / 280, 2).r;
             gust = saturate(gust * 4 - 1.6) * saturate(_Wind.z / 8);
             float sink = max(dot(-ray, n), 0.004), level = log2(max(length(sx), 1e-3) * 512 / 1.6) - 0.5, side = saturate((abs(ray.x) - abs(ray.z)) * 5 + 0.5);
-            float2 seen = float2(0.62, 0.5); float rows = smoothstep(0.22, 0.1, sink) * (1 - smoothstep(130, 240, away)); // on a slope one would see how the rows run
+            float2 seen = float2(0.62, 0.5); float rows = smoothstep(0.14, 0.07, sink) * (1 - smoothstep(130, 240, away)); // on a slope one would see how the rows run
             UNITY_BRANCH if (rows > 0)
             {
                 float2 wavy = p.xz + (field.gb - 0.5) * 13, met = 0; // straight rows looked sown
@@ -185,6 +186,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     {
         // River pebbles at the lake, broken stone higher up.
         float scree = saturate((p.y - 6) / 20);
+        // Round the plunge pool lie the brook's own pebbles (WetBed.hlsl): in the shade the grey rock beside them was black.
+        if (_FallFoot.w > 1) scree *= smoothstep(20, 36, distance(p.xz, _FallFoot.xz));
         UNITY_BRANCH if (scree < 1)
         {
             looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
@@ -302,14 +305,16 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     float rain = Wet(p) * (1 - under);
-    Soak(rain, facing.y, 1 - cover, surface.albedo, surface.smoothness, lerp(0.82, 0.42, saturate(w[0] + w[1] + rock)));
-    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, rain * saturate(w[0])); // wet turf mirrors no more than wet needles
+    float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]); // pebbles are dense: they grow darker by a sixth, earth and moss by half
+    Soak(rain, facing.y, (1 - cover) * lerp(0.35, 1, soaks) * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
+    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf); // wet turf mirrors no more than wet needles
     surface.metallic = 0;
     // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.
     groundMatt = saturate(w[1]) * (1 - wet) * (1 - rain) * ByDay();
     surface.albedo += float3(0.0146, 0.0127, 0.0108) * groundMatt; // a little brown: grey, the shade under a blue sky looked like charcoal
-    groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
-    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
+    groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
+    surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen
+         lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
 #endif
 }
 #endif

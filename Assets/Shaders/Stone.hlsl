@@ -153,6 +153,7 @@ float Broken(float3 p, float4 wide, float4 near)
 }
 
 // Only the relief of a scan, on the two planes that face the surface most. Returns its slope, and its height in w.
+// The cliff's beds run level. On what lies they run north to south, as the practice cliff's rim does: along x they looked drawn out down the slope to whoever stood on it.
 float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n)
 {
     float3 a = abs(n), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1); // never nothing at all: a face that looks along none of the axes was divided by it and stood black, like a hole
@@ -163,7 +164,9 @@ float4 Grain(Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, 
         UNITY_BRANCH if (w[axis] > 0.02)
         {
             float2 uv = Across(p, axis) / tile, ux = Across(dx, axis) / tile, uy = Across(dy, axis) / tile;
-            k.xyz += w[axis] * Back(UnpackDerivativeNormalRGorAG(SAMPLE_TEXTURE2D_GRAD(normal, STONE_SAMPLER, uv, ux, uy), 1), axis);
+            if (axis == 1) { uv = uv.yx; ux = ux.yx; uy = uy.yx; }
+            float2 slope = UnpackDerivativeNormalRGorAG(SAMPLE_TEXTURE2D_GRAD(normal, STONE_SAMPLER, uv, ux, uy), 1);
+            k.xyz += w[axis] * Back(axis == 1 ? slope.yx : slope, axis);
             k.w += w[axis] * SAMPLE_TEXTURE2D_GRAD(mask, STONE_SAMPLER, uv, ux, uy).b;
         }
     }

@@ -845,9 +845,9 @@ public partial class Angler : MonoBehaviour
         // cast. At (0.15, 0.2, -0.3) the hand went out of the picture for half a second and the player saw a fist and a thread.
         if (Way == Tackle.Fly && cast != null) at += new Vector3(-0.04f, 0.2f, -0.08f) * cast.Reach;
         // Waiting on the back cast the hand drifts up and back a few centimetres as the loop unrolls, never twice the same; it stood dead still.
-        // Resting, the hand low and forward so that the forearm can lie along a rod pointing down at the water, the elbow at the side; at the
-        // hand's casting height the arm had to bend up over it and the sleeve filled the right of the view.
-        at += new Vector3(-0.02f, -0.14f, 0.06f) * Mathf.SmoothStep(0, 1, lowered);
+        // Resting, the hand stays up and comes forward, the cork in the lower right third as filmed: only the rod points down. Lowered 14 cm
+        // the hand dragged the sleeve up over it like a knee; Hands lays the forearm level from the right for it instead (FlyRest).
+        at += new Vector3(-0.06f, 0, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // up and forward, the hand and cork in the lower right third as filmed; only the rod points down
         if (Way == Tackle.Fly && cast != null && cast.Back) at += new Vector3(0, 0.6f, -0.6f) * ((0.035f + 0.025f * Mathf.PerlinNoise(clock * 0.7f, 11)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, cast.Since)));
 
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
@@ -879,7 +879,8 @@ public partial class Angler : MonoBehaviour
         {
             var hand = rod.position;
             var toFly = cast.Fly - hand; toFly.y = 0;
-            float drop = Mathf.Clamp(waterAt + 0.2f - hand.y, -0.95f * RodLength, 0);
+            // Never more than some 30 degrees down: from a high bank the tip stays higher over the water, and the rod is seen.
+            float drop = Mathf.Clamp(waterAt + 0.2f - hand.y, -0.5f * RodLength, 0);
             if (toFly.sqrMagnitude > 0.25f)
             {
                 // Across the body a little, as in the footage (jhRT61Ulz78 at 101 s): the rod is seen from the hand to the tip low on the left.
@@ -927,6 +928,8 @@ public partial class Angler : MonoBehaviour
     }
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
+    /// 0 to 1: the fly rod resting, pointed down at the fly (Hands lays the forearm level from the right for it).
+    public float FlyRest => Way == Tackle.Fly ? Mathf.SmoothStep(0, 1, lowered) : 0;
     float lowered2;  // 0 to 1: the rod down and level while a fish runs
     float retrieving; // 0 to 1: the lure rod low and to the side while a lure is worked
     float followRest; // degrees: where the rod is to stop after the throw, for the arm
@@ -1354,7 +1357,7 @@ public partial class Angler : MonoBehaviour
 
     /// Slack line lying on the water rides the ripples: drawn at the still level, every crest covered a piece of it, and from the bank it fell into
     /// dashes that came and went under the float; drawn a fixed height over it, it would stand clear of the troughs in a wind.
-    void Afloat(int n)
+    void Afloat(int n, int reads = 5)
     {
         // Which points lie on the water (the sim keeps them at the still level, give or take the float's sag).
         int first = -1, end = -1;
@@ -1366,8 +1369,8 @@ public partial class Angler : MonoBehaviour
             end = k;
         }
         if (first < 0 || !last) return;
-        // The water's own height under every fourth of them, at most six reads a frame, and between those in a straight line: on the crest and in the trough alike.
-        int step = Mathf.Max(4, (end - first) / 5);
+        // The water's own height under every fourth of them or fewer, and between those in a straight line: on the crest and in the trough alike.
+        int step = Mathf.Max(4, (end - first) / reads); // reads + 1 a frame at most
         float Height(Vector3 p)
         {
             floatSearch.startPositionWS = floatSearch.targetPositionWS = p;

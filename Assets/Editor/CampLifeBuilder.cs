@@ -50,7 +50,8 @@ public static class CampLifeBuilder
         look.SetColor("_UnlitColor", Color.black);
         look.SetTexture("_EmissiveColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/matchflame_d.png"));
         look.SetFloat("_UseEmissiveIntensity", 0);
-        look.SetColor("_EmissiveColor", new Color(1, 0.92f, 0.85f) * 5000); // Matches sets it by the hour
+        look.SetColor("_EmissiveColor", new Color(1, 0.92f, 0.85f) * 4);
+        look.SetFloat("_EmissiveExposureWeight", 0); // the same to an eye used to the sun and to the night, or it is a white ball in the dark
         look.SetFloat("_SurfaceType", 1);
         look.SetFloat("_BlendMode", 1);
         look.SetFloat("_DoubleSidedEnable", 1);

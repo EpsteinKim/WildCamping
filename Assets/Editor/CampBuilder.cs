@@ -597,8 +597,27 @@ public static class CampBuilder
         {
             m.shader = Shader.Find("WildCamping/Heat");
             m.EnableKeyword(heat);
+            if (heat == "_BROTH") SeeThrough(m);
         }
         return skins[name] = m;
+    }
+
+    // A liquid one sees into: blended over the pot floor and the pieces under its line, its mirror kept whole, no screen-space reflection
+    // (that one painted ghosts of the pieces standing in front of the water).
+    internal static void SeeThrough(Material m)
+    {
+        var heat = m.shader;
+        var own = m.shaderKeywords.Where(k => k is "_CHARRED" or "_ROASTED" or "_BROTH").ToArray(); // Lit's validation clears keywords it does not know
+        m.shader = Shader.Find("HDRP/Lit");
+        m.SetFloat("_SurfaceType", 1);
+        m.SetFloat("_BlendMode", 0);
+        m.SetFloat("_EnableBlendModePreserveSpecularLighting", 1);
+        m.SetFloat("_ReceivesSSRTransparent", 0);
+        HDMaterial.ValidateMaterial(m);
+        int queue = m.renderQueue;
+        m.shader = heat;
+        m.renderQueue = queue;
+        foreach (var k in own) m.EnableKeyword(k);
     }
 
     static Material Glass()

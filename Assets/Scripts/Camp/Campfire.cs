@@ -301,16 +301,16 @@ public class Campfire : MonoBehaviour
         {
             bool showing = clock < showUntil && candela > 2;
             if (cook.enabled != showing) cook.enabled = showing;
-            cook.intensity = candela * (showMirror ? 0.2f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
+            cook.intensity = candela * (showMirror ? 0.2f : showWarm); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
             // Over water it lights without mirroring (no specular), and a little whiter than the fire, so that by night clear, cloudy and golden
             // broth and raw and pale steaks are told apart; the flame stays the brightest thing.
-            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data))
+            if (showing && (showMirror != shownMirror || showKelvin != cook.colorTemperature) && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data))
             {
                 shownMirror = showMirror;
                 data.shapeRadius = showMirror ? 0.05f : 0.15f;
                 data.affectSpecular = !showMirror;
-                cook.colorTemperature = showMirror ? 2800 : 1900;
+                cook.colorTemperature = showKelvin;
             }
         }
 
@@ -340,8 +340,11 @@ public class Campfire : MonoBehaviour
     Vector3 showAt;
 
     /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
-    public void Show(Vector3 thing, Vector3 eye, bool mirror = false)
+    /// `kelvin` and `share` (of the fire's light) for a thing whose colour must read by night, as the hot stone's golden fillets.
+    public void Show(Vector3 thing, Vector3 eye, bool mirror = false, float kelvin = 1900, float share = 0.3f)
     {
+        showKelvin = mirror ? 2800 : kelvin;
+        showWarm = share;
         var toward = (eye - thing).normalized;
         // Over water (the pot) the light stands aside and high, or the surface would mirror it straight into the eye as a white disc.
         showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : thing + toward * 0.45f + Vector3.down * 0.1f;
@@ -349,6 +352,7 @@ public class Campfire : MonoBehaviour
         showMirror = mirror;
     }
     bool showMirror, shownMirror;
+    float showKelvin = 1900, showWarm = 0.3f;
 
     GameObject raked;
     Renderer[] rakedLooks;

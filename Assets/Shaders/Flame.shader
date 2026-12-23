@@ -54,7 +54,7 @@ Shader "WildCamping/Flame"
             HLSLPROGRAM
             // A few narrow tongues, each from its own spot on the coals, rising and falling at its own pace, with night between them:
             // near white-yellow at the root and inside, orange to red at the skin and the torn tips.
-            float2 Sample(float3 p, float tall, float top)
+            float2 Sample(float3 p, float tall, float top, float2 held)
             {
                 float y = p.y / tall;
                 p.xz -= _Fire.zw * p.y * (0.4 + 0.6 * y);
@@ -76,6 +76,7 @@ Shader "WildCamping/Flame"
                         if (from > 1) continue;
                         // How high this one reaches now: tall in the middle of the fire, low at its rim, each pulsing.
                         float reach = (1 - 0.5 * from) * (0.7 + 0.3 * sin(_FireTime * (1.7 + 1.9 * h.x) + h.y * 6.28)) * (0.7 + 0.3 * h.y);
+                        if (_Held.w > 0) reach *= lerp(0.3, 1, saturate(length(root - held) / 0.3)); // low under and beside a fish that roasts
                         float rise = saturate(y / max(reach, 0.05));
                         // They lean in together as they rise, and run to a point.
                         float radius = (0.022 + 0.016 * h.x) * pow(1 - rise, 0.75) * (0.6 + 0.4 * saturate(_Fire.x));
@@ -112,7 +113,7 @@ Shader "WildCamping/Flame"
                 float3 eyeAt = GetAbsolutePositionWS(GetCurrentViewPosition());
                 for (int n = 0; n < steps; n++, t += stride)
                 {
-                    float2 s = Sample(from + ray * t, tall, top);
+                    float2 s = Sample(from + ray * t, tall, top, (_Held.xyz - (eyeAt - from)).xz);
                     // The flames part round a fish held in them, as they do round anything put into a fire: so it is seen in them.
                     if (_Held.w > 0)
                     {

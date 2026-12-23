@@ -75,3 +75,38 @@ paint('steak_d.jpg', (0.9, 0.55, 0.42), (0.45, 0.2, 0.16))
 paint('steak_white_d.jpg', (0.92, 0.89, 0.83), (0.62, 0.46, 0.40))
 paint('steak_cooked_d.jpg', (0.9, 0.55, 0.42), (0.45, 0.2, 0.16), True)
 paint('steak_white_cooked_d.jpg', (0.92, 0.89, 0.83), (0.62, 0.46, 0.40), True)
+
+# The steak's shape (it was a straight-sided disc from make_camplife.py, which this replaces): 2.6 cm thick, its edges rounded by a quarter
+# circle top and bottom, the outline uneven as cut by hand. Two caps map the UV circle onto the oval; the side maps onto the rim of it.
+import math
+from mathutils import noise
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+n = 20
+rings = [(-0.013, 0.86), (-0.0115, 0.95), (-0.008, 0.99), (0.008, 0.99), (0.0115, 0.95), (0.013, 0.86)]
+V, F, U = [], [], []
+for z, s in rings:
+    for k in range(n):
+        a = k / n * math.tau
+        wob = 1 + 0.07 * noise.noise((math.cos(a) * 1.3, math.sin(a) * 1.3, 0.4))
+        V.append((0.019 * math.cos(a) * s * wob, z, 0.030 * math.sin(a) * s * wob))
+for j in range(len(rings) - 1):
+    for k in range(n):
+        b = (k + 1) % n
+        F.append((j * n + k, j * n + b, (j + 1) * n + b, (j + 1) * n + k))
+        U += [(0.5 + 0.49 * math.cos(q / n * math.tau), 0.5 + 0.49 * math.sin(q / n * math.tau)) for q in (k, k + 1, k + 1, k)]
+last = (len(rings) - 1) * n
+for j, order in ((0, range(n - 1, -1, -1)), (last, range(n))):
+    F.append(tuple(j + k for k in order)[::-1])
+    U += [(0.5 + 0.455 * math.cos(k / n * math.tau), 0.5 + 0.455 * math.sin(k / n * math.tau)) for k in list(order)[::-1]]
+m = bpy.data.meshes.new('steak_LOD0'); m.from_pydata(V, [], F); m.uv_layers.new(name='UVMap')
+m.uv_layers[0].data.foreach_set('uv', np.array(U, np.float32).ravel())
+m.materials.append(bpy.data.materials.get('steak') or bpy.data.materials.new('steak'))
+m.polygons.foreach_set('use_smooth', [True] * len(m.polygons)); m.validate(); m.update()
+import bmesh
+bm = bmesh.new(); bm.from_mesh(m); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+for e in bm.edges: e.smooth = e.calc_face_angle(0) < 0.9
+bm.to_mesh(m); bm.free()
+o = bpy.data.objects.new('steak_LOD0', m); bpy.context.scene.collection.objects.link(o)
+bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+bpy.ops.export_scene.fbx(filepath=f'{out}/steak.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+print('STEAK', f'{out}/steak.fbx', sum(len(p.vertices) - 2 for p in m.polygons), 'triangles')

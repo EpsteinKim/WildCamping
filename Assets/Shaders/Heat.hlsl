@@ -143,8 +143,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Clear water: the dark pot floor seen through it, barely moving; broth: its own colour, nearly even (no mud of cloud shadows).
     float3 deep = lerp(float3(0.16, 0.1, 0.055) * (0.88 + 0.14 * roll), _Broth.rgb * (0.94 + 0.12 * roll), _Broth.a);
     // Small golden eyes of fat on a fish broth, gathering where it is still.
-    float eyes = Bubbles(q + 9.3, 0.12, 0.35 * saturate(_Boil.y * 1.5), 0.04).z * (1 - skin.z); // a few round eyes 3 to 8 mm across
-    deep = lerp(deep, deep * float3(1.6, 1.32, 0.55), eyes * 0.85);
+    float eyes = Bubbles(q + 9.3, 0.14, 0.14 * saturate(_Boil.y * 1.5), 0.04).z * (1 - skin.z); // a few round eyes 3 to 8 mm across
+    deep = lerp(deep, deep * float3(1.3, 1.2, 0.8), eyes * 0.6); // pale gold, a little brighter than the broth, not yellow paint
     deep = lerp(deep, deep * 0.7 + 0.1, skin.z * 0.2);
     surfaceData.baseColor = lerp(deep, deep * 0.6 + float3(0.3, 0.26, 0.2), froth * 0.4); // a rim of foam, not a grey skin over it all
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor; // LitSurface has already lit the white material with the sky

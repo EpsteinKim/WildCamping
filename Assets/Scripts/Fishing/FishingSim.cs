@@ -47,6 +47,8 @@ public sealed class Nature
 /// Units are metres, seconds, kilograms and newtons.
 public class FishingSim
 {
+    /// The line's pull for its stretch, N for each unit of strain (FishingLine).
+    public const float LineStiffness = FishingLine.Stiffness;
     public const float Leader = 0.8f, FloatHeight = 0.12f;
     /// Speed of the shortest throw, m/s: it lands some five metres off.
     public const float Flick = 3.2f;

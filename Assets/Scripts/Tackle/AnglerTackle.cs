@@ -912,7 +912,6 @@ public partial class Angler
         (cast.Body, cast.BodyTop) = (transform.position, eye.position.y + 0.12f);
         Matrix4x4 was = lastEye, now = eye.localToWorldMatrix;
         lastEye = now;
-        var bent = bend;
         // Towards where the eye looks some 13 m out, from the tip: the rod is held to the right, so a line parallel to the look would land a metre right.
         var look = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         cast.Aim = Vector3.ProjectOnPlane(eye.position + look * 13 - tip, Vector3.up).normalized;
@@ -920,11 +919,24 @@ public partial class Angler
         cast.Mouth = Nymph && chase?.State == ChaseState.Taken ? chase.At : null; // the fish has the nymph: the indicator stops, dips or is drawn off
         int had = cast.Count;
         if (rolling == 1) cast.Points.CopyTo(rolled, 0); // the mend is in the line, not yet in its points
+        // The rod is carried through the stroke in the line's own small steps, and the line pulls on it in the same steps: the rod loads
+        // as the stroke draws the line, and unloads into it at the stop (RodBeam). The eye's own move in the frame is shared out over them.
+        var rodBeam = Beam();
+        float done = 0;
         cast.Tick(dt, (angle, t) =>
         {
-            var local = eye.InverseTransformPoint(PoseRod(angle));
-            return Vector3.Lerp(was.MultiplyPoint3x4(local), now.MultiplyPoint3x4(local), t) + bent;
+            PoseRod(angle);
+            var butt = eye.InverseTransformPoint(rod.position);
+            rodBeam.Hold(Vector3.Lerp(was.MultiplyPoint3x4(butt), now.MultiplyPoint3x4(butt), t), rod.rotation);
+            if (t > done)
+            {
+                rodBeam.Line(cast.Tension, cast.Points[cast.Count - 1] - rodBeam.Tip);
+                rodBeam.Tick((t - done) * dt);
+                done = t;
+            }
+            return rodBeam.Tip;
         }, back, pullOf);
+        beamFlown = true;
         if (rolling == 1) for (int i = 0; i < rolled.Length; i++) rolled[i] = i < Mathf.Min(had, cast.Count) ? rolled[i] - cast.Points[i] : Vector3.zero;
         rolling = Mathf.MoveTowards(rolling, 0, dt / 0.4f);
         Brush(dt);

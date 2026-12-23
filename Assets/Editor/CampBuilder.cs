@@ -354,7 +354,7 @@ public static class CampBuilder
     {
         hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(106, 0, 0);
         var edge = Edge(hatchet);
-        hatchet.position += block.TransformPoint(Vector3.up * 0.374f) + Vector3.down * 0.03f - edge; // the middle of the sawn face; the collider bridges its rim, 2 cm higher
+        hatchet.position += block.TransformPoint(Vector3.up * 0.374f) + Vector3.down * 0.018f - edge; // the middle of the sawn face; the collider bridges its rim, 2 cm higher
     }
 
     /// Lowest point of a placed model.

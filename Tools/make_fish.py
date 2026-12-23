@@ -274,22 +274,26 @@ def rays(P, ring, free):
     """Where each point of a fin lies among its rays: which one (0 the first, 1 the last), how far out along it, and how many there are. They run from the root to the hind edge."""
     n = len(ring); out = np.zeros((len(P), 3), np.float32)
     if free.sum() < 6 or free.all(): return out
-    runs = []; k = int(np.flatnonzero(~free)[0]); at = [(k + i) % n for i in range(n)]
-    for i in at:
-        if free[i]:
-            if not runs or runs[-1][-1] != (i - 1) % n: runs.append([])
-            runs[-1].append(i)
-    R = ring[max(runs, key=len)]; tail = R[:, 1].mean() > .85
-    if (R[0, 2] < R[-1, 2]) if tail else (R[0, 1] > R[-1, 1]): R = R[::-1]
+    # The root is the longest stretch that touches the body, small gaps in it aside; all the rest is the fin's own edge.
+    held = ~free; h = np.r_[held, held, held].astype(int); h = np.convolve(h, np.ones(7, int), 'same') > 3; best = (0, 0); k = n
+    while k < 2 * n:
+        e = k
+        while e < k + n and h[e]: e += 1
+        best = max(best, (e - k, k)); k = max(e, k + 1)
+    if not best[0] or best[0] >= n - 5: return out
+    b = best[1]
+    while h[b - 1] and b > best[1] - n: b -= 1
+    many = best[1] + best[0] - b; R, C = ring[[(b + many + i) % n for i in range(n - many)]], ring[[(b + many - 1 - i) % n for i in range(many)]]; tail = R[:, 1].mean() > .85  # both walk from the same end
+    if (R[0, 2] < R[-1, 2]) if tail else (R[0, 1] > R[-1, 1]): R, C = R[::-1], C[::-1]
     A, B = R[0], R[-1]; along = B - A; long = np.linalg.norm(along); along = along / max(long, 1e-6)
     off = R - A; off = np.linalg.norm(off - (off @ along)[:, None] * along, axis=1); m = len(R)
     first, last = (int(off[:m // 2].argmax()), m // 2 + int(off[m // 2:].argmax())) if tail else (int(off.argmax()), m - 1)
-    E = R[first:last + 1]; run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]; T = np.linspace(0, 1, 361)
-    M = np.stack([np.interp(T * run[-1], run, E[:, i]) for i in range(3)], 1); S = A + (B - A) * T[:, None]; D = M - S; q = (D ** 2).sum(1)
-    best = np.full(len(P), 9.)
-    for t, a, d, l in zip(T, S, D, q):
-        if l < 1e-6: continue
-        u = np.clip((P - a) @ d / l, 0, 1); e = np.linalg.norm(P - a - u[:, None] * d, axis=1); k = e < best; best[k] = e[k]; out[k, 0], out[k, 1] = t, u[k]
+    def walk(line, at):
+        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; return np.stack([np.interp(at * run[-1], run, line[:, i]) for i in range(3)], -1)
+    T, U = np.linspace(0, 1, 481)[:, None, None], np.linspace(0, 1, 91)[None, :, None]; low, edge, front, back = (walk(l, np.linspace(0, 1, k)) for l, k in ((C, 481), (R[first:last + 1], 481), (R[:first + 1], 91), (R[last:][::-1], 91)))
+    net = (1 - U) * low[:, None] + U * edge[:, None] + (1 - T) * (front[None] - (1 - U) * front[0] - U * front[-1]) + T * (back[None] - (1 - U) * back[0] - U * back[-1])  # the surface stretched between its four sides
+    from mathutils.kdtree import KDTree
+    flat = net.reshape(-1, 3); near = KDTree(len(flat)); [near.insert(v, i) for i, v in enumerate(flat)]; near.balance(); hit = np.array([near.find(v)[1] for v in P]); out[:, 0], out[:, 1] = hit // 91 / 480, hit % 91 / 90
     side = np.abs(ring[:, 0]).mean() > .02
     out[:, 2] = 19 if tail else (15 if ring[:, 1].mean() < .36 else 9) if side else np.clip(round(long / .0125), 8, 70)
     return out
@@ -541,13 +545,13 @@ def finned(c, normal, p, ray, sheets, own):
     f = np.modf(t * many)[0]; a, b = .25 * ramp(u, .3, .75), .125 * ramp(u, .6, .95); d = np.min([np.abs(f - .5 - i * a - j * b) for i in (-1, 1) for j in (-1, 1)], 0)
     bone = np.exp(-(d / (.15 - .085 * ramp(u, .2, .8))) ** 2); joint = .5 + .5 * np.sin(u * 260 + np.floor(t * many) * 1.7)
     wide = blur(c, k, 36); marks = np.clip(blur(c, k, 1).mean(-1) / np.maximum(wide.mean(-1), .01), .4, 1.8) ** own
-    shade = marks * (1.12 - bone * (.42 - .12 * joint * ramp(u, .25, .5))) * (1 - .18 * ramp(u, .88, 1)); root = ramp(u, .0, .10)
+    shade = marks * (1.12 - bone * (.42 - .12 * joint * ramp(u, .25, .5))) * (1 - .18 * ramp(u, .88, 1)); root = ramp(u, .0, .06)
     new = mix(c, wide * shade[..., None], root); n = slope(bone * .0007 * (1 - .5 * u), p) * .5 + .5
     return np.where(on[..., None], new, c), np.where(on[..., None], n, normal)
 
 PAINT = {'minnow': paint_minnow, 'catfish': paint_catfish, 'trout': paint_trout, 'lenok': paint_lenok, 'taimen': paint_taimen, 'mandarin': paint_mandarin}
 # Light and colour of the photographs against life: lamps burnt out bellies, and a fish out of water turns yellow.
-TINT = {'carp': (.95, .94, .84), 'crucian': (.93, .92, .84), 'smelt': (.86, .88, .86), 'masu': (.90, .90, .86)}
+TINT = {'carp': (.95, .94, .84), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.90, .90, .86)}
 FADED = {'carp': .52, 'crucian': .5}  # share of its colour a living one keeps of the scan's: dead ones brown
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
 TONE = {'minnow': ((.88, .84, .66, .32), .60), 'carp': ((.88, .80, .62, .30), .54), 'crucian': ((.93, .90, .80, .40), .64)}

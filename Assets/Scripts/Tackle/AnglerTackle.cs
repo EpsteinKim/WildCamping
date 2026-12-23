@@ -919,6 +919,9 @@ public partial class Angler
         bool back = Hold && load >= 0 && !Changing;
         // From the water the rod first comes up smoothly from its low rest, the line peeling off towards the angler; the stroke only when most
         // of it is off. Held at once into the stroke from the tip by the water, the line was torn off it in one jerk.
+        // Let go while the rod still comes up, nothing is cast and the rod sinks again: said why, once. Held on, the cast from the water goes
+        // further than it did without the lift (13.1 to 13.8 m against 12.6 to 13.0, TackleCheck.RodFlyCasts "pickup").
+        if (!back && lifting > 0 && lifting < Lift) Teach("lift", "줄이 물에서 떨어지는 동안 왼쪽 버튼을 누르고 있다가, 줄이 뒤로 다 펴지면 놓으세요");
         lifting = back && (lifting > 0 || cast.Wet && !cast.Casting) ? lifting + dt : 0;
         if (lifting > 0 && lifting < Lift) back = false;
         if (back && !cast.Back)
@@ -1095,6 +1098,8 @@ public partial class Angler
             if (i > 0 && Mathf.Abs(p.y - waterAt) < 0.03f) p.y = Mathf.Max(p.y, waterAt + 0.012f);
             line.SetPosition(i, Rower.Under && i > 0 ? Rower.Under.Round(p) : p);
         }
+        // Even 1.2 cm over the still level, the crests by the bank (2 cm) hid the piece nearest the tip (Logs/tackle-edit/21-rods-flywater): it rides them, a read every metre or so.
+        if (cast.Wet) Afloat(n, Mathf.Clamp(Mathf.CeilToInt(cast.Length), 5, 12));
         // A thin ribbon catches little light of its own; a dyed one gives back more than falls on it, and nothing at night.
         float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
         // As the light goes it gives back less, faster than the day itself: at 19:30 it stood out as a glowing yellow wire (Logs/tackle-edit/02-rods-flywater).

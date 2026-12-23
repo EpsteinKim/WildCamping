@@ -144,4 +144,11 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - Lake shore under its sky in stops, noon / 17:00: 4.5 / 4.7 now (5.3 before at noon). Pebbles darken by a sixth, earth by half; turf less, because the ground between the tufts was a black hole without the sun.
 - Rain (Rain.shader): most drops fine and faint, a few large ones; grey light, not the brown ambient probe.
 - After rain with the sun out the meter leaves out 55 % of the dark part instead of 40 (`histogramPercentages`): falls 10.0 to 10.4 EV, wood 11.1 to 11.3; dry days and rain itself do not change.
-- Left: over the lake the rain sky is a mid grey, on photographs it is nearly white; grass does not darken in rain (its shader knows no _Wetness); puddles are pale sheets where the sky is all they see; frame times not measured.
+- Left: over the lake the rain sky is a mid grey, on photographs it is nearly white; puddles are pale sheets where the sky is all they see; frame times not measured.
+
+## Bare ground after sunset (2026-12-24)
+- Gravel, loose stones, the brook's bed and paths had all of the sky's light, which Day.cs raises, and stood pinkish white, the big stones at the water like snow. `OpenNight(part)` in SkyShare.hlsl takes a power of SkyShare off the sky's light alone (fire and lantern colour the ground as before) and the brown out of HDRP's twilight: gravel 0.6, brook 0.7, stones 0.9, paths 0.35. Under closed cloud only two fifths of that, or the way is lost in a night without a moon.
+- Rain by night: a path hardly darkens, for black between pale grass it was not to be seen. Grass itself now goes a third darker when rained on (one line in Wind.hlsl).
+- The pale stones along the paths (vertex green 0.25, PlacesBuilder.Edge) keep all their light on purpose.
+- Bright or blue squares in the water at both edges of a picture: the tool, not the game. There Mirror fills in the mountains; a still needs `MirrorBuilder.Take(cam)`. TreeCheck.Eyes calls it now, PolishCheck does not.
+- `NightCheck.Row`: the boat afloat at noon under oars, a stroke in five pictures looking down along the side. No sky under the rail, no stripes.

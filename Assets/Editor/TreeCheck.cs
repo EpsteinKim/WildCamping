@@ -105,6 +105,7 @@ public static class TreeCheck
                 Shader.SetGlobalVector("_Spell", new Vector4((float)(Day.Clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
                 Debug.Log($"EYES rain {sky.Rain:0.00} wet {sky.Wet:0.00} puddles {sky.Puddles:0.00} sun {sky.Sun:0.000}");
             }
+            MirrorBuilder.Take(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
@@ -120,7 +121,7 @@ public static class TreeCheck
                 if (failed) throw new System.Exception("not drawn: " + w[0]);
             }
             Shot(w[0], 1);
-            Debug.Log($"EYES {w[0]} eye set for {Light(cam):0.0} EV");
+            Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV");
         }
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }

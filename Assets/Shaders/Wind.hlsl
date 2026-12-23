@@ -94,6 +94,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 }
 
 #include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Rain.hlsl"
 void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
     float3 was = max(surfaceData.baseColor, 0.002);
@@ -111,6 +112,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
+    tone *= 1 - 0.3 * _Wetness; // rained on, grass goes darker as the ground does
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
     }

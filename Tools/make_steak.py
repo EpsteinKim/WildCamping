@@ -33,7 +33,7 @@ flakes = 0.95 + 0.08 * np.cos(phase * np.pi * 2) * (0.6 + 0.4 * smooth_noise(12,
 # The belly's hollow at the bottom middle, with the thin flaps standing open round it.
 hollow = (y < -0.74) & (np.abs(x) < 0.06 + 0.2 * np.clip((-0.74 - y) / 0.22, 0, 1) ** 1.5)
 flap = np.clip((-0.25 - y) / 0.5, 0, 1)  # the flaps are thin: paler, the light shows through
-def paint(name, flesh, red):
+def paint(name, flesh, red, cooked=False):
     meat = np.dstack([np.full(x.shape, c, np.float32) for c in flesh])
     meat *= ((0.93 + 0.1 * (smooth_noise(40, 2) - 0.5)) * flakes)[..., None]
     meat = meat * (1 - 0.25 * flap[..., None]) + np.array([0.96, 0.9, 0.86]) * 0.25 * flap[..., None]
@@ -52,10 +52,20 @@ def paint(name, flesh, red):
     meat = np.where((bone < 0.065)[..., None], np.array([0.9, 0.87, 0.78]) * (0.85 + 0.15 * np.cos(bone * 90))[..., None], meat)
     cord = np.hypot(x, y - spine - 0.1) < 0.022
     meat[cord] = (0.6, 0.45, 0.4)
+    if cooked:
+        # Cooked: opaque, pale and matt; the flakes part at the rim and show as small pale gaps.
+        grey = meat.mean(axis=2, keepdims=True)
+        meat = meat * 0.35 + grey * 0.25 + np.array([0.52, 0.47, 0.42]) * 0.5
+        gaps = np.clip((partings - 0.3) * 3, 0, 1) * np.clip(1 - rim * 4, 0, 1)
+        meat = meat * (1 - 0.5 * gaps[..., None]) + np.array([0.98, 0.95, 0.9]) * 0.5 * gaps[..., None]
+    else:
+        # The wet rim of a raw cut is darker.
+        wet = np.clip(1 - rim * 9, 0, 1)
+        meat *= (1 - 0.18 * wet)[..., None]
     meat[hollow] = (0.2, 0.11, 0.1)
     # The skin, dark over the back and silver under the belly.
     skin = np.clip((r - edge + 0.035) / 0.02, 0, 1)[..., None]
-    meat = meat * (1 - skin) + np.where(y[..., None] > -0.05, np.array([0.2, 0.21, 0.17]), np.array([0.74, 0.74, 0.72])) * skin
+    meat = meat * (1 - skin) + np.where(y[..., None] > -0.05, np.array([0.38, 0.39, 0.37]), np.array([0.74, 0.74, 0.72])) * skin  # silver-grey over the back, not black
     img = np.dstack([np.clip(meat, 0, 1), np.ones(x.shape)]).astype(np.float32)
     j = bpy.data.images.new(name, N, N, alpha=True); j.pixels.foreach_set(img.ravel())
     j.file_format = 'JPEG'; j.filepath_raw = f'{out}/{name}'; j.save(quality=92)
@@ -63,3 +73,5 @@ def paint(name, flesh, red):
 
 paint('steak_d.jpg', (0.9, 0.55, 0.42), (0.45, 0.2, 0.16))
 paint('steak_white_d.jpg', (0.92, 0.89, 0.83), (0.62, 0.46, 0.40))
+paint('steak_cooked_d.jpg', (0.9, 0.55, 0.42), (0.45, 0.2, 0.16), True)
+paint('steak_white_cooked_d.jpg', (0.92, 0.89, 0.83), (0.62, 0.46, 0.40), True)

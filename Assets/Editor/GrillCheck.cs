@@ -41,6 +41,8 @@ public static class GrillCheck
         var pot = Object.FindAnyObjectByType<Pot>();
         pot.Begin();
         if (!pot.whiteSteak) pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
+        if (!pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder
+        if (!pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
         var all = Object.FindObjectsByType<ParticleSystem>();
         Vector3 hearth = fire.transform.position, coals = hearth + Vector3.up * 0.25f;
         fire.Light();
@@ -84,8 +86,9 @@ public static class GrillCheck
         pot.Sim.Add(global::Food.Mushroom);
         void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.25f) Play(0.25f); }
         Until(() => pot.Sim.Boil > 0.08f, 600); Shot("2-simmering");
-        Until(() => pot.Sim.Boil > 0.6f, 300); Shot("3-boiling");
-        Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900); Shot("4-done");
+        Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900); Shot("3-done");
+        while (pot.Shift(-1)) { } // lowered into the flames for a rolling boil
+        Until(() => pot.Sim.Boil > 0.6f, 300); Shot("4-boiling");
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }
 

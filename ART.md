@@ -47,7 +47,11 @@ What worked (Tools/make_fish.py, one table row a species):
 - **Hide slivers and eyes from the packing of the picture.** One sliver took a third of it; the catfish went from 11 to 27 px/cm without a larger picture.
 - **Fin colour from a table, not from the scan,** then lightness set against photographs taken in shade. Limits meant for the back must leave the fins out: the smelt's dorsal stood black.
 - **Spots warped by ten waves and more.** With two or three the mandarin's marks ran down its side like drips.
-- A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. It fails where the build differs: the mandarin still lacks the spines of its first dorsal fin.
+- A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
+
+- **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
+- **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
 
 What did not:
 - Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.

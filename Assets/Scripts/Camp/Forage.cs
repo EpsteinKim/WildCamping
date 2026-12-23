@@ -385,7 +385,7 @@ public class Forage : Chore
             (hinge, axis, tipped) = (box.center + near * Vector3.forward * half + Vector3.down * box.extents.y * 0.7f, near * Vector3.right, 0);
             var edge = box.center + near * new Vector3(-0.05f, 0, -half);
             onLid = new HandHold(picking.body, picking.body.InverseTransformPoint(edge), picking.body.InverseTransformDirection(near * Vector3.right), picking.body.InverseTransformDirection(near * new Vector3(0, 0.6f, -0.8f)), 0.02f, 0.03f) { Closed = 0 };
-            onFind = new HandHold(picking.gone[0], Vector3.zero, Vector3.forward, picking.gone[0].InverseTransformDirection(near * new Vector3(0.5f, 0.8f, -0.3f)), 0.005f, 0.02f) { Closed = 0 };
+            onFind = new HandHold(picking.gone[0], Vector3.zero, picking.gone[0].InverseTransformDirection(near * new Vector3(-0.85f, 0, 0.5f)), picking.gone[0].InverseTransformDirection(near * new Vector3(0.2f, 0.9f, -0.35f)), 0.005f, 0.02f) { Closed = 0 };
         }
         walker.Seated = true; // the feet stay while bending down
         var to = picking.at - eye.position;

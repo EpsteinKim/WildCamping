@@ -1,7 +1,8 @@
 using System.Threading.Tasks;
 using UnityEngine;
 
-/// Height of the world in metres. The lake surface is y = 0 and the lake is centred on the origin.
+/// Height of the world in metres. The lake surface is y = 0; its middle is Land.Lake.
+/// Two lands are made here: the first, wide one with its lake around the origin, and the one that is walked, which takes the places out of it (Land).
 public static class Landscape
 {
     public const float Size = 4096, Bottom = -60, Height = 1400;
@@ -30,42 +31,61 @@ public static class Landscape
     }
 
     /// Metres from the shoreline: negative on the lake.
-    public static float ShoreDistance(float x, float z)
+    public static float ShoreDistance(float x, float z) => Land.ShoreDistance(x, z);
+
+    public static float FirstShore(float x, float z)
     {
         float wx = x + Fbm(x, z, 900, 4) * 420, wz = z + Fbm(x + 4000, z, 900, 4) * 420;
         return Mathf.Sqrt(wx * wx * 0.55f + wz * wz * 1.3f) - 780;
     }
 
-    public static float HeightAt(float x, float z)
+    public static float HeightAt(float x, float z) => Rise(x - Land.Lake.x, z - Land.Lake.y, ShoreDistance(x, z), 120, 900, 1500);
+    static float FirstHeight(float x, float z) => Rise(x, z, FirstShore(x, z), 160, 1300, 1900);
+
+    /// From the middle of the lake, `s` metres from its shore. The mountains begin `near` metres from the shore and have their full height `far` metres on.
+    static float Rise(float x, float z, float s, float near, float far, float wide)
     {
-        float s = ShoreDistance(x, z);
         if (s < 0) return Mathf.Lerp(0, -38, Mathf.SmoothStep(0, 1, -s / 120)) + s * 0.1f;
 
         float bank = 2.2f * (1 - Mathf.Exp(-s / 9));
         float meadow = bank + s * 0.03f + Fbm(x, z, 260, 5) * 34 * Mathf.SmoothStep(0, 1, s / 350);
         // The range stays low to the west (-x) so the evening sun reaches the lake.
         float west = Mathf.Clamp01(-x / (Mathf.Sqrt(x * x + z * z) + 1));
-        float range = Mathf.SmoothStep(0, 1, (s - 160) / 1300) * Mathf.Lerp(1, 0.28f, Mathf.SmoothStep(0, 1, (west - 0.55f) / 0.4f));
-        float mountains = Ridges(x + Fbm(x, z, 700, 3) * 160, z, 1900, 8) * 1250 * range;
+        float range = Mathf.SmoothStep(0, 1, (s - near) / far) * Mathf.Lerp(1, 0.28f, Mathf.SmoothStep(0, 1, (west - 0.55f) / 0.4f));
+        float mountains = Ridges(x + Fbm(x, z, 700, 3) * 160, z, wide, 8) * 1250 * range;
         return Mathf.Max(0.1f + bank * 0.5f, meadow) + mountains;
     }
 
     /// Normalised heights [z, x] for a square terrain centred on the origin.
-    public static float[,] Build(int resolution, float size)
+    public static float[,] Build(int resolution, float size) => Build(resolution, size, HeightAt);
+
+    static float[,] Build(int resolution, float size, System.Func<float, float, float> height)
     {
         var h = new float[resolution, resolution];
         float step = size / (resolution - 1);
         Parallel.For(0, resolution, j =>
         {
             for (int i = 0; i < resolution; i++)
-                h[j, i] = (HeightAt(i * step - size / 2, j * step - size / 2) - Bottom) / Height;
+                h[j, i] = (height(i * step - size / 2, j * step - size / 2) - Bottom) / Height;
         });
         return h;
     }
 
     /// Droplet erosion: carves gullies and fills valley floors, then lets slopes too steep to hold slump, then shapes the high ground.
     /// The lake stays as it is, and nothing within `hold` metres of the main map's border moves before the high ground is shaped.
+    /// The main map then gets its places.
     public static void Erode(float[,] h, float size, int drops, int seed, float hold = 120)
+    {
+        Weather(h, size, drops, seed, hold, false);
+        if (size != Size) return;
+        var first = Build(h.GetLength(0), Size, FirstHeight);
+        Weather(first, Size, 900_000, 7, 120, true);
+        Land.Join(h, first);
+        Land.First = first;
+    }
+
+    /// `first`: the ground keeps its shape where the first land's places were found on it.
+    static void Weather(float[,] h, float size, int drops, int seed, float hold, bool first)
     {
         float cell = size / (h.GetLength(0) - 1);
         float Free(int x, int z)
@@ -75,8 +95,8 @@ public static class Landscape
         }
         Carve(h, size, drops, seed, Free);
         Slump(h, size, 60, 0.8f, 2.1f, Free);
-        Crags(h, size, drops / 2, seed + 1);
-        Valleys(h, size, seed + 2);
+        Crags(h, size, drops / 2, seed + 1, first);
+        Valleys(h, size, seed + 2, first);
         if (size == Size) Settle(h);
     }
 
@@ -105,20 +125,24 @@ public static class Landscape
         }
     }
 
+    /// The ways between the places of the first land, and the last part of the way to its hot spring: the mountain keeps its shape along them.
+    static readonly Vector2[] OldWay = { new(985, 1092), new(1000, 1058) }, HutWay = { new(40, 1478), new(180, 1254), new(505, 1474) },
+        SpringWay = { new(936, -688), new(876, -844), new(832, -928), new(776, -988), new(732, -1068), new(716, -1180), new(712, -1232), new(760, -1272), new(824, -1256), new(956, -1212), new(1020, -1166) };
+
     /// 1 on the high ground that nobody stands on, 0 where a place, a path or the long climb counts on its heights.
-    static float Remote(float x, float z, float y)
+    static float Remote(float x, float z, float y, bool first)
     {
         float free = Mathf.SmoothStep(0, 1, (y - 310) / 130);
-        if (free == 0) return 0;
-        free *= Away(x, z, Sites.SpringWay, 60, 110);
+        if (free == 0 || !first) return free;
+        free *= Away(x, z, SpringWay, 60, 110);
         // The north wall with its ledges, and the hollow behind the summit.
         float dx = Mathf.Max(Mathf.Max(-560 - x, x - 290), 0), dz = Mathf.Max(Mathf.Max(1420 - z, z - Size / 2), 0);
-        return free * Open(x, z) * Mathf.SmoothStep(0, 1, (Mathf.Sqrt(dx * dx + dz * dz) - 10) / 190);
+        return free * Open(x, z, true) * Mathf.SmoothStep(0, 1, (Mathf.Sqrt(dx * dx + dz * dz) - 10) / 190);
     }
 
     /// Water and frost shape the far mountains: every slope drains into a gully, gullies meet in valleys, and what is left between them is ridges and spurs.
     /// Each cell sinks towards the neighbour it drains to, the faster the more ground drains through it, and none stands steeper than its rock can hold.
-    static void Valleys(float[,] h, float size, int seed)
+    static void Valleys(float[,] h, float size, int seed, bool first)
     {
         int n = h.GetLength(0);
         var free = new float[n, n];
@@ -130,7 +154,7 @@ public static class Landscape
             {
                 float px = x * size / (n - 1) - size / 2, pz = z * size / (n - 1) - size / 2;
                 old[z, x] = h[z, x] * Height + Bottom;
-                free[z, x] = Remote(px, pz, wide[z, x] * Height + Bottom);
+                free[z, x] = Remote(px, pz, wide[z, x] * Height + Bottom, first);
             }
         });
         float[,] made = null;
@@ -228,7 +252,7 @@ public static class Landscape
         }
     }
 
-    static float Open(float x, float z) => Mathf.Min(Away(x, z, Sites.OldWay, 70, 90), Away(x, z, Sites.HutWay, 70, 90));
+    static float Open(float x, float z, bool first) => first ? Mathf.Min(Away(x, z, OldWay, 70, 90), Away(x, z, HutWay, 70, 90)) : 1;
 
     /// 0 within `near` metres of a line of places, 1 from `blend` metres further on, where the rock may change freely.
     static float Away(float x, float z, Vector2[] line, float near, float blend)
@@ -245,7 +269,7 @@ public static class Landscape
     }
 
     /// Sharp ridges, ribs and broken cliff bands, on steep rock and crests above about 300 m only, so that paths and places stay where they are.
-    static void Crags(float[,] h, float size, int drops, int seed)
+    static void Crags(float[,] h, float size, int drops, int seed, bool first)
     {
         int n = h.GetLength(0);
         float cell = size / (n - 1);
@@ -258,7 +282,7 @@ public static class Landscape
                 float px = x * cell - size / 2, pz = z * cell - size / 2, y = h[z, x] * Height + Bottom;
                 float free = Mathf.SmoothStep(0, 1, (y - 300) / 130);
                 high[z, x] = 0;
-                if (free == 0 || (free *= Open(px, pz)) == 0) continue;
+                if (free == 0 || (free *= Open(px, pz, first)) == 0) continue;
                 float gx = wide[z, Mathf.Min(x + 1, n - 1)] - wide[z, Mathf.Max(x - 1, 0)], gz = wide[Mathf.Min(z + 1, n - 1), x] - wide[Mathf.Max(z - 1, 0), x];
                 float steep = Mathf.SmoothStep(0, 1, (Mathf.Sqrt(gx * gx + gz * gz) * Height / (2 * cell) - 0.35f) / 0.6f);
 

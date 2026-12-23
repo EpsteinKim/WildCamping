@@ -217,7 +217,7 @@ public partial class Angler
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("nymph", () => Nymph, on => { Nymph = on; if (on) LookNymph(); });
         Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
-        Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); });
+        Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); }, list => list?.ConvertAll(t => { t.at = Land.At(t.at, out _); return t; }));
         Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
         self = GetComponent<CharacterController>();
         cast = new FlyLine(eye.position + Vector3.up);
@@ -409,7 +409,7 @@ public partial class Angler
         if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         if (rest && !inHand) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); }
         if (!inHand && chase != null) Lose();
-        if (inHand && Way == Tackle.Fly && Sim != null && Sim.Fish == FishState.None) cast.Reset(PoseRod(0));
+        if (inHand && Way == Tackle.Fly && Sim != null && Sim.Fish == FishState.None) cast.Reset(PoseRod(0), eye.forward);
     }
 
     /// With every new rig: nothing follows, nothing is stuck, and the line hangs from the tip.
@@ -890,7 +890,7 @@ public partial class Angler
     float FlyTick(float dt)
     {
         // After a fish, or getting up from the water, the rod is somewhere else: the line hangs from it anew instead of being dragged there in one frame.
-        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0)); }
+        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0), eye.forward); }
         flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
         if (back && !cast.Back)
@@ -961,7 +961,7 @@ public partial class Angler
         rolling = Mathf.MoveTowards(rolling, 0, dt / 0.4f);
         Brush(dt);
         // The line lies straight behind: felt as a tug, which is the moment for the forward cast. It cannot be seen from here.
-        bool ripe = cast.Casting && cast.Back && cast.Straight > 0.8f;
+        bool ripe = cast.Ripe;
         if (ripe && !tugged) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 5; Did?.Invoke(TackleSound.Strip, tip); }
         tugged = cast.Back && (tugged || ripe);
         return cast.Swing;
@@ -1011,7 +1011,7 @@ public partial class Angler
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
-            if (Hatching != Insect.None) Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
+            if (Hatching != Insect.None) Hint.Once("hatch fly", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
@@ -1059,11 +1059,13 @@ public partial class Angler
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
-        float high = eye.GetComponent<Camera>().pixelHeight;
+        var lens = eye.GetComponent<Camera>();
+        float pixel = 2 * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / lens.pixelHeight; // a pixel's width a metre off
         for (int i = 0; i < widths.Length; i++)
         {
             float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * (t < 0.8f ? 2.5f : 1.3f) / high));
+            // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off.
+            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * pixel * (t < 0.8f ? 2.2f : 1.5f)) / Mathf.Max(0.2f, line.widthMultiplier));
         }
         line.widthCurve = new AnimationCurve(widths);
 
@@ -1092,16 +1094,20 @@ public partial class Angler
 
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     float crooked = 1, spooled;
+    float taut;
     void Slack()
     {
         // While it is drawn in, the line runs under the index finger of the rod hand; for the cast that lets it go.
         crooked = Mathf.MoveTowards(crooked, Flying && cast.Casting ? 0 : 1, Time.deltaTime / 0.15f);
         // Hooked, the slack is wound up and the line runs straight to the reel.
         var first = guides?.FirstOrDefault(g => g.look.gameObject.activeInHierarchy).look; // it goes with the bent blank
-        Vector3 ring = first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = rod.TransformPoint(0, -0.021f, 0.188f), reel = flyReel.position + rod.forward * 0.03f;
+        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = rod.TransformPoint(0, -0.021f, 0.188f),
+            reel = Made ? Made.roller.position : flyReel.position + rod.forward * 0.03f;
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
-        float hang = 0.16f + 0.22f * Drawn;
+        // Pulled straight by the loop behind, it goes taut in the hand: the moment for the forward cast, while the rod is out of sight.
+        taut = Mathf.MoveTowards(taut, Flying && cast.Ripe ? 1 : 0, Time.deltaTime / 0.08f);
+        float hang = (0.16f + 0.22f * Drawn) * (1 - 0.85f * taut);
         for (int i = 1; i <= 20; i++)
         {
             float t = i / 20f;

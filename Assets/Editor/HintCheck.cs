@@ -25,7 +25,21 @@ public static class HintCheck
             return !Hint.Told(key);
         }
         bool early = Again(0.5f), late = Again(4);
-        Debug.Log($"HINT DROPPED {(early && !late ? "OK" : "WRONG")}: after 0.5 s told again {early}, after 4 s {late}");
+        // One from the queue is on screen: gone once a cast is made, once a fish is at the bait, and any other once it is hooked.
+        bool Gone(string key, float read, System.Action then)
+        {
+            Hint.Once(key, "시험");
+            var self = (Hint)typeof(Hint).GetField("self", Inside).GetValue(null);
+            bool On() => (float)typeof(Hint).GetField("lessonAge", Inside).GetValue(self) < (float)typeof(Hint).GetField("lessonLife", Inside).GetValue(self);
+            foreach (var age in new[] { "noteAge", "lessonAge", "offerAge" }) typeof(Hint).GetField(age, Inside).SetValue(self, 99f);
+            for (float t = 0; t < read + 1; t += 0.1f) self.Tick(0.1f);
+            bool came = On();
+            then();
+            return came && !On();
+        }
+        bool cast = Gone("check cast", 3, () => Hint.Done("check cast")), bite = Gone("check bite", 0, Hint.Hold), hooked = Gone("check hooked", 3, Hint.Over);
+        bool kept = !Hint.Told("check bite") && Hint.Told("check cast") && Hint.Told("check hooked");
+        Debug.Log($"HINT DROPPED {(early && !late && cast && bite && hooked && kept ? "OK" : "WRONG")}: after 0.5 s told again {early}, after 4 s {late}; gone by a cast {cast}, a bite {bite}, a hooked fish {hooked}; only the unread one comes again {kept}");
     }
 
     public static void Lines()

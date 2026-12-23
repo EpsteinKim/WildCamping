@@ -558,11 +558,11 @@ public static class InputPlay
                 for (int c = 0; c < 2; c++) { var at = eye.WorldToViewportPoint(middle[c]); if (shown[c] > 0.6f && at.z > 0 && at.x is > 0 and < 1 && at.y is > 0 and < 1) { seen += Time.deltaTime; break; } }
             }
             player.transform.Rotate(0, -60, 0);
-            yield return Await("물 위에 날벌레가", 20, Round);
+            yield return Await("날벌레가 떼로", 20, Round);
             Expect(came < 0 && !Hint.Told("hatch"), $"no word before the first fish is kept, a cloud in sight for {seen:0.0} s");
             Hint.Done("notebook"); // as when the first fish is kept
             seen = 0;
-            yield return Await("물 위에 날벌레가", 60, Round);
+            yield return Await("날벌레가 떼로", 60, Round);
             Expect(came >= 0, $"after it: told {came:0.0} s later, a cloud in sight for {seen:0.0} s");
             yield return Wait(0.6f);
             yield return Shot("1-told");
@@ -640,7 +640,7 @@ public static class InputPlay
         {
             FindAnyObjectByType<Day>().Show(24 + 11);
             // Accepted there in the editor (TackleCheck.MendStands, MendRoll).
-            var stand = new Vector3(1017.99f, 0, -801.52f); var way = new Vector3(-0.326f, 0, -0.945f);
+            var stand = new Vector3(1017.99f + Land.Stream.x, 0, -801.52f + Land.Stream.y); var way = new Vector3(-0.326f, 0, -0.945f);
             var to = stand + way * 11; to.y = Brook.Level(to) + 0.6f;
             yield return Go(stand, to);
             Expect(angler.Change(Tackle.Fly), $"the fly rod in the hand, at {player.transform.position}");

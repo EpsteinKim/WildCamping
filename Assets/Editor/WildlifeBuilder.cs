@@ -46,10 +46,7 @@ public static class WildlifeBuilder
         w.minnow = Model("minnow", Skin("minnow", "minnow_d.jpg", false, 0.38f, Color.white), eye, 2, 0.012f, 0.0022f);
         w.damselfly = Model("damselfly", Skin("damselfly", "damselfly_d.png", true, 0.65f, Color.white), eye, 0, 0.03f, 0.0025f);
         w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, Color.white, thin: true), eye, 0, 0.002f);
-        w.midge = Skin("midge", null, false, 0.1f, new Color(0.06f, 0.055f, 0.05f), thin: true);
-        // Wings with the sun behind them shine however the camera is exposed; how much is set each frame (Midges: only against the sun).
-        w.midge.SetColor("_EmissiveColor", new Color(0.95f, 0.72f, 0.42f));
-        w.midge.SetFloat("_EmissiveExposureWeight", 0);
+        w.midge = Midge();
         w.ring = Ring();
         Spray(w.transform);
 
@@ -58,6 +55,16 @@ public static class WildlifeBuilder
         if (cliff) w.cliff = cliff.transform;
         w.perches = Array.ConvertAll(ground.terrainData.treePrototypes, p => Perches(p.prefab.name));
         Debug.Log("WILDLIFE ADDED perches " + string.Join(" ", w.perches.Select(p => p.at.Length)) + " lamps " + w.lamps.Length);
+    }
+
+    /// The specks of a swarm; everything about them is in the shader and set by Midges.
+    public static Material Midge()
+    {
+        const string path = World + "midge.mat";
+        var (m, shader) = (AssetDatabase.LoadAssetAtPath<Material>(path), AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Swarm.shader"));
+        if (!m) AssetDatabase.CreateAsset(m = new Material(shader), path);
+        if (m.shader != shader) EditorUtility.CopySerialized(new Material(shader) { name = m.name }, m); // it was a lit one, with textures and keywords of its own
+        return m;
     }
 
     static Material Skin(string name, string colour, bool feathers, float smooth, Color tint, string normal = null, bool thin = false)

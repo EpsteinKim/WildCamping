@@ -56,7 +56,9 @@ public class FishingSim
 
     const float Step = 1 / 240f, Gravity = 9.81f;
     const float FloatMass = 0.012f, FloatLift = 0.0196f; // with sinker; kg of water displaced when fully under, so it rides 61% deep
-    const float CastSlack = 1.03f, FishSpeed = 2.5f, LandingReach = 3, SlackLimit = 2.5f, TugTime = 0.3f;
+    const float CastSlack = 1.03f, FishSpeed = 2.5f, LandingReach = 3, TugTime = 0.3f;
+    /// Seconds a hooked fish may have slack line that nobody winds in before the hook falls out.
+    public const float SlackLimit = 2.5f;
     /// Seconds wedged among stones without a heavy pull before the line is lost there.
     public const float SnagLimit = 5;
 
@@ -101,7 +103,12 @@ public class FishingSim
     /// 0 to 1 while a fish holds up the weight under the float.
     public float Raised { get; private set; }
     public float Drag { get => line.Drag; set => line.Drag = Mathf.Max(0, value); } // above BreakingLoad the line can break
-    public float BreakingLoad { get => line.BreakingLoad; set => line.BreakingLoad = Mathf.Max(0, value); }
+    /// What the line holds now: less the more it is Worn, so that all that warns of breaking (sound, rod, pad) goes by the pull's share of it.
+    public float BreakingLoad { get => line.BreakingLoad; set => line.BreakingLoad = whole = Mathf.Max(0, value); }
+    /// 0 to 1, where it parts: how far the line has been twisted by winding while a fish runs and takes line off the reel. Letting go of the handle lets it out again.
+    public float Worn { get; private set; }
+    /// Seconds of winding against a run that cost the line, and seconds with the hand off that make it good.
+    public const float Wears = 3.5f, Eases = 1.2f;
 
     /// A spoon instead of float and hook: it sinks, comes up when it is reeled, and lies on the Floor.
     public readonly bool Lure;
@@ -124,6 +131,7 @@ public class FishingSim
     Body bob, hook, fish;
     Vector3 tip, heading, wanted;
     float water, mass, strength, depth, timer, tug, slackTime, leaderStrain, stuckFor;
+    float whole = 20;
     int nibblesLeft;
     bool casting, running, wedged, aloft, reeling;
     float leaping;
@@ -341,6 +349,7 @@ public class FishingSim
             if (line.Length >= FishingLine.Spool) casting = false;
             if (under > 0) { casting = false; Happened?.Invoke(FishingEvent.Splash); }
         }
+        Wear(h, reel);
         line.Load(Vector3.Distance(tip, biting ? fish.At : bob.At), biting ? Hang : 0);
         if (line.Broken && !wasBroken)
         {
@@ -351,6 +360,15 @@ public class FishingSim
 
         MoveHook(h, biting);
         line.Settle(tip, bob.At, water, h);
+    }
+
+    /// A small fish never pulls the drag loose, and one that only rests or lies wedged does no harm either: it may be hauled at.
+    void Wear(float h, float reel)
+    {
+        bool against = Fish == FishState.Hooked && running && reel > 0 && line.Tension >= line.Drag * 0.98f;
+        if (against) Worn += h / Wears; else if (reel <= 0 || Fish != FishState.Hooked) Worn = Mathf.Max(0, Worn - h / Eases);
+        if (Worn >= 1) { Worn = 1; line.Break(); }
+        line.BreakingLoad = line.Drag >= whole ? whole : 1 / Mathf.Lerp(1 / whole, 1 / line.Drag, Worn);
     }
 
     /// The hook hangs from the float, unless a mouth has it: then the float has to follow the mouth.

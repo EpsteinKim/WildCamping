@@ -51,6 +51,7 @@ public class Day : MonoBehaviour
     HDAdditionalLightData sunMore, moonMore;
     Transform eye;
     Angler angler;
+    Color moonColour;
     float edge, thick, clearView, hazeTop, glare, skyPeriod, brightness, darkest;
 
     /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
@@ -116,12 +117,16 @@ public class Day : MonoBehaviour
         moon.transform.rotation = Quaternion.LookRotation(-toMoon, Pole);
         moon.gameObject.SetActive(height < 5 && toMoon.y > -0.02f);
         float lit = Moon.Lit(clock);
+        // The air under closed cloud would glow in the moon's blue as on a clear night: this evens out what air makes of it, and leaves it grey.
+        moon.color = Color.Lerp(moonColour, new Color(0.78f, 0.76f, 0.72f), weather.Cloud);
         moon.intensity = Moonlight * Ease(5, -6, height) * Moon.Light(lit); // as before at the half moon
         moonMore.moonPhase = 1 - (float)(Moon.Age(clock) / Moon.Month); // HDRP's turn round the month: 0 new, 0.5 full; counted backwards, a waxing moon is lit on its right
         // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
         sunMore.lightDimmer = sunMore.volumetricDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
         // Even the hundredth part of the sun that comes through closed cloud would stand in smooth water as a white disc.
-        sunMore.affectSpecular = moonMore.affectSpecular = weather.Sun > 0.02f;
+        // And the light that stands in for the stars around new moon has no disc to mirror.
+        sunMore.affectSpecular = weather.Sun > 0.02f;
+        moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;
         Shader.SetGlobalFloat(NetId, weather.Sun * Ease(8, 30, height));
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;
@@ -139,7 +144,7 @@ public class Day : MonoBehaviour
         // Under a low sun nothing burns, and held it would leave them in the dark.
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
-        bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 8 * dark + 1.1f * Ease(28, 8, height) * (1 - dark);
+        bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 8 * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark);
         colours.saturation.value = -30 * dark - 30 * weather.Cloud * (1 - dark); // eyes lose colour in the dark
 
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud) // rain light is cool
@@ -157,16 +162,18 @@ public class Day : MonoBehaviour
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
-        Overcast(weather);
+        Overcast(weather, dark);
 
         // Calm before dawn, strongest in mid afternoon, never quite steady.
         float daily = 3.78f + 1.82f * Mathf.Cos((hour - 14.5f) * 15 * Mathf.Deg2Rad);
         wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)) * weather.Wind);
     }
 
-    void Overcast(Weather.Sky weather)
+    void Overcast(Weather.Sky weather, float dark)
     {
-        clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f, weather.Cloud);
+        clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f + 0.13f * dark, weather.Cloud);
+        // A closed deck by night has no light and shade to show it. What tells it from a clear sky is that it hides the peaks, though never the place where one stands.
+        clouds.bottomAltitude.Override(Mathf.Lerp(2200, eye ? Mathf.Max(500, eye.position.y + 350) : 500, weather.Cloud * dark));
         clouds.densityMultiplier.value = Mathf.Lerp(thick, 0.6f, weather.Cloud);
         // Deep cloud turns brown in HDRP, because the sky lights it from all sides already warm. Taking red out leaves it grey.
         clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud);
@@ -196,6 +203,7 @@ public class Day : MonoBehaviour
         profile.TryGet(out veil);
         profile.TryGet(out mirror);
         edge = mirror.screenFadeDistance.value;
+        moonColour = moon.color;
         thick = clouds.densityMultiplier.value;
         sunMore = sun.GetComponent<HDAdditionalLightData>();
         moonMore = moon.GetComponent<HDAdditionalLightData>();

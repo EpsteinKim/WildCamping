@@ -803,7 +803,7 @@ FADED = {'carp': .52, 'crucian': .5, 'smelt': .85}  # share of its colour a livi
 TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .80, .62, .30), .29), 'crucian': ((.93, .90, .80, .40), .33), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.86, .82, .62, .26), .36), 'masu': (None, .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
 SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .29), (.43, .41, .37)), 'masu': ((.46, .45, .42), (.60, .53, .43)), 'smelt': ((.62, .59, .48), (.64, .62, .53)), 'mandarin': ((.40, .32, .19), (.46, .36, .22)), 'lenok': ((.40, .37, .32), (.52, .38, .27)), 'char': ((.34, .31, .26), (.52, .43, .32)), 'catfish': ((.21, .20, .16), (.27, .245, .235))}  # the colour of the fins above and of those below; painted with spots, on the fins as well: nothing may smooth them away
 SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0011, .5, .247), 'minnow': (44, 14, .0004, .22, .222), 'trout': (118, 42, .00016, .16, .205)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends
-SILVER = {'trout': .5, 'minnow': .55, 'char': .22, 'catfish': 0, 'masu': .55, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .3, 'smelt': .75, 'taimen': .52, 'eel': 0}
+SILVER = {'trout': .5, 'minnow': .55, 'char': .22, 'catfish': 0, 'masu': .55, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .3, 'smelt': .38, 'taimen': .52, 'eel': 0}
 
 def rig(lods, name, p, whiskers={}):
     """Skull, jaw and a chain of BONES bones back to the tail."""

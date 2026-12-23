@@ -77,7 +77,7 @@ MonoBehaviour:
   lengthAtKg: 0.43
   kind: masu
   belly: {x: 0.053588692, y: -0.10081251, z: 0.11203309}
-  tail: {x: 0.02288697, y: -0.03354475, z: 0.054421447}
+  tail: {x: 0.02288697, y: -0.033544745, z: 0.054421443}
   dress: {fileID: 0}
 --- !u!1001 &83103765376438045
 PrefabInstance:
@@ -141,7 +141,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.32723764
+      value: 0.3272377
       objectReference: {fileID: 0}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -169,7 +169,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.33172384
+      value: 0.33172378
       objectReference: {fileID: 0}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

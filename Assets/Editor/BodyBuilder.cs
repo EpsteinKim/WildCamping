@@ -74,7 +74,7 @@ public static class BodyBuilder
             // Water on the skin: a thin clear layer over the scales.
             skin.SetFloat("_CoatMask", 0.5f);
             if (name == "eel") skin.SetFloat("_CoatMask", 1); // all slime
-            if (name == "smelt") { skin.SetColor("_BaseColor", Color.white); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
+            if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.5f, 1.55f, 1.6f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
         }
         // The silver of the scales shifts in colour with the angle, as mother-of-pearl does; an eel and a catfish have only slime.
         float pearl = name switch { "smelt" => 0.6f, "minnow" or "trout" or "masu" => 0.45f, "taimen" => 0.35f, "crucian" or "carp" or "lenok" => 0.28f, "char" => 0.2f, _ => 0 };

@@ -8,12 +8,12 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 using static Basins;
 
-/// The hot spring high above the south-east shore: rock with its mineral crust, three waters, what runs between them, stones, snow, and what others have left.
+/// The hot spring above the south-east shore: rock with its mineral crust, three waters, what runs between them, stones, and what others have left.
 /// Call after StreamBuilder.Add. Sites.Shape has cut the ground roughly before.
 public static class SpringBuilder
 {
     const string Art = "Assets/Art/Spring/";
-    const int Pebble = 3, Snow = 4, Stone = 2, Cliff = 5;
+    const int Pebble = 3, Stone = 2, Cliff = 5;
 
     static bool again;
     static Terrain ground;
@@ -108,16 +108,12 @@ public static class SpringBuilder
                     for (int l = 0; l < layers; l++) paint[z, x, l] = l == layer ? amount : paint[z, x, l] * keep;
                 }
                 float there = Ease(reach, 20, away);
-                // Bare rock and scree on the shoulder, old snow in its hollows but not near the warm ground.
+                // Bare rock and scree on the shoulder. No snow: since 2026-12-23 it lies only 78 m above the lake, among green meadows.
                 Put(patch > 0.5f ? Stone : Cliff, Ease(reach * 0.8f, 14, away));
                 Put(Pebble, 0.8f * there * Ease(0.5f, 0.64f, Noise(p.x / 5 + 40, p.y / 5)) * Ease(38, 28, steep));
-                Put(Snow, there * Drifts(p) * Ease(48, 36, steep));
             }
         data.SetAlphamaps(x0, z0, paint);
     }
-
-    /// 0 to 1: where snow has been left lying.
-    static float Drifts(Vector2 p) => Ease(0.5f, 0.58f, Noise(p.x / 6 + 11, p.y / 6) * 0.75f + Noise(p.x / 2.1f, p.y / 2.1f + 9) * 0.25f) * Ease(3.5f, 7, Out(p)) * Ease(2, 6, Runs(p, out _, out _));
 
     // ---------------------------------------------------------------- how it looks
 
@@ -187,7 +183,7 @@ public static class SpringBuilder
                     float rust = Mathf.Max(Ease(3.4f, 1.5f, run) * Ease(0.3f, 1, run) * ends * 0.9f, Ease(0.75f, 0.12f, off) * (0.35f + 0.6f * patch), apron * Ease(0.4f, 0.7f, patch) * 0.8f);
                     if (off < 0) (crust, rust) = (Mathf.Lerp(1, 0.8f, small), Ease(-0.9f, 0, off) * 0.55f * patch + 0.12f);
                     s.colours.Add(new Color(0, Mathf.Clamp01(0.6f - bend * 5 / Mathf.Max(step / 0.13f, 1)), wet, crust));
-                    s.uvs.Add(new Vector2(rust, Drifts(p) * (1 - crust)));
+                    s.uvs.Add(new Vector2(rust, 0));
                 }
             s.Weave(0, n, n);
             return s;
@@ -402,7 +398,7 @@ public static class SpringBuilder
                     s.points.Add(p);
                     s.normals.Add(normal);
                     s.colours.Add(new Color(0, 0.42f + tone + 0.14f * normal.y, damp, 0.75f * Ease(1, 0.1f, off) * Ease(0.4f, 0.02f, over) + 0.3f * Apron(flat) * Ease(0.25f, 0, over)));
-                    s.uvs.Add(new Vector2(0.6f * damp, Drifts(flat) * Ease(0.5f, 0.1f, over)));
+                    s.uvs.Add(new Vector2(0.6f * damp, 0));
                 }
                 bool mirrored = m.determinant < 0;
                 for (int f = 0; f < t.Length; f += 3) { s.faces.Add(first + t[f]); s.faces.Add(first + t[f + (mirrored ? 2 : 1)]); s.faces.Add(first + t[f + (mirrored ? 1 : 2)]); }

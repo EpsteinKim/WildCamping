@@ -73,7 +73,7 @@ public class SketchMap : MonoBehaviour
             undrawn.Clear();
             Bare();
             foreach (int cell in Chart.Land) undrawn.Enqueue(cell);
-        });
+        }, k => Chart.Moved(k, p => { var to = global::Land.At(new Vector3(p.x, 0, p.y), out _); return new Vector2(to.x, to.z); }));
     }
 
     public void Begin()
@@ -99,7 +99,7 @@ public class SketchMap : MonoBehaviour
         faint = null;
         Begin();
         var places = landmarks.Select(l => new Vector2(l.at.x, l.at.z)).Append(Tarn.Centre).Append(Basins.Main.At).Append(Brook.Mouth).ToList(); // the tarn and the springs tell of themselves only in play
-        (dot, corner) = Spread.Of(places, LastPage.Wide, H);
+        (dot, corner) = Spread.Of(places, LastPage.Wide, H, Landscape.Size / 2);
         Begin();
         for (int cell = 0; cell < Chart.Side * Chart.Side; cell++) Draw(cell);
         var all = (byte[])land.Sheet.Clone();

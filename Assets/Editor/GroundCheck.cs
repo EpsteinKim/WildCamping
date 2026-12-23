@@ -64,8 +64,8 @@ public static class GroundCheck
         if (far)
         {
             // Fixed points, so that pictures from before and after a change of shape line up.
-            Shot("summit-north", -96, 1792, 40, 6, 20);
-            Shot("summit-lake", -96, 1792, 40, 14, 170);
+            Shot("summit-north", Sites.Summit.x + 16, Sites.Summit.y - 16, 40, 6, 20);
+            Shot("summit-lake", Sites.Summit.x + 16, Sites.Summit.y - 16, 40, 14, 170);
             Shot("edge-east", 1500, 300, 120, 2, 80);
             Shot("walls", 500, 900, 20, -8, 350);
             float tallest = float.MinValue;
@@ -78,7 +78,7 @@ public static class GroundCheck
 
         Shot("shore", camp.x, camp.z, 1.65f, -4, 60);
         Shot("forest-edge", camp.x + 60, camp.z + 20, 1.65f, -2, 75);
-        Shot("overlook", 1300, 900, 40, 3, 237);
+        Shot("overlook", 1290, 500, 40, 3, 237);
 
         // 5 m from the foot of the tallest wall that can be reached on foot.
         var up = new Vector3(-0.55f, 0, 0.84f);

@@ -159,6 +159,17 @@ public static class Controls
         return shown;
     }
 
-    static readonly System.Collections.Generic.Dictionary<string, string> worded = new(); // asked every frame by the hints
+    /// The same with the keys marked, to be drawn as keys by Ink.Line.
+    public static string Signs(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        int f = PadLast ? (int)Family : -1;
+        if (f != signed || signs.Count > 300) { signs.Clear(); signed = f; }
+        if (!signs.TryGetValue(text, out var shown)) signs[text] = shown = PadMap.Signs(text, f < 0 ? null : (PadFamily)f);
+        return shown;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, string> worded = new(), signs = new(); // asked every frame by the hints
+    static int signed = -1;
     static PadFamily said;
 }

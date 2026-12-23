@@ -316,7 +316,7 @@ public class Pouch : Chore
         float water = Water(spot);
         if (float.IsNaN(water)) return;
         spot.y = water;
-        rings.Drop(spot, 0.4f + 0.15f * come, 0.35f + 0.15f * come);
+        rings.Drop(spot, 0.4f + 0.25f * come, 0.35f + 0.35f * come); // stronger where the shoal has come, so the place is found
         Wildlife.Say(WildSound.FishDimple, spot, 0.35f);
     }
 

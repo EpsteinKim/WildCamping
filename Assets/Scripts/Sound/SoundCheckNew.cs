@@ -173,7 +173,7 @@ public static partial class SoundCheck
                 yield return Stay(riffle ? "new-place-riffle" : "new-place-glide", new Vector3(k.at.x + side.x, 0, k.at.y + side.y), 13, 12);
                 report.WriteLine($"  {k.deep:0.00} m deep, {k.pace:0.0} m/s, broken {Waterside.Broken(k):0.00}");
             }
-            yield return Stay("new-place-tarn", new Vector3(-322, 0, 1783), 13, 16);
+            yield return Stay("new-place-tarn", new Vector3(Tarn.Way[^1].x, 0, Tarn.Way[^1].y), 13, 16);
 
             // --- steps on a lying fir and on wet stones at the waterline
             var feet = player.GetComponent<Footsteps>();

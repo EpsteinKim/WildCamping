@@ -1,0 +1,136 @@
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// A fish roasting on its stick over the camp fire, from the eye of one seated by it, as the player sees it (game lens), at 21:30 and at noon:
+/// raw, half done, golden and burnt, and what the cook is told. Tools/unity.sh GrillCheck.Night "GRILL SEEN" -> Logs/grill/<n>/.
+public static class GrillCheck
+{
+    const BindingFlags Own = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+    // One hour a run: four pictures, under the five a run may make (Tools/AGENT_RULES.md).
+    public static void Night() => Grill(21.5);
+    public static void Noon() => Grill(12);
+    public static void Dusk() => Grill(19.6);
+
+    static void Grill(double hour)
+    {
+        int n = 1;
+        string folder;
+        while (Directory.Exists(folder = $"Logs/grill/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+            var player = GameObject.Find("Player");
+            var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+            Object.FindAnyObjectByType<Trees>().Spawn();
+            Object.FindAnyObjectByType<Day>().Show(24 + hour);
+            Physics.SyncTransforms();
+            var cam = Camera.main;
+            var eye = cam.transform;
+            var fire = Object.FindAnyObjectByType<Campfire>();
+            var camper = player.GetComponent<Camper>();
+            var walker = player.GetComponent<Walker>();
+            Object.DestroyImmediate(player.GetComponent<Angler>());
+            foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore); // the rods, the pouch and the rest want the angler; the roast is Camper's own
+            typeof(Walker).GetField("eye", Own).SetValue(walker, eye);
+            if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform); // the scene may be older than CampBuilder
+            if (!GameObject.Find("Glow")) GuideBuilder.Add(player, ground); // and than the guide's outlines
+            fire.Begin();
+            Object.FindAnyObjectByType<Pot>().Begin();
+            typeof(Boat).GetMethod("Awake", Own).Invoke(Object.FindAnyObjectByType<Boat>(), null);
+            camper.Begin();
+            var hands = player.GetComponent<Hands>();
+            hands.Setup();
+            var all = Object.FindObjectsByType<ParticleSystem>();
+            void Play(float seconds, bool use = false, bool turn = false)
+            {
+                const float dt = 1 / 30f;
+                for (float t = 0; t < seconds; t += dt)
+                {
+                    fire.Tick(dt);
+                    eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+                    camper.Tick(dt, use, turn, 0, false);
+                    hands.Draw(dt);
+                    Glow.Tick(dt);
+                    use = false;
+                    eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+                    foreach (var p in all) p.Simulate(dt, true, false);
+                }
+            }
+            void Look(Vector3 at)
+            {
+                var d = at - eye.position;
+                player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
+                walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+                eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+                Physics.SyncTransforms();
+            }
+            string Told() => typeof(Hint).GetField("self", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) is Hint h ? $"{typeof(Hint).GetField("offer", Own).GetValue(h)} | {typeof(Hint).GetField("said", Own)?.GetValue(h)}" : "";
+            var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            void Shot(string name, int frames = 30)
+            {
+                cam.targetTexture = rt;
+                BodyCheck.Render(cam, frames);
+                RenderTexture.active = rt;
+                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
+                RenderTexture.active = null;
+                cam.targetTexture = null;
+                var c = camper.Cooking;
+                var onStick = (Transform)typeof(Camper).GetField("fish", Own).GetValue(camper);
+                if (onStick && onStick.gameObject.activeInHierarchy && onStick.GetComponent<Renderer>() is { } r)
+                {
+                    var b = r.bounds; var axis = onStick.rotation * Vector3.forward;
+                    // How much of the picture's width the fish takes, end to end, and the colour of the flank seen: the middle of the fish on screen.
+                    Vector3 head, tail;
+                    var len = onStick.GetComponent<MeshFilter>().sharedMesh.bounds.size.z * onStick.lossyScale.z * 0.5f;
+                    head = cam.WorldToViewportPoint(b.center + axis * len); tail = cam.WorldToViewportPoint(b.center - axis * len);
+                    float wide = Mathf.Abs(head.x - tail.x);
+                    double lum = 0, red = 0, blue = 0; int count = 0;
+                    for (int k = 0; k < 40; k++)
+                    {
+                        var v = Vector3.Lerp(head, tail, 0.2f + 0.6f * k / 39f);
+                        int px = Mathf.RoundToInt(v.x * 1920), py = Mathf.RoundToInt(v.y * 1080);
+                        for (int dy = -4; dy <= 4; dy += 2)
+                        {
+                            var col = image.GetPixel(px, py + dy).linear;
+                            lum += 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b; red += col.r; blue += col.b; count++;
+                        }
+                    }
+                    Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {wide:0.00} of the width, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
+                    bool leftSeen = Vector3.Dot(onStick.rotation * Vector3.left, eye.position - b.center) > 0, leftDown = (bool)typeof(Camper).GetField("downLeft", Own).GetValue(camper);
+                    var tall = onStick.rotation * Vector3.up;
+                    Debug.Log($"GRILL SIDES {name}: {(leftSeen ? "left" : "right")} seen, {(leftDown ? "left" : "right")} to the coals, back {(tall.y > 0 ? "up" : "down")} ({tall.y:0.00})");
+                    Debug.Log($"GRILL FLANK {hour} {name}: luminance {lum / count:0.000}, warmth (red/blue) {red / System.Math.Max(blue, 1e-4):0.00}");
+                }
+                Debug.Log($"GRILL {hour} {name}: " + (c != null ? $"L cooked {c.Left.Cooked:0.00} brown {c.Left.Brown:0.00} | R cooked {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} = {c.Is}; " : "") + $"told \"{Told()}\"");
+            }
+            // A fire going well, the stool beside it, sitting, a fish on the stick.
+            Vector3 hearth = fire.transform.position, coals = hearth + Vector3.up * 0.25f;
+            fire.Light();
+            for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+            var stool = GameObject.Find("camp_stool").transform;
+            var at = stool.position + (stool.position - hearth).normalized * 0.3f; at.y = ground.SampleHeight(at) + ground.transform.position.y;
+            player.transform.position = at;
+            Look(stool.position + Vector3.up * 0.4f);
+            Play(0.1f); Play(0.8f, true); Play(1.2f);
+            Play(30);
+            camper.GiveFish(0.6f);
+            Look(coals); Play(0.1f);
+            Play(1.2f, true); Play(0.5f);
+            var held = (Transform)typeof(Camper).GetField("fish", Own).GetValue(camper);
+            Look(held.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); Play(1); // the cook watches the fish, where it is drawn
+            Shot("1-raw");
+            Play(34); Shot("2-one-side-half");
+            Play(1.45f, false, true); Play(26); Play(1.45f, false, true); Play(26); // the fish is looked at over the fire now: the heat as when looking at it
+            Shot("3-golden");
+            fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
+            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up
+        }
+        Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+    }
+}

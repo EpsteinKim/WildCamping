@@ -53,7 +53,7 @@ public class Pot : MonoBehaviour
             if (s.hung) Hang(); else Stand(stood);
             moving = 1;
             Place();
-        });
+        }, s => { s.at = Land.At(s.at, FindAnyObjectByType<Camper>().ground); return s; });
     }
 
     public void Begin()

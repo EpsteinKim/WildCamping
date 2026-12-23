@@ -233,6 +233,11 @@ public static class GuideCheck
         Costs("near by", () => Shine(false), () => guide.glow.enabled = false);
         Costs("looking round", () => Shine(true), () => guide.glow.enabled = false);
         Once("near by", false);
+        // The whole camp before the eyes: the most there is to outline.
+        var back = fire + (rest - fire).normalized * 7 + Vector3.right * 2;
+        back.y = ground.SampleHeight(back) + ground.transform.position.y + Camper.Standing;
+        cam.transform.position = back;
+        cam.transform.LookAt(fire);
         Once("looking round", true);
         RenderTexture.active = small;
         for (int i = 0; i < 5; i++) { Ink.Begin(W, H); guide.Draw(W, H); Ink.End(); }

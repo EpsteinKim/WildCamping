@@ -26,13 +26,17 @@ public static class Glow
     ///   Glow.Note("날벌레 떼", position, 0.8f, 0.5f);    // again as long as it is there; a rise once, with the seconds it stays worth casting to
     public static void Note(string name, Vector3 at, float radius, float seconds)
     {
-        noted.RemoveAll(n => Time.time > n.until || n.name == name && (n.at - at).sqrMagnitude < Same * Same);
+        for (int i = noted.Count - 1; i >= 0; i--) if (Time.time > noted[i].until || noted[i].name == name && (noted[i].at - at).sqrMagnitude < Same * Same) noted.RemoveAt(i);
         noted.Add((name, at, radius, Time.time + seconds));
     }
     static readonly List<(string name, Vector3 at, float radius, float until)> noted = new();
     internal static List<(string name, Vector3 at, float radius, float until)> Noted { get { noted.RemoveAll(n => Time.time > n.until); return noted; } }
 
     public static readonly List<Shape> Shapes = new();
+    /// What is sunk in it never shows: a block or a tent peg ends at the ground.
+    public static Terrain Ground;
+    /// How strongly the parts behind something show, 0 to 1: only while the player looks round.
+    public static float Through;
     static readonly Dictionary<Renderer, Shape> known = new();
     static readonly Dictionary<Component, Renderer[]> wholes = new();
     const float Fade = 0.25f, Same = 0.6f; // seconds; metres within which a ring is taken for the one before
@@ -90,7 +94,8 @@ public static class Glow
     public static void At(Vector3 at, float radius, Color colour, float seconds)
     {
         if (Off) return;
-        var s = Shapes.Find(o => o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same);
+        Shape s = null;
+        foreach (var o in Shapes) if (o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
         if (s == null) Shapes.Add(s = new Shape());
         (s.at, s.radius, s.colour, s.until) = (at, radius, colour, Time.time + seconds);
     }

@@ -140,6 +140,7 @@ public static class LiesBuilder
         var stringer = top.gameObject.AddComponent<Stringer>();
         (stringer.stake, stringer.cord) = (top, AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"));
         Tarn(root);
+        StoneBed.Settle(ground); // no builder after this one plants trees or moves the ground
         Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, {Bank(lie):0.0} m from the bank, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}, old masu at {ledge}, {Brook.Floor - Y(ledge):0.0} m deep, in the pool {Brook.InPool(new Vector3(ledge.x, Brook.Floor, ledge.y))}");
     }
 

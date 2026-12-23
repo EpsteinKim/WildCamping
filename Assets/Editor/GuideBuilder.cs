@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -17,6 +18,18 @@ public static class GuideBuilder
         pass.shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Glow.shader");
         var guide = player.AddComponent<Guide>();
         (guide.ground, guide.glow, guide.ink) = (ground, volume, AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Ink.shader"));
+        Survey(player.GetComponent<SketchMap>());
         Debug.Log("GUIDE ADDED");
+    }
+
+    /// The map takes its measure from the places and gets its faint country, from the land as it is now.
+    public static void Survey(SketchMap map)
+    {
+        const string at = "Assets/World/map_faint.bytes";
+        File.WriteAllBytes(at, map.Survey());
+        AssetDatabase.ImportAsset(at, ImportAssetOptions.ForceUpdate);
+        map.faint = AssetDatabase.LoadAssetAtPath<TextAsset>(at);
+        EditorUtility.SetDirty(map);
+        Debug.Log($"GUIDE map {map.dot:0.00} m to a dot from {map.corner}, {map.faint.bytes.Length >> 10} KB");
     }
 }

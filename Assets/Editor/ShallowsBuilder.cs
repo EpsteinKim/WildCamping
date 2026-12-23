@@ -293,9 +293,11 @@ public static class ShallowsBuilder
     {
         var fall = Fall(at);
         var side = new Vector2(fall.y, -fall.x);
-        Stone(root, at + fall * 1.9f, 0.75f, 2.8f, fall, 17);
-        Stone(root, at - side * 2.3f + fall * 1.1f, -0.75f, 2.2f, fall, 5);
-        Stone(root, at + side * 2.4f + fall * 1.5f, -0.7f, 1.9f, fall, 8);
+        Stone(root, at + fall * 1.9f, 0.75f, 2.8f, fall, 17).name = "rock leaning out"; // StoneBed leaves it up there
+        Foot(Stone(root, at - side * 2.3f + fall * 1.1f, -0.75f, 2.2f, fall, 5));
+        Foot(Stone(root, at + side * 2.4f + fall * 1.5f, -0.7f, 1.9f, fall, 8));
+        // The room under it opens on the lake only: without a block at the back one saw light through under it from the shore.
+        Foot(Stone(root, at - fall * 0.2f, -0.1f, 1.7f, fall, 5));
         var data = ground.terrainData;
         var trees = data.treeInstances.ToList();
         for (int i = 0; i < 9; i++)
@@ -308,11 +310,24 @@ public static class ShallowsBuilder
         haunts.Add(new Shallows.Haunt { kind = Shallows.Holds.Stones, from = at - side * 3 + fall * 3, to = at + side * 3 + fall * 3, reach = 3 });
     }
 
-    static void Stone(Transform root, Vector2 p, float y, float size, Vector2 fall, float lean)
+    /// Draws a stone out down to the bed, its top as it was: the bed is dug out before these, and they hung metres over it.
+    static void Foot(GameObject stone)
+    {
+        stone.name = "rock under it";
+        var box = stone.GetComponentInChildren<MeshRenderer>().bounds;
+        float bed = Enumerable.Range(0, 9).Min(i => Y(Flat(box.center) + 0.3f * new Vector2(box.size.x * (i % 3 - 1), box.size.z * (i / 3 - 1)))), longer = (box.max.y - bed + 1) / box.size.y; // its box is wider than the stone
+        if (longer <= 1) return;
+        var t = stone.transform;
+        t.localScale = new Vector3(t.localScale.x, t.localScale.y * longer, t.localScale.z);
+        t.position += Vector3.down * ((box.max.y - t.position.y) * (longer - 1));
+    }
+
+    static GameObject Stone(Transform root, Vector2 p, float y, float size, Vector2 fall, float lean)
     {
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + "rock_" + rng.Next(6) + "_look.prefab"), root);
         go.transform.SetPositionAndRotation(new Vector3(p.x, y - 0.1f * size, p.y), Quaternion.AngleAxis(lean, new Vector3(fall.y, 0, -fall.x)) * Quaternion.Euler(0, R(0, 360), 0));
         go.transform.localScale = new Vector3(size, size * R(0.75f, 0.95f), size);
+        return go;
     }
 
     // ---------------------------------------------------------------- still water

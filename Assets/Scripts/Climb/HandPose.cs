@@ -8,27 +8,48 @@ public class HandPose
     public Quaternion Rotation = Quaternion.identity;
     public Vector3 Thumb = new(0.44f, -0.3f, 0.85f); // where the thumb points before it bends; x is away from the fingers
     public readonly float[,] Bend = new float[5, 3]; // degrees towards the palm, thumb first, knuckle to tip
+    public readonly float[] Splay = new float[5]; // degrees sideways at the knuckle, positive towards the little finger; the thumb has Thumb instead
+
+    public static Quaternion Own(Quaternion q, int side) => side > 0 ? q : new Quaternion(q.x, -q.y, -q.z, q.w);
+
+    /// Where a hand lies on a thing, from another pose; side -1 mirrors it across x. The arm stays.
+    public void Set(HandPose from, int side = 1)
+    {
+        (Wrist, Rotation) = (new Vector3(from.Wrist.x * side, from.Wrist.y, from.Wrist.z), Own(from.Rotation, side));
+        Fingers(from, from, 0);
+    }
+
+    /// Thumb and fingers between those of two poses.
+    public void Fingers(HandPose a, HandPose b, float t)
+    {
+        Thumb = Vector3.Slerp(a.Thumb, b.Thumb, t);
+        for (int f = 0; f < 5; f++)
+        {
+            Splay[f] = Mathf.Lerp(a.Splay[f], b.Splay[f], t);
+            for (int j = 0; j < 3; j++) Bend[f, j] = Mathf.Lerp(a.Bend[f, j], b.Bend[f, j], t);
+        }
+    }
 }
 
 /// The measures of a hand and how it closes around rock. A model with other proportions only has to change the numbers.
 public static class HandShape
 {
-    public const float PalmThick = 0.016f, Knuckles = 0.083f, UpperArm = 0.3f, Forearm = 0.27f;
+    public const float PalmThick = 0.027f, Knuckles = 0.088f, UpperArm = 0.3f, Forearm = 0.27f;
 
-    public struct Bar { public Vector3 At, Along; public float Radius, Half; } // Half: half its length
+    public struct Bar { public Vector3 At, Along, Tall; public float Radius, Half; } // Half: half its length. Tall: how far it goes on upwards, as a fish does from its belly
 
     // Thumb, index, middle, ring, little finger of a right hand; the left is its mirror image.
-    static readonly Vector3[] roots = { new(-0.0399f, -0.0092f, 0.0211f), new(-0.0268f, 0.0154f, 0.083f), new(0.001f, 0.0196f, 0.0795f), new(0.0222f, 0.0124f, 0.0757f), new(0.0422f, 0.0027f, 0.068f) };
-    static readonly Vector3[] aims = { default, new(-0.08f, -0.06f, 1), new(-0.02f, -0.06f, 1), new(0.05f, -0.06f, 1), new(0.13f, -0.06f, 1) };
-    public static readonly float[,] Lengths = { { 0.0372f, 0.0313f, 0.03f }, { 0.0516f, 0.0256f, 0.026f }, { 0.0558f, 0.0297f, 0.0284f }, { 0.0477f, 0.0278f, 0.0261f }, { 0.0384f, 0.0176f, 0.0232f } };
-    public static readonly float[] Radius = { 0.0112f, 0.0086f, 0.0088f, 0.0078f, 0.0068f };
+    static readonly Vector3[] roots = { new(-0.0225f, -0.0125f, 0.0265f), new(-0.0159f, -0.0066f, 0.0881f), new(0, 0, 0.0872f), new(0.0218f, 0.0003f, 0.0892f), new(0.0431f, -0.0066f, 0.0841f) };
+    static readonly Vector3[] aims = { default, new(-0.07f, -0.06f, 1), new(0, -0.05f, 1), new(0.09f, -0.06f, 1), new(0.2f, -0.08f, 1) };
+    public static readonly float[,] Lengths = { { 0.044f, 0.0344f, 0.0231f }, { 0.0466f, 0.0271f, 0.0202f }, { 0.0509f, 0.0328f, 0.0231f }, { 0.0455f, 0.0281f, 0.022f }, { 0.0357f, 0.0188f, 0.0188f } };
+    public static readonly float[] Radius = { 0.0105f, 0.0086f, 0.0086f, 0.0081f, 0.0071f };
     static readonly float[,] relaxed = { { 8, 15, 12 }, { 22, 28, 15 }, { 26, 32, 18 }, { 30, 34, 20 }, { 33, 34, 20 } };
     static readonly float[] most = { 95, 105, 75 }, closed = { 60, 88, 45 };
 
     /// World position and direction of the bones of one finger. `joints` gets four points: root, two joints, tip.
     public static void Finger(HandPose hand, int side, int finger, Vector3[] joints, Quaternion[] turns)
     {
-        Vector3 root = roots[finger], aim = finger == 0 ? new Vector3(-hand.Thumb.x, hand.Thumb.y, hand.Thumb.z) : aims[finger];
+        Vector3 root = roots[finger], aim = finger == 0 ? new Vector3(-hand.Thumb.x, hand.Thumb.y, hand.Thumb.z) : Quaternion.Euler(0, hand.Splay[finger], 0) * aims[finger];
         if (side < 0) { root.x = -root.x; aim.x = -aim.x; }
         var turn = hand.Rotation * Frame(finger, side, aim);
         joints[0] = hand.Wrist + hand.Rotation * root;
@@ -56,6 +77,7 @@ public static class HandShape
                 for (float t = 0.15f; t < 1.01f; t += 0.17f)
                 {
                     var off = Vector3.Lerp(joints[j], joints[j + 1], t) - b.At;
+                    off -= b.Tall * Mathf.Clamp01(Vector3.Dot(off, b.Tall) / Mathf.Max(1e-8f, b.Tall.sqrMagnitude));
                     if ((off - b.Along * Mathf.Clamp(Vector3.Dot(off, b.Along), -b.Half, b.Half)).magnitude < b.Radius + r * 0.93f) return true; // skin gives a little
                 }
             return false;
@@ -190,6 +212,19 @@ public static class HandShape
             return true;
         }
         return false;
+    }
+
+    /// Swings the thumb from one direction towards another until it lies on the bar. Its bends stay.
+    public static void Lean(HandPose hand, int side, Vector3 from, Vector3 to, Bar bar)
+    {
+        float t = 0;
+        for (float next = 0; next <= 1; next += 0.04f)
+        {
+            hand.Thumb = Vector3.Slerp(from, to, next);
+            if (Touches(hand, side, 0, 1, bar)) break;
+            t = next;
+        }
+        hand.Thumb = Vector3.Slerp(from, to, t);
     }
 
     /// False if the finger starts inside the rock however far it is opened.

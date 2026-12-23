@@ -122,18 +122,23 @@ public class Boat : MonoBehaviour
         return WaterLevel.Read(water, s, ref found[which]);
     }
 
+    /// Against the hull, or leaning out over it lower than the rower's head: the eyes went into such a stone and saw through it.
+    public bool Strikes(Collider c, Vector3 at, Quaternion turn, out Vector3 way, out float deep) =>
+        Physics.ComputePenetration(hull, at, turn, c, c.transform.position, c.transform.rotation, out way, out deep) && deep >= 0.001f
+        || Physics.ComputePenetration(hull, at + Vector3.up * 0.7f, turn, c, c.transform.position, c.transform.rotation, out way, out deep) && deep >= 0.001f;
+
     void Stones()
     {
         struck -= Time.deltaTime;
         if (ThroughStones) return;
         var turn = Sim.Turn;
         var at = Sim.At;
-        int n = Physics.OverlapBoxNonAlloc(at + Vector3.up * 0.12f, new Vector3(0.72f, 0.3f, 2), near, turn, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.OverlapBoxNonAlloc(at + Vector3.up * 0.47f, new Vector3(0.72f, 0.65f, 2), near, turn, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {
             var c = near[i];
             if (c == hull || c is TerrainCollider or CharacterController || c.transform.IsChildOf(transform)) continue;
-            if (!Physics.ComputePenetration(hull, at, turn, c, c.transform.position, c.transform.rotation, out var way, out float deep) || deep < 0.001f) continue;
+            if (!Strikes(c, at, turn, out var way, out float deep)) continue;
             way.y = 0;
             // A stone right under the keel: off it to the side.
             if (way.sqrMagnitude < 0.05f) way = Vector3.ProjectOnPlane(at - c.bounds.center, Vector3.up);

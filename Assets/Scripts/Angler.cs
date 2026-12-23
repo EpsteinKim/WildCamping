@@ -316,7 +316,7 @@ public partial class Angler : MonoBehaviour
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
                 if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 대 끝이 톡톡 떨다가 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "왼쪽 버튼으로 챕니다: 찌가 쑥 잠기거나 솟아 누울 때"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
-                else if (spot.waters == 0) Say("따뜻한 물이다. 물고기는 살지 않는다");
+                else if (spot.waters == 0) Say("따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요");
                 else { Say(Shallow); wait = 60; }
                 break;
             case FishingEvent.Hooked:
@@ -329,7 +329,7 @@ public partial class Angler : MonoBehaviour
                 string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), released = Who.spared, by = by });
-                if (kind == Species.Eel) Hint.Once("eel slips", "미끈거려 손에서 자꾸 빠져나간다. 두 손으로 감싸 쥐세요");
+                if (kind == Species.Eel) Hint.Once("eel slips", "뱀장어는 미끈거려 손에서 자꾸 빠져나가려 한다");
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
@@ -337,12 +337,12 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Spooked: Say(scared ?? "너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); PutOn(None); wait = Random.Range(6f, 16f); break;
-            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 세게 당겨 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
-            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 감지 않을 때도 줄은 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 오른쪽 버튼으로 세게 감아 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 감아 줄을 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             // Not in the second the float moves, when the eyes must be on it: after the strike or the miss, when the hands are free (Hint.Hold).
             case FishingEvent.Take when Who.nature.lifts && !Sim.Ledger: Hint.Once("lift", "찌가 솟아 누운 것이 붕어의 입질이었다"); break; // the float hint speaks of sinking
-            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 서두르지 말고 챕니다"); break;
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 서두르지 말고 왼쪽 버튼으로 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }
@@ -390,7 +390,7 @@ public partial class Angler : MonoBehaviour
         (held, wound) = (Hold || Elsewhere, Reel || Elsewhere); // what is still down when they come back was not meant for it
         if (Far)
         {
-            if (pressed || letGo) Hint.Say("낚싯대는 받침에 놓여 있습니다. 곁으로 가서 드세요");
+            if (pressed || letGo) Hint.Say("낚싯대는 내려놓은 자리에 있습니다. 곁으로 가서 F로 드세요");
             pressed = letGo = Hold = false;
         }
         if (laid && !letGo) Reel = false; // nor does a button held since then take it up

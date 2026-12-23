@@ -551,7 +551,7 @@ public static class PlacesBuilder
         foreach (var (x, z) in new[] { (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1) })
             steep = Mathf.Max(steep, data.GetSteepness((at.x + x * size - ground.transform.position.x) / data.size.x, (at.y + z * size - ground.transform.position.z) / data.size.z));
         if (steep > GroundBuilder.StonesUpTo) return;
-        Stone(name, at, yaw, size).transform.position += Vector3.down * (size * 0.5f * Mathf.Tan(steep * Mathf.Deg2Rad));
+        Stone(name, at, yaw, size);
     }
 
     static GameObject Stone(string name, Vector2 at, float yaw, float size)
@@ -561,6 +561,7 @@ public static class PlacesBuilder
         var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
         go.transform.SetPositionAndRotation(On(at), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.7f) * Quaternion.Euler(0, yaw, 0));
         go.transform.localScale = Vector3.one * size;
+        StoneBed.LetDown(go, ground); // before a page is laid on it
         return go;
     }
 

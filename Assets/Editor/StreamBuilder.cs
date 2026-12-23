@@ -715,19 +715,24 @@ public static class StreamBuilder
         // The edge of the solid ground, evened out, and the stream's bed let into it.
         float top = 0, over = wall + Brook.LipOut * a;
         for (int i = -3; i <= 3; i++) { float r = right + i, w = Brook.Brink(r) - 4; top += Y(Brook.Place(Mathf.Abs(r) < 4 ? 4 * Mathf.Sign(r + 0.01f) : r, w)) / 7; }
-        float Ground(float out_)
+        // Where the wall runs out into the hillside its top comes down with the slope, or it would stand out of the grass like a stump.
+        float foot = Y(Brook.Place(right, wall + 3)), low = Ease(12, 4, top - foot);
+        // Brook.Hollowed cuts the hill away as far as 36 m to either side; past that the rock runs in under the grass.
+        float end = Ease(35, 38.5f, Mathf.Abs(right));
+        float Ground(float out_) => Top(out_) - 1.2f * end;
+        float Top(float out_)
         {
             var p = Brook.Place(right, out_);
-            float solid = out_ < brink - 1.2f ? Y(p) : top - 0.12f * (out_ - brink + 1.2f);
+            float solid = out_ < brink - 1.2f ? Y(p) : Mathf.Lerp(top - 0.12f * (out_ - brink + 1.2f), foot, low * Ease(brink - 1.2f, over, out_));
             return Mathf.Lerp(Brook.Bed(p, out float bed) && bed > f + 8 ? bed : solid, solid, Ease(3, 4.6f, Mathf.Abs(right)));
         }
         var line = new List<(Vector2, float)> { (new(brink - 4, Ground(brink - 4) - 0.7f), 0), (new(brink - 2, Ground(brink - 2) + 0.02f), 0.1f) };
         // Where the bed runs out over the hollow it lies on this rock.
         // Beside it the edge is broken into blocks.
-        float edge = Ease(3.5f, 5.5f, Mathf.Abs(right)) * 1.5f * Mathf.Repeat(Mathf.Sin(Mathf.Floor(right / 2.1f + 0.4f * Noise(right, 3)) * 12.9898f) * 43758.5453f, 1);
+        float edge = Ease(3.5f, 5.5f, Mathf.Abs(right)) * 1.5f * Mathf.Repeat(Mathf.Sin(Mathf.Floor(right / 2.1f + 0.4f * Noise(right, 3)) * 12.9898f) * 43758.5453f, 1) * (1 - end);
         for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Ground(w) + (i > 2 ? edge : 0)), 0.12f)); }
         float lip = Ground(over - 0.3f) + edge, high = lip - ledge;
-        if (high < 1.5f) { line.Add((new(wall + 1.5f, f - 1), 0.3f)); return line; }
+        if (high < 1.5f) { line.Add((new(wall + 1.5f, f - 1), 0.3f)); return Under(); }
         float Hash(float n) => Mathf.Repeat(Mathf.Sin(n * 127.1f) * 43758.5453f, 1);
         float Hollow(float share)
         {
@@ -746,7 +751,10 @@ public static class StreamBuilder
         line.Add((new(front, ledge - 0.1f), 0.2f));
         line.Add((new(front + 0.5f, Mathf.Min(ledge - 0.6f, f + 0.3f)), 0.5f));
         line.Add((new(front + 1.1f, f - 1.2f), 0.4f));
-        return line;
+        return Under();
+
+        // Out there the hill lies lower than the pool's floor, which the foot of the wall is measured from.
+        List<(Vector2, float)> Under() => line.Select((l, i) => i < 7 ? l : (new Vector2(l.Item1.x, Mathf.Lerp(l.Item1.y, Mathf.Min(l.Item1.y, foot - 0.6f), low)), l.Item2)).ToList();
     }
 
     static void Wall()
@@ -758,7 +766,7 @@ public static class StreamBuilder
             var s = new Shape();
             for (int i = 0; i < columns; i++)
             {
-                float right = Mathf.Lerp(-31, 31, i / (columns - 1f));
+                float right = Mathf.Lerp(-39, 39, i / (columns - 1f));
                 var line = Profile(right);
                 var gone = new float[line.Count];
                 for (int k = 1; k < line.Count; k++) gone[k] = gone[k - 1] + (line[k].at - line[k - 1].at).magnitude;
@@ -788,7 +796,7 @@ public static class StreamBuilder
             s.Weave(0, columns, rows);
             return s;
         }
-        Shape near = Face(200, 150), far = Face(70, 50);
+        Shape near = Face(252, 150), far = Face(88, 50);
         var looks = new List<Renderer>();
         foreach (var (shape, name) in new[] { (near, "fall_rock"), (far, "fall_rock_far") })
         {

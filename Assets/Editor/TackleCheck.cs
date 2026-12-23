@@ -2860,7 +2860,7 @@ public static partial class TackleCheck
         Hint.Say("");
         rods.Swap();
         Must(angler.Pursuit == chase && chase.State == ChaseState.Taken && angler.Way == Tackle.Fly && angler.Idle, "Q while the fish has the fly: it keeps it, and the rod stays");
-        Must(Note() == "먼저 줄을 감아 들이세요", $"and says why: \"{Note()}\"");
+        Must(Note() == "먼저 오른쪽 버튼으로 줄을 감아 들이세요", $"and says why: \"{Note()}\"");
         Must(!Loose(), "nor are the oars taken");
         Call(angler, "Lose");
         Set(angler, "parting", 0f); // it is not seen to swim off: its body was never set up here

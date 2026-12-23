@@ -101,7 +101,7 @@ public class Signs : Creature
     {
         var phase = Spawn.Now(Save.Clock());
         if (phase == Spawn.Phase.Hungry && w.Feet.y < 12 && Wildlife.Kind(w.Feet) != 0 && Out(Spawn.Kind, Waters.Lake, 1.2f))
-            Hint.Once("crucian hungry", "알을 낳고 난 붕어들이 갈대 가장자리 얕은 곳에서 허기진 듯 먹는다. 지금이 붕어 때다");
+            Hint.Once("crucian hungry", "알을 낳고 난 붕어들이 이 물가 얕은 곳에서 허기진 듯 먹는다. 갈대 가까이 찌를 던져 보세요");
         if (phase != Spawn.Phase.Spawning || w.Feet.y > 12 || (splash -= dt) > 0) return;
         splash = Random.Range(2.5f, 6f);
         for (int i = 0; i < 12; i++)
@@ -119,7 +119,7 @@ public class Signs : Creature
             Later(0.9f + Random.value * 0.6f, p + new Vector3(Random.Range(-0.6f, 0.6f), 0, Random.Range(-0.6f, 0.6f)), 1, 0.6f); // and again
             Wildlife.Say(WildSound.Splash, p, 0.45f);
             if (Random.value < 0.5f && Flat(p, w.Feet) < 40) Break(p);
-            if (Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("crucian spawn", "갈대밭에서 붕어들이 등을 내놓고 첨벙거린다. 알을 낳는 중이라 지금은 미끼를 거들떠보지 않는다");
+            if (Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("crucian spawn", "바로 앞 갈대 사이에서 붕어들이 등을 내놓고 첨벙거린다. 알을 낳는 중이라 지금은 미끼를 거들떠보지 않는다");
             return;
         }
     }

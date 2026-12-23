@@ -113,6 +113,7 @@ public static class Forest
     {
         var blades = new[] { Soft("turf") };
         var fern = new[] { Soft("fern_02") };
+        fern[0].SetFloat("_Smoothness", 0); // any shine turned them mint in the sun
         fern[0].SetColor("_BaseColor", new Color(0.84f, 0.8f, 0.84f)); // the scan is a fern in full light; those of the wood shone on its dark floor
         return new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }
@@ -152,6 +153,7 @@ public static class Forest
             m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.6f); // young alder bark is smooth
             m.SetColor("_BaseColor", name == "alder_bark" ? new Color(0.76f, 0.75f, 0.76f) : Color.white); // the scan is a pale bark: after sunset stems stood whitish
         }
+        if (name == "spruce_bark") m.SetTextureScale("_BaseColorMap", new Vector2(2, 2.2f)); // the scan is a pine, with plates twice as large as a spruce's scales; it goes round the trunk in whole turns
         if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey

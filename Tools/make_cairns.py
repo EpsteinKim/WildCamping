@@ -28,6 +28,17 @@ flat, rough = np.zeros((SIDE, SIDE, 3), np.float32), np.zeros((SIDE, SIDE, 3), n
 for k, (u, v) in corner.items():
     x, y = crop[k]; c = colour[y:y + H, x:x + H]; grey = c.mean(2, keepdims=True); fade, light = tone[k]
     flat[v:v + H, u:u + H] = (c + (grey - c) * fade) * light; rough[v:v + H, u:u + H] = bumps[y:y + H, x:x + H]
+# The pale quarter: below a band for the sides of the stones by the path, earth at the foot and grey above it, over it the bright tops, both with lichen.
+BAND = 200
+def cloud(n, seed):
+    a = np.random.default_rng(seed).random((n + 1, n + 1)); t = np.linspace(0, n, H, endpoint=False); i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f)
+    r = a[i][:, :-1] * (1 - f[:, None]) + a[i + 1][:, :-1] * f[:, None]; c = np.hstack([a[i][:, -1:] * (1 - f[:, None]) + a[i + 1][:, -1:] * f[:, None]]); r = np.hstack([r, c])
+    return r[:, i] * (1 - f) + r[:, i + 1] * f
+spot = cloud(9, 1) * .5 + cloud(23, 2) * .3 + cloud(60, 3) * .2; pale = flat[H:, H:]; up = np.arange(H)[:, None] / 160
+def over(where, colour): pale[:] = pale * (1 - where[..., None]) + np.array(colour, np.float32) * (.6 + .8 * pale.mean(2, keepdims=True)) * where[..., None]
+over(np.clip((spot - .56) * 14, 0, 1) * .6, (.47, .48, .43)); over(np.clip((cloud(31, 4) * .6 + cloud(70, 5) * .4 - .74) * 16, 0, 1) * .5, (.55, .47, .3))
+side = np.where(np.arange(H)[:, None] < BAND, 1, 0); pale *= (1 - side * (.3 - .2 * np.clip(up - .3, 0, 1)))[..., None]
+over(side * np.clip((.4 + (spot - .5) * 1.2 - up) * 4, 0, 1) * .8, (.34, .28, .21))
 save('waymark_d.jpg', flat); save('waymark_n.jpg', rough)
 
 def scan(i):
@@ -67,14 +78,16 @@ def settle(pile, m, x, y, rng):
             if best is None or cost < best[0]: best = (cost, Matrix.Translation((x, y, -fall - .003)) @ turn)
     return best[1]
 
-def finish(m, look, luck):
-    """Its picture laid on from three sides, inside its own tone's quarter."""
+def finish(m, look, luck, foot=False):
+    """Its picture laid on from three sides, inside its own tone's quarter; `foot`: a stone by the path, whose pale sides come from the band with the earth."""
     u0, v0 = corner[look]; layer = m.uv_layers.new(name='UVMap'); co = np.array([v.co[:] for v in m.vertices]); size = co.max(0) - co.min(0); low = co.min(0)
     room = H - 16; scale = min(DENSITY, room / size.max()); shift = luck * (room - size.max() * scale)
     for p in m.polygons:
         n = np.abs(p.normal); axes = ((1, 2), (0, 2), (0, 1))[int(n.argmax())]
         for l in p.loop_indices:
             c = co[m.loops[l].vertex_index] - low; layer.data[l].uv = [(o + 8 + s + c[a] * scale) / SIDE for o, s, a in zip((u0, v0), shift, axes)]
+            if look == PALE:
+                k = axes[1]; v = c[k] * scale; layer.data[l].uv[1] = (v0 + (4 + v if foot and k == 2 else BAND + 8 + min(v, H - BAND - 16))) / SIDE
 
 # Stones from the ground up: x, y, length, width, height in cm, tone. The last stands or lies on top and is pale.
 HEAPS = [
@@ -115,7 +128,7 @@ for n, size in enumerate(((36, 27, 16), (31, 25, 15), (27, 20, 15))):
     lods = []
     for level, faces in enumerate((220, 80, 36)):
         t = thin(worn(scans[(0, 2, 4)[n]]), faces); t.transform(Matrix.Diagonal((*(np.array(size) / 100), 1))); t.transform(Matrix.Translation((0, 0, -min(v.co.z for v in t.vertices))))
-        t.uv_layers.remove(t.uv_layers[0]); finish(t, PALE, np.array((.3 * n, .2 * n))); t.materials.clear(); t.materials.append(bpy.data.materials['waymark'])
+        t.uv_layers.remove(t.uv_layers[0]); finish(t, BROWN if n == 1 else PALE, np.array((.3 * n, .2 * n)), True); t.materials.clear(); t.materials.append(bpy.data.materials['waymark'])
         t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(1.2, .8, .7)[level])
         o = bpy.data.objects.new(f'wayside_{n}_LOD{level}', t); t.name = o.name; scene.collection.objects.link(o); lods.append(o)
     bpy.ops.object.select_all(action='DESELECT')

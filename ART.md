@@ -72,3 +72,5 @@ What did not:
 ## Flame (2026-12-24)
 - **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.
 - **What moves without motion vectors is marked for the upscaler** (stencil bit ExcludeFromTUAndAA, only where there is light), or STP leaves a grid of points in it.
+- **By day a flame is pale yellow-orange and its thin parts vanish** against sunlit stones; it is strong only where folds lie together or before something dark (six daylight photographs). Weighed by the eye's exposure, from 9 EV on, so dusk and night keep their red-orange.
+- **Guard sums of light against values below 0 before `pow`:** rounding in tanh gave a tiny minus, pow gave no number, and one such pixel made the whole picture black.

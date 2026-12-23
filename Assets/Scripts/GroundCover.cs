@@ -17,7 +17,7 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
-    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a cushion of moss, a low shrub.
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a low shrub, three ferns (small, middling, large).
     public const int Floor = 10;
     /// Metres above the lake where ferns begin: below, waves soak the shore (Ground.hlsl).
     public const float Dry = 0.6f;
@@ -32,7 +32,7 @@ public class GroundCover : MonoBehaviour
         var q = new Vector2(p.x, p.z) + (20 - Mathf.Abs(p.y - 20)) * new Vector2(0.6f, -0.8f);
         Color At(float x, float y) => clouds.GetPixelBilinear(x, y);
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
-        return near.b * 0.7f + wide.g * 0.3f - 0.76f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
+        return near.b * 0.7f + wide.g * 0.3f - 0.79f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
     public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
@@ -160,10 +160,11 @@ public class GroundCover : MonoBehaviour
         bare ??= new(trodden);
         var rng = new System.Random(key.x * 73856093 ^ key.y * 19349663);
         var wild = new System.Random(key.x * 19349663 ^ key.y * 83492791);
+        var thin = new System.Random(key.x * 83492791 ^ key.y * 73856093);
         float R() => (float)rng.NextDouble();
         var lists = new List<Matrix4x4>[plants.Length];
         for (int i = 0; i < lists.Length; i++) lists[i] = new();
-        float low = float.MaxValue, high = float.MinValue;
+        float low = float.MaxValue, top = float.MinValue;
         int across = Mathf.RoundToInt(Cell / Spacing), res = data.alphamapResolution;
         float u0 = (key.x * Cell - origin.x) / data.size.x, v0 = (key.y * Cell - origin.z) / data.size.z, span = Cell / data.size.x;
         if (u0 < 0 || v0 < 0 || u0 + span >= 1 || v0 + span >= 1) return null;
@@ -174,6 +175,7 @@ public class GroundCover : MonoBehaviour
             for (int i = -1; i <= 1; i++)
                 if (firs.TryGetValue(key + new Vector2Int(i, j), out var near))
                     foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Boughs[t.prototypeIndex] * t.widthScale));
+        bool Rim(Vector2Int at) => !bare.Contains(at + Vector2Int.right) || !bare.Contains(at + Vector2Int.left) || !bare.Contains(at + Vector2Int.up) || !bare.Contains(at + Vector2Int.down);
         float Dark(float x, float z)
         {
             float most = 0;
@@ -185,8 +187,28 @@ public class GroundCover : MonoBehaviour
             var up = data.GetInterpolatedNormal(u, v);
             float y = data.GetInterpolatedHeight(u, v) + origin.y;
             if (kind >= plants.Length || up.y < 0.8f || y < 0.2f) return;
-            low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+            low = Mathf.Min(low, y); top = Mathf.Max(top, y);
             lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
+        }
+        bool Worn(float x, float z) // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
+        {
+            var foot = Vector2Int.FloorToInt(new Vector2(x, z) * 2);
+            for (int n = 0; n < 9; n++) if (bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * 2)) return true;
+            return false;
+        }
+        // Three to nine ferns of all ages, the large ones in the middle.
+        void Ferns(float x, float z)
+        {
+            int many = 3 + wild.Next(7);
+            float first = 360 * (float)wild.NextDouble();
+            for (int n = 0; n < many; n++)
+            {
+                float turn = first + n * 137.5f, far = 0.62f * Mathf.Sqrt(n) * (0.8f + 0.4f * (float)wild.NextDouble()), age = 1 - n / (many - 0.5f) + 0.3f * ((float)wild.NextDouble() - 0.5f);
+                var at = new Vector2(x, z) + far * new Vector2(Mathf.Cos(turn * Mathf.Deg2Rad), Mathf.Sin(turn * Mathf.Deg2Rad));
+                float u = (at.x - origin.x) / data.size.x, v = (at.y - origin.z) / data.size.z;
+                if (Worn(at.x, at.y) || data.GetInterpolatedHeight(u, v) + origin.y < Dry) continue;
+                Lay(age > 0.55f ? (n % 2 == 0 ? Floor + 10 : 3 + wild.Next(2)) : age > 0.25f ? Floor + 9 : Floor + 8, u, v, 360 * (float)wild.NextDouble(), Vector3.one * (0.75f + 0.45f * (float)wild.NextDouble()));
+            }
         }
         for (int j = 0; j < across; j++)
             for (int i = 0; i < across; i++)
@@ -197,67 +219,91 @@ public class GroundCover : MonoBehaviour
                 // Grass stands in tussocks with short turf between; each sort of flower keeps to its own places, and a few stones lie half in the ground.
                 float wx = origin.x + u * data.size.x + 5000, wz = origin.z + v * data.size.z + 5000;
                 float tussock = Mathf.Clamp01((Mathf.PerlinNoise(wx / 11, wz / 11) * 0.55f + Mathf.PerlinNoise(wx / 2.9f, wz / 2.9f) * 0.45f - 0.3f) * 2.4f);
-                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : roll < grass * Mathf.Lerp(0.7f, 1, tussock) + forest * 0.3f ? (forest > pick ? 2 : pick < 0.2f ? 2 : tussock > 0.45f + 0.3f * roll ? 1 : 0) : -1;
-                if (kind is >= 0 and < 3) size *= Mathf.Lerp(0.7f, 1.3f, tussock);
+                // Within a metre or so of a path nothing broad: it would hang over it.
+                var half = Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2);
+                bool open = !Worn(wx - 5000, wz - 5000);
+                // The meadow is closed. Beside paths and out over gravel it breaks up into single tufts, the last ones a few metres from the turf.
+                float turf = 0;
+                for (int n = 0; n < 9; n++) turf = Mathf.Max(turf, paint[Mathf.Clamp(b + n / 3 - 1, 0, wide - 1), Mathf.Clamp(a + n % 3 - 1, 0, wide - 1), 0]);
+                float loose = Mathf.Max(open ? grass : grass * 2, 0.2f * turf), high = 1;
+                int kind = roll < forest * 0.16f ? 3 + (pick < 0.5f ? 0 : 1) : grass > 0.7f && open ? (tussock > 0.35f + 0.3f * roll ? 1 : 0) : roll < loose + forest * 0.3f ? 2 : -1;
+                if (kind is 0 or 1) (size, high) = (0.8f + 0.3f * size, Mathf.Lerp(1, 2.3f, tussock * tussock));
                 float rare = R();
                 if (grass > 0.45f && plants.Length > Stones)
                 {
                     int sort = (int)(pick * 2.999f);
-                    if (rare < 0.8f * Mathf.Clamp01((Mathf.PerlinNoise(wx / 17 + sort * 37, wz / 17) - 0.58f) * 5)) (kind, size) = (Flowers + sort, 0.8f + 0.4f * roll);
-                    else if (rare > 0.975f) (kind, size) = (Stones + (pick < 0.5f ? 0 : 1), 0.16f + 0.34f * roll * roll);
+                    if (rare < 0.8f * Mathf.Clamp01((Mathf.PerlinNoise(wx / 17 + sort * 37, wz / 17) - 0.58f) * 5)) 
+                    {
+                        if (!bare.Contains(half)) Lay(Flowers + sort, u, v, turn, Vector3.one * (0.8f + 0.4f * roll));
+                        high *= 0.6f; // where flowers show the grass is short
+                    }
+                    else if (rare > 0.975f && !bare.Contains(half)) Lay(Stones + (pick < 0.5f ? 0 : 1), u, v, turn, Vector3.one * (0.16f + 0.34f * roll * roll));
                 }
                 // Little grows on needles. A generator of its own, so that the meadow stays as it was.
                 float dark = Dark(wx - 5000, wz - 5000);
                 if (dark > 0.05f)
                 {
-                    // Ferns and young firs stand together where the wood lets light in, and nearly none between.
+                    // Young firs stand together where the wood lets light in, and nearly none between. Ferns: below.
                     float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 5.1f + 50, wz / 5.1f) - 0.56f) * 7);
-                    if (kind is >= 0 and < Flowers && wild.NextDouble() < (kind < 3 ? 0.75f * dark : 1 - 0.9f * light)) kind = -1;
-                    else if (kind < 0 && wild.NextDouble() < 0.6f * light && paint[b, a, 0] + paint[b, a, 1] > 0.6f) (kind, size) = (pick < 0.5f ? 3 : 4, 0.35f + 0.95f * roll * roll);
+                    if (kind is >= 0 and < Flowers && (kind >= 3 || wild.NextDouble() < 0.75f * dark)) kind = -1;
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
-                    bool open = paint[b, a, 0] + paint[b, a, 1] >= 0.6f; // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
-                    var foot = Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2);
-                    for (int n = 0; n < 9; n++) open &= !bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * 2);
-                    if (!open) { }
-                    else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
-                    // Cushions swell out of a carpet, long and low: round and high they lay there like bowls.
-                    else if (kind < 3 && moss > -0.03f && what < 0.6f) Lay(Floor + 7, u, v, turn, new Vector3(0.7f + 1.5f * big, 0.45f + 0.75f * which, 0.6f + 0.8f * which));
+                    bool clear = open && paint[b, a, 0] + paint[b, a, 1] >= 0.6f;
+                    if (!clear) { }
                     else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
+                    else if (moss < -0.03f && what < 0.95f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
-                    // Bilberry and thin grass stand in groups, most where the boughs end and light comes in, with bare needles between.
-                    if (open && Mathf.PerlinNoise(wx / 4.3f + 90, wz / 4.3f) + 0.6f * dark * (1 - dark) > 0.65f)
-                        for (int n = 0; n < 4; n++)
+                    // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
+                    float thick = clear ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.52f) * 6) : 0;
+                    if (thick > 0)
+                        for (int n = 0; n < 1 + 5 * thick; n++)
                         {
                             float W() => (float)wild.NextDouble();
-                            Lay(W() < 0.88f ? Floor + 8 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.6f + 0.8f * W()));
+                            Lay(W() < 0.94f ? Floor + 7 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.55f + 0.5f * thick + 0.7f * W() * W()));
                         }
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.
-                var half = Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2);
+                if (kind == 2)
+                {
+                    // Trodden low beside the path, and there it breaks the path's edge.
+                    for (int n = open ? 1 + (int)(5 * grass) : 9; n > 0; n--)
+                    {
+                        float x = wx - 5000 + ((float)thin.NextDouble() - 0.5f) * Spacing, z = wz - 5000 + ((float)thin.NextDouble() - 0.5f) * Spacing, big = (float)thin.NextDouble();
+                        var foot = Vector2Int.FloorToInt(new Vector2(x, z) * 2);
+                        if (bare.Contains(foot) && (big > 0.4f || !Rim(foot))) continue;
+                        Lay(2, (x - origin.x) / data.size.x, (z - origin.z) / data.size.z, big * 999, new Vector3(1, open ? 1 + 0.9f * tussock : 0.8f, 1) * (0.6f + 0.6f * big));
+                    }
+                    if (!bare.Contains(half)) continue;
+                }
                 if (bare.Contains(half))
                 {
-                    bool rim = !bare.Contains(half + Vector2Int.right) || !bare.Contains(half + Vector2Int.left) || !bare.Contains(half + Vector2Int.up) || !bare.Contains(half + Vector2Int.down);
-                    kind = plants.Length > Stones && rare < (rim ? 0.3f : 0.08f) ? Stones + (pick < 0.5f ? 0 : 1) : -1;
+                    kind = plants.Length > Stones && rare < (Rim(half) ? 0.3f : 0.08f) ? Stones + (pick < 0.5f ? 0 : 1) : -1;
                     size = 0.06f + 0.16f * roll * roll;
                 }
                 var up = data.GetInterpolatedNormal(u, v);
                 if (kind < 0 || up.y < 0.8f) continue;
                 float y = data.GetInterpolatedHeight(u, v) + origin.y;
                 if (y < (kind is 3 or 4 ? Dry : -0.02f)) continue; // the mud of the lake is painted like the floor of the wood, but no fern grows there
-                low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+                low = Mathf.Min(low, y); top = Mathf.Max(top, y);
                 lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z),
-                    Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), new Vector3(size, size * (0.8f + pick * 0.5f), size)));
+                    Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), new Vector3(size, size * high * (0.8f + pick * 0.5f), size)));
             }
         if (firs.TryGetValue(key, out var stand))
             foreach (var t in stand)
             {
                 float round = Trunk[t.prototypeIndex] * t.widthScale;
                 Lay(Floor, t.position.x, t.position.z, t.rotation * Mathf.Rad2Deg, new Vector3(round, Mathf.Lerp(round, 0.6f, 0.4f), round) * 2);
+                // Ferns keep to the foot of nearly every second tall trunk.
+                float side = 6.283f * (float)wild.NextDouble();
+                if (t.prototypeIndex < 2 && wild.NextDouble() < 0.45f) Ferns(origin.x + t.position.x * data.size.x + 1.2f * Mathf.Cos(side), origin.z + t.position.z * data.size.z + 1.2f * Mathf.Sin(side));
             }
-        if (low > high) return null;
+        // And to hollows, where it stays damp.
+        float mx = (key.x + (float)wild.NextDouble()) * Cell, mz = (key.y + (float)wild.NextDouble()) * Cell, mu = (mx - origin.x) / data.size.x, mv = (mz - origin.z) / data.size.z, du = 3 / data.size.x, dv = 3 / data.size.z;
+        float sunk = (data.GetInterpolatedHeight(mu - du, mv) + data.GetInterpolatedHeight(mu + du, mv) + data.GetInterpolatedHeight(mu, mv - dv) + data.GetInterpolatedHeight(mu, mv + dv)) / 4 - data.GetInterpolatedHeight(mu, mv);
+        if (sunk > 0.12f && Dark(mx, mz) > 0.3f) Ferns(mx, mz);
+        if (low > top) return null;
         var bounds = new Bounds();
-        bounds.SetMinMax(new Vector3(key.x * Cell - 1, low - 1, key.y * Cell - 1), new Vector3((key.x + 1) * Cell + 1, high + 1.5f, (key.y + 1) * Cell + 1));
+        bounds.SetMinMax(new Vector3(key.x * Cell - 3, low - 1, key.y * Cell - 3), new Vector3((key.x + 1) * Cell + 3, top + 1.5f, (key.y + 1) * Cell + 3));
         return new Patch { at = System.Array.ConvertAll(lists, l => l.ToArray()), bounds = bounds };
     }
 }

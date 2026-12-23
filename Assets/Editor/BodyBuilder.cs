@@ -116,6 +116,7 @@ public static class BodyBuilder
         (importer.materialImportMode, importer.importAnimation, importer.animationType) = (ModelImporterMaterialImportMode.None, false, ModelImporterAnimationType.Generic);
         (importer.avatarSetup, importer.skinWeights, importer.maxBonesPerVertex) = (ModelImporterAvatarSetup.NoAvatar, ModelImporterSkinWeights.Custom, 4);
         (importer.importBlendShapes, importer.importBlendShapeNormals) = (true, ModelImporterNormals.Calculate);
+        importer.normalSmoothingAngle = 180; // skin has no hard edges
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
 
         var skin = Lit(HandArt + "skin.mat");
@@ -134,7 +135,7 @@ public static class BodyBuilder
         coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
         Water(coat, "sleeve_w.png", 1);
         coat.SetColor("_BaseColor", Color.white);
-        coat.SetFloat("_NormalScale", 1);
+        coat.SetFloat("_NormalScale", 0.5f); // at 1 the gathers behind the cuff looked like crumpled foil
         coat.SetFloat("_DoubleSidedEnable", 1);
         Done(coat);
 

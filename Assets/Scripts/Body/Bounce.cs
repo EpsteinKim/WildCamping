@@ -18,6 +18,7 @@ public class Bounce : MonoBehaviour
     const float Pace = 0.25f; // seconds between updates; the sun moves slowly
 
     static readonly List<Renderer> held = new();
+    static readonly HashSet<Renderer> cloth = new();
     static bool fresh;
 
     MaterialPropertyBlock block;
@@ -27,12 +28,12 @@ public class Bounce : MonoBehaviour
     Terrain ground;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() => held.Clear();
+    static void Forget() { held.Clear(); cloth.Clear(); }
 
     /// For everything made while playing that is held before the eye.
     public static void On(Component thing)
     {
-        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer) held.Add(r);
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer) { held.Add(r); if (r.name == "sleeve") cloth.Add(r); }
         fresh = true;
     }
 
@@ -58,13 +59,16 @@ public class Bounce : MonoBehaviour
         if (!ground) ground = GetComponent<Camper>().ground;
         var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
         // In sixteenths, so that walking through a wood gives few new blocks.
-        float share = Mathf.Lerp(1, Day.SkyInWood, Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16);
+        // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
+        float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
         if (!fresh && Mathf.Abs(share - shared) < 0.01f && Alike(light, given)) return;
         fresh = false;
         (given, shared) = (light, share);
         held.RemoveAll(r => !r);
-        foreach (var r in held) Give(r, light * share);
+        // The olive of the sleeve turned bottle green in the light that is right for skin.
+        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share;
+        foreach (var r in held) Give(r, cloth.Contains(r) ? sleeve : dusk);
         foreach (var r in props) if (r) Give(r, light);
     }
 
@@ -74,6 +78,22 @@ public class Bounce : MonoBehaviour
         Write(block, light);
         r.SetPropertyBlock(block);
         r.lightProbeUsage = LightProbeUsage.CustomProvided;
+    }
+
+    /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its violet turned skin purple.
+    /// What is held keeps the brightness and trades most of that hue, the more the higher the raise, for `White`: what looks white in the picture of a dusk. Plain grey light looks green there.
+    static readonly Vector3 White = new(1.25f, 0.97f, 0.75f);
+    static SphericalHarmonicsL2 Paler(SphericalHarmonicsL2 sky, float most)
+    {
+        // Deep night is no violet dusk any more: warm light there made the hand orange.
+        float night = Mathf.InverseLerp(4.5f, 9, Day.Raise) * (1 - Day.Twilight), pale = Mathf.InverseLerp(2.2f, 4, Day.Raise) * Mathf.Lerp(0.9f, 0.45f, night) * most;
+        var white = Vector3.Lerp(White, Vector3.one, night);
+        for (int i = 0; i < 9; i++)
+        {
+            float grey = 0.2126f * sky[0, i] + 0.7152f * sky[1, i] + 0.0722f * sky[2, i];
+            for (int c = 0; c < 3; c++) sky[c, i] = Mathf.Lerp(sky[c, i], grey * white[c], pale);
+        }
+        return sky;
     }
 
     static bool Alike(in SphericalHarmonicsL2 a, in SphericalHarmonicsL2 b)

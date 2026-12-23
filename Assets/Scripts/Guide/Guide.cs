@@ -143,7 +143,7 @@ public partial class Guide : MonoBehaviour
             {
                 var p = from + Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward * r;
                 float h = Height(p);
-                if (h < -0.15f || h > 0.8f) continue;
+                if (h < 0.03f || h > 0.8f) continue; // dry feet, as PlacesBuilder.Stands
                 for (int k = 0; k < 16; k++) if (Fishable(p, Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward)) return new Vector3(p.x, Mathf.Max(h, 0), p.z);
             }
         return null;

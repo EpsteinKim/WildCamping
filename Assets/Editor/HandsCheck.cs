@@ -385,6 +385,24 @@ public static class HandsCheck
     }
     static void MoveFly() => Move(Tackle.Fly);
 
+    /// Every 0.1 s from the throw to the first turns of the handle.
+    static void Throw()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+            Run(() =>
+            {
+                Take(way);
+                Step(1.5f);
+                angler.Hold = true; Step(1.3f);
+                angler.Hold = false;
+                for (int i = 0; i < 30; i++) { angler.Reel = i >= 23; Step(0.1f); Seen(Eyes); }
+                angler.Reel = false;
+                Sheet("throw-" + way.ToString().ToLower());
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
     static void Move(Tackle way)
     {
         (Wide, High, Columns) = (480, 300, 8);

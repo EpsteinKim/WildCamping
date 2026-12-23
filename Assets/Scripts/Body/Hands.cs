@@ -20,6 +20,7 @@ public class Hands : MonoBehaviour
     Transform eye, rod;
     Job job;
     Tackle gripped;
+    bool fromButt;
     float crossed = 1, neckThick, turnedOver, bow, raised, raisedSpeed, finger, idle, step, strain;
     readonly Vector3[] elbows = new Vector3[2], elbowSpeeds = new Vector3[2]; // from the eye, turned with the body
     Vector3 knobAt;
@@ -73,10 +74,11 @@ public class Hands : MonoBehaviour
 
         strain = Mathf.Clamp01(angler.Sim.Tension / 15);
         var turned = rod.InverseTransformPoint(angler.Knob.position);
-        idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || angler.Sim.Fish == FishState.Hooked ? 0 : idle + dt;
+        idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || job == Job.Butt || job == Job.Crank && crossed < 1 || angler.Sim.Fish == FishState.Hooked ? 0 : idle + dt;
         knobAt = turned;
-        var want = angler.Lowered > 0 || angler.Kneeling && angler.Opened > 0.4f ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Loading || angler.Casting && job == Job.Butt && angler.Followed < 0.18f ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
-        if (want != job && crossed >= 1) { from.Set(now); job = want; crossed = 0; }
+        var want = angler.Lowered > 0 || angler.Kneeling && angler.Opened > 0.4f ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Loading || job == Job.Butt && angler.Followed < (angler.Reel ? 0.45f : 0.8f) ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
+        // Both casts in the motion capture (CMU 79_35) agree: both hands stay on the rod while it swings through, stops and sinks, a second and more; then one goes to wind.
+        if (want != job && (crossed >= 1 || job == Job.Rest)) { from.Set(now); fromButt = job == Job.Butt; job = want; crossed = 0; } // called back on its way down, it turns round at once
 
         Place(onRod, rod, holding);
         // A heavier pull closes the fist.
@@ -166,10 +168,13 @@ public class Hands : MonoBehaviour
         crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (angler.Sim.Fish == FishState.Hooked || angler.Casting ? 0.6f : 1)));
         float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
         if (job is Job.Free or Job.Rest) (late, open) = (t, 0); // sinks at ease, reaching for nothing
+        bool toKnob = fromButt && job == Job.Crank;
+        if (toKnob) late = Mathf.SmoothStep(0, 1, crossed * 1.6f); // the back of the hand turns to the eye first, or the open palm would pass before it
         now.Wrist = Vector3.Lerp(from.Wrist, goal, t) + new Vector3(-0.13f, -0.09f, 0) * way * Mathf.Sin(t * Mathf.PI);
         now.Rotation = Quaternion.Slerp(from.Rotation, Quaternion.Inverse(eye.rotation) * made.Rotation, late);
-        now.Fingers(from, made, late);
-        Open(now, open);
+        now.Fingers(from, made, toKnob ? t : late);
+        if (toKnob) for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(now.Bend[f, j], HandShape.Loose(f, j, 0.8f), open * 0.7f); // half shut all the way
+        else Open(now, open);
         made.Set(now);
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
         bow = Mathf.MoveTowards(bow, job == Job.Net ? angler.Stoop * 0.75f : 0, dt * 1.2f);

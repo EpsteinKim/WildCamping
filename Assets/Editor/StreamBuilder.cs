@@ -652,6 +652,7 @@ public static class StreamBuilder
         finish.Clear();
 
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot)>();
+        var feet = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that.
         void Stone(Vector2 p, float size, float level, float sunk = 0.3f, float above = 0)
         {
@@ -669,6 +670,7 @@ public static class StreamBuilder
                 float top = mesh.vertices.Max(v => m.MultiplyPoint3x4(v).y);
                 size = Mathf.Clamp((level + above - y) / (top - sunk * 0.6f), size, 1.5f);
             }
+            if (bank && feet.Any(f => (f - p).magnitude < size * 0.6f + 0.2f)) return; // nobody treads a path into a block
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - size * sunk * 0.6f, p.y), turn, new Vector3(size, size * flat, size)), level, p));
             if (!bank) stones.Add((p, size * 0.75f));
         }

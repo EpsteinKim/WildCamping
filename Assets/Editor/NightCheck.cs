@@ -33,6 +33,7 @@ public static class NightCheck
     public static void Moon() => Hour("2400-moon", 24, m => m is > 0.45f and < 0.8f);
     public static void Dark() => Hour("2400-dark", 24, m => m < 0.05f);
     public static void Cloud() => Hour("2130-cloud", 21.5f, _ => true, true);
+    public static void Full() => Hour("2400-full", 24, m => m > 0.93f);
     public static void Dawn() => Hour("0430", 28.5f, m => m is > 0.4f and < 0.75f);
 
     /// One place at noon, dusk, clear and overcast night.
@@ -52,6 +53,119 @@ public static class NightCheck
             day.Show(clock);
             Shot("shore");
             if (name.EndsWith("dark")) { player.transform.rotation = Quaternion.Euler(0, -115, 0); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Shot("moon"); AtShore(); }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// As the player does it: at the lantern, then 13 m off.
+    static void LeaveLow()
+    {
+        Call(lantern, "Light", false);
+        player.transform.position = lantern.lantern.position + Vector3.left * 2; lantern.Tick(Dt, default);
+        player.transform.position = lantern.lantern.position + Vector3.left * 13; lantern.Tick(Dt, default);
+        if (!lantern.Low || Lamplight.At != null) throw new System.Exception("the lantern was not left low, or gathers fish");
+    }
+
+    /// From the fire into the dark at new moon, 2.5 m a second for 8 s, the eye opening at the game's own pace: no time passes here, so its way is reckoned as HDRP does it and the exposure set to it.
+    public static void Away()
+    {
+        Open("away", 24, m => m < 0.05f);
+        LeaveLow();
+        var hearth = Object.FindAnyObjectByType<Campfire>().transform.position;
+        var out_ = Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized;
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
+        float own = exposure.compensation.value, eye = 0, before = 0, at = 0;
+        foreach (float t in new[] { 0f, 1, 2, 4, 8 })
+        {
+            // At 0 s one still looks into the fire, then turns and goes.
+            var from = On(hearth + out_ * (2 + 2.5f * t));
+            Stand(from, Quaternion.LookRotation(t == 0 ? -out_ : out_).eulerAngles.y, 6);
+            exposure.compensation.value = own;
+            Shot("target");
+            float goal = Seen();
+            if (t == 0) eye = goal;
+            else for (float s = at; s < t; s += 0.02f) { float want = Mathf.Lerp(at == 0 ? goal : before, goal, (s - at) / (t - at)); eye += (want - eye) * (1 - Mathf.Pow(2, -0.02f * (want < eye ? exposure.adaptationSpeedLightToDark.value : exposure.adaptationSpeedDarkToLight.value))); }
+            (before, at) = (goal, t);
+            exposure.compensation.value = own + goal - eye;
+            Shot($"{t:0}s");
+            Debug.Log($"NIGHT away {t:0} s, {2 + 2.5f * t:0} m: the eye at {eye:0.0} EV on its way to {goal:0.0}, drawn at {Seen():0.0}");
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The fire from where one sits (1.6 m off, eye at 1 m) and stands (2 m): high flames, a pot hung over them, coals; new moon, the first again under a full one.
+    public static void Hearth()
+    {
+        Open("hearth", 24, m => m < 0.05f);
+        LeaveLow();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var pot = Object.FindAnyObjectByType<Pot>();
+        var hearth = fire.transform.position;
+        var way = Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized;
+        pot.Begin();
+        void Burn(float seconds)
+        {
+            for (float t = 0; t < seconds; t += 0.1f) { fire.Tick(0.1f); pot.Tick(0.1f); }
+            foreach (var smoke in new[] { fire.smoke, fire.sparks }) smoke.Simulate(6, true, true);
+        }
+        void From(bool sitting, string name)
+        {
+            float far = sitting ? 1.6f : 2;
+            var feet = On(hearth + way * far);
+            float eye = sitting ? 1 : 1.62f;
+            player.transform.SetPositionAndRotation(feet + Vector3.up * (eye - cam.transform.localPosition.y), Quaternion.LookRotation(-way));
+            cam.transform.localRotation = Quaternion.Euler(Mathf.Atan2(eye - 0.3f, far) * Mathf.Rad2Deg - 8, 0, 0);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 30; i++) hands.Draw(Dt);
+            Shot(name);
+            Debug.Log($"NIGHT fire {name}: flames {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, {fire.Lit:0} cd at {fire.LightHeight:0.00} m, wood up to {fire.Top:0.00} m");
+        }
+        From(true, "1-sit-flames");
+        From(false, "2-stand-flames");
+        double clock = Save.Clock();
+        double full = When(24, m => m > 0.93f, false);
+        Save.Clock = () => full;
+        Object.FindAnyObjectByType<Day>().Show(full);
+        From(true, "3-sit-flames-fullmoon");
+        Save.Clock = () => clock;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        pot.Sim.Fill();
+        pot.Hang();
+        Burn(3);
+        From(false, "4-stand-pot");
+        pot.Stand(new Pose(On(hearth - way * 1.2f), Quaternion.identity));
+        for (int i = 0; i < 400 && fire.Sim.Flame > 0.05f; i++) Burn(5);
+        From(true, "5-sit-coals");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static float Seen()
+    {
+        float ev = float.NaN;
+        var eye = typeof(HDCamera).GetProperty("currentExposureTextures", Own)?.GetValue(HDCamera.GetOrCreate(cam)) is { } both ? both.GetType().GetField("current", Own).GetValue(both) as RTHandle : null;
+        if (eye != null) AsyncGPUReadback.Request(eye.rt, 0, TextureFormat.RGFloat, r => { if (!r.hasError) ev = r.GetData<Vector2>()[0].y; }).WaitForCompletion();
+        return ev;
+    }
+
+    /// Without fire, the lantern left low: the water's edge from 10 m up the beach and the camp from the shore, at new moon and under closed cloud; the edge under a full moon.
+    public static void Edge()
+    {
+        Open("edge", 24, m => m < 0.05f);
+        Object.FindAnyObjectByType<Campfire>().gameObject.SetActive(false);
+        LeaveLow();
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var (name, hour, least, most, cloud) in new[] { ("edge-new", 24f, 0f, 0.05f, false), ("edge-cloud", 21.5f, 0f, 1f, true), ("edge-full", 24f, 0.93f, 1f, false) })
+        {
+            moment = name;
+            double clock = When(hour, m => m >= least && m <= most, cloud);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            Stand(On(shore + Vector3.right * 9), -50, 8); Shot("water");
+            if (name == "edge-full") continue;
+            var at = On(shore + Vector3.right); var to = home - at;
+            Stand(at, Quaternion.LookRotation(new Vector3(to.x, 0, to.z)).eulerAngles.y, 0); Shot("camp");
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
@@ -122,6 +236,31 @@ public static class NightCheck
         foreach (var child in own) child.SetParent(t, true);
     }
 
+    /// What water close by mirrors: the beached boat from 3.7 m and the nearest drowned twigs from 4 m, at noon and in the evening.
+    public static void Hull()
+    {
+        Open("hull", 12, _ => true);
+        Call(boat, "Awake");
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var hull = boat.transform.position;
+        var side = hull - Vector3.ProjectOnPlane(boat.transform.right, Vector3.up).normalized * 3.7f;
+        var twigs = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.sharedMaterial && r.sharedMaterial.name.Contains("wood") && r.bounds.min.y < -0.05f && r.bounds.max.y > 0.4f).OrderBy(r => (r.bounds.center - hull).sqrMagnitude).First().bounds.center;
+        var near = twigs + Vector3.ProjectOnPlane(home - twigs, Vector3.up).normalized * 4;
+        foreach (var (name, hour) in new[] { ("noon", 12f), ("dusk", 17.7f) })
+        {
+            double clock = When(hour, _ => true, false);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            foreach (var (what, from, to) in new[] { ("boat", side, hull), ("twigs", near, twigs) })
+            {
+                player.transform.position = On(from);
+                Look(new Vector3(from.x, Mathf.Max(0, Ground(from)) + 1.6f, from.z), new Vector3(to.x, 0.1f, to.z), 50, 2560, 1440, 16, $"hull-{name}-{what}");
+            }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
 
     static void Hour(string name, float hour, System.Func<float, bool> moon, bool cloud = false)
@@ -131,6 +270,7 @@ public static class NightCheck
         AtCamp(); Shot("camp");
         OnTheWay(); Shot("way");
         InBoat(); Shot("boat");
+        Stand(On(new Vector3(1110, 0, 130)), 45, 4); Shot("wood");
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
@@ -197,6 +337,10 @@ public static class NightCheck
         if (lantern.beam.type != LightType.Point) lantern.beam.type = LightType.Point; // the saved scene may be older than CampLifeBuilder
         camper.Begin();
         var fire = Object.FindAnyObjectByType<Campfire>();
+        CampBuilder.camp = GameObject.Find("Camp").transform;
+        (CampBuilder.land, CampBuilder.hearth) = (ground, CampBuilder.camp.position);
+        CampBuilder.Coals(fire); // however old the saved scene is, as CampLook does
+        fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         fire.Light();
         for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f);
@@ -286,10 +430,7 @@ public static class NightCheck
         File.WriteAllBytes($"{folder}/{moment}-{name}.png", picture.EncodeToPNG());
         // Lower half: how much of it a screen shows as plain black, and its middle grey.
         var low = picture.GetPixels32().Take(Wide * High / 2).Select(c => (c.r * 54 + c.g * 183 + c.b * 19) >> 8).OrderBy(v => v).ToArray();
-        float ev = float.NaN;
-        var eye = typeof(HDCamera).GetProperty("currentExposureTextures", Own)?.GetValue(HDCamera.GetOrCreate(cam)) is { } both ? both.GetType().GetField("current", Own).GetValue(both) as RTHandle : null;
-        if (eye != null) AsyncGPUReadback.Request(eye.rt, 0, TextureFormat.RGFloat, r => { if (!r.hasError) ev = r.GetData<Vector2>()[0].y; }).WaitForCompletion();
-        Debug.Log($"NIGHT {moment}-{name}: exposure {ev:0.0} EV, lower half {100f * low.Count(v => v < 8) / low.Length:0} % under 8 of 255, median {low[low.Length / 2]}, brightest tenth from {low[low.Length * 9 / 10]}");
+        Debug.Log($"NIGHT {moment}-{name}: exposure {Seen():0.0} EV, lower half {100f * low.Count(v => v < 8) / low.Length:0} % under 8 of 255, median {low[low.Length / 2]}, brightest tenth from {low[low.Length * 9 / 10]}");
         cam.targetTexture = null;
         Object.DestroyImmediate(plants);
         Object.DestroyImmediate(picture);

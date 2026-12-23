@@ -17,7 +17,7 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
-    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two mounds of moss, two fallen branches, a seedling.
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a cushion of moss, a low shrub.
     public const int Floor = 10;
     /// Metres from the trunk to where needles fall, for each of the three firs, and the trunk's radius at the ground.
     public static readonly float[] Boughs = { 7.5f, 7, 4.5f };
@@ -217,9 +217,11 @@ public class GroundCover : MonoBehaviour
                     bool open = !bare.Contains(Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2));
                     if (!open || paint[b, a, 0] + paint[b, a, 1] < 0.6f) { }
                     else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
-                    else if (kind < 3 && moss > 0.03f && what < 0.75f) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, new Vector3(1, 0.6f + 0.9f * which, 1) * (0.25f + 0.55f * big * big) * Mathf.Clamp01(0.5f + moss * 5));
-                    else if (what > 1 - 0.1f * dark) Lay(Floor + 6 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
-                    else if (what > 1 - 0.1f * dark - 0.3f * light) Lay(Floor + 8, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
+                    // Cushions raise the rim of a carpet. Shrubs stand close in patches, on moss and beside it, where some light falls.
+                    else if (kind < 3 && moss is > -0.03f and < 0.09f && what < 0.55f) Lay(Floor + 7, u, v, turn, new Vector3(1, 0.7f + 0.8f * which, 1) * (0.7f + 1.1f * big));
+                    else if (moss > -0.12f && what < 0.9f && Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.25f * which > 0.68f) Lay(Floor + 8, u, v, turn, Vector3.one * (0.7f + 0.8f * big));
+                    else if (what > 1 - 0.1f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
+                    else if (what > 1 - 0.1f * dark - 0.3f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.
                 var half = Vector2Int.FloorToInt(new Vector2(origin.x + u * data.size.x, origin.z + v * data.size.z) * 2);

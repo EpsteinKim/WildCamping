@@ -225,7 +225,7 @@ for j in range(3):
 for j, order in ((0, range(n - 1, -1, -1)), (3, range(n))): F.append(tuple(j * n + k for k in order)[::-1]); U += [(.5 + .455 * math.cos(k / n * math.tau), .5 + .455 * math.sin(k / n * math.tau)) for k in list(order)[::-1]]
 steak = mesh('steak', V, F, U, ['steak'], [0] * len(F)); b = bmesh.new(); b.from_mesh(steak.data); bmesh.ops.recalc_face_normals(b, faces=b.faces)
 for e in b.edges: e.smooth = e.calc_face_angle(0) < .7
-b.to_mesh(steak.data); b.free(); export('steak', steak, (200,))
+b.to_mesh(steak.data); b.free(); export('steak', steak, (200,))  # replaced since by Tools/make_steak.py (rounded, thinner): run it after this script
 
 # --- pot, lid, bowl, spoon
 def haven(asset, name, pick=lambda n: True, pictures=True):

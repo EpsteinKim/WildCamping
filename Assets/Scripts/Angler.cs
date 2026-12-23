@@ -575,7 +575,44 @@ public partial class Angler : MonoBehaviour
         Follow(dt);
         if (keeping > 0) Keep(dt);
         Fit(dt);
+        Widen();
     }
+
+    /// The line's width at each place from that place's distance to the eye, keyed by the share of the line's length up to it: from the tip
+    /// to a fish in the hand the line passes by the eye, and widths for its two ends only made a 15 px band of it there (crucian, minnow).
+    /// Mono a pixel and a quarter and no less than 0.25 mm; the fly line two pixels and the leader one and a half, as ShowFly had them.
+    void Widen()
+    {
+        if (!line || !line.gameObject.activeInHierarchy || line.positionCount < 2) return;
+        int n = line.positionCount;
+        if (linePoints.Length < n) linePoints = new Vector3[Mathf.NextPowerOfTwo(n)];
+        line.GetPositions(linePoints);
+        bool fly = Way == Tackle.Fly;
+        float pixel = Pixel(Lens), all = 0;
+        for (int i = 1; i < n; i++) all += Vector3.Distance(linePoints[i - 1], linePoints[i]);
+        int keys = Mathf.Min(n, 24), k = 0; // room is left for the two ends besides
+        float along = 0, last = -1;
+        for (int i = 0; i < n; i++)
+        {
+            if (i > 0) along += Vector3.Distance(linePoints[i - 1], linePoints[i]);
+            if (i != n - 1 && i != 0 && i % Mathf.CeilToInt(n / (float)keys) != 0) continue; // at most so many keys, the ends always
+            float t = all > 1e-5f ? along / all : i / (n - 1f);
+            if (t <= last + 1e-5f) continue;
+            float away = Vector3.Distance(eye.position, linePoints[i]);
+            float width = fly ? Mathf.Max(0.0014f, away * pixel * (i < 0.8f * n ? 2.2f : 1.5f)) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f);
+            lineKeys[k++] = new Keyframe(t, width, 0, 0);
+            last = t;
+        }
+        if (lineCurveKeys.Length != k) lineCurveKeys = new Keyframe[k];
+        System.Array.Copy(lineKeys, lineCurveKeys, k);
+        lineCurve.keys = lineCurveKeys;
+        line.widthCurve = lineCurve;
+        line.widthMultiplier = fly ? line.widthMultiplier : 1;
+    }
+    Vector3[] linePoints = new Vector3[64];
+    readonly Keyframe[] lineKeys = new Keyframe[32];
+    Keyframe[] lineCurveKeys = new Keyframe[0];
+    readonly AnimationCurve lineCurve = new();
 
     /// The kept fish is lowered out of sight at the angler's side. Only seen: the rig is already new.
     void Keep(float dt)
@@ -952,10 +989,8 @@ public partial class Angler : MonoBehaviour
         if (onHook) onHook.SetPositionAndRotation(Sim.HookPosition, rigHook ? rigHook.rotation : Quaternion.LookRotation(Vector3.up));
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen. In the sun a mono line in the air shows as a pale
         // curve from the tip to the float: a pixel and a quarter at least, or a beginner lost it in the eye's pictures (Logs/tackle-edit/*-rods-flight).
-        line.widthCurve = AnimationCurve.Constant(0, 1, 1);
-        float pixel = 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, Lens.pixelHeight); // a pixel's width a metre off
-        line.startWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.Line[0]) * pixel * 1.25f);
-        line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.LineBroken ? Sim.Line[^1] : f) * Mathf.Max(0.0005f, pixel * 1.25f)); // parted, its end springs back to the rod
+        // Its widths are set when the line has its last shape for the frame (Widen, from Tick).
+        float pixel = Pixel(Lens);
         OnTheRod(pixel, dt);
 
         if (Way != Tackle.Float) ShowLure(dt);
@@ -1304,6 +1339,11 @@ public partial class Angler : MonoBehaviour
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }
+    /// A pixel's width a metre off, for widths that must stay a pixel or so on screen. Outside play with no picture set, the camera's height is
+    /// the batch window's, a few hundred: tools that stepped the angler so and then drew at 1440 got a line six times too wide, a white stick by
+    /// night (NightCheck.Cast, then Shot). Then the 1440 the game is judged at.
+    public static float Pixel(Camera c) => 2 * Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / (c.targetTexture || Application.isPlaying ? Mathf.Max(1, c.pixelHeight) : 1440);
+
     LineRenderer inner;
     Vector3[] ringPath = new Vector3[0];
     AnimationCurve innerWidths = new();
@@ -1324,6 +1364,9 @@ public partial class Angler : MonoBehaviour
             var radial = Vector3.ProjectOnPlane(ringPath[0] - spool, rod.forward);
             coil += dt * (Flying || thrown && !splashed ? 40 : Sim.Spooling ? 12 : 0);
             ringPath[0] = ringPath[1] = spool + Vector3.Project(ringPath[0] - spool, rod.forward) + rod.forward * 0.009f + Quaternion.AngleAxis(coil * Mathf.Rad2Deg, rod.forward) * radial * 1.05f;
+            // Drawn back for the cast, the forefinger holds it: from the spool up to the crooked finger's tip at the grip, and on to the first ring.
+            // Let go at the throw (Hands straightens the finger on the same frame, load back to 0).
+            if (load > 0 && Fingertip() is { } tip) ringPath[1] = tip;
         }
         inner.positionCount = n;
         inner.SetPositions(ringPath);
@@ -1352,7 +1395,9 @@ public partial class Angler : MonoBehaviour
         if (!open && bailWas) Did?.Invoke(TackleSound.Bail, Made.bail.position);
         bailWas = open;
         bailShown = Mathf.MoveTowards(bailShown, open ? 1 : 0, dt / (open ? 0.15f : 0.05f)); // opened by the finger, shut by the spring
-        Made.bail.localRotation = bailRest * Quaternion.Euler(0, -150 * Mathf.SmoothStep(0, 1, bailShown), 0);
+        // Over the spool's front to the other side, where it stops standing clear beside the spool: shut, the wire leans 50 degrees to the crank's
+        // side of straight ahead of its pivots; open, some 65 to the other (make_rods.py). At -150 it swung back into the rotor.
+        Made.bail.localRotation = bailRest * Quaternion.Euler(0, 115 * Mathf.SmoothStep(0, 1, bailShown), 0);
     }
     RodModel bailOf;
     Quaternion bailRest;

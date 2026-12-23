@@ -68,7 +68,7 @@ public class RodModel : MonoBehaviour
         const float step = 0.006f;
         var turn = Quaternion.identity;
         var ahead = Vector3.forward;
-        float pixel = eye ? 2 * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad) / eye.pixelHeight : 0;
+        float pixel = eye ? Angler.Pixel(eye) : 0;
         var end = at(length);
         for (int i = 0; i < Bones; i++)
         {

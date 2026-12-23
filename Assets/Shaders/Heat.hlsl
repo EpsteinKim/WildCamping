@@ -132,23 +132,27 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float far = length(at), s, c;
     sincos(_Boil.z, s, c);
     float2 q = mul(float2x2(c, -s, s, c), at);
-    float roll = Grain(float3(q * 0.9, _FireTime * 0.09)), small = Grain(float3(q * 3.1, _FireTime * 0.13));
+    // No noise finer than a third of the pot (the grain's finest cells are 1/32 of a unit; the pot is 2 across): a broth is smooth.
+    float roll = Grain(float3(q * 0.15, _FireTime * 0.03)), small = Grain(float3(q * 0.3 + 3.1, _FireTime * 0.05));
     // Simmering starts in a ring along the wall; a rolling boil breaks everywhere.
     float share = saturate(_Boil.x * 1.25 - 0.5 * (1 - smoothstep(0.35, 0.95, far)) * (1 - _Boil.x) - 0.06);
     float3 big = Bubbles(q, 0.34, share * 0.75, 1.5), fine = Bubbles(q + 5.3, 0.11, share, 2.3);
     float3 skin = big.z > 0 ? big : fine;
     float froth = smoothstep(0.62, 0.95, far * 0.75 + small * 0.45) * smoothstep(0.12, 0.7, _Boil.x) * _Broth.a;
     // Clear water shows the brass below it, darker with depth.
-    float3 deep = lerp(float3(0.34, 0.19, 0.09) * (0.55 + 0.35 * roll), _Broth.rgb * (0.8 + 0.4 * roll), _Broth.a);
-    float eyes = smoothstep(0.60, 0.66, Grain(float3(q * 5.2, 3.7 + _FireTime * 0.02))) * _Boil.y * (1 - skin.z);
-    deep = lerp(deep, deep * float3(1.5, 1.25, 0.7), eyes * 0.6);
-    deep = lerp(deep, deep * 0.6 + 0.16, skin.z * 0.35);
-    surfaceData.baseColor = lerp(deep, deep * 0.45 + float3(0.42, 0.38, 0.31), froth * 0.6);
+    // Clear water: the dark pot floor seen through it, barely moving; broth: its own colour, nearly even (no mud of cloud shadows).
+    float3 deep = lerp(float3(0.16, 0.1, 0.055) * (0.88 + 0.14 * roll), _Broth.rgb * (0.94 + 0.12 * roll), _Broth.a);
+    // Small golden eyes of fat on a fish broth, gathering where it is still.
+    float eyes = Bubbles(q + 9.3, 0.14, 0.14 * saturate(_Boil.y * 1.5), 0.04).z * (1 - skin.z); // a few round eyes 3 to 8 mm across
+    deep = lerp(deep, deep * float3(1.3, 1.2, 0.8), eyes * 0.6); // pale gold, a little brighter than the broth, not yellow paint
+    deep = lerp(deep, deep * 0.7 + 0.1, skin.z * 0.2);
+    surfaceData.baseColor = lerp(deep, deep * 0.6 + float3(0.3, 0.26, 0.2), froth * 0.4); // a rim of foam, not a grey skin over it all
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor; // LitSurface has already lit the white material with the sky
     surfaceData.perceptualSmoothness = lerp(0.95, 0.7, froth);
+    surfaceData.ambientOcclusion *= 0.3; // deep in a pot little sky reaches the water: it mirrors the dark wall, not a white sky
     surfaceData.metallic = 0;
-    float e = 0.03, w = 0.15 + _Boil.x * 1.3;
-    float2 wave = float2(Grain(float3((q + float2(e, 0)) * 1.7, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 1.7, _FireTime * 0.3))) - Grain(float3(q * 1.7, _FireTime * 0.3));
+    float e = 0.15, w = 0.3 + _Boil.x * 2;
+    float2 wave = float2(Grain(float3((q + float2(e, 0)) * 0.3, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 0.3, _FireTime * 0.3))) - Grain(float3(q * 0.3, _FireTime * 0.3));
     float2 slope = mul(transpose(float2x2(c, -s, s, c)), skin.z > 0 ? skin.xy : -wave * w);
     surfaceData.normalWS = normalize(TransformObjectToWorldDir(float3(1, 0, 0)) * slope.x + TransformObjectToWorldDir(float3(0, 1, 0)) + TransformObjectToWorldDir(float3(0, 0, 1)) * slope.y);
 #endif

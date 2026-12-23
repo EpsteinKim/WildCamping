@@ -30,10 +30,14 @@ public class Pot : MonoBehaviour
     [Serializable] struct State { public StewSim sim; public bool hung; public int notch; public Vector3 at; public Quaternion turn; public bool white; }
 
     readonly List<(Transform body, float angle, float far, Food food)> afloat = new();
+    readonly List<float> shownCooked = new(); // per piece of fish, the doneness its look was last set for
+    MaterialPropertyBlock done;
     MaterialPropertyBlock block;
     Transform camp, eye;
     Pose stood, from;
-    Vector4 shownBroth, shownBoil;
+    Vector4 shownBroth = -Vector4.one, shownBoil; // never set yet: clear water (all 0) must be sent too, or the broth stays the material's white
+    Vector4 shownHung = -Vector4.one;
+    static readonly int HungPotId = Shader.PropertyToID("_HungPot");
     float moving = 1, spin, turned, steaming, sound, bailTurn = 104, height, shownLevel = -1;
     int notch = 3, shownPieces = -1;
     Collider solid;
@@ -136,6 +140,9 @@ public class Pot : MonoBehaviour
 
         Pass(dt);
         Show(dt);
+        // Where it hangs, for the fire's light to stay under it (Campfire); set only when it moves.
+        var hungAt = Hung ? new Vector4(transform.position.x, transform.position.y + 0.06f, transform.position.z, 0.13f) : Vector4.zero;
+        if ((hungAt - shownHung).sqrMagnitude > 1e-4f) Shader.SetGlobalVector(HungPotId, shownHung = hungAt);
     }
 
     /// Time going by for what is in it, seen or not.
@@ -156,7 +163,7 @@ public class Pot : MonoBehaviour
         }
         if (wet && near)
         {
-            Vector4 colour = (Vector4)(Color)Sim.Colour, boil = new(Sim.Boil, Sim.Has(Food.Fish) ? Mathf.Clamp01(Sim.flavour[(int)Food.Fish]) : 0, turned);
+            Vector4 colour = Look(), boil = new(Sim.Boil, Sim.Has(Food.Fish) ? Mathf.Clamp01(Sim.flavour[(int)Food.Fish]) : 0, turned);
             // Set only when it would be seen; the shader itself keeps the bubbles going.
             if ((colour - shownBroth).sqrMagnitude > 1e-5f || (boil - shownBoil).sqrMagnitude > 1e-5f || shownPieces < 0)
             {
@@ -167,7 +174,11 @@ public class Pot : MonoBehaviour
             }
         }
         if (Sim.pieces.Count != shownPieces) Refill();
-        else if (near && afloat.Count > 0 && (Sim.Boil > 0.05f || spin > 0)) Float();
+        else if (near)
+        {
+            Cook();
+            if (afloat.Count > 0 && (Sim.Boil > 0.05f || spin > 0)) Float();
+        }
 
         float rise = wet ? Mathf.SmoothStep(0, 1, (Sim.temperature - 48) / 50) * (0.35f + 0.65f * Sim.Boil) : 0;
         if (Mathf.Abs(rise - steaming) > 0.02f || rise == 0 && steaming > 0)
@@ -186,11 +197,13 @@ public class Pot : MonoBehaviour
         shownPieces = Sim.pieces.Count;
         foreach (var f in afloat) Discard(f.body.gameObject);
         afloat.Clear();
+        shownCooked.Clear();
         int n = 0;
         foreach (var p in Sim.pieces)
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
                 var body = Instantiate(bits[(int)p.food], transform).transform;
+                if (p.food == Food.Mushroom) body.localScale = Vector3.Scale(body.localScale, new Vector3(1, 0.55f, 1)); // sliced thin
                 Tint(body, p.food);
                 bool spread = Count[(int)p.food] == 1; // made as one scattered handful
                 afloat.Add((body, n * 2.4f, spread ? 0 : 0.028f + 0.045f * Mathf.Repeat(n * 0.618f, 1), p.food));
@@ -199,7 +212,7 @@ public class Pot : MonoBehaviour
     }
 
     /// The cut face of a white-fleshed fish, see Tools/make_steak.py.
-    public Texture whiteSteak;
+    public Texture whiteSteak, cookedSteak, cookedWhiteSteak; // Tools/make_steak.py
 
     /// A white-fleshed fish shows its own cut face, not the trout's.
     public void Tint(Transform bit, Food food)
@@ -210,16 +223,58 @@ public class Pot : MonoBehaviour
         foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
     }
 
+    /// The broth as it looks by how far what is in it has cooked (StewSim and its times untouched): clear water at first, cloudy and pale by a
+    /// third, golden when it is done, so the eye tells when it is ready. The colour of the simulation (fish, mushroom, berries) is the golden end.
+    Color Look()
+    {
+        var sim = Sim.Colour;
+        if (Sim.pieces.Count == 0) return sim;
+        float done = 0;
+        foreach (var p in Sim.pieces) done += Mathf.Clamp01(p.cooked);
+        done /= Sim.pieces.Count;
+        var cloudy = new Color(0.72f, 0.68f, 0.6f, 0.65f);
+        var golden = Color.Lerp(sim, new Color(0.66f, 0.48f, 0.2f, 0.95f), 0.5f);
+        golden.a = Mathf.Max(sim.a, 0.9f);
+        return done < 0.33f ? Color.Lerp(new Color(cloudy.r, cloudy.g, cloudy.b, 0), cloudy, done / 0.33f) : Color.Lerp(cloudy, golden, Mathf.SmoothStep(0, 1, (done - 0.33f) / 0.67f));
+    }
+
+    /// The flesh of fish turns opaque and pale as it cooks; set only in steps, not each frame.
+    void Cook()
+    {
+        int n = 0;
+        foreach (var p in Sim.pieces)
+            for (int i = 0; i < Count[(int)p.food]; i++, n++)
+            {
+                if (p.food != Food.Fish || n >= afloat.Count) continue;
+                while (shownCooked.Count <= n) shownCooked.Add(-1);
+                float k = Mathf.Round(Mathf.Clamp01(p.cooked) * 10) / 10;
+                if (k == shownCooked[n]) continue;
+                shownCooked[n] = k;
+                done ??= new MaterialPropertyBlock();
+                foreach (var r in afloat[n].body.GetComponentsInChildren<Renderer>())
+                {
+                    r.GetPropertyBlock(done);
+                    var cookedFace = White ? cookedWhiteSteak : cookedSteak;
+                    if (cookedFace && k >= 0.6f) done.SetTexture("_BaseColorMap", cookedFace); // opaque and pale, the flakes parting at the rim
+                    else if (White && whiteSteak) done.SetTexture("_BaseColorMap", whiteSteak);
+                    done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.04f, 1.08f, 1.1f), k));
+                    r.SetPropertyBlock(done);
+                }
+            }
+    }
+
     void Float()
     {
         float now = Time.time;
         foreach (var (body, angle, far, food) in afloat)
         {
             float a = angle + turned, sway = Sim.Boil * 0.006f;
-            var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.011f : 0), Mathf.Sin(a) * far);
+            var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.009f : food == Food.Mushroom ? 0.004f : 0), Mathf.Sin(a) * far);
             var tilt = Quaternion.Euler(Mathf.Sin(now * 3.1f + angle) * 14 * Sim.Boil, 0, Mathf.Sin(now * 3.7f + angle * 2) * 14 * Sim.Boil);
             body.localPosition = at;
-            body.localRotation = tilt * Quaternion.Euler(0, -a * Mathf.Rad2Deg + angle * 57, 0) * (food == Food.Fish ? Quaternion.Euler(90, 0, 0) : Quaternion.identity);
+            // A steak lies a little askew, sunk by two thirds, its top edge out of the broth: never flat in the surface, where the two fight.
+            var askew = food == Food.Fish ? Quaternion.Euler(10 + 6 * Mathf.Sin(angle * 1.7f), 0, 8 * Mathf.Cos(angle * 2.3f)) : Quaternion.identity;
+            body.localRotation = tilt * askew * Quaternion.Euler(0, -a * Mathf.Rad2Deg + angle * 57, 0) * (food == Food.Fish ? Quaternion.Euler(90, 0, 0) : Quaternion.identity);
         }
     }
 

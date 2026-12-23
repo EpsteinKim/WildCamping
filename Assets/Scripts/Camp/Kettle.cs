@@ -121,7 +121,7 @@ public class Kettle : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act is Act.Carry or Act.Fill or Act.Pour) camper.Held[1] = onPot;
-        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(pot.transform.position, eye.position); // what is in it shows by night
+        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(pot.transform.position, eye.position, true); // what is in it shows by night
         switch (act)
         {
             case Act.None: Around(dt, press); break;

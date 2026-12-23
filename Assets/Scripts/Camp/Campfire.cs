@@ -53,6 +53,7 @@ public class Campfire : MonoBehaviour
     Material burning;
     readonly Dictionary<Renderer, Vector4> painted = new();
     Light sun;
+    Cubemap spread;
     Vector3 twig;
     int placed;
     float clock, crackle, cover, glance;
@@ -91,6 +92,10 @@ public class Campfire : MonoBehaviour
         sun = RenderSettings.sun;
         if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         twig = kindling[0].transform.localScale;
+        // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
+        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
+        // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
+        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.25f, 1.7f, 0.45f); glow.transform.rotation = Quaternion.identity; }
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
@@ -266,7 +271,14 @@ public class Campfire : MonoBehaviour
         bool grilling = clock < grillUntil;
         glow.colorTemperature = grilling ? 1850 : Mathf.Lerp(1900, 2200, flames); // embers and flame; while grilling the coals give the light
         Lit = candela;
-        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
+        var pot = Shader.GetGlobalVector(HungPotId);
+        // In the flames, but under the bottom of a pot hung over them (its mouth would be lit from within), never lower than just over the coals;
+        // back up smoothly when the pot is taken away.
+        float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker;
+        if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
+        lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
+        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -289,8 +301,10 @@ public class Campfire : MonoBehaviour
         {
             bool showing = clock < showUntil && candela > 2;
             if (cook.enabled != showing) cook.enabled = showing;
-            cook.intensity = candela * 0.3f; // against flames the eye is set for, or the food stays a dark shape before them
+            cook.intensity = candela * (showMirror ? 0.06f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
+            // Small over water, so that it mirrors as a glint and not as a white disc filling the pot.
+            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data)) { shownMirror = showMirror; data.shapeRadius = showMirror ? 0.015f : 0.15f; }
         }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
@@ -310,17 +324,24 @@ public class Campfire : MonoBehaviour
     }
 
     float showUntil, grillUntil;
+    static readonly int HungPotId = Shader.PropertyToID("_HungPot");
+    float lightHeight = -1;
+    public float LightHeight => lightHeight; // for the checks
 
     /// Something roasts before the fire this frame (Camper): the flames are drawn low then, and the light comes from the coals.
     public void Grill() => grillUntil = clock + 0.2f;
     Vector3 showAt;
 
     /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
-    public void Show(Vector3 thing, Vector3 eye)
+    public void Show(Vector3 thing, Vector3 eye, bool mirror = false)
     {
-        showAt = thing + (eye - thing).normalized * 0.45f + Vector3.down * 0.1f;
+        var toward = (eye - thing).normalized;
+        // Over water (the pot) the light stands aside and high, or the surface would mirror it straight into the eye as a white disc.
+        showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : thing + toward * 0.45f + Vector3.down * 0.1f;
         showUntil = clock + 0.2f;
+        showMirror = mirror;
     }
+    bool showMirror, shownMirror;
 
     GameObject raked;
     Renderer[] rakedLooks;

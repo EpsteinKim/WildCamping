@@ -19,7 +19,12 @@ public class Lantern : Chore
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
     public static readonly Vector3 Aboard = new(0, 0.21f, -1.5f);
 
-    [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard; }
+    /// Whoever leaves the camp in the afternoon or later leaves the lantern burning low, to find the way back by. It gathers no fish (Lamplight) and goes out at sunrise.
+    public bool Low { get; private set; }
+    const float Turned = 0.15f; // the share of its light that is left
+    bool near, refused; // the player was at it; and put it out by hand this night, which holds
+
+    [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard, low; }
 
     bool carried, was;
     Transform ashore; // what it belongs to while it is not in the boat
@@ -37,7 +42,7 @@ public class Lantern : Chore
     {
         base.Begin(owner);
         ashore = lantern.parent;
-        (standing, inHand) = (Spread(false), Spread(true));
+        (standing, inHand) = (Spread(), Spread(carried: true));
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
@@ -51,6 +56,7 @@ public class Lantern : Chore
             // Set down on the gravel in the plunge pool, which is gone since 2026-12-22, it would hang over deep water out of reach: back to the first camp.
             if (!camper.Within(s.at) || Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
             if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
+            Low = s.low; // after Drop, which clears it with a flame that is out
             Light(s.lit);
         }, s => { s.at = Land.At(s.at, camper.ground); return s; });
     }
@@ -59,17 +65,18 @@ public class Lantern : Chore
     {
         // Saved while carried, it stands where the player stood.
         var at = carried ? new Vector3(transform.position.x, camper.ground.SampleHeight(transform.position) + camper.ground.transform.position.y, transform.position.z) : lantern.position;
-        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled };
+        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled, low = Low };
     }
 
     void Light(bool on)
     {
         flame.enabled = on;
         flame.transform.GetChild(0).gameObject.SetActive(on);
-        flame.intensity = carried ? Carried : Standing;
+        Low &= on && !carried && !boat;
+        flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        beam.intensity = boat ? InBoat : Beam; // there the hands are close before it
+        beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
     }
@@ -78,10 +85,11 @@ public class Lantern : Chore
 
     /// The share of the beam that goes each way: little down, so that the ground is as bright three metres off as at the foot, all of it out to the sides, and none up into the hand and the face.
     /// In the hand none goes back either, where the arm is close to it and the body stands.
-    static Cubemap Spread(bool carried)
+    /// The campfire shares it: `level` is the slope downwards (sine) from which the share falls, as its power `fall` (3: the ground evenly lit, less: brighter towards the foot); its light goes up too, and falls the same way from the slope `up`.
+    internal static Cubemap Spread(float level = 0.2466f, float fall = 3, float up = 0, bool carried = false)
     {
         const int n = 64;
-        var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Lantern spread", wrapMode = TextureWrapMode.Clamp };
+        var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Light spread", wrapMode = TextureWrapMode.Clamp };
         var side = new Color[n * n];
         for (int f = 0; f < 6; f++)
         {
@@ -89,8 +97,8 @@ public class Lantern : Chore
                 for (int i = 0; i < n; i++)
                 {
                     float u = (i + 0.5f) * 2 / n - 1, v = (j + 0.5f) * 2 / n - 1;
-                    float up = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
-                    float share = up < 0 ? Mathf.Min(1, 0.015f / Mathf.Pow(-up, 3)) : 1 - Ease(0, 0.37f, up);
+                    float rise = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
+                    float share = rise < 0 ? Mathf.Min(1, Mathf.Pow(level / -rise, fall)) : up > 0 ? Mathf.Min(1, Mathf.Pow(up / Mathf.Max(rise, 0.01f), fall)) : 1 - Ease(0, 0.37f, rise);
                     if (carried) share *= 1 - Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v));
                     side[j * n + i] = new Color(share, share, share);
                 }
@@ -115,6 +123,24 @@ public class Lantern : Chore
         lantern.SetPositionAndRotation(at.position, at.rotation);
         foreach (var c in lantern.GetComponentsInChildren<Collider>()) c.enabled = true;
         Light(flame.enabled);
+    }
+
+    void Leave()
+    {
+        bool evening = Day.IsNight || Day.Hour > 14; // an afternoon at the water often lasts into the night
+        if (!evening)
+        {
+            refused = false;
+            if (Low) Light(false);
+        }
+        float away = Vector3.Distance(transform.position, lantern.position);
+        if (away < 8) near = true;
+        if (away < 12 || !near) return;
+        near = false;
+        if (!evening || refused || boat || flame.enabled || Vector3.Distance(lantern.position, camper.fire.transform.position) > 15) return;
+        Low = true;
+        Light(true);
+        Hint.Say("야영지에 등불을 낮게 켜 두었습니다. 어두워지면 그 불빛을 보고 돌아오세요");
     }
 
     public override string Offer(CampSpot spot)
@@ -153,12 +179,12 @@ public class Lantern : Chore
     {
         bool click = press.hold && !was;
         was = press.hold;
-        if (!carried) return;
+        if (!carried) { Leave(); return; }
         held += dt;
         reach = Mathf.Min(1, reach + dt / 0.6f);
         onHandle.Closed = reach;
         camper.Held[0] = onHandle;
-        if (click && grip.There) { Light(!flame.enabled); Lit?.Invoke(flame.enabled); held = 0; }
+        if (click && grip.There) { Light(!flame.enabled); Lit?.Invoke(flame.enabled); held = 0; refused = !flame.enabled; }
 
         // A pendulum pushed by every change of pace and by each step.
         var speed = dt > 0 ? (transform.position - before) / dt : Vector3.zero;

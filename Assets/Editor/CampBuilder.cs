@@ -208,7 +208,7 @@ public static class CampBuilder
         glow.transform.SetParent(root, false);
         var more = glow.AddHDLight(LightType.Point);
         more.SetRange(16);
-        more.shapeRadius = 0.12f;
+        more.shapeRadius = 0.25f; // wide, so the logs right under it do not burn out white
         more.SetShadowResolutionOverride(true);
         more.SetShadowResolution(512);
         more.shadowNearPlane = 0.12f;

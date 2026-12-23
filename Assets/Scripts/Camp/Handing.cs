@@ -12,7 +12,7 @@ public class Handing
     Vector3 from, speed; // `from`: in the view
     Vector3? to;
     Action then;
-    float t = -1, size;
+    float t = -1, size, leaned = 1, gone = 1; // the last two: how far body and hand had come when it was given up
 
     public bool Busy => t >= 0;
     /// It goes somewhere, not to the mouth.
@@ -27,6 +27,7 @@ public class Handing
             hold = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
         }
         (this.shape, this.size, this.source, this.to, this.then) = (shape, size, source, to, then);
+        leaned = gone = 1;
         (from, t) = source ? (eye.InverseTransformPoint(source.position), 0) : (new Vector3(0.3f, -0.6f, 0.25f), Takes);
         if (!source) Take(eye.rotation);
     }
@@ -40,19 +41,23 @@ public class Handing
         if (source) source.gameObject.SetActive(false);
     }
 
-    /// Given up before it has left the fingers: it lies where it lay.
+    static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
+    static float Leans(float t) => Ease(Takes / 2, Over - 0.1f, t);
+    static float Goes(float t) => Ease(Takes, Over - 0.06f, t);
+
+    /// Given up before it has left the fingers: it lies where it lay, and body and hand go back from where they are. Left as they were, the view stayed bent over the pot.
     public void Cancel()
     {
         if (t < 0 || t >= Over) return;
         if (thing) Pot.Discard(thing.gameObject);
         if (source) source.gameObject.SetActive(true);
-        (thing, t) = (null, -1);
+        (leaned, gone) = (Leans(t), Goes(t));
+        (thing, t) = (null, Over);
     }
 
     public void Tick(float dt, Camper camper, Transform eye)
     {
         if (t < 0) return;
-        static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
         float before = t;
         t += dt;
         var over = eye.TransformPoint(0.02f, -0.115f, 0.24f);
@@ -65,13 +70,13 @@ public class Handing
             {
                 var stands = camper.transform.position + Vector3.up * Camper.Standing;
                 var way = over - (Hands.Shoulder(eye, 1) - eye.position + stands);
-                var lean = Vector3.ClampMagnitude(way.normalized * Mathf.Max(0, way.magnitude - most), 0.75f) * (Ease(Takes / 2, Over - 0.1f, t) * (1 - Ease(Over + 0.05f, Back, t)));
+                var lean = Vector3.ClampMagnitude(way.normalized * Mathf.Max(0, way.magnitude - most), 0.75f) * (leaned * Leans(t) * (1 - Ease(Over + 0.05f, Back, t)));
                 eye.position = stands + lean;
             }
             var shoulder = Hands.Shoulder(eye, 1);
             over = shoulder + Vector3.ClampMagnitude(over - shoulder, most);
         }
-        float go = Ease(Takes, Over - 0.06f, t);
+        float go = gone * Goes(t);
         fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(from), over, go) + Vector3.up * (0.05f * Mathf.Sin(Mathf.PI * go)), eye.rotation * Quaternion.Euler(to == null ? 0 : 40 * go, 0, 0));
         hold.Closed = (source ? Ease(0, Takes, t) : 1) * (1 - Ease(Over, Back, t));
         if (t < Back) camper.Held[1] = hold;

@@ -95,8 +95,8 @@ public partial class Angler
     public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
     /// A fish is on the hook or has the bait in its mouth: with the rod put away for something else the fight would stand still.
     public bool Fighting => Sim?.Fish is FishState.Taking or FishState.Hooked || chase?.State == ChaseState.Taken;
-    /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile. Not while the rod lies on its rest: a fish at its bait leaves the hands empty.
-    public bool Engaged => Fighting && !laid || Holding || Kneeling;
+    /// Fighting, or the fish is still in the hands, neither kept nor let go: nothing else is taken up meanwhile. Not when the rod lies on its rest out of reach; beside it a fish at its bait comes first, or a look at the kettle would take the strike.
+    public bool Engaged => Fighting && !Far || Holding || Kneeling;
     /// The rod can be put away for another.
     public bool Idle => isActiveAndEnabled && !Elsewhere && !Changing && !Kneeling && over == 0 && Sim.Fish == FishState.None;
 

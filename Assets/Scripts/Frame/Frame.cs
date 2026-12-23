@@ -45,6 +45,11 @@ public class Frame : MonoBehaviour
     int fades;
     bool silent, scripted, padded; // padded: the pad was in the hands in the last frame
 
+    /// Unity's own fault (6000.6): UIDocument's static constructor writes to a table of names without a lock. Left to the loading thread, it met the style sheets
+    /// filling that table on the main thread, and about one start in thirty on a busy Mac had no title and no menus (2026-12-23). Run here, before the scene loads.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Prepare() => System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(UIDocument).TypeHandle);
+
     void Awake()
     {
         self = this;

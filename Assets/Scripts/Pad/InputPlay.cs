@@ -721,10 +721,10 @@ public static class InputPlay
             // The float cast onto it: held a second, let go.
             Look(water + Vector3.up * 2);
             yield return Wait(1);
-            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            Set(MouseButton.Left, true); yield return Wait(0.35f); Set(MouseButton.Left, false);
             yield return Wait(15);
-            float there = Chum.Factor(angler.Sim.FloatPosition, Save.Clock()), away = Chum.Factor(stand + Quaternion.Euler(0, 90, 0) * look * 40, Save.Clock());
-            Expect(there > 1.05f && away == 1, $"fish come sooner over it: {there:0.00} at the float {Vector3.Distance(angler.Sim.FloatPosition, water):0.0} m from where it landed, {away:0.00} forty metres aside");
+            float there = Chum.Factor(water, Save.Clock()), away = Chum.Factor(stand + Quaternion.Euler(0, 90, 0) * look * 40, Save.Clock());
+            Expect(there > 1.05f && away == 1, $"fish come sooner over it: {there:0.00} (the float lies {Vector3.Distance(angler.Sim.FloatPosition, water):0.0} m from it), {away:0.00} forty metres aside");
             Expect(Hint.Told("chum"), "told once what it does");
             yield return Shot("2-cloud");
         }

@@ -1,5 +1,5 @@
 """Blender: the canvas shelter of the camp: cloth hung by simulation over a rope between two pairs of crossed poles, with its seams, hems, eyelets, knots and stakes.
-blender --factory-startup -b -P Tools/make_tent.py -- Assets/Art/Camp [pictures] [models] [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_tent.py -- Assets/Art/Camp [pictures] [models] [look <folder>]
 The cloth is 3.2 m over the ridge (across the picture) and 2.5 m along it. Three widths are sewn together; the seams end at the stakes."""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
@@ -95,8 +95,8 @@ def tied(a, b, seed):
 if 'models' in args:
     cloth = hung(); P = np.array([v.co[:] for v in cloth.data.vertices]).reshape(NY + 1, NX + 1, 3); q = P[:, :NX // 2 + 1]; flat = lambda A: float(np.abs(A - (A[:, :1] + (A[:, -1:] - A[:, :1]) * np.linspace(0, 1, A.shape[1])[None, :, None])).max()); print('SAG', round(flat(q), 3), 'hem', (P[:, 0, 0].max() - P[:, 0, 0].min()).round(3), flush=True); print('CLOTH', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True); hard, thin = [], []
     # The rope sewn into the hem makes the edge as thick as it looks; it shows the hem's own cloth.
-    for i, u in ((0, .0008), (NX, .9992)): o = tube(P[::2, i], .0045, 6, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (u, q.uv[1] * .3 / ALONG)) for q in l]; hard.append(o)
-    for j, v in ((0, .001), (NY, .999)): o = tube(P[j, ::2], .003, 5, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (q.uv[1] * .3 / ACROSS, v)) for q in l]; hard.append(o)
+    for i, u in ((0, .0008), (NX, .9992)): o = tube(P[::2, i], .0045, 6, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (u + (q.uv[0] - .5) * .001, q.uv[1] * .3 / ALONG)) for q in l]; hard.append(o)
+    for j, v in ((0, .001), (NY, .999)): o = tube(P[j, ::2], .003, 5, 'tarp'); l = o.data.uv_layers[0].data; [setattr(q, 'uv', (q.uv[1] * .3 / ACROSS, v + (q.uv[0] - .5) * .001)) for q in l]; hard.append(o)
     n = 0
     for e in (-1, 1):
         y = e * (HALF + .05); up = []
@@ -109,7 +109,7 @@ if 'models' in args:
         for q, j in ((-1, 0), (-1 / 3, NY // 3), (1 / 3, 2 * NY // 3), (1, NY)): at, notch = stake((s * (SIDE + .15), q * (HALF + .03), .0), (s, q * .4, 0), 60 + n); thin.append(at); thin += tied(Vector(P[j, i]) + Vector((-s * .016, 0, .012)), notch, n); n += 1
     hard, thin = join('hard', hard), join('thin', thin); lods = []
     # The last one is what one bumps into and what rain falls on: without ropes and stakes, over which nobody should be caught.
-    for soft, stiff, fine in ((10500, 4600, 6400), (2600, 1100, 1500), (420, 420, 0)): lods.append(join('tarp', [thinned(cloth, 'c', soft), thinned(hard, 'h', stiff)] + ([thinned(thin, 't', fine)] if fine else [])))
+    for soft, stiff, fine in ((5600, 2700, 3700), (2400, 1100, 1500), (420, 420, 0)): lods.append(join('tarp', [thinned(cloth, 'c', soft), thinned(hard, 'h', stiff)] + ([thinned(thin, 't', fine)] if fine else []))); lods[-1].data.set_sharp_from_angle(angle=math.radians(70))
     for o in (cloth, hard, thin): bpy.data.objects.remove(o)
     export('tarp', lods)
 

@@ -47,11 +47,14 @@ public abstract class Chore : MonoBehaviour
         return least < float.MaxValue;
     }
 
+    /// Flat, and not the boat: it would row off from under what was put down there and leave it in the air.
+    static bool Firm(RaycastHit hit) => hit.normal.y > 0.8f && !hit.collider.GetComponentInParent<Boat>();
+
     /// Where a thing can be put down: the ground looked at within reach, or else right before the feet.
     protected bool Floor(out Vector3 at, out Vector3 up)
     {
-        bool hit = Cast(eye.position, eye.forward, 2.3f, out var spot) && spot.normal.y > 0.8f
-            || Cast(eye.position + transform.forward * 0.8f, Vector3.down, 2.6f, out spot) && spot.normal.y > 0.8f;
+        bool hit = Cast(eye.position, eye.forward, 2.3f, out var spot) && Firm(spot)
+            || Cast(eye.position + transform.forward * 0.8f, Vector3.down, 2.6f, out spot) && Firm(spot);
         (at, up) = (spot.point, spot.normal);
         return hit && at.y > 0.02f && (at - camper.fire.transform.position).sqrMagnitude > 0.65f * 0.65f;
     }

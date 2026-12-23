@@ -79,7 +79,7 @@ public class Lantern : Chore
     {
         if (carried)
         {
-            if (!Floor(out var at, out _)) return;
+            if (!Floor(out var at, out _)) { Hint.Say("여기에는 등불을 내려놓을 자리가 없습니다"); return; }
             Drop(new Pose(at, Quaternion.Euler(0, transform.eulerAngles.y, 0)));
             SetDown?.Invoke();
             return;

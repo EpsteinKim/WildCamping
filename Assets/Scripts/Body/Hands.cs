@@ -262,8 +262,8 @@ public class Hands : MonoBehaviour
         float along = Vector3.Dot(head, fingers), slant = Mathf.Clamp(along / Mathf.Sqrt(Mathf.Max(0.1f, 1 - along * along)), -0.9f, 0.9f);
         Under(to, side, angler.Cradle + Vector3.down * (angler.Girth - thick), head, Vector3.down, thick, slant, 0.08f, 2 * (angler.Girth - thick));
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
-        to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.75f, -0.35f, 0.75f), open);
-        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] *= Mathf.Lerp(1, 0.2f, open);
+        to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0.25f), open);
     }
 
     const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;

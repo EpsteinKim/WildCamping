@@ -190,8 +190,15 @@ public static class HandsCheck
                         Call(lantern, "Light", true);
                     }
                     cam.targetTexture = rt;
-                    // The sky's light comes back from the graphics card some frames later, and the eye follows it.
-                    for (int i = 0; i < 6; i++) { BodyCheck.Render(cam, 10); AsyncGPUReadback.WaitAllRequests(); }
+                    // No time passes here, so the light of the sky is asked for and waited for; the hands take theirs from it, and the eye follows.
+                    HDCamera.GetOrCreate(cam).Reset();
+                    for (int i = 0; i < 30; i++)
+                    {
+                        if (i < 24) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                        BodyCheck.Render(cam, 1);
+                        AsyncGPUReadback.WaitAllRequests();
+                        player.GetComponent<Bounce>().Refresh();
+                    }
                     if (hour > 20) { var lamp = player.GetComponent<Lantern>().flame; Debug.Log($"LAMP {lamp.isActiveAndEnabled} {lamp.intensity} cd, {lamp.transform.position - Wrist(1)} from the hand"); }
                     Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
                 }

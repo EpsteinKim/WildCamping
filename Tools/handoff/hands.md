@@ -3,12 +3,14 @@
 Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shoulder and elbow), HandHold.cs (holds of camp things), Grips.cs (solved holds, written by a tool), Climb/HandPose.cs (measures of the hand), Arm.cs (model). Angler.cs and Tackle/AnglerTackle.cs tell the hands what to do; `method` owns them.
 
 ## The new hand (2026-12-23)
-- Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve bakes skin grips code export` makes all of it; HANDS_WORK, HANDS_BODY and HANDS_SCAN are explained in the script. `look` draws it on the rods of make_rods.py.
+- Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve cloth bakes skin grips code export` makes all of it; HANDS_WORK, HANDS_BODY and HANDS_SCAN are explained in the script. `look` draws it on the rods of make_rods.py.
+- Sleeve: Tools/hands/sleeve.py lays the cloth in soft slanted swells, the hem without any; `cloth` bakes its pictures (sleeve_d/n/m: 1.2 mm twill, seams, wear). It lies 3.5 mm outside the skin, or the forearm shows through at the cuff.
 - A bent joint has a shape of its own (14 blend shapes, Arm.cs sets them). The hand's measures are in HandShape: change them only with the model.
-- Holds are solved, not set by hand: `GRIPS=spin,fly STEPS=12000 Tools/make_hands.sh grips` searches until the skin touches, `code` writes Grips.cs. What is held is in Tools/hands/holds.py. Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii.
+- Holds are solved, not set by hand: `GRIPS=spin,fly STEPS=12000 Tools/make_hands.sh grips` searches until the skin touches, `code` writes Grips.cs. What is held is in Tools/hands/holds.py. Spinning rods: reel stem between middle and ring finger, thumb on top, hand at z 0.155 of the rod; fly rod z 0.14; two-handed cast: left at z -0.12 (float), -0.08 (lure). Camp things: a fist between six solved radii, thumb round the bar against the fingers (`along=-1` in holds.py).
 - The elbow goes first (Hands.Reach): the forearm lies along the butt, 19 degrees over it, the shoulder gives up to 12 cm, the elbow swings after with weight. Wrist by calculation: 26 degrees on the spinning rods, 13 on the fly rod (43 to 62 before).
-- A left hand on a spinning rod that has done nothing for 5 s goes down out of view (Job.Rest). On the fly rod it stays: the line is drawn to LineHand.
-- HandsCheck puts the arms of the art folder and the new rods into the scene by itself (Dress). `Held` in what.txt: each rod at 11, 19 and by the lantern.
+- A fist on a bar (tail, net, butt) turns about it, up to 60 degrees, to where the elbow hangs (Hands.Turn): net and tail 12 to 24 degrees, 55 to 60 before.
+- A left hand on a spinning rod that has done nothing for 1.2 s goes down out of view (Job.Rest). On the fly rod it stays: the line is drawn to LineHand.
+- HandsCheck puts the arms of the art folder and the new rods into the scene by itself (Dress). `Held` in what.txt: each rod at 11, 19 and by the lantern; it asks for the light of the sky and waits, or evening and night keep the light of noon. `Places` and `Climb` there run LandingCheck.HandsPlaces and the climbing check; Climb in a run of its own, together they pass 12 GB.
 
 ## Pictures
 From the boat, a small fish kept, a cast at once after keeping: `Tools/unity.sh LandingCheck.BoatStrips "LANDING SEEN"` (Logs/landing/NN).

@@ -440,38 +440,46 @@ public class Camper : MonoBehaviour
         if (meal >= MealSeconds) Finish();
     }
 
-    /// Where the fish on the stick is drawn while it roasts: across the view, a metre off and a little left, over the near edge of the coals, so
-    /// that its whole flank is seen and a quarter of the view and more; lying on its side, the flank that the heat has below (`left` of the
-    /// stick's own roll, against the coals) drawn below, so that a turn brings the browned side up. The hand holds the stick level from the
-    /// right, as far along as it can reach. Returns the fish's middle, its turn, the fist, the hand's turn and how far the fist is from the middle.
+    /// Where the fish on the stick is drawn while it roasts: over coals raked to the near edge inside the ring (Campfire.Rake), low over them,
+    /// the flames behind it. The right fist closes round the stick where the arm reaches, and of those places the one that turns the stick most
+    /// across the view, so that as much of the flank is seen as a held stick allows. It lies on its side as the stick turns it, the flank the
+    /// heat has below (`left` of the stick's own roll, against the coals) drawn facing away and down, so that a turn brings the browned side up.
+    /// Returns the fish's middle, its turn, the fist, the hand's turn and how far the fist is from the middle.
     (Vector3 middle, Quaternion roll, Vector3 fist, Quaternion hand, float along) Broadside(Vector3 heatLeft, Vector3 heatAt, Quaternion stickHand, float fist)
     {
         var ahead = Vector3.ProjectOnPlane(fire.Coals - eye.position, Vector3.up);
         float toFire = ahead.magnitude;
         ahead = toFire > 1e-3f ? ahead / toFire : Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         var right = Vector3.Cross(Vector3.up, ahead);
-        // Over coals raked out on the near side (Campfire.Rake), held low over them and close enough to watch: the flames stand behind it.
-        var mid = eye.position + ahead * Mathf.Clamp(toFire - 0.75f, 0.55f, 0.8f) - right * 0.06f;
-        mid.y = fire.transform.position.y + 0.24f;
-        // How the stick's roll stands against the coals, in its own frame; drawn the same about the level stick, the coals below.
+        var mid = fire.transform.position - ahead * Mathf.Min(RakedFromMiddle, toFire * 0.5f) + Vector3.up * 0.26f;
+        var sight = (mid - eye.position).normalized;
+        // The fist: on the arm's reach round the shoulder, to the right, forward and down; the stick from it through the fish.
+        var shoulder = Hands.Shoulder(eye, 1);
+        float most = Hands.Grasp - 0.03f, flattest = 2;
+        var at = shoulder + (mid - shoulder).normalized * most;
+        for (int i = 0; i < 64; i++)
+        {
+            float a = (i % 8) / 7f, b = (i / 8) / 7f;
+            var f = shoulder + (ahead * Mathf.Lerp(0.05f, 1, a) + right * Mathf.Lerp(0, 0.9f, 1 - a) + Vector3.down * Mathf.Lerp(0.15f, 1, b)).normalized * most;
+            var d = mid - f;
+            float len = d.magnitude, across = Mathf.Abs(Vector3.Dot(d / Mathf.Max(len, 1e-4f), sight));
+            if (len > fist || len < 0.3f || f.y < mid.y - 0.05f) continue; // the fish is on the stick no further than that from the hand, and the hand above it
+            if (across < flattest) (flattest, at) = (across, f);
+        }
+        var tip = (mid - at).normalized;
+        // How the stick's roll stands against the coals, in its own frame; drawn the same about the drawn stick.
         var axis = stickHand * Vector3.forward;
         var coals = Vector3.ProjectOnPlane(fire.Coals - heatAt, axis);
         float turn = coals.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(coals, heatLeft, axis) : 0;
-        var tip = -right;
-        // The flank towards the coals is drawn facing away from the eye, so the other is seen whole; the eye looks down on it a little.
-        var leftDir = Quaternion.AngleAxis(turn, tip) * Vector3.ProjectOnPlane(mid - eye.position, tip).normalized;
-        var roll = Quaternion.LookRotation(right, Vector3.Cross(right, -leftDir));
-        // The hand as far along the stick as the arm reaches.
-        var shoulder = Hands.Shoulder(eye, 1);
-        float best = fist, nearest = float.MaxValue;
-        for (float t = fist; t >= 0.2f; t -= 0.02f)
-        {
-            float d = Vector3.Distance(mid + right * t, shoulder);
-            if (d <= Hands.Grasp + 0.05f) { best = t; break; }
-            if (d < nearest) (nearest, best) = (d, t);
-        }
-        return (mid, roll, mid + right * best, Quaternion.LookRotation(tip, Vector3.up), best);
+        // The flank towards the coals faces away from the eye and down, so the other is seen whole.
+        var away = Vector3.ProjectOnPlane(sight + Vector3.down * 0.3f, tip).normalized;
+        var leftDir = Quaternion.AngleAxis(turn, tip) * away;
+        var roll = Quaternion.LookRotation(-tip, Vector3.Cross(-tip, -leftDir));
+        return (mid, roll, at, Quaternion.LookRotation(tip, Vector3.up), Vector3.Distance(mid, at));
     }
+
+    /// How far from the middle of the fire the coals are raked for roasting: to the near edge, inside the ring (whose stones stand at 0.5 m).
+    public const float RakedFromMiddle = 0.24f;
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
     public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)

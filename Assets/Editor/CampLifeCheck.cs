@@ -134,7 +134,7 @@ public static class CampLifeCheck
         var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
         var top = new Vector3(block.center.x, block.max.y, block.center.z);
         Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
-        Play(0.1f); Film(0.8f, use: true); Look(top + Vector3.up * 0.34f); Play(0.5f); Film(0.8f, hold: true); Film(0.4f); Shot("chop-hit", 20, Settings.Now.fieldOfView); Film(1);
+        Play(0.1f); Film(0.8f, use: true); Look(top + Vector3.up * 0.34f); Play(1.1f); Film(0.8f, hold: true); Film(0.4f); Shot("chop-hit", 20, Settings.Now.fieldOfView); Film(1);
         Sheet("chop");
     }
 
@@ -333,7 +333,7 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
-    static Vector3 Nearest(Food food)
+    internal static Vector3 Nearest(Food food)
     {
         var forage = player.GetComponent<Forage>();
         for (int ring = 1; ring < 12; ring++)

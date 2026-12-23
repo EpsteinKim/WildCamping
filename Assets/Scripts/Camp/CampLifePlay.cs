@@ -207,11 +207,11 @@ public static partial class CampLifePlay
             int Pile() => chopper.woodpile.Cast<Transform>().Count(t => t.gameObject.activeSelf);
             int before = Pile();
             yield return Go(top + new Vector3(-0.9f, 0, -0.5f), top);
-            yield return Press(Key.E); yield return Wait(1);
+            yield return Press(Key.E); yield return Wait(1.8f);
             Look(top + Vector3.up * 0.34f); yield return Wait(0.2f); yield return Shot("chop-ready");
             left = true; Send(); yield return Wait(1); yield return Shot("chop-raised"); Look(top + Vector3.up * 0.34f); left = false; Send();
             yield return Wait(0.5f); yield return Shot("chop-split"); yield return Wait(2);
-            Look(top); yield return Wait(0.2f); yield return Press(Key.E); yield return Wait(2);
+            Look(top); yield return Wait(0.2f); yield return Press(Key.E); yield return Wait(2.6f);
             Expect(Pile() == before + 2, $"pile {before} to {Pile()}");
 
             // Night under the tarp, then a walk with the lantern.

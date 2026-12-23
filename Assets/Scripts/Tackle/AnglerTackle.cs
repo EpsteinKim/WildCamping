@@ -40,6 +40,8 @@ public partial class Angler
     Quaternion layTurn;
     /// The rod is on the rest and the hands are free.
     public bool Laid => layBlend > 0.5f;
+    /// It lies too many steps off for the hand to reach it: the buttons are not the rod's until one is back beside it.
+    bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
     /// How far it is on its way down to the rest, 0 to 1.
     public float Lowered => layBlend;
     bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling

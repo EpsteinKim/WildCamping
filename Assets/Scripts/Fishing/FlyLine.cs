@@ -77,7 +77,7 @@ public class FlyLine
         }
         for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + Vector3.down * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
         (haul, feed) = (0, 0);
-        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since) = (0, 0, 0, 0, 0, 0, 0, 9);
+        (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since, strokeTo, Reach) = (0, 0, 0, 0, 0, 0, 0, 9, float.NaN, 0);
         Back = Casting = false;
         Show(1);
     }
@@ -93,10 +93,10 @@ public class FlyLine
         {
             ahead += Step;
             since += Step;
-            // Stopped high for the loop, then lowered after it.
-            float rest = Back ? -72 : !Casting ? 0 : since < 0.75f ? -14 : 5;
-            swingSpeed += ((rest - Swing) * 230 - swingSpeed * 24) * Step;
-            Swing += swingSpeed * Step;
+            // As filmed (Tools/handoff/reference-rods.md, angles from level forward): the back stroke stops near 112 degrees and drifts on to
+            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it.
+            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -114) : !Casting ? 0 : since < 0.75f ? -14 : 5;
+            Stroke(rest);
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
             Advance(Step, pull);
@@ -106,6 +106,31 @@ public class FlyLine
         tip = rodTip(Swing, 1) - origin;
         Show(1 - (float)(ahead / Step));
     }
+
+    // The stroke: the hand speeds up all the way through it and stops dead, as a caster's does: u^5 (6 - 5u) covers two thirds of its angle
+    // in the last third and stops in the last sixth. The rod loads on the way and unloads into the line at the stop. Drifting and lowering after it are slow.
+    float strokeFrom, strokeTo = float.NaN, strokeAt, strokeFor, reachFrom, reachTo;
+    /// Where the casting hand is, 0 forward at rest to 1 up beside the ear and back. It goes early in the stroke and the rod turns late, so the
+    /// tip runs nearly level instead of round an arc (the straight line path of the cast).
+    public float Reach { get; private set; }
+    const float BackStroke = 0.35f, ForwardStroke = 0.35f, Lowering = 0.6f;
+
+    void Stroke(float rest)
+    {
+        if (rest != strokeTo)
+        {
+            bool drive = Back ? rest == -80 : Casting && rest == -14;
+            (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
+            (reachFrom, reachTo) = (Reach, Back ? 1 : 0);
+            strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 80, 0.5f, 1.2f) : Lowering;
+            driving = drive;
+        }
+        strokeAt += Step;
+        float u = Mathf.Clamp01(strokeAt / strokeFor), f = driving ? u * u * u * u * u * (6 - 5 * u) : Mathf.SmoothStep(0, 1, u);
+        Swing = Mathf.Lerp(strokeFrom, strokeTo, f);
+        Reach = Mathf.Lerp(reachFrom, reachTo, driving ? Mathf.SmoothStep(0, 1, u / 0.6f) : Mathf.SmoothStep(0, 1, u));
+    }
+    bool driving;
 
     public const float Lifted = 7.5f; const float Fed = 2.5f; // metres: the most that is lifted off the water in one go, and what is given after a fly that drifts away
 

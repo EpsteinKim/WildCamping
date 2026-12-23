@@ -10,6 +10,8 @@ public class Campfire : MonoBehaviour
     public Renderer[] bed, kindling;
     public ParticleSystem sparks, smoke;
     public Light glow;
+    /// Thrown on the near side of a fish held in the fire (Camper), from the flames and the coals round it.
+    public Light cook;
     public Texture3D grain;
 
     /// For sound. Crackle gives 0..1 every time the level moves.
@@ -83,6 +85,7 @@ public class Campfire : MonoBehaviour
         sun = RenderSettings.sun;
         if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         twig = kindling[0].transform.localScale;
+        Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         for (int i = 0; i < Laid; i++) Lay(null);
         Tick(0);
@@ -93,6 +96,9 @@ public class Campfire : MonoBehaviour
         if (!double.IsNaN(since)) CatchUp();
         Tick(Mathf.Min(Time.deltaTime, 0.1f));
     }
+
+    /// Candela the fire gives just now, flicker and all.
+    public float Lit { get; private set; }
 
     public bool Light()
     {
@@ -197,7 +203,8 @@ public class Campfire : MonoBehaviour
         float candela = Candela * (flames * flicker + coals * 0.12f);
         glow.enabled = candela > 2;
         glow.intensity = candela;
-        glow.colorTemperature = Mathf.Lerp(1600, 2350, flames);
+        glow.colorTemperature = Mathf.Lerp(1900, 2200, flames); // embers and flame
+        Lit = candela;
         glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Top + 0.22f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
@@ -217,9 +224,76 @@ public class Campfire : MonoBehaviour
         fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
 
         LightSmoke(candela);
+        if (cook)
+        {
+            bool showing = clock < showUntil && candela > 2;
+            if (cook.enabled != showing) cook.enabled = showing;
+            cook.intensity = candela * 0.3f; // against flames the eye is set for, or the food stays a dark shape before them
+            cook.transform.position = showAt;
+        }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
         if (Mathf.Abs(level - crackle) > 0.01f || level == 0 && crackle > 0) Crackle?.Invoke(crackle = level);
+    }
+
+    /// Sparks are points under 2 mm with a short streak only while fast, gone within half a second; as CampBuilder makes them, for older scenes too.
+    static void Points(ParticleSystem sparks)
+    {
+        if (!sparks) return;
+        var main = sparks.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.0015f, 0.002f);
+        var look = sparks.GetComponent<ParticleSystemRenderer>();
+        look.velocityScale = 0.006f;
+        look.lengthScale = 1;
+    }
+
+    float showUntil;
+    Vector3 showAt;
+
+    /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
+    public void Show(Vector3 thing, Vector3 eye)
+    {
+        showAt = thing + (eye - thing).normalized * 0.45f + Vector3.down * 0.1f;
+        showUntil = clock + 0.2f;
+    }
+
+    GameObject raked;
+    Renderer[] rakedLooks;
+
+    /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
+    /// None (null) takes them back into the fire.
+    public void Rake(Vector3? at, float fat, float dt)
+    {
+        if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
+        if (!raked)
+        {
+            if (bed.Length == 0) return;
+            var from = bed.Length == 1 ? bed[0].transform : bed[0].transform.parent;
+            raked = Instantiate(from.gameObject, from.parent);
+            raked.name = "raked coals";
+            // A flat bed two or three coals deep and 36 cm across, on scorched ground with grey ash round it.
+            var size = raked.GetComponentInChildren<Renderer>().bounds.size;
+            float wide = 0.36f / Mathf.Max(size.x, size.z, 1e-3f);
+            raked.transform.localScale = Vector3.Scale(raked.transform.localScale, new Vector3(wide, wide * 0.3f, wide));
+            rakedLooks = raked.GetComponentsInChildren<Renderer>();
+            if (transform.Find("ash") is { } ash)
+            {
+                var under = Instantiate(ash.gameObject, raked.transform);
+                under.transform.localScale = new Vector3(1 / wide, 1 / (wide * 0.3f), 1 / wide) * 0.55f;
+                under.transform.localPosition = Vector3.down * 0.004f / (wide * 0.3f);
+            }
+        }
+        if (!raked.activeSelf) raked.SetActive(true);
+        raked.transform.position = new Vector3(p.x, transform.position.y + 0.002f, p.z);
+        Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
+        // A drop of fat on the coals flares up for a moment.
+        if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)
+        {
+            var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
+            if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
+            sparks.Emit(new ParticleSystem.EmitParams { position = spot, velocity = Vector3.up * 0.5f, startSize = 0.0015f, startLifetime = 0.35f, applyShapeToPosition = false }, 2);
+        }
     }
 
     void Paint(Renderer[] looks, float burnt, float glowing, float seed, float loose = 0)

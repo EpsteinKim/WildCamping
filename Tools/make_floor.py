@@ -54,20 +54,6 @@ save('floor_d.png', np.dstack([colour, bare[..., 3]]), 'PNG'); facing[bare[..., 
 
 # ---------------------------------------------------------------- the pieces
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-class Piece:
-    def __init__(self): self.v, self.f, self.uv, self.n = [], [], [], []
-    def sheet(self, at, us, vs, uv, up=None):
-        """A grid: `at(s, t)` in space, `uv(s, t)` in the picture; `up` is the normal, or None for the surface's own."""
-        b = len(self.v)
-        for t in vs:
-            for s in us:
-                p = at(s, t); self.v.append(p); self.uv.append(uv(s, t)); e = .01; g = np.cross(at(s + e, t) - at(s - e, t), at(s, t + e) - at(s, t - e)); g = g / (np.linalg.norm(g) + 1e-9); g = g if g[2] >= 0 or up else -g; q = V(*up(s, t)) if up else g; self.n.append(q / np.linalg.norm(q))
-        w = len(us); self.f += [(b + j * w + i, b + j * w + i + 1, b + (j + 1) * w + i + 1, b + (j + 1) * w + i) for j in range(len(vs) - 1) for i in range(w - 1)]
-    def make(self, name, skin):
-        f = [q if np.dot(np.cross(self.v[q[1]] - self.v[q[0]], self.v[q[2]] - self.v[q[0]]), sum(self.n[i] for i in q)) >= 0 else q[::-1] for q in self.f]
-        m = bpy.data.meshes.new(name); m.from_pydata([tuple(p) for p in self.v], [], f); at = np.empty(len(m.loops), np.int32); m.loops.foreach_get('vertex_index', at); m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(self.uv, np.float32)[at].ravel()); m.materials.append(bpy.data.materials.get(skin) or bpy.data.materials.new(skin)); m.polygons.foreach_set('use_smooth', [True] * len(f)); m.update()
-        m.normals_split_custom_set_from_vertices([tuple(x) for x in self.n]); o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); return o
-line = lambda n: [i / n for i in range(n + 1)]
 def tile(name, inset=0.): x, y, w, h = TILES[name]; return lambda s, t: ((x + w * (inset + (1 - 2 * inset) * s)) / METRES, (y + h * (inset + (1 - 2 * inset) * t)) / METRES)
 def flat(name, high, steps, curl=.0, rim=.008):
     w, h = TILES[name][2:]; got = []
@@ -156,6 +142,5 @@ PIECES = {'foot_0': (foot(), 'floor'), 'litter_0': (scatter(flat('litter0', .02,
           'branch_0': (branch([(0, ((0, 0), .3))], (360, 150, 60)), 'floor'), 'branch_1': (branch([(1, ((0, 0), 0)), (2, ((.25, .1), 1.1))], (420, 180, 70)), 'floor'), 'seedling_0': (seedling(3, .8), 'seedling'), 'tuft_0': (tuft(), 'floor'), 'shrub_0': (shrub(4), 'shrub')}
 show = {}
 for name, (lods, skin) in PIECES.items():
-    obs = [p.make(f'{name}_LOD{i}', skin) for i, p in enumerate(lods)]; print('FLOOR', name, [sum(len(f) - 2 for f in p.f) for p in lods], [round(d, 2) for d in obs[0].dimensions]); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]
-    bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False); show[name] = obs
+    show[name] = export(name, lods, skin)
 print('FLOOR DONE')

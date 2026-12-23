@@ -113,6 +113,7 @@ public static class Forest
     {
         var blades = new[] { Soft("turf") };
         var fern = new[] { Soft("fern_02") };
+        fern[0].SetFloat("_Smoothness", 0); // any shine turned them mint in the sun
         fern[0].SetColor("_BaseColor", new Color(0.84f, 0.8f, 0.84f)); // the scan is a fern in full light; those of the wood shone on its dark floor
         return new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }

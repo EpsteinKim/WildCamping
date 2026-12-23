@@ -17,7 +17,7 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
-    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a cushion of moss, a low shrub.
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a cushion of moss, a low shrub, three ferns (small, middling, large).
     public const int Floor = 10;
     /// Metres above the lake where ferns begin: below, waves soak the shore (Ground.hlsl).
     public const float Dry = 0.6f;
@@ -188,6 +188,26 @@ public class GroundCover : MonoBehaviour
             low = Mathf.Min(low, y); high = Mathf.Max(high, y);
             lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
         }
+        bool Worn(float x, float z) // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
+        {
+            var foot = Vector2Int.FloorToInt(new Vector2(x, z) * 2);
+            for (int n = 0; n < 9; n++) if (bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * 2)) return true;
+            return false;
+        }
+        // Three to nine ferns of all ages, the large ones in the middle.
+        void Ferns(float x, float z)
+        {
+            int many = 3 + wild.Next(7);
+            float first = 360 * (float)wild.NextDouble();
+            for (int n = 0; n < many; n++)
+            {
+                float turn = first + n * 137.5f, far = 0.62f * Mathf.Sqrt(n) * (0.8f + 0.4f * (float)wild.NextDouble()), age = 1 - n / (many - 0.5f) + 0.3f * ((float)wild.NextDouble() - 0.5f);
+                var at = new Vector2(x, z) + far * new Vector2(Mathf.Cos(turn * Mathf.Deg2Rad), Mathf.Sin(turn * Mathf.Deg2Rad));
+                float u = (at.x - origin.x) / data.size.x, v = (at.y - origin.z) / data.size.z;
+                if (Worn(at.x, at.y) || data.GetInterpolatedHeight(u, v) + origin.y < Dry) continue;
+                Lay(age > 0.55f ? (n % 2 == 0 ? Floor + 11 : 3 + wild.Next(2)) : age > 0.25f ? Floor + 10 : Floor + 9, u, v, 360 * (float)wild.NextDouble(), Vector3.one * (0.75f + 0.45f * (float)wild.NextDouble()));
+            }
+        }
         for (int j = 0; j < across; j++)
             for (int i = 0; i < across; i++)
             {
@@ -210,15 +230,12 @@ public class GroundCover : MonoBehaviour
                 float dark = Dark(wx - 5000, wz - 5000);
                 if (dark > 0.05f)
                 {
-                    // Ferns and young firs stand together where the wood lets light in, and nearly none between.
+                    // Young firs stand together where the wood lets light in, and nearly none between. Ferns: below.
                     float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 5.1f + 50, wz / 5.1f) - 0.56f) * 7);
-                    if (kind is >= 0 and < Flowers && wild.NextDouble() < (kind < 3 ? 0.75f * dark : 1 - 0.9f * light)) kind = -1;
-                    else if (kind < 0 && wild.NextDouble() < 0.6f * light && paint[b, a, 0] + paint[b, a, 1] > 0.6f) (kind, size) = (pick < 0.5f ? 3 : 4, 0.35f + 0.95f * roll * roll);
+                    if (kind is >= 0 and < Flowers && (kind >= 3 || wild.NextDouble() < 0.75f * dark)) kind = -1;
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
-                    bool open = paint[b, a, 0] + paint[b, a, 1] >= 0.6f; // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
-                    var foot = Vector2Int.FloorToInt(new Vector2(wx - 5000, wz - 5000) * 2);
-                    for (int n = 0; n < 9; n++) open &= !bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * 2);
+                    bool open = paint[b, a, 0] + paint[b, a, 1] >= 0.6f && !Worn(wx - 5000, wz - 5000);
                     if (!open) { }
                     else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     // Cushions swell out of a carpet, long and low: round and high they lay there like bowls.
@@ -254,10 +271,17 @@ public class GroundCover : MonoBehaviour
             {
                 float round = Trunk[t.prototypeIndex] * t.widthScale;
                 Lay(Floor, t.position.x, t.position.z, t.rotation * Mathf.Rad2Deg, new Vector3(round, Mathf.Lerp(round, 0.6f, 0.4f), round) * 2);
+                // Ferns keep to the foot of one trunk in five.
+                float side = 6.283f * (float)wild.NextDouble();
+                if (t.prototypeIndex < 2 && wild.NextDouble() < 0.45f) Ferns(origin.x + t.position.x * data.size.x + 1.2f * Mathf.Cos(side), origin.z + t.position.z * data.size.z + 1.2f * Mathf.Sin(side));
             }
+        // And to hollows, where it stays damp.
+        float mx = (key.x + (float)wild.NextDouble()) * Cell, mz = (key.y + (float)wild.NextDouble()) * Cell, mu = (mx - origin.x) / data.size.x, mv = (mz - origin.z) / data.size.z, du = 3 / data.size.x, dv = 3 / data.size.z;
+        float sunk = (data.GetInterpolatedHeight(mu - du, mv) + data.GetInterpolatedHeight(mu + du, mv) + data.GetInterpolatedHeight(mu, mv - dv) + data.GetInterpolatedHeight(mu, mv + dv)) / 4 - data.GetInterpolatedHeight(mu, mv);
+        if (sunk > 0.12f && Dark(mx, mz) > 0.3f) Ferns(mx, mz);
         if (low > high) return null;
         var bounds = new Bounds();
-        bounds.SetMinMax(new Vector3(key.x * Cell - 1, low - 1, key.y * Cell - 1), new Vector3((key.x + 1) * Cell + 1, high + 1.5f, (key.y + 1) * Cell + 1));
+        bounds.SetMinMax(new Vector3(key.x * Cell - 3, low - 1, key.y * Cell - 3), new Vector3((key.x + 1) * Cell + 3, high + 1.5f, (key.y + 1) * Cell + 3));
         return new Patch { at = System.Array.ConvertAll(lists, l => l.ToArray()), bounds = bounds };
     }
 }

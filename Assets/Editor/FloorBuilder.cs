@@ -28,7 +28,8 @@ public static class FloorBuilder
         var shrub = Forest.Soft("shrub", "Assets/Art/Camp/bilberry");
         shrub.SetColor("_BaseColor", new Color(0.6f, 0.47f, 0.34f));
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
-            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("tuft_0", new[] { floor })).Append(Forest.Plant("shrub_0", new[] { shrub })).ToArray();
+            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("tuft_0", new[] { floor })).Append(Forest.Plant("shrub_0", new[] { shrub }))
+            .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))).ToArray(); // the picture of the two scanned ferns
         EditorUtility.SetDirty(cover);
     }
 

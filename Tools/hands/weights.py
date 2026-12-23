@@ -20,10 +20,13 @@ def bent(q):
 f_,h_=names.index('fore'),names.index('hand')
 v2=bent(v); t=ramp(v2[:,1],-.016,.026); W[:,f_]=0; r=W.sum(1); W[r<1e-6,h_]=1; W/=W.sum(1,keepdims=True); W*=(1-t)[:,None]; W[:,f_]=t
 W=smooth(W,4); k4=np.sort(W,1)[:,-4][:,None]; W[W<np.maximum(k4,.01)]=0; W/=W.sum(1,keepdims=True)
-slim=lambda q: q*np.stack([1-.2*ramp(q[:,1],.040,.062),np.ones(len(q)),1-.2*ramp(q[:,1],.040,.062)],1)  # what the cuff hides stays inside it
+slim=lambda q: q*np.stack([1-.15*ramp(q[:,1],.060,.110),np.ones(len(q)),1-.15*ramp(q[:,1],.060,.110)],1)  # what the cuff hides stays inside it
 v2=slim(v2)
-for o,q in ((hand,v2),(fine,slim(bent(co(fine))))): o.data.vertices.foreach_set('co',q.astype(np.float32).ravel()); o.data.update()
-polys=np.array([p.vertices[:] for p in hand.data.polygons]); G=game(v2); JG=game(J)
+G,JG=proportioned(game(v2),W,names,game(J)); f2=slim(bent(co(fine))); from mathutils.kdtree import KDTree; kd=KDTree(len(v2)); [kd.insert(c,i) for i,c in enumerate(v2.tolist())]; kd.balance(); go=back(G)-v2
+def carried(p): q=kd.find_n(p,4); w=np.array([1/(d+1e-5) for *_,d in q]); return (go[[i for _,i,_ in q]]*w[:,None]).sum(0)/w.sum()
+f2=f2+np.array([carried(p) for p in f2.tolist()]); v2=back(G)
+for o,q in ((hand,v2),(fine,f2)): o.data.vertices.foreach_set('co',q.astype(np.float32).ravel()); o.data.update()
+polys=np.array([p.vertices[:] for p in hand.data.polygons])
 np.savez(S+'/out/rig.npz',v=G,W=W,names=names,J=JG,polys=polys)
 R=Rig(S+'/out/rig.npz')
 # ---- shapes for each bent joint: linear skinning loses flesh there; the goal turns every point about the joint by its own share
@@ -56,7 +59,7 @@ for f,n in enumerate(F):
 share=W[:,names.index('fore')]
 for j,A in ((1,-80),(2,70)):
     x=np.array((1.,0,0)); Rf=axis(x,A); lin=G*(1-share)[:,None]+share[:,None]*(G@Rf.T); th=np.radians(A)*share; c,s_=np.cos(th)[:,None],np.sin(th)[:,None]; goal=G*c+np.cross(x,G)*s_+x*(G@x)[:,None]*(1-c)
-    near=np.exp(-(np.linalg.norm(G,axis=1)/.045)**2); goal=smooth(goal,16,.5,near); delta=goal-lin
+    near=np.exp(-(np.linalg.norm(G,axis=1)/.045)**2); goal=smooth(goal,50,.5,near); delta=goal-lin
     M=(1-share)[:,None,None]*np.eye(3)+share[:,None,None]*Rf; delta=np.linalg.solve(M,delta[...,None])[...,0]; delta[np.linalg.norm(delta,axis=1)<2e-5]=0; shapes[f'S_wrist_{j}']=delta; print('SHAPE wrist',j,round(float(np.linalg.norm(delta,axis=1).max())*1000,2),'mm')
 np.savez(S+'/out/rig.npz',v=G,W=W,names=names,J=JG,polys=polys,**shapes)
 bpy.ops.wm.save_as_mainfile(filepath=S+'/out/s2.blend')

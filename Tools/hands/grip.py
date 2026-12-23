@@ -9,14 +9,14 @@ N0=normals()
 class Part: pass
 parts={}
 for f,n in enumerate(F):
-    o=Part(); w=R.W[:,ix[n]]; i=np.flatnonzero(w.sum(1)>.3)[::3]; o.i=i; o.v=R.v[i]; o.w=np.concatenate([R.W[i][:,ix[n]],1-R.W[i][:,ix[n]].sum(1,keepdims=True)],1); o.seg=R.W[i][:,ix[n]].argmax(1); o.sh=[R.shapes.get(f'{n}_{j}') for j in (1,2,3)]; o.sh=[None if s is None else s[i] for s in o.sh]
+    o=Part(); w=R.W[:,ix[n]]; i=np.flatnonzero(w.sum(1)>.3)[::3]; o.i=i; o.v=R.v[i]; o.w=np.concatenate([R.W[i][:,ix[n]],1-R.W[i][:,ix[n]].sum(1,keepdims=True)],1); o.seg=R.W[i][:,ix[n]].argmax(1); o.sh=[R.shapes.get(f'{n}_{j}') for j in (1,2,3)]; o.sh=[None if s is None else s[i] for s in o.sh]; o.shut=R.shapes[f'{n}_0'][i] if f'{n}_0' in R.shapes else None
     o.pad=np.array([N0[k]@(-R.rest[n][s][:,1]) for k,s in zip(i,o.seg)])>.45; o.J=R.J[f]; o.L=[np.linalg.norm(o.J[k+1]-o.J[k]) for k in range(3)]; o.rest=R.rest[n]; parts[n]=o
-i=np.flatnonzero((R.W[:,H]>.55)&(N0[:,1]<-.3)&(R.v[:,2]<.1))[::3]; PALM=R.v[i]; ZONE=dict(heel=(PALM[:,0]>.004)&(PALM[:,2]<.05),pads=(PALM[:,2]>.056)&(PALM[:,0]<.012)); print('ZONE',{k:int(v.sum()) for k,v in ZONE.items()},flush=True)
+i=np.flatnonzero((R.W[:,H]>.55)&(N0[:,1]<-.3)&(R.v[:,2]<.1))[::3]; PALM=R.v[i]; SHUT=PALM+sum(d[i] for k,d in R.shapes.items() if k.endswith('_0')); ZONE=dict(heel=(PALM[:,0]>.004)&(PALM[:,2]<.05),pads=(PALM[:,2]>.056)&(PALM[:,0]<.012)); print('ZONE',{k:int(v.sum()) for k,v in ZONE.items()},flush=True)
 def aimed(n,splay):
     a=np.array(AIM[n],float); t=math.radians(splay); return np.array((a[0]*math.cos(t)+a[2]*math.sin(t),a[1],a[2]*math.cos(t)-a[0]*math.sin(t)))
 def thumbaim(a,e): return np.array((-math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e)))
 def finger(n,aim,b,roll=0):
-    o=parts[n]; v=o.v
+    o=parts[n]; v=o.v if o.shut is None else o.v+o.shut*shut(n,b)
     for j in range(3):
         if o.sh[j] is not None: v=v+o.sh[j]*(min(max(b[j]/FULL[j],0),1.1)**2)
     T=look(aim,UP(n))@axis((0,0,1),roll); at=o.J[0]; r=o.w[:,3:]*v; pts=[at]
@@ -35,10 +35,10 @@ class Grip:
         a=unit((-1,x[5],x[0])); ro=math.radians(x[4]); T=look((0,0,1),(math.cos(ro),math.sin(ro),0))@look(a,(0,1,0)).T
         return T,np.array((0,0,s.at))-T@(np.array((0,-.026-float(s.radius(np.array([s.at]))[0])-x[2],x[1]))+a*x[3])
     def body(s,x):
-        T,W=s.place(x); p=PALM@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+4*np.clip(-d-SOFT,0,1).sum()
+        T,W=s.place(x); p=SHUT@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+4*np.clip(-d-SOFT,0,1).sum()
         for k,w in dict(heel=110,pads=20 if s.close else 60).items(): q=np.sort(d[ZONE[k]]); c+=w*abs(q[:8].mean()+PRESS)+.35*w*np.clip(q[:len(q)//3].mean(),0,.03)
         c+=sum(500*np.clip(-q(p)-.0005,0,1).max() for q in s.solids)
-        k=6 if s.close else 1; return c+((x[0]-s.slope)/.2)**2*.3*k+((x[1]-(.05 if getattr(s,'up',0) else .056 if s.close else .06))/(.004 if s.close else .015))**2*.05*(6 if s.close else 1)+((x[5]-.3)/.3)**2*.05+(np.clip(abs(x[3])-.012,0,1)/.003)**2*(s.close>0)+(np.clip(s.roll[0]-x[4],0,90)/12)**2*.3*k+(np.clip(x[4]-s.roll[1],0,90)/12)**2*.3*k
+        k=6 if s.close else 1; return c+((x[0]-s.slope)/.2)**2*.3*k+((x[1]-(.05 if getattr(s,'up',0) else .063 if s.close else .06))/(.004 if s.close else .015))**2*.05*(6 if s.close else 1)+((x[5]-.3)/.3)**2*.05+(np.clip(abs(x[3])-.012,0,1)/.003)**2*(s.close>0)+(np.clip(s.roll[0]-x[4],0,90)/12)**2*.3*k+(np.clip(x[4]-s.roll[1],0,90)/12)**2*.3*k
     def part(s,n,y,TW,full=False):
         T,W=TW; o=parts[n]
         if n=='thumb': aim=thumbaim(y[0],y[1]); b=y[2:5]

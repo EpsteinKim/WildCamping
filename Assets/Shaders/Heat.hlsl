@@ -78,7 +78,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float glows = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.texCoord0.xy).b;
         heat = _Burn.y * breath * glows;
         // While something roasts over them they carry the light: brighter, and breathing slowly (fish; _Held as in Flame.shader).
-        if (_Held.w > 0) heat = _Burn.y * (0.75 + 0.5 * Grain(q * 0.8 + float3(0, _FireTime * 0.03, 0))) * 2.2 * glows;
+        if (_Held.w > 0) heat = _Burn.y * (0.75 + 0.5 * Grain(q * 0.8 + float3(0, _FireTime * 0.03, 0))) * 1.4 * glows;
         surfaceData.baseColor *= 1 - 0.5 * saturate(heat * 2); // no ash lies where it is red hot
     }
     else

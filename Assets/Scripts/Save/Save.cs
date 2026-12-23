@@ -60,13 +60,17 @@ public static class Save
     /// Begins anew. The old save is put aside as save-previous.json, not deleted.
     public static void Restart()
     {
-        string old = File.Exists(Slot) ? Slot : Slot + ".bak";
-        if (File.Exists(old))
+        string old = File.Exists(Slot) ? Slot : Slot + ".bak", previous = Path.Combine(Folder, "save-previous.json");
+        try
         {
-            File.Copy(old, Path.Combine(Folder, "save-previous.json"), true);
-            File.Delete(Slot);
-            File.Delete(Slot + ".bak");
+            if (File.Exists(old))
+            {
+                File.Delete(previous);
+                File.Move(old, previous); // a copy would need room on a full disk
+                File.Delete(Slot + ".bak");
+            }
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); } // the journey begins all the same
         kept = new();
         Open = true;
         foreach (var name in owners.Keys.ToArray()) Hand(name);

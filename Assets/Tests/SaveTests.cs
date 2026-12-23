@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 public class SaveTests
 {
@@ -124,6 +125,18 @@ public class SaveTests
         Forget();
         Assert.That(Save.Continue());
         Assert.That(caught[0].kg, Is.EqualTo(3));
+    }
+
+    /// The disk is full, or something stands in the way of the copy: the new journey begins all the same, and the old one is still there.
+    [Test]
+    public void ANewJourneyBeginsEvenWhenTheOldOneCannotBePutAside()
+    {
+        Play(1);
+        Directory.CreateDirectory(Path.Combine(folder, "save-previous.json", "in the way"));
+        LogAssert.ignoreFailingMessages = true;
+        Assert.DoesNotThrow(Save.Restart);
+        Assert.That(Save.Open && caught.Count == 0);
+        Assert.That(File.ReadAllText(Slot), Does.Contain("test-fish"));
     }
 
     [Test]

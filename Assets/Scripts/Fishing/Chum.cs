@@ -20,6 +20,9 @@ public static class Chum
 
     public static int Count => patches.Count;
 
+    /// Taking up a journey, or beginning one, finds clean water: it goes by the save's path as Pressure and Hint do, though nothing of it is kept.
+    public static void Register() => Save.Part("chum", () => false, _ => Clear());
+
     /// A handful lands at `at` (the world) at the game's `clock`.
     public static void Throw(Vector3 at, double clock, float amount = 1) => patches.Add(new Patch { at = new Vector2(at.x, at.z), from = clock, amount = amount });
 
@@ -29,7 +32,7 @@ public static class Chum
         for (int i = patches.Count - 1; i >= 0; i--)
         {
             var p = patches[i];
-            if (clock - p.from > Gone) { patches.RemoveAt(i); continue; }
+            if (clock - p.from > Gone || clock < p.from) { patches.RemoveAt(i); continue; } // from a later clock: a journey left behind
             p.at += flow(p.at) * dt;
             patches[i] = p;
         }
@@ -63,7 +66,7 @@ public static class Chum
         return f;
     }
 
-    /// Times how soon fish come to a bait at `at`: 1 where none lies, up to Most in a good cloud, under 1 (to about 0.7) where they are fed full.
+    /// Times how soon fish come to a bait at `at`: 1 where none lies, up to Most in a good cloud, under 1 (down to a half) where they are fed full.
     public static float Factor(Vector3 at, double clock)
     {
         if (patches.Count == 0) return 1;

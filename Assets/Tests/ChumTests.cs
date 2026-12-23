@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -52,5 +54,41 @@ public class ChumTests
         Assert.That(Chum.Factor(Here + new Vector3(12, 0, 0), 10.3), Is.GreaterThan(Chum.Factor(Here, 10.3)), "carried downstream");
         Chum.Drift(0.1f, 15, _ => Vector2.zero);
         Assert.That(Chum.Count, Is.Zero, "gone after four hours");
+    }
+
+    [Test]
+    public void ALaterPatchFromAJourneyLeftBehindIsDropped()
+    {
+        Chum.Throw(Here, 30);
+        Assert.That(Chum.Factor(Here, 12), Is.EqualTo(1).Within(1e-5f), "not yet thrown at this clock");
+        Chum.Drift(0.1f, 12, _ => Vector2.zero);
+        Assert.That(Chum.Count, Is.Zero, "dropped, so it does not wake when the clock gets to 30");
+        Assert.That(Chum.Factor(Here, 30.3), Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void TakingUpOrBeginningAJourneyFindsCleanWater()
+    {
+        string folder = Save.Folder = Path.Combine(Path.GetTempPath(), "wildcamping-test-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            Save.Close();
+            Chum.Register();
+            Chum.Throw(Here, 10);
+            Save.Restart();
+            Assert.That(Chum.Count, Is.Zero, "a new journey");
+            Chum.Throw(Here, 10);
+            Assert.That(Save.Write());
+            Chum.Throw(Here, 11);
+            Assert.That(Save.Continue());
+            Assert.That(Chum.Count, Is.Zero, "the save taken up again");
+        }
+        finally
+        {
+            Save.Close();
+            Save.Folder = null;
+            Directory.Delete(folder, true);
+        }
     }
 }

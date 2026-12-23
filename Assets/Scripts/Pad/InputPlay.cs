@@ -529,10 +529,11 @@ public static class InputPlay
             Look(water);
             yield return Wait(0.3f);
             yield return Press(Key.F);
-            Expect(Chum.Count == 1 && pouch.Count(Food.Worm) == worms - 1, $"F throws a handful: {Chum.Count} in the water, worms {worms} to {pouch.Count(Food.Worm)}");
-            yield return Wait(0.3f);
+            yield return Press(Key.F); // while the hand is still out: let go by
+            Expect(Chum.Count == 0, "nothing in the water before the bits come down");
+            yield return Wait(1.6f);
+            Expect(Chum.Count is >= 2 and <= 5 && pouch.Count(Food.Worm) == worms - 1, $"F throws one handful: {Chum.Count} bits in the water, worms {worms} to {pouch.Count(Food.Worm)}");
             yield return Shot("1-thrown");
-            yield return Press(Key.F);
             yield return Press(Key.Tab);
             Expect(!pouch.Open, "Tab folds it");
             // The float cast onto it: held a second, let go.

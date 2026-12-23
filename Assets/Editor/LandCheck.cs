@@ -151,6 +151,17 @@ public static class LandCheck
         See("wall", Land.North, 0, -100, 200, 1560, 1700); See("wall's north", Land.North, 0, -200, 100, 1800, 1960); See("summit", Land.North, 0, -140, -80, 1780, 1850); See("tarn", Land.North, 0, -480, -240, 1700, 1930); See("foot", Land.North, 0, 0, 80, 1440, 1520);
         See("hut", Land.North, 0, 150, 210, 1225, 1285); See("pond", Land.North, 0, 440, 560, 1430, 1520); See("pass", Land.Gap, 0, 960, 1010, 1040, 1120); See("brook", Land.Stream, 0, 740, 980, -740, -490); See("falls", Land.Stream, 0, 980, 1060, -850, -760); See("spring", Land.Warm, Land.WarmLift, 1002, 1038, -1184, -1148);
         See("shore", Vector2.zero, 0, 960, 1090, -40, 400);
+        for (int z = 1980; z >= 1460; z -= 20)
+        {
+            log.Write($"{z} ");
+            for (int x = -290; x <= 230; x += 20)
+            {
+                float most = 0;
+                for (int b = 0; b < 20; b++) for (int a = 0; a < 20; a++) most = Mathf.Max(most, Mathf.Abs(now[z + b + half - 440, x + a + half + 440] - was[z + b + half, x + a + half]) * Landscape.Height);
+                log.Write($" {most,5:0.0}");
+            }
+            log.WriteLine();
+        }
         File.WriteAllText("Logs/land/compare.txt", log.ToString());
         Debug.Log("LAND COMPARED\n" + log);
     }
@@ -196,6 +207,7 @@ public static class LandCheck
                 "mouth" => (At(brook[^12], 1.65f), At(Brook.Mouth, 0), 65),
                 "bay" => (At(new Vector2(1013, 394), 1.65f), new Vector3(975, 2, 345), 65),
                 "boat" => (At(camp, 1.65f), GameObject.Find("Boat").transform.position, 65),
+                "tarn" => (At(TarnBuilder.Camp, 1.65f), new Vector3(Tarn.Centre.x, Tarn.Level + 6, Tarn.Centre.y), 75),
                 "falls" => (At(Brook.Place(9.5f, 26), 1.8f), At(Brook.Place(0, 4), 12), 70),
                 "spring" => (At(Basins.Place(-9, -9), 2.4f), At(Basins.Centre, 0.3f), 65),
                 "mountains" => (At(camp, 1.65f), At(Sites.Summit, -300), 70),

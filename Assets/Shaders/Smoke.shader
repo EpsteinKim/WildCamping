@@ -56,12 +56,14 @@ Shader "WildCamping/Smoke"
                 float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3);
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)
-                UNITY_BRANCH if (overPot > 0)
+                // Steam and breath (white, a touch blue: Pot, Flask, Warmth) take the torn look anywhere, not only over the pot: a cup's steam drifted off as balls.
+                float steamy = max(overPot, saturate((i.colour.b - i.colour.r) * 40) * step(0.85, i.colour.r));
+                UNITY_BRANCH if (steamy > 0)
                 {
                     float3 w = (p - float3(0, _FireTime * 0.3, 0)) * float3(2.6, 0.9, 2.6);
                     float wisp = Grain(w) * 0.7 + Grain(w * 2.1 + 1.7) * 0.3;
-                    float steam = saturate((wisp - 0.6 + round * 0.4) * 1.6) * round * (1 - smoothstep(0.2, 0.65, pot.y));
-                    a = lerp(a, steam, overPot);
+                    float steam = saturate((wisp - 0.6 + round * 0.4) * 1.6) * round * (overPot > 0 ? 1 - smoothstep(0.2, 0.65, pot.y) : 1);
+                    a = lerp(a, steam, steamy);
                 }
                 a *= i.colour.a;
                 a *= saturate(behind * 2.5) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye

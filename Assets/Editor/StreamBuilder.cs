@@ -731,6 +731,13 @@ public static class StreamBuilder
             Stone(Brook.Place(local.x, local.y), far < 1.15f ? R(0.2f, 0.75f) : R(0.3f, 1.6f), Brook.Floor);
         }
 
+        // And along the foot of the ledge, under its rim, clear of the falling water and of the way up at either end.
+        for (int i = 0; i < 18; i++)
+        {
+            float right = Mathf.Lerp(2.7f, 7.6f, (float)bits.NextDouble()) * (i % 2 * 2 - 1);
+            Stone(Brook.Place(right, Brook.WallAt(right) + 1.9f + 1.1f * (float)bits.NextDouble()), 0.5f + 0.7f * (float)bits.NextDouble(), Brook.Floor, 0.2f, 0.1f + 0.5f * (float)bits.NextDouble());
+        }
+
         // Pieces of 30 metres, each one mesh for each picture.
         int n = 0;
         foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 30), Mathf.FloorToInt(s.spot.y / 30))))
@@ -948,9 +955,12 @@ public static class StreamBuilder
             return Mathf.Lerp(Out(i), Out(i + 1), Ease(0.82f, 1, f));
         }
         // Along some of the beds the soft rock has gone and left a dark cleft.
-        float cleft = y / 2.3f, depth = Mathf.Repeat(Mathf.Sin(Mathf.Floor(cleft + 0.5f) * 78.2f) * 43758.5453f, 1), near = Mathf.Abs(Mathf.Repeat(cleft + 0.5f, 1) - 0.5f) * 2.3f;
-        sum -= Ease(0.55f, 0.1f, near) * Ease(0.35f, 0.8f, depth) * 0.9f * Ease(0.35f, 0.6f, Noise(right / 5, depth * 40));
-        return sum + (Bed(2.3f, 1) - 0.5f) * 0.8f + Scanned(right, at.y) * 1.5f;
+        float cleft = (y + (Noise(right / 7, y / 5 + 20) - 0.5f) * 5) / 3.1f, depth = Mathf.Repeat(Mathf.Sin(Mathf.Floor(cleft + 0.5f) * 78.2f) * 43758.5453f, 1), near = Mathf.Abs(Mathf.Repeat(cleft + 0.5f, 1) - 0.5f) * 2.3f;
+        sum -= Ease(0.55f, 0.1f, near) * Ease(0.35f, 0.8f, depth) * 0.6f * Ease(0.45f, 0.65f, Noise(right / 4, depth * 40));
+        // And upright joints, that end at a bed.
+        float joint = right / 3.7f + 0.5f * Noise(right / 3, y / 4), which = Mathf.Repeat(Mathf.Sin(Mathf.Floor(joint + 0.5f) * 45.1f + Mathf.Floor(y / 4.3f) * 17.7f) * 43758.5453f, 1);
+        sum -= Ease(0.4f, 0.05f, Mathf.Abs(Mathf.Repeat(joint + 0.5f, 1) - 0.5f) * 3.7f) * Ease(0.45f, 0.7f, which) * 0.7f;
+        return sum + (Bed(2.3f, 1) - 0.5f) * 0.3f + Scanned(right, at.y) * 1.8f;
     }
 
     // ---------------------------------------------------------------- the fall

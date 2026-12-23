@@ -140,7 +140,7 @@ public static class ClimbBuilder
             var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(13)}_look.prefab");
             var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, parent);
             var at = foot + right * side + uphill * into;
-            at.y = ground.SampleHeight(at) + ground.transform.position.y;
+            at.y = ground.SampleHeight(at) + ground.transform.position.y - 0.22f * size; // a third of it in the ground
             stone.transform.SetPositionAndRotation(at, Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8)));
             stone.transform.localScale = Vector3.one * size;
         }

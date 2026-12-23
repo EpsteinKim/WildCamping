@@ -168,4 +168,4 @@ def atlas(kind, bm, uv, box):
     save(normal, f'{out}/fillet_{kind}_atlas_n.png', True)
 
 fillet('trout', 0.24, 0.80)
-fillet('crucian', 0.30, 0.78)
+fillet('crucian', 0.30, 0.72)  # behind the anal fin: further back a grey notch of its base was left

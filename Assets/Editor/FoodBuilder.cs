@@ -154,11 +154,13 @@ public static class FoodBuilder
     /// towards the back and the belly (a W), and they lie closer towards the tail. `own` is a shade of its own for the band the point lies in.
     static float Seam(float u, float v, out float own, float sharp = 1)
     {
+        // A W across the side: forward at the side line, back halfway to the back and to the belly, forward again at the edges; close together.
         float w = Mathf.Abs(v + 0.05f);
-        float a = u * 8 + 1.6f * u * u + w * 3.2f - 1.6f * Mathf.Pow(w, 2.2f) + 0.45f * Noise(u * 3, 0.5f) + 0.2f * Noise(u * 7, v * 2), row = Mathf.Floor(a);
+        float a = u * 15 + 3 * u * u + 2.4f * (1 - Mathf.Abs(1 - 2 * Mathf.Min(w, 1))) + 0.6f * Noise(u * 3, 0.5f) + 0.3f * Noise(u * 7, v * 2), row = Mathf.Floor(a);
         own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
         // A thin white line of fat between the bands, not an even ridge.
-        return Mathf.Pow(Mathf.Abs(Mathf.Repeat(a, 1) - 0.5f) * 2, Mathf.Lerp(22, 36, own) * sharp) * (0.7f + 0.5f * own) * (0.65f + 0.7f * Mathf.PerlinNoise(u * 9 + 3, v * 5 + 7));
+        // Thin, uneven, and fading out towards the belly, where the flesh is thin and the lines lie under it.
+        return Mathf.Pow(Mathf.Abs(Mathf.Repeat(a, 1) - 0.5f) * 2, Mathf.Lerp(40, 70, own) * sharp) * (0.45f + 0.5f * own) * (0.4f + 0.9f * Mathf.PerlinNoise(u * 9 + 3, v * 5 + 7)) * Ease(-1, -0.25f, v);
     }
 
     /// One side of a fish without its bones: thick along the back, thin at the belly, narrow to the tail. The flesh looks to -x, the skin to +x, the head end is at +z. `left` is the share that is not eaten yet.
@@ -285,7 +287,7 @@ public static class FoodBuilder
         {
             float seam = Seam(u, v, out float own), fibre = Noise(s * 46 + Mathf.Abs(v) * 9, v * 34);
             Color meat = white ? new Color(0.80f, 0.735f, 0.645f) : new Color(0.80f, 0.42f, 0.285f), line = white ? new Color(0.93f, 0.895f, 0.84f) : new Color(0.90f, 0.66f, 0.54f), dark = white ? new Color(0.60f, 0.42f, 0.345f) : new Color(0.60f, 0.25f, 0.17f);
-            c = Color.Lerp(meat, line, seam * 0.8f + 0.3f * Ease(-0.35f, -0.95f, v));
+            c = Color.Lerp(meat, line, seam * 0.55f + 0.3f * Ease(-0.35f, -0.95f, v));
             c *= 0.93f + 0.12f * own; // each band a shade of its own
             // The dark muscle under the side line.
             c = Color.Lerp(c, dark, 0.5f * Mathf.Exp(-Mathf.Pow((v + 0.05f + 0.03f * soft) / 0.055f, 2)) * Ease(1, 0.2f, u * 0.8f));

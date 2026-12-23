@@ -48,13 +48,22 @@ Shader "WildCamping/Smoke"
                 if (_Spark > 0) return float4(Glow(i.colour.r) * Shown(60000) * round * i.colour.a * saturate(behind * 50), 0);
 
                 float3 p = GetAbsolutePositionWS(i.world);
-                // Over a hung pot: its steam, clear of the wood (the fire's light stands just under the pot). Finer wisps there, and thinner gaps:
-                // a column a hand wide sat in one hollow of the coarse noise and was not seen at all.
+                // Over a hung pot: its steam, clear of the wood (the fire's light stands just under the pot).
                 float3 pot = p - _HungPot.xyz;
                 float overPot = _HungPot.w > 0 ? smoothstep(_HungPot.w + 0.15, _HungPot.w + 0.05, length(pot.xz)) * smoothstep(0.03, 0.08, pot.y) : 0;
-                float3 q = p * lerp(0.55, 1.8, overPot) - float3(0, _FireTime * 0.22, 0);
+                float3 q = p * 0.55 - float3(0, _FireTime * 0.22, 0);
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
-                float a = round * round * saturate((puff - lerp(0.42, 0.32, overPot) + round * lerp(0.25, 0.12, overPot)) * 3) * i.colour.a;
+                float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3);
+                // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
+                // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)
+                UNITY_BRANCH if (overPot > 0)
+                {
+                    float3 w = (p - float3(0, _FireTime * 0.3, 0)) * float3(2.6, 0.9, 2.6);
+                    float wisp = Grain(w) * 0.7 + Grain(w * 2.1 + 1.7) * 0.3;
+                    float steam = saturate((wisp - 0.6 + round * 0.4) * 1.6) * round * (1 - smoothstep(0.2, 0.65, pot.y));
+                    a = lerp(a, steam, overPot);
+                }
+                a *= i.colour.a;
                 a *= saturate(behind * 2.5) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;

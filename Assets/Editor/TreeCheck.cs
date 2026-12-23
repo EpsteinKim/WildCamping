@@ -93,7 +93,7 @@ public static class TreeCheck
                 MirrorBuilder.Fresh();
                 cam.Render();
                 if (failed) throw new System.Exception("not drawn: " + w[0]);
-                if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+                if (i % 10 == 5) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
             }
             Shot(w[0], 1);
         }

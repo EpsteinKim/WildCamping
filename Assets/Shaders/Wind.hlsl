@@ -106,6 +106,14 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
     builtinData.bakeDiffuseLighting *= 2;
+    // Moss climbs out of the litter, higher on some sides, first in the cracks. Far cards come here too, and the pixel does not know their keyword: only bark keeps the thickness of 1.
+    if (_Thickness > 0.9)
+    {
+        float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
+        float side = atan2(up.z, up.x), climbs = 0.3 + 0.16 * sin(side * 2 + up.y * 3) + 0.1 * sin(side * 5 + 2);
+        float moss = saturate((climbs - up.y) * 4) * saturate(1.3 - 6 * Luminance(surfaceData.baseColor));
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
+    }
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif

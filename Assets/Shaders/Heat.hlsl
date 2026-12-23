@@ -107,7 +107,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Wood scorches brown, then chars black from its edges on, and the char splits into blocks along the grain (z). Laid on from the side the face looks to.
         float3 to = abs(side), u = to.x > to.y && to.x > to.z ? float3(0, 1, 0) : float3(1, 0, 0), v = to.z > max(to.x, to.y) ? float3(0, 1, 0) : float3(0, 0, 1);
         float2x3 lay = float2x3(u, v);
-        float4 split = SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, mul(lay, q) * 5, mul(lay, ddx(p)) * 5, mul(lay, ddy(p)) * 5);
+        float4 split = SAMPLE_TEXTURE2D_GRAD(_Char, sampler_Char, mul(lay, q) * float2(6.25, 2.78), mul(lay, ddx(p)) * float2(6.25, 2.78), mul(lay, ddy(p)) * float2(6.25, 2.78));
         split.x *= to.z > max(to.x, to.y) ? 0.35 : 1; // a sawn end stays whole, with the cracks of its own picture
         float broad = Grain(q * 1.3), gone = _Burn.x * 2.6 - broad * 0.9 - fine * 0.25;
         float black = smoothstep(0, 0.22, gone), scorched = smoothstep(-0.22, 0.06, gone) * step(0.001, _Burn.x);

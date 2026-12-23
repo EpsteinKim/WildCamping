@@ -13,8 +13,9 @@ def inner(h):
     return 0.0645 * math.sqrt(max(h - 0.004, 0) / 0.056)
 
 # (radius, height, inside?) from the middle of the foot, out and up the outside, over the rim, down the inside to its middle.
-profile = [(0.0, 0.0035, 0), (0.026, 0.0035, 0), (0.028, 0.0, 0), (0.033, 0.0, 0), (0.035, 0.004, 0)]
-profile += [(inner(h) + 0.0045 + 0.004 * (1 - h / 0.06) ** 2 + (0.006 if h < 0.012 else 0) * (1 - h / 0.012), h, 0) for h in np.linspace(0.008, 0.057, 9)]
+# A low foot (2 mm) and a round belly: the wall swells out between foot and rim as a wooden bowl's does (a straight cone read as a rice bowl).
+profile = [(0.0, 0.0018, 0), (0.026, 0.0018, 0), (0.028, 0.0, 0), (0.033, 0.0, 0), (0.035, 0.002, 0)]
+profile += [(inner(h) + 0.0045 + 0.005 * (1 - h / 0.06) ** 2 + 0.0055 * math.sin(math.pi * min(h / 0.06, 1)) ** 1.5 + (0.006 if h < 0.01 else 0) * (1 - h / 0.01), h, 0) for h in np.linspace(0.005, 0.057, 11)]
 profile += [(inner(0.06) + 0.0042, 0.0598, 0), (inner(0.06) + 0.0022, 0.0606, 0), (inner(0.06) + 0.0002, 0.0598, 1)]
 profile += [(inner(h), h, 1) for h in np.linspace(0.056, 0.0075, 9)] + [(0.0, 0.007, 1)]
 
@@ -49,7 +50,9 @@ def turned(sides, name):
             # Projected as the plank lay: from above (floor, rim, foot) the grain runs across x; on the walls facing +-y it lies along them, on the
             # walls facing +-x they cut across it and its lines stand upright, as end grain shows.
             uu, vv = (x, y) if abs(n.z) > 0.7 else (x, z - 0.03) if abs(n.y) >= abs(n.x) else (y, z - 0.03)
-            l[uv].uv = (0.5 * ins + 0.5 * min(max(uu / WIDE + 0.5, 0), 1), min(max(vv / WIDE + 0.5, 0), 1))
+            # Four parts of the picture: the outside, the inside (soaked with soup), the end grain on the two sides, the worn rim.
+            part = 3 if z > 0.0585 else 2 if abs(n.z) <= 0.7 and abs(n.x) > abs(n.y) else ins
+            l[uv].uv = (0.25 * part + 0.25 * min(max(uu / WIDE + 0.5, 0.01), 0.99), min(max(vv / WIDE + 0.5, 0), 1))
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for e in bm.edges: e.smooth = e.calc_face_angle(0) < 0.9
@@ -86,11 +89,17 @@ wood = part(picture(f'{src}/white_maple_veneer_diff_1k.jpg'), S); bump = part(pi
 wood[..., :3] *= np.array([0.97, 0.92, 0.84], np.float32)  # birch is a touch warmer than white maple
 yy, xx = np.mgrid[0:S, 0:S] / S - 0.5
 stain = np.exp(-(xx ** 2 + yy ** 2) / 0.06)[..., None]  # soup has soaked into the floor of it
+# The grain half as strong again as the veneer's, so that it is seen from the eye a metre off.
+mean = wood[..., :3].mean(axis=(0, 1)); wood[..., :3] = np.clip(mean + (wood[..., :3] - mean) * 1.5, 0, 1)
 within = wood.copy(); within[..., :3] *= (0.86 - 0.12 * stain) * np.array([1, 0.96, 0.9], np.float32)
-colour = np.concatenate([wood, within], axis=1); colour[..., 3] = 1
-normal = np.concatenate([bump, bump], axis=1); normal[..., 3] = 1
-mask = np.ones((S, 2 * S, 4), np.float32); mask[..., 0] = 0; mask[..., 2] = 0
-r = np.concatenate([rough, rough], axis=1)[..., 0]
+# End grain: the same lines, darker (it drinks oil and dirt) and denser.
+ends = wood[:, ::2].repeat(2, axis=1).copy(); ends[..., :3] *= np.array([0.78, 0.72, 0.64], np.float32)
+# The rim, handled and wiped: darker, a little greyed.
+rim = wood.copy(); rim[..., :3] = rim[..., :3] * np.array([0.8, 0.75, 0.68], np.float32) + 0.02
+colour = np.concatenate([wood, within, ends, rim], axis=1); colour[..., 3] = 1
+normal = np.concatenate([bump, bump, bump, bump], axis=1); normal[..., 3] = 1
+mask = np.ones((S, 4 * S, 4), np.float32); mask[..., 0] = 0; mask[..., 2] = 0
+r = np.concatenate([rough, rough, rough, rough], axis=1)[..., 0]
 mask[..., 3] = (1 - r) * 0.6  # oiled, matt: the smoothness the varnished burl had was its glass look
 save(colour, 'bowl_d.jpg', 'colour'); save(normal, 'bowl_n.jpg', 'normal'); save(mask, 'bowl_m.png', 'mask')
 print('BOWL PICTURES', colour.shape)

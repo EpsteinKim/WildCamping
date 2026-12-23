@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 /// Pictures of the tackle without play mode, at 1440p, in a new folder Logs/tackle-edit/NN-<name>. The scene is not saved.
 /// Tools/unity.sh TackleCheck.Baiting "TACKLE SEEN", and the same with Line, Finds, Boat and Rises: at most five pictures a run.
-public static class TackleCheck
+public static partial class TackleCheck
 {
     static Camera cam;
     static RenderTexture rt;

@@ -6,7 +6,7 @@ Without tex the density is not checked, and is said to be so. Ends with 1 if any
 import sys, os
 try: import bpy
 except ImportError:
-    os.execvp('blender', ['blender', '--factory-startup', '-b', '-P', os.path.abspath(__file__), '--'] + sys.argv[1:])
+    gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blender.sh'); os.execv(gate, [gate, '--factory-startup', '-b', '-P', os.path.abspath(__file__), '--'] + sys.argv[1:])
 import bmesh, re, math, tempfile, random
 from collections import defaultdict
 from mathutils import Vector

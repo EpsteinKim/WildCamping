@@ -315,8 +315,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Its skin side (the lower half of the picture) cooks as a whole fish does: the scales and spots stay, it goes tan, then gold and brown over them.
     float3 crisp = lerp(skin, skin * float3(0.60, 0.50, 0.38) + 0.03, saturate(flank.y * 1.5));
     // Golden, then a deep brown, carrying the skin's own light and dark (spots, scales) but not its pink: multiplied, a trout's skin went wine red.
-    float crispLum = 0.55 + 0.9 * dot(crisp, 0.333);
-    crisp = lerp(crisp, float3(0.60, 0.42, 0.17) * crispLum, smoothstep(0.1, 0.7, brown) * 0.85);
+    float crispLum = 0.45 + 0.8 * dot(crisp, 0.333);
+    crisp = lerp(crisp, float3(0.54, 0.33, 0.12) * crispLum, smoothstep(0.1, 0.7, brown) * 0.85); // golden brown as a pan-fried skin (photo), not sand
     crisp = lerp(crisp, float3(0.30, 0.17, 0.06) * crispLum, smoothstep(0.6, 1.25, brown + (speck - 0.5) * 0.25) * 0.85);
     float skinSide = step(0.5, input.texCoord0.y);
     colour = lerp(colour, lerp(flesh, crisp, skinSide), fishCut);

@@ -14,9 +14,11 @@ public static class FoodBuilder
 
     public static void Add(HotStone stone, Pot pot)
     {
-        stone.fillets = Array.ConvertAll(new[] { 1, 0.64f, 0.34f }, left => Keep(Fillet(left), $"fillet_{left * 100:0}"));
-        stone.fillet = Skin("fillet", Flesh(false), 0.55f);
-        stone.whiteFillet = Skin("fillet_white", Flesh(true), 0.55f);
+        // Cut from our own trout and crucian (Tools/make_fillets.py): their skin with its own spots and scales, flesh drawn here. The drawn ones if not there.
+        stone.fillets = CutFillets("trout") ?? Array.ConvertAll(new[] { 1, 0.64f, 0.34f }, left => Keep(Fillet(left), $"fillet_{left * 100:0}"));
+        stone.whiteFillets = CutFillets("crucian");
+        stone.fillet = Skin("fillet", stone.whiteFillets != null ? Atlas("trout", false) : Flesh(false), 0.55f);
+        stone.whiteFillet = Skin("fillet_white", stone.whiteFillets != null ? Atlas("crucian", true) : Flesh(true), 0.55f);
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
         stone.slice = Skin("slice", cap, 0.3f);
@@ -180,8 +182,100 @@ public static class FoodBuilder
         return (new Vector3(x, y, z), cooked, new Vector2(u, 0.25f + 0.235f * v + (side > 0 ? 0.5f : 0)));
     }, left < 1);
 
+    /// The fillets of one fish, whole and after two and four bites from the head end, turned into the frame Fillet() makes (flesh to -x, skin to +x,
+    /// back to +y, head to +z, centred), as large as a drawn one, with its cooked shape: it shrinks, the ends curl up on the flesh side, the flakes part.
+    static Mesh[] CutFillets(string kind)
+    {
+        string path = $"Assets/Art/Camp/fillet_{kind}.fbx";
+        if (AssetImporter.GetAtPath(path) is not ModelImporter import) return null;
+        if (!import.isReadable || import.importNormals != ModelImporterNormals.Calculate)
+        {
+            (import.isReadable, import.importNormals, import.normalSmoothingAngle, import.materialImportMode, import.importAnimation) = (true, ModelImporterNormals.Calculate, 60, ModelImporterMaterialImportMode.None, false);
+            import.SaveAndReimport();
+        }
+        var cuts = new Dictionary<string, Mesh>();
+        foreach (var m in AssetDatabase.LoadAllAssetsAtPath(path)) if (m is Mesh mesh) cuts[mesh.name] = mesh;
+        var whole = cuts[$"fillet_{kind}_100"];
+        Vector3[] at = whole.vertices; Vector2[] uv = whole.uv;
+        // Which way is which: the longest side is the length, the shortest the thickness; the UV says skin from flesh, head from tail, back from belly.
+        var size = whole.bounds.size;
+        int len = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2, thin = size.x <= size.y && size.x <= size.z ? 0 : size.y <= size.z ? 1 : 2, tall = 3 - len - thin;
+        float skinSide = 0, headWay = 0, backWay = 0;
+        Vector3 mid = whole.bounds.center;
+        for (int i = 0; i < at.Length; i++)
+        {
+            var d = at[i] - mid;
+            if (uv[i].y >= 0.5f) skinSide += d[thin]; else { skinSide -= d[thin]; headWay += d[len] * (uv[i].x - 0.5f); backWay += d[tall] * (uv[i].y - 0.25f); }
+        }
+        var turn = new Matrix4x4();
+        turn[0, thin] = Mathf.Sign(skinSide); turn[1, tall] = Mathf.Sign(backWay); turn[2, len] = Mathf.Sign(headWay); turn[3, 3] = 1;
+        bool mirrored = turn.determinant < 0;
+        // As much skin as the drawn fillet had (16.5 by 6.6 cm): a deep crucian's is shorter and taller.
+        float scale = Mathf.Sqrt(FilletLong * 0.066f / (size[len] * size[tall]));
+        var lo = turn.MultiplyVector(whole.bounds.min - mid) * scale; var hi = turn.MultiplyVector(whole.bounds.max - mid) * scale;
+        Vector3 low = Vector3.Min(lo, hi), high = Vector3.Max(lo, hi);
+        Mesh Made(Mesh cut)
+        {
+            var raw = new List<Vector3>(); var cooked = new List<Vector3>(); var uvs = new List<Vector2>(cut.uv); var tris = new List<int>(cut.triangles);
+            if (mirrored) for (int i = 0; i < tris.Count; i += 3) (tris[i + 1], tris[i + 2]) = (tris[i + 2], tris[i + 1]);
+            var points = cut.vertices;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = turn.MultiplyVector(points[i] - mid) * scale;
+                p.x -= high.x; p.y -= (low.y + high.y) / 2; p.z -= (low.z + high.z) / 2; // the skin at x 0
+                float u = Mathf.InverseLerp(low.z, high.z, p.z + (low.z + high.z) / 2), v = p.y / ((high.y - low.y) / 2), l = u * 2 - 1;
+                bool flesh = uvs[i].y < 0.5f;
+                float rim = Mathf.Clamp01(-p.x / 0.004f);
+                raw.Add(p);
+                cooked.Add(new Vector3(flesh ? p.x * 1.14f + 0.0022f * Split(u, v) * rim : p.x, p.y * 0.92f, p.z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2)));
+            }
+            return Finish(raw, cooked, uvs, tris);
+        }
+        return Array.ConvertAll(new[] { 100, 64, 34 }, left => Keep(Made(cuts[$"fillet_{kind}_{left}"]), $"fillet_{kind}_{left}"));
+    }
+
+    /// The picture of a cut fillet, 512 x 512: below the middle the flesh as Flesh draws it, above it the fish's own skin (Tools/make_fillets.py);
+    /// alpha from that tool, how far in from the edge. Compressed: a fifth of the drawn one's memory.
+    static (Texture2D, Texture2D) Atlas(string kind, bool white)
+    {
+        Texture2D Load(string name) { var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, true); t.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Camp/{name}.png")); return t; }
+        var skin = Load($"fillet_{kind}_atlas"); var bumps = Load($"fillet_{kind}_atlas_n");
+        int w = skin.width, h = skin.height;
+        Color[] own = skin.GetPixels(), ownN = bumps.GetPixels(), colours = new Color[w * h], normals = new Color[w * h];
+        var highs = new float[w * h];
+        var flesh = FleshAt(white);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                float t = (y + 0.5f) / h;
+                var (c, high) = t < 0.5f ? flesh((x + 0.5f) / w, t) : (own[i], 0);
+                c.a = own[i].a;
+                (colours[i], highs[i]) = (c, high);
+            }
+        float High(int x, int y) => highs[Mathf.Clamp(y, 0, h / 2 - 1) * w + Mathf.Clamp(x, 0, w - 1)];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var n = new Vector3((High(x - 1, y) - High(x + 1, y)) * 2.2f * 0.5f, (High(x, y - 1) - High(x, y + 1)) * 2.2f * 0.5f, 1).normalized;
+                normals[y * w + x] = y < h / 2 ? new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1) : ownN[y * w + x];
+            }
+        UnityEngine.Object.DestroyImmediate(skin); UnityEngine.Object.DestroyImmediate(bumps);
+        Texture2D Made(Color[] pixels, bool linear, TextureFormat packed, string what)
+        {
+            var picture = new Texture2D(w, h, TextureFormat.RGBA32, true, linear) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+            picture.SetPixels(pixels);
+            picture.Apply();
+            EditorUtility.CompressTexture(picture, packed, TextureCompressionQuality.Best);
+            return Keep(picture, what);
+        }
+        return (Made(colours, false, TextureFormat.DXT5, $"fillet_{kind}_d"), Made(normals, true, TextureFormat.BC5, $"fillet_{kind}_n"));
+    }
+
     /// Below the flesh, above the skin.
-    static (Texture2D, Texture2D) Flesh(bool white) => Paint(white ? "flesh_white" : "flesh", 1024, 512, (s, t) =>
+    static (Texture2D, Texture2D) Flesh(bool white) => Paint(white ? "flesh_white" : "flesh", 1024, 512, FleshAt(white), 2.2f);
+
+    static Func<float, float, (Color, float)> FleshAt(bool white) => (s, t) =>
     {
         float u = s, v = (Mathf.Repeat(t, 0.5f) - 0.25f) / 0.235f, fine = Noise(s * 160, t * 70), soft = Noise(s * 11, t * 9);
         float edge = Mathf.Max(Ease(0.45f, 1.05f, Mathf.Abs(v) + 0.3f * soft), Mathf.Max(Ease(0.12f, -0.02f, u + 0.05f * soft), Ease(0.88f, 1.02f, u + 0.05f * soft)));
@@ -214,7 +308,7 @@ public static class FoodBuilder
         }
         c.a = 1 - edge;
         return (c, high);
-    }, 2.2f);
+    };
 
     // ---- mushroom
 

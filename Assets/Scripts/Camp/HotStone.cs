@@ -14,7 +14,7 @@ public class HotStone : Chore
     public GameObject embers;
     public ParticleSystem steam;
     /// Whole, and after the first and second bite.
-    public Mesh[] fillets;
+    public Mesh[] fillets, whiteFillets; // cut from a trout and from a crucian (FoodBuilder); white-fleshed kinds take the crucian's
     /// Three slices of one mushroom, and a handful of wild garlic. All of these have a blend shape for being cooked; see FoodBuilder.
     public Mesh[] slices;
     public Mesh leaves;
@@ -395,8 +395,8 @@ public class HotStone : Chore
     void Bite(Shown s, int i)
     {
         if (s.piece.whole) s.eaten[bitten - 1] = 1;
-        else if (s.bodies.Length > 1 || bitten >= fillets.Length) s.bodies[i].gameObject.SetActive(false);
-        else s.soft[i].sharedMesh = fillets[bitten];
+        else if (s.bodies.Length > 1 || bitten >= FilletsOf(s.piece).Length) s.bodies[i].gameObject.SetActive(false);
+        else s.soft[i].sharedMesh = FilletsOf(s.piece)[bitten];
     }
 
     // --- the stone
@@ -490,7 +490,7 @@ public class HotStone : Chore
         if (piece.food == Food.Fish)
         {
             s.look = Camper.RoastFor(camper.roasts, piece.kind);
-            var mesh = piece.whole ? s.look.shape : fillets[0];
+            var mesh = piece.whole ? s.look.shape : FilletsOf(piece)[0];
             var box = mesh.bounds;
             s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);
             var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : Species.Of(piece.kind) is { white: true } ? whiteFillet : fillet, !piece.whole);
@@ -533,6 +533,8 @@ public class HotStone : Chore
         return s;
     }
 
+    Mesh[] FilletsOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteFillets is { Length: > 0 } ? whiteFillets : fillets;
+
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
         if (soft)
@@ -555,7 +557,7 @@ public class HotStone : Chore
         var p = s.piece;
         if (p.food == Food.Fish)
         {
-            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : fillets[0].bounds, p.whole ? s.look.spine : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : FilletsOf(p)[0].bounds, p.whole ? s.look.spine : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
             return;
         }
         if (p.food == Food.Mushroom)

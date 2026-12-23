@@ -23,7 +23,7 @@ public class RodBeam
         /// The swing is a measured rod's, scaled to the length as a blank of the same make is (1/L^1.5 with its weight).
         public static Taper Float(float length) => new(length, 0.33f, 2.4f * Mathf.Pow(2.6f / length, 1.5f), 0.9f, 0.006f, 0.03f * length);
         public static Taper Lure(float length) => new(length, 0.33f, 3.2f * Mathf.Pow(2.2f / length, 1.5f), 2.0f, 0.02f, 0.04f * length);
-        public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.012f, 0.022f * length, 0.3f);
+        public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.012f, 0.022f * length, 0.5f); // more than the others: at the stop the tip dips once and rests, it does not spring back up and lift the loop
     }
 
     public const float Step = 1 / 600f;

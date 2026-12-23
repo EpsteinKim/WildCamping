@@ -40,6 +40,7 @@ public class Feel : MonoBehaviour
         {
             case TackleSound.Bump: Rumble.Kick(angler.SoftTake ? Kick.Soft : Kick.Bump); break; // a nudge, the spoon on the bed, or a soft take
             case TackleSound.Take: if (angler.Jigging) Rumble.Kick(Kick.Tick); else Rumble.Kick(Kick.Knock, Mathf.Lerp(0.6f, 1, angler.Kilograms)); break;
+            case TackleSound.Strip: if (angler.FlyCast.Casting && angler.FlyCast.Back) Rumble.Kick(Kick.Taut, 0.5f); break; // the line straight out behind: time to come forward, felt while rod and line are out of sight
         }
     }
 

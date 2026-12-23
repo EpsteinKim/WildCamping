@@ -321,7 +321,7 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
-                (taken, hookedAt) = (Where(), Sim.FishPosition); Teach("hooked", "걸렸다! 오른쪽 버튼으로 감고, 세게 끌면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
+                (taken, hookedAt) = (Where(), Sim.FishPosition); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 누르고 계속 감으세요. 세게 끌면 줄은 저절로 풀려 나갑니다", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 Netted();
                 CaughtKg = kg;
@@ -335,8 +335,8 @@ public partial class Angler : MonoBehaviour
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}" + (Who.spared ? ". 지켜야 하는 물고기다" : ""));
                 break;
-            case FishingEvent.Spooked: Say(scared ?? "너무 일렀다. 물고기가 달아났다"); wait = Random.Range(8f, 20f); break;
-            case FishingEvent.SpatHook: Say("늦었다. 미끼만 물고 갔다"); PutOn(None); wait = Random.Range(6f, 16f); break;
+            case FishingEvent.Spooked: Say(scared ?? Missed(true)); wait = Random.Range(8f, 20f); break;
+            case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;
             case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 오른쪽 버튼으로 세게 감아 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 감아 줄을 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Say("줄이 끊어졌다"); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;

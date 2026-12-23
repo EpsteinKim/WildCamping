@@ -13,7 +13,7 @@ public class GlowPass : CustomPass
     Material paint;
     RTHandle shapes;
 
-    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Box = Shader.PropertyToID("_GlowBox"), Through = Shader.PropertyToID("_GlowThrough"),
+    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Cells = Shader.PropertyToID("_GlowCells"), Through = Shader.PropertyToID("_GlowThrough"),
         Land = Shader.PropertyToID("_GlowLand"), LandAt = Shader.PropertyToID("_GlowLandAt"), LandHigh = Shader.PropertyToID("_GlowLandHigh");
 
     protected override bool executeInSceneView => false;
@@ -44,23 +44,24 @@ public class GlowPass : CustomPass
         }
         CoreUtils.SetRenderTarget(ctx.cmd, shapes, ClearFlag.Color, Color.clear);
         bool any = false;
-        var box = new Vector4(1, 1, -1, -1); // left, bottom, right and top of all of them in the picture, from -1 to 1
+        filled = 0;
+        System.Array.Clear(full, 0, full.Length);
         var project = ctx.hdCamera.camera.projectionMatrix * ctx.hdCamera.camera.worldToCameraMatrix;
         foreach (var s in Glow.Shapes)
         {
             if (!s.look || !s.look.enabled || !s.look.gameObject.activeInHierarchy) continue;
             any = true;
-            Widen(ref box, s.look.bounds, project);
+            Fill(Seen(s.look.bounds, project));
             ctx.cmd.SetGlobalVector(Colour, Shade(s, pulse));
             ctx.cmd.SetGlobalTexture(Cut, s.cut ? s.cut : Texture2D.whiteTexture);
             for (int i = 0; i < s.parts; i++) ctx.cmd.DrawRenderer(s.look, paint, i, 0);
         }
         CoreUtils.SetRenderTarget(ctx.cmd, ctx.cameraColorBuffer, ClearFlag.None);
-        if (any)
+        if (any && filled > 0)
         {
             ctx.propertyBlock.SetTexture(Picture, shapes);
-            ctx.propertyBlock.SetVector(Box, box + new Vector4(-0.02f, -0.02f, 0.02f, 0.02f)); // and the width of the line
-            ctx.cmd.DrawProcedural(Matrix4x4.identity, paint, 1, MeshTopology.Triangles, 6, 1, ctx.propertyBlock);
+            ctx.propertyBlock.SetFloatArray(Cells, cells);
+            ctx.cmd.DrawProcedural(Matrix4x4.identity, paint, 1, MeshTopology.Triangles, 6 * filled, 1, ctx.propertyBlock);
         }
         foreach (var s in Glow.Shapes)
         {
@@ -71,15 +72,34 @@ public class GlowPass : CustomPass
         }
     }
 
-    static void Widen(ref Vector4 box, Bounds b, Matrix4x4 project)
+    // The picture in cells: only those with a shape in them are searched for its edge.
+    const int Across = 32, Down = 18;
+    readonly bool[] full = new bool[Across * Down];
+    readonly float[] cells = new float[Across * Down];
+    int filled;
+
+    void Fill(Vector4 box)
     {
+        const float line = 0.012f; // the width of the line and its dark rim, with room to spare
+        int Cell(float p, int of) => Mathf.Clamp(Mathf.FloorToInt((p + 1) / 2 * of), 0, of - 1);
+        if (box.x > 1 || box.y > 1 || box.z < -1 || box.w < -1) return;
+        for (int y = Cell(box.y - line * 16 / 9, Down); y <= Cell(box.w + line * 16 / 9, Down); y++)
+            for (int x = Cell(box.x - line, Across); x <= Cell(box.z + line, Across); x++)
+                if (!full[y * Across + x]) { full[y * Across + x] = true; cells[filled++] = y * Across + x; }
+    }
+
+    /// Left, bottom, right and top in the picture, from -1 to 1.
+    static Vector4 Seen(Bounds b, Matrix4x4 project)
+    {
+        var box = new Vector4(9, 9, -9, -9);
         for (int i = 0; i < 8; i++)
         {
             var at = b.center + Vector3.Scale(b.extents, new Vector3(i & 1, i >> 1 & 1, i >> 2) * 2 - Vector3.one);
             var p = project * new Vector4(at.x, at.y, at.z, 1);
-            if (p.w < 0.05f) { box = new Vector4(-1, -1, 1, 1); return; } // it reaches behind the eye
+            if (p.w < 0.05f) return new Vector4(-1, -1, 1, 1); // it reaches behind the eye
             box = new Vector4(Mathf.Min(box.x, p.x / p.w), Mathf.Min(box.y, p.y / p.w), Mathf.Max(box.z, p.x / p.w), Mathf.Max(box.w, p.y / p.w));
         }
+        return box;
     }
 
     static Vector4 Shade(Glow.Shape s, float pulse)

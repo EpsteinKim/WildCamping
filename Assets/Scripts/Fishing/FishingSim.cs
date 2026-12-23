@@ -54,7 +54,9 @@ public class FishingSim
 
     const float Step = 1 / 240f, Gravity = 9.81f;
     const float FloatMass = 0.012f, FloatLift = 0.0196f; // with sinker; kg of water displaced when fully under, so it rides 61% deep
-    const float CastSlack = 1.03f, FishSpeed = 2.5f, LandingReach = 3, SlackLimit = 2.5f, TugTime = 0.3f;
+    const float CastSlack = 1.03f, FishSpeed = 2.5f, LandingReach = 3, TugTime = 0.3f;
+    /// Seconds a hooked fish may have slack line that nobody winds in before the hook falls out.
+    public const float SlackLimit = 2.5f;
     /// Seconds wedged among stones without a heavy pull before the line is lost there.
     public const float SnagLimit = 5;
 

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 /// Shows the player what to do next, where it is and which things can be used: a line in the corner (Goals), a compass strip, marks over places, outlines (Glow) and marks on the hand-drawn map.
 /// V held shows and names everything useful around, H hides it all, M opens the map. How much: Settings.Now.guide. It draws back while a line is in the water.
-public class Guide : MonoBehaviour
+public partial class Guide : MonoBehaviour
 {
     public Terrain ground;
     public CustomPassVolume glow;
@@ -112,6 +112,7 @@ public class Guide : MonoBehaviour
     /// Where a name leads now, or null.
     public Vector3? Where(string name) => name switch
     {
+        null or "" => null,
         "야영지" => camp,
         Goals.Fire => camper.fire.transform.position,
         Goals.Pile => camper.woodpile.position,
@@ -200,7 +201,7 @@ public class Guide : MonoBehaviour
         }
         return new Goals.Now
         {
-            cast = kept.cast |= angler.Sim is { LineLength: > 3 }, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
@@ -252,6 +253,14 @@ public class Guide : MonoBehaviour
     /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.
     bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || angler.Sim is { LineLength: > 3 }) || camper.Cooking != null;
 
+    /// What a frame thinks, without keys or outlines: the checks call it themselves.
+    public void Step(float dt)
+    {
+        (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
+        if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        Read(dt);
+    }
+
     void Update()
     {
         if (Time.timeScale == 0 || !Save.Open) return;
@@ -262,8 +271,7 @@ public class Guide : MonoBehaviour
             Settings.Remember();
             Hint.Say(Level == 0 ? "안내를 숨겼습니다.  H  다시 보기" : "안내를 다시 보여 줍니다");
         }
-        (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
-        if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        Step(dt);
         if ((listed -= dt) < 0) { listed = 10; things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include); }
         bool all = Level > 0 && !Quiet && !journal.Map && Controls.Held(Key.V);
         calm = Mathf.MoveTowards(calm, Busy && !all ? 0 : 1, dt * 1.5f);
@@ -454,7 +462,7 @@ public class Guide : MonoBehaviour
     }
 
     /// For the pictures of the editor checks: as if it had been there for a while.
-    public void Settle(bool all) { calm = 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
+    public void Settle(bool all) { calm = Busy && !all ? 0 : 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
 
     /// Everything but the outlines, between Ink.Begin and Ink.End.
     public void Draw(float wide, float high)
@@ -479,7 +487,13 @@ public class Guide : MonoBehaviour
             }
         }
         if (Level > 1) Strip(wide, high, calm);
+        // What stands there always: the task, the directions, and the line of the hints.
         taken.Clear();
+        placed.Clear();
+        taken.Add(new Rect(0, 0, high * 0.75f, high * 0.13f));
+        taken.Add(new Rect(wide / 2 - high * 0.4f, 0, high * 0.8f, high * 0.075f));
+        taken.Add(new Rect(0, high * (Hint.Line - 0.03f), wide, high * 0.06f));
+        DrawLine(wide, high);
         foreach (var s in spots) Place_(s, wide, high);
         if (look > 0) Names(wide, high);
     }
@@ -509,13 +523,20 @@ public class Guide : MonoBehaviour
         }
     }
 
-    /// Whether words there would run into words that stand already; if not, the room is theirs.
-    bool Meets(float x, float y, float wide, float high)
+    /// Room for words that wide about a middle: there, or moved up or down by a row or two when others stand there already; null when it is all taken.
+    Vector2? Room(Vector2 middle, float wide, float text)
     {
-        var box = new Rect(x, y, wide, high);
-        foreach (var t in taken) if (t.Overlaps(box)) return true;
-        taken.Add(box);
-        return false;
+        for (int i = 0; i < 5; i++)
+        {
+            float off = (i + 1) / 2 * (i % 2 == 1 ? -1 : 1) * text * 1.9f;
+            var box = new Rect(middle.x - wide / 2 - text * 0.6f, middle.y + off - text * 0.9f, wide + text * 1.2f, text * 1.8f);
+            bool free = true;
+            foreach (var t in taken) free &= !t.Overlaps(box);
+            if (!free) continue;
+            taken.Add(box);
+            return new Vector2(middle.x, middle.y + off);
+        }
+        return null;
     }
 
     /// A mark over a place, with its name and how far it is; the goal and one's own mark at the edge of the screen when they lie elsewhere.
@@ -545,7 +566,8 @@ public class Guide : MonoBehaviour
             p = new Vector2(right ? wide - rim * 0.6f : rim * 0.6f, level);
             float w = span, side = right ? -1 : 1;
             // Two that lie the same way stand one under the other, the goal first.
-            while (Meets(right ? wide - w : 0, p.y - text * 0.8f, w, text * 1.6f)) p.y += text * 1.7f;
+            if (Room(new Vector2(right ? wide - w / 2 : w / 2, p.y), w, text) is not { } free) return;
+            p.y = free.y;
             Ink.Back(p + new Vector2(side * (w / 2 + text * 1.1f), 0), w, text * 1.6f, 0.55f * alpha);
             Ink.Mark(Ink.Icon.Arrow, p, text, Fade(colour, alpha), right ? 90 : -90);
             Words(p.x + side * text * 1.1f - (right ? w : 0), p.y);
@@ -555,7 +577,9 @@ public class Guide : MonoBehaviour
         if (!s.goal) alpha *= Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(high * 0.04f, high * 0.12f, (p - new Vector2(wide, high) / 2).magnitude));
         Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         var under = p + new Vector2(0, -text * 1.25f);
-        if (Meets(under.x - span / 2, under.y - text * 0.7f, span, text * 1.4f)) return;
+        if (Room(under, span, text) is not { } room) return;
+        under = room;
+        placed.Add(s.name);
         Ink.Back(under, span, text * 1.5f, 0.5f * alpha);
         Words(under.x - span / 2, under.y);
         // The name and the number apart: a number is laid out once for all names, not anew with every step.
@@ -576,6 +600,8 @@ public class Guide : MonoBehaviour
     }
 
     readonly List<Rect> taken = new();
+    readonly HashSet<string> placed = new(); // places whose name is on the screen
+    const int Names_ = 14; // more of them nobody reads
     readonly List<(string name, Vector3 at)> told = new();
 
     /// While looking round: the names of the things, nearest first, none over another.
@@ -587,13 +613,14 @@ public class Guide : MonoBehaviour
         foreach (var u in useful) One(u.name, u.at);
         void One(string name, Vector3 at)
         {
-            if (name == "" || told.Count > 24) return;
-            foreach (var t in told) if (t.name == name && (t.at - at).sqrMagnitude < 16) return;
+            if (name == "" || told.Count >= Names_ || placed.Contains(name)) return;
+            foreach (var t in told) if (t.name == name && (t.at - at).sqrMagnitude < 64) return;
             var v = cam.worldToCameraMatrix.MultiplyPoint(at + Vector3.up * 0.35f);
             if (v.z > -0.3f) return;
             var p = new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale - text);
             float w = Ink.Wide(name, text);
-            if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || Meets(p.x - w / 2 - text * 0.4f, p.y - text * 0.7f, w + text * 0.8f, text * 1.4f)) return;
+            if (p.x < 0 || p.x > wide || p.y < high * 0.1f || p.y > high * 0.95f || Room(p, w, text) is not { } free) return;
+            p = free;
             told.Add((name, at));
             Ink.Back(p, w, text * 1.5f, 0.55f * look);
             Ink.Text(name, p, text, Fade(Ink.White, look), 0.5f);

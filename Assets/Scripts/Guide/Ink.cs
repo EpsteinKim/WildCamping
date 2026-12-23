@@ -122,6 +122,42 @@ public static class Ink
         }
     }
 
+    /// A line through the points, whole or in pieces `piece` long with as much between them.
+    public static void Stroke(List<Vector2> points, float thick, Color colour, float piece = 0)
+    {
+        if (colour.a <= 0.01f || points.Count < 2 || !Ready(Icon.Dash)) return;
+        GL.Begin(GL.QUADS);
+        Whole(thick + edge * 2, new Color(Dark.r, Dark.g, Dark.b, colour.a * 0.6f));
+        Whole(thick, colour);
+        GL.End();
+        void Whole(float w, Color c)
+        {
+            GL.Color(c);
+            float gone = 0;
+            for (int i = 1; i < points.Count; i++)
+            {
+                var (from, way) = (points[i - 1], points[i] - points[i - 1]);
+                float far = way.magnitude;
+                if (far < 0.01f) continue;
+                way /= far;
+                var side = new Vector2(-way.y, way.x) * w;
+                for (float a = 0; a < far;)
+                {
+                    float into = piece > 0 ? Mathf.Repeat(gone + a, piece * 2) : 0, b = piece > 0 ? Mathf.Min(far, a + Mathf.Max((into < piece ? piece : piece * 2) - into, 0.1f)) : far;
+                    if (into < piece || piece <= 0)
+                    {
+                        // Across the middle of the picture of a dash, whose rim is soft.
+                        Vector2 p = from + way * a, q = from + way * b;
+                        Corner(p - side, 0.34f); Corner(p + side, 0.66f); Corner(q + side, 0.66f); Corner(q - side, 0.34f);
+                    }
+                    a = b;
+                }
+                gone += far;
+            }
+        }
+        void Corner(Vector2 p, float u) { GL.TexCoord2(u, 0.5f); GL.Vertex3(p.x, p.y, 0); }
+    }
+
     static bool Ready(Icon icon)
     {
         if (!paint) { if (!Paint) return false; paint = new Material(Paint) { hideFlags = HideFlags.DontSave }; }

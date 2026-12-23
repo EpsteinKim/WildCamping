@@ -89,6 +89,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 
 #if defined(_CHARRED) && (SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD)
+    float3 was = max(surfaceData.baseColor, 0.02);
     float3 q = p + _Burn.z;
     float fine = Grain(q * 6.1) * 0.6 + Grain(q * 13) * 0.4, facing = dot(side, up);
     float breath = 0.55 + 0.9 * Grain(q * 1.1 + float3(0, -_FireTime * 0.07, _FireTime * 0.05)), heat;
@@ -120,6 +121,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
         heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (0.5 + split.x * 0.35) * smoothstep(0.35, 0.95, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the raw wood with the sky: charred logs were brick red by day
     // Deep red at the edge of the heat, yellow in the middle of it, and no blue at all: night takes colour away, and red with a little blue turned pink.
     float hot = 1 - exp(-1.6 * heat * heat);
     builtinData.emissiveColor += float3(1, 0.03 + 0.42 * hot * hot, 0) * hot * min(Shown(9000 * hot), 3.6) * 2.2 / GetCurrentExposureMultiplier();

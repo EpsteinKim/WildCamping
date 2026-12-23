@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 public enum Tackle { Float, Fly, Lure }
-public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend, NetIn, NetOut, Netted, NetLaid }
+public enum TackleSound { FlyDown, Rise, Bump, Strip, Snag, Change, Branch, Take, Unhook, Mend, NetIn, NetOut, Netted, NetLaid, Bail }
 
 /// The two other rods. The fly line and the lure lead to a fish on the line; from there on the fight, the landing and the letting go are those of the float.
 public partial class Angler
@@ -266,9 +266,10 @@ public partial class Angler
                 ["back"] = Wood(new Color(0.1f, 0.16f, 0.1f)), ["flank"] = Wood(new Color(0.72f, 0.66f, 0.46f)), ["belly"] = Wood(new Color(0.88f, 0.84f, 0.72f)),
                 ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
                 ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
-                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
+                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
+            wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
             Piece("flyspool", flySpool, looks);
             looks["hazel"] = Paint(whiteSkin, new Color(0.3f, 0.23f, 0.15f), 0.3f);
@@ -347,7 +348,7 @@ public partial class Angler
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
-        loose.widthMultiplier = 0.002f;
+        loose.widthMultiplier = 0.0013f; // a 5-weight line is round and 1 to 1.5 mm thick: at 2 mm a flat ribbon near by
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
         if (rods != null && rods.Length == 3 && rods.All(r => r))
         {
@@ -1020,6 +1021,8 @@ public partial class Angler
         if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
+            // The fly touching down leaves a small ring, the spot to watch: a little wider than a real one's, to be found 14 m off.
+            if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.6f, 0.25f);
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
@@ -1105,6 +1108,17 @@ public partial class Angler
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
     readonly Keyframe[] widths = new Keyframe[16];
 
+    /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
+    /// the grip was guessed in the rod's own space, the line kinked in the air beside the finger on the new seats.
+    Vector3 Forefinger()
+    {
+        if (!fingerBone && TryGetComponent<Hands>(out var both) && both.right)
+            fingerBone = both.right.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_2");
+        // Between the finger and the cork's underside, 13.5 mm below the blank's axis, under the finger's middle joint (hands, 6d92357f).
+        return rod.TransformPoint(0, -0.0135f, fingerBone && fingerBone.gameObject.activeInHierarchy ? rod.InverseTransformPoint(fingerBone.position).z : 0.178f);
+    }
+    Transform fingerBone;
+
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     float crooked = 1, spooled;
     float taut;
@@ -1114,7 +1128,7 @@ public partial class Angler
         crooked = Mathf.MoveTowards(crooked, Flying && cast.Casting ? 0 : 1, Time.deltaTime / 0.15f);
         // Hooked, the slack is wound up and the line runs straight to the reel.
         var first = guides?.FirstOrDefault(g => g.look.gameObject.activeInHierarchy).look; // it goes with the bent blank
-        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = rod.TransformPoint(0, -0.021f, 0.188f),
+        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = Forefinger(),
             reel = Made ? Made.roller.position : flyReel.position + rod.forward * 0.03f;
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
@@ -1229,6 +1243,7 @@ public partial class Angler
     }
 
     Material[] glints = new Material[0], flanks = new Material[0];
+    Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

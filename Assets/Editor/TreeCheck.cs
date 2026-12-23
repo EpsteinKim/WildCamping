@@ -93,7 +93,6 @@ public static class TreeCheck
                 MirrorBuilder.Fresh();
                 cam.Render();
                 if (failed) throw new System.Exception("not drawn: " + w[0]);
-                if (i % 10 == 5) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
             }
             Shot(w[0], 1);
         }
@@ -503,7 +502,6 @@ public static class TreeCheck
         {
             if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
             cam.Render();
-            if (i % 10 == 5) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // as in Eyes
         }
         RenderTexture.active = rt;
         var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);

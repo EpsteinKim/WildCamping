@@ -239,7 +239,7 @@ public static class LandCheck
             cam.fieldOfView = lens;
             Object.FindAnyObjectByType<Day>().Show(name == "falls" ? 16.8f : 10.5f); // the fall looks north-west
             Object.FindAnyObjectByType<Trees>().Spawn();
-            for (int i = 0; i < 28; i++) { grow.Invoke(cover, null); MirrorBuilder.Fresh(); cam.Render(); if (i % 8 == 4) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); } // or the sky's soft light is missing
+            for (int i = 0; i < 28; i++) { grow.Invoke(cover, null); MirrorBuilder.Fresh(); cam.Render(); } // or the sky's soft light is missing
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
             File.WriteAllBytes($"Logs/land/{name}.png", image.EncodeToPNG());

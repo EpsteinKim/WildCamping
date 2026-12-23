@@ -90,3 +90,15 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - Pictures: `Tools/unity.sh NightCheck.InHand|InHandLure|InHandFly "NIGHT SEEN"`, five each: eye at noon, overcast, dusk, by the fire, and close at noon. Held parts get motion vectors from the camera only in the check: no frame ends in edit mode, so they count as moving in every render and the upscaler dots their edges. Not looked at in play.
 - The blank thickened to 1.3 px does not cover the tip guide. Guides can be followed to the tip at noon; at dusk the last ones are lost against dark cloud.
 - Clouds by night: Day.Overcast thins them a little and darkens their hollows with the dark, so an overcast night has light and dark layers.
+
+## Shade at noon was the picture tools' fault (2026-12-23)
+- Outside play mode the read-back of the sky's soft light never arrives, so shade was drawn black. `Assets/Editor/SkyWait.cs` waits after every picture in batch mode, for all tools; do not add single waits.
+- `Tools/unity.sh CardCheck.Run "CARDS SEEN"`: 18 % grey cards on the beach, cd/m2 before exposure. Noon, green channel: sun 3874, behind a trunk 559 (14 %), facing down 413 (11 %), as in reality. `CardCheck.Bare` leaves the wait out: 36 behind the trunk (1 %).
+- Night and dusk were tuned with the sky's light in: NightCheck waited from its first version. Taken again through SkyWait, the five shore pictures have the same middle brightness within 2 of 255. Never compared with the built game: no build has these values yet.
+
+## The night made readable (2026-12-23)
+- Day.cs: by night the deepest shade is lifted (ShadowsMidtonesHighlights, under 0.05 only, up to 1.8 times at the very bottom), so stars, moon road and what the fire lights stay as they were. Closed cloud: the sky's light on the ground 16 times, was 9; no longer 0.3 stops darker; cooler and greyer, except where a fire lights. No moon: 0.3 stops darker than full moon, or the eye makes both nights alike.
+- `NightCheck.Full`, `.Dark`, `.Cloud` (shore, camp, way, boat, wood) and `.Edge` (water's edge from 10 m, the camp without a fire); `CardCheck.Night` for the light itself. Lower half under 8 of 255 before / now: cloud way 55 / 12 %, wood 43 / 1 %, boat 41 / 19 %; new moon way 45 / 26 %, wood 39 / 15 %.
+- Under closed cloud HDRP's ambient is stronger from below than from above and brown (the planet's ground under an undimmed moon). Only its colour is mended, by the filter.
+- Weak: without a fire the tent is hard to tell from the rocks 30 m off. Eye adaptation from fire to dark not seen in play.
+

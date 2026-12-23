@@ -33,6 +33,7 @@ public static class NightCheck
     public static void Moon() => Hour("2400-moon", 24, m => m is > 0.45f and < 0.8f);
     public static void Dark() => Hour("2400-dark", 24, m => m < 0.05f);
     public static void Cloud() => Hour("2130-cloud", 21.5f, _ => true, true);
+    public static void Full() => Hour("2400-full", 24, m => m > 0.93f);
     public static void Dawn() => Hour("0430", 28.5f, m => m is > 0.4f and < 0.75f);
 
     /// One place at noon, dusk, clear and overcast night.
@@ -52,6 +53,27 @@ public static class NightCheck
             day.Show(clock);
             Shot("shore");
             if (name.EndsWith("dark")) { player.transform.rotation = Quaternion.Euler(0, -115, 0); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Shot("moon"); AtShore(); }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Without fire or lamp: the water's edge from 10 m up the beach and the camp from the shore, at new moon and under closed cloud; the edge under a full moon.
+    public static void Edge()
+    {
+        Open("edge", 24, m => m < 0.05f);
+        Object.FindAnyObjectByType<Campfire>().gameObject.SetActive(false);
+        Call(lantern, "Light", false);
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var (name, hour, least, most, cloud) in new[] { ("edge-new", 24f, 0f, 0.05f, false), ("edge-cloud", 21.5f, 0f, 1f, true), ("edge-full", 24f, 0.93f, 1f, false) })
+        {
+            moment = name;
+            double clock = When(hour, m => m >= least && m <= most, cloud);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            Stand(On(shore + Vector3.right * 9), -50, 8); Shot("water");
+            if (name == "edge-full") continue;
+            var at = On(shore + Vector3.right); var to = home - at;
+            Stand(at, Quaternion.LookRotation(new Vector3(to.x, 0, to.z)).eulerAngles.y, 0); Shot("camp");
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
@@ -107,9 +129,9 @@ public static class NightCheck
         if (from == null)
         {
             MirrorBuilder.Take(cam);
-            for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+            for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); }
         }
-        for (int i = 0; i < frames; i += 2) { BodyCheck.Render(cam, 2); AsyncGPUReadback.WaitAllRequests(); player.GetComponent<Bounce>().Refresh(); }
+        for (int i = 0; i < frames; i += 2) { BodyCheck.Render(cam, 2); player.GetComponent<Bounce>().Refresh(); }
         RenderTexture.active = rt;
         var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
         picture.ReadPixels(new Rect(0, 0, wide, high), 0, 0);
@@ -131,6 +153,7 @@ public static class NightCheck
         AtCamp(); Shot("camp");
         OnTheWay(); Shot("way");
         InBoat(); Shot("boat");
+        Stand(On(new Vector3(1110, 0, 130)), 45, 4); Shot("wood");
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
@@ -277,7 +300,7 @@ public static class NightCheck
         Heights.Sea(fog, cam.transform.position.y);
         MirrorBuilder.Take(cam);
         var plants = ShallowsCheck.Plant(shallows, cam.transform.position);
-        for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+        for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); }
         BodyCheck.Render(cam, 14);
         RenderTexture.active = rt;
         var picture = new Texture2D(Wide, High, TextureFormat.RGB24, false);

@@ -198,7 +198,6 @@ public static class BodyCheck
         {
             MirrorBuilder.Fresh();
             cam.Render();
-            if (i % 8 == 4) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
         }
         foreach (var copy in stiff) Object.DestroyImmediate(copy);
         foreach (var s in soft) s.forceRenderingOff = false;

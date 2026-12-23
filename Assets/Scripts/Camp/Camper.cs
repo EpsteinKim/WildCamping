@@ -352,7 +352,7 @@ public class Camper : MonoBehaviour
             meal += dt;
             float low = Mathf.SmoothStep(0, 1, meal / 0.6f), bite = Mathf.Clamp(meal - 0.6f, 0, 3 * BiteSeconds - 0.001f) / BiteSeconds;
             float up = Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2);
-            fist = Mathf.Lerp(fist, length * 0.5f + 0.24f, low); // the hand slides up the stick, or the mouth would be out of its reach
+            fist = Mathf.Lerp(fist, length * 0.5f + 0.13f, low); // the hand slides up the stick close to the fish: within reach of the mouth, and seen
             grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.52f, 0.43f), new Vector3(0.72f, -0.42f, 0.32f), up)), low);
             aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.06f, -0.27f, 0.5f), new Vector3(0.05f, -0.165f, 0.35f), up)), low);
             Nod(up);

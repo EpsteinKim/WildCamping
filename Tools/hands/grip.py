@@ -49,7 +49,7 @@ class Grip:
         s.pads[n]=q[o.pad&(o.seg==2)]
         for j in range(3):
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
-            c+=w*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((20,8,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
+            c+=w*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
         if n=='thumb':
             m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(4*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])+6*max(0,.3-al[2]))+.45*abs(math.atan2(q3[0],q3[1])-s.top)
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
@@ -63,7 +63,7 @@ class Grip:
     def pair(s,a,Ja,b,Jb):
         def line(J,k0): return np.concatenate([J[k]+(J[k+1]-J[k])*np.linspace(0,.92,7)[:,None] for k in range(k0,3)])
         r=.0164 if 'thumb' not in (a,b) else .0192 if s.over else .0178; D=np.linalg.norm(line(Ja,0)[5:,None]-line(Jb,0)[None,5:],axis=2); c=np.clip(r-D.min(1),0,.01).sum()*(200 if s.over else 45)
-        if 'thumb' not in (a,b): c+=.6*np.clip(D.min(1)[-9:]-(.019 if not (s.solids and a=='middle') else .034)+.0015*s.over,0,.05).mean()*(90 if s.over else 30)
+        if 'thumb' not in (a,b): c+=.6*np.clip(D.min(1)[-9:]-(.019 if not (s.solids and a=='middle') else .034)+.0025*s.over,0,.05).mean()*(90 if s.over else 30)
         return c
     def total(s,X):
         TW=s.place(X['at']); c=s.body(X['at']); J={}; 

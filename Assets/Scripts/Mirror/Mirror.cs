@@ -29,6 +29,7 @@ public class Mirror : MonoBehaviour
     double hour, shown = Never; // of the picture that is being drawn, and of the one on the water
     float age = float.MaxValue, look;
     int busy;
+    bool again;
 
     void Start()
     {
@@ -57,8 +58,10 @@ public class Mirror : MonoBehaviour
         {
             // The probe's six cameras count time only while they draw, so left alone they would light the land with a sky minutes old.
             if (!rests) pipeline.RequestSkyEnvironmentUpdate();
-            if (--busy == 0) (drawing, shown) = (null, hour);
-            return; // all faces must come from one place
+            if (--busy > 0) return; // all faces must come from one place
+            drawing = null;
+            if (again) age = float.MaxValue; else shown = hour;
+            return;
         }
         if (!water.isActiveAndEnabled || look > 0 || drawing) return;
         bool due = age > Period || Day.Skipping || System.Math.Abs(Save.Clock() - hour) > Stale || age > Soonest && (eye.position - from).sqrMagnitude > Step * Step;
@@ -67,6 +70,9 @@ public class Mirror : MonoBehaviour
         if (!Seen()) return;
         probe.enabled = true; // not before: HDRP draws a probe unasked when it is switched on, and at a place and an hour of its own
         from = eye.position;
+        // HDRP lights the land in a face with the sky's light as it was when that face was last drawn. Who comes out of the woods at dusk would for five seconds
+        // see the land and the mist of an hour ago shine in the water, far brighter than the sky: then it is drawn twice, and only the second is shown.
+        again = System.Math.Abs(Save.Clock() - hour) > Stale;
         hour = Save.Clock();
         age = 0;
         busy = Frames;

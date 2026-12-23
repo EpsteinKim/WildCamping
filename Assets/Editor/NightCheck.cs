@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
-/// Dusk and night as the player sees them, 2560 x 1440 at the game's lens, without play mode, in Logs/night/<NN>. The scene is not saved. One moment a run, for the mirrored sky.
+/// Dusk and night as the player sees them, 2560 x 1440 at the game's lens, without play mode, in Logs/night/<NN>. The scene is not saved.
 /// Tools/unity.sh NightCheck.Dusk "NIGHT SEEN": from the shore, the camp, the way to the brook and the boat. Late and Cloud (21:30), Moon and Dark (24:00), Dawn (04:30).
 /// NightCheck.Lamp: with the lantern at the feet, in the hand and in the boat, then the float and the bell rod's tip 15 m off, on the darkest clear night.
 public static class NightCheck
@@ -33,6 +33,29 @@ public static class NightCheck
     public static void Dark() => Hour("2400-dark", 24, m => m < 0.05f);
     public static void Cloud() => Hour("2130-cloud", 21.5f, _ => true, true);
     public static void Dawn() => Hour("0430", 28.5f, m => m is > 0.4f and < 0.75f);
+
+    /// One place at noon, dusk, clear and overcast night.
+    public static void Water()
+    {
+        Open("water-1230", 12.5f, _ => true);
+        AtShore(); Cast(15);
+        Call(angler, "NewRig");
+        for (int i = 0; i < 60; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        Shot("shore");
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var (name, hour, cloud) in new[] { ("water-1924", 19.4f, false), ("water-2230", 22.5f, false), ("water-2230-dark", 22.5f, false), ("water-2130-cloud", 21.5f, true) })
+        {
+            moment = name;
+            double clock = When(hour, m => name.EndsWith("dark") ? m < 0.05f : cloud || m is > 0.4f and < 0.75f, cloud);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            Shot("shore");
+            if (name.EndsWith("dark")) { player.transform.rotation = Quaternion.Euler(0, -115, 0); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Shot("moon"); AtShore(); }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
 
     static void Hour(string name, float hour, System.Func<float, bool> moon, bool cloud = false)
     {
@@ -91,7 +114,7 @@ public static class NightCheck
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         (cam, angler, hands, lantern) = (Camera.main, player.GetComponent<Angler>(), player.GetComponent<Hands>(), player.GetComponent<Lantern>());
         (boat, shallows) = (Object.FindAnyObjectByType<Boat>(), Object.FindAnyObjectByType<Shallows>());
-        double clock = Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
+        double clock = When(hour, moon, cloud);
         Save.Clock = () => clock;
         Wildlife.Hour = () => (float)(clock % 24);
         Object.FindAnyObjectByType<Trees>().Spawn();
@@ -186,7 +209,7 @@ public static class NightCheck
         Heights.Sea(fog, cam.transform.position.y);
         MirrorBuilder.Take(cam);
         var plants = ShallowsCheck.Plant(shallows, cam.transform.position);
-        for (int i = 0; i < 4; i++) { (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+        for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
         BodyCheck.Render(cam, 14);
         RenderTexture.active = rt;
         var picture = new Texture2D(Wide, High, TextureFormat.RGB24, false);

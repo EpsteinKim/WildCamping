@@ -822,6 +822,7 @@ public static class PlacesBuilder
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
         // Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
         int next = 0;
         foreach (var c in cairns)
         {

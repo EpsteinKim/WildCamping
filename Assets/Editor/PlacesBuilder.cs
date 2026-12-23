@@ -866,20 +866,23 @@ public static class PlacesBuilder
         ground = terrain;
         var data = ground.terrainData;
         var now = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
-        float Gravel(Vector3 p)
+        float Share(Vector3 p, params int[] of)
         {
             float x = (p.x / Landscape.Size + 0.5f) * data.alphamapWidth - 0.5f, z = (p.z / Landscape.Size + 0.5f) * data.alphamapHeight - 0.5f, sum = 0;
             for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++)
-                foreach (int l in new[] { Pebble, 2, 5 }) sum += now[(int)z + j, (int)x + i, l] * (j == 0 ? 1 - z % 1 : z % 1) * (i == 0 ? 1 - x % 1 : x % 1);
+                foreach (int l in of) sum += now[(int)z + j, (int)x + i, l] * (j == 0 ? 1 - z % 1 : z % 1) * (i == 0 ? 1 - x % 1 : x % 1);
             return sum;
         }
+        // Where the pond runs over there is no path, or its strip and the water cut each other into shreds. On bare rock feet leave little: only some grit, with gaps.
+        var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh.vertices.Where((_, i) => i % 5 == 2).Select(Flat).ToArray();
+        float Trod(Vector3 p) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1.5f, spill.Min(s => (s - Flat(p)).magnitude))) * (1 - 0.4f * Share(p, 2, 5));
         var firs = data.treeInstances.Where(t => t.prototypeIndex < 3).Select(t => (at: Flat(At(t)), reach: GroundCover.Boughs[t.prototypeIndex] * t.widthScale)).ToArray();
         foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")))
         {
             var mesh = path.sharedMesh;
             var over = firs.Where(f => mesh.bounds.SqrDistance(new Vector3(f.at.x, mesh.bounds.center.y, f.at.y)) < f.reach * f.reach).ToArray();
             float Shade(Vector3 p) => over.Select(f => GroundCover.Shade((f.at - Flat(p)).magnitude, f.reach)).DefaultIfEmpty(0).Max();
-            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Gravel(v); return new Color(c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f), g, 0, Shade(v)); }).ToArray();
+            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5); return new Color((c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f)) * Trod(v), g, 0, Shade(v)); }).ToArray();
             mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
             mesh.RecalculateNormals();
             // Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.

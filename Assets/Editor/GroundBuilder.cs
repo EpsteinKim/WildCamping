@@ -217,7 +217,7 @@ public static class GroundBuilder
                 for (int x = 0; x < n; x++)
                 {
                     var p = new Vector2(x * cell - size / 2, z * cell - size / 2);
-                    float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude); // the climb begins on the ground as it was, and the pond keeps its shore
+                    float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude, (p - Basins.Centre).magnitude + 10); // the climb begins on the ground as it was, and pond and spring keep their shores
                     h[z, x] += Mathf.Clamp(level[z, x] - h[z, x], 0, 3 / Landscape.Height) * Soft(0.2f, 0.7f, strewn[z * (res - 1) / (n - 1), x * (res - 1) / (n - 1)]) * Soft(40, 70, off);
                 }
             });

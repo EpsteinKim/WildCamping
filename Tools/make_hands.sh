@@ -4,9 +4,9 @@
 # HANDS_WORK keeps what lies between the stages. HANDS_BODY: human_base_meshes_bundle.blend of the Blender Foundation (CC0),
 # HANDS_SCAN: Male Hand by Lassi Kaukonen as .glb (CC BY 4.0). Both are named with their addresses in CREDITS.md.
 cd ${0:A:h}/..
-export HANDS_CODE=$PWD/Tools/hands HANDS_WORK=${HANDS_WORK:-/private/tmp/hands}; export PYTHONPATH= PYTHONDONTWRITEBYTECODE=1
+export HANDS_CODE=$PWD/Tools/hands HANDS_WORK=${HANDS_WORK:-$HOME/Library/Caches/WildCampingWork/hands}; export PYTHONPATH= PYTHONDONTWRITEBYTECODE=1
 mkdir -p $HANDS_WORK/out $HANDS_WORK/tex
 for s in "$@"; do
     a=(); [ $s = grips ] && a=(-- ${GRIPS:-all} ${STEPS:-9000}); [ $s = code ] && a=(-- $PWD/Assets/Scripts/Body/Grips.cs); [ $s = export -o $s = cloth ] && a=(-- $PWD/Assets/Art/Hands)
-    SIZE=${SIZE:-4096} nice -n 10 blender --factory-startup -t 4 -b -P Tools/hands/$s.py $a 2>&1 | grep -vE "^(Info|Saved|Time|Fra|Blender|$)|Deprecation|render  |use_nodes|^ *$" | cut -c1-400
+    SIZE=${SIZE:-4096} Tools/blender.sh --factory-startup -b -P Tools/hands/$s.py $a 2>&1 | grep -vE "^(Info|Saved|Time|Fra|Blender|$)|Deprecation|render  |use_nodes|^ *$" | cut -c1-400
 done

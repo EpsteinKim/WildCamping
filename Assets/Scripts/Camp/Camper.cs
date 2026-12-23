@@ -161,7 +161,7 @@ public class Camper : MonoBehaviour
         foreach (var c in chores) rod &= fights || !c.Wants(spot);
         // Laid down on its rest the rod stays there and goes on fishing, whatever the hands do meanwhile.
         if (angler) { angler.Elsewhere = !rod; if (angler.enabled != (rod || angler.Laid)) angler.enabled = rod || angler.Laid; }
-        if (walker.HandsFull) return;
+        if (walker.HandsFull) { if (pouch) pouch.Fly(dt); return; } // bait just thrown falls on
 
         // Whoever has something in the hands answers; with free hands, the first that has an offer.
         var chore = Busy;

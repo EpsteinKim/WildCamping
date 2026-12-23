@@ -261,7 +261,7 @@ public class Pouch : Chore
         }
     }
 
-    void Fly(float dt)
+    public void Fly(float dt)
     {
         for (int i = flying.Count - 1; i >= 0; i--)
         {

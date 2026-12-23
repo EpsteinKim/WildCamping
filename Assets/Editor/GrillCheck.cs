@@ -75,6 +75,7 @@ public static class GrillCheck
             var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
             void Shot(string name, int frames = 30)
             {
+                Object.FindAnyObjectByType<Day>().Show(24 + hour); // the colour of the night as the fire now has it
                 cam.targetTexture = rt;
                 BodyCheck.Render(cam, frames);
                 RenderTexture.active = rt;
@@ -122,6 +123,7 @@ public static class GrillCheck
             Look(stool.position + Vector3.up * 0.4f);
             Play(0.1f); Play(0.8f, true); Play(1.2f);
             Play(30);
+            Look(coals); Play(0.2f); Shot("0-fire"); // the fire alone, before anything grills over it
             camper.GiveFish(0.6f);
             Look(coals); Play(0.1f);
             Play(1.2f, true); Play(0.5f);

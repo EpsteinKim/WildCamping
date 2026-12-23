@@ -45,6 +45,19 @@ public class Day : MonoBehaviour
     Fog fog;
     Exposure exposure;
     ColorAdjustments colours;
+    Campfire fire;
+    float seeing; // 0 in the dark, 1 within two or three metres of a good fire
+
+    /// How much warm light reaches the eye, 0 (some 12 m from a fire) to 1 (within 2 or 3 m of a good one), on a log scale as the eye takes it.
+    float Warmth()
+    {
+        if (!eye) return 0;
+        if (!fire) fire = FindAnyObjectByType<Campfire>();
+        float lux = 0;
+        if (fire) lux += fire.Lit / Mathf.Max((fire.transform.position + Vector3.up * 0.3f - eye.position).sqrMagnitude, 0.25f);
+        if (Lamplight.Lit is { } lamp && lamp.flame) lux += lamp.flame.intensity / Mathf.Max((lamp.flame.transform.position - eye.position).sqrMagnitude, 0.25f);
+        return Mathf.Clamp01(Mathf.InverseLerp(Mathf.Log(7), Mathf.Log(120), Mathf.Log(Mathf.Max(lux, 1e-3f))));
+    }
     IndirectLightingController bounce;
     CloudLayer veil;
     ScreenSpaceReflection mirror;
@@ -145,7 +158,10 @@ public class Day : MonoBehaviour
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
         bounce.indirectDiffuseLightingMultiplier.value = 1.1f + 8 * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark);
-        colours.saturation.value = -30 * dark - 30 * weather.Cloud * (1 - dark); // eyes lose colour in the dark
+        // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
+        float warm = Warmth();
+        seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;
+        colours.saturation.value = -30 * dark * (1 - seeing) - 30 * weather.Cloud * (1 - dark);
 
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud) // rain light is cool
             * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight); // HDRP's twilight, without the ozone that makes the real one blue, is brown

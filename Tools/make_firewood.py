@@ -118,13 +118,15 @@ class Stem:
 
 def quads(rows, cols, close, base=0):
     i, j = np.meshgrid(np.arange(rows - 1), np.arange(cols if close else cols - 1), indexing='ij'); i, j = i.ravel(), j.ravel(); k = (j + 1) % cols; return np.stack([i * cols + j, i * cols + k, (i + 1) * cols + k, (i + 1) * cols + j], -1) + base, i, j
-def ends(s, V, F, U, I, rng, kinds, slope=.012, rings=(1, .93, .72, .45, .2), mat=1):
-    """Sawn faces closing a round whose outline is the stem's own."""
+def ends(s, V, F, U, I, rng, kinds, slope=.012, rings=(1, .93, .72, .45, .2), mat=1, wear=None):
+    """Sawn faces closing a round whose outline is the stem's own. `wear`: how far the rim is worn or broken down, by angle and end."""
     c = s.cols; a = np.arange(c) / c * TAU
     for e, t in enumerate((-.5, .5)):
         lean = rng.uniform(-1, 1, 2) * slope; spin = rng.uniform(0, TAU); first = len(V)
         for k in rings:
-            p = s.at(a, t, k); p[:, 1] += lean[0] * p[:, 0] / s.R + lean[1] * p[:, 2] / s.R; V.extend(p)
+            p = s.at(a, t, k); p[:, 1] += lean[0] * p[:, 0] / s.R + lean[1] * p[:, 2] / s.R
+            if wear and k == 1: p[:, 1] -= math.copysign(1, t) * wear(a, e)
+            V.extend(p)
         V.append(np.mean(V[-c:], 0)); mid = len(V) - 1
         def uv(ring, j): k = rings[ring]; return end_uv(kinds[e], math.cos(j / c * TAU + spin) * k, math.sin(j / c * TAU + spin) * k)
         for q in range(len(rings) - 1):
@@ -137,12 +139,12 @@ def ends(s, V, F, U, I, rng, kinds, slope=.012, rings=(1, .93, .72, .45, .2), ma
             if e: f, w = f[::-1], w[::-1]
             F.append(f); U.extend(w); I.append(mat)
 
-def whole(name, s, cols, rows, kinds, mat='log', slope=.012):
+def whole(name, s, cols, rows, kinds, mat='log', slope=.012, wear=None):
     """A round with bark all about and both ends sawn, as fine as the grid."""
     s.cols = cols; a = np.arange(cols) / cols * TAU; t = np.linspace(-.5, .5, rows); V = list(s.at(np.tile(a, rows), np.repeat(t, cols))); f, i, j = quads(rows, cols, True); F = [q[::-1] for q in f.tolist()]; U = []
     for r, k in zip(i, j):
         w = [s.uv(k / cols * TAU, t[r]), s.uv((k + 1) / cols * TAU, t[r]), s.uv((k + 1) / cols * TAU, t[r + 1]), s.uv(k / cols * TAU, t[r + 1])]; U.extend(w[::-1])
-    I = [0] * len(F); rng = np.random.default_rng(int(s.R * 1e4)); ends(s, V, F, U, I, rng, kinds, slope); V = np.array(V)
+    I = [0] * len(F); rng = np.random.default_rng(int(s.R * 1e4)); ends(s, V, F, U, I, rng, kinds, slope, wear=wear); V = np.array(V)
     # The bark follows the saw's slope, more and more towards the cut, so that its last row ends on the sawn face and none stands over it.
     first = rows * cols; side = V[:first].reshape(rows, cols, 3)
     for e, row in ((0, 0), (1, rows - 1)): side[..., 1] += (V[first + e * (cols * 5 + 1):first + e * (cols * 5 + 1) + cols, 1] - side[row, :, 1]) * np.clip(1 - np.abs(np.arange(rows) - row) / (rows * .3), 0, 1)[:, None]
@@ -196,9 +198,10 @@ if 'models' in args:
     # The log to sit on, its middle at the origin: bark gone where people sit, moss towards the ground.
     s = Worn(3, .19, 1.6, .06, .035, 2); up = lambda a: np.cos(a - math.pi / 2)
     s.own = worn('seat', s, lambda a, t: (up(a) - .62) * 1.5 - 1.5 * np.maximum(0, np.abs(t + .03) - .3) + .75 * np.exp(-((a - 5.6) / .5) ** 2 - ((t + .32) / .09) ** 2), lambda a, t: .42 - .75 * up(a) * .9 + .25 * np.sin(a + 1))
-    distances('seat', whole('seat', s, 190, 240, (0, 3), 'seat', .03), (9000, 2200, 260))
+    distances('seat', whole('seat', s, 190, 240, (0, 0), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
     # The block, standing on the ground, 0.38 m of it above.
-    s = Stem(12, .195, .52, -.07, .045, 1); o = whole('block', s, 170, 110, (0, 0)); m = o.data; m.materials.append(material('block')); top = [p for p in m.polygons if p.material_index == 1 and p.center.y > 0]; uv = m.uv_layers[0].data
+    # Missed blows have broken its upper rim away in places.
+    chips = ((.5, .10, .022), (1.35, .05, .012), (2.3, .16, .028), (3.6, .07, .016), (4.4, .12, .010), (5.5, .09, .024)); s = Stem(12, .195, .52, -.07, .045, 1); o = whole('block', s, 170, 110, (0, 0), wear=lambda a, e: e * (.004 + sum(d * np.exp(-((a - at) / w) ** 4) for at, w, d in chips))); m = o.data; m.materials.append(material('block')); top = [p for p in m.polygons if p.material_index == 1 and p.center.y > 0]; uv = m.uv_layers[0].data
     for p in top:
         p.material_index = 2
         for l in p.loop_indices: uv[l].uv = uv[l].uv * 2

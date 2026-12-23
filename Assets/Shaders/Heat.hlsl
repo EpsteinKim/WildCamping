@@ -3,6 +3,7 @@
 #ifdef _CHARRED
 // x: burnt 0..1, y: glow 0..1, z: own offset into the noise, w: 1 for the loose coals, -1 for twigs
 float4 _Burn;
+float4 _Held; // a fish roasting before the fire (Camper, as in Flame.shader): the flames are low then and the coals carry the light
 // The checks of charred wood, 20 cm of it (Tools/make_firewood.py): x crack, y where ash stays, zw slope across and along. Set by Campfire.cs.
 TEXTURE2D(_Char);
 SAMPLER(sampler_Char);
@@ -94,7 +95,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (_Burn.w > 0.5)
     {
         // The coals carry their own checks, ash and hollows (Tools/make_coals.py); blue says where they glow: between them, in the checks, underneath.
-        heat = _Burn.y * breath * SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.texCoord0.xy).b;
+        float glows = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.texCoord0.xy).b;
+        heat = _Burn.y * breath * glows;
+        // While something roasts over them they carry the light: brighter, and breathing slowly (fish; _Held as in Flame.shader).
+        if (_Held.w > 0) heat = _Burn.y * (0.75 + 0.5 * Grain(q * 0.8 + float3(0, _FireTime * 0.03, 0))) * 1.4 * glows;
         surfaceData.baseColor *= 1 - 0.5 * saturate(heat * 2); // no ash lies where it is red hot
     }
     else

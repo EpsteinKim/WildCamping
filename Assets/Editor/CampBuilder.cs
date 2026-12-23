@@ -28,10 +28,12 @@ public static class CampBuilder
         Seat(Prop("stool", 1.5f, -20, -70, 0.01f), new Vector3(0, 0.442f, 0));
         Seat(Prop("seat", 1.75f, -105, 8, -0.15f), new Vector3(0, 0.2f, 0));
         var tent = Prop("tarp", 4.1f, 40, 62, 0, 0);
+        Shade(tent);
         var bag = Prop("bag", 0, 0, 0, 0, 0.5f);
         // The feet look out of the open end and the pillow lies just under its edge: sky and lake to see, and dry in the rain.
         var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
-        bag.SetPositionAndRotation(bed + Vector3.up * 0.015f, Tilt(bed, tent.eulerAngles.y + 180, 1));
+        bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
+        Lay(bag);
         Prop("thermos", 1.3f, 14, 200);
         Prop("pot", 0.98f, 62, 30);
         Lantern(Prop("lantern", 1.62f, 22, 70));
@@ -59,6 +61,41 @@ public static class CampBuilder
         var q = land.transform.InverseTransformPoint(p);
         var up = land.terrainData.GetInterpolatedNormal(q.x / land.terrainData.size.x, q.z / land.terrainData.size.z);
         return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), follow) * Quaternion.Euler(0, yaw, 0);
+    }
+
+    /// Lets a copy of the tent cast its shadow, see ClothShade.
+    internal static ClothShade Shade(Transform tent)
+    {
+        var lods = tent.GetComponentInChildren<LODGroup>().GetLODs();
+        foreach (var r in lods.SelectMany(l => l.renderers)) r.shadowCastingMode = ShadowCastingMode.Off;
+        var from = lods[1].renderers[0];
+        var shade = new GameObject("Tent shadow", typeof(MeshFilter), typeof(MeshRenderer));
+        shade.transform.SetParent(tent);
+        shade.transform.SetPositionAndRotation(from.transform.position, from.transform.rotation);
+        shade.transform.localScale = from.transform.localScale;
+        shade.GetComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
+        var cast = shade.GetComponent<MeshRenderer>();
+        cast.sharedMaterials = from.sharedMaterials;
+        cast.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+        var follow = shade.AddComponent<ClothShade>();
+        follow.day = Object.FindAnyObjectByType<Day>();
+        return follow;
+    }
+
+    /// Turns a bed to the ground under all of it and lifts it until nothing comes through its mat.
+    internal static void Lay(Transform bag)
+    {
+        Physics.SyncTransforms();
+        var on = new List<Vector3>();
+        for (int i = -1; i <= 1; i++)
+            for (int j = -4; j <= 4; j++)
+                foreach (var hit in Physics.RaycastAll(bag.position + bag.rotation * new Vector3(i * 0.4f, 0, j * 0.25f) + Vector3.up * 0.5f, Vector3.down, 1.5f).OrderBy(h => h.distance))
+                    if (!hit.collider.transform.IsChildOf(bag)) { on.Add(Quaternion.Inverse(bag.rotation) * (hit.point - bag.position)); break; }
+        if (on.Count < 27) throw new System.Exception("no ground under a bed at " + bag.position);
+        // The points lie on a grid about the middle, so each slope of the best plane comes out by itself.
+        float across = on.Sum(p => p.x * p.y) / on.Sum(p => p.x * p.x), along = on.Sum(p => p.z * p.y) / on.Sum(p => p.z * p.z);
+        float high = on.Max(p => p.y - across * p.x - along * p.z);
+        bag.SetPositionAndRotation(bag.position + Vector3.up * (high - 0.01f), bag.rotation * Quaternion.FromToRotation(Vector3.up, new Vector3(-across, 1, -along)));
     }
 
     /// `away` metres from the fire in direction `bearing` (0 is inland, away from the lake; 90 is north).
@@ -303,19 +340,21 @@ public static class CampBuilder
     internal static void Chopping()
     {
         var block = Prop("block", 2.7f, -30, 40, 0, 0.5f);
-        var foot = block.position;
         block.name = "Chopping block";
         block.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
-        Physics.SyncTransforms();
-        Physics.Raycast(foot + Vector3.up * 2, Vector3.down, out var top, 3);
         var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
         hatchet.SetParent(camp);
         hatchet.localScale = Vector3.one * 1.35f; // the scan is of a very small one
         hatchet.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
-        hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(118, 0, 0);
-        var edge = Edge(hatchet);
-        hatchet.position += top.point + Vector3.down * 0.022f - edge;
+        Strike(hatchet, block);
         Physics.SyncTransforms();
+    }
+
+    internal static void Strike(Transform hatchet, Transform block)
+    {
+        hatchet.rotation = Quaternion.Euler(0, 60, 0) * Quaternion.Euler(106, 0, 0);
+        var edge = Edge(hatchet);
+        hatchet.position += block.TransformPoint(Vector3.up * 0.374f) + Vector3.down * 0.03f - edge; // the middle of the sawn face; the collider bridges its rim, 2 cm higher
     }
 
     /// Lowest point of a placed model.

@@ -488,6 +488,7 @@ public static class WallBuilder
             return go;
         }
         var bag = Put(World + "camp_bag.prefab", new Vector3(-1.9f, 0, -0.5f), 90);
+        CampBuilder.Lay(bag.transform);
         bag.AddComponent<CampSpot>().kind = CampSpot.Kind.Bed;
         var seat = Stone(root, at + turn * new Vector3(0.2f, 0, -0.2f), 0.42f, 9);
         seat.transform.rotation = turn;

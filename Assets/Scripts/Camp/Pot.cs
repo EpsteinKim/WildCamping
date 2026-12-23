@@ -35,9 +35,9 @@ public class Pot : MonoBehaviour
     MaterialPropertyBlock block;
     Transform camp, eye;
     Pose stood, from;
-    Vector4 shownBroth = -Vector4.one, shownBoil;
+    Vector4 shownBroth = -Vector4.one, shownBoil; // never set yet: clear water (all 0) must be sent too, or the broth stays the material's white
     Vector4 shownHung = -Vector4.one;
-    static readonly int HungPotId = Shader.PropertyToID("_HungPot"); // never set yet: clear water (all 0) must be sent too, or the broth stays the material's white
+    static readonly int HungPotId = Shader.PropertyToID("_HungPot");
     float moving = 1, spin, turned, steaming, sound, bailTurn = 104, height, shownLevel = -1;
     int notch = 3, shownPieces = -1;
     Collider solid;
@@ -174,8 +174,11 @@ public class Pot : MonoBehaviour
             }
         }
         if (Sim.pieces.Count != shownPieces) Refill();
-        else if (near) Cook();
-        else if (near && afloat.Count > 0 && (Sim.Boil > 0.05f || spin > 0)) Float();
+        else if (near)
+        {
+            Cook();
+            if (afloat.Count > 0 && (Sim.Boil > 0.05f || spin > 0)) Float();
+        }
 
         float rise = wet ? Mathf.SmoothStep(0, 1, (Sim.temperature - 48) / 50) * (0.35f + 0.65f * Sim.Boil) : 0;
         if (Mathf.Abs(rise - steaming) > 0.02f || rise == 0 && steaming > 0)

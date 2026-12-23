@@ -43,7 +43,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         facing = normalize(facing - (slope - facing * dot(facing, slope)));
     }
 
-    float4 wide = Cloud(p.xz / 47 + p.y / 61), near = Cloud(own.xz / 9.1 + own.y * float2(0.13, -0.09) + wide.rg), small = Cloud(own.zx / 2.3 + own.y * float2(-0.31, 0.37));
+    // Beyond 60 m only the broadest of these is read: a stone is a few pixels there and may cost no more than any other thing.
+    float4 wide = Cloud(p.xz / 47 + p.y / 61), near = 0.5, small = 0.5;
+    float runs = 0.5, tussock = 0.5, foot = 1;
+    UNITY_BRANCH if (rough > 0)
+    {
+        near = lerp(0.5, Cloud(own.xz / 9.1 + own.y * float2(0.13, -0.09) + wide.rg), rough);
+        small = lerp(0.5, Cloud(own.zx / 2.3 + own.y * float2(-0.31, 0.37)), rough);
+        runs = lerp(0.5, Cloud(float2(own.x + own.z * 0.8, own.y * 0.12) / 3.7).g, rough);
+        tussock = lerp(0.5, Cloud(own.xy / 1.7 + own.z * float2(0.29, 0.41)).a, rough);
+        if (_GroundPlace.z > 0) foot = lerp(1, p.y - Land(p.xz), rough);
+    }
     // One valley, one stone: a little paler or darker, warmer or cooler from place to place.
     colour *= lerp(0.82, 1.18, wide.r) * lerp(float3(0.96, 1, 1.05), float3(1.06, 1, 0.92), saturate(near.r * 2 - 0.5));
     if (stream) colour *= input.color.r * 2;
@@ -51,13 +61,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float still = distance(p.xz, _StillPond.xy) < _StillPond.z ? _StillPond.w : distance(p.xz, _StillTarn.xy) < _StillTarn.z ? _StillTarn.w : 0, over = p.y - still;
     float wet = smoothstep(0.3, 0.1, over + (near.b - 0.5) * 0.25), under = smoothstep(0, 0.35, -over), stain = smoothstep(0.75, 0.3, over + (near.g - 0.5) * 0.5), dry = smoothstep(0.5, 1.2, over);
     if (stream) { wet = saturate(input.color.b * 2); under = saturate(input.color.b * 2 - 1); stain = saturate(wet * 1.5); dry = 1 - stain; }
-    float foot = _GroundPlace.z > 0 ? p.y - Land(p.xz) : 1;
 
     // Lichen: pale crusts on what sees the sky and is seldom wet, a few of them ochre.
     float crust = dry * smoothstep(0.54, 0.6, small.r * 0.6 + near.a * 0.4 + (height - 0.5) * 0.12) * smoothstep(-0.3, 0.5, facing.y);
     colour = lerp(colour, lerp(float3(0.36, 0.37, 0.31), float3(0.29, 0.21, 0.1), smoothstep(0.64, 0.8, small.b)) * (0.6 + 0.8 * height), crust * 0.5);
     // Black weathering runs down from the top where rain runs.
-    colour *= lerp(1, 0.55, dry * smoothstep(0.52, 0.68, Cloud(float2(own.x + own.z * 0.8, own.y * 0.12) / 3.7).g) * 0.7);
+    colour *= lerp(1, 0.55, dry * smoothstep(0.52, 0.68, runs) * 0.7);
 
     // Waves scour what they reach; above, water leaves a dark rim, below a brown film grows in the light.
     colour *= lerp(1, float3(0.58, 0.56, 0.5), stain * (1 - under));
@@ -67,7 +76,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = colour;
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height;
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
-    float low = 1 - smoothstep(0, 0.16, foot + (small.g - 0.5) * 0.16);
+    float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
     surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough);
 
@@ -75,7 +84,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float damp = 0.32 + 0.3 * n.z + 0.35 * (wide.g - 0.5) + 0.25 * smoothstep(0.7, 0.1, foot);
     float moss = stream ? input.color.a * (1 - under) : dry * saturate(damp) * smoothstep(-0.2, 0.6, n.y + 0.3) * saturate((700 - p.y) / 300);
     // Two clouds that lie across each other, or it hangs down the sides in stripes.
-    float tuft = small.g * 0.3 + Cloud(own.xy / 1.7 + own.z * float2(0.29, 0.41)).a * 0.35 + near.r * 0.15 + (height - 0.5) * 0.7 + scan * 0.3;
+    float tuft = small.g * 0.3 + tussock * 0.35 + near.r * 0.15 + (height - 0.5) * 0.7 + scan * 0.3;
     float grown = Overgrow(moss * smoothstep(0.36, 0.62, tuft), 0.1 + 0.8 * height, small.b, surfaceData);
     surfaceData.baseColor *= lerp(1, 0.45 + 1.0 * height, grown);
 

@@ -454,6 +454,32 @@ public static class RockScan
         Debug.Log("LOOKED ALL");
     }
 
+    /// The way up to the ledge behind the water and through under it, from either side, as StreamCheck's walk.
+    public static void Ledge()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        var body = Object.FindAnyObjectByType<Walker>().GetComponent<CharacterController>();
+        var player = body.transform;
+        foreach (int side in new[] { 1, -1 })
+        {
+            var from = Brook.Place(side * 18, 17);
+            body.enabled = false; player.position = new Vector3(from.x, Ground(new Vector3(from.x, 0, from.y)) + 0.15f, from.y); body.enabled = true;
+            Physics.SyncTransforms();
+            float worst = 0;
+            foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f), (-4, -1), (-8, 0.6f), (-11, 3.6f), (-14, 5.8f) })
+            {
+                var to = Brook.Place(side * r, o);
+                float left = 0;
+                for (int i = 0; i < 900 && (left = (to - Flat(player.position)).magnitude) > 0.4f; i++) { var way = (to - Flat(player.position)).normalized * 2.4f; body.Move(new Vector3(way.x, -5, way.y) / 60); }
+                worst = Mathf.Max(worst, left);
+                Debug.Log($"LEDGE from {side}: at {r}, {left:0.0} m short, {player.position.y - Brook.Floor:0.0} m over the pool");
+            }
+            Debug.Log($"LEDGE from {side}: worst {worst:0.0} m, {(worst < 1 ? "ok" : "WRONG")}");
+        }
+        Debug.Log("LEDGE DONE");
+    }
+
     /// Metres right of the fall's middle, over its pool, out from its wall.
     static Vector3 Fall(Vector3 p) { var at = Brook.Place(p.x, p.z); return new Vector3(at.x, Brook.Floor + p.y, at.y); }
 

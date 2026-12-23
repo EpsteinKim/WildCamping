@@ -59,11 +59,20 @@ def sawn():
     save('rings_d.jpg', sheet[0]); save('rings_n.jpg', sheet[1]); save('rings_m.png', mask(np.clip(sheet[2][..., 0], 0, 1), sheet[2][..., 1]))
 
 def charred():
-    """What Heat.hlsl lays over burning wood, 20 cm: red the checks between the blocks, green where ash stays, blue and alpha the slope across and along the wood."""
-    N = 1024; mm = 200 / N; rng = np.random.default_rng(23); n = lambda *r: noise(rng, (N, N), *r)
-    _, big, own = cells(rng, N, 13, 13, 200, .5); _, small, _ = cells(rng, N, 28, 40, 200, .6); wide = .55 + .5 * np.clip(n(60, 60), -.8, 2); crack = np.exp(-(big / wide) ** 2); fine = np.exp(-(small / .28) ** 2) * ease(-.2, .8, n(70, 70))
-    h = 1.5 * (1 - np.exp(-big / 1.6)) - 1.1 * crack - .4 * fine + .5 * (own - .5) * (1 - crack) + .10 * n(26, 1.2) + .05 * n(1.5, 1.5)
-    ash = np.clip(.42 + .30 * n(90, 60) + .12 * n(14, 9) + .10 * n(9, 1.6) + .30 * np.exp(-((big - 1.1) / .8) ** 2) + .5 * (own - .5), 0, 1) * (1 - crack); s = bumps(h, (mm, mm)); save('char.png', np.stack([np.clip(crack + .55 * fine, 0, 1), ash, s[..., 0], s[..., 1]], -1))
+    """What Heat.hlsl lays over burning wood, 16 cm across and 36 cm along: red the checks between the blocks, green where ash stays, blue and alpha the slope across and along the wood.
+    Taken from a photograph of a burnt cedar board, "Surface of Yakisugi" by japanese_craft_construction (CC BY 2.0), in <source>/yakisugi: its upper board, dark where the char has opened."""
+    c = linear(source('yakisugi', 'Diffuse')[..., :3]).mean(-1)[::-1]; c = c[30:1500, 40:3600].T   # rows along the grain now
+    W, H = 1024, 2048; mm = (160 / W, 360 / H); rng = np.random.default_rng(23)
+    def shrunk(a, h, w):   # area average, one axis at a time
+        for n in (h, w): e = np.linspace(0, len(a), n + 1); t = np.concatenate([np.zeros((1, a.shape[1])), np.cumsum(a, 0)]); i = np.minimum(e.astype(int), len(a) - 1); q = t[i] + (e - i)[:, None] * a[i]; a = (np.diff(q, axis=0) / np.diff(e)[:, None]).T
+        return a
+    mh, mw = 150, 90; c = shrunk(c, H + mh, W + mw); c = np.log(np.maximum(c, .004))
+    for m in (mh, mw):   # its far edge runs into its near one, along a ragged line
+        n = len(c) - m; t = np.linspace(-.35, 1.35, m)[:, None] + .3 * np.clip(noise(rng, (m, c.shape[1]), 5, 5), -1.5, 1.5) * np.sin(np.linspace(0, math.pi, m))[:, None]; t = ease(.3, .7, t); c = np.concatenate([c[:m] * t + c[n:] * (1 - t), c[m:n]]).T
+    c = c - blur(c, 150, 150); c /= c.std(); near = c - blur(c, 26, 26)
+    crack = ease(-.9, -2.3, near); soft = blur(crack, 3, 3); fine = near - blur(near, 5, 5)
+    h = -1.5 * crack - 1.6 * soft - 2.4 * blur(crack, 9, 9) + .16 * fine; h = blur(h, .7, .7); s = bumps(h, mm)
+    ash = np.clip(.42 + .13 * near + .10 * c + .20 * noise(rng, (H, W), 170, 60), 0, 1) * (1 - crack); save('char.png', np.stack([np.clip(.85 * crack + .5 * soft, 0, 1), ash, s[..., 0], s[..., 1]], -1))
 
 def torn():
     """Where the wedge has run through: fibres along the wood, the year's rings as stripes, steps where a layer tore off, and one knot."""
@@ -96,6 +105,7 @@ def poles():
     d, n, a, r = (source('rough_wood', k)[..., :3] for k in ('Diffuse', 'nor_gl', 'AO', 'Rough')); rng = np.random.default_rng(5); c = linear(d); m = c.mean((0, 1)); g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.12, .97, .78)), .5); c = mix(c, np.array((.085, .055, .035)), ease(.6, 1.5, noise(rng, c.shape[:2], 130, 40)) * .7)
     save('pole_d.jpg', srgb(c * 1.05)); save('pole_n.jpg', n); save('pole_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .6, .04, .4)))
 
+if 'charred' in args: charred()
 if 'pictures' in args: bark(); charred(); sawn(); scarred(); poles(); print('WOOD PICTURES', flush=True)
 H = torn()
 

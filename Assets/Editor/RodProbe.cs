@@ -751,6 +751,88 @@ public static partial class TackleCheck
         cam.targetTexture = rt;
     });
 
+    /// The rig hanging from the tip while the angler walks at 2.5 m/s along the shore, turns 90 degrees in 0.3 s, walks on and stops dead:
+    /// 16 cells 0.1 s apart from the eye. Logs each frame's highest the float stood over the tip and how far it swung behind.
+    public static void RodWalkFloat() => Walk(Tackle.Float);
+    public static void RodWalkLure() => Walk(Tackle.Lure);
+    public static void RodWalkNumbers() { numbersOnly = true; Walk(Tackle.Float); }
+    static bool numbersOnly;
+    static void Walk(Tackle way) => Run("rods-walk", 12, () =>
+    {
+        var shore = Shore();
+        var from = shore + new Vector3(4, 0, 0);
+        Stand(from, from + new Vector3(0, 1.3f, 12));
+        angler.TakeUp(way, true);
+        for (int i = 0; i < 240; i++) Step();
+        const int w = 640, h = 360;
+        var sheet = new Texture2D(w * 4, h * 4, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        float t = 0, yaw = player.transform.eulerAngles.y, over = -9, behind = 0, tipSpeed = 0, floatSpeed = 0;
+        var log = new System.Text.StringBuilder();
+        void Move()
+        {
+            t += 1 / 60f;
+            float speed = 2.5f * Mathf.Clamp01(t / 0.4f) * Mathf.Clamp01((1.1f - t) / 0.2f); // under way in 0.4 s, the turn at 0.5 to 0.8 s, stopped within 0.2 s at 1.1 s
+            if (t is > 0.5f and < 0.8f) yaw += 90 / 0.3f / 60f;
+            var p = player.transform.position + Quaternion.Euler(0, yaw, 0) * Vector3.forward * speed / 60f;
+            p.y = Ground(p);
+            player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
+            Physics.SyncTransforms();
+            var tip0 = angler.Sim.Line[0]; var f0 = angler.Sim.FloatPosition;
+            Step();
+            var tip = angler.Sim.Line[0]; var f = angler.Sim.FloatPosition;
+            (tipSpeed, floatSpeed) = ((tip - tip0).magnitude * 60, (f - f0).magnitude * 60);
+            over = Mathf.Max(over, f.y - tip.y);
+            var flat = f - tip; flat.y = 0;
+            behind = Mathf.Max(behind, Vector3.Dot(flat, -(Quaternion.Euler(0, yaw, 0) * Vector3.forward)));
+        }
+        for (int k = 0; k < (numbersOnly ? 45 : 16); k++)
+        {
+            if (k > 0) for (int i = 0; i < 6; i++) Move();
+            if (numbersOnly) { var tp = angler.Sim.Line[0]; var fp = angler.Sim.FloatPosition; log.Append($"\n  {t:0.0} s: float {fp.y - tp.y:+0.00;-0.00}, tip {tipSpeed:0.0} m/s, float {floatSpeed:0.0} m/s, player {player.transform.position}"); continue; }
+            cam.targetTexture = small; cam.fieldOfView = 65;
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (3 - k / 4) * h);
+            cam.targetTexture = null;
+            var tip = angler.Sim.Line[0]; var f = angler.Sim.FloatPosition;
+            log.Append($"\n  {t:0.0} s: float {f.y - tip.y:+0.00;-0.00} m under/over the tip, {Vector3.Distance(f, tip):0.00} m from it, highest so far {over:+0.00;-0.00}, furthest behind {behind:0.00}, tip {tipSpeed:0.0} m/s, float {floatSpeed:0.0} m/s, the player at {player.transform.position}");
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/walk-{way.ToString().ToLower()}.jpg", sheet.EncodeToJPG(88));
+        cam.targetTexture = rt;
+        Debug.Log($"RODS walk {way}: line {angler.Sim.LineLength:0.00} m{log}");
+    });
+
+    /// The lure rod's throw every 0.05 s, from 0.15 s before the release: side and eye. Logs per cell the tip's bend, line out and whether the
+    /// finger still holds the line.
+    public static void RodThrowLure() => Run("rods-throw", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        var (sideAt, lookAt) = SideOf();
+        angler.Hold = true;
+        for (int i = 0; i < 39; i++) Step(); // held 0.8 s in all, the last 0.15 s drawn
+        int frame = 0;
+        var log = new System.Text.StringBuilder();
+        var beam = Of<RodBeam>(angler, "beam");
+        Pair("lure-throw", 0.05f, () =>
+        {
+            if (++frame == 9) angler.Hold = false;
+            Step();
+            if (frame % 3 == 0)
+            {
+                var p = beam.Points; int n = RodBeam.Nodes;
+                float bend = Vector3.Angle(p[n - 8] - p[1], p[n - 1] - p[n - 8]);
+                log.Append($"\n  {frame / 60f:0.00} s: tip against the butt {bend:0} deg, line out {angler.Sim.LineLength:0.00} m, held by the finger {Of<float>(angler, "load") > 0}, bail {Of<float>(angler, "bailShown"):0.0}");
+            }
+        }, sideAt, lookAt);
+        angler.Hold = false;
+        Debug.Log($"RODS throw (released at 0.15 s):{log}");
+    });
+
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);

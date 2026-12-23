@@ -76,7 +76,7 @@ for k, o in enumerate(load('fern_02', lambda n: n[-2:] in ('_b', '_c'))):
     b = np.array([v[:] for v in o.bound_box]); m = Matrix.Translation((-b[:, 0].mean(), -b[:, 1].mean(), -b[:, 2].min() - .02))
     full = join(f'fern_{k}_LOD0', [(o, m)])
     export(f'fern_{k}', [full, decimated(full, f'fern_{k}_LOD1', 420), decimated(full, f'fern_{k}_LOD2', 160)])
-textures('fern_02', True)
+textures('fern_02', True)  # then run Tools/make_far_ferns.py on the folder: LOD1 and LOD2 above are too dear for what is seen
 
 k = 0
 for asset, pick, sink in (('rock_moss_set_01', lambda n: 'rock' in n, .22), ('rock_moss_set_02', lambda n: 'rock' in n, .2),

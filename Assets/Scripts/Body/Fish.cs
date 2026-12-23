@@ -48,7 +48,7 @@ public class Fish : MonoBehaviour
     Transform head, jaw;
     Transform[] gills = { }, paddles = { }; // paddles: breast and belly fins, made lying back along the body
     Quaternion[] paddleRest;
-    Vector3[] paddleUp;
+    Vector3[] paddleUp, paddleSide;
     float[] paddleOut, paddleOpen;
     bool[] breast;
     float rowing;
@@ -98,6 +98,7 @@ public class Fish : MonoBehaviour
         paddleUp = paddles.Select(g => g.parent.InverseTransformDirection(transform.up)).ToArray();
         paddleOut = paddles.Select(g => -Mathf.Sign(transform.InverseTransformPoint(g.position).x)).ToArray();
         breast = paddles.Select(g => g.name.StartsWith("pec")).ToArray();
+        paddleSide = paddles.Select(g => g.parent.InverseTransformDirection(transform.right)).ToArray();
         paddleOpen = new float[paddles.Length];
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
@@ -407,13 +408,19 @@ public class Fish : MonoBehaviour
         float lift = flare * Mathf.Pow(Mathf.Max(0, -Mathf.Sin(breath - 0.5f)), 1.5f);
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
+        (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
         for (int i = 0; i < paddles.Length; i++)
         {
             float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
             paddleOpen[i] = Mathf.MoveTowards(paddleOpen[i], open, 170 * dt);
-            paddles[i].localRotation = Quaternion.AngleAxis(paddleOut[i] * paddleOpen[i], paddleUp[i]) * paddleRest[i];
+            var rowed = Quaternion.AngleAxis(paddleOut[i] * paddleOpen[i], paddleUp[i]) * paddleRest[i];
+            paddles[i].localRotation = breast[i] ? rowed : Quaternion.AngleAxis(22 * cup, paddleSide[i]) * rowed; // made hanging some 15 degrees below the belly
         }
     }
+
+    /// Set each frame, 0 to 1, by the hand under its belly: the soft belly fins are pressed flat, or they stood through the palm.
+    public float Cupped { get; set; }
+    float cup;
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));

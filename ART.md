@@ -82,3 +82,14 @@ What did not:
 - **What moves without motion vectors is marked for the upscaler** (stencil bit ExcludeFromTUAndAA, only where there is light), or STP leaves a grid of points in it.
 - **By day a flame is pale yellow-orange and its thin parts vanish** against sunlit stones; it is strong only where folds lie together or before something dark (six daylight photographs). Weighed by the eye's exposure, from 9 EV on, so dusk and night keep their red-orange.
 - **Guard sums of light against values below 0 before `pow`:** rounding in tanh gave a tiny minus, pow gave no number, and one such pixel made the whole picture black.
+
+## Brook and falls (2026-12-24)
+- **Clear water takes its colour by absorption alone, along the light's way down and the bent look up.** Dyed along the straight look at a low angle, a hand's depth was as green as two metres: swimming-pool turquoise. Red goes first, then blue (leaves): 0.33, 0.15, 0.21 a metre, hardly any scatter. Measured on photographs, red to green 0.2 to 0.8 and blue to green 0.4 to 0.9 in deep pools, 1.1 and 0.8 over a shallow bed.
+- **The water's edge must know the pebbles.** Cut by the triangles of the bed it ended like a sheet of film. One read of the gravel's height picture within a hand of the edge lets it run round each stone; not on steep sides, where it cuts teeth.
+- **Foam where the fish lie:** vertex blue of the water holds Lies.Seam over Brook.Drift, the same numbers the game reads, so picture and fishing cannot part.
+- **Put a linear value in the vertex and its curve in the shader.** The wet band as a curve in the vertices was as wide as the triangles.
+- What is drawn without depth (the fall) is in no mirror: the pool follows the look to the fall's plane by itself.
+- **Far off, the number of layers is the look:** ten faint bands over each other make a solid bar, so each takes 1 - (1 - whole)^(1/3). At 600 m the fall is five pixels wide: only its brightness, a bright lip and a foot lost in spray can be seen.
+- A wall in the mountain needs the mountain's own far rules (Ground.hlsl: light of the sky, ByNight, moon), or it stands out by day and glows by night.
+- **Pictures from the editor:** what is handed to Graphics outside play mode stays for all later renders. Drawn each frame, the fall lay over itself dozens of times and was judged as smoke; RockScan.Look draws it once a run.
+- Not passed (2.5 of 5 twice): falling water of short dashes and the rapid as a smooth sheet. Both hang on their source, a drawn picture (Tools/make_fall_texture.py) and a mesh without stones breaking it, not on tuning.

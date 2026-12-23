@@ -1,89 +1,66 @@
-"""Blender: the roots of a pine that lie bare across a trodden path (Places/roots.fbx) and their picture, from Poly Haven's scan pine_roots (CC0).
-Tools/blender.sh --factory-startup -b -P Tools/make_roots.py -- <folder with pine_roots/pine_roots.gltf and textures/> Assets/Art/Places [picture.jpg]
-The scan is roots in a plate of soil. The soil is levelled and taken away, and the roots' lower rim is drawn down into the ground, so that PlacesBuilder.Roots can lay them on any path: a flat one is made here, height 0 is the path."""
+"""Blender: a root that lies half buried across a trodden path (Places/roots.fbx) and its picture, from Poly Haven's scan single_root (CC0).
+Tools/blender.sh --factory-startup -b -P Tools/make_roots.py -- <folder with single_root/single_root.gltf and textures/> Assets/Art/Places [picture.jpg]
+The scan is a strip of earth out of which one root rises. The earth is levelled (height 0 is the path) and kept only as a collar that dives into the ground around the root, so that PlacesBuilder.Roots can lay it on any path and no end of it is ever seen."""
 import bpy, bmesh, sys, os, math
 import numpy as np
-from mathutils import Matrix, Vector, kdtree
+from mathutils import Matrix
 
 args = sys.argv[sys.argv.index('--') + 1:]; src, out = (os.path.abspath(p) for p in args[:2])
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 scene = bpy.context.scene
-bpy.ops.import_scene.gltf(filepath=f'{src}/pine_roots/pine_roots.gltf')
-plate = min((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name)  # the other plate falls into short bits
+bpy.ops.import_scene.gltf(filepath=f'{src}/single_root/single_root.gltf')
+plate = next(o for o in bpy.data.objects if o.type == 'MESH')
 for o in list(bpy.data.objects):
     if o is not plate: bpy.data.objects.remove(o)
-SIDE, WIDER = 1024, 1.35  # a metre of root is a third longer than the scan's: it spans a path
+WIDER = 1.45  # the scan's root is 90 cm long: it spans a path
 plate.data.transform(plate.matrix_world); plate.parent = None; plate.matrix_world = Matrix(); me = plate.data
-n = len(me.vertices); co = np.empty(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); co[:, :2] -= (co[:, :2].max(0) + co[:, :2].min(0)) / 2
-# The soil under each point: the scan without its ridges narrower than a hand (lowest, then highest, over a disc), so that a slope of the plate stays a slope.
-CELL = .01; key = np.floor(co[:, :2] / CELL).astype(int); base = key.min(0) - 8; size = key.max(0) - base + 9; low = np.full(size, np.nan)
-order = np.argsort(-co[:, 2]); q = (key - base)[order]; low[q[:, 0], q[:, 1]] = co[order, 2]  # the lowest is written last
-def near(a, r, f): return f(np.stack([np.roll(a, (i, j), (0, 1)) for i in range(-r, r + 1) for j in range(-r, r + 1) if i * i + j * j <= r * r + 1]), 0)
-with np.errstate(all='ignore'):
-    import warnings; warnings.simplefilter('ignore')
-    soil = near(near(near(low, 1, np.nanmean), 5, np.nanmin), 5, np.nanmax); soil = near(soil, 3, np.nanmean)
-q = key - base; high = co[:, 2] - soil[q[:, 0], q[:, 1]]; co[:, 2] = high
-me.vertices.foreach_set('co', (co * WIDER).ravel())
+b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); b.to_mesh(me); b.free()  # the scan is cut along the seams of its picture
+n = len(me.vertices); co = np.empty(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+# The root's middle line, read off the scan from above; its back is what lies highest along it.
+line = np.array([(.18, -1.567), (.124, -1.515), (.09, -1.458), (.078, -1.378), (.075, -1.286), (.07, -1.194), (.041, -1.114), (.021, -1.022), (-.002, -.93), (-.025, -.838), (-.054, -.758), (-.082, -.683)])
+long = np.append(0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))); s = np.arange(0, long[-1], .01); axis = np.column_stack([np.interp(s, long, line[:, k]) for k in (0, 1)])
+gap = np.hypot(co[:, None, 0] - axis[None, :, 0], co[:, None, 1] - axis[None, :, 1]); at = gap.argmin(1); off = gap.min(1)
+crest = np.array([co[gap[:, k] < .025, 2].max() for k in range(len(s))]); crest = np.convolve(np.pad(crest, 6, 'edge'), np.ones(13) / 13, 'valid')
+step = lambda a, b, t: (lambda u: u * u * (3 - 2 * u))(np.clip((t - a) / (b - a), 0, 1))
+end = np.minimum(s, s[-1] - s)[at]  # both ends go down into the earth, and so does what lies further off
+fall = crest[at] - co[:, 2] + .035 * step(.03, .075, off); z = .026 - fall - .045 * (1 - step(-.02, .2, end))
+body = np.flatnonzero(off < .03); print('ROOT', len(body), 'long', s[-1].round(2), 'seen', s[at[(z > 0) & (off < .02)]].min().round(2), s[at[(z > 0) & (off < .02)]].max().round(2))
+# Its picture is unrolled from the back down both sides, for they stand steep.
+roll = np.column_stack([co[:, 1], axis[at, 0] - np.sign(co[:, 0] - axis[at, 0]) * (off + np.maximum(0, fall))])
+co[:, 2] = z; co[:, :2] -= (co[body, :2].max(0) + co[body, :2].min(0)) / 2; me.vertices.foreach_set('co', (co * WIDER).ravel())
+# Boots polish its back pale; low down it has the colour of the path.
+back = (step(.010, .025, z) * step(.034, .016, off))[:, None]; tint = np.array([.42, .56, .62]) * (1 - back) + np.array([.84, 1.1, 1.38]) * back
+me.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.column_stack([tint, np.ones(n)]).ravel())
+old = me.uv_layers.active.name; me.uv_layers.new(name='roots')
+for l in me.loops: me.uv_layers['roots'].data[l.index].uv = roll[l.vertex_index]
 b = bmesh.new(); b.from_mesh(me); b.verts.ensure_lookup_table(); b.normal_update()
-LEAST = .013
-bmesh.ops.delete(b, geom=[f for f in b.faces if max(high[v.index] for v in f.verts) < LEAST or f.normal.z < .1], context='FACES')  # nor is their underside seen
-# Crumbs of soil go too: whatever hangs together over less than a hand's length.
-seen = set(); small = []
-for v in b.verts:
-    if v in seen: continue
-    part, todo = [], [v]; seen.add(v)
-    while todo:
-        u = todo.pop(); part.append(u)
-        for e in u.link_edges:
-            w = e.other_vert(u)
-            if w not in seen: seen.add(w); todo.append(w)
-    p = np.array([u.co[:] for u in part]); span = np.ptp(p, 0)
-    if math.hypot(span[0], span[1]) < .24 or p[:, 2].max() < .017 * WIDER: small += part
-bmesh.ops.delete(b, geom=small, context='VERTS')
-# Some arch a hand above the soil, and their sides would stand on the path like boards. So the outline, the bark and its small shape are the scan's, and the round of the back is drawn anew: half a root, as wide as it is there.
-rims = [v for v in b.verts if v.is_boundary]
-for _ in range(12):
-    to = {v: sum(((e.other_vert(v).co - v.co) for e in v.link_edges if e.is_boundary), Vector()) / 4 for v in rims}
-    for v, step in to.items(): v.co.x += step.x; v.co.y += step.y
-def plane(points): t = kdtree.KDTree(len(points)); [t.insert((x, y, 0), i) for i, (x, y) in enumerate(points)]; t.balance(); return t
-edge = plane([v.co[:2] for v in rims]); every = plane([v.co[:2] for v in b.verts]); was = np.array([v.co.z for v in b.verts])
-inside = np.array([edge.find((v.co.x, v.co.y, 0))[2] for v in b.verts]); rounds = []
-for i, v in enumerate(b.verts):
-    round_ = [j for _, j, _ in every.find_range((v.co.x, v.co.y, 0), .035)]; w = max(inside[round_].max(), .008); d = min(inside[i], w)
-    rounds.append(-.012 if v.is_boundary else min(.034, math.sqrt(2 * w * d - d * d) * 1.1) + .3 * float(np.clip(was[i] - was[round_].mean(), -.012, .012)))
-for v, z in zip(b.verts, rounds): v.co.z = z
-bmesh.ops.smooth_vert(b, verts=[v for v in b.verts if not v.is_boundary], factor=.5, use_axis_x=False, use_axis_y=False, use_axis_z=True)
-b.to_mesh(me); b.free()
-me.materials.clear(); scene.collection.objects.link(plate) if plate.name not in scene.collection.objects else None
+bmesh.ops.delete(b, geom=[f for f in b.faces if min(off[v.index] for v in f.verts) > .09 or max(z[v.index] for v in f.verts) < -.018], context='FACES'); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS')
+b.to_mesh(me); b.free(); me.transform(Matrix.Rotation(-math.pi / 2, 4, 'Z'))  # along x, as PlacesBuilder.Roots lays it
 bpy.context.view_layer.objects.active = plate; bpy.ops.object.select_all(action='DESELECT'); plate.select_set(True)
 bpy.ops.mesh.customdata_custom_splitnormals_clear(); bpy.ops.object.shade_smooth()
 
-# Most of the scan's picture is soil: what is left gets a picture of its own.
+# Most of the scan's picture is earth: what is left gets a picture of its own.
+WIDE, HIGH = 1024, 512
 scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 8; scene.render.bake.margin = 8
-skin = bpy.data.materials.new('roots'); me.materials.append(skin); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); skin.use_nodes = True; t = skin.node_tree; t.nodes.clear()
-old = me.uv_layers.active.name; me.uv_layers.new(name='roots'); me.uv_layers.active = me.uv_layers['roots']
-p = np.array([v.co[:2] for v in me.vertices]); least, span = p.min(0) - .01, np.ptp(p, 0) + .02  # from above, as one sees them; the left half over the right one
-for f in me.polygons:
-    right = f.center.x > least[0] + span[0] / 2
-    for l in f.loop_indices: x, y = (p[me.loops[l].vertex_index] - least) / span; me.uv_layers['roots'].data[l].uv = (min(1, max(0, x * 2 - right)), (y + right) / 2)
+me.materials.clear(); skin = bpy.data.materials.new('roots'); me.materials.append(skin); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); skin.use_nodes = True; t = skin.node_tree; t.nodes.clear()
+me.uv_layers.active = me.uv_layers['roots']
+p = np.empty(len(me.loops) * 2); me.uv_layers['roots'].data.foreach_get('uv', p); p = p.reshape(-1, 2); me.uv_layers['roots'].data.foreach_set('uv', ((p - p.min(0) + .01) / (np.ptp(p, 0) + .02)).ravel())
 new = lambda kind: t.nodes.new('ShaderNode' + kind)
-uv, pic, bumps, turn, body, end, goal = new('UVMap'), new('TexImage'), new('TexImage'), new('NormalMap'), new('BsdfDiffuse'), new('OutputMaterial'), new('TexImage')
-uv.uv_map = turn.uv_map = old
-for node, kind in (pic, 'diff'), (bumps, 'nor_gl'): node.image = bpy.data.images.load(f'{src}/pine_roots/textures/pine_roots_a_{kind}_2k.jpg'); t.links.new(uv.outputs[0], node.inputs[0])
+uv, pic, bumps, turn, body, end, goal, hue, times = new('UVMap'), new('TexImage'), new('TexImage'), new('NormalMap'), new('BsdfDiffuse'), new('OutputMaterial'), new('TexImage'), new('VertexColor'), new('VectorMath')
+uv.uv_map = turn.uv_map = old; hue.layer_name = 'tint'; times.operation = 'MULTIPLY'
+for node, kind in (pic, 'diff'), (bumps, 'nor_gl'): node.image = bpy.data.images.load(f'{src}/single_root/textures/single_root_{kind}_2k.jpg'); t.links.new(uv.outputs[0], node.inputs[0])
 bumps.image.colorspace_settings.name = 'Non-Color'
-for a, b_ in ((pic.outputs[0], body.inputs['Color']), (bumps.outputs[0], turn.inputs['Color']), (turn.outputs[0], body.inputs['Normal']), (body.outputs[0], end.inputs[0])): t.links.new(a, b_)
+for a, b_ in ((pic.outputs[0], times.inputs[0]), (hue.outputs[0], times.inputs[1]), (times.outputs[0], body.inputs['Color']), (bumps.outputs[0], turn.inputs['Color']), (turn.outputs[0], body.inputs['Normal']), (body.outputs[0], end.inputs[0])): t.links.new(a, b_)
 t.nodes.active = goal
-def bake(name, kind, work, **how):
-    i = bpy.data.images.new(name, SIDE, SIDE); goal.image = i
+def bake(name, kind, **how):
+    i = bpy.data.images.new(name, WIDE, HIGH); goal.image = i
     if kind == 'NORMAL': i.colorspace_settings.name = 'Non-Color'
-    bpy.ops.object.bake(type=kind, **how); a = np.empty(SIDE * SIDE * 4, np.float32); i.pixels.foreach_get(a); i.pixels.foreach_set(np.clip(work(a.reshape(SIDE, SIDE, 4)), 0, 1).astype(np.float32).ravel()); i.file_format = 'JPEG'; i.filepath_raw = f'{out}/{name}'; i.save(quality=92)
-def worn(a):  # greener and darker in the scan than under needles, where shoes rub them
-    grey = a[..., :3].mean(2, keepdims=True); a[..., :3] = (grey + (a[..., :3] - grey) * .7) * np.array([1.4, 1.29, 1.18]); return a
-bake('roots_d.jpg', 'DIFFUSE', worn, pass_filter={'COLOR'}); bake('roots_n.jpg', 'NORMAL', lambda a: a)
-me.uv_layers.remove(me.uv_layers[old])
+    bpy.ops.object.bake(type=kind, **how); i.file_format = 'JPEG'; i.filepath_raw = f'{out}/{name}'; i.save(quality=92)
+bake('roots_d.jpg', 'DIFFUSE', pass_filter={'COLOR'}); bake('roots_n.jpg', 'NORMAL')
+me.uv_layers.remove(me.uv_layers[old]); me.color_attributes.remove(me.color_attributes['tint'])
 
 lods = []
-for level, faces in enumerate((2400, 800)):
+for level, faces in enumerate((2000, 500)):
     c = bpy.data.objects.new(f'roots_LOD{level}', me.copy()); scene.collection.objects.link(c)
     d = c.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in me.polygons)))
     bpy.context.view_layer.objects.active = c; bpy.ops.object.modifier_apply(modifier='d')
@@ -98,10 +75,10 @@ bpy.ops.export_scene.fbx(filepath=f'{out}/roots.fbx', use_selection=True, object
 
 if len(args) > 2:
     goal.image = bpy.data.images['roots_d.jpg']; t.links.new(goal.outputs[0], body.inputs['Color']); t.links.remove(body.inputs['Normal'].links[0])
-    for l, o in enumerate(lods): o.location = (l * 2.6, 0, 0)
+    for l, o in enumerate(lods): o.location = (l * 1.7, 0, 0)
     bpy.ops.mesh.primitive_plane_add(size=30); g = bpy.data.materials.new('g'); g.use_nodes = True; next(n for n in g.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'].default_value = (.06, .045, .035, 1); bpy.context.object.data.materials.append(g)
     sun = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); sun.data.energy = 4; sun.rotation_euler = (.8, .3, 0); scene.collection.objects.link(sun)
     w = bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True; next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.7, .8, 1, 1)
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = 7.8; cam.location = (2.6, -4.8, 5); cam.rotation_euler = (math.radians(38), 0, 0)
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = 3.4; cam.location = (.85, -4.8, 6.1); cam.rotation_euler = (math.radians(38), 0, 0)
     scene.cycles.samples = 24; scene.render.resolution_x, scene.render.resolution_y = 1800, 800; scene.render.image_settings.file_format = 'JPEG'; scene.render.filepath = os.path.abspath(args[2]); bpy.ops.render.render(write_still=True)
 print('ROOTS DONE')

@@ -5,6 +5,7 @@ float4 _SunLight, _SunWay; // set by Campfire.cs
 #define STONE_SAMPLER sampler_RockD
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
+#include "Assets/Shaders/Among.hlsl"
 
 // A scanned face of the long climb, covered with the same rock as the mountain around it. The scan only gives the shape between that of the triangles and that
 // of the rock's grain, and only where it is sharp (vertex colour, see Rind.cs: red is how sharp, green is 0 in corners and 1 on edges).
@@ -22,10 +23,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float level = RockLevel(away), open = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, p.xz / 4096 + 0.5).r;
 
     // Brightness as on the terrain's layers.
-    Look k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie), b = Wall(_CliffD, _CliffN, _CliffM, 5, level, seat, sx, sy, lie);
-    k.colour *= 0.5; b.colour *= 1.6;
-    // The beds show on what stands, not on top of a ledge.
-    k = Mix(k, b, smoothstep(0.9, 0.65, lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
+    Look k = (Look)0;
+    UNITY_BRANCH if (away < 380) // farther off only Crag is left
+    {
+        k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie);
+        Look b = Wall(_CliffD, _CliffN, _CliffM, 5, level, seat, sx, sy, lie);
+        k.colour *= 0.5; b.colour *= 1.6;
+        // The beds show on what stands, not on top of a ledge.
+        k = Mix(k, b, smoothstep(0.9, 0.65, lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
+    }
+    UNITY_BRANCH if (away > 25) k = Afar(k, Crag(p, sx, sy, lie, Broken(wide, near)), 0.25 * SAMPLE_TEXTURE2D_LOD(_RockD, STONE_SAMPLER, 0.5, 12).rgb + 0.8 * SAMPLE_TEXTURE2D_LOD(_CliffD, STONE_SAMPLER, 0.5, 12).rgb, away);
     k.colour = lerp(Grey(k.colour).xxx, k.colour, 0.45) * tint;
     // The scan's white crusts, brightened with the rest, stood on dark stone like flakes of paint.
     float home = input.color.b * step(0.01, input.color.r); // the practice cliff
@@ -68,6 +75,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);
     surfaceData.normalWS = normalize(lerp(facing, n, white * 0.7));
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+    // The practice cliff stands in the wood.
+    UNITY_BRANCH if (SkyShare() < 1 && input.color.b * input.color.r > 0) Shade(input.color.b * step(0.01, input.color.r) * Among(p.xz, 4).x, surfaceData);
     // The light of the sky was already taken up with the scan's own colour and normal; take it again with those above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // In its folds the sun comes back from the rock and the ground around: without that a face was a black square in the lit mountain.

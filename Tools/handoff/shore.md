@@ -129,4 +129,7 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 - Stone over the ground beside it in stops, before / now; photographs of erratics in Finnish woods: -0.9 to +0.4. Meadow: noon +1.4 / +0.4, 19:30 +3.9 / +0.9, full moon +3.3 / +0.6. Wood: noon +2.2 / +1.0, 19:30 +5.4 / +1.6, full moon now +1.6, cloud now +0.3.
 - Rain.Tell and Campfire.TellSun are called by Day too, so pictures taken without playing have the soil at the foot and the sun's bounce.
 - Seen with TreeCheck.Eyes: meadow 1022 72.5 1.65 34 14 50, wood 859 -282 1.65 50 10 50, way 919.5 -167 1.65 140 8 65.
-- Left: **the big white thing behind the camp at 19:30 is the practice cliff (Rock.hlsl, `review`)**, not a boulder; it needs one line there. The slab for cooking (StoneBuilder, HDRP/Lit) looks like chalk beside the hearth. Stones of 30 cm against the light are still nearly black at noon.
+- The big white thing behind the camp at 19:30 was the practice cliff and the bare slope behind it. Rock.hlsl shades it by the marks in its point colours and the paint 32 m around, Ground.hlsl any rock that stands among needles. Both read the paint only while SkyShare() < 1; Boulder.hlsl reads it once a point (ApplyMeshModification), so a pixel reads none.
+- The slab for cooking: CampBuilder.Soot gives it point colours (greasy and dark in the middle) and the hearth's stone; HotStone.cs still darkens it while it is wet, and Boulder.hlsl lets _Smoothness over 0.25 shine for that. `Soot` now writes into meshes that are there.
+- Waymarks, cairns and wayside stones are HDRP/Lit (waymark.mat): they never ask Among. Leave them so.
+- Left: stones of 30 cm against the light are still nearly black at noon.

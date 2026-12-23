@@ -9,7 +9,7 @@
 
 #define STONE_SAMPLER sampler_Splat0
 #include "Assets/Shaders/Stone.hlsl"
-#include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Among.hlsl"
 TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
 TEXTURE2D(_GroundMoss);
 float _Canopy;
@@ -127,7 +127,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }
-    UNITY_BRANCH if (w[2] > 0.01)
+    UNITY_BRANCH if (w[2] > 0.01 && away < 380)
     {
         looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
@@ -140,10 +140,20 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float grey = Grey(looks[3].colour);
         looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
     }
-    UNITY_BRANCH if (w[4] > 0.01)
+    UNITY_BRANCH if (w[4] > 0.01 && away < 380)
     {
         looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay);
         looks[4].colour *= _DiffuseRemapScale5.rgb;
+    }
+
+    UNITY_BRANCH if (away > 25 && w[2] + w[4] > 0.01)
+    {
+        Look crag = Crag(p, sx, sy, lay, Broken(wide, near)); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
+        // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
+        float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
+        crag.colour = lerp(crag.colour, 1.25 + 0.3 * (near.a - 0.5), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away);
+        looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb, away);
     }
 
     float3 tint = RockTint(p, n, wide, near);
@@ -185,7 +195,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);
 
-    Grow(k, rock, facing, n, p, near, open);
+    Grow(k, rock * (1 - 0.8 * smoothstep(120, 380, away)), facing, n, p, near, open); // on every ledge of a far wall it made the whole mountain green
 
     // Beyond the planted map the wood is only a dark, uneven green.
     float wood = _Canopy * w[1];
@@ -221,7 +231,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.
     float far = smoothstep(80, 300, away);
-    surface.albedo = lerp(surface.albedo, ByNight(surface.albedo), max(saturate(w[1]), far));
+    float crag = 0; // rock that stands in a wood, as behind the practice cliff
+    UNITY_BRANCH if (SkyShare() < 1 && w[2] + w[4] > 0.01) crag = saturate((w[2] + w[4]) * Among(p.xz, 4).y * 1.5);
+    surface.albedo = lerp(surface.albedo, ByNight(surface.albedo), max(max(saturate(w[1]), far), crag));
     surface.albedo *= lerp(1, float3(0.78, 1, 1.16), far * (1 - SkyShare())); // after sunset the blue sky alone lights a wall; HDRP's twilight is brown
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // rock under a full moon stood as bright as its sky, on photographs two stops under it. Taken from what the moon itself lights: the sky's part gets it back below
     surface.albedo *= moonlit;
@@ -233,7 +245,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     groundMatt = saturate(w[1]) * (1 - wet) * (1 - Wet(p)) * ByDay();
     surface.albedo += float3(0.0146, 0.0127, 0.0108) * groundMatt; // a little brown: grey, the shade under a blue sky looked like charcoal
     groundDull = 0.85 * saturate(w[1]) * (1 - wet); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
-    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), far) / moonlit; // under the firs, where needles lie
+    surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
 #endif
 }
 #endif

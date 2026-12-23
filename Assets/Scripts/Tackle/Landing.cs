@@ -1,0 +1,85 @@
+using UnityEngine;
+
+/// From the water into the hands. A landed fish is brought within reach by the net, through the water to the feet, or on the line; there it stays until a
+/// hand has closed round it, and from then on it goes only where that hand goes.
+public partial class Angler
+{
+    const float Taken = 0.6f; // of the lift: within reach
+    const float Clear = 0.75f; // of the lift: out of the bag, over the rim
+    /// A hand has closed round it.
+    public bool InHand { get; private set; }
+    /// The left hand is round it: told by Hands.
+    public bool Grasped { private get; set; }
+    /// Out of the net or the water the right hand takes it first, by the root of the tail, and the left comes under it after. On the line that hand has the rod: the left goes first.
+    public bool TailFirst => tailFirst && Sim.Fish == FishState.Landed;
+    /// The left hand goes to the fish.
+    public bool LeftToFish => Sim.Fish == FishState.Landed && lift >= Taken && (InHand || !TailFirst);
+    /// 0: the right hand reaches down over the rim of the net, 1: the fish is up in both hands. The fist that took it from above turns it upright on the way.
+    public float OutOfNet => fromNet && tailFirst && Sim.Fish == FishState.Landed ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Taken, 1, lift)) : 1;
+    /// How far the body bends down to the fish, metres.
+    public float Bowed { get; private set; }
+
+    bool ashore, fromNet, tailFirst, toKeep; // drawn to the feet; pressed before it was in the hands
+    float reaching;
+    Vector3 heldFrom; Quaternion lainFrom; // the point it is held by, and how it lay, when the hand closed
+
+    /// Landed: from here on it is on its way to the hands.
+    void Brought()
+    {
+        (InHand, Grasped, toKeep, reaching) = (false, false, false, 0);
+        ashore = Big && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
+        fromNet = Sim.NetOnly;
+        tailFirst = !Eel && InArms && (fromNet || ashore);
+        if (fromNet) Netted();
+    }
+
+    void ToHands(float dt, int n)
+    {
+        var body = fish.transform;
+        // Measured on the fish as it is bent now, from its snout.
+        var hold = TailFirst ? fish.Stem.position : body.TransformPoint(0, 0, Eel ? 0 : Belly);
+        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : 1.1f));
+        else if (!InHand)
+        {
+            InHand = TailFirst ? Carried >= 1 : Grasped || reaching > 1.2f;
+            reaching += dt;
+            (heldFrom, lainFrom) = (hold, body.rotation);
+        }
+        else lift = Mathf.Min(1, lift + dt * (1 - Taken) / (InArms ? 0.8f : 0.55f));
+
+        if (InHand && Eel) fish.Hang(Vector3.Lerp(heldFrom, eye.TransformPoint(Hung), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Taken, 1, lift))), eye.position, dt, Who.nature.wriggle, true);
+        else if (InHand)
+        {
+            float c = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Taken, 1, lift));
+            var (at, lie) = Armful();
+            var off = Quaternion.Inverse(body.rotation) * (hold - body.position);
+            var turn = Quaternion.Slerp(lainFrom, lie, c);
+            // By the tail alone its head hangs, until the other hand is under it: so it also leaves the net, the head last.
+            if (TailFirst) turn = Quaternion.AngleAxis(38 * Mathf.Sin(Mathf.PI * Mathf.Pow(c, 0.6f)), Vector3.Cross(turn * Vector3.forward, Vector3.down)) * turn;
+            body.rotation = turn;
+            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off, turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
+        }
+        else if (netted)
+        {
+            var (inBag, lying) = InBag();
+            float slide = Mathf.SmoothStep(0, 1, air / 0.35f);
+            fish.Carry(inBag + slid * (1 - slide) + Vector3.up * (0.12f * Mathf.Sin(slide * Mathf.PI)), lying, dt, 7);
+        }
+        else if (ashore)
+        {
+            var (_, lie) = Armful();
+            var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.5f) + lie * Vector3.forward * (fish.Length * 0.48f);
+            var at = Vector3.Lerp(Sim.FishPosition, feet, Mathf.SmoothStep(0, 1, lift / Taken));
+            at.y = Mathf.Max(waterAt - 0.03f, GroundAt(at) - BellySize.y);
+            fish.Carry(at, lie, dt);
+        }
+        else
+        {
+            float up = Mathf.SmoothStep(0, 1, lift / Taken);
+            fish.Hang(Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI)), eye.position, dt, Who.nature.wriggle * (lift < Taken ? 1 : 0.3f), Eel); // in the boat over the rail; still when the hand is there
+        }
+        (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
+        Bowed = Mathf.MoveTowards(Bowed, TailFirst && lift >= Taken * 0.7f ? Mathf.Clamp(eye.position.y - 0.72f - Stem.position.y, 0, 0.9f) : 0, dt * 2.2f);
+        ToMouth(n, netted || InHand ? 1 : Mathf.SmoothStep(0, 1, lift / Taken));
+    }
+}

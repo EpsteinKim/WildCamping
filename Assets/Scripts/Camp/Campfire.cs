@@ -259,11 +259,20 @@ public class Campfire : MonoBehaviour
             var from = bed.Length == 1 ? bed[0].transform : bed[0].transform.parent;
             raked = Instantiate(from.gameObject, from.parent);
             raked.name = "raked coals";
-            raked.transform.localScale = from.localScale * 0.5f;
+            // A flat bed two or three coals deep and 36 cm across, on scorched ground with grey ash round it.
+            var size = raked.GetComponentInChildren<Renderer>().bounds.size;
+            float wide = 0.36f / Mathf.Max(size.x, size.z, 1e-3f);
+            raked.transform.localScale = Vector3.Scale(raked.transform.localScale, new Vector3(wide, wide * 0.3f, wide));
             rakedLooks = raked.GetComponentsInChildren<Renderer>();
+            if (transform.Find("ash") is { } ash)
+            {
+                var under = Instantiate(ash.gameObject, raked.transform);
+                under.transform.localScale = new Vector3(1 / wide, 1 / (wide * 0.3f), 1 / wide) * 0.55f;
+                under.transform.localPosition = Vector3.down * 0.004f / (wide * 0.3f);
+            }
         }
         if (!raked.activeSelf) raked.SetActive(true);
-        raked.transform.position = new Vector3(p.x, transform.position.y + 0.005f, p.z);
+        raked.transform.position = new Vector3(p.x, transform.position.y + 0.002f, p.z);
         Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
         // A drop of fat on the coals flares up for a moment.
         if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)

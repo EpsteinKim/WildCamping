@@ -81,7 +81,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float below = saturate(0.75 - dot(side, up) * 0.45);
     float heat = black * _Burn.y * breath * below * (crack * 1.1 + 0.42 * smoothstep(0.35, 0.8, fine));
     // Small lumps glow as a whole, deepest between their neighbours, under a skin of ash.
-    heat = lerp(heat, _Burn.y * breath * (0.12 + 0.75 * smoothstep(0.2, 1.1, fine * 0.8 + 0.4 - dot(side, up) * 0.55)), _Burn.w);
+    // Loose coals: dull faces under a skin of white ash, red only deep in, between them and on their undersides.
+    heat = lerp(heat, _Burn.y * breath * (0.03 + 0.7 * smoothstep(0.55, 1.15, fine * 0.8 + 0.3 - dot(side, up) * 0.8) + 0.5 * crack), _Burn.w);
+    surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(surfaceData.baseColor, float3(0.52, 0.5, 0.47), saturate(dot(side, up) * 0.8 + 0.2) * smoothstep(0.3, 0.7, fine) * (1 - crack)), _Burn.w);
     builtinData.emissiveColor += Glow(heat * 0.8) * Shown(5000 * heat) * 1.6 / GetCurrentExposureMultiplier();
 #endif
 

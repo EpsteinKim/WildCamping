@@ -12,7 +12,7 @@ public class Rower : Chore
 
     // The eye over the thwart and the soles on the boards, in the boat's own space.
     static readonly Vector3 Seat = new(0, 0.94f, -0.03f);
-    const float Sole = -0.04f, Stoop = 1.22f, Deep = -0.55f; // Deep: how far down the bottom may be where one gets out
+    const float Sole = -0.06f, Stoop = 1.22f, Deep = -0.55f; // Deep: how far down the bottom may be where one gets out
 
     Act act;
     float t, offered, resting, yawWas, looked, steer;

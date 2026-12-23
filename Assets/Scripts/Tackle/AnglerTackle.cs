@@ -347,7 +347,7 @@ public partial class Angler
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
-        loose.widthMultiplier = 0.002f;
+        loose.widthMultiplier = 0.0013f; // a 5-weight line is round and 1 to 1.5 mm thick: at 2 mm a flat ribbon near by
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
         if (rods != null && rods.Length == 3 && rods.All(r => r))
         {
@@ -1105,6 +1105,16 @@ public partial class Angler
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
     readonly Keyframe[] widths = new Keyframe[16];
 
+    /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
+    /// the grip was guessed in the rod's own space, the line kinked in the air beside the finger on the new seats.
+    Vector3 Forefinger()
+    {
+        if (!fingerBone && TryGetComponent<Hands>(out var both) && both.right)
+            fingerBone = both.right.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "index_2");
+        return fingerBone && fingerBone.gameObject.activeInHierarchy ? fingerBone.position + rod.up * -0.006f : rod.TransformPoint(0, -0.021f, 0.188f);
+    }
+    Transform fingerBone;
+
     /// From the ring nearest the hand through the fingers, down in a bight and back up to the reel.
     float crooked = 1, spooled;
     float taut;
@@ -1114,7 +1124,7 @@ public partial class Angler
         crooked = Mathf.MoveTowards(crooked, Flying && cast.Casting ? 0 : 1, Time.deltaTime / 0.15f);
         // Hooked, the slack is wound up and the line runs straight to the reel.
         var first = guides?.FirstOrDefault(g => g.look.gameObject.activeInHierarchy).look; // it goes with the bent blank
-        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = rod.TransformPoint(0, -0.021f, 0.188f),
+        Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = Forefinger(),
             reel = Made ? Made.roller.position : flyReel.position + rod.forward * 0.03f;
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));

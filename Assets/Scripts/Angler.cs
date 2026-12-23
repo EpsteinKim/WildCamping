@@ -67,6 +67,8 @@ public partial class Angler : MonoBehaviour
     public bool InArms => Big || kg >= 0.5f && !Eel && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
     /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
     float Belly => Big ? -0.33f : InArms ? -0.45f : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
+    /// Where one hand holds a small fish in the air, in its lengths from the snout.
+    public const float InHandAt = 0.42f;
     /// 0: the right hand has the rod, 1: the tail of a fish held in both.
     public float Carried { get; private set; }
     public Pose Stem { get; private set; }
@@ -651,14 +653,14 @@ public partial class Angler : MonoBehaviour
     }
 
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
-    /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, the head out past the forefinger.
+    /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, its head away to the right and its flank to the eyes, as in photographs.
     (Vector3 at, Quaternion lie) Armful()
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        var off = new Vector3(InArms ? 0.01f : -0.1f, -0.2f - 0.014f * fish.Kick + 0.005f * Mathf.Sin(clock * 1.5f), (InArms ? 0.42f : 0.36f) + 0.18f * fish.Length);
+        var off = (InArms ? new Vector3(0.01f, -0.2f, 0.42f + 0.18f * fish.Length) : new(-0.045f, -0.165f, 0.35f + 0.1f * fish.Length)) + Vector3.up * (0.005f * Mathf.Sin(clock * 1.5f) - 0.014f * fish.Kick);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * Quaternion.LookRotation(InArms ? new Vector3(-1, 0.06f, 0.1f) : new Vector3(-0.95f, 0.06f, 0.3f), Vector3.Slerp(new(0, 1, 0.2f), new(0, 0.3f, 1), Mathf.InverseLerp(0.19f, 0.15f, fish.Length))); // a very small one lies on its side on the open palm
-        return (middle + lie * Vector3.forward * (fish.Length * 0.48f), lie);
+        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f, 0.1f), new(0, 1, 0.2f)) : Quaternion.LookRotation(new(0.65f, 0.24f, 0.72f), new(-0.75f, 0.34f, 0.57f)));
+        return (middle + lie * Vector3.forward * (fish.Length * (InArms ? 0.48f : InHandAt)), lie);
     }
 
     /// The handle goes round as fast as line comes in, slower under strain, but in a fight never stands still while it is being turned: the drag slips behind it. One turn takes in 70 cm and turns the rotor five times;

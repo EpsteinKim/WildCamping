@@ -150,6 +150,13 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    /// The drinks and the bowl at a chosen hour: tea poured and drunk, the stew ladled, at noon and in the low sun. Pictures to Logs/camplife.
+    public static void TeaNoon() { at = 12; Tea(); }
+    public static void TeaLow() { at = 18.6; Tea(); }
+    public static void CookingNoon() { at = 12; Cooking(); }
+    public static void CookingLow() { at = 18.6; Cooking(); }
+    static double at = -1;
+
     internal static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
@@ -174,6 +181,8 @@ public static class CampLifeCheck
         hands = player.GetComponent<Hands>();
         hands.Setup();
         all = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include);
+        if (at > 0) Object.FindAnyObjectByType<Day>().Show(24 + at);
+        if (player.GetComponent<Kettle>() is { bowl: { } bowl }) foreach (var r in bowl.GetComponentsInChildren<Renderer>(true)) if (r.sharedMaterial && r.sharedMaterial.name.Contains("bowl")) CampBuilder.Matt(r.sharedMaterial, 0.3f); // the world may be older
         Directory.CreateDirectory("Logs/camplife");
         rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         image = new Texture2D(1600, 900, TextureFormat.RGB24, false);

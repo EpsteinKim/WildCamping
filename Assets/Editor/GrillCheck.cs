@@ -57,16 +57,22 @@ public static class GrillCheck
                 day.Show(24 + hour);
                 block.SetVector("_Broth", tea); block.SetVector("_Boil", Vector4.zero); flask.tea.SetPropertyBlock(block);
                 block.SetVector("_Broth", stew); block.SetVector("_Boil", new Vector4(0, 0.4f, 1)); kettle.bowlBroth.SetPropertyBlock(block);
-                cam.transform.position = spot + new Vector3(0.05f, 0.33f, -0.3f);
-                cam.transform.LookAt(spot + new Vector3(0.08f, 0.03f, 0));
-                cam.fieldOfView = 40;
                 for (int i = 0; i < 4; i++) fire.Tick(1 / 30f);
-                cam.targetTexture = rt;
-                BodyCheck.Render(cam, 24);
-                RenderTexture.active = rt;
-                image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
-                File.WriteAllBytes($"{folder}/cups-{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
-                RenderTexture.active = null; cam.targetTexture = null;
+                // From above as it stands, and towards the sun as one holds it to drink (the low sun behind it, as hands' picture had it).
+                var sun = RenderSettings.sun ? -RenderSettings.sun.transform.forward : Vector3.up;
+                var toward = Vector3.ProjectOnPlane(sun, Vector3.up).normalized;
+                foreach (var (view, from, at) in new[] { ("", spot + new Vector3(0.05f, 0.33f, -0.3f), spot + new Vector3(0.08f, 0.03f, 0)), ("-held", flask.cup.position - toward * 0.36f + Vector3.up * 0.26f, flask.cup.position + Vector3.up * 0.04f) })
+                {
+                    cam.transform.position = from;
+                    cam.transform.LookAt(at);
+                    cam.fieldOfView = view == "" ? 40 : 30;
+                    cam.targetTexture = rt;
+                    BodyCheck.Render(cam, 24);
+                    RenderTexture.active = rt;
+                    image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+                    File.WriteAllBytes($"{folder}/cups-{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}{view}.jpg", image.EncodeToJPG(90));
+                    RenderTexture.active = null; cam.targetTexture = null;
+                }
                 Debug.Log($"GRILL CUPS {hour} {name}: tea {tea}");
             }
         Debug.Log("GRILL CUPS SEEN " + Path.GetFullPath(folder));

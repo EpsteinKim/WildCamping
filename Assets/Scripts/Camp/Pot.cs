@@ -246,7 +246,7 @@ public class Pot : MonoBehaviour
         foreach (var p in Sim.pieces) done += Mathf.Clamp01(p.cooked);
         done /= Sim.pieces.Count;
         var cloudy = new Color(0.52f, 0.47f, 0.37f, 0.55f); // a little lighter and less deep than water, not grey
-        var golden = Color.Lerp(sim, new Color(0.55f, 0.33f, 0.1f, 0.92f), 0.6f); // amber, not mustard
+        var golden = Color.Lerp(sim, new Color(0.66f, 0.55f, 0.28f, 0.92f), 0.6f); // straw to light gold, as a clear fish broth (photograph), not pumpkin
         golden.a = Mathf.Max(sim.a, 0.9f);
         return done < 0.33f ? Color.Lerp(new Color(cloudy.r, cloudy.g, cloudy.b, 0), cloudy, done / 0.33f) : Color.Lerp(cloudy, golden, Mathf.SmoothStep(0, 1, (done - 0.33f) / 0.67f));
     }

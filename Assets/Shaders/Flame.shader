@@ -116,6 +116,8 @@ Shader "WildCamping/Flame"
                     // Clear at the root, where the gas has only begun to burn, and gone well below the top of the box.
                     float root = smoothstep(0.02, 0.11, p.y);
                     skin *= root * (0.25 + 0.75 * root) * (1 - smoothstep(top * 0.75, top, p.y));
+                    // None inside a hung pot (Pot: xyz 6 cm over its foot, w its reach): low over the fire its tongues rose into it and were seen through the broth.
+                    if (_HungPot.w > 0) { float3 inPot = eyeAt + ray * t - _HungPot.xyz; if (dot(inPot.xz, inPot.xz) < 0.105 * 0.105 && inPot.y > -0.07 && inPot.y < 0.09) skin = 0; }
                     // The flames part round a fish held in them, as they do round anything put into a fire: so it is seen in them.
                     if (_Held.w > 0)
                     {

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # The player's hands and sleeves, from Blender in background mode. Tools/make_hands.sh <stage>...  Stages, in order:
-#   shape weights sleeve cloth bakes skin grips code export      (look draws the hand on the rods; grips takes GRIPS=spin,fly and STEPS=9000)
+#   shape weights sleeve bend cloth bakes skin grips code export      (look draws the hand on the rods; grips takes GRIPS=spin,fly and STEPS=9000)
 # HANDS_WORK keeps what lies between the stages. HANDS_BODY: human_base_meshes_bundle.blend of the Blender Foundation (CC0),
 # HANDS_SCAN: Male Hand by Lassi Kaukonen as .glb (CC BY 4.0). Both are named with their addresses in CREDITS.md.
 cd ${0:A:h}/..

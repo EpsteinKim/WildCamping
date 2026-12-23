@@ -30,5 +30,17 @@ deep=soft(rad,5)-soft(rad,.8); yi=np.clip(v[:,0]/LONG*(rings-1),0,rings-1.001); 
 deep=(deep[i][:,j]*(1-p)+deep[i+1][:,j]*p)*(1-q)+(deep[i][:,J]*(1-p)+deep[i+1][:,J]*p)*q
 shade=1-.75*ramp(deep,.0003,.0045); wear+=.35*ramp(-deep,.0008,.004)+.35*(1-ramp(v,.0,.0022))
 weave=td.mean(-1); weave=tile(weave/weave.mean()); weave=1+(weave-1)*1.8; dirt=1-.10*ramp(noise(6,12),.2,1.4)-.18*(1-ramp(v,.0,.03))*np.clip(noise(12,24)*.5+.5,0,1)
-col=np.array((.105,.118,.078),np.float32)*(weave*dirt*(1+.45*np.clip(wear,0,1.3)))[...,None]; col=np.where(col<=.0031308,col*12.92,1.055*np.clip(col,1e-6,1)**(1/2.4)-.055); save('sleeve_d',col)
-save('sleeve_m',np.stack([np.zeros((H,W)),shade*(1-.25*ramp(-h,.0001,.0004)),np.zeros((H,W)),.20+.10*np.clip(wear,0,1)],-1)); print('CLOTH',h.min(),h.max(),deep.min(),deep.max(),float(col.mean()))
+# lint and pilled wool: short pale hairs and small knots, thickest where the cloth rubs
+lint=np.zeros((H,W),np.float32); q=np.random.default_rng(21); m=(W/ROUND,H/LONG)
+for k in range(5200):
+    x,y,a,l=q.random()*W,q.random()*H,q.random()*6.28,q.uniform(.0012,.0045); c=q.uniform(-500,500); t=np.linspace(0,l,40); g=a+c*t; X=(x+np.cumsum(np.cos(g))*l/40*m[0]).astype(int)%W; Y=np.clip((y+np.cumsum(np.sin(g))*l/40*m[1]).astype(int),0,H-1); lint[Y,X]=np.maximum(lint[Y,X],q.uniform(.25,.8))
+rub=np.clip(np.exp(-((v-.03)/.05)**2)+.5,0,1)
+for k in range(900):
+    x,y,r=int(q.random()*W),int(q.random()*H),q.uniform(.0003,.0007); n_=int(r*m[0])+1; yy,xx=np.mgrid[-n_:n_+1,-n_:n_+1]; b=np.clip(1-(xx**2+yy**2)/n_**2,0,1); Y,X=np.clip(y+yy,0,H-1),(x+xx)%W; lint[Y,X]=np.maximum(lint[Y,X],.35*b*rub[Y,0]); 
+wear+=.55*lint
+# how far water climbs from the hem, with an uneven front: the detail mask, turned up by Hands.cs
+soak=1-ramp(v+.012*noise(7,20)+.005*noise(23,70),.045,.075)
+col=np.array((.105,.118,.078),np.float32)*(weave*dirt*(1+.45*np.clip(wear,0,1.3)+.5*lint))[...,None]; col=np.where(col<=.0031308,col*12.92,1.055*np.clip(col,1e-6,1)**(1/2.4)-.055); save('sleeve_d',col)
+save('sleeve_m',np.stack([np.zeros((H,W)),shade*(1-.25*ramp(-h,.0001,.0004)),soak,.20+.10*np.clip(wear,0,1)],-1)); print('CLOTH',h.min(),h.max(),deep.min(),deep.max(),float(col.mean()))
+
+i=bpy.data.images.new('sleeve_w',8,8,alpha=True); i.colorspace_settings.name='Non-Color'; i.pixels[:]=[.14,.5,.66,.5]*64; i.file_format='PNG'; i.save(filepath=OUT+'/sleeve_w.png')

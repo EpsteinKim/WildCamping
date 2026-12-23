@@ -41,6 +41,8 @@ def arm(side):
         for j in range(n): U+=[(j/n,along[i]),(j/n,along[i+1]),((j+1)/n,along[i+1]),((j+1)/n,along[i])]
     U=np.array(U).reshape(-1,4,2); coat=made('sleeve',V.reshape(-1,3)*m,flip(f),(U[:,::-1] if side<0 else U)); only(coat); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); weigh(coat,np.stack([t,1-t],1),['upper','fore'])
+    coat.shape_key_add(name='Basis'); pad=np.zeros((len(inn)*n,3)); base=(V.reshape(-1,3)*m).astype(np.float32)
+    for k,dv in np.load(S+'/out/bend.npz').items(): s=coat.shape_key_add(name='bend_'+k); s.data.foreach_set('co',(base+np.concatenate([pad,dv])*m).astype(np.float32).ravel()); s.value=0
     for o in (skin,coat): o.parent=a; o.modifiers.new('rig','ARMATURE').object=a
     name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat); bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
     for o in (skin,coat,a): bpy.data.objects.remove(o)

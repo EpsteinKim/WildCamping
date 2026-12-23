@@ -747,8 +747,10 @@ public static class PlacesBuilder
             way.Reverse();
             // The mean above draws the ends in: the first steps, from the fire's own gravel on, are put back.
             for (var first = way[0]; (way[0] - camp).magnitude > 1;) way.Insert(0, way[0] + (camp - first).normalized);
-            // Behind a hump of the bank the path is lost from sight, so one more cairn stands on top.
-            if (name == "falls") cairns.Add(way.OrderBy(p => (p - new Vector2(932, -182)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
+            // Behind a hump of the bank, and of the gravel before the brook, the path is lost from sight, so one more cairn stands on top.
+            void Top(float x, float z) => cairns.Add(way.OrderBy(p => (p - new Vector2(x, z)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
+            if (name == "falls") Top(932, -182);
+            if (name == "brook") Top(950, -70);
             if (name != "boat") Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {

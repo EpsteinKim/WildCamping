@@ -32,8 +32,8 @@ def flank(scan, x, y, z, size, yaw=0, tilt=0, roll=0, mirror=False, seed=0):
     for i, p in enumerate(rim): tree.insert(p, i)
     tree.balance(); turn = Matrix.Rotation(math.radians(yaw), 3, 'Z') @ Matrix.Rotation(math.radians(tilt), 3, 'X') @ Matrix.Rotation(math.radians(roll), 3, 'Y') @ Matrix.Diagonal((-size if mirror else size, size, size)); at = {}
     for v in verts:
-        p = v.co - mid; wide = .45 + .9 * max(0, .5 + noise.noise(p * 1.1 + Vector((seed, 0, 0)))); k = 1 - min(1, tree.find(p)[2] / wide) # its cut edge goes back into the hill, here sooner, there later
-        p.y += 1.1 * k * k * (3 - 2 * k); p.x -= math.copysign(k * (.1 + 1.1 * max(0, .4 + noise.noise(Vector((seed, p.x, p.z * .9))))), p.x); at[v] = turn @ p
+        p = v.co - mid; wide = .45 + .9 * max(0, .5 + noise.noise(p * 1.1 + Vector((seed, 0, 0)))); k = 1 - min(1, tree.find(p)[2] / wide) # its cut edge goes back into the hill, here sooner, there later; the upper one turns over and down, or from the top one saw a thin plate from behind
+        p.y += 1.1 * k * k * (3 - 2 * k); p.z -= 1.2 * k * k * min(1, max(0, p.z)); p.x -= math.copysign(k * (.1 + 1.1 * max(0, .4 + noise.noise(Vector((seed, p.x, p.z * .9))))), p.x); at[v] = turn @ p
     front = sorted(p.y for p in at.values())[len(at) // 10]; low = min(p.z for p in at.values())
     new = {v: bm.verts.new(p + Vector((x, y - front, z - low))) for v, p in at.items()}; uv = bm.loops.layers.uv[0]
     for f in scans[scan]:
@@ -41,8 +41,8 @@ def flank(scan, x, y, z, size, yaw=0, tilt=0, roll=0, mirror=False, seed=0):
         if mirror: loops.reverse()
         g = bm.faces.new([v for v, _ in loops]); g.material_index, g.smooth = f.material_index, True
         for l, (_, c) in zip(g.loops, loops): l[uv].uv = c
-flank('broad', -5.9, .7, -1.2, 1.6, yaw=14, tilt=-16, roll=-5, mirror=True, seed=3)
-flank('bedded', 5.7, .8, -1.4, 1.7, yaw=-18, tilt=-9, roll=5, seed=11)
+flank('broad', -5.6, .7, -1.2, 1.6, yaw=14, tilt=-16, roll=-5, mirror=True, seed=3)
+flank('bedded', 5, .8, -1.4, 1.7, yaw=-18, tilt=-9, roll=5, seed=11)
 flank('bedded', -10.6, 2.2, -1.6, 1.35, yaw=36, tilt=-10, roll=-7, mirror=True, seed=23)
 flank('broad', 10.3, 2.7, -1.8, 1.15, yaw=-38, tilt=-20, roll=8, seed=31)
 flank('bedded', -5.2, 3.7, 4.3, 1.05, yaw=12, tilt=-8, roll=-3, mirror=True, seed=41)
@@ -57,21 +57,24 @@ while left:
     size = [max(v.co[i] for e in loop for v in e.verts) - min(v.co[i] for e in loop for v in e.verts) for i in range(3)]
     if size[2] > 3: loops.append(loop) # the ledge and the top lie flat
     elif max(size) > 3: flat.append(loop)
-# Their corners stood up like horns: at both sides, clear of the climb, they draw back into the rock.
-for loop in flat:
-    rim = [v.co.copy() for v in {v for e in loop for v in e.verts}]; tree = kdtree.KDTree(len(rim)); mid = sum(rim, Vector()) / len(rim)
+def sink(loop, edge, side, down, back, narrow):
+    """Draws a sheet back into the rock along its rim where edge(p), as far as side(x)."""
+    every = {v for e in loop for v in e.verts}; rim = [v.co.copy() for v in every if edge(v.co)]; tree = kdtree.KDTree(len(rim)); mid = sum(rim, Vector()) / len(rim)
     for i, p in enumerate(rim): tree.insert(p, i)
-    tree.balance(); todo = {v for e in loop for v in e.verts}; done = set(todo)
+    tree.balance(); todo = every; done = set(todo)
     while todo: todo = {e.other_vert(v) for v in todo for e in v.link_edges} - done; done |= todo
     for v in done:
-        k = 1 - min(1, tree.find(v.co)[2] / (.7 + .5 * noise.noise(v.co))); a = min(1, max(0, (abs(v.co.x - mid.x) - 2.4) / .6)); k = a * k * k * (3 - 2 * k); v.co.z -= .7 * k; v.co.y += 1.9 * k; v.co.x -= math.copysign(.6 * k, v.co.x - mid.x)
+        k = 1 - min(1, tree.find(v.co)[2] / (.7 + .5 * noise.noise(v.co))); k = min(1, max(0, side(v.co.x - mid.x, v.co.x))) * k * k * (3 - 2 * k); v.co.z -= down * k; v.co.y += back * k; v.co.x -= math.copysign(narrow * k, v.co.x - mid.x)
+for loop in flat: # their corners stood up like horns: at both sides, clear of the climb
+    top = max(v.co.z for e in loop for v in e.verts) > 9; sink(loop, lambda p: True, lambda x, _: (abs(x) - 2.4) / .6, 1.7 if top else .7, 1.9, .6)
+    if top: sink(loop, lambda p: p.y < 4.9, lambda _, x: (x - .7) / .4, .5, 0, 0) # and its front edge a thin plate, seen from the top
 
 ROWS, FAR = 12, 11.5
 def rough(p, t):
     """Moves a point of the back: beds and blocks as in the scans, nothing where it meets the sheet."""
     n = noise.noise_vector(p * .45) * .7 + noise.noise_vector(p * 1.3) * .3 + noise.noise_vector(p * 3.1) * .12
     step = math.floor(p.z * 1.4 + noise.noise(p * .3) * 1.5) * 12.9898
-    n += Vector((1, 0, 0)) * ((math.sin(step) * 43758.5453) % 1 - .5) * .5
+    n += Vector((.6, 1, 0)) * ((math.sin(step) * 43758.5453) % 1 - .5) * .8 # forward too: beside the climb it was a smooth strip
     return n * min(1, t * 5)
 back = bmesh.new()
 for loop in loops:
@@ -134,6 +137,8 @@ while left: # scraps that hang in the air
             for f in e.link_faces:
                 if f in left: left.discard(f); todo.append(f); part.append(f)
     if len(part) < 150: bmesh.ops.delete(bm, geom=part, context='FACES')
+# Behind the rim it all lies under earth (ClimbBuilder.Dig).
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.y for v in f.verts) > 9.8], context='FACES')
 bm.to_mesh(cliff.data); bm.free()
 
 def lod(name, ratio):

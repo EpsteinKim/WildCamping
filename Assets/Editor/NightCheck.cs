@@ -168,7 +168,7 @@ public static class NightCheck
                 RenderTexture.active = null;
             }
             File.WriteAllBytes($"{folder}/flame-{name}.png", strip.EncodeToPNG());
-            Debug.Log($"NIGHT flame {name}: drawn {HDCamera.GetOrCreate(cam).actualWidth} points wide for {Wide}");
+            Debug.Log($"NIGHT flame {name}: drawn {HDCamera.GetOrCreate(cam).actualWidth} points wide for {Wide}, exposure {Seen():0.0} EV");
             Object.DestroyImmediate(strip);
         }
         Strip("1-burning");
@@ -176,6 +176,9 @@ public static class NightCheck
         Save.Clock = () => clock;
         Object.FindAnyObjectByType<Day>().Show(clock);
         Strip("2-noon");
+        clock = When(19, _ => true, false);
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        Strip("4-dusk");
         clock = When(24, m => m < 0.05f, false);
         Object.FindAnyObjectByType<Day>().Show(clock);
         for (int i = 0; i < 20000 && fire.Sim.Flame > 0.15f; i++) fire.Tick(0.1f);

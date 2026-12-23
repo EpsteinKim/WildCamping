@@ -173,17 +173,22 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.metallic = 0;
     float e = 0.15, w = 0.3 + _Boil.x * 2;
     float2 wave = float2(Grain(float3((q + float2(e, 0)) * 0.3, _FireTime * 0.3)), Grain(float3((q + float2(0, e)) * 0.3, _FireTime * 0.3))) - Grain(float3(q * 0.3, _FireTime * 0.3));
-    float2 slope = mul(transpose(float2x2(c, -s, s, c)), skin.z > 0 ? skin.xy * 0.12 : -wave * w + fat.xy * 0.25); // a fat eye's rim bends the mirror
+    // A rolling boil heaves in the middle: a dome wells up there, wandering and pulsing, and the broth runs off it to the wall.
+    float2 well = q - 0.25 * float2(sin(_FireTime * 0.7), cos(_FireTime * 0.9));
+    float heave = smoothstep(0.45, 0.85, _Boil.x) * exp(-dot(well, well) / 0.3) * (0.7 + 0.3 * sin(_FireTime * 5.3));
+    float2 slope = mul(transpose(float2x2(c, -s, s, c)), (skin.z > 0 ? skin.xy * 0.12 : -wave * w + fat.xy * 0.25) + well * heave * 1.4); // a fat eye's rim bends the mirror
     surfaceData.normalWS = normalize(TransformObjectToWorldDir(float3(1, 0, 0)) * slope.x + TransformObjectToWorldDir(float3(0, 1, 0)) + TransformObjectToWorldDir(float3(0, 0, 1)) * slope.y);
 #ifdef _SURFACE_TYPE_TRANSPARENT
     // Seen into, as the stream is (StreamWater.hlsl): floor, wall and the pieces under the line, bent a little by the waves, dimmed by what
     // the broth swallows and veiled by what it scatters. What stands in front of the water is never looked up in it.
     float own = posInput.linearDepth, ray = length(posInput.positionWS) / max(own, 0.01);
     float through = max(0, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - own);
-    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, surfaceData.normalWS - normalize(TransformObjectToWorldDir(float3(0, 1, 0)))).xy * through * 0.25 / max(own, 0.1);
+    float2 tilt = mul((float3x3)UNITY_MATRIX_V, surfaceData.normalWS - normalize(TransformObjectToWorldDir(float3(0, 1, 0)))).xy;
+    tilt *= min(1, 0.12 / max(length(tilt), 1e-4)); // a rolling boil bent it on to the dark undersides of the pieces, in black patches
+    float2 bent = posInput.positionNDC + tilt * through * 0.25 / max(own, 0.1);
     float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
-    if (there < 0.003) { bent = posInput.positionNDC; there = through; }
-    float path = there * ray;
+    if (there < 0.003) bent = posInput.positionNDC;
+    float path = through * ray; // the veil by the depth straight below; only the picture is bent
     // Clear water swallows almost nothing; a broth swallows blue first, so it goes amber with depth. Cloudy: one sees 3 to 4 cm in, golden 2 to 3.
     float3 swallow = float3(1.2, 0.6, 0.6) + 30 * _Broth.a * (1 - _Broth.rgb);
     float cloud = 60 * smoothstep(0, 0.9, _Broth.a);

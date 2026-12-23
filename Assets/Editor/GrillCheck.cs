@@ -68,11 +68,11 @@ public static class GrillCheck
         Play(1.5f);
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
-        void Shot(string name)
+        void Shot(string name, bool side = false)
         {
             day.Show(24 + hour);
-            cam.transform.position = pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f);
-            cam.transform.LookAt(pot.transform.position + Vector3.up * 0.05f);
+            cam.transform.position = pot.transform.position + (side ? new Vector3(0.7f, 0.3f, -0.8f) : new Vector3(0.25f, 0.42f, -0.3f)); // side: the steam over it
+            cam.transform.LookAt(pot.transform.position + Vector3.up * (side ? 0.3f : 0.05f));
             cam.fieldOfView = 34;
             pot.Tick(0.01f); // it sets the broth's look only for an eye near it
             cam.targetTexture = rt;
@@ -84,17 +84,19 @@ public static class GrillCheck
             var brothBlock = new MaterialPropertyBlock(); pot.broth.GetPropertyBlock(brothBlock);
             Debug.Log($"GRILL BROTH {name}: {pot.broth.name} active {pot.broth.gameObject.activeInHierarchy} material {pot.broth.sharedMaterial.name} / {pot.broth.sharedMaterial.shader.name} keywords {string.Join(" ", pot.broth.sharedMaterial.shaderKeywords)} _Broth {brothBlock.GetVector("_Broth")} at {pot.broth.transform.position - pot.transform.position}");
             Debug.Log($"GRILL HEIGHTS {name}: top of the wood {fire.Top:0.00}, light {fire.LightHeight:0.00}, pot bottom {fire.transform.InverseTransformPoint(pot.transform.position).y:0.00} over the hearth");
-            Debug.Log($"GRILL STEW {name}: {pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}, colour {pot.Sim.Colour}, {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.00")))}");
+            Debug.Log($"GRILL STEW {name}: {pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}, colour {pot.Sim.Colour}, {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.00")))}, steam {pot.steam.particleCount} at {pot.steam.emission.rateOverTime.constant:0.0}/s, {pot.steam.main.startColor.color.a:0.00} {pot.steam.transform.position - pot.transform.position} {all.Contains(pot.steam)} {pot.steam.GetComponent<ParticleSystemRenderer>().enabled} {pot.steam.GetComponent<ParticleSystemRenderer>().sharedMaterial?.shader.name} {pot.steam.gameObject.activeInHierarchy}");
         }
         Shot("1-filled");
         pot.Sim.Add(global::Food.Fish, "무지개송어");
         pot.Sim.Add(global::Food.Mushroom);
         void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.25f) Play(0.25f); }
         Until(() => pot.Sim.Boil > 0.08f, 600); Shot("2-simmering");
-        Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900); Shot("3-done");
-        feeding = false; // no log in the air before the last picture
+        Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900);
+        feeding = false; // no log in the air before the picture
         while (pot.Shift(-1)) { } // lowered into the flames for a rolling boil
-        Until(() => pot.Sim.Boil > 0.6f, 300); Shot("4-boiling");
+        Until(() => pot.Sim.Boil > 0.6f, 300); Shot("3-boiling"); Shot("3-boiling-side", true);
+        while (pot.Shift(1)) { } // done: raised off the flames, as a cook does, until it goes quiet
+        Until(() => pot.Sim.Boil < 0.05f, 120); Shot("4-done"); Shot("4-done-side", true);
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }
 

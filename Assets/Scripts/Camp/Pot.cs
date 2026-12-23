@@ -44,6 +44,7 @@ public class Pot : MonoBehaviour
     Vector4 shownHung = -Vector4.one;
     static readonly int HungPotId = Shader.PropertyToID("_HungPot");
     float moving = 1, spin, turned, steaming, sound, bailTurn = 104, height, shownLevel = -1;
+    Vector2 steamSize;
     int notch = 3, shownPieces = -1;
     Collider solid;
     bool settled;
@@ -187,14 +188,17 @@ public class Pot : MonoBehaviour
             if (afloat.Count > 0 && (Sim.Boil > 0.05f || spin > 0)) Float();
         }
 
-        float rise = wet ? Mathf.SmoothStep(0, 1, (Sim.temperature - 48) / 50) * (0.35f + 0.65f * Sim.Boil) : 0;
+        // Hot: a few thin wisps. A rolling boil: steam stands thick over it, in few large soft puffs (they overlap little). Quiet again: thin and calm.
+        float rise = wet ? Mathf.SmoothStep(0, 1, (Sim.temperature - 48) / 50) * (0.35f + 0.65f * Sim.Boil) : 0, thick = rise * Sim.Boil * Sim.Boil;
         if (Mathf.Abs(rise - steaming) > 0.02f || rise == 0 && steaming > 0)
         {
             steaming = rise;
             var rate = steam.emission;
-            rate.rateOverTime = rise * 26;
+            rate.rateOverTime = rise * 8 + thick * 8;
             var main = steam.main;
-            main.startColor = new Color(0.92f, 0.93f, 0.95f, 0.1f + 0.28f * rise);
+            main.startColor = new Color(0.92f, 0.93f, 0.95f, 0.12f + 0.25f * rise + 0.5f * thick);
+            if (steamSize == Vector2.zero) steamSize = new Vector2(main.startSize.constantMin, main.startSize.constantMax);
+            main.startSize = new ParticleSystem.MinMaxCurve(steamSize.x * (1 + 1.2f * thick), steamSize.y * (1 + 1.2f * thick));
         }
         if (Mathf.Abs(Sim.Boil - sound) > 0.02f || Sim.Boil == 0 && sound > 0) Bubbling?.Invoke(sound = Sim.Boil);
     }

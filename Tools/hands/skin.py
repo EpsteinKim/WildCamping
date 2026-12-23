@@ -39,16 +39,18 @@ for n in F:
     c,u=nail[n]; al=unit(J[n][3]-J[n][2]); al=unit(al-u*(al@u)); s=np.cross(al,u); w,l=SZ[n]; q=pos-(c-al*.0008); x,y,z=q@s/w,q@al/l,q@u
     d=(np.abs(x)**3.2+np.abs(y)**3.2)**(1/3.2); near=(np.abs(z)<.006)&(on@u>.05); k=(1-ramp(d,.93,1.02))*near; nailm=np.maximum(nailm,k); free=np.maximum(free,k*ramp(y,.70,.86)); moon=np.maximum(moon,k*(1-ramp(y+.25*x*x,-.72,-.52))); fold=np.maximum(fold,np.exp(-((d-1.06)/.07)**2)*near*(y<.6))
 log('masks')
-kn=sum(spot(J[n][1]+np.array((0,0,1))*.006,.0085) for n in F)+.8*sum(spot(J[n][2]+np.array((0,0,1))*.005,.0065) for n in F)+1.0*sum(spot(J[n][0]+np.array((0,0,1))*.012,.011) for n in F[1:])
+kn=sum(spot(J[n][1]+np.array((0,0,1))*.006,.0095) for n in F)+.8*sum(spot(J[n][2]+np.array((0,0,1))*.005,.0065) for n in F)+.7*sum(spot(J[n][0]+np.array((0,0,1))*.012,.014) for n in F[1:])
 tips=sum(spot(J[n][3],.012) for n in F); pads=spot(np.array((.035,-.045,-.03)),.026)+.8*spot(np.array((-.03,-.04,-.03)),.026)+.7*sum(spot(J[n][0]+np.array((0,-.006,-.018)),.011) for n in F[1:])
 # ---- the photograph without its light: only what differs from the skin a centimetre around it
 ok=H*(scn.mean(-1)>.03); ls=np.log(np.clip(scn,.02,1)); g=ls.mean(-1); lo_=mblur(ls,6*mm,ok); rat=ls-lo_; e=np.abs(g-mblur(g,.7*mm,ok)); tear=np.clip(mblur((e>.16).astype(np.float32),2.6*mm)*9,0,1); bad=1.0*spot(np.array((.004,-.040,-.035)),.017)*(1-seam)+.9*spot(np.array((.034,-.012,-.018)),.024)+.6*spot(np.array((.045,-.035,-.03)),.016)*(1-seam); wristy=ramp(pos[...,1],-.012,.004); keep=ok*(1-tear)*(1-.6*wristy)*(1-np.clip(bad,0,1)); log('photo',tear.mean())
-rat=np.clip(rat,-.36,.24)*keep[...,None]; grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
+# the thumb's edge, where back and palm of the scan meet, came out in long hard folds
+t0,t1=J['thumb'][0],J['thumb'][3]; t_=np.clip((pos-t0)@(t1-t0)/((t1-t0)@(t1-t0)),-.3,1.1); edge=np.exp(-(np.linalg.norm(pos-t0-t_[...,None]*(t1-t0),axis=-1)/.017)**4)*np.exp(-((dorsal-.42)/.33)**2)*(1-nailm); keep=keep*(1-.8*edge)
+rat=np.clip(rat,-.36,.24)*keep[...,None]; rat=rat*(1+.7*(1-seam)[...,None]*(rat<0)); grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
 # ---- colour, linear-ish mixing in sRGB values
 def C(*c): return np.array(c,np.float32)/255
 def mix(a,b,t): return a+(b-a)*t[...,None]
-back_,palm_,pink,vein=C(187,148,128),C(203,153,134),C(200,111,95),C(158,142,136)
-col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.54*kn*seam+.52*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.7)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
+back_,palm_,pink,vein=C(185,143,121),C(201,147,127),C(200,111,95),C(158,142,136)
+col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.34*kn*seam+.52*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.7)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
 # blood in patches under the skin, paler islands between
 blot=np.clip(noise(.0065,62)*.7+noise(.0028,63)*.6,-1,1); col*=1+blot[...,None]*np.array((.012,-.034,-.040),np.float32)
 # veins, low contrast, wandering over the back of the hand
@@ -62,14 +64,16 @@ col=col*np.exp(rat*np.array((.70,.80,.82)))*(1+.0*grey)[...,None]
 d1,d2=cells(.00085,7); log('cells'); line=1-ramp(d2-d1,.02,.22); 
 fr=(rng.random(1)*0)[0]; freck=np.clip(noise(.0022,21)*.6+noise(.006,22)*.6-.62,0,1)*seam; col*= (1-.35*freck)[...,None]*np.array((1,1,1))
 # earth that no lake washes out: in the creases, round the nails, under their ends
-crease=np.clip(-grey*5-.12,0,1)*(1-nailm); dirt=np.clip(.34*crease*(.6+.4*noise(.009,64))+.40*fold*np.clip(.55+.6*noise(.003,65),0,1)+.07*np.clip(noise(.014,66)-.1,0,1),0,.5); col=mix(col,C(98,72,54),dirt)
-nc=mix(np.broadcast_to(C(214,166,152),pos.shape),C(228,196,184),moon*.8); nc=mix(nc,C(222,205,190),free); rim=np.exp(-((free-.35)/.22)**2)*(free>.02)*np.clip(.6+.7*noise(.002,67),0,1); nc=mix(nc,C(112,86,66),0.32*rim); nc=nc*(1+.015*noise(.004,31))[...,None]
+crease=np.clip(-grey/(1+.7*(1-seam))*5-.16,0,1)*(1-nailm); dirt=np.clip(.26*crease*(.6+.4*noise(.009,64))+.40*fold*np.clip(.55+.6*noise(.003,65),0,1)+.03*np.clip(noise(.014,66)-.1,0,1),0,.5); col=mix(col,C(98,72,54),dirt)
+nc=mix(np.broadcast_to(C(204,146,130),pos.shape),C(220,180,166),moon*.7); nc=mix(nc,C(222,205,190),free); rim=np.exp(-((free-.35)/.22)**2)*(free>.02)*np.clip(.6+.7*noise(.002,67),0,1); nc=mix(nc,C(112,86,66),0.32*rim); nc=nc*(1+.015*noise(.004,31))[...,None]
 col=mix(col,C(190,122,108),.35*fold); col=mix(col,nc,nailm)
+# two creases across the palm side of the wrist
+bend_=sum(np.exp(-((pos[...,1]-y0-.0016*noise(.02,81)-.12*pos[...,0]**2/.03)/.0011)**2) for y0 in (.001,-.0075))*(1-seam)*np.clip(.6+.7*noise(.012,82),0,1); col=col*(1-.07*bend_)[...,None]
 # ---- relief in metres
-h=(.00016*np.clip(grey,-.4,.2)+.00022*fineg)*(1-nailm)*(1-.0*seam); h+=-.000036*line*(.35+.65*seam)*(1-nailm)+.000018*noise(.0006,41)*(1-nailm); h+=.00022*vm*(1-nailm); h+=-.00006*fold+.00010*nailm*0
+h=(.00016*np.clip(grey,-.4,.2)+.00022*fineg)*(1-nailm)*(1-.0*seam); h+=-.000036*line*(.35+.65*seam)*(1-nailm)+.000018*noise(.0006,41)*(1-nailm); h+=.00022*vm*(1-nailm); h+=-.00006*fold; h+=-.00016*bend_
 h=np.where(hit,h,0); dx=(np.roll(h,-1,1)-np.roll(h,1,1))*.5*ppm; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*.5*ppm; lim=1.0; s=np.sqrt(dx*dx+dy*dy)+1e-9; k_=np.minimum(1,lim/s); dx*=k_; dy*=k_
-b=tn/np.maximum(np.linalg.norm(tn,axis=-1,keepdims=True),1e-6); b=np.where(b[...,2:]>.2,b,np.array((0,0,1.))); nrm=np.stack([b[...,0]/b[...,2]-dx,b[...,1]/b[...,2]-dy,np.ones_like(h)],-1); nrm/=np.linalg.norm(nrm,axis=-1,keepdims=True)
-smooth=.36+.075*noise(.0045,51)+.05*noise(.0011,52)-.04*seam-.16*np.clip(-grey*4,0,1)+.05*tips+.06*kn*seam-.09*line*(.4+.6*seam)-.25*dirt; smooth=smooth*(1-nailm)+(.62-.12*free)*nailm
+b=tn/np.maximum(np.linalg.norm(tn,axis=-1,keepdims=True),1e-6); b=np.where(b[...,2:]>.2,b,np.array((0,0,1.))); b=b*(1-.65*edge[...,None])+np.array((0,0,1.))*.65*edge[...,None]; nrm=np.stack([b[...,0]/b[...,2]-dx,b[...,1]/b[...,2]-dy,np.ones_like(h)],-1); nrm/=np.linalg.norm(nrm,axis=-1,keepdims=True)
+smooth=.41+.09*noise(.0045,51)+.085*noise(.0011,52)-.04*seam-.16*np.clip(-grey*4,0,1)+.05*tips+.06*kn*seam-.09*line*(.4+.6*seam)-.25*dirt; smooth=smooth*(1-nailm)+(.62-.12*free)*nailm
 ao=np.clip(1+1.2*np.clip(grey,-.4,0),.5,1)*(1-.25*fold)
 # What a closed hand hides from the sky: rays from every vertex of the hand in its grip. Arm.cs takes it back as the fingers open.
 from mathutils.bvhtree import BVHTree; from mathutils.kdtree import KDTree; from grip import pose as posed

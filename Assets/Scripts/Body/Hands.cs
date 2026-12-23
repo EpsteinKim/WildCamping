@@ -88,7 +88,7 @@ public class Hands : MonoBehaviour
         // The index finger reaches down for the line, holds it while the cast is loaded and straightens to let it go.
         finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / (angler.Casting && !angler.Loading ? 0.015f : 0.09f)); // it lets go at once, or the line would hang on it
         for (int j = 0; j < 3; j++) holding.Bend[1, j] = Mathf.Lerp(holding.Bend[1, j], finger > 0 ? onLineFinger[j] : 6, Mathf.Abs(finger));
-        lowered = angler.Kneeling ? Mathf.MoveTowards(lowered, 1, dt / 0.7f) : 0;
+        lowered = angler.Kneeling ? Mathf.MoveTowards(lowered, 1, dt) : 0;
         turnedOver = angler.Carried <= 0 ? 0 : Mathf.MoveTowards(turnedOver, angler.Changed ? 1 : 0, dt / 0.5f);
         if (angler.Carried > 0)
         {
@@ -102,7 +102,7 @@ public class Hands : MonoBehaviour
                 Mix(holding, belly, turnedOver < 1 ? Mathf.SmoothStep(0, 1, turnedOver) : held);
             }
         }
-        else if (!angler.InArms && angler.Unhooking > 0) Unhook(holding, 1, angler.Unhooking);
+        else if (!angler.InArms && angler.Unhooking > 0) Unhook(holding, 1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1, angler.Unhooking))); // out of the hand and back into it under the arm, as above: on its way back the rod went through the wrist
         if (angler.Lowered > 0)
         {
             // Lets go as the butt touches the ground.
@@ -111,9 +111,9 @@ public class Hands : MonoBehaviour
             if (angler.Laid) (holding.Wrist, holding.Rotation) = (eye.TransformPoint(leftAt), eye.rotation * leftTurn);
             else (leftAt, leftTurn) = (eye.InverseTransformPoint(holding.Wrist), Quaternion.Inverse(eye.rotation) * holding.Rotation);
         }
-        // Down into the net the forearm goes over the rim, but from the right: from straight above the sleeve hid the fish.
-        float into = angler.Carried * (1 - angler.OutOfNet);
-        Reach(holding, 1, angler.Laid, angler.Bowed, into > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.62f, 0.5f, -0.6f), 0.6f * into) : null, wrist: !(angler.Laid || angler.Carried > 0 || angler.Unhooking > 0));
+        // Down into the net the forearm goes just over the rim, from the right: from above the sleeve hid the fish. On the tail before the body the elbow hangs, and soon, or the sleeve is before the fish as it comes up: level with the hand the sleeve filled the view.
+        var elbow = Vector3.Slerp(new(0.93f, 0.12f, -0.35f), new(0.5f, -0.75f, -0.43f), Mathf.Min(1, angler.OutOfNet * 2.5f));
+        Reach(holding, 1, angler.Laid, angler.Bowed, angler.Carried > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * elbow, Mathf.Lerp(0.9f, 0.45f, angler.OutOfNet) * angler.Carried) : null, wrist: !(angler.Laid || angler.Carried > 0 || angler.Unhooking > 0));
         // A fish leaves its water on the hands that hold it.
         if (angler.InArms) foreach (var a in arms) a.Wet(0.75f);
         else if (angler.Unhooking > 0 || job is Job.Water or Job.Neck) arms[0].Wet(0.75f);
@@ -159,9 +159,10 @@ public class Hands : MonoBehaviour
         {
             // The line runs through thumb and fingers towards the reel; they only loosen on the way back up, or it is bent in the empty air beside them.
             made.Set(target);
-            made.Rotation = eye.rotation * target.Rotation;
+            var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+            made.Rotation = level * target.Rotation;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen;
-            made.Wrist = angler.LineHand + eye.rotation * target.Wrist;
+            made.Wrist = angler.LineHand + level * target.Wrist;
         }
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
         // done quicker with a fish on, and to a lure that swings in to be held. The arm sets off first, the wrist turns after it, and the
@@ -183,7 +184,7 @@ public class Hands : MonoBehaviour
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
         bow = Mathf.MoveTowards(bow, Mathf.Max(job == Job.Net ? angler.Stoop * 0.75f : 0, angler.Bowed), dt * 2.2f);
         // Winding, the elbow stays out at the left side and the wrist gives for it. Under a fish it gives a little too: quite in line, the sleeve lay level across the view.
-        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms ? 0 : inAir), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : null);
+        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms || angler.Palmed ? 0 : inAir), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : null);
         arms[0].Pose(made);
     }
 
@@ -198,7 +199,7 @@ public class Hands : MonoBehaviour
         var over = Vector3.RotateTowards(Vector3.ProjectOnPlane(Vector3.up, along).normalized, up, 0.35f, 0);
         float upright = Vector3.Dot(over, up);
         Grips.Tail(fist, side, Mathf.Lerp(size.x, (size.z - size.y) / 2, upright * upright));
-        Round(fist, fist, 1, stem.position + up * ((size.z + size.y) / 2), along, Quaternion.AngleAxis(Mathf.Lerp(-65, 0, angler.OutOfNet) * side, along) * over);
+        Round(fist, fist, 1, stem.position + up * ((size.z + size.y) / 2), along, over);
         float open = Mathf.Sin(t * Mathf.PI) + angler.Opened * t;
         to.Wrist = Vector3.Lerp(to.Wrist, fist.Wrist, t) + (eye.rotation * new Vector3(0.05f * side, 0.03f, 0) + Vector3.up * (0.22f * (1 - angler.OutOfNet))) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, fist.Rotation, t);
@@ -329,7 +330,7 @@ public class Hands : MonoBehaviour
             if (hangs > 0) Mix(to, inFork, on); else to.Set(inFork);
         }
         // A very small one lies on its side on the open palm: round it the fingers closed on nothing, like a claw.
-        float flat = Mathf.InverseLerp(0.19f, 0.15f, length) * on;
+        float flat = angler.Palmed ? on : 0;
         if (flat > 0)
         {
             Vector3 palm = level * new Vector3(0, 0.97f, -0.26f), way = Vector3.ProjectOnPlane(fingers, palm).normalized;
@@ -342,16 +343,20 @@ public class Hands : MonoBehaviour
             Mix(to, onPalm, flat);
         }
         // In the air as photographs show it, from the angler's own eye (Grips). Down at the water it may head any way, and the hand lies as above.
-        inAir = on * (1 - lowered);
-        if (inAir > 0)
+        // One that turns on the line is taken as it will lie, whatever flank it shows just then (Angler.FishGrip).
+        inAir = 1 - lowered;
+        var held = angler.Caught.GetComponent<Fish>();
+        held.Sag = inAir * (1 - open) * (angler.InArms ? 5 + 8 * angler.Load : angler.Palmed ? 0 : 6);
+        if (inAir > 0 && !angler.Palmed)
         {
             var fish = angler.Caught;
             float middle = (size.y + size.z) / 2, half = (size.z - size.y) / 2;
+            var back = angler.FishGrip * Vector3.up;
             if (angler.InArms) Grips.Under(photo, side, half); else Grips.Lying(photo, side, half);
-            Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (Angler.InHandAt * length)) + fish.up * middle, fish.forward, fish.up);
+            Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (Angler.InHandAt * length)) + back * middle, fish.forward, back);
             Mix(to, photo, inAir);
         }
-        angler.Caught.GetComponent<Fish>().Cupped = 1 - open;
+        held.Cupped = 1 - open;
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
@@ -455,8 +460,8 @@ public class Hands : MonoBehaviour
         // The thumb behind the knob, towards the elbow, the fingers in front of it. The line lies so that the wrist is nearly straight with the elbow below the hand.
         onCrank.Set(fly ? Grips.FlyKnob : Grips.Knob, -1);
         (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, Vector3.right, new Vector3(0, 0.5f, -0.87f), fly ? Grips.FlyKnob : Grips.Knob);
-        onLine.Set(Grips.Pinch, -1);
-        (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(0.85f, -0.5f, -0.06f), new Vector3(-0.35f, -0.5f, -0.8f)); // in line with the forearm, thumb and forefinger up, where the eye sees them pinch the line
+        onLine.Set(Grips.Line, -1);
+        (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(0.17f, 0.7f, 0.7f), new Vector3(-0.36f, 0.69f, -0.62f), Grips.Line); // as in the photograph it was taken from, turned with the forearm: thumb up, the line up to the rod
         gripped = angler.Way;
         if (now.Wrist != default) return;
         now.Set(onCrank);

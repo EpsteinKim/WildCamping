@@ -103,7 +103,7 @@ public static class BodyBuilder
         group.RecalculateBounds();
         var made = root.AddComponent<Fish>();
         (made.lengthAtKg, made.kind) = (lengthAtKg, name);
-        (made.belly, made.tail) = Girths(made, lods[0]);
+        (made.belly, made.tail, made.loin, made.scales) = Girths(made, lods[0]);
         if (System.IO.File.Exists(FishArt + name + "_dress_d.jpg")) made.dress = Picture(FishArt + name + "_dress_d.jpg", false, true);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
         Object.DestroyImmediate(root);
@@ -209,8 +209,24 @@ public static class BodyBuilder
     /// Unity numbers the materials by the first face that wears them, and in the masu that is a fin: its body wore the fins' see-through material. The body has the most faces.
     static int Flesh(Mesh mesh) => mesh.subMeshCount > 1 && mesh.GetSubMesh(1).indexCount > mesh.GetSubMesh(0).indexCount ? 1 : 0;
 
-    /// Fish.belly and Fish.tail, for the hands that hold it.
-    static (Vector3, Vector3) Girths(Fish fish, SkinnedMeshRenderer skin)
+    /// Measures the fish as they are anew, without building them.
+    public static void Girths()
+    {
+        foreach (var path in AssetDatabase.FindAssets("t:Prefab", new[] { FishArt.TrimEnd('/') }).Select(AssetDatabase.GUIDToAssetPath))
+        {
+            var root = PrefabUtility.LoadPrefabContents(path);
+            if (root.TryGetComponent<Fish>(out var fish))
+            {
+                (fish.belly, fish.tail, fish.loin, fish.scales) = Girths(fish, root.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First());
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                Debug.Log($"GIRTHS {fish.kind}: tail {fish.tail * 1000}, loin {fish.loin * 1000}, scales {fish.scales:0.00}");
+            }
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    /// Fish.belly, tail, loin and scales, for the hands that hold it.
+    static (Vector3, Vector3, Vector3, float) Girths(Fish fish, SkinnedMeshRenderer skin)
     {
         var mesh = new Mesh();
         skin.BakeMesh(mesh, true);
@@ -221,6 +237,7 @@ public static class BodyBuilder
         Vector3 Slice(float at)
         {
             var ring = points.Where(p => Mathf.Abs(-p.z - at) < 0.012f).ToArray();
+            if (ring.Length == 0) return default;
             var across = ring.Select(p => Mathf.Abs(p.x)).OrderBy(x => x).ToArray();
             float wide = across[across.Length * 9 / 10];
             var flesh = ring.Where(p => Mathf.Abs(p.x) >= wide * 0.35f && Mathf.Abs(p.x) <= wide).Select(p => p.y).OrderBy(y => y).ToArray();
@@ -230,9 +247,19 @@ public static class BodyBuilder
         float Median(System.Func<Vector3, float> of) => cuts.Select(of).OrderBy(x => x).ElementAt(1);
         var belly = new Vector3(Median(c => c.x), Median(c => c.y), Median(c => c.z));
         belly.y = Mathf.Max(belly.y, -2.35f * belly.x); // some older models have the belly fins in the skin's mesh
-        var tail = Slice(-fish.transform.InverseTransformPoint(fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_1").position).z);
-        tail.y = Mathf.Max(tail.y, -1.3f * tail.z); // the same with an anal fin that reaches so far back
-        return (belly, tail);
+        float joint = -fish.transform.InverseTransformPoint(fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_1").position).z;
+        // From the loins back a fish only grows thinner: what goes deeper there is a fin in the skin's mesh.
+        Vector3 Root(float at)
+        {
+            var cut = Slice(at);
+            for (float a = 0.6f; a < at; a += 0.02f)
+                if (Slice(a) is { x: > 0 } s) (cut.y, cut.z) = (Mathf.Max(cut.y, s.y), Mathf.Min(cut.z, s.z));
+            cut.y = Mathf.Max(cut.y, -1.3f * cut.z);
+            return cut;
+        }
+        float end = joint;
+        while (end < 0.95f && Slice(end + 0.01f).x > 0.008f) end += 0.01f; // the fin is a sheet
+        return (belly, Root(joint), Root(joint - 0.1f), end - joint);
     }
 
     /// The fish as one stiff mesh, for roasting on a stick.

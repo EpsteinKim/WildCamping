@@ -10,11 +10,12 @@ public static class Grips
         Fly = Made(new(0.0297f, 0.0391f, 0.0498f), new(0.0357f, -0.709f, 0.7043f), new(0.9981f, -0.0104f, -0.0611f), new(0.441f, -0.339f, 0.831f), 39.1f, 21.6f, 21.7f, 21.9f, 17.5f, -2f, -0.5f, -4.5f, 69.4f, 96.3f, 48.3f, 88.1f, 86.6f, 42.6f, 93.7f, 71.7f, 24.8f, 96.7f, 61.9f, 15.5f),
         Butt = Made(new(0.0524f, 0.0103f, -0.0389f), new(-0.5391f, -0.5736f, 0.6167f), new(0.6859f, -0.724f, -0.0739f), new(0.533f, -0.359f, 0.766f), 31f, -1.5f, 5.8f, 5.8f, 1.9f, 1.4f, 1.9f, -2.9f, 65.1f, 93.6f, 53.1f, 81.1f, 82.8f, 49.9f, 90.4f, 74.7f, 43.7f, 92.7f, 69.2f, 31.2f);
 
-    /// Between the pads: +z sticks out, the thumb lies on the +y side. A hook or line; the knob of a spinning reel; that of a fly reel.
+    /// Between the pads: +z sticks out, the thumb lies on the +y side. A hook; the knob of a spinning reel; that of a fly reel; a fly line, drawn through between thumb and forefinger (these two from photographs).
     public static readonly HandPose
         Pinch = Made(new(-0.0568f, 0.1032f, -0.0273f), new(-0.0518f, -0.9471f, -0.3169f), new(-0.4808f, 0.3017f, -0.8233f), new(0.153f, -0.639f, 0.754f), 0f, 4.1f, 1.1f, -0.4f, -1.3f, -2.1f, 4.2f, 16.8f, 65.8f, 36.2f, 22.5f, 47.9f, 64.3f, 32.4f, 51.5f, 60.1f, 30.7f, 51.1f, 51.8f, 23.9f),
         Knob = Made(new(-0.0249f, 0.0635f, -0.094f), new(0.3227f, -0.9127f, 0.2507f), new(0.2306f, -0.1811f, -0.956f), new(0.35f, -0.292f, 0.89f), 0f, 7.2f, 0.1f, -1.5f, 0.3f, 15.4f, 29.8f, 6.4f, 37.2f, 67.5f, 34.5f, 40.1f, 73.2f, 36.7f, 56.4f, 82.3f, 41.9f, 69.7f, 81.3f, 40.6f),
-        FlyKnob = Made(new(0.0436f, 0.0271f, -0.0963f), new(0.0259f, -0.7951f, 0.6059f), new(0.7253f, -0.4022f, -0.5588f), new(0.349f, -0.294f, 0.89f), 0f, 1.6f, 2.5f, 0.3f, -0.9f, 22.6f, 28.4f, 31.4f, 54.2f, 59.6f, 23.6f, 56.5f, 68.5f, 32.6f, 54f, 62.8f, 32.2f, 52.9f, 53.3f, 25.1f);
+        FlyKnob = Made(new(0.014f, 0.0042f, -0.1306f), new(0.3613f, -0.2621f, 0.8949f), new(0.9158f, -0.0807f, -0.3934f), new(0.049f, -0.33f, 0.943f), -6.4f, 14.5f, -9.5f, -0.6f, -2.8f, 1.9f, 6.4f, 14f, 18.5f, 72.6f, 29.1f, 70.7f, 73.7f, 33.5f, 77f, 44.7f, 24.3f, 88.1f, 16.2f, 10.2f),
+        Line = Made(new(0.1124f, 0.0206f, -0.0387f), new(-0.49f, -0.5927f, 0.6392f), new(0.8507f, -0.1651f, 0.4991f), new(0.27f, -0.498f, 0.824f), 10.8f, 10.2f, 0.6f, 0.1f, -1.5f, 3.9f, 8.9f, 8.2f, 50.4f, 60.1f, 30.3f, 66.6f, 42.4f, 23.4f, 79.8f, 23.8f, 14.1f, 88.1f, 9.7f, 7f);
 
     /// Round a bar along z, the back of the hand at +y. The pole of the net with the thumb along it; whole fists for bars of the radii below.
     public static readonly HandPose Net = Made(new(-0.0435f, 0.0291f, -0.0603f), new(0.7796f, 0.0473f, 0.6245f), new(0f, 0.9971f, -0.0755f), new(0.604f, -0.399f, 0.69f), 58.7f, 9.3f, 7.3f, 6.9f, 2.5f, 2.7f, 3.3f, -3.4f, 65.5f, 88f, 48f, 83f, 77.5f, 43.4f, 91.5f, 68.2f, 31f, 96.7f, 56.7f, 24.5f);
@@ -43,7 +44,7 @@ public static class Grips
 
     /// How anglers hold a fish, taken joint by joint from photographs (Tools/hands/trace.py, held.py), by half the height of its body where the hand is: +z to its head, +y its back,
     /// the middle of the body at the origin. Across the fingers of one hand, their tips up its near side, which is -x; under the belly, the near side at +x; round the root of the tail, near side -x.
-    static readonly float[] lyingHigh = { 0.0121f, 0.02f, 0.028f, 0.034f }, undersHigh = { 0.034f, 0.04f, 0.051f, 0.0685f, 0.085f }, tailsHigh = { 0.017f, 0.024f, 0.032f, 0.046f };
+    static readonly float[] lyingHigh = { 0.0121f, 0.02f, 0.028f, 0.034f }, undersHigh = { 0.034f, 0.04f, 0.051f, 0.0685f, 0.085f }, tailsHigh = { 0.017f, 0.022f, 0.027f, 0.034f, 0.046f };
     static readonly HandPose[] lying =
     {
         Made(new(0.0629f, 0.0326f, -0.0655f), new(-0.2148f, -0.8363f, 0.5045f), new(0.7249f, -0.4826f, -0.4915f), new(0.263f, -0.773f, 0.577f), 41.8f, -12.6f, -14.1f, 4.1f, 14.2f, 21f, -7.6f, -24.2f, 74.4f, 6.8f, 3.2f, 64.1f, 52.7f, 29f, 72.2f, 56.6f, 32.9f, 87.9f, 44.1f, 28.9f),
@@ -53,18 +54,19 @@ public static class Grips
     };
     static readonly HandPose[] unders =
     {
-        Made(new(0.0257f, -0.0811f, 0.1214f), new(-0.5346f, 0.2877f, -0.7946f), new(-0.8451f, -0.19f, 0.4997f), new(0.17f, -0.506f, 0.845f), 60.5f, 10.6f, 11.7f, 8.1f, -0.7f, 5.3f, 0.5f, 9.9f, 23f, 3.4f, 6.4f, 33.7f, 24.4f, 12.5f, 37f, 11.3f, 6.4f, 20.7f, 25.8f, 14.2f),
-        Made(new(0.0256f, -0.084f, 0.1367f), new(-0.5322f, 0.2705f, -0.8022f), new(-0.8466f, -0.1758f, 0.5023f), new(0.161f, -0.509f, 0.846f), 60.2f, 10.2f, 12.7f, 8.8f, -0.3f, 4.5f, -0.2f, 10.3f, 21.8f, 4.3f, 6.1f, 32.4f, 21.2f, 9.3f, 36.7f, 11f, 6.3f, 20.8f, 25.9f, 14.3f),
-        Made(new(0.0278f, -0.0909f, 0.1723f), new(-0.5658f, 0.2853f, -0.7736f), new(-0.8238f, -0.1557f, 0.545f), new(0.475f, -0.518f, 0.711f), 61.1f, 14.5f, 17f, 9.1f, -0.2f, 16.1f, 4.6f, 21f, 21.8f, 6.1f, 6.6f, 33.7f, 28.3f, 14.1f, 36.4f, 11f, 6.3f, 20.7f, 26f, 14.3f),
-        Made(new(0.0829f, -0.1167f, 0.0304f), new(-0.9239f, 0.2549f, -0.2854f), new(-0.2658f, -0.964f, -0.0004f), new(0.223f, -0.923f, 0.315f), 52.9f, 6.6f, 5f, 0.6f, -7.5f, 10.3f, 5.5f, 2f, 21.1f, 26.7f, 13.4f, 24.8f, 23.4f, 12f, 16.4f, 17.4f, 10.7f, 10.7f, -2.1f, 2.9f),
-        Made(new(0.09f, -0.1236f, 0.064f), new(-0.9528f, 0.1864f, -0.2397f), new(-0.209f, -0.9752f, 0.0724f), new(0.208f, -0.935f, 0.289f), 48.9f, 6.1f, 4.5f, 0.6f, -6.5f, 9.1f, 4.7f, 1.6f, 18.7f, 25f, 12.9f, 22.8f, 21.5f, 11.3f, 14.9f, 16.8f, 10.4f, 11.2f, -1.8f, 3.2f)
+        Made(new(0.0842f, -0.058f, 0.0185f), new(-0.9928f, -0.1129f, -0.04f), new(0.1025f, -0.9736f, 0.204f), new(0.706f, -0.63f, 0.324f), 29.3f, -5.9f, -0.9f, 5f, 5.4f, 1.3f, 2.9f, 2.6f, 65.8f, 28.9f, 15.2f, 69.2f, 25.7f, 13.5f, 62.6f, 24.1f, 13f, 55.8f, 17.7f, 8.9f),
+        Made(new(0.0869f, -0.0666f, 0.0194f), new(-0.9931f, -0.0477f, -0.107f), new(0.0239f, -0.9767f, 0.2132f), new(0.619f, -0.7f, 0.357f), 30.6f, -4.2f, -0.1f, 3.5f, 2f, -1.6f, 1.2f, 1.8f, 57.2f, 30.1f, 15.4f, 61.6f, 24.8f, 13.5f, 53.8f, 24.2f, 13.3f, 46.7f, 15.5f, 8.1f),
+        Made(new(0.087f, -0.0837f, 0.0194f), new(-0.9929f, 0.0358f, -0.1136f), new(-0.0517f, -0.9887f, 0.1407f), new(0.596f, -0.718f, 0.359f), 28.8f, -2.3f, 0.4f, 2.6f, 0.6f, -0.1f, 2.1f, 2.2f, 49.4f, 29.2f, 14.9f, 54.3f, 24.2f, 12.9f, 46.3f, 24.4f, 13.3f, 37.3f, 17.9f, 9.3f),
+        Made(new(0.091f, -0.1119f, 0.0191f), new(-0.9754f, 0.1897f, -0.1126f), new(-0.1944f, -0.9804f, 0.0323f), new(0.577f, -0.748f, 0.327f), 27.9f, 2.5f, 2.2f, 0.8f, -3.2f, 0.3f, 2.4f, 2.4f, 19.2f, 31.4f, 16f, 26.7f, 28f, 14.5f, 20.6f, 24.6f, 13.3f, 13.8f, 15.2f, 7.3f),
+        Made(new(0.0958f, -0.1249f, 0.0188f), new(-0.9847f, 0.1547f, -0.0801f), new(-0.1602f, -0.9848f, 0.0672f), new(0.678f, -0.679f, 0.28f), 25.8f, 2.8f, 2.2f, 0.6f, -3.2f, 2.3f, 3.7f, 3.1f, 14.1f, 31.4f, 16f, 23.4f, 26.9f, 14.2f, 19f, 22.9f, 12.4f, 14f, 13.9f, 6.1f)
     };
     static readonly HandPose[] tails =
     {
-        Made(new(-0.0305f, 0.0654f, -0.0625f), new(0.7784f, -0.4377f, 0.4501f), new(0.6091f, 0.7f, -0.3728f), new(0.279f, -0.678f, 0.68f), 55.5f, 13.4f, 6.4f, 0.8f, -2f, 6.3f, -12f, -25.1f, 62.4f, 17f, 11.4f, 60.5f, 68.4f, 42.7f, 66.7f, 78.8f, 44.3f, 68.9f, 76.4f, 41.4f),
-        Made(new(-0.031f, 0.0657f, -0.0836f), new(0.7847f, -0.4557f, 0.4201f), new(0.6071f, 0.7016f, -0.3731f), new(0.289f, -0.694f, 0.659f), 55f, 11.7f, 6.3f, -0.3f, 1f, 5f, -12f, -25.1f, 62.6f, 18.6f, 11.3f, 60.2f, 65.5f, 41f, 64f, 73.1f, 42.3f, 60.2f, 68.7f, 41.9f),
-        Made(new(-0.026f, 0.0768f, -0.0886f), new(0.7575f, -0.4647f, 0.4584f), new(0.6124f, 0.7492f, -0.2526f), new(0.275f, -0.694f, 0.665f), 53f, 12.3f, 8.6f, -0.4f, -2.2f, 6.1f, -12.2f, -25f, 59.6f, 9.8f, 6.3f, 60f, 40.3f, 26.8f, 61.3f, 43.5f, 26.5f, 59.8f, 42f, 18.6f),
-        Made(new(-0.0489f, 0.1143f, -0.0405f), new(0.8338f, -0.5237f, 0.1746f), new(0.5367f, 0.8431f, -0.0345f), new(0.285f, -0.686f, 0.669f), 58f, 10.4f, 7.5f, 1.8f, -3.4f, 5.9f, -12.1f, -25.1f, 43.1f, 12.4f, 7.3f, 49.7f, 14f, 9.5f, 48.3f, 13f, 8.1f, 42.4f, 15.1f, 9.5f)
+        Made(new(-0.0295f, 0.0419f, -0.0802f), new(0.7526f, -0.1516f, 0.6407f), new(0.5052f, 0.757f, -0.4145f), new(0.267f, -0.621f, 0.737f), 54.6f, 14.5f, 5.2f, 3.3f, -0.8f, 7.6f, -11.8f, -25.1f, 60.1f, 13.9f, 9.8f, 62.7f, 69.2f, 43.1f, 78.7f, 78.2f, 43.5f, 84f, 73.3f, 41.2f),
+        Made(new(-0.028f, 0.0426f, -0.0989f), new(0.7639f, -0.2043f, 0.6122f), new(0.5409f, 0.72f, -0.4347f), new(0.276f, -0.645f, 0.713f), 53.4f, 14.4f, 5.5f, 2.2f, -0.6f, 6.3f, -12.1f, -25.1f, 62.1f, 14.4f, 10.2f, 63.7f, 67.5f, 42.4f, 77.3f, 74.1f, 41.9f, 79.6f, 65.8f, 35.9f),
+        Made(new(-0.0279f, 0.043f, -0.1267f), new(0.699f, -0.1528f, 0.6987f), new(0.5397f, 0.7536f, -0.3753f), new(0.241f, -0.587f, 0.773f), 60.6f, 15.5f, 7.1f, 0.1f, -6.5f, 9.9f, -9.9f, -25f, 54.1f, 11.2f, 8.9f, 56f, 60.1f, 39.1f, 68.7f, 65f, 37.6f, 66.2f, 67.7f, 34.6f),
+        Made(new(-0.0196f, 0.0673f, -0.0767f), new(0.637f, -0.3112f, 0.7053f), new(0.4619f, 0.8865f, -0.0262f), new(0.274f, -0.617f, 0.738f), 52.3f, 14.3f, 5.8f, -5.6f, 0.6f, 6.5f, -11.2f, -25f, 49.7f, 18.5f, 10.1f, 59.2f, 43.1f, 27.7f, 68.8f, 44f, 25.1f, 78.7f, 51.2f, 27.9f),
+        Made(new(-0.0682f, 0.0799f, -0.0451f), new(0.8265f, 0.0692f, 0.5586f), new(0.1318f, 0.941f, -0.3117f), new(0.238f, -0.633f, 0.737f), 58.1f, 13.4f, 9.2f, 1.3f, -6.2f, 10.5f, -12.5f, -25.2f, 41.8f, 10.5f, 7f, 51.4f, 17.6f, 11.6f, 54.8f, 18.7f, 11.4f, 55.6f, 20.7f, 11.9f)
     };
 
     public static void Fist(HandPose to, int side, float radius) => Between(to, side, radii, fists, radius, 1);

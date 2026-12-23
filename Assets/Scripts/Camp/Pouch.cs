@@ -84,10 +84,10 @@ public class Pouch : Chore
     public override string Offer(CampSpot spot)
     {
         if (!open) return "";
-        if (All == 0) return "비어 있습니다   Tab  접기";
+        if (All == 0) return "주머니가 비어 있습니다. 숲과 물가에서 E로 주운 것이 담깁니다   Tab  접기";
         if (OnFly) return Hatches.Name(FlyAt(chosen - things.Count)) + "   E  플라이 낚싯대에 달기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         string name = Name(things[chosen]);
-        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다" : $"{name}   E  냄비에 넣기";
+        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 물가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";

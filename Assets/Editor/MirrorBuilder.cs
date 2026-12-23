@@ -101,7 +101,7 @@ public static class MirrorBuilder
     }
 
     /// Draws a solid thing after the picture that the water mirrors is taken, or the turning view leaves copies of it in the reflection.
-    static void AfterWater(Material m)
+    internal static void AfterWater(Material m)
     {
         foreach (var (name, value) in new[] { ("_SurfaceType", 1), ("_TransparentZWrite", 1), ("_TransparentWritingMotionVec", 1), ("_ReceivesSSRTransparent", 0) }) m.SetFloat(name, value);
         HDMaterial.ValidateMaterial(m);

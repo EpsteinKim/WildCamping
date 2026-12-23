@@ -62,6 +62,77 @@ public static class CampLifeCheck
         Debug.Log("HANDWORK SEEN");
     }
 
+    /// The hands at camp in motion, a picture every 0.07 s, eight in a row: the lantern taken and carried, the pouch, a fish on the stick, tea.
+    public static void Strips()
+    {
+        var panels = new System.Collections.Generic.List<Texture2D>();
+        void Film(float seconds, bool use = false, bool hold = false, bool tab = false, bool thermos = false, float walk = 0)
+        {
+            for (float t = 0; t < seconds - 1e-3f; t += 1 / 15f)
+            {
+                Stand(player.transform.position + player.transform.forward * (walk / 15), eye.position + eye.forward * 9 + player.transform.forward * (walk / 15));
+                Play(1 / 15f - 1e-3f, use, hold, 0, false, tab, thermos);
+                (use, tab, thermos) = (false, false, false);
+                cam.fieldOfView = Settings.Now.fieldOfView;
+                BodyCheck.Render(cam, panels.Count == 0 ? 30 : 4);
+                RenderTexture.active = rt;
+                var small = RenderTexture.GetTemporary(480, 270, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(rt, small);
+                var panel = new Texture2D(480, 270, TextureFormat.RGB24, false);
+                RenderTexture.active = small;
+                panel.ReadPixels(new Rect(0, 0, 480, 270), 0, 0);
+                RenderTexture.active = null;
+                RenderTexture.ReleaseTemporary(small);
+                panels.Add(panel);
+            }
+        }
+        void Sheet(string name)
+        {
+            int rows = (panels.Count + 7) / 8;
+            var all = new Texture2D(480 * 8, 270 * rows, TextureFormat.RGB24, false);
+            for (int i = 0; i < panels.Count; i++) { all.SetPixels32(i % 8 * 480, (rows - 1 - i / 8) * 270, 480, 270, panels[i].GetPixels32()); Object.DestroyImmediate(panels[i]); }
+            File.WriteAllBytes($"Logs/camplife/strip-{name}.jpg", all.EncodeToJPG(88));
+            Object.DestroyImmediate(all);
+            panels.Clear();
+        }
+
+        Open();
+        var stand = GameObject.Find("camp_lantern").transform.position;
+        Stand(stand + new Vector3(-0.9f, 0, -0.6f), stand + Vector3.up * 0.15f);
+        Play(0.1f); Film(1.2f, use: true);
+        Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.5f); Film(1.4f, walk: 1.6f);
+        Sheet("lantern");
+
+        Open();
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var f in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs }) pouch.Put(f);
+        Look(eye.position + new Vector3(1, -0.45f, 1));
+        Play(0.2f); Film(1.6f, tab: true); Film(0.8f, tab: true);
+        Sheet("pouch");
+        camper.GiveFish(0.6f);
+        Burn();
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+        Play(0.2f); Film(1.2f, use: true); Look(Hearth + Vector3.up * 0.55f); Film(1.2f, hold: true);
+        for (int i = 0; i < 6; i++) { Play(12); Play(0.8f, hold: true); }
+        Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, 5, -20)); Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.9f);
+        Play(0.8f); Film(4.5f, use: true);
+        Sheet("stick");
+
+        Open();
+        player.GetComponent<Pouch>().Put(Food.Berries);
+        Burn();
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Berries); Play(170);
+        stand = GameObject.Find("camp_thermos").transform.position;
+        Stand(stand + new Vector3(0.9f, 0, 0.8f), stand + Vector3.up * 0.12f);
+        Play(0.1f); Film(0.8f, use: true);
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
+        Play(0.2f); Film(2.4f, thermos: true); Play(1);
+        Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, 5, -20)); Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.9f);
+        Film(4, thermos: true); Film(1.4f, hold: true);
+        Sheet("tea");
+        Debug.Log("LIFE DONE");
+    }
+
     static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))

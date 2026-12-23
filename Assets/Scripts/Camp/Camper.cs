@@ -204,7 +204,7 @@ public class Camper : MonoBehaviour
         if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
-            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 마른 잔가지가 없어 금방 꺼질지 모릅니다" : "장작이 없습니다. 장작더미에서 가져오세요",
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : "장작이 없습니다. 장작더미에서 가져오세요",
             CampSpot.Kind.Fire when bag.Count > 0 => "E  물고기 굽기",
             CampSpot.Kind.Wood => Pile() ? "E  장작 들기" : "",
             CampSpot.Kind.Seat => "E  앉기",
@@ -288,7 +288,7 @@ public class Camper : MonoBehaviour
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
-        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
+        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(-0.42f, 0.91f, 0), 0.0085f); // knuckles up: the elbow hangs below the hand, and the sleeve does not stand before the fire
         stick.localScale = new Vector3(1, 1, Stretch);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;

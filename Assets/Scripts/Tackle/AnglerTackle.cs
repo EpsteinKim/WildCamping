@@ -177,7 +177,9 @@ public partial class Angler
     Vector3 fitLast;
 
     /// The left hand on the fly line, and how far its fingers are opened.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul);
+    /// It hangs low by the hip and comes up only to strip and to haul.
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
+    float atLine;
     /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
     float hauled = -1;
@@ -408,7 +410,7 @@ public partial class Angler
     {
         Ready();
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
-        if (thrown || Fighting) { Hint.Say("먼저 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
+        if (thrown || Fighting) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
         if (chase != null) Lose();
         (next, nextWooden, change) = (to, Wooden, 0);
         Did?.Invoke(TackleSound.Change, rod.position);
@@ -449,7 +451,7 @@ public partial class Angler
         if (Sim.Fish != FishState.None) return true;
         if (Way == Tackle.Lure)
         {
-            if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에서 새로 달 수 있습니다"); return false; }
+            if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에 걸린 루어를 보고 E로 새로 다세요"); return false; }
             if (Sim.Stuck) Shake();
             if (chase?.State == ChaseState.Taken) Strike();
             else if (jigging) Sim.Jerk(1.8f, 0.3f); // lifted some 55 cm, to flutter down again
@@ -877,7 +879,7 @@ public partial class Angler
         if (back && !cast.Back)
         {
             // From the water a back cast lifts some 7.5 m (FlyLine.Lifted) and hauls the rest; with 13 to 15 m out the stage saw it lay the line behind.
-            if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 조금 감아 들인 뒤 던지세요");
+            if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 오른쪽 버튼으로 조금 감아 들인 뒤 던지세요");
             Threw?.Invoke(0.35f); lies = false; hauled = 0;
         }
         if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
@@ -896,6 +898,7 @@ public partial class Angler
             strip += dt / (stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
             if (strip >= 1) strip = 0;
         }
+        atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;
 
         for (int i = 0; i < cast.Count; i++)
@@ -1084,7 +1087,7 @@ public partial class Angler
     {
         float depth = waterAt - GroundAt(at);
         var spot = Here(depth);
-        string why = spot.waters == 0 ? "따뜻한 물이다. 물고기는 살지 않는다" : depth < 0.3f ? "너무 얕습니다. 줄을 감아 더 깊은 곳으로 던지세요"
+        string why = spot.waters == 0 ? "따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요" : depth < 0.3f ? "너무 얕습니다. 줄을 감아 더 깊은 곳으로 던지세요"
             : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다" : null;
         if (why != null) Say(why);
         return why != null;

@@ -50,3 +50,28 @@ In WorldBuilder.Build, after TackleBuilder.Add: `ShoreBuilder.Add(player, ground
 
 ## Checks
 `Tools/unity.sh ShoreCheck.Lake "SHORE SEEN"`, `.Running`, `.Pool`, `.Evening`: pictures. `Tools/unity.sh ShoreCheck.Fallside "LEDGE CHECKED"`: results in Logs/ledge.txt. `Tools/unity.sh ShoreCheck.Walk "SHORE WALKED"`: the player's body along 100 steps of shore each way, with and without the new colliders.
+
+## The three rods (2026-12-23, branch rods-1223)
+- `Tools/make_rods.py` makes them in Blender (6 min with the baking; `quick look <folder>` 25 s a rod for a first look). Each rod is built twice: fine, to be baked from, and light (`LIGHT`) for the game; screws, knurls and threads are only in the pictures. `RodBuilder.Make()` puts them together as Assets/Art/Rods/rod_float, rod_lure, rod_fly.prefab, each with a `RodModel`. Order: float, lure, fly.
+- z of the tip ring / where the blank starts to bend: float 3.70 / 0.36, lure 1.99 / 0.285, fly 2.695 / 0.235 m. The hand's middle is at z 0.152 on all three; the grips run on behind z 0.
+- `RodModel.Lay(at, eye)` bends 32 bones, close together at the grip so that the arc starts right above it (reference-rods.md); RodCheck logs ROD BEND (off the curve, steps, corners) and ROD WRONG past the limits. `Bent(point)` tells where a point of the straight rod lies now. Blank and guides are skinned, nothing is rewritten each frame. `guides[]` are the rings' middles, the last is the tip ring. The far blank is thickened to about a pixel, the guides are not.
+- Pictures: `Tools/unity.sh RodCheck.Eye "RODS SEEN"`, `.Close`, `.Rings`. The bend in them is the check's own, not the game's.
+- Not joined to the game yet: Angler needs `public RodModel[] rods` (method), WorldBuilder a call that fills it (main). Until then the old rod shows.
+- `left` is the other hand's place, `tail` the butt's end (behind z 0), `fork` the underside of the blank where a rest takes it. To lay a rod: turn = LookRotation(fork place - butt place), then move it so that `tail` lies on the butt place (RodCheck.Laid). With z 0 on the ground, as Angler.LayDown does it for the old rod, the grip and the reel go into the earth.
+- The line: `Thread(points)` after Lay gives its way from the winding (`wound`) over the `roller` and through every ring to the tip, `guides.Length + 2` points. On the spinning reels `wound` goes round with the rotor. Seen from close by: `RodCheck.Ends`.
+- Near, the shadow comes from the far model (`_shadow_far`, ShadowsOnly), 2 to 4 thousand triangles. In editor pictures switch off every SkinnedMeshRenderer whose name ends in `_far`.
+- One picture of cork serves all grips by the place along the rod: hands have soiled it round z 0.14, -0.12, 0.05 and 0.24.
+- More pictures: `RodCheck.Evening` (19 h), `.Night` (lantern at the feet), `.Rest` (laid on the bank, near and far model).
+- Weak: frame time not measured (28 to 40 thousand triangles a rod near, 3 to 5 thousand far). At 19 h against the light the rod in the hand is nearly a silhouette. Not seen: with hands on it, moving; the left hand holding it at the landing.
+
+# Night and dusk (branch night-1223)
+
+`Tools/unity.sh NightCheck.<Dusk|Late|Cloud|Moon|Dark|Dawn|Lamp> "NIGHT SEEN"`: 2560 x 1440 at the game's lens, one moment a run, Logs/night/NN; the log says how much of the lower half is under 8 of 255. Strips now against new: Logs/night/strips (left column now). In the "now" camp pictures the white pillar is the check's own fault (smoke still lit by the evening sun).
+
+- Day.cs: at night the exposure sits half a stop higher (compensation -0.5, was -1; 0.3 darker under cloud) and the sky's light on the ground counts 9.1, was 5.1. In twilight (sun 1 to 16 degrees down) half a stop more and a cool filter: HDRP's twilight is brown.
+- Lantern: `beam` is now a point light with a cube cookie made in Lantern.Spread, dim downwards so that the ground is even to some 5 m; it burns while the lantern stands (0.6 m over the flame) as well as in the hand, where none goes back to the arm. The flame's own light is 3 cd, was 14: it burnt hand and sleeve.
+- The lantern goes in the boat: E with it in hand, looking at the boat or sitting in it, puts it on the thwart behind the rower; it rides along and is saved so (`aboard`). There Lamplight.At is null, so no fish gather and no bite changes.
+- Smoke.shader: what the fire lights stays orange and under half of white.
+- The float's tip is 5 x 10 pixels at 15 m and reads at every hour: nothing changed. The bell rod's bead is 2 to 3 pixels at 14 m: asked of method (AnglerTackle.Rest, clamp 4 to 8).
+
+Look for in the built game: the lantern into the boat and out (E looking back at the thwart), rowing off with it, a save made there; walking with it uphill and among trees; the eye opening after the fire; frame time with the lantern standing (one more light without shadows, nothing measured).

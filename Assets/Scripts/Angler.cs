@@ -953,7 +953,7 @@ public partial class Angler : MonoBehaviour
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen. In the sun a mono line in the air shows as a pale
         // curve from the tip to the float: a pixel and a quarter at least, or a beginner lost it in the eye's pictures (Logs/tackle-edit/*-rods-flight).
         line.widthCurve = AnimationCurve.Constant(0, 1, 1);
-        float pixel = 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, Lens.pixelHeight); // a pixel's width a metre off
+        float pixel = Pixel(Lens);
         line.startWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.Line[0]) * pixel * 1.25f);
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.LineBroken ? Sim.Line[^1] : f) * Mathf.Max(0.0005f, pixel * 1.25f)); // parted, its end springs back to the rod
         OnTheRod(pixel, dt);
@@ -1304,6 +1304,11 @@ public partial class Angler : MonoBehaviour
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }
+    /// A pixel's width a metre off, for widths that must stay a pixel or so on screen. Outside play with no picture set, the camera's height is
+    /// the batch window's, a few hundred: tools that stepped the angler so and then drew at 1440 got a line six times too wide, a white stick by
+    /// night (NightCheck.Cast, then Shot). Then the 1440 the game is judged at.
+    public static float Pixel(Camera c) => 2 * Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / (c.targetTexture || Application.isPlaying ? Mathf.Max(1, c.pixelHeight) : 1440);
+
     LineRenderer inner;
     Vector3[] ringPath = new Vector3[0];
     AnimationCurve innerWidths = new();
@@ -1324,6 +1329,9 @@ public partial class Angler : MonoBehaviour
             var radial = Vector3.ProjectOnPlane(ringPath[0] - spool, rod.forward);
             coil += dt * (Flying || thrown && !splashed ? 40 : Sim.Spooling ? 12 : 0);
             ringPath[0] = ringPath[1] = spool + Vector3.Project(ringPath[0] - spool, rod.forward) + rod.forward * 0.009f + Quaternion.AngleAxis(coil * Mathf.Rad2Deg, rod.forward) * radial * 1.05f;
+            // Drawn back for the cast, the forefinger holds it: from the spool up to the crooked finger's tip at the grip, and on to the first ring.
+            // Let go at the throw (Hands straightens the finger on the same frame, load back to 0).
+            if (load > 0 && Fingertip() is { } tip) ringPath[1] = tip;
         }
         inner.positionCount = n;
         inner.SetPositions(ringPath);
@@ -1352,7 +1360,9 @@ public partial class Angler : MonoBehaviour
         if (!open && bailWas) Did?.Invoke(TackleSound.Bail, Made.bail.position);
         bailWas = open;
         bailShown = Mathf.MoveTowards(bailShown, open ? 1 : 0, dt / (open ? 0.15f : 0.05f)); // opened by the finger, shut by the spring
-        Made.bail.localRotation = bailRest * Quaternion.Euler(0, -150 * Mathf.SmoothStep(0, 1, bailShown), 0);
+        // Over the spool's front to the other side, where it stops standing clear beside the spool: shut, the wire leans 50 degrees to the crank's
+        // side of straight ahead of its pivots; open, some 65 to the other (make_rods.py). At -150 it swung back into the rotor.
+        Made.bail.localRotation = bailRest * Quaternion.Euler(0, 115 * Mathf.SmoothStep(0, 1, bailShown), 0);
     }
     RodModel bailOf;
     Quaternion bailRest;

@@ -718,6 +718,39 @@ public static partial class TackleCheck
         cam.targetTexture = rt;
     });
 
+    /// A small crucian brought to the hand on the float rod, and the lure rod: the line from its mouth to the float by the eye. Two pictures in a
+    /// row, the widths at the line's keys logged.
+    public static void RodLineHeld() => Run("rods-lineheld", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 1280, h = 720;
+        var sheet = new Texture2D(w * 2, h, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var ways = new[] { Tackle.Float, Tackle.Lure };
+        for (int col = 0; col < 2; col++)
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(ways[col], true);
+            for (int i = 0; i < 150; i++) Step();
+            Hooked("붕어", 0.2f, shore + new Vector3(-5, -0.5f, 0.5f));
+            for (int i = 0; i < 3600 && angler.Sim.Fish == FishState.Hooked; i++) { angler.Reel = true; Step(); }
+            angler.Reel = false;
+            for (int i = 0; i < 150; i++) Step();
+            cam.targetTexture = small; cam.fieldOfView = 65;
+            Step();
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), col * w, 0);
+            cam.targetTexture = null;
+            var line = Of<LineRenderer>(angler, "line");
+            var keys = string.Join(" ", line.widthCurve.keys.Select(k => $"{k.time:0.00}:{k.value * 1000:0.0}"));
+            Debug.Log($"RODS line held {ways[col]}: {angler.Sim.Fish}, {line.positionCount} points, widths (share of length: mm) {keys}");
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/line-held.jpg", sheet.EncodeToJPG(90));
+        cam.targetTexture = rt;
+    });
+
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);

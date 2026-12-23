@@ -895,16 +895,18 @@ public static class PlacesBuilder
     /// Across a path, from rim to rim: metres it rises, and the slope it is lit with.
     static readonly float[] Rim = { -0.02f, 0.02f, 0.01f, -0.01f, 0.01f, 0.02f, -0.02f }, Fall = { 0.35f, 0.05f, -0.45f, 0, 0.45f, -0.05f, -0.35f };
 
-    /// Where a way passes close by the trunk of a fir its roots lie bare across it, in three places at most and 12 m apart (Tools/make_roots.py).
+    /// Where a way passes close by the trunk of a fir the back of a root shows across it, in three places at most and 12 m apart. Both ends go down into the earth (Tools/make_roots.py).
     static void Roots(Vector2[] trunks)
     {
         var shapes = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "roots.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray();
         var skin = Skin("roots", "Places/roots_d.jpg", "Places/roots_n.jpg", 0.25f);
+        var needles = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Cover/litter_1.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).First();
+        var floor = AssetDatabase.LoadAssetAtPath<Material>(World + "floor.mat");
         var own = new System.Random(31);
         var log = new StringWriter();
         foreach (var way in Object.FindObjectsByType<MeshFilter>().Where(f => f.name == "path" && f.transform.parent.name.StartsWith("Path ")).GroupBy(f => f.transform.parent.name[5..f.transform.parent.name.LastIndexOf(' ')]).OrderBy(g => g.Key, System.StringComparer.Ordinal))
         {
-            var rows = way.SelectMany(f => { var (v, c) = (f.sharedMesh.vertices, f.sharedMesh.colors); return Enumerable.Range(1, v.Length / 7 - 2).Select(r => (part: f.transform.parent, at: Flat(v[r * 7 + 3]), along: Flat(v[r * 7 + 10] - v[r * 7 - 4]).normalized, shade: c[r * 7 + 3].a, gravel: c[r * 7 + 3].g)); });
+            var rows = way.SelectMany(f => { var (v, c) = (f.sharedMesh.vertices, f.sharedMesh.colors); return Enumerable.Range(1, v.Length / 7 - 2).Select(r => (part: f.transform.parent, at: Flat(v[r * 7 + 3]), along: Flat(v[r * 7 + 10] - v[r * 7 - 4]).normalized, shade: c[r * 7 + 3].a, gravel: c[r * 7 + 3].g, half: Flat(v[r * 7 + 6] - v[r * 7]).magnitude / 2)); });
             var put = new List<Vector2>();
             foreach (var (row, trunk) in rows.Where(r => r.shade > 0.4f && r.gravel < 0.1f).Select(r => (r, trunk: trunks.OrderBy(t => (t - r.at).sqrMagnitude).First())).Where(r => (r.trunk - r.r.at).magnitude is > 1 and < 4.5f).OrderBy(r => (r.trunk - r.r.at).sqrMagnitude))
             {
@@ -918,12 +920,12 @@ public static class PlacesBuilder
                 var turn = Matrix4x4.TRS(new Vector3(row.at.x, 0, row.at.y), Quaternion.LookRotation(new Vector3(-off.y, 0, off.x)), new Vector3(1, 1, put.Count % 2 * 2 - 1) * (0.95f + 0.25f * (float)own.NextDouble()));
                 var part = new GameObject("Roots").transform;
                 part.SetParent(row.part, false);
-                Renderer Look(int level)
+                Renderer Lay(string name, MeshFilter model, Matrix4x4 at, Material skin)
                 {
-                    var (shape, lay) = (shapes[level].sharedMesh, turn * shapes[level].transform.localToWorldMatrix);
+                    var (shape, lay) = (model.sharedMesh, at * model.transform.localToWorldMatrix);
                     var mesh = Object.Instantiate(shape);
-                    mesh.name = $"roots_{way.Key.Replace(' ', '_')}_{put.Count}_{level}";
-                    mesh.vertices = shape.vertices.Select(v => lay.MultiplyPoint3x4(v)).Select(v => On(Flat(v), v.y * 1.2f + 0.05f)).ToArray(); // they follow every hump
+                    mesh.name = $"roots_{way.Key.Replace(' ', '_')}_{put.Count}_{name}";
+                    mesh.vertices = shape.vertices.Select(v => lay.MultiplyPoint3x4(v)).Select(v => On(Flat(v), v.y + 0.05f * Mathf.InverseLerp(row.half + 0.1f, row.half - 0.15f, Mathf.Abs(Vector2.Dot(Flat(v) - row.at, over))))).ToArray(); // they follow every hump, and beside the path they lie as much lower as it does
                     if (lay.determinant < 0) mesh.triangles = mesh.triangles.Reverse().ToArray();
                     mesh.RecalculateNormals();
                     mesh.normals = mesh.normals.Select(n => (n + Vector3.up).normalized).ToArray(); // no light comes back from the ground here: the side away from the sun was black
@@ -931,7 +933,11 @@ public static class PlacesBuilder
                     AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
                     return StreamBuilder.Put(part, "roots", mesh, skin, false);
                 }
-                StreamBuilder.Levels(part, (0.2f, new[] { Look(0) }), (0.04f, new[] { Look(1) }));
+                // What is washed down the path lies heaped against its upper side.
+                Vector2 up = new(-off.y, off.x);
+                if (Y(row.at.x + up.x, row.at.y + up.y) < Y(row.at.x - up.x, row.at.y - up.y)) up = -up;
+                var drift = Matrix4x4.TRS(On(row.at + up * 0.17f, 0.008f) - Vector3.up * Y(row.at.x + up.x * 0.17f, row.at.y + up.y * 0.17f), Quaternion.LookRotation(new Vector3(up.x, 0, up.y)), new Vector3(1.25f, 2, 0.45f));
+                StreamBuilder.Levels(part, (0.2f, new[] { Lay("0", shapes[0], turn, skin), Lay("needles", needles, drift, floor) }), (0.04f, new[] { Lay("1", shapes[1], turn, skin) }));
             }
             if (put.Count > 0) log.Write($" {way.Key} {string.Join(" ", put.Select(p => p.ToString("0")))}");
         }

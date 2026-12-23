@@ -49,7 +49,7 @@ public partial class Angler : MonoBehaviour
     /// Seconds since the rod was whipped forward, while it follows through.
     public float Followed => FollowThrough - follow;
     /// The cast is loaded: the index finger holds the line against the rod until it is let go.
-    public bool Loading => load > 0;
+    public bool Loading => load > 0 || throwIn > 0; // the finger holds the line until it is let go at the release point
     public float Lifted => lift;
     /// What the left hand turns, with the reel's axle as its parent.
     public Transform Knob => Made ? Made.knob : Way == Tackle.Fly ? flyKnob : knob;
@@ -456,14 +456,18 @@ public partial class Angler : MonoBehaviour
             float power = load > 0.12f ? load / FullLoad : 0; // a click only flicks it out, for pools too small for a cast
             var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-            thrown = Sim.Cast((aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)));
+            // Let go not at the start of the forward stroke but at the release point, when the blank has loaded under the rig and begins to
+            // unload: the spinning rod's snap is over in some 0.07 s; the float rod's at 0.06 (at 0.1 a 0.8 s cast fell 3.4 m short, the tip then low). Let go at once, the lure flew while the rod
+            // still bent under it (Logs/tackle-edit/01-rods-throw).
+            (throwIn, throwAt, throwPower) = (Way == Tackle.Fly ? 0 : Way == Tackle.Lure ? 0.07f : 0.06f, (aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)), power);
+            if (throwIn <= 0) Launch();
             // A soft sweep forward, under half a second (reference-rods.md), given over 0.2 s: thrown at once, the butt went from rest to 450 degrees a
             // second in a frame and the blank bent over by 80 and hung so after the stop.
             // The spinning rod's flick is short and hard: it loads the stiffer blank deeper and it snaps back straight sooner.
             (flick, flickFor, flickOver) = (Way == Tackle.Float ? 520 : 900) * Mathf.Max(power, 0.2f) is var push ? (push, Way == Tackle.Lure ? 0.07f : 0.2f, Way == Tackle.Lure ? 0.07f : 0.2f) : default;
             if (power > 0) castArm.Throw();
-            if (thrown) { Threw?.Invoke(power); Hint.Done("cast"); } // a cast made needs no telling how
         }
+        else if (throwIn > 0 && (throwIn -= dt) <= 0) Launch();
         if (released) { if (load > 0 && ready) follow = FollowThrough; load = 0; }
         follow -= dt;
         clock += dt;
@@ -852,6 +856,15 @@ public partial class Angler : MonoBehaviour
     RodBeam beam;
     bool beamFlown;
     float flick, flickFor, flickOver; // the forward throw's push, still to give, over how long
+    float throwIn, throwPower; // seconds to the release point, and the cast's strength
+    Vector3 throwAt;           // the cast's speed, worked out as the button was let go
+
+    void Launch()
+    {
+        throwIn = 0;
+        thrown = Sim.Cast(throwAt);
+        if (thrown) { Threw?.Invoke(throwPower); Hint.Done("cast"); } // a cast made needs no telling how
+    }
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
     float lowered2;  // 0 to 1: the rod down and level while a fish runs
@@ -1366,7 +1379,7 @@ public partial class Angler : MonoBehaviour
             ringPath[0] = ringPath[1] = spool + Vector3.Project(ringPath[0] - spool, rod.forward) + rod.forward * 0.009f + Quaternion.AngleAxis(coil * Mathf.Rad2Deg, rod.forward) * radial * 1.05f;
             // Drawn back for the cast, the forefinger holds it: from the spool up to the crooked finger's tip at the grip, and on to the first ring.
             // Let go at the throw (Hands straightens the finger on the same frame, load back to 0).
-            if (load > 0 && Fingertip() is { } tip) ringPath[1] = tip;
+            if (Loading && Fingertip() is { } tip) ringPath[1] = tip;
         }
         inner.positionCount = n;
         inner.SetPositions(ringPath);
@@ -1391,7 +1404,7 @@ public partial class Angler : MonoBehaviour
     {
         if (!Made || !Made.bail || Way == Tackle.Fly) { bailShown = 0; return; }
         if (bailOf != Made) (bailOf, bailRest) = (Made, Made.bail.localRotation);
-        bool open = Sim.Fish == FishState.None && !Sim.LineBroken && (load > 0 || thrown && !splashed || Sim.Spooling);
+        bool open = Sim.Fish == FishState.None && !Sim.LineBroken && (load > 0 || throwIn > 0 || thrown && !splashed || Sim.Spooling);
         if (!open && bailWas) Did?.Invoke(TackleSound.Bail, Made.bail.position);
         bailWas = open;
         bailShown = Mathf.MoveTowards(bailShown, open ? 1 : 0, dt / (open ? 0.15f : 0.05f)); // opened by the finger, shut by the spring

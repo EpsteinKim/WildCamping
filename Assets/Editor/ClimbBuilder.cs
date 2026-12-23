@@ -135,6 +135,9 @@ public static class ClimbBuilder
         var right = Vector3.Cross(Vector3.up, uphill);
         var rng = new System.Random(5);
         float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+        var bits = new System.Random(7);
+        var data = ground.terrainData;
+        var trees = new System.Collections.Generic.List<TreeInstance>(data.treeInstances);
         foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.1f, 0.5f, 1.2f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (4.1f, 0.7f, 1.1f), (-12, 11, 1.3f), (11, 12, 1.5f), (-7, 10.5f, 1), (7.5f, 11, 0.9f) })
         {
             var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(13)}_look.prefab");
@@ -143,7 +146,16 @@ public static class ClimbBuilder
             at.y = ground.SampleHeight(at) + ground.transform.position.y - 0.22f * size; // a third of it in the ground
             stone.transform.SetPositionAndRotation(at, Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8)));
             stone.transform.localScale = Vector3.one * size;
+            // What broke off it lies round its foot, or it stood in the meadow with a clean cut edge.
+            for (int i = 0; i < 12; i++)
+            {
+                float way = 360 * (float)bits.NextDouble(), small = size * (0.05f + 0.17f * Mathf.Pow((float)bits.NextDouble(), 3));
+                var chip = at + Quaternion.Euler(0, way, 0) * Vector3.forward * size * (0.75f + 0.5f * (float)bits.NextDouble());
+                var p = chip - ground.transform.position;
+                trees.Add(new TreeInstance { position = new Vector3(p.x / data.size.x, 0, p.z / data.size.z), prototypeIndex = 5 + i % 13, rotation = way, widthScale = small, heightScale = small, color = Color.white, lightmapColor = Color.white });
+            }
         }
+        data.SetTreeInstances(trees.ToArray(), true);
     }
 
     static Material Rock(string name, Terrain ground)

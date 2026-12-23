@@ -23,8 +23,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float2 lie = p.xz + p.y * float2(0.6, -0.5);
     float cushions = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie * 0.29).z * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 1.7).z * 0.4;
     float wet = saturate(input.color.b * 2), under = saturate(input.color.b * 2 - 1);
-    Overgrow(input.color.a * (under > 0 ? 0 : 1) * smoothstep(0.42, 0.58, cushions) * saturate(1.5 - grey * 2.6), 0.4, // in the gaps and on the dark ones; a coat over all of them looked dyed
-        saturate(grey * 3), surfaceData);
+    float moss = input.color.a * (under > 0 ? 0 : 1) * smoothstep(0.42, 0.58, cushions) * saturate(1.5 - grey * 2.6); // in the gaps and on the dark ones; a coat over all of them looked dyed
+    // Between pebbles it fills the gaps from below and leaves their tops grey. Boulders have no height picture (black): there this changes nothing.
+    UNITY_BRANCH if (moss > 0.01) moss *= smoothstep(0.07, -0.07, SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).b - 0.4 * moss);
+    Overgrow(moss, 0.4, saturate(grey * 3), surfaceData);
     Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.

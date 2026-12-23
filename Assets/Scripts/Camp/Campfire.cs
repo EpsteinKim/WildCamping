@@ -95,7 +95,7 @@ public class Campfire : MonoBehaviour
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
         if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
-        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.25f, 1.7f, 0.45f); glow.transform.rotation = Quaternion.identity; }
+        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.19f, 1.6f, 0.45f); glow.transform.rotation = Quaternion.identity; }
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
@@ -162,47 +162,54 @@ public class Campfire : MonoBehaviour
         }
     }
 
-    /// Logs lie crosswise in pairs, each on the edges of the pair below as it is by now: where one of the two is thinner or gone, the log above leans.
+    /// Logs lie crosswise in pairs; from the second pair on one goes straight over and the other slantwise across it, so that it leans.
     void Stack()
     {
-        Wood a = null, b = null, first = null, second = null;
-        int level = -1;
-        foreach (var w in woods)
-        {
-            if (w.place / 2 != level)
-            {
-                level = w.place / 2;
-                if (first != null) (a, b) = (first, second);
-                first = second = null;
-            }
-            Lie(w, a, b);
-            if (first == null) first = w; else second = w;
-        }
+        for (int i = 0; i < woods.Count; i++) Lie(i);
     }
 
-    static void Lie(Wood w, Wood a, Wood b)
+    void Lie(int index)
     {
-        float side = w.place % 2 == 0 ? -1 : 1;
-        var across = Quaternion.Euler(0, w.place / 2 % 2 * 90 + 25 + Mathf.Sin(w.seed * 7) * 11, 0);
-        var at = across * new Vector3(side * (0.095f + 0.02f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
-        w.along = across * Vector3.forward;
+        var w = woods[index];
+        int level = w.place / 2;
+        float side = w.place % 2 == 0 ? -1 : 1, slant = level > 0 && side > 0 ? (level % 2 == 0 ? -38 : 38) : 0;
+        var pair = Quaternion.Euler(0, level % 2 * 90 + 25 + Mathf.Sin((w.place / 2 * 2 + 1) * 7) * 8, 0);
+        var at = pair * new Vector3(side * ((level == 0 ? 0.095f : side < 0 ? 0.06f : 0.035f) + 0.015f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
+        w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
         w.slope = 0;
-        if (a != null)
+        if (level > 0)
         {
-            var (near, over) = Crossing(a, at, w.along);
-            // With a single log below, the other end has come down to the ashes.
-            var (far, under) = b != null ? Crossing(b, at, w.along) : (-0.19f * Mathf.Sign(near), Bed);
-            w.slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f);
-            height = over - w.slope * near;
+            // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
+            for (int i = -1; i < index; i++)
+                for (int j = -1; j < index; j++)
+                    if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
+                    {
+                        float slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f), middle = Mathf.Max(over - slope * near, under - slope * far);
+                        if (middle > height) (height, w.slope) = (middle, slope);
+                    }
         }
         w.crown = height + (w.high - w.low) * Left(w);
         w.at = at + Vector3.up * (height - w.low * Left(w));
         w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
     }
 
-    /// Where along a log it crosses one below it, and how high that one is there.
-    static (float, float) Crossing(Wood below, Vector3 at, Vector3 along) => (Vector3.Dot(below.at - at, along), below.crown + below.slope * Vector3.Dot(at - below.at, below.along));
+    static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt);
+
+    /// Where along a log, on the side `way` of its middle, it crosses log i below it, and how high that one is there; i -1 is the ash under its end.
+    bool Under(int i, int way, Wood w, Vector3 at, out float along, out float height)
+    {
+        (along, height) = (way * Half(w), Bed);
+        if (i < 0) return true;
+        var b = woods[i];
+        float turned = w.along.x * b.along.z - w.along.z * b.along.x;
+        if (Mathf.Abs(turned) < 0.2f) return false; // side by side
+        var to = b.at - at;
+        along = (to.x * b.along.z - to.z * b.along.x) / turned;
+        float on = (to.x * w.along.z - to.z * w.along.x) / turned;
+        height = b.crown + b.slope * on;
+        return along * way >= 0 && Mathf.Abs(along) < Half(w) && Mathf.Abs(on) < Half(b);
+    }
 
     public void Tick(float dt)
     {
@@ -294,10 +301,17 @@ public class Campfire : MonoBehaviour
         {
             bool showing = clock < showUntil && candela > 2;
             if (cook.enabled != showing) cook.enabled = showing;
-            cook.intensity = candela * (showMirror ? 0.06f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
+            cook.intensity = candela * (showMirror ? 0.2f : 0.3f); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
-            // Small over water, so that it mirrors as a glint and not as a white disc filling the pot.
-            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data)) { shownMirror = showMirror; data.shapeRadius = showMirror ? 0.015f : 0.15f; }
+            // Over water it lights without mirroring (no specular), and a little whiter than the fire, so that by night clear, cloudy and golden
+            // broth and raw and pale steaks are told apart; the flame stays the brightest thing.
+            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data))
+            {
+                shownMirror = showMirror;
+                data.shapeRadius = showMirror ? 0.05f : 0.15f;
+                data.affectSpecular = !showMirror;
+                cook.colorTemperature = showMirror ? 2800 : 1900;
+            }
         }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
@@ -357,7 +371,7 @@ public class Campfire : MonoBehaviour
         if (!raked.activeSelf) raked.SetActive(true);
         // On the ash of the hearth, which slopes down from its middle (Tools/make_coals.py, ground).
         var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
-        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
+        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) + 0.012f * Mathf.Exp(-away.sqrMagnitude / (0.15f * 0.15f)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
         Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
         // A drop of fat on the coals flares up for a moment.
         if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)

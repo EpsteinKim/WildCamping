@@ -84,9 +84,9 @@ public static class MapCheck
         var home = new Vector2(player.transform.position.x, player.transform.position.z);
         map.Glance();
         Page("1-empty");
-        Walk(home, home + new Vector2(60, 150), Sites.Bay, new Vector2(1010, 800), Sites.Pass);
+        Walk(home, home + new Vector2(60, 150), Sites.Bay, new Vector2(950, 560), Sites.Pass);
         Page("2-first-day");
-        Walk(Sites.Pass, Sites.Pond, Sites.Hut, Sites.Foot, Sites.Summit, Sites.Hut, home, Brook.Mouth, new Vector2(Brook.Pool.x, Brook.Pool.z), Brook.Mouth, Island.Centre, new Vector2(-900, 0), new Vector2(-300, -500), home);
+        Walk(Sites.Pass, Sites.Pond, Sites.Hut, Sites.Foot, Sites.Summit, Sites.Hut, home, Brook.Mouth, new Vector2(Brook.Pool.x, Brook.Pool.z), Brook.Mouth, Island.Centre, new Vector2(-60, 110), new Vector2(180, -230), home);
         Page("3-everywhere");
         foreach (var name in new[] { "야영지", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽", "정상", "폭포", "섬" })
             if (!map.Chart.Visited(name)) { good = false; Debug.Log("MAP FAIL not visited: " + name); }

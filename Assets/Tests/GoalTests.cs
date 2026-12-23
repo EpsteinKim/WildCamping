@@ -53,6 +53,19 @@ public class GoalTests
     }
 
     [Test]
+    public void AFishOnTheLineOrInTheHandsGoesBeforeEverything()
+    {
+        var s = new Goals.Now { cast = true, fight = true, night = true };
+        Assert.That(Next(s), Is.EqualTo("fight"));
+        // Counted as soon as it is landed: what comes after the first fish is not asked for while it still hangs there.
+        (s.fight, s.held, s.fish) = (false, true, 1);
+        Assert.That(Next(s), Is.EqualTo("held"));
+        Assert.That(Goals.Done("fight", s) || Goals.Done("held", s), Is.False, "nothing to tick off");
+        s.held = false;
+        Assert.That(Next(s), Is.EqualTo("dark"));
+    }
+
+    [Test]
     public void WordsThatNameAPlaceLeadThere()
     {
         Assert.That(Goals.Named("비로 개울이 불고 흐려졌다"), Is.EqualTo("개울"));

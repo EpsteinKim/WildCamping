@@ -117,7 +117,7 @@ public static class ShoreCheck
                 var heap = ShoreBuilder.Grouped.OrderBy(g => (g - player).sqrMagnitude).First(g => (g - Object.FindAnyObjectByType<Boat>().home.position).magnitude > 8);
                 var h = new Vector2(heap.x, heap.z); var hf = Fall(h); var along = new Vector2(hf.y, -hf.x);
                 return (On(Edge(h - along * (name == "group" ? 3 : 8)) - hf * 1.2f), heap);
-            case "front": return (new Vector3(1011.64f, 50.7f, -795.92f), new Vector3(1011.64f, 50.7f, -795.92f) + Quaternion.Euler(10, 10, 0) * Vector3.forward);
+            case "front": return (new Vector3(1165.64f, 50.7f, -463.92f), new Vector3(1165.64f, 50.7f, -463.92f) + Quaternion.Euler(10, 10, 0) * Vector3.forward);
             case "coming": return (On(shore), Water(shore + fall * 60) + Vector3.up * 1.7f);
             case "reeds": return (new Vector3(1027.57f, 1.14f, 44.5f), new Vector3(1020.71f, 0.3f, 37.64f));
             case "bow": // from a boat, away from the evening sun

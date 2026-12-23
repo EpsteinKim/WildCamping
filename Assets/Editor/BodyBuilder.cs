@@ -97,7 +97,7 @@ public static class BodyBuilder
         foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
         var lods = model.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).ToArray();
         float[] until = { 0.2f, 0.06f, 0.006f };
-        foreach (var r in lods) { r.sharedMaterials = skins; r.quality = SkinQuality.Bone2; r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
+        foreach (var r in lods) { r.sharedMaterials = Flesh(r.sharedMesh) == 0 ? skins : new[] { skins[1], skins[0] }; r.quality = SkinQuality.Bone2; r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
         var group = root.AddComponent<LODGroup>();
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();
@@ -207,13 +207,16 @@ public static class BodyBuilder
     }
 
     /// Fish.belly and Fish.tail, for the hands that hold it.
+    /// Unity numbers the materials by the first face that wears them, and in the masu that is a fin: its body wore the fins' see-through material. The body has the most faces.
+    static int Flesh(Mesh mesh) => mesh.subMeshCount > 1 && mesh.GetSubMesh(1).indexCount > mesh.GetSubMesh(0).indexCount ? 1 : 0;
+
     static (Vector3, Vector3) Girths(Fish fish, SkinnedMeshRenderer skin)
     {
         var mesh = new Mesh();
         skin.BakeMesh(mesh, true);
         var to = fish.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
         var all = mesh.vertices;
-        var points = mesh.GetIndices(0).Distinct().Select(i => to.MultiplyPoint3x4(all[i])).ToArray(); // the second material is the fins
+        var points = mesh.GetIndices(Flesh(mesh)).Distinct().Select(i => to.MultiplyPoint3x4(all[i])).ToArray(); // without the fins
         Object.DestroyImmediate(mesh);
         Vector3 Slice(float at)
         {
@@ -227,7 +230,9 @@ public static class BodyBuilder
         float Median(System.Func<Vector3, float> of) => cuts.Select(of).OrderBy(x => x).ElementAt(1);
         var belly = new Vector3(Median(c => c.x), Median(c => c.y), Median(c => c.z));
         belly.y = Mathf.Max(belly.y, -2.35f * belly.x); // some older models have the belly fins in the skin's mesh
-        return (belly, Slice(-fish.transform.InverseTransformPoint(fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_1").position).z));
+        var tail = Slice(-fish.transform.InverseTransformPoint(fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_1").position).z);
+        tail.y = Mathf.Max(tail.y, -1.3f * tail.z); // the same with an anal fin that reaches so far back
+        return (belly, tail);
     }
 
     /// The fish as one stiff mesh, for roasting on a stick.

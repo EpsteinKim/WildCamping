@@ -843,8 +843,7 @@ public partial class Angler : MonoBehaviour
         rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + 14 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 11 * aside + Drift(4) * 1.6f, -12 * side - 38 * aside));
         // A turn of the view faster than a person swings 3.7 m of rod: the rod comes after, its tip no faster than about 7 m/s from turning, and
         // catches up softly. About the hand, which goes with the body; aim and cast stay the view's.
-        float behindYaw = Mathf.DeltaAngle(eye.eulerAngles.y, heldYaw);
-        if (Mathf.Abs(behindYaw) > 0.01f) rod.RotateAround(rod.position, Vector3.up, behindYaw);
+        if (Mathf.Abs(Trailing) > 0.01f) rod.RotateAround(rod.position, Vector3.up, Trailing);
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {
@@ -886,6 +885,8 @@ public partial class Angler : MonoBehaviour
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
     float lowered2;  // 0 to 1: the rod down and level while a fish runs
     float retrieving; // 0 to 1: the lure rod low and to the side while a lure is worked
+    /// How far the rod is behind the view in a quick turn, degrees.
+    public float Trailing => Mathf.DeltaAngle(eye.eulerAngles.y, heldYaw);
     float heldYaw = float.NaN, heldYawSpeed; // where the rod points round, degrees, and how fast it turns after the view
 
     /// The rod's heading after the view's: critically damped (settled in some 0.3 s), never turning faster than the tip's 7 m/s allows nor

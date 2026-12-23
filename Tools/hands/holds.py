@@ -20,7 +20,7 @@ fly=Grip(lambda z:np.interp(z,(.05,.06,.075,.1,.128,.15,.165,.18,.195,.21,.222),
 FLY=dict(SPIN,at=[*LIES[:3],0,10,LIES[5]],index=[-.1,55,80,42],middle=[0,62,84,40],ring=[0,68,78,38],little=[.05,72,68,34])
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
-JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=1.1,roll=(-60,-35),along=.6),None),net=(bar(.0165,slope=1.2,roll=(-35,-10),along=.8),None),
+JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # a reel's handle turns across the forearm: it sticks out of the palm's side, the thumb behind it and the fingers in front, and the wrist stays straight
  knob=(Pinch(.0100,.0125,(-.25,-.87,.42),(-.12,-.42,-.9),1.,('index','middle'),(-62,-112)),(-.02,-.06,.075)),

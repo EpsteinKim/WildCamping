@@ -102,6 +102,8 @@ public static class NightCheck
         var own = t.Cast<Transform>().ToArray();
         foreach (var child in own) child.SetParent(null, true);
         if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to - from.Value));
+        // Without play no frame ends, so what was moved before the picture counts as moving in every one, and the upscaler dots its edges.
+        foreach (var part in own.SelectMany(o => o.GetComponentsInChildren<Renderer>())) part.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
         if (from == null)
         {
             MirrorBuilder.Take(cam);

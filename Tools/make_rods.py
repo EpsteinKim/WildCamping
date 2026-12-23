@@ -175,7 +175,7 @@ PAINT = {  # `paint`, `slate`, `black` and `satin` are lacquer, not metal: at du
     'paint': ((.125, .130, .140), 0, .72, .7), 'slate': ((.20, .20, .205), 0, .72, .7), 'turned': ((.225, .213, .20), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
     'black': ((.062, .063, .068), 0, .78, .7), 'satin': ((.082, .085, .093), 0, .65, .45), 'gun': ((.275, .258, .235), 1, .68, .4), 'silver': ((.62, .59, .54), 1, .72, .2), 'steel': ((.66, .63, .57), 1, .80, .1),  # a little warm: under a clear sky they mirror little but blue
     'gold': ((.60, .43, .19), 1, .76, .25), 'bronze': ((.20, .125, .07), 1, .64, .4), 'rubber': ((.017, .017, .018), 0, .34, 0), 'eva': ((.022, .022, .024), 0, .2, 0), 'wood': ((.13, .055, .022), 0, .80, 0),
-    'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.05, .085, .035), 0, .34, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
+    'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.062, .080, .048), 0, .42, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
 def paints(kind):
     """Sets every paint's nodes for one pass: 'colour', 'mask' or 'normal'."""
     for name, (colour, metal, shine, edge) in PAINT.items():
@@ -221,9 +221,9 @@ def paints(kind):
                 at = new('ShaderNodeSeparateXYZ'); l.new(where.outputs['Object'], at.inputs[0]); x, y, z = at.outputs
                 if name == 'flyline': strand = math_('SINE', math_('MULTIPLY', math_('SQRT', math_('ADD', math_('POWER', math_('ADD', y, .005), 2), math_('POWER', math_('ADD', z, .058), 2)), 0), TAU / .0015), 0)
                 else:
-                    round_ = math_('MULTIPLY', math_('ARCTAN2', x, math_('SUBTRACT', z, AY * .001)), 14); along = math_('MULTIPLY', y, TAU / .0009)
-                    strand = math_('MAXIMUM', math_('SINE', math_('ADD', along, round_), 0), math_('SUBTRACT', math_('SINE', math_('SUBTRACT', along, round_), 0), .35))
-                dim = new('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); dim.inputs[0].default_value = 1; l.new(mix.outputs[2], dim.inputs[6]); l.new(math_('MULTIPLY_ADD', strand, .42, .75), dim.inputs[7]); l.new(dim.outputs[2], emit.inputs[0])
+                    round_ = math_('MULTIPLY', math_('ARCTAN2', x, math_('SUBTRACT', z, AY * .001)), 14); along = math_('MULTIPLY_ADD', y, TAU / .0009, math_('MULTIPLY', grain(110, 3), 9))
+                    strand = math_('MAXIMUM', math_('SINE', math_('ADD', along, round_), 0), math_('SUBTRACT', math_('SINE', math_('SUBTRACT', along, round_), 0), .8))
+                dim = new('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); dim.inputs[0].default_value = 1; l.new(mix.outputs[2], dim.inputs[6]); l.new(math_('MULTIPLY_ADD', strand, .30, .82), dim.inputs[7]); l.new(dim.outputs[2], emit.inputs[0])
         else:
             s = math_('MULTIPLY_ADD', smudge, .16, shine); s = math_('SUBTRACT', s, math_('MULTIPLY', worn, .12), clamp=True); c = new('ShaderNodeCombineColor'); c.inputs[0].default_value = metal; l.new(s, c.inputs[2])
             l.new(c.outputs[0], emit.inputs[0])
@@ -298,7 +298,7 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     parts = finely(lambda: [loft('case', rings, body), foot(122, 190, 8, 4.2, 11.0, body),
              tube('leg', leg(), lambda t: (4.7 + 2.8 * max(0, 1 - t * 6) + 5 * max(0, t - .5) / .5, 8 + 7 * max(0, 1 - t * 6) ** 1.5 + 8 * max(0, t - .4) / .6), body, 28, power=2.3),
              lathe('collar', [(145, 13), (156, 14.6), (164, 15.2), (164, 5)], body, 48, 2, (0, AY, 0))])
-    p = [cast('case', parts, body, 9000)]
+    p = [cast('case', parts, body, 9000, rounds=3)]
     p.append(lathe('ring', [(163.4, 11), (163.4, 15.2), (163.9, 15.7), (165.4, 15.7), (165.9, 15.2), (165.9, 11)], lip, 56, 2, (0, AY, 0)))
     for s in (-1, 1):  # side covers, a turned step and a groove, three screws each
         f = lambda l: s * l
@@ -312,7 +312,7 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
       o = []
       for s in (-1, 1):
         q = smooth([(0, 15, 172), (0, 23, 173.5), (0, 29.2, 180), (0, 31.6, 190), (0, 32.2, 202), (0, 32.4, 213)], 4); q[:, 1] *= s
-        o += [tube('arm', q, lambda t: (15.5 - 8.9 * min(1, t * 1.2) ** .8, 3.1 - .8 * t), rotor, 20, power=3.2), lathe('boss', [(s * 29.4, 6.2), (s * 30, 7.2), (s * 33.7, 7.2), (s * 34.4, 6.2)], rotor, 28, 1, (0, 0, 213))]
+        o += [tube('arm', q, lambda t: (17.5 - 9.3 * min(1, t * 1.15) ** .9, 3.5 - 1.0 * t), rotor, 20, power=3.2), lathe('boss', [(s * 29.4, 6.2), (s * 30, 7.2), (s * 33.7, 7.2), (s * 34.4, 6.2)], rotor, 28, 1, (0, 0, 213))]
       return o
     cup = lambda: lathe('cup', [(166.4, 8), (166.4, 15), (167.4, 16.4), (171.5, 19.6), (176, 22.2), (180, 23.4), (184.4, 23.6), (185.2, 23), (185.2, 18.4), (180, 18.2), (177, 8)], rotor, 64, loop=True)
     c = cast('shell', finely(lambda: arms() + [cup()]), rotor, 9000, .45, 4)

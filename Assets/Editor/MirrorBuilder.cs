@@ -104,7 +104,6 @@ public static class MirrorBuilder
                 // All this is one frame to HDRP, and it draws a face only once in a frame.
                 typeof(HDProbe).GetField("m_LastStepFrameCount", own).SetValue(probe, -1);
                 cam.Render();
-                AsyncGPUReadback.WaitAllRequests(); // a face whose sky light has not come back from the GPU is drawn again and again
             }
         }
     }

@@ -107,9 +107,9 @@ public static class NightCheck
         if (from == null)
         {
             MirrorBuilder.Take(cam);
-            for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+            for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); }
         }
-        for (int i = 0; i < frames; i += 2) { BodyCheck.Render(cam, 2); AsyncGPUReadback.WaitAllRequests(); player.GetComponent<Bounce>().Refresh(); }
+        for (int i = 0; i < frames; i += 2) { BodyCheck.Render(cam, 2); player.GetComponent<Bounce>().Refresh(); }
         RenderTexture.active = rt;
         var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
         picture.ReadPixels(new Rect(0, 0, wide, high), 0, 0);
@@ -277,7 +277,7 @@ public static class NightCheck
         Heights.Sea(fog, cam.transform.position.y);
         MirrorBuilder.Take(cam);
         var plants = ShallowsCheck.Plant(shallows, cam.transform.position);
-        for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); AsyncGPUReadback.WaitAllRequests(); }
+        for (int i = 0; i < 2; i++) { MirrorBuilder.Fresh(); cam.Render(); }
         BodyCheck.Render(cam, 14);
         RenderTexture.active = rt;
         var picture = new Texture2D(Wide, High, TextureFormat.RGB24, false);

@@ -8,10 +8,9 @@ hold=/Users/epstein/Desktop/Games/WildCamping/Logs/holds/${PWD:t}
 main=$(git worktree list --porcelain | head -1 | cut -d' ' -f2-)
 # A fresh worktree clones the imported library instead of importing for minutes.
 [[ -d Library || $main == $PWD ]] || cp -Rc "$main/Library" Library
-# Never slow down the user's own game: wait till it is closed.
-while Tools/playing.sh; do sleep 10; done
 source Tools/turn.sh; asked=$EPOCHSECONDS; queue
 while :; do
+  Tools/playing.sh && { sleep 10; continue; } # never slow down the user's own game
   for n in ${=UNITY_TURNS:-1}; do
     lock=/tmp/wildcamping-unity-$n
     if mkdir $lock 2>/dev/null; then echo $$ > $lock/pid; break 2; fi

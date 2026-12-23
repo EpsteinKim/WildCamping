@@ -10,6 +10,7 @@ main=$(git worktree list --porcelain | head -1 | cut -d' ' -f2-)
 [[ -d Library || $main == $PWD ]] || cp -Rc "$main/Library" Library
 source Tools/turn.sh; asked=$EPOCHSECONDS; queue
 while :; do
+  Tools/playing.sh && { sleep 10; continue; } # never slow down the user's own game
   for n in ${=UNITY_TURNS:-1}; do
     lock=/tmp/wildcamping-unity-$n
     if mkdir $lock 2>/dev/null; then echo $$ > $lock/pid; break 2; fi

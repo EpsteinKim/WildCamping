@@ -1090,6 +1090,42 @@ public static class TackleCheck
         }
     });
 
+    /// Groundbait at the camp shore, at noon and at dusk: the handful landing (a scatter of rings and drops), then minutes later the small fish
+    /// dimpling over the cloud. Pictures at the eye: chum-noon.jpg and chum-dusk.jpg, four frames each.
+    public static void Groundbait() { Groundbait(12.5); }
+    public static void GroundbaitDusk() { Groundbait(19.3); }
+    static void Groundbait(double hour) => Run(hour < 15 ? "chum-noon" : "chum-dusk", hour, () =>
+    {
+        double clock = hour;
+        Save.Clock = () => clock;
+        Chum.Clear();
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-9, -1.5f, 0));
+        cam.transform.localPosition = Vector3.up * 1.6f;
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var pouch = player.GetComponent<Pouch>();
+        for (int i = 0; i < 3; i++) pouch.Put(Food.Worm);
+        var spray = life.GetComponentInChildren<ParticleSystem>();
+        void Tick(float dt) { life.Tick(dt); spray.Simulate(dt, true, false, false); clock += dt / 100; pouch.Tick(dt, default); }
+        for (int i = 0; i < 30; i++) Tick(1 / 60f); // Wildlife learns where the feet are: it draws no ring further than 30 m from them
+        var at = (Vector3?)typeof(Pouch).GetMethod("ChumAt", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pouch, null);
+        Debug.Log($"CHUM lands at {at - shore}, cloud now {Chum.Cloud(at ?? shore, clock):0.00}");
+        if (at == null) return;
+        typeof(Pouch).GetField("chosen", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pouch, 0);
+        typeof(Pouch).GetMethod("Throw", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pouch, new object[] { at.Value });
+        for (int i = 0; i < 25; i++) Tick(1 / 60f); // the rings opening out
+        Shot("chum-" + (hour < 15 ? "noon" : "dusk"), 45, () => life.Tick(0), 4); // held still, as Rises: moving, edit mode smears the rings
+        // Some minutes on (a quarter of a game hour and more): the cloud sunk, the small fish at the top over it.
+        for (int i = 0; i < 60 * 30; i++) Tick(1 / 60f);
+        Debug.Log($"CHUM after {(clock - hour) * 60:0} game minutes: factor at the spot {Chum.Factor(at.Value, clock):0.00}, cloud {Chum.Cloud(at.Value, clock):0.00}, drifted");
+        // Wait until a dimple has just come, then hold still for the picture.
+        int shown = life.Get<Rings>().Shown;
+        for (int i = 0; i < 60 * 20 && life.Get<Rings>().Shown <= shown; i++) Tick(1 / 60f);
+        for (int i = 0; i < 25; i++) Tick(1 / 60f);
+        Shot("dimples-" + (hour < 15 ? "noon" : "dusk"), 45, () => life.Tick(0), 4);
+    });
+
     /// The fly drifting across the brook: the belly the current draws downstream, a mend at the fourth frame, the line lying upstream after it. Seen from above the bank.
     public static void Mend() => Run("mend", 12, () =>
     {

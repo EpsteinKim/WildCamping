@@ -86,7 +86,7 @@ public class Pouch : Chore
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
-        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
 
@@ -149,7 +149,10 @@ public class Pouch : Chore
             held.Hold(dt, new Vector3(-0.35f, -0.75f, 0.2f), Quaternion.identity, 1);
             if ((closing -= dt) <= 0) cloth.gameObject.SetActive(false);
         }
+        Drift(dt);
         if (!open) return;
+        // A bait thrown by the handful (밑밥) where one looks on the water: F, a face button on a pad (it lays a rod down only with the cloth shut).
+        if (!OnFly && All > 0 && Baiting.Is(things[chosen]) && Controls.Pressed(UnityEngine.InputSystem.Key.F) && ChumAt() is { } to) Throw(to);
         // Tilted a little towards the eyes, so that nothing hides behind the first row.
         held.Hold(dt, new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
         if (All > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : All - 1)) % All;
@@ -158,6 +161,68 @@ public class Pouch : Chore
             var at = Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
             if ((lying[i].localPosition - at).sqrMagnitude > 1e-9f) lying[i].localPosition = Vector3.Lerp(lying[i].localPosition, at, 1 - Mathf.Exp(-12 * dt));
         }
+    }
+
+    Rings rings;
+    float dimple;
+
+    /// Where a handful would land: on the water where one looks, 4 to 14 m out, water at least 0.3 m deep there; null when that is no water.
+    Vector3? ChumAt()
+    {
+        var level = Flat(eye.forward);
+        if (level.sqrMagnitude < 1e-4f) return null;
+        float down = Mathf.Max(0.05f, -eye.forward.y), reach = Mathf.Clamp(eye.position.y / down * level.magnitude, 4, 14);
+        var at = eye.position + level.normalized * reach;
+        float water = Water(at);
+        if (float.IsNaN(water) || camper.ground.SampleHeight(at) + camper.ground.transform.position.y > water - 0.3f) return null;
+        at.y = water;
+        return at;
+    }
+
+    static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+    static float Water(Vector3 p) => Brook.Level(p) is var b && !float.IsNaN(b) ? b : Wildlife.Kind(p) != 0 ? Wildlife.Still(p) : float.NaN;
+
+    void Throw(Vector3 at)
+    {
+        things.RemoveAt(chosen);
+        Lay();
+        Chum.Throw(at, Save.Clock());
+        rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
+        if (rings != null)
+        {
+            // A scatter of little rings where the handful comes down, two paces across; apart, as rings over one another are drawn flatter (Rings.Shape).
+            for (int i = 0; i < 3; i++) rings.Drop(at + Quaternion.Euler(0, i * 120 + UnityEngine.Random.Range(-25f, 25f), 0) * Vector3.forward * UnityEngine.Random.Range(0.9f, 1.4f), 0.5f, 0.6f);
+            rings.Spray(at, 3, 0.3f);
+        }
+        Wildlife.Say(WildSound.FishDimple, at, 0.6f);
+        Hint.Once("chum", "물에 뿌린 미끼는 한동안 그 자리로 물고기를 부른다. 조금씩 자주, 너무 많이 뿌리면 배가 불러 오히려 오지 않는다");
+    }
+
+    /// The clouds go with the wind or the stream; where one is strong the small fish dimple at the top over it.
+    void Drift(float dt)
+    {
+        if (Chum.Count == 0) return;
+        double clock = Save.Clock();
+        var wind = Shader.GetGlobalVector("_Wind");
+        Chum.Drift(dt, clock, p =>
+        {
+            var at = new Vector3(p.x, 0, p.y);
+            if (!float.IsNaN(Brook.Level(at))) { var d = Brook.Drift(new Vector3(p.x, Brook.Level(at), p.y)); return new Vector2(d.x, d.z); }
+            var w = new Vector2(wind.x, wind.y);
+            return w.sqrMagnitude > 1e-6f ? w.normalized * (0.01f * wind.z) : Vector2.zero; // the cloud under the top goes slower than the top (some 3 % of the wind): 1 %
+        });
+        if ((dimple -= dt) > 0) return;
+        dimple = UnityEngine.Random.Range(0.6f, 1.6f);
+        rings ??= FindAnyObjectByType<Wildlife>()?.Get<Rings>();
+        var near = eye.position + Flat(eye.forward).normalized * UnityEngine.Random.Range(3f, 15f);
+        float cloud = Chum.Cloud(near, clock);
+        if (rings == null || UnityEngine.Random.value > cloud) return;
+        var spot = near + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
+        float water = Water(spot);
+        if (float.IsNaN(water)) return;
+        spot.y = water;
+        rings.Drop(spot, 0.4f, 0.35f);
+        Wildlife.Say(WildSound.FishDimple, spot, 0.35f);
     }
 
     void Fold()

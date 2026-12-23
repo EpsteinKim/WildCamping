@@ -172,7 +172,7 @@ public static class InputPlay
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
             Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
             yield return Wait(4);
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" => First(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" => First(), "chum" or "chum-pad" => Groundbait(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -496,6 +496,54 @@ public static class InputPlay
             yield return Shot("2-second-cast");
             watching = false;
             yield return null;
+        }
+
+
+        // --- groundbait: a handful from the pouch thrown on the water where one looks
+
+        /// At the camp shore with three worms in the pouch: Tab, the wheel to a worm, F (a face button on a pad) throws a handful where one
+        /// looks; rings where it lands; cast the float onto it; some seconds later fish come sooner there (Chum.Factor above 1) and nowhere else.
+        IEnumerator Groundbait()
+        {
+            FindAnyObjectByType<Day>().Show(Save.Clock() - Save.Clock() % 24 + 24 + 10);
+            var start = player.transform.position;
+            Vector3 stand = default, look = default;
+            for (float d = 0; d < 400 && stand == default; d += 0.5f)
+                for (int a = 0; a < 36 && stand == default; a++)
+                {
+                    var way = Quaternion.Euler(0, a * 10, 0) * Vector3.forward;
+                    var p = start + way * d;
+                    if (Ground(p) is > -0.12f and < 0.05f && Ground(p + way * 8) < -1 && Ground(p + way * 12) < -1) (stand, look) = (p, way);
+                }
+            Expect(stand != default, "a shore with deep water ahead");
+            if (stand == default) yield break;
+            var water = stand + look * 9;
+            water.y = 0;
+            yield return Go(stand, water);
+            for (int i = 0; i < 3; i++) pouch.Put(Food.Worm);
+            int worms = pouch.Count(Food.Worm);
+            yield return Press(Key.Tab);
+            Expect(pouch.Open, "Tab opens the pouch");
+            var things = (List<Food>)typeof(Pouch).GetField("things", Hidden).GetValue(pouch);
+            for (int i = 0; i < 12 && things[(int)typeof(Pouch).GetField("chosen", Hidden).GetValue(pouch)] != Food.Worm; i++) yield return Notch(1);
+            Look(water);
+            yield return Wait(0.3f);
+            yield return Press(Key.F);
+            Expect(Chum.Count == 1 && pouch.Count(Food.Worm) == worms - 1, $"F throws a handful: {Chum.Count} in the water, worms {worms} to {pouch.Count(Food.Worm)}");
+            yield return Wait(0.3f);
+            yield return Shot("1-thrown");
+            yield return Press(Key.F);
+            yield return Press(Key.Tab);
+            Expect(!pouch.Open, "Tab folds it");
+            // The float cast onto it: held a second, let go.
+            Look(water + Vector3.up * 2);
+            yield return Wait(1);
+            Set(MouseButton.Left, true); yield return Wait(1); Set(MouseButton.Left, false);
+            yield return Wait(15);
+            float there = Chum.Factor(angler.Sim.FloatPosition, Save.Clock()), away = Chum.Factor(stand + Quaternion.Euler(0, 90, 0) * look * 40, Save.Clock());
+            Expect(there > 1.05f && away == 1, $"fish come sooner over it: {there:0.00} at the float {Vector3.Distance(angler.Sim.FloatPosition, water):0.0} m from where it landed, {away:0.00} forty metres aside");
+            Expect(Hint.Told("chum"), "told once what it does");
+            yield return Shot("2-cloud");
         }
 
         // --- the landing net: offered, never required

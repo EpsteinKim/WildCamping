@@ -238,7 +238,7 @@ public static class WildlifeBuilder
         var points = mesh.vertices; var normals = mesh.normals;
         bool tree = kind.StartsWith("fir");
         IEnumerable<int> pick = Enumerable.Range(0, points.Length);
-        if (tree) pick = Enumerable.Range(0, mesh.subMeshCount).Where(s => r.sharedMaterials[s].name == "bark").SelectMany(s => mesh.GetIndices(s)).Distinct();
+        if (tree) pick = Enumerable.Range(0, mesh.subMeshCount).Where(s => r.sharedMaterials[s].name.EndsWith("bark")).SelectMany(s => mesh.GetIndices(s)).Distinct();
         float top = points.Max(p => p.y);
         var good = pick.Where(i => normals[i].y > 0.8f && (tree ? points[i].y is > 1.4f and < 8 && new Vector2(points[i].x, points[i].z).magnitude is > 0.5f and < 2 : points[i].y > top * 0.8f)).Select(i => points[i]).ToList();
         var rng = new System.Random(5);

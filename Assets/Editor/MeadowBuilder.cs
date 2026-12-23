@@ -16,8 +16,6 @@ public static class MeadowBuilder
         Wear(ground.terrainData);
         var cover = Object.FindAnyObjectByType<GroundCover>();
         var plants = cover.plants.Take(GroundCover.Flowers).ToList();
-        // The scanned blades are darker than turf in the sun, and stood on it like weeds.
-        foreach (var name in new[] { "grass_medium_01", "grass_medium_02" }) AssetDatabase.LoadAssetAtPath<Material>(World + name + ".mat").SetColor("_BaseColor", new Color(1.05f, 1.06f, 0.88f));
         var skin = Skin();
         for (int kind = 0; kind < 3; kind++) plants.Add(Flower(kind, skin));
         foreach (int k in new[] { 7, 10 }) plants.Add(Stone("rock_" + k));
@@ -70,7 +68,7 @@ public static class MeadowBuilder
         const string path = World + "flowers.mat", picture = World + "flowers.asset";
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(Picture(), picture);
-        var m = new Material(AssetDatabase.LoadAssetAtPath<Material>(World + "grass_medium_01.mat"));
+        var m = new Material(AssetDatabase.LoadAssetAtPath<Material>(World + "turf.mat"));
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(picture));
         m.SetTexture("_NormalMap", null);
         m.SetColor("_BaseColor", Color.white);

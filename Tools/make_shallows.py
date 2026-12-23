@@ -59,7 +59,10 @@ for k, (x0, x1, y0, y1) in enumerate(((72, 192, 188, 1850), (304, 376, 188, 1925
     middle = np.convolve(np.pad(middle, 12, 'edge'), soft, 'valid'); widest = np.percentile(half, 95) * 1.12
     u = np.linspace(-1, 1, W)
     yy, xx = np.repeat(rows[:, None], W, 1), middle[:, None] + u[None] * widest
-    put(f'blade{k}', 8 + k * 112, 8, sample(c, yy, xx), sample(n, yy, xx))
+    p = sample(c, yy, xx); t = np.linspace(0, 1, H)[:, None]; edge = np.abs(u)[None]  # late in summer the tips dry out, from the point and the rims inwards
+    dry = np.clip((t + .10 * edge + .03 * np.sin(t * 90 + k) - (.80, .70, .86, 2)[k]) / .14, 0, 1)[..., None]
+    p[..., :3] = p[..., :3] * (1 - dry) + p[..., :3].mean(-1, keepdims=True) * np.array([1.45, 1.12, .68]) * dry
+    put(f'blade{k}', 8 + k * 112, 8, p, sample(n, yy, xx))
 # Plumes of reed, fuller and browner than the grass they come from.
 c, n = sheet('Foliage002')
 for k, (x0, x1) in enumerate(((760, 936), (1184, 1488))):
@@ -82,6 +85,7 @@ grain = rng.normal(0, .05, 32)[None] + np.convolve(rng.normal(0, .2, 1024), np.o
 base = np.stack([.42 - .08 * v, .43 - .03 * v, .2 - .03 * v], -1) * (1 + grain)[..., None] * (1 - .4 * joint)[..., None]
 put('stem', 1500, 8, np.dstack([base, np.ones_like(v)]).astype(np.float32))
 
+put('dead', 1560 + 136, 8, np.dstack([base.mean(-1, keepdims=True) * np.array([1.75, 1.42, .95]), np.ones_like(v)]).astype(np.float32))
 put('stalk', 1536, 8, np.dstack([base[:, :16] * np.array([.3, .27, .25]), np.ones_like(v[:, :16])]).astype(np.float32))
 
 # Lily pads: wavy rim, a notch to the middle, veins that fork on the way out, rust and bites of beetles.
@@ -156,16 +160,19 @@ def curve(start, way, length, rise, droop, steps):
 def reed(seed, level):
     r = np.random.default_rng(seed); m = Mesh(); count = (13, 8)[level]; grow = (1, 1.45)[level]
     for s in range(13):
-        a, d = r.uniform(0, 6.28), .42 * math.sqrt(r.random()); at = flat(a) * d; high = r.uniform(1.75, 2.7); lean = flat(r.uniform(0, 6.28)) * r.uniform(.03, .22)
-        old, plume, turn, seeds = r.random() < .22, r.random() < .6, r.uniform(0, 6.28), r.random((9, 5))
+        a, d = r.uniform(0, 6.28), .42 * math.sqrt(r.random()); at = flat(a) * d; high = r.uniform(1.75, 2.7); lean = flat(r.normal(1, .9)) * r.uniform(.05, .42)  # most of a clump leans one way, as the wind left it
+        old, plume, turn, seeds = r.random() < .32, r.random() < .6, r.uniform(0, 6.28), r.random((9, 5)); snapped = r.uniform(.4, .7) if old and r.random() < .55 else 2; fall = flat(r.uniform(0, 6.28))
+        if old: high *= .85
         if s >= count: continue
-        root, spine = root_of(at), [at + lean * t * t * high / 2 + Vector((0, 0, high * t)) for t in np.linspace(0, 1, (6, 3)[level])]
+        def on(t):  # last year's stalks, some of them broken, the top hanging
+            b = min(t, snapped); p = at + lean * b * b * high / 2 + Vector((0, 0, high * b)); return p if t <= snapped else p + (fall * .8 + Vector((0, 0, -.45))) * high * (t - snapped)
+        root = root_of(at); ts = sorted({*np.linspace(0, 1, (6, 3)[level]), *([snapped] if snapped < 1 else [])}); spine = [on(t) for t in ts]
         for side in ((0, 1.57) if level == 0 else (turn,)):
-            m.strip(spine, [flat(turn + side) * (.0048 * (1 - .6 * i / len(spine)) * grow) for i in range(len(spine))], 'stem', root)
+            m.strip(spine, [flat(turn + side) * (.0048 * (1 - .6 * i / len(spine)) * grow) for i in range(len(spine))], 'dead' if old else 'stem', root)
         for k in range(8):
             q = seeds[k]; t = .3 + .66 * (k + q[0] * .5) / 8
             if level and k % 2: continue
-            way = flat(turn + (k % 2) * math.pi + (q[1] - .5) * 1.1); start = at + lean * t * t * high / 2 + Vector((0, 0, high * t)); length = (.34 + .22 * q[2]) * (1.15 - .5 * abs(t - .6))
+            way = flat(turn + (k % 2) * math.pi + (q[1] - .5) * 1.1); start = on(t); length = (.34 + .22 * q[2]) * (1.15 - .5 * abs(t - .6))
             dead = old or (k < 2 and q[3] < .6); pts = curve(start, way, length, .95 if not dead else .2, .9 + q[4] * .9, (5, 2)[level])
             side = Vector((-way.y, way.x, 0)); w = (.013 + .006 * q[3]) * grow * (1.3 if level else 1)
             m.strip(pts, [side * w * (.35 if i == 0 else 1) for i in range(len(pts))], 'blade3' if dead else f'blade{int(q[2] * 2.99)}', root, .08)
@@ -182,7 +189,7 @@ def sedge(seed, level):
         if s >= keep: continue
         way = flat(a); at = flat(a + (q[4] - .5)) * (.11 * math.sqrt(q[0])); length = .45 + .5 * q[1]
         pts = curve(at, way, length, 1.5 - .35 * q[2], .8 + 1.2 * q[3], (5, 3, 2)[level]); side = Vector((-way.y, way.x, 0))
-        m.strip(pts, [side * .0052 * grow] * len(pts), 'blade3' if q[4] < .2 else f'blade{s % 3}', root_of(at * .5))
+        m.strip(pts, [side * .0052 * grow] * len(pts), 'blade3' if q[4] < .3 else f'blade{s % 3}', root_of(at * .5))
     return m
 
 def disc(m, centre, size, turn, cell, tilt, rings, parts, high=0., wide=1., cup=.0):

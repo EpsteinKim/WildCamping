@@ -86,7 +86,7 @@ SORTS = ((0, 0, 0, 3), (1, 1, 3, 0), (1, 3, 2, 3))
 shown = []
 for k, sort in enumerate(SORTS):
     lods = []
-    for level, (count, wide) in enumerate((((36, .15), (14, .15), (5, .3)) if k == 2 else ((240, .15), (90, .30), (28, .6)))):
+    for level, (count, wide) in enumerate((((36, .15), (14, .15), (5, .3)) if k == 2 else ((240, .15), (75, .30), (20, .6)))):
         rng = np.random.default_rng(k * 10 + 3); p = Patch(); spots = []
         while len(spots) < count:  # a patch lies even to its rim, or a meadow of them is a row of heaps; a tuft crowds in the middle
             q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)

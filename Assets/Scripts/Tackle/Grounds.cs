@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// Today's feeding ground of the lake on the map (Feeding chooses which): fish come sooner to a fly or lure there, more of them rise, and the loons fish there.
+/// Today's feeding ground of the lake on the map (Feeding chooses which): fish come sooner to a float, fly or lure there, more of them rise, and the loons fish there.
 public static class Grounds
 {
     /// The cove south of the camp is the shore the wind blows onto: the lip of its shallow shelf, 2 m deep, some 90 m from the camp.

@@ -52,7 +52,7 @@ public class Bounce : MonoBehaviour
     public void Refresh()
     {
         block ??= new MaterialPropertyBlock();
-        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
+        var light = Paler(RenderSettings.ambientProbe) + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
         if (!fresh && Alike(light, given)) return;
         fresh = false;
@@ -64,6 +64,19 @@ public class Bounce : MonoBehaviour
             r.SetPropertyBlock(block);
             r.lightProbeUsage = LightProbeUsage.CustomProvided;
         }
+    }
+
+    /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its blue turned skin purple. An eye in the dusk sees less colour, not more:
+    /// what is held keeps the brightness and gives up most of the hue, the more the higher the raise.
+    static SphericalHarmonicsL2 Paler(SphericalHarmonicsL2 sky)
+    {
+        float pale = 0.9f * Mathf.InverseLerp(2.2f, 4, Day.Raise);
+        for (int i = 0; pale > 0 && i < 9; i++)
+        {
+            float grey = 0.2126f * sky[0, i] + 0.7152f * sky[1, i] + 0.0722f * sky[2, i];
+            for (int c = 0; c < 3; c++) sky[c, i] = Mathf.Lerp(sky[c, i], grey, pale);
+        }
+        return sky;
     }
 
     static bool Alike(in SphericalHarmonicsL2 a, in SphericalHarmonicsL2 b)

@@ -210,11 +210,12 @@ public static class HandsCheck
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         Step(1.5f);
         void Strip(string what, int times) { Debug.Log($"FILM {what}"); for (int i = 0; i < times; i++) { Seen(Eyes); Step(0.1f); } }
-        void Cast() { angler.Hold = true; Step(1.3f); angler.Hold = false; Step(4); }
-        Cast();
-        angler.Reel = true; Strip("in", 12);
-        angler.Reel = false; Strip("stops", 24);
-        Sheet("pose-stop");
+        angler.Hold = true; Step(1.3f); angler.Hold = false;
+        for (int i = 0; i < 300 && Of<float>(angler, "retrieving") <= 0; i++) Step(Dt);
+        Strip("in", 8);
+        angler.Reel = true; Strip("winds", 8);
+        angler.Reel = false; Strip("stops", 20);
+        Sheet("pose-in-stop");
         angler.Reel = true; Step(1.5f);
         var hub = angler.Knob.parent;
         for (int k = 0; k < 8; k++)

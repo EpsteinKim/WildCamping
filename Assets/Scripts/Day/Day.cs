@@ -29,6 +29,8 @@ public class Day : MonoBehaviour
     /// 0 to 1: the mist over the lake before and after sunrise.
     public static float Mist { get; private set; }
     public static bool Misty { get; private set; }
+    /// How many times over the sky's light is given, so that the ground can be read after sunset.
+    public static float Raise { get; private set; } = 1;
     public static bool Skipping => skipLeft > 0;
     public static event Action Sunrise, Sunset;
 
@@ -158,7 +160,7 @@ public class Day : MonoBehaviour
         // Under a low sun nothing burns, and held it would leave them in the dark.
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
-        bounce.indirectDiffuseLightingMultiplier.value = 1.1f + (8 + 7 * weather.Cloud) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark);
+        bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + (8 + 7 * weather.Cloud) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark);
         // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
         float warm = Warmth();
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;

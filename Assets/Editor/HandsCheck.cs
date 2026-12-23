@@ -276,7 +276,7 @@ public static class HandsCheck
             angler.Rod.gameObject.SetActive(false);
             all[0].gameObject.SetActive(false);
             Quaternion none = Quaternion.identity, palm = Quaternion.Euler(0, 180, 0);
-            Before(all[1], Open(), none); Before(all[1], Open(), palm); Before(all[1], Closed(0.004f), palm); Before(all[1], Closed(0.004f), Quaternion.Euler(-75, 0, 0)); Before(all[1], meet, palm);
+            Before(all[1], Open(), none); Before(all[1], Open(), palm); Before(all[1], Closed(0.004f), palm); Before(all[1], Closed(0.004f), Quaternion.Euler(-80, 0, 0) * palm); Before(all[1], meet, palm);
             all[0].gameObject.SetActive(true);
             angler.Rod.gameObject.SetActive(true);
         }

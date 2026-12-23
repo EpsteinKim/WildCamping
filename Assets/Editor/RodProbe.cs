@@ -66,13 +66,13 @@ public static partial class TackleCheck
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
-        // The float: held 0.8 s back, let go, the follow through and the float landing. Every 0.1 s.
+        // The float: held back, let go, the follow through and the float landing. Every 0.15 s.
         angler.TakeUp(Tackle.Float, true);
         for (int i = 0; i < 150; i++) Step();
         var (sideAt, lookAt) = SideOf();
         int frame = 0;
         angler.Hold = true;
-        Pair("float-cast", 0.1f, () => { if (++frame == 48) angler.Hold = false; Step(); }, sideAt, lookAt);
+        Pair("float-cast", 0.15f, () => { if (++frame == 57) angler.Hold = false; Step(); }, sideAt, lookAt); // drawn 0.95 s, then 0.8 s of the throw
         angler.Hold = false;
     });
 
@@ -384,6 +384,37 @@ public static partial class TackleCheck
             angler.Reel = false;
             Debug.Log($"RODS run {way} 2 kg, {t:0} s, {runs} runs: taut {taut:0.0} s, lowered {lowFor:0.0} s ({lowFor / Mathf.Max(1, t):0%}); d below -0.02 m for {wrong:0.00} s, least {least:+0.00;-0.00} m" + (worst.Length > 0 ? "\n wrong:" + worst : "") + "\n each second:" + rows);
         }
+        Debug.Log("RODS MEASURED");
+    });
+
+    /// The float rod with its 15 g rig drawn back for 0.8 s and thrown: each 0.05 s how far the upper third lags behind the butt's line (degrees),
+    /// the whole bend, and how fast the butt turns; after the throw when the tip is within 8 degrees of straight for good. Numbers only.
+    /// Tools/unity.sh TackleCheck.RodDraw "RODS MEASURED"
+    public static void RodDraw() => Run("roddraw", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 150; i++) Step();
+        var beam = Of<RodBeam>(angler, "beam");
+        int n = RodBeam.Nodes;
+        var rows = new System.Text.StringBuilder();
+        var was = angler.Rod.forward; float straightAt = -1, most = 0, mostAll = 0, released = -1, pullMost = 0;
+        for (float t = 0; t < 2.4f; t += 1 / 60f)
+        {
+            angler.Hold = t < 0.8f;
+            if (!angler.Hold && released < 0) released = t;
+            angler.Tick(1 / 60f);
+            beam = Of<RodBeam>(angler, "beam");
+            var axis = angler.Rod.forward;
+            float third = Vector3.Angle(beam.Points[n - 8] - beam.Points[1], beam.Points[n - 1] - beam.Points[n - 8]);
+            float whole = Vector3.Angle(axis, beam.Points[n - 1] - beam.Points[n - 3]);
+            float turn = Vector3.Angle(was, axis) * 60; was = axis;
+            if (t < 0.8f) { most = Mathf.Max(most, third); mostAll = Mathf.Max(mostAll, whole); pullMost = Mathf.Max(pullMost, angler.Sim.Tension); }
+            if (released >= 0) { if (whole > 8) straightAt = -1; else if (straightAt < 0) straightAt = t - released; }
+            if (Mathf.Repeat(t, 0.05f) < 1 / 60f) rows.Append($"\n  {t:0.00} s{(angler.Hold ? " back" : "")}: upper third {third:0} deg, tip against the butt {whole:0} deg, the butt turning {turn:0} deg/s, tip {Vector3.Dot(beam.Tip - angler.Rod.position, Vector3.up):0.00} m up, line {angler.Sim.Tension:0.00} N, line out {angler.Sim.LineLength:0.0} m");
+        }
+        Debug.Log($"RODS draw: drawn back 0.8 s, the upper third lagged at most {most:0} deg (the tip against the butt {mostAll:0}), the line pulling up to {pullMost:0.00} N; after the throw straight within 8 deg for good after {straightAt:0.00} s" + rows);
         Debug.Log("RODS MEASURED");
     });
 }

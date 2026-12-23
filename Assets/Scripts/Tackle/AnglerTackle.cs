@@ -1066,11 +1066,14 @@ public partial class Angler
             float t = i % Between / (float)Between;
             Vector3 a = At(k - 1), b = At(k), c = At(k + 1), d = At(k + 2);
             var p = b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+            // A floating line sits on the film, not in it: drawn at the water's height the small waves of the lake cut it into pieces.
+            if (i > 0 && Mathf.Abs(p.y - waterAt) < 0.03f) p.y = Mathf.Max(p.y, waterAt + 0.012f);
             line.SetPosition(i, Rower.Under && i > 0 ? Rower.Under.Round(p) : p);
         }
         // A thin ribbon catches little light of its own; a dyed one gives back more than falls on it, and nothing at night.
         float day = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour);
-        flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day));
+        // As the light goes it gives back less, faster than the day itself: at 19:30 it stood out as a glowing yellow wire (Logs/tackle-edit/02-rods-flywater).
+        flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.03f, 0.55f, day * day));
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.

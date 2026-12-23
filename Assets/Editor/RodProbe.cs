@@ -19,20 +19,21 @@ public static partial class TackleCheck
     }
 
     /// Twelve frames `gap` seconds apart from the eye and from a camera beside the angler, as two sheets of 4 by 3.
-    static void Pair(string name, float gap, System.Action step, Vector3 sideAt, Vector3 lookAt, System.Func<(Vector3 at, Vector3 look)> follow = null)
+    static void Pair(string name, float gap, System.Action step, Vector3 sideAt, Vector3 lookAt, System.Func<(Vector3 at, Vector3 look)> follow = null, int cells = 12)
     {
+        int rows = cells / 4;
         var side = new GameObject("Side camera").AddComponent<Camera>();
         side.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
         (side.nearClipPlane, side.fieldOfView) = (0.05f, 55);
         side.transform.SetPositionAndRotation(sideAt, Quaternion.LookRotation(lookAt - sideAt));
         const int w = 640, h = 360;
-        var eyeSheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
-        var sideSheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var eyeSheet = new Texture2D(w * 4, h * rows, TextureFormat.RGB24, false);
+        var sideSheet = new Texture2D(w * 4, h * rows, TextureFormat.RGB24, false);
         var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         // The eye's picture set while stepping: lines are made a pixel or two wide for the picture they are drawn into, and stepped for 1440
         // and drawn at 360 the fly line fell into dots (Angler.Pixel).
         cam.targetTexture = small; cam.fieldOfView = 60;
-        for (int k = 0; k < 12; k++)
+        for (int k = 0; k < cells; k++)
         {
             if (k > 0) for (float t = 0; t < gap - 1e-4f; t += 1 / 60f) step();
             if (follow != null) { var (fa, fl) = follow(); side.transform.SetPositionAndRotation(fa, Quaternion.LookRotation(fl - fa)); }
@@ -48,7 +49,7 @@ public static partial class TackleCheck
                 BodyCheck.Render(c, c == cam ? 8 : 2);
                 if (thread) thread.enabled = true;
                 RenderTexture.active = small;
-                sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
+                sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (rows - 1 - k / 4) * h);
                 c.targetTexture = c == cam ? small : null;
             }
         }
@@ -854,6 +855,67 @@ public static partial class TackleCheck
         angler.Hold = false;
         cam.targetTexture = null;
         Debug.Log("RODS MEASURED");
+    });
+
+    /// One whole false cast and the laying down, every 0.1 s, eye and side, 24 cells: the line lying out, picked up into the back cast at 0.3 s,
+    /// forward 0.1 s after it lies straight behind, a second back cast, forward again and laid down.
+    public static void RodFlyStrip() => Run("rods-flystrip", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+        angler.Hold = false;
+        for (int i = 0; i < 180; i++) Step();
+        var (sideAt, lookAt) = SideOf(0.2f);
+        var out_ = sideAt - lookAt; out_.y = 0;
+        (sideAt, lookAt) = (sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
+        int frame = 0, strokes = 0; float held = 0, ripe = -1;
+        var log = new System.Text.StringBuilder();
+        Pair("fly-strip", 0.1f, () =>
+        {
+            frame++;
+            if (frame == 18) { angler.Hold = true; held = 0; ripe = -1; strokes = 1; }
+            else if (strokes > 0 && strokes < 4)
+            {
+                held += 1 / 60f;
+                if (angler.Hold && line.Ripe && ripe < 0) ripe = held;
+                if (angler.Hold && (ripe >= 0 && held > ripe + 0.1f || held > 2.5f) || !angler.Hold && held > 1.0f) { held = 0; ripe = -1; angler.Hold = !angler.Hold; strokes++; }
+            }
+            else if (strokes >= 4) angler.Hold = false;
+            Step();
+            if (frame % 6 == 0) log.Append($"\n  {frame / 60f:0.0} s: {(angler.Hold ? "back" : "forward")}, stroke {strokes}, straight {line.Straight:0.00}, reach {line.Reach:0.00}, wet {line.Wet}");
+        }, sideAt, lookAt, null, 24);
+        angler.Hold = false;
+        Debug.Log($"RODS fly strip:{log}");
+    });
+
+    /// The fly line lying on the water from the eye, noon and 19:30, at half the screen's size.
+    public static void RodFlyWaterNoon() => FlyWater("1200", 12);
+    public static void RodFlyWaterDusk() => FlyWater("1930", 19.5);
+    static void FlyWater(string name, double hour) => Run("rods-flywater", hour, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        const int w = 1280, h = 720;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small; cam.fieldOfView = 65;
+        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+        angler.Hold = false;
+        for (int i = 0; i < 240; i++) Step();
+        BodyCheck.Render(cam, 8);
+        var sheet = new Texture2D(w, h, TextureFormat.RGB24, false);
+        RenderTexture.active = small;
+        sheet.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/fly-water-{name}.jpg", sheet.EncodeToJPG(92));
+        cam.targetTexture = rt;
+        Debug.Log($"RODS fly water {name}: line {line.Length:0.0} m, wet {line.Wet}, fly {Vector3.Distance(cam.transform.position, line.Fly):0.0} m off");
     });
 
     public static void RodMeasures() => Measure(true, true, true);

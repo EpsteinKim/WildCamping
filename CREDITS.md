@@ -10,6 +10,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 나무(전나무 세 그루, 오리나무 세 그루): 바늘잎과 줄기와 가지 모양은 Poly Haven fir_tree_01과 fir_sapling_medium, 오리나무의 줄기와 가지는 Poly Haven searsia_lucida, 잎은 ambientCG LeafSet024, 껍질은 ambientCG Bark004, Bark014, 모두 CC0. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
 
 풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다.
+길가의 돌탑(waymark_0~3): 위의 rock_moss_set_02 스캔 돌을 납작하게 눌러 쌓고, 무늬는 바닥 재질의 rock(rock_boulder_dry)을 네 가지 빛깔로 쓴다. 모두 CC0. Tools/make_cairns.py로 만들었다.
 
 야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭은 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
 

@@ -284,6 +284,8 @@ public class Campfire : MonoBehaviour
             if (cook.enabled != showing) cook.enabled = showing;
             cook.intensity = candela * 0.3f; // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
+            // Small over water, so that it mirrors as a glint and not as a white disc filling the pot.
+            if (showing && showMirror != shownMirror && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data)) { shownMirror = showMirror; data.shapeRadius = showMirror ? 0.015f : 0.15f; }
         }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
@@ -315,7 +317,9 @@ public class Campfire : MonoBehaviour
         // Over water (the pot) the light stands aside and high, or the surface would mirror it straight into the eye as a white disc.
         showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : thing + toward * 0.45f + Vector3.down * 0.1f;
         showUntil = clock + 0.2f;
+        showMirror = mirror;
     }
+    bool showMirror, shownMirror;
 
     GameObject raked;
     Renderer[] rakedLooks;

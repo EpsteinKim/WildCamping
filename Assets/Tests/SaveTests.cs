@@ -140,6 +140,19 @@ public class SaveTests
     }
 
     [Test]
+    public void ANewJourneyPutsAsideTheCopyThatCanBeRead()
+    {
+        Play(1);
+        Save.Write();
+        File.WriteAllText(Slot, "{\"version\":1,\"par");
+        Save.Restart();
+        File.Copy(Path.Combine(folder, "save-previous.json"), Slot);
+        Forget();
+        Assert.That(Save.Continue());
+        Assert.That(caught, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void OlderFileKeepsWhatItHasAndLosesNothingUnknown()
     {
         // Written before there were places, with a fish that had no time yet, and with a part of a feature not in this game.

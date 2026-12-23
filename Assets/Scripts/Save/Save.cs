@@ -60,13 +60,15 @@ public static class Save
     /// Begins anew. The old save is put aside as save-previous.json, not deleted.
     public static void Restart()
     {
-        string old = File.Exists(Slot) ? Slot : Slot + ".bak", previous = Path.Combine(Folder, "save-previous.json");
+        // The one before, when the last cannot be read: that is the journey worth keeping.
+        string old = File.Exists(Slot) && (Read(Slot) != null || !File.Exists(Slot + ".bak")) ? Slot : Slot + ".bak", previous = Path.Combine(Folder, "save-previous.json");
         try
         {
             if (File.Exists(old))
             {
                 File.Delete(previous);
                 File.Move(old, previous); // a copy would need room on a full disk
+                File.Delete(Slot);
                 File.Delete(Slot + ".bak");
             }
         }

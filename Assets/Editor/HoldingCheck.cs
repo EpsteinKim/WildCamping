@@ -1553,6 +1553,24 @@ public static class HoldingCheck
         }
         RenderTexture.active = null; cam.targetTexture = null;
         File.WriteAllBytes($"{folder}/groundbait-a-minute.jpg", sheet.EncodeToJPG(88));
+        Debug.Log($"HOLDING groundbait rings dropped: {typeof(Rings).GetField("next", flags).GetValue(life.Get<Rings>())}");
+        // Near by, looking down from 2.5 m: there the fish themselves show. Four pictures two seconds apart.
+        Stand(spot + Vector3.right * 2.5f, spot);
+        var near = new Texture2D(960 * 4, 540, TextureFormat.RGB24, false);
+        for (int k = 0; k < 4; k++)
+        {
+            for (float t = 0; t < 2; t += Dt) { drift.Invoke(pouch, new object[] { Dt }); Step(Dt); }
+            cam.transform.rotation = Quaternion.LookRotation(spot - cam.transform.position);
+            (cam.targetTexture, cam.fieldOfView) = (small, 50);
+            BodyCheck.Render(cam, 4);
+            RenderTexture.active = small;
+            var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+            near.SetPixels(960 * k, 0, 960, 540, frame.GetPixels());
+            Object.DestroyImmediate(frame);
+        }
+        RenderTexture.active = null; cam.targetTexture = null;
+        File.WriteAllBytes($"{folder}/groundbait-near.jpg", near.EncodeToJPG(88));
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 

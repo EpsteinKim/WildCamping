@@ -65,6 +65,7 @@ What did not:
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
 - Scans of cliffs are open sheets. Draw their open edges back into the hill (Tools/make_cliff_back.py): boundary loops, a dozen rows, noise that is nothing at the edge itself. No picture from the front shows the fault; look from the side and from above.
+- **The top of a cliff is ground, not a scan laid flat.** Behind the rim the terrain is lifted over the rock (ClimbBuilder.Dig casts rays down on it): earth, grass and stones that run into the hill, for no triangle. What lies under it is cut from the mesh. A thin plate seen from the top is a sheet's own edge: find which one with a ray, bend it down and back, and leave the climbed 2.5 m either side alone.
 - The scanned stones reflected 5 to 7 %, dry granite 25 to 35 %: that is why they were black lumps. Measure the median of the colour picture before touching any light (Tools/make_rock_skin.py).
 - One 1024 picture with slope in red and green and brightness in blue (boulder_grain.jpg) at 1.5 m and 0.37 m gives every stone a grain for one read a plane. A height map of broad clouds does not: it looks like a blurred texture.
 - What tells where a stone lies (soil at the foot, wet band, film under water, moss in the shade, lichen above) comes from its place in the world, not from the picture, so thirteen stones do for the valley.

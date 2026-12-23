@@ -20,11 +20,12 @@ fly=Grip(lambda z:np.interp(z,(.05,.06,.075,.1,.128,.15,.165,.18,.195,.21,.222),
 FLY=dict(SPIN,at=[1.0,*LIES[1:3],0,10,LIES[5]],index=[-.1,55,80,42],middle=[0,62,84,40],ring=[0,68,78,38],little=[.05,72,68,34])
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
+IDLE=((40,58),(66,82),(74,84))  # the two fingers off the knob fold into the palm; half open they stand up like a claw
 JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,slope=.8,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
- # a reel's handle turns across the forearm: it sticks out of the palm's side, the thumb behind it and the fingers in front, and the wrist stays straight
- knob=(Pinch(.0100,.0125,(-.25,-.87,.42),(-.12,-.42,-.9),1.,('index','middle'),(-62,-112)),(-.02,-.06,.075)),
- flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110)),(-.022,-.068,.08),KNOB))
+ # a reel's handle turns across the forearm: the thumb lies along the knob towards the crank, the wrist stays straight
+ knob=(Crank(.0100,.0125,(-.22,-.72,.66),(-.9,.1,-.1),1.),(-.040,-.040,.092),dict(index=[0,52,86,43],middle=[0,60,86,43],ring=[0,68,84,42],little=[0,74,80,40],thumb=[.3,-.4,0,5,5])),
+ flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110),idle=IDLE),(-.022,-.068,.08),KNOB))
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
 # 18: an oar, the hatchet, a stick: the thumb closes round it under the fingers and none of them stands off its neighbour (along below -1).

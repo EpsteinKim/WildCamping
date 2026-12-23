@@ -11,7 +11,7 @@ parts={}
 for f,n in enumerate(F):
     o=Part(); w=R.W[:,ix[n]]; i=np.flatnonzero(w.sum(1)>.3)[::3]; o.i=i; o.v=R.v[i]; o.w=np.concatenate([R.W[i][:,ix[n]],1-R.W[i][:,ix[n]].sum(1,keepdims=True)],1); o.seg=R.W[i][:,ix[n]].argmax(1); o.sh=[R.shapes.get(f'{n}_{j}') for j in (1,2,3)]; o.sh=[None if s is None else s[i] for s in o.sh]; o.shut=R.shapes[f'{n}_0'][i] if f'{n}_0' in R.shapes else None
     o.k=1.
-    o.pad=np.array([N0[k]@(-R.rest[n][s][:,1]) for k,s in zip(i,o.seg)])>.45; o.J=R.J[f]; o.L=[np.linalg.norm(o.J[k+1]-o.J[k]) for k in range(3)]; o.rest=R.rest[n]; parts[n]=o
+    o.pad=np.array([N0[k]@(-R.rest[n][s][:,1]) for k,s in zip(i,o.seg)])>.45; o.side=np.array([N0[k]@(-R.rest[n][s][:,0]) for k,s in zip(i,o.seg)])>.35; o.J=R.J[f]; o.L=[np.linalg.norm(o.J[k+1]-o.J[k]) for k in range(3)]; o.rest=R.rest[n]; parts[n]=o
 i=np.flatnonzero((R.W[:,H]>.55)&(N0[:,1]<-.3)&(R.v[:,2]<.1))[::3]; PALM=R.v[i]; SHUT=PALM+sum(d[i] for k,d in R.shapes.items() if k.endswith('_0')); BACKMOST=int(np.argmin(np.abs(PALM-np.array((.03,PALM[:,1].min(),.022))).sum(1))); LIES=np.load(S+'/out/lies.npz')['at']; ZONE=dict(heel=(PALM[:,0]>.004)&(PALM[:,2]<.05),pads=(PALM[:,2]>.056)&(PALM[:,0]<.012)); print('ZONE',{k:int(v.sum()) for k,v in ZONE.items()},flush=True)
 def aimed(n,splay):
     a=np.array(AIM[n],float); t=math.radians(splay); return np.array((a[0]*math.cos(t)+a[2]*math.sin(t),a[1],a[2]*math.cos(t)-a[0]*math.sin(t)))
@@ -117,7 +117,7 @@ def best(g,n,seeds=3,start=None,sd=1.):
 
 class Pinch(Grip):
     """A short thing between the pads. at: its middle in hand space and how its axis lies: ahead (z of the thing, out of the fingers), thumb side (y)."""
-    def __init__(s,radius,half,ahead,thumb,free=0.,fingers=('index','middle'),spread=(-90,-90),away=.004): Grip.__init__(s,lambda z:np.full_like(z,radius),0,span=(-half,half)); s.order=0; s.ahead,s.thumbdir,s.free,s.fingers,s.spread,s.away=unit(ahead),unit(thumb),free,fingers,dict(zip(fingers,spread)),away
+    def __init__(s,radius,half,ahead,thumb,free=0.,fingers=('index','middle'),spread=(-90,-90),away=.004,idle=((40,58),(50,58),(56,58))): s.idle=dict(zip(F[2:],idle)); Grip.__init__(s,lambda z:np.full_like(z,radius),0,span=(-half,half)); s.order=0; s.ahead,s.thumbdir,s.free,s.fingers,s.spread,s.away=unit(ahead),unit(thumb),free,fingers,dict(zip(fingers,spread)),away
     def turn(s,x): a=x[3:6]*s.free; return axis((1,0,0),a[0])@axis((0,1,0),a[1])@axis((0,0,1),a[2])@look(s.ahead,s.thumbdir)
     def place(s,x): Q=s.turn(x); return Q.T,-Q.T@x[:3]
     def body(s,x): T,W=s.place(x); d=s.d(PALM@T.T+W); return 600*np.clip(.002-d.min(),0,1)+.05*np.sum((x[3:6]/25)**2)
@@ -129,11 +129,21 @@ class Pinch(Grip):
         if n=='thumb' or n in s.fingers:
             m=o.pad&(o.seg==2); i=np.argsort(d[m])[:10]; k=d[m][i].mean(); q3=p[m][i].mean(0); r=np.hypot(q3[0],q3[1]); a=math.degrees(math.atan2(q3[1],q3[0])); want=90 if n=='thumb' else s.spread[n]; off=(a-want+180)%360-180
             tipd=np.linalg.norm(J[3]-q3); c+=110*abs(k+.0004)+(np.clip(abs(off)-6,0,180)/22)**2*.35+30*abs(q3[2])*(1 if n!='middle' else .6)+60*np.clip(tipd-.0125,0,1)+25*np.clip(.008-tipd,0,1)
-        else: c+=60*np.clip(s.away-d,0,1).max()+.10*(((b[0]-(50 if n=='ring' else 56 if n=='little' else 40))/12)**2+((b[1]-58)/14)**2)
+        else: c+=60*np.clip(s.away-d,0,1).max()+.10*(((b[0]-s.idle[n][0])/12)**2+((b[1]-s.idle[n][1])/14)**2)
         if n=='thumb': c+=.05*((b[0]/22)**2+((b[1]-12)/16)**2+((b[2]-12)/18)**2)+.12*(np.clip(y[0]-1,0,3)/.2)**2+.12*(np.clip(-y[0]-.15,0,3)/.2)**2+.12*(np.clip(-y[1]-1.15,0,3)/.2)**2
         else:
             c+=.10*((b[2]-.5*b[1])/14)**2+.10*(y[0]*30/8)**2+.02*((b[0]-42)/20)**2
             for v,(l,h) in zip(b,LIM.values()): c+=(np.clip(l-v,0,99)**2+np.clip(v-h,0,99)**2)*.02
+        return (c,p,J) if full else (c,J)
+class Crank(Pinch):
+    """The knob of a reel's handle as anglers wind (reference-rods.md): it lies along the thumb, between its pad and the side of the hooked index finger; the others are closed in a row behind."""
+    HOOK=dict(index=(52,86),middle=(60,86),ring=(68,84),little=(74,80))
+    def part(s,n,y,TW,full=False):
+        if n=='thumb': return Pinch.part(s,n,y,TW,full)
+        T,W=TW; o=parts[n]; b=y[1:4]; q,pts=finger(n,aimed(n,y[0]*30),b); p=q@T.T+W; J=pts@T.T+W; d=s.d(p); c=900*np.clip(-d-.0012,0,1).max(); h=s.HOOK[n]
+        c+=.10*(((b[0]-h[0])/9)**2+((b[1]-h[1])/9)**2)+.10*((b[2]-.5*b[1])/12)**2+.10*(y[0]*30/6)**2
+        if n=='index':
+            m=(o.side|o.pad)&(o.seg==1); i=np.argsort(d[m])[:14]; q3=p[m][i].mean(0); a=math.degrees(math.atan2(q3[1],q3[0])); c+=110*abs(d[m][i].mean()+.0004)+(np.clip(abs((a+90+180)%360-180)-20,0,180)/22)**2*.35+30*abs(q3[2])
         return (c,p,J) if full else (c,J)
 SD['at6']=[.004,.004,.004,8,8,8]
 def psearch(g,at,n=9000,seeds=3,start=None):

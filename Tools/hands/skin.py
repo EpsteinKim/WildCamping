@@ -100,7 +100,7 @@ open_=open_/(1-.45*(1-open_))  # skin lights skin
 for _ in range(2): a_=np.zeros_like(open_); n_=np.zeros_like(open_); [(np.add.at(a_,P_[:,k],open_[P_[:,(k+1)%4]]),np.add.at(n_,P_[:,k],1),np.add.at(a_,P_[:,(k+1)%4],open_[P_[:,k]]),np.add.at(n_,P_[:,(k+1)%4],1)) for k in range(4)]; open_=.5*open_+.5*a_/np.maximum(n_,1)
 rest_=back(R.v); kd=KDTree(len(rest_)); [kd.insert(c.tolist(),i) for i,c in enumerate(rest_)]; kd.balance(); st=SIZE//512; at=np.argwhere(hit[::st,::st]); low=np.zeros((512,512),np.float32); got=low.copy()
 for y,x in at: f_=kd.find_n(pos[y*st,x*st].tolist(),3); w=np.array([1/(d+2e-4) for _,_,d in f_]); low[y,x]=(w*open_[[i for _,i,_ in f_]]).sum()/w.sum(); got[y,x]=1
-big=lambda a:blur(np.kron(a,np.ones((st,st),np.float32)),st*1.2); ao=ao*big(low)/np.maximum(big(got),1e-3)*hit; log('closed hand',open_.min(),open_.mean())
+big=lambda a:blur(np.kron(a,np.ones((st,st),np.float32)),st*1.2); ao=ao*big(low)/np.maximum(big(got),1e-3)*hit; ao=np.maximum(ao,.8*nailm); log('closed hand',open_.min(),open_.mean())
 # margins: spread what is known over the empty ground, so that no mip bleeds black
 def fill(a,base):
     f=a*H[...,None] if a.ndim==3 else a*H; w=H.copy(); o=a.copy()

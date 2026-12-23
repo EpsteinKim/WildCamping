@@ -202,6 +202,37 @@ public static class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
 
+    /// The lure rod from the player's eye. crank: one turn of the handle in eight, the view and close by; pose: into the winding, out of it by a strike and by stopping, every 0.1 s.
+    static void Crank() => Run(() =>
+    {
+        Take(Tackle.Lure);
+        (Wide, High, Columns) = (960, 540, 4);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Step(1.5f);
+        void Strip(string what, int times) { Debug.Log($"FILM {what}"); for (int i = 0; i < times; i++) { Seen(Eyes); Step(0.1f); } }
+        void Cast() { angler.Hold = true; Step(1.3f); angler.Hold = false; Step(4); }
+        Cast();
+        angler.Reel = true; Strip("in", 12);
+        angler.Reel = false; Strip("stops", 24);
+        Sheet("pose-stop");
+        angler.Reel = true; Step(1.5f);
+        var hub = angler.Knob.parent;
+        for (int k = 0; k < 8; k++)
+        {
+            for (int i = 0; i < 240; i++)
+            {
+                var round = angler.Rod.InverseTransformVector(angler.Knob.position - hub.position);
+                if (Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(round.z, round.y) * Mathf.Rad2Deg, k * -45)) < 12) break;
+                Step(Dt);
+            }
+            Seen(Eyes); Near(angler.Knob.position, null, 22);
+        }
+        Sheet("crank");
+        Hooked(2.8f, 9); Set(angler, "swingSpeed", 420f); Strip("strike", 8);
+        Sheet("pose-strike");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     static void Held()
     {
         foreach (var (way, name) in new[] { (Tackle.Float, "float"), (Tackle.Lure, "lure"), (Tackle.Fly, "fly") })

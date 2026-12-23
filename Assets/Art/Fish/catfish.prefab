@@ -77,7 +77,7 @@ MonoBehaviour:
   lengthAtKg: 0.51
   kind: catfish
   belly: {x: 0.041217677, y: -0.09686154, z: 0.013210027}
-  tail: {x: 0.0135512175, y: -0.06896162, z: 0.01898272}
+  tail: {x: 0.0135512175, y: -0.024677536, z: 0.01898272}
   dress: {fileID: 0}
 --- !u!1001 &121586288664176124
 PrefabInstance:

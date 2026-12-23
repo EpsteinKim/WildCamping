@@ -118,8 +118,8 @@ public static class ClimbBuilder
                 if (side > 3.5f) { float back = into - 2.5f * Mathf.InverseLerp(3.5f, 6, side); ledge = Mathf.InverseLerp(2, 4, back) * 4.1f + Mathf.InverseLerp(4.2f, 7.2f, back) * (Top - 4.45f - 1.7f * Mathf.InverseLerp(3.5f, 6, side)); }
                 float shape = foot.y + (into < 2 ? Mathf.Max(0, -into - 5) * -0.12f : ledge);
                 // Behind the rim earth lies on the rock: the scan laid flat there was a bare dune with thin edges.
-                float earth = Mathf.InverseLerp(5.4f, 7, into) * Mathf.InverseLerp(11, 8, side);
-                if (earth > 0 && into < 14) shape = Mathf.Lerp(shape, Mathf.Max(shape, RockTop(cliff, p + foot, 1) + Mathf.Lerp(-0.2f, 0.1f, Mathf.InverseLerp(7, 9, into))), earth);
+                float earth = Mathf.InverseLerp(4.6f, 6, into) * Mathf.InverseLerp(11, 8, side);
+                if (earth > 0 && into < 14) shape = Mathf.Lerp(shape, Mathf.Max(shape, RockTop(cliff, p + foot, 1) + Mathf.Lerp(-0.5f, 0.25f, Mathf.InverseLerp(6, 9, into))), earth);
                 float keep = Mathf.Max(Mathf.SmoothStep(0, 1, (side - 11) / 12), into < 0 ? Mathf.SmoothStep(0, 1, (-into - 4) / 9) : Mathf.SmoothStep(0, 1, (into - 14) / 22));
                 h[j, i] = (Mathf.Lerp(shape, old, keep) - origin.y) / data.size.y;
             }

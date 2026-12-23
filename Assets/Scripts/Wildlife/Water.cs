@@ -291,8 +291,9 @@ public class Shoal : Creature
             var middle = fish[0].at;
             float hidden = sight.Hidden(w, middle, Wildlife.Still(middle), 0, dt);
             if (Lamp != null) hidden = Mathf.Min(hidden, 1 - w.LampLit(new Vector3(middle.x, Wildlife.Still(middle), middle.z))); // flashing silver in the lamplight
-            // Over groundbait they are drawn darker, so their backs stand out against the lit gravel: seen wins over exact there.
+            // Over groundbait they are drawn darker, so their backs stand out against the lit gravel, and glare hides them far less: seen wins over exact there.
             float dark = Mathf.Lerp(1, 0.45f, drawn);
+            hidden *= 1 - 0.85f * drawn;
             var now = Color.Lerp(new Color(colour.r * dark, colour.g * dark, colour.b * dark, colour.a), new Color(0.05f, 0.1f, 0.1f), hidden);
             if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
         }
@@ -382,7 +383,8 @@ public class Shoal : Creature
         }
         float floor = w.GroundAt(f.at), depth = Mathf.Min(Depth(floor, 0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
         // Over groundbait they come up to the cloud as it drifts, just under the top, where their backs are seen and they dimple it.
-        if (drawn > 0) depth = Mathf.Lerp(depth, Mathf.Max(floor + 0.08f, -0.14f - 0.1f * (0.5f + 0.5f * Wave(f.seed + 3, time * 0.4f))), drawn);
+        // Seen from the bank at a slant the top mirrors the sky and hides all below it, so they are seen as backs awash for moments, as feeding ones are.
+        if (drawn > 0) depth = Mathf.Lerp(depth, Mathf.Max(floor + 0.08f, -0.004f - 0.18f * Mathf.SmoothStep(0, 1, 0.5f + 0.5f * Wave(f.seed + 3, time * 0.4f))), drawn);
         if (floor > -0.16f) wish += Level(home - f.at).normalized * 1.5f; // never onto the beach
         wish.y = (depth - f.at.y) * 2;
         f.going = Vector3.Lerp(f.going, wish, 1 - Mathf.Exp(-grip * dt));

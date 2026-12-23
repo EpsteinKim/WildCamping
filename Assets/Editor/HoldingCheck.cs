@@ -1549,7 +1549,7 @@ public static class HoldingCheck
             frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
             sheet.SetPixels(960 * (k % 4), 540 * (1 - k / 4), 960, 540, frame.GetPixels());
             Object.DestroyImmediate(frame);
-            Debug.Log($"HOLDING groundbait {k * 8.5f:0} s: cloud {Chum.Cloud(spot, Save.Clock()):0.00}, shoal {Flat(minnows.Centre - spot):0.0} m off, {minnows.Here(spot, 2) * 100:0}% within 2 m");
+            Debug.Log($"HOLDING groundbait {k * 8.5f:0} s: cloud {Chum.Cloud(spot, Save.Clock()):0.00}, shoal {Flat(minnows.Centre - spot):0.0} m off, {minnows.Here(spot, 2) * 100:0}% within 2 m; on screen {cam.WorldToViewportPoint(minnows.fish[0].at)}, top of the first {minnows.fish[0].at.y - Wildlife.Still(minnows.fish[0].at):0.000} m, drawn {minnows.fish[0].body.gameObject.activeInHierarchy} {minnows.fish[0].body.transform.lossyScale.x:0.00}");
         }
         RenderTexture.active = null; cam.targetTexture = null;
         File.WriteAllBytes($"{folder}/groundbait-a-minute.jpg", sheet.EncodeToJPG(88));

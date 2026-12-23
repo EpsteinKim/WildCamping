@@ -113,8 +113,8 @@ for s in (-1, 1):
     for i in range(STRAKES):
         u0, u1 = i / STRAKES - (.035 if i else 0), (i + 1) / STRAKES; rings = []  # the lap closes the seam
         for z in zs:
-            # Each plank laps over the one below: its lower edge stands out by a plank's thickness.
-            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .85 * (i > 0) - SKIN) for k in (3, 2, 1, 0)]
+            # Each plank laps over the one below: its lower edge stands out by a plank's thickness, and the one below is bevelled there. A ledge of 1 cm lets sunlight leak past the shadow.
+            outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .85 * (i > 0) - SKIN + .0085 * (k == 3 and i < STRAKES - 1)) for k in (3, 2, 1, 0)]
             for p in outer + inner: p[0] = max(p[0], .004)
             rings.append([p * side for p in outer + inner])
         b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5])

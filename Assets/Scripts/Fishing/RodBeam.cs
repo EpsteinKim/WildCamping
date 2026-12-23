@@ -65,6 +65,7 @@ public class RodBeam
         for (int i = 0; i < Nodes; i++)
         {
             light[i] = i < 2 ? 0 : 1 / (taper.mass * Heft(taper, Arc[i]) / kg + (i == Nodes - 1 ? 0.0012f : 0)); // the top guide and the tip wrap
+            if (i == Nodes - 1) tipMass = 1 / light[i];
             if (i >= 1 && i < Nodes - 1) soft[i] = 0.5f * (seg[i - 1] + seg[i]) / (stiff * Stiffness(taper, Arc[i])); // compliance of the joint at i
         }
         // Damping against the hand's frame, tuned to the first swing: it takes `damping` of the critical, the quicker ones less (they are small).
@@ -105,6 +106,21 @@ public class RodBeam
     /// The line pulls at the top guide with `newtons` towards `toward` (the next piece of line), and so at every guide on the bend.
     /// A force at the tip alone, besides the line's: a weight hung there, for the test curve.
     public Vector3 Load { get; set; }
+
+    /// What hangs at the tip and goes with it, kg: a float rig or a spoon before the cast. Its weight hangs on the tip and its inertia loads the
+    /// blank as the rod is swung, as a real rig does; let go, it is 0 and the line pulls instead.
+    public float Carried
+    {
+        get => carried;
+        set
+        {
+            if (Mathf.Abs(value - carried) < 1e-5f) return;
+            carried = Mathf.Max(0, value);
+            light[Nodes - 1] = 1 / (tipMass + carried);
+            Factor();
+        }
+    }
+    float carried, tipMass;
 
     public void Line(float newtons, Vector3 toward) { (tension, away, anchored) = (Mathf.Max(0, newtons), toward.sqrMagnitude > 1e-8f ? toward.normalized : Vector3.zero, false); }
 

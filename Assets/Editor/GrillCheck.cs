@@ -81,7 +81,24 @@ public static class GrillCheck
                 if (onStick && onStick.gameObject.activeInHierarchy && onStick.GetComponent<Renderer>() is { } r)
                 {
                     var b = r.bounds; var axis = onStick.rotation * Vector3.forward;
-                    Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {b.size.magnitude:0.00} m across, reach {typeof(Camper).GetField("reach", Own).GetValue(camper)}, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
+                    // How much of the picture's width the fish takes, end to end, and the colour of the flank seen: the middle of the fish on screen.
+                    Vector3 head, tail;
+                    var len = onStick.GetComponent<MeshFilter>().sharedMesh.bounds.size.z * onStick.lossyScale.z * 0.5f;
+                    head = cam.WorldToViewportPoint(b.center + axis * len); tail = cam.WorldToViewportPoint(b.center - axis * len);
+                    float wide = Mathf.Abs(head.x - tail.x);
+                    double lum = 0, red = 0, blue = 0; int count = 0;
+                    for (int k = 0; k < 40; k++)
+                    {
+                        var v = Vector3.Lerp(head, tail, 0.2f + 0.6f * k / 39f);
+                        int px = Mathf.RoundToInt(v.x * 1920), py = Mathf.RoundToInt(v.y * 1080);
+                        for (int dy = -4; dy <= 4; dy += 2)
+                        {
+                            var col = image.GetPixel(px, py + dy).linear;
+                            lum += 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b; red += col.r; blue += col.b; count++;
+                        }
+                    }
+                    Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {wide:0.00} of the width, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
+                    Debug.Log($"GRILL FLANK {hour} {name}: luminance {lum / count:0.000}, warmth (red/blue) {red / System.Math.Max(blue, 1e-4):0.00}");
                 }
                 Debug.Log($"GRILL {hour} {name}: " + (c != null ? $"L cooked {c.Left.Cooked:0.00} brown {c.Left.Brown:0.00} | R cooked {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} = {c.Is}; " : "") + $"told \"{Told()}\"");
             }
@@ -97,13 +114,15 @@ public static class GrillCheck
             Play(30);
             camper.GiveFish(0.6f);
             Look(coals); Play(0.1f);
-            Play(1.2f, true); Look(hearth + Vector3.up * 0.62f); Play(1);
+            Play(1.2f, true); Play(0.5f);
+            var held = (Transform)typeof(Camper).GetField("fish", Own).GetValue(camper);
+            Look(held.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); Play(1); // the cook watches the fish, where it is drawn
             Shot("1-raw");
             Play(34); Shot("2-one-side-half");
             Play(1.45f, false, true); Play(34); Play(1.45f, false, true); Play(34);
             Shot("3-golden");
             fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
-            Play(40); Shot("4-burnt");
+            Play(40); Play(1.45f, false, true); Play(0.5f); Shot("4-burnt"); // turned, so the burnt side is up
         }
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }

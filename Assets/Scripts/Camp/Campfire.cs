@@ -223,9 +223,55 @@ public class Campfire : MonoBehaviour
         fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
 
         LightSmoke(candela);
+        if (cook)
+        {
+            bool showing = clock < showUntil && candela > 2;
+            if (cook.enabled != showing) cook.enabled = showing;
+            cook.intensity = candela * 0.3f; // against flames the eye is set for, or the food stays a dark shape before them
+            cook.transform.position = showAt;
+        }
 
         float level = Mathf.Clamp01(flames * 0.75f + coals * 0.15f + raw * 0.2f);
         if (Mathf.Abs(level - crackle) > 0.01f || level == 0 && crackle > 0) Crackle?.Invoke(crackle = level);
+    }
+
+    float showUntil;
+    Vector3 showAt;
+
+    /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
+    public void Show(Vector3 thing, Vector3 eye)
+    {
+        showAt = thing + (eye - thing).normalized * 0.45f + Vector3.down * 0.1f;
+        showUntil = clock + 0.2f;
+    }
+
+    GameObject raked;
+    Renderer[] rakedLooks;
+
+    /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
+    /// None (null) takes them back into the fire.
+    public void Rake(Vector3? at, float fat, float dt)
+    {
+        if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
+        if (!raked)
+        {
+            if (bed.Length == 0) return;
+            var from = bed.Length == 1 ? bed[0].transform : bed[0].transform.parent;
+            raked = Instantiate(from.gameObject, from.parent);
+            raked.name = "raked coals";
+            raked.transform.localScale = from.localScale * 0.5f;
+            rakedLooks = raked.GetComponentsInChildren<Renderer>();
+        }
+        if (!raked.activeSelf) raked.SetActive(true);
+        raked.transform.position = new Vector3(p.x, transform.position.y + 0.005f, p.z);
+        Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
+        // A drop of fat on the coals flares up for a moment.
+        if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)
+        {
+            var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
+            if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
+            sparks.Emit(new ParticleSystem.EmitParams { position = spot, applyShapeToPosition = false }, 3);
+        }
     }
 
     void Paint(Renderer[] looks, float burnt, float glowing, float seed, float loose = 0)

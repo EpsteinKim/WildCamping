@@ -14,6 +14,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 숲길을 가로지르는 뿌리(roots): Poly Haven single_root(드러난 소나무 뿌리의 스캔), CC0. 높이를 고르고 둘레의 흙을 땅속으로 내려 Tools/make_roots.py로 만들었다.
 먼 산의 바위 면(Ground/crag.png): Poly Haven marble_cliff_02, CC0. 높이와 기울기와 밝기만 뽑아 Tools/make_crag.py로 만들었다.
+너덜의 깨진 돌(Ground/scree.png): Poly Haven gray_rocks, CC0. 돌 사이의 낙엽과 풀을 지우고 밝기와 높이와 기울기만 뽑아 Tools/make_scree.py로 만들었다.
 
 야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭은 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
 - "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals. (Camp/char.png, coal_*.jpg/png)

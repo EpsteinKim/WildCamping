@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
-/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness MoveFloat MoveFly Places Climb), or all of them.
+/// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly Places Climb), or all of them.
 public static class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -345,6 +345,42 @@ public static class HandsCheck
 
     /// Movements as a player sees them, a picture every 0.05 s, eight in a row: the cast, the strike, winding, a run, and letting go.
     static void MoveFloat() => Move(Tackle.Float);
+
+    /// Setting off, 1.4 s of walking and standing still again, a picture every 0.066 s; then both hands just out of the water.
+    static void Walk()
+    {
+        (Wide, High, Columns) = (480, 300, 8);
+        Run(() =>
+        {
+            Take(Tackle.Float);
+            Step(1.5f);
+            var feet = player.GetComponent<Footsteps>();
+            float gone = 0;
+            for (int i = 0; i < 32; i++)
+            {
+                for (int k = 0; k < 4; k++)
+                {
+                    float pace = i < 22 ? 2.4f : 0;
+                    if (pace > 0) gone += pace * Dt / 1.2f;
+                    player.transform.position += player.transform.right * (pace * Dt);
+                    Set(feet, "walked", gone % 1);
+                    Set(feet, "foot", (int)gone % 2 == 0 ? 1 : -1);
+                    typeof(Footsteps).GetProperty("Pace").SetValue(feet, pace);
+                    Step(Dt);
+                }
+                Seen(Eyes);
+            }
+            Sheet("walk");
+            (Wide, High, Columns) = (800, 600, 2);
+            rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Near(Wrist(1)); Near(Wrist(1), new Vector3(-0.42f, 0.02f, 0.1f), 30);
+            foreach (var arm in Of<Arm[]>(hands, "arms")) { arm.Wet(1); Set(arm, "cuffWetAt", Time.time); }
+            Step(0.05f);
+            Near(Wrist(1)); Near(Wrist(1), new Vector3(-0.42f, 0.02f, 0.1f), 30);
+            Sheet("wet");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
     static void MoveFly() => Move(Tackle.Fly);
 
     static void Move(Tackle way)

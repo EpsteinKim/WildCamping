@@ -150,6 +150,7 @@ public partial class Angler : MonoBehaviour
         started = true;
         eye = GetComponentInChildren<Camera>().transform;
         walker = GetComponent<Walker>();
+        feet = GetComponent<Footsteps>();
         life = FindAnyObjectByType<Wildlife>();
         rod = new GameObject("Rod").transform;
         rod.SetParent(eye, false);
@@ -445,6 +446,8 @@ public partial class Angler : MonoBehaviour
         follow -= dt;
         clock += dt;
         castArm.Step(dt);
+        walking = Mathf.MoveTowards(walking, feet && !Flying ? Mathf.Min(feet.Pace / 2.4f, 1.8f) : 0, dt / 0.35f);
+        if (feet && feet.Pace > 0.3f) stride = feet.Stride; // standing still, it dies away from where it was
 
         if (Flying) (swing, swingSpeed) = (FlyTick(dt), 0);
         fightHold = Mathf.MoveTowards(fightHold, Sim.Fish == FishState.Hooked && netBlend <= 0 ? 1 : 0, dt / 0.7f);
@@ -700,6 +703,8 @@ public partial class Angler : MonoBehaviour
     }
 
     readonly CastArm castArm = new();
+    Footsteps feet;
+    float walking, stride; // 0 standing, 1 at a walk, more at a run: the arm gives with every step (Footsteps.Stride)
 
     /// Puts the grip in the hand and returns where an unbent tip would be.
     Vector3 PoseRod(float angle)
@@ -720,7 +725,9 @@ public partial class Angler : MonoBehaviour
         // It goes over from the right to the left and back, some five seconds a side, and lies low and level while the fish runs (reference-rods.md).
         float up = Mathf.SmoothStep(0, 1, fightHold), side = Mathf.Sin(clock * Mathf.PI / 5) * up, low = Mathf.Clamp01(running / 0.6f) * up;
         at += new Vector3(0.06f * side, (Way == Tackle.Fly ? 0.11f : 0.07f) * up - 0.03f * low, Way == Tackle.Fly ? 0 : -0.1f * up); // drawn in to the body, or the arms stand out stiff before the eyes; the fly reel at the very butt would sink out of view
-        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle - 18 * up + 30 * low + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side + Drift(4) * 1.6f, -12 * side));
+        // Walking, the arm is drawn in and gives with the steps: lowest a moment after the foot comes down, over to the side of the foot that carries, the tip after the hand.
+        at += new Vector3(0.009f * Mathf.Sin((stride - 0.1f) * Mathf.PI), -0.02f - 0.010f * Mathf.Cos((stride - 0.12f) * 2 * Mathf.PI), -0.025f) * walking;
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side + Drift(4) * 1.6f, -12 * side));
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {

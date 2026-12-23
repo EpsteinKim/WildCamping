@@ -46,7 +46,7 @@ ok=H*(scn.mean(-1)>.03); ls=np.log(np.clip(scn,.02,1)); g=ls.mean(-1); lo_=mblur
 # the thumb's edge, where back and palm of the scan meet, came out in long hard folds
 t0,t1=J['thumb'][0],J['thumb'][3]; t_=np.clip((pos-t0)@(t1-t0)/((t1-t0)@(t1-t0)),-.3,1.1); edge=np.exp(-(np.linalg.norm(pos-t0-t_[...,None]*(t1-t0),axis=-1)/.019)**4)*np.exp(-((dorsal-.42)/.5)**2)*(1-nailm); keep=keep*(1-.97*edge)
 rat=np.clip(rat,-.36,.24)*keep[...,None]; thin=rat-mblur(rat,2.2*mm); rat=(.5*rat+.6*thin)*seam[...,None]+thin*(1.5+.5*(thin<0))*(1-seam)[...,None];  # mostly its lines, on the palm nothing else: broader marks of the scan look like bruises
-grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
+rat=rat*(1-.35*np.clip(sum(spot(J[n][1]+np.array((0,0,1))*.006,.011) for n in F),0,1)*seam)[...,None]; grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
 # ---- colour, linear-ish mixing in sRGB values
 def C(*c): return np.array(c,np.float32)/255
 def mix(a,b,t): return a+(b-a)*t[...,None]
@@ -110,7 +110,7 @@ save('skin_d',col,srgb=True); save('skin_n',nrm*.5+.5); save('skin_m',np.stack([
 
 # ---- water on it: a film and small drops, 4 cm a tile, for HDRP's detail map (red: darker, green and alpha: slope, blue: smoother). Hands.cs turns it up and lets it dry.
 n=1024; px=.04/n; w=np.zeros((n,n),np.float32); q=np.random.default_rng(9)
-for k in range(420):
-    r_=(.0004+.0013*q.random()**3)/px; c=q.random(2)*n; m=int(r_*1.5)+2; ii=np.arange(-m,m+1); yy,xx=np.meshgrid(ii,ii,indexing='ij'); a=q.random()*3; e=1+.35*np.sin(np.arctan2(yy,xx)*2+a); d=np.clip(1-((yy-c[0]%1)**2+(xx-c[1]%1)**2)/(r_*e)**2,0,1); Y,X=(yy+int(c[0]))%n,(xx+int(c[1]))%n; w[Y,X]=np.maximum(w[Y,X],np.sqrt(d)*r_*px*.38)
+for k in range(70):
+    r_=(.0003+.0009*q.random()**3)/px; c=q.random(2)*n; m=int(r_*1.5)+2; ii=np.arange(-m,m+1); yy,xx=np.meshgrid(ii,ii,indexing='ij'); a=q.random()*3; e=1+.35*np.sin(np.arctan2(yy,xx)*2+a); d=np.clip(1-((yy-c[0]%1)**2+(xx-c[1]%1)**2)/(r_*e)**2,0,1); Y,X=(yy+int(c[0]))%n,(xx+int(c[1]))%n; w[Y,X]=np.maximum(w[Y,X],np.sqrt(d)*r_*px*.28)
 sx=(np.roll(w,-1,1)-np.roll(w,1,1))/(2*px); sy=(np.roll(w,-1,0)-np.roll(w,1,0))/(2*px); l=1/np.sqrt(sx*sx+sy*sy+1); drop=(w>1e-5).astype(np.float32)
-SIZE=n; save('skin_w',np.stack([.30+.12*drop,.5-.5*sy*l,.80+.18*drop,.5-.5*sx*l],-1),'PNG')
+SIZE=n; save('skin_w',np.stack([.42+.04*drop,.5-.5*sy*l,.72+.2*drop,.5-.5*sx*l],-1),'PNG')

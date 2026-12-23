@@ -3,7 +3,7 @@ from grip import *
 spin=Grip(lambda z:np.where(z<.085,.0125,.012),.155,[lambda p:np.minimum(box(p,(0,-.045,.155),(.005,.034,.008)),box(p,(0,-.0145,.155),(.0065,.0025,.012)))-.0006],slope=1.2,roll=(0,12))
 # from a hold that has the stem in its place: a blind search leaves it behind the ring finger, or lets the fingertips stand off the rod
 SPIN=dict(at=[1.103,.0845,-.005,.0087,13.2,0],index=[-.1,3.9,81.9,52.3],middle=[-.2,5.8,90.6,45.2],ring=[.25,83.1,77.5,39.3],little=[-.02,82.9,69.7,34.2],thumb=[.27,-.2,0,5,14])
-fly=Grip(lambda z:np.interp(z,(.05,.09,.15,.2,.222),(.0128,.0135,.0127,.0105,.0105)),.14,span=(.052,.222),roll=(0,10))
+fly=Grip(lambda z:np.interp(z,(.05,.09,.15,.2,.222),(.0128,.0135,.0127,.0105,.0105)),.14,span=(.052,.222),roll=(0,25),wrap=195,firm=True,along=1.1)
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
 JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-60,-35),along=.6),None),net=(bar(.0165,slope=1.2,roll=(-35,-10),along=.8),None),

@@ -29,9 +29,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Overgrow(moss, 0.4, saturate(grey * 3), surfaceData);
     float rain = Wet(p);
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness, 0.75);
-    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
+    float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
-    surfaceData.specularOcclusion = lerp(1, 0.4, wet); // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
+    surfaceData.specularOcclusion = lerp(1, 0.4, wet) * film; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.
     UNITY_BRANCH if (under > 0)
     {

@@ -66,7 +66,7 @@ public partial class Angler : MonoBehaviour
     /// Held in both hands: a trout of a pound as well as the heavy ones. A smaller fish lies in the left hand alone, an eel hangs from the fist.
     public bool InArms => Big || kg >= 0.5f && !Eel && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
     /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
-    float Belly => Big ? -0.33f : InArms ? -0.42f - 0.03f / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
+    float Belly => InArms ? -0.42f - Mathf.Lerp(0.03f, 0.055f, Mathf.InverseLerp(0.3f, 0.45f, fish.Length)) / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
     /// Where one hand holds a small fish in the air, in its lengths from the snout.
     public const float InHandAt = 0.42f;
     /// So small that it lies on its side on the open palm: fingers round it would hide it.
@@ -493,7 +493,7 @@ public partial class Angler : MonoBehaviour
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
         // (Logs/tackle-edit/01-rods-flywater). Up again at once as a cast begins.
         bool resting = Way == Tackle.Fly && Flying && cast != null && !cast.Casting && cast.Wet;
-        lowered = Mathf.MoveTowards(lowered, resting ? 1 : 0, dt / (resting ? 0.8f : 0.15f));
+        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.15f)); // up with the lift
         // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
         // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
         // Fully down from 0.3 m/s of line going out: a 2 kg trout's rush is no faster, and at half down a run could not be told from holding.
@@ -844,6 +844,12 @@ public partial class Angler : MonoBehaviour
         // Back to about 1 o'clock, the hand by the ear and ahead of it: the butt and reel stay at the right edge of the view all through the back
         // cast. At (0.15, 0.2, -0.3) the hand went out of the picture for half a second and the player saw a fist and a thread.
         if (Way == Tackle.Fly && cast != null) at += new Vector3(-0.04f, 0.2f, -0.08f) * cast.Reach;
+        // Waiting on the back cast the hand drifts up and back a few centimetres as the loop unrolls, never twice the same; it stood dead still.
+        // Resting, the hand low and forward so that the forearm can lie along a rod pointing down at the water, the elbow at the side; at the
+        // hand's casting height the arm had to bend up over it and the sleeve filled the right of the view.
+        at += new Vector3(-0.02f, -0.14f, 0.06f) * Mathf.SmoothStep(0, 1, lowered);
+        if (Way == Tackle.Fly && cast != null && cast.Back) at += new Vector3(0, 0.6f, -0.6f) * ((0.035f + 0.025f * Mathf.PerlinNoise(clock * 0.7f, 11)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, cast.Since)));
+
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
         var lean = Flying || Sim == null || Sim.Tension < 1 ? Vector3.zero : Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f); // and not with nothing pulling: drawn back for a cast, it moved the hand by the blank's own lag
         float Drift(float seed) => Mathf.PerlinNoise(clock * 0.45f, seed) - 0.5f;
@@ -863,9 +869,24 @@ public partial class Angler : MonoBehaviour
         at += new Vector3(0, -0.02f, 0.04f) * Slackened; // the fish in the hand: the rod given forward and down a little, slack to the mouth
         // Walking, the arm is drawn in and gives with the steps: lowest a moment after the foot comes down, over to the side of the foot that carries, the tip after the hand.
         at += new Vector3(0.009f * Mathf.Sin((stride - 0.1f) * Mathf.PI), -0.02f - 0.010f * Mathf.Cos((stride - 0.12f) * 2 * Mathf.PI), -0.025f) * walking;
-        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low + 28 * Mathf.SmoothStep(0, 1, lowered) + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 11 * aside + 8 * Mathf.SmoothStep(0, 1, lowered) + Drift(4) * 1.6f, -12 * side - 38 * aside));
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low - LiftAngle + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 11 * aside + Drift(4) * 1.6f, -12 * side - 38 * aside));
         // A turn of the view faster than a person swings 3.7 m of rod: the rod comes after, its tip no faster than about 7 m/s from turning, and
         // catches up softly. About the hand, which goes with the body; aim and cast stay the view's.
+        // At rest with the line on the water the fly rod points after the fly, its tip some 20 cm over the water: from the hand down 15 to 30
+        // degrees, as far as the hand stands over the water. Pitched in the eye's own frame it stayed at the eye's height, and the line fell from
+        // it like a pole to the feet (Logs/tackle-edit/05-rods-flywater).
+        if (Way == Tackle.Fly && cast != null && lowered > 0)
+        {
+            var hand = rod.position;
+            var toFly = cast.Fly - hand; toFly.y = 0;
+            float drop = Mathf.Clamp(waterAt + 0.2f - hand.y, -0.95f * RodLength, 0);
+            if (toFly.sqrMagnitude > 0.25f)
+            {
+                // Across the body a little, as in the footage (jhRT61Ulz78 at 101 s): the rod is seen from the hand to the tip low on the left.
+                var aim = Quaternion.Euler(0, -20, 0) * toFly.normalized * Mathf.Sqrt(RodLength * RodLength - drop * drop) + Vector3.up * drop;
+                rod.rotation = Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(aim, Vector3.up), Mathf.SmoothStep(0, 1, lowered));
+            }
+        }
         if (Mathf.Abs(Trailing) > 0.01f) rod.RotateAround(rod.position, Vector3.up, Trailing);
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
@@ -911,7 +932,7 @@ public partial class Angler : MonoBehaviour
     float followRest; // degrees: where the rod is to stop after the throw, for the arm
     /// How far the rod is behind the view in a quick turn, degrees.
     public float Trailing => Mathf.DeltaAngle(eye.eulerAngles.y, heldYaw);
-    float heldYaw = float.NaN, heldYawSpeed; // where the rod points round, degrees, and how fast it turns after the view
+    float heldYaw = float.NaN, heldYawSpeed, heldFight; // where the rod points round, degrees, and how fast it turns after the view
 
     /// The rod's heading after the view's: critically damped (settled in some 0.3 s), never turning faster than the tip's 7 m/s allows nor
     /// more than 75 degrees behind (at 50 a quick quarter turn dragged it round at 15 m/s). A slow turn it follows with no lag one would see. Not in a fly cast, whose loop is laid by the rod.
@@ -921,8 +942,9 @@ public partial class Angler : MonoBehaviour
         if (float.IsNaN(heldYaw) || Flying || dt <= 0) { (heldYaw, heldYawSpeed) = (want, 0); return; }
         // With a fish on, the rod is the player's hold on it: where the view turns, the pull, the hint which way to lean and the rod seen must
         // agree at once. Then it lags only a little, three times as quick and at most 20 degrees.
-        bool fighting = Sim != null && Sim.Fish == FishState.Hooked;
-        float w = fighting ? 30 : 16, quick = fighting ? 3 : 1, furthest = fighting ? 20 : 75; // 1/s, -, degrees
+        // Closed over 0.2 s as a fish is hooked: at once, a strike made while the rod still trailed jumped it round in one frame.
+        heldFight = Mathf.MoveTowards(heldFight, Sim != null && Sim.Fish == FishState.Hooked ? 1 : 0, dt / 0.2f);
+        float w = Mathf.Lerp(16, 30, heldFight), quick = Mathf.Lerp(1, 3, heldFight), furthest = Mathf.Lerp(75, 20, heldFight); // 1/s, -, degrees
         float behind = Mathf.DeltaAngle(heldYaw, want), most = quick * 7 / Mathf.Max(1, RodLength) * Mathf.Rad2Deg;
         // Gathered no quicker than 250 degrees a second each second: the tip's 16 m/s^2 then swings a hanging float out, not up over the tip
         // (at once, a quick quarter turn whipped it round at 15 m/s).

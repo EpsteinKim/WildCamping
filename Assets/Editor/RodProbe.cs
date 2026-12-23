@@ -344,9 +344,10 @@ public static partial class TackleCheck
         Debug.Log("RODS MEASURED");
     });
 
-    /// A 2 kg trout on the float rod and the lure rod, played as Tools/fights plays right: let go 0.7 s into a run, wound 0.7 s after it.
-    /// How long the rod lies low for a run, and every moment the blank bends against the line (tip curled away from it), with the pull then
-    /// and a tenth of a second before. No pictures. Tools/unity.sh TackleCheck.RodRun "RODS MEASURED"
+    /// A 2 kg trout on the float rod and the lure rod, played as Tools/fights plays right: let go 0.7 s into a run, wound 0.7 s after it,
+    /// 30 s. Each frame with more than 2 N on the line: d, how far the tip lies off the straight rod towards the line (the line's way square to
+    /// the rod); below 0 the blank bends away from a taut line. With d the rod's pitch, how fast it turns, `running` and the run's lowering.
+    /// No pictures. Tools/unity.sh TackleCheck.RodRun "RODS MEASURED"
     public static void RodRun() => Run("rodrun", 12, () =>
     {
         var shore = Shore();
@@ -356,26 +357,32 @@ public static partial class TackleCheck
             angler.TakeUp(way, true);
             for (int i = 0; i < 150; i++) Step();
             Hooked("무지개송어", 2, shore + new Vector3(-14, -1, 1));
-            float hard = 0, soft = 9, t = 0, lowFor = 0, against = 0;
-            var pulls = new float[8]; int n = 0; var said = new System.Text.StringBuilder();
-            for (; t < 90 && angler.Sim.Fish == FishState.Hooked; t += 1 / 60f)
+            float hard = 0, soft = 9, t = 0, lowFor = 0, taut = 0, wrong = 0, least = 9, runs = 0;
+            var rows = new System.Text.StringBuilder(); var worst = new System.Text.StringBuilder();
+            var was = angler.Rod.forward; bool running0 = false;
+            for (; t < 30 && angler.Sim.Fish == FishState.Hooked; t += 1 / 60f)
             {
                 (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f);
                 angler.Reel = hard < 0.7f && soft > 0.7f;
                 angler.Tick(1 / 60f);
-                pulls[n++ % pulls.Length] = angler.Sim.Tension;
-                if (Mathf.Clamp01(Of<float>(angler, "running") / 0.6f) > 0.5f) lowFor += 1 / 60f;
+                var rod = angler.Rod; var axis = rod.forward;
+                float turn = Vector3.Angle(was, axis) * 60, pitch = Mathf.Asin(Mathf.Clamp(axis.y, -1, 1)) * Mathf.Rad2Deg; was = axis;
+                float run = Of<float>(angler, "running"), low = Of<float>(angler, "lowered2");
+                if (run > 0.3f && !running0) runs++; running0 = run > 0.3f;
+                if (low > 0.5f) lowFor += 1 / 60f;
                 var line = angler.Sim.Line;
-                var toward = (line[1] - line[0]).normalized;
-                float bent = Vector3.Dot(Of<Vector3>(angler, "bend"), toward);
-                if (bent < -0.05f)
-                {
-                    against += 1 / 60f;
-                    if (said.Length < 1500) said.Append($"\n  {t:0.00} s: tip {-bent:0.00} m against the line, pull {angler.Sim.Tension:0.0} N, a tenth before {pulls[(n - 6 + 8 * pulls.Length) % pulls.Length]:0.0} N, reeling {angler.Reel}");
-                }
+                var way2 = (line[1] - line[0]).normalized;
+                var square = way2 - axis * Vector3.Dot(way2, axis);
+                if (angler.Sim.Tension <= 2 || square.sqrMagnitude < 1e-4f) continue;
+                taut += 1 / 60f;
+                float d = Vector3.Dot(Of<Vector3>(angler, "bend"), square.normalized);
+                least = Mathf.Min(least, d);
+                string row = $"\n  {t:0.00} s d {d:+0.00;-0.00} m, pull {angler.Sim.Tension:0.0} N, pitch {pitch:0} deg turning {turn:0} deg/s, running {run:0.00} m/s, lowered {low:0.00}";
+                if (d < -0.02f) { wrong += 1 / 60f; if (worst.Length < 1400) worst.Append(row); }
+                if (Mathf.Repeat(t, 1) < 1 / 60f) rows.Append(row);
             }
             angler.Reel = false;
-            Debug.Log($"RODS run {way} 2 kg: {angler.Sim.Fish} after {t:0} s, low for {lowFor:0.0} s ({lowFor / Mathf.Max(1, t):0%}), bent against the line {against:0.00} s" + said);
+            Debug.Log($"RODS run {way} 2 kg, {t:0} s, {runs} runs: taut {taut:0.0} s, lowered {lowFor:0.0} s ({lowFor / Mathf.Max(1, t):0%}); d below -0.02 m for {wrong:0.00} s, least {least:+0.00;-0.00} m" + (worst.Length > 0 ? "\n wrong:" + worst : "") + "\n each second:" + rows);
         }
         Debug.Log("RODS MEASURED");
     });

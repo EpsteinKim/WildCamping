@@ -168,10 +168,10 @@ public static partial class CampLifePlay
             Expect(pot.Hung, "hung");
             On<Camper>().GiveFish(0.6f);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.3f);
-            yield return Press(Key.E); yield return Wait(0.5f);
+            yield return Press(Key.E); yield return Wait(1.4f); // the hand lets it fall in
             yield return Press(Key.Tab); yield return Wait(1);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.2f);
-            for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(0.3f); }
+            for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(1.5f); }
             yield return Press(Key.Tab); yield return Wait(0.7f);
             Expect(pot.Sim.pieces.Count == 3, $"in the pot: {string.Join(", ", pot.Sim.pieces.Select(p => p.food))}");
             yield return Wait(5); yield return Wheel(-1); yield return Wait(1); pot.Pass(195);

@@ -31,7 +31,8 @@ public class Kettle : Chore
     MaterialPropertyBlock block;
     HandHold onPot, onBowl, onSpoon;
 
-    public override bool Busy => act != Act.None;
+    readonly Handing handing = new();
+    public override bool Busy => act != Act.None || handing.Busy;
     public override bool Wants(CampSpot spot) => Busy || Is(spot, CampSpot.Kind.Pot) && pot.Sim.water > 0.05f;
 
     public override void Begin(Camper owner)
@@ -77,6 +78,7 @@ public class Kettle : Chore
 
     public override void Use(CampSpot spot)
     {
+        if (handing.Busy) return;
         var sim = pot.Sim;
         if (act == Act.Carry)
         {
@@ -86,7 +88,12 @@ public class Kettle : Chore
             return;
         }
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return;
-        if (Fishable) { var kind = camper.TakeFish().kind; pot.White = Species.Of(kind) is { white: true }; if (pot.Sim.Add(Food.Fish, kind)) Dropped?.Invoke(); }
+        if (Fishable)
+        {
+            pot.White = Species.Of(camper.NextFish.kind) is { white: true };
+            var cuts = pot.White && pot.whiteChunks is { Length: > 0 } ? pot.whiteChunks : pot.chunks is { Length: > 0 } ? pot.chunks : pot.steaks;
+            handing.Begin(eye, cuts[0], 1, null, pot.transform.position + Vector3.up * 0.1f, () => { if (Fishable && pot.Sim.Add(Food.Fish, camper.TakeFish().kind)) Dropped?.Invoke(); });
+        }
         else if (sim.Edible) { Go(Act.Ladle); bowlHeld = Raise(bowl, new Vector3(-0.3f, -0.8f, 0.3f)); stir = 0; }
         else
         {
@@ -143,6 +150,7 @@ public class Kettle : Chore
             case Act.Pour: Pour(dt); break;
             default: Meal(dt, click); break;
         }
+        handing.Tick(dt, camper, eye);
     }
 
     // --- at the fire

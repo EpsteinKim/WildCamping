@@ -11,39 +11,60 @@ public static class GuideCheck
 {
     const int W = 2560, H = 1440;
 
-    /// The line round a trout held aslant before the eye, thin fins and all, as strong as over the fire; then everything of the camp. It must not break into dashes. Logs/guide/edge-*.jpg
+    /// The line round a trout on a stick, the rod rest and the boat from 5 and 20 m, and the midges by the lantern. It must not break into dashes. Logs/guide/edge-*.jpg, Logs/midges/22.5-lantern-guide.jpg
     /// Tools/unity.sh GuideCheck.Edge "EDGE SHOT"
     public static void Edge()
     {
+        FixesCheck.MidgesLantern(); // first: after another hour the night's sky stays black in the editor
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         Object.FindAnyObjectByType<Day>().Show(12);
         var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         var cam = player.GetComponentInChildren<Camera>();
         var guide = player.GetComponent<Guide>();
         foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
         guide.Begin();
         guide.glow.enabled = true;
-        var fish = (GameObject)Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Fish/trout.prefab"));
-        fish.transform.SetPositionAndRotation(cam.transform.TransformPoint(0.1f, 0, 1.1f), cam.transform.rotation * Quaternion.Euler(0, 0, 35) * Quaternion.Euler(0, 90, 0));
+        // As over the fire: aslant, the stick through it from mouth to tail.
+        var held = new GameObject("held").transform;
+        held.SetPositionAndRotation(cam.transform.TransformPoint(0.05f, 0, 0.8f), cam.transform.rotation * Quaternion.Euler(0, 0, 35) * Quaternion.Euler(0, 90, 0));
+        var fish = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Fish/trout.prefab"), held, false);
+        fish.transform.localScale *= 0.55f;
+        var stick = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+        stick.SetParent(held, false);
+        stick.localRotation = Quaternion.Euler(90, 0, 0);
+        stick.localScale = new Vector3(0.012f, 0.6f, 0.012f);
+        stick.GetComponent<Renderer>().sharedMaterial = player.GetComponent<Camper>().stickShape.GetComponentInChildren<Renderer>().sharedMaterial;
         Physics.SyncTransforms();
         var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
         cam.targetTexture = rt;
-        foreach (bool all in new[] { false, true })
+        void Shot(string name, Component thing, float strong)
         {
             Glow.Clear();
-            guide.Settle(all);
-            if (all) { fish.SetActive(false); var camp = guide.Where("야영지").Value; cam.transform.position = camp + new Vector3(5, 2.2f, 4); cam.transform.LookAt(camp + Vector3.up * 0.5f); guide.Outline(true); }
-            else Glow.Show(fish.transform, new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, 0.5f), 99);
+            Glow.Eye = cam.transform.position;
+            Glow.Show(thing, new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, strong), 99);
             Glow.Tick(1);
             for (int i = 0; i < 20; i++) cam.Render();
             RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
             Directory.CreateDirectory("Logs/guide");
-            File.WriteAllBytes($"Logs/guide/edge-{(all ? "camp" : "fish")}.jpg", image.EncodeToJPG(94));
+            File.WriteAllBytes($"Logs/guide/edge-{name}.jpg", image.EncodeToJPG(94));
             RenderTexture.active = null;
-            Debug.Log($"EDGE {(all ? "camp" : "fish")}: {Glow.Shapes.Count} shapes");
+            Debug.Log($"EDGE {name}: {Glow.Shapes.Count} shapes");
         }
+        Shot("fish", fish.transform, 0.5f);
+        held.gameObject.SetActive(false);
+        var rest = Object.FindObjectsByType<CampSpot>(FindObjectsInactive.Include).First(s => s.kind == CampSpot.Kind.Rod).transform.parent;
+        foreach (var (name, thing) in new[] { ("rest", rest), ("boat", Object.FindAnyObjectByType<Boat>().transform) })
+            foreach (float far in new[] { 5f, 20f })
+            {
+                var from = thing.position + new Vector3(0.8f, 0, 0.6f) * far; // from the land
+                from.y = ground.SampleHeight(from) + ground.transform.position.y + Camper.Standing;
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(thing.position + Vector3.up * 0.4f - from));
+                Shot($"{name}-{far:0}m", thing, 1);
+            }
+        Glow.Clear();
         Debug.Log("EDGE SHOT");
     }
 

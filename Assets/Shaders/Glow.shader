@@ -35,7 +35,7 @@ Shader "Hidden/WildCamping/Glow"
             HLSLPROGRAM
             #pragma vertex ShapeVert
             #pragma fragment ShapeFrag
-            struct Corner { float3 at : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Corner { float3 at : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Point { float4 at : SV_POSITION; float2 uv : TEXCOORD0; float3 place : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
             Point ShapeVert(Corner v)
             {
@@ -44,6 +44,9 @@ Shader "Hidden/WildCamping/Glow"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 place = TransformObjectToWorld(v.at);
                 o.at = TransformWorldToHClip(place);
+                // Wider by most of a dot of this half-sized picture on every side, or a rod thinner than a dot falls between the dots and its line into links.
+                float2 way = mul((float3x3)GetWorldToHClipMatrix(), TransformObjectToWorldDir(v.normal, false)).xy * _ScreenSize.xy;
+                o.at.xy += way / max(length(way), 1e-4) * 1.5 * 2 * _ScreenSize.zw * o.at.w;
                 o.place = GetAbsolutePositionWS(place);
                 o.uv = v.uv;
                 return o;

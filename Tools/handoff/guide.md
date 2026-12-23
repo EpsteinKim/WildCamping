@@ -48,3 +48,12 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 - 메시도 행렬도 없다: `Graphics.RenderPrimitives` 한 번에 세 기둥 x 400점, 자리와 춤과 빛은 셰이더가 번호로 셈한다. 값은 자기 재질에만 넣는다. 스텐실 2(ExcludeFromTUAndAA)가 업스케일러에게 지워지지 않게 한다.
 - 밤에는 물가에 내려놓은 등불(Lamplight.At) 앞에 하나가 모인다. 말은 "hatch" 하나, 플라이를 고르라는 말은 "hatch fly"(AnglerTackle).
 - 그림: `Tools/unity.sh FixesCheck.MidgesDusk "MIDGES SHOT"` (Noon, Night도), Logs/midges/.
+
+## 빌드에서 먼저 볼 것 (in the build, look first at)
+
+- 날벌레가 움직일 때 깜박이거나 지워지는지(업스케일러에서 빼 두었다), 고개를 돌릴 때도.
+- 저녁 물가에 처음 섰을 때 2초 안에 떼가 눈에 띄는지, 안내 표시를 끄고도.
+- 외곽선이 걸을 때와 밤에, 1440p에서 끊기거나 너무 굵지 않은지.
+- 줄이 우는 소리가 놓을 때를 알려 줄 만큼 들리는지.
+- 패드의 떨림이 줄의 세기를 따라가는지(진짜 패드로는 해 본 적이 없다).
+- V를 누를 때의 비용(마지막 값 0.44 ms, 맥이 붐빌 때).

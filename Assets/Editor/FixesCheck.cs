@@ -316,8 +316,9 @@ public static class FixesCheck
     public static void MidgesNoon() => Midges(12);
     public static void MidgesDusk() => Midges(18.6f);
     public static void MidgesNight() => Midges(22.5f);
+    public static void MidgesLantern() => Midges(22.5f, true);
 
-    static void Midges(float hour)
+    static void Midges(float hour, bool lanternOnly = false)
     {
         var made = WildlifeBuilder.Midge(); // the saved scene may be older
         AssetDatabase.SaveAssetIfDirty(made);
@@ -392,6 +393,7 @@ public static class FixesCheck
             guide.glow.enabled = false;
         }
         if (hour > 21) { Aim(own); Frames(22); Take("lantern", false); Outlined("lantern-guide"); }
+        if (lanternOnly) { Debug.Log("MIDGES SHOT"); return; }
         foreach (float far in new[] { 5f, 15f, 30f })
         {
             middle[0] = new Vector3(eye.x - far, 0.9f, eye.z + far * 0.1f);

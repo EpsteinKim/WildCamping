@@ -163,7 +163,7 @@ public class Pot : MonoBehaviour
         }
         if (wet && near)
         {
-            Vector4 colour = (Vector4)(Color)Sim.Colour, boil = new(Sim.Boil, Sim.Has(Food.Fish) ? Mathf.Clamp01(Sim.flavour[(int)Food.Fish]) : 0, turned);
+            Vector4 colour = Look(), boil = new(Sim.Boil, Sim.Has(Food.Fish) ? Mathf.Clamp01(Sim.flavour[(int)Food.Fish]) : 0, turned);
             // Set only when it would be seen; the shader itself keeps the bubbles going.
             if ((colour - shownBroth).sqrMagnitude > 1e-5f || (boil - shownBoil).sqrMagnitude > 1e-5f || shownPieces < 0)
             {
@@ -212,7 +212,7 @@ public class Pot : MonoBehaviour
     }
 
     /// The cut face of a white-fleshed fish, see Tools/make_steak.py.
-    public Texture whiteSteak;
+    public Texture whiteSteak, cookedSteak, cookedWhiteSteak; // Tools/make_steak.py
 
     /// A white-fleshed fish shows its own cut face, not the trout's.
     public void Tint(Transform bit, Food food)
@@ -221,6 +221,21 @@ public class Pot : MonoBehaviour
         var pale = new MaterialPropertyBlock();
         pale.SetTexture("_BaseColorMap", whiteSteak); // a colour over the trout's picture would tint its skin rim teal too
         foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
+    }
+
+    /// The broth as it looks by how far what is in it has cooked (StewSim and its times untouched): clear water at first, cloudy and pale by a
+    /// third, golden when it is done, so the eye tells when it is ready. The colour of the simulation (fish, mushroom, berries) is the golden end.
+    Color Look()
+    {
+        var sim = Sim.Colour;
+        if (Sim.pieces.Count == 0) return sim;
+        float done = 0;
+        foreach (var p in Sim.pieces) done += Mathf.Clamp01(p.cooked);
+        done /= Sim.pieces.Count;
+        var cloudy = new Color(0.72f, 0.68f, 0.6f, 0.65f);
+        var golden = Color.Lerp(sim, new Color(0.66f, 0.48f, 0.2f, 0.95f), 0.5f);
+        golden.a = Mathf.Max(sim.a, 0.9f);
+        return done < 0.33f ? Color.Lerp(new Color(cloudy.r, cloudy.g, cloudy.b, 0), cloudy, done / 0.33f) : Color.Lerp(cloudy, golden, Mathf.SmoothStep(0, 1, (done - 0.33f) / 0.67f));
     }
 
     /// The flesh of fish turns opaque and pale as it cooks; set only in steps, not each frame.
@@ -239,7 +254,10 @@ public class Pot : MonoBehaviour
                 foreach (var r in afloat[n].body.GetComponentsInChildren<Renderer>())
                 {
                     r.GetPropertyBlock(done);
-                    done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.08f, 1.2f, 1.3f), k)); // orange-pink raw, pale and opaque done
+                    var cookedFace = White ? cookedWhiteSteak : cookedSteak;
+                    if (cookedFace && k >= 0.6f) done.SetTexture("_BaseColorMap", cookedFace); // opaque and pale, the flakes parting at the rim
+                    else if (White && whiteSteak) done.SetTexture("_BaseColorMap", whiteSteak);
+                    done.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.04f, 1.08f, 1.1f), k));
                     r.SetPropertyBlock(done);
                 }
             }
@@ -251,10 +269,12 @@ public class Pot : MonoBehaviour
         foreach (var (body, angle, far, food) in afloat)
         {
             float a = angle + turned, sway = Sim.Boil * 0.006f;
-            var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.016f : food == Food.Mushroom ? 0.004f : 0), Mathf.Sin(a) * far);
+            var at = new Vector3(Mathf.Cos(a) * far, Level + sway * Mathf.Sin(now * 5 + angle * 3) - (food == Food.Fish ? 0.009f : food == Food.Mushroom ? 0.004f : 0), Mathf.Sin(a) * far);
             var tilt = Quaternion.Euler(Mathf.Sin(now * 3.1f + angle) * 14 * Sim.Boil, 0, Mathf.Sin(now * 3.7f + angle * 2) * 14 * Sim.Boil);
             body.localPosition = at;
-            body.localRotation = tilt * Quaternion.Euler(0, -a * Mathf.Rad2Deg + angle * 57, 0) * (food == Food.Fish ? Quaternion.Euler(90, 0, 0) : Quaternion.identity);
+            // A steak lies a little askew, sunk by two thirds, its top edge out of the broth: never flat in the surface, where the two fight.
+            var askew = food == Food.Fish ? Quaternion.Euler(10 + 6 * Mathf.Sin(angle * 1.7f), 0, 8 * Mathf.Cos(angle * 2.3f)) : Quaternion.identity;
+            body.localRotation = tilt * askew * Quaternion.Euler(0, -a * Mathf.Rad2Deg + angle * 57, 0) * (food == Food.Fish ? Quaternion.Euler(90, 0, 0) : Quaternion.identity);
         }
     }
 

@@ -93,6 +93,54 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The fire from where one sits (1.6 m off, eye at 1 m) and stands (2 m): high flames, a pot hung over them, coals; new moon, the first again under a full one.
+    public static void Hearth()
+    {
+        Open("hearth", 24, m => m < 0.05f);
+        LeaveLow();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        var pot = Object.FindAnyObjectByType<Pot>();
+        var hearth = fire.transform.position;
+        var way = Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized;
+        pot.Begin();
+        void Burn(float seconds)
+        {
+            for (float t = 0; t < seconds; t += 0.1f) { fire.Tick(0.1f); pot.Tick(0.1f); }
+            foreach (var smoke in new[] { fire.smoke, fire.sparks }) smoke.Simulate(6, true, true);
+        }
+        void From(bool sitting, string name)
+        {
+            float far = sitting ? 1.6f : 2;
+            var feet = On(hearth + way * far);
+            float eye = sitting ? 1 : 1.62f;
+            player.transform.SetPositionAndRotation(feet + Vector3.up * (eye - cam.transform.localPosition.y), Quaternion.LookRotation(-way));
+            cam.transform.localRotation = Quaternion.Euler(Mathf.Atan2(eye - 0.3f, far) * Mathf.Rad2Deg - 8, 0, 0);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 30; i++) hands.Draw(Dt);
+            Shot(name);
+            Debug.Log($"NIGHT fire {name}: flames {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, {fire.Lit:0} cd at {fire.LightHeight:0.00} m, wood up to {fire.Top:0.00} m");
+        }
+        From(true, "1-sit-flames");
+        From(false, "2-stand-flames");
+        double clock = Save.Clock();
+        double full = When(24, m => m > 0.93f, false);
+        Save.Clock = () => full;
+        Object.FindAnyObjectByType<Day>().Show(full);
+        From(true, "3-sit-flames-fullmoon");
+        Save.Clock = () => clock;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        pot.Sim.Fill();
+        pot.Hang();
+        Burn(3);
+        From(false, "4-stand-pot");
+        pot.Stand(new Pose(On(hearth - way * 1.2f), Quaternion.identity));
+        for (int i = 0; i < 400 && fire.Sim.Flame > 0.05f; i++) Burn(5);
+        From(true, "5-sit-coals");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static float Seen()
     {
         float ev = float.NaN;
@@ -289,6 +337,10 @@ public static class NightCheck
         if (lantern.beam.type != LightType.Point) lantern.beam.type = LightType.Point; // the saved scene may be older than CampLifeBuilder
         camper.Begin();
         var fire = Object.FindAnyObjectByType<Campfire>();
+        CampBuilder.camp = GameObject.Find("Camp").transform;
+        (CampBuilder.land, CampBuilder.hearth) = (ground, CampBuilder.camp.position);
+        CampBuilder.Coals(fire); // however old the saved scene is, as CampLook does
+        fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         fire.Light();
         for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f);

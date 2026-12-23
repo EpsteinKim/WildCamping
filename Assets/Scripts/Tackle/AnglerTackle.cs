@@ -1076,13 +1076,8 @@ public partial class Angler
         // As thick as such a line is, but never thinner than two pixels, so that the loop can be followed in the air and the line on the water at dusk.
         var lens = eye.GetComponent<Camera>();
         float pixel = Pixel(lens); // a pixel's width a metre off
-        for (int i = 0; i < widths.Length; i++)
-        {
-            float t = i / (widths.Length - 1f), away = Vector3.Distance(eye.position, line.GetPosition(Mathf.RoundToInt(t * n)));
-            // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off.
-            widths[i] = new Keyframe(t, Mathf.Max(0.0014f, away * pixel * (t < 0.8f ? 2.2f : 1.5f)) / Mathf.Max(0.2f, line.widthMultiplier));
-        }
-        line.widthCurve = new AnimationCurve(widths);
+        // Two pixels for the line, one and a half for the leader: at 1.1 it fell into dashes as it crossed the pixels far off. Set in Widen,
+        // along the line's length (Angler.cs).
 
         var rest = cast.Wet ? Quaternion.Euler(0, eye.eulerAngles.y + 200, 0) : Quaternion.LookRotation((cast.Points[1] - cast.Fly).normalized + Vector3.up * 0.001f);
         bool taken = chase?.State == ChaseState.Taken;
@@ -1106,7 +1101,7 @@ public partial class Angler
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
-    readonly Keyframe[] widths = new Keyframe[16];
+
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
     /// the grip was guessed in the rod's own space, the line kinked in the air beside the finger on the new seats.

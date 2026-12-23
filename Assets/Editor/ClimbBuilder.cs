@@ -118,8 +118,10 @@ public static class ClimbBuilder
                 if (side > 3.5f) { float back = into - 2.5f * Mathf.InverseLerp(3.5f, 6, side); ledge = Mathf.InverseLerp(2, 4, back) * 4.1f + Mathf.InverseLerp(4.2f, 7.2f, back) * (Top - 4.45f - 1.7f * Mathf.InverseLerp(3.5f, 6, side)); }
                 float shape = foot.y + (into < 2 ? Mathf.Max(0, -into - 5) * -0.12f : ledge);
                 // Behind the rim earth lies on the rock: the scan laid flat there was a bare dune with thin edges.
-                float earth = Mathf.InverseLerp(4.6f, 6, into) * Mathf.InverseLerp(11, 8, side);
-                if (earth > 0 && into < 14) shape = Mathf.Lerp(shape, Mathf.Max(shape, RockTop(cliff, p + foot, 1) + Mathf.Lerp(-0.5f, 0.25f, Mathf.InverseLerp(6, 9, into))), earth);
+                // In its hollows it comes a metre further forward, but never to the lip that is climbed.
+                float deep = into > 5 && into < 9 && side < 11 ? into + Mathf.InverseLerp(5, 6, into) * Mathf.Clamp01(RockTop(cliff, p + foot, 2) - RockTop(cliff, p + foot, 0)) : into;
+                float earth = Mathf.InverseLerp(4.6f, 6, deep) * Mathf.InverseLerp(11, 8, side);
+                if (earth > 0 && into < 14) shape = Mathf.Lerp(shape, Mathf.Max(shape, RockTop(cliff, p + foot, 1) + Mathf.Lerp(-0.5f, 0.25f, Mathf.InverseLerp(6, 9, deep))), earth);
                 float keep = Mathf.Max(Mathf.SmoothStep(0, 1, (side - 11) / 12), into < 0 ? Mathf.SmoothStep(0, 1, (-into - 4) / 9) : Mathf.SmoothStep(0, 1, (into - 14) / 22));
                 h[j, i] = (Mathf.Lerp(shape, old, keep) - origin.y) / data.size.y;
             }
@@ -135,16 +137,17 @@ public static class ClimbBuilder
                 float u = (ax - wide / 2 + i + 0.5f) / res, v = (az - wide / 2 + j + 0.5f) / res;
                 var p = new Vector3(u * data.size.x, 0, v * data.size.z) + origin - foot;
                 float into = Vector3.Dot(p, uphill), side = Mathf.Abs(Vector3.Dot(p, right));
-                float steep = Mathf.InverseLerp(34, 44, data.GetSteepness(u, v));
+                // On top earth and moss reach the rock's rim: the step below it, which the rim hides, made a cell of bare stone there.
+                float topped = Mathf.InverseLerp(4.5f, 5.5f, into) * Mathf.InverseLerp(5, 3, side), steep = Mathf.InverseLerp(34, 44, data.GetSteepness(u, v)) * (1 - topped);
                 float trodden = Mathf.Clamp01(1 - new Vector2(side / 13, (into + 0.5f) / 4.5f).magnitude) * 1.5f, left = 1;
                 float rock = steep, earth = Mathf.Clamp01(trodden) * (1 - rock);
-                float crown = Mathf.InverseLerp(5, 7, into) * Mathf.InverseLerp(18, 13, into) * Mathf.InverseLerp(13, 9, side) * (1 - rock), turf = Mathf.InverseLerp(0.3f, 0.6f, Mathf.PerlinNoise(p.x / 3.1f + 40, p.z / 3.1f + 40));
+                float crown = Mathf.InverseLerp(4.5f, 5.5f, into) * Mathf.InverseLerp(18, 13, into) * Mathf.InverseLerp(13, 9, side) * (1 - rock), turf = Mathf.InverseLerp(0.2f, 0.75f, Mathf.PerlinNoise(p.x / 6.3f + 40, p.z / 6.3f + 40)); // wide and below 0.7 (GroundCover), so that it thins out: a closed meadow ended there in a straight line
                 left -= rock + earth + crown;
                 for (int k = 0; k < paint.GetLength(2); k++) paint[j, i, k] *= left;
                 paint[j, i, 2] += rock * 0.5f;
                 paint[j, i, 5] += rock * 0.5f;
-                paint[j, i, 0] += crown * 0.75f * turf;
-                paint[j, i, 1] += earth * 0.65f + crown * (0.85f - 0.75f * turf);
+                paint[j, i, 0] += crown * 0.69f * turf;
+                paint[j, i, 1] += earth * 0.65f + crown * (0.85f - 0.69f * turf);
                 paint[j, i, 3] += earth * 0.35f + crown * 0.15f;
             }
         data.SetAlphamaps(ax - wide / 2, az - wide / 2, paint);
@@ -176,6 +179,7 @@ public static class ClimbBuilder
             if (into > 4) at.y = Mathf.Max(at.y, RockTop(cliff, at, 0) - 0.4f * size); // on the rim, over its thin edges
             stone.transform.SetPositionAndRotation(at, Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8)));
             stone.transform.localScale = Vector3.one * size;
+            if (into > 4) foreach (var r in stone.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Rock("block_" + r.sharedMaterial.name, ground, r.sharedMaterial); // lit as the rock they lie on: as loose boulders they shone white from it at dusk
             // What broke off it lies round its foot, or it stood in the meadow with a clean cut edge.
             for (int i = 0; i < 12; i++)
             {
@@ -194,7 +198,7 @@ public static class ClimbBuilder
         data.SetTreeInstances(trees.ToArray(), true);
     }
 
-    static Material Rock(string name, Terrain ground)
+    static Material Rock(string name, Terrain ground, Material scan = null)
     {
         var m = Plain(name, Color.white, 0.22f);
         // The mountain's own stone, as WallBuilder.Rock: with the scans' brown it stood in the wood like brick.
@@ -202,8 +206,8 @@ public static class ClimbBuilder
         foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
-        m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", false));
-        m.SetTexture("_NormalMap", Picture(name + "_n.jpg", true));
+        m.SetTexture("_BaseColorMap", scan ? scan.GetTexture("_BaseColorMap") : Picture(name + "_d.jpg", false));
+        m.SetTexture("_NormalMap", scan ? scan.GetTexture("_NormalMap") : Picture(name + "_n.jpg", true));
         m.SetFloat("_DoubleSidedEnable", 1); // the scans are open shells
         HDMaterial.ValidateMaterial(m);
         return m;

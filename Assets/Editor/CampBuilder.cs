@@ -542,6 +542,7 @@ public static class CampBuilder
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Forest.Surface("camp_" + name, picture, normal, true, Art);
         m.SetColor("_BaseColor", tint);
+        m.SetFloat("_Thickness", 0.7f); // as Forest.Soft
         m.EnableKeyword("_SOFT_PLANT");
         return skins[name] = m;
     }

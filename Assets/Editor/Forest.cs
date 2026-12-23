@@ -165,6 +165,7 @@ public static class Forest
         picture ??= CoverArt + name;
         var m = Surface(name, picture + "_d.png", picture + "_n.jpg", true, "");
         m.SetFloat("_ATDistance", 0.4f); // little of the sky shines through from below (LeafLight.hlsl): by the moon ferns glowed on the dark floor
+        m.SetFloat("_Thickness", 0.7f); // how a pixel knows it from a bough (SkyShare.hlsl)
         m.EnableKeyword("_SOFT_PLANT");
         return m;
     }

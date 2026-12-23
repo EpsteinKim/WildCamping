@@ -105,7 +105,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].slope += float3(drift.r - drift.a, 0, drift.b - drift.g) * 0.8 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.4; // humps of litter, or it lies like a sheet
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
         // After sunset the hollows between them come nearer to what lies round them: the picture's dark end doubles every difference, and they stood there like holes.
-        looks[1].colour *= pow(max(1, 0.035 / max(dot(looks[1].colour, float3(0.21, 0.72, 0.07)), 0.003)), 0.85 * saturate(2 - 2 * SkyShare()));
+        looks[1].colour *= pow(max(1, 0.033 * (0.2 + 1.75 * looks[1].mask.b) / max(dot(looks[1].colour, float3(0.21, 0.72, 0.07)), 0.002)), saturate(2 - 2 * SkyShare())); // each needle keeps its own shade
         // Moss creeps over them. GroundCover.Moss is the same sum: its heaps of needles lie beside the carpets.
         float grown = near.b * 0.7 + wide.g * 0.3 - 0.79;
         UNITY_BRANCH if (grown > -0.6)

@@ -10,6 +10,7 @@
 #define STONE_SAMPLER sampler_Splat0
 #include "Assets/Shaders/Stone.hlsl"
 TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
+TEXTURE2D(_GroundMoss);
 float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 
@@ -96,13 +97,21 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.2, min(soilLevel, 1), bent, dx, dy);
         looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.42, 0.42, 0.39), float3(0.74, 0.68, 0.62), near.g);
         // Moss creeps over the needles, first where they lie low. Its cushions are GroundCover's.
-        // Near by it breaks into cushions, dark between them.
         looks[1].colour *= 0.45 + 1.1 * looks[1].mask.b;
-        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 6.3, dx.xz / 6.3, dy.xz / 6.3);
-        float swell = tuft.r * 0.6 + tuft.b * 0.4, close = saturate((60 - away) / 40);
-        float moss = smoothstep(0.57, 0.63, near.b * 0.7 + wide.g * 0.3 + (0.5 - looks[1].mask.b) * 0.3 + (swell - 0.5) * 0.7 * close) * 0.92;
-        looks[1].colour = lerp(looks[1].colour, lerp(float3(0.036, 0.052, 0.012), float3(0.062, 0.066, 0.017), tuft.g) * (0.35 + 0.8 * looks[1].mask.b) * lerp(1, smoothstep(0.3, 0.65, swell) * 1.3 + 0.25, close), moss);
-        looks[1].slope += float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 2.5 * moss * close;
+        float grown = near.b * 0.7 + wide.g * 0.3 - 0.61;
+        UNITY_BRANCH if (grown > -0.2)
+        {
+            // Carpets a stride wide that swell in the middle and end where their last cushions do, a finger above the needles.
+            float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q / 1.6, dx.xz / 1.6, dy.xz / 1.6); // tone, height, slope: Tools/make_moss.py
+            float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 9.7, dx.xz / 9.7, dy.xz / 9.7);
+            float strewn = smoothstep(0.61, 0.75, looks[1].mask.b); // the topmost needles lie on the moss
+            float edge = grown + (tuft.r * 0.6 + tuft.b * 0.4 - 0.5) * 0.9 + (bed.g - 0.72) * 0.07 + (0.5 - looks[1].mask.b) * 0.06, moss = smoothstep(0, 0.02, edge) * (1 - 0.75 * strewn), deep = smoothstep(0, 0.14, edge);
+            float3 green = lerp(float3(0.014, 0.024, 0.005), lerp(float3(0.052, 0.07, 0.013), float3(0.08, 0.074, 0.018), saturate(tuft.g * 1.6 - 0.3)), bed.r);
+            looks[1].colour *= 1 - 0.55 * saturate(1 + edge / 0.04) * (1 - moss);
+            looks[1].colour = lerp(looks[1].colour, green * lerp(0.55, 1.08, smoothstep(0.1, 0.85, bed.g)) * lerp(0.6, 1.05, deep), moss);
+            looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 4 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);
+            looks[1].mask = lerp(looks[1].mask, float3(0, saturate(bed.g * 1.3), 0.5 + 0.5 * bed.g), moss);
+        }
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }

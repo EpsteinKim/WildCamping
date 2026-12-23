@@ -9,10 +9,16 @@ using UnityEngine.Rendering.HighDefinition;
 public static class FloorBuilder
 {
     const int Grass = 0, Litter = 1;
+    const string Moss = "Assets/Art/Ground/moss.png";
 
     public static void Add(Terrain ground, GroundCover cover)
     {
         Paint(ground.terrainData);
+        var bed = (TextureImporter)AssetImporter.GetAtPath(Moss);
+        (bed.sRGBTexture, bed.anisoLevel, bed.maxTextureSize, bed.textureCompression) = (false, 4, 1024, TextureImporterCompression.CompressedHQ); // four measures, no colour
+        if (EditorUtility.IsDirty(bed)) bed.SaveAndReimport();
+        ground.materialTemplate.SetTexture("_GroundMoss", AssetDatabase.LoadAssetAtPath<Texture2D>(Moss));
+        EditorUtility.SetDirty(ground.materialTemplate);
         var floor = Forest.Soft("floor");
         floor.shader = Shader.Find("HDRP/Lit");
         floor.SetFloat("_MaterialID", 1); // it lies on the ground: no light comes through

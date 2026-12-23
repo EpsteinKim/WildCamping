@@ -59,9 +59,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float wet = max(smoothstep(0.68, 0.46, p.y + damp * 0.35 + high * 0.1), 0.6 * smoothstep(1.15, 0.5, p.y + damp * 0.6 + high * 0.3));
     surfaceData.baseColor *= lerp(1, 0.38, wet);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
-    Soak(Wet(p), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
-    surfaceData.specularOcclusion *= 1 - 0.85 * day * (1 - gravel) * (1 - max(wet, Wet(p))); // dry earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue
+    float rain = Wet(p); // by night it darkens little: black between pale grass, it was lost in the rain
+    Soak(rain, surfaceData.normalWS.y, lerp(0.3, 1, day), surfaceData.baseColor, surfaceData.perceptualSmoothness, lerp(0.5, 0.75, gravel));
+    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
+    surfaceData.specularOcclusion *= 1 - 0.85 * day * (1 - gravel) * (1 - max(wet, rain)); // dry earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a); // as the floor beside it
+    builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
 #endif
 }

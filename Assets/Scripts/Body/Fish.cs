@@ -11,6 +11,9 @@ public class Fish : MonoBehaviour
     public string kind;
     /// Half its width, its lowest and highest point without the fins, in its own lengths: at the belly and at the root of the tail. BodyBuilder measures them.
     public Vector3 belly = new(0.05f, -0.1f, 0.09f), tail = new(0.024f, -0.037f, 0.045f);
+    /// The same a tenth of its length ahead of the root of the tail, and how far behind it the scales reach before the fin begins.
+    public Vector3 loin = new(0.032f, -0.06f, 0.062f);
+    public float scales = 0.05f;
 
     /// The dress few of this kind wear, a courting male's; null where all look alike. The same fish always wears the same (Weigh).
     public Texture dress;
@@ -43,7 +46,7 @@ public class Fish : MonoBehaviour
 
     readonly Transform[] spine = new Transform[Bones];
     readonly Quaternion[] rest = new Quaternion[Bones];
-    readonly Vector3[] upright = new Vector3[Bones]; // the fish's up axis in the space of each bone's parent
+    readonly Vector3[] upright = new Vector3[Bones], across = new Vector3[Bones]; // the fish's up and side axes in the space of each bone's parent
     readonly float[] bend = new float[Bones], bendSpeed = new float[Bones], aim = new float[Bones];
     Transform head, jaw;
     Transform[] gills = { }, paddles = { }; // paddles: breast and belly fins, made lying back along the body
@@ -86,7 +89,7 @@ public class Fish : MonoBehaviour
             if (k < 0) continue;
             spine[k] = t;
             rest[k] = t.localRotation;
-            upright[k] = t.parent.InverseTransformDirection(transform.up);
+            (upright[k], across[k]) = (t.parent.InverseTransformDirection(transform.up), t.parent.InverseTransformDirection(transform.right));
         }
         gills = GetComponentsInChildren<Transform>().Where(t => t.name is "gill_l" or "gill_r").ToArray();
         gillRest = gills.Select(g => g.localRotation).ToArray();
@@ -234,7 +237,7 @@ public class Fish : MonoBehaviour
         if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
         // A fish leans into a quick turn, as a bird banks: its back towards the inside, more the faster it turns.
         bank = Mathf.Lerp(bank, Mathf.Clamp(-turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt)); // turning right (turn above 0) leans the back right: z below 0
-        applied = spinning + rolled + bank;
+        applied = spinning + rolled + bank + Leans;
         transform.rotation = facing * Quaternion.Euler(0, 0, applied);
         transform.position = at;
         float yaw = transform.eulerAngles.y;
@@ -264,6 +267,9 @@ public class Fish : MonoBehaviour
         hanging = false;
     }
 
+    /// Degrees it lies over just now, set by the angler as he lets it go. Turned from outside instead, the roll was taken for its way of facing and added up.
+    public float Leans { get; set; }
+
     /// 0 fresh to 1 spent: set by the angler from the hooked fish's stamina, for its looks only (slower beats, lying on its side). Fades when let go.
     public float Tired { get; set; }
 
@@ -274,7 +280,7 @@ public class Fish : MonoBehaviour
     public bool Leaving => leaveLeft > 0;
     public void Leave(Vector3 way, float speed, float seconds)
     {
-        way.y = 0;
+        (way.y, Leans) = (0, 0);
         (leaveWay, leaveSpeed, leaveLeft, leaveFor) = (way.sqrMagnitude > 1e-4f ? way.normalized : transform.forward, Mathf.Max(0.5f, speed), seconds, seconds);
     }
     /// One step of going; false once it is gone (and hidden).
@@ -409,6 +415,7 @@ public class Fish : MonoBehaviour
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
         (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
+        (sag, Sag) = (Mathf.MoveTowards(sag, Sag, 25 * dt), 0);
         for (int i = 0; i < paddles.Length; i++)
         {
             float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
@@ -420,7 +427,9 @@ public class Fish : MonoBehaviour
 
     /// Set each frame, 0 to 1, by the hand under its belly: the soft belly fins are pressed flat, or they stood through the palm.
     public float Cupped { get; set; }
-    float cup;
+    /// Set each frame by the hand that carries it in the air: degrees by which its body hangs down behind the hand.
+    public float Sag { get; set; }
+    float cup, sag;
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
@@ -431,8 +440,22 @@ public class Fish : MonoBehaviour
     /// How hard it kicks in the hands just now, 0 to 1.
     public float Kick { get; private set; }
 
-    /// The thin part before the tail fin, and the way from there to the head.
-    public Pose Stem => new(spine[7].position, Quaternion.LookRotation(spine[5].position - spine[7].position, transform.up));
+    /// How far ahead of the root of the tail a hand closes, in its own lengths: so that its little finger still lies on scales. A hand is as broad on a small fish.
+    float Ahead => Mathf.Clamp(0.05f / Length - scales, 0, 0.08f);
+
+    /// The thin part before the tail fin where a hand closes, and the way from there to the head.
+    public Pose Stem
+    {
+        get
+        {
+            Vector3 at = spine[7].position, next = spine[6].position;
+            float far = Ahead * Length, step = Vector3.Distance(at, next);
+            at = far < step ? Vector3.Lerp(at, next, far / step) : Vector3.MoveTowards(next, spine[5].position, far - step);
+            return new(at, Quaternion.LookRotation(spine[5].position - spine[7].position, transform.up));
+        }
+    }
+    /// Half its width there, its lowest and highest point, metres.
+    public Vector3 StemSize => Vector3.Lerp(tail, loin, Ahead * 10) * Length;
 
     /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
     /// and up is the fish's back. As Stem is for the tail. For the eel above all.
@@ -455,7 +478,7 @@ public class Fish : MonoBehaviour
             gapeSpeed += ((open - gape) * 400 - gapeSpeed * 30) * h;
             gape += gapeSpeed * h;
         }
-        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
+        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
         head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
         jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
         foreach (var b in barbels) Sway(b, Mathf.Min(dt, 0.1f));

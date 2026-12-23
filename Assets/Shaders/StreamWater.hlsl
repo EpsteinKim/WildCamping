@@ -164,7 +164,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Rafts of it, and the bubbles they are made of. Even in the whitest water there are rents where the dark shows.
         float4 rafts = Carried(torn, way * pulled, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
-        foam = smoothstep(from, from + (pool ? 0.4 : 0.16), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
+        foam = smoothstep(from, from + (pool ? 0.4 : 0.27), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + 0.42, foamy);
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm;
         lumps = normalize(n - aside * heap.x - along * heap.y);
@@ -189,7 +189,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
     surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.85, 0.84, thick), max(foam, rim));
-    surfaceData.baseColor *= lerp(1, pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit
+    surfaceData.baseColor *= lerp(1, 0.8 * pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit
     surfaceData.specularOcclusion = 1 - foam * 0.8;
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, foam);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam));
@@ -200,7 +200,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The falling water is drawn without depth, so no mirror finds it: here the look is followed to where it stands. On photographs it lies as a bright streak in the pool.
     UNITY_BRANCH if (pool && _FallFoot.w > 1)
     {
-        float3 back = reflect(-V, normal), to = _FallFoot.xyz + _FallFace.xyz * _FallFace.w - p;
+        float3 back = reflect(-V, normalize(normal + 2.5 * (normal - n))), to = _FallFoot.xyz + _FallFace.xyz * _FallFace.w - p;
         float ahead = dot(back, _FallFace.xyz), t = dot(to, _FallFace.xyz) / min(ahead, -0.01);
         float3 hit = back * t - to;
         float seen = step(0, t) * step(ahead, -0.01) * smoothstep(2.4, 1.2, abs(dot(hit, _FallRight.xyz))) * smoothstep(_FallFoot.w, _FallFoot.w * 0.9, hit.y);

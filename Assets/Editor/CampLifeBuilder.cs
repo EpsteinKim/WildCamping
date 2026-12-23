@@ -27,6 +27,56 @@ public static class CampLifeBuilder
             new[] { One("chunk_crucian_mid", "crucian") }, new[] { One("chunk_crucian_mid_cooked", "crucian") });
     }
 
+    /// The box of matches and one match with its flame, out of sight until the fire is lit.
+    internal static void Matchbox(GameObject player, Transform camp)
+    {
+        Transform One(string name)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(camp, false);
+            var model = ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform;
+            model.SetParent(root, false);
+            model.localRotation = Quaternion.Euler(0, 180, 0); // Blender's +y comes in as -z
+            root.gameObject.SetActive(false);
+            return root;
+        }
+        var matches = player.AddComponent<Matches>();
+        (matches.box, matches.match) = (One("matchbox"), One("match"));
+        foreach (var r in matches.match.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off; // 2 mm
+
+        const string path = "Assets/World/camp_matchflame.mat";
+        var look = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!look) AssetDatabase.CreateAsset(look = new Material(Shader.Find("HDRP/Unlit")), path);
+        look.SetColor("_UnlitColor", Color.black);
+        look.SetTexture("_EmissiveColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/matchflame_d.png"));
+        look.SetFloat("_UseEmissiveIntensity", 0);
+        look.SetColor("_EmissiveColor", new Color(1, 0.92f, 0.85f) * 4);
+        look.SetFloat("_EmissiveExposureWeight", 0); // the same to an eye used to the sun and to the night, or it is a white ball in the dark
+        look.SetFloat("_SurfaceType", 1);
+        look.SetFloat("_BlendMode", 1);
+        look.SetFloat("_DoubleSidedEnable", 1);
+        look.SetFloat("_EnableFogOnTransparent", 0);
+        HDMaterial.ValidateMaterial(look);
+        var sheet = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/World/camp_matchflame.asset");
+        if (!sheet)
+        {
+            sheet = new Mesh { vertices = new Vector3[] { new(-0.5f, 0), new(0.5f, 0), new(-0.5f, 1), new(0.5f, 1) }, uv = new Vector2[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) }, triangles = new[] { 0, 2, 1, 1, 2, 3 } };
+            sheet.RecalculateBounds();
+            AssetDatabase.CreateAsset(sheet, "Assets/World/camp_matchflame.asset");
+        }
+        var flame = new GameObject("Match flame", typeof(MeshFilter), typeof(MeshRenderer));
+        flame.transform.SetParent(matches.match, false);
+        flame.GetComponent<MeshFilter>().sharedMesh = sheet;
+        var shown = flame.GetComponent<MeshRenderer>();
+        (shown.sharedMaterial, shown.shadowCastingMode) = (look, ShadowCastingMode.Off);
+        matches.flame = flame.transform;
+        matches.glow = CampBuilder.CookLight(flame.transform);
+        matches.glow.name = "Match light";
+        matches.glow.transform.localPosition = new Vector3(0, 0.6f, 0);
+        matches.glow.enabled = true;
+        flame.SetActive(false);
+    }
+
     public static void Add(GameObject player, Terrain ground)
     {
         var camp = CampBuilder.camp = GameObject.Find("Camp").transform;
@@ -118,6 +168,8 @@ public static class CampLifeBuilder
         flask.steam = CampBuilder.Particles("Cup steam", camp, 1.5f, 0.3f, 0.025f, 0.13f, 0.015f);
         flask.flask.gameObject.SetActive(false);
         flask.cup.gameObject.SetActive(false);
+
+        Matchbox(player, camp);
 
         pouch.cloth = Of(camp, Bare("cloth"));
         pouch.cloth.gameObject.SetActive(false);

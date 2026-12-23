@@ -13,6 +13,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    ApplyDoubleSidedFlipOrMirror(input, _DoubleSidedConstants.xyz); // LitSurface turned only its own copy: where a sheet shows its back, the rock was lit from within, navy at dusk
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]);
     float away = distance(p, _WorldSpaceCameraPos);
     float3 sx = ddx(posInput.positionWS), sy = ddy(posInput.positionWS), lie = normalize(cross(sy, sx) + n * 1e-9); // the triangle itself
@@ -24,7 +25,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     // Brightness as on the terrain's layers.
     Look k = (Look)0;
-    UNITY_BRANCH if (away < 380) // farther off only Crag is left
+    UNITY_BRANCH if (away < 150) // farther off only Crag is left
     {
         k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie);
         Look b = Wall(_CliffD, _CliffN, _CliffM, 5, level, seat, sx, sy, lie);
@@ -32,7 +33,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // The beds show on what stands, not on top of a ledge.
         k = Mix(k, b, smoothstep(0.9, 0.65, lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
     }
-    UNITY_BRANCH if (away > 25) k = Afar(k, Crag(p, sx, sy, lie, Broken(wide, near)), 0.25 * SAMPLE_TEXTURE2D_LOD(_RockD, STONE_SAMPLER, 0.5, 12).rgb + 0.8 * SAMPLE_TEXTURE2D_LOD(_CliffD, STONE_SAMPLER, 0.5, 12).rgb, away);
+    UNITY_BRANCH if (away > 8) k = Afar(k, Crag(p, sx, sy, lie, Broken(p, wide, near), away), 0.25 * SAMPLE_TEXTURE2D_LOD(_RockD, STONE_SAMPLER, 0.5, 12).rgb + 0.8 * SAMPLE_TEXTURE2D_LOD(_CliffD, STONE_SAMPLER, 0.5, 12).rgb, away, 8);
     k.colour = lerp(Grey(k.colour).xxx, k.colour, 0.45) * tint;
     // The scan's white crusts, brightened with the rest, stood on dark stone like flakes of paint.
     float home = input.color.b * step(0.01, input.color.r); // the practice cliff
@@ -64,9 +65,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     k.colour *= lerp(1, clamp(own, lerp(0.45, 0.75, home), lerp(1.5, 1.2, home)), sharp * 0.6);
     // Corners hold dirt, edges are worn bright.
     k.colour *= lerp(lerp(0.62, 0.8, home), lerp(1.2, 1.1, home), saturate(lerp(edge, 0.62, far * 0.8) + (k.mask.b - 0.5) * 0.3));
+    // Earth gathers in the hollows on top of the practice cliff.
+    float hollow = home * smoothstep(0.62, 0.4, edge + (k.mask.b - 0.5) * 0.5 + (near.r - 0.5) * 0.4) * smoothstep(0.5, 0.8, n.y);
+    k.colour = lerp(k.colour, float3(0.052, 0.041, 0.028) * (0.5 + k.mask.b), 0.8 * hollow);
     float3 rough = normalize(lerp(lerp(n, surfaceData.normalWS, sharp * 0.85), whole, far * 0.7));
     float3 facing = normalize(rough - (k.slope - rough * dot(rough, k.slope)) * 1.2);
-    Grow(k, 0.35, facing, n, p, near, open);
+    Grow(k, 0.35 + 0.6 * hollow, facing, n, p, near, open);
 
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
     float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + Crumbs(_RockM, q) * 0.35 - k.mask.b * 0.1) * step(0.01, snow);

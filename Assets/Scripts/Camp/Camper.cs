@@ -49,6 +49,8 @@ public class Camper : MonoBehaviour
     public HotStone stone { get; private set; }
     /// How the left and the right hand hold things right now; null for an empty hand.
     public readonly HandHold[] Held = new HandHold[2];
+    /// How they hold the book, sheet or prints that fill them (Walker.HandsFull).
+    public readonly HandHold[] Reading = new HandHold[2];
     public CookingSim Cooking { get; private set; }
     public bool Seated => seat;
     public bool HasLog => log;
@@ -66,7 +68,9 @@ public class Camper : MonoBehaviour
     Flask flask;
     readonly RaycastHit[] hits = new RaycastHit[8];
     Transform eye, log, stick, fish, bones, stickEnd;
-    HandHold onLog, onStick;
+    HandHold onLog, underLog, onStick;
+    float empty = 1; // seconds since the hands held something
+    float given;     // while they still guide the log towards the fire
     Walker walker;
     Angler angler;
     CharacterController body;
@@ -153,17 +157,18 @@ public class Camper : MonoBehaviour
     {
         Settle(dt, leave);
         Bend(dt);
+        empty = Held[0] != null || Held[1] != null ? 0 : empty + dt;
         Held[0] = Held[1] = null;
 
         // With the rod put away the fight would stand still, and a fish in the hands be gone: until it is over nothing in camp is seen, taken up or opened.
         bool fights = HandsFree && angler && angler.Engaged;
         if (fights) turn = tab = thermos = false;
         var spot = walker.HandsFull || fights || Rower.Under ? null : Looked(); // from the boat nothing ashore is taken up: it could not be put down again there
-        bool rod = HandsFree && !walker.HandsFull;
+        bool rod = HandsFree && !walker.HandsFull && empty > 0.3f; // they let go and sink first
         foreach (var c in chores) rod &= fights || !c.Wants(spot);
         // Laid down on its rest the rod stays there and goes on fishing, whatever the hands do meanwhile.
         if (angler) { angler.Elsewhere = !rod; if (angler.enabled != (rod || angler.Laid)) angler.enabled = rod || angler.Laid; }
-        if (walker.HandsFull) { if (pouch) pouch.Fly(dt); return; } // bait just thrown falls on
+        if (walker.HandsFull) { (Held[0], Held[1]) = (Reading[0], Reading[1]); if (pouch) pouch.Fly(dt); return; } // bait just thrown falls on
 
         // Whoever has something in the hands answers; with free hands, the first that has an offer.
         var chore = Busy;
@@ -177,6 +182,7 @@ public class Camper : MonoBehaviour
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
         if (log) Carry(dt);
+        else if (given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
         if (Cooking != null) Roast(dt, turn, push);
         else if (heldShown) { fire.Rake(null, 0, dt); Shader.SetGlobalVector(HeldId, Vector4.zero); heldShown = false; }
         else Hiss(0);
@@ -223,13 +229,13 @@ public class Camper : MonoBehaviour
         }
         else if (log)
         {
-            if (kind == CampSpot.Kind.Fire) { if (fire.Feed(log)) log = null; }
+            if (kind == CampSpot.Kind.Fire) { if (fire.Feed(log)) (log, given) = (null, 0.2f); }
             else PutBack();
         }
         else if (kind == CampSpot.Kind.Fire && !fire.Sim.Lit)
         {
             if (fire.Sim.Kindling < 0.5f && pouch && pouch.Spend(Food.Twigs)) fire.Sim.Lay();
-            fire.Light();
+            if (fire.Sim.Logs.Count > 0 && TryGetComponent(out Matches matches)) matches.Light(); else fire.Light();
         }
         else if (kind == CampSpot.Kind.Fire && bag.Count > 0) TakeStick(bag.Dequeue());
         else if (kind == CampSpot.Kind.Wood && Pile()) TakeLog(Pile());
@@ -255,7 +261,9 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
-        onLog = new HandHold(log, Vector3.zero, Vector3.back, Vector3.down, 0.07f);
+        // Taken from above by the right hand, near its end; the left one comes under the other.
+        onLog = new HandHold(log, new Vector3(0, 0, 0.1f), Vector3.back, new Vector3(0.55f, 0.83f, 0), 0.062f);
+        underLog = new HandHold(log, new Vector3(0, -0.058f, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
         (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
         TookLog?.Invoke();
     }
@@ -271,10 +279,11 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
-        Held[1] = onLog;
-        float t = Mathf.SmoothStep(0, 1, holdAge / 0.45f);
-        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.16f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.5f), t);
-        log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(8, 68, 20), t);
+        float t = Mathf.SmoothStep(0, 1, holdAge / 0.6f);
+        underLog.Closed = Mathf.InverseLerp(0.3f, 0.85f, holdAge);
+        (Held[0], Held[1]) = (holdAge > 0.3f ? underLog : null, onLog);
+        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.03f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.46f), t);
+        log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(6, 80, 12), t);
     }
 
     // --- roasting

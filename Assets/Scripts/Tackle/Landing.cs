@@ -54,10 +54,18 @@ public partial class Angler
             var (at, lie) = Armful();
             var off = Quaternion.Inverse(body.rotation) * (hold - body.position);
             var turn = Quaternion.Slerp(lainFrom, lie, c);
+            if (!TailFirst)
+            {
+                // Taken off the line it is swung over by its axis, as the hand holds it, and rolled into the grip meanwhile.
+                Vector3 hung = lainFrom * Vector3.forward, way = Vector3.Slerp(hung, lie * Vector3.forward, c);
+                float roll = Vector3.SignedAngle(Swung(hung, lie) * Vector3.up, lainFrom * Vector3.up, hung);
+                turn = Quaternion.AngleAxis(roll * (1 - Mathf.SmoothStep(0, 1, c * 1.6f)), way) * Swung(way, lie);
+            }
+            float taking = Mathf.Sin(Mathf.PI * Mathf.Min(1, Mathf.InverseLerp(Taken, 1, lift) * 1.8f)); // the hands give under its weight before they lift it
             // By the tail alone its head hangs, until the other hand is under it: so it also leaves the net, the head last.
             if (TailFirst) turn = Quaternion.AngleAxis(38 * Mathf.Sin(Mathf.PI * Mathf.Pow(c, 0.6f)), Vector3.Cross(turn * Vector3.forward, Vector3.down)) * turn;
             body.rotation = turn;
-            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off, turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
+            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off + Vector3.down * ((0.006f + 0.016f * Load) * taking * taking), turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
         }
         else if (netted)
         {

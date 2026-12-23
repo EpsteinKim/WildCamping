@@ -76,6 +76,7 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
+        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.15f : Color.black; // by eye: at 1 the hand burnt white
         beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
@@ -204,7 +205,8 @@ public class Lantern : Chore
             roll = Mathf.Clamp(roll + rollSpeed * h, -35, 35);
         }
         var hang = Quaternion.Euler(swing, 20, roll);
-        if (reach >= 1) grip.Hold(dt, new Vector3(-0.3f, -0.23f, 0.38f) + hang * Vector3.down * top, hang, 0.8f);
+        // Held out so far that one sees it hang from the hand, its flame at the lower edge of the view.
+        if (reach >= 1) grip.Hold(dt, new Vector3(-0.32f, -0.2f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
     }
 }

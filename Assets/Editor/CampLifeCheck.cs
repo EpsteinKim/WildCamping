@@ -57,45 +57,90 @@ public static class CampLifeCheck
     /// Every chore that shows the hands, in one run on the world Prepare made.
     public static void Handwork()
     {
-        foreach (var chore in new Action[] { Chop, Tea, Cooking })
+        foreach (var chore in new Action[] { Chop, Fire, Lamp, Tea, Cooking })
             try { chore(); } catch (Exception e) { Debug.LogError($"Exception: LIFE {chore.Method.Name}: {e}"); }
         Debug.Log("HANDWORK SEEN");
+    }
+
+    static readonly System.Collections.Generic.List<Texture2D> panels = new();
+    static float every = 1 / 15f;
+    static void Film(float seconds, bool use = false, bool hold = false, bool tab = false, bool thermos = false, float walk = 0)
+    {
+        for (float t = 0; t < seconds - 1e-3f; t += every)
+        {
+            Stand(player.transform.position + player.transform.forward * (walk * every), eye.position + eye.forward * 9 + player.transform.forward * (walk * every));
+            Play(every - 1e-3f, use, hold, 0, false, tab, thermos);
+            (use, tab, thermos) = (false, false, false);
+            cam.fieldOfView = Settings.Now.fieldOfView;
+            BodyCheck.Render(cam, panels.Count == 0 ? 30 : 4);
+            RenderTexture.active = rt;
+            var small = RenderTexture.GetTemporary(480, 270, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(rt, small);
+            var panel = new Texture2D(480, 270, TextureFormat.RGB24, false);
+            RenderTexture.active = small;
+            panel.ReadPixels(new Rect(0, 0, 480, 270), 0, 0);
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(small);
+            panels.Add(panel);
+        }
+    }
+    static void Sheet(string name)
+    {
+        int rows = (panels.Count + 7) / 8;
+        var all = new Texture2D(480 * 8, 270 * rows, TextureFormat.RGB24, false);
+        for (int i = 0; i < panels.Count; i++) { all.SetPixels32(i % 8 * 480, (rows - 1 - i / 8) * 270, 480, 270, panels[i].GetPixels32()); Object.DestroyImmediate(panels[i]); }
+        File.WriteAllBytes($"Logs/camplife/strip-{name}.jpg", all.EncodeToJPG(88));
+        Object.DestroyImmediate(all);
+        panels.Clear();
+    }
+
+    /// The fire lit with a match, by day and by night: strips, and four pictures at full size.
+    public static void Match()
+    {
+        foreach (var hour in new[] { 15f, 22 })
+        {
+            void Begin()
+            {
+                Open();
+                fire.Feed(Object.Instantiate(fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+                player.GetComponent<Pouch>().Put(Food.Twigs);
+                Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+                Hour(hour);
+                Play(1.5f);
+            }
+            Begin(); every = 0.1f; Film(4.8f, use: true); every = 1 / 15f; Sheet($"match-{hour}");
+            Begin(); float lens = Settings.Now.fieldOfView;
+            Play(0.95f, use: true); Shot($"match-{hour}-before", 20, lens); Play(0.32f); Shot($"match-{hour}-struck", 20, lens); Play(0.33f); Shot($"match-{hour}-over", 20, lens); Play(1); Shot($"match-{hour}-under", 20, lens); Play(3); Shot($"match-{hour}-caught", 20, lens);
+            if (hour > 15) continue;
+            // In rain; broken off by a second press, and by walking off.
+            var dry = Weather.Now;
+            Begin(); Weather.Now.Rain = 0.5f; every = 0.1f; Film(3.6f, use: true); Sheet("match-rain");
+            Begin(); Weather.Now = dry; Film(1.6f, use: true); Film(0.8f, use: true); Film(1.6f, use: true); Play(0.1f, leave: true); Film(0.8f); every = 1 / 15f; Sheet("match-broken");
+        }
+        Debug.Log("LIFE DONE");
+    }
+
+    /// The light of an hour on scene and hands, and the eye used to it.
+    static void Hour(float hour)
+    {
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        if (Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile.TryGet(out UnityEngine.Rendering.HighDefinition.Exposure exposure)) exposure.adaptationMode.Override(UnityEngine.Rendering.HighDefinition.AdaptationMode.Fixed);
+        HandsCheck.Settle(cam, player);
+    }
+
+    internal static void Chopped()
+    {
+        Open();
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
+        Play(0.1f); Film(0.8f, use: true); Look(top + Vector3.up * 0.34f); Play(1.1f); Film(0.8f, hold: true); Film(0.4f); Shot("chop-hit", 20, Settings.Now.fieldOfView); Film(1);
+        Sheet("chop");
     }
 
     /// The hands at camp in motion, a picture every 0.07 s, eight in a row: the lantern taken and carried, the pouch, a fish on the stick, tea, splitting wood, picking.
     public static void Strips()
     {
-        var panels = new System.Collections.Generic.List<Texture2D>();
-        void Film(float seconds, bool use = false, bool hold = false, bool tab = false, bool thermos = false, float walk = 0)
-        {
-            for (float t = 0; t < seconds - 1e-3f; t += 1 / 15f)
-            {
-                Stand(player.transform.position + player.transform.forward * (walk / 15), eye.position + eye.forward * 9 + player.transform.forward * (walk / 15));
-                Play(1 / 15f - 1e-3f, use, hold, 0, false, tab, thermos);
-                (use, tab, thermos) = (false, false, false);
-                cam.fieldOfView = Settings.Now.fieldOfView;
-                BodyCheck.Render(cam, panels.Count == 0 ? 30 : 4);
-                RenderTexture.active = rt;
-                var small = RenderTexture.GetTemporary(480, 270, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-                Graphics.Blit(rt, small);
-                var panel = new Texture2D(480, 270, TextureFormat.RGB24, false);
-                RenderTexture.active = small;
-                panel.ReadPixels(new Rect(0, 0, 480, 270), 0, 0);
-                RenderTexture.active = null;
-                RenderTexture.ReleaseTemporary(small);
-                panels.Add(panel);
-            }
-        }
-        void Sheet(string name)
-        {
-            int rows = (panels.Count + 7) / 8;
-            var all = new Texture2D(480 * 8, 270 * rows, TextureFormat.RGB24, false);
-            for (int i = 0; i < panels.Count; i++) { all.SetPixels32(i % 8 * 480, (rows - 1 - i / 8) * 270, 480, 270, panels[i].GetPixels32()); Object.DestroyImmediate(panels[i]); }
-            File.WriteAllBytes($"Logs/camplife/strip-{name}.jpg", all.EncodeToJPG(88));
-            Object.DestroyImmediate(all);
-            panels.Clear();
-        }
-
         Open();
         var stand = GameObject.Find("camp_lantern").transform.position;
         Stand(stand + new Vector3(-0.9f, 0, -0.6f), stand + Vector3.up * 0.15f);
@@ -131,12 +176,7 @@ public static class CampLifeCheck
         Film(4, thermos: true); Film(1.4f, hold: true);
         Sheet("tea");
 
-        Open();
-        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
-        var top = new Vector3(block.center.x, block.max.y, block.center.z);
-        Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
-        Play(0.1f); Film(0.8f, use: true); Look(top + Vector3.up * 0.34f); Play(0.5f); Film(0.8f, hold: true); Film(1);
-        Sheet("chop");
+        Chopped();
 
         Open();
         foreach (var food in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs })
@@ -150,6 +190,13 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    /// The drinks and the bowl at a chosen hour: tea poured and drunk, the stew ladled, at noon and in the low sun. Pictures to Logs/camplife.
+    public static void TeaNoon() { at = 12; Tea(); }
+    public static void TeaLow() { at = 18.6; Tea(); }
+    public static void CookingNoon() { at = 12; Cooking(); }
+    public static void CookingLow() { at = 18.6; Cooking(); }
+    static double at = -1;
+
     internal static void Open()
     {
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
@@ -160,6 +207,7 @@ public static class CampLifeCheck
         cam = Camera.main;
         eye = cam.transform;
         camper = player.GetComponent<Camper>();
+        if (!player.GetComponent<Matches>()) CampLifeBuilder.Matchbox(player, GameObject.Find("Camp").transform); // a scene from before 2026-12-24
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();
         pot = Object.FindAnyObjectByType<Pot>();
@@ -174,6 +222,8 @@ public static class CampLifeCheck
         hands = player.GetComponent<Hands>();
         hands.Setup();
         all = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include);
+        if (at > 0) Object.FindAnyObjectByType<Day>().Show(24 + at);
+        if (player.GetComponent<Kettle>() is { bowl: { } bowl }) foreach (var r in bowl.GetComponentsInChildren<Renderer>(true)) if (r.sharedMaterial && r.sharedMaterial.name.Contains("bowl")) CampBuilder.Matt(r.sharedMaterial, 0.3f); // the world may be older
         Directory.CreateDirectory("Logs/camplife");
         rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
@@ -283,7 +333,7 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
-    static Vector3 Nearest(Food food)
+    internal static Vector3 Nearest(Food food)
     {
         var forage = player.GetComponent<Forage>();
         for (int ring = 1; ring < 12; ring++)
@@ -379,6 +429,32 @@ public static class CampLifeCheck
         Play(1); for (int i = 0; i < 2; i++) { Play(0.1f, hold: true); Play(1.8f); }
         Debug.Log($"LIFE warmth {Warmth.Level:0.00}");
         Debug.Log("LIFE DONE");
+    }
+
+    /// A log taken, put on, and the fire lit.
+    internal static void Fire()
+    {
+        Open();
+        var pile = GameObject.Find("Woodpile").transform.position;
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f);
+        Play(0.1f); Play(0.35f, use: true); Shot("fire-log", 20); Play(0.6f);
+        Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.5f); Play(0.5f); Shot("fire-carried", 20);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+        Play(0.2f); Play(0.35f, use: true); Shot("fire-laid", 20); Play(1.5f);
+        Play(0.6f, use: true); Shot("fire-lit", 20);
+    }
+
+    internal static void Lamp()
+    {
+        Open();
+        var stand = GameObject.Find("camp_lantern").transform.position;
+        Stand(stand + new Vector3(-0.9f, 0, -0.6f), stand + Vector3.up * 0.15f);
+        Play(0.1f); Play(0.55f, use: true); Shot("lamp-taken", 20); Play(1.2f);
+        Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.5f); Play(0.6f); Shot("lamp-carried", 20, Settings.Now.fieldOfView);
+        Hour(22); Play(0.3f); Shot("lamp-night", 20, Settings.Now.fieldOfView);
+        var lit = Bounce.Lamp; Bounce.Lamp = Color.black; player.GetComponent<Bounce>().Refresh(); Shot("lamp-night-before", 20, Settings.Now.fieldOfView); Bounce.Lamp = lit; player.GetComponent<Bounce>().Refresh();
+        Look(eye.position + player.transform.forward * 2 - Vector3.up * 1.6f); Play(0.6f); Shot("lamp-down", 20, Settings.Now.fieldOfView);
     }
 
     public static void Chop()

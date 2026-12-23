@@ -317,7 +317,8 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     made['crank'] = join('crank', p); made['crank']['at'] = [0, AY * .001, CZ * .001]
     p = [lathe('knob', [(-40.2, 3), (-40.2, 5.4), (-41, 6.6), (-43, 7.7), (-47, 9.2), (-52, 10.3), (-56, 10.5), (-60.5, 9.9), (-64, 8.6), (-65.2, 7.8), (-65.2, 0)], knob, 56, 0), lathe('cap', [(-64.6, 7.7), (-65.6, 7.7), (-66.7, 6.6), (-67.2, 4), (-67.3, 0)], lip, 40, 0), lathe('band', [(-40.0, 3), (-40.0, 5.7), (-40.7, 6.5), (-41.6, 6.9), (-41.6, 3)], lip, 40, 0)]
     made['knob'] = join('knob', p, (-54, 0, 0)); made['knob']['at'] = [-.054, -.052, 0]
-    return made, {'crank': 'reel', 'knob': 'crank', 'bail': 'rotor'}, {'roller': ('bail', roller), 'foot': ('', [0, -.0155, .155]), 'hold': ('', [0, 0, .152])}
+    return made, {'crank': 'reel', 'knob': 'crank', 'bail': 'rotor'}, {'roller': ('bail', roller), 'wound': ('rotor', [.0201, .007, .022]),  # where the line leaves the spool: behind the roller as the rotor turns, touching the winding
+         'foot': ('', [0, -.0155, .155]), 'hold': ('', [0, 0, .152])}
 
 # ---------------------------------------------------------------- the fly reel, 80 mm, at the very butt
 def flyreel(frame, spool, z=5):
@@ -347,7 +348,8 @@ def flyreel(frame, spool, z=5):
     made['crank'] = join('crank', p); made['crank']['at'] = [0, C0[1] * .001, C0[2] * .001]
     p = [lathe('handle', [(-15.8, 1), (-15.8, 3.6), (-16.4, 4.2), (-19, 4.4), (-24, 3.7), (-29, 4.1), (-32, 4.9), (-33, 4.5), (-33.4, 3.4), (-33.4, 0)], 'wood', 32, 0), lathe('end', [(-33.2, 1.9), (-33.8, 1.9), (-34, 1.5), (-34, 0)], 'steel', 20, 0)]
     made['knob'] = join('knob', p, (-24.6, 0, 0)); made['knob']['at'] = [-.0246, -.0295, 0]
-    return made, {'crank': '', 'knob': 'crank'}, {'roller': ('', [0, -.0375, .0405]), 'foot': ('', [0, -.0155, .005]), 'hold': ('', [0, 0, .152])}
+    return made, {'crank': '', 'knob': 'crank'}, {'wound': ('', [0, -.0915, .0085]), 'roller': ('', [0, -.0871, .05]),  # off the bottom of the winding, straight for the first guide
+         'foot': ('', [0, -.0155, .005]), 'hold': ('', [0, 0, .152])}
 
 # ---------------------------------------------------------------- blank, guides and their whippings
 def taper(way):

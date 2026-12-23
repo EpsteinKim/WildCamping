@@ -7,7 +7,7 @@ public class RodModel : MonoBehaviour
 {
     /// Where the tip ring and the first bending place are, metres along z; `radii` is the blank's radius at each bone.
     public float length, free;
-    public Transform hold, foot, crank, knob, rotor, bail, spool, roller, keeper;
+    public Transform hold, foot, crank, knob, rotor, bail, spool, wound, roller, keeper;
     /// The other hand's place on the grip, the butt's end, and the underside of the blank where a rod rest takes it.
     public Transform left, tail, fork;
     /// The middle of every ring from the reel out; the last is the tip ring. The line goes through them.
@@ -51,6 +51,14 @@ public class RodModel : MonoBehaviour
         }
         turn = Quaternion.LookRotation(ahead, up);
         return p;
+    }
+
+    /// The line's way in the world, from the winding on the spool over the roller and through every ring to the tip: `guides.Length + 2` points. Call it after Lay.
+    public int Thread(Vector3[] into)
+    {
+        (into[0], into[1]) = (wound.position, roller.position);
+        for (int i = 0; i < guides.Length; i++) into[i + 2] = guides[i].position;
+        return guides.Length + 2;
     }
 
     /// Bends the rod. `at` gives where the blank's middle at z metres lies, in the rod's own space, for z from 0 to `length`; up to `free` it should stay (0, 0, z).

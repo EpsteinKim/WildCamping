@@ -36,7 +36,9 @@ public static class RodCheck
         var line = go.GetComponent<LineRenderer>();
         var out_ = cam.transform.position + Quaternion.Euler(0, cam.transform.eulerAngles.y, 0) * new Vector3(0, 0, 9);
         out_.y = 0;
-        var points = new[] { rod.roller.position }.Concat(rod.guides.Select(g => g.position)).Concat(Enumerable.Range(1, 30).Select(i => Vector3.Lerp(rod.guides[^1].position, out_, i / 30f) + Vector3.down * (0.5f * Mathf.Sin(Mathf.PI * i / 30f)))).ToArray();
+        var way = new Vector3[rod.guides.Length + 2];
+        rod.Thread(way);
+        var points = way.Concat(Enumerable.Range(1, 30).Select(i => Vector3.Lerp(rod.guides[^1].position, out_, i / 30f) + Vector3.down * (0.5f * Mathf.Sin(Mathf.PI * i / 30f)))).ToArray();
         (line.sharedMaterial, line.widthMultiplier, line.positionCount, line.shadowCastingMode) = (cam.GetComponentInParent<Angler>().lineSkin, 0.0012f, points.Length, UnityEngine.Rendering.ShadowCastingMode.Off);
         line.SetPositions(points);
         return go;
@@ -63,7 +65,7 @@ public static class RodCheck
         rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(_ => steel).ToArray();
         var line = Line(rod);
         Aim(rod.name + "_laid", cam.transform.position, rod.transform.TransformPoint(0, 0, 0.5f), 50);
-        if (rod.name == "rod_float") { Far(rod, true); Aim(rod.name + "_far", cam.transform.position - way * 2.5f, rod.transform.TransformPoint(0, 0, 0.9f), 50); }
+        if (rod.name == "rod_float") { Far(rod, true); Aim(rod.name + "_far", butt - way * 4.7f + Vector3.up * 1.65f, rod.transform.TransformPoint(0, 0, 1.4f), 60); }
         Object.DestroyImmediate(line); Object.DestroyImmediate(rest);
     }
     /// Every skin would be drawn at once here, near and far (BodyCheck.Render).
@@ -73,8 +75,20 @@ public static class RodCheck
     public static void Close() => Run(rod =>
     {
         Bend(rod, 0.1f);
+        var line = Line(rod);
         var at = rod.foot.position + rod.transform.TransformVector(new Vector3(0, -0.045f, 0.03f));
         Aim(rod.name + "_close", at + cam.transform.TransformDirection(new Vector3(-0.3f, 0.22f, -0.16f)), at, 32);
+        Object.DestroyImmediate(line);
+    });
+    /// Where the line leaves the reel, from the side away from the crank, and where it leaves the tip.
+    public static void Ends() => Run(rod =>
+    {
+        Bend(rod, 0.35f);
+        var line = Line(rod);
+        Vector3 at = rod.wound.position, tip = rod.guides[^1].position;
+        Aim(rod.name + "_wound", at + rod.transform.TransformDirection(rod.name == "rod_fly" ? new Vector3(0.12f, -0.16f, 0.2f) : new Vector3(0.24f, 0.02f, 0.12f)), at, 22);
+        if (rod.name != "rod_lure") Aim(rod.name + "_tip", tip + cam.transform.TransformDirection(new Vector3(-0.2f, 0.02f, -0.12f)), tip, 16);
+        Object.DestroyImmediate(line);
     });
     public static void Rings() => Run(rod =>
     {

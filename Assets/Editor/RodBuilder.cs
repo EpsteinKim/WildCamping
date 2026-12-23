@@ -51,51 +51,53 @@ public static class RodBuilder
 
         var made = new Dictionary<string, Transform> { [""] = root.transform };
         var near = new List<Renderer>(); var far = new List<Renderer>();
-        var skins = new List<Renderer>(); var farSkins = new List<Renderer>();
+        var skins = new List<Renderer>(); var farSkins = new List<Renderer>(); var shadows = new List<Renderer>();
         Material[] Dressed(Renderer r) => r.sharedMaterials.Select(m => looks[m.name]).ToArray();
         foreach (var p in plan.parts.OrderBy(p => Depth(p)))
         {
             var t = made[p.name] = New(p.name, made[p.parent], p.at);
             if (!p.mesh) continue;
             var from = model.Find(p.name);
-            var mesh = from.GetComponent<MeshFilter>().sharedMesh;
             if (p.name is "blank" or "guides")
             {
-                foreach (string name in new[] { p.name, p.name + "_far" })
+                foreach (string name in p.name == "blank" ? new[] { "blank", "blank_far", "blank_shadow_far" } : new[] { "guides", "guides_far" })
                 {
-                    var source = model.Find(name);
+                    bool shadow = name == "blank_shadow_far";
+                    var source = model.Find(shadow ? "blank_far" : name);
                     var skin = (name == p.name ? t : New(name, t, default)).gameObject.AddComponent<SkinnedMeshRenderer>();
-                    skin.sharedMesh = Skinned(source.GetComponent<MeshFilter>().sharedMesh, plan, $"{Art}rod_{way}_{name}.asset", rod.places);
+                    skin.sharedMesh = Skinned(source.GetComponent<MeshFilter>().sharedMesh, plan, $"{Art}rod_{way}_{source.name}.asset", rod.places);
                     (skin.bones, skin.rootBone, skin.sharedMaterials) = (p.name == "blank" ? rod.fat : rod.bones, root.transform, Dressed(source.GetComponent<Renderer>()));
                     skin.localBounds = new Bounds(new Vector3(0, 0, plan.length / 2), Vector3.one * plan.length * 1.6f);
                     (skin.quality, skin.updateWhenOffscreen) = (SkinQuality.Bone4, false);
-                    if (p.name == "guides") skin.shadowCastingMode = ShadowCastingMode.Off; // wires of half a millimetre
-                    (name == p.name ? skins : farSkins).Add(skin);
+                    // Near, a light copy casts the shadow; the guides, wires of half a millimetre, cast none.
+                    skin.shadowCastingMode = shadow ? ShadowCastingMode.ShadowsOnly : name == "blank_far" ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                    (shadow ? shadows : name == p.name ? skins : farSkins).Add(skin);
                 }
                 continue;
             }
-            Renderer Draw(Transform on, Transform source)
+            Renderer Draw(Transform on, Transform source, ShadowCastingMode shadow)
             {
                 on.gameObject.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
                 var r = on.gameObject.AddComponent<MeshRenderer>();
-                r.sharedMaterials = Dressed(source.GetComponent<Renderer>());
+                (r.sharedMaterials, r.shadowCastingMode) = (Dressed(source.GetComponent<Renderer>()), shadow);
                 return r;
             }
-            near.Add(Draw(t, from));
-            var less = Draw(New(p.name + "_far", t, default), model.Find(p.name + "_far"));
-            less.shadowCastingMode = ShadowCastingMode.Off;
-            far.Add(less);
+            var light = model.Find(p.name + "_far");
+            near.Add(Draw(t, from, ShadowCastingMode.Off));
+            far.Add(Draw(New(p.name + "_far", t, default), light, ShadowCastingMode.On));
+            shadows.Add(Draw(New(p.name + "_shadow_far", t, default), light, ShadowCastingMode.ShadowsOnly));
         }
         int Depth(Part p) => p.parent == "" ? 0 : 1 + Depth(plan.parts.First(q => q.name == p.parent));
         Transform At(string name) => made.GetValueOrDefault(name);
         (rod.hold, rod.foot, rod.crank, rod.knob, rod.rotor, rod.bail, rod.spool, rod.roller, rod.keeper) = (At("hold"), At("foot"), At("crank"), At("knob"), At("rotor"), At("bail"), At("spool") ?? At("crank"), At("roller"), At("keeper"));
         (rod.left, rod.tail, rod.fork) = (At("left"), At("tail"), At("fork"));
+        rod.wound = At("wound");
 
         // A rod in its rest some steps away needs neither screws nor knurls.
         var lod = root.AddComponent<LODGroup>();
         lod.SetLODs(new[] { new LOD(0.16f, near.ToArray()), new LOD(0.004f, far.ToArray()) });
         lod.RecalculateBounds(); // by the grip and the reel; the blank goes with them
-        lod.SetLODs(new[] { new LOD(0.16f, near.Concat(skins).ToArray()), new LOD(0.004f, far.Concat(farSkins).ToArray()) });
+        lod.SetLODs(new[] { new LOD(0.16f, near.Concat(skins).Concat(shadows).ToArray()), new LOD(0.004f, far.Concat(farSkins).ToArray()) });
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Art}rod_{way}.prefab").GetComponent<RodModel>();
         int Count(List<Renderer> stiff, List<Renderer> bent) => (stiff.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length) + bent.Sum(r => ((SkinnedMeshRenderer)r).sharedMesh.triangles.Length)) / 3;
         Debug.Log($"ROD {way}: {Count(near, skins)} triangles near, {Count(far, farSkins)} far");

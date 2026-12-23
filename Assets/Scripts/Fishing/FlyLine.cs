@@ -93,8 +93,9 @@ public class FlyLine
         {
             ahead += Step;
             since += Step;
-            // Stopped high for the loop, then lowered after it.
-            float rest = Back ? -72 : !Casting ? 0 : since < 0.75f ? -14 : 5;
+            // As filmed (Tools/handoff/reference-rods.md, angles from level forward): the back stroke stops near 112 degrees and drifts on to
+            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it.
+            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -114) : !Casting ? 0 : since < 0.75f ? -14 : 5;
             Stroke(rest);
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
@@ -106,22 +107,22 @@ public class FlyLine
         Show(1 - (float)(ahead / Step));
     }
 
-    // The stroke: the hand speeds up all the way through it and stops short, as a caster's does (u^4 (5 - 4u): fastest three quarters through,
-    // stopped in the last quarter); the rod loads on the way and unloads into the line at the stop. Lowering after the forward stop is slow.
+    // The stroke: the hand speeds up all the way through it and stops dead, as a caster's does: u^5 (6 - 5u) covers two thirds of its angle
+    // in the last third and stops in the last sixth. The rod loads on the way and unloads into the line at the stop. Drifting and lowering after it are slow.
     float strokeFrom, strokeTo = float.NaN, strokeAt, strokeFor;
-    const float BackStroke = 0.3f, ForwardStroke = 0.26f, Lowering = 0.6f;
+    const float BackStroke = 0.35f, ForwardStroke = 0.35f, Lowering = 0.6f;
 
     void Stroke(float rest)
     {
         if (rest != strokeTo)
         {
-            bool drive = Back ? rest == -72 : Casting && rest == -14;
+            bool drive = Back ? rest == -80 : Casting && rest == -14;
             (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
-            strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 60, 0.4f, 1.3f) : Lowering;
+            strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 80, 0.5f, 1.2f) : Lowering;
             driving = drive;
         }
         strokeAt += Step;
-        float u = Mathf.Clamp01(strokeAt / strokeFor), f = driving ? u * u * u * u * (5 - 4 * u) : Mathf.SmoothStep(0, 1, u);
+        float u = Mathf.Clamp01(strokeAt / strokeFor), f = driving ? u * u * u * u * u * (6 - 5 * u) : Mathf.SmoothStep(0, 1, u);
         Swing = Mathf.Lerp(strokeFrom, strokeTo, f);
     }
     bool driving;

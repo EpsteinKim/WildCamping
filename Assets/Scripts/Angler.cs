@@ -700,6 +700,8 @@ public partial class Angler : MonoBehaviour
         // Back over the shoulder for the cast, out after the throw, and towards a pull; never quite still.
         float back = Mathf.Clamp01(-angle / 70), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
         var at = new Vector3(0.18f, -0.27f, 0.4f) + new Vector3(0.02f, 0.02f, -0.02f) * back + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
+        // The fly caster's hand goes 30 to 40 cm with the stroke, up beside the ear and back, and forward again (reference-rods.md).
+        if (Way == Tackle.Fly) at += new Vector3(0, 0.2f, -0.26f) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-10, -114, angle));
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
         var lean = Flying ? Vector3.zero : Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f);
         float Drift(float seed) => Mathf.PerlinNoise(clock * 0.45f, seed) - 0.5f;
@@ -708,9 +710,10 @@ public partial class Angler : MonoBehaviour
         at += new Vector3(0.12f, -0.75f, -0.2f) * Away + new Vector3(0.04f, -0.42f, -0.08f) * (1 - Mathf.SmoothStep(0, 1, risen));
         // With a fish on the rod goes up and out to the side, as anglers hold it to let the blank work: the line then leaves it at an angle and
         // its bend is seen across the view, not end on along the line.
-        float up = Mathf.SmoothStep(0, 1, fightHold);
-        at += new Vector3(0.06f, 0.07f, 0) * up;
-        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle - 18 * up + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * up + Drift(4) * 1.6f, -12 * up));
+        // It goes over from the right to the left and back, some five seconds a side, and lies low and level while the fish runs (reference-rods.md).
+        float up = Mathf.SmoothStep(0, 1, fightHold), side = Mathf.Sin(clock * Mathf.PI / 5) * up, low = Mathf.Clamp01(running / 0.6f) * up;
+        at += new Vector3(0.06f * side, 0.07f * (up - low), 0);
+        rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + angle - 18 * up + 30 * low + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side + Drift(4) * 1.6f, -12 * side));
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Unhooking);
         if (tucked > 0)
         {

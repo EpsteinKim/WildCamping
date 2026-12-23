@@ -29,10 +29,20 @@ public static class FoodBuilder
         if (!pot) return;
         // The stew shows the same mushroom and garlic, boiled: grey-brown and limp, wet all over.
         var boiledCap = Skin("slice_boiled", cap, 0.8f, false);
-        boiledCap.SetColor("_BaseColor", new Color(0.66f, 0.55f, 0.44f));
+        boiledCap.SetColor("_BaseColor", new Color(0.9f, 0.82f, 0.72f)); // raw; Pot.Cook darkens it as it boils
         var boiledLeaf = Skin("leaf_boiled", leaf, 0.75f, false);
         boiledLeaf.SetColor("_BaseColor", new Color(0.62f, 0.62f, 0.38f));
         pot.bits[(int)Food.Mushroom] = Bit("mushroom", Keep(Boiled(stone.slices[1]), "slice_boiled"), boiledCap, Quaternion.Euler(0, 0, 90), 1.1f);
+        // Not one cut-out four times over: a slice with its stem, half a cap, a piece of stem, a thin crooked slice.
+        Mesh middle = Keep(Boiled(stone.slices[1]), "slice_boiled"), halfCap = Keep(Boiled(Slice(2, 0.0015f, 0.0205f, -1, 0.08f, 1, 0, 24, 20)), "slice_half"),
+            stem = Keep(Boiled(Slice(1, -0.0225f, 0.002f, -1, 1, 2.2f, 0, 12, 16)), "slice_stem"), crooked = Keep(Boiled(Slice(0, float.NaN, 0.0205f, -1, 1, 0.55f, 0.0018f, 30, 30)), "slice_crooked");
+        pot.mushrooms = new[]
+        {
+            Bit("mushroom_0", middle, boiledCap, Quaternion.Euler(0, 0, 90), 1.1f, new Vector3(1, 0.55f, 1)),
+            Bit("mushroom_1", halfCap, boiledCap, Quaternion.Euler(0, 30, 90), 1.05f, new Vector3(1, 0.6f, 1)),
+            Bit("mushroom_2", stem, boiledCap, Quaternion.Euler(0, -40, 90), 0.95f),
+            Bit("mushroom_3", crooked, boiledCap, Quaternion.Euler(14, -10, 80), 0.95f, new Vector3(1, 0.6f, 1)),
+        };
         pot.bits[(int)Food.Garlic] = Bit("garlic", Keep(Boiled(stone.leaves), "leaves_boiled"), boiledLeaf, Quaternion.identity, 0.75f);
     }
 
@@ -50,9 +60,10 @@ public static class FoodBuilder
         return m;
     }
 
-    static GameObject Bit(string name, Mesh mesh, Material skin, Quaternion turn, float size)
+    static GameObject Bit(string name, Mesh mesh, Material skin, Quaternion turn, float size, Vector3? squash = null)
     {
         var root = new GameObject("stew_" + name);
+        root.transform.localScale = squash ?? Vector3.one;
         var body = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         body.transform.SetParent(root.transform, false);
         body.transform.localRotation = turn;
@@ -154,9 +165,10 @@ public static class FoodBuilder
     /// towards the back and the belly (a W), and they lie closer towards the tail. `own` is a shade of its own for the band the point lies in.
     static float Seam(float u, float v, out float own, float sharp = 1)
     {
-        // A W across the side: forward at the side line, back halfway to the back and to the belly, forward again at the edges; close together.
+        // As a fillet shows them: arcs from the side line that curve back towards the tail as they go up to the back and down to the belly, close
+        // together and uneven (not a W across it, which read as printed cloth).
         float w = Mathf.Abs(v + 0.05f);
-        float a = u * 15 + 3 * u * u + 2.4f * (1 - Mathf.Abs(1 - 2 * Mathf.Min(w, 1))) + 0.6f * Noise(u * 3, 0.5f) + 0.3f * Noise(u * 7, v * 2), row = Mathf.Floor(a);
+        float a = u * 14 + 2.5f * u * u + 2.2f * Mathf.Pow(Mathf.Min(w, 1), 1.6f) + 0.7f * Noise(u * 3, v * 0.7f) + 0.35f * Noise(u * 9, v * 3), row = Mathf.Floor(a);
         own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
         // A thin white line of fat between the bands, not an even ridge.
         // Thin, uneven, and fading out towards the belly, where the flesh is thin and the lines lie under it.
@@ -221,35 +233,72 @@ public static class FoodBuilder
         float scale = Mathf.Sqrt(FilletLong * 0.066f / (size[len] * size[tall]));
         var lo = turn.MultiplyVector(whole.bounds.min - mid) * scale; var hi = turn.MultiplyVector(whole.bounds.max - mid) * scale;
         Vector3 low = Vector3.Min(lo, hi), high = Vector3.Max(lo, hi);
-        Mesh Made(Mesh cut)
+        // The cut fish gives only its outline, its thickness along it and the skin's picture; the body is laid anew as one closed smooth sheet
+        // over that outline (Shell): cut and decimated, it had saw teeth at the belly, a loose plate by a crucian's tail, and was thin as card.
+        var frame = new Vector3[at.Length];
+        for (int i = 0; i < at.Length; i++) { var p = turn.MultiplyVector(at[i] - mid) * scale; p.y -= (low.y + high.y) / 2; p.z -= (low.z + high.z) / 2; frame[i] = p; }
+        int[] wt = whole.triangles;
+        var skins = new List<int>();
+        for (int i = 0; i < wt.Length; i += 3) if (uv[wt[i]].y >= 0.5f && uv[wt[i + 1]].y >= 0.5f && uv[wt[i + 2]].y >= 0.5f) skins.Add(i);
+        Vector2 Flat(int k) => new(frame[wt[k]].z, frame[wt[k]].y);
+        // The skin's picture where (z, y) lies, from the cut skin seen from above; outside it, from the nearest of its triangles.
+        Vector2 SkinUV(float z, float y)
         {
-            var raw = new List<Vector3>(); var cooked = new List<Vector3>(); var uvs = new List<Vector2>(cut.uv); var tris = new List<int>(cut.triangles);
-            // Every face looking out, as on an egg (its normal along the gradient of x²/a² + y²/b² + z²/c²): turned by a mirror, or closed in Blender
-            // the wrong way round, faces looked in, and one saw the other side, or the stone, through holes in a crucian's flesh.
-            var points = cut.vertices;
-            var reach = whole.bounds.extents;
-            for (int i = 0; i + 2 < tris.Count; i += 3)
+            var q = new Vector2(z, y);
+            float best = float.MinValue; Vector2 found = new(0.5f, 0.75f);
+            foreach (int i in skins)
             {
-                Vector3 a = points[tris[i]], b = points[tris[i + 1]], c = points[tris[i + 2]], off = (a + b + c) / 3 - mid;
-                var outward = new Vector3(off.x / (reach.x * reach.x), off.y / (reach.y * reach.y), off.z / (reach.z * reach.z));
-                if ((Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0) != (turn.determinant < 0)) (tris[i + 1], tris[i + 2]) = (tris[i + 2], tris[i + 1]); // a mirroring turn turns them all in again
+                Vector2 a = Flat(i), b = Flat(i + 1), c = Flat(i + 2);
+                float d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+                if (Mathf.Abs(d) < 1e-12f) continue;
+                float l1 = ((b.y - c.y) * (q.x - c.x) + (c.x - b.x) * (q.y - c.y)) / d, l2 = ((c.y - a.y) * (q.x - c.x) + (a.x - c.x) * (q.y - c.y)) / d, l3 = 1 - l1 - l2;
+                float worst = Mathf.Min(l1, Mathf.Min(l2, l3));
+                if (worst <= best) continue;
+                best = worst;
+                (l1, l2, l3) = (Mathf.Max(l1, 0), Mathf.Max(l2, 0), Mathf.Max(l3, 0));
+                float all = l1 + l2 + l3;
+                found = (uv[wt[i]] * l1 + uv[wt[i + 1]] * l2 + uv[wt[i + 2]] * l3) / all;
+                if (best >= 0) break;
             }
-            for (int i = 0; i < points.Length; i++)
-            {
-                var p = turn.MultiplyVector(points[i] - mid) * scale;
-                p.x -= high.x; p.y -= (low.y + high.y) / 2; p.z -= (low.z + high.z) / 2; // the skin at x 0
-                p.x *= 1.15f; // 1.5 cm at the back of a trout's, as a fillet is (cut off the middle line it came out a little thinner)
-                float u = Mathf.InverseLerp(low.z, high.z, p.z + (low.z + high.z) / 2), v = p.y / ((high.y - low.y) / 2), l = u * 2 - 1;
-                bool flesh = uvs[i].y < 0.5f;
-                // Cooked, the flakes part on the cut face, but not at its rim, where it meets the skin: swelling that face (as on the drawn fillet,
-                // whose rim lay at the skin) pushed it out past the skin's edge, a saw of teeth along a crucian's belly.
-                float inside = Mathf.Clamp01(Mathf.Min(1 - Mathf.Abs(v), Mathf.Min(u, 1 - u) * 3) * 4);
-                raw.Add(p);
-                cooked.Add(new Vector3(flesh ? p.x + 0.0022f * Split(u, v) * inside : p.x, p.y * 0.92f, p.z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2)));
-            }
-            return Finish(raw, cooked, uvs, tris);
+            return found;
         }
-        return Array.ConvertAll(new[] { 100, 64, 34 }, left => Keep(Made(cuts[$"fillet_{kind}_{left}"]), $"fillet_{kind}_{left}"));
+        // Outline and thickness slice by slice along the length, smoothed: the fish's own shape without the teeth of its triangles.
+        const int Slices = 28;
+        float zlo = float.MaxValue, zhi = float.MinValue;
+        foreach (var f in frame) { zlo = Mathf.Min(zlo, f.z); zhi = Mathf.Max(zhi, f.z); }
+        float[] ylo = new float[Slices + 1], yhi = new float[Slices + 1], deep = new float[Slices + 1];
+        for (int k = 0; k <= Slices; k++)
+        {
+            float zc = Mathf.Lerp(zlo, zhi, k / (float)Slices), reachZ = (zhi - zlo) / Slices * 0.9f;
+            float a0 = float.MaxValue, a1 = float.MinValue, x0 = float.MaxValue, x1 = float.MinValue;
+            foreach (var f in frame) if (Mathf.Abs(f.z - zc) < reachZ) { a0 = Mathf.Min(a0, f.y); a1 = Mathf.Max(a1, f.y); x0 = Mathf.Min(x0, f.x); x1 = Mathf.Max(x1, f.x); }
+            (ylo[k], yhi[k], deep[k]) = a0 <= a1 ? (a0, a1, x1 - x0) : (float.NaN, float.NaN, float.NaN);
+        }
+        for (int k = 0; k <= Slices; k++) if (float.IsNaN(ylo[k])) { int n = k > 0 ? k - 1 : k + 1; (ylo[k], yhi[k], deep[k]) = (ylo[n], yhi[n], deep[n]); }
+        for (int pass = 0; pass < 3; pass++)
+            foreach (var row in new[] { ylo, yhi, deep })
+            {
+                var was = (float[])row.Clone();
+                for (int k = 1; k < Slices; k++) row[k] = 0.25f * was[k - 1] + 0.5f * was[k] + 0.25f * was[k + 1];
+            }
+        float most = 0; foreach (var d in deep) most = Mathf.Max(most, d);
+        float At(float[] row, float u) { float x = u * Slices; int k = Mathf.Min((int)x, Slices - 1); return Mathf.Lerp(row[k], row[k + 1], x - k); }
+        Mesh Made(float left) => Shell(28, 10, (i, j, side) =>
+        {
+            float u = i / 28f * left, v = Mathf.Sin((j / 10f * 2 - 1) * Mathf.PI / 2), l = u * 2 - 1;
+            float z = Mathf.Lerp(zlo, zhi, u), y = Mathf.Lerp(At(ylo, u), At(yhi, u), (v + 1) / 2);
+            // 1.5 to 2 cm at the back, 0.6 at the belly, following the fish's own thickness along it; the edge one rounded ring, the tail tapering,
+            // the head end cut square (and a bitten end left open for Shell to close with flesh).
+            float thick = 0.019f * At(deep, u) / most * Mathf.Lerp(0.32f, 1, Ease(-1, 0.3f, v)) * (1 - 0.25f * Ease(0.3f, 1, v));
+            float ends = Mathf.Sqrt(Mathf.Clamp01(Mathf.Min(u / 0.06f, left < 1 ? 1 : (1 - u) / 0.03f)));
+            float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(v), 2.2f)), 0.6f) * ends;
+            float x = side > 0 ? 0.4f * thick * rim : -0.6f * thick * rim + 0.0008f * Noise(u * 9, v * 4) * rim;
+            var raw = new Vector3(x, y, z);
+            // Cooked it shrinks, its ends rise on the flesh side and the flakes part on the cut face.
+            var cooked = new Vector3(side > 0 ? x : x * 1.14f + 0.0022f * Split(u, v) * rim, y * 0.92f, z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2));
+            return (raw, cooked, side > 0 ? SkinUV(z, y) : new Vector2(u, 0.25f + 0.235f * v));
+        }, left < 1);
+        return Array.ConvertAll(new[] { 1, 0.64f, 0.34f }, left => Keep(Made(left), $"fillet_{kind}_{Mathf.RoundToInt(left * 100)}"));
     }
 
     /// The picture of a cut fillet, 512 x 512: below the middle the flesh as Flesh draws it, above it the fish's own skin (Tools/make_fillets.py);
@@ -303,7 +352,7 @@ public static class FoodBuilder
         {
             float seam = Seam(u, v, out float own), fibre = Noise(s * 46 + Mathf.Abs(v) * 9, v * 34);
             Color meat = white ? new Color(0.80f, 0.735f, 0.645f) : new Color(0.80f, 0.42f, 0.285f), line = white ? new Color(0.93f, 0.895f, 0.84f) : new Color(0.90f, 0.66f, 0.54f), dark = white ? new Color(0.60f, 0.42f, 0.345f) : new Color(0.60f, 0.25f, 0.17f);
-            c = Color.Lerp(meat, line, seam * 0.55f + 0.3f * Ease(-0.35f, -0.95f, v));
+            c = Color.Lerp(meat, line, seam * (white ? 0.12f : 0.5f) + 0.3f * Ease(-0.35f, -0.95f, v)); // a white fish's fat lines are hardly seen
             c *= 0.93f + 0.12f * own; // each band a shade of its own
             // The dark muscle under the side line.
             c = Color.Lerp(c, dark, 0.5f * Mathf.Exp(-Mathf.Pow((v + 0.05f + 0.03f * soft) / 0.055f, 2)) * Ease(1, 0.2f, u * 0.8f));
@@ -348,17 +397,18 @@ public static class FoodBuilder
         return Ease(0.0062f, 0.0085f, Mathf.Abs(z)) * Ease(roof, roof - 0.0016f, y) * Ease(0.0005f, 0.002f, y);
     }
 
-    static Mesh Slice(int kind)
+    /// A slice through a mushroom; for the pot also part of one: `y0`..`y1` of its height (below the cap a piece of stem), `s0`..`s1` of its width
+    /// (half a cap), `thin` of its thickness and `bend` across it (a thin crooked slice).
+    static Mesh Slice(int kind, float y0 = float.NaN, float y1 = 0.0205f, float s0 = -1, float s1 = 1, float thin = 1, float bend = 0, int columns = 44, int rows = 46)
     {
-        const int rows = 46, columns = 44;
-        float foot = kind == 1 ? -0.0225f : kind == 0 ? -0.019f : -0.0105f;
+        float foot = float.IsNaN(y0) ? kind == 1 ? -0.0225f : kind == 0 ? -0.019f : -0.0105f : y0;
         return Shell(columns, rows, (i, j, side) =>
         {
-            float y = Mathf.Lerp(foot, 0.0205f, j / (float)rows), s = Mathf.Sin((i / (float)columns * 2 - 1) * Mathf.PI / 2), half = Half(y, kind);
-            float z = s * half + 0.0016f * (kind - 1) * Mathf.Sin(y * 90) + 0.0007f * Noise(y * 260, kind * 7 + s);
-            float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(s), 6)), 0.5f) * Mathf.Sqrt(Mathf.Clamp01(Mathf.Min((y - foot) / 0.0012f, (0.0205f - y) / 0.0008f)));
+            float y = Mathf.Lerp(foot, y1, j / (float)rows), round = Mathf.Sin((i / (float)columns * 2 - 1) * Mathf.PI / 2), s = Mathf.Lerp(s0, s1, (round + 1) / 2), half = Half(y, kind);
+            float z = s * half + 0.0016f * (kind - 1) * Mathf.Sin(y * 90) + 0.0007f * Noise(y * 260, kind * 7 + s) + bend * Mathf.Sin(y * 70 + 0.6f);
+            float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(round), 6)), 0.5f) * Mathf.Sqrt(Mathf.Clamp01(Mathf.Min((y - foot) / 0.0012f, (y1 - y) / 0.0008f)));
             // The gills are thin leaves with air between: there the slice is thinner and ragged.
-            float gill = Gills(z, y), x = side * (0.0026f + 0.0003f * Noise(y * 300, z * 300 + kind)) * rim * (1 - 0.45f * gill * (0.7f + 0.6f * Noise(z * 900, y * 60))), r = new Vector2(z, y).magnitude / 0.026f, turn = Mathf.Atan2(y, z);
+            float gill = Gills(z, y), x = side * thin * (0.0026f + 0.0003f * Noise(y * 300, z * 300 + kind)) * rim * (1 - 0.45f * gill * (0.7f + 0.6f * Noise(z * 900, y * 60))), r = new Vector2(z, y).magnitude / 0.026f, turn = Mathf.Atan2(y, z);
             // It gives off its water: smaller, thinner, wrinkled, and the rim of the cap curls up in waves.
             float wrinkle = side > 0 ? 0.00045f * Noise(y * 420 + kind, z * 380) : 0, curl = 0.0042f * Mathf.Pow(r, 3) * (0.6f + 0.4f * Mathf.Sin(turn * 3 + kind * 2.1f)) * Ease(-0.002f, 0.006f, y);
             var cooked = new Vector3(x * 0.72f + wrinkle + curl + 0.0008f * r * r, y * 0.8f, z * 0.78f); // only upwards: below it would sink into the stone

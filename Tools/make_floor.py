@@ -32,7 +32,7 @@ x, y, w, h = TILES['bark']; soil_bark = Heap(); soil_bark.v.append(QUAD * V(w, h
 x, y, w, h = TILES['bark']; first = len(moss.tone); carpet(9000, lambda: (lambda p: p if rough(p[0] * 3, p[1] * 1.5, 72) > .25 else None)((U(x, x + w), U(y, y + h))), lambda *p: .03, size=(1.2, 2.0)); moss.tone[first:] = [t * .5 for t in moss.tone[first:]]  # on roots and fallen boughs; this tile gets no shade of its own
 cones = Heap(); x, y, w, h = TILES['cone']; cone(cones, V(x + w / 2, y + h / 2 - .03, .1), (0, 0, math.pi / 2), .55)
 mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.72, .72, .62)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
-        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.3, 1.4, 1.75)), material('cone', None, colour=(.105, .064, .036))]
+        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.2, 1.28, 1.6)), material('cone', None, colour=(.105, .064, .036))]
 for h_, (m, _, _) in zip((moss, wood, flake, soil, needle, spray, soil_bark, cones), mats): h_.make(m.name, m)
 
 camera(SIZE, METRES)
@@ -43,10 +43,11 @@ for _ in range(24):  # colour runs on beyond every edge, or the small pictures g
     grown = np.zeros_like(colour); n = np.zeros(seen.shape)
     for d in ((0, 1), (0, -1), (1, 0), (-1, 0)): k = np.roll(seen, d, (0, 1)); grown += np.roll(colour, d, (0, 1)) * k[..., None]; n += k
     new = ~seen & (n > 0); colour[new] = grown[new] / n[new][:, None]; seen = seen | new
+t_ = np.s_[:int(SIZE * .25), int(SIZE * .75):]; g = colour[t_].mean((0, 1)); colour[t_] = g * (np.maximum(colour[t_], 1e-4) / g) ** 1.35  # seen from standing height the scales on the roots ran into one brown
 colour[~seen] = colour[seen].mean(0); colour = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-9) ** (1 / 2.4) - .055)
 def save(name, a, fmt): j = bpy.data.images.new(name, SIZE, SIZE, alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); j.file_format = fmt; j.filepath_raw = f'{out}/{name}'; j.save(quality=93) if fmt == 'JPEG' else j.save()
 save('floor_d.png', np.dstack([colour, bare[..., 3]]), 'PNG'); facing[bare[..., 3] <= .4, :3] = (.5, .5, 1); n = facing[..., :3] * 2 - 1; n = n * V(.8, .8, 1)
-q = int(TILES['bark'][2] * SIZE / METRES); i = bpy.data.images.load(art + '/Trees/spruce_bark_n.jpg'); i.scale(q, q); rough_ = np.empty(q * q * 4, np.float32); i.pixels.foreach_get(rough_); n[:q, -q:, :2] += (rough_.reshape(q, q, 4)[..., :2] * 2 - 1) * 1.3  # the bark tile, the lower right corner, is one flat sheet; its grade above takes back what the floor's tint (FloorBuilder) takes from the trunk's colour
+q = int(TILES['bark'][2] * SIZE / METRES); i = bpy.data.images.load(art + '/Trees/spruce_bark_n.jpg'); i.scale(q, q); rough_ = np.empty(q * q * 4, np.float32); i.pixels.foreach_get(rough_); n[:q, -q:, :2] += (rough_.reshape(q, q, 4)[..., :2] * 2 - 1) * 2.2  # the bark tile, the lower right corner, is one flat sheet; its grade above takes back what the floor's tint (FloorBuilder) takes from the trunk's colour
 n /= np.linalg.norm(n, axis=-1, keepdims=True); save('floor_n.jpg', np.dstack([n * .5 + .5, np.ones((SIZE, SIZE))]), 'JPEG')
 
 # ---------------------------------------------------------------- the pieces
@@ -108,14 +109,14 @@ def seedling(seed, high):
     while h < high * .93:
         t = h / high; turn += 1.1
         for i in range(5):
-            a = turn + (i + k.uniform(-.2, .2)) * math.tau / 5; l = high * (.42 * (1 - t) ** .8 + .06) * k.uniform(.75, 1.15); o = V(math.cos(a), math.sin(a), 0); s = V(-math.sin(a), math.cos(a), 0); rise = .25 + .6 * t; left = .25 * (i % 2)
-            at = lambda u, v, o=o, s=s, l=l, h=h, rise=rise: stem(h) + o * l * u + s * l * .8 * (v - .5) + UP * l * (rise * u - .45 * u * u - .35 * abs(v - .5))
+            a = turn + (i + k.uniform(-.2, .2)) * math.tau / 5; l = high * (.42 * (1 - t) ** .8 + .06) * k.uniform(.75, 1.15); o = V(math.cos(a), math.sin(a), 0); s = V(-math.sin(a), math.cos(a), 0); rise = .5 + .7 * t; left = .25 * (i % 2)
+            at = lambda u, v, o=o, s=s, l=l, h=h, rise=rise: stem(h) + o * l * u + s * l * .8 * (v - .5) + UP * l * (rise * u - .45 * u * u - .7 * abs(v - .5))
             uv = lambda u, v, left=left: ((left + .25 * u), .25 * v); up = lambda u, v, o=o: tuple(o * .5 + UP * 1.0)
             got[0].sheet(at, line(2), line(2), uv, up); got[1].sheet(at, line(1), line(2), uv, up)
             if i % 5 < 3: got[2].sheet(at, line(1), line(1), uv, up)
         h += high * .15 * (1 - .45 * t)
-    # Boughs lying level vanish from the side: from afar two boughs stood on end, crossed, are the tree. Near by they are only the leader.
-    for g, n, low, wide in zip(got, (2, 2, 2), (.62, .02, .02), (.2, .62, .72)):
+    # Boughs lying level vanish from the side: from afar two boughs stood on end, crossed, are the tree. Near by they are the stem and what is dense about it: without them its whorls hung in the air.
+    for g, n, low, wide in zip(got, (2, 2, 2), (.03, .02, .02), (.4, .62, .72)):
         for i in range(n): a = i * math.pi / n; d = V(math.cos(a), math.sin(a), 0); g.sheet(lambda u, v, d=d: stem(high * (low + (1.05 - low) * u)) + d * high * wide * (v - .5), line(1), line(1), lambda u, v, i=i: (.25 * i + .25 * u, .25 * v), lambda u, v: (0, 0, 1))
     return got
 def shrub(seed):

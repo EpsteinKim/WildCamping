@@ -24,9 +24,10 @@ def fine(a, wide):
 p = f'{src}/Bark006/Bark006_2K-JPG_'
 if os.path.exists(p + 'Color.jpg'):
     c = load(p + 'Color.jpg'); wound = np.clip((c[..., :1] - c[..., 2:] - .12) * 5, 0, 1); g = c.mean(-1, keepdims=True); c = c * .25 + g * .75; c *= 1 - .22 * wound
-    gap = load(p + 'AmbientOcclusion.jpg')[..., :1]; high = fine(load(p + 'Displacement.jpg')[..., :1], 5); tone = c - c.mean((0, 1)) - .6 * (g - fine(g, 60) - g.mean())
-    c = (1 + 1.8 * tone + 2.6 * high) * (.35 + .65 * gap); c *= np.array((.287, .264, .243)) / c.mean((0, 1)); save('spruce_bark_d', c) # as light as the far cards (make_fir_cards.py), which are painted from it
-    n = load(p + 'NormalGL.jpg'); n[..., :2] = .5 + fine(n[..., :2], 24); save('spruce_bark_n', n); print('SPRUCE', c.mean((0, 1)), c.mean(-1).std(), (n[..., :2] - .5).std((0, 1)))
+    gap = load(p + 'AmbientOcclusion.jpg')[..., :1]; tone = c - c.mean((0, 1)) - .6 * (g - fine(g, 60) - g.mean())
+    c = (1 + 2.1 * np.clip(tone, -.16, .13)) * (.2 + .8 * gap); c *= np.array((.277, .264, .249)) / c.mean((0, 1)); save('spruce_bark_d', c) # as light as the far cards (make_fir_cards.py), which are painted from it
+    n = load(p + 'NormalGL.jpg'); s = fine(n[..., :2], 9); n[..., :2] = .5 + s * np.clip((np.abs(s).max(-1, keepdims=True) - .06) / .14, .15, 1)  # a scale is a flat plate with an edge: what swells is pressed flat, the steps stay
+    save('spruce_bark_n', n); print('SPRUCE', c.mean((0, 1)), c.mean(-1).std(), (n[..., :2] - .5).std((0, 1)))
 for name, scan, colour, grey in (('alder_bark', 'Bark004', (.88, .87, .80), .6),):
     if not os.path.isdir(f'{src}/{scan}'): continue
     p = f'{src}/{scan}/{scan}_2K-JPG_'; ao = load(p + 'AmbientOcclusion.jpg'); c = toned(load(p + 'Color.jpg'), colour, grey) * (.35 + .65 * ao); save(name + '_d', c.mean((0, 1)) + (c - c.mean((0, 1))) * .5 + lenticels()); save(name + '_n', load(p + 'NormalGL.jpg'))

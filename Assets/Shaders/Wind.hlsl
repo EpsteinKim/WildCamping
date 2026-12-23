@@ -129,7 +129,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
         // The scales stand out more towards the foot, where they are oldest and lift at the rim.
         float old = saturate(1.1 - up.y / 1.8);
-        surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.5 * old));
+        surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.4 * old));
         float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old);
         surfaceData.baseColor *= gaps;
         builtinData.bakeDiffuseLighting *= gaps;

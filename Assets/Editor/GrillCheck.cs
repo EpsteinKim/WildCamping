@@ -107,6 +107,9 @@ public static class GrillCheck
                         }
                     }
                     Debug.Log($"GRILL fish {Vector3.Distance(eye.position, b.center):0.00} m from the eye, {Vector3.Angle(axis, b.center - eye.position):0} deg between its length and the look, {wide:0.00} of the width, cook light {(fire.cook ? $"{fire.cook.enabled} {fire.cook.intensity:0}" : "none")}");
+                    var mesh = onStick.GetComponent<MeshFilter>().sharedMesh; var mr = onStick.GetComponent<MeshRenderer>();
+                    var blockNow = new MaterialPropertyBlock(); mr.GetPropertyBlock(blockNow);
+                    Debug.Log($"GRILL MESH {name}: {mesh.name} bounds {mesh.bounds.size} submeshes {mesh.subMeshCount}, material {mr.sharedMaterial.name} keywords {string.Join(" ", mr.sharedMaterial.shaderKeywords)}, _Right {blockNow.GetVector("_Right")}");
                     bool leftSeen = Vector3.Dot(onStick.rotation * Vector3.left, eye.position - b.center) > 0, leftDown = (bool)typeof(Camper).GetField("downLeft", Own).GetValue(camper);
                     var tall = onStick.rotation * Vector3.up;
                     Debug.Log($"GRILL SIDES {name}: {(leftSeen ? "left" : "right")} seen, {(leftDown ? "left" : "right")} to the coals, back {(tall.y > 0 ? "up" : "down")} ({tall.y:0.00})");

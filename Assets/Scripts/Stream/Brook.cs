@@ -11,6 +11,7 @@ public static class Brook
         public Vector2 at, along;
         public float level, half, deep; // height of the water, half its width, depth in the middle
         public float s, speed, drop;    // metres from the start, m/s, fall per metre
+        public float fan;               // 1 on the gravel it has built into the lake, where it has hardly any banks
         public float pace, laid;        // how fast the surface runs in the middle; how far along the pattern of its ripples is there
     }
 
@@ -26,7 +27,9 @@ public static class Brook
         910.4f, -679.7f, 15.6f, 901.6f, -674.9f, 14.9f, 892.2f, -671.5f, 14.4f, 883, -667.7f, 13.85f, 874.9f, -662, 13.1f, 868.8f, -654.1f, 12.25f, 864.3f, -645.2f, 11.3f, 859.8f, -636.2f, 10.5f,
         853.9f, -628.2f, 9.9f, 846.1f, -621.9f, 9.3f, 837.4f, -617, 8.7f, 828.9f, -611.7f, 8.05f, 822, -604.5f, 7.4f, 818.3f, -595.3f, 6.85f, 818.2f, -585.4f, 6.4f, 820.2f, -575.6f, 6.05f,
         820.6f, -565.6f, 5.8f, 817.3f, -556.3f, 5.55f, 810.5f, -549, 5.35f, 801.7f, -544.3f, 5.15f, 792.7f, -540, 4.95f, 784.3f, -534.6f, 4.75f, 777.4f, -527.4f, 4.55f, 771.5f, -519.3f, 4.3f,
-        765.6f, -511.3f, 3.9f, 758.8f, -504, 3.5f, 751.4f, -497.2f, 3, 744.1f, -490.4f, 2.4f, 737.2f, -483.2f, 1.75f, 730.5f, -477, 1.05f, 724, -471.5f, 0.45f, 717, -467, 0.08f, 709, -462, -0.06f);
+        765.6f, -511.3f, 3.9f, 758.8f, -504, 3.5f,
+        // Over the fan of its own gravel, on the side that faces the camp.
+        752.5f, -496, 3.1f, 749, -486, 2.75f, 749.5f, -475.5f, 2.35f, 753.5f, -465.5f, 1.95f, 755.5f, -455, 1.55f, 753, -444.5f, 1.15f, 752.5f, -434, 0.72f, 756, -424.5f, 0.35f, 759.5f, -416, 0.08f, 762, -407, -0.06f);
 
     static Vector3[] Table(params float[] n)
     {
@@ -36,7 +39,11 @@ public static class Brook
     }
 
     /// Whether a place on the map can belong to the stream at all.
-    public static bool Near(Vector2 at) => (at -= Land.Stream) is { x: > 700 and < 1070, y: > -890 and < -450 };
+    public static bool Near(Vector2 at) => (at -= Land.Stream) is { x: > 700 and < 1070, y: > -890 and < -395 };
+
+    /// Metres before its end from which the stream runs wide and thin over the fan it has built.
+    const float FanLong = 92;
+    static readonly Vector2 FanTop = new Vector2(752, -497) + Land.Stream, FanWay = new Vector2(10, 90).normalized;
 
     /// Below the pool, and above the fall.
     public static readonly Node[] Down = Run(Course, 11), Up = Run(Above(), 5);
@@ -126,6 +133,9 @@ public static class Brook
                 // Out of the pool as wide as its sill, and over the gravel of the mouth wide and thin.
                 k.half = Mathf.Lerp(2.6f, k.half, Ease(0, 7, k.s));
                 k.deep = Mathf.Lerp(0.3f, k.deep, Ease(0, 5, k.s));
+                k.fan = Ease(FanLong, FanLong - 18, nodes[^1].s - k.s);
+                k.half = Mathf.Lerp(k.half, Mathf.Max(k.half, 3.8f), k.fan);
+                k.deep = Mathf.Lerp(k.deep, 0.18f, k.fan * 0.75f);
                 float mouth = Ease(nodes[^1].s - 26, nodes[^1].s - 5, k.s);
                 k.half = Mathf.Lerp(k.half, 5.5f, mouth);
                 k.deep = Mathf.Lerp(k.deep, 0.13f, mouth);
@@ -239,7 +249,7 @@ public static class Brook
     public static float Cross(in Node k, float off, Vector2 at)
     {
         float t = off / k.half, bars = (Rough(at, 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
-        return (t < 1 ? k.level - k.deep * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * 0.24f) + bars * Mathf.Min(1, k.deep * 4);
+        return (t < 1 ? k.level - k.deep * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * Mathf.Lerp(0.24f, 0.05f, k.fan)) + bars * Mathf.Min(1, k.deep * 4);
     }
 
     /// The bed as it is seen, near the water. Returns false away from it.
@@ -281,12 +291,12 @@ public static class Brook
             for (int x = 0; x < h.GetLength(1); x++)
             {
                 var at = corner + new Vector2(x, z) * cell;
-                if (Mathf.Abs(at.x - Land.Stream.x - 885) > 195 || Mathf.Abs(at.y - Land.Stream.y + 670) > 230) continue;
+                if (Mathf.Abs(at.x - Land.Stream.x - 885) > 195 || Mathf.Abs(at.y - Land.Stream.y + 640) > 260) continue;
                 float y = h[z, x] * Landscape.Height + Landscape.Bottom, was = y;
                 var local = Local(at);
                 if (local.magnitude < reach) y = Hollowed(local, y);
                 y = Channel(Up, at, y, local.y < Brink(local.x) - Slope); // further out the model of the rock carries it
-                y = Channel(Down, at, Fan(at, y), local.y > PoolOut);
+                y = Channel(Down, at, Fan(at, Cone(at, y)), local.y > PoolOut);
                 if (y != was) h[z, x] = (y - Landscape.Bottom) / Landscape.Height;
             }
         });
@@ -319,6 +329,20 @@ public static class Brook
         // Behind its first node lies the plunge pool: the stream opens its sill, but heaps up no bank in it.
         return run == Down && Vector2.Dot(at - run[0].at, run[0].along) < 0 ? Mathf.Min(bank, natural) : bank;
     }
+
+    /// The stream has built a low cone from the wood's edge to the lake, highest along its own bed: from the camp one looks over its flank at the water.
+    static float Cone(Vector2 at, float y)
+    {
+        var from = at - FanTop;
+        float ahead = Vector2.Dot(from, FanWay), aside = Vector2.Dot(from, new Vector2(FanWay.y, -FanWay.x)), run = Mathf.Max(0, ahead); // aside: positive towards the camp
+        if (ahead < -20 || y < 0.3f) return y;
+        float wide = aside > 0 ? 28 + 0.6f * run : 12 + 0.2f * run, part = Ease(wide + 26, wide, Mathf.Abs(aside)) * Ease(-20, 0, ahead);
+        float cone = 3.05f - 0.0345f * run - 0.012f * Mathf.Max(0, Mathf.Abs(aside) - 6) + (Rough(at, 9) - 0.5f) * 0.16f;
+        return Mathf.Min(y, Mathf.Lerp(y, Mathf.Max(0.3f, cone), part));
+    }
+
+    /// How far down the fan a place lies: 0 at its top and above, 1 at the lake. The bare gravel spreads with it.
+    public static float Gravel(Vector2 at) => Ease(0, 75, Vector2.Dot(at - FanTop, FanWay));
 
     /// Gravel that the stream has carried into the lake.
     static float Fan(Vector2 at, float y)

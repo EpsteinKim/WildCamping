@@ -712,6 +712,12 @@ public static class PlacesBuilder
         }
         var log = new StringWriter();
         var worn = new HashSet<Vector2>();
+        var bare = new HashSet<Vector2Int>();
+        var laid = new HashSet<Vector2>();
+        var cairns = new List<Vector2>();
+        var dirt = StreamBuilder.StoneSkin("path", "Assets/Art/Ground/path");
+        foreach (var f in StreamBuilder.finish) f();
+        StreamBuilder.finish.Clear();
         foreach (var (name, at, colour, trodden) in goals)
         {
             var line = Trace(before, at, n);
@@ -720,7 +726,28 @@ public static class PlacesBuilder
             log.Write(line.Count > 1 ? $"| {name} {length:0} m, steepest {line.Max(p => slope[Sample(p, n)]):0} deg " : $"| {name} not on foot ");
             if (line.Count < 2) throw new System.Exception(name + " cannot be reached on foot");
             foreach (var p in line) Dot(p, 3, colour);
-            // Trodden bare to the water near by, a little wider here than there (narrower than the paint's 2 m cells it would break up); up the mountain worn only here and there, for feet spread where the ground is easy.
+            // From the camp one walks to the brook first and then up along its bank: there the fall's path leaves the shortest way.
+            if (name == "falls")
+            {
+                int side = 0, from = Brook.Down.Length - 32, to = from;
+                float least = float.MaxValue;
+                for (int i = from; i > 0; i -= 2) { float d = line.Min(p => (p - Brook.Down[i].at).sqrMagnitude); if (d < least) (to, least) = (i, d); }
+                var bank = new List<Vector2>();
+                for (int i = from; i >= to; i -= 2)
+                {
+                    var k = Brook.Down[i];
+                    var right = new Vector2(k.along.y, -k.along.x);
+                    if (side == 0) side = (int)Mathf.Sign(Vector2.Dot(right, camp - k.at));
+                    bank.Add(k.at + right * (side * (k.half + 6)));
+                }
+                bank.Reverse(); // like the others from the goal to the camp
+                int joins = Enumerable.Range(0, line.Count).OrderBy(i => (line[i] - bank[0]).sqrMagnitude).First();
+                line = line.Take(joins).Concat(bank).ToList();
+            }
+            // Trodden to bare earth, narrow, as a mesh: the ground's paint has cells of 2 m. Up the mountain only the first metres are, then it is worn here and there, for feet spread where the ground is easy.
+            var way = Enumerable.Range(0, line.Count).Select(i => { var p = Vector2.zero; int k = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j]; return p / k; }).ToList();
+            way.Reverse();
+            Lay(name, trodden ? way : way.Take(65).ToList(), dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {
                 if (!worn.Add(line[i])) continue;
@@ -728,9 +755,19 @@ public static class PlacesBuilder
                 for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j];
                 p /= k;
                 float use = Mathf.PerlinNoise(p.x / 37 + 80, p.y / 37 + 20);
-                Tint(p, trodden ? Mathf.Lerp(2, 2.6f, use) : 1.5f, Pebble, trodden ? Mathf.Lerp(0.8f, 0.95f, use) : Mathf.Lerp(0.25f, 0.85f, use));
+                if (trodden || line.Count - i < 65) Tint(p, 1.5f, Litter, Mathf.Lerp(0.2f, 0.4f, use));
+                else Tint(p, 1.5f, Pebble, Mathf.Lerp(0.25f, 0.85f, use));
                 Clear(p, trodden ? 3 : 1.7f);
             }
+        }
+        Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
+        foreach (var c in cairns)
+        {
+            var cairn = Model("cairn", Stones);
+            cairn.transform.SetPositionAndRotation(On(c, -0.05f), Quaternion.Euler(0, R(0, 360), 0));
+            cairn.transform.localScale *= R(0.45f, 0.6f);
+            Lods(cairn, 0.4f, 0.1f, 0.004f);
+            cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }
         foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
         Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
@@ -740,6 +777,60 @@ public static class PlacesBuilder
         File.WriteAllBytes("Logs/places-map.png", image.EncodeToPNG());
         Object.DestroyImmediate(image);
         return log.ToString();
+    }
+
+    /// A strip of trodden earth, 0.8 to 1.2 m wide with frayed edges, along a way whose points lie a metre or so apart, in pieces of 40 m. Where another path lies already it adds none.
+    static void Lay(string name, List<Vector2> way, Material dirt, HashSet<Vector2> laid, HashSet<Vector2Int> bare, List<Vector2> cairns)
+    {
+        const int across = 7, piece = 40;
+        // Ways part at a sharp angle: they run in one strip until they are a metre and a half apart.
+        bool Free(Vector2 p) => !laid.Any(q => (q - p).sqrMagnitude < 1.5f * 1.5f);
+        int start = way.FindIndex(p => Free(p));
+        if (start < 0) return;
+        way = way.Skip(Mathf.Max(0, start - 2)).ToList();
+        int parts = 0;
+        for (int from = 0; from < way.Count - 1; from += piece)
+        {
+            int to = Mathf.Min(from + piece, way.Count - 1);
+            if (way.Count - 1 - to < 8) to = way.Count - 1;
+            var part = new GameObject($"Path {name} {parts}").transform;
+            part.SetParent(root, false);
+            Mesh Strip(int every, float up, bool wear)
+            {
+                var s = new StreamBuilder.Shape();
+                int rows = 0;
+                for (int i = from; ; i = Mathf.Min(i + every, to))
+                {
+                    Vector2 p = way[i], along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[Mathf.Max(i - 1, 0)]).normalized, right = new(along.y, -along.x);
+                    float half = 0.4f + 0.2f * Mathf.PerlinNoise(p.x / 6 + 11, p.y / 6 + 47);
+                    for (int a = 0; a < across; a++)
+                    {
+                        float off = (a / (across - 1f) * 2 - 1) * (half + 0.45f), edge = Mathf.Abs(off) - half;
+                        var q = p + right * (off + 0.35f * (Mathf.PerlinNoise(p.x / 9 + 71, p.y / 9 + 13) - 0.5f));
+                        s.points.Add(On(q, up));
+                        s.uvs.Add(q / 1.8f);
+                        s.colours.Add(new Color(Mathf.Lerp(0.42f, 0.56f, Mathf.PerlinNoise(q.x / 2 + 5, q.y / 2 + 9)), a is 0 or across - 1 ? 1 : Mathf.Clamp01(0.45f + edge / 0.8f) * 0.9f, 0, 0));
+                        if (wear && edge < 0.1f) bare.Add(Vector2Int.FloorToInt(q * 2));
+                    }
+                    rows++;
+                    if (i == to) break;
+                }
+                s.Weave(0, rows, across);
+                return s.Save($"path_{name.Replace(' ', '_')}_{parts}_{every}");
+            }
+            // From afar the ground is drawn coarser than it is; there the strip lies higher so as not to drown in it.
+            StreamBuilder.Levels(part, (0.35f, new[] { StreamBuilder.Put(part, "path", Strip(1, 0.03f, true), dirt, false) }), (0.03f, new[] { StreamBuilder.Put(part, "far path", Strip(3, 0.12f, false), dirt, false) }));
+            parts++;
+            if (to == way.Count - 1) break;
+        }
+        foreach (var p in way) laid.Add(p);
+        // A cairn beside the way where it leaves the others, and one further on.
+        for (int i = 14; i < way.Count; i += 90)
+        {
+            var along = (way[Mathf.Min(i + 1, way.Count - 1)] - way[i - 1]).normalized;
+            var c = way[i] + new Vector2(along.y, -along.x) * 1.5f;
+            if (i < 200 && !cairns.Exists(o => (o - c).sqrMagnitude < 400) && Y(c.x, c.y) > 0.4f) cairns.Add(c);
+        }
     }
 
     // ---------------------------------------------------------------- trying it out

@@ -133,11 +133,11 @@ public class Stream : MonoBehaviour
             }
         float there = Mathf.Sqrt(still);
         quiet.spread = Mathf.Lerp(140, 30, there / 25);
-        close = there;
+        real = Vector3.Distance(here, quiet.transform.position);
     }
 
     Vector3 step;
-    float drop, close;
+    float drop, real; // real: metres to the nearest quiet water
 
     void Sound(float away, Weather.Sky sky)
     {
@@ -154,9 +154,12 @@ public class Stream : MonoBehaviour
         Voices.Run(behind, level * full * 0.9f * inside);
         behind.spread = 150;
 
-        Voices.Run(quiet, close > 60 ? 0 : level * full * Mathf.Lerp(0.35f, 0.75f, calm / 2));
+        // Far off its murmur sinks into the air more slowly than the source's own fall-off has it: faint at 150 m, just there on the camp's shore, gone at 260.
+        float left = Mathf.InverseLerp(260, 190, real);
+        quiet.minDistance = Mathf.Lerp(2.2f, 9, Mathf.InverseLerp(20, 140, real));
+        Voices.Run(quiet, level * full * Mathf.Lerp(0.35f, 0.75f, calm / 2) * Mathf.Lerp(1, Mathf.Max(0.6f, carries), Mathf.InverseLerp(60, 200, real)) * left);
         quick.transform.position = Vector3.MoveTowards(quick.transform.position, step, (quick.transform.position - step).sqrMagnitude > 900 ? 1e6f : 9 * Time.deltaTime); // slides from one step to the next
-        Voices.Run(quick, close > 90 ? 0 : level * full * Mathf.Clamp01(0.25f + drop * 0.9f));
+        Voices.Run(quick, real > 90 ? 0 : level * full * Mathf.Clamp01(0.25f + drop * 0.9f));
     }
 
     // ---- wading

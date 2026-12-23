@@ -186,11 +186,13 @@ public static class StreamBuilder
             float up = end - k.s;
             foreach (bool behind in new[] { true, false })
             {
-                if (Any(0, 1) > (behind ? Mathf.Lerp(0.55f, 0.2f, up / 330) : 0.12f) || !behind && up < 100) continue;
-                var p = k.at + away * ((behind ? 1 : -1) * (k.half + (behind ? Any(2, 8) : Any(1.6f, 3.2f))));
+                // In clumps with gaps, as seed and floods leave them, and thinner further up.
+                float thick = Ease(0.35f, 0.6f, Noise(k.s / 17, behind ? 3 : 47));
+                if (Any(0, 1) > Mathf.Lerp(0.05f, behind ? 0.9f : 0.45f, thick) * Mathf.Lerp(1, 0.5f, up / 330) || !behind && up < 100) continue;
+                var p = k.at + away * ((behind ? 1 : -1) * (k.half + (behind ? Any(1.8f, 10) : Any(1.6f, 4))));
                 int kind = own.Next(3);
-                float size = Mathf.Lerp(1.15f, 0.8f, up / 330) * Any(0.9f, 1), crown = reach[kind].crown * size;
-                if (FromWater(p) < 1.5f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * 0.75f)) continue;
+                float size = Mathf.Lerp(1.15f, 0.95f, up / 330) * Any(0.72f, 1), crown = reach[kind].crown * size;
+                if (FromWater(p) < 1.5f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * 0.6f)) continue;
                 if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) continue;
                 if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) continue;
                 grown.Add((p, crown));

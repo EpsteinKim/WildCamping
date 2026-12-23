@@ -48,13 +48,14 @@ public static class GrillCheck
         fire.Light();
         for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], coals + Vector3.up * 0.3f, Quaternion.identity).transform);
         float fed = 0;
+        bool feeding = true;
         void Play(float seconds)
         {
             for (float t = 0; t < seconds; t += 1 / 30f)
             {
                 if (pot.Hung) fire.Show(pot.transform.position, pot.transform.position + new Vector3(0.25f, 0.42f, -0.3f), true); // as Kettle does while the cook looks in
                 fire.Tick(1 / 30f); pot.Tick(1 / 30f); foreach (var ps in all) ps.Simulate(1 / 30f, true, false);
-                if ((fed += 1 / 30f) > 90) { fed = 0; fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
+                if (feeding && (fed += 1 / 30f) > 90) { fed = 0; fire.Feed(Object.Instantiate(fire.logShapes[0], coals + Vector3.up * 0.3f, Quaternion.identity).transform); } // kept burning, as a cook does
             }
         }
         Play(20);
@@ -87,6 +88,7 @@ public static class GrillCheck
         void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.25f) Play(0.25f); }
         Until(() => pot.Sim.Boil > 0.08f, 600); Shot("2-simmering");
         Until(() => pot.Sim.pieces.TrueForAll(p => p.cooked >= 1), 900); Shot("3-done");
+        feeding = false; // no log in the air before the last picture
         while (pot.Shift(-1)) { } // lowered into the flames for a rolling boil
         Until(() => pot.Sim.Boil > 0.6f, 300); Shot("4-boiling");
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));

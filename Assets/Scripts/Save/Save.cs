@@ -40,14 +40,15 @@ public static class Save
     [Serializable] class Entry { public string name, data; public int land; }
     [Serializable] class Book { public int version; public List<Entry> parts = new(); }
 
-    static readonly Dictionary<string, (Func<Func<string>> give, Action<string> take)> owners = new();
+    static readonly Dictionary<string, (Func<Func<string>> give, Action<string, bool> take)> owners = new();
     static readonly Dictionary<string, string> fresh = new();
     static Dictionary<string, (string data, int land)> kept = new();
     static DateTime known; // when the file was last written, as far as this copy of the game knows
     static Task writing = Task.CompletedTask; // WriteAside's; whoever touches the file next waits for it
 
     /// copy: what is handed over is changed by nobody afterwards, so WriteAside may leave its JSON to the other thread. For a list that grows with the journey.
-    public static void Part<T>(string name, Func<T> give, Action<T> take, bool copy = false)
+    /// `moved`: what becomes of the places in it when it was written on the first land.
+    public static void Part<T>(string name, Func<T> give, Action<T> take, Func<T, T> moved = null, bool copy = false)
     {
         owners[name] = (() =>
         {
@@ -55,7 +56,11 @@ public static class Save
             if (copy) return () => JsonUtility.ToJson(box);
             string data = JsonUtility.ToJson(box);
             return () => data;
-        }, data => take(JsonUtility.FromJson<Box<T>>(data).value));
+        }, (data, first) =>
+        {
+            var value = JsonUtility.FromJson<Box<T>>(data).value;
+            take(first && moved != null ? moved(value) : value);
+        });
         if (!fresh.ContainsKey(name)) fresh[name] = owners[name].give()();
         if (Open) Hand(name);
     }
@@ -169,8 +174,8 @@ public static class Save
     static void Hand(string name)
     {
         Task.WaitAny(writing); // it fills kept
-        if (kept.TryGetValue(name, out var data))
-            try { owners[name].take(data); return; }
+        if (kept.TryGetValue(name, out var part))
+            try { owners[name].take(part.data, part.land < Land); return; }
             catch (Exception e) { Debug.LogException(e); SetAside(Slot); }
         owners[name].take(fresh[name], false);
     }

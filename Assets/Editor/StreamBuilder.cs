@@ -656,7 +656,7 @@ public static class StreamBuilder
                     s.normals.Add(Vector3.up);
                     s.tangents.Add(new Vector4(away.x, 0, away.y, 1));
                     s.uvs.Add(new Vector2(a * 24f / around, from));
-                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(6.2f, 3.4f, from), 0.75f * Ease(9.5f, 3.5f, from));
+                    float speed = Brook.PoolPace(from), white = Mathf.Max(Ease(7.6f, 3.6f, from), 0.75f * Ease(9.5f, 3.5f, from));
                     // Towards the outflow it draws together and the sheet of the stream takes over.
                     s.colours.Add(new Color(speed / 5, white, 1, 1));
                 }

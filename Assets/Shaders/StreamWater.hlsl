@@ -170,11 +170,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.34, saturate(white));
 #ifndef WARM
-        if (!pool) from = lerp(0.98, 0.14, saturate(white)); // a chute is white all the time and streaks run through it: with less it came and went as a whole
-        if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.3 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
+        if (!pool) from = lerp(0.98, 0.18, saturate(white)); // a chute is white all the time and streaks run through it: with less it came and went as a whole
+        if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.45 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
 #endif
         foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
-        thick = smoothstep(from + 0.04, from + 0.42, foamy);
+        thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.75), foamy); // lumps and hollows in it, not a white cloth
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm;
         lumps = normalize(n - aside * heap.x - along * heap.y);
     }
@@ -203,7 +203,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
     float upper = step(_FallFoot.y + _FallFoot.w - 0.5, p.y); // the run above the fall
 #endif
-    surfaceData.baseColor *= lerp(1, (upper > 0 ? 0.5 : 0.8) * pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit, and by day it was brighter than the fall
+    surfaceData.baseColor *= lerp(1, (upper > 0 ? 0.38 : 0.8) * pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit, and by day it was brighter than the fall
     surfaceData.specularOcclusion = 1 - foam * 0.8;
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, foam);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam));

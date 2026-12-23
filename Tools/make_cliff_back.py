@@ -70,9 +70,9 @@ def colour(o, sharp):
     m = co
     for _ in range(6): m = mean(m)
     out_ = ((co - m) * no).sum(1); out_ = mean(mean(out_)); out_ /= np.std(out_) * 4
-    c = np.ones((n, 4), np.float32); c[:, 0] = sharp; c[:, 1] = np.clip(.5 + out_, 0, 1); c[:, 2:] = 0
+    c = np.ones((n, 4), np.float32); c[:, 0] = sharp; c[:, 1] = np.clip(.62 + out_, 0, 1); c[:, 2:] = 0
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
-bm.to_mesh(cliff.data); colour(cliff, .85); colour(body, 0)
+bm.to_mesh(cliff.data); colour(cliff, .5); colour(body, 0)
 bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); cliff.select_set(True); bpy.context.view_layer.objects.active = cliff; bpy.ops.object.join()
 cliff.name = cliff.data.name = 'cliff_LOD0'
 

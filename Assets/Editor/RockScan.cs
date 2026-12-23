@@ -395,7 +395,7 @@ public static class RockScan
         Debug.Log($"ROCKS SCANNED {list.Count} finds in {Path.GetFullPath(folder)}");
     }
 
-    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it.
+    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it (38: the first rain), "fire" lights the camp's.
     public static void Look()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -416,11 +416,24 @@ public static class RockScan
         string folder = "Logs/rocks/views"; Directory.CreateDirectory(folder);
         cam.targetTexture = target;
         int frames = 24;
+        var fire = Object.FindAnyObjectByType<Campfire>();
+        fire.Begin();
         foreach (var line in File.ReadAllLines("Logs/rocks/views.txt"))
         {
             var w = line.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
             float N(string n) => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture);
-            if (w.Length == 2 && w[0] == "hour") { Object.FindAnyObjectByType<Day>().Show(N(w[1])); frames = 24; continue; }
+            if (w.Length == 2 && w[0] == "hour")
+            {
+                Object.FindAnyObjectByType<Day>().Show(N(w[1]));
+                frames = 24;
+                // What the running game tells the shaders of the sun (Campfire, Stream).
+                typeof(Campfire).GetField("sun", hidden).SetValue(fire, RenderSettings.sun);
+                typeof(Campfire).GetMethod("LightSmoke", hidden).Invoke(fire, new object[] { 0f });
+                Shader.SetGlobalVector("_FallSun", Shader.GetGlobalVector("_SunLight"));
+                Shader.SetGlobalVector("_FallShade", Vector4.one * 0.6f);
+                continue;
+            }
+            if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
             if (w.Length < 7) continue;
             float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + N(w[i][1..]) : N(w[i]);
             Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));

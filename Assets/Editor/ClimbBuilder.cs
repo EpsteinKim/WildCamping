@@ -135,7 +135,7 @@ public static class ClimbBuilder
         var right = Vector3.Cross(Vector3.up, uphill);
         var rng = new System.Random(5);
         float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
-        foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.4f, -0.6f, 0.6f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (3.9f, 0.6f, 0.7f), (-12, 11, 1.3f), (11, 12, 1.5f), (-7, 10.5f, 1), (7.5f, 11, 0.9f) })
+        foreach (var (side, into, size) in new[] { (-9f, 0.2f, 1.5f), (-6.6f, -1.2f, 0.8f), (-12f, 2.5f, 2.2f), (-4.1f, 0.5f, 1.2f), (5.2f, -0.6f, 0.9f), (8.4f, 0.4f, 1.6f), (11.6f, 2.6f, 2.3f), (4.1f, 0.7f, 1.1f), (-12, 11, 1.3f), (11, 12, 1.5f), (-7, 10.5f, 1), (7.5f, 11, 0.9f) })
         {
             var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rng.Next(13)}_look.prefab");
             var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, parent);

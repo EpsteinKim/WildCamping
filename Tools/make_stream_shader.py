@@ -15,4 +15,5 @@ rock = open('Assets/Shaders/Rock.shader').read()
 for name in ('WetWall', 'SpringRock', 'Boulder'):
     wall = rock.replace('Shader "WildCamping/Rock"', f'Shader "WildCamping/{name}"', 1).replace('Assets/Shaders/Rock.hlsl', f'Assets/Shaders/{name}.hlsl').replace('make_rock_shader', 'make_stream_shader')
     assert wall.count(name + '.hlsl') >= 8
+    if name == 'WetWall': wall = wall.replace('    Properties\n    {', '    Properties\n    {\n        [NoScaleOffset] _Speck("Grain", 2D) = "gray" {}', 1); assert '_Speck' in wall
     open(f'Assets/Shaders/{name}.shader', 'w').write(wall)

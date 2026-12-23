@@ -299,6 +299,7 @@ public static class StreamBuilder
         // HDRP's mark for pixels that history must not smooth away (ExcludeFromTUAndAA, as in Fall.shader): otherwise foam leaves a row of its earlier places behind it.
         foreach (string mark in new[] { "_StencilRef", "_StencilWriteMask" }) waterSkin.SetFloat(mark, (int)waterSkin.GetFloat(mark) | 2);
         foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) wallSkin.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        wallSkin.SetTexture("_Speck", AssetDatabase.LoadAssetAtPath<Texture2D>(Cover + "boulder_grain.jpg")); // imported by Forest.Boulder
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) wallSkin.SetTexture($"_{layer}{map}", Picture($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
     }
@@ -653,6 +654,7 @@ public static class StreamBuilder
         foreach (var skin in skins) Forest.Boulder(skin);
 
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot)>();
+        var bits = new System.Random(9);
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that.
         void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0)
         {
@@ -674,6 +676,8 @@ public static class StreamBuilder
             }
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - size * sunk * 0.6f, p.y), turn, new Vector3(size, size * flat, size)), level, p));
             if (!bank) stones.Add((p, size * 0.75f));
+            // What broke off it lies at its foot, half in the ground.
+            else if (size > 0.6f) for (int i = 0; i < 3; i++) Stone(p + (Vector2)(Quaternion.Euler(0, 0, (float)bits.NextDouble() * 360) * Vector2.right) * size * (0.55f + 0.3f * (float)bits.NextDouble()), 0.1f + 0.16f * (float)bits.NextDouble(), level, 0.5f);
         }
         foreach (var run in new[] { Brook.Down, Brook.Up })
             for (int i = 4; i < run.Length - 1; i++)
@@ -808,16 +812,19 @@ public static class StreamBuilder
             float block = Mathf.Floor(right / 1.5f + Hash(share * 7) + 100), at = (block + 0.5f - 100) * 1.5f;
             return Brook.Hollow(Mathf.Lerp(right, at, 0.7f) + (Hash(block + share * 31) - 0.5f) * 4.5f);
         }
+        // The ledge is the top of a bed that broke off in blocks: its rim runs in and out, and no two blocks lie level.
+        float Broken(float wide, float seed) { float b = right / wide + 0.3f * Noise(right / 2, seed), i = Mathf.Floor(b); return Mathf.Lerp(Hash(i + seed), Hash(i + 1 + seed), Ease(0.8f, 1, b - i)); }
+        float worn = -0.16f * Broken(1.7f, 40);
         float back = Hollow(0);
         // Where the hollow ends the beds of rock break off one by one.
         void Add(float w, float share, float rough) => line.Add((new(wall + w * (share < 0.15f ? back : Hollow(share)), ledge + high * share), rough));
         line.Add((new(over, lip - 0.45f), 0.06f));
         line.Add((new(over - 0.1f * a, lip - Mathf.Min(2.2f, high * 0.2f)), 0.5f));
         Add(1.2f, 0.82f, 1); Add(0.8f, 0.6f, 1); Add(0.1f, 0.44f, 1); Add(-1.1f, 0.3f, 0.9f); Add(-2.6f, 0.17f, 1); Add(-3.2f, 0.07f, 0.4f);
-        line.Add((new(wall - 3.1f * back, ledge + 0.12f), 0.15f));
-        float front = wall + Mathf.Lerp(2.4f, 0.9f, a);
-        line.Add((new(Mathf.Lerp(wall - 2 * a, front, 0.5f), ledge), 0.1f));
-        line.Add((new(front, ledge - 0.1f), 0.2f));
+        line.Add((new(wall - 3.1f * back, ledge + 0.12f + worn), 0.15f));
+        float front = wall + Mathf.Lerp(2.4f, 0.9f, a) + (Broken(2.3f, 17) - 0.5f) * 0.9f;
+        line.Add((new(Mathf.Lerp(wall - 2 * a, front, 0.5f), ledge + worn * 0.6f), 0.1f));
+        line.Add((new(front, ledge - 0.1f - 0.14f * Broken(1.1f, 71)), 0.2f));
         line.Add((new(front + 0.5f, Mathf.Min(ledge - 0.6f, f + 0.3f)), 0.5f));
         line.Add((new(front + 1.1f, f - 1.2f), 0.4f));
         return Under();

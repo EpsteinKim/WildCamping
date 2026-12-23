@@ -1,6 +1,7 @@
 TEXTURE2D(_RockD); TEXTURE2D(_RockN); TEXTURE2D(_RockM); TEXTURE2D(_CliffD); TEXTURE2D(_CliffN); TEXTURE2D(_CliffM);
 SAMPLER(sampler_RockD);
 TEXTURE2D(_GroundShape);
+float4 _SunLight, _SunWay; // set by Campfire.cs
 #define STONE_SAMPLER sampler_RockD
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
@@ -23,7 +24,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Brightness as on the terrain's layers.
     Look k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie), b = Wall(_CliffD, _CliffN, _CliffM, 5, level, seat, sx, sy, lie);
     k.colour *= 0.5; b.colour *= 1.6;
-    k = Mix(k, b, saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
+    // The beds show on what stands, not on top of a ledge.
+    k = Mix(k, b, smoothstep(0.96, 0.8, lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
     k.colour = lerp(Grey(k.colour).xxx, k.colour, 0.45) * tint;
     // Within arm's reach the grain of the stone itself.
     float grain = saturate((2.6 - away) / 1.6);
@@ -55,5 +57,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     // The light of the sky was already taken up with the scan's own colour and normal; take it again with those above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+    // In its folds the sun comes back from the rock and the ground around: without that a face was a black square in the lit mountain.
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.07 * saturate(_SunWay.y * 4) * (1 - far) * saturate(0.4 + edge);
 #endif
 }

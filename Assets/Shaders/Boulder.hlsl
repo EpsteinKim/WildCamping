@@ -6,25 +6,6 @@ SAMPLER(sampler_RockN);
 #include "Assets/Shaders/Land.hlsl"
 #include "Assets/Shaders/Spray.hlsl"
 
-// boulder_grain.jpg on the two planes that face the surface most: its slope, and how bright it is beside its middle in w.
-float4 Speck(float tile, float3 p, float3 dx, float3 dy, float3 n)
-{
-    float3 a = abs(n), w = max(0, a - min(a.x, min(a.y, a.z)) - 0.1);
-    w /= w.x + w.y + w.z;
-    float4 k = 0;
-    for (int axis = 0; axis < 3; axis++)
-    {
-        UNITY_BRANCH if (w[axis] > 0.02)
-        {
-            float3 g = SAMPLE_TEXTURE2D_GRAD(_RockN, sampler_RockN, Across(p, axis) / tile + axis * 0.37, Across(dx, axis) / tile, Across(dy, axis) / tile).rgb;
-            float2 slope = g.xy * 2 - 1;
-            k.xyz += w[axis] * Back(-slope / sqrt(max(0.05, 1 - dot(slope, slope))), axis);
-            k.w += w[axis] * g.b * 2;
-        }
-    }
-    return k;
-}
-
 float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its water. Set by WaterLevel.cs
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
@@ -48,13 +29,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float rough = saturate((60 - away) / 30), grain = saturate((7 - away) / 4), height = 0.5;
     UNITY_BRANCH if (rough > 0)
     {
-        float4 g = Speck(1.5, own, ox, oy, lie);
+        float4 g = Speck(_RockN, 1.5, own, ox, oy, lie);
         float3 slope = g.xyz * rough;
         colour *= lerp(1, g.w, rough);
         height = lerp(0.5, saturate(g.w * 0.5), rough);
         UNITY_BRANCH if (grain > 0)
         {
-            g = Speck(0.37, own.yzx, ox.yzx, oy.yzx, lie.yzx);
+            g = Speck(_RockN, 0.37, own.yzx, ox.yzx, oy.yzx, lie.yzx);
             slope += g.zxy * grain * 0.6;
             colour *= lerp(1, g.w, grain * 0.6);
         }
@@ -93,7 +74,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Moss sits in cushions on the shaded side and in the damp near the ground, never where waves scour.
     float damp = 0.32 + 0.3 * n.z + 0.35 * (wide.g - 0.5) + 0.25 * smoothstep(0.7, 0.1, foot);
     float moss = stream ? input.color.a * (1 - under) : dry * saturate(damp) * smoothstep(-0.2, 0.6, n.y + 0.3) * saturate((700 - p.y) / 300);
-    Overgrow(moss * smoothstep(0.4, 0.58, small.g * 0.45 + near.r * 0.4 + scan * 0.3), 0.5, small.b, surfaceData);
+    // Two clouds that lie across each other, or it hangs down the sides in stripes.
+    float tuft = small.g * 0.3 + Cloud(own.xy / 1.7 + own.z * float2(0.29, 0.41)).a * 0.35 + near.r * 0.15 + (height - 0.5) * 0.7 + scan * 0.3;
+    float grown = Overgrow(moss * smoothstep(0.36, 0.62, tuft), 0.1 + 0.8 * height, small.b, surfaceData);
+    surfaceData.baseColor *= lerp(1, 0.45 + 1.0 * height, grown);
 
     Soak(Wet(p) * (1 - under), surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     Drench(wet * (1 - under), 1 - height, surfaceData);

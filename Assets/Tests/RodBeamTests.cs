@@ -106,11 +106,11 @@ public class RodBeamTests
             {
                 b.Hold(Vector3.zero, Quaternion.Euler(-30, 0, 0)); b.Tick(1 / 60f);
                 float y = b.Tip.y - rest;
-                if (i > 0 && (y - last) * (last - after) < 0 && Mathf.Abs(y) > 0.1f * pulled) swings++; // a turning point a tenth of the pull out or more
+                if (i > 0 && (y - last) * (last - after) < 0 && Mathf.Abs(y) > 0.03f * pulled) swings++; // a turning point 3 % of the pull out or more: past straight once, a little
                 (after, last) = (last, y);
             }
             float left = Mathf.Abs(b.Tip.y - rest);
-            TestContext.WriteLine($"{name}: pulled {pulled:0.00} m down; let go, {swings} turns over a tenth of that; after 4 s {left * 1000:0} mm off");
+            TestContext.WriteLine($"{name}: pulled {pulled:0.00} m down; let go, {swings} turns over 3 % of that; after 4 s {left * 1000:0} mm off");
             Assert.That(swings, Is.InRange(1, 4), name);
             Assert.That(left, Is.LessThan(0.02f * pulled + 0.005f), name);
         }

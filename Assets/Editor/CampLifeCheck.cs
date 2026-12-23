@@ -230,7 +230,7 @@ public static class CampLifeCheck
         {
             if (i % 10 == 0) ((UnityEngine.Rendering.HighDefinition.HDRenderPipeline)UnityEngine.Rendering.RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
             cam.Render();
-            if (i % 10 == 5) System.Threading.Thread.Sleep(60); // lets the sky's light arrive
+            if (i % 10 == 5) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // the sky's soft light is read back, and nothing else here lets it arrive
         }
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);

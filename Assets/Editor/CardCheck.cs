@@ -12,6 +12,10 @@ public static class CardCheck
 {
     public static void Bare() { SkyWait.Off = true; Run(); }
 
+    /// Full moon, new moon, half moon and closed cloud.
+    public static void Night() { night = true; Run(); }
+    static bool night;
+
     public static void Run()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -42,9 +46,11 @@ public static class CardCheck
         foreach (var t in new[] { typeof(Tonemapping), typeof(ColorAdjustments), typeof(WhiteBalance), typeof(LiftGammaGain), typeof(ShadowsMidtonesHighlights), typeof(SplitToning), typeof(ColorCurves), typeof(ChannelMixer), typeof(Bloom), typeof(Vignette), typeof(FilmGrain) }) flat.Add(t, true);
         var set = flat.Add<Exposure>(true); set.mode.value = ExposureMode.Fixed; set.compensation.value = 0;
 
-        foreach (var (name, hour, ev) in new[] { ("1200", 12f, 14f), ("1742", 17.7f, 12f), ("2130", 21.5f, 0f) })
+        foreach (var (name, hour, ev, least, most, cloud) in night
+            ? new[] { ("2400-full", 24f, 0f, 0.93f, 1f, false), ("2400-new", 24f, 0f, 0f, 0.05f, false), ("2130-half", 21.5f, 0f, 0.4f, 0.6f, false), ("2130-cloud", 21.5f, 0f, 0f, 1f, true) }
+            : new[] { ("1200", 12f, 14f, 0f, 1f, false), ("1742", 17.7f, 12f, 0f, 1f, false), ("2130", 21.5f, 0f, 0.4f, 0.75f, false) })
         {
-            double clock = Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => Weather.At(c) is var w && w.Cloud + w.High + w.Wet < 0.05f && (hour < 20 || Moon.Lit(c) is > 0.4f and < 0.75f));
+            double clock = Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet < 0.05f) && Moon.Lit(c) >= least && Moon.Lit(c) <= most);
             day.Show(clock);
             var light = day.sun.shadows == LightShadows.None ? day.moon : day.sun;
             Vector3 toLight = -light.transform.forward, along = Vector3.ProjectOnPlane(toLight, Vector3.up).normalized;
@@ -67,7 +73,7 @@ public static class CardCheck
                 cam.transform.position = at + (way + side * 0.6f).normalized * 0.45f;
                 cam.transform.LookAt(at + way * 0.002f, Mathf.Abs(way.y) > 0.5f ? along : Vector3.up);
                 var c = Draw(cam, 640, 360, 10, RenderTextureFormat.ARGBFloat, null) * 1.2f * Mathf.Pow(2, ev);
-                said += $", {what} {c.r:0.####} {c.g:0.####} {c.b:0.####}";
+                said += $", {what} {c.r:0.#####} {c.g:0.#####} {c.b:0.#####}";
             }
             Debug.Log($"CARDS {(SkyWait.Off ? "bare" : "waited")} {name}, light {Mathf.Asin(toLight.y) * Mathf.Rad2Deg:0} deg up{said}");
         }

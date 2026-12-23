@@ -7,6 +7,7 @@ using UnityEngine.Rendering;
 /// other half, where in truth the sunlit trees and slopes behind the player shine, so hands, fish and rod went black. This adds that half for them alone.
 /// Works only with Light Probe Groups chosen in HDRP.asset: with adaptive probe volumes all things share one ambient light. No probes are baked either way.
 /// It is a share of the sun's own light: nothing remains of it at night.
+/// In a wood what is held gets as little of the night's raised sky as the trunks beside it (Day.SkyInWood), or the hands shine there.
 [DefaultExecutionOrder(90)]
 public class Bounce : MonoBehaviour
 {
@@ -22,6 +23,8 @@ public class Bounce : MonoBehaviour
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
+    float shared = 1;
+    Terrain ground;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => held.Clear();
@@ -52,18 +55,25 @@ public class Bounce : MonoBehaviour
     public void Refresh()
     {
         block ??= new MaterialPropertyBlock();
+        if (!ground) ground = GetComponent<Camper>().ground;
         var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness());
+        // In sixteenths, so that walking through a wood gives few new blocks.
+        float share = Mathf.Lerp(1, Day.SkyInWood, Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
-        if (!fresh && Alike(light, given)) return;
+        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Alike(light, given)) return;
         fresh = false;
-        given = light;
-        foreach (var r in All())
-        {
-            r.GetPropertyBlock(block);
-            Write(block, light);
-            r.SetPropertyBlock(block);
-            r.lightProbeUsage = LightProbeUsage.CustomProvided;
-        }
+        (given, shared) = (light, share);
+        held.RemoveAll(r => !r);
+        foreach (var r in held) Give(r, light * share);
+        foreach (var r in props) if (r) Give(r, light);
+    }
+
+    void Give(Renderer r, SphericalHarmonicsL2 light)
+    {
+        r.GetPropertyBlock(block);
+        Write(block, light);
+        r.SetPropertyBlock(block);
+        r.lightProbeUsage = LightProbeUsage.CustomProvided;
     }
 
     static bool Alike(in SphericalHarmonicsL2 a, in SphericalHarmonicsL2 b)

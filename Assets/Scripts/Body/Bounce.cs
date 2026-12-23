@@ -21,6 +21,10 @@ public class Bounce : MonoBehaviour
     static readonly HashSet<Renderer> cloth = new();
     static bool fresh;
 
+    /// What comes back from the ground and the things that a lantern in the hand lights. Its own light goes neither up nor back, and the hand over it was grey as stone.
+    public static Color Lamp { get => lamp; set { fresh |= value != lamp; lamp = value; } }
+    static Color lamp;
+
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
@@ -28,7 +32,7 @@ public class Bounce : MonoBehaviour
     Terrain ground;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); }
+    static void Forget() { held.Clear(); cloth.Clear(); lamp = default; }
 
     /// For everything made while playing that is held before the eye.
     public static void On(Component thing)
@@ -67,8 +71,10 @@ public class Bounce : MonoBehaviour
         (given, shared) = (light, share);
         held.RemoveAll(r => !r);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
-        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share;
-        foreach (var r in held) Give(r, cloth.Contains(r) ? sleeve : dusk);
+        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default;
+        near.AddAmbientLight(lamp * 0.5f);
+        near.AddDirectionalLight(Vector3.down, lamp, 0.5f);
+        foreach (var r in held) Give(r, (cloth.Contains(r) ? sleeve : dusk) + near);
         foreach (var r in props) if (r) Give(r, light);
     }
 

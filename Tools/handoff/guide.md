@@ -5,7 +5,7 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 
 - **할 일**: `Goals.cs`의 표가 전부다. 게임 상태(`Goals.Now`)만 보고 위에서부터 맞는 첫 줄을 고른다. 새 할 일은 표에 한 줄과 `GoalTests`에 한 줄.
 - **곳**: 자리는 `Guide.Where(name)`이 그때그때 Brook, Sites, CampSpot, SketchMap에서 읽는다. 숫자로 적은 자리는 없다. 말에 장소 이름이 나오면(`Goals.Named`) 표시가 뜬다. 새 장소 이름은 그 표에 넣는다.
-- **외곽선**: `Glow.Show(renderer 또는 component, colour, seconds)`, `Glow.At(at, radius, colour, seconds)`, 몸이 없는 것의 이름은 `Glow.Note(name, at, radius, seconds)`. 아무것도 빛나지 않으면 패스가 꺼진다.
+- **외곽선**: `Glow.Show(renderer 또는 component, colour, seconds)`, `Glow.At(at, radius, colour, seconds)`, 몸이 없는 것의 이름은 `Glow.Note(name, at, radius, seconds, tall, called)`: V를 누르면 보이고, `called`가 0보다 크면 누르지 않아도 외곽선과 이름이 나온다. `tall`은 세로로 긴 테두리. 아무것도 빛나지 않으면 패스가 꺼진다.
 - **글씨**: `Ink`는 OnGUI와 편집기 검사가 같은 코드로 그린다. 그래서 검사 그림이 게임 화면과 같다.
 - **조작**: V 누르고 있기(R3 꾹) 둘러보기, M(보기 단추 꾹) 지도, H(R3 꾹 + 보기 단추) 숨기기. 패드의 J와 N은 이제 떼는 순간에 듣는다.
 - **설정** `Settings.Now.guide`: 0 끄기, 1 조금(할 일, 목표, 보고 있는 것), 2 자세히.
@@ -41,3 +41,10 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 | 4-8 | 장작더미, 모닥불, 굽기, 먹기 | 표시와 외곽선이 차례로 옮겨 간다 |
 | 약 8:30 | 20시. "물가에 등불을 내려놓고 밤낚시 하기" | |
 | 그 뒤 | "침낭에서 자기", 미끼 찾기, 루어대, 개울(달리기와 지도 설명), 배, 새 물고기 | |
+
+## 날벌레 떼 (Midges, Assets/Shaders/Swarm.shader)
+
+- 실제 모습(유튜브 vVSgmNQS9YI, EgwZjwVASGg, TmMPqVCgIHM, 위키미디어 "Mueckenschwarm 50p"와 "A swarm chironomids do nuptial flighting"): 날개는 보이지 않는 점, 어두운 숲 앞에서는 희고 하늘 앞에서는 검다. 느슨한 기둥이 바람에 기울고, 멀면 연기 같다. 실험실에서 잰 빠르기는 한 마리가 약 0.1 m/s.
+- 메시도 행렬도 없다: `Graphics.RenderPrimitives` 한 번에 세 기둥 x 400점, 자리와 춤과 빛은 셰이더가 번호로 셈한다. 값은 자기 재질에만 넣는다. 스텐실 2(ExcludeFromTUAndAA)가 업스케일러에게 지워지지 않게 한다.
+- 밤에는 물가에 내려놓은 등불(Lamplight.At) 앞에 하나가 모인다. 말은 "hatch" 하나, 플라이를 고르라는 말은 "hatch fly"(AnglerTackle).
+- 그림: `Tools/unity.sh FixesCheck.MidgesDusk "MIDGES SHOT"` (Noon, Night도), Logs/midges/.

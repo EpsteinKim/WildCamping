@@ -13,7 +13,7 @@ public class GlowPass : CustomPass
     Material paint;
     RTHandle shapes;
 
-    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Cells = Shader.PropertyToID("_GlowCells"), Through = Shader.PropertyToID("_GlowThrough"),
+    static readonly int Colour = Shader.PropertyToID("_GlowColour"), Ring = Shader.PropertyToID("_GlowRing"), Tall = Shader.PropertyToID("_GlowTall"), Cut = Shader.PropertyToID("_GlowCut"), Picture = Shader.PropertyToID("_GlowShapes"), Cells = Shader.PropertyToID("_GlowCells"), Through = Shader.PropertyToID("_GlowThrough"),
         Land = Shader.PropertyToID("_GlowLand"), LandAt = Shader.PropertyToID("_GlowLandAt"), LandHigh = Shader.PropertyToID("_GlowLandHigh");
 
     protected override bool executeInSceneView => false;
@@ -73,6 +73,7 @@ public class GlowPass : CustomPass
             if (s.parts > 0) continue;
             ctx.cmd.SetGlobalVector(Colour, Shade(s, pulse));
             ctx.cmd.SetGlobalVector(Ring, new Vector4(s.at.x, s.at.y, s.at.z, s.radius));
+            ctx.cmd.SetGlobalFloat(Tall, s.tall);
             ctx.cmd.DrawProcedural(Matrix4x4.identity, paint, 2, MeshTopology.Triangles, 6);
         }
     }

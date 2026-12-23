@@ -43,6 +43,7 @@ public class Wildlife : MonoBehaviour
 
     readonly List<Creature> all = new();
     readonly Plane[] view = new Plane[6];
+    public Plane[] View => view;
     Vector3 last;
     Angler angler;
     FishingSim sim;

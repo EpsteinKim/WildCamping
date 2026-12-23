@@ -558,11 +558,11 @@ public static class InputPlay
                 for (int c = 0; c < 2; c++) { var at = eye.WorldToViewportPoint(middle[c]); if (shown[c] > 0.6f && at.z > 0 && at.x is > 0 and < 1 && at.y is > 0 and < 1) { seen += Time.deltaTime; break; } }
             }
             player.transform.Rotate(0, -60, 0);
-            yield return Await("물 위에 날벌레가", 20, Round);
+            yield return Await("날벌레가 떼로", 20, Round);
             Expect(came < 0 && !Hint.Told("hatch"), $"no word before the first fish is kept, a cloud in sight for {seen:0.0} s");
             Hint.Done("notebook"); // as when the first fish is kept
             seen = 0;
-            yield return Await("물 위에 날벌레가", 60, Round);
+            yield return Await("날벌레가 떼로", 60, Round);
             Expect(came >= 0, $"after it: told {came:0.0} s later, a cloud in sight for {seen:0.0} s");
             yield return Wait(0.6f);
             yield return Shot("1-told");

@@ -118,6 +118,7 @@ Look for in the built game: the lantern into the boat and out (E looking back at
 
 ## Mountains by night (2026-12-24)
 - Far slopes missed SkyShare and ByNight, as leaves once did: only ground under needles had them. Ground.hlsl now gives both to everything from 80 m (nothing) to 300 m (all), with a little less red. 1 by day, so nothing changes before the sun is low; within 80 m nothing changes at any hour.
-- Rock against the sky behind it, before / now: wall in the wood at 19:30 +0.3 / -2.0 stops, shore under a full moon 0 / -1.3, new moon -0.1 / -1.4. Night photographs of Half Dome: about -2.3 to -2.9 (one -5.1 in shade). A snowy face in full moonlight stays above the sky (+2.3 / +1.2), as snow does.
+- What the moon itself lights out there is halved too (`moonlit`), the sky's part not. Rock against the sky behind it in stops, before / now, 19:30, full moon, closed cloud: from the wood +0.8 / -1.0, +1.1 / -0.5, +1.4 / -0.8; from the shore -3.2 / -4.0, 0 / -1.4, +1.1 / -0.8; the wall by the brook at 19:30 +0.3 / -2.0. Night photographs of Half Dome: about -2.3 to -2.9. Shingle at the water is as bright as before.
 - Seen with `TreeCheck.Eyes` (Logs/trees/eyes.txt): stem-dusk 19.5 974.5 -263.2 1.65 191 -6 65, wood-moon 215 1110 130 1.65 45 -2 65, shore 215 and 576 1022 52 1.65 -90 -2 65.
 - Left: loose boulders in the wood (Boulder shader, `review`) still take the whole raised sky and stand white between the trees at dusk and by the moon.
+- The pale patch on the block by the fire was lichen (`crust` in Boulder.hlsl, drawn from the red of `_GroundNoise`, which is each material's own): the two hearth materials carry a 128 px copy of it with little red (camp_hearth_noise, 87 KB, made by CampBuilder.Soot).

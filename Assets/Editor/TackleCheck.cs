@@ -2114,6 +2114,20 @@ public static class TackleCheck
         Must(angler.Laid, "the left button is the lantern's then: the rod stays down");
         Hint.Say(""); rods.Swap();
         Must(!Note().Contains("감아"), $"Q with the lantern in the hand: \"{Note()}\"");
+        // A page of the journal within reach, the lantern still in the hand: read, it would hang in the air where it was.
+        var journal = player.GetComponent<Journal>();
+        Call(journal, "Start");
+        var (stood, looked) = (player.transform.position, cam.transform.rotation);
+        var page = journal.pages[0].bounds.center;
+        player.transform.position = page + new Vector3(1, 0, 0) - (cam.transform.position - player.transform.position);
+        cam.transform.LookAt(page);
+        int Nearest() => (int)typeof(Journal).GetMethod("Nearest", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(journal, null);
+        int full = Nearest();
+        Set(lantern, "carried", false);
+        int empty = Nearest();
+        Set(lantern, "carried", true);
+        Must(full < 0 && empty == 0, $"a page is read with empty hands ({empty}), not with the lantern in one ({full})");
+        player.transform.position = stood; cam.transform.rotation = looked;
         lantern.Use(null);
         if (lantern.Busy) typeof(global::Lantern).GetMethod("Drop", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(lantern, new object[] { new Pose(player.transform.position + Vector3.right, Quaternion.identity) });
         Go(30);

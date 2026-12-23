@@ -92,6 +92,7 @@ public class Journal : MonoBehaviour
 
     int Nearest()
     {
+        if (TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return -1; // a lantern or a pot would hang in the air where it was; E puts it down first
         for (int i = 0; i < Last; i++)
         {
             if (kept.Contains(i)) continue;

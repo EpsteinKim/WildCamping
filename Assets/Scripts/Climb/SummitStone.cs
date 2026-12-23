@@ -37,7 +37,7 @@ public class SummitStone : MonoBehaviour
     void LateUpdate()
     {
         if (t >= 0) { Lay(Time.deltaTime); return; }
-        if (Laid || (player.position - place.position).sqrMagnitude > Reach * Reach || walker.HandsFull || walker.Seated || !walker.enabled) return;
+        if (Laid || (player.position - place.position).sqrMagnitude > Reach * Reach || walker.HandsFull || walker.Seated || !walker.enabled || player.TryGetComponent<Camper>(out var camper) && !camper.HandsFree) return;
         // The page that lies here also answers to E; it wins when it is looked at.
         var to = place.position - eye.position;
         if (Vector3.Dot(to.normalized, eye.forward) < 0.8f) return;

@@ -1,4 +1,4 @@
-"""Blender: what lies on the floor of a fir wood, for GroundCover: litter and moss that climb the foot of a trunk, litter with twigs and flakes of bark, fallen branches, seedlings, cushions of moss, low shrubs.
+"""Blender: what lies on the floor of a fir wood, for GroundCover: litter and moss that climb the foot of a trunk, litter with twigs and flakes of bark, fallen branches, seedlings, low shrubs.
 Tools/blender.sh --factory-startup -b -P Tools/make_floor.py -- <folder with the Poly Haven models> Assets/Art/Cover [picture.jpg]
 One picture for all but the seedlings and the shrubs (floor_d.png, floor_n.jpg), looked at from above: moss_01, dry_branches_medium_01 and bark_debris_01 laid by thousands on the litter of Assets/Art/Ground. Seedlings wear the boughs of Assets/Art/Trees/spruce_d.png, shrubs the sprigs of Assets/Art/Camp/bilberry_d.png."""
 import os, sys
@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from floor_parts import *
 from mathutils.kdtree import KDTree
 SIZE, METRES = 2048, 2.0
-TILES = {'ring': (0, 1.5, 2, .5), 'cone': (.05, .8, .22, .64), 'shoots': (.34, .78, 1.1, .27), 'cushion': (.36, 1.1, .38, .38), 'long': (1.5, .5, .5, 1), 'litter0': (0, 0, .75, .75), 'litter1': (.75, 0, .75, .75), 'bark': (1.5, 0, .5, .5)}  # left, bottom, width, height in metres
+TILES = {'ring': (0, 1.5, 2, .5), 'cone': (.05, .8, .22, .64), 'long': (1.5, .5, .5, 1), 'litter0': (0, 0, .75, .75), 'litter1': (.75, 0, .75, .75), 'bark': (1.5, 0, .5, .5)}  # left, bottom, width, height in metres
 # ---------------------------------------------------------------- the picture
 def place(name, edge):
     """Where things may lie in a tile: `edge(px, py)` is above 0 there. Tries a few times, else None."""
@@ -29,16 +29,10 @@ mat_of(lambda a, b: band(a, b) - .01, x0, y0, 2, .5, 0, .85); strew(15000, s); s
 green = lambda a, b: np.minimum(band(a, b), .35 * rough(a, b * 1.3, 63) + .12 * rough(a * 4, b * 4, 64) + (b - y0 - .26)); carpet(6000, place('ring', green), lambda *p: .012, lean=1.0)
 x, y, w, h = TILES['bark']; soil_bark = Heap(); soil_bark.v.append(QUAD * V(w, h, 1) + V(x, y, .02)); soil_bark.uv.append(QUAD[:, :2]); soil_bark.tone.append(np.ones(6))
 
-x, y, w, h = TILES['shoots']; first = len(moss.tone)
-for _ in range(1500):  # moss from the side, four times its size: rows of shoots, one before the other
-    a = U(0, 1); k = int(rng.integers(len(STRANDS))); moss.add(STRANDS[k], V(x + U(.03, w - .03), y + .005 + a * .13, .5 - a * .3), (-math.pi / 2 + U(-.3, .3), U(-.5, .5), 0), U(2.6, 4.2), U(.55, 1.1) * (.5 + .8 * a))
-x, y, w, h = TILES['cushion']; e = lambda a, b, x=x, y=y, w=w: .82 - np.hypot(a - x - w / 2, b - y - w / 2) / w * 2 + .3 * rough(a * 3, b * 3, 71)
-carpet(9000, place('cushion', e), lambda a, b: .05 * min(1, max(0, float(e(np.array(a), np.array(b)))) * 2), size=(1.2, 2.0), lean=.9)
-moss.tone[first:] = [t * 1.45 for t in moss.tone[first:]]  # as light as the moss that Ground.hlsl lays
 x, y, w, h = TILES['bark']; first = len(moss.tone); carpet(9000, lambda: (lambda p: p if rough(p[0] * 3, p[1] * 1.5, 72) > .25 else None)((U(x, x + w), U(y, y + h))), lambda *p: .03, size=(1.2, 2.0)); moss.tone[first:] = [t * .5 for t in moss.tone[first:]]  # on roots and fallen boughs; this tile gets no shade of its own
 cones = Heap(); x, y, w, h = TILES['cone']; cone(cones, V(x + w / 2, y + h / 2 - .03, .1), (0, 0, math.pi / 2), .55)
 mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.72, .72, .62)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
-        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.066, .038, .021)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.35, .74, .40), grey=True), material('bark', P('dry_branches_medium_01', 'diff_2k.jpg'), grade=(.72, .58, .48)), material('cone', None, colour=(.105, .064, .036))]
+        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', P('dry_branches_medium_01', 'diff_2k.jpg'), grade=(.72, .58, .48)), material('cone', None, colour=(.105, .064, .036))]
 for h_, (m, _, _) in zip((moss, wood, flake, soil, needle, spray, soil_bark, cones), mats): h_.make(m.name, m)
 
 camera(SIZE, METRES)
@@ -67,7 +61,7 @@ def scatter(pieces, seed, reach):
     for _ in range(4):
         a, r, turn, long = k.uniform(0, 6.3), reach * k.uniform(.3, 1), k.uniform(0, 6.3), k.uniform(.085, .12); c, s_ = math.cos(turn), math.sin(turn); fat = lambda t: .17 * long * max(.12, math.sin(math.pi * (.06 + .9 * t))) ** .6
         def at(s, t): p = V((s - .5) * 2 * fat(t), (t - .5) * long, .010 + fat(t) * (1.0 * math.sin(math.pi * s) + .35)); return V(p[0] * c - p[1] * s_ + r * math.cos(a), p[0] * s_ + p[1] * c + r * math.sin(a), p[2])
-        pieces[0].sheet(at, line(4), line(4), u, up=lambda s, t: ((s - .5) * 2 * c, (s - .5) * 2 * s_, .6))
+        pieces[0].sheet(at, line(4), line(4), u, up=lambda s, t: ((s - .5) * 2 * c, (s - .5) * 2 * s_, 1.8))
     return pieces
 def roots(p, count, along, across):
     """Roots that leave the trunk, sink and are gone."""
@@ -76,7 +70,7 @@ def roots(p, count, along, across):
         a0, bend, far, wide = (i + k.uniform(-.25, .25)) * math.tau / 5, k.uniform(-.5, .5), k.uniform(1.15, 1.75), k.uniform(.10, .16)
         def at(s, t):
             r = .10 + (far - .10) * t; a = a0 + bend * t * t + .09 * math.sin(6 * t + i); half = wide * (1.25 - t) * (1 + .9 * max(0, .25 - t) * 4 * .5); o, n = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0); z = np.interp(r, (.10, .30, .5, .68, .95, 1.25, 2), (.42, .24, .16, .10, .045, .01, -.01))
-            return o * r + n * half * (2 * s - 1) + UP * (z + half * .75 * math.sin(math.pi * s) * (1 - t ** 3) - .05 * abs(2 * s - 1) - .06 * t ** 4)
+            return o * r + n * half * (2 * s - 1) + UP * (z + half * .75 * math.sin(math.pi * s) * (1 - t ** 3) - .05 * abs(2 * s - 1) - .20 * t ** 3)
         p.sheet(at, line(across), line(along), lambda s, t: ((x + w * (.08 + .16 * i + .14 * s)) / METRES, (y + h * (.04 + .9 * t)) / METRES))
 def foot():
     """A low heap against a trunk of 1 m across at the ground, closed over its middle: trunks lean, and a ring stood off them. GroundCover scales it."""
@@ -122,16 +116,6 @@ def seedling(seed, high):
     for g, n, low, wide in zip(got, (2, 2, 2), (.62, .02, .02), (.2, .62, .72)):
         for i in range(n): a = i * math.pi / n; d = V(math.cos(a), math.sin(a), 0); g.sheet(lambda u, v, d=d: stem(high * (low + (1.05 - low) * u)) + d * high * wide * (v - .5), line(1), line(1), lambda u, v, i=i: (.25 * i + .25 * u, .25 * v), lambda u, v: (0, 0, 1))
     return got
-def tuft():
-    """A cushion of moss that stands a few centimetres above the ground, shoots all round its edge. They lean in and end below its top: seen from behind they are black."""
-    got = []; k = np.random.default_rng(5); u = tile('shoots', .02)
-    for n, cards in ((4, 9), (2, 5), (1, 0)):
-        p = Piece(); high = .055; p.sheet(lambda s, t: V((s - .5) * .38, (t - .5) * .38, -.004 + high * max(0, 1 - ((2 * s - 1) ** 2 + (2 * t - 1) ** 2) / 1.1) ** .5 if n > 1 else .02), line(n), line(n), tile('cushion'), up=lambda s, t: (1.2 * (s - .5), 1.2 * (t - .5), 1))
-        for i in range(cards):
-            a = i * math.tau / cards; r, l = .140, .40 / cards + .035; o, s_ = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0); left = k.uniform(0, .75)
-            p.sheet(lambda s, t, o=o, s_=s_: o * (r + .035 * (1 - t)) + s_ * l * 2 * (s - .5) + UP * (-.022 + .052 * t), line(1), line(1), lambda s, t, left=left: u(left + .22 * s, t), lambda s, t, o=o: tuple(o * .6 + UP))
-        got.append(p)
-    return got
 def shrub(seed):
     """Low leafy growth, a hand to two high: sprigs of the scanned bilberry."""
     k = np.random.default_rng(seed); got = []; sprigs = ((.05, .41, .505, .95, False), (.012, .26, .02, .45, True)) # left, right, bottom, top in bilberry_d.png; the second hangs there
@@ -145,7 +129,7 @@ def shrub(seed):
     return got
 UP = V(0, 0, 1)
 PIECES = {'foot_0': (foot(), 'floor'), 'litter_0': (scatter(flat('litter0', .02, (4, 2, 1), .008), 1, .30), 'floor'), 'litter_1': (flat('litter1', .02, (4, 2, 1), .008), 'floor'), 'litter_2': (scatter(flat('long', .02, (4, 2, 1), .008), 2, .24), 'floor'),
-          'branch_0': (branch([(0, ((0, 0), .3))], (360, 150, 60)), 'floor'), 'branch_1': (branch([(1, ((0, 0), 0)), (2, ((.25, .1), 1.1))], (420, 180, 70)), 'floor'), 'seedling_0': (seedling(3, .8), 'seedling'), 'tuft_0': (tuft(), 'floor'), 'shrub_0': (shrub(4), 'shrub')}
+          'branch_0': (branch([(0, ((0, 0), .3))], (360, 150, 60)), 'floor'), 'branch_1': (branch([(1, ((0, 0), 0)), (2, ((.25, .1), 1.1))], (420, 180, 70)), 'floor'), 'seedling_0': (seedling(3, .8), 'seedling'), 'shrub_0': (shrub(4), 'shrub')}
 show = {}
 for name, (lods, skin) in PIECES.items():
     show[name] = export(name, lods, skin)

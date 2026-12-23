@@ -17,7 +17,7 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
-    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a cushion of moss, a low shrub, three ferns (small, middling, large).
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a low shrub, three ferns (small, middling, large).
     public const int Floor = 10;
     /// Metres above the lake where ferns begin: below, waves soak the shore (Ground.hlsl).
     public const float Dry = 0.6f;
@@ -32,7 +32,7 @@ public class GroundCover : MonoBehaviour
         var q = new Vector2(p.x, p.z) + (20 - Mathf.Abs(p.y - 20)) * new Vector2(0.6f, -0.8f);
         Color At(float x, float y) => clouds.GetPixelBilinear(x, y);
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
-        return near.b * 0.7f + wide.g * 0.3f - 0.76f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
+        return near.b * 0.7f + wide.g * 0.3f - 0.79f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
     public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
@@ -205,7 +205,7 @@ public class GroundCover : MonoBehaviour
                 var at = new Vector2(x, z) + far * new Vector2(Mathf.Cos(turn * Mathf.Deg2Rad), Mathf.Sin(turn * Mathf.Deg2Rad));
                 float u = (at.x - origin.x) / data.size.x, v = (at.y - origin.z) / data.size.z;
                 if (Worn(at.x, at.y) || data.GetInterpolatedHeight(u, v) + origin.y < Dry) continue;
-                Lay(age > 0.55f ? (n % 2 == 0 ? Floor + 11 : 3 + wild.Next(2)) : age > 0.25f ? Floor + 10 : Floor + 9, u, v, 360 * (float)wild.NextDouble(), Vector3.one * (0.75f + 0.45f * (float)wild.NextDouble()));
+                Lay(age > 0.55f ? (n % 2 == 0 ? Floor + 10 : 3 + wild.Next(2)) : age > 0.25f ? Floor + 9 : Floor + 8, u, v, 360 * (float)wild.NextDouble(), Vector3.one * (0.75f + 0.45f * (float)wild.NextDouble()));
             }
         }
         for (int j = 0; j < across; j++)
@@ -237,10 +237,8 @@ public class GroundCover : MonoBehaviour
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
                     bool open = paint[b, a, 0] + paint[b, a, 1] >= 0.6f && !Worn(wx - 5000, wz - 5000);
                     if (!open) { }
-                    else if (moss < -0.03f && what < 0.7f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
-                    // Cushions swell out of a carpet, long and low: round and high they lay there like bowls.
-                    else if (kind < 3 && moss > -0.03f && what < 0.6f) Lay(Floor + 7, u, v, turn, new Vector3(0.7f + 1.5f * big, 0.45f + 0.75f * which, 0.6f + 0.8f * which));
                     else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
+                    else if (moss < -0.03f && what < 0.95f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                     // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
                     float thick = open ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.52f) * 6) : 0;
@@ -248,7 +246,7 @@ public class GroundCover : MonoBehaviour
                         for (int n = 0; n < 1 + 5 * thick; n++)
                         {
                             float W() => (float)wild.NextDouble();
-                            Lay(W() < 0.94f ? Floor + 8 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.55f + 0.5f * thick + 0.5f * W()));
+                            Lay(W() < 0.94f ? Floor + 7 : 2, u + (W() - 0.5f) * 1.3f / data.size.x, v + (W() - 0.5f) * 1.3f / data.size.z, 360 * W(), Vector3.one * (0.55f + 0.5f * thick + 0.7f * W() * W()));
                         }
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.

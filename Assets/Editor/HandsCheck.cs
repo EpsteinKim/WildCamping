@@ -614,7 +614,7 @@ public static class HandsCheck
             var skin = new Mesh();
             void Look(string what)
             {
-                Seen(Eyes); var at = angler.Knob.position; Near(at, Left * 0.8f, 32); Near(at, Above, 32); Near(at, Front, 32);
+                Seen(Eyes); var at = angler.Knob.position; Near((at + angler.Rod.position) / 2, null, 50); Near(at, Above, 32); Near(at, Front, 32);
                 // The knob's own outline (make_rods.py), millimetres from its middle along the pin and out from it.
                 var along = way == Tackle.Fly ? new Keyframe[] { new(-10, 4), new(-7, 4.9f), new(-4, 4.1f), new(0.6f, 3.7f), new(5.6f, 4.4f), new(9, 3.6f) }
                     : new Keyframe[] { new(-13, 4), new(-11.2f, 7.8f), new(-6.5f, 9.9f), new(-2, 10.5f), new(2, 10.3f), new(7, 9.2f), new(11, 7.7f), new(13.8f, 5.4f) };

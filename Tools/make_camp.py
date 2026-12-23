@@ -9,12 +9,15 @@ scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 
 # --- pictures
+# Made better elsewhere since: Tools/make_firewood.py, make_tent.py, make_gear.py. What this script still makes of them is not written.
+ELSEWHERE = {'log', 'split', 'rings', 'hatchet', 'tarp', 'bag', 'seat', 'split_0', 'split_1', 'split_2', 'coals', 'ash'}
 def pixels(path):
     i = bpy.data.images.load(path); a = np.empty(len(i.pixels), np.float32); i.pixels.foreach_get(a)
     return i.size[:], a.reshape(-1, 4)
 
 def save(name, size, data):
     jpg = name.endswith('jpg')
+    if name.rsplit('_', 1)[0] in ELSEWHERE: return
     j = bpy.data.images.new('out', *size, alpha=True); j.pixels.foreach_set(np.clip(data, 0, 1).astype(np.float32).ravel())
     j.file_format = 'JPEG' if jpg else 'PNG'; j.filepath_raw = f'{out}/{name}'; j.save(quality=92) if jpg else j.save()
 
@@ -89,6 +92,7 @@ def decimated(obj, name, faces):
     return o
 
 def export(name, obj, counts):
+    if name in ELSEWHERE: bpy.data.objects.remove(obj); return
     b = np.array([v.co[:] for v in obj.data.vertices])
     lods = [decimated(obj, f'{name}_LOD{i}', n) for i, n in enumerate(counts)]; bpy.data.objects.remove(obj)
     bpy.ops.object.select_all(action='DESELECT')

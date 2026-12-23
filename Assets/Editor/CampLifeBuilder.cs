@@ -182,6 +182,9 @@ public static class CampLifeBuilder
         Debug.Log($"CAMP LIFE ADDED pillow {sleeper.pillow} crane mirrored {mirrored}");
     }
 
+    /// Models that lie in a hand, a pot or on another thing and stop nobody.
+    internal static bool Loose(string name) => name is "crane" or "hanger" or "bail" or "broth" or "bowl" or "spoon" or "cup" or "cloth";
+
     /// Fallen twigs: the fire's kindling has a collider that the forest floor does not need.
     static GameObject Twig(string name)
     {

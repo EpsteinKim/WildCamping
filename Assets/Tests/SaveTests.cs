@@ -163,6 +163,19 @@ public class SaveTests
         Assert.That(Directory.GetFiles(folder), Has.Some.Matches<string>(f => File.ReadAllText(f) == newer));
     }
 
+    /// An old copy of the game left open in the background, quit after the new one was played.
+    [Test]
+    public void AnotherCopyOfTheGameDoesNotLoseThisJourney()
+    {
+        Play(1);
+        string elsewhere = File.ReadAllText(Slot).Replace("29.5", "77.5");
+        File.WriteAllText(Slot, elsewhere);
+        File.SetLastWriteTimeUtc(Slot, DateTime.UtcNow.AddMinutes(1));
+        Save.Write();
+        Save.Write();
+        Assert.That(Directory.GetFiles(folder), Has.Some.Matches<string>(f => File.ReadAllText(f) == elsewhere));
+    }
+
     [Test]
     public void OlderFileKeepsWhatItHasAndLosesNothingUnknown()
     {

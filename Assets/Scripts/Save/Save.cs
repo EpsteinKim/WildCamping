@@ -37,6 +37,7 @@ public static class Save
     static readonly Dictionary<string, (Func<string> give, Action<string> take)> owners = new();
     static readonly Dictionary<string, string> fresh = new();
     static Dictionary<string, string> kept = new();
+    static DateTime known; // when the file was last written, as far as this copy of the game knows
 
     public static void Part<T>(string name, Func<T> give, Action<T> take)
     {
@@ -50,6 +51,7 @@ public static class Save
     {
         var book = Read(Slot) ?? Read(Slot + ".bak");
         if (book == null) return false;
+        known = File.GetLastWriteTimeUtc(Slot);
         kept = new();
         foreach (var part in book.parts) if (!string.IsNullOrEmpty(part.name)) kept[part.name] = part.data;
         Open = true;
@@ -73,6 +75,7 @@ public static class Save
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); } // the journey begins all the same
+        known = default;
         kept = new();
         Open = true;
         foreach (var name in owners.Keys.ToArray()) Hand(name);
@@ -89,7 +92,11 @@ public static class Save
             catch (Exception e) { Debug.LogException(e); } // its last known state stays in the file
         // Parts nobody asked for yet are written back as they were read.
         var book = new Book { version = Version, parts = kept.Select(p => new Entry { name = p.Key, data = p.Value }).ToList() };
-        return WriteSafely(Slot, JsonUtility.ToJson(book, true));
+        // Written by another copy of the game, played while this one stood open: that journey is put aside, or two writes from here would wipe it out.
+        if (File.Exists(Slot) && File.GetLastWriteTimeUtc(Slot) != known) SetAside(Slot, "other");
+        bool written = WriteSafely(Slot, JsonUtility.ToJson(book, true));
+        if (written) known = File.GetLastWriteTimeUtc(Slot);
+        return written;
     }
 
     /// The old file stays whole until the new one is completely on disk, and then remains as .bak.
@@ -138,9 +145,9 @@ public static class Save
     }
 
     /// A file that could not be understood is kept, so that it can still be rescued after the next write.
-    static void SetAside(string path)
+    static void SetAside(string path, string why = "damaged")
     {
-        try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"save-damaged-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
+        try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"save-{why}-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); }
     }
 }

@@ -20,6 +20,10 @@ public static class RockScan
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
     static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
 
+    static bool eyesOnly;
+    /// Only what ClearEye is for: kneeling at the bank and the rower's head. "EYES CLEAR" when no eye ends in what is drawn.
+    public static void Eyes() { eyesOnly = true; Run(); }
+
     public static void Build() { WorldBuilder.Build(); Run(); }
 
     static bool OneSided(Material m) => m && !(m.HasProperty("_DoubleSidedEnable") && m.GetFloat("_DoubleSidedEnable") > 0) && !(m.HasProperty("_CullMode") && m.GetFloat("_CullMode") == 0) && m.renderQueue < 2900;
@@ -167,7 +171,7 @@ public static class RockScan
         int batch = 200_000 / ways.Count;
         long shot = 0;
         var asks = new QueryParameters(1 << Seen | 1, false, QueryTriggerInteraction.Ignore, true);
-        for (int from = 0; from < eyes.Count; from += batch)
+        for (int from = eyesOnly ? eyes.Count : 0; from < eyes.Count; from += batch)
         {
             int many = Mathf.Min(batch, eyes.Count - from);
             using var rays = new NativeArray<RaycastCommand>(many * ways.Count, Allocator.TempJob);
@@ -198,6 +202,7 @@ public static class RockScan
         // --- where the body goes and the eye follows
         foreach (var (feet, eye) in eyes)
         {
+            if (eyesOnly) break;
             if (feet.y == 99 || eye.y - feet.y < 1) continue;
             if (Physics.CheckSphere(eye, 0.15f, 1 << Seen)) { var c = Physics.OverlapSphere(eye, 0.15f, 1 << Seen)[0]; Note("eye in it", c.name, eye, eye, 1); }
             for (int a = 0; a < 16; a++)
@@ -212,8 +217,60 @@ public static class RockScan
             }
         }
 
-        // --- kneeling to give a fish back (Angler.Bank and Knees), the eyes go forward and down
-        int knelt = 0;
+        // --- the eye as the game draws it (ClearEye)
+        float reach = ClearEye.Reach(Camera.main);
+        const int Firm = Body & ~(1 << Bather.Water);
+        Vector3 Drawn(Vector3 at, Vector3 off, float dt) => ClearEye.Off(at, off, reach, dt, Firm, player.transform);
+        bool In(Vector3 at) => Physics.CheckSphere(at, 0.12f, 1 << Seen);
+        int stood = 0, pushed = 0; float most = 0;
+        foreach (var (feet, eye) in eyes)
+        {
+            if (feet.y == 99 || eye.y - feet.y < 1) continue;
+            stood++;
+            float d = Drawn(eye, Vector3.zero, 0).magnitude;
+            if (d > 0) { pushed++; most = Mathf.Max(most, d); }
+        }
+        Debug.Log($"ROCKS EYES standing: {pushed} of {stood} drawn back, {most:0.00} m at most");
+        float Moved(Vector3 at) => Drawn(at, Vector3.zero, 0).magnitude;
+        foreach (var spot in Object.FindObjectsByType<CampSpot>())
+            if (spot.kind == CampSpot.Kind.Seat) Debug.Log($"ROCKS EYES seated on {spot.name}: {Moved(spot.transform.TransformPoint(spot.top) + Vector3.up * 0.74f):0.00} m");
+        var bed = player.GetComponent<Sleeper>();
+        Debug.Log($"ROCKS EYES lying down: {Moved(bed.bag.TransformPoint(bed.pillow)):0.00} m");
+
+        // --- the eye pushed straight through stones from eight sides at a walk
+        bool Within(Vector3 p)
+        {
+            Physics.queriesHitBackfaces = true;
+            int backs = new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back }.Count(w => Physics.Raycast(p, w, out var h, 30, Firm, QueryTriggerInteraction.Ignore) && h.collider is not TerrainCollider && Vector3.Dot(h.normal, w) > 0);
+            Physics.queriesHitBackfaces = false;
+            return backs >= 5;
+        }
+        int through = 0, entered = 0, lost = 0, cuts = 0;
+        foreach (var (look, _) in things.Where(t => Name(t.look).Contains("rock_") && t.look.bounds.size.magnitude is > 1.5f and < 15).OrderBy(t => (t.look.bounds.center - camp).sqrMagnitude).Take(300))
+            for (int a = 0; a < 8; a++)
+            {
+                var b = look.bounds;
+                var way = Quaternion.Euler(0, a * 45, 0) * Vector3.forward;
+                var at = b.center + Vector3.up * (b.extents.y * 0.3f) - way * (b.extents.magnitude + 0.5f);
+                if (Within(at)) continue;
+                through++;
+                bool inside = false, sees = false; var off = Vector3.zero;
+                for (float far = b.extents.magnitude * 2 + 1; far > 0; far -= 1.4f / 60)
+                {
+                    at += way * (1.4f / 60);
+                    var next = Drawn(at, off, 1 / 60f);
+                    if ((next - off).magnitude > 0.1f) cuts++;
+                    off = next;
+                    inside |= Within(at);
+                    if (!sees && Within(at + off)) { sees = true; Note("seen from inside", Name(look), at + off, at, off.magnitude); }
+                }
+                if (inside) entered++;
+                if (sees) lost++;
+            }
+        Debug.Log($"ROCKS EYES pushed through stones {through} times: inside one {entered} times bare and {lost} drawn, {cuts} cuts");
+
+        // --- kneeling to give a fish back (Angler.Bank and Knees), the eyes go forward and down, stay, and come up again
+        int knelt = 0, close = 0, bare = 0, bareWood = 0, wood = 0, stone = 0; float farthest = 0, leap = 0;
         foreach (var (feet, eye) in eyes)
         {
             if (feet.y == 99 || eye.y - feet.y < 1) continue;
@@ -226,9 +283,27 @@ public static class RockScan
                 if (far >= 1.55f) continue;
                 knelt++;
                 var knees = feet + way * Mathf.Clamp(far - 0.36f, 0.2f, 1.1f) + Vector3.up * Mathf.Max(0.5f, level + 0.43f - feet.y);
-                if (Physics.SphereCast(eye, 0.12f, knees - eye, out var met, (knees - eye).magnitude, 1 << Seen)) Note("knelt into", met.collider.name, met.point, eye, (knees - eye).magnitude - met.distance);
+                if (!Physics.CheckCapsule(eye, knees, 0.3f, 1 << Seen)) continue;
+                close++;
+                var off = Vector3.zero; bool raw = false, drawn = false; var worst = eye;
+                for (int i = 0; i < 230; i++)
+                {
+                    float t = i / 60f;
+                    var at = Vector3.Lerp(eye, knees, t < 2.4f ? Mathf.SmoothStep(0, 1, t / 1.4f) : Mathf.SmoothStep(1, 0, (t - 2.4f) / 1.3f));
+                    var next = Drawn(at, off, 1 / 60f);
+                    leap = Mathf.Max(leap, (next - off).magnitude);
+                    off = next;
+                    farthest = Mathf.Max(farthest, off.magnitude);
+                    raw |= In(at);
+                    if (!drawn && In(at + off)) (drawn, worst) = (true, at + off);
+                }
+                string into = raw || drawn ? Physics.OverlapSphere(drawn ? worst : knees, drawn ? 0.12f : 0.6f, 1 << Seen).Select(c => c.name).FirstOrDefault() ?? "" : "";
+                bool tree = into.Contains("fir");
+                if (raw) { if (tree) bareWood++; else bare++; }
+                if (drawn) { if (tree) wood++; else stone++; Note("knelt into", into, worst, eye, 1); }
             }
         }
+        Debug.Log($"ROCKS EYES knelt {knelt} times, {close} near something: in a stone {bare} times bare and {stone} drawn, in wood {bareWood} and {wood}; {farthest:0.00} m back at most, {leap:0.000} m in one frame");
         Debug.Log($"ROCKS knelt {knelt} times");
 
         // --- the rower's head where the hull still goes: Boat.Stones asks for a box round the water, a stone that leans out is over it
@@ -237,7 +312,14 @@ public static class RockScan
         foreach (var (name, pose) in new[] { ("home", boat.home), ("isle", boat.isle) })
             foreach (var c in Physics.OverlapBox(pose.position + Vector3.up * 0.47f, new Vector3(0.72f, 0.65f, 2), pose.rotation, Body, QueryTriggerInteraction.Ignore))
                 if (c is not TerrainCollider and not CharacterController && !c.transform.IsChildOf(boat.transform) && boat.Strikes(c, pose.position, pose.rotation, out _, out float d)) Debug.Log($"ROCKS the boat lies against {c.name} at {name}, {d:0.00} m");
-        int before = 0, after = 0, rowed = 0;
+        // The run-up may begin within the next stone, or the hull across its face, where no boat can be.
+        bool Amiss(Vector3 at, Quaternion turn)
+        {
+            foreach (var c in Physics.OverlapBox(at + Vector3.up * 0.47f, new Vector3(0.72f, 0.65f, 2), turn, Firm, QueryTriggerInteraction.Ignore))
+                if (c is not TerrainCollider and not CharacterController && !c.transform.IsChildOf(boat.transform) && boat.Strikes(c, at, turn, out _, out _)) return true;
+            return Within(at + Vector3.up * 0.94f);
+        }
+        int before = 0, after = 0, rowed = 0, seen = 0, amiss = 0; float farBack = 0, jump = 0;
         foreach (var (look, solid) in things)
         {
             var b = look.bounds;
@@ -248,9 +330,11 @@ public static class RockScan
                 var way = Quaternion.Euler(0, a / 2 * 15, 0) * Vector3.forward;
                 var turn = Quaternion.Euler(0, a / 2 * 15 + (a & 1) * 90, 0);
                 var at = new Vector3(b.center.x, 0, b.center.z) - way * (b.extents.magnitude + 2.5f);
-                bool into = false;
+                if (Amiss(at, turn)) { if (kind == 0) amiss++; continue; }
+                bool into = false, looked = false;
+                var off_ = Vector3.zero;
                 if (kind == 0) rowed++;
-                for (int i = 0; i < 700 && !into && Ground(at) < -0.3f; i++)
+                for (int i = 0; i < 700 && Ground(at) < -0.3f; i++)
                 {
                     at += way * 0.02f;
                     foreach (var c in Physics.OverlapBox(at + Vector3.up * 0.47f, new Vector3(0.72f, 0.65f, 2), turn, Body, QueryTriggerInteraction.Ignore))
@@ -261,17 +345,27 @@ public static class RockScan
                         if (off.sqrMagnitude < 0.05f) off = Vector3.ProjectOnPlane(at - c.bounds.center, Vector3.up);
                         at += off.normalized * Mathf.Min(deep, 0.05f);
                     }
-                    into = Physics.CheckSphere(at + Vector3.up * 0.94f, 0.12f, 1 << Seen);
+                    var head = at + Vector3.up * 0.94f;
+                    into |= In(head);
+                    if (kind == 0) { if (into) break; continue; }
+                    var next = Drawn(head, off_, 1 / 40f); // at 0.8 m/s
+                    jump = Mathf.Max(jump, (next - off_).magnitude);
+                    off_ = next;
+                    farBack = Mathf.Max(farBack, off_.magnitude);
+                    if (!looked && In(head + off_)) { looked = true; Debug.Log($"ROCKS EYES still in {string.Join(", ", Physics.OverlapSphere(head + off_, 0.12f, 1 << Seen).Select(c => c.name))} at {head:F2}, {off_:F3} back, firm there: {string.Join(", ", Physics.OverlapSphere(head + off_, reach, Firm).Select(c => c.name))}"); Note("over the boat", Name(look), head + off_, head, 1); }
                 }
-                if (!into) continue;
-                if (kind == 0) before++; else { after++; Note("over the boat", Name(look), at + Vector3.up * 0.94f, at + Vector3.up * 0.94f, 1); }
+                if (into) { if (kind == 0) before++; else after++; }
+                if (looked) seen++;
             }
         }
-        Debug.Log($"ROCKS a rower's head goes into a stone {before} times of {rowed} asking the hull alone, {after} as the boat does it");
+        Debug.Log($"ROCKS a rower's head goes into a stone {before} times of {rowed} asking the hull alone, {after} as the boat does it, {seen} as the eye is drawn; {farBack:0.00} m back at most, {jump:0.000} m in one frame; {amiss} more would begin in a stone");
+        // In heaps of stones one may still hand the eye to the next: 40 of 2292 on 2026-12-23, most of them under water.
+        if (eyesOnly) Debug.Log(stone + seen == 0 && lost < entered * 0.03f ? "EYES CLEAR" : $"EYES IN STONE {stone + seen + lost}");
 
         // --- what hangs in the air
         foreach (var (look, solid) in things)
         {
+            if (eyesOnly) break;
             var b = solid.bounds;
             if (b.size.magnitude > 30 || !(Name(look).Contains("rock") || Name(look).Contains("tone") || Name(look).Contains("cairn"))) continue;
             float least = 99; int over = 0, all = 0; Vector3 widest = b.center; float gap = 0;

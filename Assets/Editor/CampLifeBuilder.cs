@@ -142,14 +142,12 @@ public static class CampLifeBuilder
 
         var beam = new GameObject("Lantern beam");
         beam.transform.SetParent(lantern.flame.transform, false);
-        beam.transform.localRotation = Quaternion.Euler(55, 0, 0);
-        var more = beam.AddHDLight(LightType.Spot);
+        var more = beam.AddHDLight(LightType.Point);
+        more.affectsVolumetric = false; // it is not where the flame is seen
         more.SetRange(16);
         more.shapeRadius = 0.03f;
         lantern.beam = beam.GetComponent<Light>();
-        (lantern.beam.spotAngle, lantern.beam.innerSpotAngle) = (172, 95);
         lantern.beam.lightUnit = LightUnit.Candela;
-        lantern.beam.intensity = 30;
         lantern.beam.useColorTemperature = true;
         lantern.beam.colorTemperature = 2000;
         lantern.beam.enabled = false;

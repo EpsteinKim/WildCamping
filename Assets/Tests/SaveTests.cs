@@ -213,6 +213,14 @@ public class SaveTests
     }
 
     [Test]
+    public void ACatchTheNotebookCannotDrawIsLeftOut()
+    {
+        Catch Of(float kg, double hours) => new() { kind = Species.Old, kg = kg, hours = hours };
+        var all = Catch.Loaded(new() { Of(1, 30), Of(float.PositiveInfinity, 30), Of(float.NaN, 30), Of(1, double.NaN), Of(1, -1), Of(2, 0) }, new());
+        Assert.That(all.ConvertAll(c => c.kg), Is.EqualTo(new[] { 1f, 2f }));
+    }
+
+    [Test]
     public void AFishStillInTheHandsIsSavedAsLetGo()
     {
         var all = new System.Collections.Generic.List<Catch> { new() { kind = "잉어", kg = 2 }, new() { kind = "산천어", kg = 0.6f } };

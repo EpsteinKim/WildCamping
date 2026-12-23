@@ -62,7 +62,7 @@ public static class CampLifeCheck
         Debug.Log("HANDWORK SEEN");
     }
 
-    /// The hands at camp in motion, a picture every 0.07 s, eight in a row: the lantern taken and carried, the pouch, a fish on the stick, tea.
+    /// The hands at camp in motion, a picture every 0.07 s, eight in a row: the lantern taken and carried, the pouch, a fish on the stick, tea, splitting wood, picking.
     public static void Strips()
     {
         var panels = new System.Collections.Generic.List<Texture2D>();
@@ -130,6 +130,23 @@ public static class CampLifeCheck
         Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, 5, -20)); Look(eye.position + player.transform.forward * 9 - Vector3.up * 1.9f);
         Film(4, thermos: true); Film(1.4f, hold: true);
         Sheet("tea");
+
+        Open();
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
+        Play(0.1f); Film(0.8f, use: true); Look(top + Vector3.up * 0.34f); Play(0.5f); Film(0.8f, hold: true); Film(1);
+        Sheet("chop");
+
+        Open();
+        foreach (var food in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs })
+        {
+            var at = Nearest(food);
+            Stand(at + new Vector3(-0.9f, 0, -0.9f), at);
+            Object.FindAnyObjectByType<Trees>().Spawn();
+            Play(0.1f); Film(2.1f, use: true);
+        }
+        Sheet("pick");
         Debug.Log("LIFE DONE");
     }
 
@@ -270,24 +287,25 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    static Vector3 Nearest(Food food)
+    {
+        var forage = player.GetComponent<Forage>();
+        for (int ring = 1; ring < 12; ring++)
+            for (int i = 0; i < 12; i++)
+            {
+                var p = Hearth + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (ring * 60);
+                p.y = ground.SampleHeight(p) + ground.transform.position.y;
+                if (p.y < 1) continue;
+                player.transform.position = p;
+                forage.Follow(int.MaxValue);
+                foreach (var f in forage.Around) if (f.food == food) return f.at;
+            }
+        throw new Exception("none");
+    }
+
     public static void Picking()
     {
         Open();
-        var forage = player.GetComponent<Forage>();
-        Vector3 Nearest(Food food)
-        {
-            for (int ring = 1; ring < 12; ring++)
-                for (int i = 0; i < 12; i++)
-                {
-                    var p = Hearth + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (ring * 60);
-                    p.y = ground.SampleHeight(p) + ground.transform.position.y;
-                    if (p.y < 1) continue;
-                    player.transform.position = p;
-                    forage.Follow(int.MaxValue);
-                    foreach (var f in forage.Around) if (f.food == food) return f.at;
-                }
-            throw new Exception("none");
-        }
         foreach (var food in new[] { Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs })
         {
             var at = Nearest(food);

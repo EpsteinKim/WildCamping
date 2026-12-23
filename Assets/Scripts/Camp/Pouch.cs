@@ -51,7 +51,7 @@ public class Pouch : Chore
         tying = GetComponent<Tying>();
         angler = GetComponent<Angler>();
         cloth.gameObject.SetActive(false);
-        onCloth = new HandHold(cloth, new Vector3(-0.02f, -0.034f, -0.01f), new Vector3(0.85f, 0.32f, 0.35f).normalized);
+        onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
     }
 
     void Start()

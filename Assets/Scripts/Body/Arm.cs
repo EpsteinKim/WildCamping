@@ -26,6 +26,17 @@ public class Arm : MonoBehaviour
     SkinnedMeshRenderer skin;
     readonly int[,] shapes = new int[5, 3];
 
+    // The sleeve over a bent elbow, bent 80 degrees to each of four sides (Tools/hands/bend.py): +x, -x, +y, -y of the right forearm.
+    static readonly string[] sides = { "xp", "xm", "yp", "ym" };
+    readonly int[] folds = { -1, -1, -1, -1 };
+    SkinnedMeshRenderer coat;
+
+    // Water darkens and smooths skin and cuff by the detail maps of their materials, and dries off them.
+    const float SkinDries = 60, CuffDries = 300;
+    static readonly int albedo = Shader.PropertyToID("_DetailAlbedoScale"), normal = Shader.PropertyToID("_DetailNormalScale"), smooth = Shader.PropertyToID("_DetailSmoothnessScale");
+    float skinWetAt = -1e4f, cuffWetAt = -1e4f, skinShown = -1, cuffShown = -1;
+    Material skinLook, coatLook;
+
     void Bind()
     {
         if (hand) return;
@@ -34,12 +45,16 @@ public class Arm : MonoBehaviour
         // The sleeve is an open tube; a round shoulder closes it for a view straight down.
         var shoulder = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         if (Application.isPlaying) Destroy(shoulder.GetComponent<Collider>()); else DestroyImmediate(shoulder.GetComponent<Collider>());
-        foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") shoulder.GetComponent<MeshRenderer>().sharedMaterial = r.sharedMaterial;
+        foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
+        coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
+        shoulder.GetComponent<MeshRenderer>().sharedMaterial = coatLook;
+        for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) for (int d = 0; d < 4; d++) if (coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_" + sides[d])) folds[d] = k;
         shoulder.name = "Shoulder";
         shoulder.transform.SetParent(upper, false);
         shoulder.transform.position = upper.position;
         shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
         skin = GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin");
+        skin.sharedMaterial = skinLook = new Material(skin.sharedMaterial);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
         for (int k = 0; k < skin.sharedMesh.blendShapeCount; k++)
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"{fingers[f]}_{j + 1}")) shapes[f, j] = k;
@@ -66,9 +81,12 @@ public class Arm : MonoBehaviour
         upper.SetPositionAndRotation(pose.Shoulder, Quaternion.LookRotation(pose.Elbow - pose.Shoulder, back) * upperRest);
         fore.SetPositionAndRotation(pose.Elbow, Quaternion.LookRotation(pose.Wrist - pose.Elbow, back) * foreRest);
         hand.SetPositionAndRotation(pose.Wrist, pose.Rotation * handRest);
+        Fold(pose, back);
+        float water = WaterLevel.Still(pose.Wrist), low = pose.Wrist.y;
         for (int f = 0; f < 5; f++)
         {
             HandShape.Finger(pose, side, f, joints, turns);
+            low = Mathf.Min(low, joints[3].y);
             for (int j = 0; j < 3; j++)
             {
                 bones[f, j].rotation = turns[j] * rest[f, j];
@@ -76,5 +94,46 @@ public class Arm : MonoBehaviour
                 if (shapes[f, j] >= 0) skin.SetBlendShapeWeight(shapes[f, j], bent * bent * 100);
             }
         }
+        if (low < water) Wet(1);
+        if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
+        Dry();
+    }
+
+    void Fold(HandPose pose, Vector3 back)
+    {
+        var fore = pose.Wrist - pose.Elbow;
+        var to = Quaternion.Inverse(Quaternion.LookRotation(fore, back)) * (pose.Shoulder - pose.Elbow);
+        float x = to.x * side, y = to.y, all = Mathf.Max(x * x + y * y, 1e-8f), bent = Mathf.Min(Vector3.Angle(pose.Elbow - pose.Shoulder, fore) / 80, 1.15f) * 100;
+        for (int d = 0; d < 4; d++)
+        {
+            float part = (d < 2 ? x : y) * (d % 2 == 0 ? 1 : -1);
+            if (folds[d] >= 0) coat.SetBlendShapeWeight(folds[d], part > 0 ? bent * part * part / all : 0);
+        }
+    }
+
+    /// Water on the skin: 1 straight out of the lake, less from a wet fish. It never makes a wet hand drier.
+    public void Wet(float amount) => skinWetAt = Mathf.Max(skinWetAt, Time.time - SkinDries * (1 - amount));
+
+    void Dry()
+    {
+        float wet = Mathf.Clamp01(1 - (Time.time - skinWetAt) / SkinDries), cuff = Mathf.Clamp01(1 - (Time.time - cuffWetAt) / CuffDries);
+        if (Mathf.Abs(wet - skinShown) > 0.01f)
+        {
+            skinShown = wet;
+            skinLook.SetFloat(albedo, wet);
+            skinLook.SetFloat(smooth, wet);
+            skinLook.SetFloat(normal, wet * wet); // the drops go before the film
+        }
+        if (Mathf.Abs(cuff - cuffShown) > 0.01f)
+        {
+            cuffShown = cuff;
+            coatLook.SetFloat(albedo, cuff);
+            coatLook.SetFloat(smooth, cuff);
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (Application.isPlaying) { Destroy(skinLook); Destroy(coatLook); } else { DestroyImmediate(skinLook); DestroyImmediate(coatLook); }
     }
 }

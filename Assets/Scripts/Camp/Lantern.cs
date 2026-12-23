@@ -122,6 +122,6 @@ public class Lantern : Chore
             roll = Mathf.Clamp(roll + rollSpeed * h, -35, 35);
         }
         var hang = Quaternion.Euler(swing, 20, roll);
-        grip.Hold(dt, new Vector3(-0.3f, -0.11f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
+        grip.Hold(dt, new Vector3(-0.3f, -0.23f, 0.38f) + hang * Vector3.down * top, hang, 0.8f);
     }
 }

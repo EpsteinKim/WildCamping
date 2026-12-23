@@ -109,6 +109,9 @@ public class Hands : MonoBehaviour
         }
         // With only the rod in it the forearm lies along the butt, a little above.
         Reach(holding, 1, angler.Laid, 0, angler.Laid || angler.Carried > 0 || angler.Unhooking > 0 ? null : rod.rotation * new Vector3(0.06f, 0.34f, -1).normalized);
+        // A fish leaves its water on the hands that hold it.
+        if (angler.InArms) foreach (var a in arms) a.Wet(0.75f);
+        else if (angler.Unhooking > 0 || job is Job.Water or Job.Neck) arms[0].Wet(0.75f);
         arms[1].Pose(holding);
 
         var target = job switch { Job.Crank => onCrank, Job.Butt => onButt, _ => onLine };
@@ -277,6 +280,14 @@ public class Hands : MonoBehaviour
     const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f;
     /// As far from the shoulder as a fist can hold something: the wrist lies up to 9 cm behind it.
     public const float Grasp = Arms + Lean - 0.095f;
+
+    /// The rod's root as near to where it is wanted as the right arm can hold it, turned as wanted. Before the hands know the rod, just as wanted.
+    public Pose Within(Pose wanted)
+    {
+        if (!rod || gripped != angler.Way) return wanted;
+        var arm = wanted.position + wanted.rotation * onRod.Wrist - Shoulder(eye, 1);
+        return new Pose(wanted.position + Vector3.ClampMagnitude(arm, Arms + Lean) - arm, wanted.rotation);
+    }
 
     /// Where a shoulder is while nothing pulls at the arm. `follow` is how much of the head's nodding it takes part in.
     public static Vector3 Shoulder(Transform eye, int side, float follow = 0.35f)

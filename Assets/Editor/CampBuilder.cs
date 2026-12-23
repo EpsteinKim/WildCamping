@@ -180,7 +180,21 @@ public static class CampBuilder
         fire.glow.useColorTemperature = true;
         fire.glow.lightUnit = LightUnit.Candela;
         fire.glow.enabled = false;
+        fire.cook = CookLight(root);
         return fire;
+    }
+
+    /// The light the flames and coals throw on the near side of a fish held in them: small, warm, without shadows, on only while it roasts (Camper).
+    internal static Light CookLight(Transform root)
+    {
+        var go = new GameObject("Cook's light");
+        go.transform.SetParent(root, false);
+        var data = go.AddHDLight(LightType.Point);
+        data.SetRange(1.4f);
+        data.shapeRadius = 0.15f;
+        var light = go.GetComponent<Light>();
+        (light.shadows, light.useColorTemperature, light.colorTemperature, light.lightUnit, light.enabled) = (LightShadows.None, true, 1900, LightUnit.Candela, false);
+        return light;
     }
 
     internal static ParticleSystem Particles(string name, Transform parent, float life, float rise, float from, float to, float wide, bool spark = false)

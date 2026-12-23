@@ -17,6 +17,7 @@ Shader "WildCamping/Flame"
 
         float4 _Box;   // xyz: metres
         float4 _Fire;  // x: flame 0..1.4, y: coals 0..1.2, zw: metres the top leans per metre of height
+        float4 _Held;  // a fish held in the fire (Camper): xyz its middle in the world, w its reach; 0 for none
         struct Corner { float4 at : SV_POSITION; float3 world : TEXCOORD0; };
         Corner Vert(float3 p : POSITION)
         {
@@ -84,9 +85,12 @@ Shader "WildCamping/Flame"
                 const int steps = 30;
                 float stride = (far - near) / steps, t = near + stride * InterleavedGradientNoise(i.at.xy, _FrameCount % 16);
                 float3 light = 0; float clear = 1;
+                float3 eyeAt = GetAbsolutePositionWS(GetCurrentViewPosition());
                 for (int n = 0; n < steps; n++, t += stride)
                 {
                     float2 s = Sample(from + ray * t, tall);
+                    // The flames part round a fish held in them, as they do round anything put into a fire: so it is seen in them.
+                    if (_Held.w > 0) s.x *= smoothstep(0.45, 1.0, length(eyeAt + ray * t - _Held.xyz) / _Held.w);
                     float amount = s.x * stride * 7.5 * saturate(_Fire.x * 4);
                     light += clear * amount * Glow(s.y);
                     clear *= exp(-amount * 0.35);

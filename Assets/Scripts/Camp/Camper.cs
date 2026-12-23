@@ -130,6 +130,7 @@ public class Camper : MonoBehaviour
     {
         bool fine = false;
         if (!walker.HandsFull) foreach (var c in chores) fine |= c.Fine;
+        fine |= Cooking != null && meal < 0; // roasting too: the cook leans in to see how it does
         if (!closer.On && !fine) return;
         var cam = eye.GetComponent<Camera>();
         if (cam.usePhysicalProperties) { closer.Drop(); return; } // the photo camera has its own lens, and puts the view back itself
@@ -176,6 +177,7 @@ public class Camper : MonoBehaviour
 
         if (log) Carry(dt);
         if (Cooking != null) Roast(dt, turn, push);
+        else if (heldShown) { Shader.SetGlobalVector(HeldId, Vector4.zero); heldShown = false; if (fire.cook) fire.cook.enabled = false; }
         else Hiss(0);
     }
 
@@ -198,7 +200,7 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "왼쪽 버튼을 누르면 꼬치가 돌고, 휠로 멀리 또는 가까이 댑니다" : kind == CampSpot.Kind.Fire ? "" : "E  먹기";
+        if (Cooking != null) return holdAge < 9 ? "왼쪽 버튼을 누르면 꼬치가 돌고, 휠로 멀리 또는 가까이 댑니다" : kind == CampSpot.Kind.Fire ? Cooking.Line(downLeft) : "E  먹기";
         if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
@@ -391,11 +393,28 @@ public class Camper : MonoBehaviour
         var middle = aim;
         // Flanks face the fish's own -x and +x.
         Vector3 left = fish.rotation * Vector3.left, from = middle - fire.Coals;
+        downLeft = Vector3.Dot(left, from) < 0; // the flank that faces the coals
         float half = box.extents.x * size;
         bool cooking = meal < 0;
         Cooking.Tick(dt, cooking ? fire.Sim.HeatAt(from + left * half, left) : 0, cooking ? fire.Sim.HeatAt(from - left * half, -left) : 0);
 
         Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>());
+        Shader.SetGlobalVector(HeldId, cooking ? new Vector4(middle.x, middle.y, middle.z, length * 0.75f) : Vector4.zero); // the flames part round it (Flame.shader)
+        heldShown = true;
+        // A soft outline round it while it roasts, golden when the side down is done (and when it all is): the eye knows when without reading.
+        if (cooking)
+        {
+            var downSide = downLeft ? Cooking.Left : Cooking.Right;
+            bool ready = Cooking.Is == Doneness.Right || downSide.Is == Doneness.Right && downSide.Brown <= 1.25f;
+            Glow.Show(fish.GetComponent<MeshRenderer>(), ready ? Glow.Bright : new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, 0.3f), 0.3f);
+        }
+        // The flames round it light its near side too: the cook sees what he is roasting, by night as by day.
+        if (fire.cook)
+        {
+            fire.cook.enabled = cooking && fire.Lit > 2;
+            fire.cook.intensity = fire.Lit * 0.06f;
+            fire.cook.transform.position = middle + (eye.position - middle).normalized * 0.3f + Vector3.down * 0.12f;
+        }
 
         steam.transform.position = middle + Vector3.up * half;
         var rate = steam.emission;
@@ -506,4 +525,7 @@ public class Camper : MonoBehaviour
     }
 
     void Say(string text) => Hint.Say(text);
+    bool downLeft;
+    static readonly int HeldId = Shader.PropertyToID("_Held");
+    bool heldShown;
 }

@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 /// Two dancing clouds of midges over the shore, when the sun is low enough to light them from behind, and low over the water when rain is coming.
 public class Midges : Creature
 {
-    const int Each = 70;
+    const int Each = 100;
     readonly Vector3[] middle = new Vector3[2];
     /// The place in the last frame too, or the upscaler takes the specks for noise and wipes them out.
     struct Speck { public Matrix4x4 objectToWorld, prevObjectToWorld; }
@@ -34,6 +34,7 @@ public class Midges : Creature
 
     readonly float[] look = new float[2];
     readonly bool[] told = new bool[2];
+    readonly float[] ringUntil = new float[2];
 
     public override void Tick(float dt)
     {
@@ -43,6 +44,10 @@ public class Midges : Creature
             float away = Flat(middle[c], w.Feet);
             if (away > 22 && hour > 0 && (look[c] -= dt) < 0) { look[c] = 0.5f; middle[c] = Find(c) ?? middle[c]; } // twice a second: away from water in a hatch none is found
             shown[c] = Mathf.MoveTowards(shown[c], away < 22 ? hour : 0, dt * 0.5f);
+            // Named for the guide (V shows it with its name), and ringed for a while after the hint has spoken of it.
+            var heart = middle[c] + Vector3.up * 0.6f;
+            if (shown[c] > 0.3f) Glow.Note("날벌레 떼", heart, 0.9f, 0.5f);
+            if (w.Now < ringUntil[c] && shown[c] > 0.3f) Glow.At(heart, 1.1f, Glow.Warm, 0.3f);
             // They are never drawn smaller than a pixel or two, so from far off the cloud would run together into one white patch.
             if (shown[c] > 0.02f && w.InView(middle[c], 1.5f) && Vector3.Distance(middle[c], w.eye.transform.position) < 30)
             {
@@ -51,6 +56,7 @@ public class Midges : Creature
                 if ((!told[c] || !Hint.Told("hatch")) && shown[c] > 0.6f && Hint.Told("notebook") && Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
                 {
                     told[c] = true;
+                    ringUntil[c] = w.Now + 8; // what the words speak of shows itself for a while
                     Hint.Once("hatch", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 플라이 낚싯대(야영지 받침)에서 휠로 파리를 고르세요");
                 }
             }
@@ -89,7 +95,8 @@ public class Midges : Creature
             var s = seeds[i];
             // Each rises in a quick climb and drops back, all facing the wind.
             float bounce = Mathf.Abs(Mathf.Sin(t * (1.6f + s.x * 0.012f) + s.y));
-            var p = middle[c] + drift + new Vector3(Wave(s.x, t * 0.7f) * 0.7f + Wave(s.z, t * 2.3f) * 0.14f, bounce * 0.55f + Wave(s.y, t * 0.5f) * 0.6f, Wave(s.z + 5, t * 0.7f) * 0.7f + Wave(s.y + 5, t * 2.1f) * 0.14f);
+            // A dancing column: narrow, a man's height tall, each speck climbing quickly and dropping back.
+            var p = middle[c] + drift + new Vector3(Wave(s.x, t * 0.7f) * 0.55f + Wave(s.z, t * 2.3f) * 0.14f, bounce * 0.7f + Wave(s.y, t * 0.5f) * 0.85f, Wave(s.z + 5, t * 0.7f) * 0.55f + Wave(s.y + 5, t * 2.1f) * 0.14f);
             // Never thinner than a pixel or they flicker.
             // On a mayfly evening they are larger and few, and climb and drop more slowly: what a fish rises to, and the fly to match.
             float size = Mathf.Max(mayfly ? 0.012f : 0.004f, Vector3.Distance(p, w.eye.transform.position) * pixel * 2.2f);

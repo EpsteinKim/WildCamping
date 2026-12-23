@@ -10,6 +10,8 @@ public class Campfire : MonoBehaviour
     public Renderer[] bed, kindling;
     public ParticleSystem sparks, smoke;
     public Light glow;
+    /// Thrown on the near side of a fish held in the fire (Camper), from the flames and the coals round it.
+    public Light cook;
     public Texture3D grain;
 
     /// For sound. Crackle gives 0..1 every time the level moves.
@@ -93,6 +95,9 @@ public class Campfire : MonoBehaviour
         if (!double.IsNaN(since)) CatchUp();
         Tick(Mathf.Min(Time.deltaTime, 0.1f));
     }
+
+    /// Candela the fire gives just now, flicker and all.
+    public float Lit { get; private set; }
 
     public bool Light()
     {
@@ -198,6 +203,7 @@ public class Campfire : MonoBehaviour
         glow.enabled = candela > 2;
         glow.intensity = candela;
         glow.colorTemperature = Mathf.Lerp(1600, 2350, flames);
+        Lit = candela;
         glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), Top + 0.22f + 0.1f * flicker, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
 
         var drift = new Vector3(breeze.x, 0, breeze.z);

@@ -77,7 +77,7 @@ class Solid:
     def board(s, a, b, across, thick, mat, rough=.002):
         a, b, w, t = (np.array(x, float) for x in (a, b, across, thick))
         s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in CHAMFER(np.linalg.norm(w), np.linalg.norm(t))] for e in (a, a + (b - a) * .25, (a + b) / 2, a + (b - a) * .75, b)], mat)
-    def tube(s, points, radii, mat, sides=10, flat=None):
+    def tube(s, points, radii, mat, sides=10, flat=None, plank=None):
         pts = [np.array(p, float) for p in points]; rings = []; side = None
         for i, p in enumerate(pts):
             d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d)
@@ -85,7 +85,7 @@ class Solid:
             side = side - d * side.dot(d); side /= np.linalg.norm(side); up = np.cross(side, d); r = radii[i] if hasattr(radii, '__len__') else radii
             rx, ry = r if hasattr(r, '__len__') else (r, r)
             rings.append([p + side * math.cos(q) * rx + up * math.sin(q) * ry for q in np.arange(sides) * 2 * math.pi / sides])
-        s.loft(rings, mat)
+        s.loft(rings, mat, plank=plank)
     def done(s, name, smooth=40):
         m = bpy.data.meshes.new(name); m.from_pydata([tuple(map(float, v)) for v in s.v], [], s.f)
         m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([c for f in s.uv for c in f], np.float32).ravel())
@@ -156,6 +156,11 @@ for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):  # thwarts
         zz = z + (k - (n - 1) / 2) * .135; ring = [np.array([0, y - .014 + .028 * j, zz + .128 * i]) for i, j in CHAMFER(.128, .028)]; b.loft([[q * (0, 1, 1) + np.array([(inside(q[2], q[1]) + .0115) * e, 0, 0]) + rng.normal(0, .0012, 3) * (abs(e) < 1) for q in ring] for e in (-1, -.5, 0, .5, 1)], 'planks_warm', plank=PLANK[int(k * 2 + (z + 2) * 2) % 5])   # cut to the slope of the planking
 for s in (-1, 1):   # the risers they rest on run along the ribs
     b.loft([[np.array([(inside(z, h + .034 * j) - .018 - .020 * (.5 - i)) * s, h + .034 * j, z]) for i, j in CHAMFER(.02, .034)] for z in np.linspace(-1.78, 1.3, 16) for h in [np.interp(z, (.2, 1.0), (.152, .172)) - .017]], 'boat_wood')
+for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):   # two nails in each end
+    for k in range(n):
+        for e in (-.034, .036):
+            zz = z + (k - (n - 1) / 2) * .135 + e
+            for s in (-1, 1): x = (inside(zz, y) - .036) * s; b.loft([[(x + math.cos(q) * r, y + h, zz + math.sin(q) * r) for q in np.arange(6) * TAU / 6] for r, h in ((.0058, -.001), (.004, .0022))], 'boat_iron')
 for z, y in ((-.15, .18), (1.1, .2)):   # a grown knee holds each end of a thwart to the side
     for s in (-1, 1):
         wall = lambda h: inside(z, h) - .014; foot, corner, arm = np.array([wall(y) - .17, y - .002]), np.array([wall(y), y - .002]), np.array([wall(y + .105), y + .105]); bend = corner + (-.03, .032); rings = []
@@ -199,11 +204,15 @@ def years(x, y, z, nx, ny, ao):
     out_ = nx * np.sign(x) > .12; far, near, fine = cloud(x, y, z, .35), cloud(x, y, z, .07), cloud(x, y, z, .018); inner = ~out_; n = .5 * far + .35 * near + .2 * fine
     dark = -.62 * (1 - ao) ** .8 + .07 * n; wet = -.05 * np.ones_like(x)
     low = ease(.015, -.075, y + .02 * far + .006 * near) * inner; dark -= .50 * low; wet += .62 * low * np.clip(.85 + .15 * near, 0, 1)                      # rain and spray stand in the bilge
-    line = np.exp(-((y - .012 + .006 * n) / .014) ** 2) * out_; under = ease(.02, -.03, y + .008 * n) * out_; dark -= .42 * line + .34 * under; wet += .18 * under   # scum at the waterline, weed below
+    line = np.exp(-((y - .012 + .006 * n) / .014) ** 2) * out_; under = ease(.02, -.03, y + .008 * n) * out_; dark -= .5 * line + .5 * under; wet += .18 * under   # scum at the waterline, weed below
     top = ny > .75; feet = top & (y < 0); dark -= .16 * ease(-.5, 1.5, .5 * near + far) * feet; dark += .14 * ease(.2, 1.4, fine + near) * feet          # boots
     seat = top & (y > .12) & (np.abs(x) < .42) & (np.abs(z) < 1.6); dark += .20 * np.exp(-(x / .22) ** 2) * seat * np.clip(.8 + .3 * near, 0, 1); wet += .20 * np.exp(-(x / .2) ** 2) * seat   # polished by sitting
     rail = (y > .30) & (np.abs(z - .4) < .4); dark += .30 * np.exp(-((z - .4) / .12) ** 2) * rail * np.clip(.6 + .5 * fine, 0, 1); runs = cloud(x * 0 + 1, y * .12, z, .03); dark -= .16 * ease(.6, 1.6, runs) * (np.abs(ny) < .8)   # the oars; streaks of rain
     wide = np.interp(z, zs, [beam(q) for q in zs]); ledge = (ny > .55) & (y > -.01) & (y < .29) & (np.abs(y - .185) > .025) & (np.abs(x) > .6 * wide) & (np.abs(x) < wide - .002); dark -= (.62 + .12 * near) * ledge   # dirt lies on the laps
+    for i in range(1, STRAKES):   # shade and dirt under each lap
+        below = np.interp(z, zs, [skin(q, i / STRAKES - .035)[1] for q in zs]) - y; dark -= .42 * np.exp(-np.maximum(below, 0) / .007) * (below > -.001) * (ny < .5) * out_ * (z < 1.6)
+    for q, h, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):   # and where the ends of the thwarts meet the side
+        gap = np.hypot(np.maximum(np.abs(z - q) - .0675 * n, 0), np.maximum(np.abs(y - h + .014) - .014, 0)); rim = np.interp(z, zs, [inside(k, h) for k in zs]); dark -= .5 * np.exp(-gap / .022) * (np.abs(x) > rim - .02) * inner + .3 * ease(.045, 0, rim - np.abs(x)) * (gap < .002) * (np.abs(x) < rim)
     return dark, wet
 second(hull, 'boat_worn', years)
 
@@ -219,7 +228,7 @@ export('boat', [hull, lod(hull, 'boat_LOD1', 3500), lod(hull, 'boat_LOD2', 600),
 
 # ---------------------------------------------------------------- the oar: origin where it lies in the rowlock, blade to +z and upright
 o = Solid()
-o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'oar_wood', 20)
+o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'oar_wood', 20, plank=(.615, .675))   # a strip of the scan without knots
 o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 20)
 half = lambda z: np.interp(z, (1.36, 1.48, 1.68, 1.96, 2), (.018, .052, .066, .064, .052))
 o.loft([[np.array([x, y * half(z), z]) for x, y in ((.0055, -.92), (.0085, 0), (.0055, .92), (0, 1), (-.0055, .92), (-.0085, 0), (-.0055, -.92), (0, -1))] for z in np.linspace(1.36, 2, 12)], 'boat_paint')

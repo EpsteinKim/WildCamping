@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 /// What the hands do in each fishing action, without play mode: one sheet of small pictures in time order for each, in a new folder Logs/hands/NN. The scene is not saved.
 /// Tools/unity.sh HandsCheck.Some "HANDS DONE" makes the sheets named in Logs/hands/what.txt (Rod Fly Bait Tie Others Screen Change Small Eel Big Lay FightFloat FightLure FightFly Net Rock Held Rig Reel Likeness Walk MoveFloat MoveFly Catch Scenes Throw Chores Places Climb), or all of them.
-public static class HandsCheck
+public static partial class HandsCheck
 {
     const BindingFlags Own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
     const float Dt = 1 / 60f;

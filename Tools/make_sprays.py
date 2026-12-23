@@ -8,7 +8,7 @@ import numpy as np
 SHEETS = {
     'spruce': (4.0, {'bough0': (0, .75, .5, .25), 'bough1': (.5, .75, .5, .25), 'bough2': (0, .5, .5, .25), 'curtain0': (.5, .5, .5, .25),
                      'curtain1': (0, .25, .5, .25), 'young0': (.5, .25, .1875, .125), 'young1': (.5, .375, .1875, .125), 'young2': (.6875, .25, .125, .125), 'young3': (.8125, .25, .1875, .125), 'leader': (.6875, .375, .3125, .03125),
-                     'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'dead1': (.75, 0, .25, .25)}),
+                     'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'bush0': (.75, .125, .25, .125), 'bush1': (.75, 0, .25, .125)}),
     'leafy': (2.4, {**{f'alder{k}': (k / 3, .5, 1 / 3, .5) for k in range(3)}, **{f'tip{k}': (k % 6 / 6, k // 6 / 4, 1 / 6, .25) for k in range(12)}}),  # whole sprays for the farther levels, tips for the nearest
 }
 
@@ -24,6 +24,8 @@ scene = bpy.context.scene
 # ---- what is laid: (picture, foot, tip, half width) in pixels from the upper left
 NEEDLES = [((1143, 465), (1155, 205), 52), ((1668, 530), (1705, 95), 50), ((990, 1385), (1300, 1085), 48), ((972, 1150), (1025, 840), 45), ((1640, 1520), (1925, 1305), 45), ((1585, 1610), (1325, 1350), 48), ((1625, 1360), (1715, 970), 50), ((1650, 530), (1355, 345), 48)]
 SPRIGS = [((988, 1585), (1000, 830), 335), ((1655, 750), (1660, 90), 300), ((1616, 1695), (1640, 930), 330), ((625, 635), (620, 95), 245)]
+BERRY = [((204, 383), (381, 101), 71), ((390, 440), (372, 698), 100), ((153, 600), (152, 1000), 138)]  # sprigs of the camp's bilberry
+PICS = {'bilberry': tuple(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/Assets/Art/Camp/bilberry_' + end for end in ('d.png', 'n.jpg'))}
 def leaf(l, t, r, b): return (((l + r) / 2, b), ((l + r) / 2, t), (r - l) / 2)
 ALDER = [leaf(*b) for b in ((799, 8, 1250, 660), (95, 13, 595, 671), (1473, 14, 1945, 663), (1471, 695, 1931, 1355), (108, 705, 573, 1342), (797, 721, 1260, 1353), (783, 1381, 1260, 2030), (105, 1383, 569, 2023))]
 
@@ -138,6 +140,20 @@ def young(x, y, w, h, seed):
         t += .2 * w ** -.4 * U(.8, 1.1)
     rng = kept
 
+def bush(x, y, w, h, seed):
+    """A strip of bilberry thicket, foot below, 36 cm wide in life: stems side by side, bare at the foot, their small sprigs into one another, a ragged top."""
+    k = np.random.default_rng(seed); u = lambda a, b: float(k.uniform(a, b)); many = 9
+    for i in range(many):
+        s = (i + u(.1, .9)) / many; tall = h * u(.50, .92) * (1 - .62 * abs(2 * s - 1) ** 2); way = math.pi / 2 + (.5 - s) * .9 + u(-.15, .15); z = u(-.12, .12); n = 6; first = int(k.integers(1, 4)); side = 1 if u(0, 1) < .5 else -1
+        p = np.array([x + w * (.15 + .70 * s), y + .003]); pts = [(*p, z)]
+        for j in range(n):
+            p = p + np.array([math.cos(way), math.sin(way)]) * tall * .85 / n; way += u(-.22, .22) + (math.pi / 2 - way) * .15; pts.append((*p, z)); side = -side
+            if j < first: continue
+            for turn, big in (((side * u(.5, 1.), u(.45, .75)),) + (((-side * u(.7, 1.2), u(.35, .55)),) if u(0, 1) < .35 else ())) if j < n - 1 else ((u(-.2, .2), .7),):
+                src = BERRY[int(k.integers(3))]; far = math.dist(src[0], src[1]); long = far * .0006 * w * big; a = way + turn
+                room = (y + h * .985 - p[1]) / max(.2, math.sin(a)); long = min(long, max(.05, room)); lay('bilberry').card(p, a, long, long * 2 * src[2] / far * (1 if u(0, 1) < .5 else -1), src, (1024, 1024), z + u(.002, .02), u(-.5, .5), tone=u(.7, 1.2) * (.6 + .55 * j / n))
+        W.wood(pts, .0055, .0025, 1.8)
+
 # ---------------------------------------------------------------- leaves
 def leafy(x, y, long, wide, leaves, name, size, leaf_long, ratio, gap, hang):
     """A twig from the bottom upwards with side twigs, leaves standing off in turn on both sides."""
@@ -159,7 +175,7 @@ for name, (l, b, w, h) in tiles.items():
     elif name.startswith('young') or name == 'leader':
         if name == 'young0': dead(x, mid, 1.8, 1); lays.pop('grey')  # drawn for nothing: the sprays after it keep the chance they were made with
         young(x, y, w, h, 40 + len(name) + ord(name[-1]))
-    elif name == 'dead1': dead(x, mid, w * .85, 1.15)
+    elif name.startswith('bush'): bush(x, y, w, h, int(name[-1]))
     elif name.startswith('spray'): bough(x, mid, w * .92, h * .40, .05, .08)
     elif name == 'top':
         # The leader stands up with whorls of short shoots, seen from the side, foot at the left.
@@ -169,8 +185,8 @@ for name, (l, b, w, h) in tiles.items():
     elif name.startswith(('alder', 'tip')): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .066, .74, .036, .9)
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
-PICS = {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}
-GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1), 'stalk': (1.8, 1.15, .78)}
+PICS |= {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}
+GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}
 mats = {}
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new

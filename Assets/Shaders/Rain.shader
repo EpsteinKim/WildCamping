@@ -76,7 +76,9 @@ Shader "WildCamping/Rain"
                     if (p.y < m.x || c.y < m.y) return None();
                     float far = 1 - smoothstep(7, 12, length(from.xz));
                     // Most drops are fine and hardly seen, a few large ones catch the eye. All alike and white they were bars drawn on the picture.
-                    return Line(p, _RainFall.xyz * own / 42, 0.0014 + 0.002 * b.y, (0.12 + 0.3 * b.y * b.y) * far, corner);
+                    Mid o = Line(p, _RainFall.xyz * own / 42, 0.0014 + 0.002 * b.y, (0.12 + 0.3 * b.y * b.y) * far, corner);
+                    o.light *= 0.5; // it flies through the picture and is spread along its line: before a dark wall, where the eye opens, it shone like wire
+                    return o;
                 }
                 if (_Kind == 1)
                 {

@@ -51,6 +51,16 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Night pictures in the editor need `CampLifeCheck.Hour` (eye adapted, `HandsCheck.Settle` for the hands' bounce); without it hands look greyer than in the game.
 - `Oars` in what.txt: two strokes every 0.12 s. Both hands keep one time; in the first stroke the boat rocks 3 degrees from being laid down, so one hand is higher.
 
+## Everything the hands do (review of 2026-12-24)
+- `Every` and `Stone` in what.txt take one picture of each action from the player's eye (Assets/Editor/HandsReview.cs, names in names.txt beside them); `Worst` the last three that were mended, step by step. `Every` and `Worst` in one run took 13 GB and were stopped.
+- Book, map, sheets, prints, island note: `HandHold.Leaf`, thumb on the page over the lower edge, fingers behind it. `Camper.Reading` holds them while `Walker.HandsFull`; whoever fills the hands sets it and clears it. The camera and the summit stone leave it empty.
+- A hand that lets go is not switched off: Hands.Draw lets it sink to the hip in 0.35 s, whatever it held. Camper brings the rod out 0.3 s after the last hold.
+- Things that are fetched rise with the hands from below (round of wood) or are taken where they lie (both halves, bending down), and are tossed the last bit to the pile.
+- The pot hangs low before the thighs of one who looks down (`Kettle.Carried`). Before, the arm was stretched out at the height of the chin and the sleeve was half the picture.
+- An elbow never goes below the ground while something is held (Hands.Reach): on the forest floor the sleeve was cut in two.
+- Still without a hand: anchor, wheel of the pot crane, food dropped into the pot, thermos taken from its place, berries eaten, sleeping bag, stepping into the boat, a log put back on the pile.
+- Next in line: twigs (one goes through the wrist), slab by the fire (sleeves before it, hands hardly seen), the hung float (sleeve before the hand), piton (the hand is a fist under the ring, no hammer; the rope ends in the air), stone on the summit (fingers over it, not round it).
+
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
 - The cast is cut short on the way back: a real hand goes behind the ear, and the player would not see how far the rod is drawn.

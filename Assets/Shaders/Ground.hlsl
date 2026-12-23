@@ -16,6 +16,7 @@ float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
 
+float4 _Wind; // Wind.cs: direction, speed, lead
 float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
 
 // The net of light that ripples cast on a bed: bright where two of its cells meet. HDRP's own caustics come out as one even brightness here.
@@ -34,6 +35,28 @@ float Net(float2 at, float deep)
             if (d < first) { second = first; first = d; } else second = min(second, d);
         }
     return exp(-(second - first) * lerp(9, 4.5, saturate(deep / 2.5))); // blurred further down
+}
+
+// Standing grass where no blades are drawn any more. Uneven rows of it stand some 1.2 m apart, fixed in the world, and the eye's ray passes through them before it meets the ground; no card and no triangle is needed, and nothing swims as one walks.
+// `p`, `ray`: across the rows, along them. `sink`: how fast the ray comes down on the ground. Returns how far up its blade the ray meets one, 0 where it reaches the foot, and how bright that tuft is.
+float2 Rows(float2 p, float2 ray, float sink, float level, float gust)
+{
+    const float gap = 1.2, tallest = 0.65;
+    float way = ray.x < 0 ? -1 : 1, before = min(tallest / sink, 60), step = gap / abs(ray.x), at = (p.x - ray.x * before) / gap * way;
+    float row = ceil(at);
+    float2 seen = float2(0, 0.5);
+    for (int i = 0; i < 6; i++, row++)
+    {
+        float left = before - (row + 0.8 * frac(sin(row * way * 12.9898) * 437.5) - at) * step; // metres of the ray from this row to the ground
+        if (left <= 0) break;
+        float up = left * sink, along = p.y - ray.y * left + gust * up * up * 0.7;
+        float4 tuft = SAMPLE_TEXTURE2D_LOD(_GroundNoise, s_trilinear_repeat_sampler, float2(along / 1.6 + row * way * 0.37, row * way * 0.173 + up * 0.15), level);
+        float high = tallest * saturate(0.6 + (tuft.r - 0.5) * 1.6 + (tuft.b - 0.5) * 0.8);
+        seen = float2(saturate(up / high), saturate(0.5 + (tuft.g - 0.5) * 2));
+        if (up < high) break;
+        seen.x = 0.4; // past the last row looked at: somewhere among the stalks
+    }
+    return seen;
 }
 
 #ifdef ENABLE_TERRAIN_PERPIXEL_NORMAL
@@ -98,6 +121,28 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.45);
         looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.88) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
         looks[0].colour *= lerp(float3(0.72, 0.74, 0.66), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
+        // Where none stand any more (GroundCover.Reach) the ground has to look like them, up to where a tuft is smaller than a pixel.
+        float stand = smoothstep(36, 58, away) * (1 - 0.6 * smoothstep(250, 600, away));
+        UNITY_BRANCH if (stand > 0)
+        {
+            float3 ray = groundFromEye / away;
+            float4 field = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, STONE_SAMPLER, q.yx / 170 + 0.3, dx.zx / 170, dy.zx / 170);
+            // Gusts lay it over and it shines: as wide and as fast as those that bend the blades (Wind.hlsl).
+            float gust = SAMPLE_TEXTURE2D_LOD(_GroundNoise, s_trilinear_repeat_sampler, (p.xz - _Wind.xy * (_Wind.z * _TimeParameters.x + _Wind.w)) / 280, 2).r;
+            gust = saturate(gust * 4 - 1.6) * saturate(_Wind.z / 8);
+            float sink = max(dot(-ray, n), 0.004), level = log2(max(length(sx), 1e-3) * 512 / 1.6) - 0.5, side = saturate((abs(ray.x) - abs(ray.z)) * 5 + 0.5);
+            float2 seen = float2(0.62, 0.5); float rows = smoothstep(0.14, 0.07, sink) * (1 - smoothstep(130, 240, away)); // on a slope one would see how the rows run
+            UNITY_BRANCH if (rows > 0)
+            {
+                float2 wavy = p.xz + (field.gb - 0.5) * 13, met = 0; // straight rows looked sown
+                UNITY_BRANCH if (side > 0) met += side * Rows(wavy, ray.xz, sink, level, gust);
+                UNITY_BRANCH if (side < 1) met += (1 - side) * Rows(wavy.yx, ray.zx, sink, level, gust);
+                seen = lerp(seen, met, rows);
+            }
+            float3 blades = looks[0].colour * float3(0.7, 0.84, 0.56) * lerp(0.12, 1, seen.x) * lerp(0.65, 1.35, seen.y) * lerp(0.75, 1.2, smoothstep(0.35, 0.65, field.r)) * (1 + 0.35 * gust * seen.x);
+            blades = lerp(blades, Grey(blades) * float3(1.6, 1.3, 0.75), saturate(seen.x * 2.5 - 1.5) * smoothstep(0.4, 0.62, field.a) * 0.55); // heads of straw, more of them in some places
+            looks[0].colour = lerp(looks[0].colour, lerp(ByNight(blades), blades, smoothstep(80, 300, away)), stand); // far slopes are greyed below
+        }
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
@@ -139,18 +184,26 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[3] > 0.01)
     {
-        looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
-        // River pebbles at the lake, broken grey rock higher up.
+        // River pebbles at the lake, broken stone higher up.
         float scree = saturate((p.y - 6) / 20);
         // Round the plunge pool lie the brook's own pebbles (WetBed.hlsl): in the shade the grey rock beside them was black.
         if (_FallFoot.w > 1) scree *= smoothstep(20, 36, distance(p.xz, _FallFoot.xz));
-        float grey = Grey(looks[3].colour);
-        looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
-        // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down.
-        // Its own picture ends there: from a kilometre off its repeat lay on them like a net.
-        float fan = scree * smoothstep(40, 200, away);
-        looks[3].colour = lerp(looks[3].colour, Grey(SAMPLE_TEXTURE2D_LOD(_Splat3, STONE_SAMPLER, 0.5, 12).rgb) * float3(0.52, 0.5, 0.47) * _DiffuseRemapScale3.rgb * 0.75 * 2.1 * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g), fan);
-        looks[3].slope *= 1 - 0.9 * fan; looks[3].mask = lerp(looks[3].mask, float3(0.05, 1, 0.5), fan);
+        UNITY_BRANCH if (scree < 1)
+        {
+            looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
+            looks[3].colour *= _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
+        }
+        UNITY_BRANCH if (scree > 0)
+        {
+            // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down. The large stones roll furthest: small ones lie under the wall.
+            Look stones = Scree(smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45), bent.xz, dx.xz, dy.xz);
+            float fan = smoothstep(25, 120, away); // its repeat would lie there like a net
+            float3 heap = 1; // what is left of single stones: blocks and hollows of a few metres, and the shade in all their gaps. Without it the fan lay behind the trees like snow
+            UNITY_BRANCH if (fan > 0) heap = lerp(0.55, 0.9, smoothstep(150, 900, away)) * (1 + (SAMPLE_TEXTURE2D_GRAD(_GroundNoise, STONE_SAMPLER, q / 19, dx.xz / 19, dy.xz / 19).b - 0.5) * 1.5 * smoothstep(320, 110, away)); // further off its repeat is a net
+            stones.colour = lerp(stones.colour, heap, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g);
+            stones.slope *= 1 - 0.9 * fan; stones.mask = lerp(stones.mask, float3(0.05, 1, 0.5), fan);
+            looks[3] = Mix(looks[3], stones, scree);
+        }
     }
     UNITY_BRANCH if (w[4] > 0.01 && away < 150)
     {

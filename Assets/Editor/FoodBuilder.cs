@@ -238,11 +238,14 @@ public static class FoodBuilder
             {
                 var p = turn.MultiplyVector(points[i] - mid) * scale;
                 p.x -= high.x; p.y -= (low.y + high.y) / 2; p.z -= (low.z + high.z) / 2; // the skin at x 0
+                p.x *= 1.15f; // 1.5 cm at the back of a trout's, as a fillet is (cut off the middle line it came out a little thinner)
                 float u = Mathf.InverseLerp(low.z, high.z, p.z + (low.z + high.z) / 2), v = p.y / ((high.y - low.y) / 2), l = u * 2 - 1;
                 bool flesh = uvs[i].y < 0.5f;
-                float rim = Mathf.Clamp01(-p.x / 0.004f);
+                // Cooked, the flakes part on the cut face, but not at its rim, where it meets the skin: swelling that face (as on the drawn fillet,
+                // whose rim lay at the skin) pushed it out past the skin's edge, a saw of teeth along a crucian's belly.
+                float inside = Mathf.Clamp01(Mathf.Min(1 - Mathf.Abs(v), Mathf.Min(u, 1 - u) * 3) * 4);
                 raw.Add(p);
-                cooked.Add(new Vector3(flesh ? p.x * 1.14f + 0.0022f * Split(u, v) * rim : p.x, p.y * 0.92f, p.z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2)));
+                cooked.Add(new Vector3(flesh ? p.x + 0.0022f * Split(u, v) * inside : p.x, p.y * 0.92f, p.z * 0.89f) + Vector3.left * (0.0065f * l * l + 0.0022f * v * v + 0.0012f * Noise(u * 6, v * 2)));
             }
             return Finish(raw, cooked, uvs, tris);
         }

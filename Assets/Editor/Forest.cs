@@ -14,7 +14,7 @@ public static class Forest
         "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/FoliageDiffusionProfile.asset");
 
     /// The light in needles: as Leaves, but without the four parts in a hundred that any leaf mirrors. Needles are darker than that shine, and a bough in the sun stood there as a grey rag.
-    static DiffusionProfileSettings Needles()
+    public static DiffusionProfileSettings Needles()
     {
         const string path = Art + "needles.asset";
         var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);

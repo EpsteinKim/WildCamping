@@ -25,16 +25,28 @@ public static class FloorBuilder
         Lie(floor);
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
         needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
-        needles.SetFloat("_DoubleSidedNormalMode", 2); // lit from above on either side: the backs of upright cards were black bars
-        needles.SetVector("_DoubleSidedConstants", new Vector4(1, 1, 1, 0));
         needles.SetColor("_BaseColor", new Color(0.5f, 0.53f, 0.46f)); // young firs in the shade are no brighter than the boughs above
-        var shrub = Forest.Soft("shrub", "Assets/Art/Camp/bilberry");
+        var shrub = Forest.Soft("shrub", "Assets/Art/Trees/spruce");
         shrub.SetFloat("_Smoothness", 0);
-        shrub.SetColor("_BaseColor", new Color(0.5f, 0.42f, 0.31f));
+        shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));
+        foreach (var m in new[] { needles, shrub }) NoBack(m);
+        // The meadow's thin grass, as dark as what else grows under firs: one colour for both, and single tufts shone teal on the wood's floor by night.
+        var tufts = Forest.Soft("turf_wood", "Assets/Art/Cover/turf");
+        tufts.SetColor("_BaseColor", new Color(0.52f, 0.51f, 0.45f));
+        NoBack(tufts);
+        foreach (var m in new[] { shrub, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
             .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { shrub }))
-            .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))).ToArray(); // the picture of the two scanned ferns
+            .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns
+            .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) }).ToArray();
         EditorUtility.SetDirty(cover);
+    }
+
+    /// Lit from above on either side: the backs of upright cards were black.
+    static void NoBack(Material m)
+    {
+        m.SetFloat("_DoubleSidedNormalMode", 2);
+        m.SetVector("_DoubleSidedConstants", new Vector4(1, 1, 1, 0));
     }
 
     static void Lie(Material m)
@@ -73,6 +85,7 @@ public static class FloorBuilder
         {
             var from = new Vector2(1110, 130);
             var number = new int[cover.plants.Length, 3];
+            var fills = new float[cover.plants.Length, 3]; // square metres of card, as the eye sees them, over the square of the way to it: covered or not, the card costs that
             for (int z = -8; z <= 8; z++)
                 for (int x = -8; x <= 8; x++)
                 {
@@ -83,9 +96,18 @@ public static class FloorBuilder
                         foreach (var m in at[k])
                         {
                             float away = Vector2.Distance(from, new Vector2(m.m03, m.m23));
-                            if (away < GroundCover.Reach) number[k, away < 10 ? 0 : away < 20 ? 1 : 2]++;
+                            if (away >= GroundCover.Reach) continue;
+                            int level = away < 10 ? 0 : away < 20 ? 1 : 2;
+                            number[k, level]++;
+                            if (k != 2 && k != GroundCover.Floor + 7 && k != GroundCover.Floor + 11) continue;
+                            var mesh = cover.plants[k].lods[level];
+                            var corners = System.Array.ConvertAll(mesh.vertices, v => m.MultiplyVector(v));
+                            var faces = mesh.triangles;
+                            var eye = new Vector3(from.x - m.m03, 1.65f, from.y - m.m23).normalized;
+                            for (int i = 0; i < faces.Length; i += 3) fills[k, level] += Mathf.Abs(Vector3.Dot(Vector3.Cross(corners[faces[i + 1]] - corners[faces[i]], corners[faces[i + 2]] - corners[faces[i]]), eye)) / 2 / (away * away + 2.7f);
                         }
                 }
+            Debug.Log($"FLOOR {name} CARDS, how much of the eye they fill, by level: " + string.Join(", ", new[] { 2, GroundCover.Floor + 7, GroundCover.Floor + 11 }.Where(k => k < cover.plants.Length).Select(k => $"{cover.plants[k].surfaces[0].list[0].name} {fills[k, 0]:0.0} {fills[k, 1]:0.0} {fills[k, 2]:0.0} = {fills[k, 0] + fills[k, 1] + fills[k, 2]:0.0}")));
             long all = 0;
             for (int k = 0; k < cover.plants.Length; k++)
             {

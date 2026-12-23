@@ -89,6 +89,16 @@ public static class GroundBuilder
         EditorUtility.SetDirty(layer);
     }
 
+    /// The cliff that lies on far rock: four measures, no colour (Tools/make_crag.py).
+    internal static Texture2D Crag()
+    {
+        const string path = Art + "crag.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        (importer.sRGBTexture, importer.anisoLevel, importer.maxTextureSize, importer.textureCompression) = (false, 6, 2048, TextureImporterCompression.CompressedHQ);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static void Dress(Terrain terrain, string name, bool canopy, Texture2D noise)
     {
         var m = terrain.materialTemplate;
@@ -96,6 +106,7 @@ public static class GroundBuilder
         m.EnableKeyword("_MASKMAP");
         m.SetTexture("_GroundNoise", noise);
         m.SetTexture("_GroundShape", Openness(terrain.terrainData, name));
+        m.SetTexture("_GroundCrag", Crag());
         m.SetFloat("_Canopy", canopy ? 1 : 0);
         m.SetVector("_Pond", new Vector4(Sites.Pond.x, Sites.Pond.y, canopy ? 0 : PondShore, Sites.PondLevel));
         EditorUtility.SetDirty(m);

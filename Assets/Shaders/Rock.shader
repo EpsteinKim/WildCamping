@@ -5,6 +5,7 @@ Shader "WildCamping/Rock"
     {
         [NoScaleOffset] _GroundNoise("Noise", 2D) = "gray" {}
         [NoScaleOffset] _GroundShape("GroundShape", 2D) = "gray" {}
+        [NoScaleOffset] _GroundCrag("GroundCrag", 2D) = "gray" {}
         [NoScaleOffset] _RockD("RockD", 2D) = "gray" {}
         [NoScaleOffset] _RockN("RockN", 2D) = "gray" {}
         [NoScaleOffset] _RockM("RockM", 2D) = "gray" {}

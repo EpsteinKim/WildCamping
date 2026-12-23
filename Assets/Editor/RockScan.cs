@@ -402,6 +402,7 @@ public static class RockScan
         UnityEditor.ShaderUtil.allowAsyncCompilation = false;
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         WaterLevel.Tell();
+        if (File.ReadLines("Logs/rocks/views.txt").First() == "stream") { StreamBuilder.Again(ground); Physics.SyncTransforms(); } // its rock and stones anew, unsaved
         var at = ground.transform.position;
         Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Awake
         Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
@@ -416,6 +417,15 @@ public static class RockScan
         string folder = "Logs/rocks/views"; Directory.CreateDirectory(folder);
         cam.targetTexture = target;
         int frames = 24;
+        // The fall's two sheets, which the running game draws by itself (Stream.Draw), without drops and spray.
+        var stream = Object.FindAnyObjectByType<Stream>();
+        Vector3 foot = new(Brook.Foot.x, Brook.Floor, Brook.Foot.y), face = new(Brook.Face.x, 0, Brook.Face.y);
+        float high = Brook.Lip - Brook.Floor;
+        Shader.SetGlobalVector("_FallFoot", new Vector4(foot.x, foot.y, foot.z, high));
+        Shader.SetGlobalVector("_FallRight", new Vector3(Brook.Right.x, 0, Brook.Right.y));
+        Shader.SetGlobalVector("_FallFace", new Vector4(face.x, 0, face.z, Brook.Landing));
+        Shader.SetGlobalVector("_Brook", new Vector4(0.85f, 40, 34, 0));
+        StreamBuilder.Put(null, "Sheets to look at", (Mesh)typeof(Stream).GetField("sheets", (System.Reflection.BindingFlags)52).GetValue(stream), (Material)typeof(Stream).GetField("sheet", (System.Reflection.BindingFlags)52).GetValue(stream), false);
         var fire = Object.FindAnyObjectByType<Campfire>();
         fire.Begin();
         foreach (var line in File.ReadAllLines("Logs/rocks/views.txt"))
@@ -430,7 +440,10 @@ public static class RockScan
                 typeof(Campfire).GetField("sun", hidden).SetValue(fire, RenderSettings.sun);
                 typeof(Campfire).GetMethod("LightSmoke", hidden).Invoke(fire, new object[] { 0f });
                 Shader.SetGlobalVector("_FallSun", Shader.GetGlobalVector("_SunLight"));
-                Shader.SetGlobalVector("_FallShade", Vector4.one * 0.6f);
+                var way = -RenderSettings.sun.transform.forward;
+                float Lit(int i) => way.y > 0 && Physics.Raycast(foot + face * (Brook.Landing + 1.5f) + Vector3.up * (high * (1 - i * 0.5f) + (i == 2 ? 1.5f : -1)), way, 400) ? 0 : 1;
+                Shader.SetGlobalVector("_FallWay", way);
+                Shader.SetGlobalVector("_FallShade", new Vector4(Lit(0), Lit(1), Lit(2)));
                 continue;
             }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
@@ -454,30 +467,42 @@ public static class RockScan
         Debug.Log("LOOKED ALL");
     }
 
-    /// The way up to the ledge behind the water and through under it, from either side, as StreamCheck's walk.
+    /// The way up to the ledge behind the water, through under it and down on the other side, from both ends: at a walk, and running with a jump whenever the feet are down.
     public static void Ledge()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         var body = Object.FindAnyObjectByType<Walker>().GetComponent<CharacterController>();
         var player = body.transform;
-        foreach (int side in new[] { 1, -1 })
-        {
-            var from = Brook.Place(side * 18, 17);
-            body.enabled = false; player.position = new Vector3(from.x, Ground(new Vector3(from.x, 0, from.y)) + 0.15f, from.y); body.enabled = true;
-            Physics.SyncTransforms();
-            float worst = 0;
-            foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f), (-4, -1), (-8, 0.6f), (-11, 3.6f), (-14, 5.8f) })
-            {
-                var to = Brook.Place(side * r, o);
-                float left = 0;
-                for (int i = 0; i < 900 && (left = (to - Flat(player.position)).magnitude) > 0.4f; i++) { var way = (to - Flat(player.position)).normalized * 2.4f; body.Move(new Vector3(way.x, -5, way.y) / 60); }
-                worst = Mathf.Max(worst, left);
-                Debug.Log($"LEDGE from {side}: at {r}, {left:0.0} m short, {player.position.y - Brook.Floor:0.0} m over the pool");
-            }
-            Debug.Log($"LEDGE from {side}: worst {worst:0.0} m, {(worst < 1 ? "ok" : "WRONG")}");
-        }
-        Debug.Log("LEDGE DONE");
+        int wrong = 0;
+        foreach (float dt in new[] { 1 / 120f, 1 / 30f })
+            foreach (var (speed, jumps) in new[] { (2.4f, false), (2.4f, true), (6.2f, true) })
+                foreach (int side in new[] { 1, -1 })
+                {
+                    var from = Brook.Place(side * 18, 17);
+                    body.enabled = false; player.position = new Vector3(from.x, Ground(new Vector3(from.x, 0, from.y)) + 0.15f, from.y); body.enabled = true;
+                    Physics.SyncTransforms();
+                    float worst = 0, fall = 0, lowest = 99;
+                    string where = "";
+                    foreach (var (r, o) in new[] { (17f, 11f), (14f, 5.8f), (11, 3.6f), (8, 0.6f), (4, -1), (0, -1.2f), (-4, -1), (-8, 0.6f), (-11, 3.6f), (-14, 5.8f), (-17, 11) })
+                    {
+                        var to = Brook.Place(side * r, o);
+                        float left = 0;
+                        for (float t = 0; t < 12 && (left = (to - Flat(player.position)).magnitude) > 0.5f; t += dt)
+                        {
+                            var way = (to - Flat(player.position)).normalized * Mathf.Min(speed, left / dt);
+                            fall = body.isGrounded ? jumps ? 3.1f : -2 - speed : fall - 9.81f * dt; // as Walker
+                            body.Move(new Vector3(way.x, fall, way.y) * dt);
+                            // Under the ground, or lower than the pool's floor at the wall.
+                            lowest = Mathf.Min(lowest, player.position.y - Mathf.Min(Ground(player.position), Brook.Floor));
+                        }
+                        if (left > worst) (worst, where) = (left, $" at {side * r}, {o}, stands at {Brook.Local(Flat(player.position)):F1}, {player.position.y - Brook.Floor:0.0} m up");
+                    }
+                    bool bad = worst > 1 || lowest < -0.5f;
+                    if (bad) wrong++;
+                    Debug.Log($"LEDGE {(bad ? "WRONG" : "ok")} from {side}, {speed} m/s{(jumps ? " jumping" : "")}, {1 / dt:0} fps: worst {worst:0.0} m short{(bad ? where : "")}, lowest {lowest:0.0} m");
+                }
+        Debug.Log($"LEDGE DONE, wrong {wrong}");
     }
 
     /// Metres right of the fall's middle, over its pool, out from its wall.

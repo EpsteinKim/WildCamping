@@ -21,7 +21,8 @@ public class GlowPass : CustomPass
     protected override void Setup(ScriptableRenderContext context, CommandBuffer cmd)
     {
         paint = CoreUtils.CreateEngineMaterial(shader);
-        shapes = RTHandles.Alloc(Vector2.one * 0.5f, TextureXR.slices, dimension: TextureXR.dimension, colorFormat: GraphicsFormat.R8G8B8A8_UNorm, useDynamicScale: true, name: "Glow shapes");
+        // Four samples a dot: one alone gives a slanting rod steps two dots high, and a fine line along them falls into dashes.
+        shapes = RTHandles.Alloc(Vector2.one * 0.5f, TextureXR.slices, dimension: TextureXR.dimension, colorFormat: GraphicsFormat.R8G8B8A8_UNorm, useDynamicScale: true, msaaSamples: MSAASamples.MSAA4x, name: "Glow shapes");
     }
 
     /// For the check of its cost: drawn so many times over, since once is less than the noise of the machine.

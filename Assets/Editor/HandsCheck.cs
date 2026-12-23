@@ -261,6 +261,25 @@ public static class HandsCheck
         Hooked(2.8f, 9); Set(angler, "swingSpeed", 420f); Strip("strike", 8);
         Sheet("pose-strike");
         (Wide, High, Columns) = (800, 600, 4);
+        // Drawing in a fly line, and how fast the hand goes: a real one starts soft, pulls and comes back for more.
+        Take(Tackle.Fly);
+        (Wide, High, Columns) = (960, 540, 4);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Step(1.5f);
+        angler.Hold = true; Step(1.3f); angler.Hold = false; Step(4);
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        angler.Reel = true;
+        var pace = "STRIP PACE cm/s:";
+        for (int i = 0; i < 24; i++)
+        {
+            Seen(Eyes);
+            var was = cam.transform.InverseTransformPoint(Wrist(0));
+            Step(0.1f);
+            pace += $" {Vector3.Distance(was, cam.transform.InverseTransformPoint(Wrist(0))) * 1000:0}";
+        }
+        Debug.Log(pace);
+        angler.Reel = false;
+        Sheet("strip-fly");
     });
 
     static void Held()
@@ -747,7 +766,7 @@ public static class HandsCheck
             player.transform.position = p;
             Step(Dt);
         }
-        foreach (var (kind, kg, net) in new[] { ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), ("잉어", 5f, false) })
+        foreach (var (kind, kg, net) in new[] { ("산천어", 0.3f, false), ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), ("잉어", 5f, false) })
         {
             cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
             if (net)
@@ -781,7 +800,18 @@ public static class HandsCheck
             }
             Debug.Log($"HANDOVER {kind} {kg} kg, net {net}: held after {went:0.0} s, the left hand under it at {late:0.0} s, the right hand at most {off * 1000:0} mm out of reach of the tail");
             Sheet($"handover-{kg:0.0}{(net ? "-net" : "")}");
-            Step(1); angler.Hold = true; Step(Dt); angler.Hold = false; Step(2);
+            Step(1);
+            if (kg > 0.5f) { angler.Hold = true; Step(Dt); angler.Hold = false; Step(2); continue; }
+            // Down to the water, off the hook and away: out of the same hold.
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            if (!angler.Kneeling) Debug.LogError($"Exception: {kind} was not let go");
+            for (float t = 0; t < 4.5f; t += 0.1f)
+            {
+                for (int i = 0; i < 6; i++) { Step(Dt); cam.transform.localRotation = Quaternion.Euler(angler.Kneeling ? player.GetComponent<Walker>().Pitch : 24, 0, 0); }
+                Seen(Eyes);
+            }
+            Sheet($"let-go-{kg:0.0}");
+            for (int i = 0; i < 1800 && angler.Kneeling; i++) Step(Dt);
         }
         (Wide, High, Columns) = (800, 600, 4);
     });

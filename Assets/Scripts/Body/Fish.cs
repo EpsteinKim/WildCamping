@@ -43,7 +43,7 @@ public class Fish : MonoBehaviour
 
     readonly Transform[] spine = new Transform[Bones];
     readonly Quaternion[] rest = new Quaternion[Bones];
-    readonly Vector3[] upright = new Vector3[Bones]; // the fish's up axis in the space of each bone's parent
+    readonly Vector3[] upright = new Vector3[Bones], across = new Vector3[Bones]; // the fish's up and side axes in the space of each bone's parent
     readonly float[] bend = new float[Bones], bendSpeed = new float[Bones], aim = new float[Bones];
     Transform head, jaw;
     Transform[] gills = { }, paddles = { }; // paddles: breast and belly fins, made lying back along the body
@@ -86,7 +86,7 @@ public class Fish : MonoBehaviour
             if (k < 0) continue;
             spine[k] = t;
             rest[k] = t.localRotation;
-            upright[k] = t.parent.InverseTransformDirection(transform.up);
+            (upright[k], across[k]) = (t.parent.InverseTransformDirection(transform.up), t.parent.InverseTransformDirection(transform.right));
         }
         gills = GetComponentsInChildren<Transform>().Where(t => t.name is "gill_l" or "gill_r").ToArray();
         gillRest = gills.Select(g => g.localRotation).ToArray();
@@ -409,6 +409,7 @@ public class Fish : MonoBehaviour
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
         (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
+        (sag, Sag) = (Mathf.MoveTowards(sag, Sag, 25 * dt), 0);
         for (int i = 0; i < paddles.Length; i++)
         {
             float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
@@ -420,7 +421,9 @@ public class Fish : MonoBehaviour
 
     /// Set each frame, 0 to 1, by the hand under its belly: the soft belly fins are pressed flat, or they stood through the palm.
     public float Cupped { get; set; }
-    float cup;
+    /// Set each frame by the hand that carries it in the air: degrees by which its body hangs down behind the hand.
+    public float Sag { get; set; }
+    float cup, sag;
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
@@ -455,7 +458,7 @@ public class Fish : MonoBehaviour
             gapeSpeed += ((open - gape) * 400 - gapeSpeed * 30) * h;
             gape += gapeSpeed * h;
         }
-        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
+        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
         head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
         jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
         foreach (var b in barbels) Sway(b, Mathf.Min(dt, 0.1f));

@@ -307,7 +307,8 @@ public class Kettle : Chore
         float full = left / (float)Spoonfuls;
         Show(bowlBroth.transform, full > 0);
         bowlBroth.transform.localPosition = Vector3.up * Mathf.Lerp(0.014f, 0.044f, full);
-        bowlBroth.transform.localScale = new Vector3(1, 1, 1) * Mathf.Lerp(0.03f, 0.05f, full);
+        float high = Mathf.Lerp(0.014f, 0.044f, full);
+        bowlBroth.transform.localScale = Vector3.one * (0.0645f * Mathf.Sqrt((high - 0.004f) / 0.056f) - 0.0004f); // to the wall of the turned bowl (Tools/make_birch_bowl.py, inner)
         block.SetVector(BrothId, broth);
         block.SetVector(BoilId, new Vector4(0, 0.4f, 1));
         bowlBroth.SetPropertyBlock(block);

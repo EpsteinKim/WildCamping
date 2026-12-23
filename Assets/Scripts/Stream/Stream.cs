@@ -21,6 +21,8 @@ public class Stream : MonoBehaviour
 
     const float Close = 260, Mid = 700;
     const float High = Brook.Lip - Brook.Floor;
+    /// Metres below the lip where most of the water strikes a step in the wall.
+    public const float Strike = 13.3f;
 
     static readonly int BrookId = Shader.PropertyToID("_Brook"), FootId = Shader.PropertyToID("_FallFoot"), RightId = Shader.PropertyToID("_FallRight"), FaceId = Shader.PropertyToID("_FallFace"),
         SunId = Shader.PropertyToID("_FallSun"), WayId = Shader.PropertyToID("_FallWay"), ShadeId = Shader.PropertyToID("_FallShade"), WindId = Shader.PropertyToID("_FallWind"), SunLight = Shader.PropertyToID("_SunLight");
@@ -50,7 +52,7 @@ public class Stream : MonoBehaviour
         foot = new Vector3(Brook.Foot.x, Brook.Floor, Brook.Foot.y);
         Vector3 right = new(Brook.Right.x, 0, Brook.Right.y), face = new(Brook.Face.x, 0, Brook.Face.y);
         Shader.SetGlobalVector(FootId, new Vector4(foot.x, foot.y, foot.z, High));
-        Shader.SetGlobalVector(RightId, right);
+        Shader.SetGlobalVector(RightId, new Vector4(right.x, 0, right.z, Strike));
         Shader.SetGlobalVector(FaceId, new Vector4(face.x, 0, face.z, Brook.Landing));
         for (int i = 0; i < kinds.Length; i++) { kinds[i] = new Material(air); kinds[i].SetFloat("_Kind", i); kinds[i].SetFloat("_Mark", i == 2 ? 0 : 2); }
         for (int i = 0; i < 3; i++) lit[i] = foot + face * (Brook.Landing + 1.5f) + Vector3.up * (High * (1 - i * 0.5f) + (i == 2 ? 1.5f : -1));

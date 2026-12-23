@@ -385,7 +385,7 @@ public static class WallBuilder
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_d.jpg"));
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_n.jpg"));
         // Whatever the mountain has, or the faces would stand out from it.
-        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
         m.SetFloat("_Smoothness", 0.2f);

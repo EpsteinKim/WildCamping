@@ -127,7 +127,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }
-    UNITY_BRANCH if (w[2] > 0.01)
+    UNITY_BRANCH if (w[2] > 0.01 && away < 380)
     {
         looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
@@ -140,10 +140,20 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float grey = Grey(looks[3].colour);
         looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
     }
-    UNITY_BRANCH if (w[4] > 0.01)
+    UNITY_BRANCH if (w[4] > 0.01 && away < 380)
     {
         looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay);
         looks[4].colour *= _DiffuseRemapScale5.rgb;
+    }
+
+    UNITY_BRANCH if (away > 25 && w[2] + w[4] > 0.01)
+    {
+        Look crag = Crag(p, sx, sy, lay, Broken(wide, near)); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
+        // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
+        float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
+        crag.colour = lerp(crag.colour, 1.25 + 0.3 * (near.a - 0.5), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away);
+        looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb, away);
     }
 
     float3 tint = RockTint(p, n, wide, near);
@@ -185,7 +195,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);
 
-    Grow(k, rock, facing, n, p, near, open);
+    Grow(k, rock * (1 - 0.8 * smoothstep(120, 380, away)), facing, n, p, near, open); // on every ledge of a far wall it made the whole mountain green
 
     // Beyond the planted map the wood is only a dark, uneven green.
     float wood = _Canopy * w[1];

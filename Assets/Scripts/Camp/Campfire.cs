@@ -157,47 +157,54 @@ public class Campfire : MonoBehaviour
         }
     }
 
-    /// Logs lie crosswise in pairs, each on the edges of the pair below as it is by now: where one of the two is thinner or gone, the log above leans.
+    /// Logs lie crosswise in pairs; from the second pair on one goes straight over and the other slantwise across it, so that it leans.
     void Stack()
     {
-        Wood a = null, b = null, first = null, second = null;
-        int level = -1;
-        foreach (var w in woods)
-        {
-            if (w.place / 2 != level)
-            {
-                level = w.place / 2;
-                if (first != null) (a, b) = (first, second);
-                first = second = null;
-            }
-            Lie(w, a, b);
-            if (first == null) first = w; else second = w;
-        }
+        for (int i = 0; i < woods.Count; i++) Lie(i);
     }
 
-    static void Lie(Wood w, Wood a, Wood b)
+    void Lie(int index)
     {
-        float side = w.place % 2 == 0 ? -1 : 1;
-        var across = Quaternion.Euler(0, w.place / 2 % 2 * 90 + 25 + Mathf.Sin(w.seed * 7) * 11, 0);
-        var at = across * new Vector3(side * (0.095f + 0.02f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
-        w.along = across * Vector3.forward;
+        var w = woods[index];
+        int level = w.place / 2;
+        float side = w.place % 2 == 0 ? -1 : 1, slant = level > 0 && side > 0 ? (level % 2 == 0 ? -38 : 38) : 0;
+        var pair = Quaternion.Euler(0, level % 2 * 90 + 25 + Mathf.Sin((w.place / 2 * 2 + 1) * 7) * 8, 0);
+        var at = pair * new Vector3(side * ((level == 0 ? 0.095f : side < 0 ? 0.06f : 0.035f) + 0.015f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
+        w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
         w.slope = 0;
-        if (a != null)
+        if (level > 0)
         {
-            var (near, over) = Crossing(a, at, w.along);
-            // With a single log below, the other end has come down to the ashes.
-            var (far, under) = b != null ? Crossing(b, at, w.along) : (-0.19f * Mathf.Sign(near), Bed);
-            w.slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f);
-            height = over - w.slope * near;
+            // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
+            for (int i = -1; i < index; i++)
+                for (int j = -1; j < index; j++)
+                    if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
+                    {
+                        float slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f), middle = Mathf.Max(over - slope * near, under - slope * far);
+                        if (middle > height) (height, w.slope) = (middle, slope);
+                    }
         }
         w.crown = height + (w.high - w.low) * Left(w);
         w.at = at + Vector3.up * (height - w.low * Left(w));
         w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
     }
 
-    /// Where along a log it crosses one below it, and how high that one is there.
-    static (float, float) Crossing(Wood below, Vector3 at, Vector3 along) => (Vector3.Dot(below.at - at, along), below.crown + below.slope * Vector3.Dot(at - below.at, below.along));
+    static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt);
+
+    /// Where along a log, on the side `way` of its middle, it crosses log i below it, and how high that one is there; i -1 is the ash under its end.
+    bool Under(int i, int way, Wood w, Vector3 at, out float along, out float height)
+    {
+        (along, height) = (way * Half(w), Bed);
+        if (i < 0) return true;
+        var b = woods[i];
+        float turned = w.along.x * b.along.z - w.along.z * b.along.x;
+        if (Mathf.Abs(turned) < 0.2f) return false; // side by side
+        var to = b.at - at;
+        along = (to.x * b.along.z - to.z * b.along.x) / turned;
+        float on = (to.x * w.along.z - to.z * w.along.x) / turned;
+        height = b.crown + b.slope * on;
+        return along * way >= 0 && Mathf.Abs(along) < Half(w) && Mathf.Abs(on) < Half(b);
+    }
 
     public void Tick(float dt)
     {

@@ -228,15 +228,7 @@ public static class BoatBuilder
         boat.isle = Lie(isle.at, -isle.out_);
         go.transform.SetPositionAndRotation(boat.home.position, boat.home.rotation);
 
-        var paint = Skin("boat_paint", "boat_paint", Color.white);
-        var wood = Skin("boat_wood", "boat_wood", new Color(0.62f, 0.5f, 0.4f)); // oiled once
-        var thwarts = Skin("boat_thwarts", "boat_wood", Color.white);
-        var floor = Skin("boat_floor", "boat_wood", new Color(0.8f, 0.84f, 0.88f));
-        var iron = World + "iron.mat";
-        var leather = Skin("boat_leather", "boat_wood", new Color(0.16f, 0.09f, 0.055f));
-        CampBuilder.Skin("cord", "cord", Color.white, 1);
-        string Look(string n) => n switch { "boat_paint" => paint, "boat_wood" => wood, "boat_iron" => iron, "leather" => leather, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
-
+        var Look = Skins();
         var body = Model(Art + "boat.fbx", go.transform, Look);
         MeshFilter Part(string end) => body.GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith(end));
         var solid = Part("_COL");
@@ -308,6 +300,19 @@ public static class BoatBuilder
             var p = Vector3.Scale(t.position, data.size) + ground.transform.position;
             return (new Vector2(p.x, p.z) - at).sqrMagnitude > reach * reach;
         }).ToArray(), true);
+    }
+
+    /// Makes the boat's materials and tells which one a part of the model wears.
+    internal static System.Func<string, string> Skins()
+    {
+        var paint = Skin("boat_paint", "boat_paint", Color.white);
+        var wood = Skin("boat_wood", "boat_wood", new Color(0.62f, 0.5f, 0.4f)); // oiled once
+        var thwarts = Skin("boat_thwarts", "boat_wood", Color.white);
+        var floor = Skin("boat_floor", "boat_wood", new Color(0.8f, 0.84f, 0.88f));
+        var iron = World + "iron.mat";
+        var leather = Skin("boat_leather", "boat_wood", new Color(0.16f, 0.09f, 0.055f));
+        CampBuilder.Skin("cord", "cord", Color.white, 1);
+        return n => n switch { "boat_paint" => paint, "boat_wood" => wood, "boat_iron" => iron, "leather" => leather, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
     }
 
     static string Skin(string name, string picture, Color tint)

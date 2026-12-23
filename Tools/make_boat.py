@@ -1,5 +1,5 @@
 """Blender: the rowing boat and its oar, all made here. Paint and wood come from scans (Tools/camp/fetch.py ph green_rough_planks rough_wood); wet, dirt and wear are laid over the whole boat on its second layout.
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/make_boat.py -- Assets/Art/Boat <folder of fetch.py> [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_boat.py -- Assets/Art/Boat <folder of fetch.py> [look <folder>]
 Measures are in Unity's axes: x right, y up from the waterline, z to the bow."""
 import bpy, bmesh, sys, os, math
 import numpy as np
@@ -71,7 +71,7 @@ class Solid:
                 j = (k + 1) % c; s.f.append([base + q for q in (i * c + k, i * c + j, (i + 1) * c + j, (i + 1) * c + k)]); s.m.append(m)
                 s.uv.append([(wide[k], v + along[i]), (wide[k + 1], v + along[i]), (wide[k + 1], v + along[i + 1]), (wide[k], v + along[i + 1])])
         if caps:
-            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(u0 + (u1 - u0) * (p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(wide[k], v + .02 * (k % 2)) for k in range(c)])
+            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(u0 + (u1 - u0) * (p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(u0 + (u1 - u0) * (.5 + .1 * math.cos(k * TAU / c)), v + .007 * math.sin(k * TAU / c)) for k in range(c)])
     def board(s, a, b, across, thick, mat, rough=.002):
         a, b, w, t = (np.array(x, float) for x in (a, b, across, thick))
         s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in CHAMFER(np.linalg.norm(w), np.linalg.norm(t))] for e in (a, a + (b - a) * .25, (a + b) / 2, a + (b - a) * .75, b)], mat)
@@ -89,14 +89,16 @@ class Solid:
         m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([c for f in s.uv for c in f], np.float32).ravel())
         for x in s.mats: m.materials.append(bpy.data.materials.get(x) or bpy.data.materials.new(x))
         m.polygons.foreach_set('material_index', s.m); m.update()
-        b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free()
+        b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces); bmesh.ops.dissolve_degenerate(b, dist=1e-5, edges=b.edges); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4], ngon_method='BEAUTY'); print('THIN', [(m.materials[f.material_index].name, [tuple(round(x, 4) for x in v.co) for v in f.verts]) for f in b.faces if f.calc_area() < 1e-7]); b.to_mesh(m); b.free()
         o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o)
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth)); return o
 
 def lod(o, name, faces):
     c = bpy.data.objects.new(name, o.data.copy()); bpy.context.scene.collection.objects.link(c); d = c.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / sum(len(p.vertices) - 2 for p in c.data.polygons))
-    bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.context.view_layer.objects.active = c; bpy.ops.object.modifier_apply(modifier='d'); return c
+    bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.context.view_layer.objects.active = c; bpy.ops.object.modifier_apply(modifier='d')
+    b = bmesh.new(); b.from_mesh(c.data); bmesh.ops.dissolve_degenerate(b, dist=1e-5, edges=b.edges); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(c.data); b.free()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40)); return c   # what is folded sharper now needs its edges again
 
 def export(name, obs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -194,7 +196,7 @@ def shell(name, points, faces):
     m = bpy.data.meshes.new(name); m.from_pydata([(-p[0], -p[2], p[1]) for p in points], [], faces); m.uv_layers.new(name='UVMap'); o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o); return o
 zl = np.linspace(STERN + .01, BOW - .05, 18)
 solid = [(s * (beam(z) + .03), sheer(z) + .02, z) for z in zl[::3] for s in (-1, 1)] + [(s * beam(z) * .75, keel(z) + .1, z) for z in zl[:15:3] for s in (-1, 1)] + [(0, keel(z) - .03, z) for z in zl[:15:3]] + [(0, sheer(BOW), BOW + .03)]
-col = shell('boat_COL', solid, []); k = bmesh.new(); k.from_mesh(col.data); bmesh.ops.convex_hull(k, input=k.verts); k.to_mesh(col.data); k.free()
+col = shell('boat_COL', solid, []); k = bmesh.new(); k.from_mesh(col.data); bmesh.ops.convex_hull(k, input=k.verts); k.to_mesh(col.data); k.free(); [setattr(q, 'uv', (col.data.vertices[l.vertex_index].co.y + col.data.vertices[l.vertex_index].co.x * .3, col.data.vertices[l.vertex_index].co.z + col.data.vertices[l.vertex_index].co.x)) for l, q in zip(col.data.loops, col.data.uv_layers[0].data)]
 # The lid that keeps the lake out: it spans the hull just under the rails and is never seen itself.
 lid = shell('boat_LID', [(s * max(beam(z) - .002, .004), sheer(z) - .012, z) for z in zl for s in (-1, 1)], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(17)])
 if lid.data.polygons[0].normal.z < 0: lid.data.flip_normals()
@@ -202,8 +204,8 @@ export('boat', [hull, lod(hull, 'boat_LOD1', 3500), lod(hull, 'boat_LOD2', 600),
 
 # ---------------------------------------------------------------- the oar: origin where it lies in the rowlock, blade to +z and upright
 o = Solid()
-o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'boat_wood', 12)
-o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 12)
+o.tube([(0, 0, z) for z in (-.64, -.632, -.5, -.49, -.3, 0, .6, 1.33, 1.48, 1.73)], [.013, .0165, .0165, .022, .0235, .0235, .021, .018, (.013, .017), (.006, .012)], 'boat_wood', 20)
+o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 20)
 half = lambda z: np.interp(z, (1.36, 1.48, 1.68, 1.96, 2), (.018, .052, .066, .064, .052))
 o.loft([[np.array([x, y * half(z), z]) for x, y in ((.0055, -.92), (.0085, 0), (.0055, .92), (0, 1), (-.0055, .92), (-.0085, 0), (-.0055, -.92), (0, -1))] for z in np.linspace(1.36, 2, 12)], 'boat_paint')
 oar = o.done('oar_LOD0'); layer = oar.data.uv_layers.new(name='UV2'); layer.data.foreach_set('uv', [0.0] * (2 * len(oar.data.loops))); oar.data.uv_layers['UVMap'].active = True; export('oar', [oar, lod(oar, 'oar_LOD1', 160)])

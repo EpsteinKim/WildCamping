@@ -135,6 +135,9 @@ public class Frame : MonoBehaviour
             float edge = Landscape.Size / 2 - 30;
             p = new Vector3(Mathf.Clamp(p.x, -edge, edge), p.y, Mathf.Clamp(p.z, -edge, edge));
             p.y = Mathf.Max(p.y, ground.SampleHeight(p) + ground.transform.position.y); // the land may have changed since
+            // Nothing underfoot any more: one would fall to death at every waking, for ever when it is the camp.
+            if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, 0.5f + ClimbSim.StumbleDrop, ~0, QueryTriggerInteraction.Ignore)) p.y = ground.SampleHeight(p) + ground.transform.position.y;
+            if (p.y < WaterLevel.Still(p) - 1.5f) return safe.position; // the bed of the lake, deeper than one can wade
             return Walker.Free(p); // or a boulder lies there now
         }
         body.enabled = false; // it would undo the move, and stand in the way of Free
@@ -252,6 +255,7 @@ public class Frame : MonoBehaviour
         StartCoroutine(FirstSight());
         yield return new WaitForSecondsRealtime(0.5f);
         phase = Phase.Play;
+        if (Save.Harmed) Hint.Explain("적어 둔 것 가운데 읽지 못한 것이 있어, 읽히는 데서부터 이어 갑니다. 원본은 따로 남겨 두었습니다");
         yield return Fade(0, 2.2f);
         if (page == null) Hide(); // it may have been paused meanwhile
     }
@@ -263,7 +267,7 @@ public class Frame : MonoBehaviour
         var from = player.transform.position;
         bool Stands() => (player.transform.position - from).sqrMagnitude < 1.5f * 1.5f;
         walker.HandsFull = walker.Gazing = true;
-        for (float t = 0; t < 16 && Stands(); t += Time.deltaTime) yield return null;
+        for (float t = 0; t < 6 && Stands(); t += Time.deltaTime) yield return null;
         walker.HandsFull = walker.Gazing = false;
         if (Stands()) Hint.Once("walk", "W A S D로 걷고 마우스로 둘러봅니다. Esc에 조작 안내가 있습니다");
     }
@@ -347,16 +351,16 @@ public class Frame : MonoBehaviour
 
     static bool Begin() { Save.Restart(); return true; }
 
-    void PauseWords()
+    void PauseWords(string note = null)
     {
         silent = true;
         page = new Page(words, "쉬어 가기", new()
         {
             new() { name = "이어하기", choose = Resume },
-            new() { name = "새로 시작", choose = () => Ask(() => StartCoroutine(Anew()), PauseWords) },
-            new() { name = "설정", choose = () => Adjust(PauseWords) },
-            new() { name = "나가기", choose = Application.Quit },
-        }, Resume, "title");
+            new() { name = "새로 시작", choose = () => Ask(() => StartCoroutine(Anew()), () => PauseWords(note)) },
+            new() { name = "설정", choose = () => Adjust(() => PauseWords(note)) },
+            new() { name = "나가기", choose = () => { if (note != null || Save.Write()) Application.Quit(); else PauseWords("적어 두지 못했습니다. 한 번 더 고르면 그대로 나갑니다"); } },
+        }, Resume, "title", note);
     }
 
     void Ask(Action yes, Action no) => page = new Page(words, "새로 시작", new()
@@ -391,6 +395,7 @@ public class Frame : MonoBehaviour
             Slide("음악", () => v.music, x => v.music = x, 0, 1, Percent),
             Slide("자연의 소리", () => v.ambience, x => v.ambience = x, 0, 1, Percent),
             Slide("효과음", () => v.effects, x => v.effects = x, 0, 1, Percent),
+            Choice("안내 (할 일, 갈 곳, 외곽선)", d => v.guide = (v.guide + d + 3) % 3, () => new[] { "끄기", "조금", "자세히" }[v.guide], true),
             Choice("화질", d => v.quality = (v.quality + d + 3) % 3, () => new[] { "가볍게", "보통", "곱게" }[v.quality], true),
             Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 3) % 3], () => v.frameLimit.ToString()),
             Choice("화면", _ => Settings.FullScreen = full = !full, () => full ? "전체 화면" : "창"),
@@ -436,6 +441,7 @@ public class Frame : MonoBehaviour
             Key("사진기", "C"),
             Key("찍기 / 초점 / 당겨 보기", "왼쪽 / 오른쪽 버튼 / 휠"),
             Key("찍은 사진 / 일지 / 수첩과 지도 보기", "P / J / N"),
+            Key("지도 / 둘러보며 쓸 것 찾기 / 안내 숨기기", "M / V 누르고 있기 / H"),
             Key("멈춤", "Esc"),
             new() { name = "돌아가기", choose = back, gap = true },
         }, back, "wide keys");

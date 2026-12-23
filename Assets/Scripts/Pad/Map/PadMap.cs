@@ -90,6 +90,7 @@ public static class PadMap
         ("휠을 굴려", "{LeftShoulder}, {RightShoulder} 단추로"), ("휠", "{LeftShoulder} {RightShoulder}"),
         ("Space", "{East}"), ("Esc", "{Start}"), ("Tab", "{North}"),
         ("E", "{South}"), ("F", "{West}"), ("Q", "{DpadLeft}"), ("C", "{DpadUp}"), ("T", "{DpadDown}"), ("P", "{DpadRight}"), ("N", "{Select}"), ("J", "{RightStickPress}"),
+        ("H", "{RightStickPress} 꾹 + {Select}"), ("V 누르고 있기", "{RightStickPress} 꾹"), ("V", "{RightStickPress} 꾹"), ("M", "{Select} 꾹"),
         ("W", "{StickUp}"), ("S", "{StickDown}"),
     };
 

@@ -8,6 +8,8 @@ public class RodModel : MonoBehaviour
     /// Where the tip ring and the first bending place are, metres along z; `radii` is the blank's radius at each bone.
     public float length, free;
     public Transform hold, foot, crank, knob, rotor, bail, spool, roller, keeper;
+    /// The other hand's place on the grip, the butt's end, and the underside of the blank where a rod rest takes it.
+    public Transform left, tail, fork;
     /// The middle of every ring from the reel out; the last is the tip ring. The line goes through them.
     public Transform[] guides;
     /// All children of the rod, none of each other. The blank hangs on `fat`, a child of each bone that can be thicker; the guides on the bones.
@@ -16,18 +18,39 @@ public class RodModel : MonoBehaviour
     /// Where each guide's ring lies when the rod is straight.
     public Vector3[] rings;
 
-    /// Bones stand closer together towards the tip. The first three lie in the stiff part, one lies past the tip: four of them carry every place.
-    public static float Place(int bone, float free, float length) { float t = (bone - 2) / (Bones - 4f); return free + (length - free) * t * (1.35f - 0.35f * t); }
-    public const int Bones = 24;
+    /// Bones stand close together where the blank leaves the grip and at the tip, wider between. The first three lie in the stiff part, one past the tip: four of them carry every place.
+    public static float Place(float bone, float free, float length)
+    {
+        float t = (bone - 2) / (Bones - 4f), c = Mathf.Clamp01(t);
+        return free + (length - free) * (c * (0.15f + c * (2 - c * 4 / 3)) + 0.15f * (t - c)) / (0.15f + 2 / 3f);
+    }
+    public const int Bones = 32;
 
     /// The four bones that carry the place z, and how much each: a cubic B-spline, so that no joint shows.
     public static (int first, Vector4 weights) Carried(float z, float free, float length)
     {
-        float t = Mathf.Max(0, (1.35f - Mathf.Sqrt(Mathf.Max(0, 1.35f * 1.35f - 1.4f * (z - free) / (length - free)))) / 0.7f), at = t * (Bones - 4) + 2;
-        if (z < free) at = 1;
-        int i = Mathf.Clamp((int)at, 1, Bones - 3);
-        float f = Mathf.Clamp01(at - i), g = 1 - f;
+        float low = 1, high = Bones - 2;
+        if (z < free) high = 1; // the grip and what lies in it stay stiff
+        for (int k = 0; k < 24; k++) { float mid = (low + high) / 2; if (Place(mid, free, length) < z) low = mid; else high = mid; }
+        int i = Mathf.Clamp((int)high, 1, Bones - 3);
+        float f = Mathf.Clamp01(high - i), g = 1 - f;
         return (i - 1, new Vector4(g * g * g, 3 * f * f * f - 6 * f * f + 4, 3 * g * g * g - 6 * g * g + 4, f * f * f) / 6);
+    }
+
+    /// Where a point of the straight rod lies now, in the rod's own space, and which way is up there. The skin is bent by the same sum.
+    public Vector3 Bent(Vector3 straight, out Quaternion turn)
+    {
+        var (first, w) = Carried(straight.z, free, length);
+        Vector3 p = default, up = default, ahead = default;
+        for (int k = 0; k < 4; k++)
+        {
+            var b = bones[first + k];
+            p += w[k] * (b.localPosition + b.localRotation * (straight - new Vector3(0, 0, places[first + k])));
+            up += w[k] * (b.localRotation * Vector3.up);
+            ahead += w[k] * (b.localRotation * Vector3.forward);
+        }
+        turn = Quaternion.LookRotation(ahead, up);
+        return p;
     }
 
     /// Bends the rod. `at` gives where the blank's middle at z metres lies, in the rod's own space, for z from 0 to `length`; up to `free` it should stay (0, 0, z).
@@ -51,18 +74,7 @@ public class RodModel : MonoBehaviour
             float thick = eye ? Mathf.Clamp(0.55f * pixel * Vector3.Distance(eye.transform.position, bones[i].position) / radii[i], 1, 4) : 1;
             fat[i].localScale = new Vector3(thick, thick, 1);
         }
-        for (int g = 0; g < guides.Length; g++)
-        {
-            var (first, w) = Carried(rings[g].z, free, length);
-            Vector3 p = default, up = default;
-            for (int k = 0; k < 4; k++)
-            {
-                var b = bones[first + k];
-                p += w[k] * (b.localPosition + b.localRotation * (rings[g] - new Vector3(0, 0, places[first + k])));
-                up += w[k] * (b.localRotation * Vector3.up);
-            }
-            guides[g].SetLocalPositionAndRotation(p, Quaternion.LookRotation(Vector3.Cross(bones[first + 1].localRotation * Vector3.right, up), up));
-        }
+        for (int g = 0; g < guides.Length; g++) guides[g].SetLocalPositionAndRotation(Bent(rings[g], out var way), way);
         return guides[^1].position;
     }
 }

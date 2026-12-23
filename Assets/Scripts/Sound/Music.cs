@@ -13,7 +13,7 @@ public class Music : MonoBehaviour
 
     public static Music Now { get; private set; }
 
-    // Seconds. A day lasts 40 minutes.
+    // Seconds. A day lasts 90 minutes (Day.Minutes).
     const float FadeIn = 8, SameAgain = 45 * 60, Hold = 10, Volume = 0.5f;
     static readonly Vector2 Silence = new(6 * 60, 13 * 60), First = new(70, 160);
 

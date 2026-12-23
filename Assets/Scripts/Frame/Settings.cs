@@ -16,6 +16,7 @@ public static class Settings
         public float padSensitivity = 1, rumble = 1; // the right stick; the pad's motors, 0 is off
         public bool invertY;
         public int quality = 1, frameLimit = 60;
+        public int guide = 2; // markers, outlines and what to do next: 0 off, 1 little, 2 all
     }
 
     public static Values Now { get; private set; } = new();
@@ -52,6 +53,7 @@ public static class Settings
         Now.padSensitivity = Mathf.Clamp(Now.padSensitivity, 0.2f, 3);
         Now.rumble = Mathf.Clamp01(Now.rumble);
         Now.quality = Mathf.Clamp(Now.quality, 0, 2);
+        Now.guide = Mathf.Clamp(Now.guide, 0, 2);
         if (Now.frameLimit is not (30 or 60 or 120)) Now.frameLimit = 60;
     }
 

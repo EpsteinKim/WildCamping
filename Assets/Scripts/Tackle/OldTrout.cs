@@ -35,7 +35,7 @@ public class OldTrout : MonoBehaviour
         first = kg;
         catches = Angler.Catches.Count;
         Save.Part("old " + kind, () => new State { away = away, seen = Seen.Contains(kind), released = released, hooked = hooked, kept = kept, kg = kg, clues = clues, catches = catches },
-            a => { away = a.away; if (a.seen) Seen.Add(kind); else Seen.Remove(kind); (released, hooked, kept, clues, catches) = (a.released == 0 && a.kg == 0 ? -1 : a.released, a.kg == 0 ? -1 : a.hooked, a.kept, a.clues, a.catches); kg = a.kg > 0 ? a.kg : first; });
+            a => { away = a.away; if (a.seen) Seen.Add(kind); else Seen.Remove(kind); (released, hooked, kept, clues, catches) = (a.released == 0 && a.kg == 0 ? -1 : a.released, a.kg == 0 ? -1 : a.hooked, a.kept, a.clues, System.Math.Max(0, a.catches)); kg = a.kg > 0 ? a.kg : first; });
     }
 
     /// Running water: a spate is its time too.

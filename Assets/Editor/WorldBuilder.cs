@@ -68,6 +68,7 @@ public static class WorldBuilder
         BoulderBuilder.Add(player, ground);
         TackleBuilder.Add(player, ground);
         ShoreBuilder.Add(player, ground);
+        GuideBuilder.Add(player, ground); // last: it looks for the things the others put there
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();

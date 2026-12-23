@@ -38,9 +38,11 @@ public static class RodBuilder
         var looks = Looks(way);
         var root = new GameObject("rod_" + way);
         var rod = root.AddComponent<RodModel>();
-        (rod.length, rod.free, rod.radii) = (plan.length, plan.free, plan.radii);
+        (rod.length, rod.free) = (plan.length, plan.free);
 
         rod.places = Enumerable.Range(0, RodModel.Bones).Select(i => RodModel.Place(i, plan.free, plan.length)).ToArray();
+        // The plan has the blank's radius at even steps from `free` to the tip.
+        rod.radii = rod.places.Select(z => { float at = Mathf.InverseLerp(plan.free, plan.length, z) * (plan.radii.Length - 1); int i = Mathf.Min((int)at, plan.radii.Length - 2); return Mathf.Lerp(plan.radii[i], plan.radii[i + 1], at - i); }).ToArray();
         Transform New(string name, Transform parent, Vector3 at) { var t = new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = at; return t; }
         rod.bones = rod.places.Select((z, i) => New($"bone_{i:00}", root.transform, new Vector3(0, 0, z))).ToArray();
         rod.fat = rod.bones.Select(b => New("fat", b, default)).ToArray();
@@ -49,6 +51,7 @@ public static class RodBuilder
 
         var made = new Dictionary<string, Transform> { [""] = root.transform };
         var near = new List<Renderer>(); var far = new List<Renderer>();
+        var skins = new List<Renderer>(); var farSkins = new List<Renderer>();
         Material[] Dressed(Renderer r) => r.sharedMaterials.Select(m => looks[m.name]).ToArray();
         foreach (var p in plan.parts.OrderBy(p => Depth(p)))
         {
@@ -58,12 +61,17 @@ public static class RodBuilder
             var mesh = from.GetComponent<MeshFilter>().sharedMesh;
             if (p.name is "blank" or "guides")
             {
-                var skin = t.gameObject.AddComponent<SkinnedMeshRenderer>();
-                skin.sharedMesh = Skinned(mesh, plan, $"{Art}rod_{way}_{p.name}.asset", rod.places);
-                (skin.bones, skin.rootBone, skin.sharedMaterials) = (p.name == "blank" ? rod.fat : rod.bones, root.transform, Dressed(from.GetComponent<Renderer>()));
-                skin.localBounds = new Bounds(new Vector3(0, 0, plan.length / 2), Vector3.one * plan.length * 1.6f);
-                (skin.quality, skin.updateWhenOffscreen) = (SkinQuality.Bone4, false);
-                if (p.name == "guides") skin.shadowCastingMode = ShadowCastingMode.Off; // wires of half a millimetre
+                foreach (string name in new[] { p.name, p.name + "_far" })
+                {
+                    var source = model.Find(name);
+                    var skin = (name == p.name ? t : New(name, t, default)).gameObject.AddComponent<SkinnedMeshRenderer>();
+                    skin.sharedMesh = Skinned(source.GetComponent<MeshFilter>().sharedMesh, plan, $"{Art}rod_{way}_{name}.asset", rod.places);
+                    (skin.bones, skin.rootBone, skin.sharedMaterials) = (p.name == "blank" ? rod.fat : rod.bones, root.transform, Dressed(source.GetComponent<Renderer>()));
+                    skin.localBounds = new Bounds(new Vector3(0, 0, plan.length / 2), Vector3.one * plan.length * 1.6f);
+                    (skin.quality, skin.updateWhenOffscreen) = (SkinQuality.Bone4, false);
+                    if (p.name == "guides") skin.shadowCastingMode = ShadowCastingMode.Off; // wires of half a millimetre
+                    (name == p.name ? skins : farSkins).Add(skin);
+                }
                 continue;
             }
             Renderer Draw(Transform on, Transform source)
@@ -81,13 +89,16 @@ public static class RodBuilder
         int Depth(Part p) => p.parent == "" ? 0 : 1 + Depth(plan.parts.First(q => q.name == p.parent));
         Transform At(string name) => made.GetValueOrDefault(name);
         (rod.hold, rod.foot, rod.crank, rod.knob, rod.rotor, rod.bail, rod.spool, rod.roller, rod.keeper) = (At("hold"), At("foot"), At("crank"), At("knob"), At("rotor"), At("bail"), At("spool") ?? At("crank"), At("roller"), At("keeper"));
+        (rod.left, rod.tail, rod.fork) = (At("left"), At("tail"), At("fork"));
 
         // A rod in its rest some steps away needs neither screws nor knurls.
         var lod = root.AddComponent<LODGroup>();
         lod.SetLODs(new[] { new LOD(0.16f, near.ToArray()), new LOD(0.004f, far.ToArray()) });
-        lod.RecalculateBounds();
+        lod.RecalculateBounds(); // by the grip and the reel; the blank goes with them
+        lod.SetLODs(new[] { new LOD(0.16f, near.Concat(skins).ToArray()), new LOD(0.004f, far.Concat(farSkins).ToArray()) });
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Art}rod_{way}.prefab").GetComponent<RodModel>();
-        Debug.Log($"ROD {way}: {near.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length) / 3} triangles near, {far.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length) / 3} far, blank and guides {root.GetComponentsInChildren<SkinnedMeshRenderer>().Sum(s => s.sharedMesh.triangles.Length) / 3}");
+        int Count(List<Renderer> stiff, List<Renderer> bent) => (stiff.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length) + bent.Sum(r => ((SkinnedMeshRenderer)r).sharedMesh.triangles.Length)) / 3;
+        Debug.Log($"ROD {way}: {Count(near, skins)} triangles near, {Count(far, farSkins)} far");
         Object.DestroyImmediate(root);
         return prefab;
     }
@@ -132,7 +143,7 @@ public static class RodBuilder
         var blank = way switch { "float" => new Color(0.75f, 0.85f, 0.82f), "lure" => Color.white, _ => new Color(1, 0.6f, 0.32f) };
         return new()
         {
-            ["reel"] = Lit("reel_" + way, Color.white, 1, 1, 0, $"reel_{way}_d", $"reel_{way}_n", $"reel_{way}_m"), ["cork"] = Lit("cork", new Color(0.8f, 0.8f, 0.82f), 0, 1, 0, "cork_d", "cork_n", "cork_m"),
+            ["reel"] = Lit("reel_" + way, Color.white, 1, 1, 0, $"reel_{way}_d", $"reel_{way}_n", $"reel_{way}_m"), ["cork"] = Lit("cork", new Color(0.92f, 0.92f, 0.93f), 0, 1, 0, "cork_d", "cork_n", "cork_m"),
             ["blank"] = Lit("blank_" + way, blank, 0, 0.62f, 1, "carbon_d", "carbon_n"), ["thread"] = Lit("thread_" + way, thread, 0, 0.55f, 1, "thread_d", "thread_n", null, 0.5f), ["trim"] = Lit("trim_" + way, trim, 1, 0.8f, 1),
             ["frame"] = Lit("frame", new Color(0.33f, 0.33f, 0.34f), 1, 0.8f), ["insert"] = Lit("insert", new Color(0.18f, 0.18f, 0.2f), 0, 0.94f),
         };
@@ -143,7 +154,7 @@ public static class RodBuilder
         string path = $"{Art}{name}.png";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         (importer.textureType, importer.sRGBTexture, importer.maxTextureSize, importer.anisoLevel, importer.alphaIsTransparency, importer.textureCompression)
-            = (normal ? TextureImporterType.NormalMap : TextureImporterType.Default, colour, 2048, 8, false, TextureImporterCompression.CompressedHQ);
+            = (normal ? TextureImporterType.NormalMap : TextureImporterType.Default, colour, 4096, 8, false, TextureImporterCompression.CompressedHQ);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }

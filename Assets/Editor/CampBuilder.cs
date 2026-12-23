@@ -538,6 +538,7 @@ public static class CampBuilder
             "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
+            "matches" => Skin(name, name, white, 1),
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),

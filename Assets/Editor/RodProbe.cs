@@ -39,7 +39,11 @@ public static partial class TackleCheck
                 if (c == cam) c.fieldOfView = 60;
                 // From the eye the pose is held over 8 renders, or the frame before shows through (temporal antialiasing); the side 2. One pair a run
                 // keeps the renders near the limit (AGENT_RULES: memory is freed only between runs).
+                // Close by, the line drawn for the eye's distance is a broad ribbon: left out of those pictures.
+                var thread = follow != null && c != cam ? Of<LineRenderer>(angler, "line") : null;
+                if (thread) thread.enabled = false;
                 BodyCheck.Render(c, c == cam ? 8 : 2);
+                if (thread) thread.enabled = true;
                 RenderTexture.active = small;
                 sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
                 c.targetTexture = null;
@@ -377,8 +381,15 @@ public static partial class TackleCheck
             var l = spoon.position; var home = cam.transform.position - l; home.y = 0;
             var at = l + home.normalized * 0.5f + Vector3.Cross(Vector3.up, home.normalized) * 0.3f + Vector3.up * 0.35f;
             near.transform.SetPositionAndRotation(at, Quaternion.LookRotation(l - at));
+            if (when == "wound 2 s") foreach (var m in Of<Material[]>(angler, "glints")) m.SetColor("_EmissiveColor", Color.white * 9 * Mathf.Max(1, Vector3.Distance(cam.transform.position, spoon.position) / 4)); // forced: does a flash show at all, as bright as Glint gives it
             near.targetTexture = small; BodyCheck.Render(near, 2); RenderTexture.active = small;
             sheet.ReadPixels(new Rect(0, 0, 640, 360), 640 * shot++, 0); near.targetTexture = null; RenderTexture.active = null;
+            if (when == "wound 2 s")
+            {
+                cam.targetTexture = rt; BodyCheck.Render(cam, 8); RenderTexture.active = rt;
+                var eyeShot = new Texture2D(2560, 1440, TextureFormat.RGB24, false); eyeShot.ReadPixels(new Rect(0, 0, 2560, 1440), 0, 0);
+                System.IO.File.WriteAllBytes($"{folder}/eye-flash.jpg", eyeShot.EncodeToJPG(90)); RenderTexture.active = null;
+            }
             Say2(when);
         }
         void Say2(string when) => Debug.Log($"RODS lure seen {when}: {(spoon.gameObject.activeInHierarchy ? "shown" : "hidden")}, bare {angler.Bare}, {Vector3.Distance(spoon.position, angler.Sim.FloatPosition):0.00} m from the sim's, {spoon.GetComponentsInChildren<Renderer>(true).Length} renderers ({spoon.GetComponentsInChildren<Renderer>().Length} on), scale {spoon.lossyScale.x:0.00}, at {spoon.position}");
@@ -395,6 +406,160 @@ public static partial class TackleCheck
         System.IO.File.WriteAllBytes($"{folder}/lure-near.jpg", sheet.EncodeToJPG(90));
         Object.DestroyImmediate(near.gameObject);
         Debug.Log($"RODS MEASURED {System.IO.Path.GetFullPath(folder)}");
+    });
+
+    /// The spoon from the eye, from landing to the bank, every 1.5 s or at the first flash in half a second more: wound 2 s, a pause of 1, wound with a twitch, and so on. Half the screen's
+    /// size a cell. Logs per cell how far, how deep, how long it is drawn in pixels of 1440 and the brightest flash in the second before.
+    public static void RodLureEyeNoon() => LureEye("noon", 12);
+    public static void RodLureEyeDusk() => LureEye("1742", 17.7);
+    static void LureEye(string name, double hour) => Run("rods-lureeye", hour, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.35f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        const int w = 1280, h = 720;
+        var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var lure = Of<Transform>(angler, "lure");
+        var log = new System.Text.StringBuilder();
+        int frame = 0;
+        for (int k = 0; k < 12; k++)
+        {
+            float bright = 0; int flashes = 0; bool was = false;
+            if (k > 0) for (int i = 0; i < 90; i++)
+                {
+                    frame++;
+                    int phase = frame % 240; // wound 2 s, still 1 s, wound 1 s with a twitch in it
+                    angler.Reel = phase < 120 || phase >= 180;
+                    angler.Hold = phase is >= 200 and < 204;
+                    Step();
+                    float g = Of<float>(angler, "glinted");
+                    bright = Mathf.Max(bright, g);
+                    if (g > 0.3f && !was) flashes++;
+                    was = g > 0.3f;
+                }
+            // Drawn at a flash when one comes within half a second more (the picture is to show how it is seen, at its moment).
+            int waited = 0;
+            for (; k > 0 && waited < 30 && Of<float>(angler, "glinted") < 0.6f; waited++) { frame++; int phase = frame % 240; angler.Reel = phase < 120 || phase >= 180; Step(); }
+            angler.Reel = angler.Hold = false;
+            cam.targetTexture = small;
+            cam.fieldOfView = 65;
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
+            cam.targetTexture = null;
+            float d = Vector3.Distance(cam.transform.position, lure.position);
+            log.Append($"\n  cell {k + 1}: {d:0.0} m, {Of<float>(angler, "waterAt") - lure.position.y:0.00} m under, {0.055f * lure.lossyScale.x / (d * 2 * Mathf.Tan(32.5f * Mathf.Deg2Rad)) * 1440:0} px long, flashes {flashes} up to {bright:0.00}, drawn at {Of<float>(angler, "glinted"):0.00} after {waited / 60f:0.00} s more");
+            if (d < 2.5f || angler.Sim.Fish != FishState.None) break;
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/lure-eye-{name}.jpg", sheet.EncodeToJPG(88));
+        cam.targetTexture = rt;
+        Debug.Log($"RODS lure eye {name}:{log}");
+    });
+
+    /// 24 frames 0.05 s apart from close by, the line left out: wound (1 to 8), the pause (9 to 16), a twitch at 17 and wound on.
+    public static void RodLureMotion() => Run("rods-luremotion", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.3f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        angler.Reel = true;
+        for (int i = 0; i < 1800 && Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition) > 7; i++) Step();
+        var near = new GameObject("Near camera").AddComponent<Camera>();
+        near.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (near.nearClipPlane, near.fieldOfView) = (0.02f, 40);
+        const int w = 480, h = 270;
+        var sheet = new Texture2D(w * 6, h * 4, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var lure = Of<Transform>(angler, "lure");
+        var thread = Of<LineRenderer>(angler, "line");
+        int frame = 0;
+        for (int k = 0; k < 24; k++)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                frame++;
+                angler.Reel = frame <= 24 || frame > 48;
+                angler.Hold = frame is > 48 and < 52;
+                Step();
+            }
+            var l = lure.position; var home = cam.transform.position - l; home.y = 0;
+            var at = l + home.normalized * 0.7f + Vector3.Cross(Vector3.up, home.normalized) * 0.45f + Vector3.up * 0.5f;
+            near.transform.SetPositionAndRotation(at, Quaternion.LookRotation(l - at));
+            thread.enabled = false;
+            near.targetTexture = small; BodyCheck.Render(near, 2); RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 6) * w, (3 - k / 6) * h);
+            near.targetTexture = null; RenderTexture.active = null;
+            thread.enabled = true;
+        }
+        angler.Reel = angler.Hold = false;
+        System.IO.File.WriteAllBytes($"{folder}/lure-motion.jpg", sheet.EncodeToJPG(88));
+        Object.DestroyImmediate(near.gameObject);
+        Debug.Log($"TACKLE SEEN {System.IO.Path.GetFullPath(folder)}");
+    });
+
+    /// The minnow wound, the dry fly and the nymph's yarn on the water from the eye where each is fished, every 0.5 s, noon: rows minnow, dry, nymph.
+    public static void RodBaitsEye() => Run("rods-baitseye", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 960, h = 540;
+        var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var log = new System.Text.StringBuilder();
+        for (int row = 0; row < 3; row++)
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            if (row == 0)
+            {
+                angler.TakeUp(Tackle.Lure, true, true);
+                for (int i = 0; i < 150; i++) Step();
+                angler.Hold = true;
+                for (float t = 0; t < 0.45f; t += 1 / 60f) Step();
+                angler.Hold = false;
+                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                angler.Reel = true;
+                for (int i = 0; i < 90; i++) Step();
+            }
+            else
+            {
+                angler.TakeUp(Tackle.Fly, true);
+                if (row == 2) { typeof(Angler).GetProperty("Nymph").SetValue(angler, true); typeof(Angler).GetMethod("LookNymph", Inside).Invoke(angler, null); }
+                for (int i = 0; i < 150; i++) Step();
+                var line = Of<FlyLine>(angler, "cast");
+                for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
+                angler.Hold = false;
+                for (int i = 0; i < 120; i++) Step();
+            }
+            for (int col = 0; col < 4; col++)
+            {
+                if (col > 0) for (int i = 0; i < 30; i++) Step();
+                cam.targetTexture = small; cam.fieldOfView = 65;
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (2 - row) * h);
+                cam.targetTexture = null;
+            }
+            angler.Reel = false;
+            var at = row == 0 ? angler.Sim.FloatPosition : Of<FlyLine>(angler, "cast").Fly;
+            log.Append($"\n  {(row == 0 ? "minnow" : row == 1 ? "dry fly" : "nymph")}: {Vector3.Distance(cam.transform.position, at):0.0} m out");
+        }
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/baits-eye.jpg", sheet.EncodeToJPG(88));
+        cam.targetTexture = rt;
+        Debug.Log($"RODS baits eye:{log}");
+        Debug.Log($"TACKLE SEEN {System.IO.Path.GetFullPath(folder)}");
     });
 
     public static void RodMeasures() => Measure(true, true, true);

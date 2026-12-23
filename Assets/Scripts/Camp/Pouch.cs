@@ -72,6 +72,7 @@ public class Pouch : Chore
         int i = things.LastIndexOf(food);
         if (i < 0) return false;
         things.RemoveAt(i);
+        if (i < chosen) chosen--; // the one picked out moved up by one
         if (open) Lay();
         return true;
     }

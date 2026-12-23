@@ -50,7 +50,8 @@ public class Chopper : Chore
     {
         int Standing(Transform of) { int n = 0; foreach (Transform t in of) if (t.gameObject.activeSelf) n++; return n; }
         void Leave(Transform of, int n) { for (int i = 0; i < of.childCount; i++) of.GetChild(i).gameObject.SetActive(i < n); }
-        Save.Part("firewood", () => new Vector2Int(Standing(woodpile), Standing(rounds)), n => { Leave(woodpile, n.x); Leave(rounds, n.y); });
+        // With what is off the piles for the moment: the log in the hand, the halves by the block or on their way, the round on the block.
+        Save.Part("firewood", () => new Vector2Int(Standing(woodpile) + (GetComponent<Camper>().HasLog ? 1 : 0) + halves.Count + flying.Count, Standing(rounds) + (Busy ? 1 : 0)), n => { Leave(woodpile, n.x); Leave(rounds, n.y); });
     }
 
     Transform Next(Transform of, bool standing)

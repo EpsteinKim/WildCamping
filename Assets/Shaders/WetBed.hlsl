@@ -34,6 +34,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (under > 0)
     {
         surfaceData.baseColor *= lerp(1, 1.15, under);
+        // Brown algae coat what is always wet: bare, a dark block under water was a black hole that mirrored the sky.
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.12, 0.1, 0.062) * (0.55 + 0.9 * cushions), smoothstep(0.09, 0.02, dot(surfaceData.baseColor, 0.333)) * 0.8 * saturate(under * 4));
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         float silt = smoothstep(0.1, 0.6, input.color.a * 1.2 - saturate(grey * 1.6) * 0.7 + (cushions - 0.5) * 1.6) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions), silt * 0.85);

@@ -534,11 +534,11 @@ public static class StreamBuilder
                 if (!hangs && out_ > 0.6f) y = Mathf.Max(y, land + 0.03f);
                 float thin = Mathf.Abs(t) > 0.999f ? 1 : Ease(0.7f, Bank - 0.1f, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 1.3f);
                 s.points.Add(new Vector3(p.x, y, p.y));
-                s.uvs.Add(p / 2.6f);
+                s.uvs.Add((p - Across(k) * (off / k.half * Mathf.Clamp(wet, 0, 1))) / 2.6f); // down a steep bank the stones were drawn out into streaks
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
-                s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.62f, tone), thin, Damp(wet, 0.05f), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
+                s.colours.Add(new Color(Mathf.Lerp(0.36f, 0.62f, tone), thin, Damp(wet, 0.1f), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
             if (i == to) break;
@@ -584,7 +584,7 @@ public static class StreamBuilder
                     float after = Vector2.Dot(away, k.along), aside = Mathf.Abs(away.x * k.along.y - away.y * k.along.x);
                     if (after < -size * 2 || after > size * 5 || aside > size * 2.5f) continue;
                     // It piles up in front, leaves a hollow behind, and a seam of foam trails from either side.
-                    hump += quick * 0.12f * (Ease(size * 2, size, away.magnitude) * (after < 0 ? 1 : 0) - 0.8f * Ease(size * 0.9f, size * 0.2f, aside) * Ease(size * 3, size, after) * Ease(0, size * 0.6f, after));
+                    hump += quick * 0.09f * (Ease(size * 2, size, away.magnitude) * (after < 0 ? 1 : 0) - 0.8f * Ease(size * 0.9f, size * 0.2f, aside) * Ease(size * 3, size, after) * Ease(0, size * 0.6f, after));
                     float seam = (aside - size * 0.8f - Mathf.Max(0, after) * 0.14f) / (0.12f + 0.12f * size + Mathf.Max(0, after) * 0.06f);
                     around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * (size > 0.5f ? Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) : quick)); // a large block parts even slow water
                 }

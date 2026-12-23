@@ -3,6 +3,9 @@
 
 TEXTURE2D(_StreamNoise); // xy: slope of ripples, z: their height, w: foam, dense where it holds longest
 SAMPLER(sampler_StreamNoise);
+#ifndef WARM
+float4 _FallFoot, _FallRight, _FallFace, _FallSun, _FallShade; // see Fall.shader
+#endif
 float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down; w: how brown it runs after rain
 float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
@@ -177,8 +180,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float edge = smoothstep(0, 0.035, deep) * input.color.a, rim = 0;
 #else
     // It runs in between the pebbles and leaves their tops dry: the height picture of the gravel, laid on the map as StreamBuilder lays it. Cut by the triangles alone it ended like a sheet of film.
+    // Not on the side of a block: there it cut a row of teeth.
     float skin = through * ray * max(V.y, 0.05);
-    UNITY_BRANCH if (skin < 0.05) skin -= 0.07 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, (p.xz - V.xz * through * ray) / 2.6).b - 0.25);
+    float3 ground = p - V * through * ray, lie = cross(ddx(ground), ddy(ground));
+    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y) / max(length(lie), 1e-9));
     float edge = smoothstep(0, 0.006, skin) * input.color.a, rim = 0.25 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
@@ -191,6 +196,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // The picture behind is already exposed.
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
+#ifndef WARM
+    // The falling water is drawn without depth, so no mirror finds it: here the look is followed to where it stands. On photographs it lies as a bright streak in the pool.
+    UNITY_BRANCH if (pool && _FallFoot.w > 1)
+    {
+        float3 back = reflect(-V, normal), to = _FallFoot.xyz + _FallFace.xyz * _FallFace.w - p;
+        float ahead = dot(back, _FallFace.xyz), t = dot(to, _FallFace.xyz) / min(ahead, -0.01);
+        float3 hit = back * t - to;
+        float seen = step(0, t) * step(ahead, -0.01) * smoothstep(2.4, 1.2, abs(dot(hit, _FallRight.xyz))) * smoothstep(_FallFoot.w, _FallFoot.w * 0.9, hit.y);
+        builtinData.emissiveColor += (_FallSun.rgb * _FallShade.y * 0.5 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 / SkyShare()) * seen * fresnel * (1 - foam);
+    }
+#endif
     builtinData.opacity = edge;
 #endif
 }

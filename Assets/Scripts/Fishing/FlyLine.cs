@@ -96,9 +96,11 @@ public class FlyLine
             ahead += Step;
             since += Step;
             // As filmed (Tools/handoff/reference-rods.md, angles from level forward): the back stroke stops near 112 degrees and drifts on to
-            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it.
+            // 146 while the loop unrolls behind; the forward stroke stops near 45 and the rod settles near 28 after it. Ours stops at 62: stopped at
+            // 46, the tip was still going 25 degrees down and threw the rod's leg down, an open loop with its front hanging (legs 1.3 to 2.8 m apart);
+            // at 62 the tip goes level and the legs run 0.6 to 0.8 m apart.
             // The film's drift to 146 is for a long line; with ours the rod drifts to about 124, or the arc is 100 degrees and the loop opens wide.
-            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -92) : !Casting ? 0 : since < 0.75f ? -14 : 5;
+            float rest = Back ? (since < BackStroke + 0.05f ? -80 : -92) : !Casting ? 0 : since < 0.75f ? -30 : 5;
             Stroke(rest);
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
@@ -122,7 +124,7 @@ public class FlyLine
     {
         if (rest != strokeTo)
         {
-            bool drive = Back ? rest == -80 : Casting && rest == -14;
+            bool drive = Back ? rest == -80 : Casting && rest == -30;
             (strokeFrom, strokeTo, strokeAt) = (Swing, rest, 0);
             (reachFrom, reachTo) = (Reach, Back ? 1 : 0);
             strokeFor = drive ? (Back ? BackStroke : ForwardStroke) * Mathf.Clamp(Mathf.Abs(rest - Swing) / 80, 0.5f, 1.2f) : Lowering;

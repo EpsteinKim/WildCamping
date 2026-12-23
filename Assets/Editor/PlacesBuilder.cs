@@ -761,14 +761,17 @@ public static class PlacesBuilder
             }
         }
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
+        // Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
+        var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        int next = 0;
         foreach (var c in cairns)
         {
-            var cairn = Model("cairn", Stones);
-            cairn.transform.SetPositionAndRotation(On(c, -0.05f), Quaternion.Euler(0, R(0, 360), 0));
-            // Low broad heaps, each another: scaled evenly they were all the summit's pointed cone.
-            float wide = R(0.55f, 0.75f);
-            cairn.transform.localScale = Vector3.Scale(cairn.transform.localScale, new Vector3(wide, R(0.34f, 0.5f), wide * R(0.8f, 1.2f)));
-            Lods(cairn, 0.4f, 0.1f, 0.004f);
+            var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
+            cairn.name = "cairn"; // Walker and others know it by this
+            cairn.transform.SetPositionAndRotation(On(c, -0.04f), Quaternion.Euler(0, R(0, 360), 0));
+            cairn.transform.localScale *= R(0.9f, 1.25f);
+            Lods(cairn, 0.12f, 0.03f, 0.003f);
+            cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }
         log.Write($"| cairns {cairns.Count} ");
@@ -832,7 +835,7 @@ public static class PlacesBuilder
         bool Free(Vector2 p) => !laid.Any(q => (q - p).sqrMagnitude < 1.5f * 1.5f);
         int start = way.FindIndex(p => Free(p));
         if (start < 0) return;
-        way = way.Skip(Mathf.Max(0, start - 2)).ToList();
+        way = way.Skip(Mathf.Max(0, start - 4)).ToList(); // a little over the other, or its faded end leaves grass between
         int parts = 0;
         for (int from = 0; from < way.Count - 1; from += piece)
         {

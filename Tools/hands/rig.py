@@ -25,7 +25,7 @@ class Rig:
         """pose: name -> (aim, splay, bends[3]); gives the turn and place of every bone from rest."""
         out={'hand':(np.eye(3),np.zeros(3)),'fore':(np.eye(3),np.zeros(3))}; pts={}
         for f,n in enumerate(F):
-            aim,b=pose[n]; T=look(aim,UP(n)); at=s.J[f,0].copy(); pts[n]=[at.copy()]
+            aim,b,*r=pose[n]; T=look(aim,UP(n))@axis((0,0,1),r[0] if r else 0); at=s.J[f,0].copy(); pts[n]=[at.copy()]
             for j in range(3):
                 T=T@axis((1,0,0),b[j]); G=T@s.rest[n][j].T; out[f'{n}_{j+1}']=(G,at-G@s.J[f,j]); at=at+T[:,2]*np.linalg.norm(s.J[f,j+1]-s.J[f,j]); pts[n].append(at.copy())
         return out,pts
@@ -37,7 +37,11 @@ class Rig:
         v=s.v[idx].copy(); W=s.W[idx]
         if shapes:
             for k,d in s.shapes.items():
-                n,j=k.rsplit('_',1); b=pose[n][1][int(j)-1]; v=v+d[idx]*(np.clip(b/FULL[int(j)-1],0,1.1)**2)
+                n,j=k.rsplit('_',1)
+                if n=='wrist':
+                    if fore is not None: g=math.degrees(math.atan2(fore[1,2],fore[2,2])); v=v+d[idx]*np.clip(g/80 if j=='1' else -g/70,0,1.1)
+                    continue
+                b=pose[n][1][int(j)-1]; v=v+d[idx]*(np.clip(b/FULL[int(j)-1],0,1.1)**2)
         o=np.zeros_like(v)
         for k,n in enumerate(s.names):
             w=W[:,k]; m=w>0

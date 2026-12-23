@@ -15,6 +15,9 @@ public class Footsteps : MonoBehaviour
     Vector3 before;
     float walked, aloft, fall;
     int foot = 1;
+    /// Where in the stride the feet are, 0 to 2: the right foot comes down at 0, the left at 1. And metres a second, 0 off the ground.
+    public float Stride => walked + (foot > 0 ? 0 : 1);
+    public float Pace { get; private set; }
 
     void Start()
     {
@@ -26,6 +29,7 @@ public class Footsteps : MonoBehaviour
     {
         var moved = transform.position - before;
         before = transform.position;
+        Pace = 0;
         if (!body.enabled || Time.deltaTime <= 0) return;
         if (!body.isGrounded)
         {
@@ -45,6 +49,7 @@ public class Footsteps : MonoBehaviour
 
         float way = new Vector2(moved.x, moved.z).magnitude, speed = way / Time.deltaTime;
         if (way > 2) return; // moved by something else than the feet
+        Pace = speed;
         if (speed < 0.3f) { walked = Mathf.Max(walked, 0.5f); return; } // the first step comes soon after setting off
         // Longer strides when running: 2 steps a second walking, 2.9 running.
         walked += way / Mathf.Lerp(0.59f, 2.62f, speed / 8);

@@ -30,7 +30,7 @@ public class Chopper : Chore
     Vector3 top, aim;
     HandHold onHatchet;
     float t, raise, power, cracked, fetched;
-    float miss, bent;
+    float miss, bent, grasp; // grasp: the hand on its way to the handle, 0 to 1, and off it again
 
     public override bool Busy => act is Act.Ready or Act.Strike or Act.Bite;
     public override bool Wants(CampSpot spot) => Busy;
@@ -115,20 +115,21 @@ public class Chopper : Chore
     {
         t += dt;
         Fly(dt);
+        grasp = Mathf.Clamp01(grasp + (Busy ? dt : -dt) / 0.5f);
+        onHatchet.Closed = grasp;
+        if (grasp > 0) camper.Held[1] ??= onHatchet;
         if (!Busy) { if (act == Act.Fallen && (transform.position - top).sqrMagnitude > 400) Stack(); return; }
-        camper.Held[1] = onHatchet;
         if (act == Act.Ready)
         {
             if (press.leave && raise <= 0 && (transform.position - top).sqrMagnitude > 9) { Quit(); return; }
-            bool ready = t > 0.5f;
             // Where the line of sight meets the top of the log.
             var look = eye.forward;
             aim = look.y < -0.05f ? eye.position + look * ((eye.position.y - LogTop.y) / -look.y) : LogTop + transform.forward;
             miss = new Vector2(aim.x - LogTop.x, aim.z - LogTop.z).magnitude;
             if (miss > 0.5f) aim = LogTop + (aim - LogTop).normalized * 0.5f;
-            if (press.hold && ready) raise = Mathf.Min(1, raise + dt / 0.75f);
+            if (press.hold && fetched >= 1) raise = Mathf.Min(1, raise + dt / 0.75f);
             else if (raise > 0) { power = raise; raise = 0; act = Act.Strike; t = 0; }
-            fetched = Mathf.Min(1, fetched + dt / 0.5f);
+            if (grasp >= 1) fetched = Mathf.Min(1, fetched + dt / 0.5f);
             Approach(dt);
             Swing(Mathf.SmoothStep(0, 1, raise), 0);
             Bend(-raise * 5, dt);

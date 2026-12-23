@@ -110,6 +110,7 @@ public static class BodyBuilder
         skin.SetTexture("_BaseColorMap", Picture(HandArt + "skin_d.jpg", false, true));
         skin.SetTexture("_NormalMap", Picture(HandArt + "skin_n.jpg", true));
         skin.SetTexture("_MaskMap", Picture(HandArt + "skin_m.png", false));
+        Water(skin, "skin_w.png", 9.5f);
         skin.SetTexture("_ThicknessMap", null);
         skin.SetFloat("_MaterialID", 0); // light goes a little way into skin
         skin.SetFloat("_TransmissionEnable", 0); // HDRP lets the sun through thick things without shadow: fingers glowed red behind rock
@@ -119,6 +120,7 @@ public static class BodyBuilder
         coat.SetTexture("_BaseColorMap", Picture(HandArt + "sleeve_d.jpg", false, true));
         coat.SetTexture("_NormalMap", Picture(HandArt + "sleeve_n.jpg", true));
         coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
+        Water(coat, "sleeve_w.png", 1);
         coat.SetColor("_BaseColor", Color.white);
         coat.SetFloat("_NormalScale", 1);
         coat.SetFloat("_DoubleSidedEnable", 1);
@@ -137,6 +139,14 @@ public static class BodyBuilder
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, HandArt + name + ".prefab").GetComponent<Arm>();
         Object.DestroyImmediate(root);
         return prefab;
+    }
+
+    /// What water does to a material, as its detail map; Arm.cs turns it up from nothing.
+    static void Water(Material m, string picture, float tiles)
+    {
+        m.SetTexture("_DetailMap", Picture(HandArt + picture, false));
+        m.SetTextureScale("_DetailMap", Vector2.one * tiles);
+        foreach (var scale in new[] { "_DetailAlbedoScale", "_DetailNormalScale", "_DetailSmoothnessScale" }) m.SetFloat(scale, 0);
     }
 
     static DiffusionProfileSettings SkinLight()

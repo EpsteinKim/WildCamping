@@ -133,6 +133,7 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 ## 손
 - 손과 팔뚝의 모양: Blender Studio "Human Base Meshes" 1.4.1, CC0, https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip (GEO-body_male_realistic). 뼈, 굽힌 마디의 모양, 색은 Tools/make_hands.sh가 만든다.
 - "Male Hand" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: only its creases, veins and nails, laid on the hand above. (Hands/arm_L, arm_R, skin) 반드시 표시. Objaverse에서 로그인 없이 받았다.
+- 팔의 움직임(던지기의 손 길, 팔꿈치가 가는 쪽, 손 뻗는 빠르기): CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu). 연구와 상업용에 제한 없이 쓸 수 있다. BVH 변환 Bruce Hahne(추가 제한 없음), github.com/una-dinosauria/cmu-mocap. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." 쓴 클립은 Tools/hands/mocap.py 머리말. 클립은 저장소에 넣지 않고 읽어 낸 숫자만 코드에 있다.
 - 소매 천: Poly Haven terlenka, CC0. 소매의 주름은 Tools/make_hands.sh가 천을 흔들어 만든다. 옛 릴과 손잡이는 Tools/make_hands.py.
 
 수첩의 지도: 게임의 지형에서 그때그때 그린다(SketchMap). 장소 그림도 직접 만들었다.

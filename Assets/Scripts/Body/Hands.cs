@@ -161,11 +161,11 @@ public class Hands : MonoBehaviour
             made.Wrist = angler.LineHand + eye.rotation * target.Wrist;
         }
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
-        // done quicker with a fish on. The arm sets off first, the wrist turns after it, and the
+        // done quicker with a fish on, and to a lure that swings in to be held. The arm sets off first, the wrist turns after it, and the
         // fingers open on the way and close last.
         var goal = eye.InverseTransformPoint(made.Wrist);
         float way = Vector3.Distance(from.Wrist, goal);
-        crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (angler.Sim.Fish == FishState.Hooked || angler.Casting ? 0.6f : 1)));
+        crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (angler.Sim.Fish == FishState.Hooked || angler.Casting || job == Job.Fit ? 0.6f : 1)));
         float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
         if (job is Job.Free or Job.Rest) (late, open) = (t, 0); // sinks at ease, reaching for nothing
         bool toKnob = fromButt && job == Job.Crank;

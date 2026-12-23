@@ -833,7 +833,7 @@ public static class HandsCheck
         Columns = 4;
     });
 
-    /// The other close work, one or two moments each: lure, worm, fly, oars, a pinch of bait thrown in, the fish over the fire.
+    /// The other close work, one or two moments each: lure, worm, fly, oars, a pinch of bait thrown in, the stick over the fire, the hatchet.
     static void Chores()
     {
         Run(() =>
@@ -875,7 +875,7 @@ public static class HandsCheck
         foreach (var f in new[] { Food.Berries, Food.Garlic, Food.Berries }) pouch.Put(f);
         CampLifeCheck.Look(cam.transform.position + new Vector3(1, -0.45f, 1));
         CampLifeCheck.Play(0.2f); CampLifeCheck.Play(1.4f, tab: true); Seen();
-        foreach (var (name, to) in new (string, object)[] { ("tossed", Food.Berries), ("tossTo", cam.transform.position + cam.transform.forward * 5), ("tossFrom", cam.transform.position), ("pinchFrom", cam.transform.TransformPoint(0, -0.2f, 0.4f)), ("tossing", 0f) }) Set(pouch, name, to);
+        foreach (var (name, to) in new (string, object)[] { ("tossed", Food.Worm), ("tossTo", cam.transform.position + cam.transform.forward * 5), ("tossFrom", cam.transform.position), ("pinchFrom", cam.transform.TransformPoint(0, -0.2f, 0.4f)), ("tossing", 0f) }) Set(pouch, name, to);
         CampLifeCheck.Play(0.28f); Near(Wrist(1), null, 34);
         CampLifeCheck.Play(1); CampLifeCheck.Play(0.8f, tab: true);
         camper.GiveFish(0.6f);
@@ -883,7 +883,16 @@ public static class HandsCheck
         CampLifeCheck.Burn();
         CampLifeCheck.Stand(CampLifeCheck.Hearth + new Vector3(-0.9f, 0, -0.9f), CampLifeCheck.Hearth + Vector3.up * 0.2f);
         CampLifeCheck.Play(0.2f); CampLifeCheck.Play(1.2f, use: true); CampLifeCheck.Look(CampLifeCheck.Hearth + Vector3.up * 0.55f); CampLifeCheck.Play(3, hold: true);
-        Seen(); Near(Wrist(1), null, 26);
+        Near(Wrist(1), null, 26);
+        CampLifeCheck.Open();
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        (cam, player) = (Camera.main, GameObject.Find("Player"));
+        hands = player.GetComponent<Hands>();
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        CampLifeCheck.Stand(top + new Vector3(-0.85f, 0, -0.5f), top);
+        CampLifeCheck.Play(0.1f); CampLifeCheck.Play(0.8f, use: true); CampLifeCheck.Look(top + Vector3.up * 0.34f); CampLifeCheck.Play(0.8f);
+        Near(Wrist(1), null, 34);
         Sheet("chores");
     }
 

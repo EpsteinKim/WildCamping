@@ -75,7 +75,7 @@ public class Hands : MonoBehaviour
         var turned = rod.InverseTransformPoint(angler.Knob.position);
         idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || angler.Sim.Fish == FishState.Hooked ? 0 : idle + dt;
         knobAt = turned;
-        var want = angler.Lowered > 0 || angler.Kneeling && angler.Opened > 0.4f ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Casting ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
+        var want = angler.Lowered > 0 || angler.Kneeling && angler.Opened > 0.4f ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.Sim.Fish == FishState.Landed && angler.Lifted > 0.6f ? Job.Water : angler.Loading || angler.Casting && job == Job.Butt && angler.Followed < 0.18f ? Job.Butt : angler.Way == Tackle.Fly && angler.Sim.Fish != FishState.Hooked ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
         if (want != job && crossed >= 1) { from.Set(now); job = want; crossed = 0; }
 
         Place(onRod, rod, holding);
@@ -314,8 +314,8 @@ public class Hands : MonoBehaviour
         // Breath, and a fish that pulls draws the shoulder after it.
         var body = Shoulder(eye, side) + low + Vector3.down * (bow + 0.003f * Mathf.Sin(Time.time * 1.5f)) + ahead * new Vector3(0, -0.01f, 0.045f) * strain;
         var usual = (HandShape.Middle(body, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, pose.Wrist, side)) - pose.Wrist).normalized;
-        var easy = pose.Wrist + Vector3.RotateTowards(usual, along ?? pose.Rotation * Vector3.back, 1, 0) * HandShape.Forearm;
-        // It has weight: it comes after the hand and swings a little past.
+        var easy = pose.Wrist + Vector3.RotateTowards(usual, along ?? pose.Rotation * Vector3.back, side > 0 && angler.Casting && !angler.Loading ? 0.4f : 1, 0) * HandShape.Forearm;
+        // A throw cocks the wrist instead of lifting the elbow over the eyes. It has weight: it comes after the hand and swings a little past.
         int i = side < 0 ? 0 : 1;
         var to = Quaternion.Inverse(ahead) * (easy - eye.position);
         if ((to - elbows[i]).sqrMagnitude > 0.16f) (elbows[i], elbowSpeeds[i]) = (to, default);

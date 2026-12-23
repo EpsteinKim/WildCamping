@@ -1,12 +1,13 @@
 using UnityEngine;
 
 /// Where the hand goes in a cast, from where it holds the rod at rest: out to the side, up and back beside the ear, over the top, and slowly down again.
-/// Taken from the motion capture of a person who casts and reels (CMU 79_35, the cast at 5.4 to 7.4 s; Tools/hands/mocap.py), for an arm of our length.
+/// Taken from the motion capture of a person who casts and reels (CMU 79_35, the cast at 5.4 to 7.4 s; Tools/hands/mocap.py), for an arm of our length. The way back is cut short:
+/// a real hand goes behind the ear, out of the player's sight, who then could not see how far the rod is drawn.
 public class CastArm
 {
     // Right, up, ahead. Back: by how far the rod is drawn, in quarters. Over: the same on the way forward, in which the hand stays high.
-    static readonly Vector3[] back = { default, new(0.13f, 0.05f, 0.02f), new(0.25f, 0.13f, -0.03f), new(0.34f, 0.24f, -0.15f), new(0.22f, 0.32f, -0.37f) };
-    static readonly Vector3[] over = { new(0.1f, 0.4f, 0.02f), new(0.12f, 0.42f, -0.02f), new(0.14f, 0.39f, -0.14f), new(0.15f, 0.35f, -0.28f), new(0.22f, 0.32f, -0.37f) };
+    static readonly Vector3[] back = { default, new(0.07f, 0.04f, 0.02f), new(0.13f, 0.1f, 0), new(0.14f, 0.18f, -0.04f), new(0.1f, 0.25f, -0.1f) };
+    static readonly Vector3[] over = { new(0.06f, 0.33f, 0.04f), new(0.08f, 0.34f, 0.02f), new(0.09f, 0.32f, -0.03f), new(0.1f, 0.29f, -0.07f), new(0.1f, 0.25f, -0.1f) };
     /// Seconds from the throw until the hand is down again.
     const float Settles = 1.1f, Blend = 0.07f;
     float since = 9;

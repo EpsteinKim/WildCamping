@@ -8,5 +8,5 @@ export HANDS_CODE=$PWD/Tools/hands HANDS_WORK=${HANDS_WORK:-$HOME/Library/Caches
 mkdir -p $HANDS_WORK/out $HANDS_WORK/tex
 for s in "$@"; do
     a=(); [ $s = grips ] && a=(-- ${GRIPS:-all} ${STEPS:-9000}); [ $s = code ] && a=(-- $PWD/Assets/Scripts/Body/Grips.cs); [ $s = export -o $s = cloth ] && a=(-- $PWD/Assets/Art/Hands)
-    SIZE=${SIZE:-4096} Tools/blender.sh --factory-startup -b -P Tools/hands/$s.py $a 2>&1 | grep -vE "^(Info|Saved|Time|Fra|Blender|$)|Deprecation|render  |use_nodes|^ *$" | cut -c1-400
+    SIZE=${SIZE:-2048} Tools/blender.sh --factory-startup -b -P Tools/hands/$s.py $a 2>&1 | grep -vE "^(Info|Saved|Time|Fra|Blender|$)|Deprecation|render  |use_nodes|^ *$" | cut -c1-400
 done

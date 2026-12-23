@@ -44,6 +44,9 @@ public partial class Angler : MonoBehaviour
     /// For the hands.
     public Transform Rod => rod;
     public bool Casting => load > 0 || follow > 0;
+    const float FollowThrough = 0.55f;
+    /// Seconds since the rod was whipped forward, while it follows through.
+    public float Followed => FollowThrough - follow;
     /// The cast is loaded: the index finger holds the line against the rod until it is let go.
     public bool Loading => load > 0;
     public float Lifted => lift;
@@ -437,7 +440,7 @@ public partial class Angler : MonoBehaviour
             if (power > 0) castArm.Throw();
             if (thrown) { Threw?.Invoke(power); Hint.Done("cast"); } // a cast made needs no telling how
         }
-        if (released) { if (load > 0 && ready) follow = 0.55f; load = 0; }
+        if (released) { if (load > 0 && ready) follow = FollowThrough; load = 0; }
         follow -= dt;
         clock += dt;
         castArm.Step(dt);

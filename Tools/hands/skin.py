@@ -1,6 +1,6 @@
 import bpy,sys,os,math,json,time,numpy as np
 S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); from rig import *
-SIZE=int(os.environ.get('SIZE','4096')); T0=time.time()
+SIZE=int(os.environ.get('SIZE','2048')); T0=time.time()
 def log(*a): print('T4',round(time.time()-T0,1),*a,flush=True)
 D=np.load(S+f'/out/bakes{SIZE}.npz'); pos,on,tn,scn,thick,hit=(D[k] for k in ('pos','on','tn','scn','thick','hit')); nail={k:(np.array(a),np.array(b)) for k,(a,b) in json.load(open(S+'/out/nail.json')).items()}
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
@@ -47,8 +47,8 @@ rat=np.clip(rat,-.36,.24)*keep[...,None]; grey=rat.mean(-1); fineg=(g-mblur(g,1.
 # ---- colour, linear-ish mixing in sRGB values
 def C(*c): return np.array(c,np.float32)/255
 def mix(a,b,t): return a+(b-a)*t[...,None]
-back_,palm_,pink,vein=C(196,161,143),C(210,164,146),C(203,124,108),C(158,142,136)
-col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.46*kn*seam+.42*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.62)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
+back_,palm_,pink,vein=C(187,148,128),C(203,153,134),C(200,111,95),C(158,142,136)
+col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.54*kn*seam+.52*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.7)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
 # blood in patches under the skin, paler islands between
 blot=np.clip(noise(.0065,62)*.7+noise(.0028,63)*.6,-1,1); col*=1+blot[...,None]*np.array((.012,-.034,-.040),np.float32)
 # veins, low contrast, wandering over the back of the hand
@@ -71,6 +71,22 @@ h=np.where(hit,h,0); dx=(np.roll(h,-1,1)-np.roll(h,1,1))*.5*ppm; dy=(np.roll(h,-
 b=tn/np.maximum(np.linalg.norm(tn,axis=-1,keepdims=True),1e-6); b=np.where(b[...,2:]>.2,b,np.array((0,0,1.))); nrm=np.stack([b[...,0]/b[...,2]-dx,b[...,1]/b[...,2]-dy,np.ones_like(h)],-1); nrm/=np.linalg.norm(nrm,axis=-1,keepdims=True)
 smooth=.36+.075*noise(.0045,51)+.05*noise(.0011,52)-.04*seam-.16*np.clip(-grey*4,0,1)+.05*tips+.06*kn*seam-.09*line*(.4+.6*seam)-.25*dirt; smooth=smooth*(1-nailm)+(.62-.12*free)*nailm
 ao=np.clip(1+1.2*np.clip(grey,-.4,0),.5,1)*(1-.25*fold)
+# What a closed hand hides from the sky: rays from every vertex of the hand in its grip. Arm.cs takes it back as the fingers open.
+from mathutils.bvhtree import BVHTree; from mathutils.kdtree import KDTree; from grip import pose as posed
+grip_={'index':[.13,52,87,45],'middle':[-.07,70,83,44],'ring':[-.01,81,64,37],'little':[.05,83,49,24],'thumb':[.69,-.63,-16,27,40,42]}
+v,_=R.skin(posed({k:np.array(a) for k,a in grip_.items()})); P_=R.polys; nv=np.zeros_like(v); q=np.cross(v[P_[:,2]]-v[P_[:,0]],v[P_[:,3]]-v[P_[:,1]]); [np.add.at(nv,P_[:,k],q) for k in range(4)]; nv/=np.linalg.norm(nv,axis=1,keepdims=True)+1e-12
+if ((v-v.mean(0))*nv).sum()<0: nv=-nv
+tree=BVHTree.FromPolygons(v.tolist(),P_.tolist()); u_=np.random.default_rng(4).normal(size=(72,3)); u_/=np.linalg.norm(u_,axis=1,keepdims=True); FAR=.09; open_=np.ones(len(v))
+for i in range(len(v)):
+    o_=v[i]+nv[i]*.0012; hid=0
+    for d in u_:
+        w=nv[i]+d*.98; h_=tree.ray_cast(o_.tolist(),(w/np.linalg.norm(w)).tolist(),FAR); hid+=0 if h_[3] is None else 1-(h_[3]/FAR)**2
+    open_[i]=1-hid/len(u_)
+open_=open_/(1-.45*(1-open_))  # skin lights skin
+for _ in range(2): a_=np.zeros_like(open_); n_=np.zeros_like(open_); [(np.add.at(a_,P_[:,k],open_[P_[:,(k+1)%4]]),np.add.at(n_,P_[:,k],1),np.add.at(a_,P_[:,(k+1)%4],open_[P_[:,k]]),np.add.at(n_,P_[:,(k+1)%4],1)) for k in range(4)]; open_=.5*open_+.5*a_/np.maximum(n_,1)
+rest_=back(R.v); kd=KDTree(len(rest_)); [kd.insert(c.tolist(),i) for i,c in enumerate(rest_)]; kd.balance(); st=SIZE//512; at=np.argwhere(hit[::st,::st]); low=np.zeros((512,512),np.float32); got=low.copy()
+for y,x in at: f_=kd.find_n(pos[y*st,x*st].tolist(),3); w=np.array([1/(d+2e-4) for _,_,d in f_]); low[y,x]=(w*open_[[i for _,i,_ in f_]]).sum()/w.sum(); got[y,x]=1
+big=lambda a:blur(np.kron(a,np.ones((st,st),np.float32)),st*1.2); ao=ao*big(low)/np.maximum(big(got),1e-3)*hit; log('closed hand',open_.min(),open_.mean())
 # margins: spread what is known over the empty ground, so that no mip bleeds black
 def fill(a,base):
     f=a*H[...,None] if a.ndim==3 else a*H; w=H.copy(); o=a.copy()
@@ -80,9 +96,9 @@ _d={}
 def done(r):
     if r not in _d: _d[r]={4:np.zeros_like(hit),24:blur(H,4)>1e-3,160:blur(H,24)>1e-3}[r]
     return _d[r]
-col=fill(np.clip(col,0,1),None); smooth=fill(np.clip(smooth,0,1),None); nrm=np.where(hit[...,None],nrm,np.array((0,0,1.)))
+col=fill(np.clip(col,0,1),None); smooth=fill(np.clip(smooth,0,1),None); ao=np.where(blur(H,160)>1e-3,fill(np.clip(ao,0,1),None),1); nrm=np.where(hit[...,None],nrm,np.array((0,0,1.)))
 def save(name,a,kind='JPEG',srgb=False):
-    N=SIZE if name=='skin_w' else SIZE//2; a=np.clip(a,0,1) if N==SIZE else np.clip(a,0,1).reshape(N,2,N,2,-1).mean((1,3))   # kept at half the size it is worked out in: 54 px/cm
+    N=SIZE; a=np.clip(a,0,1)  # 54 px/cm at 2048
     j=bpy.data.images.new(name,N,N,alpha=kind=='PNG'); j.colorspace_settings.name='sRGB' if srgb else 'Non-Color'; o=np.ones((N,N,4),np.float32); o[...,:a.shape[2]]=a; j.pixels.foreach_set(o.ravel()); j.file_format=kind; j.filepath_raw=f'{S}/tex/{name}.'+('png' if kind=='PNG' else 'jpg'); j.save(quality=94) if kind=='JPEG' else j.save()
 save('skin_d',col,srgb=True); save('skin_n',nrm*.5+.5); save('skin_m',np.stack([np.zeros_like(h),ao,1-.35*np.clip(noise(.02,68),0,1)*(1-nailm),smooth],-1),'PNG'); log('done',col[hit].mean(0))
 

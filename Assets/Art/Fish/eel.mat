@@ -184,8 +184,8 @@ Material:
     - _HeightTessCenter: 0.5
     - _InvTilingScale: 1
     - _Ior: 1.5
-    - _IridescenceMask: 1
-    - _IridescenceThickness: 1
+    - _IridescenceMask: 0
+    - _IridescenceThickness: 0.42
     - _LinkDetailsWithBase: 1
     - _MaterialID: 1
     - _Metallic: 0

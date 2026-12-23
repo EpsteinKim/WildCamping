@@ -64,6 +64,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= 1 - 0.85 * day * (1 - gravel) * (1 - max(wet, rain)); // dry earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a) * OpenNight(0.45); // as the floor beside it, and by night a little paler than the gravel, to show the way
+    builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
 #endif
 }

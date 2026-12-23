@@ -459,6 +459,32 @@ public static class NightCheck
         Stand(from, Quaternion.LookRotation(new Vector3(brook.x - from.x, 0, brook.y - from.z)).eulerAngles.y, 8);
     }
 
+    /// Afloat 25 m out at noon with someone rowing (HandsCheck.Chores): a stroke in five pictures, the eye turned down along the right side, to the oar and what the water mirrors of the hull.
+    public static void Row()
+    {
+        Open("row", 12, _ => true);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        Call(boat, "Awake");
+        boat.Crewed = true; // or it is held where it lies
+        boat.Lay(new Pose(new Vector3(shore.x - 25, 0, shore.z), Quaternion.Euler(0, -50, 0)));
+        player.transform.rotation = Quaternion.Euler(0, -50, 0);
+        typeof(Rower).GetProperty("Under").SetValue(null, boat);
+        var rower = player.AddComponent<Rower>();
+        rower.boat = boat;
+        rower.Begin(camper);
+        Set(rower, "act", System.Enum.Parse(typeof(Rower).GetNestedType("Act", Own), "Row"));
+        Set(rower, "yawWas", boat.Sim.Yaw);
+        boat.Stowed = 0;
+        for (int n = 0; n < 5; n++)
+        {
+            for (float s = 0; s < (n == 0 ? 6 : 0.4f); s += Dt) { boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = Quaternion.Euler(38, 80, 0); Call(rower, "Sit", Dt); rower.Tick(Dt, default); hands.Draw(Dt); }
+            Shot("" + n);
+        }
+        typeof(Rower).GetProperty("Under").SetValue(null, null);
+        Debug.Log($"NIGHT SEEN {Path.GetFullPath(folder)}, {boat.Sim.Speed:0.0} m/s");
+    }
+
     /// Seated 25 m out, looking along the shore.
     static void InBoat()
     {

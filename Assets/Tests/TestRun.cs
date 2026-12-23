@@ -12,10 +12,13 @@ public static class TestRun
         public void RunFinished(ITestResultAdaptor r) => Debug.Log($"{(r.FailCount == 0 && r.PassCount > 0 ? "TESTS PASSED" : "Exception: TESTS FAILED")} {r.PassCount} passed, {r.FailCount} failed");
     }
 
-    public static void All()
+    public static void All() => Run(null);
+    public static void Saves() => Run("^SaveTests\\.");
+
+    static void Run(string only)
     {
         var api = ScriptableObject.CreateInstance<TestRunnerApi>();
         api.RegisterCallbacks(new Told());
-        api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, assemblyNames = new[] { "WildCamping.Tests" } }) { runSynchronously = true });
+        api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, assemblyNames = new[] { "WildCamping.Tests" }, groupNames = only == null ? null : new[] { only } }) { runSynchronously = true });
     }
 }

@@ -177,7 +177,9 @@ public partial class Angler
     Vector3 fitLast;
 
     /// The left hand on the fly line, and how far its fingers are opened.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul);
+    /// It hangs low by the hip and comes up only to strip and to haul.
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(new(-0.04f, -0.235f, 0.5f), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
+    float atLine;
     /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
     float hauled = -1;
@@ -896,6 +898,7 @@ public partial class Angler
             strip += dt / (stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
             if (strip >= 1) strip = 0;
         }
+        atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;
 
         for (int i = 0; i < cast.Count; i++)

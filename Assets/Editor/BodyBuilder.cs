@@ -110,10 +110,9 @@ public static class BodyBuilder
         skin.SetTexture("_BaseColorMap", Picture(HandArt + "skin_d.jpg", false, true));
         skin.SetTexture("_NormalMap", Picture(HandArt + "skin_n.jpg", true));
         skin.SetTexture("_MaskMap", Picture(HandArt + "skin_m.png", false));
-        skin.SetTexture("_ThicknessMap", Picture(HandArt + "skin_t.jpg", false));
-        skin.SetFloat("_MaterialID", 0); // light goes a little way into skin, and through the edges of fingers held against the sun
-        skin.SetFloat("_TransmissionEnable", 1);
-        skin.SetVector("_ThicknessRemap", new Vector4(0.6f, 1)); // of 8 mm: thinner, whole fingertips glow red in the sun
+        skin.SetTexture("_ThicknessMap", null);
+        skin.SetFloat("_MaterialID", 0); // light goes a little way into skin
+        skin.SetFloat("_TransmissionEnable", 0); // HDRP lets the sun through thick things without shadow: fingers glowed red behind rock
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
         var coat = Lit(HandArt + "sleeve.mat");

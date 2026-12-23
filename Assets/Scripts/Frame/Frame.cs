@@ -32,6 +32,8 @@ public class Frame : MonoBehaviour
     VisualElement words, black;
     Walker walker;
     Falls falls;
+    Angler angler;
+    Camper camper;
     CharacterController body;
     PhotoCamera photos;
     Camera cam;
@@ -40,7 +42,7 @@ public class Frame : MonoBehaviour
     List<MonoBehaviour> asleep = new();
     Volume soft;
     Pose safe; // where the player last stood on firm ground
-    float hush, age, sized;
+    float hush, age, sized, unsaved; // unsaved: seconds played since the journey last wrote itself down
     Vector2Int size;
     int fades;
     bool silent, scripted, padded; // padded: the pad was in the hands in the last frame
@@ -55,6 +57,8 @@ public class Frame : MonoBehaviour
         self = this;
         walker = player.GetComponent<Walker>();
         falls = player.GetComponent<Falls>();
+        angler = player.GetComponent<Angler>();
+        camper = player.GetComponent<Camper>();
         body = player.GetComponent<CharacterController>();
         photos = player.GetComponent<PhotoCamera>();
         cam = player.GetComponentInChildren<Camera>();
@@ -88,7 +92,7 @@ public class Frame : MonoBehaviour
     IEnumerator Start()
     {
         yield return null; // until every part has started
-        if (player.TryGetComponent<Camper>(out var camper)) camper.Sat += down => { if (down) RestHere(); };
+        if (camper) camper.Sat += down => { if (down) RestHere(); };
         if (scripted) yield break;
         Save.Part("player", Give, Take);
         Hint.Register();
@@ -163,6 +167,12 @@ public class Frame : MonoBehaviour
         Hint.Say(Save.Write() ? "여기까지 적어 두었습니다" : "적어 두지 못했습니다. 저장 공간을 확인해 주세요");
     }
 
+    /// Nothing under way that a waking would undo or lose, and the feet, or the seat, where one would wake.
+    bool Quiet => walker.enabled && !walker.HandsFull && !walker.Gazing && !falls.Busy && !sheet.gameObject.activeSelf
+        && (!angler || !angler.Fighting && !angler.Engaged && !angler.Keeping)
+        && (!camper || camper.HandsFree)
+        && (walker.Seated ? Rower.Under || camper && camper.Seated : body.isGrounded);
+
     // --- every frame
 
     void Update()
@@ -180,6 +190,8 @@ public class Frame : MonoBehaviour
         if (phase == Phase.Play)
         {
             if (walker.enabled && !walker.Seated && body.isGrounded) safe = new Pose(player.transform.position, player.transform.rotation);
+            // Every five minutes, or as soon after as it is quiet, without a word.
+            if (!scripted && (unsaved += Time.deltaTime) > 300 && Quiet) { unsaved = 0; Save.WriteAside(); }
             // Only once everything that closed the menu is let go, so that the same press does not also cast a line.
             bool held = Controls.LeftHeld || Controls.RightHeld || Controls.Held(Key.Enter) || Controls.Held(Key.Space) || Controls.Held(Key.Escape);
             if (Cursor.lockState != CursorLockMode.Locked && !held) Cursor.lockState = CursorLockMode.Locked;

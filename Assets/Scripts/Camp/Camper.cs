@@ -286,7 +286,7 @@ public class Camper : MonoBehaviour
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
-        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(0.9f, 0.42f, 0), 0.0085f);
+        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(-0.42f, 0.91f, 0), 0.0085f); // knuckles up: the elbow hangs below the hand, and the sleeve does not stand before the fire
         stick.localScale = new Vector3(1, 1, Stretch);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;

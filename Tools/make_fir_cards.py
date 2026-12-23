@@ -23,13 +23,13 @@ back, end = t.nodes.new('ShaderNodeBackground'), t.nodes.new('ShaderNodeOutputWo
 ramp.inputs['From Min'].default_value, ramp.inputs['From Max'].default_value, ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = -.2, .8, .12, 1
 t.links.new(at.outputs['Generated'], axes.inputs[0]); t.links.new(axes.outputs[2], ramp.inputs[0]); t.links.new(ramp.outputs[0], back.inputs[1]); t.links.new(back.outputs[0], end.inputs[0])
 
-TINT = dict(leafy=(.73, .67, .79), spruce=(.71, .67, .89))  # as in Forest.Skin, linear
+TINT = dict(leafy=(.73, .67, .79), spruce=(.71, .67, .89), alder_bark=(.54, .52, .54))  # as in Forest.Skin, linear
 
 def dress(m, bare):
     skin = m.name.split('.')[0]; twig = skin.endswith('_leaf')
     m.use_nodes = True; t = m.node_tree; t.nodes.clear()
     pic = t.nodes.new('ShaderNodeTexImage'); pic.image = bpy.data.images.load(f'{art}/{skin[:-5]}_d.png' if twig else f'{art}/{skin}_d.jpg', check_existing=True)
-    tint = t.nodes.new('ShaderNodeVectorMath'); tint.operation = 'MULTIPLY'; tint.inputs[1].default_value = TINT[skin[:-5]] if twig else (1, 1, 1); t.links.new(pic.outputs[0], tint.inputs[0])
+    tint = t.nodes.new('ShaderNodeVectorMath'); tint.operation = 'MULTIPLY'; tint.inputs[1].default_value = TINT.get(skin[:-5] if twig else skin, (1, 1, 1)); t.links.new(pic.outputs[0], tint.inputs[0])
     if bare: skin = t.nodes.new('ShaderNodeEmission'); t.links.new(tint.outputs[0], skin.inputs[0])
     else: skin = t.nodes.new('ShaderNodeBsdfDiffuse'); skin.inputs[0].default_value = (.35, .35, .35, 1)
     if twig:

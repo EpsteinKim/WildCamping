@@ -503,6 +503,7 @@ public static class TreeCheck
         {
             if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
             cam.Render();
+            if (i % 10 == 5) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // as in Eyes
         }
         RenderTexture.active = rt;
         var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);

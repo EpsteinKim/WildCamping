@@ -24,7 +24,7 @@ public class RainSounds : MonoBehaviour
     void Start()
     {
         ear = Camera.main.transform;
-        woods = new Woods(ground);
+        woods = Woods.On(ground);
         field = Voices.Source("Rain", transform, open, 0);
         crowns = Voices.Source("Rain in the trees", transform, leaves, 0);
         hard = Voices.Source("Rain on stone", transform, stone, 0);

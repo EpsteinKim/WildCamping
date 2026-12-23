@@ -63,3 +63,7 @@ What did not:
 - Noise never made a cliff: beds at even distances read as ribs. The depth of a real scan laid over the shape (Tools/make_fall_relief.py) helped a little; the scanned faces themselves, bent to the wall with their folds and sunk into it at their rims (StreamBuilder.Scans), helped far more and needed fewer triangles. Shown to a judge it still fell short: neighbouring faces have different grain, and moss coloured by the vertex shows the coarse triangles.
 - Moss: grain in its colour squared and twice in its normal; even so it reads as paint on smooth steep faces.
 - Give the judging agent the sheet without any word of what was changed. It was right about the ribs and the ledge when I was content.
+
+## Flame (2026-12-24)
+- **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.
+- **What moves without motion vectors is marked for the upscaler** (stencil bit ExcludeFromTUAndAA, only where there is light), or STP leaves a grid of points in it.

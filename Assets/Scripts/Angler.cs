@@ -950,7 +950,7 @@ public partial class Angler : MonoBehaviour
         float pixel = 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, Lens.pixelHeight); // a pixel's width a metre off
         line.startWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.Line[0]) * pixel * 1.25f);
         line.endWidth = Mathf.Max(0.0012f, Vector3.Distance(eye.position, Sim.LineBroken ? Sim.Line[^1] : f) * Mathf.Max(0.0005f, pixel * 1.25f)); // parted, its end springs back to the rod
-        OnTheRod(pixel);
+        OnTheRod(pixel, dt);
 
         if (Way != Tackle.Float) ShowLure(dt);
         if (swimsOff == fish && (Following || Keeping)) { swimsOff.Stop(); swimsOff = null; } // the body is wanted for something else
@@ -1300,21 +1300,58 @@ public partial class Angler : MonoBehaviour
     }
     LineRenderer inner;
     Vector3[] ringPath = new Vector3[0];
-    AnimationCurve innerWidths;
+    AnimationCurve innerWidths = new();
 
     /// The spinning rod's line from the spool to the tip, whole and faint: as thin as it is (0.25 mm), never thinner than a pixel.
-    void OnTheRod(float pixel)
+    void OnTheRod(float pixel, float dt)
     {
+        Bail(dt);
         bool shown = Made && Way != Tackle.Fly && line.gameObject.activeInHierarchy && !Sim.LineBroken && !(Sim.Lure && Bare);
         inner.enabled = shown;
         if (!shown) return;
-        if (ringPath.Length != Made.guides.Length + 2) (ringPath, innerWidths) = (new Vector3[Made.guides.Length + 2], new AnimationCurve(Enumerable.Range(0, Made.guides.Length + 2).Select(i => new Keyframe(i / (Made.guides.Length + 1f), 0.001f)).ToArray())); // made once, its keys moved each frame
+        if (ringPath.Length != Made.guides.Length + 2) (ringPath, widthKeys, innerWidths) = (new Vector3[Made.guides.Length + 2], new Keyframe[Made.guides.Length + 2], new AnimationCurve());
         int n = Made.Thread(ringPath);
+        if (bailShown > 0.5f)
+        {
+            // The bail open, the line comes off the spool's lip in loose coils, round and round as it runs out, and straight to the first ring.
+            var spool = Made.spool.position;
+            var radial = Vector3.ProjectOnPlane(ringPath[0] - spool, rod.forward);
+            coil += dt * (Flying || thrown && !splashed ? 40 : Sim.Spooling ? 12 : 0);
+            ringPath[0] = ringPath[1] = spool + Vector3.Project(ringPath[0] - spool, rod.forward) + rod.forward * 0.009f + Quaternion.AngleAxis(coil * Mathf.Rad2Deg, rod.forward) * radial * 1.05f;
+        }
         inner.positionCount = n;
         inner.SetPositions(ringPath);
-        for (int i = 0; i < n; i++) innerWidths.MoveKey(i, new Keyframe(i / (n - 1f), Mathf.Max(0.00025f, Vector3.Distance(eye.position, ringPath[i]) * pixel)));
+        // The curve runs over the line's length: a key at each point's share of it, flat, so no stretch between rings falls under a pixel.
+        float all = 0;
+        for (int i = 1; i < n; i++) all += Vector3.Distance(ringPath[i - 1], ringPath[i]);
+        float along = 0;
+        for (int i = 0; i < n; i++)
+        {
+            if (i > 0) along += Vector3.Distance(ringPath[i - 1], ringPath[i]);
+            widthKeys[i] = new Keyframe(Mathf.Min(1, all > 1e-5f ? along / all : i / (n - 1f)) + i * 1e-5f, Mathf.Max(0.00025f, Vector3.Distance(eye.position, ringPath[i]) * pixel), 0, 0);
+        }
+        innerWidths.keys = widthKeys;
         inner.widthCurve = innerWidths;
     }
+    Keyframe[] widthKeys = new Keyframe[0];
+    float coil;
+
+    /// The spinning reel's bail: opened for the cast, as the finger takes the line, open while the rig flies and a spoon sinks, snapped shut
+    /// with its click at the first turn of the handle.
+    void Bail(float dt)
+    {
+        if (!Made || !Made.bail || Way == Tackle.Fly) { bailShown = 0; return; }
+        if (bailOf != Made) (bailOf, bailRest) = (Made, Made.bail.localRotation);
+        bool open = Sim.Fish == FishState.None && !Sim.LineBroken && (load > 0 || thrown && !splashed || Sim.Spooling);
+        if (!open && bailWas) Did?.Invoke(TackleSound.Bail, Made.bail.position);
+        bailWas = open;
+        bailShown = Mathf.MoveTowards(bailShown, open ? 1 : 0, dt / (open ? 0.15f : 0.05f)); // opened by the finger, shut by the spring
+        Made.bail.localRotation = bailRest * Quaternion.Euler(0, -150 * Mathf.SmoothStep(0, 1, bailShown), 0);
+    }
+    RodModel bailOf;
+    Quaternion bailRest;
+    bool bailWas;
+    float bailShown;
 
     float holding; // 0 to 1, how much the hooked fish holds and nods rather than runs
     /// -1 to 1: the holding fish's head against the line just now, nothing while it runs. The one curve the rod's tip, the pad and the creak follow.

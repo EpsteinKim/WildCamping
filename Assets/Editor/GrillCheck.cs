@@ -41,6 +41,8 @@ public static class GrillCheck
         var pot = Object.FindAnyObjectByType<Pot>();
         pot.Begin();
         if (!pot.whiteSteak) pot.whiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_d.jpg");
+        pot.steaks = new[] { CampBuilder.Model("steak", false), CampBuilder.Model("steak_b", false), CampBuilder.Model("steak_c", false) }; // the new cuts, made here as the world builder would
+        pot.bits[(int)global::Food.Fish] = pot.steaks[0];
         if (!pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder
         if (!pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
         var all = Object.FindObjectsByType<ParticleSystem>();

@@ -11,6 +11,7 @@ public class Pot : MonoBehaviour
     public ParticleSystem steam;
     /// What each Food looks like in the pot, and how many of it.
     public GameObject[] bits;
+    public GameObject[] steaks; // three cuts of a trout, so that no two pieces look the same (Tools/make_steak.py)
     public static readonly int[] Count = { 3, 1, 1, 0, 3 };
 
     /// For sound: how hard it boils, 0 to 1, every time that changes.
@@ -202,7 +203,7 @@ public class Pot : MonoBehaviour
         foreach (var p in Sim.pieces)
             for (int i = 0; i < Count[(int)p.food]; i++, n++)
             {
-                var body = Instantiate(bits[(int)p.food], transform).transform;
+                var body = Instantiate(p.food == Food.Fish && steaks != null && steaks.Length > 0 ? steaks[i % steaks.Length] : bits[(int)p.food], transform).transform;
                 if (p.food == Food.Mushroom) body.localScale = Vector3.Scale(body.localScale, new Vector3(1, 0.55f, 1)); // sliced thin
                 Tint(body, p.food);
                 bool spread = Count[(int)p.food] == 1; // made as one scattered handful

@@ -395,7 +395,7 @@ public class Holding : Creature
             var to = hooked - toFeet * 0.8f + Vector3.Cross(Vector3.up, toFeet) * (f.seed / 50 - 1);
             if (Flat(hooked, w.Feet) > 3.5f && g.level - w.GroundAt(to) > 0.4f)
             {
-                Swim(g, f, to, 0.9f, dt);
+                Swim(g, f, to, 0.9f, dt, false); // up or down to where the hooked one is, as followers do
                 if (f.Seen && Flat(f.at, w.Feet) < 12) Hint.Once("followers", "걸린 물고기를 다른 물고기들이 따라왔다. 무리가 모여 있는 곳이다");
                 return;
             }
@@ -549,8 +549,8 @@ public class Holding : Creature
     /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
     void Glare(Group g, One f, Vector3 at, float dt)
     {
-        // Rushing into the lamplight it shows at once: a flank turned to the light.
-        float flash = f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0;
+        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, or turning hard as a follower or a feeder does.
+        float flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash);
         f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
     }
 

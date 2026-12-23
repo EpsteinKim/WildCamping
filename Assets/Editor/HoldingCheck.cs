@@ -1362,6 +1362,136 @@ public static class HoldingCheck
         Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// What a player standing where he would stand can make out, as strips of 8 frames 0.3 s apart: the crucian shoal after a hooked one, crucians
+    /// spawning in the reeds, the smelt off the island from the boat, a masu in its brook lane taking; each calm and in a light wind, or at noon and
+    /// in the evening. The log gives each fish's Glimpse (1 plain, 0 lost). Tools/unity.sh HoldingCheck.Seen "HOLDING SEEN" -> Logs/holding/<time>-seen.
+    public static void Seen()
+    {
+        Open();
+        angler.enabled = true;
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        string folder = "Logs/holding/" + System.DateTime.Now.ToString("MMdd-HHmm") + "-seen";
+        Directory.CreateDirectory(folder);
+        var cam = Camera.main;
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+        foreach (var sf in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>()) sf.decalRegionAnchor = cam.transform;
+        void Weather(bool windy)
+        {
+            Shader.SetGlobalVector("_Wind", new Vector4(0.8f, 0.6f, windy ? 3 : 0.4f, 0));
+            (lake.largeWindSpeed, lake.ripplesWindSpeed) = windy ? (7f, 4f) : (2f, 1f);
+        }
+        Vector3? eyeAt = null;
+        void Strip(string name, System.Func<Vector3> aim, float lens, System.Func<string> state)
+        {
+            var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
+            var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = small; cam.fieldOfView = lens;
+            var log = new List<string>();
+            for (int i = 0; i < 8; i++)
+            {
+                if (i > 0) Step(0.3f);
+                foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                foreach (var r in Of<Transform>("bobber").GetComponentsInChildren<Renderer>()) r.enabled = false;
+                if (eyeAt is Vector3 e) cam.transform.position = e;
+                cam.transform.rotation = Quaternion.LookRotation(aim() - cam.transform.position);
+                BodyCheck.Render(cam, i == 0 ? 24 : 6);
+                RenderTexture.active = small;
+                var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
+                Object.DestroyImmediate(frame);
+                if (i % 3 == 0) log.Add(state());
+            }
+            RenderTexture.active = null; cam.targetTexture = null;
+            File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
+            Object.DestroyImmediate(sheet); small.Release();
+            Debug.Log($"HOLDING seen {name}:\n  {string.Join("\n  ", log)}");
+        }
+        string Fish(Holding.Group g) => string.Join(" | ", g.fish.Select(f => $"{f.doing} {Vector3.Distance(f.at, cam.transform.position):0.0} m, {g.level - f.at.y:0.00} down, glimpse {f.sight.seen:0.00}{(f.Seen ? "" : " hidden")}"));
+        Vector3 Middle(Holding.Group g) => g.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / Mathf.Max(1, g.fish.Count);
+
+        // 1. The crucian shoal after a hooked one, from 5.5 m on the bank.
+        foreach (var (hour, windy, name) in new[] { (12f, false, "noon-calm"), (18.5f, true, "evening-wind") })
+        {
+            Set(hour); Weather(windy); angler.Tick(Dt);
+            var (home, bank) = Place("붕어");
+            bank = home + Vector3.Scale(bank - home, new Vector3(1, 0, 1)).normalized * 5.5f;
+            Clear(); eyeAt = null;
+            typeof(Angler).GetMethod("NewRig", flags).Invoke(angler, null);
+            Stand(bank, home);
+            var g = Settle("붕어", Waters.Lake, home, 4, 0.4f);
+            Step(10);
+            typeof(Angler).GetMethod("Be", flags).Invoke(angler, new object[] { Species.Of("붕어"), 0.4f });
+            foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags).SetValue(angler, true);
+            var at = home + (bank - home).normalized * 1.2f; at.y = -0.45f;
+            angler.Sim.Hook(at, 0.4f, 3, Species.Of("붕어").nature);
+            var tired = typeof(FishingSim).GetProperty("Stamina");
+            for (float t = 0; t < 2; t += Dt) { tired.SetValue(angler.Sim, 0.6f); Step(Dt); }
+            Strip($"1-following-{name}", () => angler.Sim.FishPosition, 30, () => $"hooked {angler.Sim.Fish} {Vector3.Distance(angler.Sim.FishPosition, cam.transform.position):0.0} m; shoal {Fish(g)}");
+            typeof(Angler).GetMethod("NewRig", flags).Invoke(angler, null);
+        }
+
+        // 2. A masu in its brook lane, taking what drifts, from the bank.
+        foreach (var (hour, name) in new[] { (12f, "noon"), (18.5f, "evening") })
+        {
+            Set(hour); Weather(false);
+            Clear(); eyeAt = null;
+            var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
+            var lane = new Vector3(pool.at.x, pool.level - pool.deep * 0.35f, pool.at.y);
+            Stand(CampLifePlay.Sight(life, lane, 4.5f, 9, -0.2f).Value, lane);
+            var g = holding.Put(Species.Of("산천어"), Waters.Stream, lane, pool.level, -new Vector3(pool.along.x, 0, pool.along.y));
+            var masu = holding.Join(g, 0.3f, 4);
+            masu.feed = 1.5f;
+            for (float w8 = 0; w8 < 20 && masu.taking <= 0; w8 += Dt) life.Tick(Dt);
+            Strip($"2-masu-lane-{name}", () => masu.at, 22, () => $"masu {Fish(g)}, taking {masu.taking:0.00}");
+        }
+
+        // 3. Crucians spawning in the reeds 8 m off, at half past eight, calm and in a light wind: a few splashes put there.
+        int day = Enumerable.Range(3, 60).First(d => global::Spawn.Last(d) == d);
+        var signs = life.Get<Signs>();
+        var breakIt = typeof(Signs).GetMethod("Break", flags);
+        var rings = life.Get<Rings>();
+        foreach (var (windy, name) in new[] { (false, "calm"), (true, "wind") })
+        {
+            clock = day * 24 + 8.5; Object.FindAnyObjectByType<Day>().Show(clock); Weather(windy);
+            Clear(); eyeAt = null;
+            var sh = Object.FindAnyObjectByType<Shallows>();
+            var reeds = sh.stands.Select(t => t.at).Where(p => Shallows.At(p).weeds > 0.6f && life.Depth(p) is > 0.3f and < 1.1f).First(p => CampLifePlay.Sight(life, p, 7, 9, 0.3f) != null);
+            Stand(CampLifePlay.Sight(life, reeds, 7, 9, 0.3f).Value, reeds);
+            var spot = new Vector3(reeds.x, Wildlife.Still(reeds), reeds.z);
+            int k = 0;
+            Strip($"3-spawning-{name}", () => { if (k++ % 3 == 0) { var p = spot + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f)); rings.Spray(p, 7, Rings.Heft(0.5f, 1)); rings.Drop(p, 1.1f, 0.8f); breakIt.Invoke(signs, new object[] { p }); } return spot; }, 20, () => "spawning splashes put every 0.9 s");
+        }
+
+        // 4. The smelt off the island at eight, from a boat 12 m off them, the eye a metre over the water.
+        var shoalField = typeof(Shoal).GetField("fish", flags | BindingFlags.Public);
+        foreach (var (windy, name) in new[] { (false, "calm"), (true, "wind") })
+        {
+            Set(8); Weather(windy);
+            Clear();
+            var smelt = life.Get<Smelt>();
+            var near = new Vector3(Island.Centre.x, 0, Island.Centre.y) + new Vector3(Island.Reach + 15, 0, 0);
+            player.transform.position = near; Physics.SyncTransforms();
+            eyeAt = near + Vector3.up;
+            cam.transform.position = eyeAt.Value;
+            var list = (System.Collections.IList)shoalField.GetValue(smelt);
+            // They come out of sight at random; here they are put 12 m off, over the deep where they keep.
+            if (list.Count == 0) { var spot = near + Vector3.left * 12; for (int i = 0; i < 40 && !(life.GroundAt(spot) is < -2.4f and > -9); i++) spot += Vector3.left; typeof(Shoal).GetMethod("Settle").Invoke(smelt, new object[] { spot }); }
+            for (float t = 0; t < 6; t += Dt) life.Tick(Dt);
+            Vector3 Mid() { var sum = Vector3.zero; int n = 0; foreach (var o in list) { sum += (Vector3)o.GetType().GetField("at").GetValue(o); n++; } return n > 0 ? sum / n : near + Vector3.left * 12; }
+            // The boat 10 m off them, the eye a metre over the water.
+            var them = Mid();
+            var boatAt = them + Vector3.Scale(near - them, new Vector3(1, 0, 1)).normalized * 10; boatAt.y = 0;
+            player.transform.position = boatAt; Physics.SyncTransforms();
+            eyeAt = boatAt + Vector3.up;
+            for (float t = 0; t < 2; t += Dt) life.Tick(Dt);
+            Strip($"4-smelt-boat-{name}", Mid, 30, () => $"smelt {list.Count}, {Vector3.Distance(Mid(), cam.transform.position):0.0} m off");
+        }
+        eyeAt = null;
+        Debug.Log("HOLDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The world built anew (the line's material as the build has it), then Coming.
     public static void ComingFresh() { WorldBuilder.Build(); Coming(); }
 

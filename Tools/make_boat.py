@@ -24,7 +24,8 @@ def planks(name, asset, column, turned, stretch, colour, smooth):
     save(f'{name}_d.jpg', srgb(c)); save(f'{name}_n.jpg', n); save(f'{name}_m.png', mask(get('AO')[..., 0], np.clip(smooth(1 - rough), .03, .8))); 
 def paint(c, i, m):
     """Blue-green once, chalky now; where it has come off, grey wood and not white primer."""
-    bare = ease(.16, .34, c.min(-1)) ; grey = np.array((.30, .245, .175)) * (.55 + .7 * c.mean(-1))[..., None] * (1 + .12 * m(40, 1.5))[..., None]; lum = c.mean(-1, keepdims=True); p = (c * .72 + lum * .28) * np.array((1.12, 1.0, 1.02)) * np.array((.92, 1.06, .98, 1.1, .9))[i][..., None] * (1 + .07 * m(120, 30))[..., None]; return mix(p, grey, bare)
+    f = (np.arange(c.shape[1]) + .5) / c.shape[1] * 5 % 1; rim = np.minimum(f, 1 - f)[None] - .05 + .035 * m(60, 6); bare = np.maximum(ease(.16, .34, c.min(-1)), ease(.11, .03, rim) * ease(-.2, .9, m(14, 1.2)))   # it goes first along the edges
+    grey = np.array((.30, .245, .175)) * (.55 + .7 * c.mean(-1))[..., None] * (1 + .12 * m(40, 1.5))[..., None]; lum = c.mean(-1, keepdims=True); p = (c * .72 + lum * .28) * np.array((1.12, 1.0, 1.02)) * np.array((.92, 1.06, .98, 1.1, .9))[i][..., None] * (1 + .07 * m(120, 30))[..., None]; return mix(p, grey, bare)
 def timber(c, i, m): lum = c.mean(-1, keepdims=True); return (lum * .55 + c * .45) * np.array((1.32, 1.05, .78)) * 1.25 * np.array((1.0, 1.12, .88, 1.05, .94))[i][..., None] * (1 + .06 * m(90, 20))[..., None]
 edges = [97 / 636, 210 / 636, 342 / 636, 472 / 636, 602 / 636, 733 / 636]
 planks('boat_paint', 'green_rough_planks', lambda k: (1 - edges[k + 1] + .012, 1 - edges[k] - .012), True, 1.5, paint, lambda s: s * .75 + .05)
@@ -56,7 +57,7 @@ class Solid:
     def slot(s, name):
         if name not in s.mats: s.mats.append(name)
         return s.mats.index(name)
-    def loft(s, rings, mat, caps=True, plank=None, face=False):
+    def loft(s, rings, mat, caps=True, plank=None, face=False, taper=False):
         """Closed rings of equal size, joined one to the next. Grain runs from ring to ring."""
         n, c, base = len(rings), len(rings[0]), len(s.v); u0, u1 = plank or PLANK[rng.integers(5)]; v = rng.random(); m = s.slot(mat)
         for r in rings: s.v += [(-p[0], -p[2], p[1]) for p in r]
@@ -66,12 +67,13 @@ class Solid:
         for k in range(c): edge.append(edge[-1] + np.linalg.norm(np.subtract(rings[n // 2][(k + 1) % c], rings[n // 2][k])))
         wide = [u0 + (u1 - u0) * (1 - abs(2 * e / edge[-1] - 1)) for e in edge]
         if mat == 'rope': wide = [k / c for k in range(c + 1)]; along = [a * 2.2 / .066 for a in along]   # one turn of its strands to the picture
+        share = [min(1, sum(np.linalg.norm(np.subtract(r[(k + 1) % c], r[k])) for k in range(c)) / edge[-1]) if taper else 1 for r in rings]; at = lambda i, k: u0 + (wide[k] - u0) * share[i]   # a plank that narrows shows less of its picture, not a squeezed one
         for i in range(n - 1):
             for k in range(c):
                 j = (k + 1) % c; s.f.append([base + q for q in (i * c + k, i * c + j, (i + 1) * c + j, (i + 1) * c + k)]); s.m.append(m)
-                s.uv.append([(wide[k], v + along[i]), (wide[k + 1], v + along[i]), (wide[k + 1], v + along[i + 1]), (wide[k], v + along[i + 1])])
+                s.uv.append([(at(i, k), v + along[i]), (at(i, k + 1), v + along[i]), (at(i + 1, k + 1), v + along[i + 1]), (at(i + 1, k), v + along[i + 1])])
         if caps:
-            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([(u0 + (u1 - u0) * (p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(u0 + (u1 - u0) * (.5 + .1 * math.cos(k * TAU / c)), v + .007 * math.sin(k * TAU / c)) for k in range(c)])
+            for i in (0, n - 1): s.f.append([base + i * c + k for k in range(c)]); s.m.append(m); s.uv.append([((p[1] + .2) / .7, v + p[0] / 2.2) for p in rings[i]] if face else [(u0 + (u1 - u0) * (.5 + .1 * math.cos(k * TAU / c)), v + .007 * math.sin(k * TAU / c)) for k in range(c)])
     def board(s, a, b, across, thick, mat, rough=.002):
         a, b, w, t = (np.array(x, float) for x in (a, b, across, thick))
         s.loft([[e + w * i + t * j + rng.normal(0, rough, 3) for i, j in CHAMFER(np.linalg.norm(w), np.linalg.norm(t))] for e in (a, a + (b - a) * .25, (a + b) / 2, a + (b - a) * .75, b)], mat)
@@ -117,7 +119,7 @@ for s in (-1, 1):
             outer = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) if i else 0) for k in range(4)]; inner = [skin(z, u0 + (u1 - u0) * k / 3, SKIN * (1 - k / 3) * .85 * (i > 0) - SKIN + .0085 * (k == 3 and i < STRAKES - 1)) for k in (3, 2, 1, 0)]
             for p in outer + inner: p[0] = max(p[0], .004)
             rings.append([p * side for p in outer + inner])
-        b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5])
+        b.loft(rings, 'boat_paint', plank=PLANK[(i * 2 + (s > 0)) % 5], taper=True)
     # Gunwale: a rail on either side of the top plank.
     rail = np.linspace(STERN - .02, BOW - .03, 26); path = [np.array([max(beam(z) + .008, .02), sheer(z) + .006, z]) for z in rail]
     rings = []
@@ -154,6 +156,13 @@ for z, y, n in ((-1.5, .18, 3), (-.15, .18, 2), (1.1, .2, 2)):  # thwarts
         zz = z + (k - (n - 1) / 2) * .135; ring = [np.array([0, y - .014 + .028 * j, zz + .128 * i]) for i, j in CHAMFER(.128, .028)]; b.loft([[q * (0, 1, 1) + np.array([(inside(q[2], q[1]) + .005) * e, 0, 0]) + rng.normal(0, .0012, 3) * (abs(e) < 1) for q in ring] for e in (-1, -.5, 0, .5, 1)], 'planks_warm')   # cut to the slope of the planking
 for s in (-1, 1):   # the risers they rest on run along the ribs
     b.loft([[np.array([(inside(z, h + .034 * j) - .018 - .020 * (.5 - i)) * s, h + .034 * j, z]) for i, j in CHAMFER(.02, .034)] for z in np.linspace(-1.78, 1.3, 16) for h in [np.interp(z, (.2, 1.0), (.152, .172)) - .017]], 'boat_wood')
+for z, y in ((-1.5, .18), (-.15, .18), (1.1, .2)):   # a grown knee holds each end of a thwart to the side
+    for s in (-1, 1):
+        wall = lambda h: inside(z, h) - .014; foot, corner, arm = np.array([wall(y) - .17, y - .002]), np.array([wall(y), y - .002]), np.array([wall(y + .105), y + .105]); bend = corner + (-.03, .032); rings = []
+        for t in np.linspace(0, 1, 11):
+            o_ = foot + (corner - foot) * 2 * t if t < .5 else np.array([wall(corner[1] + (arm[1] - corner[1]) * (2 * t - 1)), corner[1] + (arm[1] - corner[1]) * (2 * t - 1)]); f0, a0 = foot + (.004, .013), arm + (-.013, -.003); q = f0 * (1 - t) ** 2 + bend * 2 * t * (1 - t) + a0 * t * t
+            rings.append([np.array([c[0] * s, c[1], z + w]) for c, w in ((o_, -.013), (o_, .013), (q, .011), (q, -.011))])
+        b.loft(rings, 'boat_wood')
 b.tube([(0, FLOOR, -.15), (0, .155, -.15)], .022, 'boat_wood', 8)  # post under the middle thwart
 coil = [(.02 + (.15 - .0005 * i) * math.cos(i * .42), FLOOR + .012 + .0011 * i, .72 + (.15 - .0005 * i) * math.sin(i * .42) * .8) for i in range(62)]
 b.tube(coil + [(.1, .05, .95), (.03, .2, 1.28), (.02, .36, 1.6), (0, sheer(1.85) - .01, 1.86)], .0085, 'rope', 8)

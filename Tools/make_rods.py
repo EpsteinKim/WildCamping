@@ -171,9 +171,9 @@ def pictures():
     k = (.35 + .65 * round_) * each * (1 + .06 * noise(rng, (L, W), 1, 5)); save('thread_d', srgb(np.stack([k] * 3, -1) * .8), True); save('thread_n', bumps(.02 * round_, (30 / W, 6 / L), .6), False)
 
 # ---------------------------------------------------------------- paints of the reel and the seat, baked to one set of pictures a rod
-PAINT = {  # `paint`, `black` and `satin` are lacquer, not metal: at dusk Day and Bounce lift only the diffuse light, so a dark metal, which has none, was a black lump in a hand one saw well. `turned` shows the rings of the lathe
-    'paint': ((.096, .101, .112), 0, .68, .6), 'turned': ((.20, .205, .22), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
-    'black': ((.064, .065, .070), 0, .67, .6), 'satin': ((.082, .085, .093), 0, .65, .45), 'gun': ((.24, .245, .26), 1, .68, .4), 'silver': ((.58, .585, .60), 1, .74, .2), 'steel': ((.62, .62, .61), 1, .86, .1),
+PAINT = {  # `paint`, `slate`, `black` and `satin` are lacquer, not metal: at dusk Day and Bounce lift only the diffuse light, so a dark metal, which has none, was a black lump in a hand one saw well. `turned` shows the rings of the lathe
+    'paint': ((.125, .130, .140), 0, .72, .7), 'slate': ((.20, .20, .205), 0, .72, .7), 'turned': ((.225, .213, .20), 1, .66, .3),  # linear colour, metal, smoothness, bare edge (colour, how much), orange-peel and scratches
+    'black': ((.062, .063, .068), 0, .78, .7), 'satin': ((.082, .085, .093), 0, .65, .45), 'gun': ((.275, .258, .235), 1, .68, .4), 'silver': ((.62, .59, .54), 1, .72, .2), 'steel': ((.66, .63, .57), 1, .80, .1),  # a little warm: under a clear sky they mirror little but blue
     'gold': ((.60, .43, .19), 1, .76, .25), 'bronze': ((.20, .125, .07), 1, .64, .4), 'rubber': ((.017, .017, .018), 0, .34, 0), 'eva': ((.022, .022, .024), 0, .2, 0), 'wood': ((.13, .055, .022), 0, .80, 0),
     'mono': ((.075, .095, .07), 0, .80, 0), 'braid': ((.05, .085, .035), 0, .34, 0), 'flyline': ((.46, .41, .09), 0, .45, 0), 'backing': ((.65, .18, .04), 0, .3, 0), 'dark': ((.006, .006, .007), 0, .3, 0)}
 def paints(kind):
@@ -197,7 +197,7 @@ def paints(kind):
             return x.outputs[0]
         if kind == 'normal':
             b = new('ShaderNodeBsdfPrincipled'); normal = bevel.outputs[0]
-            fine = {'rubber': (2500, .1), 'eva': (3000, .16), 'black': (900, .012), 'paint': (900, .012), 'flyline': (0, 0), 'braid': (4000, .2), 'backing': (3000, .2)}.get(name, (0, 0))
+            fine = {'rubber': (2500, .1), 'eva': (3000, .16), 'black': (900, .012), 'paint': (900, .012), 'slate': (900, .012), 'flyline': (0, 0), 'braid': (4000, .2), 'backing': (3000, .2)}.get(name, (0, 0))
             if fine[1]:
                 u = new('ShaderNodeBump'); u.inputs['Strength'].default_value = 1; u.inputs['Distance'].default_value = fine[1] * .001; l.new(grain(fine[0]), u.inputs['Height']); l.new(normal, u.inputs['Normal']); normal = u.outputs[0]
             if name == 'turned':  # about the fly reel's axle: Blender's x through y -5, z -58 mm
@@ -210,12 +210,20 @@ def paints(kind):
         smudge = math_('SUBTRACT', grain(90, 5), .5); emit = new('ShaderNodeEmission'); l.new(emit.outputs[0], o.inputs[0])
         if kind == 'colour':
             mix = new('ShaderNodeMix', data_type='RGBA'); a, b = mix.inputs[6], mix.inputs[7]
-            a.default_value = (*colour, 1); b.default_value = ((.33, .33, .34, 1) if metal or name in ('paint', 'black', 'satin') else (*colour, 1))
+            a.default_value = (*colour, 1); b.default_value = ((.42, .42, .42, 1) if metal or name in ('paint', 'slate', 'black', 'satin') else (*colour, 1))
             if name == 'wood':
                 # Burr walnut: a warped, streaky figure.
-                g = grain(160, 8, (1, .22, 1)); ramp = new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements; e[0].position, e[1].position = .36, .66; e[0].color, e[1].color = (.028, .011, .005, 1), (.23, .098, .034, 1); l.new(g, ramp.inputs[0]); l.new(ramp.outputs[0], a)
+                g = grain(420, 9, (1, .07, 1)); ramp = new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements; e[0].position, e[1].position = .36, .66; e[0].color, e[1].color = (.028, .011, .005, 1), (.23, .098, .034, 1); l.new(g, ramp.inputs[0]); l.new(ramp.outputs[0], a)
                 b.default_value = (.05, .02, .01, 1); worn = math_('MULTIPLY', math_('SUBTRACT', grain(900, 4, (1, .08, 1)), .56), 4, clamp=True)
             l.new(worn, mix.inputs[0]); l.new(mix.outputs[2], emit.inputs[0])
+            if name in ('mono', 'braid', 'flyline'):
+                # The strands lie beside each other and cross at a slant as the spool goes in and out: on a spinning reel about the rod's way, on the fly reel in rings about its axle.
+                at = new('ShaderNodeSeparateXYZ'); l.new(where.outputs['Object'], at.inputs[0]); x, y, z = at.outputs
+                if name == 'flyline': strand = math_('SINE', math_('MULTIPLY', math_('SQRT', math_('ADD', math_('POWER', math_('ADD', y, .005), 2), math_('POWER', math_('ADD', z, .058), 2)), 0), TAU / .0015), 0)
+                else:
+                    round_ = math_('MULTIPLY', math_('ARCTAN2', x, math_('SUBTRACT', z, AY * .001)), 14); along = math_('MULTIPLY', y, TAU / .0009)
+                    strand = math_('MAXIMUM', math_('SINE', math_('ADD', along, round_), 0), math_('SUBTRACT', math_('SINE', math_('SUBTRACT', along, round_), 0), .35))
+                dim = new('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); dim.inputs[0].default_value = 1; l.new(mix.outputs[2], dim.inputs[6]); l.new(math_('MULTIPLY_ADD', strand, .42, .75), dim.inputs[7]); l.new(dim.outputs[2], emit.inputs[0])
         else:
             s = math_('MULTIPLY_ADD', smudge, .16, shine); s = math_('SUBTRACT', s, math_('MULTIPLY', worn, .12), clamp=True); c = new('ShaderNodeCombineColor'); c.inputs[0].default_value = metal; l.new(s, c.inputs[2])
             l.new(c.outputs[0], emit.inputs[0])
@@ -279,18 +287,19 @@ def screw(at, axis, sign, r=1.7):
     return [lathe('screw', [(f(-1.2), r), (f(.5), r), (f(.8), r - .35), (f(.8), .95 * r / 1.7), (f(-.2), .9 * r / 1.7), (f(-.2), 0)], 'steel', 20, axis, at), lathe('socket', [(f(-.15), 0), (f(-.12), .85 * r / 1.7), (f(-.3), .85 * r / 1.7)], 'dark', 6, axis, at)]
 def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     made = {}
-    # Gearbox: a rounded case, lofted from side to side, the back drawn out a little; the leg curves down from the foot and runs into it.
-    def outline(q):
-        c, s = math.cos(q), math.sin(q); n = 2.5; k = (abs(c / (25 + (3 if c < 0 else 0))) ** n + abs(s / 21.5) ** n) ** (-1 / n); return c * k, s * k
+    # Gearbox: a wedge with creased sides, as wide as the rotor in front and drawn to a blunt point behind; the leg curves down from the foot and runs into it.
+    shape = np.array([(27, 14.5), (10, 21), (-6, 19.5), (-25, 5), (-30, -4), (-24, -13), (-10, -20.5), (10, -21), (27, -15.5)], float)  # along the rod and up to it, from the middle
+    side_ = np.roll(shape, -1, 0) - shape; out_ = np.stack([-side_[:, 1], side_[:, 0]], 1); out_ /= np.linalg.norm(out_, axis=1)[:, None]; deep = (out_ * shape).sum(1); out_ *= np.sign(deep)[:, None]; deep = np.abs(deep)
+    def outline(q): d = np.array((math.cos(q), math.sin(q))); k = (np.maximum(0, out_ @ d / deep) ** 22).sum() ** (-1 / 22); return d * k
     rings = []
     for x in np.linspace(-1, 1, 25):
-        k = (1 - abs(x * .995) ** 3.2) ** (1 / 2.6); rings.append([(x * 14.2, AY - 1 + outline(q)[1] * k, 138 + outline(q)[0] * k) for q in np.arange(48) * TAU / 48])
+        k = (1 - abs(x * .995) ** 4) ** (1 / 2.6); ring = [outline(q) * k for q in np.arange(72) * TAU / 72]; rings.append([(x * 14.2 * (1 - .45 * min(1, max(0, (-a - 10) / 20)) ** 1.3), AY - 1 + b, 138 + a) for a, b in ring])
     leg = lambda: smooth([(0, -13, 155), (0, -22, 154.5), (0, -36, 152), (0, -50, 147), (0, -62, 142.5), (0, -74, 140)], 5)
     parts = finely(lambda: [loft('case', rings, body), foot(122, 190, 8, 4.2, 11.0, body),
              tube('leg', leg(), lambda t: (4.7 + 2.8 * max(0, 1 - t * 6) + 5 * max(0, t - .5) / .5, 8 + 7 * max(0, 1 - t * 6) ** 1.5 + 8 * max(0, t - .4) / .6), body, 28, power=2.3),
-             lathe('collar', [(145, 14), (158, 16.4), (166, 17.2), (166, 5)], body, 48, 2, (0, AY, 0))])
+             lathe('collar', [(145, 13), (156, 14.6), (164, 15.2), (164, 5)], body, 48, 2, (0, AY, 0))])
     p = [cast('case', parts, body, 9000)]
-    p.append(lathe('ring', [(165.4, 12), (165.4, 17.4), (166, 18), (168.4, 18), (169, 17.4), (169, 12)], trim, 64, 2, (0, AY, 0)))
+    p.append(lathe('ring', [(163.4, 11), (163.4, 15.2), (163.9, 15.7), (165.4, 15.7), (165.9, 15.2), (165.9, 11)], lip, 56, 2, (0, AY, 0)))
     for s in (-1, 1):  # side covers, a turned step and a groove, three screws each
         f = lambda l: s * l
         p.append(lathe('cover', [(f(9), 17.5), (f(14.6), 17.5), (f(15.5), 16.8), (f(15.7), 15.7), (f(15.1), 15.3), (f(15.1), 14.8), (f(15.7), 14.4), (f(16.1), 10), (f(16.2), 8.4), (f(17), 7.8), (f(17.3), 7.2), (f(17.3), 0)], trim, 64, 0, (0, AY, CZ)))
@@ -303,20 +312,19 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
       o = []
       for s in (-1, 1):
         q = smooth([(0, 15, 172), (0, 23, 173.5), (0, 29.2, 180), (0, 31.6, 190), (0, 32.2, 202), (0, 32.4, 213)], 4); q[:, 1] *= s
-        o += [tube('arm', q, lambda t: (13.5 - 8.7 * min(1, t * 1.25) ** .8, 2.6 - .7 * t), rotor, 20, power=2.6), lathe('boss', [(s * 29.8, 5), (s * 30.3, 6), (s * 33.9, 6), (s * 34.4, 5)], rotor, 28, 1, (0, 0, 213))]
+        o += [tube('arm', q, lambda t: (15.5 - 8.9 * min(1, t * 1.2) ** .8, 3.1 - .8 * t), rotor, 20, power=3.2), lathe('boss', [(s * 29.4, 6.2), (s * 30, 7.2), (s * 33.7, 7.2), (s * 34.4, 6.2)], rotor, 28, 1, (0, 0, 213))]
       return o
-    cup = lambda: lathe('cup', [(169.6, 8), (169.6, 18.6), (171, 21.4), (174, 23.3), (178, 23.4), (180, 22), (182, 20.9), (200.5, 20.7), (200.5, 18.6), (180, 18.4), (177, 8)], rotor, 64, loop=True)
+    cup = lambda: lathe('cup', [(166.4, 8), (166.4, 15), (167.4, 16.4), (171.5, 19.6), (176, 22.2), (180, 23.4), (184.4, 23.6), (185.2, 23), (185.2, 18.4), (180, 18.2), (177, 8)], rotor, 64, loop=True)
     c = cast('shell', finely(lambda: arms() + [cup()]), rotor, 9000, .45, 4)
-    p = [c, lathe('shaft', [(170, 4), (204, 4)], 'steel', 16)]
-    for s in (-1, 1): p.append(lathe('pin', [(s * 34, 3.4), (s * 35.1, 3.4), (s * 35.5, 2.9), (s * 35.5, 1.4), (s * 34.9, 1.2), (s * 34.9, 0)], 'steel', 24, 1, (0, 0, 213)))
-    p.append(lathe('band', [(175.4, 23.1), (175.4, 23.75), (177.1, 23.75), (177.1, 23.1)], trim, 72, loop=True))
+    p = [c, lathe('sleeve', [(184, 18.6), (184, 20.7), (200.5, 20.7), (200.5, 18.6)], 'dark', 32, loop=True), lathe('shaft', [(170, 4), (204, 4)], 'steel', 16)]
+    p.append(lathe('band', [(181.4, 23.2), (181.4, 23.95), (182.8, 23.95), (182.8, 23.2)], lip, 72, loop=True))
     made['rotor'] = join('rotor', p, (0, 0, 190)); made['rotor']['at'] = [0, AY * .001, .19]
     # Bail, about the axis of its two pivots (y); shut, the wire goes round in front of the spool, leaning to the side away from the crank.
     d = np.array((math.sin(math.radians(50)), 0, math.cos(math.radians(50)))); at = lambda y, a: (d[0] * a, y, 213 + d[2] * a)
     p = []
-    for s in (-1, 1): p.append(tube('lever', [at(s * 35.8, -5), at(s * 36.4, 0), at(s * 36.6, 6), at(s * (36.2 if s > 0 else 35.6), 12), at(s * (35.8 if s > 0 else 34.8), 14.5)], lambda t: (1.25, 5.2 - 2.4 * t), rotor, 20, (0, 1, 0), power=2.4))
+    for s in (-1, 1): p.append(tube('lever', [at(s * 35.8, -5), at(s * 36.4, 0), at(s * 36.6, 6), at(s * (36.2 if s > 0 else 35.6), 12), at(s * (35.8 if s > 0 else 34.8), 14.5)], lambda t: (1.7, 7.2 - 3.6 * t), trim, 20, (0, 1, 0), power=3)); p.append(lathe('pivot', [(s * 37.2, 3.6), (s * 38.5, 3.6), (s * 38.9, 3.1), (s * 38.9, 0)], lip, 24, 1, at(0, 0)))
     p.append(lathe('roller', [(29.6, 1.5), (29.6, 3.5), (30.1, 3.9), (30.9, 3.4), (32.2, 2.95), (33.4, 3.2), (34.2, 3.9), (34.7, 3.6), (34.7, 1.5)], 'steel', 32, 1, at(0, 11.5)))
-    p.append(lathe('cone', [(25.6, .9), (26.3, 1.9), (27.6, 3.0), (29, 3.7), (29.4, 3.4), (29.4, 0)], 'silver', 28, 1, at(0, 11.5))); p += screw(at(36.7, 11.5), 1, 1, 1.9)
+    p.append(lathe('cone', [(25.6, .9), (26.3, 1.9), (27.6, 3.0), (29, 3.7), (29.4, 3.4), (29.4, 0)], 'silver', 28, 1, at(0, 11.5))); p += screw(at(37.6, 11.5), 1, 1, 1.9)
     wire = smooth([at(26.5, 11.5), at(26, 13.5), at(24.6, 18), at(20.6, 26), at(12, 33.6), at(0, 36.6), at(-12, 34.6), at(-23.4, 28), at(-31, 19.4), at(-34.6, 12.5)], 7)
     p.append(tube('wire', wire, lambda t: 1.05 if t > .08 else 1.05 + 1.1 * (1 - t / .08) ** 1.5, 'silver', 14))
     made['bail'] = join('bail', p, (0, 0, 213)); made['bail']['at'] = [0, 0, .023]; roller = [d[0] * 14.6 * .001, .0322, (d[2] * 14.6) * .001]
@@ -326,7 +334,7 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     for k in range(12):
         a = k * TAU / 12; u = np.array((math.cos(a), math.sin(a), 0)); holes.append(tube('hole', [u * 20 + (0, 0, 194.5), u * 27 + (0, 0, 194.5)], 2.6, 'dark', 20, (0, 0, 1)))
     p = [drill(skirt, holes), lathe('floor', [(201.8, 5), (201.8, 21.8), (202.8, 21.8), (202.8, 5)], spool, 48, loop=True)]
-    turns = [(204.4, 21.4), (221.2, 20.65)] if LIGHT else [(204.4 + k * .28, 21.35 + .14 * (k % 2) - .75 * (k / 60) + .04 * math.sin(k * .5)) for k in range(61)]
+    turns = [(204.4, 21.4), (221.2, 20.65)] if LIGHT else [(204.4 + k * .28, 21.35 + .09 * (k % 2) - .75 * (k / 60)) for k in range(61)]
     p.append(lathe('line', [(204.4, 15)] + turns + [(221.3, 15)], line, 72, sharp=80))
     p.append(lathe('lip', [(221.3, 15), (221.3, 22.6), (222, 23.8), (223.2, 24.2), (224.6, 24.0), (226.6, 22.6), (228.3, 20.6), (228.7, 19.6), (228.4, 18.6), (227, 18), (226.6, 15)], lip, 96, loop=True))
     p.append(lathe('front', [(226.4, 18.6), (226.9, 17.6), (226.4, 16.6), (226.4, 13), (224, 13), (224, 18.6)], spool, 72, loop=True))
@@ -364,15 +372,15 @@ def flyreel(frame, spool, z=5):
         p.append(lathe('edge', [(-14.1, 40.9), (-13.9, 41.45), (-13.35, 41.85), (-13.2, 41.2)], 'silver', 112, 0, loop=True))
         for a in np.arange(4) * TAU / 4 + .4: p += screw((-13.4, math.cos(a) * 9.6, math.sin(a) * 9.6), 0, -1, 1.1)
     p.append(lathe('rear', [(9.6, 12), (9.6, 37.6), (8.4, 37.6), (8.4, 12)], spool, 96, 0, loop=True)); p.append(lathe('arbor', [(-11.8, 14), (-11.8, 17), (8.6, 17), (8.6, 14)], spool, 48, 0, loop=True))
-    p.append(lathe('backing', [(-11.7, 17), (-11.7, 22.5), (8.3, 22.5), (8.3, 17)], 'backing', 56, 0, loop=True))
-    coils = [(-11.6, 33.5), (7.9, 33.5)] if LIGHT else [(-11.6 + k * .5, 33.2 + .5 * abs(math.sin(k * math.pi / 2.2)) + .5 * math.sin(k * .31)) for k in range(40)]
-    p.append(lathe('line', [(-11.6, 22)] + coils + [(8.2, 22)], 'flyline', 88, 0, wave=lambda q, l: .22 * math.sin(q * 2 + l * .8), sharp=80))
+    p.append(lathe('backing', [(-9, 17), (-9, 22.5), (8.3, 22.5), (8.3, 17)], 'backing', 56, 0, loop=True))
+    coils = [(-8.8, 33.5), (7.9, 33.5)] if LIGHT else [(-8.8 + k * .5, 33.2 + .5 * abs(math.sin(k * math.pi / 2.2)) + .5 * math.sin(k * .31)) for k in range(34)]
+    p.append(lathe('line', [(-8.8, 22)] + coils + [(8.2, 22)], 'flyline', 88, 0, wave=lambda q, l: .22 * math.sin(q * 2 + l * .8), sharp=80))
     p.append(lathe('axle', [(-13.2, 8), (-14.6, 8), (-15.4, 7.2), (-15.4, 3.4), (-14.8, 3), (-14.8, 0)], 'steel', 48, 0)); p.append(lathe('weight', [(-13.2, 4.2), (-15.4, 4.2), (-16, 3.6), (-16, 0)], frame, 28, 0, on(math.pi, 29.5, 0)[0:1] + (29.5, 0)))
     p.append(lathe('post', [(-13.2, 3.6), (-14.8, 3.6), (-15.4, 2.4), (-16.4, 2.4)], 'steel', 24, 0, (0, -29.5, 0)))
     made['crank'] = join('crank', p); made['crank']['at'] = [0, C0[1] * .001, C0[2] * .001]
     p = [lathe('handle', [(-15.8, 1), (-15.8, 3.6), (-16.4, 4.2), (-19, 4.4), (-24, 3.7), (-29, 4.1), (-32, 4.9), (-33, 4.5), (-33.4, 3.4), (-33.4, 0)], 'wood', 32, 0), lathe('end', [(-33.2, 1.9), (-33.8, 1.9), (-34, 1.5), (-34, 0)], 'steel', 20, 0)]
     made['knob'] = join('knob', p, (-24.6, 0, 0)); made['knob']['at'] = [-.0246, -.0295, 0]
-    return made, {'crank': '', 'knob': 'crank'}, {'wound': ('', [0, -.0915, .0085]), 'roller': ('', [0, -.0871, .05]),  # off the bottom of the winding, straight for the first guide
+    return made, {'crank': '', 'knob': 'crank'}, {'wound': ('', [0, -.0915, .0085]), 'roller': ('', [0, -.0909, .013]),  # off the bottom of the winding, straight for the first guide; both touch the winding, for the slack line ends at the roller
          'foot': ('', [0, -.0155, .005]), 'hold': ('', [0, 0, .152])}
 
 # ---------------------------------------------------------------- blank, guides and their whippings
@@ -450,12 +458,12 @@ def rigid(way):
         corks = [cork('rear', [(-203, 12.6), (-196, 13.6), (-180, 13.4), (-120, 12.5), (-20, 12.3), (40, 12.7), (70, 12.8), (82, 12.4)]), cork('fore', [(224, 12), (232, 12.6), (250, 12.4), (290, 10.9), (318, 9.2), (328, 8.0)])]
         stiff = seat('black', 'gun') + [lathe('butt', [(-215, 0), (-214.6, 7), (-212.5, 11.4), (-209, 13.6), (-205, 14.1), (-203, 13.9), (-202.6, 12)], 'rubber', 48), lathe('check', [(327.6, 5), (327.6, 8.3), (328.6, 8.6), (331, 7.6), (334, 6), (334.4, 5)], 'gun', 48)]
         stiff += [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 48, loop=True) for a in (81.8, 221.6)]
-        made, parents, spots = spinner('paint', 'satin', 'paint', 'gun', 'gold', 'mono', 'wood', 'black'); start, free = 320, .36
+        made, parents, spots = spinner('paint', 'slate', 'black', 'gun', 'gold', 'mono', 'wood', 'black'); start, free = 320, .36
     elif way == 'lure':
         corks = [cork('rear', [(-103, 12.0), (-98, 13.6), (-84, 14.3), (-66, 13.6), (-54, 10.6), (-49, 8.0)]), cork('mid', [(18, 8.0), (24, 9.8), (38, 12.0), (58, 12.8), (74, 12.7), (82, 12.3)]), cork('fore', [(224, 12), (230, 12.4), (242, 11.4), (254, 9.0), (260, 7.4)])]
         stiff = seat('satin', 'black') + [lathe('butt', [(-112, 0), (-111.7, 7), (-110, 11), (-107, 13), (-103.6, 13.2), (-103, 12)], 'rubber', 48), lathe('check', [(259.6, 4.6), (259.6, 7.7), (260.6, 8), (263, 6.8), (266, 5.4), (266.4, 4.6)], 'steel', 48)]
         stiff += [lathe('check', [(a, 5), (a, 8.2), (a + .8, 8.5), (a + 3.2, 7.3), (a + 5, 5.6), (a + 5.2, 5)] if d > 0 else [(a, 5), (a, 8.2), (a - .8, 8.5), (a - 3.2, 7.3), (a - 5, 5.6), (a - 5.2, 5)], 'steel', 48) for a, d in ((-49.4, 1), (18.4, -1))] + [lathe('end', [(a, 11), (a, 12.7), (a + .5, 13), (a + 2, 13), (a + 2.5, 12.7), (a + 2.5, 11)], 'steel', 48, loop=True) for a in (81.8, 221.6)]
-        made, parents, spots = spinner('black', 'gun', 'black', 'bronze', 'silver', 'braid', 'eva', 'satin'); start, free = -60, .285
+        made, parents, spots = spinner('black', 'slate', 'paint', 'bronze', 'silver', 'braid', 'eva', 'satin'); start, free = -60, .285
     else:
         corks = [cork('grip', [(52, 12.2), (56, 13.2), (72, 13.5), (96, 13.1), (124, 12.5), (152, 12.7), (172, 12.3), (190, 10.9), (206, 9.4), (217, 7.6), (222, 6.0)])]
         stiff = [lathe('spacer', [(-36, 0), (-36, 10.2), (50, 10.2), (50, 0)], 'wood', 56), lathe('cap', [(-45.5, 0), (-45, 7), (-43.4, 10.4), (-41, 11.6), (-38.6, 11.6), (-38, 11)], 'gun', 56), lathe('screwed', [(-39, 0), (-39, 10.6), (-24, 10.6), (-24, 0)], 'gun', 56),

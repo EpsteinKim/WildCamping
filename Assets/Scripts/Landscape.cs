@@ -81,6 +81,7 @@ public static class Landscape
         var first = Build(h.GetLength(0), Size, FirstHeight);
         Weather(first, Size, 900_000, 7, 120, true);
         Land.Join(h, first);
+        Land.First = first;
     }
 
     /// `first`: the ground keeps its shape where the first land's places were found on it.

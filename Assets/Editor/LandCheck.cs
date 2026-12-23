@@ -151,10 +151,10 @@ public static class LandCheck
         See("wall", Land.North, 0, -100, 200, 1560, 1700); See("wall's north", Land.North, 0, -200, 100, 1800, 1960); See("summit", Land.North, 0, -140, -80, 1780, 1850); See("tarn", Land.North, 0, -480, -240, 1700, 1930); See("foot", Land.North, 0, 0, 80, 1440, 1520);
         See("hut", Land.North, 0, 150, 210, 1225, 1285); See("pond", Land.North, 0, 440, 560, 1430, 1520); See("pass", Land.Gap, 0, 960, 1010, 1040, 1120); See("brook", Land.Stream, 0, 740, 980, -740, -490); See("falls", Land.Stream, 0, 980, 1060, -850, -760); See("spring", Land.Warm, Land.WarmLift, 1002, 1038, -1184, -1148);
         See("shore", Vector2.zero, 0, 960, 1090, -40, 400);
-        for (int z = 1980; z >= 1460; z -= 20)
+        for (int z = 1980; z >= 1460; z -= 20) // the wall and, to its west, the tarn
         {
             log.Write($"{z} ");
-            for (int x = -290; x <= 230; x += 20)
+            for (int x = -490; x <= 230; x += 20)
             {
                 float most = 0;
                 for (int b = 0; b < 20; b++) for (int a = 0; a < 20; a++) most = Mathf.Max(most, Mathf.Abs(now[z + b + half - 440, x + a + half + 440] - was[z + b + half, x + a + half]) * Landscape.Height);

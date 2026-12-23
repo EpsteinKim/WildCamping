@@ -56,6 +56,12 @@ public static class Land
 
     static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
 
+    /// The first land's heights, two metres apart, while a world is being built: what a piece leant on where it lay.
+    public static float[,] First;
+
+    /// 1 on the piece with the north wall and the tarn, 0 where the new land begins.
+    public static float Northern(Vector2 p) => Ease(60, 0, Pieces[4].Off(p - North));
+
     /// Metres from the shoreline: a smaller lake of the same kind, with the first one's shore where a piece brings it.
     public static float ShoreDistance(float x, float z)
     {

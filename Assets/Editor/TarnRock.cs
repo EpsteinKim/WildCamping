@@ -23,7 +23,6 @@ public static class TarnRock
     {
         int x0 = PX + (int)(Landscape.Size / 2), z0 = PZ + (int)(Landscape.Size / 2);
         var h = data.GetHeights(x0, z0, N, N);
-        var wide = Landscape.Blur(h, 50);
         var free = new float[N, N];
         Parallel.For(0, N, j =>
         {
@@ -36,6 +35,32 @@ public static class TarnRock
                 free[j, i] = Soft(28, 62, Tarn.Out(p)) * Soft(22, 50, apart) * Soft(FX + 472 + Land.North.x, FX + 433 + Land.North.x, p.x) * Soft(PX + 2, PX + 120, p.x) * Soft(PZ + 2, PZ + 90, p.y);
             }
         });
+        Worn(h, free);
+        // The rock behind the water was fitted to mountains that wear down together with the first land around them. On its piece the ground is theirs.
+        if (Land.First != null)
+        {
+            var old = data.GetHeights(x0, z0, N, N);
+            float Share(int j, int i) => Land.Northern(new Vector2(PX + i, PZ + j));
+            Parallel.For(0, N, j =>
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    int half = (int)Landscape.Size / 2, x = FX + i + half, z = FZ + j + half, last = Land.First.GetLength(0) - 1;
+                    float There(int a, int b) => Land.First[Mathf.Min(b, last), Mathf.Min(a, last)];
+                    float first = (There(x / 2, z / 2) + There((x + 1) / 2, z / 2) + There(x / 2, (z + 1) / 2) + There((x + 1) / 2, (z + 1) / 2)) / 4;
+                    old[j, i] = Mathf.Lerp(first, old[j, i], Share(j, i));
+                }
+            });
+            Worn(old, free);
+            Parallel.For(0, N, j => { for (int i = 0; i < N; i++) h[j, i] = Mathf.Lerp(h[j, i], old[j, i], Share(j, i)); });
+        }
+        data.SetHeights(x0, z0, h);
+        Snow(data, free);
+    }
+
+    static void Worn(float[,] h, float[,] free)
+    {
+        var wide = Landscape.Blur(h, 50);
         float[,] made = null;
         for (int cell = 8; cell >= 2; cell /= 2)
         {
@@ -74,8 +99,6 @@ public static class TarnRock
                 h[j, i] = Mathf.Lerp(h[j, i], Down(y), free[j, i]);
             }
         });
-        data.SetHeights(x0, z0, h);
-        Snow(data, free);
     }
 
     public static float Up(float h) => h * Landscape.Height + Landscape.Bottom;

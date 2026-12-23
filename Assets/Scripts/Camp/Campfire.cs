@@ -244,7 +244,7 @@ public class Campfire : MonoBehaviour
             }
             float left = Left(w) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
             w.body.localScale = new Vector3(left, left, Mathf.Lerp(1, 0.7f, w.log.Burnt));
-            Top = Mathf.Max(Top, w.crown);
+            Top = Mathf.Max(Top, w.crown + Mathf.Abs(w.slope) * 0.12f); // as high as a leaning log comes under a pot, 24 cm wide
             Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
         }
         Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);

@@ -105,13 +105,15 @@ void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
-#ifdef _SOFT_PLANT
+    if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
+    {
     // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
+    tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
-#endif
+    }
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
     GreyAtNight(surfaceData, builtinData);
 }
@@ -125,6 +127,12 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     if (_Thickness > 0.9)
     {
         float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
+        // The scales stand out more towards the foot, where they are oldest and lift at the rim.
+        float old = saturate(1.1 - up.y / 1.8);
+        surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.4 * old));
+        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old);
+        surfaceData.baseColor *= gaps;
+        builtinData.bakeDiffuseLighting *= gaps;
         float side = atan2(up.z, up.x), climbs = 0.3 + 0.16 * sin(side * 2 + up.y * 3) + 0.1 * sin(side * 5 + 2);
         float moss = saturate((climbs - up.y) * 4) * saturate(1.3 - 6 * Luminance(surfaceData.baseColor));
         float3 was = max(surfaceData.baseColor, 0.02);

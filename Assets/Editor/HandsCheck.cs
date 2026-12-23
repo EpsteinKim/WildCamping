@@ -198,15 +198,22 @@ public static class HandsCheck
             {
                 Take(way);
                 Step(1.5f);
+                if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed);
                 foreach (float hour in new[] { 11f, 19f, 23.5f })
                 {
                     Object.FindAnyObjectByType<Day>().Show(hour);
                     if (hour > 20)
                     {
-                        var lantern = GameObject.Find("Lantern light").GetComponent<Light>();
-                        lantern.enabled = true;
-                        lantern.transform.position = cam.transform.TransformPoint(-0.7f, -0.6f, 0.9f);
+                        // Set down on the stones beside the angler, as for a night by the water.
+                        var lantern = player.GetComponent<Lantern>();
+                        lantern.Begin(camper);
+                        var at = cam.transform.position + player.transform.rotation * new Vector3(-0.9f, 0, 0.5f);
+                        at.y = Mathf.Max(Ground(at), 0);
+                        Call(lantern, "Drop", new Pose(at, Quaternion.identity));
+                        Call(lantern, "Light", true);
                     }
+                    cam.targetTexture = rt;
+                    BodyCheck.Render(cam, 60); // the sky's light and the eye follow the hour
                     Seen(Eyes); Near(Wrist(1), null, 20); Near(Wrist(1), Left); Near(Wrist(0), null, 20);
                 }
                 Sheet("held_" + name);

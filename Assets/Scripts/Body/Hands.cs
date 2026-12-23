@@ -287,17 +287,20 @@ public class Hands : MonoBehaviour
             elbows[i] += elbowSpeeds[i] * h;
         }
         easy = eye.position + ahead * elbows[i];
-        var shoulder = body + Vector3.ClampMagnitude(easy + (body - easy).normalized * HandShape.UpperArm - body, 0.12f);
+        easy = pose.Wrist + (easy - pose.Wrist).normalized * HandShape.Forearm;
+        var give = easy + (body - easy).normalized * HandShape.UpperArm - body;
+        var shoulder = body + Vector3.ClampMagnitude(give, 0.12f);
         const float most = Arms;
-        if ((pose.Wrist - shoulder).magnitude > most) shoulder = body;
         var arm = pose.Wrist - shoulder;
-        if (arm.magnitude > most)
+        bool reached = give.magnitude <= 0.12f; // the elbow can lie just where it is easy
+        if (!reached && arm.magnitude > most + Lean) arm = pose.Wrist - (shoulder = body);
+        if (!reached && arm.magnitude > most)
         {
             shoulder += arm.normalized * Mathf.Min(arm.magnitude - most, Lean);
             pose.Wrist = shoulder + Vector3.ClampMagnitude(pose.Wrist - shoulder, most); // out of reach: stretch towards it
         }
         pose.Shoulder = shoulder;
-        pose.Elbow = HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, easy - shoulder);
+        pose.Elbow = reached ? easy : HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, easy - shoulder);
         if (angler.Kneeling) pose.Elbow = HandShape.Above(angler.SeenBed(pose.Elbow) + 0.09f, shoulder, pose.Wrist, pose.Elbow); // low over a bank of stones: not in them
     }
 
@@ -318,11 +321,11 @@ public class Hands : MonoBehaviour
         onButt.Set(Grips.Butt, -1);
         onButt.Wrist += new Vector3(0, 0, angler.Way == Tackle.Lure ? -0.08f : -0.12f);
         Round(onNet, Grips.Net, -1, Vector3.zero, Vector3.forward, new Vector3(-0.9f, -0.44f, 0));
-        // Knob and line lie so between the fingers that the wrist is nearly straight all the way round and down: Tools/hands/ease.py.
+        // Knob and line lie so between the fingers that the wrist is nearly straight all the way round and down, with the elbow below the hand.
         onCrank.Set(fly ? Grips.FlyKnob : Grips.Knob, -1);
         (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, Vector3.right, new Vector3(0, 0.7f, -0.72f), fly ? Grips.FlyKnob : Grips.Knob);
         onLine.Set(Grips.Pinch, -1);
-        (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(-0.35f, -0.6f, -0.35f), new Vector3(-0.07f, 0.53f, -0.84f));
+        (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(-0.25f, -0.97f, 0), new Vector3(-0.5f, 0.1f, -0.86f));
         gripped = angler.Way;
         if (now.Wrist != default) return;
         now.Set(onCrank);

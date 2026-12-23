@@ -116,11 +116,11 @@ public static class BodyBuilder
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
         var coat = Lit(HandArt + "sleeve.mat");
-        coat.SetTexture("_BaseColorMap", Picture(HandArt + "cloth_d.jpg", false, true));
-        coat.SetTexture("_NormalMap", Picture(HandArt + "cloth_n.jpg", true));
-        coat.SetColor("_BaseColor", new Color(0.3f, 0.42f, 0.42f));
-        coat.SetFloat("_Smoothness", 0.18f);
-        coat.SetFloat("_NormalScale", 1.6f);
+        coat.SetTexture("_BaseColorMap", Picture(HandArt + "sleeve_d.jpg", false, true));
+        coat.SetTexture("_NormalMap", Picture(HandArt + "sleeve_n.jpg", true));
+        coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
+        coat.SetColor("_BaseColor", Color.white);
+        coat.SetFloat("_NormalScale", 1);
         coat.SetFloat("_DoubleSidedEnable", 1);
         Done(coat);
 

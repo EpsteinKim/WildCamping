@@ -11,6 +11,6 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None),butt=(bar(.0128,slope=1.1,roll=(-
  # a reel's handle turns across the forearm: it sticks out of the palm's side, the thumb behind it and the fingers in front, and the wrist stays straight
  knob=(Pinch(.0100,.0125,(-.25,-.87,.42),(-.12,-.42,-.9),1.,('index','middle'),(-62,-112)),(-.02,-.06,.075)),
  flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110)),(-.022,-.068,.08),KNOB))
-CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,86,104,60],middle=[0,86,104,60],ring=[0,86,102,58],little=[0,86,100,55],thumb=[.5,-1.1,20,50,30,0])
+CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
 for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.45,roll=(90,90),back=90,along=-1,top=-2.6,over=r<=10),None,CLOSED if r<=10 else dict(START,at=[.45,.065,0,0,90,.2],thumb=[.35,-.6,0,20,15,0]))

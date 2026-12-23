@@ -34,7 +34,7 @@ public class Arm : MonoBehaviour
     readonly int[] wrists = { -1, -1 };
     // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
     readonly int[] folds = { -1, -1 };
-    static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin");
+    static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin"), relief = Shader.PropertyToID("_NormalScale");
     float closedShown = -1;
     SkinnedMeshRenderer coat;
 
@@ -125,7 +125,11 @@ public class Arm : MonoBehaviour
         float closed = 0;
         for (int f = 1; f < 5; f++) closed += (pose.Bend[f, 0] + pose.Bend[f, 1]) / 600;
         closed = Mathf.Clamp01(closed);
-        if (Mathf.Abs(closed - closedShown) > 0.02f) skinLook.SetFloat(shadeLeast, Mathf.Lerp(0.8f, 0.15f, closedShown = closed));
+        if (Mathf.Abs(closed - closedShown) > 0.02f)
+        {
+            skinLook.SetFloat(shadeLeast, Mathf.Lerp(0.8f, 0.15f, closedShown = closed));
+            skinLook.SetFloat(relief, Mathf.Lerp(1, 0.5f, closed)); // skin drawn tight over bent joints loses its wrinkles
+        }
         if (low < water) Wet(1);
         if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
         Dry();

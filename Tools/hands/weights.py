@@ -48,7 +48,7 @@ for f,n in enumerate(F):
         # the head of the bone stands out over a bent joint, most at the knuckle
         mid=ramp(share,.05,.45)*(1-ramp(share,.6,.98)); goal=goal+N*(mid*outer*(.0030 if j==0 else .0009))[:,None]*np.exp(-((d@x)/.007)**2)[:,None]
         goal=smooth(goal,12,.5,near*(1-.75*outer))
-        if j==0: goal=goal+x*(np.sign(d@x)*np.abs(N@x)*smooth(W[:,[names.index(f'{n}_1')]],6)[:,0]*.0015)[:,None]  # in a fist the fingers press each other flat: no light between them
+        if j<2 and n!='thumb': goal=goal+x*(np.sign(d@x)*np.abs(N@x)*smooth(W[:,[names.index(f'{n}_{j+1}')]],6)[:,0]*(.0024 if j==0 else .0014))[:,None]  # in a fist the fingers press each other flat: no light between them
         delta=goal-lin; M=np.zeros((len(v),3,3))
         for k,nm in enumerate(names): M+=W[:,k,None,None]*fr[nm][0]
         delta=np.linalg.solve(M,delta[...,None])[...,0]; delta[np.linalg.norm(delta,axis=1)<2e-5]=0; shapes[f'S_{n}_{j+1}']=delta; print('SHAPE',n,j+1,round(float(np.linalg.norm(delta,axis=1).max())*1000,2),'mm',(np.abs(delta).sum(1)>0).sum())

@@ -45,7 +45,7 @@ tips=sum(spot(J[n][3],.012) for n in F); pads=spot(np.array((.035,-.045,-.03)),.
 ok=H*(scn.mean(-1)>.03); ls=np.log(np.clip(scn,.02,1)); g=ls.mean(-1); lo_=mblur(ls,6*mm,ok); rat=ls-lo_; e=np.abs(g-mblur(g,.7*mm,ok)); tear=np.clip(mblur((e>.16).astype(np.float32),2.6*mm)*9,0,1); bad=1.0*spot(np.array((.004,-.040,-.035)),.017)*(1-seam)+.9*spot(np.array((.034,-.012,-.018)),.024)+.6*spot(np.array((.045,-.035,-.03)),.016)*(1-seam); wristy=ramp(pos[...,1],-.012,.004); keep=ok*(1-tear)*(1-.6*wristy)*(1-np.clip(bad,0,1)); log('photo',tear.mean())
 # the thumb's edge, where back and palm of the scan meet, came out in long hard folds
 t0,t1=J['thumb'][0],J['thumb'][3]; t_=np.clip((pos-t0)@(t1-t0)/((t1-t0)@(t1-t0)),-.3,1.1); edge=np.exp(-(np.linalg.norm(pos-t0-t_[...,None]*(t1-t0),axis=-1)/.019)**4)*np.exp(-((dorsal-.42)/.5)**2)*(1-nailm); keep=keep*(1-.97*edge)
-rat=np.clip(rat,-.36,.24)*keep[...,None]; thin=rat-mblur(rat,2.2*mm); rat=rat*seam[...,None]+thin*(1.5+.5*(thin<0))*(1-seam)[...,None];  # on the palm only its lines: broader marks of the scan look like bruises
+rat=np.clip(rat,-.36,.24)*keep[...,None]; thin=rat-mblur(rat,2.2*mm); rat=(.5*rat+.6*thin)*seam[...,None]+thin*(1.5+.5*(thin<0))*(1-seam)[...,None];  # mostly its lines, on the palm nothing else: broader marks of the scan look like bruises
 grey=rat.mean(-1); fineg=(g-mblur(g,1.3*mm,ok))*keep; fineg=np.clip(fineg,-.3,.2)
 # ---- colour, linear-ish mixing in sRGB values
 def C(*c): return np.array(c,np.float32)/255

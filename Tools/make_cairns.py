@@ -1,7 +1,7 @@
-"""Blender: four heaps of flat stones that mark the paths (Places/waymark_0..3.fbx) and their picture. The summit's big cairn is in make_places.py.
+"""Blender: four heaps of flat stones that mark the paths (Places/waymark_0..3.fbx), three pale ones that lie along their edges (wayside_0..2.fbx) and their picture. The summit's big cairn is in make_places.py.
 Tools/blender.sh --factory-startup -b -P Tools/make_cairns.py -- Assets/Art
 The stones are the scans of Assets/Art/Cover (rock_moss_set_02), the picture the scan of Assets/Art/Ground/rock (rock_boulder_dry) in four tones: grey, brown, dark, and pale for the stone on top."""
-import bpy, sys, os, math, itertools
+import bpy, bmesh, sys, os, math, itertools
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -23,7 +23,7 @@ H = SIDE // 2
 corner = {GREY: (0, 0), BROWN: (H, 0), DARK: (0, H), PALE: (H, H)}  # u, v
 colour, bumps = pixels(art + '/Ground/rock_d.jpg'), pixels(art + '/Ground/rock_n.jpg')
 crop = {GREY: (1000, 1100), BROWN: (100, 1400), DARK: (900, 900), PALE: (1400, 200)}
-tone = {GREY: (.7, .78), BROWN: (.1, .8), DARK: (.6, .58), PALE: (.6, 1.04)}  # how much of its colour goes, how bright
+tone = {GREY: (.7, .78), BROWN: (.1, .8), DARK: (.6, .58), PALE: (.5, 1.1)}  # how much of its colour goes, how bright
 flat, rough = np.zeros((SIDE, SIDE, 3), np.float32), np.zeros((SIDE, SIDE, 3), np.float32)
 for k, (u, v) in corner.items():
     x, y = crop[k]; c = colour[y:y + H, x:x + H]; grey = c.mean(2, keepdims=True); fade, light = tone[k]
@@ -105,3 +105,20 @@ for n, heap in enumerate(HEAPS):
     for o in lods: o.select_set(True)
     print('CAIRN', n, len(heap), 'stones', [len(o.data.polygons) for o in lods], [round(x, 2) for x in lods[0].dimensions])
     bpy.ops.export_scene.fbx(filepath=f'{out}/waymark_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+
+# One pale stone each, worn round by the brook, its foot at z 0, to lie half a hand deep in the ground: it catches the moon.
+def worn(m):
+    b = bmesh.new(); b.from_mesh(m)
+    for _ in range(40): bmesh.ops.smooth_vert(b, verts=b.verts, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    m = m.copy(); b.to_mesh(m); b.free(); co = np.array([v.co[:] for v in m.vertices]); m.transform(Matrix.Diagonal((*(1 / (co.max(0) - co.min(0))), 1))); return m
+for n, size in enumerate(((36, 27, 16), (31, 25, 15), (27, 20, 15))):
+    lods = []
+    for level, faces in enumerate((220, 80, 36)):
+        t = thin(worn(scans[(0, 2, 4)[n]]), faces); t.transform(Matrix.Diagonal((*(np.array(size) / 100), 1))); t.transform(Matrix.Translation((0, 0, -min(v.co.z for v in t.vertices))))
+        t.uv_layers.remove(t.uv_layers[0]); finish(t, PALE, np.array((.3 * n, .2 * n))); t.materials.clear(); t.materials.append(bpy.data.materials['waymark'])
+        t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(1.2, .8, .7)[level])
+        o = bpy.data.objects.new(f'wayside_{n}_LOD{level}', t); t.name = o.name; scene.collection.objects.link(o); lods.append(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in lods: o.select_set(True)
+    print('WAYSIDE', n, [len(o.data.polygons) for o in lods], [round(x, 2) for x in lods[0].dimensions])
+    bpy.ops.export_scene.fbx(filepath=f'{out}/wayside_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)

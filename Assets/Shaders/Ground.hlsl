@@ -105,8 +105,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].colour *= (0.2 + 1.75 * looks[1].mask.b) * lerp(float3(0.5, 0.49, 0.46), float3(0.7, 0.665, 0.55), dry);
         looks[1].slope += float3(drift.r - drift.a, 0, drift.b - drift.g) * 0.8 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.4; // humps of litter, or it lies like a sheet
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
-        // After sunset the hollows between them come nearer to what lies round them: the picture's dark end doubles every difference, and they stood there like holes.
-        looks[1].colour *= pow(max(1, 0.033 * (0.2 + 1.75 * looks[1].mask.b) / max(dot(looks[1].colour, float3(0.21, 0.72, 0.07)), 0.002)), saturate(2 - 2 * SkyShare())); // each needle keeps its own shade
+        // The hollows between them come nearer to what lies round them, by day a fifth as much as after sunset: the picture's dark end doubles every difference, and they stood there like holes.
+        looks[1].colour *= pow(max(1, 0.033 * (0.2 + 1.75 * looks[1].mask.b) / max(dot(looks[1].colour, float3(0.21, 0.72, 0.07)), 0.002)), saturate(max(2 - 2 * SkyShare(), 0.2 * ByDay()))); // each needle keeps its own shade
         // Moss creeps over them. GroundCover.Moss is the same sum: its heaps of needles lie beside the carpets.
         float grown = near.b * 0.7 + wide.g * 0.3 - 0.79;
         UNITY_BRANCH if (grown > -0.6)
@@ -127,7 +127,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }
-    UNITY_BRANCH if (w[2] > 0.01)
+    UNITY_BRANCH if (w[2] > 0.01 && away < 380)
     {
         looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
@@ -140,10 +140,20 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float grey = Grey(looks[3].colour);
         looks[3].colour = lerp(looks[3].colour, grey * float3(0.52, 0.5, 0.47), scree) * _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
     }
-    UNITY_BRANCH if (w[4] > 0.01)
+    UNITY_BRANCH if (w[4] > 0.01 && away < 380)
     {
         looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay);
         looks[4].colour *= _DiffuseRemapScale5.rgb;
+    }
+
+    UNITY_BRANCH if (away > 25 && w[2] + w[4] > 0.01)
+    {
+        Look crag = Crag(p, sx, sy, lay, Broken(wide, near)); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
+        // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
+        float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
+        crag.colour = lerp(crag.colour, 1.25 + 0.3 * (near.a - 0.5), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away);
+        looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb, away);
     }
 
     float3 tint = RockTint(p, n, wide, near);
@@ -185,7 +195,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);
 
-    Grow(k, rock, facing, n, p, near, open);
+    Grow(k, rock * (1 - 0.8 * smoothstep(120, 380, away)), facing, n, p, near, open); // on every ledge of a far wall it made the whole mountain green
 
     // Beyond the planted map the wood is only a dark, uneven green.
     float wood = _Canopy * w[1];
@@ -233,6 +243,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     Soak(rain, facing.y, 1 - cover, surface.albedo, surface.smoothness, lerp(0.82, 0.42, saturate(w[0] + w[1] + rock)));
     float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, rain * saturate(w[0])); // wet turf mirrors no more than wet needles
     surface.metallic = 0;
+    // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.
+    groundMatt = saturate(w[1]) * (1 - wet) * (1 - rain) * ByDay();
+    surface.albedo += float3(0.0146, 0.0127, 0.0108) * groundMatt; // a little brown: grey, the shade under a blue sky looked like charcoal
     groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     surface.ao = k.mask.g * lerp(0.45, 1, open) * lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
 #endif

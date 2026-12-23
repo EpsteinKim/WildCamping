@@ -43,12 +43,12 @@ public class Fish : MonoBehaviour
 
     readonly Transform[] spine = new Transform[Bones];
     readonly Quaternion[] rest = new Quaternion[Bones];
-    readonly Vector3[] upright = new Vector3[Bones]; // the fish's up axis in the space of each bone's parent
+    readonly Vector3[] upright = new Vector3[Bones], across = new Vector3[Bones]; // the fish's up and side axes in the space of each bone's parent
     readonly float[] bend = new float[Bones], bendSpeed = new float[Bones], aim = new float[Bones];
     Transform head, jaw;
     Transform[] gills = { }, paddles = { }; // paddles: breast and belly fins, made lying back along the body
     Quaternion[] paddleRest;
-    Vector3[] paddleUp;
+    Vector3[] paddleUp, paddleSide;
     float[] paddleOut, paddleOpen;
     bool[] breast;
     float rowing;
@@ -86,7 +86,7 @@ public class Fish : MonoBehaviour
             if (k < 0) continue;
             spine[k] = t;
             rest[k] = t.localRotation;
-            upright[k] = t.parent.InverseTransformDirection(transform.up);
+            (upright[k], across[k]) = (t.parent.InverseTransformDirection(transform.up), t.parent.InverseTransformDirection(transform.right));
         }
         gills = GetComponentsInChildren<Transform>().Where(t => t.name is "gill_l" or "gill_r").ToArray();
         gillRest = gills.Select(g => g.localRotation).ToArray();
@@ -98,6 +98,7 @@ public class Fish : MonoBehaviour
         paddleUp = paddles.Select(g => g.parent.InverseTransformDirection(transform.up)).ToArray();
         paddleOut = paddles.Select(g => -Mathf.Sign(transform.InverseTransformPoint(g.position).x)).ToArray();
         breast = paddles.Select(g => g.name.StartsWith("pec")).ToArray();
+        paddleSide = paddles.Select(g => g.parent.InverseTransformDirection(transform.right)).ToArray();
         paddleOpen = new float[paddles.Length];
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
@@ -407,13 +408,22 @@ public class Fish : MonoBehaviour
         float lift = flare * Mathf.Pow(Mathf.Max(0, -Mathf.Sin(breath - 0.5f)), 1.5f);
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
+        (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
+        (sag, Sag) = (Mathf.MoveTowards(sag, Sag, 25 * dt), 0);
         for (int i = 0; i < paddles.Length; i++)
         {
             float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
             paddleOpen[i] = Mathf.MoveTowards(paddleOpen[i], open, 170 * dt);
-            paddles[i].localRotation = Quaternion.AngleAxis(paddleOut[i] * paddleOpen[i], paddleUp[i]) * paddleRest[i];
+            var rowed = Quaternion.AngleAxis(paddleOut[i] * paddleOpen[i], paddleUp[i]) * paddleRest[i];
+            paddles[i].localRotation = breast[i] ? rowed : Quaternion.AngleAxis(22 * cup, paddleSide[i]) * rowed; // made hanging some 15 degrees below the belly
         }
     }
+
+    /// Set each frame, 0 to 1, by the hand under its belly: the soft belly fins are pressed flat, or they stood through the palm.
+    public float Cupped { get; set; }
+    /// Set each frame by the hand that carries it in the air: degrees by which its body hangs down behind the hand.
+    public float Sag { get; set; }
+    float cup, sag;
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
@@ -448,7 +458,7 @@ public class Fish : MonoBehaviour
             gapeSpeed += ((open - gape) * 400 - gapeSpeed * 30) * h;
             gape += gapeSpeed * h;
         }
-        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
+        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
         head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
         jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
         foreach (var b in barbels) Sway(b, Mathf.Min(dt, 0.1f));

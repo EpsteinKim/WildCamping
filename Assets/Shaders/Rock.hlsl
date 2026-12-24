@@ -27,11 +27,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Look k = (Look)0;
     UNITY_BRANCH if (away < 150) // farther off only Crag is left
     {
-        k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie);
+        // Within reach of the hands the rock without beds is read from the side it faces: from the side of a sloping hold it was drawn out to twice its length.
+        float close = saturate((12 - away) / 6) * (1 - input.color.b * step(0.01, input.color.r));
+        k = Wall(_RockD, _RockN, _RockM, 4, level, seat, sx, sy, lie, false, lerp(Lying, 1, close));
         Look b = Wall(_CliffD, _CliffN, _CliffM, 5, level, seat, sx, sy, lie);
         k.colour *= 0.5; b.colour *= 1.6;
         // The beds show on what stands, not on top of a ledge.
-        k = Mix(k, b, smoothstep(0.9, 0.65, lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
+        k = Mix(k, b, smoothstep(lerp(0.9, 0.78, close), lerp(0.65, 0.5, close), lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
     }
     UNITY_BRANCH if (away > 8) k = Afar(k, Crag(p, sx, sy, lie, Broken(p, wide, near), away), 0.25 * SAMPLE_TEXTURE2D_LOD(_RockD, STONE_SAMPLER, 0.5, 12).rgb + 0.8 * SAMPLE_TEXTURE2D_LOD(_CliffD, STONE_SAMPLER, 0.5, 12).rgb, away, 8);
     k.colour = lerp(Grey(k.colour).xxx, k.colour, 0.45) * tint;
@@ -60,7 +62,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // From afar a face would look like masonry: its treads and gaps catch light that the plain mountain beside it does not. There it takes its light as one wall.
     float far = saturate((away - 20) / 100);
     float3 whole = normalize(TransformObjectToWorldDir(float3(0, 0.22, 1)));
-    float sharp = input.color.r * (1 - far), edge = input.color.g;
+    // Worked out at the corners of the triangles, the way from a dark fold to a worn edge was a soft shadow as from an airbrush: the grain of the stone breaks it up.
+    float sharp = input.color.r * (1 - far), edge = saturate(input.color.g + (k.mask.b - 0.5) * 0.9 * (1 - home) * (1 - far));
     float own = Grey(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb) / max(0.02, Grey(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 7).rgb));
     k.colour *= lerp(1, clamp(own, lerp(0.45, 0.75, home), lerp(1.5, 1.2, home)), sharp * 0.6);
     // Corners hold dirt, edges are worn bright.
@@ -73,7 +76,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Grow(k, 0.35 + 0.6 * hollow, facing, n, p, near, open);
 
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
-    float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + Crumbs(_RockM, q) * 0.35 - k.mask.b * 0.1) * step(0.01, snow);
+    float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + Crumbs(_RockM, p.xz) * 0.35 - k.mask.b * 0.1) * step(0.01, snow);
     surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), 0.82, white);
     surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.35, 0.3, white);
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);

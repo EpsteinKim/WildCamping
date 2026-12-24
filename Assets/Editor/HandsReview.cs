@@ -200,6 +200,7 @@ public static partial class HandsCheck
         Object.FindAnyObjectByType<Day>().Show(21.5f);
         Settle(cam, player);
         void Say(string when) => Debug.Log($"SUN {when}: " + string.Join(", ", Of<Fish[]>(angler, "shoal").Select(f => $"{f.name} {Of<float>(f, "bears"):0.00}")));
+        Step(2); // the first steps lay out the rig anew
         Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
         Say("held");
         Call(angler, "NewRig");

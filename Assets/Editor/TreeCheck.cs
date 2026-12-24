@@ -112,6 +112,7 @@ public static class TreeCheck
         var cover = Object.FindAnyObjectByType<GroundCover>();
         typeof(GroundCover).GetMethod("Start", hidden).Invoke(cover, null);
         Forest.Plants().CopyTo(cover.plants, 0);
+        MeadowBuilder.Flowers().CopyTo(cover.plants, GroundCover.Flowers);
         var shallows = Object.FindAnyObjectByType<Shallows>();
         shallows.Sow();
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);

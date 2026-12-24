@@ -181,13 +181,13 @@ Shader "WildCamping/Fall"
                     float torn = smoothstep(0.25, 1.1, t), rim = 1 - abs(i.uv.z);
                     x += torn * min(t, 2) * (0.063 * sin(left * 9 + x * 1.9 + seed * 17) + 0.021 * sin(left * 23 - x * 2.7 + seed * 41)); // every lump keeps its own way aside: strings cross and part, where they hung side by side like combed hair
                     float surge = Noise(float2(x * 0.7 + seed, left * 0.21875 + seed)).z; // strings of it, never the same amount for long
-                    float thread = Noise(float2(x * 0.9 + seed * 3, left * 0.0625 + seed)).z; // and threads that stand in the fall for seconds, dark rock between them
-                    float clump = Noise(float2(x * 1.3 + seed * 7, left * 0.546875 + seed)).z; // clumps on their way down, a foot wide and some metres long: without them the threads ran unbroken like a string curtain
+                    // Clumps on their way down: narrow and long where it leaves the lip, half a metre wide and no more than twice as long once it is torn. Narrow ones all the way were a string curtain.
+                    float clump = lerp(Noise(float2(x * 1.3 + seed * 7, left * 0.546875 + seed)).z, Noise(float2(x * 0.45 + seed * 7, left * 1.09375 + seed)).z, 0.7 * saturate(t - 0.8));
                     float4 c = Torn(x, left, 0.7 * i.more.w * t + 0.4, seed, i.more.z * 0.5); // drawn out along the fall three times: at its true speed it hung in short flakes
                     float afar = saturate((far - 7) / 25); // there what is too fine to see closes the gaps
                     // How much of the place is water: all of it at the lip, less and less below, and nothing at the edge, which no two moments have in the same place.
                     float edge = smoothstep(0, lerp(0.12, 0.8, torn), rim + (clump - 0.5) * 1.2 * torn * saturate(rim * 3));
-                    float cover = lerp(0.99, thick * (0.25 + 1.1 * surge) * (0.15 + 1.35 * smoothstep(0.3, 0.7, clump)) * lerp(1, 0.75 + 0.5 * smoothstep(0.3, 0.7, thread), saturate(t - 1)) * lerp(1, 0.45 + 0.65 * smoothstep(0, 0.7, rim), saturate(t - 1.5)), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
+                    float cover = lerp(0.99, thick * (0.25 + 1.1 * surge) * (0.15 + 1.35 * smoothstep(0.3, 0.7, clump)) * lerp(1, 0.45 + 0.65 * smoothstep(0, 0.7, rim), saturate(t - 1.5)), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
                     cover = saturate(cover * (1 + 0.25 * afar) * edge);
                     float over = c.z - 1 + cover, deep = saturate(over / max(cover, 0.05));
                     a = smoothstep(0, lerp(0.1, 0.85, torn), over);

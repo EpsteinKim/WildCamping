@@ -1165,7 +1165,9 @@ public partial class Angler
             for (int i = 0; i < cast.Count; i++) drawn[i] += rolled[i] * Mathf.SmoothStep(0, 1, rolling) + Vector3.up * (0.25f * rolled[i].magnitude * Mathf.Sin(rolling * Mathf.PI));
         // The piece next to the tip is rounded against the tip too: a stiff fly line hangs from the ring in a bow and lies down in a curve, where
         // through its own point it fell in a V onto the water.
-        for (int pass = 0; pass < 4; pass++)
+        // Eight passes: with four the loop's front and the rod leg were tight corners between straight legs, a bent wire when seen from behind
+        // flying out (Logs/walk/28/r4-again in agent-a6e85f35b0e8ac238).
+        for (int pass = 0; pass < 8; pass++)
         {
             var before = drawn[0];
             for (int i = 1; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }

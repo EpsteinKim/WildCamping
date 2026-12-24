@@ -1085,6 +1085,17 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly take: taken at {had:0.00} s, struck at {struck:0.00} s, {angler.Sim.Fish}{log}");
     });
 
+    /// The forward cast seen from behind as it flies out: from the release, 1.2 s.
+    public static void RodFlyForward() => Run("rods-flyforward", 18.5, () =>
+    {
+        var (line, sideAt, lookAt) = FlyLaid();
+        angler.Hold = true;
+        float held = 0, after = 0;
+        for (; after < 0.45f || angler.Lifting is > 0 and < 1 || after < 1.7f && !line.Ripe; held += 1 / 60f) { Step(); after = angler.Lifting is > 0 and < 1 ? 0 : after + 1 / 60f; }
+        angler.Hold = false;
+        Pair("fly-forward", 0.1f, () => Step(), sideAt, lookAt, null, 12);
+    });
+
     /// From rest: the lift, the back cast, the wait and the forward cast, 2.4 s.
     public static void RodFlyStrip() => Run("rods-flystrip", 12, () =>
     {

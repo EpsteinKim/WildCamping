@@ -377,6 +377,6 @@ public class Deer
         r.Set(earL, Quaternion.Euler(0, -turnL - run * -50, 8 * alert + flick)); r.Set(earR, Quaternion.Euler(0, -turnR - run * 50, -8 * alert - flick * 0.4f));
         flag = Mathf.MoveTowards(flag, Fleeing ? 1 : Fear > 0.6f ? 0.5f : 0, dt * 3);
         float wag = Mathf.PerlinNoise(seed + 7, clock * 0.4f) > 0.62f ? Mathf.Sin(clock * 16) * 18 : 0;
-        r.Set(tail, Quaternion.Euler(Mathf.Lerp(-38, 30, flag), wag * (1 - flag) + flag * run * 14 * Mathf.Sin(clock * 15), 0));
+        r.Set(tail, Quaternion.Euler(Mathf.Lerp(-38, -4, flag), wag * (1 - flag) + flag * run * 14 * Mathf.Sin(clock * 15), 0));
     }
 }

@@ -890,10 +890,10 @@ public static class PlacesBuilder
                 float look = Mathf.Atan2(camp.x - Log.x, camp.y - Log.y) * Mathf.Rad2Deg;
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
                 var heart = Skin("rotten_heart", "Camp/split_d.jpg", "Camp/split_n.jpg", 0.12f);
-                heart.SetColor("_BaseColor", new Color(0.95f, 0.72f, 0.5f)); // browned by the rot: as pale as firewood it was sawn boards
+                heart.SetColor("_BaseColor", new Color(0.87f, 0.77f, 0.67f)); // browned by the rot: as pale as firewood it was sawn boards, any redder a pumpkin
                 var crumbs = Object.Instantiate(CampBuilder.Model("chips", false), root).transform; // no link: CampBuilder makes the prefab anew
                 crumbs.name = "Crumbs of the old trunk";
-                crumbs.SetPositionAndRotation(On(Log - back * 0.3f, 0.012f), Quaternion.Euler(0, look, 0));
+                crumbs.SetPositionAndRotation(On(Log - back * 0.45f, 0.02f), Lie(ground, Log - back * 0.45f) * Quaternion.Euler(0, look, 0));
                 crumbs.localScale = new Vector3(0.62f, 1, 0.4f);
                 foreach (var r in crumbs.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m.name.Contains("split") ? heart : bark).ToArray();
                 // Long side, distance towards the fire, height, how far it is tipped towards who looks, turn, size.

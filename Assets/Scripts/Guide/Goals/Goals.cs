@@ -32,7 +32,9 @@ public static class Goals
     static bool Stays(Now s) => (s.brook || s.riffle) && s.rod && s.stream == 0;
 
     /// How the rod in the hand is cast, and what to do with its line in the water: the float is watched, the fly left to drift, the lure wound in.
-    static string Throw(Now s) => s.way == 1 ? "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기" : "왼쪽 버튼을 1초쯤 눌렀다 놓아 던지기";
+    static string Throw(Now s) => s.way == 1 ? "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기"
+        : s.brook ? "왼쪽 버튼을 잠깐 눌렀다, 고리가 물을 벗어나기 전에 놓아 던지기" // it runs over the pool in half a second
+        : "왼쪽 버튼을 누르고 있다가, 고리가 먼 물에 닿으면 놓아 던지기";
     /// Before the cast: nobody throws from the tent. The key was named 18 m from the water, and whoever pressed it there had the float on the grass and was told to watch it.
     static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
     static string Fish(Now s) => s.way switch
@@ -50,7 +52,7 @@ public static class Goals
         ("lure", Rest, s => s.lost, _ => false, _ => "새 루어 달기", _ => "낚싯대 받침에 걸린 루어를 보고 E"),
         ("boat out", "섬", s => s.aboard && !s.fight, s => s.boat, s => s.over ? "배를 세우고 낚시하기" : "섬 쪽으로 노 저어 나가기", s =>
             !s.over ? s.rowing ? "W  앞으로   A D  돌기   S  멈추기, 뒤로" : "W  노 잡고 젓기" : s.rowing ? "W에서 손을 떼고, 배가 느려지면 E  노 거두기" : s.moored ? Throw(s) : "앞을 보고 E  닻 내리기"),
-        ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => Out(s) ?? (s.way == 1 ? Throw(s) : "왼쪽 버튼을 1초쯤 눌렀다 놓기")),
+        ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => Out(s) ?? (s.way == 1 ? Throw(s) : "왼쪽 버튼을 누르고 있다가, 고리가 '던질 곳'에 닿으면 놓기")),
         ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow ? "여기는 얕아 물지 않는다. 오른쪽 버튼으로 끝까지 감고, 왼쪽 버튼을 더 오래 눌러 던지기" : s.afloat ? Fish(s) : Out(s) ?? Throw(s)),
         ("chop", Block, s => s.bag && !s.ate && !s.lit && !s.log && s.bare, s => !s.bare, _ => "통나무를 쪼개 장작 만들기", _ => "도끼가 박힌 나무토막을 보고 E"),
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", _ => "장작더미를 보고 E"),
@@ -60,7 +62,7 @@ public static class Goals
         ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "침낭에서 자기", s => s.lamp switch { 2 when !s.aboard => "등불을 들고 야영지로 가서, 침낭을 보고 E", 1 => "야영지에 등불을 내려놓고, 침낭을 보고 E", _ => "침낭을 보고 E" }),
         ("bait", Bait, _ => true, s => s.bait, _ => "돌이나 나무토막을 들춰 미끼 찾기", _ => "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 맞는 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + (s.way == 1 ? Throw(s) : "왼쪽 버튼을 톡 눌렀다 놓아 던지기") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : (s.way == 0 && s.slung ? "Q  낚싯대 바꾸기   " : "") + "돌탑이 선 길을 따라 걷기   Shift  달리기"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + Throw(s) : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : (s.way == 0 && s.slung ? "Q  낚싯대 바꾸기   " : "") + "돌탑이 선 길을 따라 걷기   Shift  달리기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),

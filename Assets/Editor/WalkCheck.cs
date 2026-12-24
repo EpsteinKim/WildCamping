@@ -58,6 +58,7 @@ public static partial class WalkCheck
         inHand = true;
         camper.Begin();
         hands.Setup();
+        GuideBuilder.Trails(guide);
         GuideBuilder.Survey(player.GetComponent<SketchMap>());
         player.GetComponent<SketchMap>().Begin();
         Call(guide, "Start");
@@ -956,21 +957,29 @@ public static partial class WalkCheck
             trail.Add(Brook.Down[i].at + side * ((Brook.Down[i].half + 6) * Mathf.Sign(Vector2.Dot(side, Flat(camper.fire.transform.position) - Brook.Down[i].at))));
         }
         trail.Add(Flat(brook));
-        Stand(bed + (bank - bed).normalized * 3, bank); Step("before the tent"); Play(guided == 0 ? 60 : 12);
-        if (guided > 0)
+        Stand(bed + (bank - bed).normalized * 3, bank); Step("before the tent"); Play(12);
+        // Without the corner by what the line says.
+        if (guided > 0 || line.Contains("받침") || Hint.Told("brook rods"))
         {
             var rod = player.GetComponent<Rods>().resting[2].transform.position;
             Look(rod); Play(2); Said("the rods from the tent"); Walk(rod, 1.6f); Look(rod + Vector3.down * 0.5f); Play(3); Step("at the rods"); TakeRod(2); Step("lure rod in hand"); Play(8);
         }
-        if (guided > 0) Look(brook + Vector3.up * 2); else { Stand(new Vector3(trail[3].x, 0, trail[3].y), new Vector3(trail[14].x, player.transform.position.y + 1.2f, trail[14].y)); }
+        if (guided > 0) Look(guide.Mark(Goals.Stream).Value + Vector3.up * 2); else { Stand(new Vector3(trail[3].x, 0, trail[3].y), new Vector3(trail[14].x, player.transform.position.y + 1.2f, trail[14].y)); }
         Play(3); Shot(shot + "1-from-the-camp");
-        var way = guided > 0 ? new System.Collections.Generic.List<Vector2> { Flat(player.transform.position), Flat(brook) } : trail;
+        if (guided > 0)
+        {
+            player.GetComponent<SketchMap>().Glance(); GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/{shot}3-map.jpg");
+            var took = System.Diagnostics.Stopwatch.StartNew(); guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds:0.00} ms");
+            ((System.Collections.IDictionary)Of(guide, "ways")).Clear(); took.Restart(); guide.Think(); Debug.Log($"WALK thinking of a new way {took.Elapsed.TotalMilliseconds:0.00} ms");
+        }
+        int on = 1;
         float gone = 0, noted = -99, metres = 0; bool half = false;
-        for (int i = 1; i < way.Count && Flat(player.transform.position - brook).magnitude > 5; i++)
-            while ((way[i] - Flat(player.transform.position)).magnitude > 0.4f && Flat(player.transform.position - brook).magnitude > 5 && gone < 1200)
+        while (Flat(player.transform.position - brook).magnitude > 5 && gone < 1200)
             {
-                var to = way[Mathf.Min(way.Count - 1, i + (guided > 0 ? 0 : 6))] - Flat(player.transform.position);
-                var step = (way[i] - Flat(player.transform.position)).normalized * 2.2f * Dt;
+                while (on < trail.Count - 1 && (trail[on] - Flat(player.transform.position)).magnitude < 0.4f) on++;
+                // With marks towards the mark, wherever it stands, and else along the path.
+                var to = (guided > 0 ? Flat(guide.Mark(Goals.Stream).Value) : trail[Mathf.Min(trail.Count - 1, on + 6)]) - Flat(player.transform.position);
+                var step = (guided > 0 ? to : trail[on] - Flat(player.transform.position)).normalized * 2.2f * Dt;
                 var at = player.transform.position + new Vector3(step.x, 0, step.y);
                 float before = player.transform.position.y;
                 Stand(at, at + new Vector3(to.x, 0, to.y).normalized * 20 + Vector3.up * 1.2f); Play(Dt * 0.5f);
@@ -981,12 +990,12 @@ public static partial class WalkCheck
                     var here = Flat(player.transform.position);
                     var near = Brook.Down.OrderBy(k => (k.at - here).sqrMagnitude).First();
                     var path = trail.Min(p => (p - here).magnitude);
-                    Debug.Log($"WALK way {metres,4:0} m: {Flat(brook - player.transform.position).magnitude:0} m to the pool, {path:0.0} m from the path, {(near.at - here).magnitude:0} m from the nearest water of the brook ({near.deep:0.0} deep), ground {player.transform.position.y:0.0}, rises {(player.transform.position.y - before) / step.magnitude:0.00}; in the way: {string.Join(", ", Physics.OverlapCapsule(player.transform.position + Vector3.up * 0.6f, player.transform.position + Vector3.up * 1.4f, 0.4f).Where(c => !c.transform.IsChildOf(player.transform)).Select(c => c.name))}");
+                    Debug.Log($"WALK way {metres,4:0} m: mark {(guide.Mark(Goals.Stream) is { } m ? Flat(m - player.transform.position).magnitude : 0):0} m ahead, {Flat(brook - player.transform.position).magnitude:0} m to the pool, {path:0.0} m from the path, {(near.at - here).magnitude:0} m from the nearest water of the brook ({near.deep:0.0} deep), ground {player.transform.position.y:0.0}, rises {(player.transform.position.y - before) / step.magnitude:0.00}; in the way: {string.Join(", ", Physics.OverlapCapsule(player.transform.position + Vector3.up * 0.6f, player.transform.position + Vector3.up * 1.4f, 0.4f).Where(c => !c.transform.IsChildOf(player.transform)).Select(c => c.name))}");
                 }
-                if (!half && (guided > 0 ? Flat(player.transform.position - brook).magnitude < 110 : i > ends)) { half = true; Step("on the way"); Shot(shot + "2-half-way"); }
+                if (!half && (guided > 0 ? Flat(player.transform.position - brook).magnitude < 110 : on > ends)) { half = true; Step("on the way"); Shot(shot + "2-half-way"); }
             }
-        Step("at the pool"); Play(4); Shot(shot + "3-pool"); Play(20);
-        Step("first cast"); angler.Hold = true; Play(0.45f); angler.Hold = false; Play(3);
+        Step("at the pool"); Play(4); if (guided == 0) Shot(shot + "3-pool"); Play(20);
+        Step("first cast"); angler.Hold = true; Play(0.2f); angler.Hold = false; Play(3);
         var lies = angler.Way == Tackle.Float ? angler.Sim.FloatPosition : angler.Sim.HookPosition;
         Debug.Log($"WALK cast with {angler.Way}: {Flat(lies - player.transform.position).magnitude:0.0} m off, {(Brook.Down.OrderBy(k => (k.at - Flat(lies)).sqrMagnitude).First() is var n ? $"{(n.at - Flat(lies)).magnitude:0.0} m from the middle of the water, half {n.half:0.0}, deep {n.deep:0.0}" : "")}, aground {angler.Aground}, shallow {angler.TooShallow}");
         Shot(shot + "4-cast"); Play(25);
@@ -994,6 +1003,49 @@ public static partial class WalkCheck
         Settings.Now.guide = 2;
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
+    /// Every far place told of, walked to from the camp by its mark alone, two metres at a time: how far, how wet, how far from the path. And the float in the hand when the brook is next, and the map after the first visit there. Tools/unity.sh WalkCheck.FarMarks "WALKED"
+    public static void FarMarks()
+    {
+        (W, H) = (2560, 1440);
+        Begin(9);
+        Save.Clock = () => Day.Clock;
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, where = "동쪽 물가", hours = 18.9, by = "worm" });
+        Keep("cast", "ate", "bait", "slept", "rod");
+        foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "bait", "woke", "fed", "night", "bed", "look round", "run", "map", "rods" }) Hint.First(key);
+        var camp = guide.Where("야영지").Value;
+        Stand(camp + (guide.Where(Goals.Rest).Value - camp).normalized * 2, guide.Where(Goals.Stream).Value);
+        TakeRod(2); Play(2); player.GetComponent<Rods>().Swap(); Until(() => angler.Way == Tackle.Float && angler.Idle, 6); Step("the float in the hand again"); Play(1); Look(guide.Mark(Goals.Stream).Value + Vector3.up * 2); Play(2.5f); Shot("w1-float-for-the-brook");
+        var paths = guide.trails.SelectMany(t => t.at).ToArray();
+        foreach (var name in new[] { Goals.Stream, "폭포", "산속 온천", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽" })
+        {
+            if (guide.Where(name) is not { } place) { Debug.Log($"WALK mark {name}: not awake here"); continue; }
+            Stand(camp, place);
+            guide.Hear(name);
+            var there = Flat(place);
+            float metres = 0, wet = 0, off = 0, steep = 0, told = -1; int still = 0; bool shot = false;
+            while (still < 3 && metres < 6000)
+            {
+                guide.Step(1);
+                var here = Flat(player.transform.position);
+                if ((there - here).magnitude < 12 || guide.Mark(name) is not { } to) break;
+                if (told < 0) told = ((System.Collections.IDictionary)Of(guide, "ways"))[name] is { } led ? (float)led.GetType().GetField("metres").GetValue(led) : 0;
+                var step = Vector2.ClampMagnitude(Flat(to) - here, 2);
+                still = step.magnitude < 0.2f ? still + 1 : 0;
+                float was = player.transform.position.y;
+                Stand(player.transform.position + new Vector3(step.x, 0, step.y), to + Vector3.up * 1.2f);
+                var p = player.transform.position;
+                metres += step.magnitude;
+                (wet, off, steep) = ((there - Flat(p)).magnitude < 30 ? wet : Mathf.Max(wet, WaterLevel.Still(p) - p.y), Mathf.Max(off, paths.Min(q => (q - Flat(p)).magnitude)), Mathf.Max(steep, Mathf.Abs(p.y - was) / Mathf.Max(step.magnitude, 0.1f)));
+                if (!shot && name is "바람 고개" && metres > told / 2) { shot = true; guide.Settle(false); Play(0.5f); Shot("w2-to-the-pass"); }
+            }
+            Debug.Log($"WALK mark {name}: told {told:0} m, walked {metres:0} m, ends {(there - Flat(player.transform.position)).magnitude:0} m from it, in water {wet:0.0} m deep at the most, {off:0.0} m from the path, {steep:0.0} steep{(still >= 3 ? ", STANDS STILL" : "")}");
+            if (name == Goals.Stream) { Stand(place, camp); player.GetComponent<SketchMap>().Glance(); }
+        }
+        Stand(camp, guide.Where(Goals.Stream).Value);
+        GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/w3-map.jpg");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     static void Wheel(int notches) { for (int i = 0; i < Mathf.Abs(notches); i++) { wheel = Mathf.Sign(notches); Play(Dt * 0.5f); } }

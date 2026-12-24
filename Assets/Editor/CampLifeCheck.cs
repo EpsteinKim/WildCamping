@@ -219,6 +219,10 @@ public static class CampLifeCheck
     /// Cooking from the player's eye with what the game says under each picture (LIFE SHOT lines): the hot stone and the stew, noon and night,
     /// five pictures a run (A, then B; B plays A again without drawing it).
     public static void StoneNoonA() { at = 12; Stone(0); }
+    static float stoneKg = 0.7f; // over Platter.Whole: two steaks
+    public static void StoneWholeNoonA() { at = 12; stoneKg = 0.4f; Stone(0); }
+    public static void StoneWholeNoonB() { at = 12; stoneKg = 0.4f; Stone(1); }
+    public static void StoneWholeNightB() { at = 21.5; stoneKg = 0.4f; Stone(1); }
     public static void StoneNoonB() { at = 12; Stone(1); }
     public static void StoneNightA() { at = 21.5; Stone(0); }
     public static void StoneNightB() { at = 21.5; Stone(1); }
@@ -250,13 +254,13 @@ public static class CampLifeCheck
     static void Stone(int part)
     {
         Open();
-        camper.GiveFish(0.7f);
+        camper.GiveFish(stoneKg);
         Burn();
         var stone = player.GetComponent<HotStone>();
         var mid = stone.laid.position;
         var side = (mid - Hearth); side.y = 0; side = side.normalized;
         Stand(mid + side * 0.85f, stone.slab.position);
-        Play(0.3f); Moment("stone-1-before-laid", part, 0);
+        Play(0.3f); Moment("stone-1-before-laid", part, -1); // four pictures a run
         Play(0.1f, use: true); Play(5);
         Look(mid); Play(20); Moment("stone-2-laid-hot", part, 0);
         // Two fillets lie side by side; the eye stays on the first, and only that one is turned: the other burns meanwhile.
@@ -403,6 +407,7 @@ public static class CampLifeCheck
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
         Debug.Log($"LIFE SHOT {name} [{offer}]"); // what the game says as it is taken, for the sheets of the cooking from the player's eye
+        if (fire && stone && stone.slab) Debug.Log($"LIFE LIGHT {name}: firelight {fire.LightHeight:0.00} m over the hearth, wood up to {fire.Top:0.00}, flames {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, slab top {stone.slab.position.y - fire.transform.position.y:0.00} m, {Vector3.Distance(new Vector3(stone.slab.position.x, 0, stone.slab.position.z), new Vector3(fire.transform.position.x, 0, fire.transform.position.z)):0.00} m out");
     }
 
     internal static void Burn()

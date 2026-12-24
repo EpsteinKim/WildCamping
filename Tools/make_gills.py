@@ -4,6 +4,7 @@ blender --factory-startup -b -P Tools/make_gills.py -- Assets/Art/Fish [trout mi
 Runs on the exported fbx, so it can be run again after make_fish.py without the scans."""
 import bpy, sys, os
 import numpy as np
+from mathutils import Vector, bvhtree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fish_slits import slit, THROAT, LONG
 
@@ -17,6 +18,18 @@ FLAP = {'mandarin': ((-.074, -.0586, -.047, -.038, -.0225, -.0068, .0045, .018, 
         'char': ((-.027, -.019, -.0045, .0135, .029, .047, .0676), (.160, .183, .1964, .2013, .1975, .185, .1626))}
 
 def ramp(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+def tuck(o, tree, which, heart):
+    """The lining stays under the skin: a point of it outside, or less than 1.5 mm deep, is drawn towards the middle of the head. Below, where the head narrows, its corners stood out like a dark flake."""
+    out = 0
+    for i in which:
+        v = o.data.vertices[int(i)]; q = v.co.copy()
+        for step in range(14):
+            at, n, _, _ = tree.find_nearest(q)
+            if (q - at).dot(n) < -.0015: break
+            q = q.lerp(Vector((heart[0], q.y, heart[1])), .1); out += step == 0
+        v.co = q
+    return out
 
 def coords(o):
     a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
@@ -50,8 +63,9 @@ for name in args[1:] or EDGE:
             for side in (1, -1):
                 def throat(q): t = q.copy(); t[:, 0] *= .72; t[:, 1] = F + .012; return t
                 def bulge(way, q, r): t = np.zeros(q.shape); t[:, 0] = -side * (.013 if way > 0 else .005) * np.sin(np.pi * r); return t  # both under the skin, the comb deeper
-                old = len(cut); got = slit(o, lambda q: q[:, 1] - line(q.T), lambda q: (q[:, 0] * side > wide * .3) & (np.abs((q[:, 2] - mid) / half + .08) < .74), (0, 1, 0), throat, bulge, (.938, .28, .06, .10), ((.12, .5), (.3,))[k])
+                old = len(cut); skin = bvhtree.BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [q.vertices[:] for q in o.data.polygons]); got = slit(o, lambda q: q[:, 1] - line(q.T), lambda q: (q[:, 0] * side > wide * .3) & (np.abs((q[:, 2] - mid) / half + .08) < .74), (0, 1, 0), throat, bulge, (.938, .28, .06, .10), ((.12, .5), (.3,))[k])
                 if got is None: cut, deep = (np.r_[q, np.zeros(len(o.data.vertices) - old)] for q in (cut, deep)); continue
+                print('TUCKED', name, o.name, tuck(o, skin, np.flatnonzero(got[2] > 0), (0, mid)), 'of', int((got[2] > 0).sum()))
                 keep = np.zeros((2, got.shape[1])); keep[:, :old] = cut, deep; keep[:, np.abs(got[1]) > 0] = got[1:, np.abs(got[1]) > 0]; keep[1, got[2] == 1] = 1; cut, deep = keep
         v = coords(o); x, y, z = v.T
         u = (z - mid) / half

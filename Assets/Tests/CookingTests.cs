@@ -96,9 +96,15 @@ public class CookingTests
     public void TheCookIsToldPlainlyWhatTheSideDownIsDoing()
     {
         var sim = new CookingSim(0.5f);
-        Assert.That(sim.Line(true), Is.EqualTo("아래쪽: 덜 익음"));
+        Assert.That(sim.Line(true), Is.EqualTo("아래쪽: 아직 날것"));
+        string was = "";
+        int steps = 0;
+        for (int t = 0; t < 4000 && sim.Left.Cooked < 0.7f; t++) { sim.Tick(1, 230, 0); if (sim.Line(true, true) != was) (was, steps) = (sim.Line(true, true), steps + 1); }
+        Assert.That(steps, Is.EqualTo(4), "it is seen to come on");
         for (int t = 0; t < 4000 && sim.Left.Is != Doneness.Right; t++) sim.Tick(1, 230, 0);
         Assert.That(sim.Line(true), Is.EqualTo("아래쪽: 알맞게 익음, 뒤집으세요"), "the side down done, the other raw");
+        Assert.That(sim.Line(true, true), Does.Contain("왼쪽 버튼"));
+        Assert.That(sim.Line(false, true), Does.StartWith("위쪽은 다 익었습니다"), "turned over");
         for (int t = 0; t < 4000 && sim.Left.Brown <= 1.25f; t++) sim.Tick(1, 230, 0);
         Assert.That(sim.Line(true), Does.StartWith("아래쪽: 타기 직전").Or.StartWith("아래쪽: 탔습니다"));
         var even = new CookingSim(0.5f);

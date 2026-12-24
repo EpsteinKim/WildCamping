@@ -110,6 +110,7 @@ for level, o in enumerate(firs['b'][:3]):
     co = np.stack([x + lean, y + .35 * np.sin(t * 7), z], 1).astype(np.float32)
     m.vertices.foreach_set('co', co.ravel()); drop(o, gone); lods.append(o)
 export('bent_tree', lods)
+# Tools/make_bent_tree.py has given the file in Assets a new trunk since, and the firs it was made from have changed: do not run this part again.
 
 # The drowned firs: Tools/make_dead_firs.py.
 

@@ -197,8 +197,8 @@ public static class PlacesBuilder
         Clear(Sites.Pass, 20);
         var tree = Model("bent_tree", (n, _) =>
         {
-            // Bleached trunk and lighter needles, so that it stands out against the dark wall behind.
-            if (n != "twig") return Forest.Surface("bent_bark", "Places/deadwood_d.jpg", "Trees/bark_n.jpg", false, "Assets/Art/");
+            // Lighter bark and needles, so that it stands out against the dark wall behind.
+            if (n != "twig") return Forest.BentBark();
             var needles = Forest.Surface("bent_twig", "Trees/twig_d.png", "Trees/twig_n.jpg", true, "Assets/Art/");
             needles.SetColor("_BaseColor", new Color(1, 0.98f, 0.8f));
             return needles;

@@ -561,7 +561,9 @@ public class HotStone : Chore
                 bool white = Species.Of(piece.kind) is { white: true };
                 s.end = new Material(cut) { mainTexture = white ? whiteCutRaw : cutRaw };
                 s.end.SetTexture("_BaseColorMap", white ? whiteCutRaw : cutRaw);
-                body.GetComponent<MeshRenderer>().sharedMaterials = new[] { s.look.skin, s.end };
+                // The import may put the cut ends first or second: they are the submesh with fewer triangles.
+                bool endsFirst = mesh.subMeshCount > 1 && mesh.GetSubMesh(0).indexCount < mesh.GetSubMesh(1).indexCount;
+                body.GetComponent<MeshRenderer>().sharedMaterials = endsFirst ? new[] { s.end, s.look.skin } : new[] { s.look.skin, s.end };
             }
             if (piece.whole)
             {

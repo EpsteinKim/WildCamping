@@ -24,5 +24,6 @@ float ByDay() { return saturate(SkyShare() * 2.5 - 1.5); }
 // For the wood's floor and for the rims of its paths: with one of them alone the path was cut out of the floor along a ragged dark line towards evening.
 float3 Lifted(float3 needles, float high) { return needles * pow(max(1, 0.033 * (0.2 + 1.75 * high) / max(dot(needles, float3(0.21, 0.72, 0.07)), 0.002)), saturate(max(2 - 2 * SkyShare(), 0.2 * ByDay()))); }
 // By day, the light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black.
-float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), ByDay()); }
+// At noon the sky's light is raised for open ground (_LightNet, Day.cs): under firs that much is taken back, or the shade floats and the wood looks like a park.
+float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), ByDay()) * lerp(1, 0.65, _LightNet); }
 #endif

@@ -97,6 +97,8 @@ What did not:
 - What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
 - Folds in pulled cloth: height growing with the distance from the eyelet, times a smooth random wave over the angle with high and low sides, dying away after 0.4 m (make_tent.py `fan`). Narrow ridges of one sign look embroidered. Yarns a little lighter and darker than their neighbours make canvas of what looked like suede.
 - A cloth's own shadow under a sun as steep as the cloth: the copy that casts it stands behind along the light and also 6 cm below (ClothShade).
+- **A blanket thrown over a rope (make_airer.py):** hung straight it is a curtain. Askew by 10 cm, pushed together towards one end by a quarter of its width, bunches standing up from the rope, and pinned on an arc as wide as rope and wool together (17 mm), it is a blanket. Threads in the picture made linen of it: felted wool is mottled alike in every direction. Thin it by leaving out rows of its own grid, not by collapsing edges: stripes stay straight.
+- A thing to be known by from 90 m needs one colour the land does not have, 1.5 m of it, before something dark: 20 px at 1440p caught the eye at once, the tent of the same size in the colour of the beach never did.
 
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
@@ -191,3 +193,12 @@ What worked (Tools/make_fish.py, one table row a species):
 What did not:
 - Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
 - 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.
+
+## Animals (2026-12-24)
+- What names an animal from ten metres is its outline and its markings, not its hair: black ear ends, the white under a black scut, the pale mirror of a deer. Paint these first, from photographs.
+- Hair as strokes that lie on the skin: noise averaged along the coat's direction after that direction is laid into the surface (`hairs` in Tools/make_wildlife.py). Noise stretched along one direction in space, as before, cuts the body like wood and shows a grain. Take 17 samples along a stroke; 9 leave a grid of dots.
+- Colour goes from dark roots over a tawny band to dark tips by the height of the stroke. Multiplying one colour by the noise looks like plush.
+- One species can be drawn out into another by moving joints apart (`bend` with moves) and stretching points by their bone shares, as long as joints get the same change: a rigged rabbit became a hare without touching its run.
+- A resting pose is not a frame of the run. The hare "sat" on its hind toes; now flat hind feet, rump down and straight fore legs come from two-bone reach to the ground (`seat`).
+- Antlers, horns and beaks: use a scan of the thing itself. One real antler, mirrored, did more than any paint. Its picture went into the largest free square of the coat's atlas.
+- An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.

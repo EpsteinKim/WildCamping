@@ -714,16 +714,16 @@ def paint_masu(c, p, used, shape):
 def paint_eel(c, p, used, shape):
     """Olive brown above, bronze on the side, the belly pale and yellowish, one passing softly into the next: with a dark side cut off hard from the belly it was a leather strap."""
     v = (p[..., 2] - np.interp(p[..., 1], shape[0], shape[1])) / np.interp(p[..., 1], shape[0], shape[2] - shape[1]); y = p[..., 1]; g = c.mean(-1); near = blur(g[..., None], used[..., None].astype(np.float32), 30)[..., 0]
-    under, low, side, back = (np.array(k, np.float32) for k in ((.82, .78, .64), (.66, .61, .43), (.375, .35, .235), (.17, .16, .112)))
+    under, low, side, back = (np.array(k, np.float32) for k in ((.80, .78, .69), (.62, .60, .48), (.30, .29, .215), (.135, .132, .102)))
     up = v + .035 * ripple(p, 60, 6) + .03 * ripple(p, 260, 7) + .16 * ramp(y, .55, .95) * (1 - ramp(v, .3, .7)); b = mix(under[None, None], low, ramp(up, .14, .33)); b = mix(b, side, ramp(up, .30, .56)); b = mix(b, back, ramp(up, .54, .90))
-    cloud = 1 + .13 * np.clip(ripple(p, 190, 8), -1, 1) * ramp(up, .2, .5)
-    return b * (np.clip(g / np.maximum(near, .02), .65, 1.35) ** .8 * cloud)[..., None], np.zeros(v.shape, np.float32)
+    cloud = 1 + .035 * np.clip(ripple(p, 190, 8), -1, 1) * ramp(up, .2, .5)
+    return b * (np.clip(g / np.maximum(near, .02), .65, 1.35) ** .3 * cloud)[..., None], np.zeros(v.shape, np.float32)
 
 def slime(normal, at, skin):
-    """An eel's skin: lumps that break up the gleam, and folds across it where the hand presses and where the body bends."""
+    """An eel's skin: lumps that break up the gleam, and faint folds across it where the hand presses and where the body bends: deep and even they were the joints of a bamboo pole."""
     y = at[..., 1]; folds = np.clip(1.1 * (1 - np.abs(y - .15) / .10), 0, 1) + .8 * ramp(y, .27, .34) * (1 - ramp(y, .66, .80))
-    across = np.maximum(0, np.sin(y * 560 + 2.2 * ripple(at, 45, 41) + .8 * ripple(at, 160, 42))) ** 3 * np.clip(.45 + .8 * ripple(at, 95, 43), 0, 1)
-    n = slope(.00042 * ripple(at, 420, 44) + .00016 * ripple(at, 1100, 45) - .0007 * across * folds, at)
+    across = np.maximum(0, np.sin(y * 560 + 5 * ripple(at, 45, 41) + 2 * ripple(at, 160, 42))) ** 3 * np.clip(.45 + .8 * ripple(at, 95, 43), 0, 1)
+    n = slope(.00042 * ripple(at, 420, 44) + .00016 * ripple(at, 1100, 45) - .00022 * across * folds, at)
     return np.where(skin[..., None], np.clip(normal + np.concatenate([n[..., :2] * .5, np.zeros_like(n[..., :1])], -1), 0, 1), normal)
 
 def thinned(o):

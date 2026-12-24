@@ -124,7 +124,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     float rain = Wet(p) * (1 - under);
     float trees = stream ? 0 : input.color.b;
-    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees), rain);
+    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.6 : 1), rain); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS.y, away, trees);

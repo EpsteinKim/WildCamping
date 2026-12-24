@@ -25,6 +25,7 @@ public class HotStone : Chore
     public Mesh[] slices;
     public Mesh leaves;
     public Material slice, leaf;
+    public Texture2D cooked; // every fish's cooked skin (Tools/make_cooked_skin.py): Heat.hlsl's _Cooked, for the stick too
     public AudioClip[] thuds, scrapes, pats, bites;
 
     public const float Wide = 0.56f, Deep = 0.36f, Thick = 0.045f;
@@ -79,6 +80,7 @@ public class HotStone : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
+        if (cooked) Shader.SetGlobalTexture("_Cooked", cooked);
         looks = slab.GetComponentsInChildren<Renderer>();
         solid = slab.GetComponent<Collider>();
         lies = new Pose(slab.position, slab.rotation);

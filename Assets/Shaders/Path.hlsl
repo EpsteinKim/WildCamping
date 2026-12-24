@@ -85,6 +85,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(soaked * ByDay(), surfaceData.normalWS.y, length(posInput.positionWS), input.color.a) * (1 - matt);
     surfaceData.specularOcclusion *= 1 - 0.85 * max(day, input.color.a * (1 - middle)) * (1 - gravel) * (1 - wet); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue. In the rain too: what it mirrored filled up again what the water had darkened. Puddles do mirror it
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= lerp(1, lerp(FloorGlow(), lerp(1, 0.75, rain), lerp(0.65, 0.4, rain) * _Overcast * middle), input.color.a) * (1 - lerp(0.28, 0.4, rain) * foot * ByDay()) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
+    builtinData.bakeDiffuseLighting *= lerp(1, lerp(FloorGlow(), lerp(1, lerp(0.75, 0.5, saturate(2 * dot(n, V))), rain), lerp(0.65, 0.4, rain) * _Overcast * middle), input.color.a) * (1 - lerp(0.28, 0.4, rain) * foot * ByDay()) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
 #endif
 }

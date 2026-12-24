@@ -26,6 +26,7 @@ public static class FoodBuilder
         Texture2D Face(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Camp/steak_{kind}_d.png");
         stone.steak = Skin("steak", (Face("trout"), null), 0.45f);
         stone.whiteSteak = Skin("steak_white", (Face("crucian"), null), 0.45f);
+        stone.cooked = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/cooked_skin_d.png"); // from a scan of grilled trout (CC BY, Tools/make_cooked_skin.py)
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
         stone.slice = Skin("slice", cap, 0.3f);

@@ -566,7 +566,15 @@ def hare():
     c = mix(c, rgb(214, 196, 162) * (.8 + .3 * hair)[:, None], np.exp(-((y - end[1] - .012) ** 2 + (z - end[2] + .010) ** 2) / .015 ** 2) * head * .8)
     far = np.hypot(y - eye, (z - H[2] - .010) * 1.25); c = mix(c, rgb(222, 204, 168) * (.8 + .3 * hair)[:, None], ease(.030, .016, far) * head * .9); c = mix(c, rgb(38, 29, 24), ease(.0128, .0105, far) * head)
     tip = s.p[:, 1][(share('head', 'nose') > .9) & (np.abs(s.p[:, 0]) < .004)].min(); c = mix(c, rgb(92, 72, 64), ease(tip + .007, tip + .003, y) * head * ease(.009, .005, np.abs(x)))
-    picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5
+    # Toes: three dark furrows run back from the end of each foot. Without them it was a sausage.
+    toes = np.zeros(len(P))
+    for q in 'LR':
+        for bone, wide in (('hand', .0052), ('paw', .0066)):
+            on = s.p[s.w[bone + q] > .8]; root = np.array(s.joints[bone + q][0]); far = on[np.argmax(np.linalg.norm(on - root, axis=1))] - root; long = np.linalg.norm(far); far /= long
+            t = (P - root) @ far / long; cross = x - np.interp(t, np.linspace(0, 1, 6), [on[np.abs((on - root) @ far / long - k) < .2, 0].mean() for k in np.linspace(0, 1, 6)]); near = (np.linalg.norm(P - root - np.outer(np.clip(t, 0, 1), far * long), axis=1) < .022) * (N @ far > -.3)
+            toes = np.maximum(toes, near * ease(.55, .78, t) * np.maximum(np.exp(-(cross / .0011) ** 2), np.exp(-((np.abs(cross) - wide) / .0011) ** 2)))
+    c = c * (1 - .62 * toes)[:, None]
+    picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5 - 1.4 * toes
     black = darkest(picture, hit); cream = coloured(picture, hit, (176, 154, 120))
     save('hare_d.jpg', picture); save('hare_n.jpg', bumped(bump, hit, 1.6))
     s.poses += [('sit', seat(s), Vector()), ('feed', seat(s, .150, FEEDS, -.028, (-.80, -.60)), Vector())]; s.poses = [(n, d, Vector((0, 0, -s.lowest(d) - .022))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])

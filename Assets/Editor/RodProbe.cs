@@ -886,6 +886,9 @@ public static partial class TackleCheck
         var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var was = cam.targetTexture;
         cam.targetTexture = small;
+        // One frame at this size and lens before it is drawn: lines are as wide as Angler.Pixel reckons for the picture they are drawn into, and
+        // reckoned for the 640 x 360 cells of the fight sheets the line came out four times as thick here as the game draws it (lip-float-hand).
+        Step();
         BodyCheck.Render(cam, 4);
         player.GetComponent<Bounce>().Refresh();
         BodyCheck.Render(cam, 8);
@@ -1428,6 +1431,48 @@ public static partial class TackleCheck
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);
+    /// Where the fly comes down against where the eye aims: straight out and 20 degrees either side, with two strokes (some 8 m of line) and
+    /// four (13 m), each let go when the line is straight behind and once early (a hurried stroke). No pictures.
+    public static void RodFlyLandings() => Run("rods-flylandings", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        foreach (int strokes in new[] { 2, 4 })
+            foreach (bool hurried in new[] { false, true })
+                foreach (float turn in new[] { -20f, 0, 20 })
+                {
+                    UnityEngine.Random.InitState(5);
+                    var way = Quaternion.Euler(0, turn, 0) * Vector3.left;
+                    Stand(shore + new Vector3(1.5f, 0, 0), shore + way * 12 + Vector3.up * 0.8f);
+                    angler.TakeUp(Tackle.Fly, true);
+                    for (int i = 0; i < 90; i++) Step();
+                    var line = Of<FlyLine>(angler, "cast");
+                    string heads = "";
+                    for (int stroke = 0; stroke < strokes; stroke++)
+                    {
+                        angler.Hold = stroke % 2 == 0;
+                        if (stroke == strokes - 1)
+                        {
+                            var behind = line.Fly - player.transform.position;
+                            heads = $"the fly behind {Vector3.SignedAngle(-way, new Vector3(behind.x, 0, behind.z), Vector3.up):0.0} deg off straight behind, {new Vector2(behind.x, behind.z).magnitude:0.0} m";
+                        }
+                        float t = 0, from = 0, least = hurried && stroke == strokes - 2 ? 0.3f : 0.45f;
+                        for (; t - from < least || angler.Lifting is > 0 and < 1 || !(hurried && stroke == strokes - 2) && t - from < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
+                        {
+                            Step();
+                            if (angler.Lifting is > 0 and < 1) from = t;
+                        }
+                        if (stroke == strokes - 1) heads += $", heading {Vector3.SignedAngle(way, Of<Vector3>(line, "heading"), Vector3.up):0.0} deg";
+                    }
+                    angler.Hold = false;
+                    for (int i = 0; i < 360 && !line.Wet; i++) Step();
+                    var p = line.Fly - player.transform.position;
+                    log.Append($"\n  {strokes} strokes{(hurried ? ", hurried" : "")}, aim {turn:0}: line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, {Vector3.SignedAngle(way, new Vector3(p.x, 0, p.z), Vector3.up):0.0} deg off the aim; {heads}");
+                    angler.Hold = false;
+                    for (int i = 0; i < 120; i++) Step();
+                }
+        Debug.Log("RODS fly landings" + log);
+    });
     /// The same, each cast then cast again from the water (in one run with the casts they changed what came after them).
     public static void RodFlyPickups() { pickups = true; Measure(false, true, false); }
     static bool pickups;

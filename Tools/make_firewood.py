@@ -217,7 +217,7 @@ if 'models' in args:
     # The log to sit on, its middle at the origin: bark gone where people sit, moss only low on the side away from the fire: people sit here and it is dry.
     s = Worn(3, .19, 1.6, .06, .035, 2); up = lambda a: np.cos(a - math.pi / 2)
     s.own = worn('seat', s, lambda a, t: (up(a) - .62) * 1.5 - 1.5 * np.maximum(0, np.abs(t + .03) - .3) + .75 * np.exp(-((a - 5.6) / .5) ** 2 - ((t + .32) / .09) ** 2), lambda a, t: -.42 + .62 * np.exp(-((a - 3.75) / .62) ** 2) * (.75 + .5 * np.sin(t * 7 + 1)) + .5 * np.exp(-((a - 2.9) / .35) ** 2 - ((t - .36) / .1) ** 2))
-    distances('seat', whole('seat', s, 190, 240, (1, 1), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
+    distances('seat', whole('seat', s, 190, 240, (0, 0), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
     # The block, standing on the ground, 0.38 m of it above.
     # Missed blows have broken its upper rim away in places.
     chips = ((.5, .10, .022), (1.35, .05, .012), (2.3, .16, .028), (3.6, .07, .016), (4.4, .12, .010), (5.5, .09, .024)); s = Stem(12, .195, .52, -.07, .045, 1); o = whole('block', s, 170, 110, (0, 0), wear=lambda a, e: e * (.004 + sum(d * np.exp(-((a - at) / w) ** 4) for at, w, d in chips))); m = o.data; m.materials.append(material('block')); top = [p for p in m.polygons if p.material_index == 1 and p.center.y > 0]; uv = m.uv_layers[0].data
@@ -237,8 +237,8 @@ if 'models' in args:
     distances('rodrest', join('rodrest', parts), (3000, 800, 180))
     # Three pieces for the pile and the fire, lying along y with the heart to the left of the origin as before.
     for k, (span, R, L, kind) in enumerate(((1.5, .112, .40, (0, 1)), (2.05, .088, .42, (1, 3)), (1.12, .124, .38, (3, 0)))): distances(f'split_{k}', cleft(f'split_{k}', 5 + k, span, Stem(20 + k, R, L, .05, .04, k % 2), 90, 46, 26, kind, 0, (-R * .55, 0, 0)), (4200, 1000, 160))
-    distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (1, 2)), (6000, 1300, 200))
-    distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (1, 2)), (4500, 1000, 160))
+    distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (0, 1)), (6000, 1300, 200))
+    distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (0, 1)), (4500, 1000, 160))
     print('WOOD MODELS', flush=True)
 
 if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args else None]:

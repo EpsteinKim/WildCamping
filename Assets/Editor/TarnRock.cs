@@ -159,6 +159,8 @@ public static class TarnRock
         public float High => like.high * size;
         public float Wide => like.wide * size;
         public float Depth => High * like.Slope + 0.55f * size;
+        /// How far behind it the ground falls away from its top. A small one on the edge of a ridge stood there with a cone of gravel at its back.
+        public float Fall => High > 12 ? 6 : 2.5f;
     }
 
     /// Lets their beds dip, each its own way, and sinks them so far that the corner which rises stays in the ground.
@@ -339,7 +341,7 @@ public static class TarnRock
     }
 
     /// Smaller faces for whatever else stands too steep to be anything but broken rock, fitted to the slope they stand on.
-    public static List<Slab> Patches(Vector2 from, float size, Func<Vector2, float> up, Func<Vector2, bool> taken, Vector3[] path, List<Slab> others, int most)
+    public static List<Slab> Patches(Func<Vector2, float> up, Func<Vector2, bool> taken, Vector3[] path, List<Slab> others, int most)
     {
         var dice = new System.Random(19);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
@@ -349,17 +351,22 @@ public static class TarnRock
             var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * share && Vector3.Dot(d, s.into) is var into && into > -0.5f && into < s.Depth + 0.5f;
         });
-        for (int i = 0; i < 16000 && all.Count < most; i++)
+        for (int i = 0; i < 34000 && all.Count < most; i++)
         {
-            bool first = i < 7000, above = !first && i < 10000; // what is seen from the water comes first, then the wall over the snow
-            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : from + new Vector2(Any(6, size - 6), Any(6, size - 6));
+            // The head over the cove, which the whole ridge looks at, then what stands by the path: put last they never had their turn, the water's side alone used up the lot. Then what is seen from the water, and the wall over the snow.
+            bool head = i < 4000, first = i >= 24000 && i < 31000, above = i >= 31000;
+            if (head && all.Count >= 14 || !head && !first && !above && all.Count >= 110) continue;
+            var step = path[dice.Next(path.Length)];
+            var beside = new Vector2(step.x, step.z); // everything else is looked at from the path
+            float turn = Any(0, Mathf.PI * 2);
+            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : head ? new Vector2(Any(155, 225), Any(1436, 1478)) : beside + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * Any(3.2f, 22);
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
-            if (out_ < 5 || out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
+            if (out_ < 5 || !head && out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
             if (rise.magnitude < (first ? 0.95f : 1.15f)) continue;
             var like = WallBuilder.Pitches[dice.Next(12)];
             var way = rise.normalized;
-            float high = first ? Any(4, 11) : Any(6, 12);
+            float high = first ? Any(4, 11) : head ? Any(12, 20) : Any(6, 12);
             // Lower it until its top ends in the mountain.
             float least = first ? 2.4f : 4.5f;
             // The back of its top has to lie in the ground: by the path, the camp and against the western sky entirely, elsewhere nearly.
@@ -412,7 +419,14 @@ public static class TarnRock
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), side = Mathf.Abs(right), half = s.Wide / 2;
-            if (side > half || into < -1 || into > s.Depth + 1.2f) continue;
+            if (side > half || into < -1 || into > s.Depth + s.Fall) continue;
+            if (into > s.Depth + 1.2f)
+            {
+                // Where the mountain is a little lower behind the top it falls away to it: cut off there, the grid left a comb of teeth.
+                float down = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + s.High - 0.1f - (into - s.Depth - 1.2f) * 1.1f;
+                if (!under && s.High > 12) y = Mathf.Lerp(y, Mathf.Max(y, down), 1 - Soft(half - 3, half - 0.2f, side));
+                continue;
+            }
             // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.
             float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
             // It ends within the rim: past it the support of a face would stick out before the next one as a cone.

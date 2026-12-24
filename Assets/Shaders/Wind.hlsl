@@ -5,7 +5,6 @@
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
-float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -83,6 +82,7 @@ void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
 }
 #ifdef _MATERIAL_FEATURE_TRANSMISSION
+float4 _LightWay; // towards the sun, or the moon by night (GroundCover.cs)
 // HDRP lets whatever light passes through mirror fully at a grazing angle, however rough it is: leaves and grass between the eye and the sun turned white. So no leaf is lit as if seen edge-on.
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
@@ -125,8 +125,12 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
 #endif
     }
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot)); // before the next line, not after it: towards the morning sun the feet stood edge-on to the eye and shone like scraps of paper
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot));
+    // Against a low sun even that is not enough: the mirrored light stood as grey-brown scraps of paper all over the morning meadow. There the eye sees a leaf's shaded side, and the light that came through it.
+    float against = smoothstep(0.3, 0.8, -dot(_LightWay.xyz, V));
+    surfaceData.normalWS = normalize(surfaceData.normalWS - _LightWay.xyz * 2 * max(0, dot(surfaceData.normalWS, _LightWay.xyz)) * against);
+    if (ON_THE_FLOOR) surfaceData.baseColor *= 1 + 1.2 * against; // after the sky's light: this is the sun's alone
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData

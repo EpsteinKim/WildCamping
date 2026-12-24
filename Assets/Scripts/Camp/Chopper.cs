@@ -32,6 +32,7 @@ public class Chopper : Chore
     float t, raise, power, cracked, fetched;
     HandHold[] onRound; // both hands set a round on the block
     float crouch, ahead, set; // set: the round on its way, 0 to 1
+    float stooped; // 0 to 1: how far down to the log
     float miss, bent, grasp; // grasp: the hand on its way to the handle, 0 to 1, and off it again
 
     bool Cutting => act is Act.Ready or Act.Strike or Act.Bite;
@@ -93,7 +94,9 @@ public class Chopper : Chore
         log = Instantiate(round, top + Vector3.up * Tall / 2, Quaternion.Euler(90, transform.eulerAngles.y, 0)).transform;
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         (act, t, raise, cracked, fetched, set) = (Act.Ready, 0, 0, 0, 0, 0);
-        onRound = new[] { new HandHold(log, Vector3.zero, Vector3.back, Vector3.left, Wide), new HandHold(log, Vector3.zero, Vector3.back, Vector3.right, Wide) };
+        // The widest fist there is goes round 6 cm: moved out to the bark and half open it lies on the log's side. Above its middle, where the arms reach.
+        HandHold Side(Vector3 out_) => new(log, out_ * (Wide - 0.06f) + Vector3.back * 0.08f, Vector3.back, out_, 0.06f) { Closed = 0.66f };
+        onRound = new[] { Side(Vector3.left), Side(Vector3.right) };
         foreach (var c in hatchet.GetComponentsInChildren<Collider>()) c.enabled = false;
     }
 
@@ -130,14 +133,16 @@ public class Chopper : Chore
         if (Cutting && set < 1)
         {
             // Lifted from beside the feet, over the edge of the block and down.
-            set = Mathf.Min(1, set + dt / 0.75f);
+            set = Mathf.Min(1, set + dt / 0.95f);
             float k = Mathf.SmoothStep(0, 1, set);
             log.position = Vector3.Lerp(eye.position + Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(0, -0.95f, 0.36f), top + Vector3.up * Tall / 2, k) + Vector3.up * (0.6f * k * (1 - k));
             (camper.Held[0], camper.Held[1]) = (onRound[0], onRound[1]);
             Approach(dt);
+            Stoop(true, dt);
             if (set == 1) Set?.Invoke();
             return;
         }
+        Stoop(act == Act.Bite && t < 1.05f && miss <= Wide + 0.02f, dt);
         grasp = Mathf.Clamp01(grasp + (Cutting ? dt : -dt) / 0.5f);
         onHatchet.Closed = grasp;
         if (grasp > 0) camper.Held[1] ??= onHatchet;
@@ -168,11 +173,12 @@ public class Chopper : Chore
             return;
         }
         // Stuck fast; the handle is rocked up and down until the edge comes loose, the other hand on the log.
-        float wiggle = t > 0.45f && t < 0.9f ? Mathf.Sin((t - 0.45f) * 28) * 6 : 0;
-        if (t < 0.95f && miss <= Wide + 0.02f) camper.Held[0] = onRound[0];
-        Swing(0, 1 - Ease(0.9f, 1.3f, t), wiggle);
+        float wiggle = t > 0.6f && t < 1.05f ? Mathf.Sin((t - 0.6f) * 28) * 6 : 0;
+        if (t < 1.15f && miss <= Wide + 0.02f) camper.Held[0] = onRound[0];
+        Swing(0, 1 - Ease(1.05f, 1.5f, t), wiggle);
+        onHatchet.Elbow = t is > 1 and < 1.5f ? Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(0.72f, -0.35f, -0.6f) : null; // out to the right: between eye and hand the sleeve hid both
         Bend(0, dt);
-        if (t > 1.3f) (act, t) = (Act.Ready, 0.5f);
+        if (t > 1.5f) (act, t) = (Act.Ready, 0.5f);
     }
 
     void Hit()
@@ -228,6 +234,14 @@ public class Chopper : Chore
         var turn = Quaternion.AngleAxis(Mathf.Lerp(Mathf.Lerp(-78, -150, lift), 0, down) + shake, right) * struck;
         float taken = act == Act.Ready ? Mathf.SmoothStep(0, 1, fetched) : 1;
         hatchet.SetPositionAndRotation(Vector3.Lerp(rest.position, hand - turn * (Butt * size), taken), Quaternion.Slerp(rest.rotation, turn, taken));
+    }
+
+    /// Down to the log on the block: standing upright the arms end above it, and the hands closed on the air beside it.
+    void Stoop(bool down, float dt)
+    {
+        if (!down && stooped == 0) return;
+        stooped = Mathf.MoveTowards(stooped, down ? 1 : 0, dt / 0.45f);
+        eye.localPosition = Vector3.up * Camper.Standing + new Vector3(0, -0.32f, 0.36f) * Mathf.SmoothStep(0, 1, stooped);
     }
 
     void Bend(float to, float dt)

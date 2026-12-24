@@ -3,7 +3,7 @@
 #include "Assets/Shaders/Fire.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
 float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
-float4 _Lantern; // set by Lantern.cs: where it is, and its candela, 0 while it is out
+float4 _Lantern, _LanternFlame; // set by Lantern.cs: where its beam is, and its candela, 0 while it is out; its flame, w 1, less while it burns low
 
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
@@ -36,6 +36,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
         if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * ByDay()); // the ways' pale cairns, white in all the grey
+        if (abs(_Thickness - 2) < 0.1) surfaceData.baseColor *= lerp(1, 0.6, wet); // the ash (CampBuilder): powder drinks more than anything, wet it is nearly as dark as wet gravel
         Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
@@ -61,5 +62,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.
     if (_Thickness < -0.5) builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.14 * saturate(_SunWay.y * 4));
     builtinData.bakeDiffuseLighting += surfaceData.baseColor * licked;
+    // The lantern itself (3: CampBuilder.Skin). The light that has to reach over the ground stands in its middle, a thumb's length from the tubes: they and the cage burnt white. What looks at the flame takes no light but this:
+    // orange-brown on the inner side, as on photographs, the outer side dark.
+    UNITY_BRANCH if (abs(_Thickness - 3) < 0.1 && _LanternFlame.w > 0)
+    {
+        float3 flame = GetCameraRelativePositionWS(_LanternFlame.xyz) - posInput.positionWS;
+        float far2 = dot(flame, flame), facing = dot(surfaceData.normalWS, flame) / sqrt(far2), turned = saturate(facing * 6 + 0.3);
+        builtinData.emissiveColor += surfaceData.baseColor * float3(1, 0.36, 0.08) * (_LanternFlame.w * 0.016 * saturate(facing * 0.85 + 0.15) / (far2 + 0.0008));
+        builtinData.bakeDiffuseLighting *= Taken(1); // beside its flame the night's raised sky made blue enamel of it
+        surfaceData.baseColor *= 1 - turned;
+        surfaceData.metallic = max(surfaceData.metallic, turned); // black metal mirrors nothing
+    }
 #endif
 }

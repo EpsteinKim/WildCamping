@@ -41,6 +41,8 @@ public class Hint : MonoBehaviour
     public static void Explain(string text) { if (Self.waited != null && Self.Reading && Self.lessonAge < Early) told.Remove(Self.waited); Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
+    /// Nothing stands there and the hands are free: what the moment asks for can be explained before those that wait.
+    public static bool Clear => !self || !self.enabled || self.news + self.key + self.taught == 0 && !self.Reading && now >= busyUntil;
     /// An explanation is on screen, or covered for a moment: news that can wait should.
     public static bool Teaching => self && self.Reading;
     /// An explanation has just come up.

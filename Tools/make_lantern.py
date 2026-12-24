@@ -21,8 +21,8 @@ rng = np.random.default_rng(5); n = lambda *r: noise(rng, (N, N), *r); l = c.mea
 wick = ease(.10, .20, l) * (metal < .1)   # stays as it is
 bright = np.clip(ease(.25, .9, worn) + ease(1.3, 2.2, n(9, 9) + .5 * n(2, 2)) * .5, 0, 1); rust = np.clip(ease(1.35, 2.1, n(16, 16) + .6 * n(3, 3) - .5 * np.minimum(worn, 0)) + .8 * ease(.022, .004, z) * ease(-.4, .8, n(8, 8)), 0, 1) * (1 - .8 * bright)
 smoke = ease(.150, .200, z + .008 * n(20, 20)) * ease(.222, .212, z) * .6   # the hood; the bail stands higher
-tin = np.array((.40, .405, .40)) * (1 + .09 * n(30, 30) + .06 * n(5, 5) + .05 * n(1.2, 1.2) + .16 * np.clip(worn, -1, .6))[..., None]
-k = mix(tin, np.array((.60, .60, .58)), bright); k = mix(k, np.array((.135, .062, .030)) * (1 + .3 * n(2, 2))[..., None].clip(.4, 1.8), rust * .85); k = mix(k, np.array((.045, .040, .036)), smoke); k = mix(k, c, wick)
+tin = np.array((.27, .273, .27)) * (1 + .09 * n(30, 30) + .06 * n(5, 5) + .05 * n(1.2, 1.2) + .16 * np.clip(worn, -1, .6))[..., None]
+k = mix(tin, np.array((.42, .42, .405)), bright); k = mix(k, np.array((.135, .062, .030)) * (1 + .3 * n(2, 2))[..., None].clip(.4, 1.8), rust * .85); k = mix(k, np.array((.045, .040, .036)), smoke); k = mix(k, c, wick)
 steel = bright * (1 - rust) * (1 - smoke) * (1 - wick) > .5; smooth = np.where(steel, .62, .34 + .05 * n(4, 4)) * (1 - .55 * rust) * (1 - .35 * smoke); smooth = np.where(wick > .5, dull, smooth)
 save('lantern_d.png', np.concatenate([srgb(k), whole[..., 3:4]], -1)); save('lantern_m.png', np.stack([steel * 1., mask_[..., 1], np.ones((N, N)), np.clip(smooth, .05, .8)], -1)); print('TIN', k[used].mean(0).round(3))
 # Thinned as one, the furthest kept 290 triangles in the burner nobody sees and 3 in each side tube, and the bail became a white sail.

@@ -42,7 +42,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8454372203790023942}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0.006327912, y: -0.06084135, z: -0.49877524}
+  m_LocalReferencePoint: {x: 0.006327912, y: -0.060841337, z: -0.49877524}
   m_Size: 1.6065614
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -80,7 +80,7 @@ MonoBehaviour:
   belly: {x: 0.041285735, y: -0.097021475, z: 0.013126859}
   tail: {x: 0.013805484, y: -0.02173858, z: 0.016721984}
   loin: {x: 0.020945445, y: -0.02173858, z: 0.016721984}
-  scales: 0.07999992
+  scales: 0.059999943
   round:
   - 0
   - 0
@@ -191,7 +191,7 @@ MonoBehaviour:
   - 0.035478476
   - 0.042973507
   - 0.05696725
-  - 0.060861215
+  - 0.06086122
   - -0.038728
   - 0.059679475
   - 0.05359679
@@ -249,19 +249,19 @@ MonoBehaviour:
   - 0.013902769
   - 0.012991702
   - 0.013683793
-  - 0.016449768
+  - 0.016449621
   - 0.025394507
-  - 0.021330476
-  - 0.0066598654
-  - 0.0103854835
-  - 0.009481652
-  - 0.008732983
-  - 0.008080212
-  - 0.007944192
-  - 0.008766172
-  - 0.011836063
-  - 0.018471519
-  - 0.01038554
+  - 0.02133048
+  - -0.0047876835
+  - 0.021660969
+  - 0.013451577
+  - 0.007325508
+  - 0.005907269
+  - 0.005541103
+  - 0.0055584926
+  - 0.006278661
+  - 0.009544541
+  - 0.021660913
   - 0
   - 0
   - 0
@@ -356,7 +356,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8154062969700448246, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.20279996
+      value: 0.20131366
       objectReference: {fileID: 0}
     - target: {fileID: -8154062969700448246, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -380,7 +380,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -4714915477435544240, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.20715284
+      value: 0.20715287
       objectReference: {fileID: 0}
     - target: {fileID: -4714915477435544240, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

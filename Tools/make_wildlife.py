@@ -386,7 +386,10 @@ def songbird():
     z = s.p[:, 2] - .4 * (s.p[:, 1] + .02); base = J(.33, 4.38, 1.0).z; t = np.clip((z - base + .003) / .022, 0, 1); t = t * t * (3 - 2 * t)
     s.w = {'head': np.clip(t * 2 - 1, 0, 1), 'neck': 1 - np.abs(t * 2 - 1)}; b = s.joints['tail'][0]; tail = np.clip((s.p[:, 1] - b.y) / .012, 0, 1); s.w['tail'] = tail; s.w['root'] = (1 - s.w['head'] - s.w['neck'] - tail).clip(0); s.smooth(6); plug(s, look)
     s.bend({'neck': Rz(32), 'head': Rz(41)})
-    w, dark = finch_rig(); dark[..., :3] = np.array([78, 62, 47]) / 255 + np.clip((grey(dark) - .05) / .4, 0, 1) ** .7 * np.array([84, 79, 65]) / 255;  # brown quills with buff edges, as on the body
+    w, dark = finch_rig(); pale = np.clip((grey(dark)[..., 0] - .05) / .4, 0, 1)
+    # The arm had one even colour: rows of small dark feathers with buff rims, as on the body. The quills are dark above, silvery below (the lower part of the picture).
+    n = len(pale); Y, X = np.mgrid[:n, :n] / n; row = Y * 40; col = X * 30 + .5 * (np.floor(row) % 2); rim = np.abs(row % 1 - .25 - 2.2 * (col % 1 - .5) ** 2); below = (Y < .3) & (X < .74)
+    pale = np.where((pale > .93) & ~below, .22 + .75 * np.exp(-(rim / .13) ** 2), pale ** np.where(below, 1.2, 1.5)); dark[..., :3] = np.where(below[..., None], np.array([74, 66, 58]) / 255 + pale[..., None] * np.array([92, 88, 80]) / 255, np.array([50, 39, 30]) / 255 + pale[..., None] * np.array([112, 92, 66]) / 255)
     wings(w, 'shoulder', .125, -40, (0, J(.33, 4.42, 1).y, J(.33, 4.42, 1).z))
     both, move = atlas(look, dark); move(s, 0); move(w, 1)
     # Legs: a shin and four toes each, coloured from the beak.

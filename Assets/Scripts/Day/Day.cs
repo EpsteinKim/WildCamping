@@ -195,8 +195,9 @@ public class Day : MonoBehaviour
         float late = Ease(-4, -17, height), shut = weather.Cloud * (1 - late);
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
             * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey * late) // HDRP's closed cloud lights the ground brown
-            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)) // HDRP's twilight, without the ozone that makes the real one blue, is brown
-            * Color.Lerp(Color.white, new Color(0.95f, 0.99f, 1.06f), moonless * dark * (1 - twilight) * (1 - weather.Cloud) * Mathf.Clamp01(1 - 3 * seeing)); // eyes take so little light for bluish grey; the air turns starlight near the horizon to sepia
+            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
+        // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
+        sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
         deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
         mist *= 1 - weather.Cloud;

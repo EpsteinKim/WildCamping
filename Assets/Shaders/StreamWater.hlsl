@@ -43,22 +43,40 @@ void Fishes(inout float3 bed, float dim, float2 seen)
 }
 #endif
 
-// Slope of the rings of rising fish: a packet of short ripples behind a front that spreads and dies, as the lake's decal.
+// Slope of the rings of rising fish, as a trout's take shows on running water: the water bulges over its nose for a moment, then two or three
+// thin rings run out one inside the other, the outer one lowest, each a few fine waves behind its front (as Rings.hlsl draws the lake's:
+// capillary waves of some centimetres, the older the longer), broken by the riffle and gone in some two seconds. One fat 20 cm ripple was
+// drawn here before, a rubber hoop growing on the water (Logs/tackle-edit/02-rods-brooktake). Never finer than about three pixels a wave far off.
 float3 RiseRings(float3 p)
 {
     float2 slope = 0;
-    // Metres a pixel covers here. Far off, low over the water, a pixel spans more than one of the 20 cm ripples and they would flicker into nothing:
-    // there the ripples are drawn longer and the packet wider, never finer than about three pixels a wave, so the ring still shows as a ring.
-    float footprint = max(length(fwidth(p.xz)), 1e-4), wave = min(31, 2.1 / footprint), wide = max(0.15, footprint * 1.3);
+    float footprint = max(length(fwidth(p.xz)), 1e-4), most = 2.1 / footprint;
     [unroll] for (int i = 0; i < 8; i++)
     {
         float4 r = _RiseRings[i];
         UNITY_BRANCH if (r.z >= 0)
         {
-            float life = 1.1 + r.w * 1.1, t = saturate(r.z / life), front = lerp(0.25, r.w, 1 - (1 - t) * (1 - t));
+            float life = 1.1 + r.w * 1.1, t = saturate(r.z / life);
             float2 d = p.xz - r.xy;
-            float away = length(d), behind = front - away, packet = exp(-pow((behind - 0.13) / wide, 2));
-            slope += d / max(away, 0.02) * sin(behind * wave) * packet * _RiseForce[i] * (1 - t) * (1 - t) * smoothstep(0, 0.05, r.z) / (1 + 0.5 * front);
+            float away = length(d);
+            float2 outward = d / max(away, 0.02);
+            // The bulge over the nose, for the first fifth of a second.
+            float dome = exp(-away * away / 0.006) * saturate(1 - r.z / 0.2);
+            float2 one = -outward * (away / 0.003) * dome * 0.12;
+            // The riffle breaks each ring into arcs, another way for each fish.
+            float side = atan2(d.y, d.x), broken = saturate(0.55 + 0.6 * sin(side * 5 + i * 1.7) * sin(side * 3 - i * 2.3 + 1.1));
+            float rings = 0;
+            [unroll] for (int k = 0; k < 3; k++)
+            {
+                float late = k * 0.12, tk = saturate((r.z - late) / life);
+                float front = lerp(0.04, r.w * (1 - 0.22 * k), 1 - (1 - tk) * (1 - tk));
+                float wave = min(lerp(150, 95, tk), most), x = (away - front) * wave;
+                float packet = exp(-x * x * (x > 0 ? 0.3 : 0.012));
+                rings += sin(x) * packet * (k == 0 ? 0.55 : k == 1 ? 0.85 : 1) * smoothstep(late, late + 0.05, r.z); // the outer ring lowest
+            }
+            // As steep as the one fat ripple was at its front, or from the bank at 9 m it was not seen at all (05-rods-brooktake).
+            one += outward * rings * (0.35 + 0.65 * broken) * (1 - t) * (1 - t) * smoothstep(0, 0.05, r.z) * 1.8 / (1 + 0.5 * away);
+            slope += one * _RiseForce[i];
         }
     }
     return float3(slope.x, 0, slope.y);

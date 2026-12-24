@@ -33,6 +33,10 @@ public static class TackleBuilder
         // It broke, nobody sawed it: both ends are the crumbled end of a scanned trunk (Tools/make_rotten.py).
         Forest.Rock("rotten", "dead_tree_trunk");
         forage.wood = Scaled("Assets/World/rotten_look.prefab", "wood", 0.42f);
+        // Torn open on one side; the pale heartwood is the firewood's.
+        var heart = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/camp_split.mat") ?? throw new System.IO.FileNotFoundException("camp_split.mat");
+        foreach (var r in forage.wood.GetComponentsInChildren<Renderer>()) r.sharedMaterials = new[] { r.sharedMaterials[0], heart };
+        EditorUtility.SetDirty(forage.wood);
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         if (!player.GetComponent<Tying>()) player.AddComponent<Tying>();

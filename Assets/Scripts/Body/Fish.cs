@@ -160,7 +160,7 @@ public class Fish : MonoBehaviour
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
     /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
-    /// `gleam`: how much brighter than its paint the body is just now, a flank turned to the light; the fins never are. Above about half it burns out to a white cut-out.
+    /// `gleam`: how much brighter than its paint the body is just now, a flank turned to the light, or below 0 darker; the fins are never brighter. Above about half it burns out to a white cut-out.
     public void Veil(float hidden, float brown, float bottom = 9, float gleam = 0)
     {
         veil = hidden;
@@ -168,7 +168,7 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? 1 : 1 + gleam) * bears); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
+        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? Mathf.Min(1, 1 + gleam) : 1 + gleam) * bears); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
     }
     /// How much of the light of sun and fire it keeps in the hands (Bounce).
     public float Bears
@@ -178,6 +178,8 @@ public class Fish : MonoBehaviour
             if (value == bears) return;
             bears = value;
             shownVeil = -1;
+            Own();
+            for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].SetFloat("_TransmissionMask", through[i] * value * value); // the fire through a fin besides the fire on it: they shone like lamps
             Veil(veil, shownBrown, bottom, shownGleam);
         }
     }
@@ -195,6 +197,7 @@ public class Fish : MonoBehaviour
         skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
         smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
+        through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
         thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
@@ -245,7 +248,7 @@ public class Fish : MonoBehaviour
     Material[] skins;
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
-    float[] smooth, coat;
+    float[] smooth, coat, through;
     float dry, shownDry = -1;
 
     /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.
@@ -329,11 +332,11 @@ public class Fish : MonoBehaviour
         strength *= Mathf.Lerp(1, 0.2f + 0.8f * burst, gait.glide * Mathf.Clamp01(1 - fight * 3));
         // A fighting fish also shakes its whole body, in bursts (shake, above).
         Shaking = Mathf.Abs(shake) * (gait.spin > 0 || gait.rolls > 0 ? 0 : 1); // trout and their kin shake their heads; the others spin or roll instead
-        float lift = Mathf.Sin(2 * Mathf.PI * slapping), slap = -side * (lift < 0 ? 24 : 11) * lift; // up out of the water first, then down on it: the water stops it there, as far down as up it curled like a shrimp
+        float lift = Mathf.Sin(2 * Mathf.PI * slapping), slap = -side * (lift < 0 ? 18 : 8) * lift, calm = 1 - 0.5f * Led; // up out of the water first, then down on it, where the water stops it. The tail third alone: a spent fish lies nearly straight, bent all along it was a boiled shrimp
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f - Rounded + slap * t;
+            aim[k] = calm * (Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f) - Rounded + slap * Mathf.InverseLerp(0.6f, 1, t);
         }
         slapping = Mathf.Max(0, slapping - dt / 0.45f);
         rowing = Mathf.Clamp01(1.4f - lengths * 0.5f) * (1 - 0.6f * fight);

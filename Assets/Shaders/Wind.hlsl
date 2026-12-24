@@ -146,6 +146,24 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
 #elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_ALPHATEST_ON)
 // Bark. The sky's light is left as it is: a factor 2 was once set by pictures that lacked that light, and by moonlight trunks stood white.
+// What tells one spruce from the next: purple brown or greyish green, paler or darker; crusts of lichen towards the weather, needles and earth on the foot. All of one grey, they stood under clouds like posts of cement.
+void Spruce(FragInputs input, float3 positionRWS, float3 up, inout SurfaceData surfaceData, inout BuiltinData builtinData)
+{
+    float3 was = max(surfaceData.baseColor, 0.002);
+    if (input.texCoord0.y < -10) surfaceData.baseColor = Luminance(was) * float3(0.62, 0.52, 0.43); // the broken stubs (make_wood.py)
+    else
+    {
+        float2 at = GetAbsolutePositionWS(positionRWS - up).xz, own = abs(frac(float2(dot(at, float2(0.37, 0.61)), dot(at, float2(0.53, -0.29)))) * 2 - 1);
+        surfaceData.baseColor *= lerp(float3(0.84, 0.64, 0.54), float3(0.80, 0.80, 0.68), own.x) * lerp(0.75, 1.15, own.y);
+        // The bark's own picture, blurred and drawn out, makes the edges of the crusts.
+        float blots = Luminance(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy * float2(1, 1.3) + own, 4).rgb) / 0.057 - 1;
+        float weather = dot(normalize(up.xz + 0.0001), float2(-0.7, 0.7));
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.082, 0.095, 0.058) * clamp(Luminance(was) / 0.057, 0.4, 1.4), 0.6 * smoothstep(0.55, 1.05, 0.12 + 0.38 * weather + 0.2 * own.y + 2 * blots));
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.040, 0.026, 0.016) * clamp(Luminance(was) / 0.057, 0.3, 1.8), 0.8 * smoothstep(0.45, 0.05, up.y + 0.8 * blots));
+    }
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
+}
+
 void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
@@ -157,13 +175,14 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         // The scales stand out more towards the foot, where they are oldest and lift at the rim.
         float old = saturate(1.1 - up.y / 1.8);
         surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.4 * old));
-        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old) * (1 - 0.5 * Wet(GetAbsolutePositionWS(posInput.positionWS))); // soaked bark is half as bright: dry, trunks stood in the rain like posts of cement
+        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old) * (1 - 0.62 * Wet(GetAbsolutePositionWS(posInput.positionWS))); // soaked bark is not half as bright: dry, trunks stood in the rain like posts of cement
         surfaceData.baseColor *= gaps;
         builtinData.bakeDiffuseLighting *= gaps;
+        if (_Thickness > 0.99) Spruce(input, posInput.positionWS, up, surfaceData, builtinData);
         float side = atan2(up.z, up.x), climbs = 0.3 + 0.16 * sin(side * 2 + up.y * 3) + 0.1 * sin(side * 5 + 2);
         float moss = saturate((climbs - up.y) * 4) * saturate(1.3 - 6 * Luminance(surfaceData.baseColor));
         float3 was = max(surfaceData.baseColor, 0.02);
-        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011) * (_Thickness > 0.99 ? clamp(30 * Luminance(was), 0.4, 1.4) : 1), moss * (_Thickness > 0.99 ? 0.4 : 0.85)); // on a spruce the scales show through
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the bare bark with the sky
     }
     else

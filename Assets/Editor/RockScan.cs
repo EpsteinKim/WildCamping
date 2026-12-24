@@ -414,8 +414,9 @@ public static class RockScan
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var cam = Camera.main;
         foreach (var r in cam.transform.root.GetComponentsInChildren<Renderer>()) r.enabled = false;
-        var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var shot = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        int across = File.ReadLines("Logs/rocks/views.txt").Contains("1440p") ? 2560 : 1280, down = across * 9 / 16; // a line of its own: as large as the game is played; at half that, torn water ran together into combed stripes
+        var target = new RenderTexture(across, down, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var shot = new Texture2D(across, down, TextureFormat.RGB24, false);
         string folder = "Logs/rocks/views"; Directory.CreateDirectory(folder);
         cam.targetTexture = target;
         int frames = 24;
@@ -442,7 +443,7 @@ public static class RockScan
         }
         var fire = Object.FindAnyObjectByType<Campfire>();
         fire.Begin();
-        foreach (var line in File.ReadAllLines("Logs/rocks/views.txt"))
+        foreach (var line in File.ReadAllLines("Logs/rocks/views.txt").Where(l => l != "1440p"))
         {
             var w = line.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
             float N(string n) => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture);
@@ -534,7 +535,7 @@ public static class RockScan
             {
                 if (i > 0) Draw(6);
                 RenderTexture.active = target;
-                shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); shot.Apply();
+                shot.ReadPixels(new Rect(0, 0, across, down), 0, 0); shot.Apply();
                 File.WriteAllBytes($"{folder}/{w[0]}{(i > 0 ? i : "")}.jpg", shot.EncodeToJPG(90));
                 RenderTexture.active = null;
             }

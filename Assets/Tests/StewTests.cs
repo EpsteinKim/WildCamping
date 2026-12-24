@@ -25,6 +25,21 @@ public class StewTests
     }
 
     [Test]
+    public void AHalfRoastedFishGoesOnInThePot()
+    {
+        StewSim After(float was)
+        {
+            var pot = new StewSim();
+            pot.Fill();
+            Assert.That(pot.Add(Food.Fish, "", was));
+            pot.Tick(40, Fire().HeatAt(Vector3.up * 0.45f, Vector3.down));
+            return pot;
+        }
+        float raw = After(0).pieces[0].cooked, half = After(0.6f).pieces[0].cooked;
+        Assert.That(half, Is.GreaterThan(raw + 0.5f), $"raw {raw:0.00}, from half roasted {half:0.00}");
+    }
+
+    [Test]
     public void TheStewTastesOfTheFishInIt()
     {
         StewSim With(float seconds, params (Food food, string kind)[] what)

@@ -98,6 +98,7 @@ public partial class Angler
     /// On the hook of the float; None when it is bare, which fishes as it always did.
     public Food Bait { get; private set; } = None;
     public const Food None = (Food)(-1);
+    public bool Thrown => thrown;
     /// The float hangs at the tip of the rod and the hook can be taken in the hand.
     public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
     /// A fish is on the hook or has the bait in its mouth: with the rod put away for something else the fight would stand still.
@@ -278,8 +279,6 @@ public partial class Angler
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
     bool lies, tugged;
-    int castFault;  // the forward cast just made: 1 let go too early, 2 too late, said when it is over
-    float ripeFor;  // seconds the line has lain straight behind in this back cast
     CharacterController self;
 
     void MakeTackle()
@@ -1020,15 +1019,7 @@ public partial class Angler
             if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 오른쪽 버튼으로 조금 감아 들인 뒤 던지세요");
             Threw?.Invoke(0.35f); lies = landed = drifted = false; hauled = 0; Strips = 0;
         }
-        // Let go before the line lay straight behind (no tug was felt), or a second after it, when it has dropped: said once the cast is over.
-        if (!back && cast.Back) { castFault = !tugged ? 1 : ripeFor > 1 ? 2 : 0; Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
-        ripeFor = tugged && back ? ripeFor + dt : 0;
-        if (castFault != 0 && !cast.Casting)
-        {
-            if (castFault == 1) Hint.Once("fly early", "너무 일찍 던졌습니다. 줄이 뒤에서 다 펴질 때까지 한 박자 기다리세요");
-            else Hint.Once("fly late", "너무 늦었습니다. 줄이 뒤로 떨어지기 전에 던지세요");
-            castFault = 0;
-        }
+        if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; } // why it fell in a heap: Guide.Flown
         if (hauled >= 0) hauled += dt;
         if (back && chase != null && chase.State != ChaseState.Taken) Lose();
 
@@ -1170,7 +1161,6 @@ public partial class Angler
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
-        if (down && Strips > 0 && cast.Length < FlyLine.Least + 0.8f) Hint.Once("fly short", "줄이 짧아 물고기가 오지 않는다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 줄을 늘리세요");
         lies = down;
         if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.

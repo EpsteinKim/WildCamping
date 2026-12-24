@@ -168,9 +168,28 @@ public class Rings : Creature
         o.decal.amplitude = height * Mathf.Min(1, o.age * 12) * (1 - t) * (1 - t * 0.5f);
     }
 
+    Vector3 stirredAt;
+    float stirred;
+    bool sleeve;
+
+    /// Small rings from hand and fish while they move in the water, by turns round the fish and round the sleeve.
+    void Stir(Angler who)
+    {
+        var at = who.Cradle;
+        float under = w.WaterAt(at) - at.y;
+        if (!who.Kneeling || !(under is > 0 and < 0.35f)) { stirredAt = at; return; }
+        stirred += Mathf.Min(Vector3.Distance(at, stirredAt), 0.05f);
+        stirredAt = at;
+        if (stirred < 0.035f) return;
+        stirred = 0;
+        if (sleeve = !sleeve) at = Vector3.Lerp(at, w.Feet, 0.45f);
+        Drop(at, 0.45f, 0.3f);
+    }
+
     public override void Tick(float dt)
     {
         Carry(dt);
+        if (w.Angler) Stir(w.Angler);
         foreach (var o in pool)
         {
             if (o.age > o.life) continue;

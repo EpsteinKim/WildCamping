@@ -15,17 +15,29 @@ water = water.replace(old, 'R -= preLightData.upDirection * min(0.0, 2.0 * RdotU
 old = '''        bsdfData.normalWS, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
         preLightData.disableIOR,'''
 assert water.count(old) == 1
-water = water.replace(old, old.replace('bsdfData.normalWS', 'bsdfData.normalWS * bends', 1))
-# But a hand's breadth down that is two millimetres, and the bed at one's knees lay there as if dry: near the eye it is shifted as if it lay 25 cm down.
+water = water.replace(old, old.replace('bsdfData.normalWS', 'bends', 1))
+# But a hand's breadth down that is two millimetres, and the bed at one's knees lay there as if dry: near the eye it is bent as if it lay 28 cm down. At 45 a fish in the hand was no longer a fish.
 old = 'ComputeWaterRefractionParams(positionWS, posInput.positionNDC, V,'
 assert water.count(old) == 1
-water = water.replace(old, '''float bends = 1;
+water = water.replace(old, '''float3 bends = bsdfData.normalWS;
     if (bsdfData.frontFace)
     {
         float under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
-        bends = 0.25 * max(1, 0.25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
+        bends *= 0.25 * max(1, 0.28 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
     }
     ''' + old)
+# HDRP takes all bending away where the water is nearer than a metre, most of all towards the edges of the picture, and one kneels nearer than that. Its function once more, without it: only the outermost tenth lies still, where there is nothing beyond to look up.
+tools = open(hdrp + 'Water/Shaders/WaterUtilities.hlsl').read()
+own = tools[tools.index('void ComputeWaterRefractionParams('):]
+own = own[:own.index('\n}\n') + 3]
+old = 'EdgeBlendingFactor(positionNDC, length(waterPosRWS))'
+assert own.count(old) == 1
+own = own.replace(old, 'EdgeBlendingFactor(positionNDC, 9)').replace('ComputeWaterRefractionParams(', 'BentLook(')
+assert water.count('    ComputeWaterRefractionParams(positionWS') == 1
+water = water.replace('    ComputeWaterRefractionParams(positionWS', '    BentLook(positionWS')
+line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/WaterUtilities.hlsl"\n'
+assert water.count(line) == 1
+water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
@@ -34,7 +46,11 @@ water = '#include "Assets/Shaders/LightNet.hlsl"\nfloat _Overcast; // see Day.cs
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
 assert water.count(old) == 1
-water = water.replace(old, old + '    directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);\n')
+# And a few hard sparks of the sun near by: the crests that would throw them are too small and steep for the ripples drawn, so each counts as two and a half times as steep.
+water = water.replace(old, old + '''    float3 tilt = normalize(bsdfData.normalWS * float3(2.5, 1, 2.5));
+    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
+    directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
+''')
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Water/Water.hlsl"'
 assert src.count(line) == 1
@@ -68,6 +84,8 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
     // And at those the water climbs a few millimetres: a thin line of the sky just under what stands out of it. Not at stems and lines, which are thinner than the three points looked at.
     UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)
     {
+        // The pale sky on the slopes that lean away, a little stronger than real: under closed cloud, without the net, water at one's knees has no other sign.
+        finalColor += 0.12 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.06, 0.3, dot(bsdfData.normalWS.xz, normalize(posInput.positionWS.xz)));
         int up = clamp((int)(3.5 / posInput.linearDepth), 1, 4);
         int2 above = int2(currentCoord) - int2(0, up), aside = int2(2 * up + 2, -up);
         float rim = LoadCameraDepth(above);

@@ -108,8 +108,9 @@ public static class WildlifeCheck
         foreach (var x in herd.deer) x.Fear = 0;
         var off = P(d) - (P(herd.deer[0]) + P(herd.deer[2])) / 2;
         foreach (var (field, value) in new[] { ("want", 1.2f), ("wait", 9f), ("heading", Mathf.Atan2(off.x, off.z) * Mathf.Rad2Deg) }) typeof(Deer).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(d, value);
+        foreach (var mate in herd.deer) if (mate != d) typeof(Deer).GetField("place", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(mate, w.OnGround(mate.Place - off.normalized * 8)); // it stops behind a mate, and the strip showed it turning on the spot
         Run(3);
-        for (int i = 0; i < 8; i++) { Run(0.95f / 8); var q = Lit(d.Body.transform); Look(P(d) + q * 4, P(d) + Vector3.down * 0.15f, 32); Shot($"walk-{i:00}", 4); }
+        for (int i = 0; i < 8; i++) { Run(0.95f / 8); if (d.Speed < 0.5f) Debug.LogWarning("the deer does not walk"); var q = Lit(d.Body.transform); Look(P(d) + q * 4, P(d) + Vector3.down * 0.15f, 32); Shot($"walk-{i:00}", 4); }
         d.Fear = 1.5f; Run(1.8f);
         float stride = 0.46f;
         for (int i = 0; i < 12; i++)

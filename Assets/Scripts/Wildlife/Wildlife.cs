@@ -46,6 +46,7 @@ public class Wildlife : MonoBehaviour
     public Plane[] View => view;
     Vector3 last;
     Angler angler;
+    public Angler Angler => angler;
     FishingSim sim;
     Light sun;
 

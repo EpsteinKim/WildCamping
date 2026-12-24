@@ -298,3 +298,5 @@ What did not:
 - One atlas for all names: every board carries the uv of the first name and is shifted by whole cells. Two boards share no picture, all signs one material.
 - A sign that points exactly along its path stands edge-on to whoever comes: turn it to at least 60 degrees from the line of sight. The way is still plain.
 - Bolts need their own patch of rust in the atlas; with the wood on them they were wooden beads.
+- Old boards are lines, not blotches: hard rings that run the whole length, 20 % paler, raised in the normal map, and letters that fade along them. With stains and flecks alone they were concrete.
+- A broken log reads as one thing only in one line: the piece that came off lies a hand from the end it left, as thick, its axis within 6 degrees. Beside the trunk it was a slab.

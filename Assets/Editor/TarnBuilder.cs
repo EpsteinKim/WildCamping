@@ -162,34 +162,49 @@ public static class TarnBuilder
         return rim.Count(p => Free(foot + turn * (p * size))) > rim.Length * (steps.Min(q => (q - foot).magnitude) < 30 ? 0.3f : 0.5f) - rim.Length * spare;
     }
 
-    /// The flank along the ridge from 361 m to 391 m, by numbers: which step of the path, how far from it the wall stands, how high, which face, how it is turned.
+    /// Where one stands and looks, by numbers: the end of the ridge above the bend at 240 m, seen from 204 m, and the flank along the ridge from 340 m to 391 m: which step of the path, how far from it the wall stands, how high (0: only the loose stone reaches as far), which face, how it is turned.
     /// Fifty degrees steep it was neither wall nor scree and looked like mud whatever was painted on it. In its place there is a wall, and against its foot what fell from it, as steep as loose stone lies.
-    static readonly (int step, float off, float high, int like, float turn)[] Flank = { (191, 14.5f, 15, 6, 6), (194, 11, 16, 4, -5), (198, 9.5f, 17, 9, 4), (202, 9.8f, 18, 1, -6), (206, 9.5f, 16, 7, 5) };
+    static readonly (int step, float off, float high, int like, float turn)[][] Flanks =
+    {
+        new[] { (129, 14.5f, 8.5f, 2, 8f), (131, 16.5f, 12.5f, 3, -4f), (133, 15.5f, 5.5f, 9, 10f) },
+        new[] { (180, 18.5f, 0f, 0, 0f), (185, 18, 0, 0, 0), (188, 15, 0, 0, 0), (191, 14.5f, 15, 6, 6), (194, 11, 16, 4, -5), (198, 9.5f, 17, 9, 4), (202, 9.8f, 18, 1, -6), (206, 9.5f, 16, 7, 5) },
+    };
     const float Lies = 0.62f; // 32 degrees
 
-    static IEnumerable<TarnRock.Slab> Wall(Vector3[] steps) => Flank.Select(f =>
+    static IEnumerable<TarnRock.Slab> Wall(Vector3[] steps) => Flanks.SelectMany(f => f).Where(f => f.high > 0).Select(f =>
     {
         var into = Vector3.Cross(Vector3.up, Vector3.Scale(steps[f.step + 2] - steps[f.step - 2], new Vector3(1, 0, 1)).normalized);
         var like = WallBuilder.Pitches[f.like];
         return new TarnRock.Slab { like = like, size = f.high / like.high, foot = steps[f.step] + into * f.off + Vector3.up * ((f.off - Half) * Lies - 0.6f), into = Quaternion.Euler(0, f.turn, 0) * into };
     });
 
-    /// The loose stone before it. It fills the ditch there too; where the wall has not begun it only takes the edge off the bank.
+    /// Round the first of them nothing is left to chance: the dice had put a box with two lids of snow there, and a boulder on its edge.
+    static bool Fixed(Vector3[] steps, Vector2 p) => Flanks[0].Any(f => (steps[f.step] + Vector3.Cross(Vector3.up, Vector3.Scale(steps[f.step + 2] - steps[f.step - 2], new Vector3(1, 0, 1)).normalized) * f.off - new Vector3(p.x, steps[f.step].y, p.y)).sqrMagnitude < 13 * 13);
+
+    /// The loose stone before them. It fills the ditch there too; where the wall has not begun it runs out in a cone, and takes the edge off the bank.
     static float Scree(Vector3[] steps, Vector2 p, float y)
     {
-        int near = 0;
-        float least = float.MaxValue;
-        for (int k = Flank[0].step - 5; k <= Flank[^1].step + 2; k++) { float d = (new Vector2(steps[k].x, steps[k].z) - p).sqrMagnitude; if (d < least) (least, near) = (d, k); }
-        if (least > 18 * 18) return y;
-        Vector2 at = new(steps[near].x, steps[near].z), along = (new Vector2(steps[near + 1].x, steps[near + 1].z) - new Vector2(steps[near - 1].x, steps[near - 1].z)).normalized, off = p - at;
-        float past = Vector2.Dot(off, along), right = Vector2.Dot(off, new Vector2(along.y, -along.x)), k_ = near + past / 2; // steps of about two metres
-        if (right < Half) return y;
-        int b = Mathf.Clamp(System.Array.FindIndex(Flank, f => f.step > k_), 1, Flank.Length - 1);
-        if (k_ >= Flank[^1].step) b = Flank.Length - 1;
-        float wall = Mathf.Lerp(Flank[b - 1].off, Flank[b].off, Mathf.InverseLerp(Flank[b - 1].step, Flank[b].step, k_));
-        float lies = Mathf.Lerp(steps[near].y, steps[near + (past > 0 ? 1 : -1)].y, Mathf.Abs(past) / 2) + (right - Half) * Lies + (Noise(p, 6, 47) - 0.45f) * 1.8f * Soft(Half, wall, right); // in cones
-        float share = Soft(Flank[0].step - 5, Flank[0].step - 2, k_) * Soft(Flank[^1].step + 2, Flank[^1].step, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + 1.2f, wall + 0.3f, right);
-        return Mathf.Lerp(y, Mathf.Lerp(Mathf.Min(y, lies), lies, Soft(Flank[0].step, Flank[0].step + 3, k_)), share);
+        foreach (var flank in Flanks)
+        {
+            int near = 0, first = flank[0].step, last = flank[^1].step;
+            float least = float.MaxValue;
+            for (int k = first - 5; k <= last + 2; k++) { float d = (new Vector2(steps[k].x, steps[k].z) - p).sqrMagnitude; if (d < least) (least, near) = (d, k); }
+            if (least > 20 * 20) continue;
+            Vector2 At(int k) => new(steps[k].x, steps[k].z);
+            Vector2 Along(int k) => (At(k + 1) - At(k - 1)).normalized;
+            Vector2 along = Along(near), off = p - At(near);
+            float past = Vector2.Dot(off, along), right = Vector2.Dot(off, new Vector2(along.y, -along.x)), k_ = near + past / 2; // steps of about two metres
+            if (right < Half) continue;
+            int b = Mathf.Clamp(System.Array.FindIndex(flank, f => f.step > k_), 1, flank.Length - 1);
+            if (k_ >= last) b = flank.Length - 1;
+            float wall = Mathf.Lerp(flank[b - 1].off, flank[b].off, Mathf.InverseLerp(flank[b - 1].step, flank[b].step, k_));
+            float lies = Mathf.Lerp(steps[near].y, steps[near + (past > 0 ? 1 : -1)].y, Mathf.Abs(past) / 2) + (right - Half) * Lies + (Noise(p, 6, 47) - 0.45f) * 1.8f * Soft(Half, wall, right); // in cones
+            float cone = lies - Lies * Mathf.Max(0, Vector2.Dot(At(first) - p, Along(first)), Vector2.Dot(p - At(last), Along(last)));
+            float laid = Mathf.Max(Mathf.Min(y, lies), Mathf.Lerp(cone, y, Soft(3, 7, cone - y))); // into the abyss beside the ridge nothing is heaped
+            float share = Soft(first - 5, first - 2, k_) * Soft(last + 2, last, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + 1.2f, wall + 0.3f, right);
+            y = Mathf.Lerp(y, laid, share);
+        }
+        return y;
     }
 
     static List<TarnRock.Slab> Cut(Vector3[] steps)
@@ -288,7 +303,7 @@ public static class TarnBuilder
             int i = (int)x, j = (int)z;
             return TarnRock.Up(Mathf.Lerp(Mathf.Lerp(cut[j, i], cut[j, i + 1], x - i), Mathf.Lerp(cut[j + 1, i], cut[j + 1, i + 1], x - i), z - j));
         }
-        bool Taken(Vector2 p) => Tarn.Out(p) < 3 || Tongue(p) > 0.3f || (p - Camp).magnitude < 7 || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f)
+        bool Taken(Vector2 p) => Tarn.Out(p) < 3 || Fixed(steps, p) || Tongue(p) > 0.3f || (p - Camp).magnitude < 7 || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f)
             || slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * 0.4f && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth; });
         var beside = TarnRock.Beside(steps, Half, Ground, Taken);
         TarnRock.Dip(beside);
@@ -297,7 +312,7 @@ public static class TarnBuilder
         var patches = new List<TarnRock.Slab>();
         int hung = 0, heaped = 0, blades = 0;
         Settle(); // first the great ones, or a patch is fitted to ground that goes with one of them
-        patches = TarnRock.Patches(Ground, Kept, steps, slabs.Concat(beside).ToList(), 270);
+        patches = TarnRock.Patches(Ground, p => Kept(p) || Fixed(steps, p), steps, slabs.Concat(beside).ToList(), 270);
         TarnRock.Dip(patches);
         over += patches.RemoveAll(Reaches);
         Settle();
@@ -540,7 +555,7 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.6f, 0.58f, 0.54f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
+    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.59f, 0.555f, 0.51f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)
@@ -562,7 +577,9 @@ public static class TarnBuilder
     {
         var ledges = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < Land.North.x - 60).ToArray();
         bool Ledge(Vector2 p, float room) => ledges.Any(s => (p - Vector2.Lerp(s.a, s.b, Mathf.Clamp01(Vector2.Dot(p - s.a, s.b - s.a) / Mathf.Max(0.01f, (s.b - s.a).sqrMagnitude)))).magnitude < 2 + room);
-        bool Open(Vector2 p, float room) => (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
+        // On the brink of a drop, half of it over nothing, a large one hung there as if glued on: the ground under it may not bend away.
+        bool Brink(Vector2 p, float size) => size > 0.5f && Enumerable.Range(0, 4).Any(i => { var d = new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (1.2f * size); return Y(p.x, p.y) - (Y(p.x + d.x, p.y + d.y) + Y(p.x - d.x, p.y - d.y)) / 2 > 0.35f * size; });
+        bool Open(Vector2 p, float room) => !Brink(p, room) && (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
         bool Beach(Vector2 p) => Vector2.Dot((p - Tarn.Centre).normalized, ToCamp) > 0.86f;
         // Blocks from the headwall crowd the mountain's side; small ones line the rest. The gravel by the camp stays free for feet and float.
         int put = 0;
@@ -619,7 +636,8 @@ public static class TarnBuilder
                 var q = s.foot + s.Right * R(-0.5f, 0.5f) * s.Wide + s.into * (k == 3 ? s.Depth + R(1.5f, 4) : R(-5, -0.8f));
                 var p = new Vector2(q.x, q.z);
                 float size = 0.35f + Mathf.Pow(R(0, 1), 2.5f) * 2.4f;
-                if (!Open(p, size) || Tongue(p) > 0.3f || Steep(p) > 46) continue;
+                if (Fixed(steps, p)) size = Mathf.Min(size, 0.25f * Vector3.Dot(s.foot - q, s.into)); // the large ones rolled furthest; k = 3 lies above the wall: none
+                if (!Open(p, size) || Tongue(p) > 0.3f || Steep(p) > 46 || size <= 0) continue;
                 Stone(root, p, size, 0.25f);
                 fallen++;
             }
@@ -635,7 +653,7 @@ public static class TarnBuilder
         var outcrops = WallBuilder.Outcrops(root, spots, q =>
         {
             var p = new Vector2(q.x, q.z);
-            return Tarn.Out(p) > 2 && Tongue(p) < 0.3f && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 1.2f || Mathf.Abs(s.y + 1 - q.y) > 5) && (p - Camp).magnitude > 8 && slabs.All(s => Off(q, s));
+            return Tarn.Out(p) > 2 && Tongue(p) < 0.3f && !Fixed(steps, p) && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 1.2f || Mathf.Abs(s.y + 1 - q.y) > 5) && (p - Camp).magnitude > 8 && slabs.All(s => Off(q, s));
         }).ToLookup(Astray);
         foreach (var o in outcrops[true]) Object.DestroyImmediate(o.GetComponentInParent<LODGroup>().gameObject);
         rocks.AddRange(outcrops[false]);
@@ -729,7 +747,7 @@ public static class TarnBuilder
             if (Rests(at + side) != Rests(at - side)) at += Rests(at + side) ? side : -side;
             if (Physics.Raycast(at + Vector3.up * size, Vector3.down, out var rest, 2 * size, ~0, QueryTriggerInteraction.Ignore)) at = rest.point;
             if (!Rests(at) || !Rests(at + side) || !Rests(at - side) || !Rests(at + way * (0.6f * size))) continue;
-            if (put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
+            if (Fixed(steps, new Vector2(at.x, at.z)) || put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
             var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
             stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.15f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));
             stone.transform.localScale = new Vector3(1, R(0.9f, 1.6f), 1) * size;

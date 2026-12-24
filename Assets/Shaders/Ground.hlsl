@@ -102,7 +102,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (min(w[0], w[3]) > 0.01 && p.y > 20 && away < 600) // and the last stones of a fan lie singly in the turf
     {
         float both = w[0] + w[3], share = w[3] / both, fringe = Spots(p.xz, 0.9, pixel) * 0.4 + Spots(p.zx, 2.7, pixel) * 0.35 + Spots(p.xz + 11, 7.5, pixel) * 0.25;
-        share = saturate((share - 0.5 + (fringe - 0.5) * 2.4 * saturate(min(share, 1 - share) * 5)) * 3 + 0.5);
+        share = saturate((share - 0.5 + (fringe - 0.5) * 3.4 * saturate(min(share, 1 - share) * 8)) * 3 + 0.5);
         w[3] = both * share; w[0] = both - w[3];
     }
     float2 shape = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).rg;

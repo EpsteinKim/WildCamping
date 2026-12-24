@@ -22,14 +22,17 @@ def end(base, skin, dot, name):
         for x in range(512):
             u, v = (x + 0.5) / 512 - 0.5, (y + 0.5) / 512 - 0.5
             r = math.hypot(u, v) / 0.455
-            if r > 1: continue
+            # The whole square is flesh: the cut's outline does not fill the UV circle exactly, and the grey left round it showed as a hole.
             c = d[x, y]
             # The flesh's own grain around the chosen colour, the rim darker where the skin is, the spine pale just above the middle.
             # Only its lightness, at half strength: as colour it glittered green and yellow.
             l = (sum(c) / max(1, sum(mean))) - 1
             f = [base[i] * (1 + 0.5 * l) for i in range(3)]
-            rim = max(0.0, (r - 0.9) / 0.1)
+            rim = 0.0  # the skin's own mesh and its bevel make the rim
             bone = max(0.0, 1 - math.hypot(u, v + 0.06) / 0.045)
+            # Gutted: the belly's hollow, a dark wet hollow low in the cut (the cut's v runs from the belly, low in the picture, to the back).
+            hollow = 0.55 * max(0.0, 1 - math.hypot(u / 0.16, (v - 0.36) / 0.11)) ** 0.6
+            f = [f[i] * (1 - 0.6 * hollow) + 30 * hollow * (i == 0) for i in range(3)]
             p[x, y] = tuple(int(max(0, min(255, f[i] * (1 - rim) + skin[i] * rim + (dot[i] - f[i]) * bone))) for i in range(3))
     im.save(os.path.join(out, name), quality=92)
 end((214, 112, 78), (70, 78, 74), (232, 222, 205), 'chunk_end_raw.jpg')          # a trout's orange-pink, glassy

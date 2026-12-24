@@ -23,7 +23,7 @@ public static class FoodBuilder
         (stone.cutRaw, stone.cutCooked, stone.whiteCutRaw, stone.whiteCutCooked) = (Picture("chunk_end_raw"), Picture("chunk_end_cooked"), Picture("chunk_end_white_raw"), Picture("chunk_end_white_cooked")); // from a photograph (Tools/make_chunk_ends.py)
         stone.cut = CampBuilder.Asset("stone_cut", "HDRP/Lit");
         stone.cut.SetTexture("_BaseColorMap", stone.cutRaw);
-        stone.cut.SetFloat("_Smoothness", 0.55f); // wet flesh
+        stone.cut.SetFloat("_Smoothness", 0.35f); // wet but not a mirror: at 0.55 the cut reflected the grey sky and read as a hole // wet flesh
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
         stone.slice = Skin("slice", cap, 0.3f);

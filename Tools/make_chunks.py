@@ -16,8 +16,14 @@ def body(kind, lod=1):
     me = o.data.copy(); me.transform(o.matrix_world)
     return me
 
-def piece(kind, me, start, length, real, name):
+def piece(kind, me, start, length, real, name, fins=True):
     bm = bmesh.new(); bm.from_mesh(me)
+    if not fins:
+        # Without its fins: cut across, their stubs stood out as flat paper triangles; the holes where they sat are closed.
+        fin = [i for i, m in enumerate(me.materials) if m and 'fin' in m.name]
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in fin], context='FACES')
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
     ys = [v.co.y for v in bm.verts]; lo, hi = min(ys), max(ys); full = hi - lo
     # Which end is the head: the tail is narrow (the fin is thin).
     near = lambda f: max((abs(v.co.x) for v in bm.verts if abs(v.co.y - (lo + f * full)) < 0.03 * full), default=0)
@@ -84,8 +90,8 @@ piece('crucian', crucian, 0.42, 0.18, 0.25, 'chunk_crucian_mid')
 # For the hot stone a fish too long for a row is cut across into two pieces with the skin on, 10 to 11 cm each at a 40 cm trout,
 # lying on their flank (HotStone): behind the head and the middle; the tail end goes with the guts.
 trout = body('trout', 0)
-piece('trout', trout, 0.22, 0.26, 0.40, 'chunk_trout_stone_front')
-piece('trout', trout, 0.48, 0.26, 0.40, 'chunk_trout_stone_back')
+piece('trout', trout, 0.22, 0.26, 0.40, 'chunk_trout_stone_front', fins=False)
+piece('trout', trout, 0.48, 0.26, 0.40, 'chunk_trout_stone_back', fins=False)
 crucian = body('crucian', 0)
-piece('crucian', crucian, 0.26, 0.30, 0.32, 'chunk_crucian_stone_front')
-piece('crucian', crucian, 0.56, 0.24, 0.32, 'chunk_crucian_stone_back')
+piece('crucian', crucian, 0.26, 0.30, 0.32, 'chunk_crucian_stone_front', fins=False)
+piece('crucian', crucian, 0.56, 0.24, 0.32, 'chunk_crucian_stone_back', fins=False)

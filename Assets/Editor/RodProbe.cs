@@ -1063,10 +1063,7 @@ public static partial class TackleCheck
                         var hangCell = cam.targetTexture;
                         int sw = hangCell.width, shh = hangCell.height;
                         var strip = new Texture2D(sw * 4, shh * 2, TextureFormat.RGB24, false);
-                        // From the side, 3 m off at the chest, on the rod's middle and the fish: the tip's bow is to be seen, not only counted.
-                        var by = new GameObject("side eye", typeof(Camera), typeof(UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData)).GetComponent<Camera>();
-                        by.CopyFrom(cam);
-                        by.targetTexture = hangCell; by.fieldOfView = 50;
+
                         // The light settled first, as EyeShot does it: drawn at once, the cells came out white.
                         BodyCheck.Render(cam, 4);
                         player.GetComponent<Bounce>().Refresh();
@@ -1076,10 +1073,8 @@ public static partial class TackleCheck
                         for (int k = 0; k < 8; k++)
                         {
                             for (int i = 0; i < 6; i++) { t += 1 / 60f; Step(); }
-                            var mid = Vector3.Lerp(angler.Rod.position, Of<Vector3>(angler, "tip"), 0.6f) * 0.5f + body.position * 0.5f;
-                            var across = Vector3.Cross(Vector3.up, player.transform.forward).normalized;
-                            by.transform.SetPositionAndRotation(mid + across * 3.2f, Quaternion.LookRotation(-across));
-                            BodyCheck.Render(by, 8);
+                            // From the eye: from the side the first-person arms hang in the air and the fish is not drawn for another camera.
+                            BodyCheck.Render(cam, 8);
                             RenderTexture.active = hangCell;
                             strip.ReadPixels(new Rect(0, 0, sw, shh), (k % 4) * sw, (1 - k / 4) * shh);
                             RenderTexture.active = null;

@@ -70,7 +70,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor *= lerp(1, 0.38, wet);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
     float rain = Wet(p); // by night it darkens little: black between pale grass, it was lost in the rain
-    Soak(rain, surfaceData.normalWS.y, lerp(0.3, 1, day), surfaceData.baseColor, surfaceData.perceptualSmoothness, lerp(0.5, 0.75, gravel));
+    Soak(rain, surfaceData.normalWS.y, lerp(0.3, 1, day), surfaceData.baseColor, surfaceData.perceptualSmoothness, lerp(0.5, 0.75, gravel * (1 - 0.8 * fill))); // trodden grit is rough: as smooth as the pebbles it was a pale band of mirrored sky
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     float matt = input.color.a * (1 - gravel) * (1 - wet) * (1 - rain) * ByDay(); // as the needles beside it, see groundMatt in Ground.hlsl: with its gloss it shone orange in the low sun, and they did not
     surfaceData.baseColor += float3(0.0146, 0.0127, 0.0108) * matt;

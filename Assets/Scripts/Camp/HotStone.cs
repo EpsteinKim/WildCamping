@@ -15,8 +15,9 @@ public class HotStone : Chore
     public ParticleSystem steam;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
-    /// A fish too long for a row is cut into two steaks 3 cm thick that lie flat on a cut face (Tools/make_steaks.py), from a 40 cm trout and a
-    /// 30 cm crucian; white-fleshed kinds take the crucian's. Per steak: whole, bitten once, bitten twice; the one from behind the head first.
+    /// Steaks, for the two pieces of a larger fish in a save from before 2026-12-25 (no new ones are cut: Room): 3 cm thick, lying flat on a cut
+    /// face (Tools/make_steaks.py), from a 40 cm trout and a 30 cm crucian; white-fleshed kinds take the crucian's. Per steak: whole, bitten once,
+    /// bitten twice; the one from behind the head first.
     public Mesh[] steaks, whiteSteaks;
     public Material steak, whiteSteak; // one picture each: the two sections and the skin of their walls (Tools/make_steak_faces.py)
     const float SteakFrom = 0.40f, WhiteSteakFrom = 0.30f; // the length of the fish they were cut from
@@ -56,6 +57,7 @@ public class HotStone : Chore
         public Mesh sagged;        // a whole fish's own copy, bent while it is held by the tail
         public Vector3[] straight, bent;
         public Vector3 droop;
+        public float flank;        // a whole fish's half thickness, without its fins
     }
 
     readonly Dictionary<Platter.Piece, Shown> shown = new();
@@ -137,17 +139,11 @@ public class HotStone : Chore
         return best;
     }
 
-    /// The next fish in the bag finds room: a small one whole, a larger one as two fillets.
-    bool Room
-    {
-        get
-        {
-            if (camper.FishInBag == 0) return false;
-            if (camper.NextFish.kg <= Platter.Whole) return On.Free(true) >= 0;
-            int one = On.Free(false);
-            return one >= 0 && Enumerable.Range(one + 1, Platter.Slots - one - 1).Any(s => On.At(s) == null);
-        }
-    }
+    /// The next fish in the bag finds room. Only a fish that lies on the stone whole goes on it: steaks cut from a longer one never looked like
+    /// fish in two rounds of judging (2026-12-25), so a longer one goes on the stick, and the stone says so (TooLong).
+    bool Room => camper.FishInBag > 0 && !TooBig && On.Free(true) >= 0;
+    bool TooBig => camper.FishInBag > 0 && camper.NextFish.kg > Platter.Whole;
+    const string TooLong = "이 물고기는 돌판에 다 눕지 않습니다. 모닥불을 보고 E로 꼬치에 꿰어 구우세요";
 
     public override bool Wants(CampSpot spot) => Busy || kneel > 0 || Laid && On.pieces.Count > 0 && Looked(out _);
 
@@ -156,7 +152,7 @@ public class HotStone : Chore
         if (act != Act.None || Is(spot, CampSpot.Kind.Pot) || !Looked(out var at)) return "";
         if (!Laid) return "E  돌판을 불가에 걸치기";
         var piece = Under(at);
-        string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
+        string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : TooBig && piece == null ? TooLong : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
         // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
         string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : piece.Sim.Line(piece.turned).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
         // A stone gone cool does not cook: the cook must know why, and that wood helps (the same words as at the fire).
@@ -174,13 +170,11 @@ public class HotStone : Chore
         else if (Room)
         {
             var (kg, kind) = camper.TakeFish(out var was);
-            bool whole = kg <= Platter.Whole;
-            // Half roasted on the stick and put down: a whole one goes on as it was, flank for flank; steaks cut from it start from the mean of both.
-            CookingSim.Side From(CookingSim.Side a, CookingSim.Side b) => was == null ? new() : new() { Temperature = (a.Temperature + b.Temperature) / 2, Wet = (a.Wet + b.Wet) / 2, Cooked = (a.Cooked + b.Cooked) / 2, Brown = (a.Brown + b.Brown) / 2 };
-            for (int i = 0; i < (whole ? 1 : 2); i++)
-                Add(new Platter.Piece { food = Food.Fish, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), kind = kind, whole = whole,
-                    left = whole ? From(was?.Left, was?.Left) : From(was?.Left, was?.Right), right = whole ? From(was?.Right, was?.Right) : From(was?.Left, was?.Right) });
+            // Half roasted on the stick and put down: it goes on as it was, flank for flank.
+            CookingSim.Side From(CookingSim.Side a) => a == null ? new() : new() { Temperature = a.Temperature, Wet = a.Wet, Cooked = a.Cooked, Brown = a.Brown };
+            Add(new Platter.Piece { food = Food.Fish, kg = kg, kind = kind, whole = true, left = From(was?.Left), right = From(was?.Right) });
         }
+        else if (TooBig) Hint.Say(TooLong);
     }
 
     /// Whether this would go onto the stone, for what is picked out of the pouch.
@@ -541,8 +535,8 @@ public class HotStone : Chore
             s.look = Camper.RoastFor(camper.roasts, piece.kind);
             // A steak: the two pieces of one fish are its two steaks, as large as the fish they were cut from.
             bool white = Species.Of(piece.kind) is { white: true } && whiteSteaks is { Length: > 0 };
-            var mesh = piece.whole ? s.look.shape : SteaksOf(piece)[piece.slot % 2 * 3];
-            var box = mesh.bounds;
+            var mesh = piece.whole ? Lying(s.look.shape, out s.flank) : SteaksOf(piece)[piece.slot % 2 * 3];
+            var box = piece.whole ? s.look.shape.bounds : mesh.bounds;
             s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.3f, 1 / 3f) * s.look.lengthAtKg / (white ? WhiteSteakFrom : SteakFrom); // a piece weighs 0.3 of its fish (Use)
             var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : white ? whiteSteak : steak);
             if (piece.whole)
@@ -558,7 +552,7 @@ public class HotStone : Chore
             // never turned alike.
             s.rest = piece.whole ? Quaternion.LookRotation(Vector3.left, Vector3.forward) : Quaternion.Euler(0, piece.slot % 2 == 0 ? -11 : 14, 0) * Quaternion.LookRotation(Vector3.forward, Vector3.right);
             s.eaten = new Vector4(0, 0, 0, -1); // on the stone: Heat.hlsl sears the side that touched it
-            s.high = box.extents.x * s.size;
+            s.high = (piece.whole ? s.flank : box.extents.x) * s.size;
             s.places = new[] { place + Vector3.up * s.high };
             (s.round, s.aside) = (piece.whole ? 0.02f : 0.015f, 0); // a whole one at the root of its tail, a steak at its back
             s.far = piece.whole ? box.extents.z * s.size - 0.17f * box.size.z * s.size : box.max.y * s.size - 0.012f;
@@ -588,6 +582,24 @@ public class HotStone : Chore
 
     Mesh[] SteaksOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteSteaks is { Length: > 0 } ? whiteSteaks : steaks;
 
+    /// A whole fish as it lies on its flank: its fins folded flat against the body (they stood out below it, through the stone, and held the body
+    /// up off it by their length: a bright triangle under the fish by night). One copy per kind of fish.
+    static readonly Dictionary<Mesh, (Mesh mesh, float half)> lying = new();
+    static Mesh Lying(Mesh shape, out float half)
+    {
+        if (lying.TryGetValue(shape, out var made)) { half = made.half; return made.mesh; }
+        var at = shape.vertices;
+        float mid = shape.bounds.center.x;
+        var off = at.Select(v => Mathf.Abs(v.x - mid)).OrderBy(x => x).ToArray();
+        half = off[(int)(off.Length * 0.85f)]; // the body; the fins are the outermost few
+        for (int i = 0; i < at.Length; i++) at[i].x = mid + Mathf.Clamp(at[i].x - mid, -half, half);
+        var mesh = Instantiate(shape);
+        mesh.SetVertices(at);
+        mesh.RecalculateBounds();
+        lying[shape] = (mesh, half);
+        return mesh;
+    }
+
     /// Held by the tail, a cooked fish is not a board: its head droops 4 degrees, towards the ground however the hand turns it. Heat.hlsl takes
     /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
     void Sag(Shown s, Renderer fish, bool held)
@@ -598,8 +610,9 @@ public class HotStone : Chore
         {
             if (!s.sagged)
             {
-                s.sagged = Instantiate(s.look.shape);
-                s.straight = s.look.shape.vertices;
+                var lying = fish.GetComponent<MeshFilter>().sharedMesh;
+                s.sagged = Instantiate(lying);
+                s.straight = lying.vertices;
                 s.bent = new Vector3[s.straight.Length];
                 fish.GetComponent<MeshFilter>().sharedMesh = s.sagged;
             }

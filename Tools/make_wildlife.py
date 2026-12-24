@@ -458,9 +458,9 @@ def raptor():
         a = math.cos(i / 8 * math.tau) * 34 + 6; b = math.cos((i / 8 - .06) * math.tau) * 38 + 6; c = math.cos((i / 8 - .14) * math.tau) * 46 + 6; pose(f'flap{i}', a, b, c, max(0, math.sin(i / 8 * math.tau)) * 7)
     pose('glide', 7, 7, 12); save('raptor_d.jpg', look[..., :3] * np.array([.95, .85, .74])); export('raptor', s, (9000, 1800))
 
-SITS = {'pelvis': -50, 'spine1': -52, 'spine2': -44, 'chest': -20, 'neck': -10, 'head': 0, 'nose': 0, 'tail': -8}
+SITS = {'pelvis': -46, 'spine1': -46, 'spine2': -36, 'chest': -12, 'neck': -10, 'head': 0, 'nose': 0, 'tail': -8}
 FEEDS = {'pelvis': -22, 'spine1': -8, 'spine2': 8, 'chest': 20, 'neck': 80, 'head': 74, 'nose': 74, 'tail': -20}   # the rump highest, the back falls to the shoulders, the mouth in the grass
-def seat(s, high=.115, lean=SITS, reach=.004, paw=(-.10, -.995)):
+def seat(s, high=.115, lean=SITS, reach=.004, paw=(-.62, -.78)):
     """A hare at rest: rump down on flat hind feet, fore legs straight under the chest. Turns about X, in the plane of y and z."""
     J = {n: np.array(j[0])[1:] for n, j in s.joints.items()}; spin = lambda a, v: np.array([v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)])
     at, a = {}, {n: math.radians(v) for n, v in lean.items()}; toes = lambda n: (lambda p: p[np.argmax(np.linalg.norm(p, axis=1))])(s.p[s.w[n] > .8][:, 1:] - J[n]); down = np.array(paw)
@@ -535,6 +535,12 @@ def hare():
     for q in 'LR':
         for upper, lower, a, b in (('arm', 'elbow', .10, .55), ('elbow', 'hand', .75, .12)):
             h, e = (np.array(s.joints[n + q][0]) for n in (upper, lower)); t = np.clip((s.p - h) @ (e - h) / ((e - h) @ (e - h)), 0, 1)[:, None]; s.p += s.w[upper + q][:, None] * (s.p - h - t * (e - h)) * (a + (b - a) * t) * (.6, 1, 1)
+    # Feet are broad and furred to the toes, the rabbit's drawn out ended in points; an ear is a leaf, narrow at the root and pointed.
+    def swell(names, by):
+        w = sum(s.w[n] for n in names); on = w > .8; root = np.array(s.joints[names[0]][0]); far = s.p[on][np.argmax(np.linalg.norm(s.p[on] - root, axis=1))] - root; t = (s.p - root) @ far / (far @ far)
+        line = np.stack([np.polyval(np.polyfit(t[on], s.p[on][:, k], 2), t) for k in range(3)], 1); off = s.p - line; off -= np.outer(off @ far / (far @ far), far); s.p += (w * by(np.clip(t, 0, 1)))[:, None] * off
+    for q in 'LR':
+        swell(['hand' + q], lambda t: .15 + .20 * ease(.2, .8, t)); swell(['hock' + q, 'paw' + q], lambda t: .30 * ease(0, .5, t)); swell(['ear' + q, 'earmid' + q], lambda t: .10 - .30 * ease(.3, 0, t) - .60 * ease(.62, 1, t))
     ob = s.mesh('fine'); m = ob.modifiers.new('fine', 'SUBSURF'); m.levels = 1; m.uv_smooth = 'PRESERVE_BOUNDARIES'; bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier='fine')
     fine = Skin(ob); fine.joints, fine.poses = s.joints, s.poses; s = fine
     # The coat: position, normal and the shares of ear, leg, foot and tail over the picture.
@@ -546,7 +552,7 @@ def hare():
     lie = np.array([0, 1, -.35]) * (1 - np.maximum(fore, hind))[:, None] + np.array([0, .15, -1]) * np.maximum(fore, hind)[:, None]; lie = lie * (1 - ears)[:, None] + np.array([0, .2, 1]) * ears[:, None]
     hair, tuft, patch = hairs(P, N, lie, .0008, .010, 1), hairs(P, N, lie, .0034, .013, 2, .6), noise(P / .035, 3)
     rgb = lambda *c: np.array(c) / 255; mix = lambda a, b, t: a + (b - a) * (t[:, None] if np.ndim(t) else t); eyes = np.array([.0, eye, 0])
-    low = ease(.15, -.65, N[:, 2] - .25 * (patch - .5)) * (1 - ears); H = np.array(s.joints['head'][0]); snout = ease(.055, .10, H[1] - y) * head
+    low = ease(-.25, -.8, N[:, 2] - .25 * (patch - .5)) * (1 - ears); H = np.array(s.joints['head'][0]); snout = ease(.055, .10, H[1] - y) * head
     band = mix(rgb(168, 142, 108), rgb(146, 131, 108), ease(-.1, .7, N[:, 2])); band = mix(band, rgb(150, 139, 121), ease(.0, .12, y) * .8); band = mix(band, rgb(178, 126, 82), ease(.0, -.09, y) * (1 - head) * ease(.75, .1, N[:, 2])); band = mix(band, rgb(176, 136, 96), np.maximum(fore, hind * .7)); band = mix(band, rgb(160, 136, 104), head)
     white = low * (1 - fore) * (1 - .5 * hind) * (1 - head * ease(H[2] - .022, H[2] - .002, z)); dark = mix(rgb(74, 58, 42), rgb(120, 86, 56), np.maximum(fore, hind) * .8)
     c = mix(dark, band, ease(-.05, .72, hair * .6 + tuft * .4))
@@ -563,10 +569,10 @@ def hare():
     picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5
     black = darkest(picture, hit); cream = coloured(picture, hit, (196, 176, 142))
     save('hare_d.jpg', picture); save('hare_n.jpg', bumped(bump, hit, 1.6))
-    s.poses += [('sit', seat(s), Vector()), ('feed', seat(s, .150, FEEDS, .035, (-.85, -.53)), Vector())]; s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
-    v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(92, 58, 24), rgb(136, 92, 40), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .46)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
-    s.eyes(eye, H[2] + .010, .0125, True, .68); down = (0, .15, -1)
-    export('hare', s, (5000, 1300), (3000, .022, .0042, lambda j: (0, down) if j[:3] in ('ear', 'nos') else (.3, down) if j[:-1] in ('elbow', 'hand', 'hock', 'paw') else (.35, (0, 1, -.35)) if j == 'head' else (.7, down) if j[:-1] in ('arm', 'knee') else (1, (0, 1, -.35)), 9, black, cream))
+    s.poses += [('sit', seat(s), Vector()), ('feed', seat(s, .150, FEEDS, -.028, (-.80, -.60)), Vector())]; s.poses = [(n, d, Vector((0, 0, -s.lowest(d) - .014))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
+    v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(150, 94, 34), rgb(198, 140, 62), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .42)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
+    s.eyes(eye, H[2] + .010, .0135, True, .66); down = (0, .15, -1)
+    export('hare', s, (5000, 1300), (3000, .022, .0042, lambda j: (0, down) if j[:3] in ('ear', 'nos', 'tai') else (.3, down) if j[:-1] in ('elbow', 'hand', 'hock', 'paw') else (.35, (0, 1, -.35)) if j == 'head' else (.7, down) if j[:-1] in ('arm', 'knee') else (1, (0, 1, -.35)), 9, black, cream))
 
 ANTLER = 28, 26, 0  # degrees back, outwards, about itself
 def deer():

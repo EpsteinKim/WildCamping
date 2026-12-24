@@ -397,7 +397,7 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
-    /// The ring where the throw would come down, let go as the corner says: before the tent at noon and by night, over the pool of the brook and past it. How long that is held, where it comes down. Tools/unity.sh WalkCheck.Ring "WALKED".
+    /// The ring where the throw would come down: at the mark before the tent, in the wood behind the brook, over its pool by night. Then the direction from the bank in which most far names stand together. Tools/unity.sh WalkCheck.Ring "WALKED".
     public static void Ring()
     {
         (W, H) = (2560, 1440);
@@ -412,21 +412,25 @@ public static partial class WalkCheck
             bool came = Until(() => { if (angler.Lands is { } at) said = at; return angler.Lands != null && there(said); }, 3);
             float held = clock - t;
             Shot(name);
-            var watch = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 100; i++) _ = angler.Lands;
-            Debug.Log($"WALK {name}: reckoned in {watch.Elapsed.TotalMilliseconds / 100:0.000} ms");
             angler.Hold = false; Play(3);
-            var down = angler.Sim.FloatPosition;
-            Debug.Log($"WALK {name}: {(came ? "let go" : "never there, let go")} after {held:0.0} s, the ring {Off(said, from):0.0} m off, down {Off(down, from):0.0} m off, {Off(down, to):0.0} m from what was aimed at, the water {WaterLevel.Still(said) - ground.SampleHeight(said) - ground.transform.position.y:0.0} m deep there");
+            Debug.Log($"WALK {name}: {(came ? "let go" : "never there, let go")} after {held:0.0} s, the ring {Off(said, from):0.0} m off, down {Off(angler.Sim.FloatPosition, from):0.0} m off, the water {WaterLevel.Still(said) - ground.SampleHeight(said) - ground.transform.position.y:0.0} m deep there");
             angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1);
         }
         Throw("n1-noon", bank, mark, at => Off(at, mark) < 1.5f);
-        Object.FindAnyObjectByType<Day>().Show(21); HDCamera.GetOrCreate(cam).Reset();
-        Throw("n2-night", bank, mark, at => Off(at, mark) < 1.5f);
         Object.FindAnyObjectByType<Day>().Show(9); HDCamera.GetOrCreate(cam).Reset();
         var (_, foot, pool) = Pool()[0];
         Stand(foot, pool); TakeRod(2); Play(4);
-        Throw("n3-pool", foot, pool, at => Off(at, pool) < 1);
-        Throw("n4-over", foot, pool, _ => false);
+        Throw("n2-wood", foot, pool, _ => false);
+        Object.FindAnyObjectByType<Day>().Show(21); HDCamera.GetOrCreate(cam).Reset();
+        Throw("n3-pool-night", foot, pool, at => Off(at, pool) < 1);
+        Object.FindAnyObjectByType<Day>().Show(12); HDCamera.GetOrCreate(cam).Reset();
+        var all = new[] { "개울", "폭포", "산속 온천", "잠긴 나무", "바람 고개", "거울 못", "대피소", "산정 호수", "북벽", "섬" };
+        foreach (var name in all) guide.Hear(name);
+        Stand(bank, mark); Play(30); // what has just been heard stands out at first
+        float Turn(string name) { var d = guide.Mark(name) is { } at ? at - bank : Vector3.zero; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
+        float most = Enumerable.Range(0, 72).Select(i => i * 5f).OrderByDescending(a => all.Count(n => Mathf.Abs(Mathf.DeltaAngle(Turn(n), a)) < 20)).First();
+        Debug.Log($"WALK names: {string.Join(", ", all.Where(n => Mathf.Abs(Mathf.DeltaAngle(Turn(n), most)) < 20).Select(n => $"{n} {Mathf.DeltaAngle(most, Turn(n)):0}"))}");
+        Stand(bank, bank + Quaternion.Euler(0, most, 0) * Vector3.forward * 100 + Vector3.up * 8); Play(1); Shot("n4-names");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 

@@ -423,11 +423,12 @@ public partial class Guide : MonoBehaviour
 
     Glow.Shape aim;
     /// Where the float or the lure comes down if the button is let go now: how far a longer press goes is seen, not learnt by casts over the brook into the wood.
-    /// It stays until it is down there. Not the fly's, whose line lays it.
+    /// It stays until it is down there. Not the fly's, whose line lays it. Paler than the ring one throws at; red and in pieces where there is no water, and seen through the wood it falls into.
     public void Aim()
     {
         if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
-        aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, Glow.Bright, 1.2f, -1, aim);
+        bool dry = WaterLevel.Still(at) - Height(at) < 0.05f;
+        aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.8f, 0.97f, 1), 1.2f, dry ? -2 : -1, aim);
     }
 
     /// What can be used, near by; everything useful while looking round.

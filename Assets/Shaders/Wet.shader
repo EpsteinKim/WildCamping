@@ -231,7 +231,7 @@ Shader "WildCamping/Wet"
     // Variant
     //-------------------------------------------------------------------------------------
 
-    #pragma shader_feature_local _ _TWIGS _SOOT
+    #pragma shader_feature_local _ _TWIGS _SOOT _SWAY
     #pragma shader_feature_local _DEPTHOFFSET_ON
     #pragma shader_feature_local _DOUBLESIDED_ON
     #pragma shader_feature_local _ _VERTEX_DISPLACEMENT _PIXEL_DISPLACEMENT
@@ -301,6 +301,9 @@ Shader "WildCamping/Wet"
     #define ATTRIBUTES_NEED_NORMAL
     #define ATTRIBUTES_NEED_TEXCOORD1
     #define ATTRIBUTES_NEED_TEXCOORD2
+    #endif
+    #ifdef _SWAY
+    #define HAVE_MESH_MODIFICATION
     #endif
 
     #define SUPPORT_BLENDMODE_PRESERVE_SPECULAR_LIGHTING
@@ -392,6 +395,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
@@ -438,6 +443,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
@@ -540,6 +547,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
 
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassGBuffer.hlsl"
@@ -620,6 +629,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassLightTransport.hlsl"
 
@@ -664,6 +675,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
@@ -735,6 +748,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
@@ -811,6 +826,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassMotionVectors.hlsl"
 
@@ -878,6 +895,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
@@ -1004,6 +1023,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassForward.hlsl"
 
@@ -1151,6 +1172,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include_with_pragmas "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassForward.hlsl"
 
@@ -1193,6 +1216,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassDepthOnly.hlsl"
 
@@ -1229,6 +1254,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassConstant.hlsl"
 
@@ -1268,6 +1295,8 @@ Shader "WildCamping/Wet"
             #include "Assets/Shaders/Wet.hlsl"
             #ifdef _TWIGS
             #include "Assets/Shaders/Twigs.hlsl"
+            #elif defined(_SWAY)
+            #include "Assets/Shaders/Sway.hlsl"
             #endif
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPassFullScreenDebug.hlsl"
 

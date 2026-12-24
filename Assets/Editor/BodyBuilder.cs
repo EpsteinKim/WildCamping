@@ -78,6 +78,7 @@ public static class BodyBuilder
             // Slime is no mirror: with the sun behind it, it carries a broad rim of light, and the folds of a catfish's cheek do not flash like foil.
             if (name is "eel" or "catfish") skin.SetFloat("_SmoothnessRemapMax", 0.72f);
             if (name == "catfish") skin.SetFloat("_CoatMask", 0.25f);
+            if (name == "minnow") { skin.SetColor("_BaseColor", new Color(1.10f, 1.12f, 1.14f)); skin.SetFloat("_SmoothnessRemapMin", 0.40f); skin.SetFloat("_CoatMask", 1); }
             if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.12f, 1.15f, 1.18f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
         }
         // The silver of the scales shifts in colour with the angle, as mother-of-pearl does; an eel and a catfish have only slime.

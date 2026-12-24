@@ -35,7 +35,7 @@ public class GroundCover : MonoBehaviour
         var q = new Vector2(p.x, p.z) + (20 - Mathf.Abs(p.y - 20)) * new Vector2(0.6f, -0.8f);
         Color At(float x, float y) => clouds.GetPixelBilinear(x, y);
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
-        return near.b * 0.7f + wide.g * 0.3f - 0.79f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
+        return near.b * 0.35f + wide.g * 0.15f - 0.275f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
     /// Told by a colour nothing draws, see Forest.Shape: a fir alone in the meadow has turf up to its boughs.
     public const byte Lone = 2;

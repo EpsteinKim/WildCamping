@@ -67,7 +67,8 @@ public class Fish : MonoBehaviour
     float[] gillOut;
     float breath;
     Quaternion headRest, jawRest;
-    Vector3 headUp, jawSide, lastAt, com, comSpeed, lastPivot;
+    float look, lookTo; // degrees the head is turned to the eye
+    Vector3 headAt, headUp, jawSide, lastAt, com, comSpeed, lastPivot;
 
     /// A chain of soft bones whose tip is a light weight on a spring: it trails in the water and droops in the air.
     class Barbel
@@ -118,6 +119,7 @@ public class Fish : MonoBehaviour
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
+        headAt = head.localPosition;
         jawSide = jaw.parent.InverseTransformDirection(transform.right);
         seed = Random.value * 100;
         barbels = GetComponentsInChildren<Transform>().Where(t => (t.name.StartsWith("whisker") || t.name.StartsWith("chin")) && t.name.EndsWith("_1")).Select(first =>
@@ -192,6 +194,7 @@ public class Fish : MonoBehaviour
         if (skins != null) return;
         skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
         smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
+        coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
         thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
@@ -233,7 +236,7 @@ public class Fish : MonoBehaviour
             bool bright = one < 0.12f;
             for (int i = 0; i < skins.Length; i++) if (!thin[i]) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
         }
-        (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);
+        (Life, hanging, moved, Tired, leaveLeft, Current, Rounded) = (1, false, false, 0, 0, Vector3.zero, 0);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
@@ -242,7 +245,7 @@ public class Fish : MonoBehaviour
     Material[] skins;
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
-    float[] smooth;
+    float[] smooth, coat;
     float dry, shownDry = -1;
 
     /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.
@@ -258,7 +261,7 @@ public class Fish : MonoBehaviour
         for (int i = 0; i < skins.Length; i++)
         {
             skins[i].SetFloat("_Smoothness", Mathf.Lerp(Mathf.Min(0.92f, smooth[i] + (thin[i] ? 0.1f : 0.32f)), smooth[i] * 0.7f, dry));
-            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", Mathf.Lerp(thin[i] ? 0.15f : 0.85f, thin[i] ? 0 : 0.1f, dry));
+            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry));
         }
     }
 
@@ -327,7 +330,7 @@ public class Fish : MonoBehaviour
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f;
+            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f - Rounded;
         }
         rowing = Mathf.Clamp01(1.4f - lengths * 0.5f) * (1 - 0.6f * fight);
         Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
@@ -373,6 +376,8 @@ public class Fish : MonoBehaviour
 
     /// How the water it swims in moves, m/s (a brook's current, Brook.Drift); zero in still water. Set by whoever moves it, each frame.
     public Vector3 Current { get; set; }
+    /// Degrees at each joint, its tail to its right: how it lies bent round the hand that bears it in the water.
+    public float Rounded { get; set; }
 
     float taking, takeHow = 1;
     /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.
@@ -438,8 +443,8 @@ public class Fish : MonoBehaviour
         Aired(com);
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
-        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned halfway to its back: with its flank to the eye every curve ran to or from it, and it looked like a pipe or a folded hose.
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist * (writhes ? 0.5f : 1) + (writhes ? -52 : right ? 0 : 180));
+        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned partly to its back: with its flank to the eye every curve ran to or from it, and it looked like a pipe or a folded hose.
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist * (writhes ? 0.5f : 1) + (writhes ? -38 : right ? 0 : 180));
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
         if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 
@@ -480,9 +485,11 @@ public class Fish : MonoBehaviour
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t) + curl;
+            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t) + curl - (Length < 0.17f ? 4 * t : 0); // a very small one lies on the palm: its tail gives to the hand
         }
         Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(4, 9, Life) + Kick * 4);
+        // A catfish turns its broad head a little to the eye: straight from the side its wide mouth is only a hole at the tip.
+        if (barbels.Length > 2 && Camera.main) lookTo = 13 * Mathf.Clamp(transform.InverseTransformPoint(Camera.main.transform.position).x * 4, -1, 1);
         Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5);
         if (curl != 0) hanging = false; // out of the bag into a hand, Hang or Carry begins afresh from where it lies
     }
@@ -531,6 +538,7 @@ public class Fish : MonoBehaviour
     /// How far a point is from the skin of its body, metres; below 0 inside it.
     public float Off(Vector3 at)
     {
+        if (round.Length == 0) return 9; // a prefab from before Girths measured it
         Vector3 q = default;
         float least = 9;
         for (int k = 0; k < Bones && least > 0; k++)
@@ -596,8 +604,16 @@ public class Fish : MonoBehaviour
             gapeSpeed += ((open - gape) * 400 - gapeSpeed * 30) * h;
             gape += gapeSpeed * h;
         }
-        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24), upright[k]) * rest[k];
+        (look, lookTo) = (Mathf.MoveTowards(look, lookTo, 25 * dt), 0);
+        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24) - (k == 0 ? look : 0), upright[k]) * rest[k];
+        head.localPosition = headAt;
         head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
+        if (look != 0) // the spine hangs from the skull: the body stays in the hands, only the head turns
+        {
+            var neck = spine[0].position;
+            head.localRotation = Quaternion.AngleAxis(nod + look, headUp) * headRest;
+            head.position += neck - spine[0].position;
+        }
         jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
         foreach (var b in barbels) Sway(b, Mathf.Min(dt, 0.1f));
     }

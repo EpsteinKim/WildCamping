@@ -446,7 +446,7 @@ public class Loons : Creature
         }
         if (b.Struck) Wildlife.Say(WildSound.LoonWings, b.Place, 0.5f);
         float stretch = Mathf.InverseLerp(0.5f, 2, o.left);
-        b.Extra[neck] = Quaternion.Euler(34 * stretch, 0, 0); b.Extra[head] = Quaternion.Euler(-20 * stretch, 0, 0); b.Extra[tail] = Quaternion.identity;
+        b.Extra[neck] = Quaternion.Euler(40 * stretch, 0, 0); b.Extra[head] = Quaternion.Euler(-44 * stretch, 0, 0); b.Extra[tail] = Quaternion.identity;
         b.Pose(dt, o.mode == Mode.Run ? Quaternion.Euler(-14 * Mathf.Clamp01(o.left), o.yaw, 0) : Quaternion.LookRotation(b.Going) * Quaternion.Euler(-3, 0, b.Bank));
     }
 }

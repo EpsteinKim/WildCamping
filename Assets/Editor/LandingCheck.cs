@@ -151,7 +151,7 @@ public static class LandingCheck
             Land(kind, kg, 3);
             string model = Species.Of(kind).model;
             Shot(model + "-1-eye", 14);
-            var middle = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, -0.3f);
+            var middle = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, model == "eel" ? -0.14f : -0.3f);
             var (at, look) = (cam.transform.position, cam.transform.rotation);
             cam.transform.position = Vector3.Lerp(at, middle, 0.45f);
             cam.transform.LookAt(middle);

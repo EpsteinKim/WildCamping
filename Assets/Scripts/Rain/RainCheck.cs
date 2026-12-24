@@ -84,7 +84,7 @@ public static class RainCheck
                 if (only != null && !only.Any(o => name.StartsWith(o))) continue;
                 if (name.StartsWith("16"))
                 {
-                    var puddle = FindAnyObjectByType<Rain>().puddles.GetComponent<MeshFilter>().sharedMesh.vertices.Where((_, i) => i % 25 == 12).OrderBy(p => Mathf.Abs((p - shore).magnitude - 60)).First();
+                    var puddle = FindAnyObjectByType<Rain>().puddles.GetComponent<MeshFilter>().sharedMesh.vertices.OrderBy(p => Mathf.Abs((p - shore).magnitude - 60)).First();
                     var from = puddle + new Vector3(2.6f, 0, 0.8f);
                     transform.position = On(from.x, from.z, 1.65f);
                     transform.rotation = Quaternion.LookRotation(puddle - transform.position);

@@ -143,18 +143,17 @@ public class Fish : MonoBehaviour
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
     /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
-    /// `gleam`: how much brighter than its paint a flank turned to the light is just now; its scales are small mirrors.
-    public void Veil(float hidden, float brown, float bottom = 9, float gleam = 0)
+    public void Veil(float hidden, float brown, float bottom = 9)
     {
         veil = hidden;
-        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f && Mathf.Abs(gleam - shownGleam) < 0.05f) return;
-        (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
+        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f) return;
+        (shownVeil, shownBrown, this.bottom) = (hidden, brown, bottom);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden) * (1 + gleam));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden));
     }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
-    float shownBrown, shownGleam;
+    float shownBrown;
 
     Renderer looks;
     /// The nearest picture of the body, for where water runs off it.

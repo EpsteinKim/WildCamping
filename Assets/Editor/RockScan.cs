@@ -522,7 +522,7 @@ public static class RockScan
             frames = 7;
             foreach (var f in fish)
             {
-                Debug.Log($"FISH {f.body.name} {Vector3.Distance(eye, f.at):0.0} m off, {f.doing}, seen {f.sight.seen:0.00}");
+                Debug.Log($"FISH {f.body.name} {Vector3.Distance(eye, f.at):0.0} m off, {f.doing}, seen {f.sight.seen:0.00}, in the sun {f.lit:0.00}");
                 if (w[0].Contains("take")) f.feed = 0; // it takes food now
             }
             for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)

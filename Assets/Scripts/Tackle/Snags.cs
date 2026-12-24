@@ -58,7 +58,7 @@ public partial class Angler
                 if (touched[i].name is "rock bed" or "rock pool") low = true;
                 else if (touched[i].name.Contains("rock")) stone = true;
                 else by = Grab.Wood;
-        if (by == null && stone && Chance(0.2f)) by = Grab.Ground;
+        if (by == null && stone && Chance(Reel ? 0.06f : 0.2f)) by = Grab.Ground; // wound on steadily it rides over round stones; let lie among them it finds a gap. Half of all casts on the brook touch one (WadeCheck)
         if (by == null && last == water)
         {
             var cover = Shallows.At(at);

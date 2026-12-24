@@ -357,7 +357,7 @@ public static class LandingCheck
             Debug.Log($"LANDING spent {Off():0.0} m off, {angler.Sim.Fish}, stamina {angler.Sim.Stamina:0.00}, top {angler.AtTop:0.00}, sim at {angler.Sim.FishPosition.y:0.00}, drawn at {fish.position.y:0.00}, water {Of<float>(angler, "waterAt"):0.00}, turned {fish.eulerAngles}, bed {Ground(fish.position):0.00}, spray {spray.particleCount}, foam {spray.transform.Find("Foam").GetComponent<ParticleSystem>().particleCount}, rings {string.Join(" ", life.GetComponentsInChildren<UnityEngine.Rendering.HighDefinition.WaterDecal>().Select(d => $"{d.transform.position} {d.regionSize.x:0.0} m {d.amplitude * 100:0.0} cm"))}");
         }
         if (tag == "") { Until(8); Shot("spent-8m"); }
-        Until(4.2f);
+        Until(4.2f); if (hour % 24 > 20) angler.Reel = false; // still wound, it was in the hand before the lantern stood
         for (int i = 0; i < 180 && Of<float>(Of<Fish>(angler, "fish"), "slapping") is 0 or > 0.6f; i++) Go(dt); // just after the tail came down
         Shot("spent-4m" + tag);
         if (tag != "") { Debug.Log("LANDING SEEN " + Path.GetFullPath(folder)); return; }
@@ -367,9 +367,9 @@ public static class LandingCheck
             var lantern = player.GetComponent<Lantern>();
             typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) });
             typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
-            angler.Reel = false; // wound on, it was lifted out and hung in the air
             Go(0.6f); // the fish is told of the lamp only as it swims
             Shot("spent-4m-lantern");
+            Of<Fish>(angler, "fish").Veil(0, 0, 9, 0.8f); Shot("spent-4m-flash"); // as bright as a flank turned up when it is let go
         }
         cam.transform.LookAt(angler.Sim.FishPosition); cam.fieldOfView = 25; // near, for how it moves
         Strip("spent-strip", s => { angler.Reel = false; typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.15f); Go(s); });

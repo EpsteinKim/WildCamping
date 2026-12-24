@@ -78,6 +78,7 @@ public class Climber : MonoBehaviour
         line.startWidth = line.endWidth = 0.0095f;
         line.numCornerVertices = 3;
         line.generateLightingData = true; // or it is half as bright as its own knot
+        (line.textureMode, line.textureScale) = (LineTextureMode.Tile, new Vector2(1 / 0.072f, 1)); // LONG in Tools/make_rope.py
         line.enabled = false;
         held = Make(piton);
         held.gameObject.SetActive(false);
@@ -479,8 +480,6 @@ public class Climber : MonoBehaviour
 
     /// The way the back goes from the hips to the shoulders, 38 cm up it. The chest keeps behind the eye, or it would hide the feet.
     public Vector3 Spine => Vector3.up * 0.38f + Sim.Out * Mathf.Max(-0.1f, Vector3.Dot(Sim.Eye - Sim.Hips, Sim.Out) + 0.05f);
-    /// Where the jacket's side is at the height of the armpit.
-    public Vector3 Chest(int side) => Sim.Hips + Spine * 1.1f + Sim.Right * (side * 0.12f);
 
     const float Clear = 0.085f;
     static Vector3 Cuff(HandPose pose) => Vector3.Lerp(pose.Elbow, pose.Wrist, 0.85f); // the hand itself stays on the rock, however near
@@ -515,7 +514,17 @@ public class Climber : MonoBehaviour
         for (int i = 0; i <= 6; i++) path.Add(new Vector3(0, -0.01f + 0.01f * Mathf.Sin(i * Mathf.PI / 6), 0.0102f * Mathf.Cos(i * Mathf.PI / 6)));
         for (int i = 0; i <= 24; i++) { float a = i / 24f * 4 * Mathf.PI; path.Add(new Vector3(Mathf.Sin(a) * 0.0095f, -0.02f - 0.0195f * i / 24, -Mathf.Cos(a) * 0.0095f)); }
         path.Add(new Vector3(0, -0.06f, -0.0095f));
-        return Tube.Along(path, _ => 0.00475f, 7);
+        const int Sides = 8;
+        var mesh = Tube.Along(path, _ => 0.00475f, Sides);
+        var uv = new Vector2[mesh.vertexCount];
+        float way = 0;
+        for (int i = 0; i < path.Count; i++)
+        {
+            if (i > 0) way += Vector3.Distance(path[i], path[i - 1]);
+            for (int s = 0; s < Sides; s++) uv[i * Sides + s] = new Vector2(way / 0.072f, 0.5f + 0.5f * Mathf.Sin(s * Mathf.PI * 2 / Sides)); // the picture is half the way round, seen from the front
+        }
+        mesh.uv = uv;
+        return mesh;
     }
 
     void Rope()
@@ -536,7 +545,13 @@ public class Climber : MonoBehaviour
                     at = clip.TransformPoint(0, -0.086f, 0); // on its bow
                     if (fixed_.Count == 0) // the first one: tied there
                     {
-                        if (!knot) knot = Angler.Part("Knot", Knot(), rope, null);
+                        if (!knot)
+                        {
+                            var round = new Material(rope); // it has its own roundness, the line's lies in the picture
+                            round.SetTexture("_NormalMap", null);
+                            round.DisableKeyword("_NORMALMAP");
+                            knot = Angler.Part("Knot", Knot(), round, null);
+                        }
                         knot.SetPositionAndRotation(at, clip.rotation);
                         at = knot.TransformPoint(0, -0.058f, -0.0095f);
                     }

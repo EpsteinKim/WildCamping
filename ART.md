@@ -131,11 +131,10 @@ What did not:
 - A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
 - **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
 - The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
-
-## Clothes on a moving body (2026-12-24)
-- A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
-- **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
-- The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
+- **Chest and sleeve heads are one cloth** (Tools/make_shoulders.py): sewn with the arms hanging, then simulated while they rise, so the folds fan out of the armpit by themselves. Two capsules with a ball between them read as balloons, whatever their picture. A coarse cloth (8.5 mm) with stiff bending gives a jacket's few long folds; 5.5 mm gave a hundred small ones.
+- **Join two garments where the lower one begins, at its own width.** The jacket's armhole 3 cm down the sleeve and 1 cm wider was a short-sleeved shirt over a jersey; at the sleeve's first ring and 2 mm wider it is a seam. Cut the sleeve off in the pose it hangs in, where it is clear of the chest, turn the edge in, and iron the cloth towards it, or it lies in torn flaps.
+- **Measure in the game where a joint really is before modelling round it.** The climber's shoulders lay 16 cm nearer to the wall than guessed, and the mesh was dragged out of shape by that alone.
+- A rope is a ribbon turned to the eye with its roundness in the pictures (Tools/make_rope.py): half the way round across it, colour and slope from the same weave. Two odd strands each way give the thin lines that wind round a real one.
 
 ## Flame (2026-12-24)
 - **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.

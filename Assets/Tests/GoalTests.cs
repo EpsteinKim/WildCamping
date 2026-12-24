@@ -89,8 +89,8 @@ public class GoalTests
     {
         var bout = new Bout();
         Bout.Act now = default;
-        void Go(float seconds, bool slips, bool winds, bool loose = false, bool near = false, bool novice = false) { for (float t = 0; t < seconds; t += 0.02f) now = bout.Tick(0.02f, true, slips, winds, loose, near, novice); }
-        void Over() => bout.Tick(0.02f, false, false, false, false, false, false);
+        void Go(float seconds, bool slips, bool winds, bool loose = false, bool near = false, bool novice = false, float worn = 0) { for (float t = 0; t < seconds; t += 0.02f) now = bout.Tick(0.02f, true, slips, winds, loose, near, novice, worn); }
+        void Over() => bout.Tick(0.02f, false, false, false, false, false, false, 0);
         Go(1, false, false);
         Assert.That(now, Is.EqualTo(Bout.Act.None), "the strike has words of its own");
         Go(0.5f, true, true);
@@ -111,6 +111,10 @@ public class GoalTests
         Assert.That((now, bout.let, bout.wound), Is.EqualTo((Bout.Act.None, 3, 3)), "learnt: no more words");
         Go(1, true, true);
         Assert.That(now, Is.EqualTo(Bout.Act.None));
+        Go(0.1f, true, true, worn: 0.4f);
+        Assert.That(now, Is.EqualTo(Bout.Act.Break), "what is about to lose the fish is said always");
+        Go(2, false, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Slack));
         Over();
         Go(6, false, false, novice: true);
         Assert.That(now, Is.EqualTo(Bout.Act.Wind), "before the first fish always");

@@ -44,6 +44,7 @@ public partial class Angler : MonoBehaviour
 
     /// For the hands.
     public Transform Rod => rod;
+    public Vector3 Tip => tip;
     public bool Casting => load > 0 || follow > 0;
     const float FollowThrough = 0.55f;
     /// Seconds since the rod was whipped forward, while it follows through.

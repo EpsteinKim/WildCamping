@@ -19,7 +19,7 @@ public partial class Guide
         slack = !on || sim.Tension >= 0.2f ? 0 : angler.Reel ? slack : slack + dt;
         limp = on && sim.Tension < 0.2f ? limp + dt : 0;
         sign = Mathf.MoveTowards(sign, on || rod && sim.Stuck && sim.Tension > SnagLoad ? 1 : 0, dt * 3);
-        act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && Flat(sim.FishPosition - transform.position).sqrMagnitude < 6 * 6, Angler.Catches.Count == 0);
+        act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && Flat(sim.FishPosition - transform.position).sqrMagnitude < 6 * 6, Angler.Catches.Count == 0, on ? sim.Worn : 0);
         // With the guide off too: these words are all there is then. The net has its own.
         if (act != Bout.Act.None && !angler.Nets) { Hint.Drop("걸렸다!"); Hint.Offer(Whole(act)); }
         if (Level == 0 || !rod) return;
@@ -30,6 +30,7 @@ public partial class Guide
 
     static string Whole(Bout.Act act) => act switch
     {
+        Bout.Act.Break => "줄이 운다! 오른쪽 버튼에서 손을 떼세요",
         Bout.Act.Let => "달아난다! 오른쪽 버튼에서 손을 떼세요",
         Bout.Act.Stay => "달아난다. 멈출 때까지 그대로 두세요",
         Bout.Act.Again => "멈췄다. 지금 오른쪽 버튼을 누르고 감으세요",
@@ -70,7 +71,7 @@ public partial class Guide
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);
             // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
-            if ((act switch { Bout.Act.None => null, Bout.Act.Let => "손을 떼세요", Bout.Act.Stay => "그대로 두세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
+            if ((act switch { Bout.Act.None => null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "그대로 두세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
             {
                 float tall = high / 32, w = Ink.Wide(word, tall);
                 // Over the line that runs down to the water, under one that rises to a leap: never on it.

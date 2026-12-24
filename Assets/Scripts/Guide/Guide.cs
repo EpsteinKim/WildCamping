@@ -17,7 +17,7 @@ public partial class Guide : MonoBehaviour
     [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; public Bout bout = new(); }
     Kept kept = new();
 
-    class Spot { public string name; public Vector3 at; public bool goal, own; }
+    class Spot { public string name; public Vector3 at; public bool goal, own, aside; }
     readonly List<Spot> spots = new();
     readonly Stack<Spot> spare = new();
 
@@ -577,6 +577,17 @@ public partial class Guide : MonoBehaviour
         return null;
     }
 
+    /// Where across the screen the rod in the hand passes a sign about p, its leftmost; infinite when it does not. `aside`: the sign has moved already, and a sway of the rod does not send it back.
+    float RodAt(Vector2 p, float half, float tall, float wide, float high, bool aside)
+    {
+        if (!angler || !angler.Rod.gameObject.activeInHierarchy || OnScreen(angler.Rod.position, wide, high) is not { } butt || OnScreen(angler.Tip, wide, high) is not { } tip) return float.PositiveInfinity;
+        float top = Mathf.Max(p.y - tall, Mathf.Min(butt.y, tip.y)), low = Mathf.Min(p.y + tall, Mathf.Max(butt.y, tip.y));
+        if (top > low || Mathf.Abs(butt.y - tip.y) < 1) return float.PositiveInfinity;
+        float X(float y) => Mathf.Lerp(tip.x, butt.x, (y - tip.y) / (butt.y - tip.y));
+        float left = Mathf.Min(X(top), X(low)), right = Mathf.Max(X(top), X(low)), room = tall * (aside ? 1.4f : 0.6f);
+        return p.x + half + room < left || p.x - half - room > right ? float.PositiveInfinity : left;
+    }
+
     /// A mark over a place, with its name and how far it is; the goal and one's own mark at the edge of the screen when they lie elsewhere.
     void Place_(Spot s, float wide, float high)
     {
@@ -613,8 +624,11 @@ public partial class Guide : MonoBehaviour
         }
         // Out of the way of what is being looked at.
         if (!s.goal) alpha *= Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(high * 0.04f, high * 0.12f, (p - new Vector2(wide, high) / 2).magnitude));
-        Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
+        // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, -text * 1.25f);
+        float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
+        if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
+        Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         if (Room(under, span, text) is not { } room) return;
         under = room;
         placed.Add(s.name);

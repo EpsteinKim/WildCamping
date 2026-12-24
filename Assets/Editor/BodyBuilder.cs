@@ -201,6 +201,9 @@ public static class BodyBuilder
         foreach (var scale in new[] { "_DetailAlbedoScale", "_DetailNormalScale", "_DetailSmoothnessScale" }) m.SetFloat(scale, 0);
     }
 
+    /// Worlds built before the skin had its own light do not list it, and there the hands are magenta: every check that opens the scene has it listed.
+    [InitializeOnLoadMethod] static void Listed() => UnityEditor.SceneManagement.EditorSceneManager.sceneOpened += (_, _) => { if (AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(HandArt + "skin_light.asset")) SkinLight(); };
+
     static readonly Color Through = new(4.8f, 0.9f, 0.3f);
     static DiffusionProfileSettings SkinLight()
     {

@@ -302,7 +302,7 @@ public class HotStone : Chore
     /// The fingers come over it from the right and take it at its right end. `raised`: how far it is up before the mouth.
     void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed, float raised = 0)
     {
-        if (!pinches.TryGetValue((s.round, s.aside), out var hold)) pinches[(s.round, s.aside)] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, s.aside), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f);
+        if (!pinches.TryGetValue((s.round, s.aside), out var hold)) pinches[(s.round, s.aside)] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, s.aside), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f) { Easy = true };
         // Lifted, the fingers slide to its two faces, the thumb on the near one, so that it is seen whole.
         if (raised > 0 && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler(Lie + 12, 0, 0) * Vector3.up, Grips.Knob);
         hold.Regrip.t = raised;

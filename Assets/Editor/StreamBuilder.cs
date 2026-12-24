@@ -235,7 +235,7 @@ public static class StreamBuilder
                     for (int l = 0; l < layers; l++) paint[z, x, l] = l == layer ? amount : paint[z, x, l] * keep;
                 }
                 // Green banks, ferns and litter in the shade of the hollow, gravel at the water.
-                if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Ease(8, 5, off) * Ease(2.2f, 3.4f, off) * Ease(0.55f, 0.45f, patch)); }
+                if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Ease(8, 5, off) * Ease(2.6f, 3.6f, off) * Ease(0.55f, 0.45f, patch)); }
                 // The hollow before the fall: moss and grass with litter blown together in heaps, running out unevenly.
                 float hollow = Ease(1.15f, 0.65f, new Vector2(local.x / 27, (local.y - 13) / 22).magnitude + (Noise(p.x / 8 + 40, p.y / 8) - 0.5f) * 0.9f), heap = Noise(p.x / 3.7f, p.y / 3.7f + 60) * 0.6f + patch * 0.4f;
                 if (hollow > 0)
@@ -540,7 +540,29 @@ public static class StreamBuilder
         float beach = here.level + 0.03f + 0.16f * out_ + (Noise(p.x / 1.2f + 60, p.y / 1.2f) - 0.5f) * 0.14f + (Noise(p.x / 3.7f + 20, p.y / 3.7f) - 0.5f) * 0.12f;
         y = Mathf.Lerp(y, beach, Ease(-0.6f, -0.12f, out_) * Ease(1.2f, 0.6f, out_) * Ease(0.35f, 0.15f, here.drop));
         y += (Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.14f * (1 - Ease(0.9f, 1.8f, out_));
-        return Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
+        // Beside a step the bank runs down evenly: gravel does not stand on the side of a wall.
+        float even = 0;
+        for (int j = -3; j <= 3; j++) even += Between(run, Mathf.Clamp(i + j, 0, run.Length - 1.001f)).level / 7;
+        y += (even - here.level) * Ease(0.1f, 0.6f, out_);
+        return out_ > 0.75f ? y : Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
+    }
+
+    /// In a cascade: the lowest of the ground that is seen under a stone so wide. Brook.Bed knows nothing of its ragged steps and lies up to half a metre above it.
+    static bool Steep(Vector2 p, float wide, out float y)
+    {
+        y = float.MaxValue;
+        var run = Brook.Down;
+        int near = 0;
+        for (int i = 1; i < run.Length; i++) if ((run[i].at - p).sqrMagnitude < (run[near].at - p).sqrMagnitude) near = i;
+        if (near < 6 || (run[near].at - p).magnitude > run[near].half + 2 || run[near - 4].level - run[Mathf.Min(near + 4, run.Length - 1)].level < 0.8f) return false;
+        for (int c = 0; c < 5; c++)
+        {
+            var q = p + (c == 0 ? Vector2.zero : (Vector2)(Quaternion.Euler(0, 0, c * 90) * Vector2.right) * (wide * 0.35f));
+            float at = Mathf.Clamp(near + Vector2.Dot(q - run[near].at, run[near].along) * 2, 0, run.Length - 1.001f);
+            var k = Between(run, at);
+            y = Mathf.Min(y, Mathf.Max(Y(q), Gravel(run, at, Vector2.Dot(q - k.at, Across(k)), q)));
+        }
+        return true;
     }
 
     static Shape Bed(Brook.Node[] run, int from, int to, int every, int across)
@@ -874,6 +896,8 @@ public static class StreamBuilder
             if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return;
             if (!Brook.Bed(p, out float y)) y = Y(p);
             if (Brook.Bed(p + along * (wide * 0.35f), out float lower)) y = Mathf.Min(y, lower); // on the side it falls to its foot hung in the air
+            bool steep = Steep(p, wide, out float seen);
+            if (steep) y = Mathf.Min(y, seen);
             int kind = rng.Next(13);
             if (kind == 3) kind = 6;
             if (tread) kind = flats[kind % flats.Length];
@@ -894,6 +918,8 @@ public static class StreamBuilder
             float flat = Mathf.Clamp(need / Mathf.Clamp(need, 1, 1.35f), tread ? 0.35f : 0.75f, 1.15f);
             top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, top - Box(flat).max.y * size, p.y), turn, new Vector3(size, size * flat, size)), level, p));
+            float high = round.size.y * size * flat;
+            if (steep && top - high > y + 0.08f) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, level, along); // it lies on another
         }
         // Where the brook falls in cascades (Brook.Lay: no Stairs there) the water runs between boulders too, row behind row.
         static bool Cascade(Brook.Node[] run, int i) => run == Brook.Down && run[i].drop > 0.2f && run[i].sills == 0 && run[i].fan < 0.5f;
@@ -1068,7 +1094,7 @@ public static class StreamBuilder
                 float low = next ? crests[c + 1].top : Brook.Bed(foot, out float bed) ? bed : level - 0.3f;
                 int many = Mathf.CeilToInt((top - low) / Rise);
                 ways.Add((at, top, level, R(1.05f, 1.25f)));
-                for (int j = 1; j < many; j++) ways.Add((Vector2.Lerp(at, foot, j / (float)many) + Across(new Brook.Node { along = down }) * R(-0.1f, 0.1f), Mathf.Lerp(top, low, j / (float)many), level, R(0.75f, 0.95f)));
+                for (int j = 1; j < many; j++) ways.Add((Vector2.Lerp(at, foot, j / (float)many) + Across(new Brook.Node { along = down }) * R(-0.22f, 0.22f), Mathf.Lerp(top, low, j / (float)many), level, R(0.7f, 1.1f)));
             }
             ways.RemoveAll(w => holds.Any(h => (h - w.at).magnitude < w.wide * 0.5f + 0.3f));
             // What stands in the way there higher than a step goes; the current keeps it, as in the cascades.

@@ -207,6 +207,103 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
 
+    /// `BareLake`, `BareMatch`, `BareStick`, `BareLamp`, `BareLog`, `BareRest`: eight pictures of each thing hands do without a fish: bait by day and by the lantern; match and stick; lantern, log and rest by the fire.
+    static void BareSize() { (Wide, High, Columns) = (960, 540, 4); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
+    /// The light on the hands goes by the camera's eye, four times a second in the game; without it they were flat orange by the fire, or black.
+    static void Lit() => player.GetComponent<Bounce>().Refresh();
+    static void BarePlay(float s) { Play(s); Lit(); }
+    static void BareLake()
+    {
+        foreach (var (hour, food) in new[] { (12f, Food.Hopper), (21.5f, Food.Worm) })
+            Run(() =>
+            {
+                BareSize();
+                Hour(hour);
+                Away();
+                var baiting = player.GetComponent<Baiting>();
+                baiting.Begin(food); Chore(baiting, 0.35f);
+                Strip($"bare-bait-{hour:0}", 8, s => Chore(baiting, s), 0.33f);
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    /// The camp at an hour, in the size of these strips. A run of Unity holds three of them.
+    static void BareStart(float hour)
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        Settle(cam, player);
+        BareSize();
+    }
+    static Vector3 Knelt => Hearth + new Vector3(-0.9f, 0, -0.9f);
+    static void BareMatch()
+    {
+        BareStart(19.6f);
+        camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(Knelt, Hearth + Vector3.up * 0.2f); Play(1.5f); Play(0.35f, use: true);
+        Strip("bare-match", 8, BarePlay, 0.41f);
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void BareStick()
+    {
+        BareStart(21.5f);
+        camper.GiveFish(0.4f);
+        CampLifeCheck.Burn();
+        Stand(Knelt, Hearth + Vector3.up * 0.2f); Play(0.2f); Play(0.25f, use: true);
+        int frame = 0;
+        Strip("bare-stick", 8, s => { Play(s, hold: frame++ > 2); Lit(); }, 0.25f);
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void BareLamp()
+    {
+        BareStart(21.5f);
+        var lamp = GameObject.Find("camp_lantern").transform.position;
+        Stand(lamp + new Vector3(-0.9f, 0, -0.6f), lamp + Vector3.up * 0.15f); Play(0.1f); Play(0.05f, use: true);
+        int frame = 0;
+        Strip("bare-lamp", 8, s => { if (frame++ == 4) CampLifeCheck.Look(cam.transform.position + player.transform.forward * 9 - Vector3.up * 1.5f); BarePlay(s); }, 0.2f);
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void BareLog()
+    {
+        BareStart(12);
+        var pile = GameObject.Find("Woodpile").transform.position;
+        Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Play(0.05f, use: true);
+        Strip("bare-log", 8, BarePlay, 0.2f);
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void BareRest()
+    {
+        BareStart(21.5f);
+        Wildlife.Hour = () => 21.5f; // Day tells it only in play
+        CampLifeCheck.Burn();
+        var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - Hearth).sqrMagnitude).First();
+        var at = stool.transform.position;
+        Stand(at + (at - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f);
+        Call(camper, "SitDown", stool); Play(2.9f);
+        int frame = 0;
+        Strip("bare-rest", 8, s => { if (frame == 4) Play(1.5f); if (frame++ == 5) Play(4.9f); BarePlay(s); }, 0.25f);
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Full` and `BareLooks`: a log held by noon, and the hands before the fire by night, as large as the player sees them.
+    static void BareLooks()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        Object.FindAnyObjectByType<Day>().Show(12);
+        var pile = GameObject.Find("Woodpile").transform.position;
+        Look("장작 들기", () => { Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Play(1.2f, use: true); CampLifeCheck.Look(Hearth + Vector3.up * 0.3f); Play(0.3f); });
+        Camp();
+        Object.FindAnyObjectByType<Day>().Show(21.5f);
+        Wildlife.Hour = () => 21.5f;
+        CampLifeCheck.Burn();
+        var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - Hearth).sqrMagnitude).First();
+        var at = stool.transform.position;
+        Look("불에 손 쬐기", () => { Stand(at + (at - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); });
+        Look("불 앞에서 손 비비기", () => Play(5));
+    }
+
     /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
     static void Against() => Beside(12, "한낮");
     static void AgainstDusk() => Beside(19.4f, "해 질 녘");

@@ -24,6 +24,8 @@ public class Hands : MonoBehaviour
     float crossed = 1, lowered, inAir, neckThick, turnedOver, bow, raised, raisedSpeed, finger, idle, step, strain;
     readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
     readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
+    readonly HandHold[] last = new HandHold[2];
+    readonly float[] passing = new float[2];      // seconds left on the way from an empty hold to the next
     readonly Vector3[] elbows = new Vector3[2], elbowSpeeds = new Vector3[2]; // from the eye, turned with the body
     Vector3 knobAt;
     HandHold onHook, onEnd; // only for how the fingers bend, and in the view's axes
@@ -72,10 +74,19 @@ public class Hands : MonoBehaviour
                 if (camper.Held[i] is { } held && held.on)
                 {
                     raised = 1; // the thing itself comes up from below, and the hand with it
+                    if (held != last[i]) passing[i] = since[i] == 0 && last[i] is { Empty: true } ? 0.3f : 0;
+                    last[i] = held;
                     held.Place(side, holding);
                     if (held.Turns > 0) Turn(holding, held.Middle, held.Along, side, held.Turns);
                     // A hand that reaches for something comes from beside the hip, as fast as people do (Tools/hands/mocap.py), and closes as it arrives.
                     if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + ahead * hip, holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
+                    if (passing[i] > dt)
+                    {
+                        float k = dt / passing[i];
+                        passing[i] -= dt;
+                        (holding.Wrist, holding.Rotation) = (Vector3.Lerp(eye.position + ahead * freed[i].Wrist, holding.Wrist, k), Quaternion.Slerp(ahead * freed[i].Rotation, holding.Rotation, k));
+                        holding.Fingers(freed[i], holding, k);
+                    }
                     Reach(holding, side, along: held.Elbow, placed: held.Elbow != null);
                     freed[i].Set(holding);
                     (freed[i].Wrist, freed[i].Rotation, since[i]) = (Quaternion.Inverse(ahead) * (holding.Wrist - eye.position), Quaternion.Inverse(ahead) * holding.Rotation, 0);

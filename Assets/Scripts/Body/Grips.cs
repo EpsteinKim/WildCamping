@@ -22,6 +22,8 @@ public static class Grips
     public static readonly HandPose Bowl = Made(new(-0.0785f, 0.0378f, 0.0246f), new(0.9907f, -0.0312f, -0.1322f), new(0.0518f, 0.9864f, 0.156f), new(0.423f, -0.894f, 0.146f), 0f, 6.2f, 1.5f, -3.9f, -8.8f, 3.8f, 0.1f, -17.4f, 43.3f, -0.2f, -2.9f, 46.6f, 0f, 2.7f, 44.8f, -0.3f, -2.6f, 46.1f, 0f, 0.7f);
 
     /// Round a bar along z, the back of the hand at +y. The pole of the net with the thumb along it; whole fists for bars of the radii below.
+    /// A roasting stick along z, the thumb on top of it towards the fire (+z).
+    public static readonly HandPose Stick = Made(new(0.0271f, 0.041f, -0.0584f), new(0.0822f, -0.7043f, 0.7052f), new(0.9966f, 0.0556f, -0.0607f), new(0.412f, -0.031f, 0.91f), -29.9f, 16.7f, 18.8f, 19.5f, 16.5f, 1.9f, 12.1f, 29.7f, 76.5f, 103.1f, 51.8f, 91.3f, 94.1f, 47.7f, 94.7f, 78.9f, 26.3f, 97.1f, 59.4f, 17.6f);
     public static readonly HandPose Net = Made(new(-0.0435f, 0.0291f, -0.0603f), new(0.7796f, 0.0473f, 0.6245f), new(0f, 0.9971f, -0.0755f), new(0.684f, -0.318f, 0.657f), 46.6f, 9.3f, 7.3f, 6.9f, 2.5f, -0.2f, 11f, 28.6f, 65.5f, 88f, 48f, 83f, 77.5f, 43.4f, 91.5f, 68.2f, 31f, 96.7f, 56.7f, 24.5f);
     static readonly float[] radii = { 0.004f, 0.01f, 0.018f, 0.03f, 0.045f, 0.06f };
     static readonly HandPose[] fists =

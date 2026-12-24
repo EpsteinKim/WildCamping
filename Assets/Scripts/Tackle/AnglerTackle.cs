@@ -98,6 +98,7 @@ public partial class Angler
     /// On the hook of the float; None when it is bare, which fishes as it always did.
     public Food Bait { get; private set; } = None;
     public const Food None = (Food)(-1);
+    public bool Thrown => thrown;
     /// The float hangs at the tip of the rod and the hook can be taken in the hand.
     public bool HookAtHand => Way == Tackle.Float && !thrown && !Changing && over == 0 && Sim.Fish == FishState.None && !Kneeling;
     /// A fish is on the hook or has the bait in its mouth: with the rod put away for something else the fight would stand still.

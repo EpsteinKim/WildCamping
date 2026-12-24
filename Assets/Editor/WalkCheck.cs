@@ -64,6 +64,7 @@ public static partial class WalkCheck
         clock = 0;
     }
 
+    static float wheel; // one notch, for the next frame
     static void Play(float seconds, bool use = false, bool turn = false)
     {
         for (float t = 0; t < seconds; t += Dt, clock += Dt)
@@ -71,7 +72,7 @@ public static partial class WalkCheck
             camper.fire.Tick(Dt);
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
-            camper.Tick(Dt, use, turn, 0, false);
+            camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
@@ -355,6 +356,39 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// The first three minutes of one who has never held a rod: the start, the way to the water, the bank, a throw that is far too short. Tools/unity.sh WalkCheck.FirstWay "WALKED", then WalkCheck.FirstFish.
+    public static void FirstWay()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(7); Shot("a1-start");
+        // The key is known from other games: thrown from the tent, onto the gravel.
+        Press(); Play(6); Said("thrown at the tent"); angler.Reel = true; Play(5); angler.Reel = false; Play(1);
+        // Turned the wrong way, as one does who looks about first.
+        player.transform.Rotate(0, 150, 0); Play(4); Shot("a2-turned");
+        Vector3 from = player.transform.position, bank = guide.Where(Goals.Bank).Value;
+        for (float far = 0; far < (bank - from).magnitude - 0.5f; far += 2.4f * 0.25f) { Stand(Vector3.MoveTowards(from, bank, far), bank + (bank - from).normalized * 20); Play(0.25f); }
+        Said("at the bank"); Play(1.5f); Said("a moment there"); Play(3); Shot("a3-bank");
+        // Only a click, as in any other game.
+        Press(); Play(4); Said("after a click"); Play(4); Press(); Play(1); Said("clicked again"); Play(3); Shot("a4-short"); Play(12); Said("left alone");
+        Object.FindAnyObjectByType<Day>().Show(21.2); Play(3); Said("after sunset");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    public static void FirstFish()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(7); Shore(); Play(3); Cast(); Play(2); Shot("b1-float");
+        angler.Meet(Species.Of("무지개송어"), 0.6f, 12, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Shot("b2-now"); Press(); }
+        Land();
+        Said("kept"); Play(4); Shot("b3-kept");
+        Vector3 fire = camper.fire.transform.position, at = player.transform.position;
+        Stand(at, fire + Vector3.up); Play(3); Shot("b4-next"); Play(20); Said("left alone");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The first casts with the lure rod and then the fly rod by one who has fished only with the float, at 2560 x 1440: Tools/unity.sh WalkCheck.FirstRods "WALKED". The line of words by the second is in the log ("WALK line").
     public static void FirstRods()
     {
@@ -563,6 +597,43 @@ public static partial class WalkCheck
         }
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
+
+    /// The lure lost three times: twice another comes out of the pocket and is knotted on where one stands, then the pocket is empty and the camp's rest fills it. Tools/unity.sh WalkCheck.Spares "WALKED".
+    public static void Spares()
+    {
+        Begin(16);
+        Known(); Keep("rod");
+        var (_, from, to) = Pool()[1];
+        angler.TakeUp(Tackle.Lure, true, true);
+        Stand(from, to); Play(1); Soon(99);
+        for (int left = Angler.Pocket; left >= 0; left--)
+        {
+            bool wooden = left == Angler.Pocket; // a spoon after it
+            if (left == 1) angler.TakeUp(Tackle.Lure, true, wooden);
+            Must(!angler.Bare && angler.Spares == left, $"a lure on the line, {angler.Spares} in the pocket");
+            angler.Hold = true; Play(0.2f); angler.Hold = false; Play(2);
+            angler.Sim.Break(); Play(0.6f);
+            Must(angler.Bare, $"lost; it says '{line}'");
+            if (left == Angler.Pocket) Shot("s-lost");
+            wheel = 1; Play(0.1f); // at once, before the rod is ready again
+            float began = clock;
+            if (left == 0) { Play(4); Must(angler.Bare && ((Goals.Goal)Of(guide, "goal")).where == Goals.Rest, $"nothing left: '{line}'"); break; }
+            var knot = player.GetComponent<Knotting>();
+            Must(Until(() => knot.Busy, 5), $"the knot begun after {clock - began:0.0} s");
+            foreach (var (at, name) in wooden ? new[] { (2.35f, "s-winds"), (4.24f, "s-tight") } : new[] { (2.9f, "s-spoon") }) { Until(() => (float)Of(knot, "t") > at, 5); Shot(name); }
+            Must(Until(() => !angler.Bare, 8), $"tied on after {clock - began:0.0} s; it says '{line}'"); Play(1.5f);
+            Must(angler.Idle && angler.Wooden == wooden, "ready to throw, the kind that was lost");
+        }
+        var rods = player.GetComponent<Rods>();
+        var rest = GameObject.Find("Rod rest").transform;
+        Stand(rest.position - rest.forward * 1.2f + rest.right * -0.4f, rods.lures[1].transform.position); Play(1);
+        Debug.Log($"WALK at the rest '{line}'");
+        Play(0.1f, true); Play(2);
+        Must(!angler.Bare && angler.Spares == Angler.Pocket, $"a lure from the rest, {angler.Spares} in the pocket");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    static void Must(bool so, string what) => Debug.Log($"WALK {(so ? "OK" : "WRONG")}: {what}");
 
     /// Lure and float thrown at the brook's first pool with a tap of 0.2 and of 0.3 s, from its lower end and from the stones beside it: where they come down, whether they hang and after how long, what is said, and can they be thrown
     /// again. Then the lure twelve times more, wound in at once as the words say, and one left lying on the bed. Tools/unity.sh WalkCheck.Stones "WALKED".

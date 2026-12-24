@@ -477,8 +477,9 @@ public class HotStone : Chore
         if (!ribbons) ribbons = GetComponent<StoneSmoke>() ? GetComponent<StoneSmoke>() : gameObject.AddComponent<StoneSmoke>();
         foreach (var p in On.pieces)
         {
-            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.Max(p.Sim.Smoke, Mathf.InverseLerp(1.1f, 1.7f, p.Down.Brown) * 0.7f);
-            if (k > 0.03f && shown.TryGetValue(p, out var s)) ribbons.Rise(p.slot, Middle(s, 0), slab.right, k);
+            // Only what goes beyond brown smokes as ribbons; a piece that is just cooking gives steam (the particles), or both seemed to burn.
+            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.InverseLerp(1.0f, 1.6f, p.Down.Brown) * 0.8f + p.Sim.Smoke * 0.2f;
+            if (k > 0.08f && shown.TryGetValue(p, out var s)) ribbons.Rise(p.slot, Middle(s, 0), slab.right, k);
         }
         ribbons.Step(dt);
         if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;

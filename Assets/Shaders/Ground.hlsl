@@ -315,7 +315,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Under water there is no film of it to shine or to swallow light a second time: the water itself does both.
     // It ends a hand's breadth from the edge: carried on to where the water is 20 cm deep, shallows were black, with the sun white on the bed, up to a line where the bed turned pale.
     float drowned = saturate(deep * 25);
-    k.colour *= lerp(1, lerp(0.38, 0.72, drowned), wet);
+    // Wet stones keep a good half of their brightness and gain in colour. Litter is dark when dry: darkened as much as they are it was a bank of tar.
+    float litter = saturate(w[1]);
+    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + 0.25 * wet * (1 - drowned))) * lerp(1, lerp(0.55, 0.72, max(drowned, litter)), wet);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.
@@ -327,14 +329,14 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // rock under a full moon stood as bright as its sky, on photographs two stops under it. Taken from what the moon itself lights: the sky's part gets it back below
     surface.albedo *= moonlit;
     surface.normalData = facing;
-    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, drowned), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
+    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(lerp(0.45, 0.85, k.mask.b * (1 - litter)), 0.1, drowned), wet); // the film shines on top of the stones, between them it is broken; dry rock is dull: any shine washes whole slopes out against a low or high sun
     float rain = Wet(p) * (1 - under);
     float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]); // pebbles are dense: they grow darker by a sixth, earth and moss by half
-    Soak(rain, facing.y, (1 - cover) * lerp(0.35, 1, soaks) * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
+    Soak(rain * (1 - wet), facing.y, (1 - cover) * lerp(0.35, 1, soaks) * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
     float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf); // wet turf mirrors no more than wet needles
     surface.metallic = 0;
     // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.
-    groundMatt = saturate(w[1]) * (1 - wet) * (1 - rain) * ByDay();
+    groundMatt = litter * (1 - rain) * ByDay();
     surface.albedo += float3(0.0146, 0.0127, 0.0108) * groundMatt; // a little brown: grey, the shade under a blue sky looked like charcoal
     groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen

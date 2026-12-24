@@ -23,7 +23,7 @@ public class Lantern : Chore
     /// Whoever leaves the camp in the afternoon or later leaves the lantern burning low, to find the way back by. It gathers no fish (Lamplight) and goes out at sunrise.
     public bool Low { get; private set; }
     const float Turned = 0.15f; // the share of its light that is left
-    bool near, refused; // the player was at it; and put it out by hand this night, which holds
+    bool near, refused, tell; // tell: words of it wait for the dark. The player was at it; and put it out by hand this night, which holds
 
     [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard, low; }
 
@@ -83,6 +83,7 @@ public class Lantern : Chore
             if (!camper.Within(s.at) || Brook.InPool(s.at) && !Physics.Raycast(s.at + Vector3.up * 0.1f, Vector3.down, 0.5f, ~0, QueryTriggerInteraction.Ignore)) (s.at, s.turn) = (first.position, first.rotation);
             if (carried) Drop(new Pose(s.at, s.turn)); else lantern.SetPositionAndRotation(s.at, s.turn);
             Low = s.low; // after Drop, which clears it with a flame that is out
+            tell = Low && !Day.IsNight;
             Light(s.lit);
         }, s => { s.at = Land.At(s.at, camper.ground); return s; });
     }
@@ -161,13 +162,18 @@ public class Lantern : Chore
             if (Low) Light(false);
         }
         float away = Vector3.Distance(transform.position, lantern.position);
-        if (away < 8) near = true;
+        if (away < 8) (near, tell) = (true, false);
+        // Not as one leaves: those were the first words at the water, before how to cast, and spoke of a light behind the back that day still hides.
+        if (tell && Day.IsNight && !(TryGetComponent<Angler>(out var angler) && angler.Engaged))
+        {
+            tell = false;
+            if (Low) Hint.Say("해가 졌다. 야영지에 등불을 낮게 켜 두었으니, 그 불빛을 보고 돌아오세요");
+        }
         if (away < 12 || !near) return;
         near = false;
         if (!evening || refused || boat || flame.enabled || Vector3.Distance(lantern.position, camper.fire.transform.position) > 15) return;
-        Low = true;
+        Low = tell = true;
         Light(true);
-        Hint.Say("야영지에 등불을 낮게 켜 두었습니다. 어두워지면 그 불빛을 보고 돌아오세요");
     }
 
     public override string Offer(CampSpot spot)

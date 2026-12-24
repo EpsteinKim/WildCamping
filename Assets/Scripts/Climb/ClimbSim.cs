@@ -24,6 +24,8 @@ public class Limb
     public Hold Hold, Last;
     public Vector3 At, Before, Velocity, From;
     public float Time, Load, Strain, Strength = 1, Slip; // Strain is load over what the hold and the grip can take
+    public float Spent; // 0 to 1: a hand with no strength left opens
+    public bool Rests; // a hand whose strength comes back where it hangs
     public bool Placed; // a foot the player put there
     public bool On => State == LimbState.Planted;
 }
@@ -606,10 +608,13 @@ public class ClimbSim
             if (i < 2)
             {
                 float bent = 1.5f - 0.8f * Mathf.InverseLerp(0.4f, ArmReach * 0.97f, Vector3.Distance(Shoulder(i, hips), l.At));
-                float ease = 0.32f;
-                if (l.Strain > ease) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 19 * H;
-                else l.Strength += (1 - l.Strain / ease) * 0.09f * (1 + Warm) * H;
+                // Whether it rests goes by the load itself, as a fresh hand feels it: measured against the grip it has left, a weak hand tired on every edge, however deep, until it opened.
+                float ease = input.Rise == 0 && Limbs[0].On && Limbs[1].On ? 0.4f : 0.32f, fresh = l.Strain * Grip(l.Strength, l.Spent);
+                l.Rests = fresh <= ease;
+                if (!l.Rests) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 19 * H;
+                else l.Strength += (1 - fresh / ease) * 0.09f * (1 + Warm) * H;
                 l.Strength = Mathf.Clamp01(l.Strength);
+                l.Spent = Spend(l.Spent, l.Strength, H);
                 hardest = Mathf.Max(hardest, l.Strain * 0.8f, 0.9f * (1 - l.Strength));
                 if (l.On) hands++;
             }
@@ -665,12 +670,17 @@ public class ClimbSim
         turn = new Vector3(system[3, 6] / system[3, 3], system[4, 6] / system[4, 4], system[5, 6] / system[5, 5]);
     }
 
+    /// Below a tenth of its strength, trembling long since, a hand opens within three seconds; once it has rested above that it closes again in one.
+    public static float Spend(float spent, float strength, float dt) => Mathf.Clamp01(spent + (strength < 0.1f ? dt / 3 : -dt));
+    /// What is left of the grip of a fresh hand.
+    public static float Grip(float strength, float spent) => (0.45f + 0.55f * strength) * Mathf.Lerp(1, 0.1f, spent);
+
     static float HandStrain(Limb l, Vector3 f)
     {
         if (f.sqrMagnitude < 1) return 0;
         // An edge holds best when pulled straight onto it.
         float onto = Mathf.Max(0.4f, 0.45f + 0.55f * Vector3.Dot(f.normalized, l.Hold.Normal));
-        return f.magnitude / (1250 * (1 - 0.3f * Weather.Slick) * Mathf.Lerp(0.18f, 1, l.Hold.Quality) * (0.45f + 0.55f * l.Strength) * onto);
+        return f.magnitude / (1250 * (1 - 0.3f * Weather.Slick) * Mathf.Lerp(0.18f, 1, l.Hold.Quality) * Grip(l.Strength, l.Spent) * onto);
     }
 
     static float FootStrain(Limb l, Vector3 f)

@@ -200,7 +200,8 @@ public class Day : MonoBehaviour
         // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
         sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
-        deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
+        deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark + 0.2f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud));
+        deep.shadowsEnd.value = 0.05f + 0.1f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud); // the sun low before one's eyes: what faces away from it was nearly black
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);

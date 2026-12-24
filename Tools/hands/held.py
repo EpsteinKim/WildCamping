@@ -4,7 +4,9 @@ from trace import *
 OPEN=dict(finger=(5,6,6,6),thumb=(.12,.12,6,6,6,10))
 def lying(h,w):  # a small fish on the fingers of the left hand as its owner sees it: the thumb along its back, two fingers out from under the belly, the tips of the last two up its near side
     A={('index',1):.5,('middle',1):.6,('ring',1):.6,('ring',2):1,('little',2):1,('thumb',2):.8,'palm':.5}
-    return settle('perch',h,w,.42,A,sides=[(n,3,(-1,0,0),.3) for n in ('ring','little')])
+    # Up in the fork of the thumb: by the pads alone there was a dark hollow of 14 mm over a slim one's back. A small or a deep one lies lower, or the forefinger comes over its snout.
+    fork=np.interp(h,(.018,.026),(.2,1))*np.interp(w/h,(.55,.72),(1,.35)); A.update({('thumb',0):.5*fork,('thumb',1):1.5*fork})
+    return settle('perch',h,w,.42,A,W=(0,-.008*fork,0),sides=[(n,3,(-1,0,0),.3) for n in ('ring','little')])
 def under(h,w):  # a bigger one along the hand's way under the belly: the palm below it, the fingers up its far side, the thumb along the near one towards the head
     # As in the photograph `belly`, but the hand further under: there the last two fingers show below the fish, which from above looks like a hand held out beside it.
     # Its tip stays near: held out along the fish it came to the gills, and into the flank of one that is thick there. On a big one it lies low.

@@ -43,7 +43,7 @@ def tube(b, uv, path, thick, thin, sides, root):
             for loop, m in zip(f.loops, (n, n, n + 1, n + 1)): loop[wide].uv = (radius(m), root); loop[base].uv = (-path[0].x, -path[0].y)
         run += long
     f = b.faces.new(around[-1]); f.smooth = True
-    for loop in f.loops: loop[wide].uv = (thin, root); loop[base].uv = (-path[0].x, -path[0].y)
+    for n, loop in enumerate(f.loops): loop[wide].uv = (thin, root); loop[base].uv = (-path[0].x, -path[0].y); loop[uv].uv = (.125 + .02 * math.cos(math.tau * n / sides), run * .5 + .02 * math.sin(math.tau * n / sides))
 
 def along(path, t):
     """A point on the line as it is drawn, not on the curve behind it."""
@@ -116,6 +116,7 @@ for k, (kind, top) in enumerate((('a', 11.9), ('b', 14), ('c', 9))):
         bmesh.ops.recalc_face_normals(own, faces=own.faces[:]); m = bpy.data.meshes.new('branches'); own.to_mesh(m); own.free()
         p = bpy.data.objects.new('branches', m); scene.collection.objects.link(p)
         bpy.ops.object.select_all(action='DESELECT'); p.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
+        b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free()
         o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get('deadwood') or bpy.data.materials.new('deadwood')); levels.append(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in levels: o.select_set(True)

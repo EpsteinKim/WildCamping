@@ -134,7 +134,7 @@ public partial class Guide : MonoBehaviour
         return On(Brook.Down[best].at);
     }
 
-    bool atBrook;
+    bool atBrook, away;
     /// Beside the brook, at whatever place of it.
     bool Beside()
     {
@@ -194,6 +194,13 @@ public partial class Guide : MonoBehaviour
     /// Deep enough under the boat for something to bite now.
     bool Over(Vector3 p) => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Height(p), hour = Day.Hour, clock = Save.Clock() });
 
+    /// No water four metres off on any side, as Fishable asks of a bank.
+    bool Inland()
+    {
+        for (int i = 0; i < 16; i++) { var p = transform.position + Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward * 4; if (Height(p) < WaterLevel.Still(p) - 0.1f) return false; }
+        return true;
+    }
+
     bool Fishable(Vector3 p, Vector3 over)
     {
         if (Height(p + over * 4) > -0.1f) return false;
@@ -252,7 +259,7 @@ public partial class Guide : MonoBehaviour
         }
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut, afloat = angler.LineOut, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut && (angler.Way == Tackle.Fly || angler.InWater), afloat = angler.LineOut && !angler.Aground, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,

@@ -49,6 +49,7 @@ public static class WildlifeBuilder
         w.damselfly = Model("damselfly", Skin("damselfly", "damselfly_d.png", true, 0.65f, Color.white), eye, 0, 0.03f, 0.0025f);
         w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, Color.white, thin: true), eye, 0, 0.002f);
         w.midge = Midge();
+        w.blot = CampBuilder.Asset("blot", "WildCamping/Blot");
         w.ring = Ring();
         Spray(w.transform);
 

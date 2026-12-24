@@ -947,6 +947,10 @@ public static partial class TackleCheck
     /// narrowest, the usual and the widest field of view of the settings (50, 65, 85).
     public static void RodFightShares() { sharesOnly = true; Fights("shares", 12, Tackle.Float, Tackle.Lure, Tackle.Fly); }
     static bool sharesOnly;
+    /// Where the spoon and the fly sit on the fish: the same fights at noon, a picture from the eye when the tired trout is at the surface within
+    /// 3.5 m (the eye turned to it), and one 1.5 s after it is in the hand. Four pictures.
+    public static void RodLip() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure, Tackle.Fly); }
+    static bool lipShots;
     static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
     {
         const int w = 640, h = 360, per = 24;
@@ -955,6 +959,7 @@ public static partial class TackleCheck
         var black = new Color32[w * 4 * h * (per / 4)];
         var shore = Shore();
         var trout = Species.Of("무지개송어");
+        var shot = new System.Collections.Generic.HashSet<string>();
         foreach (var way in ways)
         {
             UnityEngine.Random.InitState(7);
@@ -1009,6 +1014,25 @@ public static partial class TackleCheck
                     Step();
                     if (landed < 0 && angler.Sim.Fish == FishState.Landed) landed = t;
                 }
+                if (lipShots)
+                {
+                    var body = ((Component)typeof(Angler).GetField("fish", Inside).GetValue(angler)).transform;
+                    var to = body.position - cam.transform.position;
+                    bool up = angler.Sim.FishPosition.y > Of<float>(angler, "waterAt") - 0.35f;
+                    string shoot = angler.Sim.Fish == FishState.Hooked && new Vector2(to.x, to.z).magnitude < 3.5f && up && !shot.Contains(way + "s") ? "surface"
+                        : landed >= 0 && t > landed + 2.5f && !shot.Contains(way + "h") ? "hand" : null;
+                    if (shoot != null)
+                    {
+                        shot.Add(way + shoot[0].ToString());
+                        // The eye turned to the fish as one looks at it, and the body after it over a third of a second, so rod and hands follow.
+                        Stand(player.transform.position, body.position);
+                        for (int i = 0; i < 20; i++) { t += 1 / 60f; Step(); }
+                        cam.fieldOfView = 65;
+                        EyeShot($"lip-{way.ToString().ToLower()}-{shoot}");
+                        cam.fieldOfView = 60;
+                        Debug.Log($"RODS lip {way} {shoot}: the fish {(body.gameObject.activeInHierarchy ? "shown" : "hidden")} {Vector3.Distance(body.position, cam.transform.position):0.0} m from the eye, {Vector3.Distance(body.position, angler.Sim.FishPosition):0.00} m from the sim's, {body.position.y - Of<float>(angler, "waterAt"):0.00} m over the water");
+                    }
+                }
                 var made = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
                 // The tip inside the view, from the strike on (the fly: from the hook) to the net: at each field of view, on a 16:9 screen.
                 bool seen50 = false; Vector3 at50 = default;
@@ -1035,7 +1059,7 @@ public static partial class TackleCheck
                 var end = made.guides[^1].position - made.guides[^2].position;
                 log.Append($"\n  {cell + 1} {t:0.00} s: {angler.Sim.Fish}, {angler.Sim.Tension:0.0} N, running {Of<float>(angler, "running"):0.00} m/s, lowered {Of<float>(angler, "lowered2"):0.00}, tip {Vector3.Angle(angler.Rod.forward, end):0} deg off the butt, stamina {angler.Sim.Stamina:0.00}{(angler.Reel ? ", winding" : "")}{(seen50 ? "" : $", tip out at 50 ({at50.x:0.00}, {at50.y:0.00})")}{(Of<bool>(angler, "netDown") ? ", net" : "")}");
                 cell++;
-                bool done = landed >= 0 && t > landed + 2 || had >= 0 && t > had + 1.5f && angler.Sim.Fish == FishState.None || t > 120;
+                bool done = landed >= 0 && t > landed + (lipShots ? 3.5f : 2) || had >= 0 && t > had + 1.5f && angler.Sim.Fish == FishState.None || t > 120;
                 if (!sharesOnly && (cell % per == 0 || done))
                 {
                     System.IO.File.WriteAllBytes($"{folder}/fight-{way.ToString().ToLower()}-{name}-{++page:00}.jpg", sheet.EncodeToJPG(88));

@@ -538,7 +538,7 @@ def deer():
     rgb = lambda *c: np.array(c) / 255; mix = lambda a, b, t: a + (b - a) * (t[:, None] if np.ndim(t) else t); neck = ease(-.18, -.3, y) * (1 - head)
     lie = np.array([0, 1, -.3]) * (1 - np.maximum(legs, neck))[:, None] + np.array([0, .1, -1]) * legs[:, None] + np.array([0, .7, -.7]) * neck[:, None]; lie = lie * (1 - ears)[:, None] + np.array([.6, .2, .6]) * np.c_[np.sign(x), x * 0 + 1, x * 0 + 1] * ears[:, None]
     hair, tuft = hairs(P, N, lie, .0017, .020, 1), hairs(P, N, lie, .0075, .045, 2, .5); patch = noise(P / .07, 3) * .6 + noise(P / .025, 4) * .4
-    c = mix(rgb(152, 102, 62), rgb(116, 76, 48), ease(-.1, .75, N[:, 2] + .5 * (patch - .5))); c = mix(c, rgb(126, 98, 74), neck * .75); c = mix(c, rgb(132, 104, 80), legs * .9)
+    c = mix(rgb(152, 102, 62), rgb(116, 76, 48), ease(-.1, .75, N[:, 2] + .5 * (patch - .5))); c = mix(c, rgb(126, 98, 74), neck * .75); c = mix(c, rgb(112, 88, 70), legs * .9)
     c = mix(c, rgb(178, 154, 122), ease(-.25, -.8, N[:, 2] + .3 * (patch - .5)) * (1 - legs) * (1 - neck * .3))  # belly
     c = mix(c, rgb(186, 162, 130), ease(.30, .42, y) * ease(-.1, -.6, N[:, 0] * np.sign(x)) * ease(.4, .5, z))  # inside of the thighs
     # The pale mirror under the tail, with its dark edge.
@@ -548,7 +548,7 @@ def deer():
     f = rgb(134, 110, 88); face = mix(f, rgb(98, 74, 56), ease(.2, .8, N[:, 2]) * .8); face = mix(face, rgb(196, 178, 152), ease(-.1, -.6, N[:, 2])); d = np.hypot(y + .534, (z - 1.031) * 1.2); face = mix(face, rgb(170, 146, 116), ease(.038, .022, d) * .7); face = mix(face, rgb(30, 23, 20), ease(.0215, .018, d))
     face = mix(face, rgb(178, 160, 136), ease(-.57, -.63, y) * ease(1.0, .95, z) * .8); c = mix(c, face, head * (1 - ears))
     inner = ease(-.05, .5, -N[:, 1]); shell = mix(rgb(118, 92, 70), rgb(74, 56, 44), ease(.14, .2, X)); c = mix(c, mix(shell, rgb(192, 172, 146), inner), ears)
-    c = c * (.74 + .34 * hair + .16 * tuft)[:, None] * (1 + .10 * (patch - .5))[:, None]
+    c = c * (.62 + .36 * hair + .36 * tuft)[:, None] * (1 + .30 * (patch - .5))[:, None]
     nose = ease(-.655, -.668, y) * ease(.93, .945, z); hoof = ease(.045, .035, z); c = mix(c, rgb(24, 20, 19), nose); c = mix(c, rgb(38, 32, 28) * (.8 + .4 * hair)[:, None], hoof)
     picture = np.zeros((2048, 2048, 3)) + rgb(134, 96, 62); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = (hair * .6 + tuft * .7) * (1 - nose) * (1 - .7 * hoof)
     # A real antler (a scan) for the stag, laid into the largest free square of the picture.

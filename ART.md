@@ -227,6 +227,8 @@ What did not:
 - An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.
 - **Two-bone reach must know which way a joint bends.** A clip whose fore knee went through straight came out bent backwards; `Reach` in Rig.cs mirrors the middle joint to its rest side, and nobody took the stag for a dog any more.
 - **A grazing neck is longer than a standing one:** bones only turned left the muzzle 20 cm over the grass or the chest on its knees. The neck stretches by a third while the head is down (Deer.cs), as the withers sink and the shoulder blades slide in life.
+- **Hollows make bands:** a barrel 2 to 3 cm narrower behind the shoulder and before the haunch drew two dark stripes across a hind in every low sun. Measure the half width along the body: it should not dip by more than 1 cm.
+- **Coats are fine contrast, not colour:** a hare's hair differs by 0.7 of its mean brightness and its red is only 1.5 times its blue (linear); at 0.3 and 2.6 it was a toy.
 - **A foot needs its toes.** Three dark furrows from the end of the foot back, in colour and height (`toes` in Tools/make_wildlife.py), turned a sausage into a paw.
 - An eye with a wide pale iris stares: pupil more than half of the iris, iris dark. A wet nose is the material of the eye, not black fur.
 

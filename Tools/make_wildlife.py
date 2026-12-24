@@ -628,6 +628,8 @@ def deer():
             way = np.array(s.joints['tail'][1]) - tail; way /= np.linalg.norm(way); t = (s.p - tail) @ way; off = s.p - tail - np.outer(t, way); s.p += s.w['tail'][:, None] * (off * (2.6, 1, 1) * (1 + 1.6 * ease(.09, .0, t))[:, None] + np.outer(t, way) * .35)
     x, y, z = s.p.T; hump = np.exp(-((y - .1) / .13) ** 2); s.p[:, 2] += .020 * hump * ease(.70, .82, z) - .030 * np.exp(-((y + .08) / .16) ** 2) * ease(.68, .58, z) * ease(.5, .56, z)
     s.p[:, 0] *= 1 + .12 * ease(.25, .4, y) * ease(.42, .55, z) * ease(.85, .7, z)
+    # The sculpt fell in by 2 to 3 cm behind the shoulder and before the haunch: low sun drew two dark bands across the hind, whatever she did.
+    s.p[:, 0] *= 1 + ease(.5, .6, z) * ease(.92, .8, z) * (.15 * np.exp(-((y - .045) / .055) ** 2) + .17 * np.exp(-((y - .30) / .06) ** 2) - .09 * ease(.36, .44, y))
     s.p[:, 0] *= 1 + .16 * ease(-.16, -.24, y) * ease(-.44, -.36, y) * ease(.6, .7, z)  # neck
     # Knees, hocks and fetlocks stand out from thin shanks: the sculpt's legs were tubes.
     for q in 'LR':

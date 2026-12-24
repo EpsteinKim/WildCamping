@@ -763,6 +763,7 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- stones
 
+    internal static bool Rows = true, Fords = true; // for WadeCheck: without the boulders that hold the steps, without the ways up through them
     const float Little = 0.46f; // stones up to some 55 cm have 450 triangles even near by, larger ones 2200
     static void Boulders()
     {
@@ -776,6 +777,16 @@ public static class StreamBuilder
         foreach (var f in finish) f();
         finish.Clear();
         foreach (var skin in skins) Forest.Boulder(skin);
+
+        // The ones that one stands on well: most of them lies close under their top.
+        var flats = Enumerable.Range(0, 13).OrderByDescending(kind =>
+        {
+            var (mesh, own) = shapes[kind][1];
+            var points = mesh.vertices.Select(v => Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale).MultiplyPoint3x4(v)).ToArray();
+            float low = points.Min(p => p.y), high = points.Max(p => p.y), wide = points.Max(p => Mathf.Abs(p.x));
+            var tops = points.GroupBy(p => (Mathf.FloorToInt(p.x / wide * 6), Mathf.FloorToInt(p.z / wide * 6))).Select(g => g.Max(p => p.y)).ToArray();
+            return tops.Count(t => t > Mathf.Lerp(low, high, 0.75f)) / (float)tops.Length;
+        }).Take(4).ToArray();
 
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot)>();
         var feet = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
@@ -808,15 +819,18 @@ public static class StreamBuilder
             else if (size > 0.6f) for (int i = 0; i < 3; i++) Stone(p + (Vector2)(Quaternion.Euler(0, 0, (float)bits.NextDouble() * 360) * Vector2.right) * size * (0.55f + 0.3f * (float)bits.NextDouble()), 0.1f + 0.16f * (float)bits.NextDouble(), level, 0.5f);
         }
         // A boulder so wide that stands dry with its top at a height, its foot in the bed whatever that takes.
-        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default)
+        // `tread`: a flat one, laid level, to step on.
+        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, bool tread = false)
         {
             if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return;
             if (!Brook.Bed(p, out float y)) y = Y(p);
             if (Brook.Bed(p + along * (wide * 0.35f), out float lower)) y = Mathf.Min(y, lower); // on the side it falls to its foot hung in the air
             int kind = rng.Next(13);
             if (kind == 3) kind = 6;
+            if (tread) kind = flats[kind % flats.Length];
             var (mesh, own) = shapes[kind][1];
-            var turn = Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9));
+            float lean = tread ? 3 : 9;
+            var turn = Quaternion.Euler(R(-lean, lean), R(0, 360), R(-lean, lean));
             var points = mesh.vertices;
             Bounds Box(float flat)
             {
@@ -828,7 +842,7 @@ public static class StreamBuilder
             var round = Box(1);
             float size = wide * 2 / (round.size.x + round.size.z), need = (top - y + 0.12f) / (round.size.y * size);
             size *= Mathf.Clamp(need, 1, 1.35f); // drawn up only, it was a post, its grain in long stripes
-            float flat = Mathf.Clamp(need / Mathf.Clamp(need, 1, 1.35f), 0.75f, 1.15f);
+            float flat = Mathf.Clamp(need / Mathf.Clamp(need, 1, 1.35f), tread ? 0.35f : 0.75f, 1.15f);
             top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, top - Box(flat).max.y * size, p.y), turn, new Vector3(size, size * flat, size)), level, p));
         }
@@ -951,13 +965,59 @@ public static class StreamBuilder
                 from = to + 2 * Gap;
             }
         }
-        for (int i = 8; i < Brook.Down.Length - 2; i++)
+        for (int i = 8; Rows && i < Brook.Down.Length - 2; i++)
         {
             var k = Brook.Down[i];
             if (k.step > 0) Row(i, 0.4f, k.level, Brook.Down[i + 1].level);
             else if (Cascade(Brook.Down, i)) { rows.Add(i); Row(i, 0, Brook.Down[i - 1].level, Brook.Down[i + 1].level); i += 2; } // a metre and a half from row to row, or there is no water left between them
         }
         foreach (var (at, wide, top, level) in lee) if (!great.Any(g => (g.at - at).magnitude < g.wide * 0.5f + 0.05f)) Block(at, wide, top, level); // not on the back of the next one
+        if (Fords) Ways();
+
+        // A brook is fished upstream, behind the trout, from pool to pool. So every row has one place, at the edge on the inside of the bend, where the water is slower, with flat stones to step up on, none 0.3 m over the last (the player's body steps no higher).
+        void Ways()
+        {
+            rng = new System.Random(53);
+            var crests = new List<(Vector2 at, float top, float level)>();
+            float side = 1;
+            for (int i = 8; i < Brook.Down.Length - 2; i++)
+            {
+                var k = Brook.Down[i];
+                if (k.step <= 0 && !rows.Contains(i)) continue;
+                Vector2 before = Brook.Down[Mathf.Max(0, i - 10)].along, after = Brook.Down[Mathf.Min(Brook.Down.Length - 1, i + 10)].along;
+                float turns = before.x * after.y - before.y * after.x;
+                if (Mathf.Abs(turns) > 0.2f) side = Mathf.Sign(Vector2.Dot(Across(k), after - before)); // else it stays where the last row had it
+                float off = side * Mathf.Max(0.3f, k.half - 0.45f);
+                Ragged(Brook.Down, i, off, out float place);
+                var q = Between(Brook.Down, Mathf.Max(0, 2 * i + (k.step > 0 ? 0.4f : 0) - place));
+                crests.Add((q.at + Across(q) * off, (k.step > 0 ? k.level : Brook.Down[i - 1].level) + 0.04f, Brook.Down[i + 1].level));
+            }
+            const float Rise = 0.24f;
+            var ways = new List<(Vector2 at, float top, float level, float wide)>();
+            for (int c = 0; c < crests.Count; c++)
+            {
+                var (at, top, level) = crests[c];
+                var down = Brook.Down.OrderBy(n => (n.at - at).sqrMagnitude).First().along;
+                bool next = c + 1 < crests.Count && (crests[c + 1].at - at).magnitude < 1.8f;
+                var foot = next ? crests[c + 1].at : at + down * 1.3f;
+                float low = next ? crests[c + 1].top : Brook.Bed(foot, out float bed) ? bed : level - 0.3f;
+                int many = Mathf.CeilToInt((top - low) / Rise);
+                ways.Add((at, top, level, R(1.05f, 1.25f)));
+                for (int j = 1; j < many; j++) ways.Add((Vector2.Lerp(at, foot, j / (float)many) + Across(new Brook.Node { along = down }) * R(-0.1f, 0.1f), Mathf.Lerp(top, low, j / (float)many), level, R(0.75f, 0.95f)));
+            }
+            ways.RemoveAll(w => holds.Any(h => (h - w.at).magnitude < w.wide * 0.5f + 0.3f));
+            // What stands in the way there higher than a step goes; the current keeps it, as in the cascades.
+            int gone = put.RemoveAll(s =>
+            {
+                var near = ways.Where(w => (w.at - s.spot).sqrMagnitude < 6).ToArray();
+                if (near.Length == 0 || Blocks.Contains(s.spot)) return false;
+                var (mesh, own) = shapes[s.kind][1];
+                var m = s.at * Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale);
+                return mesh.vertices.Select(v => m.MultiplyPoint3x4(v)).Any(v => near.Any(w => v.y > w.top + 0.1f && (w.at - new Vector2(v.x, v.z)).magnitude < 0.55f));
+            });
+            foreach (var (at, top, level, wide) in ways) Block(at, wide, top, level, default, true);
+            Debug.Log($"STREAM {crests.Count} rows with a way up of {ways.Count} flat stones (kinds {string.Join(" ", flats)}), {gone} boulders taken out of it");
+        }
         Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][s.at.lossyScale.x < Little ? 2 : 1].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");
         rng = before;
         Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= Little)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][s.at.lossyScale.x < Little ? 2 : 1].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");

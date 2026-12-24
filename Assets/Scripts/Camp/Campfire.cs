@@ -32,7 +32,7 @@ public class Campfire : MonoBehaviour
     const int Laid = 4;
     const float Candela = 750;
     static readonly int BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
-        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth"), SmallId = Shader.PropertyToID("_Small");
+        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth"), HearthTintId = Shader.PropertyToID("_HearthTint"), SmallId = Shader.PropertyToID("_Small");
 
     class Wood
     {
@@ -322,7 +322,7 @@ public class Campfire : MonoBehaviour
         if (flame.enabled != burns) flame.enabled = burns;
 
         float flicker = 0.72f + 0.38f * Mathf.PerlinNoise(clock * 5.3f, 0.5f) + 0.18f * (Mathf.PerlinNoise(clock * 13, 4.5f) - 0.5f);
-        float candela = Candela * (flames * flicker * Mathf.Lerp(0.06f, 1, grown * grown) + coals * 0.12f);
+        float candela = Candela * (flames * flicker * Mathf.Lerp(0.02f, 1, grown * grown * grown) + coals * 0.12f); // twigs alight give ten candela or so
         glow.enabled = candela > 2;
         glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
@@ -337,7 +337,7 @@ public class Campfire : MonoBehaviour
         if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
         lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
         glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
-        if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.15f, glow.transform.localPosition, grown);
+        if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.35f, glow.transform.localPosition, grown); // nearer, it burnt the logs beside it white
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -473,6 +473,7 @@ public class Campfire : MonoBehaviour
     void LightSmoke(float candela)
     {
         Shader.SetGlobalVector(HearthId, (Vector4)glow.transform.position + new Vector4(0, 0, 0, candela));
+        Shader.SetGlobalVector(HearthTintId, Mathf.CorrelatedColorTemperatureToRGB(glow.colorTemperature)); // smoke and steam take the colour of the same light (Smoke.shader)
         if (sun) TellSun(sun);
     }
 

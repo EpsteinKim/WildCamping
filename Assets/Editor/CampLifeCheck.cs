@@ -348,10 +348,9 @@ public static class CampLifeCheck
         {
             fire.Tick(dt);
             pot.Tick(dt);
-            if (stone) stone.Step(dt);
+            if (stone) stone.Step(dt); // its own Update in the game; without it the food on the stone has no colour
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             camper.Tick(dt, use, hold, push, leave, tab, thermos);
-            if (player.TryGetComponent<HotStone>(out var stone)) stone.Step(dt); // its own Update in the game; without it the food on the stone has no colour
             use = tab = thermos = false; push = 0;
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             Physics.simulationMode = SimulationMode.Script;

@@ -183,6 +183,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (w[1] > 0.01)
     {
         looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.2, min(soilLevel, 1), bent, dx * 0.6, dy * 0.6); // a finer picture than the distance asks for: twigs and needles ran together 5 m off
+        // On photographs the floor is grainy at any distance, three times as much as here: from a few paces on the small copies of the picture lost it and the floor was a smooth sheet. 0.04 is the picture's mean, the division takes back what the bright grains add.
+        float grain = 1 + 2.6 * smoothstep(2, 12, away) * smoothstep(160, 60, away);
+        looks[1].colour *= clamp(1 + (Grey(looks[1].colour) / 0.04 - 1) * 0.5 * (grain - 1), 0.35, 2) / (1 + 0.1 * (grain - 1));
         // Paler and darker places, their rims broken up by the needles themselves, and hardly any while the sun is away: wide and soft they were taken for its spots, under cloud too.
         float pale = saturate((near.g - 0.5) * 1.6 + (looks[1].mask.b - 0.45) * 1.8 + 0.5);
         looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.49, 0.48, 0.44), float3(0.67, 0.62, 0.57), lerp(0.5, pale, 0.3 + 0.7 * _LightNet));
@@ -191,6 +194,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
         float dry = saturate((drift.g * 0.55 + tuft.a * 0.45 - 0.5) * 2.6 + 0.5 + (looks[1].mask.b - 0.45) * 1.6); // what lies on top is dry first: a soft edge looked like trodden earth
         dry = lerp(dry, 0.35, 0.8 * max(_Wetness, _Overcast)); // all wet it is of one tone; and without the sun the pale drifts looked like its spots
+        looks[1].mask.b = saturate(0.45 + (looks[1].mask.b - 0.45) * grain);
         looks[1].colour *= (0.2 + 1.75 * looks[1].mask.b) * lerp(float3(0.48, 0.51, 0.43), float3(0.68, 0.69, 0.52), dry); // under the blue sky alone redder needles were violet
         looks[1].slope += float3(drift.r - drift.a, 0, drift.b - drift.g) * 1.1 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.6; // humps of litter, or it lies like a sheet
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black

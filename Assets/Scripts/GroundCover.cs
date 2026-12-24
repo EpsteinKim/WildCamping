@@ -290,9 +290,9 @@ public class GroundCover : MonoBehaviour
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
                     // Dead boughs lie where the wind threw them down together, and round fallen trunks and stumps: strewn evenly they were neither seen nor right.
-                    float heap = Mathf.Clamp01((Mathf.PerlinNoise(wx / 6.7f + 170, wz / 6.7f) - 0.58f) * 6) * dark;
+                    float heap = Mathf.Clamp01((Mathf.PerlinNoise(wx / 6.7f + 170, wz / 6.7f) - 0.5f) * 6) * dark;
                     foreach (var w in wrecks) heap = Mathf.Max(heap, Mathf.Clamp01(1.6f - (new Vector2(wx - 5000, wz - 5000) - w).magnitude / 2.2f));
-                    heap *= 0.7f;
+                    heap *= 0.85f;
                     bool clear = open && paint[b, a, 0] + paint[b, a, 1] >= 0.6f;
                     if (!clear)
                     {
@@ -310,7 +310,7 @@ public class GroundCover : MonoBehaviour
                     else if (moss < -0.03f && what < 0.95f * dark && paint[b, a, 1] > paint[b, a, 0]) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what > 1 - heap - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                     // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
-                    float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.565f) * 9) : 0;
+                    float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 1.1f * dark * (1 - dark) - 0.64f) * 9) : 0;
                     if (thick > 0.25f) // never one alone: a single sprig on bare needles read as some seedling
                         for (int n = 0; n < 2 + 7 * thick; n++)
                         {

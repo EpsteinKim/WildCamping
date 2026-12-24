@@ -291,8 +291,7 @@ public class Fish : MonoBehaviour
         if (hooked == 0) spinning = Mathf.MoveTowardsAngle(spinning, 0, 200 * dt);
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
         var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
-        // It climbs and dives at a slant, and spent it lies level. Turned wholly the way it moved, one that came up on the spot stood on its tail:
-        // before the net, in a foot of water, all but its head was in the stones, and the player looked for a fish that was not there.
+        // It climbs and dives at a slant, and spent it lies level. Turned wholly the way it moved, one that came up on the spot stood on its tail.
         if (speed > 0.02f || Tired > 0.5f)
         {
             Vector3 level = new(way.x, 0, way.z), ahead = facing * Vector3.forward;

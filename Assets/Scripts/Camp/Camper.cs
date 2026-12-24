@@ -81,6 +81,7 @@ public class Camper : MonoBehaviour
     Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
     float lean;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    bool beyond;
     float cool; // seconds the side down has not been hot enough to cook
     float brought, lay; // brought: how far the stick has come from the coals to before the body, 0 to 1; lay: how the fish lay over the coals, beside the stick's own roll
     int bitten;
@@ -213,7 +214,7 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? Dying ? "불이 잦아들어 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
+        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? Dying ? "불이 잦아들어 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요" : beyond ? "꼬치가 숯에 닿지 않아 익지 않습니다. 불을 보며 W로 한 걸음 다가서세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
             : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
         if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
@@ -362,6 +363,7 @@ public class Camper : MonoBehaviour
         var toward = eye.forward;
         var upright = eye.position - leaned; // the stick is held from where one sits: leaning in to watch moves neither the fish nor its heat
         var overCoals = fire.transform.position + Vector3.up * (fire.Top + 0.12f) - upright;
+        beyond = !seat && overCoals.magnitude > 1.95f; // no turn of the wheel brings it over the coals from here
         float least = overCoals.y / Mathf.Max(overCoals.magnitude, 1e-3f);
         if (toward.y < least) toward = Vector3.ProjectOnPlane(toward, Vector3.up).normalized * Mathf.Sqrt(1 - least * least) + Vector3.up * least;
         var aim = upright + toward * reach;

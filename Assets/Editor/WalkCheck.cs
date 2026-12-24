@@ -812,11 +812,12 @@ public static partial class WalkCheck
         Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); if (!Await("물고기 굽기", 12)) { Look(fire + Vector3.up * 0.2f); Await("물고기 굽기", 12); } Shot("m2-burns"); Play(0.1f, true); Play(2); Said("on the stick");
         Grill(null);
         Until(() => camper.Cooking == null, 12); Step("eaten");
-        for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) { Shot("m3-notebook"); break; } }
+        for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) break; }
         // The second one over the last of the log.
         camper.GiveFish(0.6f, "무지개송어"); Look(fire + Vector3.up * 0.2f);
         Await("물고기 굽기", 30); Play(0.1f, true); Step("second on the stick");
         foreach (var log in camper.fire.Sim.Logs) log.Burnt = 0.97f;
+        if (Until(() => line.Contains("다가서세요"), 90)) { Said("too far"); Shot("m3-far"); Walk(fire, 1.15f); Look(fire + Vector3.up * 0.2f); Until(() => line.StartsWith("아래쪽"), 40); Said("a step nearer"); }
         Until(() => line.Contains("잦아들어"), 400); Said("burnt low"); Shot("m4-low"); Play(0.1f, true); Play(1); Said("stick put down"); Wood(); Play(20); Said("wood laid on"); Await("물고기 굽기", 30); Step("again");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }

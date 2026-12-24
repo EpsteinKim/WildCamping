@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 /// Not played: the title, walking from place to place (the player is set down there), the mouse.
 public static class WalkCheck
 {
-    const int W = 1920, H = 1080;
+    static int W = 1920, H = 1080;
     const float Dt = 1 / 60f;
     static string folder;
     static GameObject player;
@@ -274,6 +274,83 @@ public static class WalkCheck
         Object.FindAnyObjectByType<Day>().Show(22.5f);
         Stand(fire + (rest - fire).normalized * 7 + Vector3.right * 2, fire); Play(1); Shot("31-look-round", true);
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The first ten minutes as they stand on the screen at 2560 x 1440, words, goal, marks and outlines, five pictures a run for the memory: Tools/unity.sh WalkCheck.TenDay "WALKED", then WalkCheck.TenNight (21:30).
+    public static void TenDay()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(7); Shot("d1-start");
+        Bite("d2-nibble", "d3-now");
+        Play(1); angler.Reel = true;
+        Until(() => Asked == Bout.Act.Let || angler.Sim.Fish != FishState.Hooked, 40); Play(0.3f); Shot("d4-runs");
+        Land();
+        camper.TakeFish();
+        Keep("ate", "bait", "rod");
+        var way = GameObject.Find("Path brook 2").GetComponentInChildren<MeshFilter>().sharedMesh.vertices; // seven across, a metre apart
+        Object.FindAnyObjectByType<Day>().Show(18.4f);
+        Stand(way[7 * 15 + 3], guide.Where(Goals.Stream).Value + Vector3.up);
+        Until(() => Reads("어두운 숲"), 30); Shot("d5-half-way");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    public static void TenNight()
+    {
+        (W, H) = (2560, 1440);
+        Begin(21.5f);
+        Bite("n1-nibble", null);
+        Play(1); angler.Reel = true;
+        ByTheWords(() => Asked == Bout.Act.Again || angler.Sim.Fish != FishState.Hooked, 60); Play(0.3f); Shot("n2-stopped");
+        Land();
+        Vector3 fire = camper.fire.transform.position, pile = camper.woodpile.position;
+        Stand(pile + (fire - pile).normalized * 1.3f, pile + Vector3.up * 0.2f); Play(1.5f); Play(1, true); Play(1);
+        Stand(fire + (pile - fire).normalized * 1.5f, fire + Vector3.up * 0.2f); Play(1); Play(2.5f, true); Play(25, true); Shot("n3-burns");
+        Play(2, true); Shot("n4-roasts");
+        camper.TakeFish();
+        Keep("ate", "bait", "rod");
+        var bank = guide.Where(Goals.Stream).Value;
+        Stand(bank + (fire - bank).normalized * 9, bank + Vector3.up * 0.3f); Lamp();
+        Until(() => Reads("개울에 닿았다"), 30); Shot("n5-brook");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The lantern on the ground at the right, a step ahead.
+    static void Lamp()
+    {
+        var lantern = player.GetComponent<Lantern>();
+        var at = player.transform.TransformPoint(1.3f, 0, 0.9f);
+        at.y = ground.SampleHeight(at) + ground.transform.position.y;
+        lantern.lantern.position = at;
+        typeof(Lantern).GetMethod("Light", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lantern, new object[] { true });
+    }
+
+    static Bout.Act Asked => (Bout.Act)Of(guide, "act");
+    static bool Reads(string start) => Words && (float)Of(Words, "taught") > 0.9f && ((string)Of(Words, "lesson")).StartsWith(start);
+    static void Keep(params string[] done) { var kept = Of(guide, "kept"); foreach (var d in done) kept.GetType().GetField(d).SetValue(kept, true); }
+
+    static void Bite(string nibble, string take)
+    {
+        Shore(); if (Day.Hour > 20) Lamp();
+        Cast(); Play(3);
+        angler.Meet(Species.Of("무지개송어"), 2.2f, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { Play(0.3f); Shot(nibble); }
+        if (!Until(() => angler.Sim.Fish == FishState.Taking, 60)) return;
+        Play(0.35f);
+        if (take != null) Shot(take);
+        Press();
+    }
+
+    /// The reel as the words on the screen ask for it.
+    static bool ByTheWords(Func<bool> so, float longest) => Until(() => { if (Asked != Bout.Act.None) angler.Reel = Asked is not (Bout.Act.Let or Bout.Act.Stay); return so(); }, longest);
+
+    static void Land()
+    {
+        ByTheWords(() => angler.Sim.Fish != FishState.Hooked, 200);
+        Said("by the words");
+        angler.Reel = false;
+        Until(() => angler.Lifted > 0.98f, 10); Play(4); Press(); Play(2.5f);
+        Debug.Log($"WALK in the bag {camper.FishInBag}");
     }
 
     /// One picture of them all with a sentence under each: Logs/walk/captions.txt holds lines of a picture's path in Logs/walk, a tab and the sentence.

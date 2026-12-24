@@ -14,7 +14,7 @@ public partial class Guide : MonoBehaviour
     public CustomPassVolume glow;
     public Shader ink;
 
-    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; }
+    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; public Bout bout = new(); }
     Kept kept = new();
 
     class Spot { public string name; public Vector3 at; public bool goal, own; }
@@ -56,12 +56,23 @@ public partial class Guide : MonoBehaviour
         Begin();
         Hint.Shown += Listen;
         if (TryGetComponent<Sleeper>(out var sleeper)) sleeper.FellAsleep += () => kept.slept = true;
-        camper.Ate += _ => kept.ate = true;
+        camper.Ate += _ => Fed();
+        if (TryGetComponent<Kettle>(out var kettle)) kettle.Ate += _ => Fed();
+        if (TryGetComponent<HotStone>(out var stone)) stone.Ate += _ => Fed();
         Save.Part("guide", () => kept, k => { kept = k ?? new(); goal = default; }, k =>
         {
             if (k is { marked: true }) { var at = Land.At(new Vector3(k.x, 0, k.z), out _); (k.x, k.z) = (at.x, at.z); }
             return k;
         });
+    }
+
+    /// The first meal is the end of what was asked for one after the other: what now is said once, and how as well where no goal stands in the corner.
+    void Fed()
+    {
+        kept.ate = true;
+        if (Hint.Told("fed")) return;
+        Think();
+        Hint.Once("fed", $"배를 채웠다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
     }
 
     public void Begin()
@@ -202,6 +213,7 @@ public partial class Guide : MonoBehaviour
         var all = Angler.Catches;
         var sim = camper.fire.Sim;
         int stream = 0, dark = 0;
+        float far = Flat(Brookside() - transform.position).magnitude;
         kinds.Clear();
         foreach (var c in all)
         {
@@ -213,7 +225,7 @@ public partial class Guide : MonoBehaviour
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, afloat = angler.Sim is { LineLength: > 3 }, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
-            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f, brook = (Flat(Brookside()) - Flat(transform.position)).sqrMagnitude < 25 * 25,
+            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f, brook = far < 25, nearing = far is > 60 and < 110, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
         };
@@ -229,6 +241,7 @@ public partial class Guide : MonoBehaviour
         goal = next;
         if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
         goalAt = Where(goal.where);
+        if (Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
 
         foreach (var s in spots) spare.Push(s);
         spots.Clear();

@@ -269,6 +269,7 @@ public class Climber : MonoBehaviour
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
+        Grope(dt);
         if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.While("tired", "팔이 떨린다. 두 손으로 큰 턱을 잡고 가만히 매달리면 힘이 돌아온다");
         // One thing at a time, by the seconds spent on rock: the hands were told at the first touch.
         if (clock > 7) Hint.While("climb feet", "Shift 와 버튼  발 옮기기.  발로 서면 팔이 덜 지칩니다");
@@ -290,6 +291,21 @@ public class Climber : MonoBehaviour
         eye.localRotation = Quaternion.Euler(pitch + move * breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll * move);
         for (int i = 0; i < 2; i++) Arm(i, dt);
         Rope();
+    }
+
+    float groping; // seconds a hand or foot has been held out to where it cannot hold
+    void Grope(float dt)
+    {
+        string why = null;
+        for (int i = 0; i < 4; i++)
+        {
+            var l = Sim.Limbs[i];
+            if (l.State != LimbState.Reaching || i == Sim.PitonHand) continue;
+            if (!l.Hold.Found) why = i < 2 ? "여기는 잡을 턱이 없다. 그대로 누른 채 튀어나온 턱이나 금으로 눈을 옮기세요" : "여기는 발 디딜 턱이 없다. 그대로 누른 채 튀어나온 턱으로 눈을 옮기세요";
+            else if (i < 2 && Vector3.Distance(Sim.Shoulder(i, Sim.Hips), l.Hold.Point) > ClimbSim.ArmReach + 0.05f) why = "턱이 팔보다 멀다   W  몸 올리기   Shift 와 버튼  발 먼저 옮기기";
+        }
+        groping = why == null ? 0 : groping + dt;
+        if (groping > 0.7f) Hint.Offer(why);
     }
 
     float Tremble(int hand)

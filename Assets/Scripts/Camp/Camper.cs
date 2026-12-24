@@ -212,13 +212,13 @@ public class Camper : MonoBehaviour
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
         if (Cooking != null) return holdAge < 9 ? "왼쪽 버튼을 누르면 꼬치가 돌고, 휠로 멀리 또는 가까이 댑니다" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? Cooking.Line(downLeft) : "불이 꺼졌습니다   E  꼬치 내려놓기"
             : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
-        if (log) return kind != CampSpot.Kind.Fire ? "E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
+        if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
-            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미에서 가져오세요",
-            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && fire.Sim.Coals < 0.3f => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   E  물고기 굽기" : seat ? "   E  일어나기" : ""),
-            CampSpot.Kind.Fire when bag.Count > 0 => "E  물고기 굽기",
-            CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : "E  장작 들기",
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
+            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && fire.Sim.Coals < 0.3f => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   E  가방의 물고기 굽기" : seat ? "   E  일어나기" : ""),
+            CampSpot.Kind.Fire when bag.Count > 0 => "E  가방의 물고기 굽기",
+            CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
             CampSpot.Kind.Seat => "E  앉기",
             _ => seat ? "E  일어나기" : "",
         };

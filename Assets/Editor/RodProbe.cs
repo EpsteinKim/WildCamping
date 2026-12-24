@@ -1127,7 +1127,13 @@ public static partial class TackleCheck
         for (int i = 0; i < 150; i++) Step();
         var line = Of<FlyLine>(angler, "cast");
         var sheet = new Texture2D(w * 3, h * 2, TextureFormat.RGB24, false);
-        void Six(string name)
+        var aside = new Texture2D(w * 3, h * 2, TextureFormat.RGB24, false);
+        // A camera of its own, on the water's side and a little high: the eye's camera carries the arms with it, and on the bank a pine stood in front.
+        var by = new GameObject("side eye", typeof(Camera), typeof(UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData)).GetComponent<Camera>();
+        by.CopyFrom(cam);
+        by.targetTexture = small;
+        // The forward cast also from the side, square to the cast 8 m off: what shape the loop has, apart from how the eye sees it.
+        void Six(string name, bool side = false)
         {
             for (int k = 0; k < 6; k++)
             {
@@ -1143,13 +1149,28 @@ public static partial class TackleCheck
                     off = Mathf.Max(off, d);
                     if (Vector3.Distance(line.Points[i], ((RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler)).guides[^1].position) < 3) near = Mathf.Max(near, d);
                 }
-                Debug.Log($"RODS fly aim {turn} {name} {k}: the line off the rod's plane by {off:0.00} m at most, {near:0.00} m within 3 m of the tip");
+                // The loop's front, the point furthest out along the cast, and how far apart its legs are a metre and two metres behind it.
+                int front = 0;
+                for (int i = 1; i < line.Count; i++) if (Vector3.Dot(line.Points[i] - line.Points[front], way) > 0) front = i;
+                string legs = front >= 8 && front + 8 < line.Count ? $", the front {Vector3.Dot(line.Points[front] - player.transform.position, way):0.0} m out, its legs {Vector3.Distance(line.Points[front - 4], line.Points[front + 4]):0.00} and {Vector3.Distance(line.Points[front - 8], line.Points[front + 8]):0.00} m apart 1 and 2 m behind it" : "";
+                Debug.Log($"RODS fly aim {turn} {name} {k}: the line off the rod's plane by {off:0.00} m at most, {near:0.00} m within 3 m of the tip{legs}");
                 BodyCheck.Render(cam, 8);
                 RenderTexture.active = small;
                 sheet.ReadPixels(new Rect(0, 0, w, h), (k % 3) * w, (1 - k / 3) * h);
                 RenderTexture.active = null;
+                if (side)
+                {
+                    var look = player.transform.position + way * 5 + Vector3.up * 2.2f;
+                    var across = Vector3.Cross(way, Vector3.up);
+                    by.transform.SetPositionAndRotation(look + across * 8 + Vector3.up * 0.3f, Quaternion.LookRotation(-across));
+                    BodyCheck.Render(by, 8);
+                    RenderTexture.active = small;
+                    aside.ReadPixels(new Rect(0, 0, w, h), (k % 3) * w, (1 - k / 3) * h);
+                    RenderTexture.active = null;
+                }
             }
             System.IO.File.WriteAllBytes($"{folder}/{name}.jpg", sheet.EncodeToJPG(88));
+            if (side) System.IO.File.WriteAllBytes($"{folder}/{name}-side.jpg", aside.EncodeToJPG(88));
         }
         // A false cast first, as Newcomer does, then the back cast and the forward cast that are shown.
         for (int stroke = 0; stroke < 2; stroke++) { angler.Hold = stroke == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
@@ -1161,7 +1182,7 @@ public static partial class TackleCheck
         for (float t = 0; t < 1.7f && !line.Ripe; t += 1 / 60f) Step();
         angler.Hold = false;
         for (int i = 0; i < 36; i++) Step();
-        Six($"forward-{turn:0}");
+        Six($"forward-{turn:0}", true);
         for (int i = 0; i < 300 && !line.Wet; i++) Step();
         var p = line.Fly - player.transform.position;
         Debug.Log($"RODS fly aim {turn}: the fly {new Vector2(p.x, p.z).magnitude:0.0} m out, {Vector3.SignedAngle(way, new Vector3(p.x, 0, p.z), Vector3.up):0.0} deg off the aim");

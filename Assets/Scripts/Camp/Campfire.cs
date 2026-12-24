@@ -496,7 +496,8 @@ public class Campfire : MonoBehaviour
         // On the ash of the hearth, which slopes down from its middle (Tools/make_coals.py, ground).
         var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
         raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) + 0.012f * Mathf.Exp(-away.sqrMagnitude / (0.15f * 0.15f)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
-        Paint(rakedLooks, 1, Mathf.Clamp01(Sim.Coals * 1.1f + Sim.Flame * 0.3f), 0.5f, 1);
+        // As red as what cooks over them is hot (0.45 m over the heap, where Camper begins to roast): over a fresh fire, whose heap is not yet coals, burning ends were raked out, and black they seemed to cook by nothing.
+        Paint(rakedLooks, 1, Mathf.Clamp01(Sim.HeatAt(new Vector3(0, 0.45f, 0), Vector3.down) / 110), 0.5f, 1);
         // A drop of fat on the coals flares up for a moment.
         if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)
         {

@@ -209,6 +209,15 @@ public static class Forest
         return m;
     }
 
+    /// The bark of the trees bent by the wind (Tools/make_bent_tree.py): the firs' own, a little bleached by sun and wind.
+    public static Material BentBark()
+    {
+        var m = Surface("bent_bark", "spruce_bark_d.jpg", "spruce_bark_n.jpg", false);
+        m.SetFloat("_NormalScale", 1.3f);
+        m.SetColor("_BaseColor", new Color(1.12f, 1.12f, 1.14f));
+        return m;
+    }
+
     public static Material Soft(string name, string picture = null)
     {
         picture ??= CoverArt + name;

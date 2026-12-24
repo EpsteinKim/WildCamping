@@ -195,24 +195,35 @@ public class Campfire : MonoBehaviour
         var at = pair * new Vector3(side * ((level == 0 ? 0.095f : side < 0 ? 0.06f : 0.035f) + 0.015f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
         w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
-        w.slope = 0;
-        // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
-        for (int i = -1; i < index; i++)
+        // Too steep on what bears it, a log would slide: it is laid on further along, its middle over the higher of the two.
+        for (int turn = 0; turn < 3; turn++)
         {
-            for (int j = -1; j < index; j++)
-                if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
-                {
-                    float slope = Mathf.Clamp((under - over) / (far - near), -0.7f, 0.7f), middle = Mathf.Max(over - slope * near, under - slope * far);
-                    if (middle > height) (height, w.slope) = (middle, slope);
-                }
-            // One that runs along beside it, too near for both to lie on the ground.
-            if (i >= 0 && Beside(w, woods[i]) && Vector3.Cross(w.along, at - woods[i].at) is var off && Mathf.Abs(off.y) < (Wide(w) + Wide(woods[i])) * 0.4f && woods[i].crown > height) (height, w.slope) = (woods[i].crown, 0);
+            float high = 0;
+            (height, w.slope) = (Bed, 0);
+            // What bears it: the two places, one on each side of its middle, that hold the middle highest. Its ends may also come down to the ashes.
+            for (int i = -1; i < index; i++)
+            {
+                for (int j = -1; j < index; j++)
+                    if (Under(i, -1, w, at, out float near, out float over) && Under(j, 1, w, at, out float far, out float under))
+                    {
+                        float slope = i == j && i >= 0 ? 0 : (under - over) / Mathf.Max(far - near, 0.001f), middle = Mathf.Max(over - slope * near, under - slope * far);
+                        // Balanced on one log alone only if nothing else is near enough to lean on.
+                        if (middle > height + 0.001f || middle > height - 0.001f && Unsteady(slope) < Unsteady(w.slope)) (height, w.slope, high) = (Mathf.Max(middle, height), slope, over > under ? near : far);
+                    }
+                // One that runs along beside it, too near for both to lie on the ground.
+                if (i >= 0 && Beside(w, woods[i]) && Vector3.Cross(w.along, at - woods[i].at) is var off && Mathf.Abs(off.y) < (Wide(w) + Wide(woods[i])) * 0.4f && woods[i].crown > height) (height, w.slope) = (woods[i].crown, 0);
+            }
+            if (Mathf.Abs(w.slope) <= Steep) break;
+            at = Vector3.ClampMagnitude(at + w.along * high, 0.14f);
         }
+        w.slope = Mathf.Clamp(w.slope, -Steep, Steep);
         w.crown = height + Wide(w);
         w.at = at + Vector3.up * (height - w.low * Left(w));
         w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
     }
 
+    const float Steep = 0.55f;
+    static float Unsteady(float slope) => slope == 0 ? Steep : Mathf.Abs(slope);
     static bool Beside(Wood a, Wood b) => Mathf.Abs(a.along.x * b.along.z - a.along.z * b.along.x) < 0.2f;
     static float Wide(Wood w) => (w.high - w.low) * Left(w);
     static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt);
@@ -229,7 +240,7 @@ public class Campfire : MonoBehaviour
         along = (to.x * b.along.z - to.z * b.along.x) / turned;
         float on = (to.x * w.along.z - to.z * w.along.x) / turned;
         height = b.crown + b.slope * on;
-        return along * way >= 0 && Mathf.Abs(along) < Half(w) && Mathf.Abs(on) < Half(b);
+        return along * way >= -0.001f && Mathf.Abs(along) < Half(w) && Mathf.Abs(on) < Half(b);
     }
 
     public void Tick(float dt)

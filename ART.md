@@ -171,3 +171,12 @@ What worked (Tools/make_fish.py, one table row a species):
 What did not:
 - Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
 - 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.
+
+## Animals (2026-12-24)
+- What names an animal from ten metres is its outline and its markings, not its hair: black ear ends, the white under a black scut, the pale mirror of a deer. Paint these first, from photographs.
+- Hair as strokes that lie on the skin: noise averaged along the coat's direction after that direction is laid into the surface (`hairs` in Tools/make_wildlife.py). Noise stretched along one direction in space, as before, cuts the body like wood and shows a grain. Take 17 samples along a stroke; 9 leave a grid of dots.
+- Colour goes from dark roots over a tawny band to dark tips by the height of the stroke. Multiplying one colour by the noise looks like plush.
+- One species can be drawn out into another by moving joints apart (`bend` with moves) and stretching points by their bone shares, as long as joints get the same change: a rigged rabbit became a hare without touching its run.
+- A resting pose is not a frame of the run. The hare "sat" on its hind toes; now flat hind feet, rump down and straight fore legs come from two-bone reach to the ground (`seat`).
+- Antlers, horns and beaks: use a scan of the thing itself. One real antler, mirrored, did more than any paint. Its picture went into the largest free square of the coat's atlas.
+- An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.

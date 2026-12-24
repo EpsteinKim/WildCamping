@@ -306,7 +306,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float sx = lerp((at.x * 2 - 1) * 4, side.x, step(_Spine.x, -0.5));
     float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, sx + (mottle - 0.5) * 0.3));
     // Fins and the tail are thin: cooked through from either side, they dry and brown with the side below (on the stone the tail stayed raw blue).
-    float finny = saturate(max((abs(at.y * 2 - 1) - 0.6) * 4, (0.22 - at.z) * 7));
+    // A fin by what it is, a thin sheet in the middle plane, not by height (by height it took the lower fifth of the belly for a fin: a silver strip).
+    float finny = saturate(max((1 - smoothstep(0.08, 0.2, abs(at.x * 2 - 1))) * smoothstep(0.5, 0.8, abs(side.x)), (0.22 - at.z) * 7));
     flank = lerp(flank, max(_Left.xyz, _Right.xyz), finny * step(-0.5, _Spine.x));
     // A whole fish: the flank turned to the coals browns first, and its colour creeps round the lower edge on to the flank that is seen,
     // the higher the further it has gone, so a glance tells how the side below is doing.
@@ -411,14 +412,27 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float keep = whole * smoothstep(0.55, 0.8, mottle) * saturate(-high * 1.5 + 0.3) * (1 - smoothstep(0.9, 1.4, brown)) * smoothstep(0.3, 0.7, brown);
     colour = lerp(colour, skin * float3(1.1, 1.1, 1.15) * 0.8 + float3(0.06, 0.05, 0.03), keep * 0.1);
     colour *= lerp(1, 0.8, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown)); // honey low on the flank, chestnut along the back
-    // Fried flat on the stone a whole fish's skin is not one tan (from the cook's eye it was clay the colour of the stone): gold and brown in
-    // patches where it pressed on the stone, between them its own silver and dark back still seen, dulled; the belly paler; the gill line dark.
-    float pressed = smoothstep(0.24, 0.56, Grain(p * _Low.w * 2.8 + 11) * 0.65 + Grain(p * _Low.w * 10 + 3) * 0.35) * smoothstep(-0.95, -0.4, -abs(high)); // wide soft patches where the flank bulges onto the stone, the back and belly edges less (photographs of pan-fried trout); small and sharp it was leopard spots
-    float onPan = onStone * whole * smoothstep(0.45, 0.8, flank.y) * (1 - smoothstep(1.3, 1.7, brown));
-    float3 between = lerp(lum.xxx, skin, 0.3) * float3(0.66, 0.65, 0.63) * (0.85 + 0.15 * mottle); // silver and the dark back, their pink and olive cooked out (in raw colours it read as mould)
-    float3 patches = lerp(float3(0.25, 0.145, 0.06), float3(0.15, 0.075, 0.028), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.3)) * (0.75 + 0.5 * lum); // golden brown at noon, not orange (the roast's later lights add a stop)
-    colour = lerp(colour, lerp(between, patches, pressed), onPan * 0.85);
-    colour = lerp(colour, colour * 1.2 + 0.02, onPan * smoothstep(-0.25, -0.7, high) * (1 - pressed)); // the belly paler
+    // Fried flat on the stone (photographs of whole trout fried on stone or in a pan): ONE even brown field where the flank lay flat, over the
+    // widest part of the body, deepest in its middle, running out softly towards back, belly, head and tail root, where the skin stays grey-silver
+    // with its spots. The place from the form (how flat the flank lies, how far from the middle line); noise only frays its edge. Its fine
+    // pattern, blisters and wrinkles, is in the normal and the gloss below, not in the colour (as colour it was camouflage).
+    float flatness = smoothstep(0.5, 0.9, abs(side.x));
+    float mid = 1 - smoothstep(0.3, 0.8, abs(high) + (mottle - 0.5) * 0.2);
+    float along = smoothstep(0.12, 0.32, at.z + (speck - 0.5) * 0.04) * (1 - smoothstep(0.7, 0.88, at.z + (speck - 0.5) * 0.04));
+    float field = saturate(flatness * mid * along * 1.3);
+    float onPan = onStone * whole * (1 - finny) * smoothstep(0.45, 0.8, flank.y) * (1 - smoothstep(1.3, 1.7, brown));
+    float3 between = lerp(lum.xxx, skin, 0.3) * float3(0.66, 0.65, 0.63) * (0.85 + 0.15 * mottle); // silver and the dark back with its spots, their pink and olive cooked out
+    // Linear values: (0.22, 0.11, 0.04) as written came out tan-yellow on screen; a fried skin's brown is about (0.45, 0.3, 0.15) as seen, this.
+    float3 fieldBrown = lerp(float3(0.16, 0.08, 0.025), float3(0.075, 0.033, 0.011), saturate(field * (0.35 + 0.65 * (1 - saturate(abs(high) / 0.5))) * 0.55 + smoothstep(0.6, 1.2, brown) * 0.6)) * (0.85 + 0.3 * lum);
+    colour = lerp(colour, lerp(between, fieldBrown, field), onPan * 0.9);
+    colour = lerp(colour, colour * 1.2 + 0.02, onPan * smoothstep(-0.25, -0.7, high) * (1 - field)); // the belly paler
+    // Ready to turn, seen from above: along the lower edge the skin goes from glossy to dull and golden, and that line climbs the side as the
+    // side below cooks, a third of the way up when the game says turn (by the side's own cooked, so it climbs steadily while one waits).
+    // The edge seen from above is partly the side below itself, where it curves under: there its own cooking counts (it showed as a silver strip).
+    float downSide = step(0, -(p.x - (_Low.x + _High.x) * 0.5) * upOS.x);
+    float band = 0.55 * saturate(max(under.y, flank.y * downSide) / 0.75); // of the half height from the edge: by the turn the lower third and more
+    float ready = onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(1 - band - 0.05, 1 - band + 0.03, abs(rise) + (mottle - 0.5) * 0.06);
+    colour = lerp(colour, float3(0.10, 0.052, 0.018) * (0.85 + 0.3 * lum), ready * 0.9); // against the bright raw silver, by firelight too; from the very edge in (left to the field there, a silver strip stayed below it)
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head
     colour *= 1 - 0.55 * gill * smoothstep(0.4, 0.8, flank.y);
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
@@ -514,7 +528,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float cookedSkin = whole * smoothstep(0.3, 0.8, flank.y);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.18, cookedSkin * (1 - black));
     // By firelight colour hardly tells raw from done: raw is wet, a sharp glint; done dull, but fat shines where it pressed on the stone.
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.86, 0.32 + 0.4 * pressed * smoothstep(0.5, 1.0, brown), smoothstep(0.2, 0.6, flank.y)), onStone * whole * (1 - black));
+    float blisters = Grain(p * _Low.w * 90 + 5);
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.86, 0.3 + 0.45 * field * smoothstep(0.55, 0.8, blisters), smoothstep(0.2, 0.6, flank.y)), onStone * whole * (1 - black));
+    // The dull band of the side below climbing the edge, with fat sizzling along it: matt, a few sharp glints.
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.28, 0.9, smoothstep(0.86, 0.92, Grain(p * _Low.w * 60 + 13))), ready * (1 - black));
     float glint = whole * smoothstep(0.82, 0.9, Grain(p * _Low.w * 6 + 9)) * smoothstep(0.3, 0.9, brown) * (1 - black);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.88 * glint);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.8 * smoothstep(0.2, 0.6, fry.b) * skinFried * (1 - black)); // tight and glossy with fat in patches, where the photograph shines
@@ -536,6 +553,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float hy = dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy + float2(0, 0.002)).rgb, 0.333) - dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy - float2(0, 0.002)).rgb, 0.333);
     float swell = fishCut * (1 - skinSide) * smoothstep(0.3, 0.9, flank.y) * 2.2; // the light fat lines lie low
     surfaceData.normalWS = normalize(surfaceData.normalWS + (input.tangentToWorld[0] * hx + input.tangentToWorld[1] * hy) * swell);
+    // Fried in the field: blisters and wrinkles of 2 to 5 mm in relief.
+    float3 sb = p * _Low.w * 90 + 5; float eb = 0.05;
+    float3 bumps = float3(Grain(sb + float3(eb, 0, 0)), Grain(sb + float3(0, eb, 0)), Grain(sb + float3(0, 0, eb))) - blisters;
+    surfaceData.normalWS = normalize(surfaceData.normalWS - TransformObjectToWorldDir(bumps, false) * field * onPan * 1.6 / max(length(TransformObjectToWorldDir(float3(0, 0, 1), false)), 1e-4));
     // LitSurface lit the skin's own colour with the sky before it was cooked here: by day that light showed a raw trout under any roast.
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / max(skin, 0.02);
     // A little cool light of the night sky on its upper side, so that by the fire raw silver stays cooler than golden brown.

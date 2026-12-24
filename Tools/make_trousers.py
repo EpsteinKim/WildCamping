@@ -223,7 +223,7 @@ def trunk():
             for j in range(b - 1): c4 = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)); F_.append([s + x * b + y for x, y in c4]); U_ += [uv_(*x) for x in c4]
     down_ = [x for x in z if .082 < x < .41]; patch('jacket', (-.015, 0, .015), down_, .0025); patch('zip', (-.0035, .0035), down_, .0046); patch('zip', (-.005, .005), (.372, .360), .009); patch('zip', (-.003, .003), (.360, .335), .0065)
     for side in (-1, 1):
-        ms = side * .092 + np.array((-.058, -.053, -.046, -.036, -.013, .013, .036, .046, .053, .058)); patch('jacket', ms, (.262, .235, .212, .190, .172, .162, .155, .150), .0045, corner=.022); patch('jacket', ms * 1. + (ms - side * .092) * .05, (.275, .258, .244, .236, .231, .228), .0075, .008, .016); patch('zip', side * .092 + np.array((-.0055, .0055)), (.2325, .2215), .0105)
+        ms = side * .092 + np.array((-.058, -.053, -.046, -.036, -.013, .013, .036, .046, .053, .058)); patch('jacket', ms, (.262, .235, .212, .190, .172, .162, .155, .150), .0022, corner=.022); patch('jacket', ms * 1. + (ms - side * .092) * .05, (.275, .258, .244, .236, .231, .228), .0042, .008, .016); patch('zip', side * .092 + np.array((-.0055, .0055)), (.2325, .2215), .0062)
     P_, F_, U_ = sew['jacket']; f += [tuple(i + M * N for i in p) for p in F_]; U += U_
     # the belt: webbing 42 mm wide, 5 mm thick, round the gathered cloth
     mid = q[held].mean(0)[::2]; c0 = mid.mean(0); b = lambda out, z: (mid - c0) * np.array((1, 1, 0)) * (1 + out / .14) + np.array((c0[0], c0[1], z)); B = np.stack([b(-.004, BELT[0] - .0005), b(.0035, BELT[0]), b(.006, BELT[0] + .002), b(.006, BELT[1] - .002), b(.0035, BELT[1]), b(-.004, BELT[1] + .0005)][::-1])

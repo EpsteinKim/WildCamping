@@ -66,16 +66,17 @@ class Solid:
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth)); return o
 
-def hook(s, size, eye_at=(0, 0, 0), turn=0, up=-1, wire=None, eye=True, gape=.36, leg=.42):
+def hook(s, size, eye_at=(0, 0, 0), turn=0, up=-1, wire=None, eye=True, gape=.36, leg=.42, bend=9, sides=6):
     """A hook with an eye at `eye_at`, shank along -z, the bend and point towards `up` (-1 down) turned `turn` degrees about z."""
     w = wire or size * .045; c, sn = math.cos(math.radians(turn)), math.sin(math.radians(turn))
     def P(x, y, z): y *= -up; return np.add(eye_at, (x * c - y * sn, x * sn + y * c, z))
     gape = size * gape
     path = [P(0, 0, -size * i / 6) for i in range(7)]
-    path += [P(0, -gape / 2 * (1 - math.cos(a)), -size - gape / 2 * math.sin(a) * 1.15) for a in np.linspace(.3, math.pi, 9)]
+    path += [P(0, -gape / 2 * (1 - math.cos(a)), -size - gape / 2 * math.sin(a) * 1.15) for a in np.linspace(.3, math.pi, bend)]
     path += [P(0, -gape * (1 - .06 * t), -size + size * leg * t) for t in np.linspace(.1, 1, 5)]
-    s.tube(path, lambda t: w * (1 if t < .78 else max(.25, (1 - t) / .22)), 'steel', 6)
-    s.tube([P(0, -gape * .96, -size * .66), P(0, -gape * .8, -size * .74), P(0, -gape * .93, -size * .8)], lambda t: w * (.8 - .55 * t), 'steel', 5)  # the barb
+    s.tube(path, lambda t: w * (1 if t < .78 else max(.08, ((1 - t) / .22) ** .7)), 'steel', sides)
+    b = lambda y, z: P(0, -gape * y, -size * (1 - leg + z * leg / .42))  # so far behind the point
+    s.tube([b(.97, .09), b(.89, .17), b(.79, .24)], lambda t: w * (.6 - .5 * t), 'steel', 5)  # the barb, a sliver cut up out of the wire, its tip away from the point
     if eye: s.ring(P(0, size * .07, size * .02), P(1, 0, 0) - np.array(P(0, 0, 0)), size * .07, w * .8, 'steel', steps=14)
 
 def plume(s, root, tip, wide, bow, n, bare=.12, quill=.00016, barb='wing', stem='wing'):
@@ -365,27 +366,7 @@ s.lathe([(.249, .006), (.249, .0088), (.255, .0084), (.256, .006)], 'steel', 32,
 made.append(s.done('flygrip', 40))
 
 # ---------------------------------------------------------------- the float rig's hook, size 8, as Tube.Hook has it: eye at the origin, shank along -z, point up
-s = Solid(); hook(s, .012, up=1, wire=.00042, gape=.56, leg=.28); made.append(s.done('baithook', 60))
-
-# ---------------------------------------------------------------- a worm 68 mm long, as TackleBuilder had it: ringed, darker on the back, the paler saddle a third along
-s = Solid()
-def worm_at(t): return np.array((math.sin(t * 7) * .008, .0024 + .0006 * math.sin(t * 11), (t - .5) * .068))
-def worm_r(t):
-    r = .0023 * max(0, math.sin(math.pi * min(max(t, .015), .985))) ** .32
-    r *= 1 + .06 * abs(math.sin(t * math.pi * 52))  # the rings
-    return r * (1.12 if .24 < t < .36 else 1) * (1 - .12 * max(0, (t - .8) / .2))
-ts = np.linspace(0, 1, 260)
-rings = []
-for k, t in enumerate(ts):
-    p = worm_at(t); d = worm_at(min(1, t + .004)) - worm_at(max(0, t - .004)); d /= np.linalg.norm(d)
-    side = np.cross(d, (0, 1, 0)); side /= np.linalg.norm(side); up = np.cross(side, d); r = worm_r(t)
-    rings.append([p + side * math.cos(q) * r * 1.05 + up * math.sin(q) * r * (.9 if t > .8 else 1) for q in np.arange(14) * TAU / 14])
-def worm_paint(p):
-    t = p[2] / .068 + .5
-    if .24 < t < .36: return 'worm_saddle'
-    return 'worm' if p[1] > worm_at(min(max(t, 0), 1))[1] - .0006 else 'worm_belly'
-s.loft(rings, 'worm', paint=worm_paint)
-made.append(s.done('worm', 60))
+s = Solid(); hook(s, .012, up=1, wire=.00042, gape=.56, leg=.28, bend=22, sides=10); made.append(s.done('baithook', 60))
 
 # ---------------------------------------------------------------- the boat's anchor: a river stone of some 12 kg in a sling of rope, bands crossed under it and knotted on top
 # round an eye the anchor rope is tied to. It lies on the bed: the origin is under the stone; the rope goes through the eye 0.21 m above it (Anchoring.Tie).

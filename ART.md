@@ -237,6 +237,13 @@ What did not:
 - **A foot needs its toes.** Three dark furrows from the end of the foot back, in colour and height (`toes` in Tools/make_wildlife.py), turned a sausage into a paw.
 - An eye with a wide pale iris stares: pupil more than half of the iris, iris dark. A wet nose is the material of the eye, not black fur.
 
+## Baits (2026-12-25)
+- Insects are to be had as scans without a login: ffish.asia / floraZia.com publishes on Sketchfab under CC0, the Objaverse index on Hugging Face lists them by licence and serves the file. Search the index by the Latin name.
+- A small scan is not watertight and full of crumbs: decimation stops far above its goal. Throw away what hangs together by fewer than 500 faces, puff it out by 0.04 mm, weave it anew with the voxel remesher (0.07 mm for an insect of 38 mm), then thin it and bake colour and relief from the scan. Cut nothing off before the remesher: through one hole the whole inside runs out and only shreds are left. Feelers go afterwards and come back as swept tubes along the scan's own points.
+- Dried insects have lost their green: turn by hue what is yellow to green and what is bleached to wing brown, never the whole picture.
+- A grasshopper does not bend. It is hooked through the collar behind the head and hangs in one piece (`BaitLine.Skewer`); drawn round the wire like a worm (`OnHook`) it was a crumpled leaf.
+- A worm is 4 mm thick: the skin profile at full strength blurs its rings into pink sugar. `_SubsurfaceMask` 0.3, and the furrows only 15 % darker than the rings, or it is a plastic hose.
+
 ## Lures (2026-12-24)
 - One picture set of 512 px for both lures (Tools/make_tackle.py, `lures_d/n/m.png`): colour, brass, nickel, lacquer and glass eye differ in the mask, so a lure is one material plus the common steel, and the minnow its clear lip. Before: eight materials without pictures and twice the triangles.
 - Paint that runs from back to belly: blend by the angle round the body with a wide step, then break the edge with noise. A step along the height of the mesh gives the ruled edge.

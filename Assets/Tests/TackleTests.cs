@@ -926,6 +926,23 @@ public class TackleTests
         }
     }
 
+    /// A grasshopper stays straight and as long as it is, and the wire goes through its neck wherever it has got to.
+    [Test]
+    public void AGrasshopperIsPiercedNotBent()
+    {
+        const float size = 0.026f, length = 0.038f;
+        var line = new Vector3[BaitLine.Points];
+        for (float part = 0; part <= 1; part += 0.25f)
+        {
+            float s = BaitLine.Seat(size) * part;
+            BaitLine.Skewer(line, size, length, s);
+            Assert.That(Vector3.Distance(line[0], line[^1]), Is.EqualTo(length).Within(1e-5f));
+            Assert.That(Vector3.Distance(Vector3.Lerp(line[0], line[^1], BaitLine.Collar), BaitLine.Wire(size, s).at), Is.LessThan(1e-5f));
+            Assert.That(Mathf.Abs(Vector3.Dot((line[^1] - line[0]).normalized, BaitLine.Wire(size, s).way)), Is.LessThan(1e-4f));
+        }
+        Assert.That((line[^1] - line[0]).normalized.z, Is.GreaterThan(0.99f), "its head to the eye of the hook, its tail hanging");
+    }
+
     /// The landing net reaches the water from a flat shore and from a rock or bank up to 0.8 m over it (the angler bends); not from higher.
     [Test]
     public void TheNetReachesFromARockOrBank([Values(0f, 0.3f, 0.6f, 0.8f, 1.2f)] float above)

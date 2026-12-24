@@ -106,13 +106,58 @@ public static partial class TackleCheck
         angler.enabled = false;
         Call(angler, "Stow", false);
         var baiting = player.GetComponent<Baiting>();
-        baiting.Begin(Food.Worm);
-        float t = 0;
-        foreach (var (at, lens) in new[] { (0.6f, 65f), (1.2f, 30), (1.7f, 30), (2.15f, 30), (2.2f, 65) })
+        Call(baiting, "Awake"); // the editor does not
+        foreach (var (food, name) in new[] { (Food.Worm, "worm"), (Food.Hopper, "hopper") })
         {
-            for (; t < at; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
-            Shot($"{at:0.00}-{lens}", lens);
+            float t = 0;
+            baiting.Begin(food);
+            void Until(float at) { for (; t < at; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); } }
+            // Close, and straight at the hook.
+            var straight = cam.transform.localRotation;
+            foreach (float at in new[] { 0.95f, 2.5f })
+            {
+                Until(at);
+                cam.transform.localRotation = straight * Quaternion.Euler(7, 0, 0);
+                Shot($"{name}-{at:0.00}", 16);
+                cam.transform.localRotation = straight;
+            }
+            Until(3.5f);
         }
+    });
+
+    /// Baiting by the lantern as it is set down for it, 1.2 m off: standing with a worm, sitting with a worm and a grasshopper, and the ground three metres round it.
+    public static void BaitingNight() => Run("baiting-night", 22.5, () =>
+    {
+        var stand = Shore() + new Vector3(2.6f, 0, 0);
+        Stand(stand, stand + new Vector3(-10, 0.6f, 0));
+        stand = player.transform.position;
+        var lantern = player.GetComponent<global::Lantern>();
+        lantern.Begin(camper);
+        var by = stand + new Vector3(-0.9f, 0, 0.8f); by.y = Ground(by);
+        Call(lantern, "Drop", new Pose(by, Quaternion.identity));
+        Call(lantern, "Light", true);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var baiting = player.GetComponent<Baiting>();
+        Call(baiting, "Awake"); // the editor does not
+        float eyes = cam.transform.localPosition.y;
+        foreach (var (name, food, sits) in new[] { ("stand-worm", Food.Worm, false), ("sit-worm", Food.Worm, true), ("sit-hopper", Food.Hopper, true) })
+        {
+            cam.transform.localPosition = new Vector3(0, sits ? 1 : eyes, 0);
+            baiting.Begin(food);
+            for (float t = 0; t < 1.7f; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
+            Debug.Log($"BAITING NIGHT {name}: {lantern.Lux(cam.transform.TransformPoint(0, -0.05f, 0.36f)):0.0} lux at the hook, {lantern.Lux(by + new Vector3(3, 0, 0)):0.0} on the ground 3 m from the lantern");
+            Shot(name, name == "sit-worm" ? 65 : 40);
+            for (float t = 0; t < 1.6f; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
+        }
+        // And what lies half a metre from it.
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var (food, off) in new[] { (Food.Worm, 0.42f), (Food.Hopper, 0.5f) }) { var at = by + new Vector3(0.1f, 0, -off); at.y = Ground(at) + 0.02f; Object.Instantiate(pouch.shapes[(int)food], at, Quaternion.Euler(0, 60, 0)); }
+        cam.transform.localPosition = new Vector3(0, 1, 0);
+        cam.transform.LookAt(by + new Vector3(0.1f, 0, -0.4f));
+        Debug.Log($"BAITING NIGHT beside: {lantern.Lux(by + new Vector3(0.1f, 0.02f, -0.45f)):0.0} lux");
+        Shot("beside", 40);
+        Debug.Log("BAITING NIGHT END");
     });
 
     static void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }

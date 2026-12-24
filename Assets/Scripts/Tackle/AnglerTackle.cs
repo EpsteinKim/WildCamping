@@ -121,10 +121,11 @@ public partial class Angler
         if (bait == None || !Baiting.Is(bait)) { Bait = None; return; }
         shapes ??= GetComponent<Pouch>().shapes;
         onHook = Instantiate(shapes[(int)bait]).transform;
-        threaded = new Threaded(onHook);
+        threaded = new Threaded(onHook, Baiting.Stiff(bait));
         const float size = 0.012f; // of the rig's hook, which hangs by its eye
         var line = new Vector3[BaitLine.Points];
-        BaitLine.OnHook(line, size, threaded.Long, BaitLine.Room(size, threaded.Long), Vector3.back, bait == Food.Worm ? 1 : 0.3f, 1);
+        if (Baiting.Stiff(bait)) BaitLine.Skewer(line, size, threaded.Long, BaitLine.Seat(size));
+        else BaitLine.OnHook(line, size, threaded.Long, BaitLine.Room(size, threaded.Long), Vector3.back, bait == Food.Worm ? 1 : 0.3f, 1);
         threaded.Lay(line);
         onHook.gameObject.SetActive(rod && rod.gameObject.activeSelf && Way == Tackle.Float); // a journey taken up baits it perhaps before there is a rod; Dress shows it then
     }

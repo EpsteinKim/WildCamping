@@ -199,7 +199,11 @@ def trunk():
     for _ in range(5): q += (.5 * (np.roll(q, 1, 1) + np.roll(q, -1, 1)) + .5 * (np.concatenate([q[:1], q[:-1]]) + np.concatenate([q[1:], q[-1:]])) - 2 * q) * .3   # every second line is kept: folds sharper than that tear
     # drawn together under the belt the cloth stands in upright folds, a hand's breadth long, no two alike; over them it hangs smooth
     k = rng.normal(size=(6, 15)); yy, xx = np.meshgrid(np.linspace(0, 4.99, R), (np.arange(S) + .5) * 15 / S, indexing='ij'); i, j = yy.astype(int), xx.astype(int) % 15; p, u = e(yy - i), e(xx % 1); fold = (k[i, j] * (1 - p) + k[i + 1, j] * p) * (1 - u) + (k[i, (j + 1) % 15] * (1 - p) + k[i + 1, (j + 1) % 15] * p) * u
-    way = q - q.mean(1, keepdims=True); way[..., 2] = 0; way /= np.linalg.norm(way, axis=-1, keepdims=True); near = np.where(z0 > BELT[1], ramp(z0, BELT[1], BELT[1] + .012) * (1 - ramp(z0, .13, .28)), np.where(z0 < BELT[0], 1 - ramp(z0, .0, BELT[0]), 0)); q += way * (.009 * (1 - 2 * np.minimum(abs(fold), 1)) * near[:, None])[..., None]
+    way = q - q.mean(1, keepdims=True); way[..., 2] = 0; way /= np.linalg.norm(way, axis=-1, keepdims=True); near = np.where(z0 > BELT[1], ramp(z0, BELT[1], BELT[1] + .012) * (1 - ramp(z0, .13, .28)), np.where(z0 < BELT[0], 1 - ramp(z0, .0, BELT[0]), 0)); q += way * (.009 * np.cos(np.clip(abs(fold), 0, 1) * math.pi) * near[:, None] * (1 - .7 * ramp(-z0, .055, .09))[:, None])[..., None]
+    # a cord in the hem draws it in a little: left to itself it stood out like a skirt, with a point in the middle where a fold met the edge
+    low = ramp(-z0, .045, .09)[:, None, None]; even = q.copy()
+    for _ in range(40): even = (np.roll(even, 1, 1) + 2 * even + np.roll(even, -1, 1)) / 4
+    q = q * (1 - low) + even * low; q += (q.mean(1, keepdims=True) - q) * np.array((1, 1, 0)) * .07 * low
     print('TRUNK', round(time.time() - T0), 's', q.min((0, 1)).round(3), q.max((0, 1)).round(3), flush=True)
     top = [q[0] + (q[0].mean(0) - q[0]) * np.array((1, 1, 0)) * s + np.array((0, 0, z)) for z, s in ((.037, .8), (.026, .5), (.012, .2))]; hem = [q[-1] + (q[-1].mean(0) - q[-1]) * np.array((1, 1, 0)) * s + np.array((0, 0, z)) for s, z in ((.02, .0005), (.03, .025))]
     rows = list(range(0, R, 2)) + [R - 1]; V = np.concatenate([np.stack(top), q[rows], np.stack(hem)])[:, ::2]; M, N = len(V), S // 2; z = z0[rows]; along = np.concatenate([[.57] * 3, np.where(z > .05, .40 + (z - .05) * .43, z + .095), [.001, .02]]) / .585   # the sleeve's own pictures: once round is 30 cm, its hem at v 0; not the deep folds of its elbow, between 15 and 38 cm
@@ -210,16 +214,16 @@ def trunk():
     def on(m, h, up):
         i = np.interp(-h, -z, np.arange(len(z))); a = min(int(i), len(z) - 2); ring_ = G[a] + (G[a + 1] - G[a]) * (i - a); c_ = cen[a] + (cen[a + 1] - cen[a]) * (i - a); g = np.roll(ring_, -(N * 3 // 4 - N // 4), 0)[:N // 2 + 1]; d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]); d -= d[N // 4]
         x = np.array([np.interp(m, d, g[:, k]) for k in range(3)]); o_ = (x - c_) * np.array((1, 1, 0)); return x + o_ / np.linalg.norm(o_) * up
-    def patch(kind, ms, hs, up, bow=0.):   # a grid with its rim turned down to the cloth
+    def patch(kind, ms, hs, up, bow=0., corner=0.):   # a grid with its rim turned down to the cloth, its two lower corners rounded
         P_, F_, U_ = sew[kind]; ms, hs = (np.array([x[0] - .0015 * np.sign(x[-1] - x[0]), *x, x[-1] + .0015 * np.sign(x[-1] - x[0])]) for x in (ms, hs)); a, b = len(hs), len(ms); s = len(P_); mid_ = ms.mean(); half = np.ptp(ms) / 2
         for i, h in enumerate(hs):
-            for j, m in enumerate(ms): rim = i in (0, a - 1) or j in (0, b - 1); sag = bow * (1 - ((m - mid_) / half) ** 2) * (i >= a - 2); P_.append(on(m, h - sag, -.005 if rim else up))
+            for j, m in enumerate(ms): rim = i in (0, a - 1) or j in (0, b - 1); sag = bow * (1 - ((m - mid_) / half) ** 2) * (i >= a - 2); dx, dy = abs(m - mid_) - half + corner, hs[-1] + corner - h; t = max(dx, dy) / math.hypot(dx, dy) if dx > 0 and dy > 0 else 1; P_.append(on(mid_ + np.sign(m - mid_) * (half - corner + dx * t) if t < 1 else m, hs[-1] + corner - dy * t - sag if t < 1 else h - sag, -.005 if rim else up))
         uv_ = lambda i, j: (3 + ms[j] / .3, (.40 + (hs[i] - .05) * .43) / .585) if kind == 'jacket' else (hs[i] / .16, .957 + .03 * j / b)
         for i in range(a - 1):
             for j in range(b - 1): c4 = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)); F_.append([s + x * b + y for x, y in c4]); U_ += [uv_(*x) for x in c4]
     down_ = [x for x in z if .082 < x < .41]; patch('jacket', (-.015, 0, .015), down_, .0025); patch('zip', (-.0035, .0035), down_, .0046); patch('zip', (-.005, .005), (.372, .360), .009); patch('zip', (-.003, .003), (.360, .335), .0065)
     for side in (-1, 1):
-        ms = side * .092 + np.linspace(-.058, .058, 8); patch('jacket', ms, np.linspace(.262, .150, 9), .0045); patch('jacket', ms * 1. + (ms - side * .092) * .05, np.linspace(.275, .228, 4), .0075, .008); patch('zip', side * .092 + np.array((-.0055, .0055)), (.2325, .2215), .0105)
+        ms = side * .092 + np.array((-.058, -.053, -.046, -.036, -.013, .013, .036, .046, .053, .058)); patch('jacket', ms, (.262, .235, .212, .190, .172, .162, .155, .150), .0045, corner=.022); patch('jacket', ms * 1. + (ms - side * .092) * .05, (.275, .258, .244, .236, .231, .228), .0075, .008, .016); patch('zip', side * .092 + np.array((-.0055, .0055)), (.2325, .2215), .0105)
     P_, F_, U_ = sew['jacket']; f += [tuple(i + M * N for i in p) for p in F_]; U += U_
     # the belt: webbing 42 mm wide, 5 mm thick, round the gathered cloth
     mid = q[held].mean(0)[::2]; c0 = mid.mean(0); b = lambda out, z: (mid - c0) * np.array((1, 1, 0)) * (1 + out / .14) + np.array((c0[0], c0[1], z)); B = np.stack([b(-.004, BELT[0] - .0005), b(.0035, BELT[0]), b(.006, BELT[0] + .002), b(.006, BELT[1] - .002), b(.0035, BELT[1]), b(-.004, BELT[1] + .0005)][::-1])

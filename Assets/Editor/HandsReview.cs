@@ -261,7 +261,23 @@ public static partial class HandsCheck
         var lamp = GameObject.Find("camp_lantern").transform.position;
         Stand(lamp + new Vector3(-0.9f, 0, -0.6f), lamp + Vector3.up * 0.15f); Play(0.1f); Play(0.05f, use: true);
         int frame = 0;
-        Strip("bare-lamp", 8, s => { if (frame++ == 4) CampLifeCheck.Look(cam.transform.position + player.transform.forward * 9 - Vector3.up * 1.5f); BarePlay(s); }, 0.2f);
+        // Taken up, held standing, then a few steps with it. The clock stands still within a run, so the steps push the pendulum from here.
+        var swings = player.GetComponent<Lantern>();
+        float walked = 0;
+        Strip("bare-lamp", 8, s =>
+        {
+            if (frame++ == 3) CampLifeCheck.Look(cam.transform.position + player.transform.forward * 9 - Vector3.up * 1.5f);
+            if (frame < 6) { BarePlay(frame == 5 ? 1.2f : s); return; }
+            for (float left = 0.35f; left > 1e-4f; left -= Dt, walked += Dt)
+            {
+                var to = player.transform.position + player.transform.forward * (1.4f * Dt);
+                to.y = player.transform.position.y + camper.ground.SampleHeight(to) - camper.ground.SampleHeight(player.transform.position);
+                player.transform.position = to;
+                Set(swings, "swingSpeed", Of<float>(swings, "swingSpeed") + 0.35f * 110 * Mathf.Sin(walked * 11) * Dt);
+                Play(Dt);
+            }
+            Lit();
+        }, 0.2f);
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void BareLog()

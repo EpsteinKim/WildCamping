@@ -225,3 +225,6 @@ A judge who knew only photographs: sky darker than the land, not paler over the 
 
 ## Front of rain (2026-12-24)
 Veil.shader draws the low dark base of the cloud that rains (`Base`, 500 m) where the line of sight meets it: a bank over the hills from three hours before, over one's head when it comes, the paler curtain under it; gone once it rains on the eye. One look into the noise as before. Blue edges on the lake in `ShoreCheck.Pass` were the check's: it had no mirror; it takes one now.
+
+## The road of a low sun on the water (2026-12-24)
+Between the far shore and one's feet there was no road under the sun: the ripples there are finer than a pixel and HDRP drops their slopes. WaterLighting (make_water_shader.py) adds it after Cox and Munk: how many ripples lean so that they throw the sun into the eye, drawn one by one near by (`Rippled`), counted farther off, wider with the wind. Only with the sun under some 35 degrees, only for the sun (not the moon), none under closed cloud. A twelfth of its true strength, or a float in it could not be found; seen in stills only, not with a float in it.

@@ -1,7 +1,7 @@
 #ifndef WILDCAMPING_LIGHTNET
 #define WILDCAMPING_LIGHTNET
 float4 _Wind; // Wind.cs: direction, speed, lead
-float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
+#include "Assets/Shaders/SkyShare.hlsl"
 
 // The light that ripples gather on a bed, 1 where they gather none: eight waves of 105 to 6 cm bend each ray by a quarter of their slope, and where rays draw together it is as much brighter as they are closer.
 // One step of Newton's finds the place on the surface whose ray lands here; against rays sent down by the thousand it is hardly told apart until they cross, in deep water, where all is blurred anyway.

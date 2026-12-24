@@ -62,12 +62,16 @@ Shader "WildCamping/Smoke"
                 float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3 + young);
                 UNITY_BRANCH if (_Ribbon > 0)
                 {
-                    // Soft across, in at the foot and out at the top, long streaks drifting up it, and gone where it is seen end on (uv.x then changes
-                    // fast from pixel to pixel). The branch is the same for the whole draw, so the derivatives hold.
-                    float across = i.uv.y * 2 - 1;
-                    float streak = Grain(float3(i.uv.y * 2.2, i.uv.x * 5 - _FireTime * 0.7, i.colour.g * 9)) * 0.6 + Grain(float3(i.uv.y * 5, i.uv.x * 11 - _FireTime * 1.1, 2.5)) * 0.4;
+                    // Smoke off a pan: no line in it thinner than a centimetre. Soft edges over a third of the width, a smooth even band for the first
+                    // 15 cm (uv.x up to 0.2), then one low noise of about one cell across, bent by a second slow one and drifting upward, of low
+                    // contrast; thinning to nothing at the top. Gone where it is seen end on (uv.x then changes fast from pixel to pixel). The branch
+                    // is the same for the whole draw, so the derivatives hold.
+                    float across = abs(i.uv.y * 2 - 1);
+                    float bent = Grain(float3(i.uv.x * 1.5 - _FireTime * 0.12, 0.3, i.colour.g * 7)) - 0.5;
+                    float body = Grain(float3(i.uv.y * 1.2 + bent * 1.5, i.uv.x * 3 - _FireTime * 0.35, 4.1));
+                    float broken = lerp(1, 0.55 + 0.6 * body, smoothstep(0.15, 0.4, i.uv.x));
                     float endOn = 1 - smoothstep(0.012, 0.05, length(float2(ddx(i.uv.x), ddy(i.uv.x))));
-                    a = saturate(1 - across * across) * smoothstep(0, 0.1, i.uv.x) * (1 - smoothstep(0.5, 1, i.uv.x)) * saturate(streak * 1.6 - 0.25) * endOn;
+                    a = (1 - smoothstep(0.33, 1, across)) * smoothstep(0, 0.06, i.uv.x) * (1 - smoothstep(0.4, 1, i.uv.x)) * saturate(broken) * endOn;
                 }
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)

@@ -266,7 +266,7 @@ public static class CampLifeCheck
         Until(() => offer.Contains("뒤집으세요"), 150); Look(aim); Play(0.3f); Moment("stone-5-game-says-turn", part, 0); // not "뒤집기", the key is always named
         Play(0.1f, hold: true); Play(2.5f); Look(aim); Play(0.3f); Moment("stone-6-turned", part, 1);
         Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
-        Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, 1);
+        Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, -1); // logged, not drawn: four pictures a run
         Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
         if (at > 18)
         {

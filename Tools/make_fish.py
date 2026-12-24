@@ -602,7 +602,7 @@ def where(low, size, kinds=None, named=None):
 def save(name, a, kind='PNG'):
     h, w = a.shape[:2]; j = bpy.data.images.new('o', w, h, alpha=kind == 'PNG'); o = np.ones((h, w, 4), np.float32); o[..., :a.shape[2]] = np.clip(a, 0, 1)
     j.colorspace_settings.name = 'Non-Color' if name[-2:] != '_d' else 'sRGB'
-    j.pixels.foreach_set(o.ravel()); j.file_format = kind; j.filepath_raw = f'{out}/{name}.' + ('png' if kind == 'PNG' else 'jpg'); j.save(quality=93) if kind == 'JPEG' else j.save()
+    j.pixels.foreach_set(o.ravel()); j.file_format = kind; j.filepath_raw = f'{out}/{name}.' + ('png' if kind == 'PNG' else 'jpg'); j.save(quality=97 if name[-2:] == '_n' else 93) if kind == 'JPEG' else j.save()
 
 def ramp(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def mix(a, b, t): return a + (b - a) * (t[..., None] if np.ndim(t) == a.ndim - 1 else t)
@@ -1082,6 +1082,7 @@ for name in args[2:] or FISH:
     if name == 'catfish':  # the lamp burnt out the belly, and the fins are torn red where it was held
         c = np.minimum(c, .93) * .86; red = np.clip(c[..., 0] - c[..., 1] - .07, 0, 1) * ramp(at[..., 1], .13, .18); c = c - red[..., None] * np.array((.85, 0, 0), np.float32)
         flat = np.array((.5, .5, 1), np.float32); normal = flat + (blur(normal, np.ones_like(normal), 2) - flat) * ((.30 + .20 * (1 - ramp(at[..., 1], .05, .09))) * (1 - .85 * cheeks(at[..., 1], at[..., 2], shape)))[..., None]  # no scales: what the scan has there is noise
+        torn = used * (1 - ramp(np.linalg.norm((np.abs(at[..., 0]) - .046, at[..., 1] - .056, at[..., 2] + .012), axis=0), .011, .020)); c = mix(c, blur(c, used[..., None].astype(np.float32), 26), torn); normal = mix(normal, flat, torn)  # shreds at the corners of the mouth
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
     grey = c.mean(-1); silver = body * ramp(grey, .22, .6) * (1 - spots) * SILVER[name]
     if plates: silver = silver * (1 + (plates[2] - 1) * share[..., 0])
@@ -1092,6 +1093,10 @@ for name in args[2:] or FISH:
     for o in lod: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False); bpy.ops.object.mode_set(mode='OBJECT')
     c = look(c, wet, normal, name, size); gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
+    if not RELIEF.get(name, 1):  # bare wet skin: the picture was so even that JPEG kept only flat squares of 8, and the gleam on the back broke into steps
+        pores = np.random.default_rng(5).normal(size=(size, size, 2)).astype(np.float32)
+        for ax in (0, 1, 0, 1): pores = (np.roll(pores, 1, ax) + 2 * pores + np.roll(pores, -1, ax)) / 4
+        normal = normal.copy(); normal[..., :2] += pores / pores.std() * .009
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     silver = np.where(sheets, np.where(ray[..., 2] <= .5, 1, .55 * ramp(ray[..., 1], .25, .9)), silver)  # on fins: how much light passes; breast and belly fins lie on the body and stand off it only at the edge
     save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) + {'catfish': .12, 'eel': .16}.get(name, 0) - .22 * sheets * (name != 'eel')], -1))

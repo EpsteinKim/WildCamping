@@ -18,7 +18,7 @@ EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063,
         'crucian': ((.0865, .015, .013), (.0975, .010, .014)), 'smelt': ((.089, .0225, .0125), (.0875, .0225, .0125)), 'taimen': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'eel': ((.0242, .0089, .0015), (.0242, .0089, .0015))}
 # The eye: how far the iris reaches, the pupil's share of it, and the bright and the dark colour of the iris where the scan's own is no use.
 IRIS = {'trout': (.0158, .42, None), 'minnow': (.0208, .56, None), 'char': (.0208, .50, ((.50, .42, .25), (.20, .15, .08))), 'catfish': (.0078, .46, ((.44, .37, .20), (.12, .10, .05))), 'masu': (.0220, .54, None), 'lenok': (.0228, .50, ((.52, .43, .25), (.21, .15, .08))),
-        'mandarin': (.0205, .50, ((.60, .40, .15), (.17, .075, .035))), 'carp': (.0116, .55, None), 'crucian': (.0236, .56, None), 'smelt': (.0230, .52, None), 'taimen': (.0148, .42, None), 'eel': (.0037, .42, ((.50, .42, .22), (.12, .10, .05)))}
+        'mandarin': (.0205, .50, ((.60, .40, .15), (.17, .075, .035))), 'carp': (.0116, .55, None), 'crucian': (.0236, .56, None), 'smelt': (.0230, .50, ((.80, .79, .72), (.44, .43, .38))), 'taimen': (.0148, .42, None), 'eel': (.0037, .42, ((.50, .42, .22), (.12, .10, .05)))}
 # Sheets thinner than this, between here and here, are fins (the fringe round an eel's tail grows out of its skin and stays).
 THIN = {'eel': (.006, .1, .3, .010)}
 # Fins without colour, which the scan's backdrop made black.
@@ -745,9 +745,12 @@ def rounded(o, line):
     mid, half = (np.interp(y, line[0], k) for k in line[1:]); d = v[:, 2] - mid; a = np.abs(d); v[:, 2] = mid + np.sign(d) * (np.minimum(a, half) * np.interp(y, at, (1, 1.09, 1.09, 1.06, 1.04, .98, .945, .925, .895, .855, .81, .77, .735, .72, .75, .64, .42)) + np.maximum(a - half, 0)); put(o, v)
 
 def paint_smelt(c, p, used, shape):
-    """A thin dark olive back over a side like tin foil; the dead one of the scan had gone brown."""
-    v = (p[..., 2] - np.interp(p[..., 1], shape[0], shape[1])) / np.interp(p[..., 1], shape[0], shape[2] - shape[1]); g = c.mean(-1, keepdims=True)
-    return mix(g * np.array((.98, 1.0, 1.02), np.float32), g * np.array((1.12, 1.04, .72), np.float32) * .62, ramp(v, .58, .80)), np.zeros(v.shape, np.float32)
+    """After photographs of fresh ones: the back almost black with an uneven lower edge that runs out in dots along the scale rows, below it a breath of violet blue, then tin foil; the snout is dark as well."""
+    y = p[..., 1]; v = (p[..., 2] - np.interp(y, shape[0], shape[1])) / np.interp(y, shape[0], shape[2] - shape[1]); g = c.mean(-1, keepdims=True)
+    v = v + .035 * ripple(p, 70, 81) + .02 * ripple(p, 300, 82); dots = ramp(ripple(p, 620, 83), .9, 1.5) * ramp(v, .46, .62) * (1 - ramp(v, .72, .8))
+    c = g * np.array((.99, 1.0, 1.0), np.float32); c = mix(c, g * np.array((.90, .92, 1.10), np.float32), np.exp(-((v - .60) / .10) ** 2) * ramp(y, .2, .26) * .8)
+    dark = np.maximum(ramp(v, .66, .80), ramp(v, .30, .55) * (1 - ramp(y, .028, .055))); c = mix(c, (.55 * g + .10) * np.array((.36, .35, .27), np.float32), dark * .93)
+    return c * (1 - .6 * dots[..., None]), np.zeros(v.shape, np.float32)
 
 def paint_taimen(c, p, used, shape):
     """Long and grey, almost without pattern: small dark specks, sparse below, and rust on the tail and the fins under it."""
@@ -896,7 +899,7 @@ def scales(p, used, shape, along, rows, high, dark, gill, loose=0):
     n = slope(h, p)
     pocket = np.exp(-(past / .2) ** 2); rim = np.exp(-(x / .07) ** 2); pore = np.exp(-(d / .09) ** 2) * (r == rows // 2) * ramp(x, .1, .2) * (1 - ramp(x, .55, .7))
     begin = gill - .05 * ramp(up, .68, .95) - .006 * ramp(np.abs(up - .5), .1, .3) + .02 * (1 - ramp(up, .05, .25)); share = ramp(y - begin, 0, .012 + .05 * (1 - ramp(up, .05, .3))) * (1 - ramp(y, .87, .9)) * used
-    worn = ramp(ripple(p, 48, 54) + .5 * ripple(p, 150, 55) + 1.2 * (chance(4) - .5), .25, .7) if loose else 0; share = share * (1 - .8 * worn)  # and patches where they have rubbed off
+    worn = ramp(ripple(p, 48, 54) + .5 * ripple(p, 150, 55) + 1.2 * (chance(4) - .5), .25, .7) if loose else 0; share = share * (1 - .8 * min(1, loose / .12) * worn)  # and patches where they have rubbed off
     return share, 1 + .26 * (chance(3) - .5) + .10 * rim - dark * pocket - .35 * dark * pore, 1 - .7 * pocket, n
 
 def slope(h, p):
@@ -930,7 +933,7 @@ FADED = {'carp': .52, 'crucian': .5, 'smelt': .85}  # share of its colour a livi
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
 TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .80, .62, .30), .29), 'crucian': ((.88, .74, .50, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': (None, .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
 SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .29), (.43, .41, .37)), 'masu': ((.46, .45, .42), (.60, .53, .43)), 'smelt': ((.62, .59, .48), (.64, .62, .53)), 'mandarin': ((.40, .32, .19), (.46, .36, .22)), 'lenok': ((.40, .37, .32), (.52, .38, .27)), 'char': ((.34, .31, .26), (.52, .43, .32)), 'catfish': ((.21, .20, .16), (.27, .245, .235))}  # the colour of the fins above and of those below; painted with spots, on the fins as well: nothing may smooth them away
-SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0011, .5, .247), 'minnow': (44, 14, .0004, .22, .222, .15), 'trout': (118, 42, .00016, .16, .205), 'smelt': (56, 13, .00026, .26, .20, .10)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular
+SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0011, .5, .247), 'minnow': (44, 14, .0004, .22, .222, .15), 'trout': (118, 42, .00016, .16, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular
 SILVER = {'trout': .5, 'minnow': .55, 'char': .22, 'catfish': 0, 'masu': .55, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .3, 'smelt': .50, 'taimen': .52, 'eel': 0}
 
 GULLET = (ROOM + .003, .16, PATCH, .10)  # its place in the picture, above the eyes
@@ -1160,7 +1163,7 @@ for name in args[2:] or FISH:
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
     if name == 'eel': normal = slime(normal, at, used & ~sheets)
     if name == 'smelt':  # its thin scales come off in the hand: here they show, there the skin is bare
-        there = np.clip(.45 + .75 * ripple(at, 55, 61) + .35 * ripple(at, 170, 62), .08, 1)[..., None]; skin3 = (used & ~sheets)[..., None].astype(np.float32); normal = mix(normal, blur(normal, skin3, 9), (1 - there) * skin3); c = mix(c, blur(c, skin3, 9), (1 - there) * skin3); silver = silver * (.7 + .3 * there[..., 0])
+        there = np.clip(.8 + .5 * ripple(at, 55, 61) + .35 * ripple(at, 170, 62), .08, 1)[..., None]; skin3 = (used & ~sheets)[..., None].astype(np.float32); normal = mix(normal, blur(normal, skin3, 9), (1 - there) * skin3); c = mix(c, blur(c, skin3, 9), (1 - there) * skin3); silver = silver * (.7 + .3 * there[..., 0])
     if not RELIEF.get(name, 1):  # bare wet skin: the picture was so even that JPEG kept only flat squares of 8, and the gleam on the back broke into steps
         pores = np.random.default_rng(5).normal(size=(size, size, 2)).astype(np.float32)
         for ax in (0, 1, 0, 1): pores = (np.roll(pores, 1, ax) + 2 * pores + np.roll(pores, -1, ax)) / 4

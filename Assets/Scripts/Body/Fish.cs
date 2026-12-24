@@ -464,7 +464,7 @@ public class Fish : MonoBehaviour
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t) + curl;
+            aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t) + curl - (Length < 0.17f ? 4 * t : 0); // a very small one lies on the palm: its tail gives to the hand
         }
         Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(4, 9, Life) + Kick * 4);
         Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5);

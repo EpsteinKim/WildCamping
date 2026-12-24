@@ -131,10 +131,10 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
 #endif
-    // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull brown; ochre, it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
+    // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);
-    tone *= lerp(1, lerp(0.58, 0.45, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), 0.2) * float3(1, 1, 0.94), _Wetness);
+    tone *= lerp(1, lerp(0.58, 0.3, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.2, -0.3, straw)) * float3(1, 1, 0.94), _Wetness);
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky

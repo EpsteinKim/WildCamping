@@ -312,11 +312,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // A mushroom (_Spine.y 1 on a cut piece) gives off its juice: darker, browner, see-through at the thin parts, and wet.
     float shroom = cutPiece * step(0.5, _Spine.y);
     done = lerp(done, skin * float3(0.70, 0.55, 0.38) * (0.85 + 0.3 * mottle), shroom);
-    float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 1.2 * mottle) * cutPiece;
-    thin *= lerp(1, saturate(mottle * 1.6), cutPiece);
+    float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 0.6 * mottle) * cutPiece;
+    thin *= lerp(1, 0.5 + 0.5 * saturate(mottle * 1.6), cutPiece); // the rim of a cut piece browns first, along its length, not in rust-coloured specks
     // A whole fish browns evenly, as wood does, darker along the back, the belly, the fins and the tail.
     float brown = flank.z * lerp(0.85 + 0.3 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * lerp(1.5, 0.5, cutPiece); // the thin parts, fins and tail and belly edge, go first
-    brown *= lerp(1, 0.72 + 0.6 * Grain(p * _Low.w * 2.2 + 3), cutPiece);
+    brown *= lerp(1, 0.86 + 0.28 * Grain(p * _Low.w * 2.2 + 3), cutPiece); // seared on the stone the crust is even, darker only at the edges: wider, the flesh went pale with black blotches like granite
     // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
     float whole = 1 - cutPiece;
     // Cooked, a whole fish loses its colours: the pink stripe and the spots fade into a matt, pale, opaque skin, only their shadow left.
@@ -362,8 +362,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // and the heat lays a golden, then brown crust over that, not a flat colour.
     float fishCut = cutPiece * (1 - shroom);
     float3 flesh = lerp(skin * float3(0.70, 0.72, 0.76), skin * 0.6 + float3(0.38, 0.35, 0.31), smoothstep(0.1, 0.9, flank.y)); // raw: grey and see-through-looking, cooked: white
-    flesh = lerp(flesh, flesh * float3(0.92, 0.62, 0.30) + float3(0.05, 0.02, 0), smoothstep(0.1, 0.8, brown) * 0.85);
-    flesh = lerp(flesh, flesh * float3(0.42, 0.24, 0.10), smoothstep(0.75, 1.35, brown + (speck - 0.5) * 0.25) * 0.85);
+    // Seared flat on the stone the whole face takes the crust at once (photographs of pan-seared fillets): golden early, the rim a shade deeper.
+    flesh = lerp(flesh, flesh * float3(0.92, 0.62, 0.30) + float3(0.05, 0.02, 0), smoothstep(0.05, 0.55, brown) * 0.85);
+    flesh = lerp(flesh, flesh * float3(0.50, 0.34, 0.19), smoothstep(0.75, 1.35, brown + (speck - 0.5) * 0.15) * 0.85); // deep brown, not rust
     // Its skin side (the lower half of the picture) cooks as a whole fish does: the scales and spots stay, it goes tan, then gold and brown over them.
     float3 crisp = lerp(skin, skin * float3(0.58, 0.42, 0.24) + 0.03, saturate(flank.y * 1.5));
     // Golden, then a deep brown, carrying the skin's own light and dark (spots, scales) but not its pink: multiplied, a trout's skin went wine red.
@@ -384,7 +385,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, blistered, whole * skinFried);
     // Burnt: a whole fish chars black first at the belly, fins and tail, in patches that join, cracked, with brown left between them.
     // From the fins and the edge nearest the coals inwards, with soft borders: char, not rust.
-    float black = lerp(smoothstep(1.35, 2.0, brown + (speck - 0.5) * 1.1), smoothstep(0.35, 0.75, saturate((brown - 1.2) * 0.9) + thin * 0.3 + (1 - saturate(fromLow)) * 0.25 * smoothstep(1.1, 1.5, brown) + (Grain(p * _Low.w * 2.5 + 11) - 0.5) * 0.7 * smoothstep(0.9, 1.4, brown)), whole);
+    float black = lerp(smoothstep(1.4, 2.1, brown + (speck - 0.5) * lerp(1.1, 0.5, fishCut * (1 - skinSide))), smoothstep(0.35, 0.75, saturate((brown - 1.2) * 0.9) + thin * 0.3 + (1 - saturate(fromLow)) * 0.25 * smoothstep(1.1, 1.5, brown) + (Grain(p * _Low.w * 2.5 + 11) - 0.5) * 0.7 * smoothstep(0.9, 1.4, brown)), whole);
     // Fins go crisp and black at the edge once the skin is golden.
     black = max(black, whole * smoothstep(0.55, 0.95, thin) * smoothstep(0.6, 1.0, brown) * 0.9);
     float cracked = whole * smoothstep(0.8, 0.95, 1 - abs(frac(at.z * 16 + at.y * 5 + Grain(p * _Low.w * 5) * 2.2) - 0.5) * 2) * smoothstep(0.4, 0.9, black);

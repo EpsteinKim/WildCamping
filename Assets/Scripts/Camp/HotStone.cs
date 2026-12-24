@@ -454,15 +454,17 @@ public class HotStone : Chore
         Shown smoky = null; float most = 0.05f;
         foreach (var p in On.pieces)
         {
-            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : p.Sim.Smoke;
+            // a side going black below smokes hard, grey and thick, as real fish does on stone: by night it is the one sign seen from above
+            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.Max(p.Sim.Smoke, Mathf.InverseLerp(1.1f, 1.7f, p.Down.Brown) * 0.7f);
             if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
         }
         if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.03f;
         var rate = steam.emission;
-        rate.rateOverTime = On.Steam * 12 + On.Smoke * 24 + dancing * 26;
+        float smoke = Mathf.Max(On.Smoke, smoky != null ? most : 0);
+        rate.rateOverTime = On.Steam * 12 + smoke * 40 + dancing * 26;
         var main = steam.main;
-        float grey = Mathf.Lerp(0.92f, 0.42f, On.Smoke);
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.4f * On.Smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.5f));
+        float grey = Mathf.Lerp(0.92f, 0.5f, smoke);
+        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.6f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.55f));
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;

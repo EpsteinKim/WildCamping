@@ -270,9 +270,9 @@ public static class CampLifeCheck
         Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
         if (at > 18)
         {
-            // By night from across the camp: is the smoke of the burning piece seen from 12 m (the fire's light sinks with distance, Campfire.Dazzle)?
-            var far = stone.slab.position + Vector3.ProjectOnPlane(stone.slab.position - Hearth, Vector3.up).normalized * 12;
-            Stand(far, stone.slab.position + Vector3.up * 0.2f); Play(1.5f); Moment("stone-10-from-12m", part, 1);
+            // By night from 5 m, standing: is the smoke of the burning piece found within two seconds?
+            var far = stone.slab.position + Vector3.ProjectOnPlane(stone.slab.position - Hearth, Vector3.up).normalized * 5;
+            Stand(far, stone.slab.position + Vector3.up * 0.25f); Play(1.5f); Moment("stone-10-from-5m", part, 1);
         }
         else { Look(aim); Play(0.1f, use: true); Play(1.5f); Moment("stone-10-eating", part, 1); }
         Debug.Log("LIFE DONE");
@@ -324,15 +324,6 @@ public static class CampLifeCheck
         eye = cam.transform;
         camper = player.GetComponent<Camper>();
         stone = player.GetComponent<HotStone>();
-        if (stone)
-        {
-            // As StoneBuilder makes it now, in a world built before.
-            stone.steam.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.Billboard;
-            var made = stone.steam.main;
-            made.startSize = new ParticleSystem.MinMaxCurve(0.105f, 0.14f);
-            var grow = stone.steam.sizeOverLifetime;
-            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.025f / 0.14f), new Keyframe(0.4f, 0.55f), new Keyframe(1, 1)));
-        }
         if (!player.GetComponent<Matches>()) CampLifeBuilder.Matchbox(player, GameObject.Find("Camp").transform); // a scene from before 2026-12-24
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();

@@ -13,6 +13,7 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
+    StoneSmoke ribbons;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// Whole, and after the first and second bite.
@@ -471,21 +472,20 @@ public class HotStone : Chore
         spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
         // Water on a hot stone dances and is gone.
         float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0;
-        // The smoke rises from the piece that gives the most of it: the one burning shows itself while one looks at another.
-        Shown smoky = null; float most = 0.05f;
+        // Smoke rises off each piece as ribbons (StoneSmoke), most off the one burning: it shows itself while one looks at another, by night too.
+        // A side going black below smokes hard, grey and thick, as real fish does on stone. The particles are for steam and spitting fat only.
+        if (!ribbons) ribbons = GetComponent<StoneSmoke>() ? GetComponent<StoneSmoke>() : gameObject.AddComponent<StoneSmoke>();
         foreach (var p in On.pieces)
         {
-            // a side going black below smokes hard, grey and thick, as real fish does on stone: by night it is the one sign seen from above
             float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.Max(p.Sim.Smoke, Mathf.InverseLerp(1.1f, 1.7f, p.Down.Brown) * 0.7f);
-            if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
+            if (k > 0.03f && shown.TryGetValue(p, out var s)) ribbons.Rise(p.slot, Middle(s, 0), slab.right, k);
         }
-        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.03f;
+        ribbons.Step(dt);
+        if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;
         var rate = steam.emission;
-        float smoke = Mathf.Max(On.Smoke, smoky != null ? most : 0);
-        rate.rateOverTime = On.Steam * 30 + smoke * 150 + dancing * 60; // small threads (StoneBuilder): many of them
+        rate.rateOverTime = On.Steam * 12 + dancing * 26;
         var main = steam.main;
-        float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 1.1f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.85f));
+        main.startColor = new Color(0.92f, 0.92f, 0.92f, Mathf.Clamp(0.22f * On.Steam + 0.3f * dancing + 0.25f * spit, 0.06f, 0.5f));
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;

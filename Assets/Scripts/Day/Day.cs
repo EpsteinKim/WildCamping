@@ -212,7 +212,7 @@ public class Day : MonoBehaviour
         deep.shadowsEnd.value = 0.05f + 0.1f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud); // the sun low before one's eyes: what faces away from it was nearly black
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
-        float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
+        float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000 + 3000 * clear, high);
         fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.6f, weather.Rain);
         float early = Mathf.Min(1, 2 * mist) * Ease(3, -1, height) * Ease(-17, -12, height); // mist before sunrise, from the first dawn on
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
@@ -239,7 +239,10 @@ public class Day : MonoBehaviour
         // A closed deck by night has no light and shade to show it, only thicker and thinner places. What else tells it from a clear sky is that it hides the peaks, though never the place where one stands.
         clouds.bottomAltitude.Override(Mathf.Lerp(2200, eye ? Mathf.Max(500, eye.position.y + 350) : 500, weather.Cloud * dark));
         clouds.erosionOcclusion.Override(Mathf.Lerp(0.1f, 1, weather.Cloud * dark));
-        clouds.densityMultiplier.value = Mathf.Lerp(thick, 0.6f, weather.Cloud);
+        // Under a high sun denser and less lit through: white where the sun is on them, grey beneath, with an edge. They were flat lilac smears.
+        clouds.densityMultiplier.value = Mathf.Lerp(thick + 0.5f * clear, 0.6f, weather.Cloud);
+        clouds.multiScattering.Override(0.5f - 0.25f * clear);
+        clouds.ambientLightProbeDimmer.Override(1 - 0.35f * clear);
         // By day closed cloud is lit from above (Assets/Shaders/VolumetricCloudsTrace.compute), and the air under it has little colour of its own.
         // By night it is HDRP's, lit by the moon and the land, brown without this.
         clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud * late);
@@ -262,7 +265,7 @@ public class Day : MonoBehaviour
         // Under a high sun the real sky is brighter than the land and pales towards the hills; HDRP's was slate blue down to the ridges, darker than rock in the sun.
         Shader.SetGlobalFloat(HighId, clear);
         sky.horizonTint.Override(Color.Lerp(Color.white, new Color(4, 3.5f, 2.8f), clear));
-        sky.zenithTint.Override(Color.Lerp(Color.Lerp(new Color(1 + 0.35f * clear, 1 + 0.35f * clear, 1 + 0.35f * clear), new Color(0.48f, 0.98f, 1.7f), low), new Color(0.32f, 1.05f, 1.8f), after));
+        sky.zenithTint.Override(Color.Lerp(Color.Lerp(Color.Lerp(Color.white, new Color(1.05f, 1.2f, 1.4f), clear), new Color(0.48f, 0.98f, 1.7f), low), new Color(0.32f, 1.05f, 1.8f), after));
         sky.horizonZenithShift.Override(-0.25f * clear - 0.35f * after);
         if (!veil) return;
         // A real veil of thin cloud glows near a low sun only; HDRP's is lit alike on every side, and at dawn the whole land stood in orange light.

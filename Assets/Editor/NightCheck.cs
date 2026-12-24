@@ -64,24 +64,22 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
-    /// The shore as one mostly finds it: rain in the afternoon, then a closed sky in the morning, the float 15 m out.
-    public static void Grey()
+    /// The shore as one mostly finds it, the float 15 m out: under a dry closed sky at 10:00, and in rain at 15:00. A run each: rain stays in the pictures after it.
+    public static void Grey() => Common("grey-cloud", 10, s => s.Cloud > 0.7f && s.Wet <= 0 && s.Rain <= 0);
+    public static void Wet() => Common("grey-rain", 15, s => s.Rain > 0.6f);
+
+    static void Common(string name, float hour, System.Func<Weather.Sky, bool> sky)
     {
-        // As the lake has it: rain comes there earlier or later than at the camp.
-        double First(float hour, System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => sky(Weather.At(c, Rain.Late(cam.transform.position))));
-        Open("grey-rain", 15, _ => true, true, false);
+        Open(name, hour, _ => true, true, false);
         AtShore(); Cast(15);
-        foreach (var (name, clock) in new[] { ("grey-rain", First(15, s => s.Rain > 0.6f)), ("grey-cloud", First(10, s => s.Cloud > 0.7f && s.Wet <= 0 && s.Rain <= 0)) }) // the rain first, or it stays in the later picture
-        {
-            moment = name;
-            Save.Clock = () => clock;
-            Object.FindAnyObjectByType<Day>().Show(clock);
-            for (int i = 0; i < 60; i++) { angler.Tick(Dt); hands.Draw(Dt); }
-            TreeCheck.TellRain(cam);
-            Shot("shore");
-            var at = cam.WorldToViewportPoint(angler.Sim.FloatPosition);
-            Debug.Log($"NIGHT {name}: day {clock / 24:0.0}, rain {Weather.Now.Rain:0.00}, cloud {Weather.Now.Cloud:0.00}, the float at {at.x:0.000} {1 - at.y:0.000} of the picture");
-        }
+        double clock = Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => sky(Weather.At(c, Rain.Late(cam.transform.position)))); // rain comes to the lake earlier or later than to the camp
+        moment = name;
+        Save.Clock = () => clock;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        for (int i = 0; i < 60; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        TreeCheck.TellRain(cam);
+        Shot("shore");
+        Debug.Log($"NIGHT {name}: day {clock / 24:0.0}, rain {Weather.Now.Rain:0.00}, cloud {Weather.Now.Cloud:0.00}");
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 

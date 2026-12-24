@@ -1377,6 +1377,7 @@ public partial class Angler
     void Work(Vector3 at, float dt)
     {
         float ground = GroundAt(at);
+        if (Brook.Bed(new Vector2(at.x, at.z), out float seen)) ground = Mathf.Max(ground, seen); // the terrain lies under the bed one sees there, and the lure sank through it
         Sim.Floor = ground + 0.02f;
         moving = Mathf.Lerp(moving, (at - lastLure).magnitude / dt, 1 - Mathf.Exp(-10 * dt));
         lastLure = at;
@@ -1409,15 +1410,14 @@ public partial class Angler
         if (Way == Tackle.Fly)
         {
             // In the corner of the mouth, no larger than it is; the rest of the way it hangs on the line.
-            fly.SetPositionAndRotation(Sim.Fish == FishState.Landed ? Mouth : Sim.HookPosition, Quaternion.LookRotation((tip - Sim.HookPosition).normalized + Vector3.up * 0.001f));
+            fly.SetPositionAndRotation(Sim.Fish is FishState.Hooked or FishState.Landed ? lipAt : Sim.HookPosition, Quaternion.LookRotation((tip - Sim.HookPosition).normalized + Vector3.up * 0.001f));
             fly.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, fly.position) / 1.6f, 1, 7);
             Slack(dt);
             Glint(fly.position, dt, true); // keeps the spoon dark
             return;
         }
         bool held = Sim.Fish is FishState.Hooked or FishState.Landed; // let go again it hangs at the end of the line
-        var at = held ? Sim.HookPosition : Sim.FloatPosition;
-        if (Sim.Fish == FishState.Landed) at = Mouth;
+        var at = held ? lipAt : Sim.FloatPosition; // in the corner of the mouth (Show)
         var along = (Sim.Line[^2] - Sim.Line[^1]).normalized;
         if (along.sqrMagnitude < 0.5f) along = Vector3.up;
         wobble += dt * (Sim.Stuck ? 0 : 4 + 22 * Mathf.Min(moving, 1.2f));

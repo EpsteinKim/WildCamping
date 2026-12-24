@@ -149,6 +149,9 @@ public static class BodyBuilder
         skin.SetColor("_BaseColor", new Color(0.94f, 0.94f, 0.94f));
         coat.SetFloat("_NormalScale", 0.5f); // at 1 the gathers behind the cuff looked like crumpled foil
         coat.SetFloat("_DoubleSidedEnable", 1);
+        // Cloth is dull. With the shine of paint it mirrored the sky at every edge: grey instead of olive, with white rims, and most among trees, where there is no sky to mirror.
+        coat.SetFloat("_MaterialID", 4);
+        coat.SetColor("_SpecularColor", new Color(0.01f, 0.01f, 0.01f));
         Done(coat);
 
         var root = new GameObject(name);

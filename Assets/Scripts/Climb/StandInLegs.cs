@@ -56,8 +56,7 @@ public class StandInLegs : MonoBehaviour
         if (!root) return;
         root.SetActive(climber.Climbing);
         if (!climber.Climbing) return;
-        // The chest keeps behind the eye, or it would hide the feet.
-        var spine = Vector3.up * 0.38f + climber.Sim.Out * Mathf.Max(-0.1f, Vector3.Dot(climber.Sim.Eye - climber.Sim.Hips, climber.Sim.Out) + 0.05f);
+        var spine = climber.Spine;
         body.SetPositionAndRotation(climber.Sim.Hips, Quaternion.LookRotation(Vector3.ProjectOnPlane(-climber.Sim.Out, spine), spine));
         for (int h = 0; h < 2; h++)
         {

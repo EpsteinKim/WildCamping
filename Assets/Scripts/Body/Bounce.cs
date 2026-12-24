@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 /// Sunlight that comes back from the lit shore, wood and water to the things near the eye.
 /// The ambient light of the scene knows only the sky over a flat dark earth. Against a low sun everything that faces the player is turned to the
@@ -28,16 +30,16 @@ public class Bounce : MonoBehaviour
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
-    float shared = 1, shaded;
+    float shared = 1, shaded, burnt = 1;
     Terrain ground;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); lamp = default; }
+    static void Forget() { held.Clear(); cloth.Clear(); lamp = default; opened = 0; }
 
     /// For everything made while playing that is held before the eye.
     public static void On(Component thing)
     {
-        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer) { held.Add(r); if (r.name == "sleeve") cloth.Add(r); }
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer) { held.Add(r); if (r.name is "sleeve" or "Shoulder" or "Yoke") cloth.Add(r); }
         fresh = true;
     }
 
@@ -79,22 +81,51 @@ public class Bounce : MonoBehaviour
             }
         // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
         float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
+        Ask();
+        float bears = Bears(toSun, sun.isActiveAndEnabled ? sun.intensity * Weather.Now.Sun : 0);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
-        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Alike(light, given)) return;
+        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Alike(light, given)) return;
         fresh = false;
-        (given, shared) = (light, share);
+        (given, shared, burnt) = (light, share, bears);
         held.RemoveAll(r => !r);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
         SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default;
         near.AddAmbientLight(lamp * 0.5f);
         near.AddDirectionalLight(Vector3.down, lamp, 0.5f);
-        foreach (var r in held) Give(r, (cloth.Contains(r) ? sleeve : dusk) + near);
+        foreach (var r in held)
+        {
+            var own = (cloth.Contains(r) ? sleeve : dusk) + near;
+            // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
+            bool arm = r.name is "skin" or "sleeve" or "Shoulder" or "Yoke";
+            Give(r, arm ? own * (1 / bears) : own, arm ? bears : 0);
+        }
         foreach (var r in props) if (r) Give(r, light);
     }
 
-    void Give(Renderer r, SphericalHarmonicsL2 light)
+    /// How much of the sun's light an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
+    /// white, sleeve and all. The eye that looks sees it a stop or two over the floor: what goes past that is pressed together.
+    static float Bears(Vector3 toSun, float lux)
+    {
+        const float skin = 0.35f / Mathf.PI, most = 0.7f;
+        float shown = toSun.y > 0 ? Through(toSun, lux).g * skin * opened : 0;
+        return shown > most ? Mathf.Pow(shown / most, -0.45f) : 1;
+    }
+
+    /// What luminance is multiplied by on its way into the picture, as the camera has settled for now; 0 as long as it is not known.
+    static float opened;
+    static readonly PropertyInfo exposures = typeof(HDCamera).GetProperty("currentExposureTextures", BindingFlags.Instance | BindingFlags.NonPublic); // HDRP tells it to nobody
+    static readonly FieldInfo current = exposures?.PropertyType.GetField("current", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    static readonly System.Action<AsyncGPUReadbackRequest> answer = r => { if (!r.hasError) opened = r.GetData<Vector2>()[0].x; };
+    static void Ask()
+    {
+        if (Camera.main && current?.GetValue(exposures.GetValue(HDCamera.GetOrCreate(Camera.main))) is RTHandle { rt: { } rt }) AsyncGPUReadback.Request(rt, 0, TextureFormat.RGFloat, answer);
+    }
+
+    static readonly int BaseColour = Shader.PropertyToID("_BaseColor");
+    void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0)
     {
         r.GetPropertyBlock(block);
+        if (bears > 0) block.SetColor(BaseColour, r.sharedMaterial.GetColor(BaseColour) * bears);
         Write(block, light);
         r.SetPropertyBlock(block);
         r.lightProbeUsage = LightProbeUsage.CustomProvided;
@@ -138,6 +169,13 @@ public class Bounce : MonoBehaviour
         to.SetVector(C, new Vector4(l[0, 8], l[1, 8], l[2, 8], 1));
     }
 
+    /// What the air leaves of the sun: it crosses some 38 times as much of it at the horizon as overhead.
+    static Color Through(Vector3 toSun, float lux)
+    {
+        float degrees = Mathf.Asin(toSun.y) * Mathf.Rad2Deg, air = 1 / (toSun.y + 0.15f * Mathf.Pow(degrees + 3.885f, -1.253f));
+        return new Color(Mathf.Exp(-0.15f * air), Mathf.Exp(-0.22f * air), Mathf.Exp(-0.36f * air)) * lux;
+    }
+
     float Nearness() => transform.position.y > 12 ? 0 : Mathf.InverseLerp(60, 10, Ambience.Shore(transform.position, out _));
 
     /// `lake` is 1 at the water and 0 far from it.
@@ -146,9 +184,7 @@ public class Bounce : MonoBehaviour
         var sum = new SphericalHarmonicsL2();
         float high = Mathf.Max(0, toSun.y);
         if (high <= 0) return sum;
-        // What the air leaves of the sun: it crosses some 38 times as much of it at the horizon as overhead.
-        float degrees = Mathf.Asin(high) * Mathf.Rad2Deg, air = 1 / (high + 0.15f * Mathf.Pow(degrees + 3.885f, -1.253f));
-        var light = new Color(Mathf.Exp(-0.15f * air), Mathf.Exp(-0.22f * air), Mathf.Exp(-0.36f * air)) * (lux / Mathf.PI);
+        var light = Through(toSun, lux / Mathf.PI);
         var level = new Vector3(toSun.x, 0, toSun.z).normalized;
         // Upright things take a low sun full on, the ground a high one. The slopes of the basin and the wood fill what is seen that way to well above
         // the eye, and light goes to and fro between them more than once.

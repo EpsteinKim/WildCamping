@@ -216,6 +216,7 @@ public static class Forest
         var m = Surface("bent_bark", "spruce_bark_d.jpg", "spruce_bark_n.jpg", false);
         m.SetFloat("_NormalScale", 1.3f);
         m.SetColor("_BaseColor", new Color(1.12f, 1.12f, 1.14f));
+        m.SetFloat("_Thickness", 0.95f); // draws plates and furrows (Pine.hlsl)
         return m;
     }
 

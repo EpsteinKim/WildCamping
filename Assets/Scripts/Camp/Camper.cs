@@ -487,10 +487,14 @@ public class Camper : MonoBehaviour
         }
         if (brought > 0)
         {
-            float o = Mathf.SmoothStep(0, 1, brought);
-            var low = new Vector3(-0.06f, -0.2f, 0.55f);
-            mid = Vector3.Lerp(mid, eye.TransformPoint(low), o);
-            at = Vector3.Lerp(at, eye.TransformPoint(low + new Vector3(1, -0.12f, -0.1f).normalized * close), o);
+            // At once it follows the eyes at the edge of the view, wherever they turn, and from there it comes before the body.
+            float o = Mathf.SmoothStep(0, 1, brought), follows = Mathf.Clamp01(brought * 4);
+            Vector3 seen = eye.InverseTransformPoint(mid), stickTo = eye.InverseTransformDirection((at - mid).normalized), low = new(-0.06f, -0.2f, 0.55f);
+            float deep = Mathf.Clamp(seen.z, 0.5f, 0.8f);
+            var edge = new Vector3(Mathf.Clamp(seen.x / deep, -0.35f, 0.35f), Mathf.Clamp(seen.y / deep, -0.3f, 0.3f), 1) * deep;
+            float far = Mathf.Lerp(Vector3.Distance(mid, at), close, follows);
+            mid = Vector3.Lerp(mid, eye.TransformPoint(Vector3.Lerp(edge, low, o)), follows);
+            at = mid + eye.TransformDirection(Vector3.Slerp(stickTo, new Vector3(1, -0.12f, -0.1f).normalized, follows)) * far;
             at = shoulder + Vector3.ClampMagnitude(at - shoulder, most);
             sight = (mid - eye.position).normalized;
         }

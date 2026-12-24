@@ -75,6 +75,7 @@ public static partial class HandsCheck
         camper.GiveFish(0.4f); Play(0.2f);
         Steps("꼬치 굽기", 0.6f, 3, () => Play(0.001f, use: true));
         Look("꼬치 돌리기", () => Play(0.7f, hold: true));
+        camper.Cooking.Tick(75, 70, 70); // done, as when the game says to turn away
         Play(8);
         var toFire = Hearth - cam.transform.position;
         for (int i = 1; i < 7; i++)
@@ -488,4 +489,28 @@ public static partial class HandsCheck
             if (steps) for (int i = 0; i < 8; i++) Look($"정상에 돌 얹기 {(i + 1) * 0.4f:0.0}초", () => { for (int k = 0; k < 12; k++) stone.Lay(1 / 30f); });
             else Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
         });
+
+    static void Vary() // TEMP
+    {
+        Directory.CreateDirectory(folder);
+        void Tune(string name, float to) => typeof(HotStone).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, to);
+        foreach (var (yaw, down, over, up, lie, rolled) in new[] { (35f, 20f, 25f, 0.62f, -75f, -45f), (30f, 30f, 25f, 0.3f, -60f, -30f), (45f, 25f, 15f, 0.3f, -75f, -20f) })
+        {
+            Tune("Yaw", yaw); Tune("Down", down); Tune("Over", over); Tune("Up", up); Tune("Lie", lie); Tune("Rolled", rolled);
+            string name = $"y{yaw} d{down} o{over} u{up} l{lie} r{rolled}";
+            Camp(); CampLifeCheck.Burn();
+            var stone = player.GetComponent<HotStone>();
+            Stand(stone.slab.position + (stone.slab.position - Hearth).normalized * 0.7f, stone.slab.position); Play(0.2f); Play(5, use: true);
+            void OnPiece() { int slot = stone.On.pieces[0].slot; CampLifeCheck.Look(stone.slab.TransformPoint((slot % 2 * 2 - 1) * 0.118f, 0, (slot / 2 - 1) * 0.1f)); Play(0.1f); }
+            camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f);
+            Play(0.001f, use: true); Play(5);
+            camper.fire.Sim.SlabHeat = 170; stone.Pass(90);
+            Look(name + " held", () => { OnPiece(); Play(0.5f, hold: true); });
+            Look(name + " turning", () => Play(0.45f));
+            Play(6);
+            for (int i = 0; i < 80 && !stone.On.pieces[0].Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
+            Look(name + " lifted", () => { OnPiece(); Play(0.8f, use: true); }); Look(name + " raised", () => Play(0.8f));
+            Look(name + " bite", () => Play(1));
+        }
+    }
 }

@@ -217,6 +217,8 @@ public static class CampLifeCheck
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
+        CampBuilder.land = ground;
+        CampBuilder.Coals(fire); // however old the saved scene is; the bare model has no material and its coals were white cubes
         fire.Begin();
         pot.Begin();
         camper.Begin();
@@ -286,7 +288,6 @@ public static class CampLifeCheck
 
     internal static void Burn()
     {
-        fire.rakedShape = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Camp/coals_raked.fbx"); // however old the saved scene is
         fire.Light();
         Play(60);
     }

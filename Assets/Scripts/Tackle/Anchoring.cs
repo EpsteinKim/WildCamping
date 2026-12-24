@@ -75,7 +75,7 @@ public class Anchoring : Chore
         if (grip) return;
         grip = new GameObject("On the anchor").transform;
         grip.SetParent(Boat.transform, false);
-        hold = new HandHold(grip, Vector3.zero, Vector3.right, new Vector3(0, 0.9f, 0.4f), 0.012f);
+        hold = new HandHold(grip, Vector3.zero, Vector3.right, new Vector3(0, 1, 0.1f), 0.012f);
     }
 
     static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
@@ -90,6 +90,7 @@ public class Anchoring : Chore
         walker.Toward(hull.TransformPoint(-0.5f, 0.3f, 0.5f) - eye.position, (1 - Mathf.Exp(-5 * dt)) * (1 - Ease(1, 1.4f, t)));
         float k = up ? 1 - Ease(Slung, Back, t) : Ease(Takes, Over, t), open = 0;
         (grip.localPosition, grip.localRotation) = (Way(k) + Vector3.up * Ring, Quaternion.identity);
+        hold.Elbow = up && t < Hauled ? null : Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.7f, -0.3f, -0.6f); // below the hand, as with any weight that hangs; raised it stood before the view
         if (up && t < Slung)
         {
             var along = Quaternion.FromToRotation(Vector3.right, High - Low);

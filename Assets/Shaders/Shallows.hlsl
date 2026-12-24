@@ -2,6 +2,7 @@
 #define WILDCAMPING_SHALLOWS
 
 // The gusts of Wind.hlsl, with a movement of our own for plants that stand in water.
+#define STANDS_IN_WATER
 #define ApplyMeshModification FoliageMeshModification
 #include "Assets/Shaders/Wind.hlsl"
 #undef ApplyMeshModification

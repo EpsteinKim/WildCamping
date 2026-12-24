@@ -74,3 +74,9 @@ Weak: a fleeing fish is out of sight within half a second or so. Fly and lure fr
 `Tools/check_shallows.sh shallows holding` after a build (`APP=<name>` for another one than WildCamping.app), each stage under three minutes. They are stages of CampLifePlay (Camp/ShallowsPlay.cs), so they get past the title; a picture is WRONG when the eye is not the player's, when its subject is out of view, or, for fish, when a stone or reeds stand between.
 - shallows: 2, stems lean away from the feet; 4, no pad inside the boat; nowhere a fern under water.
 - holding: 1 crucians in the weed, 2 they flee, 4 a trout in the brook, 5 smelt, 6 one before the hook; the last line tells whether one was landed.
+
+# One colour, and real lilies (2026-12-24)
+- Reeds turned straw in one place and mint in the next: `Wind.hlsl` lays the meadow's patches of fresh and dry green over everything with a thickness of 0.7, which water plants have for the night's light. `STANDS_IN_WATER` (defined in Shallows.hlsl) leaves the patches out. The blue that made up for them is gone again (`_BaseColor` 0.76 0.82 0.84).
+- Nine in ten leaves of reed, sedge and weed were wound against their normals, and the game turns the normal of a face seen from behind: they were lit from below. `Mesh.make` in make_shallows.py winds every face by its normals.
+- Red and blue against green at noon: near leaves .87 / .60, the bed at 25 m .91 / .59 everywhere; photographs .82 to .88 / .55 to .69.
+- Lilies: leaves spread out of photographs from the heart to the rim, one in seventeen old and yellow; a flower of 20 petals in three rings on `lily_0`, a shut bud on `lily_1`. Triangles LOD0 / 1 / 2: 1808 210 102 and 1729 182 102 (before 1796 210 102 and 1700 170 102). Same atlas, same material. The flowers do not shut at evening: that needs a hinge in the vertex stage.

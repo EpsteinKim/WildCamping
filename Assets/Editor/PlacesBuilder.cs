@@ -882,12 +882,15 @@ public static class PlacesBuilder
                 Vector2 back = Aside(step), lake = (way[step - 1] - way[step]).normalized;
                 Log = way[step] + back * 1.7f;
                 float look = Mathf.Atan2(lake.x, lake.y) * Mathf.Rad2Deg;
-                LogTurn = look - 110;
-                Stone("dead_tree_trunk", Log + back * 1.6f, look + 20, 1.05f); // as thick as the piece that broke off it
+                // The piece and the trunk lie in one line, a hand apart: side by side the piece was a slab that leant on a log. It is 63 cm long, the trunk 3.2 m; both as thick.
+                const float Askew = -12;
+                LogTurn = look + Askew - 84;
+                float along_ = (look + Askew + 90) * Mathf.Deg2Rad;
+                Stone("dead_tree_trunk", Log + new Vector2(Mathf.Sin(along_), Mathf.Cos(along_)) * 2, look + Askew, 1.05f);
                 // What was torn off it lies about on the stones, pale and red-brown, with a plate of bark.
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
                 var heart = Skin("rotten_heart", "Cover/rotten_heart_d.jpg", "Cover/rotten_heart_n.jpg", 0.12f);
-                heart.SetColor("_BaseColor", Color.white);
+                heart.SetColor("_BaseColor", new Color(0.92f, 0.8f, 0.66f)); // damp: white it was plaster
                 GameObject Piece(string model, float big, Vector2 at, float up_, Quaternion turn)
                 {
                     var piece = Model(model, (name_, _) => name_ == "split" ? heart : bark);
@@ -897,7 +900,8 @@ public static class PlacesBuilder
                     piece.transform.SetPositionAndRotation(On(at, up_), Lie(ground, at) * Quaternion.Euler(0, look, 0) * turn);
                     return piece;
                 }
-                foreach (var r in Piece("crumbs", 1.6f, Log + lake * 0.4f - back * 0.1f, 0.02f, Quaternion.Euler(0, 80, 0)).GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                foreach (var (near, big, turn) in new[] { (0.4f, 1.6f, 80), (0.27f, 1.1f, 200) }) // thicker under the wound
+                    foreach (var r in Piece("crumbs", big, Log + lake * near - back * 0.1f, 0.02f, Quaternion.Euler(0, turn, 0)).GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
                 // Along the trunk, distance towards the lake, height, how far it is tipped towards who looks, turn, size.
                 foreach (var (along, near, up_, tip, turn, big, piece) in new[] { (0.3f, 0.3f, 0.12f, 35f, 80f, 2.1f, 0), (-0.25f, 0.55f, 0.04f, 8f, 50f, 1.9f, 1), (0.15f, 0.75f, 0.035f, 6f, 115f, 1.7f, 2), (-0.5f, 0.2f, 0.04f, 10f, 20f, 1.4f, 1), (0.55f, 0.5f, 0.035f, 8f, 160f, 1.2f, 2) })
                     Piece($"sliver_{piece}", big, Log + lake * near + back * along, up_, Quaternion.Euler(tip, 0, 0) * Quaternion.Euler(0, turn, 0)); // its bark lies down
@@ -1007,7 +1011,10 @@ public static class PlacesBuilder
         float girth = Any(0, 360);
         var parts = new List<(MeshRenderer[] looks, Matrix4x4 lies, Vector2 cell)>();
         var models = new List<GameObject>();
-        var pile = AssetDatabase.LoadAssetAtPath<Material>(World + "waymark.mat");
+        var pile = Skin("sign_stones", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.15f);
+        pile.SetColor("_BaseColor", new Color(0.5f, 0.45f, 0.38f)); // out of the ground, not off the shore: pale they were scraps of paper
+        pile.SetFloat("_Thickness", 0);
+        pile.shader = skin.shader;
         MeshRenderer[] Part(string name) { models.Add(Model(name, (_, m) => m)); return models[^1].GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray(); }
         parts.Add((Part("signpost"), Matrix4x4.Rotate(Quaternion.Euler(0, Any(0, 360), 0)), default));
         var stones = Enumerable.Range(0, 4).Select(i => Part($"waymark_{i}").Select(r => r.transform).ToArray()).ToArray();
@@ -1042,8 +1049,8 @@ public static class PlacesBuilder
             {
                 float turn = girth + i * 72 + (i * 37 % 23 - 11), big = 0.5f + (i * 7 % 5) * 0.07f;
                 var from_ = stones[i % 4][Mathf.Min(level + 1, 2)];
-                var p = at + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * (0.13f + big * 0.12f);
-                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.1f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
+                var p = at + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * (0.09f + big * 0.12f);
+                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.03f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
             }).ToArray());
             AssetDatabase.CreateAsset(foot, World + foot.name + ".asset");
             return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2), StreamBuilder.Put(sign, "its stones", foot, pile, level == 0) };
